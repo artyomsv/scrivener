@@ -155,9 +155,19 @@ make_files
 docker network create spike >/dev/null
 locked --name store --user 10010 --tmpfs /tmp -v "$PWD/out/store:/store:ro" "$java_image" java -Xmx2g -cp /store Store
 start_service -Xmx512m
+
+say '== 0. Does nginx accept the block of the specification as it is written?'
+for kind in spec off; do
+  bash nginx/make-conf.sh "$kind" >"out/web-$kind.conf"
+  code=0
+  docker run --rm --network spike --read-only --user 101 --tmpfs /tmp:uid=101 --entrypoint nginx \
+    -v "$PWD/out/web-$kind.conf:/etc/nginx/conf.d/default.conf:ro" -v "$PWD/out/tls:/run/tls:ro" \
+    "$nginx_image" -t >out/nginx-t.txt 2>&1 || code=$?
+  say "RESULT nginx -t kind=$kind exit=$code: $(grep -E 'emerg|successful' out/nginx-t.txt | tail -1)"
+done
 start_web off
 say "VERSION $(docker exec web nginx -v 2>&1), $(docker exec vault-service java -version 2>&1 | sed -n 2p), $(docker logs vault-service 2>&1 | grep -o 'powered by Quarkus [0-9.]*')"
-docker exec web nginx -T 2>/dev/null | grep -E '^ *(proxy_request_buffering|proxy_buffering|proxy_max_temp_file_size|client_max_body_size|client_body_buffer_size|client_body_temp_path|proxy_temp_path|listen)' \
+docker exec web nginx -T 2>/dev/null | grep -E '^ *(proxy_request_buffering|proxy_buffering|proxy_buffers|proxy_buffer_size|proxy_max_temp_file_size|client_max_body_size|client_body_buffer_size|client_body_temp_path|proxy_temp_path|listen)' \
   | sed 's/^ */SETTING /' | tee -a "$report"
 
 say '== 1. The search finds planted files, with and without a name'

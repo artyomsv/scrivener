@@ -36,7 +36,7 @@ public final class Main {
         return smallBlocks
                 ? new ByteBuffersDirectory(new SingleInstanceLockFactory(), () -> new ByteBuffersDataOutput(
                         10, 18, ByteBuffersDataOutput.ALLOCATE_BB_ON_HEAP, ByteBuffersDataOutput.NO_REUSE),
-                        ByteBuffersDirectory.OUTPUT_AS_MANY_BUFFERS_LUCENE)
+                        ByteBuffersDirectory.OUTPUT_AS_MANY_BUFFERS)
                 : new ByteBuffersDirectory();
     }
 
