@@ -1,0 +1,85 @@
+# Which path gives work to which job or step. Read by ci/changes.sh.
+# Rows follow docs/spec/11-ci-cd-and-release.md, sections 4.1 to 4.5 and 9.3.
+#
+#   names <name>...            every job and step that can be switched off. All others always run
+#   place <pattern> <name>...  a known path. A path without a "place" row switches on everything
+#   extra <pattern> <name>...  more work for a path. It does not make the path known
+#
+# Pattern: "dir/" is a folder at the top level with all its content, "**/name" is a file name at
+# any depth, all others are one full path, where "*" does not cross a "/".
+# Every row that fits counts. "all" is every name, "-" is none.
+#
+# "images" is on for each image input (section 9.3). Steps of security.yml: semgrep to
+# private-mode-check. On a push they also run for each image input.
+
+names java-fast java-services ui docproc images cluster
+names semgrep dependency-scan licence-check private-mode-check
+
+# No image input. The tests in arch read the documents.
+place docs/                        java-fast
+place *.md                         java-fast
+place design/                      -
+place changelog.d/                 -
+place releases.json                -
+
+# Java
+place vault-crypto/                java-fast java-services images semgrep
+place job-contract/                java-fast java-services docproc images semgrep
+place text-index/                  java-fast java-services images semgrep
+place pack-api/                    java-fast java-services images semgrep
+place pack-ch-zh-tax/              java-fast java-services images semgrep
+place vault-service/               java-fast java-services images semgrep
+place sandbox-api/                 java-fast java-services images semgrep cluster
+place sandbox-docker/              java-fast java-services images semgrep cluster
+place sandbox-k8s/                 java-fast java-services images semgrep cluster
+place sandbox-runner/              java-fast java-services images semgrep cluster
+place sandbox-probe/               java-fast java-services images semgrep cluster
+place gateway/                     java-fast java-services images semgrep cluster
+place agent/                       java-fast java-services images semgrep
+place arch/                        java-fast java-services images semgrep
+place stack-tests/                 java-fast java-services images semgrep
+place build-logic/                 java-fast java-services images semgrep
+place gradle/                      java-fast java-services images semgrep dependency-scan licence-check
+place settings.gradle.kts          java-fast java-services images semgrep
+place build.gradle.kts             java-fast java-services images semgrep
+place gradle.properties            java-fast java-services images semgrep
+place gradlew                      java-fast java-services images semgrep
+place gradlew.bat                  java-fast java-services images semgrep
+
+# Other languages. The tests in arch read these files as text (part 10, section 4).
+place ui/                          java-fast ui images semgrep
+place e2e/                         java-fast ui images semgrep
+place web/                         java-fast images semgrep
+place docproc/                     java-fast docproc images semgrep
+place tools/                       java-fast images semgrep
+place testdata/                    java-fast java-services docproc images
+
+# Deployment. The service tests use the roles, the realm and the foreign images.
+place deploy/                      java-fast images semgrep
+extra deploy/postgres/             java-services
+extra deploy/keycloak/             java-services
+extra deploy/images.lock           java-services cluster
+extra deploy/helm/                 cluster
+
+# Pipeline
+place ci/                          java-fast java-services ui docproc images semgrep dependency-scan licence-check private-mode-check
+extra ci/changes.sh                all
+extra ci/changes.paths             all
+extra ci/gate.sh                   all
+place .github/                     java-fast images semgrep private-mode-check
+extra .github/actions/             all
+extra .github/workflows/ci.yml     java-services ui docproc
+extra .github/workflows/cluster.yml   cluster
+extra .github/workflows/security.yml  dependency-scan licence-check
+
+# Lock files and lists of parts
+extra **/gradle.lockfile           dependency-scan licence-check
+extra **/package-lock.json         dependency-scan licence-check
+extra **/requirements.lock         dependency-scan licence-check
+extra **/models.lock               licence-check
+
+# Top level
+place .gitignore                   java-fast images
+place .dockerignore                java-fast images
+place LICENSE                      java-fast images licence-check
+place NOTICE                       java-fast images licence-check
