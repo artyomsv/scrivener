@@ -149,8 +149,9 @@ class DatabaseRolesTest {
     @Test
     void anUnknownRoleHasNoRightOnTheDatabase() throws SQLException {
         for (String right : new String[] {"CONNECT", "CREATE", "TEMPORARY"}) {
-            String question = "SELECT has_database_privilege('public', 'docvault', '%s')";
-            assertEquals("f", ask(Role.APP, question.formatted(right)), right);
+            String question =
+                    "SELECT has_database_privilege('public', 'docvault', '" + right + "')";
+            assertEquals("f", ask(Role.APP, question), right);
         }
         assertEquals(
                 "f", ask(Role.APP, "SELECT has_schema_privilege('public', 'public', 'USAGE')"));

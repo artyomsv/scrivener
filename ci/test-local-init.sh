@@ -14,7 +14,7 @@ port=18440
 cases=0
 red=0
 windows=no
-if [[ $OSTYPE == msys* ]]; then windows=yes; fi
+if [[ $(uname -s) == MINGW* ]]; then windows=yes; fi
 
 same() { # title, expected, actual
   cases=$((cases + 1))
