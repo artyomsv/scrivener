@@ -20,6 +20,7 @@ where they say that a decision is made. Nothing here can be installed or used.
 | [Non-functional requirements](docs/requirements-non-functional.md) | Security, privacy, quality, operation |
 | [Architecture](docs/architecture.md) | Parts, keys, sandbox, AI agent |
 | [Technical specification](docs/spec/README.md) | Shared contracts and 11 detailed parts |
+| [Roadmap](docs/roadmap.md) | Priorities, goals, and the order of all tasks |
 | [Design](design/README.md) | Brand book and design tokens |
 | [Decisions](docs/decisions.md) | Decided and open points |
 | [Compliance](docs/compliance.md) | Data protection, FINMA, ISO. No certificate exists |
