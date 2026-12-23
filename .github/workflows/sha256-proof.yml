@@ -315,6 +315,9 @@ jobs:
     permissions:
       contents: read
       security-events: write
+    env:
+      # On a pull request CodeQL reports only changed lines. The planted file is not one of them.
+      CODEQL_ACTION_DIFF_INFORMED_QUERIES: false
     strategy:
       fail-fast: false
       matrix:
@@ -383,10 +386,12 @@ jobs:
           ECOSYSTEM: ${{ matrix.ecosystem }}
           DIRECTORY: ${{ matrix.directory }}
           DEPENDENCY: ${{ matrix.dependency }}
+          HEAD_REF: ${{ github.head_ref }}
         run: |
           out="$RUNNER_TEMP/out.yml"
+          # Its option --commit accepts only 40 characters, so the updater gets the branch.
           "$RUNNER_TEMP/dependabot" update "$ECOSYSTEM" "$GITHUB_REPOSITORY" --directory "$DIRECTORY" \
-            --commit "$HEAD_SHA" --timeout 12m --output "$out" < /dev/null
+            --branch "$HEAD_REF" --timeout 12m --output "$out" < /dev/null
           grep -nE 'type:|base-commit-sha|^ +(- )?name:|(previous-)?version:' "$out" | head -40
           grep -q 'type: create_pull_request' "$out"
           grep -q "base-commit-sha: $HEAD_SHA" "$out"
