@@ -80,6 +80,7 @@ extra **/models.lock               licence-check
 
 # Top level
 place .gitignore                   java-fast images
+place .gitleaks.toml               java-fast
 place .dockerignore                java-fast images
 place LICENSE                      java-fast images licence-check
 place NOTICE                       java-fast images licence-check

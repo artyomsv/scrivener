@@ -62,6 +62,7 @@ This repository is public.
 
 ## Checks and pipeline
 
+- Once per clone: `git config core.hooksPath ci/hooks`. The hook runs the secret scan and the file guard on the staged files.
 - Each check is a script in `ci/` with an exit code. A workflow only calls it.
 - **Each guard has a self-test with a planted fault.** A search that finds nothing must first find a planted marker.
 - A new top-level folder or a new job needs a row in `ci/changes.paths`. A path without a row switches on every job.
