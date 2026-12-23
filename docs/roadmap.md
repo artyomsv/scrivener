@@ -7,16 +7,16 @@ State: 23.12.2026. 691 tasks in 12 goals. A script calculated the order from the
 1. Work on the lowest goal number first. Inside a goal, take the first free task of the list. A task is free when everything in its "depends on" list is done.
 2. The order inside a goal puts the task with the longest way behind it first. So the longest chain keeps moving.
 3. Goal R runs beside G1 to G3. It never takes the place of the main line.
-4. A stop sign stops the work: E05-01 (repository), E01-12 (passkey), E02-17 (reading) and E03-17 (AI).
+4. A stop sign stops the work: E05-01 (repository), E01-12 (vault code), E02-17 (reading) and E03-17 (AI).
 5. Until G4 is complete, the app holds only TEST data.
 
 ## Goals
 
 | Goal | Priority | What you have after it | Tasks | M | Tasks for the owner |
 |---|---|---|---|---|---|
-| [G0](#g0) | 1 | **Prove the two things that can stop the project.** GitHub can build this repository, and the passkey can open a vault on your devices. | 13 | 4 | 6 |
+| [G0](#g0) | 1 | **Prove the two things that can stop the project.** GitHub can build this repository, and the vault code can open a vault on your devices. | 13 | 4 | 6 |
 | [G1](#g1) | 1 | **Each change is built and tested by itself.** Pipeline, first empty app, first browser test, release as a dry run. | 67 | 33 | 2 |
-| [G2](#g2) | 2 | **You log in and unlock your vault.** Login, passkey, printed recovery key, lock. | 74 | 35 | 2 |
+| [G2](#g2) | 2 | **You log in and unlock your vault.** Login, vault code, printed recovery key, lock. | 74 | 35 | 2 |
 | [G3](#g3) | 2 | **You upload, see and delete documents.** The first useful app, with TEST data. | 23 | 15 | 0 |
 | [R](#r) | 2 | **Prove reading and AI.** Spikes 2 and 3. They need no product code, so they run beside G1 to G3. A bad result changes G5 to G8, so know it early. | 34 | 20 | 8 |
 | [G4](#g4) | 3 | **Safe enough for your real papers.** Key change, export, deletion, backup, restore, first release to the stage test. | 103 | 48 | 7 |
