@@ -1,0 +1,57 @@
+# Which control is where
+
+Checked: 24 December 2026. This page covers the topics of [compliance.md, section 6.4](../compliance.md#64-what-this-changes-in-the-design) (NFR-38). The other policy pages come later, see [below](#later-pages).
+
+**State today: the project is a design with a first code base. No service runs and no user data is stored.** We design to the controls of ISO/IEC 27001. An audit has not taken place.
+
+## How to read the table
+
+- **Present:** it is on `master` and works now. **Planned:** it does not exist yet. The issue beside it builds it.
+- **Proof:** a test or a document that shows that the control works. "Not proven yet" stays until the test is green in a CI log or the document is signed. The test IDs are from [part 10](../spec/10-testing-and-quality.md#21-trace-requirement-part-test); a test ID alone is not a proof.
+- Control numbers are from Annex A of ISO/IEC 27001:2022, as in compliance.md. Nobody has compared them with the bought standard yet.
+
+| Owner role | Answers for |
+|---|---|
+| Product owner | Decisions, law, contracts, money, risks |
+| Operator | The running service: accounts, backup, alarms, incidents |
+| Maintainer | Code, tests, CI and releases |
+
+Today one person has all three roles. So nobody independent checks this page.
+
+## Controls
+
+| Topic | ISO control | Requirements | Control and place | Owner | State | Proof |
+|---|---|---|---|---|---|---|
+| Encryption and keys | 8.24 | NFR-01 to NFR-09 | Content is locked with a key that only the user has: `vault-crypto`, `vault-service`. TLS on each connection: `deploy/`. Rules: [part 01](../spec/01-keys-and-sessions.md) | Maintainer | Planned: [E09-04](https://github.com/artyomsv/scrivener/issues/210), [E10-10](https://github.com/artyomsv/scrivener/issues/232), [E13-09](https://github.com/artyomsv/scrivener/issues/291), [E06-17](https://github.com/artyomsv/scrivener/issues/150). External review: [E31-21](https://github.com/artyomsv/scrivener/issues/693) | Not proven yet. T-CRY-01 to T-CRY-08, T-CPY-01 to T-CPY-05, T-KEY-01 to T-KEY-06, T-OPS-11 |
+| Access | 5.15, 8.2, 8.5 | NFR-10 to NFR-14, NFR-16, NFR-17 | Login with a second factor: Keycloak realm in `deploy/keycloak/`. No role opens a vault. No permanent admin access to production | Operator | Planned: [E06-14](https://github.com/artyomsv/scrivener/issues/147), [E06-15](https://github.com/artyomsv/scrivener/issues/148), [E08-15](https://github.com/artyomsv/scrivener/issues/206), [E31-19](https://github.com/artyomsv/scrivener/issues/691) | Not proven yet. T-SES-01, T-SES-05 to T-SES-07, T-SES-11, T-ARC-19, T-ISO-03 |
+| Users kept apart | 8.22, cloud rule on separation | NFR-10 to NFR-27 | Four walls: DAO filter, row-level security, one key per vault, one sandbox per job. Places: `vault-service`, `sandbox-*`, `gateway` | Maintainer | Planned: [E08-03](https://github.com/artyomsv/scrivener/issues/200), [E08-05](https://github.com/artyomsv/scrivener/issues/202), [E08-14](https://github.com/artyomsv/scrivener/issues/205), [E13-23](https://github.com/artyomsv/scrivener/issues/305), [E17-04](https://github.com/artyomsv/scrivener/issues/361), [E17-18](https://github.com/artyomsv/scrivener/issues/379) | Not proven yet. T-ISO-01 to T-ISO-09, T-SBX-01 to T-SBX-11, T-GTW-01 to T-GTW-06 |
+| Logs | 8.15, 8.16 | FR-90, NFR-15, NFR-58, NFR-66 | Access log that the service can only extend, deleted after 12 months (T), with a write-once copy. Technical logs only through `SafeLog`. Alarms: `deploy/alarms/` | Operator | Planned: [E10-03](https://github.com/artyomsv/scrivener/issues/220), [E13-19](https://github.com/artyomsv/scrivener/issues/301), [E04-14](https://github.com/artyomsv/scrivener/issues/116), [E30-03](https://github.com/artyomsv/scrivener/issues/641), [E31-15](https://github.com/artyomsv/scrivener/issues/687), [E31-17](https://github.com/artyomsv/scrivener/issues/689) | Not proven yet. T-ISO-08, T-OPS-05, T-OPS-08, T-OPS-12, T-ARC-06, T-CAN-01 |
+| Delete | 8.10 | FR-16, NFR-55, NFR-58 | Deleting destroys the keys first, then objects and rows; backups end after max 35 days (T). The access log is the exception. Place: `vault-service`, `deploy/ops/` | Maintainer | Planned: [E12-12](https://github.com/artyomsv/scrivener/issues/273), [E14-08](https://github.com/artyomsv/scrivener/issues/313), [E14-11](https://github.com/artyomsv/scrivener/issues/316), [E15-07](https://github.com/artyomsv/scrivener/issues/324), [E15-13](https://github.com/artyomsv/scrivener/issues/330) | Not proven yet. T-DOC-12, T-DOC-13, T-OPS-02, T-OPS-03 |
+| Backup and recovery | 8.13, 5.30 | NFR-54 | Encrypted backup each day, restore test each night and by hand each quarter. Place: `deploy/ops/`, runbooks R02 and R03 | Operator | Planned: [E15-03](https://github.com/artyomsv/scrivener/issues/320), [E15-06](https://github.com/artyomsv/scrivener/issues/323), [E15-12](https://github.com/artyomsv/scrivener/issues/329), [E15-15](https://github.com/artyomsv/scrivener/issues/332), [E31-18](https://github.com/artyomsv/scrivener/issues/690) | Not proven yet. T-OPS-02, T-OPS-03, T-MAN-03, T-CPY-05 |
+| Safe development | 8.25, 8.28, 8.32 | NFR-63 | **Present:** the scripts that decide if a pull request is green, `ci/changes.sh` and `ci/gate.sh`, and the rules in [AGENTS.md](../../AGENTS.md). **Planned:** scans, required checks and the change record | Maintainer | Present in part. Planned: [E05-03](https://github.com/artyomsv/scrivener/issues/98), [E05-04](https://github.com/artyomsv/scrivener/issues/91), [E05-06](https://github.com/artyomsv/scrivener/issues/95), [E05-07](https://github.com/artyomsv/scrivener/issues/96), [E05-15](https://github.com/artyomsv/scrivener/issues/128), [E05-30](https://github.com/artyomsv/scrivener/issues/109), [E34-07](https://github.com/artyomsv/scrivener/issues/725) | Only the two scripts: `ci/test-job-scripts.sh` with planted faults. The rest is not proven yet: T-OPS-09, T-ARC-17 and the scans |
+| Separate systems | 8.31, 8.33 | NFR-40, NFR-43 | No real data in tests or CI. **Present:** the rule in AGENTS.md, and `ci/official-samples.sh` refuses an official sample in Git without a permission. **Planned:** the guard for all files, and an own system for real papers with written consent | Maintainer | Present in part. Planned: [E05-05](https://github.com/artyomsv/scrivener/issues/92), [E30-18](https://github.com/artyomsv/scrivener/issues/653), [E30-26](https://github.com/artyomsv/scrivener/issues/669) | Only the sample check: `ci/test-official-samples.sh`. The rest is not proven yet: `ci/file-guard.sh`, document for the consent |
+| Suppliers | 5.19 to 5.23 | NFR-31, NFR-35 | List of suppliers, and a contract with the host, the backup place and the AI provider. The AI provider passes the same check as the host. Contracts are kept outside the repository | Product owner | Planned: [E03-15](https://github.com/artyomsv/scrivener/issues/80), [E31-10](https://github.com/artyomsv/scrivener/issues/683), [E31-26](https://github.com/artyomsv/scrivener/issues/698) | Not proven yet. T-UIX-08, T-MAN-05 |
+| Incidents | 5.24 to 5.28 | NFR-34 | Runbook R06 with the report to the FDPIC, a contact list outside the repository, and an exercise each year. Place: `docs/runbooks/` | Operator | Planned: [E30-05](https://github.com/artyomsv/scrivener/issues/639), [E31-28](https://github.com/artyomsv/scrivener/issues/700) | Not proven yet. T-MAN-04 |
+| Privacy | 5.34 | NFR-30 | Impact assessment and list of processing; privacy page in the app | Product owner | Planned: [E31-23](https://github.com/artyomsv/scrivener/issues/695), [E07-23](https://github.com/artyomsv/scrivener/issues/197), [E31-25](https://github.com/artyomsv/scrivener/issues/697) | Not proven yet. T-MAN-05, T-UIX-08 |
+
+## Risk list
+
+Empty: nobody has filled it yet. An empty list does not say that there are no risks. [E06-16](https://github.com/artyomsv/scrivener/issues/149) writes the first entry. Never write a host, an address or a private process here.
+
+| No. | Risk | Chance (low, medium, high) | Damage (low, medium, high) | Control or decision | Owner | State | Last checked |
+|---|---|---|---|---|---|---|---|
+
+## Later pages
+
+| Page | Written by |
+|---|---|
+| Access | Epic [E31](https://github.com/artyomsv/scrivener/issues/31), with [E31-19](https://github.com/artyomsv/scrivener/issues/691) (also the emergency way) |
+| Keys | Epic [E13](https://github.com/artyomsv/scrivener/issues/13) for the keys of users, epic [E36](https://github.com/artyomsv/scrivener/issues/35) with [E36-05](https://github.com/artyomsv/scrivener/issues/662) for the release key |
+| Development | Epic [E05](https://github.com/artyomsv/scrivener/issues/5), with [E05-18](https://github.com/artyomsv/scrivener/issues/104) (check of the GitHub settings) |
+| Suppliers | Epic [E31](https://github.com/artyomsv/scrivener/issues/31), with [E31-26](https://github.com/artyomsv/scrivener/issues/698) |
+| Incidents | Epic [E30](https://github.com/artyomsv/scrivener/issues/30), with [E30-05](https://github.com/artyomsv/scrivener/issues/639) |
+| Backup | Epic [E15](https://github.com/artyomsv/scrivener/issues/15) |
+| Deletion | Epic [E14](https://github.com/artyomsv/scrivener/issues/14) |
+| Risk list | On this page until it needs its own. First entry: epic [E06](https://github.com/artyomsv/scrivener/issues/6), with [E06-16](https://github.com/artyomsv/scrivener/issues/149) |
+
+Other day-one lists: the decision log is [decisions.md](../decisions.md). The list of systems and suppliers starts with the supplier page.
