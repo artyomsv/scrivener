@@ -15,7 +15,7 @@ Contents: 1 Rules. 2 Repository. 3 Gradle. 4 Code style. 5 CI. 6 Security scans.
 3. **There is no mode without login, without TLS or without row-level security**, also not on a developer machine.
 4. **Images are public packages on `ghcr.io`** (D16). Each image is checked for secrets and private files before the push (11, section 9.6). No image is a workflow artifact or a release file.
 5. **A readable user file never reaches a disk, a log, an artifact or a backup.**
-6. All pinned things have one home: versions in the catalogue, foreign images in `deploy/images.lock`, models in `docproc/models.lock`.
+6. All pinned things have one home: versions in the catalogue, foreign images in `deploy/images.lock`, models in `docproc/models.lock`, programs that a check loads in `ci/tools.lock`.
 
 ---
 
@@ -63,7 +63,7 @@ Contents: 1 Rules. 2 Repository. 3 Gradle. 4 Code style. 5 CI. 6 Security scans.
 
 - Modules are flat, with the names of README 3.1. Modules appear when a step needs them, not all on the first day.
 - `arch` has a list of permitted top-level names. A new name fails until a person adds it. This stops test output and private files from getting into Git by accident.
-- Files `*.pdf`, `*.jpg`, `*.jpeg`, `*.png`, `*.heic`, `*.xml` with tax content are permitted only under `testdata/`. `ci/file-guard.sh` checks this.
+- Files `*.pdf`, `*.jpg`, `*.jpeg`, `*.png`, `*.heic`, `*.xml` with tax content are permitted only under `testdata/`. Pictures of the design are in `design/`. `ci/file-guard.sh` checks this and holds the list of permitted places.
 - `CODEOWNERS` names the owner for `vault-crypto/`, `**/dao/`, `**/db/migration/`, `deploy/`, `.github/` and `ci/`.
 
 ### SHA-256 object IDs in Git (D18)
@@ -192,6 +192,8 @@ A module names its tier. Test T-ARC-16 fails if a module has none. Tests that cr
 | SQL | by hand: one clause per line | Migration test against PostgreSQL |
 | Dockerfile, workflows, chart | - | hadolint, actionlint, zizmor, kubeconform |
 
+Two things are not checked by Prettier: `design/`, which is a reference, and Markdown, until one own pull request formats all pages at once.
+
 Rules that a tool or `arch` checks:
 
 - No `var` in Java. No Lombok. Explicit types.
@@ -238,8 +240,8 @@ Settings on GitHub (a person does this by hand; not verified): approval for all 
 
 | Job | Runs | Fails when |
 |---|---|---|
-| `static` | `ci/format.sh`, `ci/lint.sh`, `ci/wrapper-check.sh`, `ci/openapi-check.sh` | Format, lint, changed wrapper, OpenAPI file is not the one that the code makes |
-| `java-fast` | `./gradlew testFast` (includes `arch`) | Test |
+| `static` | `ci/format.sh`, `ci/lint.sh`, `ci/wrapper-check.sh`, the self-tests `ci/test-*.sh`, `ci/openapi-check.sh` | Format, lint, changed wrapper, a planted fault that is not found, OpenAPI file is not the one that the code makes |
+| `java-fast` | `./gradlew build`, which runs `testFast` with `arch`; the tests of `build-logic`; `ci/gradle-base-check.sh` | Test, compiler warning, other bytes in a second build, a fast test that needs Docker |
 | `java-services` | `./gradlew testServices` | Test. Reports are uploaded also after a failure |
 | `ui` | `npm ci`, type check, ESLint, Vitest, production build, size check | A file is over its budget in part 08, section 20 |
 | `docproc` | Install from `requirements.lock` with hashes, Ruff, mypy, pytest | Test, or empty OCR language |
@@ -284,7 +286,7 @@ Facts seen in the GitHub documents on 23.12.2026; check again before the change.
 | Scan | Script | Tool | Blocks when | Exceptions |
 |---|---|---|---|---|
 | Secrets | `ci/secret-scan.sh` | gitleaks binary, full history | any finding | `.gitleaks.toml`, by exact value with a reason. No path is excluded, also not Markdown |
-| Private data | same | own gitleaks rules: Swiss AHV number (`756.` form), Swiss IBAN, form of the vault code and of the recovery key (part 01), private key blocks | any finding | Only values that start with `TEST-` or `CANARY-` |
+| Private data | same | own gitleaks rules: Swiss AHV number (`756.` form), Swiss IBAN, form of the vault code and of the recovery key (part 01), private key blocks. The form counts: gitleaks cannot calculate a check digit | any finding | Only values that start with `TEST-` or `CANARY-`, and the published examples of part 01, section 7.1 |
 | File types | `ci/file-guard.sh` | shell | document or image outside the permitted folders; file over 5 MB | list in the script |
 | Own code | `ci/semgrep.sh` | Semgrep, image by digest, rule sets `p/default` and `p/secrets`, own rules in `ci/semgrep/`, metrics off | a finding that the change brings in (`--baseline-commit`). The weekly run shows all | comment with rule ID and reason |
 | Dependencies | `ci/dependency-scan.sh` | osv-scanner on Gradle lock files, `package-lock.json`, `requirements.lock` | HIGH or CRITICAL with a fixed version | `ci/exceptions/dependencies.yaml` |
@@ -293,7 +295,7 @@ Facts seen in the GitHub documents on 23.12.2026; check again before the change.
 | Licences | `ci/licence-check.sh` | list of licences of Java, npm, Python, models | a licence that is not on the permitted list | file with reason; a lawyer checks copyleft parts |
 | Chart | `render.sh`, Trivy config scan | - | rule of section 14.6 | comment in the chart |
 
-**Exceptions have an end date**, max 90 days (T):
+**Exceptions have an end date**, max 90 days (T). Only an exception of the secret scan has none, because the value stays in the history:
 
 ```yaml
 - id: TEST-ADVISORY-0000

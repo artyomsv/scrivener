@@ -1,0 +1,154 @@
+# Part 11, section 4.1. The jobs ui and docproc come with E05-16 and E17-12.
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+permissions:
+  contents: read
+
+# On master each commit has its own group, so a run there always ends.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+# With "shell: bash" a red command before a "|" makes the step red.
+defaults:
+  run:
+    shell: bash
+
+env:
+  EVENT: ${{ github.event_name }}
+  BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+  HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+
+jobs:
+  changes:
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
+    timeout-minutes: 5
+    outputs:
+      java-fast: ${{ steps.filter.outputs.java-fast }}
+      java-services: ${{ steps.filter.outputs.java-services }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Which jobs have work
+        id: filter
+        run: ci/changes.sh "$EVENT" "$BASE" "$HEAD" | tee -a "$GITHUB_OUTPUT"
+
+  static:
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Before the first start of Gradle in this job. In the other jobs setup-gradle looks at the jar.
+      - name: Gradle wrapper
+        id: wrapper
+        run: ci/wrapper-check.sh
+      - uses: ./.github/actions/setup-java
+      # Each check also runs after a red one, so one fault does not hide another. Only the steps that
+      # start Gradle need a good wrapper.
+      - name: Format
+        if: ${{ !cancelled() && steps.wrapper.outcome == 'success' }}
+        run: ci/format.sh
+      - name: Lint
+        if: ${{ !cancelled() }}
+        run: ci/lint.sh
+      - name: The catalogue holds only fixed numbers
+        if: ${{ !cancelled() }}
+        run: ci/gradle-base-check.sh catalogue
+      - name: The job filter and the gate find planted faults
+        if: ${{ !cancelled() }}
+        run: ci/test-job-scripts.sh
+      - name: Format, lint and wrapper check find planted faults
+        if: ${{ !cancelled() && steps.wrapper.outcome == 'success' }}
+        run: ci/test-static-scripts.sh
+
+  java-fast:
+    needs: changes
+    if: needs.changes.outputs.java-fast == 'true'
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-java
+        with:
+          write-cache: "true"
+      - name: Gradle starts on a clean clone
+        run: ./gradlew help
+      - name: The convention plugins and test tiers find each planted fault
+        run: ./gradlew -p build-logic check
+      - name: All modules build and testFast is green
+        run: ./gradlew build
+      - name: Two builds give the same jar bytes
+        run: ci/gradle-base-check.sh jars
+      - name: Stop Docker
+        run: sudo systemctl stop docker.socket docker.service
+      - name: The fast tests run without Docker
+        run: ci/gradle-base-check.sh no-docker
+      - name: Keep the test reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: java-fast-reports
+          path: |
+            **/build/reports/tests/
+            **/build/test-results/**/*.xml
+          retention-days: 7
+          if-no-files-found: ignore
+
+  java-services:
+    needs: changes
+    if: needs.changes.outputs.java-services == 'true'
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-java
+      - name: Tests that start containers
+        run: ./gradlew testServices
+      # Until the first Quarkus module builds in this job (E04-07).
+      - name: The configuration cache works with Quarkus
+        run: ci/gradle-base-check.sh quarkus-cache
+      - name: Keep the test reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: java-services-reports
+          path: |
+            **/build/reports/tests/
+            **/build/test-results/**/*.xml
+          retention-days: 7
+          if-no-files-found: ignore
+
+  # The required check. Every other job is in "needs", and there is no other "if".
+  gate:
+    name: ci gate
+    needs: [changes, static, java-fast, java-services]
+    if: always()
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Files that the second reader reads first
+        run: ci/review-list.sh "$EVENT" "$BASE" "$HEAD" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Result of all jobs
+        if: always()
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          printf '\n### Jobs\n\n' >>"$GITHUB_STEP_SUMMARY"
+          ci/gate.sh <<<"$NEEDS" | sed 's/^/    /' | tee -a "$GITHUB_STEP_SUMMARY"

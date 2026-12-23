@@ -1,0 +1,27 @@
+name: Set up Java
+description: The JDK of ci/tools.lock and the cache of Gradle
+
+inputs:
+  write-cache:
+    description: >-
+      "true" for the one job that writes the cache on master. All jobs have the same key and the
+      first one wins, so a job with fewer libraries must not write.
+    default: "false"
+
+runs:
+  using: composite
+  steps:
+    - name: Load the JDK
+      shell: bash
+      run: |
+        java=$(ci/load-tool.sh jdk)
+        home=${java%/bin/java}
+        echo "JAVA_HOME=$home" >>"$GITHUB_ENV"
+        echo "$home/bin" >>"$GITHUB_PATH"
+        "$java" -version
+    # "basic" is the open provider. The other one is free only for public repositories.
+    - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+      with:
+        cache-provider: basic
+        cache-read-only: ${{ inputs.write-cache != 'true' || github.event_name != 'push' || github.ref != 'refs/heads/master' }}
+        add-job-summary: never
