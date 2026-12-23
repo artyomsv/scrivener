@@ -527,7 +527,7 @@ refs: owner/repo#0
 | Key | Rule |
 |---|---|
 | `headline` | Required for the six user types. One line, max 100 bytes, no control character. Says the result, not the technique |
-| `upgrade` | Required for the six user types, permitted for `internal`. One or more of `none`, `config`, `migration`, `format`, with commas; `none` stands alone |
+| `upgrade` | Required for the six user types, permitted for `internal`. One or more of `none`, `config`, `migration`, `format`, with commas; `none` stands alone. An `internal` fragment without the key counts as `none` |
 | `refs` | Optional. `owner/repo#N`, with commas. A bare number is refused |
 
 | `upgrade` | Meaning |
@@ -538,10 +538,11 @@ refs: owner/repo#0
 | `format` | A new version of a locked record, a backup or a job message |
 
 - An unknown or repeated key is an error.
-- The body is a Markdown list without headings. It is required when `upgrade` is not `none`: it says what the operator does.
-- An `internal` fragment needs a body; its head is optional and holds only `upgrade` and `refs`. A `none` fragment holds one short reason.
-- Refused in head and body: a closing keyword before a reference, a bare `#N`, the working name of the product (D13), a value that the private data rules of 09, section 6 find.
-- Refused in the folder: a link, a sub-folder, an empty file, any other file.
+- The body is a Markdown list without headings: a line starts with `- `, or it is indented and belongs to the point above. It is required when `upgrade` is not `none`: it says what the operator does.
+- An `internal` fragment needs a body; its head is optional and holds only `upgrade` and `refs`. A `none` fragment has no head and holds one short reason: one line, max 100 bytes.
+- Refused in head and body: a closing keyword before a reference, a bare `#N`, the working name of the product (D13), a value that the private data rules of 09, section 6 find. The tool reads the working name from the sentence in `README.md` that calls it so, because code must not hold it (T-ARC-14). A reference may hold it. When the final name is there, this rule goes away.
+- Refused in the folder: a link, a sub-folder, an empty file, a file that is not UTF-8 or holds a control character, any other file.
+- The tool never prints the text of a fragment, only its file, line and rule: the log is public.
 - English only. If the app later shows release news to users, the format first gets a German headline, because all UI texts exist in both languages. This window is not part of the MVP plan.
 
 ### 8.3 Commands
@@ -549,7 +550,7 @@ refs: owner/repo#0
 | Command | Does |
 |---|---|
 | `new <type> <slug>` | Writes a valid file |
-| `validate` | Checks every file in the folder |
+| `validate` | Checks every file in the folder and names every wrong one. Exit code 1: a file is wrong. 2: the check could not run, for example without `ci/secret-scan.sh` |
 | `gate --base <id> --head <id>` | Fails when a counted file changed and no fragment was **added** |
 | `next` | Prints the smallest permitted version |
 | `release <version>` | Checks all, writes `CHANGELOG.md` and `releases.json`, deletes the fragments. `--way-back <class> --reason <text>` stores a stricter class than CI calculates (11.6) |
