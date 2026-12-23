@@ -21,3 +21,4 @@ dependencyResolutionManagement {
 rootProject.name = "docvault"
 
 include("vault-crypto")
+include("vault-service")
