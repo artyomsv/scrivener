@@ -821,6 +821,8 @@ The fold is a fixed table. It looks at one character at a time and never at its 
 | 3 | Other marks removed: `é` to `e`, `à` to `a` |
 | 4 | All kinds of apostrophe to `'`, all kinds of hyphen to `-` |
 
+A character is a letter or sign together with its own marks, so `u` with a separate mark of two dots is `ü`. A soft hyphen is removed, as in the page text (6.4).
+
 Each step keeps a map from the new to the old position, so that a hit can be shown in the original text.
 
 ### 15.2 Words
