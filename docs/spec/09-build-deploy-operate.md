@@ -108,9 +108,9 @@ org.gradle.jvmargs=-Xmx2g -XX:MaxMetaspaceSize=1g
 - Configuration cache with Quarkus 3.40: works for `quarkusBuild`, see [UNVERIFIED.md](../UNVERIFIED.md#gradle).
 - The plugins `net.ltgt.errorprone`, `io.quarkus` and `kotlin-dsl` are not on Maven Central. `pluginManagement` opens the Gradle plugin portal only for their groups. All libraries of the modules come from Maven Central.
 - `gradle-wrapper.properties` has `distributionSha256Sum`. `ci/wrapper-check.sh` compares the hash of `gradle-wrapper.jar` with a fixed value.
-- Dependency verification: `gradle/verification-metadata.xml` with SHA-256. An unknown or changed file stops the build.
-- Dependency locking: every module writes `gradle.lockfile`. The dependency scan reads it (section 6).
-- A Dependabot update of a Java library changes the catalogue only. A person or build agent then runs the documented command that writes the lock files and the hashes, looks at the difference, and commits it to the same pull request.
+- Dependency verification: `gradle/verification-metadata.xml` with SHA-256. An unknown or changed file stops the build. Gradle reads only the file of the root build, so `build-logic` refuses to run alone: `./gradlew :build-logic:check`.
+- Dependency locking in strict mode: every module and `build-logic` write `gradle.lockfile`, and the plugins of a build are in `buildscript-gradle.lockfile`. The dependency scan reads them (section 6). The formatters that Spotless loads are in no lock file; their version is in the catalogue and their hashes are in the verification file.
+- A Dependabot update of a Java library changes the catalogue only. A person or build agent then takes the files that `ci/dependency-files.sh` writes with an empty Gradle home, looks at the difference, and commits it to the same pull request. CI runs the same command in the job `dependency-files`, fails when a file is different, and offers the new files as an artifact.
 
 ### 3.2 Version catalogue
 
@@ -186,6 +186,7 @@ A module names its tier. Test T-ARC-16 fails if a module has none. Tests that cr
 | Language | Format | Static checks |
 |---|---|---|
 | Java | google-java-format in AOSP style (4 spaces) through Spotless. Support for Java 25: check when the build starts | `-Xlint:all -Werror`, Error Prone |
+| Kotlin of `build-logic` | ktfmt in Google style (2 spaces) through Spotless | Warnings are errors |
 | TypeScript, CSS, JSON, YAML, Markdown | Prettier, 2 spaces | ESLint with rules for types, React hooks and accessibility; `tsc` strict |
 | Python | Ruff format | Ruff lint, mypy strict (T) |
 | Shell | `shfmt`, 2 spaces | ShellCheck |

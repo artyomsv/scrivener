@@ -9,6 +9,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: gradle-base-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   build:
     runs-on: ubuntu-24.04
@@ -28,15 +32,46 @@ jobs:
       - name: The catalogue holds only fixed numbers
         run: ci/gradle-base-check.sh catalogue
       - name: The convention plugins find each planted fault
-        run: ./gradlew -p build-logic check
+        run: ./gradlew :build-logic:check
+      - name: build-logic keeps its own rules
+        run: ci/gradle-base-check.sh build-logic
       - name: All modules build
         run: ./gradlew build
+      - name: A change in a scanned file starts the tests of arch again
+        run: ci/gradle-base-check.sh arch
       - name: Two builds give the same jar bytes
         run: ci/gradle-base-check.sh jars
       - name: Stop Docker
         run: sudo systemctl stop docker.socket docker.service
       - name: The fast tests run without Docker
         run: ci/gradle-base-check.sh no-docker
+
+  dependency-files:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 25
+      - name: The hashes and lock files are complete and current
+        id: files
+        run: ci/dependency-files.sh check
+      - name: Offer the new files
+        if: failure() && steps.files.outcome == 'failure'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dependency-files
+          path: |
+            gradle/verification-metadata.xml
+            **/*gradle.lockfile
+          if-no-files-found: error
+          retention-days: 3
+      - name: A changed hash or a missing lock entry stops the build
+        run: ci/gradle-base-check.sh dependencies
 
   quarkus-cache:
     runs-on: ubuntu-24.04
