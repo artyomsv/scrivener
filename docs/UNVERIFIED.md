@@ -13,6 +13,12 @@ Rules: [part 11, section 13](spec/11-ci-cd-and-release.md#13-sha-256-rules-d18).
 
 **Answer: works.** The repository stays with SHA-256. The other tools are not proven yet (E05-20).
 
+## Gradle
+
+| Claim | Result | Proof |
+|---|---|---|
+| The configuration cache works with Quarkus 3.40 | works for `quarkusBuild` with Quarkus 3.40.2.1 and Gradle 9.9.3, 23.12.2026: the second build reuses the entry. Not tested: `@QuarkusTest` (E04-07) | [run](https://github.com/artyomsv/scrivener/actions/runs/51439531988) |
+
 ## Claims of the specification
 
 One table per part, from its section "Not verified". Parts 06, 07 and 08 have no such section; their rows come from the open points and the text. "Slice" and "spike" are the names that the part uses. A slice belongs to the last section of its part, if no other part is named.
