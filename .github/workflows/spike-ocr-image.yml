@@ -46,7 +46,9 @@ jobs:
           docker run --rm --network none --user 0:0 --mount type=volume,source=spike2-signatures,target=/signatures spike2-ocr sh -c '
             mkdir /signatures/v1 && ln -s v1 /signatures/current
             printf "TEST.Marker:0:*:%s\n" "$(printf TEST-VIRUS-MARKER | od -An -v -tx1 | tr -d " \n")" > /signatures/v1/test.ndb
-            cat /signatures/v1/test.ndb'
+            echo "a8a7ebc35c72b5f1f6f5ecffd3738338104d9f3873292c93baa7104035dd44e0:2017:TEST.Hash" > /signatures/v1/test.hsb
+            printf "rule TEST_Yara { strings: \$a = \"TEST-VIRUS-MARKER\" condition: \$a }\n" > /signatures/v1/test.yar
+            head /signatures/v1/*'
           df -h /
       - name: The check of the container settings sees planted faults
         if: ${{ !cancelled() }}

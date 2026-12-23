@@ -10,6 +10,7 @@ import socket
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 from pathlib import Path
 
@@ -74,10 +75,10 @@ def step_folders_missing() -> dict:
     return {"ok": True, "TMPDIR": os.environ["TMPDIR"], "python_uses": tempfile.gettempdir()}
 
 
-def clamscan(file: Path) -> tuple[int, str]:
+def clamscan(file: Path, *more: str) -> tuple[int, str]:
     # The command of part 04, section 20.4.
     run = subprocess.run(
-        ["clamscan", "--database=/signatures/current", "--tempdir=/work/clam", "--no-summary", "--infected",
+        ["clamscan", *more, "--database=/signatures/current", "--tempdir=/work/clam", "--no-summary", "--infected",
          "--max-filesize=100M", "--max-scansize=400M", "--max-recursion=17", "--max-scantime=300000",
          "--alert-exceeds-max=yes", "--fail-if-cvd-older-than=7", str(file)],
         capture_output=True, text=True)
@@ -90,11 +91,19 @@ def step_scan() -> dict:
     with large.open("wb") as stream:
         stream.truncate(101 * MIB)
     results = {"pages.pdf": clamscan(IN / "pages.pdf"), "planted": clamscan(planted), "over 100 MB": clamscan(large)}
+    # One file of the signature set after the other, to see which kinds work.
+    kinds = {}
+    for kind in ("test.hsb", "test.ndb", "test.yar"):
+        run = subprocess.run(["clamscan", "--debug", f"--database=/signatures/current/{kind}", "--tempdir=/work/clam", str(planted)],
+                             capture_output=True, text=True)
+        words_wanted = ("signatures", "sigs", "FOUND", "Known viruses", "matcher", "load", "skip", "type")
+        kinds[kind] = {"exit": run.returncode, "lines": [
+            x[:160] for x in (run.stdout + run.stderr).splitlines() if any(w in x for w in words_wanted)][-14:]}
     planted.unlink()
     large.unlink()
-    ok = (results["pages.pdf"][0] == 0 and results["planted"][0] == 1 and "TEST.Marker" in results["planted"][1]
+    ok = (results["pages.pdf"][0] == 0 and results["planted"][0] == 1 and "TEST." in results["planted"][1]
           and results["over 100 MB"][0] == 1 and "Heuristics.Limits" in results["over 100 MB"][1])
-    return {"ok": ok, "signatures": "one own test signature, not the official set", "results": results}
+    return {"ok": ok, "signatures": "own test signatures, not the official set", "results": results, "kinds": kinds}
 
 
 def step_render() -> dict:
@@ -135,20 +144,50 @@ def step_tink() -> dict:
     return {"ok": opened == b"TEST-packet" and back == data, "note": "Python with Python only"}
 
 
+def step_onnx_telemetry() -> dict:
+    """ONNX Runtime has telemetry that is on by default. What does it write without and with the switch?"""
+    code = ("import onnxruntime as o; o.InferenceSession('/models/RapidOcr/ch_ppocr_mobile_v2.0_cls_mobile.onnx',"
+            " providers=['CPUExecutionProvider'])")
+    written = {}
+    for value in ("0", "1"):
+        home = f"/work/out/home{value}"
+        os.makedirs(home)
+        environment = {**os.environ, "HOME": home, "TMPDIR": home}
+        environment.pop("ORT_DISABLE_TELEMETRY", None)
+        if value == "1":
+            environment["ORT_DISABLE_TELEMETRY"] = "1"
+        before = files()
+        subprocess.run([sys.executable, "-c", code], env=environment, check=True, capture_output=True)
+        written["switched off" if value == "1" else "default"] = sorted(files() - before)
+    return {"ok": bool(written["default"]) and not written["switched off"] and os.environ.get("ORT_DISABLE_TELEMETRY") == "1",
+            "written": written}
+
+
+def step_easyocr_alone() -> dict:
+    """EasyOCR without docling, one page at 200 dpi (L19)."""
+    import easyocr
+    import numpy
+    from PIL import Image
+    reader = easyocr.Reader(["de", "en"], gpu=False, model_storage_directory="/models/EasyOcr", download_enabled=False, verbose=False)
+    start = time.monotonic()
+    found = reader.readtext(numpy.asarray(Image.open("/work/out/page-1.webp").convert("RGB")), detail=0)
+    return {"ok": any("TEST" in x for x in found), "seconds_page": round(time.monotonic() - start, 1), "text": " ".join(found)[:400]}
+
+
 def words(text: str) -> list[str]:
     return re.findall(r"[^\s|*#]+", text)
 
 
-def ocr(engine: str) -> dict:
+def ocr(engine: str, dpi: int = 216) -> dict:
     from docling.datamodel.accelerator_options import AcceleratorDevice, AcceleratorOptions
     from docling.datamodel.base_models import InputFormat
     from docling.datamodel.pipeline_options import (
         EasyOcrOptions, OcrMode, PdfPipelineOptions, RapidOcrOptions, TesseractCliOcrOptions)
     from docling.document_converter import DocumentConverter, PdfFormatOption
     engines = {
-        "tesseract": lambda: TesseractCliOcrOptions(lang=["deu", "eng"], mode=OcrMode.FULL_PAGE),
-        "rapidocr": lambda: RapidOcrOptions(lang=["iso:de"], mode=OcrMode.FULL_PAGE),
-        "easyocr": lambda: EasyOcrOptions(lang=["de", "en"], mode=OcrMode.FULL_PAGE),
+        "tesseract": lambda: TesseractCliOcrOptions(lang=["deu", "eng"], scale=dpi / 72, mode=OcrMode.FULL_PAGE),
+        "rapidocr": lambda: RapidOcrOptions(lang=["iso:de"], scale=dpi / 72, mode=OcrMode.FULL_PAGE),
+        "easyocr": lambda: EasyOcrOptions(lang=["de", "en"], scale=dpi / 72, mode=OcrMode.FULL_PAGE),
     }
     options = PdfPipelineOptions(
         do_ocr=True, do_table_structure=True, ocr_options=engines[engine](),
@@ -171,7 +210,7 @@ def ocr(engine: str) -> dict:
         if found < len(words(truth)):
             pages[-1]["text"] = " ".join(words(text))[:500]
     return {
-        "ok": all(p["found"] >= p["words"] / 2 for p in pages), "load_s": round(loaded - start, 1),
+        "dpi": dpi, "ok": all(p["found"] >= p["words"] / 2 for p in pages), "load_s": round(loaded - start, 1),
         "s_per_page_with_layout": round((ended - loaded) / len(pages), 1), "tables": len(document.tables), "pages": pages}
 
 
@@ -179,7 +218,10 @@ STEPS = {
     "folders_missing": step_folders_missing, "walls": step_walls, "scan": step_scan, "render": step_render,
     "tesseract_cli": step_tesseract_cli, "tink": step_tink,
     "ocr_tesseract": lambda: ocr("tesseract"), "ocr_rapidocr": lambda: ocr("rapidocr"),
-    "ocr_easyocr": lambda: ocr("easyocr"),
+    "onnx_telemetry": step_onnx_telemetry,
+    "easyocr_alone": step_easyocr_alone,
+    # 216 dpi is the value of docling. It needs more than 4 GiB, so smaller values follow.
+    **{f"ocr_easyocr_{dpi}": lambda dpi=dpi: ocr("easyocr", dpi) for dpi in (216, 180, 144, 108)},
 }
 
 
@@ -188,25 +230,50 @@ def files() -> set[str]:
             for base, _, names in os.walk(root) for name in names}
 
 
+def memory_now() -> tuple[int, int]:
+    """Memory of the programs and of the memory folders, in bytes."""
+    stat = dict(line.split() for line in read("/sys/fs/cgroup/memory.stat").splitlines())
+    return int(stat["anon"]), int(stat["shmem"])
+
+
+def run_child(name: str) -> tuple[int, str, dict]:
+    """Run one step in an own process and watch the memory of the container 10 times per second."""
+    peak, done = [0, 0], threading.Event()
+
+    def watch() -> None:
+        while not done.wait(0.1):
+            peak[:] = map(max, peak, memory_now())
+
+    watcher = threading.Thread(target=watch)
+    watcher.start()
+    child = subprocess.run([sys.executable, __file__, name], capture_output=True, text=True)
+    done.set()
+    watcher.join()
+    return child.returncode, child.stdout + child.stderr, {
+        "peak_programs_mib": round(peak[0] / MIB), "peak_folders_mib": round(peak[1] / MIB)}
+
+
 def run_all() -> int:
-    failed = 0
+    failed, easyocr_runs = 0, False
     for name in STEPS:
         if name == "walls":
             for folder in (os.environ["HOME"], os.environ["TMPDIR"], "/work/clam", "/work/out"):
                 os.makedirs(folder, exist_ok=True)
         before, start = files(), time.monotonic()
-        child = subprocess.run([sys.executable, __file__, name], capture_output=True, text=True)
-        usage = {"seconds": round(time.monotonic() - start, 1), "left_behind": sorted(files() - before)[:20]}
-        line = next((x for x in child.stdout.splitlines() if x.startswith("RESULT ")), None)
+        code, output, memory = run_child(name)
+        usage = {**memory, "seconds": round(time.monotonic() - start, 1), "left_behind": sorted(files() - before)[:20]}
+        line = next((x for x in output.splitlines() if x.startswith("RESULT ")), None)
         result = json.loads(line[7:]) if line else {"ok": False}
+        easyocr_runs |= name.startswith("ocr_easyocr") and result["ok"]
         if not result["ok"]:
-            failed += 1
-            usage["exit"] = child.returncode
-            usage["last_lines"] = (child.stdout + child.stderr).splitlines()[-25:]
+            # EasyOCR over the memory limit is an answer of the spike. It must run with one of the values.
+            failed += not name.startswith(("ocr_easyocr", "easyocr_alone"))
+            usage["exit"] = code
+            usage["last_lines"] = [x[:300] for x in output.splitlines()[-12:]]
         say(step=name, **result, **usage)
     say(step="memory", peak_mib=round(int(read("/sys/fs/cgroup/memory.peak")) / MIB),
         events=read("/sys/fs/cgroup/memory.events").split("\n"))
-    return 1 if failed else 0
+    return 0 if easyocr_runs and not failed else 1
 
 
 if __name__ == "__main__":

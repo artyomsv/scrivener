@@ -42,6 +42,7 @@ ENV PATH=/opt/venv/bin:/usr/local/bin:/usr/bin:/bin \
     LANG=de_DE.UTF-8 \
     DOCLING_ARTIFACTS_PATH=/models \
     HF_HUB_OFFLINE=1 \
+    ORT_DISABLE_TELEMETRY=1 \
     TESSDATA_PREFIX=/models/tessdata \
     OMP_NUM_THREADS=4 \
     HOME=/work/home \
