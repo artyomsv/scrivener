@@ -1,0 +1,53 @@
+# E05-03 replaces this workflow with ci.yml. Until then it proves the Gradle base.
+name: Gradle base
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 25
+      - name: Gradle starts on a clean clone
+        run: ./gradlew help
+      - name: A changed distribution hash stops the wrapper
+        run: ci/gradle-base-check.sh wrapper
+      - name: The catalogue holds only fixed numbers
+        run: ci/gradle-base-check.sh catalogue
+      - name: The convention plugins find each planted fault
+        run: ./gradlew -p build-logic check
+      - name: All modules build
+        run: ./gradlew build
+      - name: Two builds give the same jar bytes
+        run: ci/gradle-base-check.sh jars
+      - name: Stop Docker
+        run: sudo systemctl stop docker.socket docker.service
+      - name: The fast tests run without Docker
+        run: ci/gradle-base-check.sh no-docker
+
+  quarkus-cache:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 25
+      - name: The configuration cache works with Quarkus
+        run: ci/gradle-base-check.sh quarkus-cache

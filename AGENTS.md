@@ -1,0 +1,88 @@
+# Rules for people and build agents
+
+Max 150 lines. The specification decides: [docs/spec/README.md](docs/spec/README.md) holds the shared names, and each part owns its topic. If this page and the specification differ, the specification is right; correct this page.
+
+## Before you start
+
+1. Take the next free task of the lowest open goal in [docs/roadmap.md](docs/roadmap.md).
+2. Read the issue and each section of the specification that it names.
+3. If the specification is wrong, or a version does not exist, say so and propose the smallest correction. Do not work around it in silence.
+
+## How we work
+
+- **CI verifies, not the local computer.** No build, test or linter runs on a developer machine that people and agents share. Push the branch and read the log on GitHub. Small scripts that need no build may run locally.
+- **Only what you saw green in a CI log is tested.** Everything else is "not verified". Say it like this in the pull request.
+- **An issue is closed only when its work is merged and tested.** A person or the coordinator closes it by hand. Never by a keyword: no "close", "fix" or "resolve" before an issue number, in no commit and no pull request.
+- Name an issue in the full form: `Part of artyomsv/scrivener#N`.
+- One small pull request per task or group of tasks. Never push to `master` when pull requests are required. Never merge your own work without the check of a second reader.
+- Commit: imperative subject, max 72 characters. The body says why. It names no tool, model or company as author.
+- Unfinished work is behind a feature flag with an end date. `master` always works.
+- Copy code only from code-spire and adapt it (TD7). Check the author history of the file first, and add one line to `NOTICE`: source path and commit.
+
+## UI work
+
+- Read [design/brand/BRAND.md](design/brand/BRAND.md) first. Colours, type, space and motion come only from [design/brand/tokens.css](design/brand/tokens.css).
+- **Compare each page, state and dialog with [design/reference](design/reference/README.md):** open the HTML file for sizes, order and names, and the JPG for the look. Desktop light always; for the normal state also desktop dark and phone light.
+- Repair each difference, or name it in the pull request with a reason (part 10, section 14.3).
+- The reference decides about layout and look. Part 08 decides about content, texts and states. Do not copy the code of the mock-up.
+- Every text exists in German and English.
+
+## Module rules
+
+The full list is in [README, section 3](docs/spec/README.md#3-modules-and-packages). Modules are flat folders at the top level. A module appears when a step needs it.
+
+1. No module depends on `vault-service` or `sandbox-runner`.
+2. `sandbox-*` and `gateway` never depend on `vault-crypto`. They cannot open anything.
+3. The core does not know the pack. No text "tax", "zurich", "steuer" or "ech-0" in its code, tables or paths.
+4. Tink and `javax.crypto` only in `vault-crypto`. Exception: TLS classes.
+5. SQL and `java.sql` only in packages named `dao` and in `docvault.service.db`. A feature never uses the `dao` of another feature.
+6. `vault-service` and `agent` log only through their `SafeLog`: codes, IDs, numbers and times.
+7. A new name at the top level of the repository needs an entry in the list of `arch`.
+
+## Name rules
+
+The full list is in [README, section 5](docs/spec/README.md#5-naming-rules).
+
+- The code name is `docvault`. The product name can change, so it is only in `app.name` and `docvault.brand.name`.
+- A name, state, path, code or limit changes in the specification first, in the same pull request. A used code is never used again for something else.
+- Java: 4 spaces, explicit types and no `var`, records for data. Everything else: 2 spaces. TypeScript: `interface` for object shapes.
+- Tables and columns: singular, snake case. States: `UPPER_SNAKE`. Codes: `lower_snake`. REST paths: plural, kebab case, only opaque IDs. JSON: camelCase.
+- Migrations: `V<number>__<feature>_<what>.sql`. They may be rewritten until the first real document is stored. This has not happened yet.
+- A class has max 300 lines, a method max 40. Comments say why, in simple English.
+
+## Private data
+
+This repository is public.
+
+- No real name, address, email, device, host, local path, password or key in any file, commit, issue or log.
+- No real document. Real papers never go into Git or CI.
+- Test data is plainly made up: names start with `TEST-`, leak markers with `CANARY-`, amounts CHF 0.00 or 0.01, dates 1970-01-01.
+- Documents and pictures with tax content only under `testdata/`.
+- A readable user file never reaches a disk, a log, an artifact or a backup.
+
+## Checks and pipeline
+
+- Each check is a script in `ci/` with an exit code. A workflow only calls it.
+- **Each guard has a self-test with a planted fault.** A search that finds nothing must first find a planted marker.
+- A new top-level folder or a new job needs a row in `ci/changes.paths`. A path without a row switches on every job.
+- Workflows: `contents: read`, foreign actions pinned to a full commit ID with the version in a comment, a time limit per job, no secret in a pull request, no `pull_request_target`.
+- Versions are fixed numbers in their one home: `gradle/libs.versions.toml`, `ui/package.json`, `docproc/requirements.lock`, `deploy/images.lock`. Each download is checked with SHA-256.
+- Our commit IDs have 64 characters (SHA-256). A tool with JGit cannot read this repository.
+- There is no mode without login, without TLS or without row-level security, also not in a test.
+
+## Definition of done
+
+One pull request (part 10, section 20):
+
+1. The issue names the requirement ID and one check. The check is a test and is in the trace.
+2. A test fails without the change.
+3. All `gate` checks are green on the last commit.
+4. A new table, column, route, code, state, limit or log field is in the specification, in the same pull request.
+5. A new route has an isolation case. A new table has row-level security. A new locked record is opened by T-CPY-03.
+6. New text exists in German and English. A new page passes axe, keyboard and 320 px, and was compared with the reference design.
+7. No new readable field without a security review (NFR-05).
+8. Unfinished work is behind a flag with an end date.
+9. A claim without proof is in [docs/UNVERIFIED.md](docs/UNVERIFIED.md).
+10. Crypto, DAO, session, gateway and CI changes are read by a second pair of eyes, and the owner approves.
+
+One build step: all its requirements have passing tests, the nightly run is green three nights in a row, the runbooks are changed, and the owner has used the function on the local stack.

@@ -14,11 +14,211 @@ Rules: [part 11, section 13](spec/11-ci-cd-and-release.md#13-sha-256-rules-d18).
 | Semgrep 1.190.0, `--baseline-commit` | pull request | works, 23.12.2026: only the new finding is reported, the old one is not | [job](https://github.com/artyomsv/scrivener/actions/runs/51439014505/job/158951196498) |
 | osv-scanner 2.8.1 | pull request | works, 23.12.2026: exit code 1 for a planted old library, 0 without it | [job](https://github.com/artyomsv/scrivener/actions/runs/51439014505/job/158951196458) |
 | Trivy 0.77.0 on a folder | pull request | works, 23.12.2026: exit code 1 for the same library, 0 without it | [job](https://github.com/artyomsv/scrivener/actions/runs/51439014505/job/158951196458) |
-| Spotless 8.12.0, Gradle 9.9.4, Java 25 | pull request | works with `lineEndings = UNIX` and without `ratchetFrom`, 23.12.2026: a bad file fails. `ratchetFrom` stops with an error of JGit. The good case failed once in 11 runs, reason unknown | [job](https://github.com/artyomsv/scrivener/actions/runs/51439014505/job/158951196429), [failed run](https://github.com/artyomsv/scrivener/actions/runs/51438696642/job/158950118417), [8 repeats](https://github.com/artyomsv/scrivener/actions/runs/51439317062) |
+| Spotless 8.12.0, Gradle 9.9.4, Java 25 | pull request | works with `lineEndings = UNIX` and without `ratchetFrom`, 23.12.2026: a bad file fails. `ratchetFrom` stops with an error of JGit. The good case failed once in 11 runs during a download of Gradle | [job](https://github.com/artyomsv/scrivener/actions/runs/51439014505/job/158951196429), [failed run](https://github.com/artyomsv/scrivener/actions/runs/51438696642/job/158950118417), [8 repeats](https://github.com/artyomsv/scrivener/actions/runs/51439317062) |
 | `docker buildx bake` from the folder, no push | pull request | works, 23.12.2026: the 64-character commit is in the tag and the label; a missing file fails | [job](https://github.com/artyomsv/scrivener/actions/runs/51439014505/job/158951196459) |
 | `github/codeql-action` v4.39.7 from a workflow | pull request | works, 23.12.2026: GitHub accepted the upload for a 64-character commit; a planted fault is found (not uploaded). On a pull request it reports only changed lines | [job](https://github.com/artyomsv/scrivener/actions/runs/51439014505/job/158951196510), [planted fault](https://github.com/artyomsv/scrivener/actions/runs/51439014505/job/158951196590) |
 | Dependabot updater, command line tool 1.99.0 | pull request | second way works, 23.12.2026: `--commit` refuses 64 characters, `--branch` finds an old npm library and an old action and names the right base commit | [job](https://github.com/artyomsv/scrivener/actions/runs/51439014505/job/158951196548), [action](https://github.com/artyomsv/scrivener/actions/runs/51439014505/job/158951196802), [refused](https://github.com/artyomsv/scrivener/actions/runs/51438300240/job/158948752792) |
 | Dependabot on GitHub | - | open, needs the owner: merge a `.github/dependabot.yml` to `master` and look at its first pull request (E05-12). For security updates, switch on Settings, Advanced Security, "Dependabot alerts" and "Dependabot security updates" (both are off) | - |
-| Draft release | - | open, needs the owner: make one for a `TEST-` tag, then delete it. Signs that it works: the API made release notes for a 64-character `target_commitish` here (nothing is stored), and another SHA-256 repository has published releases | [release of another project](https://github.com/druewilding/graft/releases/tag/v1.8.0) |
+| Draft release through the API | by hand | works, 23.12.2026: GitHub kept a draft with a 64-character `target_commitish`; it was deleted, and no tag was made. Publishing it is not tested | - |
 
-**Answer: works.** The repository stays with SHA-256. Two points are open: Dependabot on GitHub and the draft release (E05-20).
+**Answer: works.** The repository stays with SHA-256. One point is open: Dependabot on GitHub, which E05-12 switches on and checks.
+
+## Gradle
+
+| Claim | Result | Proof |
+|---|---|---|
+| The configuration cache works with Quarkus 3.40 | works for `quarkusBuild` with Quarkus 3.40.2.1 and Gradle 9.9.3, 23.12.2026: the second build reuses the entry. Not tested: `@QuarkusTest` (E04-07) | [run](https://github.com/artyomsv/scrivener/actions/runs/51439531988) |
+
+## Claims of the specification
+
+One table per part, from its section "Not verified". Parts 06, 07 and 08 have no such section; their rows come from the open points and the text. "Slice" and "spike" are the names that the part uses. A slice belongs to the last section of its part, if no other part is named.
+
+- When a claim is proven, add the proof as a link to a test or a run. When a test in CI covers it, delete the row here and in the part.
+- A new claim without a proof gets a row here in the same pull request.
+- All numbers with (T) in all parts are targets. Nobody measured them.
+- Open decisions are not here. They are in [decisions.md](decisions.md) and in section 15 of part 11.
+- The points of [README, section 19](spec/README.md#19-changes-and-open-decisions) are in parts 01, 03, 04 and 08.
+- No real document is stored yet, so migrations may still be rewritten (part 09, section 22). The day when this ends is written here and in AGENTS.md.
+
+### Part 01: Keys and sessions
+
+Source: [section 23](spec/01-keys-and-sessions.md#23-not-verified-and-open).
+
+| Point | Closed by |
+|---|---|
+| Tink opens a value sealed to a key pair from `DeriveKeyPair` | Slice K03, before K10 |
+| Tink for Python: import of raw keys for AES-GCM, streaming and HPKE; export of the raw public key. The Python interface works with key sets, so a small helper may be needed | Spike 2, before step 3a |
+| Vault code form of 8.1 with other password apps, in Firefox and on Android; the user name text; what each app does when a new code is saved for the same user name (section 15) | Spike 1, with D15, before K10 |
+| Derivation of 8.5 on the real devices | Spike 1, before K12 |
+| Quarkus 3.40: `sid` in the back-channel event, `prompt` through `forward-params`, a filter before the logout path | Slices K06, K15 |
+| Keycloak 26.7: `sid` and `auth_time` in the ID token; new `auth_time` after `prompt=login` | Slices K06, K15 |
+| If the web server writes small raw bodies to disk | Test in K10: search the file system for the unlock key |
+
+### Part 02: Data model
+
+Source: [section 18](spec/02-data-model.md#18-not-verified).
+
+| Point | Closed by |
+|---|---|
+| All SQL of this file on PostgreSQL 18 | Slices DM1 to DM19 |
+| Index use with a policy function that reads another table | Plan test, slice DM11 |
+| Quarkus: two pools without the JTA integration, and Flyway as an own step | Slice DM2 |
+| `--no-unlogged-table-data` together with `pg_read_all_data` and row-level security | Restore test, part 09 |
+| `PutObject` with a stream of known length through the adapted client on SeaweedFS | Slice DM9 |
+| Size assumptions of section 17 | Spike 2 |
+
+### Part 03: API
+
+Source: [section 19](spec/03-api.md#19-not-verified).
+
+| Point | Closed by |
+|---|---|
+| Quarkus gives a raw body as a stream and writes nothing to disk | Test in slice AP9 |
+| Order of the Quarkus login check before our filters, and 499 for script requests, with 3.40 | Slice AP3 |
+| Two ports with different paths in one service | Part 04 |
+| `quarkus-smallrye-openapi` keeps our `x-` fields; the file is the same in each build | Slice AP2 |
+| `openapi-typescript` 7.13.0 with TypeScript 7 | Slice AP2 |
+| All limits with (T) in section 1, 7.3 and 15 | Load test, part 10 |
+
+### Part 04: Jobs and sandbox
+
+Source: [section 29](spec/04-jobs-and-sandbox.md#29-not-verified).
+
+| Point | Closed by |
+|---|---|
+| Second Vert.x HTTPS server inside Quarkus 3.40 with own router and virtual threads | Slice 4 |
+| Standard input with docker-java on Docker Desktop | Slice 6 |
+| `keytool` as a child process in the runner image | Slice 6 |
+| docling, Tesseract and ClamAV with read-only root, `noexec` and no temporary files on disk | Spike 2 |
+| Tink for Python: HPKE and streaming with the same bytes as Java | Spike 2 |
+| Memory of the gateway with an 8 MiB request; memory of the agent with 50 documents | Slices 14 and 17 |
+| `usage` numbers, answer format and tool calls of the Swiss provider | Spike 3 |
+| Admission policy on sub-paths of pods, and optional CEL fields on the chosen cluster | Slice 20 |
+| Name lookups in an `internal` Docker network fail | Slice 7 |
+| gVisor with memory volumes: speed and memory accounting | Spike 2 |
+| Signature claim that many nodes can read on the chosen cluster | Part 09 |
+| Field names of the pod name and pod UID in the answer of the Kubernetes token check (section 9) | Slice 20 |
+
+### Part 05: Documents and search
+
+Source: [section 22](spec/05-documents-and-search.md#22-not-verified).
+
+| Point | Closed by |
+|---|---|
+| Speed, memory and quality of the OCR engines; temporary files of ClamAV, docling and Tesseract | Spike 2 |
+| Size of the index and time to open it with 25,000 pages; if L60 and L63 fit | Spike 2 |
+| Lucene writes no temporary file with `ByteBuffersDirectory` | Test in slice 12 |
+| Upload stream through nginx and Quarkus without a file on disk | Test in slice 2 |
+| S3 PUT of a stream with a known length, without a repeat, on SeaweedFS and on the final host | Test in slice 1 |
+| Values of 6.1 (text layer) and the confidence limit of 80 | Spike 2 with official samples |
+| Phone browsers and HEIC | Test with real phones |
+| Number of value set versions in real use | Count on the owner system |
+| Time for a second OCR of the key amounts, against a PDF that shows one number and holds another (section 6) | Spike 2 |
+
+### Part 06: AI analyst
+
+Source: [section 21](spec/06-ai-analyst.md#21-open-points).
+
+| Point | Closed by |
+|---|---|
+| Schema enforcement, tool choice, token numbers, rate limits, prices and page images at the Swiss endpoint | Spike 3, S1, S2 and S8 |
+| LangChain4j with an HTTP client that trusts only the certificate of the unit | Slice 3 |
+| Output cap for models that think. Swiss models: 4,096 (L53) | Spike 3 |
+| Characters per token in German for each model: 3.0 (T) | Spike 3 |
+| Text order of tables in official PDFs | The editor compares pages with tables |
+| Enough official samples with filled amounts exist (section 18) | Spike 3, S3 |
+| Copies of official guides, liability for hints, consent texts | Lawyer |
+
+### Part 07: Tax pack Zurich
+
+Source: [section 23](spec/07-tax-pack-zurich.md#23-open-points).
+
+| Point | Closed by |
+|---|---|
+| Full-year guide and forms for 2026 | Forms page of the canton in January 2027 |
+| Year of a medical bill: bill date or payment date | Corpus: ZStB 32.1, federal circular 11; else tax office |
+| Rounding of form lines | Demo of ZHprivateTax; else tax office |
+| Part-time and part-year rule for flat job costs | Text of the order behind ZStB 26.1 |
+| A 3a purchase and the two-earner deduction (C24) | Tax office or tax expert |
+| Names and order of the fields in ZHprivateTax 2026, accepted file types and sizes, accepted number format for "Copy" | Demo, when the 2026 version is online |
+| Rules C01 to C35 are correct | Tax expert, if the owner decides so (D8). Until then the owner checks them |
+| eCH-0196 versions 2.0 and 2.1 use the same namespace (section 13) | Official schema files, before the reader is built |
+| A private person can import an eCH-0119 file (section 17) | Tax office |
+| Liability for a wrong guide | Lawyer (NFR-37) |
+
+### Part 08: User interface
+
+Source: [section 24](spec/08-user-interface.md#24-open-points).
+
+| Point | Closed by |
+|---|---|
+| React Aria, Lingui and Trusted Types work with the strict CSP. React Aria adds no `<style>` element at run time | Slices 1 and 2 |
+| Filling of the vault code by other password apps, in Firefox and on Android | Spike 1. Pasting and typing always work |
+| QR code: a small library that draws and reads it, passes the CSP and the licence check. Reading without a library in each browser | Slice 7 |
+| The total time limit of a session fits the exception of WCAG 2.2.1 (section 19) | Accessibility expert |
+| The login needs no exception from `form-action` in any browser (section 21) | Login test in Chromium, Firefox and WebKit |
+
+### Part 09: Build, deploy, operate
+
+Source: [section 26](spec/09-build-deploy-operate.md#26-not-verified-and-open).
+
+| Point | Closed by |
+|---|---|
+| GitHub Actions, Dependabot, CodeQL and scanners with a SHA-256 repository | Slice B01 |
+| Java option names and `jlink` base image for Java 25 | Slice B06 |
+| `*.localhost` names inside containers; browser with a local CA | Spike 1, slice B08 |
+| SeaweedFS: TLS options, object lock, versioning | Slice B08; object lock before the gate |
+| Quarkus: configuration cache, reload of certificates, metric labels for unknown paths | Slices B02, B09, B12 |
+| nginx: no temporary file for bodies up to 50 MB in both directions | Slice B07, upload marker test |
+| Trusted Types with the UI libraries | Slice B07 |
+| Smallest Keycloak right that can delete a user | Slice B10 |
+| Swap and core dump checks inside a container on Docker Desktop | Slice B09 |
+| `age` and `rclone` as a stream without a disk file | Slice B15 |
+| GitHub rules and prices for a private repository | Before the change |
+| Admission tool for signed images; signature volume on several nodes; passing TLS through the ingress of the chosen host | Before D10 |
+| A password app fills in the vault code on a page with a certificate warning (section 8). The runbook installs the CA first | Spike 1 |
+| Options of the small `wget` in Alpine for an own CA (section 10) | Slice B08 |
+| Support of google-java-format for Java 25 (section 4) | Slice B02 |
+
+### Part 10: Testing and quality
+
+Source: [section 22](spec/10-testing-and-quality.md#22-not-verified).
+
+| Point | Closed by |
+|---|---|
+| Filling of the vault code by other password apps, in Firefox and on Android; on `app.localhost` | Spike 1, steps 2 and 4 |
+| Same unlock key in the browser and in Java | Spike 1, step 7; then T-CRY-07 |
+| Test identities with a `sub` claim in Quarkus 3.40 | Slice Q03 |
+| Reading all registered routes at test time in Quarkus | Slice Q03. Second way: the OpenAPI file alone |
+| Access to container layers and the daemon folder on a CI machine | Slice Q08 |
+| gVisor in kind | By hand on k3s until then |
+| Permission to store official samples in a public repository | Lawyer or office; until then the script loads them |
+| All pass marks and times with (T) | Spikes and section 15 |
+
+### Part 11: CI, images and release
+
+Source: [section 16](spec/11-ci-cd-and-release.md#16-not-verified).
+
+| Point | Closed by |
+|---|---|
+| All tools of section 13 in this repository | CD01 |
+| Limit of jobs at the same time and cache limit for this account. GitHub documents 20 jobs for the Free plan | CD09 |
+| The workflow token can create and link each package without a step by hand | CD17 |
+| Dependabot with "pull requests from collaborators only" | CD08 |
+| Gradle compares files from a restored cache with the hashes in Git | CD18 |
+| Scan of a parts list finds the same as the scan of the image | CD22 |
+| Signature with a hardware key on the machine of the owner | CD23 |
+| cosign with an own key and without a public log entry | CD23 |
+| Local CA in the headless shell; `*.localhost` for Node on a CI machine | CD11, CD14 |
+| One-time code only once, and making a second factor through the admin API of Keycloak | CD24 |
+| `COPY --link` with a numeric owner on a new base | CD13 |
+| Time until a mounted file with the version is visible in a running pod | CD27 |
+| ClamAV with a very small signature file | Step 3a |
+| Size of `docproc`, and time to load it | Spike 2 |
+| GitHub rules and prices for a private repository | Before the change |
+| All times and sizes with (T) | First 20 runs, section 14 |
+| An older version accepts newer Flyway files in the database and changes nothing (section 11.6) | T-OPS-06, way back |
+
+### Outside the parts
+
+Questions for lawyers, offices and providers are in [decisions.md, section 5.3](decisions.md#53-not-verified), and in [compliance.md, section 6.6](compliance.md#66-not-verified).
