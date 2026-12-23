@@ -105,7 +105,8 @@ org.gradle.configuration-cache=true
 org.gradle.jvmargs=-Xmx2g -XX:MaxMetaspaceSize=1g
 ```
 
-- Configuration cache with Quarkus 3.40: not verified. If it fails, switch it off and write the reason beside it.
+- Configuration cache with Quarkus 3.40: works for `quarkusBuild`, see [UNVERIFIED.md](../UNVERIFIED.md#gradle).
+- The plugins `net.ltgt.errorprone`, `io.quarkus` and `kotlin-dsl` are not on Maven Central. `pluginManagement` opens the Gradle plugin portal only for their groups. All libraries of the modules come from Maven Central.
 - `gradle-wrapper.properties` has `distributionSha256Sum`. `ci/wrapper-check.sh` compares the hash of `gradle-wrapper.jar` with a fixed value.
 - Dependency verification: `gradle/verification-metadata.xml` with SHA-256. An unknown or changed file stops the build.
 - Dependency locking: every module writes `gradle.lockfile`. The dependency scan reads it (section 6).
