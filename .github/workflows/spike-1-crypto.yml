@@ -1,0 +1,72 @@
+# Only for the branch of spike 1. Never merged.
+name: Spike 1 crypto
+
+on:
+  pull_request:
+    paths: ['spike/crypto/**', '.github/workflows/spike-1-crypto.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: spike-1-crypto-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  keys:
+    name: Same keys (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        # WebKit uses another crypto library on macOS than on Linux.
+        os: [ubuntu-24.04, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+        working-directory: spike/crypto
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '25.0.5'
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '26.15.1'
+      - name: Load Tink and the RFC 9180 values
+        run: bash load.sh
+      - name: E01-09 Own values and RFC 9180 values
+        run: java -cp 'lib/*' java/Spike.java vectors lib/rfc9180.json
+      - name: E01-10 Keys made by Java
+        run: |
+          mkdir -p out
+          java -cp 'lib/*' java/Spike.java codes out/java.json
+      - name: Install the browsers
+        working-directory: spike/crypto/browser
+        run: |
+          npm ci --ignore-scripts
+          npx --no-install playwright install --with-deps chromium firefox webkit
+      - name: E01-10 Keys made by the browsers
+        working-directory: spike/crypto/browser
+        run: node run.mjs
+      - name: E01-10 Compare Java with each browser
+        run: java -cp 'lib/*' java/Spike.java compare out/java.json out/browser-{chromium,firefox,webkit}.json
+      - name: One wrong key in a file stops the comparison
+        run: |
+          node -e '
+            const fs = require("node:fs");
+            const rows = JSON.parse(fs.readFileSync("out/java.json", "utf8"));
+            rows[0].unlockKey = rows[1].unlockKey;
+            fs.writeFileSync("out/planted.json", JSON.stringify(rows));
+          '
+          for name in chromium firefox webkit; do
+            if java -cp 'lib/*' java/Spike.java compare out/planted.json "out/browser-$name.json" > out/planted.txt 2>&1; then
+              echo "The wrong key was not found"
+              exit 1
+            fi
+            grep -F "DIFFERENT $name" out/planted.txt | grep -F 'V12: [unlock key]'
+          done
