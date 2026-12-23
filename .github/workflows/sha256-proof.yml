@@ -1,45 +1,394 @@
-# Temporary. Proves that a workflow can check out this SHA-256 repository (docs/UNVERIFIED.md).
+# Temporary. Tries each scan, build and release tool in this SHA-256 repository (docs/UNVERIFIED.md).
+# Every planted fault is made inside a job, in a copy of the repository on the runner.
 name: SHA-256 proof
 
 on:
-  push:
-    branches: [master]
   pull_request:
 
 permissions:
   contents: read
 
+concurrency:
+  group: sha256-proof-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+  BASE_SHA: ${{ github.event.pull_request.base.sha }}
+  GIT_AUTHOR_NAME: TEST
+  GIT_AUTHOR_EMAIL: test@example.invalid
+  GIT_COMMITTER_NAME: TEST
+  GIT_COMMITTER_EMAIL: test@example.invalid
+
 jobs:
-  checkout:
+  gitleaks:
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
-      - name: Compare the event with the folder
-        env:
-          EVENT_SHA: ${{ github.sha }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+      - name: Install gitleaks 8.30.1
         run: |
-          set -euo pipefail
-          git --version
-          format=$(git rev-parse --show-object-format)
-          folder=$(git rev-parse HEAD)
-          echo "event:   $GITHUB_EVENT_NAME"
-          echo "format:  $format"
-          echo "event:   $EVENT_SHA (${#EVENT_SHA} characters)"
-          echo "folder:  $folder (${#folder} characters)"
-          echo "parents: $(git log -1 --format=%P)"
-          echo "commits: $(git rev-list --count HEAD)"
-          test "$format" = sha256
-          test "${#folder}" = 64
-          test "$folder" = "$EVENT_SHA"
-          test "$(git rev-parse --is-shallow-repository)" = false
-          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
-            test "$(git log -1 --format=%P)" = "$BASE_SHA $HEAD_SHA"
+          cd "$RUNNER_TEMP"
+          curl -fsSL --retry 3 -o g.tgz https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz
+          echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  g.tgz" | sha256sum -c
+          tar xzf g.tgz gitleaks
+      - name: Scan the history, without and with a planted value
+        run: |
+          cat > "$RUNNER_TEMP/rules.toml" <<'EOF'
+          [extend]
+          useDefault = true
+          [[rules]]
+          id = "test-canary"
+          description = "Planted value"
+          regex = '''CANARY-[0-9a-f]{24}'''
+          EOF
+          git clone -q --no-local . "$RUNNER_TEMP/repo"
+          cd "$RUNNER_TEMP/repo"
+          test "$(git rev-parse --show-object-format)" = sha256
+          scan() {
+            local expected
+            expected=$(git log --all --full-history --diff-filter=tuxdb --format=%H | wc -l)
+            echo "commits in all: $(git rev-list --all --count), with a scannable change: $expected"
+            code=0
+            "$RUNNER_TEMP/gitleaks" git --no-banner --no-color --redact=100 --config "$RUNNER_TEMP/rules.toml" \
+              --report-format json --report-path "$RUNNER_TEMP/$1.json" . 2>&1 | tee "$RUNNER_TEMP/$1.log" || code=$?
+            echo "exit code: $code"
+            jq -c '.[] | {RuleID, File, Commit}' "$RUNNER_TEMP/$1.json"
+            grep -E "(^|[^0-9])$expected commits scanned" "$RUNNER_TEMP/$1.log"
+          }
+          echo "== good case"
+          scan good
+          test "$code" = 0
+          echo "== bad case: a value that a later commit removes"
+          value="CANARY-$(printf 0123%.0s 1 2 3 4 5 6)"
+          echo "$value" > planted.txt
+          git add planted.txt
+          git commit -qm "TEST plant"
+          planted=$(git rev-parse HEAD)
+          git rm -q planted.txt
+          git commit -qm "TEST remove"
+          scan bad
+          test "$code" = 1
+          test "$(jq -r '.[] | select(.RuleID == "test-canary") | .Commit' "$RUNNER_TEMP/bad.json")" = "$planted"
+          if grep -q "$value" "$RUNNER_TEMP/bad.log" "$RUNNER_TEMP/bad.json"; then exit 1; fi
+          echo "works: found in commit $planted (${#planted} characters)"
+
+  semgrep:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Compare with a baseline commit
+        env:
+          # semgrep/semgrep:1.190.0
+          IMAGE: semgrep/semgrep@sha256:7addb2e70ff1a67e571b3b5ace219c6148b3cb0ba533008a6e1cf5d6ef164402
+        run: |
+          docker pull -q "$IMAGE"
+          mkdir "$RUNNER_TEMP/rules"
+          cat > "$RUNNER_TEMP/rules/rule.yml" <<'EOF'
+          rules:
+            - id: test-eval
+              languages: [python]
+              severity: ERROR
+              message: Planted fault
+              pattern: eval(...)
+          EOF
+          git clone -q --no-local . "$RUNNER_TEMP/repo"
+          cd "$RUNNER_TEMP/repo"
+          test "$(git rev-parse --show-object-format)" = sha256
+          mkdir planted
+          echo 'eval(input())' > planted/old.py
+          git add planted && git commit -qm "TEST old finding"
+          old=$(git rev-parse HEAD)
+          echo 'print(1)' > planted/clean.py
+          git add planted && git commit -qm "TEST clean change"
+          scan() {
+            code=0
+            docker run --rm --network none -v "$RUNNER_TEMP/repo:/src" -v "$RUNNER_TEMP/rules:/rules:ro" -w /src \
+              -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0='*' \
+              -e SEMGREP_ENABLE_VERSION_CHECK=0 "$IMAGE" \
+              semgrep scan --metrics off --error --json --config /rules/rule.yml "$@" . > "$RUNNER_TEMP/out.json" || code=$?
+            found=$(jq -r '[.results[].path] | sort | join(" ")' "$RUNNER_TEMP/out.json")
+            echo "exit code: $code, findings: ${found:-none}"
+          }
+          echo "== without a baseline"; scan
+          test "$code" = 1 && test "$found" = planted/old.py
+          echo "== good case: baseline $old, no new finding"; scan --baseline-commit "$old"
+          test "$code" = 0 && test -z "$found"
+          echo 'eval(input())' > planted/new.py
+          git add planted && git commit -qm "TEST new finding"
+          echo "== bad case: baseline $old, one new finding"; scan --baseline-commit "$old"
+          test "$code" = 1 && test "$found" = planted/new.py
+          echo "== the same with the real base commit $BASE_SHA"; scan --baseline-commit "$BASE_SHA"
+          test "$code" = 1 && test "$found" = "planted/new.py planted/old.py"
+          echo "works"
+
+  folder-scans:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Install osv-scanner 2.8.1 and Trivy 0.77.0
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -fsSL --retry 3 -o osv-scanner https://github.com/google/osv-scanner/releases/download/v2.8.1/osv-scanner_linux_amd64
+          echo "57f5f728d1d2e5fe74c38e9e900d3ce707316b206360cfc3a798eb997d183b1f  osv-scanner" | sha256sum -c
+          chmod +x osv-scanner
+          curl -fsSL --retry 3 -o t.tgz https://github.com/aquasecurity/trivy/releases/download/v0.77.0/trivy_0.77.0_Linux-64bit.tar.gz
+          echo "c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6  t.tgz" | sha256sum -c
+          tar xzf t.tgz trivy
+      - name: Make the good and the bad folder
+        run: |
+          for kind in good bad; do
+            git clone -q --no-local . "$RUNNER_TEMP/$kind"
+          done
+          cd "$RUNNER_TEMP/bad"
+          test "$(git rev-parse --show-object-format)" = sha256
+          mkdir planted
+          cat > planted/package-lock.json <<'EOF'
+          {
+            "name": "test-planted",
+            "version": "0.0.0",
+            "lockfileVersion": 3,
+            "requires": true,
+            "packages": {
+              "": { "name": "test-planted", "version": "0.0.0", "dependencies": { "lodash": "4.17.15" } },
+              "node_modules/lodash": {
+                "version": "4.17.15",
+                "resolved": "https://registry.npmjs.org/lodash/-/lodash-4.17.15.tgz",
+                "integrity": "sha512-8xOcRHvCjnocdS5cpwXQXVzmmh5e5+saE2QGoeQmbKmRS6J3VQppPOIt0MnmE+4xlZoumy0GPG0D0MVIQbNA1A=="
+              }
+            }
+          }
+          EOF
+          git add planted && git commit -qm "TEST old library"
+      - name: osv-scanner
+        if: ${{ !cancelled() }}
+        run: |
+          "$RUNNER_TEMP/osv-scanner" --version
+          scan() {
+            code=0
+            "$RUNNER_TEMP/osv-scanner" scan source "${@:2}" --recursive --format json "$RUNNER_TEMP/$1" > "$RUNNER_TEMP/osv-$1.json" || code=$?
+            echo "$1: exit code $code"
+            jq -c '.results[]? | {source: .source.path, packages: [.packages[] | {name: .package.name, count: (.vulnerabilities | length)}]}' "$RUNNER_TEMP/osv-$1.json"
+          }
+          scan good; test "$code" = 0
+          scan bad; test "$code" = 1
+          jq -e '[.results[].packages[].package.name] == ["lodash"]' "$RUNNER_TEMP/osv-bad.json"
+          echo "works"
+      - name: Trivy on a folder
+        if: ${{ !cancelled() }}
+        run: |
+          scan() {
+            code=0
+            "$RUNNER_TEMP/trivy" fs --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 \
+              --skip-version-check --no-progress --format json --output "$RUNNER_TEMP/trivy-$1.json" "$RUNNER_TEMP/$1" || code=$?
+            echo "$1: exit code $code"
+            jq -c '{ArtifactType, Metadata, found: [.Results[]? | .Vulnerabilities[]? | .PkgName + " " + .VulnerabilityID]}' "$RUNNER_TEMP/trivy-$1.json"
+          }
+          scan good; test "$code" = 0
+          scan bad; test "$code" = 1
+          jq -e '[.Results[].Vulnerabilities[]?.PkgName] | unique == ["lodash"]' "$RUNNER_TEMP/trivy-bad.json"
+          echo "works"
+
+  spotless:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Install Gradle 9.9.4
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -fsSL --retry 3 -o gradle.zip https://services.gradle.org/distributions/gradle-9.9.4-bin.zip
+          echo "b2e9488498a2495d12f499d55c9a16fc48b1961ef051d384e13276e333de9f9b  gradle.zip" | sha256sum -c
+          unzip -q gradle.zip
+      - name: Check a good and a bad file in a SHA-256 repository
+        run: |
+          export JAVA_HOME=$JAVA_HOME_25_X64
+          git init -q --object-format=sha256 -b master "$RUNNER_TEMP/app"
+          cd "$RUNNER_TEMP/app"
+          mkdir -p src/main/java/test
+          echo 'rootProject.name = "test"' > settings.gradle.kts
+          write_build() {
+            cat > build.gradle.kts <<EOF
+          plugins {
+              java
+              id("com.diffplug.spotless") version "8.12.0"
+          }
+          repositories { mavenCentral() }
+          spotless {
+              $1
+              java { googleJavaFormat("2.0.0").aosp() }
+          }
+          EOF
+          }
+          printf 'package test;\n\npublic class Good {\n    int one = 1;\n}\n' > src/main/java/test/Good.java
+          printf '.gradle/\nbuild/\n' > .gitignore
+          unix='lineEndings = com.diffplug.spotless.LineEnding.UNIX'
+          write_build "$unix"
+          git add . && git commit -qm "TEST start"
+          run() {
+            code=0
+            "$RUNNER_TEMP/gradle-9.9.4/bin/gradle" --console=plain --stacktrace "$@" > "$RUNNER_TEMP/run.log" 2>&1 || code=$?
+            echo "exit code: $code"
+          }
+          echo "== good case"; run spotlessCheck
+          tail -n 5 "$RUNNER_TEMP/run.log"
+          test "$code" = 0
+          printf 'package test;\npublic class Bad { int one=1; }\n' > src/main/java/test/Bad.java
+          git add . && git commit -qm "TEST bad format"
+          echo "== bad case"; run spotlessCheck
+          grep -m 5 -E 'Bad.java|violations' "$RUNNER_TEMP/run.log"
+          test "$code" != 0
+          run spotlessApply
+          test "$code" = 0
+          git diff --stat
+          git diff --quiet -- src/main/java/test/Good.java
+          test "$(git diff --name-only)" = src/main/java/test/Bad.java
+          echo "works with the rule of the specification: no ratchetFrom, lineEndings = UNIX"
+          git checkout -q .
+          show() { grep -m 6 -iE 'jgit|objectformat|repository|went wrong|^> |violations|Bad.java|BUILD' "$RUNNER_TEMP/run.log" || true; }
+          echo "== for information: line endings from Git (the default)"; write_build ''; run spotlessCheck; show
+          echo "== for information: ratchetFrom"; write_build "$unix; ratchetFrom(\"master\")"; run spotlessCheck; show
+
+  bake:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Bake from the folder, without a push
+        env:
+          BUILDX_GIT_LABELS: full
+        run: |
+          docker buildx version
+          commit=$(git rev-parse HEAD)
+          test "${#commit}" = 64
+          mkdir planted
+          cat > planted/Dockerfile <<'EOF'
+          FROM scratch
+          ARG COMMIT
+          LABEL test.commit=$COMMIT
+          COPY README.md /README.md
+          EOF
+          sed 's/README.md/MISSING.md/' planted/Dockerfile > planted/Dockerfile.bad
+          cat > planted/docker-bake.hcl <<'EOF'
+          variable "COMMIT" {}
+          target "good" {
+            context = "."
+            dockerfile = "planted/Dockerfile"
+            args = { COMMIT = COMMIT }
+            tags = ["test-sha256-proof:${COMMIT}"]
+          }
+          target "bad" {
+            inherits = ["good"]
+            dockerfile = "planted/Dockerfile.bad"
+          }
+          EOF
+          export COMMIT=$commit
+          echo "== good case"
+          docker buildx bake -f planted/docker-bake.hcl --load --progress plain --metadata-file "$RUNNER_TEMP/meta.json" good
+          jq . "$RUNNER_TEMP/meta.json"
+          docker image inspect "test-sha256-proof:$commit" --format '{{json .Config.Labels}} {{json .RepoTags}}'
+          test "$(docker image inspect "test-sha256-proof:$commit" --format '{{index .Config.Labels "test.commit"}}')" = "$commit"
+          echo "== bad case: a missing file"
+          if docker buildx bake -f planted/docker-bake.hcl --progress plain bad > "$RUNNER_TEMP/bad.log" 2>&1; then exit 1; fi
+          grep -m 3 MISSING.md "$RUNNER_TEMP/bad.log"
+          echo "works"
+
+  codeql:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      security-events: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Good case: the workflow files of this repository. The upload proves the 64 characters.
+          - language: actions
+            upload: always
+          # Bad case: a planted fault. Its result stays on the runner.
+          - language: javascript-typescript
+            upload: never
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Plant a fault
+        if: matrix.upload == 'never'
+        run: |
+          mkdir planted
+          echo 'eval(document.location.hash.substring(1));' > planted/bad.js
+          echo 'console.log(1);' > planted/good.js
+      - uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: none
+          config: |
+            paths: [${{ matrix.upload == 'never' && 'planted' || '.github' }}]
+      - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          category: sha256-proof-${{ matrix.language }}
+          upload: ${{ matrix.upload }}
+          output: ${{ runner.temp }}/sarif
+      - name: Read the result
+        env:
+          UPLOAD: ${{ matrix.upload }}
+        run: |
+          cat "$RUNNER_TEMP"/sarif/*.sarif | jq -c '.runs[] | {versionControlProvenance, results: [.results[] | [.ruleId, .locations[0].physicalLocation.artifactLocation.uri]]}'
+          if [ "$UPLOAD" = never ]; then
+            cat "$RUNNER_TEMP"/sarif/*.sarif | jq -e '[.runs[].results[].locations[0].physicalLocation.artifactLocation.uri] | unique == ["planted/bad.js"]'
           fi
-          git fsck --connectivity-only
+          echo "works"
+
+  dependabot:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - ecosystem: npm_and_yarn
+            directory: /proof/npm
+            dependency: is-number
+          - ecosystem: github_actions
+            directory: /proof/actions
+            dependency: actions/setup-node
+    steps:
+      - name: Install the Dependabot command line tool 1.99.0
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -fsSL --retry 3 -o d.tgz https://github.com/dependabot/cli/releases/download/v1.99.0/dependabot-v1.99.0-linux-amd64.tar.gz
+          echo "9136f0f9307ff292e0e14fdd66d0b89f4d384df6566ac2d5008e2132d07e139d  d.tgz" | sha256sum -c
+          tar xzf d.tgz dependabot
+      # The tool only prints the pull request that it would open.
+      - name: Look for an update in a commit with 64 characters
+        env:
+          LOCAL_GITHUB_ACCESS_TOKEN: ${{ github.token }}
+          ECOSYSTEM: ${{ matrix.ecosystem }}
+          DIRECTORY: ${{ matrix.directory }}
+          DEPENDENCY: ${{ matrix.dependency }}
+        run: |
+          out="$RUNNER_TEMP/out.yml"
+          "$RUNNER_TEMP/dependabot" update "$ECOSYSTEM" "$GITHUB_REPOSITORY" --directory "$DIRECTORY" \
+            --commit "$HEAD_SHA" --timeout 12m --output "$out" < /dev/null
+          grep -nE 'type:|base-commit-sha|^ +(- )?name:|(previous-)?version:' "$out" | head -40
+          grep -q 'type: create_pull_request' "$out"
+          grep -q "base-commit-sha: $HEAD_SHA" "$out"
+          grep -q "name: $DEPENDENCY" "$out"
           echo "works"
