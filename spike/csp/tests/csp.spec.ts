@@ -60,6 +60,18 @@ async function changePolicy(page: Page, change: (policy: string) => string): Pro
   );
 }
 
+/** Permits the styles that were blocked until now, and nothing else, by their hash. */
+async function permitStyles(page: Page): Promise<string> {
+  const texts = new Set((await violations(page)).map((violation) => violation.text));
+  const hashes = [...texts]
+    .map((text) => `'sha256-${createHash('sha256').update(text).digest('base64')}'`)
+    .join(' ');
+  await changePolicy(page, (policy) =>
+    policy.replace("style-src 'self'", `style-src 'self' ${hashes}`),
+  );
+  return hashes;
+}
+
 async function useDialogAndSelect(page: Page): Promise<void> {
   await page.getByTestId('dialog-open').click();
   await expect(page.getByTestId('dialog')).toBeVisible();
@@ -138,6 +150,18 @@ test('React with the vault code form', async ({ page }, info) => {
   expect(sent.filter((text) => /24GK|FVAM|PKBN/i.test(text))).toEqual([]);
 });
 
+test('control: a screenshot of the test tool, no QR library', async ({
+  page,
+  browserName,
+}, info) => {
+  await page.goto('/?part=react');
+  await expect(page.getByTestId('vault-form')).toBeVisible();
+  expect(await violations(page)).toEqual([]);
+  await page.getByTestId('submit').screenshot();
+  const found = await record(page, info, 'Control: React, after a screenshot of the test tool');
+  expect(found.length).toBe(browserName === 'webkit' ? 1 : 0);
+});
+
 test('Lingui with two languages', async ({ page }, info) => {
   await page.goto('/?part=lingui');
   await switchLanguage(page);
@@ -151,10 +175,10 @@ test.describe('React Aria', () => {
     const found = await record(page, info, 'React Aria');
     expect(found.map((violation) => violation.element)).toEqual([PRESSABLE]);
     expect(found[0].source).toContain('/react-aria-');
-    // Our own CSS does the work of the blocked style.
+    // Our own CSS does the work of the blocked style. Chromium gives the short form of the value.
     await expect(page.getByTestId('dialog-open')).toHaveCSS(
       'touch-action',
-      'pan-x pan-y pinch-zoom',
+      /^(pan-x pan-y pinch-zoom|manipulation)$/,
     );
   });
 
@@ -168,14 +192,11 @@ test.describe('React Aria', () => {
 
   test('with the hash of its style in style-src', async ({ page }, info) => {
     await page.goto('/?part=react-aria');
-    const [first] = await violations(page);
-    const hash = createHash('sha256').update(first.text).digest('base64');
-    await changePolicy(page, (policy) =>
-      policy.replace("style-src 'self'", `style-src 'self' 'sha256-${hash}'`),
-    );
+    await useDialogAndSelect(page);
+    const hashes = await permitStyles(page);
     await page.reload();
     await useDialogAndSelect(page);
-    expect(await record(page, info, `React Aria, style-src with 'sha256-${hash}'`)).toEqual([]);
+    expect(await record(page, info, `React Aria, style-src with ${hashes}`)).toEqual([]);
   });
 
   test('exact policy and a placeholder element', async ({ page }, info) => {
@@ -184,7 +205,10 @@ test.describe('React Aria', () => {
     expect(await record(page, info, 'React Aria, placeholder element')).toEqual([]);
   });
 
-  test('exact policy, placeholder element, platform iPhone', async ({ page, browserName }, info) => {
+  test('exact policy, placeholder element, platform iPhone', async ({
+    page,
+    browserName,
+  }, info) => {
     test.skip(browserName !== 'webkit', 'React Aria has a second style only for iOS');
     await page.addInitScript(() =>
       Object.defineProperty(Navigator.prototype, 'platform', { get: () => 'iPhone' }),
@@ -194,6 +218,12 @@ test.describe('React Aria', () => {
     const found = await record(page, info, 'React Aria, placeholder element, simulated iPhone');
     expect(found.length).toBeGreaterThan(0);
     expect(found.every((violation) => violation.source.includes('/react-aria-'))).toBe(true);
+    const hashes = await permitStyles(page);
+    await page.reload();
+    await useDialogAndSelect(page);
+    expect(
+      await record(page, info, `React Aria, simulated iPhone, style-src with ${hashes}`),
+    ).toEqual([]);
   });
 });
 
@@ -202,9 +232,11 @@ for (const library of ['uqr', 'lean-qr']) {
     await page.goto(`/?part=${library}`);
     const picture = `${RESULTS}/${library}-${browserName}.png`;
     const drawing = page.getByTestId(`qr-${library}`).locator('svg');
+    await expect(drawing).toBeVisible();
+    // Before the screenshot: the tool itself makes a violation in WebKit (see the control test).
+    expect(await record(page, info, library)).toEqual([]);
     await drawing.screenshot({ path: picture });
     expect(decode(picture)).toBe(RECOVERY_QR);
-    expect(await record(page, info, library)).toEqual([]);
     const box = await drawing.getAttribute('viewBox');
     console.log(`${library} in ${browserName}: viewBox ${box}, decoded ${RECOVERY_QR}`);
   });
