@@ -184,7 +184,7 @@ The endpoint tables name only the **special** codes. These are always possible:
 |---|---|---|
 | All, with login | L24: 20 per second per user | 429 |
 | `/api/public-config`, `/api/me` | 50 per second for all clients together (T), in `web`. Not per address: behind the ingress all clients can have the same address (part 09, section 9) | 429 without body |
-| `PUT .../unlock-key`, `POST .../passkey` | L08: 10 failed in 10 min | 429, `Retry-After: 600` |
+| `PUT .../unlock-key` | L08: 10 failed in 10 min | 429, `Retry-After: 600` |
 | `PUT /api/uploads/{uploadId}/content` | L14: 3 at the same time | 429, `Retry-After: 5` |
 | `POST /api/uploads` | L13: 100 announced and not finished | 422 `too_many_files` |
 | `GET /api/exports/{exportId}/parts/{part}` | 1 at the same time (T) | 429, `Retry-After: 30` |
@@ -221,7 +221,7 @@ Table columns below: **State** as in README, section 8. **I** = idempotency key.
 
 ```ts
 interface PublicConfig {
-  appName: string; rpId: string; languages: ('de' | 'en')[]; version: string;
+  appName: string; languages: ('de' | 'en')[]; version: string;
   features: string[];                               // names of the flags that are on
   limits: { fileBytes: number; filePages: number; filesPerUpload: number; parallelUploads: number;
             idleSeconds: number; totalSeconds: number; warningSeconds: number };
@@ -248,10 +248,11 @@ interface Person {
   personId?: Uuid;                                                // missing = new person
   name: string; role: 'PRIMARY' | 'PARTNER' | 'CHILD' | 'OTHER'; birthYear?: number;
 }
+type MethodKind = 'VAULT_CODE' | 'RECOVERY_KEY';
 interface MethodView {
-  id: Uuid; kind: 'PASSKEY' | 'RECOVERY_KEY'; state: 'UNTESTED' | 'ENROLLED' | 'ACTIVE';
-  synced?: boolean; createdAt: Instant; lastUsedAt?: Instant;
-  label?: string; keyNumber?: number;                            // only if the vault is open
+  id: Uuid; kind: MethodKind; state: 'UNTESTED' | 'ENROLLED' | 'ACTIVE';
+  createdAt: Instant; lastUsedAt?: Instant;
+  label?: string; keyNumber?: number;                            // only if the vault is open; keyNumber: recovery key
 }
 interface KeyChangeView {
   kind: 'RELOCK' | 'REENCRYPT'; state: 'KEY_CHANGED' | 'RELOCKING' | 'REENCRYPTING' | 'DONE';
@@ -275,11 +276,11 @@ interface SessionView {
 | PATCH `/api/account` | L | `{ language?, monthLimitMicros? }`. The limit is 0 to the maximum of the operator (L55); `null` = default | `AccountView` | - |
 | POST `/api/account/deletion` | L, **I**, F `DELETE_ACCOUNT` optional | `{}` | 202 `AccountView`. With a check: `RUNNING`. Without: `PLANNED`, 7 days (L07) | `fresh_login_required` (no check, and login older than L06), `state_conflict` |
 | DELETE `/api/account/deletion` | L | - | `AccountView` | `state_conflict` (already runs) |
-| POST `/api/vault` | L, **I** | `{ restart?: true }`. No name: no key exists yet. `restart` deletes an own vault in `SETUP` and makes a new one, for a user who lost the first passkey during the setup | 201 `VaultView`, state `SETUP` | `vault_exists` (without `restart`, or the vault is not in `SETUP`) |
+| POST `/api/vault` | L, **I** | `{ restart?: true }`. No name: no key exists yet. `restart` deletes an own vault in `SETUP` and makes a new one, for a user who lost the vault code before its test | 201 `VaultView`, state `SETUP` | `vault_exists` (without `restart`, or the vault is not in `SETUP`) |
 | GET `/api/vault` | S | - | `VaultView` | - |
 | PATCH `/api/vault` | V | `{ version, name?, jurisdiction?, persons? }`. `persons` replaces the list; max 20 | `VaultView` | `state_conflict` (a removed person is still used by a document) |
 | GET `/api/vault/key-change` | V | - | `KeyChangeView` of the newest change | `not_found` |
-| POST `/api/vault/key-change` | V, F `LOST_METHOD` | `{ methodId }` = the lost method | 202 `KeyChangeView`, `REENCRYPT` | `key_change_running`, `too_few_methods`, `method_list_damaged` |
+| POST `/api/vault/key-change` | V, F `LOST_METHOD` | `{}`. The user replaces the lost method first; this call then gives all data new keys and removes no method | 202 `KeyChangeView`, `REENCRYPT`. All other vault sessions end | `key_change_running`, `method_list_damaged` |
 | POST `/api/vault/lock` | L | `{ scope: 'THIS' \| 'ALL' }` | 204, deletes the cookie. Also 204 if nothing is open | - |
 | POST `/api/vault/activity` | V | `{}` with `X-Docvault-Activity: user` | `Me` | - |
 | GET `/api/vault/sessions` | L | - | `Items<SessionView>` | - |
@@ -290,55 +291,41 @@ interface SessionView {
 The protocol and all byte formats are in part [01](01-keys-and-sessions.md).
 
 ```ts
-interface StartCheck { purpose: CheckPurpose; methodKind: 'PASSKEY' | 'RECOVERY_KEY'; methodId?: Uuid }
+interface StartCheck { purpose: CheckPurpose; methodKind: MethodKind; methodId?: Uuid }
 interface CheckView {
   id: Uuid; vaultId: Uuid; purpose: CheckPurpose; expiresAt: Instant;      // vaultId: input of the unlock key
-  state: 'STARTED' | 'PASSKEY_OK' | 'PASSED' | 'USED' | 'FAILED' | 'EXPIRED';
-  methodId?: Uuid;                               // recovery key: the method that is meant
-  passkey?: {
-    challenge: string; rpId: string; userVerification: 'required'; timeoutMs: number;
-    allow: { methodId: Uuid; credentialId: string; prfInput: string }[];
-  };
-}
-interface PasskeyAnswer {
-  credentialId: string; clientDataJson: string; authenticatorData: string; signature: string; userHandle?: string;
-}
-interface PasskeyOptions {
-  checkId: Uuid; challenge: string; rp: { id: string; name: string };
-  user: { id: string; name: string; displayName: string };
-  algorithms: number[]; excludeCredentialIds: string[]; timeoutMs: number;
+  state: 'STARTED' | 'PASSED' | 'USED' | 'FAILED' | 'EXPIRED';
+  methodId: Uuid;                                // the method whose unlock key must come
 }
 interface NewMethod {
-  kind: 'PASSKEY' | 'RECOVERY_KEY';
+  kind: MethodKind;
   label?: string;                                // only while the vault is open
-  replaces?: Uuid;                               // only RECOVERY_KEY
-  passkey?: { checkId: Uuid; credentialId: string; clientDataJson: string; authenticatorData: string;
-              publicKey: string; publicKeyAlgorithm: number };       // publicKey: SPKI bytes from getPublicKey()
+  replaces?: Uuid;                               // the method of the same kind that the new one follows
 }
 ```
 
 | Method and path | State | Request | Answer | Special errors |
 |---|---|---|---|---|
-| POST `/api/vault/checks` | S | `StartCheck`. `methodId` is required for `ENROL_METHOD` and `TEST_METHOD` | 201 `CheckView` | `state_conflict` |
-| POST `/api/vault/checks/{checkId}/passkey` | S | `PasskeyAnswer` | `CheckView`: `PASSKEY_OK`, or `PASSED` for an action | `check_expired`, `passkey_refused`, `state_conflict` |
-| PUT `/api/vault/checks/{checkId}/unlock-key` | S | Raw, exactly 32 bytes | `CheckView`, state `PASSED` or `USED`. `UNLOCK`, and the first `ENROL_METHOD` in `SETUP`, also set the vault cookie | `check_expired`, `unlock_failed`, `method_test_failed`, `method_list_damaged`, `vault_capacity_reached`, `state_conflict` |
-| POST `/api/vault/methods/options` | S in `SETUP`, else V | `{}` | 201 `PasskeyOptions` | `state_conflict` (10 methods, L09) |
-| POST `/api/vault/methods` | S in `SETUP`, else V with F `ADD_METHOD` or `REPLACE_RECOVERY_KEY`; **I** | `NewMethod` | 201 `MethodView`, `UNTESTED` | `passkey_refused`, `check_expired`, `key_change_running`, `state_conflict` |
+| POST `/api/vault/checks` | S | `StartCheck`. `methodId` is required for `ENROL_METHOD` and `TEST_METHOD`; for all other purposes the service takes the `ACTIVE` method of this kind | 201 `CheckView` | `state_conflict` |
+| PUT `/api/vault/checks/{checkId}/unlock-key` | S | Raw, exactly 32 bytes | `CheckView`, state `PASSED` or `USED`. `UNLOCK`, and the first `ENROL_METHOD` in `SETUP`, also set the vault cookie. A passed `TEST_METHOD` of a replacement also starts `RELOCK` and ends all other vault sessions | `check_expired`, `unlock_failed`, `method_test_failed`, `key_change_running`, `method_list_damaged`, `vault_capacity_reached`, `state_conflict` |
+| POST `/api/vault/methods` | S in `SETUP`, else V with F `REPLACE_VAULT_CODE` or `REPLACE_RECOVERY_KEY`, by `kind`; **I** | `NewMethod` | 201 `MethodView`, `UNTESTED` | `key_change_running`, `method_list_damaged`, `state_conflict` (`replaces` is missing or names a wrong method) |
 | PATCH `/api/vault/methods/{methodId}` | V | `{ label }` | `MethodView` | - |
-| DELETE `/api/vault/methods/{methodId}` | V, F `REMOVE_METHOD` | - | 202 `KeyChangeView`, `RELOCK`. All other vault sessions end | `too_few_methods`, `key_change_running`, `method_list_damaged` |
 
-- The browser must take the PRF value out of the passkey answer before it sends the answer. The type has no field for it, and an unknown field is refused.
-- `PasskeyOptions` has no PRF input. The creation call only asks if PRF is there. The service makes the PRF input when it stores the method, and `CheckView` gives it for the login calls.
+- The vault code and the recovery key never leave the browser. No type has a field for them, and an unknown field is refused. Only the unlock key travels, as the raw body of `unlock-key`.
+- Each check needs the unlock key, for both kinds and for each purpose. There is no weaker check for an action.
 - The body of `unlock-key` with another length is 400 `malformed_request`.
 - A check is bound to `sub`, login and purpose. It becomes `USED` in the same transaction as its action.
 - A missing, unknown, used, old or foreign check in `X-Docvault-Check` always gives the same answer: 403 `fresh_check_required`.
-- An unused method in state `UNTESTED` or `ENROLLED` is deleted when a new one of the same kind starts, or with `DELETE`. This deletion makes no key change if the state is `UNTESTED`; the answer is then 204.
+- `replaces` is required if the vault has a method of this kind, and it names the `ACTIVE` one. In `SETUP`, it can also name the unfinished recovery key. An unfinished vault code in `SETUP` is replaced with `restart` (POST `/api/vault`), because no other method could open the vault. `replaces` is missing only for the first method of a kind, and after a restore that left no `ACTIVE` method of this kind ([01, section 6.2](01-keys-and-sessions.md)).
+- The call first deletes an unfinished method of the same kind (`UNTESTED` or `ENROLLED`). If it was `ENROLLED`, this starts a key change `RELOCK`, because its code or paper could exist. So a kind never has more than 2 rows (L09).
+- The `ACTIVE` method works until the new one passes `TEST_METHOD`. If a key change still runs at that moment, the answer is `key_change_running`, the check stays unused, and the browser tries again later.
+- No path removes a method alone. One `ACTIVE` vault code and one `ACTIVE` recovery key must always stay (FR-04).
 
-Example, unlock with the recovery key:
+Example, unlock with the vault code:
 
 ```http
 POST /api/vault/checks
-{"purpose":"UNLOCK","methodKind":"RECOVERY_KEY"}
+{"purpose":"UNLOCK","methodKind":"VAULT_CODE"}
 
 201 {"id":"00000000-0000-4000-8000-000000000001","vaultId":"00000000-0000-4000-8000-000000000003",
      "purpose":"UNLOCK","state":"STARTED",
@@ -350,7 +337,7 @@ Content-Type: application/octet-stream
 
 200 {"id":"00000000-0000-4000-8000-000000000001","vaultId":"00000000-0000-4000-8000-000000000003",
      "purpose":"UNLOCK","state":"USED",
-     "expiresAt":"1970-01-01T00:02:00Z"}
+     "expiresAt":"1970-01-01T00:02:00Z","methodId":"00000000-0000-4000-8000-000000000002"}
 Set-Cookie: __Host-docvault=...; Path=/; Secure; HttpOnly; SameSite=Strict
 ```
 

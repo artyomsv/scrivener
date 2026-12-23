@@ -12,7 +12,7 @@ Contents: 1 Parts and owners. 2 Glossary. 3 Modules. 4 Stack. 5 Naming. 6 IDs an
 
 | Part | Owns (the only place with the details) | Does not own |
 |---|---|---|
-| [01-keys-and-sessions.md](01-keys-and-sessions.md) | Suite 1 in detail, byte formats, check data (AAD), HKDF labels, key pairs of unlock methods, method list check value, first run steps, unlock protocol, recovery key format, fresh check, Keycloak login and logout, vault session, open vault in memory, lock, CSRF rule, key change, "lost or stolen", crypto of the job packet and the job result | SQL of its tables (02), page design (08) |
+| [01-keys-and-sessions.md](01-keys-and-sessions.md) | Suite 1 in detail, byte formats, check data (AAD), HKDF labels, key pairs of unlock methods, method list check value, first run steps, unlock protocol, form of the vault code and of the recovery key, fresh check, Keycloak login and logout, vault session, open vault in memory, lock, CSRF rule, key change, "lost or stolen", crypto of the job packet and the job result | SQL of its tables (02), page design (08) |
 | [02-data-model.md](02-data-model.md) | All columns, types, constraints, indexes, Flyway files, database roles and grants, row-level security, the `Sql` helper, JSON format of each locked record, format versions, S3 object layout, padding, the test that compares columns with architecture.md 4.9, retention and deletion order in SQL | Meaning of states (this file) |
 | [03-api.md](03-api.md) | Request and response bodies of all `/api` paths, headers, paging, idempotency, version conflict, error mapper, response headers, OpenAPI file, polling endpoint, endpoint list for the isolation test | `/internal` and `/job` bodies (04) |
 | [04-jobs-and-sandbox.md](04-jobs-and-sandbox.md) | Job engine: claim, lease, tries, result intake order; `/internal` and `/job` bodies; job packet and result fields; runner; Docker and Kubernetes sandbox; network walls and probe; proof of the sandbox; gateway (both routes, request schema, token counting); resource limits; `docproc` and `agent` image contents | What OCR extracts (05), prompts and tools (06), key formats (01) |
@@ -37,8 +37,9 @@ Precedence: this file, then the owner part, then other parts, then `../architect
 | Vault | The locked box of one user. One user has one vault in the MVP | `vault` |
 | Core | All code that knows nothing about tax or a country | `docvault.service.*` and libraries |
 | Pack | A module with document types, fields, sources and rules for one use. MVP: `ch-zh-tax` | `docvault.pack.*` |
-| Unlock method | A passkey or the printed recovery key | `unlock_method` |
-| Unlock secret | The PRF value of a passkey, or the 160 random bits of the recovery key. Never leaves the browser | `unlockSecret` |
+| Unlock method | The vault code or the printed recovery key. An active vault has exactly one active method of each kind | `unlock_method` |
+| Vault code | Random code of 160 bits that the browser makes. The user keeps it in a password app or on paper, and enters it at each unlock. Same form as the recovery key, but with its own check group (01, section 7) | kind `VAULT_CODE` |
+| Unlock secret | The 160 random bits of the vault code or of the recovery key. Never leaves the browser | `unlockSecret` |
 | Unlock key | 32 bytes, made in the browser from the unlock secret with HKDF. Sent once to the server for one check | `unlockKey` |
 | Method key pair | HPKE key pair that the server makes from the unlock key. Only the public key is stored | `methodKeyPair` |
 | Vault key | 256 random bits. Opens all data keys and result secrets of one epoch | `vaultKey` |
@@ -48,7 +49,7 @@ Precedence: this file, then the owner part, then other parts, then `../architect
 | Login session | The Keycloak login of a browser (`sub`, `sid`) | - |
 | Vault session | One open period of the vault in one browser. A row in `vault_session` | `vaultSession` |
 | Open vault | The vault key and the index in the memory of `vault-service` | `OpenVault` |
-| Fresh check | Proof, max 2 minutes old, that the user has an unlock method in the hand now, for one named action | `unlock_check` |
+| Fresh check | Proof, max 2 minutes old, that the user has the vault code or the recovery key now, for one named action | `unlock_check` |
 | Lock (verb, data) | Encrypt with a symmetric key (AES-256-GCM or streaming AEAD). Column prefix `locked_` | `lock`, `open` |
 | Seal | Encrypt to a public key with HPKE. Column prefix `sealed_` | `seal`, `unseal` |
 | Check data | Associated data (AAD) of an encryption | `aad` |
@@ -116,7 +117,7 @@ Hard rules, each with a test in `arch`:
 1. No module depends on `vault-service` or `sandbox-runner`.
 2. `sandbox-runner`, `sandbox-*` and `gateway` never depend on `vault-crypto`. They must not be able to open anything.
 3. `vault-service` does not import `docvault.pack.chzhtax`. The core has no text "tax", "zurich", "steuer", "ech-0" in code, tables or paths.
-4. Tink and `javax.crypto` only in `vault-crypto`. Exception: TLS classes, and the check of passkey signatures in `docvault.service.vault`.
+4. Tink and `javax.crypto` only in `vault-crypto`. Exception: TLS classes.
 5. SQL and `java.sql` only in packages named `dao` and in `docvault.service.db`.
 6. `vault-service` and `agent` write logs only through their own small class `SafeLog` (`docvault.service.log.SafeLog`, `docvault.agent.SafeLog`). It accepts only codes, IDs, numbers and times.
 
@@ -286,7 +287,7 @@ Access column: **V** = row-level security by vault. **U** = row-level security b
 |---|---|---|---|
 | `vault.app_user` | `account` | U | One row per user: `sub`, `LogUserId`, language, monthly AI limit, account state |
 | `vault.vault` | `vault` | V+W | The vault: owner, state, epoch, check value of the method list, locked name and persons |
-| `vault.unlock_method` | `vault` | V | One row per passkey or recovery key, with the sealed vault key |
+| `vault.unlock_method` | `vault` | V | The vault code and the recovery key: one row each, with the sealed vault key. A second row of a kind only during its replacement |
 | `vault.old_vault_key` | `vault` | V | Old vault key, locked under the new one, during a key change |
 | `vault.key_change` | `vault` | V | State and progress of a key change |
 | `vault.data_key` | `vault` | V | Locked data keys: record type, record ID, part, version, epoch |
@@ -312,7 +313,7 @@ Access column: **V** = row-level security by vault. **U** = row-level security b
 | `vault.idempotency_key` | `web` | U+W | Answers of create requests for 24 hours |
 | `vault.mail_outbox` | `account` | U+W | Mail to send (FR-93, priority S; not in the MVP) |
 | `session.vault_session` | `session` | U+W | Vault sessions. `UNLOGGED` |
-| `session.unlock_check` | `vault` | U+W | WebAuthn challenges and fresh checks. `UNLOGGED` |
+| `session.unlock_check` | `vault` | U+W | Unlock checks and fresh checks. `UNLOGGED` |
 | `corpus.source` | `corpus` | P | One official source: publisher, URL, jurisdiction |
 | `corpus.source_version` | `corpus` | P | One file of a source: fields of FR-51, hash, state, signature |
 | `corpus.corpus_release` | `corpus` | P | Signed list of approved source versions |
@@ -339,7 +340,7 @@ S3 buckets (names from the configuration):
 |---|---|
 | `vault` | Locked objects of all vaults |
 | `corpus` | Official files and their text. Readable |
-| `control` | Delete list and the state of the last backup (`ops/backup-status.json`). Not in the normal backup |
+| `control` | Delete list and the state of the last backup (`ops/backup-status.json`), and the request for an extra backup (`ops/backup-request.json`). Not in the normal backup |
 | `audit` | Daily copy of the access log, write-once. From the gate step |
 
 ---
@@ -366,7 +367,7 @@ An ID of another user always gives 404 `not_found`.
 
 | Method and path | Purpose | State |
 |---|---|---|
-| GET `/api/public-config` | App name, limits, languages, RP ID, version | A |
+| GET `/api/public-config` | App name, limits, languages, version | A |
 | GET `/api/me` | Login state, roles, language, app state (9.1), remaining session times. Never extends a session | A |
 | GET `/api/auth/login` | Start the login. `?prompt=login` asks Keycloak for a fresh login | A |
 | GET `/api/auth/callback` | Return from Keycloak | A |
@@ -379,13 +380,10 @@ An ID of another user always gives 404 `not_found`.
 | POST `/api/vault` | Create the vault in state `SETUP`. Field `restart`: first delete the own vault that is still in `SETUP` | L |
 | GET `/api/vault` | State, unlock methods (labels only if the vault is open), key change state | S |
 | PATCH `/api/vault` | Vault name, persons of the household | V |
-| POST `/api/vault/checks` | Start a check for one purpose (9.4). Returns the WebAuthn options | S |
-| POST `/api/vault/checks/{checkId}/passkey` | Send the passkey answer | S |
+| POST `/api/vault/checks` | Start a check for one purpose (9.4). Returns the IDs that the browser needs to make the unlock key | S |
 | PUT `/api/vault/checks/{checkId}/unlock-key` | Raw, 32 bytes. Opens the vault key. Purpose `UNLOCK` creates the vault session | S |
-| POST `/api/vault/methods/options` | WebAuthn options to create a passkey | S (`SETUP`), else V |
-| POST `/api/vault/methods` | Store a new passkey or recovery key in state `UNTESTED`. Field `replaces` for a new recovery key | S (`SETUP`), else V+F |
+| POST `/api/vault/methods` | Store a new vault code or recovery key in state `UNTESTED`. Field `replaces`: the method that it replaces | S (`SETUP`), else V+F |
 | PATCH `/api/vault/methods/{methodId}` | Change the label | V |
-| DELETE `/api/vault/methods/{methodId}` | Remove a method and start a key change | V+F |
 | POST `/api/vault/key-change` | "Lost or stolen": new keys and new encryption of all data. From the gate step | V+F |
 | GET `/api/vault/key-change` | Progress | V |
 | POST `/api/vault/lock` | `scope`: `THIS` or `ALL` | L |
@@ -552,18 +550,20 @@ The open vault leaves the memory when its last session ends. Jobs without a pack
 
 | Record | States |
 |---|---|
-| `unlock_method.kind` | `PASSKEY`, `RECOVERY_KEY` |
-| `unlock_method.state` | `UNTESTED` -> `ENROLLED` (vault key sealed to it) -> `ACTIVE` (a second check opened the vault key). A removed method has no row |
+| `unlock_method.kind` | `VAULT_CODE`, `RECOVERY_KEY` |
+| `unlock_method.state` | `UNTESTED` -> `ENROLLED` (vault key sealed to it) -> `ACTIVE` (a second check opened the vault key). A replaced method has no row |
 | `key_change.kind` | `RELOCK` (new vault key, same data keys), `REENCRYPT` ("lost or stolen") |
 | `key_change.state` | `KEY_CHANGED` -> `RELOCKING` -> `REENCRYPTING` (only `REENCRYPT`) -> `DONE` |
 
 ### 9.4 Unlock check
 
-Purposes: `UNLOCK`, `ENROL_METHOD`, `TEST_METHOD`, and the actions that need a fresh check: `ADD_METHOD`, `REPLACE_RECOVERY_KEY`, `REMOVE_METHOD`, `LOST_METHOD`, `EXPORT`, `GIVE_CONSENT`, `DELETE_ACCOUNT`, `INVITE_MEMBER` (later).
+Purposes: `UNLOCK`, `ENROL_METHOD`, `TEST_METHOD`, and the actions that need a fresh check: `REPLACE_VAULT_CODE`, `REPLACE_RECOVERY_KEY`, `LOST_METHOD`, `EXPORT`, `GIVE_CONSENT`, `DELETE_ACCOUNT`, `INVITE_MEMBER` (later).
 
-States: `STARTED` -> `PASSKEY_OK` (only passkeys) -> `PASSED` -> `USED`. End: `FAILED`, `EXPIRED`. For an action with a passkey, `PASSKEY_OK` gives `PASSED` at once. With the recovery key, the unlock key must open the vault key. A check belongs to one `sub`, one login and one purpose, and is used once.
+States: `STARTED` -> `PASSED` -> `USED`. End: `FAILED`, `EXPIRED`. For each purpose and for both kinds, the unlock key must open the vault key. Only the first `ENROL_METHOD` of a method has nothing to open yet. A check belongs to one `sub`, one login and one purpose, and is used once.
 
-How a new method becomes `ACTIVE` (FR-17): `POST /api/vault/methods` stores it as `UNTESTED` without a public key. A check `ENROL_METHOD` brings the unlock key; the server makes the key pair, stores the public key and seals the vault key to it (`ENROLLED`). A second check `TEST_METHOD` must open the vault key (`ACTIVE`). In `SETUP`, the first passed `ENROL_METHOD` also makes the vault key (epoch 1) and starts a vault session, so that the second method can be enrolled. The vault becomes `ACTIVE` when one passkey and one recovery key are `ACTIVE`. Until then, all paths for uploads and documents answer `vault_setup_incomplete`.
+How a new method becomes `ACTIVE` (FR-17): `POST /api/vault/methods` stores it as `UNTESTED` without a public key. A check `ENROL_METHOD` brings the unlock key; the server makes the key pair, stores the public key and seals the vault key to it (`ENROLLED`). A second check `TEST_METHOD` must open the vault key (`ACTIVE`). In `SETUP`, the first passed `ENROL_METHOD` also makes the vault key (epoch 1) and starts a vault session, so that the second method can be enrolled. The vault becomes `ACTIVE` when the vault code and the recovery key are `ACTIVE`. Until then, all paths for uploads and documents answer `vault_setup_incomplete`.
+
+A replacement works the same way for both kinds: the new row goes from `UNTESTED` to `ENROLLED` to `ACTIVE`, and the old method works until then. The passed test removes the old row and starts a key change `RELOCK`, in one transaction.
 
 ### 9.5 Upload and document
 
@@ -784,7 +784,6 @@ All errors under `/api`, `/internal` and `/job` use `application/problem+json` (
 | 409 | `idempotency_conflict` | Same key, other body |
 | 409 | `vault_exists` | The user has a vault |
 | 409 | `vault_setup_incomplete` | First run is not finished |
-| 409 | `too_few_methods` | At least two methods must stay, and among them one passkey and one recovery key (01, section 6.3) |
 | 409 | `method_list_damaged` | The check value of the method list is wrong. Alarm |
 | 409 | `key_change_running` | Wait for the key change |
 | 409 | `used_in_frozen_return` | Needs `confirm=frozen` |
@@ -794,7 +793,6 @@ All errors under `/api`, `/internal` and `/job` use `application/problem+json` (
 | 410 | `check_expired` | The unlock check is too old |
 | 413 | `file_too_large` | |
 | 415 | `media_type_refused` | Wrong content type of the request |
-| 422 | `passkey_refused` | Passkey answer is not valid |
 | 422 | `unlock_failed` | The unlock key does not open the vault key |
 | 422 | `method_test_failed` | The new method did not open the vault key |
 | 422 | `file_type_refused` | The first bytes are not PDF, JPEG or PNG |
@@ -877,7 +875,7 @@ Prefix of all own keys: `docvault.` in YAML, `DOCVAULT_` in the environment (`do
 | Group | Content | Part |
 |---|---|---|
 | `docvault.brand.name` | Product name in the UI | 08 |
-| `docvault.public-origin`, `docvault.rp-id` | Origin of the app; RP ID (exact host) | 01 |
+| `docvault.public-origin` | Origin of the app | 01 |
 | `docvault.session.*`, `docvault.checks.*` | Times of sessions and checks. `session.login-max`: longest Keycloak login | 01 |
 | `docvault.key-change.*` | Batch size. `reencrypt-enabled`: "lost or stolen", `false` until the gate step | 01 |
 | `docvault.features.*` | Switches for pages that are not finished. Never for a security rule | 09 |
@@ -904,7 +902,7 @@ Prefix of all own keys: `docvault.` in YAML, `DOCVAULT_` in the environment (`do
 | all Java services | 9000 | Health and metrics, never public |
 | gateway | 8443 | Only inside its unit, TLS with a certificate per unit |
 
-Local Docker: app `https://app.localhost:8443`, Keycloak `https://id.localhost:8444`. All ports bind to `127.0.0.1`. If passkeys work with `app.localhost`: not verified (spike 1); fallback is `localhost`.
+Local Docker: app `https://app.localhost:8443`, Keycloak `https://id.localhost:8444`. All ports bind to `127.0.0.1`. If password apps fill in the vault code on `app.localhost`: not verified (spike 1); fallback is `localhost`.
 
 ---
 
@@ -918,11 +916,11 @@ All values are defaults, and all are targets (T). The numbers L66 to L69 are fre
 | L02 | Total time of a vault session | 60 min | `session.total` | `vault-service` |
 | L03 | Warning in the UI before a lock | 2 min | `session.warning` | UI |
 | L04 | Memory dropped after a lock | 5 s | - | `vault-service` |
-| L05 | Life of an unlock check and its challenge | 2 min | `checks.ttl` | `vault-service` |
+| L05 | Life of an unlock check | 2 min | `checks.ttl` | `vault-service` |
 | L06 | Age of the Keycloak login for an account deletion without unlock | 5 min | `checks.fresh-login` | `vault-service` |
 | L07 | Waiting time of an account deletion without unlock | 7 days | `retention.deletion-wait` | `vault-service` |
 | L08 | Failed unlocks per user | 10 in 10 min, then 429 for 10 min | `checks.max-failed` | `vault-service` |
-| L09 | Unlock methods | min 2, max 10 | `checks.max-methods` | `vault-service` |
+| L09 | Unlock methods | exactly 1 active of each kind; max 2 rows of each kind, the second only during a replacement | fixed in the database | `vault-service`, PostgreSQL |
 | L10 | Batch of a key change | 500 rows | `key-change.batch` | `vault-service` |
 | L11 | File size | 50 MB (50,000,000 bytes) | `upload.max-bytes` | `web`, `vault-service` |
 | L12 | Pages per file | 200 | `upload.max-pages` | `SCAN` |
@@ -995,7 +993,7 @@ Router: browser paths (no `#`). Paths hold only opaque IDs. "Needs" uses the cod
 |---|---|---|---|---|
 | P01 | `/welcome` | Start page with login button | A | FR-01 |
 | P02 | `/setup` | First run, step by step | L | FR-03, FR-05, FR-11, FR-17 |
-| P03 | `/unlock` | Unlock with passkey or recovery key | S | FR-02 |
+| P03 | `/unlock` | Unlock with the vault code or the recovery key | S | FR-02 |
 | P04 | `/` | Home: next steps, open items, state of the current year | V | FR-30, FR-32 |
 | P05 | `/documents` | Document list, filters, upload panel | V | FR-20, FR-35, FR-41 |
 | P06 | `/documents/:documentId` | Document and values side by side | V | FR-27, FR-28 |
@@ -1015,7 +1013,7 @@ Router: browser paths (no `#`). Paths hold only opaque IDs. "Needs" uses the cod
 | P20 | `/sources/:versionId` | One source, with the cited place | L | FR-61 |
 | P21 | `/activity` | Access log and jobs | L | FR-32, FR-90 |
 | P22 | `/settings` | Language, theme | L | FR-13 |
-| P23 | `/settings/keys` | Unlock methods, recovery key, key change | S | FR-04, FR-14 |
+| P23 | `/settings/keys` | Replace the vault code or the recovery key, key change | S | FR-04, FR-14 |
 | P24 | `/settings/sessions` | Open sessions | L | FR-15 |
 | P25 | `/settings/ai` | Provider, consents, cost, limit | L | FR-71, FR-92 |
 | P26 | `/settings/export` | Export | V | FR-09 |
@@ -1180,7 +1178,7 @@ A sandbox never gets the vault key, a method key or a session secret. It gets da
 
 Fixed list. A row holds time, `LogUserId`, action, record ID, session ID, and for `VAULT_LOCKED` the reason (9.2). No text.
 
-`LOGIN`, `LOGOUT`, `VAULT_CREATED`, `VAULT_UNLOCKED`, `VAULT_UNLOCK_FAILED`, `VAULT_LOCKED`, `RECOVERY_KEY_USED`, `METHOD_ADDED`, `METHOD_REMOVED`, `RECOVERY_KEY_REPLACED`, `KEY_CHANGE_STARTED`, `KEY_CHANGE_DONE`, `UPLOAD_STORED`, `DOCUMENT_OPENED`, `DOCUMENT_DELETED`, `PERIOD_DELETED`, `JOB_PACKET_GIVEN`, `CONSENT_GIVEN`, `CONSENT_WITHDRAWN`, `AGENT_RUN_STARTED`, `PROPOSAL_DECIDED`, `RETURN_FROZEN`, `FROZEN_RETURN_DELETED`, `EXPORT_STARTED`, `ACCOUNT_DELETION_PLANNED`, `ACCOUNT_DELETION_CANCELLED`, `ACCOUNT_DELETED`, `SECURITY_ALARM`.
+`LOGIN`, `LOGOUT`, `VAULT_CREATED`, `VAULT_UNLOCKED`, `VAULT_UNLOCK_FAILED`, `VAULT_LOCKED`, `RECOVERY_KEY_USED`, `METHOD_ADDED`, `METHOD_REMOVED`, `VAULT_CODE_REPLACED`, `RECOVERY_KEY_REPLACED`, `KEY_CHANGE_STARTED`, `KEY_CHANGE_DONE`, `UPLOAD_STORED`, `DOCUMENT_OPENED`, `DOCUMENT_DELETED`, `PERIOD_DELETED`, `JOB_PACKET_GIVEN`, `CONSENT_GIVEN`, `CONSENT_WITHDRAWN`, `AGENT_RUN_STARTED`, `PROPOSAL_DECIDED`, `RETURN_FROZEN`, `FROZEN_RETURN_DELETED`, `EXPORT_STARTED`, `ACCOUNT_DELETION_PLANNED`, `ACCOUNT_DELETION_CANCELLED`, `ACCOUNT_DELETED`, `SECURITY_ALARM`.
 
 Later: `MEMBER_INVITED`, `MEMBER_REMOVED`.
 
@@ -1195,14 +1193,14 @@ Later: `MEMBER_INVITED`, `MEMBER_REMOVED`.
 | No. | Topic | What the parts must do |
 |---|---|---|
 | D3 | AI provider by default | No built-in default. Write for one chat completions provider; name others only as options |
-| D6 | Host names | Use `docvault.public-origin` and `docvault.rp-id`. Never a real domain name |
+| D6 | Host names | Use `docvault.public-origin`. Never a real domain name. A new host name does not stop the unlock; the user changes the website in the password app |
 | D13 | Product name | Use "the app" or the text key `app.name` |
 | D14 | Import after the lock | Base rule of 10.2. Only part 04 describes the other answer, marked "not decided" |
 
 **Not verified, and used here:**
 
 - A second HTTPS server with its own port inside one Quarkus service (13.3).
-- Passkeys with `app.localhost` (13.3).
+- Filling of the vault code by password apps on `app.localhost` (13.3).
 - Tink: import of a key pair made with `DeriveKeyPair`, and equal bytes in Java and Python (17).
 - React Aria Components and Lingui with the strict CSP; openapi-typescript with TypeScript 7 (4).
 - All limits with (T) (14).

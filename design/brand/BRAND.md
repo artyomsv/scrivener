@@ -10,7 +10,7 @@ source, at the place of a footnote number.
 
 Two laws decide most questions:
 
-1. **Orange is a yes from a person, and nothing else.** A checked value, an approved step, a vault that the passkey
+1. **Orange is a yes from a person, and nothing else.** A checked value, an approved step, a vault that the vault code
    has opened, a ticked box. Never a button, a link, a badge, a chart colour, a decoration or "file stored".
 2. **No source, no square.** The solid square at the top right appears only if there is a source to open. An empty page
    or an upload zone may show the shape, but then the square is a dashed line too.
@@ -81,7 +81,8 @@ Rules:
 ## 4. Type
 
 - **Archivo** (variable, `wdth` 62 to 125, `wght` 100 to 900). SIL Open Font License 1.1. For everything.
-- **Martian Mono**. SIL Open Font License 1.1. Only for strings that a person copies by letter: recovery key, hash.
+- **Martian Mono**. SIL Open Font License 1.1. Only for strings that a person copies by letter: vault code, recovery key,
+  hash.
   Not for labels, token names or amounts.
 - Self-host both as WOFF2. No request to Google Fonts from the app.
 - Weights: 400 text, 600 labels and buttons, 700 titles and figures. No other weights, no italic.
@@ -131,7 +132,8 @@ Anatomy: state mark (48 px) | label and state word | amount | source notch. Heig
 - **Vault open:** orange slab, 15 blocks for 15 minutes, "Lock now". On small bars: open lock and minutes.
 - **Vault about to lock:** from 2 minutes, white slab with a `warning` edge, buttons "Stay open" and "Lock now". Never
   only "click anywhere": keyboard users need a button.
-- **Vault locked:** black slab with one main action, "Unlock with passkey".
+- **Vault locked:** black slab with one main action, "Unlock". On the unlock page the field for the vault code
+  stands above it.
 - Timer for screen readers: speak at 5, 2 and 1 minutes only.
 - **AI consent:** the title is the question with number and provider. Then the list of papers, the provider with country
   and storage, and how long the yes is valid. Buttons: "Send 2 papers" and "Do not send", of the same size.

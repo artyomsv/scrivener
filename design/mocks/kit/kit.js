@@ -38,7 +38,7 @@
     add: '<path d="M4 15v6h16v-6M12 9V3M8 6l4-4 4 4"/><path class="d" d="M10 12h4v4h-4z"/>',
     photo: '<path d="M3 7h4l2-3h6l2 3h4v13H3z"/><path class="d" d="M10 11h4v4h-4z"/>',
     search: '<path d="M3 3h13v13H3zM16 16l5 5"/><path class="d" d="M7 7h5v5H7z"/>',
-    passkey: '<path d="M2 7h10v10H2zM12 12h10M18 12v4M22 12v3"/><path class="d" d="M5 10h4v4H5z"/>',
+    key: '<path d="M2 7h10v10H2zM12 12h10M18 12v4M22 12v3"/><path class="d" d="M5 10h4v4H5z"/>',
     paperkey: '<path d="M5 3h14v18H5zM9 7h6M9 11h6"/><path class="d" d="M10 14h4v4h-4z"/>',
     lock: '<path d="M4 11h16v10H4zM8 11V3h8v8"/><path class="d" d="M10 14h4v4h-4z"/>',
     open: '<path d="M4 11h16v10H4zM8 11V3h8v3"/><path class="d" d="M10 14h4v4h-4z"/>',
@@ -65,7 +65,6 @@
     attachment: '<path d="M16 7v11H8V3h11v18H4V8"/><path class="d" d="M10 12h4v4h-4z"/>',
     compare: '<path d="M3 3h7v18H3zM14 9h7v12h-7z"/><path class="d" d="M15 3h5v4h-5z"/>',
     frozen: '<path d="M3 3h18v18H3zM7 7h10v10H7z"/><path class="d" d="M10 10h4v4h-4z"/>',
-    hardware: '<path d="M7 9h10v13H7zM9 9V2h6v7"/><path class="d" d="M10 13h4v4h-4z"/>',
     device: '<path d="M3 4h18v12H3zM8 21h8M12 16v5"/><path class="d" d="M10 8h4v4h-4z"/>',
     history: '<path d="M3 3v6h6M4 9a9 9 0 1 1-1 5"/><path class="d" d="M10 11h4v4h-4z"/>',
     download: '<path d="M4 15v6h16v-6M8 8l4 4 4-4M12 2v9"/><path class="d" d="M10 15h4v3h-4z"/>',
@@ -438,7 +437,28 @@
   };
   Kit.recoverySheet = function (o) { var k = D().recoveryKey; o = o || {}; return '<section class="k-sheet" data-theme="light" aria-label="Recovery key"><header><b>Scrivener recovery key</b><span class="k-sm">Key no. ' + (o.number || k.number) + ', ' + k.date + '</span></header><div class="k-keyrow"><div><p class="k-key">' + k.groups.map(function (g) { return '<span>' + g + '</span>'; }).join('') + '</p><p class="k-sm" style="margin-top:var(--space-4)">Check group: <span class="k-mono">' + k.check + '</span></p></div>' + Kit.qr() + '</div><p>This key opens your vault. Keep it where you keep your passport.<br><b>' + esc(D().promises.lost) + '</b></p></section>'; };
   // recoveryInput({error: 3}): nine fields of four characters
-  Kit.recoveryInput = function (o) { o = o || {}; var s = ''; for (var i = 1; i <= 9; i++) s += '<div class="k-f"><label class="k-lb" for="rk' + i + '">' + (i === 9 ? 'Check group' : 'Group ' + i) + '</label><input class="k-in" id="rk' + i + '" maxlength="4" autocomplete="off" spellcheck="false" data-rk="' + i + '" aria-label="Group ' + i + ' of 9"' + (o.error === i ? ' aria-invalid="true" aria-describedby="rk-e" value="TE?T"' : o.filled ? ' value="TEST"' : '') + '></div>'; return '<div><div class="k-keyin">' + s + '</div>' + (o.error ? '<p class="k-er" id="rk-e">' + ic('cross', { size: 's' }) + 'Group ' + o.error + ' has a wrong character.</p>' : '<p class="k-hp">Small and large letters are equal. You can paste the full key.</p>') + '</div>'; };
+  Kit.recoveryInput = function (o) { o = o || {}; var s = ''; for (var i = 1; i <= 9; i++) s += '<div class="k-f"><label class="k-lb" for="rk' + i + '">' + (i === 9 ? 'Check group' : 'Group ' + i) + '</label><input class="k-in" id="rk' + i + '" maxlength="4" autocomplete="off" spellcheck="false" data-rk="' + i + '" aria-label="Group ' + i + ' of 9"' + (o.text ? ' aria-invalid="true" aria-describedby="rk-e" value="TEST"' : o.error === i ? ' aria-invalid="true" aria-describedby="rk-e" value="TE?T"' : o.filled ? ' value="TEST"' : '') + '></div>'; return '<div><div class="k-keyin">' + s + '</div>' + (o.text ? '<p class="k-er" id="rk-e">' + ic('cross', { size: 's' }) + '<span>' + esc(o.text) + '</span></p>' : o.error ? '<p class="k-er" id="rk-e">' + ic('cross', { size: 's' }) + 'Group ' + o.error + ' has a wrong character.</p>' : '<p class="k-hp">Small and large letters are equal. You can paste the full key.</p>') + '</div>'; };
+  // codeInput({mode: 'new', error: 'text', filled: true, off: true}): the form fields that a password app can save and fill. One per page or dialog
+  Kit.codeInput = function (o) {
+    o = o || {}; var isNew = o.mode === 'new', c = D().vaultCode, val = isNew ? c.groups.concat(c.check).join('-') : o.filled || o.error ? 'TEST-TEST-TEST-TEST-TEST-TEST-TEST-TEST-TEST' : '', dis = o.off ? ' disabled' : '';
+    return '<div class="k-code"><div class="k-f"><label class="k-lb" for="vu">User name</label><input class="k-in" id="vu" name="username" type="text" autocomplete="username" value="' + esc(c.user) + '" readonly></div>' +
+      '<div class="k-f"><label class="k-lb" for="vc">' + (isNew ? 'New vault code' : 'Vault code') + '</label><span class="k-code-in"><input class="k-in" id="vc" name="password" type="password" autocomplete="' + (isNew ? 'new-password' : 'current-password') + '" spellcheck="false" autocapitalize="characters" data-code value="' + val + '"' + (isNew ? ' readonly' : '') + dis + (o.error ? ' aria-invalid="true"' : '') + ' aria-describedby="' + (o.error ? 'vc-e ' : '') + 'vc-h">' +
+      '<button type="button" class="k-btn k-btn-secondary" data-act="code-show" aria-pressed="false" aria-label="Show the vault code"' + dis + '>Show</button></span>' +
+      (o.error ? '<p class="k-er" id="vc-e">' + ic('cross', { size: 's' }) + '<span>' + esc(o.error) + '</span></p>' : '') +
+      '<p class="k-hp" id="vc-h">' + (isNew ? 'Your password app can offer to save it when you go on. If it does not, copy the code there yourself.' : 'Let your password app fill in the code. If it does not offer the code, check the address of this page first.') + '</p></div></div>';
+  };
+  // the code in groups, to read, to mark and to write down
+  Kit.codeSheet = function () { var c = D().vaultCode; return '<section class="k-sheet k-code-sheet" data-theme="light" aria-label="Vault code"><header><b>Scrivener vault code</b><span class="k-tag k-tag-w">TEST code, opens nothing</span></header><p class="k-key">' + c.groups.concat(c.check).map(function (g) { return '<span>' + g + '</span>'; }).join(' ') + '</p><div class="k-row">' + Kit.button('Copy the code', { size: 's', icon: 'copy', toast: 'The code would be in the clipboard now. Other programs can read it there.' }) + '<p class="k-sm">Other programs can read the clipboard. The app cannot empty it for sure.</p></div></section>'; };
+  // what the browser finds before a request. Returns '' or [reason, text]
+  Kit.readCode = function (text) {
+    var c = D().vaultCode, t = String(text).toUpperCase().replace(/[\s-]/g, '').replace(/O/g, '0').replace(/[IL]/g, '1'), bad = t.search(/[^0-9A-HJKMNP-TV-Z]/), own = c.groups.join('');
+    if (!t) return ['empty', 'Enter the vault code.']; if (t === 'TEST') return '';
+    if (bad >= 0) return ['mistake', 'Group ' + (Math.floor(bad / 4) + 1) + ' has a wrong character.'];
+    if (t.length === 32) return ['mistake', 'The check group is missing: the last 4 characters.'];
+    if (t.length !== 36) return ['mistake', Kit.plural(Math.abs(36 - t.length), 'character') + (t.length < 36 ? (t.length === 35 ? ' is' : ' are') + ' missing.' : ' too many.') + ' The code has 36 characters.'];
+    return t === own + c.check ? '' : t === own + c.recoveryCheck ? ['wrong-kind', Kit.codeText.kind] : ['mistake', Kit.codeText.mistake];
+  };
+  Kit.codeText = { mistake: 'There is a mistake in the code. Compare it with the one that you saved.', kind: 'This is your recovery key, not your vault code.', kindBack: 'This is your vault code, not your recovery key.' };
   Kit.diff = function (rows) { var w = { add: '+ Added', del: '− Removed', same: 'Same' }; return '<ul class="k-diff" lang="de">' + rows.map(function (r) { return '<li data-d="' + r.d + '"><b lang="en">' + w[r.d] + '</b><span>' + esc(r.a) + '</span></li>'; }).join('') + '</ul>'; };
 
   /* ================= vault indicator ================= */
@@ -452,7 +472,7 @@
       return Kit.menu((v.state === 'soon' ? 'Vault locks soon, ' : 'Vault open, ') + m + ' minutes left', vaultMenu(), { buttonCls: 'k-vchip' + (v.state === 'soon' ? ' k-vchip-soon' : ''), buttonHtml: ic('open') + '<span>' + (v.state === 'soon' ? 'Locks in ' : 'Open, ') + m + ' min</span>' });
     }
     var c = 'k-vault' + (look === 'stack' ? ' k-vault-stack' : '');
-    if (v.state === 'locked') return '<div class="' + c + ' k-vault-locked">' + ic('lock') + '<div><b>Vault locked</b><span>Your login is not enough. The passkey opens it.</span></div>' + b('Unlock with passkey', 'unlock') + '</div>';
+    if (v.state === 'locked') return '<div class="' + c + ' k-vault-locked">' + ic('lock') + '<div><b>Vault locked</b><span>Your login is not enough. The vault code opens it.</span></div>' + b('Unlock', 'unlock') + '</div>';
     var mins = '<div class="k-mins" aria-hidden="true">' + Array(16).join('x').split('').map(function (x, i) { return '<i' + (i < m ? ' class="on"' : '') + '></i>'; }).join('') + '</div>';
     if (v.state === 'soon') return '<div class="' + c + ' k-vault-soon" role="group" aria-label="The vault locks soon">' + ic('open') + '<div><b>Locks in ' + m + ' minutes</b><span>At ' + esc(v.idleEnd) + ', because nothing was done.</span></div><div class="k-row">' + b('Stay open', 'stay') + b('Lock now', 'lock') + '</div>' + mins + '</div>';
     return '<div class="' + c + '">' + ic('open') + '<div><b>Vault open</b><span>Locks in ' + m + ' minutes if you do nothing</span></div>' + b('Lock now', 'lock') + mins + '</div>';
@@ -595,7 +615,7 @@
     if (o.mount) o.mount(dlg);
     return dlg;
   };
-  function closeDialog(quiet) { if (dlg && dlg.open) { dlg.close(); if (!quiet && opener && document.contains(opener)) opener.focus(); } opener = null; }
+  function closeDialog(quiet) { if (dlg && dlg.open) { dlg.close(); dlg.innerHTML = ''; if (!quiet && opener && document.contains(opener)) opener.focus(); } opener = null; }
   Mock.closeDialog = function () { closeDialog(); };
   var pan, panBack;
   // panel('upload') or panel({title, body, foot}). It goes into [data-panel-slot] if the page has one, else to the right edge.
@@ -655,7 +675,15 @@
   A.go = function (e, a) { Mock.go(a); };
   A.reload = function () { var c = Mock.ctx; Mock.go('#' + c.id + (c.arg ? '/' + c.arg : '')); };
   A.close = function () { closeDialog(); }; A['close-panel'] = function () { closePanel(); }; A['toast-close'] = function (e) { e.closest('.k-toast').remove(); };
-  A.lock = function () { Mock.lock(); }; A.unlock = function () { Mock.dialog('passkey-wait', 'unlock'); };
+  A.lock = function () { Mock.lock(); }; // the field is on this page, or the unlock page opens and leads back
+  A.unlock = function (e, to) { var i = document.querySelector('.c-lk [data-code]'); if (i) return i.focus(); if (Mock.ctx.id !== 'p03') back = to || location.hash; Mock.go('#p03'); };
+  A['code-show'] = function (e) { var i = e.parentNode.querySelector('input'), on = i.type === 'password'; i.type = on ? 'text' : 'password'; e.textContent = on ? 'Hide' : 'Show'; e.setAttribute('aria-pressed', String(on)); e.setAttribute('aria-label', (on ? 'Hide' : 'Show') + ' the vault code'); };
+  // checkCode(form, either): true, or the sentence stands below the field. either: an unlock or a fresh check goes on with the other kind too
+  Mock.checkCode = function (f, either) {
+    var i = f.querySelector('[data-code]'), w = i.closest('.k-f'), old = w.querySelector('.k-er'), r = Kit.readCode(i.value); if (either && r[0] === 'wrong-kind') r = ''; if (old) old.remove(); i.removeAttribute('aria-invalid'); i.setAttribute('aria-describedby', 'vc-h'); if (!r) return true;
+    i.setAttribute('aria-invalid', 'true'); i.setAttribute('aria-describedby', 'vc-e vc-h'); i.closest('.k-code-in').insertAdjacentHTML('afterend', '<p class="k-er" id="vc-e" role="alert">' + ic('cross', { size: 's' }) + '<span>' + esc(r[1]) + '</span></p>'); i.focus();
+    if (r[0] === 'empty') Mock.toast('Mock-up: type TEST as the vault code.', { icon: 'key' }); return false;
+  };
   A.stay = function () { Mock.vault = Object.assign({}, OPEN, { idle: 15, idleEnd: '14:20' }); closeDialog(); refreshVault(); Mock.toast('Your vault stays open until 14:20.', { icon: 'open' }); tell({ ev: 'vault', vault: 'open' }); };
   A.logout = function () { closeDialog(true); Mock.vault.state = 'locked'; back = null; Mock.go('#p01-logged-out'); };
   A.theme = function (e, a) { Mock.setTheme(a); };
@@ -693,8 +721,8 @@
   };
   A['upload-remove'] = function (e) { e.closest('li').remove(); };
   A['consent-yes'] = function (e, a) { Mock.dialog('fresh-check', a || 'consent'); };
-  A['fresh-ok'] = function (e, a) { Mock.dialog('passkey-wait', a); };
-  A['passkey-ok'] = function (e, a) { var t = FRESH[a] || FRESH.other; closeDialog(true); if (a === 'unlock') return Mock.unlock(); if (t.go) Mock.go(t.go); Mock.toast(t.done, { icon: 'passkey' }); document.dispatchEvent(new CustomEvent('mock:fresh', { detail: a })); };
+  A['fresh-code'] = function (f, a) { if (Mock.checkCode(f, true)) A['key-ok'](f, a); };
+  A['key-ok'] = function (e, a) { var t = FRESH[a] || FRESH.other; closeDialog(true); if (a === 'unlock') return Mock.unlock(); if (t.go) Mock.go(t.go); Mock.toast(t.done, { icon: 'key' }); document.dispatchEvent(new CustomEvent('mock:fresh', { detail: a })); };
   A['close-toast'] = function (e, a) { closeDialog(); Mock.toast(a); };
 
   /* ---------- panels ---------- */
@@ -710,17 +738,21 @@
   var b = Kit.button, para = function (t) { return '<p>' + esc(t) + '</p>'; }, doc0 = function (id) { return D().doc[id] || D().doc.d06; };
   var FRESH = {
     unlock: { t: 'You want to open your vault.', done: 'Your vault is open.' }, 'export': { t: 'You want to export all your documents.', done: 'The list of parts is ready.', go: '#p26-parts' }, consent: { t: 'You agree that an AI provider gets your text.', done: 'Consent given.' },
-    'add-key': { t: 'You want to add a key to your vault.', done: 'The key is added and tested. 4 keys open your vault now.' }, 'remove-key': { t: 'You want to remove a key and lock all other sessions.', done: 'The key is removed. All other sessions are ended.', go: '#p23' }, 'recovery-key': { t: 'You want to replace your recovery key.', done: 'The new recovery key is ready to print.' },
+    'vault-code': { t: 'You want to replace your vault code.', done: 'The new vault code is ready to save.' }, 'lost-key': { t: 'You want to encrypt all data again with new keys.', done: 'The new encryption has started.', go: '#p23-changing' }, 'recovery-key': { t: 'You want to replace your recovery key.', done: 'The new recovery key is ready to print.' },
     'delete-account': { t: 'You want to delete your account and all documents.', done: 'Your account is deleted.', go: '#p01-deleted' }, other: { t: 'This action needs your key.', done: 'Confirmed.' }
   };
   Mock.fresh = FRESH;
   Mock.dialogDef('lock-warning', function (a) {
-    var total = a === 'total'; return { role: 'alertdialog', title: total ? 'Your session ends soon' : 'Your vault locks soon', body: para(total ? 'It ends at 14:46, after 60 minutes. For more time, unlock again.' : 'It locks at 14:07, in 2 minutes, because nothing was done.') + para('Unsaved input on this page will be lost.'), actions: total ? b('Unlock again now', { kind: 'primary', act: 'fresh-ok', arg: 'unlock' }) + b('Lock now', { act: 'lock' }) : b('Stay open', { kind: 'primary', act: 'stay' }) + b('Lock now', { act: 'lock' }) };
+    var total = a === 'total'; return { role: 'alertdialog', title: total ? 'Your session ends soon' : 'Your vault locks soon', body: para(total ? 'It ends at 14:46, after 60 minutes. For more time, unlock again.' : 'It locks at 14:07, in 2 minutes, because nothing was done.') + para('Unsaved input on this page will be lost.'), actions: total ? b('Unlock again now', { kind: 'primary', dialog: 'fresh-check', arg: 'unlock' }) + b('Lock now', { act: 'lock' }) : b('Stay open', { kind: 'primary', act: 'stay' }) + b('Lock now', { act: 'lock' }) };
   });
   Mock.dialogDef('session-ends', function () { return Mock.dialogs['lock-warning']('total'); });
-  Mock.dialogDef('fresh-check', function (a) { a = a || 'export'; return { title: 'Confirm with your key', body: para((FRESH[a] || FRESH.other).t) + '<p class="k-sm k-muted">The confirmation is valid for 2 minutes and for this action only.</p>', actions: b('Confirm with passkey', { kind: 'primary', icon: 'passkey', act: 'fresh-ok', arg: a }) + b('Use the recovery key', { dialog: 'recovery-check', arg: a }) + b('Cancel', { kind: 'quiet', act: 'close' }) }; });
-  Mock.dialogDef('recovery-check', function (a) { return { title: 'Type the recovery key', body: para((FRESH[a] || FRESH.other).t) + '<div style="margin-top:var(--space-5)">' + Kit.recoveryInput() + '</div>', actions: b('Confirm', { kind: 'primary', act: 'passkey-ok', arg: a || 'other' }) + b('Cancel', { act: 'close' }) }; });
-  Mock.dialogDef('passkey-wait', function (a) { return { title: 'Waiting for your device', body: '<p class="k-st">' + Kit.work() + 'Your device asks for a finger, a face or a PIN.</p><p class="k-sm k-muted">Mock-up: there is no real passkey here. Press “Continue”.</p>', actions: b('Continue', { kind: 'primary', act: 'passkey-ok', arg: a || 'other' }) + b('Cancel', { act: 'close', toast: 'No passkey was used.' }) }; });
+  // D-FRESH-CHECK. o: {title, notice, error}
+  Mock.freshDialog = function (a, o) {
+    a = a || 'export'; o = o || {}; var un = a === 'unlock';
+    return { title: o.title || (un ? 'Unlock again' : 'Confirm with your key'), body: para((FRESH[a] || FRESH.other).t) + (o.notice || '') + '<form id="fc" method="post" class="k-fresh" data-act="fresh-code" data-arg="' + esc(a) + '">' + Kit.codeInput({ error: o.error }) + '</form>' + (un ? '' : '<p class="k-sm k-muted k-fresh-n">The confirmation is valid for 2 minutes and for this action only.</p>'), actions: b(un ? 'Unlock' : 'Confirm', { kind: 'primary', icon: 'key', submit: true, attrs: { form: 'fc' } }) + b('Use the recovery key', { dialog: 'recovery-check', arg: a }) + b('Cancel', { kind: 'quiet', act: 'close' }) };
+  };
+  Mock.dialogDef('fresh-check', function (a) { return Mock.freshDialog(a); });
+  Mock.dialogDef('recovery-check', function (a) { return { title: 'Type the recovery key', body: para((FRESH[a] || FRESH.other).t) + '<div style="margin-top:var(--space-5)">' + Kit.recoveryInput() + '</div>', actions: b('Confirm', { kind: 'primary', act: 'key-ok', arg: a || 'other' }) + b('Cancel', { act: 'close' }) }; });
   function consent(kind) {
     return function () {
       var p = D().providers[0], read = kind === 'read', li = function (t) { return '<li style="padding-top:var(--space-2)">' + esc(t) + '</li>'; };
@@ -747,7 +779,6 @@
   Mock.dialogDef('delete-year', function (y) { y = +y || 1969; var i = D().yearInfo(y); return del('Delete the year ' + y + '?', [Kit.plural(i.docs, 'document') + ' of this year are deleted, with text and values.'].concat(i.frozen ? ['1 frozen copy of this year is deleted too, filed on ' + i.filedOn + '.'] : []), 'Delete year', { extra: '<div style="margin-top:var(--space-5)">' + Kit.yearInput('Type the year to confirm', {}) + '</div>', done: 'The year ' + y + ' is deleted.' }); });
   Mock.dialogDef('delete-run', function () { return del('Delete this answer?', ['The question, the answer and its proposals are deleted. Open questions that you saved from it stay.'], 'Delete answer'); });
   Mock.dialogDef('delete-frozen', function () { return del('Delete this frozen copy?', ['The copy of the return of 1969, filed on 20.01.1970, is deleted as a whole. The documents stay.'], 'Delete frozen copy'); });
-  Mock.dialogDef('remove-key', function (id) { var k = D().keys.filter(function (x) { return x.id === id; })[0] || D().keys[1], rest = D().keys.filter(function (x) { return x !== k && x.state === 'ACTIVE'; }); return { title: 'Remove “' + k.name + '”?', body: '<p>These keys stay:</p><ul style="margin:var(--space-3) 0 var(--space-4)">' + rest.map(function (x) { return '<li class="k-st" style="display:flex;padding:var(--space-1) 0">' + ic(x.kind === 'recovery' ? 'paperkey' : 'passkey') + esc(x.name) + '</li>'; }).join('') + '</ul>' + Kit.checkbox('Yes, I can use one of these today.') + para('This makes a new vault key and locks all other sessions. A person who had the removed key and an old copy of our database can still read what was stored then.'), actions: b('Remove key', { kind: 'danger', dialog: 'fresh-check', arg: 'remove-key' }) + b('Cancel', { act: 'close' }) }; });
   Mock.dialogDef('lock-everywhere', function () { return { title: 'Lock everywhere?', body: para('All open vaults of your account are locked, also on other devices. Work that did not start waits for the next unlock.'), actions: b('Lock everywhere', { kind: 'primary', act: 'lock' }) + b('Cancel', { act: 'close' }) }; });
   Mock.dialogDef('stop-all', function () { return { title: 'Stop all work?', body: para('Work that runs is stopped, and work that waits is cancelled. Your documents stay.'), actions: b('Stop all work', { kind: 'primary', act: 'close-toast', arg: 'All work is stopped.' }) + b('Cancel', { act: 'close' }) }; });
   Mock.dialogDef('withdraw-consent', function (id) { return { title: 'Take back the consent?', body: para('Work that waits is cancelled, work that runs is stopped. Text that was already sent cannot be called back.'), actions: b('Take back', { kind: 'primary', act: 'close-toast', arg: 'The consent is taken back.' }) + b('Cancel', { act: 'close' }) }; });
@@ -757,7 +788,7 @@
   var X = {
     x1: ['The app cannot reach the server.', 'Check your connection. The app tries again by itself.', 'Try again'], x2: ['The service is not ready.', 'Your data is not lost. The app tries again in 30 seconds.', 'Try again'],
     x3: ['The login service does not answer.', 'Your documents are not affected.', 'Try again'], x4: ['Something went wrong in this page.', 'Your documents are not affected. Load the page again.', 'Load again'],
-    x5: ['A new version is available.', 'Load the page again. Unsaved input on this page is lost.', 'Load again'], x6: ['This browser cannot open your vault.', 'These functions are missing: passkeys, encryption in the browser. Use a newer browser.', '']
+    x5: ['A new version is available.', 'Load the page again. Unsaved input on this page is lost.', 'Load again'], x6: ['This browser cannot open your vault.', 'These functions are missing: encryption in the browser, messages between tabs. Use a newer browser.', '']
   };
   Kit.errorScreen = function (id) {
     var x = X[id]; return '<div style="min-height:100dvh;display:grid;align-content:center;gap:var(--space-6);padding:var(--space-6) var(--space-4);max-width:44rem;margin-inline:auto">' + Kit.logo('lockup') + '<div><h1 tabindex="-1">' + esc(x[0]) + '</h1><p class="k-lg" style="margin-top:var(--space-4)">' + esc(x[1]) + '</p></div><div class="k-row">' + (x[2] ? Kit.button(x[2], { kind: 'primary', href: '#p04' }) : Kit.button('Read the privacy page', { kind: 'primary', href: '#p31' })) + (id === 'x4' ? Kit.button('Lock now', { act: 'lock' }) : '') + '</div>' + (id === 'x4' ? Kit.disclosure('Details for support', '<dl class="k-meta"><dt>Page</dt><dd>P06</dd><dt>Request</dt><dd class="k-mono">TEST-0000-0000</dd><dt>Version</dt><dd>' + esc(D().version) + '</dd></dl>') : '') + '</div>';

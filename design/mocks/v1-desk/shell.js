@@ -72,7 +72,7 @@
   function drawKeys(ctx) {
     var box = document.querySelector('[data-keys]'); if (!box) return;
     var lk = document.querySelector('.c-lk'), go = lk && lk.querySelector('.k-btn-primary'), frame = [['Ctrl K', 'Search'], ['Ctrl Shift L', 'Lock']];
-    var k = ctx.locked && lk ? (!go || go.getAttribute('aria-disabled') === 'true' || go.getAttribute('aria-busy') === 'true' ? [] : [['Enter', lk.querySelector('.c-lk-form') ? 'Unlock with the recovery key' : 'Unlock with passkey']]) : !document.querySelector('.v1-panes') || /^(empty|error|loading|not-found|not-supported)$/.test(ctx.state) ? [] : (typeof ctx.page.keys === 'function' ? ctx.page.keys(ctx) : ctx.page.keys) || [];
+    var k = ctx.locked && lk ? (!go || go.getAttribute('aria-disabled') === 'true' || go.getAttribute('aria-busy') === 'true' ? [] : [['Enter', lk.querySelector('[data-rk]') ? 'Unlock with the recovery key' : 'Unlock']]) : !document.querySelector('.v1-panes') || /^(empty|error|loading|not-found|not-supported)$/.test(ctx.state) ? [] : (typeof ctx.page.keys === 'function' ? ctx.page.keys(ctx) : ctx.page.keys) || [];
     var own = k.length > 0; if (!own && !ctx.locked) k = frame;
     var one = function (x) { return '<span>' + x[0].split(' ').map(function (c) { return '<kbd>' + E(c) + '</kbd>'; }).join('') + E(x[1]) + '</span>'; };
     box.innerHTML = mem.keys ? '<p>' + k.map(one).join('') + '</p><p>' + (ctx.locked || !own ? '' : frame.map(one).join('')) + (k.length ? '<button type="button" data-act="v1-keys">Hide keys</button>' : '') + '</p>' : '<p></p><p><button type="button" data-act="v1-keys">Show keys</button></p>';
@@ -135,7 +135,7 @@
     return Desk.head(Object.assign({ title: String(year), tabs: Desk.yearTabs(year, id), meta: Kit.tag(st, { icon: i.filing === 'FROZEN' ? 'frozen' : 'year' }) + ((o || {}).note ? '<p>' + E(o.note) + '</p>' : '') + (((o || {}).more) || '') }, o));
   };
   // the list pane of settings (P22 to P27) and administration (P28 to P30)
-  Desk.settingsList = function (id) { return { title: 'Topics', body: Desk.rows([['p22', 'General', 'household'], ['p23', 'Keys', 'passkey'], ['p24', 'Sessions', 'device'], ['p25', 'AI', 'analyst'], ['p26', 'Export', 'export'], ['p27', 'Account', 'user']].map(function (x) { return { title: x[1], icon: ic(x[2]), href: '#' + x[0], current: x[0] === id }; })), flush: true }; };
+  Desk.settingsList = function (id) { return { title: 'Topics', body: Desk.rows([['p22', 'General', 'household'], ['p23', 'Keys', 'key'], ['p24', 'Sessions', 'device'], ['p25', 'AI', 'analyst'], ['p26', 'Export', 'export'], ['p27', 'Account', 'user']].map(function (x) { return { title: x[1], icon: ic(x[2]), href: '#' + x[0], current: x[0] === id }; })), flush: true }; };
   Desk.adminList = function (id) { return { title: 'Topics', body: Desk.rows([['p28', 'Sources', 'source'], ['p30', 'Operations', 'admin']].map(function (x) { return { title: x[1], icon: ic(x[2]), href: '#' + x[0], current: x[0] === id || (id === 'p29' && x[0] === 'p28') }; })), flush: true }; };
 
   /* ---------- states ---------- */

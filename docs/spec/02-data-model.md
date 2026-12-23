@@ -170,6 +170,7 @@ SQL errors:
 | `DV001` | Old epoch (own code, section 6.3) | Read the epoch again and repeat once. Then `key_change_running` |
 | `40001`, `40P01` | Serialisation fault, deadlock | Repeat the whole block once. Then `service_unavailable` |
 | `23505` on `idempotency_key_pk` | Second request with the same key | Replay, see [03, section 5](03-api.md) |
+| `23505` on `unlock_method_one_new_uq` | Two replacements of the same kind at the same time | `state_conflict` |
 | `57014`, `55P03` | Time limit, lock limit | `service_unavailable` |
 | `08xxx`, `53300` | No connection | `service_unavailable` |
 | all other | Fault in our code | `internal_error`. The log gets only the SQLSTATE and the constraint name |
@@ -277,47 +278,35 @@ CREATE TABLE vault.unlock_method (
   vault_id          UUID NOT NULL REFERENCES vault.vault (id) ON DELETE CASCADE,
   kind              TEXT NOT NULL,
   state             TEXT NOT NULL DEFAULT 'UNTESTED',
-  credential_id     BYTEA,
-  prf_input         BYTEA,
-  signature_key     BYTEA,                        -- public key of the passkey, SubjectPublicKeyInfo (DER)
-  sign_count        BIGINT,
-  backup_eligible   BOOLEAN,
-  backup_state      BOOLEAN,
   public_key        BYTEA,                        -- X25519, 32 bytes
   sealed_vault_key  BYTEA,
   epoch             INT,
-  locked_content    BYTEA,                        -- label
+  locked_content    BYTEA,                        -- label, key number of a recovery key
   created_at        TIMESTAMPTZ NOT NULL DEFAULT now(),
   tested_at         TIMESTAMPTZ,
   last_used_at      TIMESTAMPTZ,
   CONSTRAINT unlock_method_vault_uq      UNIQUE (vault_id, id),
-  CONSTRAINT unlock_method_credential_uq UNIQUE (credential_id),
-  CONSTRAINT unlock_method_kind_ck       CHECK (kind IN ('PASSKEY', 'RECOVERY_KEY')),
+  CONSTRAINT unlock_method_kind_ck       CHECK (kind IN ('VAULT_CODE', 'RECOVERY_KEY')),
   CONSTRAINT unlock_method_state_ck      CHECK (state IN ('UNTESTED', 'ENROLLED', 'ACTIVE')),
-  CONSTRAINT unlock_method_passkey_ck    CHECK (
-    (kind = 'PASSKEY' AND num_nulls(credential_id, prf_input, signature_key, sign_count,
-                                    backup_eligible, backup_state) = 0)
-    OR (kind = 'RECOVERY_KEY' AND num_nonnulls(credential_id, prf_input, signature_key, sign_count,
-                                    backup_eligible, backup_state) = 0)),
   CONSTRAINT unlock_method_sealed_ck     CHECK (
     (state = 'UNTESTED' AND num_nonnulls(public_key, sealed_vault_key, epoch) = 0)
     OR (state <> 'UNTESTED' AND num_nulls(public_key, sealed_vault_key, epoch) = 0)),
-  CONSTRAINT unlock_method_sizes_ck      CHECK (
-    octet_length(public_key) = 32 AND octet_length(prf_input) = 32
-    AND octet_length(credential_id) BETWEEN 1 AND 1023),
+  CONSTRAINT unlock_method_sizes_ck      CHECK (octet_length(public_key) = 32),
   CONSTRAINT unlock_method_tested_ck     CHECK ((state = 'ACTIVE') = (tested_at IS NOT NULL))
 );
--- at most one working recovery key, and at most one that is being made
-CREATE UNIQUE INDEX unlock_method_one_recovery_uq
-  ON vault.unlock_method (vault_id) WHERE kind = 'RECOVERY_KEY' AND state = 'ACTIVE';
-CREATE UNIQUE INDEX unlock_method_one_new_recovery_uq
-  ON vault.unlock_method (vault_id) WHERE kind = 'RECOVERY_KEY' AND state <> 'ACTIVE';
+-- L09: for each kind at most one working method, and at most one that is being made
+CREATE UNIQUE INDEX unlock_method_one_active_uq
+  ON vault.unlock_method (vault_id, kind) WHERE state = 'ACTIVE';
+CREATE UNIQUE INDEX unlock_method_one_new_uq
+  ON vault.unlock_method (vault_id, kind) WHERE state <> 'ACTIVE';
 ```
 
 Notes:
 
 - `epoch = 1` in a new vault is only the number of the first key. The key exists when `method_list_check` is set.
-- A new recovery key replaces the old one in **one** transaction: delete the old row, set the new row `ACTIVE`, start the key change. So the first unique index never fails, and no column "replaces" is needed.
+- A new vault code or recovery key replaces the old one in **one** transaction: delete the old row, set the new row `ACTIVE`, start the key change. So the first unique index never fails, and no column "replaces" is needed.
+- Both indexes count per vault. Partner access (FR-07) needs own methods for each member, so its design must add the member to both indexes.
+- The two indexes hold the upper limit of L09. The lower limit (one `ACTIVE` method of each kind in an `ACTIVE` vault) is a rule of the service, because one row cannot check it. Only a restore can break it for a short time (section 14.3).
 - In `SETUP`, the first method has no label yet, because no vault key exists. The browser sends the label after the first `ENROL_METHOD`.
 
 ### 6.3 `V3__vault_keys.sql`: data keys and key change
@@ -435,15 +424,13 @@ CREATE UNLOGGED TABLE session.unlock_check (
   vault_id    UUID NOT NULL REFERENCES vault.vault (id) ON DELETE CASCADE,
   purpose     TEXT NOT NULL,
   method_id   UUID,
-  challenge   BYTEA,                              -- only for passkeys, 32 random bytes
   state       TEXT NOT NULL DEFAULT 'STARTED',
   expires_at  TIMESTAMPTZ NOT NULL,
   CONSTRAINT unlock_check_sub_ck       CHECK (length(sub) BETWEEN 1 AND 64),
-  CONSTRAINT unlock_check_purpose_ck   CHECK (purpose IN ('UNLOCK', 'ENROL_METHOD', 'TEST_METHOD', 'ADD_METHOD',
-    'REPLACE_RECOVERY_KEY', 'REMOVE_METHOD', 'LOST_METHOD', 'EXPORT', 'GIVE_CONSENT', 'DELETE_ACCOUNT',
+  CONSTRAINT unlock_check_purpose_ck   CHECK (purpose IN ('UNLOCK', 'ENROL_METHOD', 'TEST_METHOD',
+    'REPLACE_VAULT_CODE', 'REPLACE_RECOVERY_KEY', 'LOST_METHOD', 'EXPORT', 'GIVE_CONSENT', 'DELETE_ACCOUNT',
     'INVITE_MEMBER')),
-  CONSTRAINT unlock_check_state_ck     CHECK (state IN ('STARTED', 'PASSKEY_OK', 'PASSED', 'USED', 'FAILED', 'EXPIRED')),
-  CONSTRAINT unlock_check_challenge_ck CHECK (octet_length(challenge) = 32)
+  CONSTRAINT unlock_check_state_ck     CHECK (state IN ('STARTED', 'PASSED', 'USED', 'FAILED', 'EXPIRED'))
 );
 CREATE INDEX unlock_check_sub_ix ON session.unlock_check (sub, expires_at);
 ```
@@ -1134,7 +1121,7 @@ interface VaultContentV1 {
   persons: { personId: string; name: string; role: 'PRIMARY' | 'PARTNER' | 'CHILD' | 'OTHER'; birthYear?: number }[];
 }
 // vault.unlock_method
-interface UnlockMethodContentV1 { label: string; keyNumber?: number }
+interface UnlockMethodContentV1 { label: string; keyNumber?: number }      // keyNumber: only RECOVERY_KEY
 
 // vault.upload
 interface UploadContentV1 {
@@ -1513,7 +1500,7 @@ After the commit: delete the S3 objects, write the delete list, set the task to 
 | Period | All documents whose year is this year, the return and its frozen copies. If a frozen copy exists, or a frozen return of another year uses one of the documents, `confirm=frozen` is needed. Frozen copies of other years stay. A document without a year stays |
 | Agent run | Its proposals go. Open questions stay, `run_id` becomes `NULL` |
 | Frozen return | Only this copy. The return goes back to `DRAFT` or `READY` |
-| Unlock method | Row deletion and the first step of the key change are one transaction (part 01) |
+| Unlock method | Goes only when a new one replaces it, or when it was never finished. Row deletion and the first step of the key change are one transaction (part 01) |
 
 **Unfinished upload.** The state `RECEIVING` is locked, so no background job can see it. So `POST /api/uploads` also inserts a deletion task for the upload: `PLANNED`, `due_at = now() + 1 hour` (L18). The transaction that stores the file sets this task to `CANCELLED`.
 
@@ -1556,7 +1543,7 @@ After a restore, and before the first login is possible, a command of `vault-ser
 | `ACCOUNT` | Run the steps of 14.2 again |
 | `UPLOAD`, `DOCUMENT`, `AGENT_RUN`, `FROZEN_FILING` | Delete the keys, objects and rows by ID. This needs no open vault, because the links between these tables are readable |
 | `PERIOD` | Delete the period row. Its documents have own entries, written in the same deletion |
-| `UNLOCK_METHOD` | Do not delete the row, because the method list check would then be wrong. The task stays `PLANNED` and `DeletionRun` skips it while the row exists. The service refuses this method. The next unlock with another method runs the first step of the key change again (part 01, section 6.2). The start does not wait for it |
+| `UNLOCK_METHOD` | Do not delete the row, because the method list check would then be wrong. The task stays `PLANNED` and `DeletionRun` skips it while the row exists. The service refuses this method. The next unlock with the other method runs the first step of the key change again (part 01, section 6.2). After that, one kind can have no `ACTIVE` method, and the app asks for a new one. The start does not wait for it |
 
 The command uses `docvault.sub` of each vault, read with the worker role. It is a deletion, so it follows the rule of README, section 7.
 
@@ -1617,7 +1604,7 @@ vault.stored_object,delete_after,READABLE,Stored object,times
 
 1. The columns of the migrated database and the file are the same set.
 2. For each line, the row exists in the table of architecture.md 4.9, and the words stand in its cell "Readable" or "Locked".
-3. A `LOCKED` column has type `BYTEA` and the right prefix. A `BYTEA` column without the prefix must be on a short list: hashes, public keys, `credential_id`, `prf_input`, `signature_key`, `challenge`, `lookup_id`, `method_list_check`, `body_check`, `signature`.
+3. A `LOCKED` column has type `BYTEA` and the right prefix. A `BYTEA` column without the prefix must be on a short list: hashes, public keys, `lookup_id`, `method_list_check`, `body_check`, `signature`.
 
 Columns that are easy to forget in the file:
 

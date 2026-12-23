@@ -4,7 +4,7 @@ Status: design phase, 23.12.2026. No code and no test exists. The shared contrac
 
 This part owns the test tiers, the architecture rules, all special tests, the test data rules, the form of the spikes, and the trace from each requirement to its test. Other parts have a list of cases for their topic (for example part 01, section 21; 02, section 16; 04, section 28; 06, section 20; 07, section 21). Those cases belong to the test areas here; where a detail differs, the owner of the topic wins. How CI runs them is in [09-build-deploy-operate.md](09-build-deploy-operate.md), section 5.
 
-Contents: 1 Rules. 2 Tiers. 3 Test data. 4 Architecture tests. 5 Crypto. 6 Isolation. 7 Stolen copy. 8 Canary. 9 Key change. 10 Passkeys and sessions. 11 Uploads, documents, search. 12 Jobs, sandbox, gateway. 13 Analyst, corpus, pack. 14 User interface and accessibility. 15 Performance. 16 AI quality. 17 Operation. 18 Tests by hand. 19 Spikes. 20 Definition of done. 21 Trace. 22 Not verified. 23 Build slices.
+Contents: 1 Rules. 2 Tiers. 3 Test data. 4 Architecture tests. 5 Crypto. 6 Isolation. 7 Stolen copy. 8 Canary. 9 Key change. 10 Unlock and sessions. 11 Uploads, documents, search. 12 Jobs, sandbox, gateway. 13 Analyst, corpus, pack. 14 User interface and accessibility. 15 Performance. 16 AI quality. 17 Operation. 18 Tests by hand. 19 Spikes. 20 Definition of done. 21 Trace. 22 Not verified. 23 Build slices.
 
 ---
 
@@ -32,7 +32,7 @@ Test IDs have the form `T-<area>-<number>`. An ID is never used again for anothe
 | 1 Fast | `testFast`, Vitest, pytest | Nothing outside the process | JUnit 6, Testing Library | Each pull request | 3 min |
 | 2 Service | `testServices` | Starts PostgreSQL, S3 and Keycloak in containers | Quarkus test, Testcontainers, WireMock | Each pull request | 10 min |
 | 3 Stack | `testStack` | Gets the running local stack with all images | JUnit, HTTP client; no product module except `vault-crypto` in the stolen copy test | Short set in each pull request, full set nightly | 10 / 60 min |
-| 4 Browser | Playwright in `e2e` | Gets the same stack | Chromium with a virtual passkey device; Firefox and WebKit for paths without passkey | Short path in each pull request, full set nightly | 5 / 60 min |
+| 4 Browser | Playwright in `e2e` | Gets the same stack | Chromium; at night also Firefox and WebKit | Short path in each pull request, full set nightly | 5 / 60 min |
 | 5 Cluster | `testKubernetes` | Gets a kind cluster | kind, Calico, Cilium | When sandbox, runner or chart change; nightly | 45 min |
 | 6 Quality | `ai-quality.yml`, own tag in `stack-tests` | Gets a running stack, an AI key and official samples | Own small program | By hand, before each change of model, prompt or corpus | 120 min |
 | 7 By hand | - | Real devices, real papers | Check list | Before a release and at the gate | - |
@@ -109,7 +109,7 @@ They read the files of the repository as text, so they see Java, SQL, YAML, Dock
 | T-CRY-04 | One changed field in the check data (each of them, one after the other) stops the opening. The list of fields comes from the code, so a new field needs no new test | 1 |
 | T-CRY-05 | A stream that is cut, extended, or has two exchanged parts does not open. No bytes of a wrong part come out | 1 |
 | T-CRY-06 | The reader opens the stored sample of **each** format version. The writer writes only the newest | 1 |
-| T-CRY-07 | The same unlock secret gives the same key pair in the browser, Java and after a restart. Recovery key: printed form, check group, wrong letters (`O`, `I`, `L`), lower case | 1 |
+| T-CRY-07 | The same unlock secret gives the same key pair in the browser, Java and after a restart. The same 20 bytes give another unlock key for each kind and each vault. Vault code and recovery key: form, own check group of each kind, letters that are read as digits (`O`, `I`, `L`), lower case, spaces | 1 |
 | T-CRY-08 | Each lock uses a new random value: 100,000 locks have no equal nonce. Key arrays are zero after `close()` | 1 |
 | T-CRY-09 | Padding: only sizes of the padded steps appear; content comes back with its exact size | 1 |
 
@@ -161,11 +161,11 @@ If B has a locked vault, a `V` route may answer 423 `vault_locked`; it must be t
 
 ### 7.1 What the thief gets
 
-After a full flow with `TEST-` data (section 7.2): a dump of the databases `docvault` and `keycloak` as superuser, including the schema `session`; the raw data folder and write-ahead log of PostgreSQL; all objects of all buckets with old versions; the backup; **all** server secrets of part 09, section 12.2; the images. The thief does not get: unlock secrets, recovery keys, cookies, and the memory of the running service.
+After a full flow with `TEST-` data (section 7.2): a dump of the databases `docvault` and `keycloak` as superuser, including the schema `session`; the raw data folder and write-ahead log of PostgreSQL; all objects of all buckets with old versions; the backup; **all** server secrets of part 09, section 12.2; the images. The thief does not get: vault codes, recovery keys, cookies, and the memory of the running service.
 
 ### 7.2 Steps
 
-1. User A makes a vault, uploads a PDF with a text layer, a scan and a photo, checks values, asks the agent (fake AI), makes a return and freezes it, starts an export, removes a passkey. Every free text, file name, issuer and question holds its own marker `CANARY-...`. The vault of A is locked at the end; one job result still waits; one vault of user C stays open.
+1. User A makes a vault, uploads a PDF with a text layer, a scan and a photo, checks values, asks the agent (fake AI), makes a return and freezes it, starts an export, replaces the vault code. Every free text, file name, issuer and question holds its own marker `CANARY-...`. The vault of A is locked at the end; one job result still waits; one vault of user C stays open.
 2. The copy is taken.
 3. **T-CPY-01, search.** The program searches every byte for all markers, for the first 64 bytes of each original file, and for the texts that OCR found. Forms: UTF-8, UTF-16 in both orders, both Unicode normal forms, lower and upper case, hexadecimal, Base64 at all three positions, and the content of ZIP, gzip and deflate parts.
 4. **T-CPY-02, opening.** The program collects all possible keys: each secret file, each value of 16 to 64 bytes in a secret or a column, also after hexadecimal or Base64 decoding, and the result of HKDF with each label of part 01. It tries them on each sealed vault key, locked data key, result secret and session copy. None opens.
@@ -181,7 +181,7 @@ Limit of the test: it shows that these keys do not open the data. It does not pr
 
 ## 8. Canary tests (NFR-21, NFR-62)
 
-**T-CAN-01, services.** The flow of 7.2, plus faults: damaged PDF, wrong passkey, AI server that repeats the prompt in its error, database stopped in the middle, wrong JSON with a marker in a field name, a path with a marker, an exception of a library with a marker. Then search for all markers in:
+**T-CAN-01, services.** The flow of 7.2, plus faults: damaged PDF, wrong vault code, AI server that repeats the prompt in its error, database stopped in the middle, wrong JSON with a marker in a field name, a path with a marker, an exception of a library with a marker. Then search for all markers in:
 
 | Place | How |
 |---|---|
@@ -221,7 +221,7 @@ After each break all objects of the service are thrown away, like after a proces
 
 | ID | Test | Tier |
 |---|---|---|
-| T-KEY-01 | `RELOCK`: 3 methods, 1,200 data keys (more than two batches of L10), one waiting job result. Break at every call | 2 |
+| T-KEY-01 | `RELOCK` by a replacement, once for each kind: 2 active methods and the new one, 1,200 data keys (more than two batches of L10), one waiting job result. Break at every call | 2 |
 | T-KEY-02 | The same on the running stack: `kill -9` on `vault-service` at 20 random times, nightly | 3 |
 | T-KEY-03 | During the change: an upload, a new value, a job intake, and a second key change (`key_change_running`) | 2 |
 | T-KEY-04 | The public key of one method is changed by the owner role. The next key change stops with `method_list_damaged`; nothing is written | 2 |
@@ -230,58 +230,42 @@ After each break all objects of the service are thrown away, like after a proces
 
 ### 9.2 What must be true after each break
 
-1. Every method that stays opens the vault, one after the other, also the printed recovery key. For T-KEY-01 this is tested right after the break **and** after the end.
+1. Before the commit of the passed test, the old method and the method of the other kind open the vault. After it, the new method and the method of the other kind do. Both are tried one after the other. For T-KEY-01 this is tested right after the break **and** after the end.
 2. Every record and object opens. Nothing is lost.
 3. After the end no row has the old epoch, and no old vault key is stored.
-4. The removed method opens nothing on the live system.
+4. After the commit, the replaced method opens nothing on the live system.
 5. All other sessions are gone; the own session works.
-6. The vault is never without at least two methods.
+6. The vault always has one `ACTIVE` vault code and one `ACTIVE` recovery key, and never more than 2 rows of a kind (L09).
 
 ---
 
-## 10. Passkeys and sessions
+## 10. Unlock and sessions
 
-### 10.1 Virtual passkey device
+### 10.1 How the tests enter the vault code
 
-Playwright with Chromium, through the DevTools protocol:
+- The browser makes a new code in each run. The test reads it from the page of the first run, keeps it in its own memory, and types or pastes it into the empty field.
+- This works in Chromium, Firefox and WebKit. No virtual device is needed.
+- No password app runs in CI. The tests prove the form that a password app needs (T-VCO-07). The filling itself is tested by hand (spike 1, T-MAN-01).
+- The browser tests run against the `web` image with the real CSP.
 
-```ts
-const cdp = await context.newCDPSession(page);
-await cdp.send('WebAuthn.enable');
-const { authenticatorId } = await cdp.send('WebAuthn.addVirtualAuthenticator', {
-  options: {
-    protocol: 'ctap2',
-    ctap2Version: 'ctap2_1',
-    transport: 'internal',
-    hasResidentKey: true,
-    hasUserVerification: true,
-    isUserVerified: true,
-    automaticPresenceSimulation: true,
-    hasPrf: true,
-  },
-});
-```
+### 10.2 Unlock tests
 
-The option `hasPrf` is in the protocol file; that it gives a usable PRF value in the pinned Chromium: not verified (slice Q06). Firefox and WebKit in Playwright have no such device. There, the tests use the recovery key.
-
-The browser tests run against the `web` image with the real CSP.
-
-### 10.2 Passkey tests
+The old test IDs of the passkey (group `PRF`) are not used again.
 
 | ID | Test |
 |---|---|
-| T-PRF-01 | First run: passkey, recovery key shown, typed, both `ACTIVE`. Stop after each step and continue later: an untested recovery key is replaced. Before the end each upload path gives `vault_setup_incomplete` |
-| T-PRF-02 | Unlock, read, lock, unlock again |
-| T-PRF-03 | New browser without the passkey: unlock with the recovery key only. The app offers a new passkey and a new recovery key (MVP check 4) |
-| T-PRF-04 | Device without PRF: clear message, and no row of an unlock method exists |
-| T-PRF-05 | Device that gives a PRF value only at creation, and one that gives another value at each login. First case: the method stays `UNTESTED`, and a clear message appears. Second case: it stays `ENROLLED`, and the answer is `method_test_failed`. Made by replacing the browser function in the test page |
-| T-PRF-06 | Server check, tier 2: wrong origin, wrong RP ID, old or used challenge, challenge of another login, missing user verification, wrong signature, unknown credential. Each gives `passkey_refused` or `check_expired` |
-| T-PRF-07 | A second passkey of the login host exists: the unlock call names only the vault passkeys |
-| T-PRF-08 | Remove one of three methods: the page shows the methods that stay; both still open the vault (MVP check 9). With two methods left: `too_few_methods` |
-| T-PRF-09 | Fresh check: for **each** purpose of README 9.4 the action fails without a check, with a check of another purpose, with a used check, and after 2 minutes |
-| T-PRF-10 | Replace the recovery key: the old one gives `unlock_failed` |
-| T-PRF-11 | 11 wrong unlocks in 10 minutes give 429; another user is not affected |
-| T-PRF-12 | The unlock secret is in no request, storage or global object. The unlock key is in exactly one request, with a binary body |
+| T-VCO-01 | First run: vault code shown, entered in an empty field, recovery key shown, typed, both `ACTIVE`. Stop after each step and continue later: an untested code or key is replaced by a new one. Before the end each upload path gives `vault_setup_incomplete` |
+| T-VCO-02 | Unlock with the vault code, read, lock, unlock again |
+| T-VCO-03 | New browser without the vault code: unlock with the recovery key only. The app offers a new vault code and a new recovery key (MVP check 4) |
+| T-VCO-04 | Wrong input: empty, a letter outside the alphabet, 32 characters, wrong check group. The page shows the fault and sends no request. A recovery key in the field of the vault code, and the other way round: a test of a new code or key stops and names the kind; an unlock and a fresh check go on with the other kind (01, section 7.2) |
+| T-VCO-05 | Test of a new code or key (FR-17): the field is empty at the start, and the app does not fill it. Another valid code gives `method_test_failed`; the new method stays `ENROLLED`, and the old one still works |
+| T-VCO-06 | Server check, tier 2: a check that is too old, used, of another login or of another user; a body of 0, 31 and 33 bytes; the unlock key of the other kind. Each gives the code of part 03, section 9.1, and no vault session |
+| T-VCO-07 | The form of the vault code: a real form; user name field read-only, with the same text at the first save and at each unlock; `type="password"`; `autocomplete` is `new-password` at the first save and `current-password` later. "Show" button and pasting work. The field of the recovery key has `autocomplete="off"` |
+| T-VCO-08 | Replace the vault code: the old one works until the new one passes its test. After that, the new code and the recovery key open the vault, and the old code gives `unlock_failed` (MVP check 9). All other sessions end. Stop after each step and start again. A direct request without `replaces` gives `state_conflict` |
+| T-VCO-09 | Fresh check, with the vault code and with the recovery key: for **each** purpose of README 9.4 that needs one, the action fails without a check, with a check that never got the unlock key, with a check of another purpose, with a used check, and after 2 minutes |
+| T-VCO-10 | Replace the recovery key: as T-VCO-08; the old key gives `unlock_failed` |
+| T-VCO-11 | 11 wrong unlocks in 10 minutes give 429; another user is not affected |
+| T-VCO-12 | The vault code, the recovery key and the unlock secret are in no request, URL, history, storage, log or global object, also after Enter in the form and after a fault. The field is empty after the use. The unlock key is in exactly one request, with a binary body |
 
 ### 10.3 Session tests
 
@@ -423,7 +407,7 @@ The AI in tiers 1 to 4 is a fake server with fixed answers. It proves our code, 
 | ID | Test | How |
 |---|---|---|
 | T-A11-01 | axe finds no violation of WCAG 2.0 and 2.1 A and AA | Each page P01 to P32 and each fixed dialog, in each important state (empty, loading, full, error), 2 themes |
-| T-A11-02 | Keyboard only: T-PRF-01, T-PRF-02, value check, split, lock dialog. Focus is visible, never lost, never trapped; a dialog gives the focus back | Playwright |
+| T-A11-02 | Keyboard only: T-VCO-01, T-VCO-02, value check, split, lock dialog. Focus is visible, never lost, never trapped; a dialog gives the focus back | Playwright |
 | T-A11-03 | 320 px width and 400% zoom: no scrolling in two directions, except tables and page images | Playwright |
 | T-A11-04 | Contrast of all token pairs that the UI uses, light and dark: text 4.5:1, large text and controls 3:1. The list of pairs is in the design folder | Vitest, calculated from the tokens |
 | T-A11-05 | Text spacing of WCAG 1.4.12, reduced motion, forced colours of the system | Playwright |
@@ -500,7 +484,7 @@ Rules:
 |---|---|---|
 | T-OPS-01 | Each start-up check of part 09, section 13: good case and fault. A second instance waits; when the first loses its lock, it closes all vaults | 1, 2 |
 | T-OPS-02 | Backup: order, encryption, no session row, retention with moved time, stop at 20% loss | 3 |
-| T-OPS-03 | **Restore.** Backup; then delete a document, delete an account, remove a method, take back a consent, add a document. Restore. The deleted things are gone before the first login, the removed method forces a key change, no consent is active, the rest opens. The time is measured | 3 |
+| T-OPS-03 | **Restore.** Backup; then delete a document, delete an account, replace the vault code, take back a consent, add a document. Restore. The deleted things are gone before the first login, the replaced code is refused and forces a key change, no consent is active, the rest opens. The time is measured | 3 |
 | T-OPS-04 | Chart rules with self-test; install on kind; network rules between services, each forbidden pair and each permitted pair | 5 |
 | T-OPS-05 | Alarm rules with sample numbers; each names an existing runbook. Each security alarm kind is raised once | 1, 2 |
 | T-OPS-06 | Update from the last release to this one with data and a session; way back without a migration | 5 |
@@ -518,7 +502,7 @@ Rules:
 
 | ID | Test | When |
 |---|---|---|
-| T-MAN-01 | Passkeys on real devices, list of spike 1: set-up, unlock, second device, recovery key from paper (typed and scanned) | Before the first real data; after a new main version of a listed browser |
+| T-MAN-01 | Real devices and password apps, list of spike 1: save the vault code, let the password app fill it, paste it, unlock on a second device, recovery key from paper (typed and scanned) | Before the first real data; after a new main version of a listed browser |
 | T-MAN-02 | One full real tax year from upload to fill guide, on the owner system. Each value has a checked source (MVP check 3) | End of step 5c |
 | T-MAN-03 | Restore on another machine by the runbook only | Each quarter |
 | T-MAN-04 | Incident exercise with runbook R06 | Each year |
@@ -533,22 +517,31 @@ The result of a manual test is a short file: date, version, device, pass or fail
 
 A spike is throwaway code in a folder that is not merged. The result is a page in the form of 19.4.
 
-### 19.1 Spike 1: passkey and recovery key
+### 19.1 Spike 1: vault code and recovery key
 
 | Step | Question | Record |
 |---|---|---|
-| 1 | One static page: create a passkey with PRF, read the value twice by login | Device, system, browser, key type, PRF at creation, PRF at login, both equal |
-| 2 | Same passkey in a second browser or after a restart: is the value the same? | Yes or no. This finds a browser that agrees only with itself |
-| 3 | Synced passkey: same value on the second device? | Yes or no, backup flags |
-| 4 | RP ID `app.localhost` and `localhost` with the local CA; the same with a certificate warning | Works or error text |
-| 5 | Strict CSP and Trusted Types with passkey, QR code and the UI libraries | Violations |
+| 1 | One static page with the form of T-VCO-07: does a password app save the code and fill it into an empty field? Does pasting work? | System, browser, filled or pasted, check group right |
+| 2 | The same with other password apps, in Firefox and on Android. Also a password manager that is part of the browser | As step 1. If the app does not offer the code: what the user must do |
+| 3 | Second device: does the password app fill the same code there? | Yes or no |
+| 4 | `app.localhost` and `localhost` with the local CA; the same with a certificate warning: does the password app offer the code? | Yes, no or error text |
+| 5 | Strict CSP and Trusted Types with the QR code and UI libraries, once with and once without the browser extension of a password app | Violations, and who causes them |
 | 6 | Tink: import a key pair from `DeriveKeyPair`; the RFC 9180 values pass | Yes or no; else Bouncy Castle |
-| 7 | Virtual device with `hasPrf` in the pinned Chromium | Yes or no |
-| 8 | Read the printed QR code with the camera on a phone and a laptop | Works, time |
+| 7 | Real key derivation: the browser and Java make the same unlock key and the same public key from one `TEST-` code | Yes or no, for each browser |
+| 8 | Recovery key from paper: type it, and read the printed QR code with the camera on a phone and a laptop | Works, time |
 
-Devices (without naming a device of a person): Windows 11 with the built-in key, Windows 10 with a password manager, macOS, iOS, Android, one USB hardware key; Chrome, Edge, Firefox, Safari where they exist.
+Proven on 23.12.2026, with a static test page and a code of this form:
 
-**Pass:** at least the device of D15 and one second device work in steps 1 to 4. **Stop sign:** architecture.md 4.11, row 1.
+| System and browser | Password app filled the code | Pasted by hand |
+|---|---|---|
+| Windows 10, Chrome | works | not tested |
+| Phone, Safari | works (told by the tester, no result text) | works |
+
+The test page used the check group text of the recovery key, because the vault code did not have its own yet. This does not change the filling. Not proven: steps 2 and 4 to 8, and step 3 with **the same** code on both devices.
+
+Systems (without naming a device or a password app of a person): Windows 10 and 11, macOS, iOS, Android; Chrome, Edge, Firefox, Safari where they exist.
+
+**Pass:** steps 1 and 3 work on the two devices of D15, and steps 5 to 8 pass with the second way that the table names. A password app that does not fill is no stop, because pasting and typing always stay possible; the help text names it. **Stop sign:** the code can be neither filled nor pasted in a main browser, or step 7 gives different keys.
 
 ### 19.2 Spike 2: OCR in a locked sandbox
 
@@ -606,12 +599,12 @@ One page per spike in `docs/spikes/`: question; answer (yes, no, yes if); machin
 | 1 Two users, no access | T-ISO-01 to T-ISO-09 |
 | 2 Stolen copy | T-CPY-01 to T-CPY-05 |
 | 3 One real tax year | T-MAN-02 |
-| 4 Recovery key on a new device | T-PRF-03, T-MAN-01 |
+| 4 Recovery key on a new device | T-VCO-03, T-MAN-01 |
 | 5 False citation or amount | T-AGT-02 |
 | 6 Consent and cost limit | T-JOB-06, T-JOB-07 |
 | 7 Export opens without the app | T-DOC-11 |
 | 8 Account deletion | T-DOC-13 |
-| 9 Other methods still open | T-PRF-08, T-KEY-01 |
+| 9 Replaced vault code | T-VCO-08, T-KEY-01 |
 
 **Gate (step 6):** MVP, plus T-KEY-06, T-SBX-09, T-SBX-10, T-OPS-08 with the write-once copy, T-A11-07, T-MAN-03 to T-MAN-05.
 
@@ -628,23 +621,23 @@ Tests that are not in the tables (for example T-ARC-14 or T-SES-08) guard a cont
 | ID | Prio | Parts | Tests |
 |---|---|---|---|
 | FR-01 | M | 01, 03 | T-SES-11, T-ISO-01 |
-| FR-02 | M | 01, 08 | T-PRF-02, T-PRF-04, T-SES-11 |
-| FR-03 | M | 01, 08 | T-PRF-01, T-CRY-07, T-MAN-01 |
-| FR-04 | M | 01, 08 | T-PRF-08, T-PRF-09, T-KEY-01, T-MAN-01 |
-| FR-05 | M | 08 | T-PRF-01 |
+| FR-02 | M | 01, 08 | T-VCO-02, T-VCO-04, T-VCO-07, T-VCO-12, T-SES-11, T-MAN-01 |
+| FR-03 | M | 01, 08 | T-VCO-01, T-VCO-05, T-CRY-07, T-MAN-01 |
+| FR-04 | M | 01, 08 | T-VCO-08, T-VCO-09, T-KEY-01, T-MAN-01 |
+| FR-05 | M | 08 | T-VCO-01 |
 | FR-06 | M | 01, 08 | T-SES-01, T-SES-02, T-SES-03 |
 | FR-07 | S | 01, 02 | later |
 | FR-08 | C | 01 | later |
-| FR-09 | M | 05 | T-DOC-11, T-PRF-09 |
+| FR-09 | M | 05 | T-DOC-11, T-VCO-09 |
 | FR-10 | M | 05, 02 | T-DOC-12, T-DOC-13 |
-| FR-11 | M | 01, 08 | T-PRF-01, T-PRF-04 |
+| FR-11 | M | 01, 08 | T-VCO-01 |
 | FR-12 | M | 09 | T-ARC-19, T-SES-11 |
 | FR-13 | M | 08, 03 | T-UIX-07 |
-| FR-14 | M | 01, 08 | T-PRF-10, T-PRF-03 |
+| FR-14 | M | 01, 08 | T-VCO-10, T-VCO-03 |
 | FR-15 | M | 01, 08 | T-SES-09 |
 | FR-16 | M | 01, 05 | T-DOC-13 |
-| FR-17 | M | 01 | T-PRF-01, T-PRF-05, T-PRF-06 |
-| FR-18 | M | 01 | T-PRF-09 |
+| FR-17 | M | 01 | T-VCO-01, T-VCO-05, T-VCO-06 |
+| FR-18 | M | 01 | T-VCO-09 |
 | FR-20 | M | 05, 08 | T-UPL-01, T-UIX-01 |
 | FR-21 | M | 05, 09 | T-UPL-02, T-ARC-12 |
 | FR-22 | M | 05 | T-DOC-01 |
@@ -682,7 +675,7 @@ Tests that are not in the tables (for example T-ARC-14 or T-SES-08) guard a cont
 | FR-68 | S | 06, 07 | later |
 | FR-69 | C | 06 | later |
 | FR-70 | M | 06, 04 | T-AGT-04, T-QUA-05 |
-| FR-71 | M | 06 | T-JOB-07, T-PRF-09 |
+| FR-71 | M | 06 | T-JOB-07, T-VCO-09 |
 | FR-80 | M | 07, 08 | T-PAC-03, T-MAN-06, T-MAN-02 |
 | FR-81 | M | 07 | T-PAC-03 |
 | FR-82 | M | 07 | T-PAC-05 |
@@ -757,7 +750,7 @@ Tests that are not in the tables (for example T-ARC-14 or T-SES-08) guard a cont
 | NFR-64 | 09, 08 | T-UIX-02, T-OPS-10, T-ARC-23 |
 | NFR-65 | 08 | T-A11-01 to T-A11-07, T-UIX-05, T-ARC-24 |
 | NFR-66 | 09 | T-CAN-01, T-ARC-06, T-OPS-05 |
-| NFR-67 | 08 | T-UIX-03, T-UIX-04, T-CAN-03 |
+| NFR-67 | 08 | T-UIX-03, T-UIX-04, T-CAN-03, T-VCO-12 |
 | NFR-68 | 03 | T-UIX-06, T-ARC-24, T-CAN-01 |
 
 ---
@@ -766,12 +759,12 @@ Tests that are not in the tables (for example T-ARC-14 or T-SES-08) guard a cont
 
 | Point | Closed by |
 |---|---|
-| PRF value of the virtual device in the pinned Chromium | Spike 1, step 7 |
+| Filling of the vault code by other password apps, in Firefox and on Android; on `app.localhost` | Spike 1, steps 2 and 4 |
+| Same unlock key in the browser and in Java | Spike 1, step 7; then T-CRY-07 |
 | Test identities with a `sub` claim in Quarkus 3.40 | Slice Q03 |
 | Reading all registered routes at test time in Quarkus | Slice Q03. Second way: the OpenAPI file alone |
 | Access to container layers and the daemon folder on a CI machine | Slice Q08 |
 | gVisor in kind | By hand on k3s until then |
-| Replacing browser functions in a test page under the strict CSP | Slice Q06 |
 | Permission to store official samples in a public repository | Lawyer or office; until then the script loads them |
 | All pass marks and times with (T) | Spikes and section 15 |
 
@@ -788,7 +781,7 @@ Tests that are not in the tables (for example T-ARC-14 or T-SES-08) guard a cont
 | Q03 | Two-user test frame: users A and B with a real `sub`, `isolation.yaml`, T-ISO-01 with the first routes | B09, parts 02 and 03 | A new route without a case fails; a DAO without its filter fails T-ISO-01 or is caught by row-level security |
 | Q04 | Database walls: T-ISO-04 to 08, T-ARC-10, T-ARC-11 | Q03, part 02 | Each table without FORCE, and each new readable column, fails |
 | Q05 | Crypto tests T-CRY-01 to 09 and the first format sample | part 01 | A changed byte in each field of the check data stops the opening |
-| Q06 | Browser frame: virtual device, CSP listener, T-PRF-01 and 02 | B13, part 01 | The path passes against the `web` image; a planted inline script fails it |
+| Q06 | Browser frame: CSP listener, T-VCO-01 and 02 | B13, part 01 | The path passes against the `web` image; a planted inline script fails it |
 | Q07 | Session, CSRF and fresh check tests | Q03, Q06 | A route without the CSRF check fails T-SES-06 without a new test |
 | Q08 | Search program with all text forms and positive control; T-CAN-01 and T-CAN-04 | B11 | A marker written to a log in Base64 is found |
 | Q09 | Stolen copy test T-CPY-01 to 05 for the records that exist | Q05, Q08 | A new table with locked data that the program cannot open fails |

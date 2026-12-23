@@ -13,8 +13,8 @@ Numbers with (T) are targets that we propose. They are not measured yet.
 | NFR-05 | The readable fields are exactly those in architecture.md, section 4.9. A test compares the database schema with that list. A new readable field needs a security review. |
 | NFR-06 | Use known algorithms and libraries only. No own crypto design. Each encrypted record carries a version number, so that algorithms can change later. The library, the algorithms and the parameters are pinned in the specification. All crypto code is in one module. |
 | NFR-07 | Transport uses TLS everywhere, also between services in the cluster and between a sandbox and its gateway. |
-| NFR-08 | An external expert reviews the crypto design before the first invited household. The review also decides: when to move to a post-quantum or hybrid key type, if a signed list of current record versions per vault is needed, and if the PRF input changes at each unlock. |
-| NFR-09 | A change of the vault key can continue after a crash. Every remaining unlock method opens the vault afterwards. A test stops the process after each step and proves both. |
+| NFR-08 | An external expert reviews the crypto design before the first invited household. The review also decides: when to move to a post-quantum or hybrid key type, and if a signed list of current record versions per vault is needed. |
+| NFR-09 | A change of the vault key can continue after a crash. After each stop, the active vault code and the active recovery key open the vault. A test stops the process after each step and proves both. |
 
 ## 3.2 Isolation between users
 
@@ -90,8 +90,8 @@ This is a list for a lawyer, not legal advice.
 | NFR-61 | Use standards only: PostgreSQL, S3 storage, OIDC, Kubernetes. |
 | NFR-62 | Logs and metrics never hold content, file names or keys. A test puts a `CANARY-` text in content, file name and question, and searches all logs, metrics and error answers for it. |
 | NFR-63 | Signed images, dependency scan, no secrets in Git. A list of all AI and OCR model files with their licences; they are pinned by hash. Images are public (D16), so each part in them must permit redistribution, and each image is checked for secrets before the push. |
-| NFR-64 | Strict web security (content security policy, no third-party scripts). The browser makes the unlock key, so bad JavaScript is a large risk. The app has one origin. |
+| NFR-64 | Strict web security (content security policy, no third-party scripts). The browser makes the unlock key, so bad JavaScript is a large risk. It could also read the vault code from the field. The app has one origin. |
 | NFR-65 | UI follows WCAG 2.1 AA. Languages: English and German first, light and dark theme. The user chooses the UI language. Agent answers use this language. Quotes and names of form fields stay in the original German, with an explanation in the UI language. Amounts and dates use the Swiss format (1'234.50 and 31.12.2026). All UI text is in translation files. By WCAG 1.4.10, pages work at 320 px width; the document view with values shows one below the other on a phone. The fill guide is designed for a desktop screen first. |
 | NFR-66 | Technical logs use a fixed list of permitted fields: route name, status, duration, job type, error code, request ID. No URL parameters, no request body, no message text from parsers or AI providers. From the gate step, alarms at least for: service down, backup failed or old, job queue stuck, many "not found" answers or failed unlocks of one user. |
-| NFR-67 | No private content in the URL, page title, browser storage, HTTP cache or console. After a lock, the page removes all opened data, also in other tabs. |
+| NFR-67 | No private content in the URL, page title, browser storage, HTTP cache or console. The vault code and the recovery key are in none of these places, and in no request. After a lock, the page removes all opened data, also in other tabs. |
 | NFR-68 | All API errors have one format with a fixed code. The app translates the code. The server never sends a sentence for the user, and never returns a refused value. |

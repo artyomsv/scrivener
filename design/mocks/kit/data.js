@@ -631,7 +631,7 @@ window.D = (function () {
     { at: '01.04.1970, 14:01', action: 'You started a question to the analyst', what: '', device: 'TEST computer' },
     { at: '01.04.1970, 13:59', action: 'File stored', what: 'an upload', device: 'TEST computer' },
     { at: '01.04.1970, 13:52', action: 'Document opened', what: 'a document', doc: 'd07', device: 'TEST computer' },
-    { at: '01.04.1970, 13:46', action: 'Vault opened with a passkey', what: '', device: 'TEST computer' },
+    { at: '01.04.1970, 13:46', action: 'Vault opened with the vault code', what: '', device: 'TEST computer' },
     { at: '01.04.1970, 13:45', action: 'Logged in', what: '', device: 'TEST computer' },
     { at: '31.03.1970, 21:15', action: 'Vault locked, 15 minutes without activity', what: '', device: 'TEST phone' },
     { at: '31.03.1970, 20:40', action: 'This key did not open the vault', what: '', device: 'TEST phone', warn: true },
@@ -639,7 +639,7 @@ window.D = (function () {
     { at: '30.03.1970, 19:41', action: 'Proposal rejected', what: 'a proposal', device: 'TEST computer' },
     { at: '20.01.1970, 10:15', action: 'Return frozen', what: 'a return', device: 'TEST computer' },
     { at: '15.01.1970, 09:02', action: 'AI consent given', what: '', device: 'TEST computer' },
-    { at: '10.01.1970, 08:55', action: 'New key added', what: 'a key', device: 'TEST computer' },
+    { at: '10.01.1970, 08:55', action: 'New recovery key tested', what: 'a key', device: 'TEST computer' },
     { at: '10.01.1970, 08:40', action: 'Vault made', what: '', device: 'TEST computer' }
   ];
   D.alarm = { at: '01.04.1970, 13:44', action: 'Safety alarm', what: '', device: 'App', alarm: true };
@@ -657,12 +657,12 @@ window.D = (function () {
     { id: 'e2', device: 'Phone, TEST browser', start: '01.04.1970, 13:30', end: '14:30', here: false }
   ];
   D.keys = [
-    { id: 'k1', kind: 'passkey', name: 'TEST computer', made: '10.01.1970', used: '01.04.1970, 13:46', where: 'only on this device', state: 'ACTIVE' },
-    { id: 'k2', kind: 'passkey', name: 'TEST phone', made: '10.01.1970', used: '31.03.1970, 20:41', where: 'synced in a cloud account', state: 'ACTIVE' },
-    { id: 'k3', kind: 'recovery', name: 'Recovery key no. 1', made: '10.01.1970', used: null, where: 'on paper', state: 'ACTIVE' },
-    { id: 'k4', kind: 'hardware', name: 'TEST hardware key', made: '02.02.1970', used: null, where: 'only on this key', state: 'UNTESTED' }
+    { id: 'k1', kind: 'code', name: 'Vault code', made: '10.01.1970', used: '01.04.1970, 13:46', state: 'ACTIVE' },
+    { id: 'k3', kind: 'recovery', name: 'Recovery key no. 1', made: '10.01.1970', used: null, where: 'On paper', state: 'ACTIVE' }
   ];
   D.recoveryKey = { number: 1, date: '10.01.1970', groups: ['TEST', 'TEST', 'TEST', 'TEST', 'TEST', 'TEST', 'TEST', 'TEST'], check: 'TEST' };
+  // the published test example of part 01 (bytes 00 to 13) with its check group: never a real code
+  D.vaultCode = { user: 'Scrivener vault', groups: ['000G', '40R4', '0M30', 'E209', '185G', 'R38E', '1W81', '24GK'], check: 'FVAM', recoveryCheck: 'PKBN' };
   D.export = { size: '0.6 MB', validUntil: '18:05', contains: ['The original files', 'The text of each page', 'All values with their state and history', 'Frozen returns', 'Questions, answers and open questions'], parts: [{ n: 1, size: '0.4 MB', state: 'started' }, { n: 2, size: '0.2 MB', state: 'not loaded' }] };
   D.closing = { date: '08.04.1970', requested: '01.04.1970' };
 
@@ -751,8 +751,8 @@ window.D = (function () {
   function P(title, route, nav, needs, states) { return { title: title, route: route, nav: nav, needs: needs, states: states }; }
   D.pages = {
     p01: P('Welcome', '/welcome', '', 'A', ['ready', 'logged-out', 'login-ended', 'deleted', 'error']),
-    p02: P('Set up your vault', '/setup', '', 'L', ['ready', 'step2', 'step3', 'step4', 'step5', 'step6', 'no-prf', 'cancelled', 'test-failed', 'continue', 'loading', 'error']),
-    p03: P('Unlock', '/unlock', '', 'L', ['ready', 'recovery', 'after-recovery', 'working', 'window-closed', 'refused', 'no-prf', 'too-many', 'capacity', 'damaged']),
+    p02: P('Set up your vault', '/setup', '', 'L', ['ready', 'step2', 'code-shown', 'step3', 'step4', 'step5', 'step6', 'mistake', 'wrong-kind', 'test-failed', 'continue', 'loading', 'error']),
+    p03: P('Unlock', '/unlock', '', 'L', ['ready', 'recovery', 'after-recovery', 'working', 'mistake', 'refused', 'too-many', 'capacity', 'damaged']),
     p04: P('Home', '/', 'home', 'V', V.concat(['waiting', 'preparing'])),
     p05: P('Documents', '/documents', 'documents', 'V', V.concat(['upload', 'no-match', 'selected', 'waiting', 'failed', 'vault-full'])),
     p06: P('Document', '/documents/:documentId', 'documents', 'V', ['ready', 'reading', 'no-consent', 'no-values', 'all-checked', 'duplicate', 'failed', 'blocked', 'loading', 'error', 'locked', 'not-found']),
@@ -772,7 +772,7 @@ window.D = (function () {
     p20: P('Source', '/sources/:versionId', 'sources', 'L', ['ready', 'replaced', 'withdrawn', 'loading', 'error']),
     p21: P('Activity', '/activity', 'activity', 'L', ['ready', 'work', 'alarm', 'waiting', 'empty', 'loading', 'error']),
     p22: P('General settings', '/settings', 'settings', 'L', ['ready', 'locked-part', 'loading', 'error']),
-    p23: P('Keys', '/settings/keys', 'settings', 'S', ['ready', 'too-few', 'changing', 'locked-part', 'loading', 'error']),
+    p23: P('Keys', '/settings/keys', 'settings', 'S', ['ready', 'replace-code', 'replace-check', 'wrong-kind', 'unfinished', 'changing', 'locked-part', 'loading', 'error']),
     p24: P('Sessions', '/settings/sessions', 'settings', 'L', ['ready', 'empty', 'loading', 'error']),
     p25: P('AI', '/settings/ai', 'settings', 'L', ['ready', 'outdated', 'no-provider', 'limit80', 'cost-unknown', 'loading', 'error']),
     p26: P('Export', '/settings/export', 'settings', 'V', ['ready', 'parts', 'planning', 'empty', 'error', 'locked']),

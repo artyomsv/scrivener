@@ -75,8 +75,8 @@ Actions that work: `check uncheck correct dismiss undismiss history show-calc ac
 
 `page` (pager) and `confirm-field` (fill guide) have no built-in effect: define them with `Mock.action`.
 
-Dialogs: `lock-warning session-ends fresh-check recovery-check passkey-wait ai-consent-read ai-consent-analyst run-approval run-approval-year conflict delete-document delete-documents delete-frozen-used delete-upload delete-year delete-run delete-frozen remove-key lock-everywhere stop-all withdraw-consent leave-unsaved`.
-`fresh-check` takes `export consent add-key remove-key recovery-key delete-account` as argument.
+Dialogs: `lock-warning session-ends fresh-check recovery-check ai-consent-read ai-consent-analyst run-approval run-approval-year conflict delete-document delete-documents delete-frozen-used delete-upload delete-year delete-run delete-frozen lock-everywhere stop-all withdraw-consent leave-unsaved`.
+`fresh-check` takes `export consent vault-code recovery-key lost-key delete-account unlock` as argument.
 
 Events on `document`: `mock:change` (data changed), `mock:fresh` (key confirmed), `mock:select` (table rows), `mock:tab`.
 
@@ -110,7 +110,7 @@ Kit.logo('lockup'); Kit.logo('symbol', { mono: true }); Kit.work()       // thre
 
 ```js
 Kit.button('Check', { kind: 'primary', size: 's', icon: 'tick', act: 'check', arg: 'd07.costs' })   // primary secondary quiet danger
-Kit.button('Remove', { off: 'One passkey must stay.' })                  // disabled, always with the reason
+Kit.button('Replace', { off: 'New keys are being set.' })                // disabled, always with the reason
 Kit.button('Saving...', { busy: true }); Kit.button('Open', { href: '#p05', block: true })
 Kit.iconButton('more', 'More actions', { act: 'x' })
 Kit.link('Documents', '#p05'); Kit.externalLink('TEST Wegleitung', 'https://example.invalid/', 'TEST Cantonal Office')
@@ -155,7 +155,7 @@ Kit.notice('warning', '1 value is unclear.', 'Enter the amount.', { actions: Kit
 Kit.emptyState('No documents yet', 'Papers of earlier years help too.', Kit.button('Upload documents', { panel: 'upload' }))
 Kit.errorPanel(); Kit.errorPanel('Title', 'What to do.'); Kit.loading('Reading TEST-Scan.jpg'); Kit.skeleton(4)
 Kit.progress('Values checked', 9, 23, '9 of 23', { yes: true }); Kit.meter({ label: 'x', text: 'y', parts: [{ w: 40 }] })
-Kit.costMeter(); Kit.costMeter(D.budget80); Kit.stepper(['Privacy', 'Passkey'], 2); Kit.errorScreen('x1')
+Kit.costMeter(); Kit.costMeter(D.budget80); Kit.stepper(['Privacy', 'Vault code'], 2); Kit.errorScreen('x1')
 ```
 
 ### Data in text
@@ -210,7 +210,8 @@ Kit.runProgress('running', 4, 3); Kit.runSteps([{ state: 'done', text: 'Started'
 
 ```js
 Kit.vault(); Kit.vault({ look: 'stack' }); Kit.vault({ look: 'chip' })   // full width, narrow column, small with menu
-Kit.checklistRow(D.checklistItems[1970][0]); Kit.recoverySheet(); Kit.recoveryInput({ error: 3 }); Kit.diff(D.admin.diff)
+Kit.checklistRow(D.checklistItems[1970][0]); Kit.recoverySheet(); Kit.recoveryInput({ error: 3 })
+Kit.codeInput(); Kit.codeInput({ mode: 'new' }); Kit.codeInput({ error: Kit.codeText.mistake }); Kit.codeSheet(); Kit.readCode('TEST'); Kit.diff(D.admin.diff)
 ```
 
 ## Data
@@ -228,7 +229,7 @@ Kit.checklistRow(D.checklistItems[1970][0]); Kit.recoverySheet(); Kit.recoveryIn
 | Search | `D.search('betreuung')` |
 | Analyst | `D.runs`, `D.answers`, `D.approval`, `D.budget`, `D.providers`, `D.consents`, `D.findings`, `D.exampleQuestions` |
 | Questions, sources | `D.questions`, `D.sources`, `D.sourceText('s1', 3)`, `D.corpusRelease` |
-| Activity, settings | `D.log`, `D.alarm`, `D.jobs`, `D.sessions`, `D.keys`, `D.recoveryKey`, `D.export`, `D.closing`, `D.user` |
+| Activity, settings | `D.log`, `D.alarm`, `D.jobs`, `D.sessions`, `D.keys`, `D.recoveryKey`, `D.vaultCode`, `D.export`, `D.closing`, `D.user` |
 | Administration, privacy | `D.admin`, `D.promises` |
 
 Changes stay until the page is loaded again. New text and data in a version: TEST names, CHF 0.00 to 0.09, dates in 1970.

@@ -23,23 +23,23 @@ A **vault** is one locked box of tax data. In the MVP one user has one vault.
 | ID | Requirement | Prio |
 |---|---|---|
 | FR-01 | Login only through Keycloak. No page with user data opens without login. | M |
-| FR-02 | After login, the user unlocks the vault with the passkey. Login alone never opens data. Each new session needs the passkey again. If the device cannot give the secret value of the passkey (PRF), the app says so before it creates a vault. | M |
-| FR-03 | Before the first upload, the user must make **two** ways to unlock: a passkey and a printed recovery key. The browser makes a random recovery key of 160 bits. It is printed as 8 groups of 4 characters (Crockford Base32), a check group, a key number and the date, and as a QR code. The user types the key or scans the printed code once, and the app opens the vault key with it as a test. The app never sends the key by email. | M |
-| FR-04 | Add, name and remove unlock methods (second passkey, hardware key). At least two must stay. Before a removal, the app shows all methods that stay. Removal makes a new vault key and ends all other sessions. The app refuses to add a hardware key in Safari until a fixed Safari version is known and tested. | M |
+| FR-02 | After login, the user unlocks the vault with the vault code: a random code of 160 bits that the browser made. Login alone never opens data. Each new session needs the code again. Any password app can fill it in; the user can also paste or type it. The app never stores it and never lets the user choose it. | M |
+| FR-03 | Before the first upload, the user must make **two** ways to unlock: a vault code and a printed recovery key. The browser makes both, each with 160 random bits. The user saves the vault code in a password app, and the app tests it from an empty field. The recovery key is printed as 8 groups of 4 characters (Crockford Base32), a check group, a key number and the date, and as a QR code. The user types the key or scans the printed code once, and the app opens the vault key with it as a test. The app never sends the code or the key by email. | M |
+| FR-04 | Replace the vault code. One active vault code and one active recovery key must always stay. The old code works until the new one passes its test. A replacement makes a new vault key and ends all other sessions. | M |
 | FR-05 | The app says clearly: "If you lose all keys, the data is gone. We cannot help." | M |
 | FR-06 | Short session: lock after 15 minutes without activity and after 60 minutes in total (T). A "Lock now" button ends this session; "Lock everywhere" ends all sessions. Background requests of the page do not count as activity. | M |
 | FR-07 | Invite a partner to the vault; remove the partner and change the vault key. The app says that a removal cannot take back what the partner already saw or exported. | S |
 | FR-08 | Unlock with a certificate or smart card. | C |
-| FR-09 | Export the full vault as ZIP parts of max 1 GB (T): original files, text, values with page place and check status (CSV and JSON), returns with frozen copies, agent answers, access log, and a list of file hashes. The app asks for the passkey again and warns that the files are not encrypted. The export is a stream and is never stored on the server. A started part may finish after the vault locks; the next part needs a new unlock. | M |
+| FR-09 | Export the full vault as ZIP parts of max 1 GB (T): original files, text, values with page place and check status (CSV and JSON), returns with frozen copies, agent answers, access log, and a list of file hashes. The app asks for the vault code again and warns that the files are not encrypted. The export is a stream and is never stored on the server. A started part may finish after the vault locks; the next part needs a new unlock. | M |
 | FR-10 | Delete a document, a year, or the full account. Deleting a document that a frozen return uses needs a second confirmation. The frozen copy stays until the user deletes that return. | M |
-| FR-11 | First run: privacy notice, device check for PRF, create the passkey, show and print the recovery key, test it, warning of FR-05, empty home page. The user can stop and continue later; an untested recovery key is then replaced by a new one. A device without PRF gets a clear message. | M |
+| FR-11 | First run: privacy notice, show the vault code, save it, test it, show and print the recovery key, test it, warning of FR-05, empty home page. The page says: do not keep the login password, the one-time codes and the vault code all in the same password app. The user can stop and continue later; an untested code or key is then replaced by a new one. | M |
 | FR-12 | Self-registration is off. In the MVP the operator creates accounts in the Keycloak admin console. Login needs a second factor. | M |
 | FR-13 | Settings: UI language, theme, unlock methods, open sessions, AI provider and consents, AI cost and limit, export, delete account. | M |
-| FR-14 | Replace the printed recovery key. The old one stops working on the live system. After use of the recovery key on a new device, the app offers a new passkey and a new recovery key. | M |
+| FR-14 | Replace the printed recovery key. The old one stops working on the live system. After use of the recovery key, the app offers a new vault code and a new recovery key. | M |
 | FR-15 | The user sees the open sessions with start time and device type, and can end each one. | M |
 | FR-16 | Delete the account after a fresh Keycloak login. With a working unlock method: at once, after a fresh check (FR-18), and an export is offered first. Without one: after 7 days (T), and the user can cancel. | M |
-| FR-17 | A new unlock method counts only after a test: the app takes the secret value from a normal login call, locks the vault key for it, and a second login call must open the vault key. The app never uses the value from the creation call. | M |
-| FR-18 | These actions need a fresh passkey or recovery-key check, made for this action and max 2 minutes old: add, replace or remove an unlock method, invite a member, export the vault, give a new AI consent, delete the account at once. | M |
+| FR-17 | A new vault code or recovery key counts only after a test: the user enters it in an empty field, and it must open the vault key. | M |
+| FR-18 | These actions need a fresh check with the vault code or the recovery key, made for this action and max 2 minutes old: replace an unlock method, invite a member, export the vault, give a new AI consent, delete the account at once. | M |
 
 ## 2.3 Documents
 
@@ -139,6 +139,6 @@ Why FR-27 is a must: OCR can read a digit wrong or miss a full line. A person mu
 6. No text goes to an AI provider before consent or after it is taken back, and no call starts at the cost limit.
 7. A full export opens without the app and holds every document.
 8. After account deletion, no vault data, key copy, file or Keycloak user is left on the live system; only log entries by NFR-58.
-9. After one passkey is removed, all other methods still open the vault.
+9. After the vault code is replaced, the new code and the recovery key open the vault, and the old code does not.
 
 Rule for the work: each GitHub sub-issue names its requirement ID and one check that can be tested.

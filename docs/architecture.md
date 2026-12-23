@@ -1,6 +1,6 @@
 # High-level architecture
 
-Status: **design phase**. No code exists. Decided on 23.12.2026: D1, D2, D9, D12, D18 and D19 (see [decisions.md](decisions.md)). The rest is a proposal.
+Status: **design phase**. No code exists. Decided on 23.12.2026: D1, D2, D9, D12, D15 to D21 (see [decisions.md](decisions.md)). The rest is a proposal.
 
 The exact technical contracts (names, tables, paths, states, limits) are in [spec/README.md](spec/README.md). If this file and the specification disagree on a detail, the specification wins. The list of readable fields in 4.9 is the exception: it is the only list.
 
@@ -11,7 +11,7 @@ The exact technical contracts (names, tables, paths, states, limits) are in [spe
 | Approach | How it works | Result |
 |---|---|---|
 | Operator key | The server holds a master key | Rejected. A thief with the server secrets can read all |
-| **User key, opened on the server (decided 23.12.2026)** | The passkey of the user makes the unlock key. The server opens the vault in memory only, for one short session | Reaches the goal. Search and AI jobs are simple |
+| **User key, opened on the server (decided 23.12.2026)** | The vault code of the user (D21) makes the unlock key. The server opens the vault in memory only, for one short session | Reaches the goal. Search and AI jobs are simple |
 | User key, opened in the browser | The server never sees the vault key | Not chosen. A hacked running server sees less, but it is more work |
 | Device only | OCR, search and AI run on the device | Rejected. AI too weak |
 
@@ -31,7 +31,7 @@ These texts are the only source for the web page, the privacy notice and the tes
 
 ```mermaid
 flowchart LR
-  UI[Web app<br/>passkey unlock, review]
+  UI[Web app<br/>unlock with the vault code, review]
   KC[Keycloak<br/>login]
   subgraph Cluster["Docker / Kubernetes"]
     WEB[web<br/>static files, one origin]
@@ -64,7 +64,7 @@ flowchart LR
 
 | Part | Job | Technology | Existing code |
 |---|---|---|---|
-| Web app | Upload, passkey unlock, search page, review screens | React 19, TypeScript, Vite | Single origin, session start and test helpers as in `spire-ui`. Content security policy, languages and accessibility are new work |
+| Web app | Upload, unlock, search page, review screens | React 19, TypeScript, Vite | Single origin, session start and test helpers as in `spire-ui`. Content security policy, languages and accessibility are new work |
 | `vault-service` | Login with Keycloak, vault and keys, records, search, jobs, result intake, citation checker, access log, corpus, return. The browser has only session cookies | Java 25, Quarkus, Flyway, JDBC | Login setup and JDBC style as in `spire-orchestrator` (Quarkus OIDC) |
 | `sandbox-runner` | Asks for jobs, starts sandboxes, enforces limits, cleans up. No database, no vault key | Java 25, Quarkus | Rules from `spire-run-worker`, written new |
 | `docproc` image (sandbox A) | Virus scan, parsing, OCR, layout, page images | Python, docling, Tesseract, ClamAV | New image |
@@ -89,12 +89,10 @@ More rules for the images:
 
 ```mermaid
 flowchart TD
-  P1[Passkey 1] --> K1[Key pair 1]
-  P2[Passkey 2] --> K2[Key pair 2]
-  R[Printed recovery key] --> K3[Key pair 3]
+  C[Vault code] --> K1[Key pair 1]
+  R[Printed recovery key] --> K2[Key pair 2]
   K1 --> VK[Vault key<br/>random, 256 bit]
   K2 --> VK
-  K3 --> VK
   VK --> DK[Data keys<br/>one per record version]
   VK --> RS[Result secret<br/>one per job]
   VK --> MC[Check value<br/>of the method list]
@@ -102,10 +100,11 @@ flowchart TD
   RS --> RES[Opens job results]
 ```
 
-- A **passkey** is not a password that you type. It is your fingerprint, face, PIN or a hardware key. Its **PRF** function gives a secret value, and this value makes the unlock key.
+- The **vault code** is not a password that you choose. The browser makes it from 160 random bits, so nobody can guess it. You keep it in any password app or on paper, and enter it at each unlock. The app never stores it.
+- The **recovery key** has the same strength and form. It is printed and is the second way. An active vault has exactly one active vault code and one active recovery key.
 - Each unlock secret makes a key pair: HKDF-SHA-256, then `DeriveKeyPair` ([RFC 9180, 7.1.3](https://www.rfc-editor.org/rfc/rfc9180.html)). The server stores the public key, and the vault key sealed to it with HPKE. So a new vault key can be locked for a method that is not present.
-- The unlock method opens the vault key. The vault key opens the data. So you can add or change a passkey without a new encryption of all files.
-- The list of methods (ID, type, state, credential ID, PRF input, signature key, public key, epoch) has a check value (HMAC-SHA-256) made with a key from the vault key. The service checks it before each new sealing. A difference stops the action.
+- The unlock method opens the vault key. The vault key opens the data. So you can replace the vault code or the recovery key without a new encryption of all files.
+- The list of methods (ID, type, state, public key, epoch) has a check value (HMAC-SHA-256) made with a key from the vault key. The service checks it before each new sealing. A difference stops the action.
 - There is no key pair for the vault. Job results use a secret per job (4.5).
 - Each data key is separate. So a job gets the keys of its documents, not of the vault. Each version of a record and each stored file has its own data key. The values of a document are a record of their own.
 - Check data (AAD) of content, in a fixed encoding with lengths: format version, suite, vault ID, record type, record ID, part, record version. Check data of a locked data key: the same IDs plus the vault key epoch.
@@ -126,20 +125,22 @@ One limit: HPKE with X25519 does not protect against a future large quantum comp
 
 ### Unlock protocol
 
-1. The RP ID (the domain that a passkey belongs to) is the exact host of the app. Keycloak and all other pages use other hosts. TLS continues to `vault-service`, and no proxy logs bodies or cookies.
-2. Setup: create the passkey with PRF and required user verification; then always read the PRF value with a login call. Only a passkey that passes the test of FR-17 is stored as an active method.
-3. Each passkey has a random 32-byte PRF input. The call names the permitted passkey IDs, so the browser cannot offer the login passkey. The vault passkey has its own clear name, for example "Vault key".
-4. Unlock key = HKDF-SHA-256(PRF value; info = purpose, version, vault ID, credential ID). The PRF value stays in the browser and is not stored.
-5. The server checks the full passkey answer: one-time challenge for this login, origin, RP ID, user verification, signature.
-6. The app shows if a passkey is synced (backup flags). For a synced passkey, the cloud account of the user is part of the protection.
+1. The app has its own exact host. Keycloak and all other pages use other hosts. A password app fills in the vault code only on the host that it knows. TLS continues to `vault-service`, and no proxy logs bodies or cookies.
+2. Setup: the browser makes the vault code and shows it. The user saves it. Then the app shows an empty field and tests the code. The same is done with the recovery key on paper. Only a method that passes the test of FR-17 is stored as an active method.
+3. The code is 32 characters and a check group of 4. The check group is different for the vault code and the recovery key. So the page finds typing mistakes and sees which of the two was entered, without a request to the server.
+4. Unlock key = HKDF-SHA-256(20 bytes of the code; info = purpose, version, vault ID, type of the method). The code stays in the browser and is not stored there. Only the unlock key travels, as a binary body.
+5. The server makes the key pair from the unlock key, compares the public key, and opens the vault key. Each try belongs to one login and one purpose, lasts 2 minutes and works once.
+6. The field is a normal password form, so that password apps can save and fill. Pasting and typing also work.
+
+**What a passkey would do better (D21):** a false website can take a code that is pasted by hand. A password app or a browser extension can read the code, and whoever opens the password app has it. Against this: the exact host, a strict content security policy, the second factor of the login, and the advice to keep the one-time codes in another app. A later version may add a passkey.
 
 ### Session: login and unlock
 
 1. The user logs in with Keycloak. Now the app knows *who* it is. All data is still locked.
-2. The app asks for the passkey. The browser sends the unlock key over TLS, as a binary body.
+2. The app asks for the vault code or the recovery key. The browser makes the unlock key from it and sends it over TLS, as a binary body.
 3. `vault-service` opens the vault key in memory. It makes a random session secret, locks the vault key with it, and puts this locked copy in a PostgreSQL session table with an end time. The browser gets the session secret as a protected cookie.
 4. **Open vault:** `vault-service` holds the vault key and the index in memory until lock or session end. Before each use of the key it reads the session row; if the row is gone or too old, it drops both. The copy in the session table only opens the vault again after a restart, at the next request with the cookie.
-5. The vault locks after 15 minutes without activity, after 60 minutes in total (T), at logout, or with "Lock now". Then the user needs the passkey again.
+5. The vault locks after 15 minutes without activity, after 60 minutes in total (T), at logout, or with "Lock now". Then the user needs the vault code or the recovery key again.
 
 In the MVP exactly **one** `vault-service` instance runs. An update stops the old one before the new one starts. More instances need a rule for finding the one that holds the keys.
 
@@ -150,28 +151,29 @@ In the MVP exactly **one** `vault-service` instance runs. An update stops the ol
 - Each changing request needs an own header and a check of Origin or Sec-Fetch-Site. GET changes no record and no session, except the logout.
 - The server checks idle and total time with the clock of the database. Background polling does not extend the idle time.
 - Lock deletes the session row first, so it works at once. Memory is dropped within 5 seconds (T).
-- Each browser has its own session and timers. The vault key and the index leave memory when the last session ends. "Lock now" ends this session; "Lock everywhere" ends all. Removing an unlock method ends all other sessions.
-- Some actions need a fresh passkey or recovery-key check (FR-18).
+- Each browser has its own session and timers. The vault key and the index leave memory when the last session ends. "Lock now" ends this session; "Lock everywhere" ends all. Replacing an unlock method ends all other sessions.
+- Some actions need a fresh check with the vault code or the recovery key (FR-18).
 - If two devices change the same record, the second gets a conflict message (record version).
 - The session table is UNLOGGED and in its own schema. It holds no direct form of the cookie: HKDF-SHA-256 makes a lookup ID and a locking key from it. After a database crash, users unlock again.
 
-The unlock key and the session secret never go into a log, a database or a trace. A Keycloak admin can reset a login, but this does not open a vault. No sign was found that Keycloak passes PRF to an app, so the app registers its own passkey.
+The unlock key and the session secret never go into a log, a database or a trace. A Keycloak admin can reset a login, but this does not open a vault.
 
 ### Key change
 
-Removing a method makes a new vault key. Each vault key has an epoch number, and each locked data key and result secret names its epoch.
+Replacing the vault code or the recovery key makes a new vault key. The old one works until the new one passes its test. The passed test and step 1 are one transaction. Each vault key has an epoch number, and each locked data key and result secret names its epoch.
 
-1. In one transaction: lock the vault row, make the new key, seal it to all methods that stay, store the old key locked under the new one, write the new check value of the method list, set the epoch, lock the own session row again, delete all other sessions.
+1. In one transaction: lock the vault row, make the new key, remove the old method, seal the new key to the methods that stay, store the old key locked under the new one, write the new check value of the method list, set the epoch, lock the own session row again, delete all other sessions.
 2. Lock data keys and result secrets again in batches of 500 (T). Each batch is one transaction. The work continues at the next unlock.
 3. When no row has the old epoch, delete the old key. The database refuses a write with an old epoch.
 
-**Limit:** a person who had the removed key and a copy of the database can read all that was stored then, also from the live file storage. New versions are safe at once.
+**Limit:** a person who had the removed code or key and a copy of the database can read all that was stored then, also from the live file storage. New versions are safe at once.
 
-**"Lost or stolen" is a second action** (before the first invited household): new vault key, then new data keys and a new encryption of all records and files, in steps, while the vault is open. New files are new objects. Old objects stay until no database backup needs them (max 35 days), then they are deleted.
+**"Lost or stolen" is a second action** (before the first invited household). The user first replaces the lost method. Then: new vault key, then new data keys and a new encryption of all records and files, in steps, while the vault is open. New files are new objects. Old objects stay until no database backup needs them (max 35 days), then they are deleted.
 
 **Two traps:**
-1. (Decision D6) A passkey belongs to one domain name. The RP ID stays fixed for ever. When the app moves from `localhost` to another domain, **old passkeys stop working**. Related origins may allow other domains later; browser support is not verified (spike 1). Choose the final host names of the app and of Keycloak before real data goes in, keep the domain registered, and keep the recovery key.
-2. PRF support is not the same everywhere. By [one vendor source](https://www.corbado.com/blog/passkeys-prf-webauthn), Windows Hello gives PRF only on Windows 11 24H2 or later with the February 2026 update, with Chrome or Edge 147+ or Firefox 148+. Windows 10 counts as not supported until spike 1 proves a way. Some password managers fail, and Safari has [open faults with hardware keys](https://bugs.webkit.org/show_bug.cgi?id=311099). Test with real devices first.
+
+1. (Decision D6) A password app keeps the vault code for one website. When the app moves from `localhost` to another domain, the vault still opens, because no key depends on the host. But the password app does not offer the code until the user changes the website in it. A user who learned to paste the code on a new address is easy to trick. So choose the final host names of the app and of Keycloak before real data goes in, and keep the domain registered.
+2. During a replacement, a password app can overwrite the old code with the new one before the new one is tested. If the user stops there, only the recovery key opens the vault. The app says this and asks the user to finish the test.
 
 ## 4.5 How a job works
 
@@ -329,11 +331,11 @@ Rules for the second wall:
 |---|---|---|
 | User | `sub`, random log ID, UI language, monthly AI limit, account state, times | (nothing) |
 | Vault | ID, owner `sub`, state, version, key epoch, check value of the method list, times | Name, people, canton |
-| Unlock method | ID, vault ID, type, state, credential ID, PRF input, passkey signature key, counter and backup flags, public key, sealed vault key, epoch, times | Label |
+| Unlock method | ID, vault ID, type, state, public key, sealed vault key, epoch, times | Label, key number of the recovery key |
 | Old vault key, key change | Vault ID, epochs, kind, state, progress, place where it continues, times | The old key |
 | Data key | ID, vault ID, record type, record ID, part, record version, epoch, format version | The key |
 | Vault session | Lookup ID, session ID, `sub`, Keycloak session ID, vault ID, epoch, times, device type | Vault key |
-| Unlock check | ID, `sub`, Keycloak session ID, vault ID, purpose, method ID, challenge, state, end time | (nothing) |
+| Unlock check | ID, `sub`, Keycloak session ID, vault ID, purpose, method ID, state, end time | (nothing) |
 | Stored object | ID, vault ID, random object name, owner record type and ID, kind, padded size, format version, state, times | The file |
 | Upload | ID, vault ID, version, format version, times | Name, type, page count, file hash, reading state |
 | Page set | ID, vault ID, upload ID, number, version, format version, times | Text, layout, list of page images |
@@ -388,7 +390,7 @@ A spike is a small throwaway test.
 
 | No. | Question | Stop sign |
 |---|---|---|
-| 1 | Do passkey PRF and recovery key work on your real devices and browsers? Test first on the devices of D15. Write down device, system, browser and key type. The result is the list of supported devices. Also test: strict CSP, Tink with a key pair made from an unlock secret | If PRF fails on a device: use a second random key of the same strength, kept in a password manager. No passphrase chosen by a person. FR-02 and FR-03 then name this key; NFR-03 stays |
+| 1 | Do the vault code and the recovery key work on your real devices and browsers? First result (23.12.2026): a password app filled in a code of this form on a computer and on a phone, and pasting by hand worked on the phone. Still to test: other password apps, Firefox, Android, saving a new code over an old one, the real key derivation, strict CSP, Tink with a key pair made from an unlock secret. The result is the list of tested devices | If a password app does not fill in the code: the user pastes or types it. If the key derivation fails in a main browser: stop. No passphrase chosen by a person; NFR-03 stays |
 | 2 | Can OCR run in a locked sandbox, with sealed keys, memory-only disk, in acceptable time? Compare Tesseract, RapidOCR and EasyOCR on German scans: time per page, memory, wrong digits, with and without gVisor. Measure the virus scan. Java seals and Python opens, and the other way round. Check the temporary files of each tool. Measure index size and opening time for 25,000 pages | If not: more hardware, or OCR on the device |
 | 3 | Which AI model reads Swiss tax papers and cites rules correctly? First prove a loop with tool calls against the Swiss endpoint through the gateway. Test list: Mistral-Small-4-119B, Ministral-3-14B, Apertus-v1.5-70B (Beta), and one Claude model as reference (official samples only). Test text and page image separately | If Swiss-hosted models fail: Claude with consent. Pass marks: NFR-41 and NFR-42. Use official samples, and real papers only if the owner of the papers permits it for each provider |
 
@@ -401,7 +403,7 @@ Small steps. Each step lists its requirements and one done check in its GitHub i
 | 1 | Spikes 1 to 3 |
 | 2a | Project skeleton, CI, local Docker, log rules, policy folder, design tokens from the approved brand book |
 | 2b | Keycloak login, DAO, row-level security, isolation test (NFR-14) |
-| 2c | Vault, passkey, recovery key, first run, session, lock |
+| 2c | Vault, vault code, recovery key, first run, session, lock |
 | 2d | Upload, list, view, delete for PDF, JPEG and PNG |
 | 2e | Access log, change of unlock methods, key change |
 | 2f | Export, account deletion, backup and restore test |
@@ -433,6 +435,6 @@ Deleting an account (FR-16), in this order. Each step can be repeated:
 4. Delete the Keycloak user, and the link between the user and the random log ID.
 5. Write the vault ID to the delete list.
 
-**Delete list:** it is stored outside the database backup: vault ID, record or method ID, time; for 40 days (T). After a restore it is applied before any login. If an unlock method was removed after the backup, the user must do the key change again at the next unlock. The restore test proves this.
+**Delete list:** it is stored outside the database backup: vault ID, record or method ID, time; for 40 days (T). After a restore it is applied before any login. If an unlock method was replaced after the backup, the old one is refused, and the key change runs again at the next unlock with the other method. The user then makes the missing method new. The restore test proves this.
 
 Deleting one document deletes its data keys first, then the file. The original file of a split scan stays until the last of its documents is deleted.

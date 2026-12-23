@@ -40,63 +40,57 @@
   });
 
   /* ================================================================ P02 First run ================================================================ */
-  var STEPS = ['Privacy', 'Device', 'Passkey', 'Recovery key', 'Check', 'Warning'];
-  var su = { dev: 0, name: 'TEST computer', pk: 0, shown: false, ok: false, at: 0 };
-  function rowsOf(list) { return '<ul class="a-chk">' + list.map(function (x) { return '<li data-s="' + x[0] + '"><i aria-hidden="true">' + (x[0] === 'done' ? ic('tick', { size: 's' }) : x[0] === 'now' ? Kit.work() : x[3] || '') + '</i><div><b>' + E(x[1]) + '</b><span>' + E(x[2]) + '</span></div></li>'; }).join('') + '</ul>'; }
+  var STEPS = ['Privacy', 'Vault code', 'Check the code', 'Recovery key', 'Check the key', 'Warning'];
+  var su = { code: false, shown: false, ok: false, at: 0 };
   function setup(n, s) {
     var next = function (label, o) { return B(label, Object.assign({ kind: 'primary', data: { key: 'go' } }, o)); }, r = {};
     if (n === 1) {
-      r = { t: 'What happens with your papers', help: ['For this set-up you need', ['This device. It will keep your passkey.', 'A printer, or a pen and paper, for the recovery key.']], b: Desk.facts([
+      r = { t: 'What happens with your papers', help: ['For this set-up you need', ['A password app, or a pen and paper, for the vault code.', 'A printer, or a pen and paper, for the recovery key.']], b: Desk.facts([
         ['What is stored', 'Your files, their text, the values and your questions. All of this is locked with your key.'], ['Where', 'On servers in TEST Country.'],
         ['What a thief of the database sees', 'How many files you have, about how large they are, and when you used the app. Not what is in them.'], ['What an AI provider gets', 'Nothing before you agree. Then the text of the papers that you chose. The app shows the provider, its country and its storage rules first.']]) + '<p>' + Kit.link('Read the full privacy page', '#p31') + '</p>', go: next('I have read this', { href: '#p02-step2' }) };
     }
-    if (n === 2) {
-      var no = s === 'no-prf', st = function (i) { return no ? 'done' : su.dev > i ? 'done' : su.dev === i ? 'now' : 'open'; };
-      r = { t: no ? 'This device or browser cannot keep a vault key.' : 'We check if this device can keep your key', help: ['What the app looks for', ['A passkey can give the app a secret value. This value opens your vault. Not each browser can do this.']],
-        b: no ? Kit.notice('warning', 'No key is stored. No data is lost.', 'Your account stays as it is.') + '<h3>What you can do</h3>' + rowsOf([['open', 'Use another browser', 'On this device, with the newest version.', '1'], ['open', 'Use another device', 'For example your phone.', '2'], ['open', 'Use a password manager that supports it', 'It keeps the passkey for you.', '3']])
-          : rowsOf([[st(0), 'This browser can use passkeys', su.dev > 0 ? 'Yes' : 'Checking'], [st(1), 'This device has a screen lock', su.dev > 1 ? 'Yes' : su.dev === 1 ? 'Checking' : ''], [su.dev > 2 ? 'later' : st(2), 'The passkey can give the secret value', su.dev > 2 ? 'We will see it in the next step' : su.dev === 2 ? 'Checking' : '', '?']]),
-        go: no ? next('Check again', { href: '#p02-step2' }) : su.dev > 2 ? next('Continue', { href: '#p02-step3' }) : next('Checking...', { busy: true }) };
-    }
+    if (n === 2) r = { t: 'Save the code that opens your vault', help: ['Keep your keys apart', ['Do not keep the login password, the one-time codes and this vault code all in the same password app.', 'Who can open your password app has this code.', 'No password app? Write the code on paper. It has 36 characters.']],
+      b: su.code ? '<p><b>The app shows this code only now.</b> Save it in a password app, or write it on paper.</p>' + Kit.codeSheet() + '<form id="a-vs" data-act="a-saved">' + Kit.codeInput({ mode: 'new' }) + '</form>'
+        : '<p>Your browser makes a random code. You enter it each time you open your vault, and any password app can fill it in for you. The app does not store it. Be alone in front of the screen.</p><div class="a-hid">' + ic('key', { size: 'l' }) + '<p>The code is not made yet.</p>' + B('Show my vault code', { kind: 'primary', act: 'a-code' }) + '</div>',
+      go: su.code ? B('I have saved the code', { kind: 'primary', submit: true, attrs: { form: 'a-vs' } }) : '' };
     if (n === 3) {
-      var p = su.pk, bad = s === 'cancelled' || s === 'test-failed', sp = function (i) { return p > i ? 'done' : p === i ? 'now' : 'open'; };
-      r = { t: p > 3 ? 'Your passkey works' : 'Make the passkey that opens your vault', help: ['Good to know', ['This is another passkey than the one for the login. Its name is “Vault key”.', 'A hardware key in Safari: this browser has a known fault with hardware keys. Use another browser for this key.']],
-        b: (s === 'cancelled' && !p ? Kit.notice('warning', 'You stopped the passkey window.', 'Nothing was saved.') : s === 'test-failed' && !p ? Kit.notice('danger', 'The key did not open the vault.', 'It is not used. Make a new passkey.') : '') + '<p>Your device will ask you three times: once to make the passkey and twice to test it.</p>' + (p ? '' : Kit.input('Name of this device', { value: su.name, id: 'a-dev', attrs: { maxlength: 200 }, hint: 'You see this name in the list of your keys.' })) +
-          rowsOf([[sp(1), 'Make the passkey', p > 1 ? 'Made' : p === 1 ? 'Your device asks now' : 'First question of your device', '1'], [sp(2), 'Lock the vault with it', p > 2 ? 'Locked' : p === 2 ? 'Your device asks now' : 'Second question', '2'], [sp(3), 'Open the vault with it', p > 3 ? 'Opened. The passkey is tested.' : p === 3 ? 'Your device asks now' : 'Third question', '3']]) +
-          (p > 3 ? Kit.notice('info', 'This passkey is stored in your cloud account.', 'Protect this account well.') : ''),
-        go: p > 3 ? next('Continue', { href: '#p02-step4' }) : p ? next('Waiting for your device...', { busy: true }) : next(bad ? 'Try again' : 'Make passkey', { icon: 'passkey', act: 'a-pk' }) };
+      var bad = s === 'test-failed';
+      r = { t: 'Enter the code that you saved', help: ['Why this check?', ['It proves that the code is saved and opens your vault. Only then the code counts.', 'You can also paste or type the code. Small and large letters are equal.']],
+        b: (bad ? Kit.notice('danger', 'The code did not open the vault.', 'It is not used. Is it an older code? Enter the newest one, or make a new code.') : '') + '<p>The code is hidden now' + (s === 'mistake' ? '' : ', and the field is empty') + '.</p><form id="a-vt" data-act="a-test">' + Kit.codeInput({ error: s === 'mistake' ? Kit.codeText.mistake : '' }) + '</form>',
+        go: B(bad ? 'Try again' : 'Check the code', { kind: 'primary', submit: true, attrs: { form: 'a-vt' } }) + B('Make a new code', { kind: bad ? 'secondary' : 'quiet', act: 'a-newcode' }) };
     }
     if (n === 4) r = s === 'continue' || s === 'session-ended' ? { t: 'Continue with your set-up', help: ['Why a new recovery key?', ['The app never shows a recovery key a second time. A key that you did not test is thrown away.']],
-      b: Kit.notice('info', s === 'continue' ? 'Your passkey is tested and stays.' : 'Your session ended for safety.', s === 'continue' ? 'Unlock with it. Then the app makes a new recovery key.' : 'Unlock with your new passkey to continue.') + Kit.disclosure('This passkey is lost', '<div class="k-stack"><p>Start again deletes the empty vault and makes a new one. No document is lost, because the vault is empty.</p><div>' + B('Start again', { act: 'a-restart' }) + '</div></div>'), go: next('Unlock with passkey', { icon: 'passkey', act: 'a-resume' }) }
-      : { t: su.shown ? 'Print this key now' : 'Your recovery key opens the vault without this device', help: ['Paper is better', ['Do not take a photo and do not send it by email.', 'Save as PDF is possible in the print window. Then the file opens your vault. Paper is better.', 'No printer? Write the key by hand. It has 36 characters.']],
-        b: su.shown ? '<p><b>The app shows this key only now.</b></p>' + Kit.recoverySheet() + '<details class="k-dis a-qr"><summary>' + ic('right') + '<span>Show code</span></summary><div>' + Kit.qr() + '</div></details>' : '<p>You need it if your device is lost or broken. The app shows it one time. Be alone in front of the screen.</p><div class="a-hid">' + ic('paperkey', { size: 'l' }) + '<p>Key no. 1 is ready and hidden.</p>' + B('Show my recovery key', { kind: 'primary', act: 'a-show' }) + '</div>',
+      b: Kit.notice('info', s === 'continue' ? 'Your vault code is tested and stays.' : 'Your session ended for safety.', s === 'continue' ? 'Enter it. Then the app makes a new recovery key.' : 'Enter your new vault code to continue.') + '<form id="a-vr" data-act="a-resume">' + Kit.codeInput() + '</form>' + Kit.disclosure('This code is lost', '<div class="k-stack"><p>Start again deletes the empty vault and makes a new one. No document is lost, because the vault is empty.</p><div>' + B('Start again', { act: 'a-restart' }) + '</div></div>'), go: next('Unlock', { icon: 'key', submit: true, attrs: { form: 'a-vr' } }) }
+      : { t: su.shown ? 'Print this key now' : 'Your recovery key opens the vault if the code is lost', help: ['Paper is better', ['Do not take a photo and do not send it by email.', 'Save as PDF is possible in the print window. Then the file opens your vault. Paper is better.', 'No printer? Write the key by hand. It has 36 characters.']],
+        b: su.shown ? '<p><b>The app shows this key only now.</b></p>' + Kit.recoverySheet() + '<details class="k-dis a-qr"><summary>' + ic('right') + '<span>Show code</span></summary><div>' + Kit.qr() + '</div></details>' : '<p>You need it if you lose the vault code. The app shows it one time. Be alone in front of the screen.</p><div class="a-hid">' + ic('paperkey', { size: 'l' }) + '<p>Key no. 1 is ready and hidden.</p>' + B('Show my recovery key', { kind: 'primary', act: 'a-show' }) + '</div>',
         go: su.shown ? next('I have the key on paper', { href: '#p02-step5' }) + B('Print', { icon: 'print', act: 'print' }) : '' };
-    if (n === 5) r = { t: 'Type the key from the paper', help: ['Typing', ['O is read as 0. I and L are read as 1.', 'Spaces and hyphens are ignored. You can paste the full key.', 'Mock-up: type TEST in each field.']], b: '<p>The key is hidden now. This check proves that your paper is right.</p><form id="a-rk" data-act="a-rk">' + Kit.recoveryInput() + '<div data-a-er role="alert"></div></form>',
+    if (n === 5) r = { t: 'Type the key from the paper', help: ['Typing', ['O is read as 0. I and L are read as 1.', 'Spaces and hyphens are ignored. You can paste the full key.', 'Mock-up: type TEST in each field.']], b: '<p>The key is hidden now. This check proves that your paper is right.</p><form id="a-rk" data-act="a-rk">' + Kit.recoveryInput({ text: s === 'wrong-kind' ? Kit.codeText.kindBack : '' }) + '<div data-a-er role="alert"></div></form>',
       go: B('Check the key', { kind: 'primary', submit: true, attrs: { form: 'a-rk' } }) + B('Scan the code with the camera', { icon: 'photo', toast: 'The camera would open here.' }) + B('Make a new key', { kind: 'quiet', act: 'a-newkey' }) };
-    if (n === 6) r = { t: D.promises.lost, big: true, help: ['Your two keys', ['Passkey on ' + su.name + ', tested.', 'Recovery key no. 1 on paper, tested.']], b: Kit.input('Where do you keep the paper?', { id: 'a-where', hint: 'Only a help for you. Nothing is stored.' }) + Kit.checkbox('I understand this', { checked: su.ok, act: 'a-ok', id: 'a-ok' }), go: next('Open my vault', su.ok ? { href: '#p04-empty', toast: 'Your vault is open.' } : { off: 'Tick “I understand this” first.' }) };
+    if (n === 6) r = { t: D.promises.lost, big: true, help: ['Your two keys', ['Vault code, tested.', 'Recovery key no. 1 on paper, tested.']], b: Kit.input('Where do you keep the paper?', { id: 'a-where', hint: 'Only a help for you. Nothing is stored.' }) + Kit.checkbox('I understand this', { checked: su.ok, act: 'a-ok', id: 'a-ok' }), go: next('Open my vault', su.ok ? { href: '#p04-empty', toast: 'Your vault is open.' } : { off: 'Tick “I understand this” first.' }) };
     return r;
   }
   Mock.page('p02', {
     layout: 'public', states: more('p02', ['session-ended']),
     render: function (ctx) {
-      var s = ctx.state, n = { 'no-prf': 2, cancelled: 3, 'test-failed': 3, 'continue': 4, 'session-ended': 4 }[s] || +(/^step(\d)$/.exec(s) || [0, 1])[1];
-      if (enter(ctx)) { if (n === 2) su.dev = 0; if (n === 3) su.pk = 0; if (n === 4) su.shown = false; if (n === 6) su.ok = false; }
+      var s = ctx.state, n = { 'code-shown': 2, mistake: 3, 'test-failed': 3, 'wrong-kind': 5, 'continue': 4, 'session-ended': 4 }[s] || +(/^step(\d)$/.exec(s) || [0, 1])[1];
+      if (enter(ctx)) { if (n === 2) su.code = s === 'code-shown'; if (n === 4) su.shown = false; if (n === 6) su.ok = false; }
       var r = s === 'error' ? { t: STEPS[0], b: Kit.errorPanel('This step cannot be shown.', 'Nothing was saved in this step. Try again.'), go: '' } : s === 'loading' ? { t: STEPS[0], b: '<div aria-busy="true">' + Desk.skeleton(5, 3) + '</div>', go: '' } : setup(n, s);
       return '<div class="a-su"><div class="a-su-l"><h1>Set up your vault</h1><p class="a-su-n">Step ' + n + ' of 6<span>: ' + STEPS[n - 1] + '</span></p><div class="a-su-dots" aria-hidden="true">' + STEPS.map(function (x, i) { return '<i data-s="' + (i + 1 < n ? 'done' : i + 1 === n ? 'now' : '') + '"></i>'; }).join('') + '</div>' + Kit.stepper(STEPS, n, { vertical: true }) + '<div class="a-su-later">' + B('Stop and continue later', { kind: 'quiet', size: 's', href: '#p01-logged-out', toast: 'You can continue the set-up after the next login.' }) + '</div></div>' +
         '<section class="a-su-m" aria-label="Step ' + n + ' of 6"><div class="a-su-b' + (r.big ? ' a-su-big' : '') + '"><h2 tabindex="-1" id="a-su-h">' + E(r.t) + '</h2>' + r.b + '</div>' + (r.go ? '<footer class="a-su-go">' + r.go + '</footer>' : '') + '</section>' +
         (r.help ? '<aside class="a-su-h"><h2>' + E(r.help[0]) + '</h2><ul>' + r.help[1].map(function (x) { return '<li>' + E(x) + '</li>'; }).join('') + '</ul></aside>' : '') + '</div>';
     },
     mount: function (el, ctx) {
-      var n = +(/^step(\d)$/.exec(ctx.state) || [0, 0])[1], t;
+      var n = +(/^step(\d)$/.exec(ctx.state) || [0, 0])[1];
       if (su.at && su.at !== ctx.state) { setTimeout(function () { var h = document.getElementById('a-su-h'); if (h) h.focus({ preventScroll: true }); }, 0); if (n) Mock.announce('Step ' + n + ' of 6: ' + STEPS[n - 1]); }
       su.at = ctx.state;
-      if (n === 2 && su.dev < 3) t = setTimeout(function () { su.dev++; Mock.refresh(); }, 600);
-      if (el.querySelector('[aria-busy=true]') && su.pk > 0 && su.pk < 4) t = setTimeout(function () { su.pk++; Mock.refresh(); if (su.pk > 3) Mock.announce('The passkey is tested.'); }, 900);
-      return function () { clearTimeout(t); };
     }
   });
-  Mock.action('a-pk', function () { var i = document.getElementById('a-dev'); if (i && i.value.trim()) su.name = i.value.trim(); su.pk = 1; Mock.refresh(); });
+  Mock.action('a-code', function () { su.code = true; Mock.refresh(); document.getElementById('a-su-h').focus({ preventScroll: true }); });
+  Mock.action('a-saved', function () { Mock.go('#p02-step3'); });
+  Mock.action('a-test', function (f) { if (!Mock.checkCode(f)) return; Mock.go('#p02-step4'); Mock.toast('The vault code opens your vault.', { icon: 'key' }); });
+  Mock.action('a-newcode', function () { Mock.go('#p02-step2'); Mock.toast('The old code is of no use now. Delete it where you saved it.'); });
   Mock.action('a-show', function () { su.shown = true; Mock.refresh(); document.getElementById('a-su-h').focus({ preventScroll: true }); });
-  Mock.action('a-resume', function () { Mock.go('#p02-step4'); Mock.toast('Your vault is open. The app made a new recovery key.', { icon: 'passkey' }); });
+  Mock.action('a-resume', function (f) { if (!Mock.checkCode(f)) return; Mock.go('#p02-step4'); Mock.toast('Your vault is open. The app made a new recovery key.', { icon: 'key' }); });
   Mock.action('a-restart', function () { Mock.go('#p02'); Mock.toast('The empty vault is deleted. Start with step 1.'); });
   Mock.action('a-newkey', function () { Mock.go('#p02-step4'); Mock.toast('The old recovery key is not used. Print the new one.'); });
   Mock.action('a-ok', function (e) { su.ok = e.checked; Mock.refresh(); });

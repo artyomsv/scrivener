@@ -377,9 +377,9 @@ The first product code is `vault-service` with only a health path and `/api/publ
 |---|---|---|
 | 2a | Everything of 6.1 and 6.2; `images.yml`, `bases.yml` with `base-jre` and `base-web`, `nightly.yml`, `release.yml` as a dry run | Start page in both languages; CSP, console, headers, axe; Keycloak shows its login form |
 | 2b | Isolation test in `java-services`; database in the stack; migration rules of 11.6 | Login with second factor, logout; a user without the role is refused |
-| 2c | Chromium with the virtual passkey; Firefox and WebKit at night | First run, unlock, recovery key, page is empty after the lock |
+| 2c | Vault fixtures; Firefox and WebKit at night | First run, unlock with the vault code, recovery key, page is empty after the lock |
 | 2d | Upload marker test in the stack | Upload, list, view, download with the same hash, delete |
-| 2e | Break tests of the key change; `kill -9` at night | Add and remove an unlock method |
+| 2e | Break tests of the key change; `kill -9` at night | Replace the vault code; the old one opens nothing |
 | 2f | Chart, and `cluster gate` that installs it on kind; restore test, update and way back at night; first release for the stage `test` | Delete the account. From here each test can clean up through the product |
 | 3a | Sandbox tests in `cluster gate`; the other clusters at night; sandbox images; small virus signature set | One `SCAN` job; a file with the EICAR text is `BLOCKED` |
 | 3b | `docproc-base`; size limit of the image; time numbers for OCR | One page with a text layer. Real OCR of one page only at night |
@@ -409,7 +409,7 @@ The cases are in part 10. This section fixes how they run.
 ```text
 e2e/
   playwright.config.ts     projects: pr, serial, full-chromium, full-firefox, full-webkit, stage
-  fixtures/                listeners, users, passkey, vault, documents
+  fixtures/                listeners, users, vault, documents
   api/                     types generated from the OpenAPI file
   tests/<feature>/         one file per page or flow
   self-test/               TEST- pages with planted faults
@@ -430,24 +430,18 @@ Rules, each checked by ESLint or `arch`:
 |---|---|
 | User | New per worker; new per test when the test changes keys, sessions or the account. Name `TEST-e2e-<run>-<worker>-<n>`, made through the admin API of the test Keycloak |
 | Second factor | One test sets it up through the page. All others use a known secret. **One login per user**: a one-time code works only once, so other tests load the stored login cookies |
-| Passkey test | Makes user, device and vault in its own tab |
-| Open vault | Made once per worker. The recovery key stays in the memory of the worker; each test opens a new context and unlocks with it |
+| Test of the first run, or of a replacement of the vault code or recovery key | Makes its own user and vault |
+| Open vault | Made once per worker. The vault code and the recovery key stay in the memory of the worker; each test opens a new context and unlocks with the vault code |
 | End of each test | Locks the vault, also after a failure. Else limit L61 (8 open vaults) breaks the next tests |
 
 Two workers at first, three after a measurement. Tests that change a global setting or restart a service are in the project `serial`.
 
-### 7.4 Passkeys
+### 7.4 Vault code
 
-| Way | PRF | Browsers |
-|---|---|---|
-| DevTools protocol, `WebAuthn.addVirtualAuthenticator` with `hasPrf` | yes, read in the source; not run | Chromium only |
-| Playwright `context.credentials` (since 1.61) | **no**; the wish for it was refused (microsoft/playwright#43921) | all three |
-
-- Unlock with a passkey is tested in Chromium. Firefox and WebKit use the recovery key, and `context.credentials` gives them the case "a passkey without PRF" (T-PRF-04).
-- The PRF secret of a virtual passkey cannot be read out or loaded again, and the device ends with its tab. So a vault passkey is never shared between tests, and a test reloads the page but does not close the tab.
-- A second virtual passkey in one tab needs another transport (`usb` or `hybrid`).
-- A virtual device switches off the certificate check of WebAuthn in Chromium. Only spike 1 on real devices proves the certificate.
-- If `hasPrf` fails in the pinned Chromium: an init script replaces the browser function with a fixed test secret. This is weaker. It is decided in spike 1, step 7.
+- The vault fixture reads the code from the page of the first run and types it into the form at each unlock. This is the same in Chromium, Firefox and WebKit.
+- The code is made new in each run. It is never a fixed value in the repository, an environment variable or a file.
+- A password app is not part of any run. The set checks the form (T-VCO-07); a person checks the filling (T-MAN-01).
+- The test browser can ignore a certificate fault (section 7.1). A password app possibly does not. So this is a check by hand (spike 1, step 4).
 
 ### 7.5 Test data and fake services
 
@@ -460,7 +454,7 @@ Test data follows 10, section 3. Added here:
 
 | Moment | Set | Browser | Blocks | Budget (T) |
 |---|---|---|---|---|
-| Pull request, `master` | `@pr`: main path, one test per page, passkey, lock, axe for these states | Chromium headless shell | merge, candidate | 2.5 min |
+| Pull request, `master` | `@pr`: main path, one test per page, vault code, lock, axe for these states | Chromium headless shell | merge, candidate | 2.5 min |
 | Full run | All: every axe state, 2 themes, 2 languages, 3 widths, long path | Chromium, Firefox, WebKit | release | 30 min |
 | Stage `test`, after an update | `@stage`: only browser and public API | Chromium | the step to production | 5 min |
 | Each stage, after an update | Smoke test (11.5), no login, no data | curl | the update is reported as failed | 30 s |
@@ -484,7 +478,7 @@ Test data follows 10, section 3. Added here:
 
 ### 7.8 Reports
 
-A Playwright trace holds page content, cookies and every typed text, also a recovery key. And everybody with an account can download artifacts of a public repository.
+A Playwright trace holds page content, cookies and every typed text, also a vault code or a recovery key. And everybody with an account can download artifacts of a public repository.
 
 | Place | Rule |
 |---|---|
@@ -886,7 +880,7 @@ This is the contract for the chart, the scripts and runbook R10. The other side 
 
 The version check proves the configuration, not the bytes. So the deployment also compares the digests of the running pods with `release.json`.
 
-A smoke test with a login and a `TEST-` vault runs on the stage `test` only. In production it would need a stored password, a second factor and a recovery key: a new target for a thief (OQ5).
+A smoke test with a login and a `TEST-` vault runs on the stage `test` only. In production it would need a stored password, a second factor and a vault code: a new target for a thief (OQ5).
 
 ### 11.6 Database changes and the way back
 
@@ -1012,7 +1006,6 @@ A warning in two weeks in a row opens one issue. A budget is changed only in thi
 | Signature with a hardware key on the machine of the owner | CD23 |
 | cosign with an own key and without a public log entry | CD23 |
 | Local CA in the headless shell; `*.localhost` for Node on a CI machine | CD11, CD14 |
-| PRF of the virtual device in the pinned Chromium | Spike 1, CD25 |
 | One-time code only once, and making a second factor through the admin API of Keycloak | CD24 |
 | `COPY --link` with a numeric owner on a new base | CD13 |
 | Time until a mounted file with the version is visible in a running pod | CD27 |
@@ -1053,7 +1046,7 @@ Each slice is one small pull request (mode A: one small set of commits). "Needs"
 | CD22 | `release.yml`, job `check`, as a dry run; T-ARC-28 | CD15, CD20, CD21 | A red gate, a missing full run, a full run with other digests, a tag outside `master`, a tag one commit after the release commit and a used version each give their code; the file has no build command; the scan of the lists and of the images find the same | part of B19 |
 | CD23 | Release key, environment `release`, job `publish`, `release-pr.sh`, `release-tag.sh`, runbook "Make a release" | CD22 | A run from a branch cannot reach the key; no public log entry; digests in the release are those in the test log; three tags in a row are worked off one after the other, and a dry run cancels none; an approval after 24 hours is refused; tag to release under 3 min without the approval. The runbook has "new release key". With OQ10 (b): a release without the touch of the key is not possible | - |
 | CD24 | Users, login with second factor and stored login in the browser frame | CD14, B10 | 20 runs in a row without a failure; two workers never use one user | - |
-| CD25 | Virtual passkey and vault fixtures; Firefox and WebKit at night with the recovery key | CD24, part 01 | Same PRF value after a reload; a vault is locked after a failed test; 12 tests in a row do not reach L61 | Q06 |
+| CD25 | Vault fixtures with the vault code; Firefox and WebKit at night | CD24, part 01 | A new context unlocks with the code of the worker in all three browsers; a vault is locked after a failed test; 12 tests in a row do not reach L61 | Q06 |
 | CD26 | `migration-check`, `ops.oldest_app_schema()`, new start-up check | B09 | A planted `DROP COLUMN` gives `restore`; the older build starts on an added column and refuses after a removed one | - |
 | CD27 | Chart: digests only, optional pull secret, component labels, mounted version file, no automatic way back | B14 | One self-test per rule; a new version alone restarts no `vault-service` | - |
 | CD28 | Update and way back on kind in the full run | CD21, CD26, CD27, B16 | Each class once, with data and a `DORMANT` session (T-OPS-06); a second migration file that fails leaves a state from which the way back works | part of B19 |

@@ -283,7 +283,7 @@ Facts seen in the GitHub documents on 23.12.2026; check again before the change.
 | Scan | Script | Tool | Blocks when | Exceptions |
 |---|---|---|---|---|
 | Secrets | `ci/secret-scan.sh` | gitleaks binary, full history | any finding | `.gitleaks.toml`, by exact value with a reason. No path is excluded, also not Markdown |
-| Private data | same | own gitleaks rules: Swiss AHV number (`756.` form), Swiss IBAN, recovery key form of part 01, private key blocks | any finding | Only values that start with `TEST-` or `CANARY-` |
+| Private data | same | own gitleaks rules: Swiss AHV number (`756.` form), Swiss IBAN, form of the vault code and of the recovery key (part 01), private key blocks | any finding | Only values that start with `TEST-` or `CANARY-` |
 | File types | `ci/file-guard.sh` | shell | document or image outside the permitted folders; file over 5 MB | list in the script |
 | Own code | `ci/semgrep.sh` | Semgrep, image by digest, rule sets `p/default` and `p/secrets`, own rules in `ci/semgrep/`, metrics off | a finding that the change brings in (`--baseline-commit`). The weekly run shows all | comment with rule ID and reason |
 | Dependencies | `ci/dependency-scan.sh` | osv-scanner on Gradle lock files, `package-lock.json`, `requirements.lock` | HIGH or CRITICAL with a fixed version | `ci/exceptions/dependencies.yaml` |
@@ -406,7 +406,7 @@ Rules:
 - `web` ends the browser connection and makes a new TLS connection to `vault-service`. `web` is our own image and logs no body and no cookie.
 - **No other proxy may open the traffic.** In Kubernetes the ingress passes TLS through by host name (SNI), or `web` and Keycloak have their own load balancer. An ingress that ends TLS is not permitted: it would see the unlock key, and it may write large bodies to disk.
 - The local CA is made by `deploy/local/init.sh` in a container, once per machine. Its private key stays in `deploy/local/secrets/`, is ignored by Git, and may sign only `localhost` names (name constraint). A person adds the CA to the browser by hand.
-- Passkeys need a valid certificate in the browser. If a browser permits WebAuthn after a certificate warning: not verified. The runbook says to install the CA first.
+- A password app can refuse to fill in the vault code on a page with a certificate warning: not verified. A user must also never learn to click such a warning away, because a false website can take a pasted code. The runbook says to install the CA first.
 - Lifetimes: local 1 year, cluster 90 days with automatic renewal. Services read a new certificate without a restart (Quarkus TLS registry reload: not verified). If this does not work, `vault-service` restarts at night, and users unlock again only if their session is over (state `DORMANT`).
 
 ---
@@ -473,9 +473,9 @@ Headers of all static answers, also of error pages. Headers of `/api` are in par
 | `Referrer-Policy` | `no-referrer` |
 | `Cross-Origin-Opener-Policy` | `same-origin` |
 | `Cross-Origin-Resource-Policy` | `same-origin` |
-| `Permissions-Policy` | `publickey-credentials-get=(self), publickey-credentials-create=(self), camera=(self)`, all others off |
+| `Permissions-Policy` | `camera=(self)`, all others off |
 
-`form-action 'self'` can block a redirect to Keycloak after a form; the login uses a normal link, so it is not affected. Trusted Types with React Aria and Lingui: not verified. If the last directive breaks a library, it is removed in a pull request with a security note; the other directives stay.
+`form-action 'self'` can block a redirect to Keycloak after a form; the login uses a normal link, so it is not affected. The form of the vault code never leaves the page: a script stops the sending and takes the code out of the field (part 08). Trusted Types with React Aria and Lingui: not verified. If the last directive breaks a library, it is removed in a pull request with a security note; the other directives stay.
 
 ---
 
@@ -562,7 +562,7 @@ deploy/local/create-user.sh TEST-user-1   # creates a login with a random passwo
 - `init.sh` makes random passwords in `deploy/local/secrets/` (file mode 600, folder in `.gitignore`). There is no default password in the repository.
 - `.env.example` lists all names without values. `:?` stops the start when a value is missing.
 - One host name inside and outside: `id.localhost:8444` is the port on the host and the network name in the container network. So the issuer in the tokens is the same for browser and service. Some resolvers map each `*.localhost` name to the own machine (not verified for our images). Fallback: the internal name `keycloak`, with `KC_HOSTNAME` fixed and `KC_HOSTNAME_BACKCHANNEL_DYNAMIC=true`, as code-spire does.
-- Passkeys with `app.localhost`: spike 1. Fallback `localhost` (README 13.3).
+- Password apps that fill in the vault code on `app.localhost`: spike 1. Fallback `localhost` (README 13.3).
 
 ### 10.3 UI development
 
@@ -652,7 +652,7 @@ Class `docvault.service.ops.StartupChecks`. Each check is a pure function with a
 
 | No. | Check | Code |
 |---|---|---|
-| 1 | `docvault.public-origin` is `https`, and its host equals `docvault.rp-id` | `origin_not_valid` |
+| 1 | `docvault.public-origin` is `https` and has only a host and a port | `origin_not_valid` |
 | 2 | The login cookie is forced to `Secure`; the list of trusted proxies is set and has no `/0` range | `proxy_not_valid` |
 | 3 | `docvault_app` and `docvault_worker` own no table, are no superuser, have no BYPASSRLS, are no member of `docvault_migrate` | `role_too_strong` |
 | 4 | Every table with access V or U (README 7) has row-level security ENABLED and FORCED | `rls_missing` |
@@ -696,7 +696,7 @@ The stages `test` and `owner` are two releases with own namespaces, databases, b
 | `sandbox-runner` | Deployment, `Recreate` | 1 | 512 MiB | Only pod with an API token, until `vault-service` gets one at the gate step (14.5) |
 | `postgres`, `s3` | StatefulSet | 1 | 1 GiB each | Bundled only |
 | `keycloak` | StatefulSet | 1 | 1 GiB | Normal start mode |
-| `backup` | CronJob, 01:30 UTC | - | 512 MiB | Section 20 |
+| `backup` | CronJob, 01:30 UTC; a second one looks for a request every 30 minutes (T) | - | 512 MiB | Section 20 |
 | `log-clean` | CronJob, 02:30 UTC | - | 128 MiB | Role `docvault_logclean`, L70 |
 | `signature-update` | CronJob, every 24 h | - | 4 GiB (T) | In the sandbox namespace |
 | `access-log-copy` | CronJob, daily | - | 256 MiB | From the gate step, bucket `audit` with object lock |
@@ -932,7 +932,6 @@ Made in `vault-service`. Counting per user happens in memory. The metric and the
 | `isolation_not_proven` | A probe failed |
 | `session_mismatch` | Vault cookie with another `sub` or `sid` |
 | `corpus_signature_wrong` | A release or source version does not match its signature |
-| `passkey_counter` | The counter of a passkey did not grow (01, section 8.3) |
 | `object_changed` | A page image does not match the hash in its page set (05, section 4) |
 | `old_record` | A record is older than its entry in the index (05, section 14.5) |
 
@@ -967,6 +966,8 @@ Disk snapshots are not backups: they would copy the session table.
 6. Read the new dump back: size, `age` header, and the hash that was made while writing. The job cannot open it, because the private key is not there.
 7. Write `ops/backup-status.json`.
 
+**Backup on request.** After each finished replacement of a vault code or recovery key, `vault-service` writes `ops/backup-request.json` (only the time) into the bucket `control`. A second CronJob looks every 30 minutes (T). If the request is newer than the last good database dump, it runs steps 1, 2, 6 and 7. The two jobs never run at the same time. The extra dump replaces the older extra dump of the same day. Reason: a restore of a backup from before the change refuses the old code or key, and if both were replaced, nothing opens the vault (section 21, step 10). A gap of about 30 minutes stays. So the restore uses the newest good dump first.
+
 Why `age` when the content is locked: the dump also holds readable technical data and the logins of Keycloak. `age` is a tool for this one job; it is not part of suite 1 and never sees vault keys. `age` in this use: not verified.
 
 ### 20.3 Backup place
@@ -992,7 +993,7 @@ Runbook R03. Time target 8 hours (T). The restore test of CI follows the same sc
 | 7 | Take the newest delete list from its separate place. If it cannot be found, stop: the owner decides, and all users are told |
 | 8 | Start `vault-service`. `migrate` brings the schema up. Check 12 of section 13 runs the command of part 02, section 14.3, and applies the delete list before the service is ready. Keycloak must run for the deletion of accounts, but its public path stays closed |
 | 9 | Run `deploy/ops/restore-check.sh`: counts, objects without row, rows without object, no session row, no deleted ID |
-| 10 | Look for vaults in which every `ACTIVE` method is on the delete list. Nobody can open them (part 01, section 6.2). If there is one, stop: the owner decides, for example for a newer backup |
+| 10 | Look for vaults in which every `ACTIVE` method is on the delete list: the user replaced the vault code **and** the recovery key after the backup. Nobody can open them (part 01, section 6.2). If there is one, stop: the owner decides, for example for a newer backup |
 | 11 | Open the public paths. Write date and duration into the status file (`restore_test`) |
 
 What `after-restore.sql` does, and why:
@@ -1007,7 +1008,7 @@ What `after-restore.sql` does, and why:
 Limits that the owner must know:
 
 - Work of the last hours is lost. The page after a restore says from which time the data is.
-- An unlock method that was removed after the backup is on the delete list. The user must do the key change again at the next unlock (NFR-54).
+- A vault code or recovery key that was replaced after the backup is on the delete list, so the old one is refused. The new one is not in the backup and does not work either. The user unlocks with the other method; the key change runs again, and the app asks for a new code or key (NFR-54).
 - A password that was changed in Keycloak after the backup is old again.
 - An index that does not match is refused and built again (part 05).
 
@@ -1078,7 +1079,7 @@ Version `0.N.P` until the gate step. Tag `vX.Y.Z`. The version is in the image l
 | R09 | New user, lost second factor | Request |
 | R10 | Update and way back | Each release |
 
-R09 warns: a reset of the login never opens a vault, and an operator must not ask for a recovery key.
+R09 warns: a reset of the login never opens a vault, and an operator must not ask for a vault code or a recovery key.
 
 `docs/policies/`, short pages for compliance.md 6.5: access, keys, development, suppliers, incidents, backup, deletion, risk list. Step 2a makes the folder with one page: which control is where, who owns it, what proves it.
 
@@ -1146,8 +1147,8 @@ Each slice is one small pull request. "Needs" names slices of this part, or a pa
 | B12 | Metrics and operator data | B11, part 03 | Unknown paths give `UNKNOWN`; the three paths refuse a user without the role |
 | B13 | `images.yml` with stack test. Slice Q06 of part 10 adds the short browser path | B07 to B10, part 01 (K06) | A pull request that breaks the login turns `gate` red; no image is an artifact |
 | B14 | Chart: namespaces, default-deny, `web`, `vault-service`, bundled data services, `render.sh` | B09 | Self-test finds each broken rule; install on kind is ready; a forbidden path is blocked, a permitted one answers |
-| B15 | Backup job with order, `age`, retention and status file | B08, B14 | Backup of a `TEST-` stack; a dump holds no session row; time moved by 35 days leaves no old file |
-| B16 | Restore script, delete list at start, restore test in `nightly.yml` | B15, parts 02 and 05 | A document deleted after the backup is not there after the restore; a removed method forces a key change; consents are ended |
+| B15 | Backup job with order, `age`, retention and status file | B08, B14 | Backup of a `TEST-` stack; a dump holds no session row; a request makes one extra dump, and no request makes none; time moved by 35 days leaves no old file |
+| B16 | Restore script, delete list at start, restore test in `nightly.yml` | B15, parts 02 and 05 | A document deleted after the backup is not there after the restore; a replaced method is refused and forces a key change; consents are ended |
 | B17 | Runner, sandbox namespace, role, signature job in the chart; `cluster.yml` | B14, part 04 (slices 10 and 18) | `SCAN` job runs on kind; the runner refuses the cluster without network rules |
 | B18 | Alarm rules with a rule test; runbooks R01 to R10 | B12, B16 | Each alarm fires in a test with sample numbers and names an existing runbook |
 | B19 | `release.yml` as a dry run; `release.json`; update and way back on kind | B13, B14, B16 | Update keeps a `DORMANT` session usable; no push happens |

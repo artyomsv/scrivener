@@ -291,24 +291,40 @@ Formats, labels and server checks: [01](01-keys-and-sessions.md). This section f
 
 | File in `session/` | Job |
 |---|---|
-| `prfSupport.ts` | Says `yes`, `no` or `unknown` for PRF. Uses `PublicKeyCredential.getClientCapabilities()` if it exists. No answer means `unknown`, not `no` |
-| `passkey.ts` | The only file that calls `navigator.credentials.create` and `.get` |
-| `recoveryKey.ts` | 160 bits from `crypto.getRandomValues`, print form, check group, reading of typed text |
+| `unlockSecret.ts` | For both kinds: 160 bits from `crypto.getRandomValues`, text form, check group per kind, reading of entered text (01, section 7) |
 | `unlockKey.ts` | HKDF-SHA-256 with WebCrypto, sends the 32 bytes as raw body, overwrites the arrays |
-| `UnlockForm.tsx`, `RecoveryKeySheet.tsx`, `RecoveryKeyInput.tsx`, `QrScanner.tsx` | The only components that see a secret |
+| `VaultCodeForm.tsx`, `VaultCodeSheet.tsx`, `RecoveryKeySheet.tsx`, `RecoveryKeyInput.tsx`, `QrScanner.tsx` | The only components that see a secret |
 
 Rules:
 
-1. The secret lives in a `Uint8Array` inside one function. It is overwritten in `finally`. It is never in React state, a query, a store, an error, a URL or the clipboard.
-2. **Never send the JSON form of the full passkey answer.** `credential.toJSON()` also has a field for extension results, and this field can hold the PRF value. `passkey.ts` builds the request field by field: credential ID, client data, authenticator data, signature. A test with a fake PRF value searches all request bodies for it.
-3. `get` always sends `allowCredentials` and the PRF input per credential. The browser then does not offer the login passkey.
-4. The input for the typed key is an uncontrolled field. The code reads it at submit and then empties it. A typed text is a JavaScript string and cannot be overwritten; this limit is known.
-5. The QR code holds only the key text, never a web address. Else a phone camera app would open the address and send the key to a server.
-6. The app has no button to copy or download the recovery key.
+1. The secret lives in a `Uint8Array` inside one function. It is overwritten in `finally`. The secret and its text are never in React state, a query, a store, an error, a URL, a log or a request body. Only the unlock key travels.
+2. The fields for the vault code and the recovery key are uncontrolled. The code reads them at submit and then empties them. An entered text is a JavaScript string and cannot be overwritten; this limit is known.
+3. The browser finds mistakes before a request: a wrong character, a wrong length, a wrong check group, and in a test the other kind of key. A test with a known code searches all request bodies for its text and its bytes.
+4. The browser makes a secret only after the user pressed "Show my vault code" or "Show my recovery key". The text that is shown is written to the page through a DOM reference, not through state.
+5. The QR code of the recovery key holds only the key text, never a web address. Else a phone camera app would open the address and send the key to a server. The vault code has no QR code.
+6. The app has no button to copy or download the recovery key. The vault code has a "Copy" button for users whose password app does not offer to save. Text beside it: "Other programs can read the clipboard. The app cannot empty it for sure."
 
-**When the browser calls a passkey:** only after a click or Enter, never at page load. The click first starts the check on the server and then calls the browser. Some browsers permit the call only shortly after the click (not verified, spike 1). If the call is refused at once, the page keeps the challenge and says "Press the button again". The second click calls the browser without a request before it.
+**Form for the vault code** (`VaultCodeForm`; attributes: [01, section 8.1](01-keys-and-sessions.md)). It is a real `<form method="post">` with a submit button, so that a password app can save and fill the code. The script draws the form and always stops the normal submit.
 
-**Hardware keys in Safari (FR-04):** the choice "Hardware key" is off with a reason. If a new passkey in Safari reports the transport `usb` or `nfc`, the app refuses it and does not store it.
+| Part | Rule |
+|---|---|
+| User name | Read-only and visible. One fixed text: `appName` of `GET /api/public-config` + ` vault`, not translated. It is the same at the first save, at each unlock and in a replacement. No vault ID and no user data. The name that the user gave the vault is locked, so the unlock page does not know it |
+| Vault code | `type="password"`. `autocomplete="new-password"` where a new code is saved, else `current-password`. No `maxlength`: the code may have hyphens or not |
+| "Show" | Changes the type to `text` and back. It changes back before the submit |
+| Pasting | Permitted |
+| Help text, once per page | "Let your password app fill in the code. If it does not offer the code, check the address of this page first." |
+
+**Texts for mistakes in the field**
+
+| What the browser finds | Text |
+|---|---|
+| Empty | "Enter the vault code." |
+| Wrong character | "Group 3 has a wrong character." |
+| 32 characters | "The check group is missing: the last 4 characters." |
+| Another length | "0 characters are missing. The code has 36 characters." or "0 characters too many. The code has 36 characters." |
+| Wrong check group | "There is a mistake in the code. Compare it with the one that you saved." |
+| The other kind, at an unlock or a fresh check | No text. The browser goes on with this kind (01, section 7.2) |
+| The other kind, in the test of a new code or key (P02, P23) | "This is your recovery key, not your vault code." or "This is your vault code, not your recovery key." The page stops |
 
 ---
 
@@ -364,7 +380,7 @@ Phone
 | Skip link | First focus on each page. Goes to `main` |
 | Vault state button | `LockState`: icon and word "Open" with full minutes left until the nearer end time, or "Locked". The menu has: "Stay open", "Lock now", "Lock everywhere", the two end times, "Log out". The minutes are not announced |
 | Lock now | Always visible when the vault is open. Shortcut `Ctrl+Shift+L` (T); it works on each page, also in an input |
-| Notice bar | One line, the most important one of: no connection; no more vault memory; key change is running ("New keys: 0 of 0 done"); AI limit at 80% or 100%; damaged method list; recovery key was used, make a new one |
+| Notice bar | One line, the most important one of: no connection; no more vault memory; key change is running ("New keys: 0 of 0 done"); AI limit at 80% or 100%; damaged method list; a new vault code or recovery key is not finished; recovery key was used, make a new one |
 | Navigation | Real links in `nav`. The current page has `aria-current="page"`. Questions shows the number of open questions as text |
 | More (phone) | Search, Questions, Sources, Activity, Settings, Admin, Log out |
 | Locked or in set-up | Only links that work: Sources, Activity, Settings, Privacy, Log out, and the button "Unlock" |
@@ -450,35 +466,31 @@ The login page itself belongs to Keycloak. Its theme uses the same tokens (see 0
 
 ### P02 First run, `/setup` (FR-02, FR-03, FR-05, FR-11, FR-17)
 
-**Purpose:** make a vault with one tested passkey and one tested recovery key.
+**Purpose:** make a vault with one tested vault code and one tested recovery key.
 
 ```mermaid
 stateDiagram-v2
   [*] --> Privacy
-  Privacy --> DeviceCheck: Continue
-  DeviceCheck --> NoPrf: PRF = no
-  DeviceCheck --> MakePasskey: PRF = yes or unknown
-  MakePasskey --> TestPasskey: passkey made and enrolled
-  MakePasskey --> NoPrf: no secret value from the login call
-  TestPasskey --> ShowRecoveryKey: ACTIVE
+  Privacy --> ShowVaultCode: Continue
+  ShowVaultCode --> CheckVaultCode: I have saved the code
+  CheckVaultCode --> ShowVaultCode: Make a new code
+  CheckVaultCode --> ShowRecoveryKey: ACTIVE
   ShowRecoveryKey --> CheckRecoveryKey: I have printed it
   CheckRecoveryKey --> ShowRecoveryKey: Make a new one
   CheckRecoveryKey --> Warning: ACTIVE
   Warning --> [*]: Home
 ```
 
-**Frame:** heading "Set up your vault", step list "Step 1 of 6" (`Stepper`, with words, not only dots), content, "Continue", and "Stop and continue later". There is no Back after a key was made.
+**Frame:** heading "Set up your vault", step list "Step 1 of 6" (`Stepper`, with words, not only dots), content, "Continue", and "Stop and continue later". There is no Back after a code or key was made.
 
 | Step | Content | Actions and calls |
 |---|---|---|
 | 1 Privacy | Short text: what is stored, in which country, what a thief of the database could see, what an AI provider would get and only after consent. Link to P31 | "I have read this". No server call |
-| 2 Device | "We check if this device can keep your key." Result: "Can", "Cannot", "We will see it in the next step" | No server call. So a device that surely cannot give the PRF value never makes a vault (FR-02) |
-| 3 Passkey | "Your device will ask you three times: once to make the passkey and twice to test it." Explains: this is another passkey than the login passkey; its name is "Vault key". Field: name of this device, max 200 characters | "Make passkey": `POST /api/vault`, `POST .../methods/options`, create (stop if the answer says that PRF is not there), `POST .../methods`, check `ENROL_METHOD`, check `TEST_METHOD` |
+| 2 Vault code | "Your browser makes a random code. You enter it each time you open your vault, and any password app can fill it in for you." Button "Show my vault code", then the code in 9 groups of 4 (`VaultCodeSheet`) with "Copy", and the form with the code to save. "The app shows this code only now." Beside it: "Do not keep the login password, the one-time codes and this vault code all in the same password app." "No password app? Write the code on paper." | "Show my vault code": `POST /api/vault`, `POST .../methods`; the browser makes the code. "I have saved the code": check `ENROL_METHOD` |
+| 3 Check the code | The code is hidden now, and the field is empty. "Enter the code that you saved." The app never fills the field itself; a password app may do it | "Check the code": check `TEST_METHOD`. "Make a new code": `POST /api/vault` with `restart: true`, then step 2 |
 | 4 Recovery key | Button "Show my recovery key", then the sheet (below) and "Print". "The app shows this key only now." "Do not take a photo and do not send it by email." | The browser makes the key; `POST .../methods`, check `ENROL_METHOD`. "I have the key on paper" |
-| 5 Check | The key is hidden now. "Type the key from the paper", 9 empty fields of 4 characters, or "Scan the code with the camera" | Check `TEST_METHOD` with the typed key. "Make a new key" goes back to step 4 with a new key and `replaces` |
+| 5 Check the key | The key is hidden now. "Type the key from the paper", 9 empty fields of 4 characters, or "Scan the code with the camera" | Check `TEST_METHOD` with the typed key. "Make a new key" goes back to step 4 with a new key and `replaces` |
 | 6 Warning | The FR-05 sentence, large. "Where do you keep the paper?" (a hint, nothing is stored). Checkbox "I understand this" | "Open my vault" goes to `/` |
-
-If the passkey is synced (backup flag), step 3 ends with: "This passkey is stored in your cloud account. Protect this account well."
 
 **Recovery key sheet** (`RecoveryKeySheet`, screen and print):
 
@@ -500,59 +512,54 @@ The print style shows only this sheet, black on white, also in the dark theme. T
 | State | Display |
 |---|---|
 | Loading | Step frame with a skeleton |
-| No PRF | "This device or browser cannot keep a vault key." List of what to do: another browser, another device, a password manager that supports it. The list of supported devices comes from spike 1. No key is stored, no data is lost. Button "Check again" |
-| Passkey cancelled | "You stopped the passkey window. Nothing was saved." Button "Try again" |
-| `method_test_failed` | "The key did not open the vault. It is not used." New passkey or new recovery key |
-| Continue later | Opening `/setup` again: a tested passkey stays, the user unlocks with it, and step 4 starts with a **new** recovery key. An untested passkey is tested first; if this device does not have it, step 3 starts again |
-| Vault session ended during set-up | "Your session ended for safety. Unlock with your new passkey to continue." |
-| The passkey of the set-up is lost | "Start again": deletes the empty vault and makes a new one (`POST /api/vault` with `restart: true`). Text: "No document is lost, because the vault is empty." |
-| Hardware key in Safari | "This browser has a known fault with hardware keys. Use another browser for this key." |
+| Mistake in the code (step 3), code of the wrong kind (step 5) | The texts of section 5 below the field. No request |
+| `method_test_failed` | "The code did not open the vault. It is not used. Is it an older code? Enter the newest one, or make a new code." The user can try again. The same for the recovery key |
+| Continue later | Opening `/setup` again: a tested vault code stays, the user unlocks with it, and step 4 starts with a **new** recovery key. A code that was not tested opens nothing: "Start again" (next rows), then step 2 with a new code. If the vault session is still open, step 3 goes on. All cases: 01, section 9.1 |
+| Vault session ended during set-up | "Your session ended for safety. Enter your new vault code to continue." |
+| The vault code of the set-up is lost or was not tested | "Start again": deletes the empty vault and makes a new one (`POST /api/vault` with `restart: true`). Text: "No document is lost, because the vault is empty. A code that you saved before is of no use now. Delete it where you saved it." |
 | Error | Common. The step stays |
 
 **Phone:** same steps, one column. The QR code is hidden on a phone screen under "Show code", but always printed. If the phone cannot print: "Write the key by hand. It has 36 characters." **Keyboard:** Enter continues; no timer; focus goes to the heading of each step. The step change is announced.
 
 ### P03 Unlock, `/unlock` (FR-02, FR-14, FR-34)
 
-**Purpose:** open the vault with a passkey or the recovery key.
+**Purpose:** open the vault with the vault code or the recovery key.
 
-**Content:** lock icon with the word "Locked"; heading "Unlock your vault"; the reason of the last lock, if the page knows it ("Locked after 15 minutes without activity"); primary button "Unlock with passkey"; second link "Use the recovery key"; line "0 tasks wait for unlock", only if there are any; links "Log out", "I lost all my keys" (goes to P27).
+**Content:** lock icon with the word "Locked"; heading "Unlock your vault"; the reason of the last lock, if the page knows it ("Locked after 15 minutes without activity"); the form for the vault code (section 5) with the primary button "Unlock"; second link "Use the recovery key"; line "0 tasks wait for unlock", only if there are any; links "Log out", "I lost all my keys" (goes to P27).
 
 ```mermaid
 sequenceDiagram
   participant U as User
   participant B as Browser (session/)
   participant V as vault-service
-  U->>B: Click "Unlock with passkey"
-  B->>V: POST /api/vault/checks (purpose UNLOCK)
-  V-->>B: check ID, challenge, permitted passkeys, PRF inputs
-  B->>U: Passkey window
-  U-->>B: Finger, face or PIN
-  B->>V: POST /api/vault/checks/{checkId}/passkey (without the PRF value)
-  V-->>B: PASSKEY_OK
-  B->>B: Unlock key = HKDF(PRF value), then overwrite the PRF value
+  U->>B: Vault code (filled in, pasted or typed), "Unlock"
+  B->>B: Check group and kind. A mistake stops here
+  B->>V: POST /api/vault/checks (purpose UNLOCK, kind)
+  V-->>B: check ID, method ID
+  B->>B: Unlock key = HKDF(20 bytes), then overwrite the bytes and empty the field
   B->>V: PUT /api/vault/checks/{checkId}/unlock-key (32 bytes, raw)
   V-->>B: Vault cookie, end times
   B->>B: New open period, tell other tabs, go to the return path
 ```
 
-**With the recovery key:** the same page shows `RecoveryKeyInput` and "Scan the code". After the unlock, one page part (not a dialog) says "You used your recovery key" and offers three steps in this order: 1. add a passkey for this device, 2. make a new recovery key, 3. remove passkeys that you no longer have. Each step opens P23. "Later" closes the part, and the notice bar keeps the hint.
+**With the recovery key:** the same page shows `RecoveryKeyInput` and "Scan the code". After the unlock, one page part (not a dialog) says "You used your recovery key" and offers two steps in this order: 1. replace the vault code, 2. make a new recovery key. Each step opens P23. "Later" closes the part, and the notice bar keeps the hint.
 
 **Data:** `GET /api/vault` (methods without labels), `GET /api/jobs` for the waiting count.
 
 | State | Display |
 |---|---|
-| Loading | The button is active as soon as the methods are known |
-| In work | Button text "Waiting for your device...", then "Opening the vault..." (target 5 s, L63). A full vault shows a progress sign without a percentage |
-| Window closed or no passkey found | "No passkey was used. Try again, or use the recovery key." |
-| No PRF value on this device | "This passkey cannot open the vault on this device or browser. Use the browser where you made it, or the recovery key." |
-| `passkey_refused`, `unlock_failed` | "This key does not open your vault." |
+| Loading | The field is there at once. The button works as soon as the methods are known |
+| In work | The field is off, button text "Opening the vault..." (target 5 s, L63). A full vault shows a progress sign without a percentage |
+| The code has a mistake | "There is a mistake in the code. Compare it with the one that you saved." below the field, or the wrong group. No request |
+| Code of the other kind | The browser sees it from the check group and unlocks with this kind. After a recovery key, the page part of the recovery key is shown. In the fields of the recovery key: the same the other way round |
+| `unlock_failed` | "This key does not open your vault. Is it an older code? Use the newest one, or the recovery key." |
 | `check_expired` | New check, "The time was over. Press the button again." |
 | `too_many_requests` | "Too many tries. Wait 0 minutes." The button is off until then, with a count in minutes |
 | `vault_capacity_reached` | "Too many vaults are open at the moment. Try again in a few minutes." |
 | `method_list_damaged` | The vault stays closed (01, section 6.2). "The list of your keys was changed in a wrong way. Your data was not changed. Contact the operator." No button repairs it |
 | Vault opened in another tab | Goes on by itself |
 
-**Phone:** button in the lower half, reachable with the thumb. **Keyboard:** the button has the focus, Enter starts.
+**Phone:** field and button in the lower half, reachable with the thumb. **Keyboard:** the field of the vault code has the focus, Enter starts.
 
 ---
 
@@ -1058,7 +1065,7 @@ States: `REPLACED`: "There is a newer version." with a link / `WITHDRAWN`: "This
 
 ### P21 Activity, `/activity` (FR-32, FR-90, needs only L)
 
-**Tab Access log:** newest first: time, action as text, device or session, record ("a document", without its name). If the vault is open, the page can add a link "Open" to the record. Actions of README section 18 have the text key `log.<action in lower case>`. `SECURITY_ALARM` stands out with an icon and the text "Contact the operator". Hint: "Entries are kept for 12 months." **Call:** `GET /api/access-log`.
+**Tab Access log:** newest first: time, action as text, device or session, record ("a document", without its name). If the vault is open, the page can add a link "Open" to the record. Actions of README section 18 have the text key `log.<action in lower case>`. `VAULT_CODE_REPLACED` is "Vault code replaced" ("Tresorcode ersetzt"). `SECURITY_ALARM` stands out with an icon and the text "Contact the operator". Hint: "Entries are kept for 12 months." **Call:** `GET /api/access-log`.
 
 **Tab Work:** own jobs: type as text, state, start, duration, reason of a failure. Actions: "Stop", "Try again" (needs an open vault), "Stop all work" (`POST /api/jobs/cancel-all`, asks once). Locked: jobs are shown without document names. **Calls:** `GET /api/jobs`, `POST .../cancel`, `.../retry`.
 
@@ -1086,27 +1093,33 @@ If the vault is locked, the household block shows "Unlock to see this." with a b
 **Content**
 
 1. The FR-05 sentence.
-2. List of methods: icon and kind, name, made on, last use if 03 delivers it, "synced in a cloud account" or "only on this device or key", state (`UNTESTED`, `ENROLLED`: "not finished"). For the recovery key: key number and date.
-3. "Add a passkey", "Add a hardware key", "New recovery key".
-4. "Lost or stolen" (from the gate step): explains the full new encryption.
+2. List of the two methods: icon and kind, label, made on, last use, state. For the recovery key: key number and date.
+3. "Replace the vault code", "New recovery key". Nothing can be added or removed alone. One replacement runs at a time, because a key change also deletes an unfinished method of the other kind (01, section 15).
+4. "Lost or stolen" (from the gate step), in this order: lock everywhere; replace the lost code or key; "Encrypt all data again" (`D-FRESH-CHECK` with `LOST_METHOD`, `POST /api/vault/key-change`), which gives all data new keys. Text: "A person who has the lost key **and** an old copy of our database can still read what was stored then."
 5. During a key change: progress "0 of 0 done. You can go on working. It continues at the next unlock."
 
-**Add a method:** side panel: name, then `D-FRESH-CHECK` with an old method (`ADD_METHOD`), then create, enrol, test as in P02 step 3. The result says: "0 methods open your vault now."
+**Replace the vault code:** `D-FRESH-CHECK` (`REPLACE_VAULT_CODE`), then a side panel with three steps.
 
-**Remove:** `D-DELETE` in a special form. It lists **all methods that stay** by name and asks: "Can you use one of these today?" Text: "This makes a new vault key and locks all other sessions. A person who had the removed key **and** an old copy of our database can still read what was stored then." Then `D-FRESH-CHECK` (`REMOVE_METHOD`). After it, all other sessions are ended, and the page says how to delete the passkey on the device, where it still exists. An `UNTESTED` method is removed without a key change.
+| Step | Content |
+|---|---|
+| 1 Save | First: "Save the new code as a new entry. Keep the old entry until the new code is checked. A password app can overwrite it, and until the check only the old code opens your vault." Then "Show my new vault code", and the code and the form as in P02 step 2 |
+| 2 Check | An empty field, as in P02 step 3. "After this check the app makes a new vault key and ends all other sessions. A person who has the old code **and** an old copy of our database can still read what was stored then." |
+| 3 Done | "The new code opens your vault. The old code no longer works. Delete it where you kept it." |
+
+Until the test passes, the old code stays valid. If the user stops before, the new code is thrown away, and the next try starts with a new one.
 
 **New recovery key:** `D-FRESH-CHECK` (`REPLACE_RECOVERY_KEY`), sheet, typing test. Only then: "The old paper no longer works. Destroy it." Until the test passes, the old key stays valid.
 
 | State | Display |
 |---|---|
-| Locked | Kinds and states are shown, names are not: "Unlock to see names and change keys." |
-| `too_few_methods` | The button "Remove" is off with the reason "One passkey and one recovery key must stay. Add a new one first." |
-| `key_change_running` | All change buttons are off with the reason |
-| Test failed, window closed | As in P02 |
+| Locked | Kinds and states are shown, labels and the key number are not: "Unlock to see names and change keys." |
+| Replacement not finished | Notice bar: "Your new vault code is not finished. Only the old code opens your vault." Button "Start again". The same for the recovery key |
+| `key_change_running` | All change buttons are off with the reason. If it comes at the test in step 2: "New keys are being set. Try again in a few minutes." The new code stays, and the field stays open |
+| Test failed, mistake in the code, wrong kind | As in P02 |
 
 ### P24 Sessions, `/settings/sessions` (FR-15, needs L)
 
-**Content:** list of open vault sessions: device type, start, end time, mark "This browser". Actions: "End" per session, "Lock everywhere". Text: "End a session that you do not know, and then remove the lost key." with a link to P23. **Calls:** `GET /api/vault/sessions`, `DELETE .../{sessionId}`, `POST /api/vault/lock`. Empty: "No vault is open."
+**Content:** list of open vault sessions: device type, start, end time, mark "This browser". Actions: "End" per session, "Lock everywhere". Text: "End a session that you do not know, and then replace the lost key." with a link to P23. **Calls:** `GET /api/vault/sessions`, `DELETE .../{sessionId}`, `POST /api/vault/lock`. Empty: "No vault is open."
 
 ### P25 AI, `/settings/ai` (FR-71, FR-92, NFR-31, NFR-32, needs L)
 
@@ -1140,7 +1153,7 @@ If the vault is locked, the household block shows "Unlock to see this." with a b
 
 ```mermaid
 flowchart TD
-  A[Delete my account] --> B{Can you use a passkey or the recovery key?}
+  A[Delete my account] --> B{Can you use the vault code or the recovery key?}
   B -- yes --> U[Unlock, if the vault is locked] --> E[Offer the export] --> G[Type DELETE] --> F["D-FRESH-CHECK: DELETE_ACCOUNT"] --> H["Deleted at once, back to /welcome"]
   B -- no --> L[New login at Keycloak] --> M[Waiting time: 7 days] --> N[CLOSING: date, Cancel button]
 ```
@@ -1212,7 +1225,7 @@ Opens 2 minutes (L03) before the nearer end time, in each visible tab.
 
 ### 14.2 `D-FRESH-CHECK` (FR-18)
 
-Shows the action in words ("You want to export all your documents."), "Confirm with passkey", "Use the recovery key". Flow: `POST /api/vault/checks` with the purpose, passkey call, `POST .../passkey`; with the recovery key `PUT .../unlock-key` instead. The check ID goes only to the call that asked for it, in `X-Docvault-Check`, and is used once. It is valid for 2 minutes; if the action comes later, the dialog opens again. States: waiting for the device, refused, time over, too many tries (texts as in P03).
+Shows the action in words ("You want to export all your documents."), the form for the vault code (section 5) with "Confirm", and "Use the recovery key". Flow for both kinds: `POST /api/vault/checks` with the purpose and the kind, then `PUT .../unlock-key`. The user enters the code for each check; the browser never keeps it for a later one. The check ID goes only to the call that asked for it, in `X-Docvault-Check`, and is used once. It is valid for 2 minutes; if the action comes later, the dialog opens again. If the user enters the other kind in the field, the check goes on with it. States: in work, mistake in the code, refused, time over, too many tries (texts as in P03).
 
 ### 14.3 `D-AI-CONSENT` (FR-64, FR-71)
 
@@ -1258,7 +1271,7 @@ They have no own path. They replace the page and never show content.
 | X3 | `login_service_unavailable` | "The login service does not answer." Try again |
 | X4 | Error in the program | "Something went wrong in this page." Load again, Lock now, Details (page ID, request ID, version) |
 | X5 | New version, old files are gone | "A new version is available." Load again |
-| X6 | Browser without the needed functions (passkey, WebCrypto, `BroadcastChannel`) | List of what is missing in plain words, link to P31 |
+| X6 | Browser without the needed functions (WebCrypto, `BroadcastChannel`) | List of what is missing in plain words, link to P31 |
 
 `web` answers errors of its own (502, 413) with the same format or an empty body; the UI maps them to X2 or `file_too_large`. Unknown `/api` paths must never answer with `index.html` (see 09).
 
@@ -1330,7 +1343,7 @@ No form library. A small hook `useRecordForm` does the same for each form:
 6. While saving: `<fieldset disabled>`, button "Saving...". The request has the version and, for a create call, the idempotency key.
 7. Leaving with unsaved input asks: "Leave without saving?" A lock does not ask.
 
-There is no draft in browser storage. Fields that hold vault data have `autocomplete="off"`, so the browser does not offer them later. This is a request to the browser, not a guarantee.
+There is no draft in browser storage. Fields that hold vault data, and the fields of the recovery key, have `autocomplete="off"`, so the browser does not offer them later. This is a request to the browser, not a guarantee. The one exception is the vault code (section 5).
 
 **Money input:** accepts `1234.5`, `1'234.50`, `1’234.50` and `1234,50`. It refuses `1.234,50` with "Write the amount like 1'234.50", because the meaning is not sure. The result is a decimal text with a point.
 
@@ -1364,7 +1377,7 @@ There is no draft in browser storage. Fields that hold vault data have `autocomp
 | vault | Tresor | account, folder |
 | unlock / lock | entsperren / sperren | log in for the vault |
 | log in / log out | anmelden / abmelden | |
-| passkey | Passkey | password |
+| vault code | Tresorcode | password, PIN |
 | recovery key | Wiederherstellungsschlüssel | backup password |
 | fill guide | Ausfüllhilfe | tax return form |
 | frozen copy | Eingefrorene Kopie | |
@@ -1412,15 +1425,14 @@ The server sends a code, the UI has the sentence. A sentence says what happened,
 | `idempotency_conflict` | This was sent already with other content. Open the form again. | Form |
 | `vault_exists` | You already have a vault. | Goes to `/` |
 | `vault_setup_incomplete` | Finish the set-up of your vault first. | P02 |
-| `too_few_methods` | One passkey and one recovery key must stay. Add a new one first. | P23 |
 | `method_list_damaged` | The list of your keys was changed in a wrong way. Nothing was done. Contact the operator. | P03, P23, notice bar |
-| `key_change_running` | New keys are being set. Try again in a few minutes. | P23 |
+| `key_change_running` | New keys are being set. Try again in a few minutes. | P23, also at the test of a new code or key |
 | `used_in_frozen_return` | A frozen return uses this. | `D-DELETE` |
 | `values_not_checked` | Check these values first. | P12 |
 | `account_closing` | Your account is being deleted. | P27 |
 | `file_too_large` | This file is larger than 50 MB. | Upload |
 | `media_type_refused`, `size_mismatch` | The file was not sent completely. Send it again. | Upload |
-| `passkey_refused`, `unlock_failed` | This key does not open your vault. | P03 |
+| `unlock_failed` | This key does not open your vault. | P03 |
 | `method_test_failed` | The new key did not pass the test. It is not used. | P02, P23 |
 | `file_type_refused` | Only PDF, JPEG and PNG are possible. | Upload |
 | `too_many_files` | Max 100 files at once. | Upload |
@@ -1477,7 +1489,7 @@ Goal: WCAG 2.1 AA (NFR-65). We do not claim conformance before a person tested i
 10. **Time limits (2.2.1):** the idle time can be extended with one key. The total time cannot be extended without a key, for safety. "Unlock again now" keeps the page. If this fits the exception of 2.2.1: not verified, an expert should check.
 11. **Motion:** `prefers-reduced-motion` turns off all movement. Tokens `--motion-*` become 0.
 12. **High contrast mode** of the system (`forced-colors`) keeps borders, focus and icons.
-13. **Recovery key input:** pasting is permitted, each group has a name ("Group 1 of 9"), errors name the group.
+13. **Key input:** pasting is permitted. The vault code has one field with a label, and "Show" says its state. Each group of the recovery key has a name ("Group 1 of 9"), and errors name the group.
 14. **Dragging** is never the only way (upload, split, panes).
 
 Tests: axe on each page, state, theme and language; keyboard flows; a manual test with a screen reader in German and English before the MVP ends. Details: [10](10-testing-and-quality.md).
@@ -1497,7 +1509,7 @@ All (T). Measured on the production build with a `TEST-` vault. Device class: a 
 | Welcome page visible (LCP) | 2.5 s on the phone |
 | Reaction to a key or click (INP) | 200 ms |
 | Moving of content while loading (CLS) | 0.1 |
-| Unlock click to home page, without the time for the passkey window | 5 s with a full vault (L63), 1.5 s with 100 documents |
+| Unlock click to home page, from the sent form | 5 s with a full vault (L63), 1.5 s with 100 documents |
 | Document list and search, click to rows | 700 ms (server 500 ms, L62) |
 | First page image visible | 1.5 s on the laptop |
 | Next value after "Check" | Focus moves in 100 ms, the saving goes on behind it |
@@ -1520,7 +1532,7 @@ form-action 'self'; frame-ancestors 'none'; object-src 'none';
 require-trusted-types-for 'script'
 ```
 
-- `Permissions-Policy`: `publickey-credentials-get=(self)`, `publickey-credentials-create=(self)`, `camera=(self)` only for the QR scan, everything else off.
+- `Permissions-Policy`: `camera=(self)` only for the QR scan, everything else off.
 - `Referrer-Policy: no-referrer`, `X-Content-Type-Options: nosniff`, `Cross-Origin-Opener-Policy: same-origin`.
 - If the login needs a `form-action` or a redirect to the Keycloak host: it is a page load of `/api/auth/login`, not a form. So no exception is planned (not verified in all browsers).
 - The page `index.html` is `no-store`; files with a hash in the name are kept for a year.
@@ -1585,7 +1597,7 @@ Later: FR-07 (invite a member) gets a block in P22 and the purpose `INVITE_MEMBE
 |---|---|
 | D6 host names, D13 name | Text key `app.name` |
 | D14: finish an import after the lock | Base rule: "Waits for unlock". If the answer is yes, only the texts of P03, P04, P05 and "Lock everywhere" change. No page and no state is added |
-| D15 and spike 1: list of supported devices | P02 and X6 show a general text |
+| Spike 1: filling by other password apps, in Firefox and on Android | Pasting and typing always work. The page names no password app |
 | React Aria, Lingui and the CSP | Slices 1 and 2 |
 | QR code: library to draw and to read it. Reading in the browser without a library is not possible everywhere (not verified) | Typing the key always works. Scanning is added in slice 7 only if a small library passes the CSP and the licence check |
 | HEIC photos | Refused with help text |
@@ -1605,12 +1617,12 @@ Each pull request brings its texts in both languages, light and dark, phone and 
 | 2 | Tokens with placeholder values, `theme.js`, primitives `Button`, `TextField`, `Dialog`, `SidePanel`, `Table`, component page | 1 | 2a | The contrast test passes for all pairs in both themes. The dialog test proves focus in, Escape and focus back. 0 CSP reports, or the reason is written down |
 | 3 | `apiFetch`, generated types, `ApiError`, texts for all codes, X1 to X6, error boundaries | 2 | 2b | A test goes through all codes of README 11.2: each has a text and the reaction of 3.4. An error with a `CANARY-` text leaves nothing in the console |
 | 4 | Router, guard, shell, navigation, P01, P31, P32 | 3 | 2b | A table test covers each `appState` with each `needs` and gives the right page. After a login, the user is back at the wanted path; a foreign address as return path is ignored |
-| 5 | P02 steps 1 to 3: PRF support, passkey calls, unlock key, no-PRF screen | 4 | 2c | Test values of part 01 give the same bytes. With a virtual passkey device the passkey becomes `ACTIVE`. A fake PRF value is in no request body |
+| 5 | P02 steps 1 to 3: vault code, form for password apps, test from an empty field, unlock key, start again | 4 | 2c | Test values of part 01 give the same bytes. A wrong check group is refused before a request. The vault code becomes `ACTIVE`. Its text and its bytes are in no request body, storage or URL |
 | 6 | P02 steps 4 to 6: recovery key by typing, print sheet, continue later | 5 | 2c | One wrong character is refused before a request. After a reload in step 5, a new key is shown and the old one does not work. The print view holds only the sheet |
-| 7 | P03 with passkey and recovery key; QR scan if the library passes; offer after recovery | 6 | 2c | Unlock in a new browser profile with the recovery key only. All states of the P03 table are shown with fake answers |
+| 7 | P03 with vault code and recovery key; QR scan if the library passes; offer after recovery | 6 | 2c | Unlock in a new browser profile with the recovery key only. All states of the P03 table are shown with fake answers |
 | 8 | Lock: `lockPage`, timers, `D-LOCK-WARNING`, activity rule, channel, polling loop | 7 | 2c | Two tabs hold a `CANARY-` record. After "Lock now" in one, the text is in no DOM, storage, URL or query cache of both. Polling alone for the idle time locks the vault |
 | 9 | P05 with upload panel, list and `D-DELETE`; P04 empty state | 8 | 2d | Upload of 5 `TEST-` files, one too large and one of a wrong type: 3 are stored, 2 show one clear reason each. No file name is in a URL |
-| 10 | P22, P23, P24, P21 (log), `D-FRESH-CHECK` | 8 | 2e | Removal lists the methods that stay, and needs a new check. With two methods, "Remove" is off with a reason. The other browser is locked after the removal |
+| 10 | P22, P23, P24, P21 (log), `D-FRESH-CHECK` | 8 | 2e | The old vault code works until the new one passes its test, and not after it. A replacement needs a new check. No button removes a key alone. The other browser is locked after the replacement |
 | 11 | P26, P27 with the waiting time and cancel | 10 | 2f | Export needs a new check. An account without a key goes to `CLOSING`, shows the date, and "Cancel" brings it back |
 | 12 | Job states in P04, P05 and P21, time estimate, P30 | 9, 10 | 3a | Each failure code of README 10.3 shows its text and button. After a lock, the unlock page shows the number of waiting tasks |
 | 13 | P06 viewer only: images, text form, zoom, original download | 9 | 3b | After a lock there are 0 `blob:` URLs. At 320 px, image and text are one below the other |

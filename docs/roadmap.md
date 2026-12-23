@@ -14,7 +14,7 @@ State: 23.12.2026. 691 tasks in 12 goals. A script calculated the order from the
 
 | Goal | Priority | What you have after it | Tasks | M | Tasks for the owner |
 |---|---|---|---|---|---|
-| [G0](#g0) | 1 | **Prove the two things that can stop the project.** GitHub can build this repository, and the passkey can open a vault on your devices. | 13 | 4 | 5 |
+| [G0](#g0) | 1 | **Prove the two things that can stop the project.** GitHub can build this repository, and the passkey can open a vault on your devices. | 13 | 4 | 6 |
 | [G1](#g1) | 1 | **Each change is built and tested by itself.** Pipeline, first empty app, first browser test, release as a dry run. | 67 | 33 | 2 |
 | [G2](#g2) | 2 | **You log in and unlock your vault.** Login, passkey, printed recovery key, lock. | 74 | 35 | 2 |
 | [G3](#g3) | 2 | **You upload, see and delete documents.** The first useful app, with TEST data. | 23 | 15 | 0 |
@@ -34,9 +34,9 @@ Priority 1 is now, 2 is next, 3 is the rest of the first complete version (MVP),
 | Task | What | Who | Tasks that wait for it | Goal |
 |---|---|---|---|---|
 | [E05-01](https://github.com/artyomsv/scrivener/issues/83) | Prove that checkout works in the SHA-256 repository | agent | 630 | G0 |
-| [E01-02](https://github.com/artyomsv/scrivener/issues/38) | Build a static test page that creates a passkey and reads the PRF value | agent | 400 | G0 |
-| [E01-01](https://github.com/artyomsv/scrivener/issues/37) | List the test devices for the passkey and choose the second device | **owner** | 395 | G0 |
-| [E01-09](https://github.com/artyomsv/scrivener/issues/45) | Prove that Tink opens values sealed to a derived key pair | agent | 404 | G0 |
+| [E01-02](https://github.com/artyomsv/scrivener/issues/38) | Build a static test page that makes a vault code and reads it again | agent | 400 | G0 |
+| [E01-01](https://github.com/artyomsv/scrivener/issues/37) | List the test devices for the vault code and choose the second device | **owner** | 396 | G0 |
+| [E01-09](https://github.com/artyomsv/scrivener/issues/45) | Prove that Tink opens values sealed to a derived key pair | agent | 406 | G0 |
 | [E07-01](https://github.com/artyomsv/scrivener/issues/151) | Record the chosen layout: The Desk (D20) | **owner** | 217 | G2 |
 | [E02-01](https://github.com/artyomsv/scrivener/issues/49) | Make the TEST- pages, the known text and the hostile files | agent | 231 | R |
 | [E02-03](https://github.com/artyomsv/scrivener/issues/51) | Build a trial image with three OCR engines and pinned models | agent | 231 | R |
@@ -52,9 +52,9 @@ Priority 1 is now, 2 is next, 3 is the rest of the first complete version (MVP),
 | [E18-01](https://github.com/artyomsv/scrivener/issues/393) | Decide if an import may finish after the vault locks (D14) | **owner** | 0 | G5 |
 | [E30-25](https://github.com/artyomsv/scrivener/issues/658) | Choose the product name (D13) | **owner** | 29 | G8 |
 | [E27-01](https://github.com/artyomsv/scrivener/issues/573) | Confirm the tax cases of the MVP (D7) and the fill guide (D5) | **owner** | 0 | G8 |
-| E31-10 | Choose the Swiss host and prove gVisor on a test node | **owner** | 31 | G9 |
-| E31-16 | Choose the alarm channel | **owner** | 22 | G9 |
-| E31-24 | Get the answers of a lawyer | **owner** | 22 | G9 |
+| [E31-10](https://github.com/artyomsv/scrivener/issues/683) | Choose the Swiss host and prove gVisor on a test node | **owner** | 31 | G9 |
+| [E31-16](https://github.com/artyomsv/scrivener/issues/688) | Choose the alarm channel | **owner** | 22 | G9 |
+| [E31-24](https://github.com/artyomsv/scrivener/issues/696) | Get the answers of a lawyer | **owner** | 22 | G9 |
 
 ## Order of all tasks
 
@@ -67,18 +67,18 @@ Prove the two things that can stop the project. Priority 1.
 | No. | Task | What | Size |
 |---|---|---|---|
 | 1 | [E05-01](https://github.com/artyomsv/scrivener/issues/83) | Prove that checkout works in the SHA-256 repository | S |
-| 2 | [E01-02](https://github.com/artyomsv/scrivener/issues/38) | Build a static test page that creates a passkey and reads the PRF value | M |
-| 3 | [E01-01](https://github.com/artyomsv/scrivener/issues/37) | List the test devices for the passkey and choose the second device | S |
-| 4 | [E01-03](https://github.com/artyomsv/scrivener/issues/39) | Serve the test page over TLS with a local CA under both localhost names | S |
-| 5 | [E01-04](https://github.com/artyomsv/scrivener/issues/40) | Test PRF on the daily device, the second device and the other browsers | M |
-| 6 | [E01-07](https://github.com/artyomsv/scrivener/issues/43) | Test strict CSP and Trusted Types with the passkey, QR and UI libraries | M |
-| 7 | [E01-09](https://github.com/artyomsv/scrivener/issues/45) | Prove that Tink opens values sealed to a derived key pair | M |
-| 8 | [E01-10](https://github.com/artyomsv/scrivener/issues/46) | Test a virtual passkey device with PRF in the pinned Chromium | S |
-| 9 | [E01-05](https://github.com/artyomsv/scrivener/issues/41) | Test if a synced passkey gives the same value on a second device | S |
-| 10 | [E01-06](https://github.com/artyomsv/scrivener/issues/42) | Test passkeys with app.localhost, localhost and a certificate warning | S |
+| 2 | [E01-02](https://github.com/artyomsv/scrivener/issues/38) | Build a static test page that makes a vault code and reads it again | M |
+| 3 | [E01-01](https://github.com/artyomsv/scrivener/issues/37) | List the test devices for the vault code and choose the second device | S |
+| 4 | [E01-03](https://github.com/artyomsv/scrivener/issues/39) | Fill in the vault code from a password app on a phone and a computer | S |
+| 5 | [E01-09](https://github.com/artyomsv/scrivener/issues/45) | Prove that Tink opens values sealed to a derived key pair | M |
+| 6 | [E01-04](https://github.com/artyomsv/scrivener/issues/40) | Test the vault code with other password apps and browsers | M |
+| 7 | [E01-07](https://github.com/artyomsv/scrivener/issues/43) | Test strict CSP and Trusted Types with the vault code form and libraries | M |
+| 8 | [E01-10](https://github.com/artyomsv/scrivener/issues/46) | Prove that browser and Java make the same key from one vault code | S |
+| 9 | [E01-05](https://github.com/artyomsv/scrivener/issues/41) | Test if a password app replaces an old vault code with a new one | S |
+| 10 | [E01-06](https://github.com/artyomsv/scrivener/issues/42) | Test the vault code with app.localhost, localhost and a certificate warning | S |
 | 11 | [E01-08](https://github.com/artyomsv/scrivener/issues/44) | Read the printed recovery QR code with a phone and a laptop camera | S |
-| 12 | [E01-11](https://github.com/artyomsv/scrivener/issues/47) | Write the record of spike 1 and the list of supported devices | S |
-| 13 | [E01-12](https://github.com/artyomsv/scrivener/issues/48) | Decide if the passkey design goes on or the stop sign applies | S |
+| 12 | [E01-11](https://github.com/artyomsv/scrivener/issues/47) | Write the record of spike 1 and the list of tested devices | S |
+| 13 | [E01-12](https://github.com/artyomsv/scrivener/issues/48) | Confirm the vault code design with the record of spike 1 | S |
 
 </details>
 
@@ -197,13 +197,13 @@ You log in and unlock your vault. Priority 2.
 | 107 | [E10-01](https://github.com/artyomsv/scrivener/issues/218) | Add the tables for unlock methods, data keys and key change | M |
 | 108 | [E09-04](https://github.com/artyomsv/scrivener/issues/210) | Lock and open small values with AES-256-GCM and typed contexts | M |
 | 109 | [E10-03](https://github.com/artyomsv/scrivener/issues/220) | Add the access log table and AccessLogDao | S |
-| 110 | [E10-07](https://github.com/artyomsv/scrivener/issues/229) | Check passkey answers with pure functions | M |
+| 110 | [E10-07](https://github.com/artyomsv/scrivener/issues/229) | Write the rules of an unlock check as pure functions | M |
 | 111 | [E09-10](https://github.com/artyomsv/scrivener/issues/216) | Calculate the check value of the method list | S |
 | 112 | [E10-05](https://github.com/artyomsv/scrivener/issues/222) | Create and read the vault with POST and GET /api/vault | S |
 | 113 | [E11-01](https://github.com/artyomsv/scrivener/issues/223) | Add the session tables and the SQL of the session sweep | S |
 | 114 | [E10-02](https://github.com/artyomsv/scrivener/issues/219) | Add the padding frame and the record formats of the first records | M |
 | 115 | [E11-02](https://github.com/artyomsv/scrivener/issues/224) | Hold open vaults in memory with OpenVaults | M |
-| 116 | [E10-08](https://github.com/artyomsv/scrivener/issues/230) | Add the unlock check paths and their states | M |
+| 116 | [E10-08](https://github.com/artyomsv/scrivener/issues/230) | Add the unlock check path and its states | M |
 | 117 | [E09-05](https://github.com/artyomsv/scrivener/issues/211) | Make the method key pair with `DeriveKeyPair` of RFC 9180 | S |
 | 118 | [E09-06](https://github.com/artyomsv/scrivener/issues/212) | Seal and unseal with HPKE suite 1 | M |
 | 119 | [E11-03](https://github.com/artyomsv/scrivener/issues/225) | Create a vault session with its cookie and its locked key copy | M |
@@ -213,7 +213,7 @@ You log in and unlock your vault. Priority 2.
 | 123 | [E10-11](https://github.com/artyomsv/scrivener/issues/233) | Test a method and make the vault ACTIVE | S |
 | 124 | [E11-05](https://github.com/artyomsv/scrivener/issues/244) | Open the vault again after a restart of the service | S |
 | 125 | [E11-06](https://github.com/artyomsv/scrivener/issues/227) | End vault sessions: lock, lock everywhere, logout and sweep | M |
-| 126 | [E11-08](https://github.com/artyomsv/scrivener/issues/245) | Unlock the vault with a passkey or the recovery key | M |
+| 126 | [E11-08](https://github.com/artyomsv/scrivener/issues/245) | Unlock the vault with the vault code or the recovery key | M |
 | 127 | [E07-07](https://github.com/artyomsv/scrivener/issues/156) | Add the brand tokens, self-hosted fonts and the theme switch | S |
 | 128 | [E07-08](https://github.com/artyomsv/scrivener/issues/157) | Check token use and the contrast of all colour pairs in CI | S |
 | 129 | [E07-09](https://github.com/artyomsv/scrivener/issues/158) | Build buttons, links, icons and the internal component page | S |
@@ -228,19 +228,19 @@ You log in and unlock your vault. Priority 2.
 | 138 | [E07-12](https://github.com/artyomsv/scrivener/issues/161) | Build Table, CardList and Pager | S |
 | 139 | [E07-01](https://github.com/artyomsv/scrivener/issues/151) | Record the chosen layout: The Desk (D20) | S |
 | 140 | [E07-21](https://github.com/artyomsv/scrivener/issues/195) | Build the shell with navigation, notice bar and vault state button | M |
-| 141 | [E10-15](https://github.com/artyomsv/scrivener/issues/237) | Derive the unlock key in the browser | S |
-| 142 | [E10-17](https://github.com/artyomsv/scrivener/issues/239) | Call passkeys in the browser without leaking the PRF value | M |
-| 143 | [E07-23](https://github.com/artyomsv/scrivener/issues/197) | Build the privacy page P31 with version and date | S |
-| 144 | [E10-12](https://github.com/artyomsv/scrivener/issues/234) | Save the label of an unlock method | S |
-| 145 | [E10-18](https://github.com/artyomsv/scrivener/issues/240) | Build P02 steps 1 and 2: privacy, device check, no-PRF screen | S |
-| 146 | [E10-19](https://github.com/artyomsv/scrivener/issues/241) | Build P02 step 3: make and test the passkey | M |
-| 147 | [E10-16](https://github.com/artyomsv/scrivener/issues/238) | Make, print-format and read the recovery key text in the browser | S |
-| 148 | [E10-14](https://github.com/artyomsv/scrivener/issues/236) | Replace an untested recovery key during the set-up | M |
-| 149 | [E10-20](https://github.com/artyomsv/scrivener/issues/242) | Build P02 step 4: show and print the recovery key | M |
-| 150 | [E11-10](https://github.com/artyomsv/scrivener/issues/246) | Build P03: unlock with a passkey | M |
-| 151 | [E10-21](https://github.com/artyomsv/scrivener/issues/243) | Build P02 steps 5 and 6: type the key and confirm the warning | M |
-| 152 | [E07-22](https://github.com/artyomsv/scrivener/issues/196) | Build the welcome page P01 | S |
-| 153 | [E10-06](https://github.com/artyomsv/scrivener/issues/228) | Let the user start the set-up again with restart: true | S |
+| 141 | [E10-16](https://github.com/artyomsv/scrivener/issues/238) | Make, print-format and read the recovery key text in the browser | S |
+| 142 | [E10-15](https://github.com/artyomsv/scrivener/issues/237) | Derive the unlock key in the browser | S |
+| 143 | [E10-17](https://github.com/artyomsv/scrivener/issues/239) | Make and read the vault code in the browser without leaking it | M |
+| 144 | [E07-23](https://github.com/artyomsv/scrivener/issues/197) | Build the privacy page P31 with version and date | S |
+| 145 | [E10-12](https://github.com/artyomsv/scrivener/issues/234) | Save the label of an unlock method | S |
+| 146 | [E10-06](https://github.com/artyomsv/scrivener/issues/228) | Let the user start the set-up again with restart: true | S |
+| 147 | [E10-18](https://github.com/artyomsv/scrivener/issues/240) | Build P02 steps 1 and 2: privacy, show and save the vault code | S |
+| 148 | [E10-19](https://github.com/artyomsv/scrivener/issues/241) | Build P02 step 3: test the vault code from an empty field | M |
+| 149 | [E10-14](https://github.com/artyomsv/scrivener/issues/236) | Replace an untested recovery key during the set-up | M |
+| 150 | [E10-20](https://github.com/artyomsv/scrivener/issues/242) | Build P02 step 4: show and print the recovery key | M |
+| 151 | [E11-10](https://github.com/artyomsv/scrivener/issues/246) | Build P03: unlock with the vault code | M |
+| 152 | [E10-21](https://github.com/artyomsv/scrivener/issues/243) | Build P02 steps 5 and 6: type the key and confirm the warning | M |
+| 153 | [E07-22](https://github.com/artyomsv/scrivener/issues/196) | Build the welcome page P01 | S |
 | 154 | [E10-22](https://github.com/artyomsv/scrivener/issues/247) | Let the user stop the set-up and continue later | S |
 
 </details>
@@ -265,10 +265,10 @@ You upload, see and delete documents. Priority 2.
 | 164 | [E33-09](https://github.com/artyomsv/scrivener/issues/249) | Add users, login with a second factor and stored login to the frame | M |
 | 165 | [E11-13](https://github.com/artyomsv/scrivener/issues/248) | Clear the page and all tabs at a lock | M |
 | 166 | [E12-09](https://github.com/artyomsv/scrivener/issues/270) | Read uploads and documents, and list documents | M |
-| 167 | [E33-10](https://github.com/artyomsv/scrivener/issues/250) | Add the virtual passkey device to the browser frame | S |
-| 168 | [E10-24](https://github.com/artyomsv/scrivener/issues/251) | Test the full first run in the browser with a virtual passkey device | S |
+| 167 | [E33-10](https://github.com/artyomsv/scrivener/issues/250) | Add the vault code fixture to the browser frame | S |
+| 168 | [E10-24](https://github.com/artyomsv/scrivener/issues/251) | Test the full first run in three browsers with the vault code | S |
 | 169 | [E12-12](https://github.com/artyomsv/scrivener/issues/273) | Delete a document or an upload | M |
-| 170 | [E33-11](https://github.com/artyomsv/scrivener/issues/277) | Add vault fixtures and the recovery key path for Firefox and WebKit | M |
+| 170 | [E33-11](https://github.com/artyomsv/scrivener/issues/277) | Add vault fixtures and the unlock path for Firefox and WebKit | M |
 | 171 | [E33-12](https://github.com/artyomsv/scrivener/issues/278) | Start the main path test and the rule that makes it grow | S |
 | 172 | [E12-10](https://github.com/artyomsv/scrivener/issues/271) | Rename a document | S |
 | 173 | [E12-13](https://github.com/artyomsv/scrivener/issues/274) | Send files from the browser with progress | S |
@@ -344,80 +344,80 @@ Safe enough for your real papers. Priority 3.
 | 221 | [E15-09](https://github.com/artyomsv/scrivener/issues/326) | Write the SQL that runs after a restore | S |
 | 222 | [E35-04](https://github.com/artyomsv/scrivener/issues/364) | Make the public packages on ghcr.io with the workflow token | S |
 | 223 | [E35-05](https://github.com/artyomsv/scrivener/issues/365) | Check each image for secrets and private files before the push | S |
-| 224 | [E13-08](https://github.com/artyomsv/scrivener/issues/290) | Remove an unlock method | S |
-| 225 | [E13-10](https://github.com/artyomsv/scrivener/issues/292) | Break the key change at each database call (T-KEY-01) | M |
-| 226 | [E13-11](https://github.com/artyomsv/scrivener/issues/293) | Test writes that cross a key change (T-KEY-03 to T-KEY-05) | S |
-| 227 | [E17-20](https://github.com/artyomsv/scrivener/issues/381) | Create the Helm chart with namespaces and services | M |
-| 228 | [E17-21](https://github.com/artyomsv/scrivener/issues/382) | Add bundled data services and network rules to the chart | M |
-| 229 | [E17-22](https://github.com/artyomsv/scrivener/issues/383) | Check the chart rules with `render.sh` | S |
-| 230 | [E04-02](https://github.com/artyomsv/scrivener/issues/85) | Write the first policy page: which control is where | S |
-| 231 | [E15-02](https://github.com/artyomsv/scrivener/issues/319) | Prove that a database dump goes encrypted to S3 without a file | S |
-| 232 | [E06-16](https://github.com/artyomsv/scrivener/issues/149) | Find the smallest Keycloak right that can delete a user | S |
-| 233 | [E15-03](https://github.com/artyomsv/scrivener/issues/320) | Back up both databases as encrypted streams | M |
-| 234 | [E14-10](https://github.com/artyomsv/scrivener/issues/315) | Delete the Keycloak user and write the delete list | M |
-| 235 | [E07-11](https://github.com/artyomsv/scrivener/issues/160) | Build Dialog, AlertDialog and SidePanel with correct focus | S |
-| 236 | [E15-04](https://github.com/artyomsv/scrivener/issues/321) | Copy new objects and the delete list to the backup place | M |
-| 237 | [E13-03](https://github.com/artyomsv/scrivener/issues/285) | Build the dialog `D-FRESH-CHECK` | M |
-| 238 | [E15-07](https://github.com/artyomsv/scrivener/issues/324) | Plan deletions from the delete list at each start | M |
-| 239 | [E14-01](https://github.com/artyomsv/scrivener/issues/306) | Plan an export and return its parts | M |
-| 240 | [E15-05](https://github.com/artyomsv/scrivener/issues/322) | Add retention, read-back and the backup status file | S |
-| 241 | [E13-12](https://github.com/artyomsv/scrivener/issues/294) | Replace the recovery key on the server | M |
-| 242 | [E14-03](https://github.com/artyomsv/scrivener/issues/307) | Write the file name and CSV rules of the export | S |
-| 243 | [E36-09](https://github.com/artyomsv/scrivener/issues/388) | Make the chart ready for a release by digest | M |
-| 244 | [E13-05](https://github.com/artyomsv/scrivener/issues/287) | Show all unlock methods on page P23 | M |
-| 245 | [E14-02](https://github.com/artyomsv/scrivener/issues/308) | Stream one export part as a ZIP file | M |
-| 246 | [E15-10](https://github.com/artyomsv/scrivener/issues/327) | Write the restore script and runbooks R02 and R03 | M |
-| 247 | [E36-10](https://github.com/artyomsv/scrivener/issues/389) | Add cluster.yml with one gate job that installs the chart on kind | M |
-| 248 | [E15-08](https://github.com/artyomsv/scrivener/issues/325) | Refuse a removed unlock method after a restore | M |
-| 249 | [E14-06](https://github.com/artyomsv/scrivener/issues/311) | Build the export page P26 | M |
-| 250 | [E15-11](https://github.com/artyomsv/scrivener/issues/328) | Check the restored system before it opens | S |
-| 251 | [E35-06](https://github.com/artyomsv/scrivener/issues/660) | Build on master once and push the images by digest | M |
-| 252 | [E15-12](https://github.com/artyomsv/scrivener/issues/329) | Run the full restore test each night | M |
-| 253 | [E36-08](https://github.com/artyomsv/scrivener/issues/665) | Calculate the way back from the Flyway files | M |
-| 254 | [E35-07](https://github.com/artyomsv/scrivener/issues/661) | Scan and test the pushed digests and write candidate.json | M |
-| 255 | [E14-12](https://github.com/artyomsv/scrivener/issues/317) | Build the account page P27 | M |
-| 256 | [E36-06](https://github.com/artyomsv/scrivener/issues/663) | Write release-pr.sh, release-tag.sh and the runbook "Make a release" | M |
-| 257 | [E36-05](https://github.com/artyomsv/scrivener/issues/662) | Make the release key and the environment release | S |
-| 258 | [E36-11](https://github.com/artyomsv/scrivener/issues/666) | Test the update and each way back on kind in the full run | M |
-| 259 | [E36-07](https://github.com/artyomsv/scrivener/issues/664) | Publish the signed release | M |
-| 260 | [E13-19](https://github.com/artyomsv/scrivener/issues/301) | Delete old access log lines each day | S |
-| 261 | [E33-13](https://github.com/artyomsv/scrivener/issues/659) | Write the browser set for the stage test | M |
-| 262 | [E36-12](https://github.com/artyomsv/scrivener/issues/667) | Write runbook R10 and the rules for a deployment | S |
-| 263 | [E15-01](https://github.com/artyomsv/scrivener/issues/318) | Choose the backup place and make the offline backup key | S |
-| 264 | [E15-13](https://github.com/artyomsv/scrivener/issues/330) | Delete old objects and old delete list files each day | S |
-| 265 | [E10-25](https://github.com/artyomsv/scrivener/issues/252) | Decide the final host names of the app and of Keycloak (D6) | S |
-| 266 | [E36-13](https://github.com/artyomsv/scrivener/issues/668) | Hand the first signed release over to the deployment | S |
-| 267 | [E13-17](https://github.com/artyomsv/scrivener/issues/299) | Serve the own access log and write `LOGIN` and `LOGOUT` | M |
-| 268 | [E15-14](https://github.com/artyomsv/scrivener/issues/331) | Delete objects without a row, with a brake | S |
-| 269 | [E14-11](https://github.com/artyomsv/scrivener/issues/316) | Test the account deletion with a stop after each step | M |
-| 270 | [E04-13](https://github.com/artyomsv/scrivener/issues/115) | Compare each requirement with its tests | M |
-| 271 | [E12-18](https://github.com/artyomsv/scrivener/issues/281) | Write the marker search program with its positive control | M |
-| 272 | [E11-07](https://github.com/artyomsv/scrivener/issues/253) | List vault sessions, end one, and extend the idle time | S |
-| 273 | [E07-24](https://github.com/artyomsv/scrivener/issues/198) | Add the shared accessibility test for pages | S |
-| 274 | [E11-17](https://github.com/artyomsv/scrivener/issues/260) | Try to open the first vault records with all server secrets | S |
-| 275 | [E15-06](https://github.com/artyomsv/scrivener/issues/323) | Test the backup and search it for readable content | S |
-| 276 | [E07-10](https://github.com/artyomsv/scrivener/issues/159) | Build the base form fields | M |
-| 277 | [E11-14](https://github.com/artyomsv/scrivener/issues/257) | Build the polling loop and the rule for user activity in the browser | S |
-| 278 | [E11-11](https://github.com/artyomsv/scrivener/issues/255) | Build P03: unlock with the recovery key and offer new keys | S |
-| 279 | [E11-15](https://github.com/artyomsv/scrivener/issues/258) | Build the dialog D-LOCK-WARNING and the lock state button | S |
-| 280 | [E13-14](https://github.com/artyomsv/scrivener/issues/296) | Make a new recovery key on page P23 | M |
-| 281 | [E11-18](https://github.com/artyomsv/scrivener/issues/261) | Try the unlock on your own devices (T-MAN-01) | S |
-| 282 | [E14-04](https://github.com/artyomsv/scrivener/issues/309) | Add README, document table and access log to part 1 | S |
-| 283 | [E12-17](https://github.com/artyomsv/scrivener/issues/280) | Build the first form of the home page P04 | S |
-| 284 | [E13-04](https://github.com/artyomsv/scrivener/issues/286) | Add a second passkey to an active vault | M |
-| 285 | [E13-18](https://github.com/artyomsv/scrivener/issues/300) | Show the access log on page P21 | S |
-| 286 | [E14-05](https://github.com/artyomsv/scrivener/issues/310) | Test the export with a program that does not know the app | S |
-| 287 | [E15-15](https://github.com/artyomsv/scrivener/issues/332) | Restore a backup on another machine by the runbook | S |
-| 288 | [E10-13](https://github.com/artyomsv/scrivener/issues/235) | Save the vault name and the persons of the household | S |
-| 289 | [E08-15](https://github.com/artyomsv/scrivener/issues/206) | Test the login against a real Keycloak container | M |
-| 290 | [E12-08](https://github.com/artyomsv/scrivener/issues/269) | Delete uploads that were never finished | S |
-| 291 | [E04-15](https://github.com/artyomsv/scrivener/issues/117) | Drop the text of foreign library log messages after the start | M |
-| 292 | [E04-16](https://github.com/artyomsv/scrivener/issues/118) | Test that code uses only the names of the shared contracts | M |
-| 293 | [E04-18](https://github.com/artyomsv/scrivener/issues/120) | Write the script that makes the TEST- files | M |
-| 294 | [E11-16](https://github.com/artyomsv/scrivener/issues/259) | Test sessions, cookies and the request rules | M |
-| 295 | [E12-19](https://github.com/artyomsv/scrivener/issues/282) | Prove that no readable file touches a disk | M |
-| 296 | [E13-06](https://github.com/artyomsv/scrivener/issues/288) | Add a passkey or a hardware key on page P23 | M |
-| 297 | [E13-13](https://github.com/artyomsv/scrivener/issues/295) | Remove a method on page P23 and show the progress | M |
+| 224 | [E13-08](https://github.com/artyomsv/scrivener/issues/290) | Start a replacement and remove an unfinished code or key | S |
+| 225 | [E13-04](https://github.com/artyomsv/scrivener/issues/286) | Replace the vault code on the server | M |
+| 226 | [E13-12](https://github.com/artyomsv/scrivener/issues/294) | Replace the recovery key on the server | M |
+| 227 | [E13-10](https://github.com/artyomsv/scrivener/issues/292) | Break the key change at each database call (T-KEY-01) | M |
+| 228 | [E13-11](https://github.com/artyomsv/scrivener/issues/293) | Test writes that cross a key change (T-KEY-03 to T-KEY-05) | S |
+| 229 | [E17-20](https://github.com/artyomsv/scrivener/issues/381) | Create the Helm chart with namespaces and services | M |
+| 230 | [E17-21](https://github.com/artyomsv/scrivener/issues/382) | Add bundled data services and network rules to the chart | M |
+| 231 | [E17-22](https://github.com/artyomsv/scrivener/issues/383) | Check the chart rules with `render.sh` | S |
+| 232 | [E04-02](https://github.com/artyomsv/scrivener/issues/85) | Write the first policy page: which control is where | S |
+| 233 | [E15-02](https://github.com/artyomsv/scrivener/issues/319) | Prove that a database dump goes encrypted to S3 without a file | S |
+| 234 | [E06-16](https://github.com/artyomsv/scrivener/issues/149) | Find the smallest Keycloak right that can delete a user | S |
+| 235 | [E15-03](https://github.com/artyomsv/scrivener/issues/320) | Back up both databases as encrypted streams | M |
+| 236 | [E14-10](https://github.com/artyomsv/scrivener/issues/315) | Delete the Keycloak user and write the delete list | M |
+| 237 | [E07-11](https://github.com/artyomsv/scrivener/issues/160) | Build Dialog, AlertDialog and SidePanel with correct focus | S |
+| 238 | [E15-04](https://github.com/artyomsv/scrivener/issues/321) | Copy new objects and the delete list to the backup place | M |
+| 239 | [E13-03](https://github.com/artyomsv/scrivener/issues/285) | Build the dialog `D-FRESH-CHECK` | M |
+| 240 | [E15-07](https://github.com/artyomsv/scrivener/issues/324) | Plan deletions from the delete list at each start | M |
+| 241 | [E14-01](https://github.com/artyomsv/scrivener/issues/306) | Plan an export and return its parts | M |
+| 242 | [E15-05](https://github.com/artyomsv/scrivener/issues/322) | Add retention, read-back and the backup status file | S |
+| 243 | [E14-03](https://github.com/artyomsv/scrivener/issues/307) | Write the file name and CSV rules of the export | S |
+| 244 | [E36-09](https://github.com/artyomsv/scrivener/issues/388) | Make the chart ready for a release by digest | M |
+| 245 | [E13-05](https://github.com/artyomsv/scrivener/issues/287) | Show the vault code and the recovery key on page P23 | M |
+| 246 | [E14-02](https://github.com/artyomsv/scrivener/issues/308) | Stream one export part as a ZIP file | M |
+| 247 | [E15-10](https://github.com/artyomsv/scrivener/issues/327) | Write the restore script and runbooks R02 and R03 | M |
+| 248 | [E36-10](https://github.com/artyomsv/scrivener/issues/389) | Add cluster.yml with one gate job that installs the chart on kind | M |
+| 249 | [E15-08](https://github.com/artyomsv/scrivener/issues/325) | Refuse a removed unlock method after a restore | M |
+| 250 | [E14-06](https://github.com/artyomsv/scrivener/issues/311) | Build the export page P26 | M |
+| 251 | [E15-11](https://github.com/artyomsv/scrivener/issues/328) | Check the restored system before it opens | S |
+| 252 | [E35-06](https://github.com/artyomsv/scrivener/issues/660) | Build on master once and push the images by digest | M |
+| 253 | [E15-12](https://github.com/artyomsv/scrivener/issues/329) | Run the full restore test each night | M |
+| 254 | [E36-08](https://github.com/artyomsv/scrivener/issues/665) | Calculate the way back from the Flyway files | M |
+| 255 | [E35-07](https://github.com/artyomsv/scrivener/issues/661) | Scan and test the pushed digests and write candidate.json | M |
+| 256 | [E14-12](https://github.com/artyomsv/scrivener/issues/317) | Build the account page P27 | M |
+| 257 | [E36-06](https://github.com/artyomsv/scrivener/issues/663) | Write release-pr.sh, release-tag.sh and the runbook "Make a release" | M |
+| 258 | [E36-05](https://github.com/artyomsv/scrivener/issues/662) | Make the release key and the environment release | S |
+| 259 | [E36-11](https://github.com/artyomsv/scrivener/issues/666) | Test the update and each way back on kind in the full run | M |
+| 260 | [E36-07](https://github.com/artyomsv/scrivener/issues/664) | Publish the signed release | M |
+| 261 | [E13-19](https://github.com/artyomsv/scrivener/issues/301) | Delete old access log lines each day | S |
+| 262 | [E33-13](https://github.com/artyomsv/scrivener/issues/659) | Write the browser set for the stage test | M |
+| 263 | [E36-12](https://github.com/artyomsv/scrivener/issues/667) | Write runbook R10 and the rules for a deployment | S |
+| 264 | [E15-01](https://github.com/artyomsv/scrivener/issues/318) | Choose the backup place and make the offline backup key | S |
+| 265 | [E15-13](https://github.com/artyomsv/scrivener/issues/330) | Delete old objects and old delete list files each day | S |
+| 266 | [E10-25](https://github.com/artyomsv/scrivener/issues/252) | Decide the final host names of the app and of Keycloak (D6) | S |
+| 267 | [E36-13](https://github.com/artyomsv/scrivener/issues/668) | Hand the first signed release over to the deployment | S |
+| 268 | [E13-17](https://github.com/artyomsv/scrivener/issues/299) | Serve the own access log and write `LOGIN` and `LOGOUT` | M |
+| 269 | [E15-14](https://github.com/artyomsv/scrivener/issues/331) | Delete objects without a row, with a brake | S |
+| 270 | [E14-11](https://github.com/artyomsv/scrivener/issues/316) | Test the account deletion with a stop after each step | M |
+| 271 | [E04-13](https://github.com/artyomsv/scrivener/issues/115) | Compare each requirement with its tests | M |
+| 272 | [E12-18](https://github.com/artyomsv/scrivener/issues/281) | Write the marker search program with its positive control | M |
+| 273 | [E11-07](https://github.com/artyomsv/scrivener/issues/253) | List vault sessions, end one, and extend the idle time | S |
+| 274 | [E07-24](https://github.com/artyomsv/scrivener/issues/198) | Add the shared accessibility test for pages | S |
+| 275 | [E11-17](https://github.com/artyomsv/scrivener/issues/260) | Try to open the first vault records with all server secrets | S |
+| 276 | [E15-06](https://github.com/artyomsv/scrivener/issues/323) | Test the backup and search it for readable content | S |
+| 277 | [E07-10](https://github.com/artyomsv/scrivener/issues/159) | Build the base form fields | M |
+| 278 | [E11-14](https://github.com/artyomsv/scrivener/issues/257) | Build the polling loop and the rule for user activity in the browser | S |
+| 279 | [E11-11](https://github.com/artyomsv/scrivener/issues/255) | Build P03: unlock with the recovery key and offer new keys | S |
+| 280 | [E11-15](https://github.com/artyomsv/scrivener/issues/258) | Build the dialog D-LOCK-WARNING and the lock state button | S |
+| 281 | [E13-14](https://github.com/artyomsv/scrivener/issues/296) | Make a new recovery key on page P23 | M |
+| 282 | [E11-18](https://github.com/artyomsv/scrivener/issues/261) | Try the unlock on your own devices (T-MAN-01) | S |
+| 283 | [E14-04](https://github.com/artyomsv/scrivener/issues/309) | Add README, document table and access log to part 1 | S |
+| 284 | [E12-17](https://github.com/artyomsv/scrivener/issues/280) | Build the first form of the home page P04 | S |
+| 285 | [E13-06](https://github.com/artyomsv/scrivener/issues/288) | Make a new vault code on page P23 | M |
+| 286 | [E13-18](https://github.com/artyomsv/scrivener/issues/300) | Show the access log on page P21 | S |
+| 287 | [E14-05](https://github.com/artyomsv/scrivener/issues/310) | Test the export with a program that does not know the app | S |
+| 288 | [E15-15](https://github.com/artyomsv/scrivener/issues/332) | Restore a backup on another machine by the runbook | S |
+| 289 | [E10-13](https://github.com/artyomsv/scrivener/issues/235) | Save the vault name and the persons of the household | S |
+| 290 | [E08-15](https://github.com/artyomsv/scrivener/issues/206) | Test the login against a real Keycloak container | M |
+| 291 | [E12-08](https://github.com/artyomsv/scrivener/issues/269) | Delete uploads that were never finished | S |
+| 292 | [E04-15](https://github.com/artyomsv/scrivener/issues/117) | Drop the text of foreign library log messages after the start | M |
+| 293 | [E04-16](https://github.com/artyomsv/scrivener/issues/118) | Test that code uses only the names of the shared contracts | M |
+| 294 | [E04-18](https://github.com/artyomsv/scrivener/issues/120) | Write the script that makes the TEST- files | M |
+| 295 | [E11-16](https://github.com/artyomsv/scrivener/issues/259) | Test sessions, cookies and the request rules | M |
+| 296 | [E12-19](https://github.com/artyomsv/scrivener/issues/282) | Prove that no readable file touches a disk | M |
+| 297 | [E13-13](https://github.com/artyomsv/scrivener/issues/295) | Show the progress of a key change on page P23 | M |
 | 298 | [E13-22](https://github.com/artyomsv/scrivener/issues/304) | Build page P22 with profile, language, theme and household | M |
 | 299 | [E04-09](https://github.com/artyomsv/scrivener/issues/111) | Add the rules for test tiers and top-level names | S |
 | 300 | [E04-12](https://github.com/artyomsv/scrivener/issues/114) | Test the code style rules that no formatter checks | S |
@@ -434,7 +434,7 @@ Safe enough for your real papers. Priority 3.
 | 311 | [E13-15](https://github.com/artyomsv/scrivener/issues/297) | End the vault sessions after a back-channel logout of Keycloak | S |
 | 312 | [E13-20](https://github.com/artyomsv/scrivener/issues/302) | Show and end open vault sessions on page P24 | S |
 | 313 | [E13-23](https://github.com/artyomsv/scrivener/issues/305) | Prove that a record copied to another vault does not open | S |
-| 314 | E34-07 | Put the changelog rule into the local hook and the team rules | S |
+| 314 | [E34-07](https://github.com/artyomsv/scrivener/issues/725) | Put the changelog rule into the local hook and the team rules | S |
 
 </details>
 
@@ -523,8 +523,8 @@ The app reads and finds your papers. Priority 3.
 | 389 | [E16-20](https://github.com/artyomsv/scrivener/issues/352) | Add the path to run a failed job again | S |
 | 390 | [E16-22](https://github.com/artyomsv/scrivener/issues/354) | Show job states and tasks in P04, P05 and P21 | M |
 | 391 | [E19-16](https://github.com/artyomsv/scrivener/issues/424) | Build the search page P08 | M |
-| 392 | E35-12 | Use the digest of an unchanged image again | M |
-| 393 | E35-14 | Add docproc-base with three independent layers | M |
+| 392 | [E35-12](https://github.com/artyomsv/scrivener/issues/727) | Use the digest of an unchanged image again | M |
+| 393 | [E35-14](https://github.com/artyomsv/scrivener/issues/728) | Add docproc-base with three independent layers | M |
 | 394 | [E16-21](https://github.com/artyomsv/scrivener/issues/353) | Delete finished job rows after 30 days | S |
 | 395 | [E17-12](https://github.com/artyomsv/scrivener/issues/373) | Add the docproc job with Ruff, mypy and pytest | S |
 | 396 | [E18-01](https://github.com/artyomsv/scrivener/issues/393) | Decide if an import may finish after the vault locks (D14) | S |
@@ -534,7 +534,7 @@ The app reads and finds your papers. Priority 3.
 | 400 | [E18-16](https://github.com/artyomsv/scrivener/issues/408) | Measure the reading speed on the reference machine | S |
 | 401 | [E19-09](https://github.com/artyomsv/scrivener/issues/417) | Save the index at the lock with prepared data keys | S |
 | 402 | [E19-17](https://github.com/artyomsv/scrivener/issues/425) | Mark search hits on the page picture in P06 | S |
-| 403 | E35-11 | Remove old digests with registry-clean.sh | S |
+| 403 | [E35-11](https://github.com/artyomsv/scrivener/issues/726) | Remove old digests with registry-clean.sh | S |
 
 </details>
 
@@ -606,7 +606,7 @@ The AI finds values and you check them. Priority 3.
 | 461 | [E20-07](https://github.com/artyomsv/scrivener/issues/432) | Cancel AI jobs when a consent is taken back | S |
 | 462 | [E21-25](https://github.com/artyomsv/scrivener/issues/470) | Show other years and the value of the year before on P06 | S |
 | 463 | [E22-14](https://github.com/artyomsv/scrivener/issues/485) | Test split and duplicates on the running stack | S |
-| 464 | E33-15 | Make pictures that show the reference next to the built page | S |
+| 464 | [E33-15](https://github.com/artyomsv/scrivener/issues/724) | Make pictures that show the reference next to the built page | S |
 
 </details>
 
@@ -793,8 +793,8 @@ You finish one tax return. Priority 3.
 | 626 | [E30-19](https://github.com/artyomsv/scrivener/issues/654) | Kill the service at random times during a key change (T-KEY-02) | S |
 | 627 | [E30-27](https://github.com/artyomsv/scrivener/issues/670) | Repeat the device test with the final host names | S |
 | 628 | [E30-20](https://github.com/artyomsv/scrivener/issues/655) | Add the long tests as areas of the full run | M |
-| 629 | E30-28 | Test the pages with a screen reader | M |
-| 630 | E30-29 | Finish one real tax year on the owner system | M |
+| 629 | [E30-28](https://github.com/artyomsv/scrivener/issues/671) | Test the pages with a screen reader | M |
+| 630 | [E30-29](https://github.com/artyomsv/scrivener/issues/672) | Finish one real tax year on the owner system | M |
 | 631 | [E30-18](https://github.com/artyomsv/scrivener/issues/653) | Add ai-quality.yml with the approval of the owner | S |
 | 632 | [E30-08](https://github.com/artyomsv/scrivener/issues/643) | Check that no browser place keeps content after a lock | M |
 | 633 | [E27-01](https://github.com/artyomsv/scrivener/issues/573) | Confirm the tax cases of the MVP (D7) and the fill guide (D5) | S |
@@ -806,7 +806,7 @@ You finish one tax return. Priority 3.
 | 639 | [E30-13](https://github.com/artyomsv/scrivener/issues/648) | Compare screenshots of all pages for a review by a person | S |
 | 640 | [E30-16](https://github.com/artyomsv/scrivener/issues/651) | Measure a key change of a full vault | S |
 | 641 | [E30-21](https://github.com/artyomsv/scrivener/issues/656) | Forbid false promises in all texts | S |
-| 642 | E30-30 | Write the MVP acceptance record with nine proofs | S |
+| 642 | [E30-30](https://github.com/artyomsv/scrivener/issues/673) | Write the MVP acceptance record with nine proofs | S |
 
 </details>
 
@@ -818,36 +818,36 @@ Other households may join. Priority 4.
 
 | No. | Task | What | Size |
 |---|---|---|---|
-| 643 | E31-01 | Start a full new encryption after a lost or stolen key | M |
-| 644 | E31-06 | Install an admission policy for all pods of the sandbox namespace | M |
-| 645 | E31-02 | Encrypt all database records again with new data keys | M |
-| 646 | E31-08 | Send the pod token once with the key request | S |
-| 647 | E31-10 | Choose the Swiss host and prove gVisor on a test node | M |
-| 648 | E31-09 | Check the pod token before the job packet is given | M |
-| 649 | E31-03 | Write all stored objects again under new names and keys | M |
-| 650 | E31-07 | Limit the network rules of the runner and check the policy at start | S |
-| 651 | E31-13 | Sign every image digest in the release | M |
-| 652 | E31-11 | Install production on the Swiss host with gVisor | M |
-| 653 | E31-14 | Refuse unsigned images in the cluster | M |
-| 654 | E31-18 | Move the backup to a Swiss place with object lock | M |
-| 655 | E31-16 | Choose the alarm channel | S |
-| 656 | E31-20 | Prepare the package for the external crypto review | M |
-| 657 | E31-17 | Send alarms to the chosen channel and test each kind | S |
-| 658 | E31-24 | Get the answers of a lawyer | M |
-| 659 | E31-23 | Do the data protection impact assessment | M |
-| 660 | E36-14 | Make the release ready for a private repository | M |
-| 661 | E31-04 | Test the full new encryption with breaks at each call | M |
-| 662 | E31-15 | Copy the access log each day to write-once storage | M |
-| 663 | E31-19 | Remove permanent admin access to production | M |
-| 664 | E31-21 | Order the external crypto review and decide about its findings | M |
-| 665 | E31-22 | Order an external security test of the whole app | M |
-| 666 | E31-28 | Do the restore test and the incident exercise on production | M |
-| 667 | E31-05 | Add "Lost or stolen" to the keys page | S |
-| 668 | E31-25 | Publish the checked privacy, consent and terms texts | S |
-| 669 | E31-26 | Sign the contracts with the host and the AI provider | S |
-| 670 | E31-27 | Test the value review with a screen reader | S |
-| 671 | E31-29 | Make the repository private before the first external user | S |
-| 672 | E31-30 | Pass the gate list and invite the first household | S |
+| 643 | [E31-01](https://github.com/artyomsv/scrivener/issues/674) | Start a full new encryption after a lost or stolen key | M |
+| 644 | [E31-06](https://github.com/artyomsv/scrivener/issues/679) | Install an admission policy for all pods of the sandbox namespace | M |
+| 645 | [E31-02](https://github.com/artyomsv/scrivener/issues/675) | Encrypt all database records again with new data keys | M |
+| 646 | [E31-08](https://github.com/artyomsv/scrivener/issues/681) | Send the pod token once with the key request | S |
+| 647 | [E31-10](https://github.com/artyomsv/scrivener/issues/683) | Choose the Swiss host and prove gVisor on a test node | M |
+| 648 | [E31-09](https://github.com/artyomsv/scrivener/issues/682) | Check the pod token before the job packet is given | M |
+| 649 | [E31-03](https://github.com/artyomsv/scrivener/issues/676) | Write all stored objects again under new names and keys | M |
+| 650 | [E31-07](https://github.com/artyomsv/scrivener/issues/680) | Limit the network rules of the runner and check the policy at start | S |
+| 651 | [E31-13](https://github.com/artyomsv/scrivener/issues/685) | Sign every image digest in the release | M |
+| 652 | [E31-11](https://github.com/artyomsv/scrivener/issues/684) | Install production on the Swiss host with gVisor | M |
+| 653 | [E31-14](https://github.com/artyomsv/scrivener/issues/686) | Refuse unsigned images in the cluster | M |
+| 654 | [E31-18](https://github.com/artyomsv/scrivener/issues/690) | Move the backup to a Swiss place with object lock | M |
+| 655 | [E31-16](https://github.com/artyomsv/scrivener/issues/688) | Choose the alarm channel | S |
+| 656 | [E31-20](https://github.com/artyomsv/scrivener/issues/692) | Prepare the package for the external crypto review | M |
+| 657 | [E31-17](https://github.com/artyomsv/scrivener/issues/689) | Send alarms to the chosen channel and test each kind | S |
+| 658 | [E31-24](https://github.com/artyomsv/scrivener/issues/696) | Get the answers of a lawyer | M |
+| 659 | [E31-23](https://github.com/artyomsv/scrivener/issues/695) | Do the data protection impact assessment | M |
+| 660 | [E36-14](https://github.com/artyomsv/scrivener/issues/701) | Make the release ready for a private repository | M |
+| 661 | [E31-04](https://github.com/artyomsv/scrivener/issues/677) | Test the full new encryption with breaks at each call | M |
+| 662 | [E31-15](https://github.com/artyomsv/scrivener/issues/687) | Copy the access log each day to write-once storage | M |
+| 663 | [E31-19](https://github.com/artyomsv/scrivener/issues/691) | Remove permanent admin access to production | M |
+| 664 | [E31-21](https://github.com/artyomsv/scrivener/issues/693) | Order the external crypto review and decide about its findings | M |
+| 665 | [E31-22](https://github.com/artyomsv/scrivener/issues/694) | Order an external security test of the whole app | M |
+| 666 | [E31-28](https://github.com/artyomsv/scrivener/issues/700) | Do the restore test and the incident exercise on production | M |
+| 667 | [E31-05](https://github.com/artyomsv/scrivener/issues/678) | Add "Lost or stolen" to the keys page | S |
+| 668 | [E31-25](https://github.com/artyomsv/scrivener/issues/697) | Publish the checked privacy, consent and terms texts | S |
+| 669 | [E31-26](https://github.com/artyomsv/scrivener/issues/698) | Sign the contracts with the host and the AI provider | S |
+| 670 | [E31-27](https://github.com/artyomsv/scrivener/issues/699) | Test the value review with a screen reader | S |
+| 671 | [E31-29](https://github.com/artyomsv/scrivener/issues/702) | Make the repository private before the first external user | S |
+| 672 | [E31-30](https://github.com/artyomsv/scrivener/issues/703) | Pass the gate list and invite the first household | S |
 
 </details>
 
@@ -859,24 +859,24 @@ Later ideas. Priority 4.
 
 | No. | Task | What | Size |
 |---|---|---|---|
-| 673 | E32-01 | Decide which later topics are built, and in which order | S |
-| 674 | E32-02 | Design partner access and change the shared contracts first | M |
-| 675 | E32-08 | Ask the tax office about eCH-0119, eCH-0278 and access | S |
-| 676 | E32-03 | Add vault members to the database and to may_access | S |
-| 677 | E32-04 | Invite a partner and seal the vault key to the partner methods | M |
-| 678 | E32-16 | Choose the next canton and check the pack interface for it | S |
-| 679 | E32-09 | Check the mapping of guide lines to eCH by meaning | M |
-| 680 | E32-17 | Create the pack module of the next canton without rules | M |
-| 681 | E32-12 | Get the permission for electronic filing | S |
-| 682 | E32-05 | Remove a partner with a new vault key | M |
-| 683 | E32-10 | Write the return as eCH-0119 XML and check it against the schema | M |
-| 684 | E32-13 | Design the electronic filing with its own network way | M |
-| 685 | E32-18 | Add the official sources of the next canton to the corpus | M |
-| 686 | E32-06 | Add the partner block to the settings page P22 | S |
-| 687 | E32-14 | Send a frozen return to the test system of the tax office | M |
-| 688 | E32-07 | Test a shared vault with two members and a stranger | M |
-| 689 | E32-19 | Plan and build the first section of rules for the next canton | M |
-| 690 | E32-11 | Add the eCH-0119 export to the frozen return page P14 | S |
-| 691 | E32-15 | Build the final summary and the confirmation of the filing | S |
+| 673 | [E32-01](https://github.com/artyomsv/scrivener/issues/704) | Decide which later topics are built, and in which order | S |
+| 674 | [E32-02](https://github.com/artyomsv/scrivener/issues/706) | Design partner access and change the shared contracts first | M |
+| 675 | [E32-08](https://github.com/artyomsv/scrivener/issues/712) | Ask the tax office about eCH-0119, eCH-0278 and access | S |
+| 676 | [E32-03](https://github.com/artyomsv/scrivener/issues/707) | Add vault members to the database and to may_access | S |
+| 677 | [E32-04](https://github.com/artyomsv/scrivener/issues/708) | Invite a partner and seal the vault key to the partner methods | M |
+| 678 | [E32-16](https://github.com/artyomsv/scrivener/issues/720) | Choose the next canton and check the pack interface for it | S |
+| 679 | [E32-09](https://github.com/artyomsv/scrivener/issues/713) | Check the mapping of guide lines to eCH by meaning | M |
+| 680 | [E32-17](https://github.com/artyomsv/scrivener/issues/721) | Create the pack module of the next canton without rules | M |
+| 681 | [E32-12](https://github.com/artyomsv/scrivener/issues/716) | Get the permission for electronic filing | S |
+| 682 | [E32-05](https://github.com/artyomsv/scrivener/issues/709) | Remove a partner with a new vault key | M |
+| 683 | [E32-10](https://github.com/artyomsv/scrivener/issues/714) | Write the return as eCH-0119 XML and check it against the schema | M |
+| 684 | [E32-13](https://github.com/artyomsv/scrivener/issues/717) | Design the electronic filing with its own network way | M |
+| 685 | [E32-18](https://github.com/artyomsv/scrivener/issues/722) | Add the official sources of the next canton to the corpus | M |
+| 686 | [E32-06](https://github.com/artyomsv/scrivener/issues/710) | Add the partner block to the settings page P22 | S |
+| 687 | [E32-14](https://github.com/artyomsv/scrivener/issues/718) | Send a frozen return to the test system of the tax office | M |
+| 688 | [E32-07](https://github.com/artyomsv/scrivener/issues/711) | Test a shared vault with two members and a stranger | M |
+| 689 | [E32-19](https://github.com/artyomsv/scrivener/issues/723) | Plan and build the first section of rules for the next canton | M |
+| 690 | [E32-11](https://github.com/artyomsv/scrivener/issues/715) | Add the eCH-0119 export to the frozen return page P14 | S |
+| 691 | [E32-15](https://github.com/artyomsv/scrivener/issues/719) | Build the final summary and the confirmation of the filing | S |
 
 </details>

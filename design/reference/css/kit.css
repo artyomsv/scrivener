@@ -537,6 +537,14 @@ body:has(>.k-panel-host) .k-toasts{right:auto;left:var(--space-4)}
 .k-qr{width:9rem;height:9rem;border:2px solid var(--color-ink);display:block}
 @container (max-width:30rem){.k-keyrow{grid-template-columns:minmax(0,1fr)}.k-key{gap:var(--space-3);font-size:var(--text-base);justify-content:space-between}}
 .k-keyin{display:grid;grid-template-columns:repeat(auto-fit,minmax(6.25rem,1fr));gap:var(--space-3)}
+/* vault code */
+.k-code{display:grid;gap:var(--space-4)}
+.k-code-in{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:var(--space-2)}
+.k-code-in .k-in{font-family:var(--font-mono);font-size:var(--text-sm)}
+.k-code-in .k-btn{min-width:5rem}
+.k-code-sheet .k-key{grid-template-columns:repeat(3,auto)}
+.k-fresh{margin-top:var(--space-5)}
+.k-fresh-n{margin-top:var(--space-4)}
 .k-keyin input{font-family:var(--font-mono);text-align:center;text-transform:uppercase;letter-spacing:.08em}
 .k-diff{font-size:var(--text-sm);line-height:1.5}
 .k-diff li{display:grid;grid-template-columns:5.5rem minmax(0,1fr);gap:var(--space-3);padding:var(--space-2) var(--space-3);border-bottom:1px solid var(--color-line)}

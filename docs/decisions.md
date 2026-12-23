@@ -10,11 +10,12 @@
 |---|---|---|
 | D1 | When is data readable on the server? | **DECIDED 23.12.2026:** the AI may read data for the analysis |
 | D2 | Where does the code live? | **DECIDED 23.12.2026:** `artyomsv/scrivener`, public during development, private later. Strict licence from day one. Rules: 5.4 |
-| D9 | Where is data locked and opened? | **DECIDED 23.12.2026:** on the server, in memory only, in a short session opened with the passkey. A printed recovery key is the backup. No operator key |
+| D9 | Where is data locked and opened? | **DECIDED 23.12.2026:** on the server, in memory only, in a short session opened with the vault code (D21). A printed recovery key is the backup. No operator key |
 | D12 | Which stack? | **DECIDED 23.12.2026:** like code-spire: Java 25, Quarkus, Gradle, React. Without Kafka and event sourcing. A mix with Spring Boot was rejected |
 | D18 | Which object format does the Git repository use? | **DECIDED 23.12.2026:** SHA-256 object IDs |
 | D17 | Which brand book do we use? | **DECIDED 23.12.2026:** "The Grid", orange on pale sky: [design/brand/BRAND.md](../design/brand/BRAND.md). The symbol has no letter in it, so the name (D13) can still change |
-| D15 | Which device do you use each day for the passkey, and for the tests? | **DECIDED 23.12.2026:** start with a phone. Spike 1 tests it first. It also tests if the phone can unlock the app in a browser on a computer, by a QR code. The second device is open |
+| D21 | How does the user open the vault? | **DECIDED 23.12.2026:** with a random **vault code** of 160 bits, entered at each unlock. The app makes it; the user keeps it in any password app or on paper. No passkey in the first version, and no dependence on one device, browser or password app. The printed recovery key stays as the second way. Reason: passkeys kept in a password manager gave no PRF value on a phone and on Windows 10. Cost: a code that is pasted by hand can be stolen by a false website; a passkey cannot |
+| D15 | Which device do you use each day, and for the tests? | **DECIDED 23.12.2026:** start with a phone, then a computer. A password app filled in the vault code on both (D21) |
 | D16 | May container images be in a public registry? | **DECIDED 23.12.2026:** yes, public packages on `ghcr.io`, like code-spire. A check for secrets and private files runs before each push. Decide again before the repository becomes private, because a public package can never become private |
 | D20 | Which version of the app layout do we build? | **DECIDED 23.12.2026:** version 1, "The Desk": navigation on the left; list, paper and values side by side. The target pictures and HTML are in [design/reference](../design/reference/README.md) |
 | D19 | Which branches exist? | **DECIDED 23.12.2026:** one trunk branch, `master`. Short work branches, feature flags for unfinished work |
@@ -26,7 +27,7 @@
 | D3 | Which AI provider by default? | Swiss-hosted open model, if spike 3 passes. Claude only with user consent | Claude first: the data goes outside Switzerland | Both speak through one interface; no default is built in | Step 3d |
 | D4 | Who uses it first? | Only you. Invited households after the security and law gate (architecture.md, section 4.12), on the host of D10 | Public start at once | Only the owner | Step 6 |
 | D5 | How does the return reach the canton? | Fill guide first; electronic filing later | Ask for the Zurich connection now and build it in the MVP | Fill guide | Step 5b |
-| D6 | What are the final host names of the app and of Keycloak? | Choose both together, before step 2c of the build ends. Each has its own passkey domain. A later change stops all passkeys | Change later, and each user opens the vault with the recovery key | `localhost` names, only `TEST-` data | First real data |
+| D6 | What are the final host names of the app and of Keycloak? | Choose both together, before step 2c of the build ends. A password app fills in the vault code only on the known host | Change later, and each user changes the website in the password app | `localhost` names, only `TEST-` data | First real data |
 | D7 | Which tax cases must the MVP finish? | Tax year 2026, employees with children, German papers | Also foreign property now: more value, much more work | The pick | Step 5a |
 | D8 | Who approves official sources (corpus editor)? | You, in the MVP | A paid tax expert | The pick | Step 4a |
 | D10 | Where does production run for other users? | Swiss cloud with ISO 27001, 27017 and 27018, for example Exoscale. Prove gVisor there first | DOKS in Frankfurt: no Swiss region, and no 27017 / 27018 found | Local Docker and Kubernetes | Step 6 |
@@ -53,7 +54,7 @@
 | Liability, permits, copies of official guides, retention of the access log | Lawyer |
 | gVisor or Kata on the Kubernetes of the chosen host (Exoscale, DOKS) | Before D10 is decided: support of the host, or a test node. Fallback: k3s on virtual machines of the host |
 | Quality and price of Swiss-hosted AI models | Spike 3. Ask the provider in writing: Beta terms, rate limits, notice time before a model is removed |
-| Passkey PRF on Safari and Firefox (sources disagree), and on Windows 10 | Spike 1 |
+| Filling of the vault code by other password apps, and in Firefox and on Android | Spike 1 |
 | OCR time and memory; virus scan time and memory; temporary files of the tools | Spike 2 |
 | Tink: import of a key pair made with `DeriveKeyPair`, and the same bytes in Java and Python | Spikes 1 and 2 |
 | Large raw request bodies in Quarkus and in the proxy: no temporary file on disk | Test in step 2d |

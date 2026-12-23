@@ -113,7 +113,7 @@
        "device": "phone",
        "theme": "light",
        "width": 390,
-       "height": 1164
+       "height": 1186
       }
      ]
     },
@@ -127,6 +127,19 @@
        "theme": "light",
        "width": 1280,
        "height": 900
+      }
+     ]
+    },
+    {
+     "state": "code-shown",
+     "html": "pages/p02/code-shown.html",
+     "pictures": [
+      {
+       "file": "pages/p02/code-shown-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 960
       }
      ]
     },
@@ -183,11 +196,11 @@
      ]
     },
     {
-     "state": "no-prf",
-     "html": "pages/p02/no-prf.html",
+     "state": "mistake",
+     "html": "pages/p02/mistake.html",
      "pictures": [
       {
-       "file": "pages/p02/no-prf-desktop-light.jpg",
+       "file": "pages/p02/mistake-desktop-light.jpg",
        "device": "desktop",
        "theme": "light",
        "width": 1280,
@@ -196,11 +209,11 @@
      ]
     },
     {
-     "state": "cancelled",
-     "html": "pages/p02/cancelled.html",
+     "state": "wrong-kind",
+     "html": "pages/p02/wrong-kind.html",
      "pictures": [
       {
-       "file": "pages/p02/cancelled-desktop-light.jpg",
+       "file": "pages/p02/wrong-kind-desktop-light.jpg",
        "device": "desktop",
        "theme": "light",
        "width": 1280,
@@ -302,7 +315,7 @@
        "device": "phone",
        "theme": "light",
        "width": 390,
-       "height": 844
+       "height": 945
       }
      ]
     },
@@ -346,15 +359,15 @@
      ]
     },
     {
-     "state": "window-closed",
-     "html": "pages/p03/window-closed.html",
+     "state": "mistake",
+     "html": "pages/p03/mistake.html",
      "pictures": [
       {
-       "file": "pages/p03/window-closed-desktop-light.jpg",
+       "file": "pages/p03/mistake-desktop-light.jpg",
        "device": "desktop",
        "theme": "light",
        "width": 1280,
-       "height": 900
+       "height": 928
       }
      ]
     },
@@ -367,20 +380,7 @@
        "device": "desktop",
        "theme": "light",
        "width": 1280,
-       "height": 900
-      }
-     ]
-    },
-    {
-     "state": "no-prf",
-     "html": "pages/p03/no-prf.html",
-     "pictures": [
-      {
-       "file": "pages/p03/no-prf-desktop-light.jpg",
-       "device": "desktop",
-       "theme": "light",
-       "width": 1280,
-       "height": 900
+       "height": 1004
       }
      ]
     },
@@ -406,7 +406,7 @@
        "device": "desktop",
        "theme": "light",
        "width": 1280,
-       "height": 900
+       "height": 1004
       }
      ]
     },
@@ -2756,16 +2756,55 @@
        "device": "phone",
        "theme": "light",
        "width": 390,
-       "height": 874
+       "height": 844
       }
      ]
     },
     {
-     "state": "too-few",
-     "html": "pages/p23/too-few.html",
+     "state": "replace-code",
+     "html": "pages/p23/replace-code.html",
      "pictures": [
       {
-       "file": "pages/p23/too-few-desktop-light.jpg",
+       "file": "pages/p23/replace-code-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 988
+      }
+     ]
+    },
+    {
+     "state": "replace-check",
+     "html": "pages/p23/replace-check.html",
+     "pictures": [
+      {
+       "file": "pages/p23/replace-check-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 900
+      }
+     ]
+    },
+    {
+     "state": "wrong-kind",
+     "html": "pages/p23/wrong-kind.html",
+     "pictures": [
+      {
+       "file": "pages/p23/wrong-kind-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 900
+      }
+     ]
+    },
+    {
+     "state": "unfinished",
+     "html": "pages/p23/unfinished.html",
+     "pictures": [
+      {
+       "file": "pages/p23/unfinished-desktop-light.jpg",
        "device": "desktop",
        "theme": "light",
        "width": 1280,
@@ -3953,6 +3992,26 @@
    ]
   },
   {
+   "id": "b-check-mistake",
+   "html": "dialogs/b-check-mistake/dialog.html",
+   "pictures": [
+    {
+     "file": "dialogs/b-check-mistake/dialog-desktop-light.jpg",
+     "device": "desktop",
+     "theme": "light",
+     "width": 1280,
+     "height": 900
+    },
+    {
+     "file": "dialogs/b-check-mistake/dialog-phone-light.jpg",
+     "device": "phone",
+     "theme": "light",
+     "width": 390,
+     "height": 844
+    }
+   ]
+  },
+  {
    "id": "b-check-refused",
    "html": "dialogs/b-check-refused/dialog.html",
    "pictures": [
@@ -4253,26 +4312,6 @@
    ]
   },
   {
-   "id": "passkey-wait",
-   "html": "dialogs/passkey-wait/dialog.html",
-   "pictures": [
-    {
-     "file": "dialogs/passkey-wait/dialog-desktop-light.jpg",
-     "device": "desktop",
-     "theme": "light",
-     "width": 1280,
-     "height": 900
-    },
-    {
-     "file": "dialogs/passkey-wait/dialog-phone-light.jpg",
-     "device": "phone",
-     "theme": "light",
-     "width": 390,
-     "height": 844
-    }
-   ]
-  },
-  {
    "id": "recovery-check",
    "html": "dialogs/recovery-check/dialog.html",
    "pictures": [
@@ -4285,26 +4324,6 @@
     },
     {
      "file": "dialogs/recovery-check/dialog-phone-light.jpg",
-     "device": "phone",
-     "theme": "light",
-     "width": 390,
-     "height": 844
-    }
-   ]
-  },
-  {
-   "id": "remove-key",
-   "html": "dialogs/remove-key/dialog.html",
-   "pictures": [
-    {
-     "file": "dialogs/remove-key/dialog-desktop-light.jpg",
-     "device": "desktop",
-     "theme": "light",
-     "width": 1280,
-     "height": 900
-    },
-    {
-     "file": "dialogs/remove-key/dialog-phone-light.jpg",
      "device": "phone",
      "theme": "light",
      "width": 390,

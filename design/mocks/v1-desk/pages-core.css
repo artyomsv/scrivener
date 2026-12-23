@@ -3,7 +3,7 @@
 /* ---------- P03 locked: the desk goes dark ---------- */
 .c-lk{--ground:var(--brand-slab-locked);min-height:calc(100dvh - 8.25rem);background:var(--brand-slab-locked);color:var(--color-ink);display:flex;flex-direction:column;justify-content:space-between;gap:var(--space-6);padding:var(--space-5) var(--space-4)}
 .c-lk-main{display:flex;flex-direction:column;align-items:flex-start;flex:1}
-.c-lk-w{display:flex;align-items:center;gap:var(--space-3);font-size:var(--text-lg);font-weight:600}
+.c-lk-w{margin-bottom:var(--space-5);display:flex;align-items:center;gap:var(--space-3);font-size:var(--text-lg);font-weight:600}
 .c-lk h1{font-size:var(--text-4xl);letter-spacing:-.045em;line-height:.95;max-width:9ch;margin:auto 0 var(--space-5)}
 .c-lk-why{font-size:var(--text-lg);line-height:1.4;margin-bottom:var(--space-5)}
 .c-lk-note{max-width:36rem;margin-bottom:var(--space-5)}
@@ -16,6 +16,7 @@
 .c-lk .k-in{background:transparent}
 .c-lk .k-keyin{grid-template-columns:repeat(3,minmax(0,1fr))}
 @media (min-width:80rem){.c-lk .k-keyin{grid-template-columns:repeat(9,minmax(0,1fr))}}
+.c-lk-code{display:grid;gap:var(--space-5);width:100%;max-width:36rem}
 .c-lk-form{display:grid;gap:var(--space-5);width:100%;max-width:64rem}
 .c-lk-foot b{white-space:nowrap}
 .c-from{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 var(--space-3);font-size:var(--text-sm);font-weight:600;line-height:1.35;margin-top:var(--space-2)}

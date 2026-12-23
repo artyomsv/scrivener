@@ -4,7 +4,7 @@ Status: design phase, 23.12.2026. No code exists. Numbers with (T) are targets t
 
 Names, states, paths, codes and limits come from [README.md](README.md). Limits are cited as L01, L02 and so on.
 
-Contents: 1 Goals and limits. 2 Key hierarchy. 3 Suite 1. 4 Fixed encoding and labels. 5 Envelopes. 6 Unlock methods. 7 Recovery key. 8 Unlock protocol. 9 First run. 10 Vault session. 11 Open vault in memory. 12 Login with Keycloak. 13 Request rules (CSRF). 14 Fresh check. 15 Change of unlock methods. 16 Key change. 17 Lost keys. 18 Job packet and job result. 19 Memory rules. 20 Threats. 21 Test vectors. 22 Reuse. 23 Not verified and open. 24 Build slices.
+Contents: 1 Goals and limits. 2 Key hierarchy. 3 Suite 1. 4 Fixed encoding and labels. 5 Envelopes. 6 Unlock methods. 7 Vault code and recovery key. 8 Unlock protocol. 9 First run. 10 Vault session. 11 Open vault in memory. 12 Login with Keycloak. 13 Request rules (CSRF). 14 Fresh check. 15 Change of unlock methods. 16 Key change. 17 Lost keys. 18 Job packet and job result. 19 Memory rules. 20 Threats. 21 Test vectors. 22 Reuse. 23 Not verified and open. 24 Build slices.
 
 Requirements: FR-01 to FR-06, FR-11 to FR-18, NFR-02 to NFR-09, NFR-13, NFR-17, NFR-26, NFR-54, NFR-64, NFR-67.
 
@@ -14,8 +14,8 @@ Requirements: FR-01 to FR-06, FR-11 to FR-18, NFR-02 to NFR-09, NFR-13, NFR-17, 
 
 | Goal | How |
 |---|---|
-| A stolen copy of database, file storage, backups and server secrets opens no vault content | Each vault key is sealed only to keys that come from a passkey or from the recovery key. The server stores no key that opens it |
-| Login alone opens nothing | Login (Keycloak) and unlock (passkey or recovery key) are two separate steps |
+| A stolen copy of database, file storage, backups and server secrets opens no vault content | Each vault key is sealed only to keys that come from the vault code or from the recovery key. The server stores no key that opens it |
+| Login alone opens nothing | Login (Keycloak) and unlock (vault code or recovery key) are two separate steps |
 | The open time is short | L01 and L02, checked with the database clock before each use of the vault key |
 | A new vault key works for all methods, also absent ones | Each method has a public key |
 
@@ -27,7 +27,7 @@ What this part does **not** protect: a person who controls the running server, o
 
 ```mermaid
 flowchart TD
-  PRF["Passkey: PRF value, 32 bytes"] -->|HKDF, in the browser| UK["Unlock key, 32 bytes"]
+  CODE["Vault code, 20 bytes"] -->|HKDF, in the browser| UK["Unlock key, 32 bytes"]
   RK["Recovery key, 20 bytes"] -->|HKDF, in the browser| UK
   UK -->|HKDF + DeriveKeyPair, on the server| MKP["Method key pair, X25519"]
   MKP -->|opens sealed_vault_key| VK["Vault key, 32 bytes, one per epoch"]
@@ -44,7 +44,7 @@ flowchart TD
 
 | Key | Made by | Lives where | Stored how | Ends when |
 |---|---|---|---|---|
-| Unlock secret | Passkey device, or random in the browser | Browser memory, some seconds | Never. The recovery key is on paper | Overwritten after the derivation |
+| Unlock secret | Browser, random | Browser memory, some seconds | Never by us. The user keeps the vault code in a password app or on paper, and the recovery key on paper | Overwritten after the derivation, as well as a browser permits (8.5) |
 | Unlock key | Browser | Browser and server memory, one request | Never | Overwritten after the check |
 | Method private key | Server, from the unlock key | Server memory, one request | Never | Overwritten after the check |
 | Method public key | Server | Database | Readable | Method removed |
@@ -79,7 +79,6 @@ Suite ID: `1`. All parts use SHA-256.
 | `stream` | Tink AES-GCM-HKDF streaming | Same values as `AES256_GCM_HKDF_1MB`: key 32 bytes, derived key 32 bytes, HKDF with SHA-256, parts of 1,048,576 bytes | Tink `StreamingAead` |
 | Derive | HKDF-SHA-256 | Salt empty, output 32 bytes | Java 25 `javax.crypto.KDF`, `HKDF-SHA256` ([JEP 510](https://openjdk.org/jeps/510)); browser: WebCrypto `HKDF` |
 | Check value | HMAC-SHA-256 | 32 bytes, compared in constant time | `javax.crypto.Mac` |
-| Passkey signature | ES256 (`-7`) or RS256 (`-257`) | Nothing else is accepted | `java.security.Signature` in `docvault.service.vault` |
 
 Facts that were read in the source of Tink on 23.12.2026: `HpkePrivateKey.create` takes raw private key bytes and compares them with the public key; the last argument of `HybridEncrypt.encrypt` becomes the HPKE `info`, and the HPKE check data is empty; AES-GCM-HKDF streaming uses the check data as HKDF info. That it all works together: not verified (spike 1).
 
@@ -87,7 +86,7 @@ Rules:
 
 1. All of this code is in `vault-crypto`. No other module sees a Tink type. The interface takes and returns `byte[]`, streams and own records.
 2. `DeriveKeyPair` input is used for nothing else. RFC 9180, 9.2.3 forbids another use. So the method key pair has its own HKDF label, and the unlock key is never the direct input.
-3. The recovery key has 160 random bits. RFC 9180, 7.1.3 says that the input *should* have 256 bits of entropy. We accept 160: nobody can guess it, and X25519 itself gives about 128 bits. The external review confirms this (NFR-08).
+3. The vault code and the recovery key have 160 random bits each. RFC 9180, 7.1.3 says that the input *should* have 256 bits of entropy. We accept 160: nobody can guess it, and X25519 itself gives about 128 bits. The external review confirms this (NFR-08).
 4. The vault key is used as an AES key and as HKDF input for the check value of the method list. The two uses have different inputs. This is a point for the external review.
 5. One vault key locks less than 2^32 values with random nonces. A vault has far fewer (L16). `vault-crypto` does not count.
 6. `lock` takes max 16 MiB. Larger data uses `stream`. This is a fixed bound of the format, not a setting.
@@ -131,7 +130,7 @@ Salt is always empty. Output is always 32 bytes.
 
 | Label | Input key | Fields after the label | Gives |
 |---|---|---|---|
-| `docvault/v1/unlock-key` | Unlock secret | `vaultId` ID, `kind` TEXT, `credentialId` BYTES (empty for `RECOVERY_KEY`) | Unlock key (browser) |
+| `docvault/v1/unlock-key` | Unlock secret | `vaultId` ID, `kind` TEXT: `VAULT_CODE` or `RECOVERY_KEY` | Unlock key (browser) |
 | `docvault/v1/method-key-pair` | Unlock key | `vaultId` ID, `methodId` ID | Input for `DeriveKeyPair` |
 | `docvault/v1/method-list` | Vault key | `vaultId` ID, `epoch` INT | Key of the check value |
 | `docvault/v1/session-lookup` | Session secret | none | Lookup ID |
@@ -226,18 +225,15 @@ public final class Suite1 {
 
 ### 6.1 Fields
 
-Part 02 owns the SQL. The meaning:
+There are two kinds: `VAULT_CODE` and `RECOVERY_KEY`. Part 02 owns the SQL. The meaning:
 
-| Field | Passkey | Recovery key | Readable |
+| Field | Vault code | Recovery key | Readable |
 |---|---|---|---|
 | ID, vault ID, kind, state, epoch, times | yes | yes | yes |
-| Credential ID | 1 to 1,023 bytes | empty | yes |
-| PRF input | 32 random bytes, made by the server | empty | yes |
-| Passkey signature key | Public key in `SubjectPublicKeyInfo` (DER) form. It says if it is P-256 or RSA, so the algorithm needs no own column | empty | yes |
-| Counter, backup flags (`BE`, `BS`) | yes | empty | yes |
 | Method public key | 32 bytes, from `ENROLLED` on | same | yes |
 | `sealed_vault_key` | 82 bytes, from `ENROLLED` on | same | yes, but closed |
-| Label, key number of the recovery key | yes | yes | no, locked |
+| Label | yes | yes | no, locked |
+| Key number | none | yes | no, locked |
 
 ### 6.2 Check value of the method list
 
@@ -247,20 +243,19 @@ The value proves that the server wrote the list, and not a person who can only w
 key     = HKDF(vaultKey, enc("docvault/v1/method-list", vaultId, epoch))
 message = enc("docvault/v1/method-list", vaultId, epoch, count,
               for each method, sorted by methodId as unsigned bytes:
-                methodId ID, kind TEXT, state TEXT, credentialId BYTES, prfInput BYTES,
-                signatureKey BYTES, methodPublicKey BYTES, methodEpoch INT)
+                methodId ID, kind TEXT, state TEXT, methodPublicKey BYTES, methodEpoch INT)
 check   = HMAC-SHA-256(key, message)
 ```
 
 - The list holds only methods in state `ENROLLED` or `ACTIVE`. An `UNTESTED` method has no key and opens nothing.
-- The counter and the backup flags are not in the list, because they change at each use.
+- The times and the label are not in the list. The label is locked content with its own check data.
 - The value is written in the same transaction as each change of the list.
 
 | When | If the value is wrong |
 |---|---|
 | At each unlock, and when a `DORMANT` vault opens again, after the vault key is open | The vault stays closed. No session, no new key. The user gets `method_list_damaged` |
 | Before each new sealing and each key change | The transaction is rolled back, `method_list_damaged` |
-| Before a fresh check | The check becomes `FAILED`, `method_list_damaged`. A changed signature key could belong to an attacker |
+| Before a fresh check | The check becomes `FAILED`, `method_list_damaged`. A changed public key could belong to an attacker |
 
 Each case writes `SECURITY_ALARM` to the access log.
 
@@ -272,16 +267,16 @@ There is no automatic repair. The operator looks for the reason and restores the
 
 1. An unlock or a check with this method is refused with `unlock_failed` as long as the task is not `DONE`. Only the key change sets it to `DONE`, in the transaction that deletes the method row. `DeletionRun` skips a task of this type while the row exists.
 2. The row stays, so the check value is still right.
-3. The next unlock with another method runs step 1 of the key change (16.1) at once, before any other use of the vault, for all listed methods together. The user already asked for it, so no new check is needed. A key change that the backup caught in the middle is finished first. Rule 2 of 6.3 does not stop this change. If no active passkey or no active recovery key is left after it, the app asks for a new one as the first step.
+3. The next unlock with another method runs step 1 of the key change (16.1) at once, before any other use of the vault, for all listed methods together. The user already asked for it, so no new check is needed. A key change that the backup caught in the middle is finished first. Rule 2 of 6.3 does not stop this change. If no active vault code or no active recovery key is left after it, the app asks for a new one as the first step (section 15).
 4. The start of the service does not wait for this kind of task.
-5. Limit: if **every** `ACTIVE` method of the restored vault is on the list, nothing opens this vault. This can happen if the user replaced all methods after the backup. Runbook R03 looks for this case before the public paths open (part 09, section 21).
+5. Limit: if **every** `ACTIVE` method of the restored vault is on the list, nothing opens this vault. This happens if the user replaced both the vault code and the recovery key after the backup, for example after an unlock with the recovery key (section 17, case A). Runbook R03 looks for this case before the public paths open (part 09, section 21).
 
 ### 6.3 Rules
 
-1. Max 10 methods (L09). One more gives `state_conflict`.
-2. In an `ACTIVE` vault, at least **one `ACTIVE` passkey and one `ACTIVE` recovery key** must stay. Else: `too_few_methods`. The recovery key is replaced, never only removed.
-3. Only one recovery key is `ACTIVE`. During a replacement there is one more, not yet `ACTIVE`.
-4. A passkey from Safari on a hardware key is refused in the UI until a fixed Safari version is known and tested (FR-04). The test of 6.4 does not find this fault, because Safari [agrees with itself](https://bugs.webkit.org/show_bug.cgi?id=311099) but not with other browsers. The UI knows only the browser and the transports that it reports, so this rule helps honest users; it is not a wall.
+1. Max 2 rows of each kind (L09): one `ACTIVE`, and one that is not `ACTIVE` yet. The second row exists only during a replacement.
+2. An `ACTIVE` vault has exactly **one `ACTIVE` vault code and one `ACTIVE` recovery key**. A method is replaced, never only removed. The only exception is the time after a restore (6.2), until the user made the missing method.
+3. Only an `ACTIVE` method can unlock or pass a fresh check for an action.
+4. The user never chooses the code. The app has no field for an own password, and the server never sees the code, so it cannot check its form. The browser code of section 7 is the only maker.
 
 ### 6.4 States of a method
 
@@ -290,99 +285,119 @@ stateDiagram-v2
   [*] --> UNTESTED: POST methods
   UNTESTED --> ENROLLED: check ENROL_METHOD, vault key sealed to the new public key
   ENROLLED --> ACTIVE: check TEST_METHOD opened the same vault key
-  UNTESTED --> [*]: removed, no key change
-  ENROLLED --> [*]: removed, with key change
-  ACTIVE --> [*]: removed, with key change
+  UNTESTED --> [*]: next replacement starts, no key change
+  ENROLLED --> [*]: next replacement starts, with key change
+  ACTIVE --> [*]: the new method of this kind passed its test, with key change
 ```
 
 A method that once had a sealed vault key can open an old copy of the database. So each removal of an `ENROLLED` or `ACTIVE` method is a key change (section 16).
 
 ---
 
-## 7. Recovery key
+## 7. Vault code and recovery key
 
 ### 7.1 Form
 
-| Item | Rule |
-|---|---|
-| Secret | 20 random bytes (160 bits), made in the browser |
-| Text | 32 characters Crockford Base32, highest bits first, 8 groups of 4, joined with `-`. Alphabet `0123456789ABCDEFGHJKMNPQRSTVWXYZ` |
-| Check group | 4 characters = first 20 bits of SHA-256(ASCII `docvault recovery check v1` + the 20 bytes) |
-| Key number | `INT`, 1 for the first recovery key of the vault, then +1. Printed, and stored in the locked label |
-| Date | Creation day. Printed. The same day is readable in the method row |
-| QR code | `DV1:` + 32 characters + 4 characters of the check group + `:` + key number. No URL |
+Both have the same form. The check group is different, so the browser sees which of the two the user entered.
+
+| Item | Vault code | Recovery key |
+|---|---|---|
+| Secret | 20 random bytes (160 bits), made in the browser | same |
+| Text | 32 characters Crockford Base32, highest bits first, 8 groups of 4, joined with `-`. Alphabet `0123456789ABCDEFGHJKMNPQRSTVWXYZ`. Then `-` and the check group: 36 characters without the `-` | same |
+| Check group | 4 characters = first 20 bits of SHA-256(ASCII `docvault vault code check v1` + the 20 bytes) | 4 characters = first 20 bits of SHA-256(ASCII `docvault recovery check v1` + the 20 bytes) |
+| Key number | None | `INT`, 1 for the first recovery key of the vault, then +1. Printed, and stored in the locked label |
+| Date | Not a part of the code. The creation day is readable in the method row | Creation day. Printed. The same day is readable in the method row |
+| QR code | None | `DV1:` + 32 characters + 4 characters of the check group + `:` + key number. No URL |
+| Kept by the user | In a password app, or on paper | On paper |
 
 Example with the test secret `00 01 02 ... 13` (never use it):
 
 ```text
-Key    000G-40R4-0M30-E209-185G-R38E-1W81-24GK
-Check  PKBN
-QR     DV1:000G40R40M30E209185GR38E1W8124GKPKBN:1
+Vault code     000G-40R4-0M30-E209-185G-R38E-1W81-24GK-FVAM
+Recovery key   000G-40R4-0M30-E209-185G-R38E-1W81-24GK-PKBN
+QR             DV1:000G40R40M30E209185GR38E1W8124GKPKBN:1
 ```
 
 The QR code is not a link on purpose. A phone camera would open a link in a browser, and the key would then be in the browser history and in server logs.
 
-The check group finds typing mistakes. It is not sent and not stored. It tells nothing to a person who does not have the paper.
+The check group finds typing mistakes. It is not sent and not stored by us. It tells nothing to a person who does not have the code or the paper.
 
-### 7.2 Reading what the user types
+### 7.2 Reading what the user enters
 
-1. Change to upper case. Remove spaces and `-`. Change `O` to `0`, and `I` and `L` to `1`.
-2. Refuse any character outside the alphabet (also `U`). Show which group is wrong.
-3. 36 characters: check the check group. 32 characters: ask for the check group.
-4. A wrong check group is shown in the page. No request goes to the server.
+The same rules for text that a password app fills in, that is pasted, or that is typed:
+
+1. Change to upper case. Remove spaces, line ends and `-`. Change `O` to `0`, and `I` and `L` to `1`.
+2. Refuse any character outside the alphabet (also `U`). Show the number of the wrong group, not its text.
+3. 36 characters: calculate the check group of both kinds. 32 characters: ask for the check group. Each other length: say how many characters are missing or too many.
+4. Compare:
+
+| Check group fits | Unlock page or fresh check | First run or replacement |
+|---|---|---|
+| The expected kind | Go on | Go on |
+| The other kind | Go on with this kind | Stop: "This is your recovery key, not your vault code", or the other way round |
+| None | Stop: "There is a mistake in the code" | Same |
+
+A stop is shown in the page. No request goes to the server.
 
 ### 7.3 Handling in the browser
 
-- The browser makes the key only after the user pressed "Show my recovery key". It is never in the URL, the browser storage, a log or an email.
-- Input fields have `autocomplete="off"` and no `name`. The page says: do not take a photo, do not save the page as a file.
+For both:
+
+- The browser makes the secret only after the user pressed "Show my vault code" or "Show my recovery key".
+- The text is never in the URL, the browser storage, a log, an email, React state or a request body. Only the unlock key travels.
+- The test (FR-17) starts with an empty field. The app hides the text first and clears its own field. It must not fill the field itself. A password app may fill it: this proves that the user can get the code back.
+
+Only the vault code:
+
+- Fields and forms: section 8.1.
+- A "Copy" button may put the code into the clipboard. The app cannot clear the clipboard for sure, and other apps can read it. The page says this.
+- The page says: do not keep the login password, the one-time codes and the vault code all in the same password app (FR-11).
+
+Only the recovery key:
+
+- The input field has `autocomplete="off"` and no `name`. The page says: do not take a photo, do not save the page as a file.
 - Print uses the print function of the browser. The app cannot see if the user printed to a file. The page says this.
-- The test (FR-03) starts with an empty field. The app hides the key first. It must not fill the field itself.
 - The QR scan runs in the browser. No picture is sent. Library and camera page: part 08.
 
 ---
 
 ## 8. Unlock protocol
 
-### 8.1 WebAuthn settings
+### 8.1 Field for the vault code
 
-| Setting | Value | Reason |
+A password app must be able to save the code and to fill it in. So the page uses a normal password form:
+
+| Item | Value | Reason |
 |---|---|---|
-| RP ID | `docvault.rp-id`, exact host of `docvault.public-origin` | A page on another subdomain cannot ask for the PRF value |
-| `user.id` | 16 bytes of the vault ID | No `sub` on the device. The standard says that the same `user.id` on the same device replaces an old passkey |
-| `user.name`, `displayName` | "Vault key" in the UI language | The user can tell it from the login passkey |
-| `pubKeyCredParams` | `-7`, then `-257` | |
-| `residentKey` | `preferred` (T, spike 1 decides) | Some devices give PRF only for stored passkeys: not verified |
-| `userVerification` | `required`, at creation and at each use | |
-| `attestation` | `none` | No device data is stored |
-| `excludeCredentials` | All passkeys of the vault | The same device cannot be added twice |
-| `allowCredentials` | Unlock: all `ACTIVE` passkeys. Enrol and test: exactly this one | The browser cannot offer the login passkey |
-| Extension at creation | `prf: {}` | Only asks if PRF is there |
-| Extension at use | `prf: { evalByCredential: { <credential ID>: { first: <PRF input> } } }` | Each passkey has its own input |
-| `timeout` | 120,000 ms | Same as L05 |
-| Challenge | 32 random bytes, stored in `unlock_check`, used once | |
+| Form | A real `<form>` with a submit button, `method="post"` | Password apps look for a form. If the script ever fails to stop the submit, `post` keeps the code out of the URL |
+| Submit | The script always stops the normal submit. The script itself draws the form, so there is no form without the script | The code must never be in a request body |
+| User name field | `autocomplete="username"`, read-only, visible. One fixed text: the product name (`appName` of the public settings) + ` vault`, not translated. The same at the first save, at each unlock and in a replacement. No vault ID and no user data | Password apps save a pair. The name that the user gave the vault is locked, so the unlock page cannot show it. Limit: two users of the app with the same password app get two entries with the same text, and must tell them apart by an own note |
+| Code field, first save and replacement | `type="password"`, `autocomplete="new-password"` | The password app offers to save |
+| Code field, unlock, test and fresh check | `type="password"`, `autocomplete="current-password"` | The password app offers to fill |
+| Other attributes of the code field | `spellcheck="false"`, `autocapitalize="characters"`, no `maxlength` | No text goes to a spelling service. The code may have `-` or not |
+| "Show" button | Changes the type to `text` and back. It changes back before the submit | For typing from paper |
+| Paste | Permitted | Not each password app can fill |
 
-The browser hashes the PRF input itself: SHA-256(`WebAuthn PRF` + `0x00` + input), [WebAuthn Level 3](https://www.w3.org/TR/webauthn-3/#prf-extension). So the server sends the raw 32 bytes.
+- The page says once, beside the field: "Let your password app fill in the code. If it does not offer the code, check the address of this page first." A password app fills only on the host that it knows. This is the best wall against a false website, and pasting by hand goes around it.
+- The code is saved for the exact host of `docvault.public-origin`. No other page of ours uses this host.
+- After the submit, the script reads the field, clears it, and derives the key (8.5).
 
-**Trap:** `credential.toJSON()` also holds the extension results, and these hold the PRF value. The UI must never send this object. It builds the request body field by field. A test in the browser checks that no request body holds the PRF value.
+Proven on 23.12.2026: a password app filled in a code of this form on a computer and on a phone, and pasting by hand worked on the phone. Not verified: other password apps, Firefox, Android, the real key derivation, and this user name text.
 
-### 8.2 Sequence with a passkey
+### 8.2 Sequence
 
 ```mermaid
 sequenceDiagram
-  participant P as Passkey device
+  participant U as User or password app
   participant B as Browser (session folder)
   participant V as vault-service
   participant D as PostgreSQL
-  B->>V: POST /api/vault/checks (purpose UNLOCK, kind PASSKEY)
-  V->>D: Store check: STARTED, challenge, sub, sid, end time
-  V-->>B: checkId, vaultId, challenge, permitted credential IDs, PRF inputs
-  B->>P: navigator.credentials.get with user verification
-  P-->>B: Signature and PRF value
-  B->>B: Unlock key = HKDF(PRF value). Overwrite the PRF value
-  B->>V: POST /checks/{checkId}/passkey (without extension results)
-  V->>V: Check challenge, origin, RP ID, flags, signature
-  V->>D: Check: PASSKEY_OK, method ID
-  V-->>B: 200, state PASSKEY_OK
+  U->>B: Vault code or recovery key
+  B->>B: Rules of 7.2: check group and kind
+  B->>V: POST /api/vault/checks (purpose UNLOCK, kind)
+  V->>D: Store check: STARTED, method ID, sub, sid, end time
+  V-->>B: checkId, vaultId, methodId
+  B->>B: Unlock key = HKDF(secret). Overwrite the secret
   B->>V: PUT /checks/{checkId}/unlock-key (raw, 32 bytes)
   B->>B: Overwrite the unlock key
   V->>V: Make the key pair, compare with the stored public key, open the vault key
@@ -392,24 +407,28 @@ sequenceDiagram
   V-->>B: 200, Set-Cookie __Host-docvault
 ```
 
-With the recovery key: no passkey step. The state goes from `STARTED` to `PASSED` when the unlock key opens the vault key. The access log gets `RECOVERY_KEY_USED` and `VAULT_UNLOCKED`. The UI then offers a new passkey and a new recovery key (FR-14).
+Both kinds use the same steps. With the recovery key, the access log gets `RECOVERY_KEY_USED` and `VAULT_UNLOCKED`, and the UI then offers a new vault code and a new recovery key (FR-14).
 
 The answer of the unlock does not wait for the index (part 05, 14.5). L63 counts both.
 
-### 8.3 Checks on the passkey answer
+### 8.3 Checks on the unlock key
 
-The server does these steps in this order. Each failure sets the check to `FAILED` and gives `passkey_refused`. The log gets only an internal step number.
+The server does these steps in this order:
 
-1. The check exists, belongs to this `sub` and `sid`, has state `STARTED`, and is not too old. (Unknown or foreign: `not_found`. Too old: `check_expired`.)
-2. The credential ID belongs to a method of this vault that is permitted for this check.
-3. `clientDataJSON`: `type` is `webauthn.get`; `challenge` is equal; `origin` is exactly `docvault.public-origin`; `crossOrigin` is not `true`.
-4. `authenticatorData`: at least 37 bytes; bytes 0 to 31 are SHA-256(RP ID); the bits `UP` (`0x01`) and `UV` (`0x04`) are set.
-5. `userHandle`, if present, is the vault ID.
-6. The signature over `authenticatorData` + SHA-256(`clientDataJSON`) is right for the stored signature key and algorithm.
-7. Counter: if the new or the stored value is not 0, the new one must be larger. If not: log `SECURITY_ALARM` and go on. Refusing could lock the user out because of a device fault.
-8. Store the new counter and the flag `BS` (`0x10`). The UI uses `BE` (`0x08`) and `BS` to say "this passkey is synced by your cloud account".
+| Step | Check | Else |
+|---|---|---|
+| 1 | The check exists and belongs to this `sub` and `sid` | `not_found` |
+| 2 | It is not too old | `check_expired` |
+| 3 | Its state is `STARTED` | `state_conflict` |
+| 4 | Content type and length (8.4) | `media_type_refused`, `malformed_request`. The check stays `STARTED` |
+| 5 | The method of the check still exists, has the right state for the purpose, and is not on the delete list (6.2) | Check `FAILED`, `unlock_failed` |
+| 6 | Not for `ENROL_METHOD`: the public key made from the unlock key is equal to the stored one, and `sealed_vault_key` opens | Check `FAILED`, `unlock_failed`; for `TEST_METHOD`: `method_test_failed` |
+| 7 | The check value of the method list is right (6.2). Only the first `ENROL_METHOD` in `SETUP` has none yet | Check `FAILED`, `method_list_damaged` |
+| 8 | If the vault is open in this browser: the opened vault key is equal to the one in memory, compared in constant time | Check `FAILED`, `method_list_damaged` |
 
-At creation, the server gets `getAuthenticatorData()`, `getPublicKey()`, `getPublicKeyAlgorithm()` and `clientDataJSON` from the browser. It checks steps 3 to 5 with `type` = `webauthn.create`, and reads the credential ID from `authenticatorData` (bit `AT`, `0x40`). So the server needs no CBOR reader. Without attestation, a copy of the public key in CBOR proves nothing more. The proof that the device has the private key is the check `ENROL_METHOD`.
+After step 3, a `TEST_METHOD` that would end a replacement while another key change runs gives `key_change_running`, and the check stays `STARTED`.
+
+The log gets only the step number. For the right state in step 5: `ENROL_METHOD` needs `UNTESTED`, `TEST_METHOD` needs `ENROLLED`, all others need `ACTIVE`.
 
 ### 8.4 The unlock key request
 
@@ -417,9 +436,8 @@ At creation, the server gets `getAuthenticatorData()`, `getPublicKey()`, `getPub
 |---|---|
 | Content type | `application/octet-stream`. Else `media_type_refused` |
 | Length | Exactly 32 bytes. Else `malformed_request` |
-| Order for a passkey | Only after `PASSKEY_OK` of the same check. Else `state_conflict` |
-| Method | Passkey: the method of the signed answer. Recovery key: the `ACTIVE` recovery key, or the method named in the check for `ENROL_METHOD` and `TEST_METHOD` |
-| Wrong key | Check `FAILED`, `unlock_failed`, access log `VAULT_UNLOCK_FAILED`, +1 for L08. A new try needs a new check |
+| Method | Fixed when the check starts: the `ACTIVE` method of the named kind, or the method named in the check for `ENROL_METHOD` and `TEST_METHOD` |
+| Wrong key | Check `FAILED`, `unlock_failed`, +1 for L08. For the purpose `UNLOCK` also `VAULT_UNLOCK_FAILED` in the access log. A new try needs a new check |
 | L08 | Number of rows `FAILED` in `unlock_check` for this `sub` in the last 10 minutes. At 10: `too_many_requests` with `Retry-After`, already at the start of a new check. The sweep keeps ended checks long enough (part 02). This is no protection against guessing, because 160 random bits cannot be guessed. It stops noise, and the alarm of NFR-66 sees it |
 | No memory left (L60, L61) | `vault_capacity_reached`, before a session row is written. The check becomes `USED` |
 
@@ -430,12 +448,11 @@ Only the UI folder `session` holds this code. It uses WebCrypto and no library.
 ```ts
 interface UnlockKeyInput {
   vaultId: Uint8Array;        // 16 bytes
-  kind: 'PASSKEY' | 'RECOVERY_KEY';
-  credentialId: Uint8Array;   // empty for RECOVERY_KEY
+  kind: 'VAULT_CODE' | 'RECOVERY_KEY';
 }
 
 async function deriveUnlockKey(secret: Uint8Array<ArrayBuffer>, input: UnlockKeyInput): Promise<Uint8Array<ArrayBuffer>> {
-  const info = encodeFields('docvault/v1/unlock-key', input.vaultId, utf8(input.kind), input.credentialId);
+  const info = encodeFields('docvault/v1/unlock-key', input.vaultId, utf8(input.kind));
   try {
     const key = await crypto.subtle.importKey('raw', secret, 'HKDF', false, ['deriveBits']);
     const params = { name: 'HKDF', hash: 'SHA-256', salt: new Uint8Array(0), info };
@@ -446,9 +463,9 @@ async function deriveUnlockKey(secret: Uint8Array<ArrayBuffer>, input: UnlockKey
 }
 ```
 
-The unlock key goes only into the body of the `PUT` and is then overwritten. It never goes into React state, a query cache, an error object or the console. JavaScript cannot erase copies that the browser made.
+`secret` holds the 20 bytes, never the text. The unlock key goes only into the body of the `PUT` and is then overwritten. The code, the 20 bytes and the unlock key never go into React state, a query cache, an error object or the console. The code field is an uncontrolled field. JavaScript cannot erase the text of a field or the copies that the browser made.
 
-If the PRF result is missing or is not 32 bytes, the UI stops before the `/passkey` call and shows the text for "this device cannot open your vault". There is no weaker way.
+The unlock key of a method is the same at each use. Who sees it once can use it, together with the login, until the method is replaced. So it gets the same care as the code.
 
 ---
 
@@ -458,36 +475,32 @@ Order of the pages: part 08 (P02). Order of the calls:
 
 | Step | Who | Call or action | State after it |
 |---|---|---|---|
-| 1 | UI | Privacy notice. Check that WebAuthn exists | `NO_VAULT` |
+| 1 | UI | Privacy notice. Check that WebCrypto exists | `NO_VAULT` |
 | 2 | UI | POST `/api/vault` | `SETUP`, no vault key. `epoch` is already 1, the number of the first key |
-| 3 | UI | POST `/api/vault/methods/options`, then `credentials.create` | - |
-| 4 | UI | `prf.enabled` must be `true`. If not: stop, clear text, nothing more is stored | - |
-| 5 | UI | POST `/api/vault/methods` (passkey) | Passkey `UNTESTED` |
-| 6 | User | Check `ENROL_METHOD`: `credentials.get`, unlock key | Vault key made (epoch 1), passkey `ENROLLED`, vault session starts |
-| 7 | User | Check `TEST_METHOD`: `credentials.get` again | Passkey `ACTIVE` |
-| 8 | UI | POST `/api/vault/methods` (recovery key), make the 20 bytes, check `ENROL_METHOD` | Recovery key `ENROLLED` |
-| 9 | User | Print. Type or scan it. Check `TEST_METHOD` | Recovery key `ACTIVE`, vault `ACTIVE`, in one transaction |
-| 10 | UI | Warning of FR-05 with a tick box, then the home page | `OPEN` |
+| 3 | User, UI | "Show my vault code": POST `/api/vault/methods` (vault code), make the 20 bytes, show the code | Vault code `UNTESTED` |
+| 4 | User | Save the code in a password app or on paper, then "I saved it". Check `ENROL_METHOD` | Vault key made (epoch 1), vault code `ENROLLED`, vault session starts |
+| 5 | User | The app hides the code and shows an empty field. The password app fills it, or the user enters it. Check `TEST_METHOD` | Vault code `ACTIVE` |
+| 6 | User, UI | "Show my recovery key": POST `/api/vault/methods` (recovery key), make the 20 bytes, check `ENROL_METHOD` | Recovery key `ENROLLED` |
+| 7 | User | Print. Type or scan it. Check `TEST_METHOD` | Recovery key `ACTIVE`, vault `ACTIVE`, in one transaction |
+| 8 | UI | Warning of FR-05 with a tick box, then the home page | `OPEN` |
 
-The app never uses a PRF value from the creation call (FR-17). So the user confirms the passkey three times: create, enrol, test. The page says this before it starts.
+**The step `ENROL_METHOD`** in one transaction: make the key pair from the unlock key; in `SETUP` without a check value of the method list, make the vault key for epoch 1; if a vault key exists, the vault must be open in this browser, and the check value must be right; seal the vault key to the new public key; set `ENROLLED`; write the new check value; set the check to `USED`; if it was the first method, create the vault session. The browser sends the label of the vault code after this step, because before it no key exists that can lock the label.
 
-**The step `ENROL_METHOD`** in one transaction: make the key pair from the unlock key; in `SETUP` without a check value of the method list, make the vault key for epoch 1; if a vault key exists, the vault must be open in this browser, and the check value must be right; seal the vault key to the new public key; set `ENROLLED`; write the new check value; set the check to `USED`; if it was the first method, create the vault session. The browser sends the label of the first passkey after this step, because before it no key exists that can lock the label.
-
-**The step `TEST_METHOD`** needs an open vault. In one transaction: open `sealed_vault_key` of this method and compare the result with the vault key in memory in constant time. Then set `ACTIVE`, write the new check value, and if one passkey and one recovery key are now `ACTIVE`, set the vault to `ACTIVE` and write its locked content if it is missing. A wrong key gives `method_test_failed`; the method stays `ENROLLED`.
+**The step `TEST_METHOD`** needs an open vault. In one transaction: open `sealed_vault_key` of this method and compare the result with the vault key in memory in constant time. Then set `ACTIVE`, write the new check value, and if the vault code and the recovery key are now both `ACTIVE`, set the vault to `ACTIVE` and write its locked content if it is missing. In a replacement, the same transaction is step 1 of the key change (section 15). A wrong key gives `method_test_failed`; the method stays `ENROLLED`, and the user can try again.
 
 ### 9.1 Stop and continue
 
 | The user stops after step | What exists | What happens next time |
 |---|---|---|
 | 2 | Empty vault | Continue with step 3 |
-| 5 | Passkey `UNTESTED` | Start again (below), then step 3 |
-| 6, session still open | Passkey `ENROLLED` | Step 7 |
-| 6, session ended | Passkey `ENROLLED`, vault closed | Start again (below), then step 3 |
-| 7 | Passkey `ACTIVE` | Unlock with the passkey, then step 8 |
-| 8 | Recovery key `ENROLLED`, but the 20 bytes are gone from the browser | Unlock with the passkey. The app makes a **new** recovery key with `replaces`. POST `/api/vault/methods` first removes the old one with a key change, because an old printout could exist. This ends at once, because the vault has no data |
-| 9, lost answer | Both `ACTIVE` | `/api/me` says `LOCKED` or `OPEN` |
+| 3 | Vault code `UNTESTED` | Start again (below), then step 3 |
+| 4, session still open | Vault code `ENROLLED` | Step 5. If the user did not save the code: start again (below), then step 3 |
+| 4, session ended | Vault code `ENROLLED`, vault closed | Start again (below), then step 3 |
+| 5 | Vault code `ACTIVE` | Unlock with the vault code, then step 6 |
+| 6 | Recovery key `ENROLLED`, but the 20 bytes are gone from the browser | Unlock with the vault code. The app makes a **new** recovery key with `replaces`. POST `/api/vault/methods` first removes the old one with a key change, because an old printout could exist. This ends at once, because the vault has no data |
+| 7, lost answer | Both `ACTIVE` | `/api/me` says `LOCKED` or `OPEN` |
 
-**Start again:** only an `ACTIVE` method can unlock. A user in `SETUP` without a tested passkey, or who lost it, cannot open the vault. No data can exist in `SETUP`. So POST `/api/vault` with the field `restart: true` ends the sessions, deletes the vault in `SETUP` and makes a new one with a new vault ID. Without the field, or in another state, the answer is `vault_exists`. The UI says that an old "Vault key" can be left on the device and can be deleted there.
+**Start again:** only an `ACTIVE` method can unlock. A user in `SETUP` without a tested vault code, or who lost it, cannot open the vault. No data can exist in `SETUP`. So POST `/api/vault` with the field `restart: true` ends the sessions, deletes the vault in `SETUP` and makes a new one with a new vault ID. Without the field, or in another state, the answer is `vault_exists`. The UI says that a code that was saved before is of no use now, and that the user can delete this entry in the password app. The user name text is the same (8.1), so many password apps offer to overwrite the old entry. Here this is right.
 
 ---
 
@@ -701,43 +714,43 @@ One filter in the package `web`, before any body is read. It covers POST, PUT, P
 - There are no CORS headers. So another site cannot send the own header: its preflight request fails.
 - `Origin: null` is refused.
 - GET has no effect, except the logout, the log line and the idle time (README 8.8). A test lists all GET endpoints in a file. A new one needs a change of this file in the review.
-- The start check refuses to start if `docvault.public-origin` is not `https`, if `docvault.rp-id` is not its host, or if forwarded headers are trusted from an empty or a `/0` address range.
+- The start check refuses to start if `docvault.public-origin` is not `https`, or if forwarded headers are trusted from an empty or a `/0` address range.
 
 ---
 
 ## 14. Fresh check
 
-FR-18. A fresh check proves that the user has an unlock method in the hand **now**, for **one** action. A stolen cookie is not enough.
+FR-18. A fresh check proves that the user can enter the vault code or the recovery key **now**, for **one** action. A stolen cookie is not enough.
 
 ```mermaid
 stateDiagram-v2
   [*] --> STARTED: POST checks
-  STARTED --> PASSKEY_OK: passkey answer is right
-  STARTED --> PASSED: recovery key opened the vault key
-  PASSKEY_OK --> PASSED: at once for an action, or the unlock key opened the vault key
+  STARTED --> PASSED: the unlock key opened the vault key
   PASSED --> USED: the action, or the unlock itself
   STARTED --> FAILED
-  PASSKEY_OK --> FAILED
   STARTED --> EXPIRED
-  PASSKEY_OK --> EXPIRED
   PASSED --> EXPIRED
 ```
 
-| Purpose | Used by | Vault must be open | With a passkey | With the recovery key |
-|---|---|---|---|---|
-| `UNLOCK` | PUT `.../unlock-key` | no | signature + unlock key | unlock key |
-| `ENROL_METHOD`, `TEST_METHOD` | PUT `.../unlock-key` | yes, except the first `ENROL_METHOD` in `SETUP` | signature + unlock key | unlock key |
-| `ADD_METHOD` | POST `/api/vault/methods` | yes | signature | unlock key |
-| `REPLACE_RECOVERY_KEY` | POST `/api/vault/methods` with `replaces` | yes | signature | unlock key |
-| `REMOVE_METHOD` | DELETE `/api/vault/methods/{methodId}` | yes | signature | unlock key |
-| `LOST_METHOD` | POST `/api/vault/key-change` | yes | signature | unlock key |
-| `EXPORT` | POST `/api/exports` | yes | signature | unlock key |
-| `GIVE_CONSENT` | POST `/api/consents` | yes | signature | unlock key |
-| `DELETE_ACCOUNT` | POST `/api/account/deletion` | yes | signature | unlock key |
+For `UNLOCK`, `ENROL_METHOD` and `TEST_METHOD`, the check passes and is used in the same transaction, so no request sees `PASSED`. The first `ENROL_METHOD` of a method has nothing to open yet; it passes when the new sealing is stored.
+
+| Purpose | Used by | Vault must be open |
+|---|---|---|
+| `UNLOCK` | PUT `.../unlock-key` | no |
+| `ENROL_METHOD`, `TEST_METHOD` | PUT `.../unlock-key` | yes, except the first `ENROL_METHOD` in `SETUP` |
+| `REPLACE_VAULT_CODE` | POST `/api/vault/methods` with kind `VAULT_CODE` | yes |
+| `REPLACE_RECOVERY_KEY` | POST `/api/vault/methods` with kind `RECOVERY_KEY` | yes |
+| `LOST_METHOD` | POST `/api/vault/key-change` | yes |
+| `EXPORT` | POST `/api/exports` | yes |
+| `GIVE_CONSENT` | POST `/api/consents` | yes |
+| `DELETE_ACCOUNT` | POST `/api/account/deletion` | yes |
+| `INVITE_MEMBER` (later) | Invitation of a partner (FR-07) | yes |
+
+Each purpose needs the unlock key, sent with PUT `.../unlock-key`. For an action, the user can use the vault code or the recovery key.
 
 Rules:
 
-1. Time: `STARTED` lasts 2 minutes (L05). When the check becomes `PASSED`, a new time of 2 minutes starts.
+1. Time: `STARTED` lasts 2 minutes (L05). When the check becomes `PASSED`, a new time of 2 minutes starts. The UI starts the check only after the user entered the code, so the time for finding the code does not count.
 2. The action sends the ID in `X-Docvault-Check`. The service changes `PASSED` to `USED` in the **same transaction** as the action:
 
 ```sql
@@ -749,10 +762,9 @@ UPDATE session.unlock_check
 
 3. Zero rows changed gives `fresh_check_required`, with no reason. If the action fails, the transaction is rolled back and the check can be used again until its end.
 4. A start of a new check with the same purpose ends the older ones that are not `PASSED`.
-5. For actions with a passkey, the PRF value is not needed. The UI does not ask for it, so no unlock key travels.
-6. `POST /api/vault/methods/options` also writes a row with a challenge, purpose `ENROL_METHOD`. It serves only the creation call. The later check `ENROL_METHOD` for the login call is a new row.
+5. The page asks for the code again for each check. The browser never keeps the code or the unlock key for a later check.
 
-What it does not stop: bad JavaScript in our own origin can show a false dialog and use the touch of the user for another action. The CSP and the rule "no third-party script" are the wall there (NFR-64).
+What it does not stop: bad JavaScript in our own origin can show a false dialog, read the code, and use the unlock key for other actions too. The CSP and the rule "no third-party script" are the wall there (NFR-64).
 
 ---
 
@@ -760,16 +772,19 @@ What it does not stop: bad JavaScript in our own origin can show a false dialog 
 
 | Action | Steps |
 |---|---|
-| Add a passkey | Check `ADD_METHOD` -> options -> `credentials.create` -> POST `/methods` (`UNTESTED`) -> `ENROL_METHOD` -> `TEST_METHOD`. No key change |
-| Remove a method | UI shows all methods that stay -> check `REMOVE_METHOD` -> DELETE -> key change `RELOCK` |
-| Replace the recovery key | Check `REPLACE_RECOVERY_KEY` -> POST `/methods` with `replaces` -> make and print -> `ENROL_METHOD` -> `TEST_METHOD`. The transaction of the passed test also removes the old one and starts a key change `RELOCK` |
+| Replace the vault code | Check `REPLACE_VAULT_CODE` -> POST `/methods` with `replaces` (`UNTESTED`) -> make, show and save the code -> `ENROL_METHOD` -> `TEST_METHOD` |
+| Replace the recovery key | Check `REPLACE_RECOVERY_KEY` -> POST `/methods` with `replaces` (`UNTESTED`) -> make and print -> `ENROL_METHOD` -> `TEST_METHOD` |
 | Change a label | PATCH. New version of the locked label |
-| Remove an `UNTESTED` method | DELETE with a check. Only the row is deleted |
 
-- A passkey is added in the browser where the vault is open. For a phone: unlock on the phone with a method that works there (the recovery key always works), then add its passkey.
-- Until the new recovery key passes its test, the old one works. A stop in the middle loses nothing. The next try first removes the unfinished new key: if it was `ENROLLED`, with a key change.
-- Access log: `METHOD_ADDED` at `ACTIVE`, `METHOD_REMOVED`, `RECOVERY_KEY_REPLACED`.
-- A removed passkey still exists on the device. The UI says how to delete it there. It opens nothing on the live system.
+- **The passed test ends the replacement.** Its transaction removes the old method, sets the new one to `ACTIVE` and starts a key change `RELOCK` (section 16). All other sessions end.
+- Until the new method passes its test, the old one works on the server. A stop in the middle loses nothing there.
+- **Trap:** a password app can overwrite the old vault code when it saves the new one, because the website and the user name are the same. If the user then stops before the test, only the recovery key opens the vault. So the page says before it shows the new code: "Keep the old entry until the test is passed." The app also shows an unfinished replacement on each page until it is finished.
+- `replaces` names the `ACTIVE` method of the same kind. In `SETUP` it can also name the unfinished recovery key (9.1); an unfinished vault code in `SETUP` uses `restart`. It is left out for the first method of a kind, and after a restore that left no `ACTIVE` method of this kind (6.2). Then the passed test removes nothing and starts no key change.
+- The next try first removes the unfinished method of this kind: an `UNTESTED` one without a key change, an `ENROLLED` one with a key change `RELOCK`. While a key change runs, POST `/methods` and a `TEST_METHOD` that must remove an old method answer `key_change_running`. A check `TEST_METHOD` then stays `STARTED`.
+- There is no call that only removes a method.
+- Each key change also removes an unfinished method of the **other** kind (16.1, step 4). So the UI offers one replacement at a time.
+- Access log: `METHOD_ADDED` at the first `ACTIVE` of a kind; `METHOD_REMOVED` for each removed method that was `ENROLLED` or `ACTIVE`; `RECOVERY_KEY_REPLACED` or `VAULT_CODE_REPLACED` at the end of a replacement.
+- After a replacement of the vault code, the UI says: delete the old entry in the password app. The old code opens nothing on the live system.
 
 ---
 
@@ -779,14 +794,16 @@ What it does not stop: bad JavaScript in our own origin can show a false dialog 
 
 `e` is the old epoch, `n = e + 1` the new one, `K(e)` and `K(n)` the keys.
 
-**Before:** state V, passed check, no other key change that is not `DONE` (else `key_change_running`), and rule 2 of 6.3. The browser of the request has the cookie, so the service can lock its own session row again.
+**It starts** when a new method passes its test in a replacement, when the next try removes an unfinished `ENROLLED` method (section 15), or at the first unlock after a restore (6.2).
+
+**Before:** state V, a check for this step (not after a restore), and no other key change that is not `DONE` (else `key_change_running`). The browser of the request has the cookie, so the service can lock its own session row again.
 
 **Step 1, one transaction.** The service holds the write side of the vault lock from before the transaction until after the change in memory.
 
 1. `SELECT ... FROM vault.vault WHERE id = :vaultId FOR UPDATE`. The epoch must be `e`.
-2. Set the fresh check to `USED`.
+2. Set the check to `USED`: `TEST_METHOD` at the end of a replacement, `REPLACE_VAULT_CODE` or `REPLACE_RECOVERY_KEY` for an unfinished method.
 3. Verify the check value of the method list with `K(e)`. Wrong: `method_list_damaged`, roll back.
-4. Delete the removed method, and all methods that are not `ACTIVE`. In a replacement of the recovery key: delete the old one first, then set the new one to `ACTIVE`.
+4. In a replacement: delete the old method first, then set the new one to `ACTIVE`. After a restore: delete the methods on the delete list. In each case: delete all methods that are not `ACTIVE` now.
 5. Make `K(n)` and set `vault.epoch = n`. This comes before the next steps, because the trigger of part 02 refuses each other epoch.
 6. For each method that stays: seal `K(n)` to its public key, set its epoch to `n`.
 7. Lock `K(e)` under `K(n)` and store it in `vault.old_vault_key`.
@@ -795,6 +812,8 @@ What it does not stop: bad JavaScript in our own origin can show a false dialog 
 10. Insert `vault.key_change`: `RELOCK`, `KEY_CHANGED`, `e`, `n`. Insert a deletion task that writes the method ID to the delete list (architecture.md, 4.13). If a task for this method exists already (after a restore, 6.2), use it and set it to `DONE` instead.
 11. Write the access log. Commit.
 12. In memory: `vaultKey = K(n)`, `oldVaultKey = K(e)`. Release the lock.
+
+A `POST /methods` that removes an unfinished method writes its new `UNTESTED` row after step 4, in the same transaction.
 
 The removed method cannot open the live vault from the commit on. The user gets the answer now and does not wait for step 2.
 
@@ -811,10 +830,10 @@ sequenceDiagram
   participant B as Browser
   participant V as vault-service
   participant D as PostgreSQL
-  B->>V: DELETE /api/vault/methods/{methodId} + X-Docvault-Check
+  B->>V: PUT /api/vault/checks/{checkId}/unlock-key (TEST_METHOD of the new method)
   V->>D: Step 1: new key, seal to the methods that stay, old key under new key, new epoch
   D-->>V: Commit
-  V-->>B: 202, key change state
+  V-->>B: 200, check USED
   loop Batches of 500 while the vault is open
     V->>D: Step 2: lock data keys and result secrets again
     B->>V: GET /api/vault/key-change
@@ -826,7 +845,7 @@ sequenceDiagram
 
 | Stop | State in the database | What happens next | Which methods open the vault |
 |---|---|---|---|
-| C1: before the commit of step 1 | Nothing changed | The user starts again. The check can be used until its end | All, also the one to remove |
+| C1: before the commit of step 1 | Nothing changed. The new method is still `ENROLLED` | The user does the test again. The check can be used until its end | The old method and the one of the other kind |
 | C2: commit done, answer or memory change missing | `KEY_CHANGED`, epoch `n` | The next request opens the own session row (`K(n)`), then the old key. `KeyChangeRun` starts | All that stay |
 | C3: commit result unknown (lost connection) | Old or new | The service drops the vault from memory and reads the state again, as after a restart | By C1 or C2 |
 | C4: inside a batch | Batch rolled back | The batch runs again | All that stay |
@@ -840,13 +859,15 @@ The test for NFR-09 stops the process at C1 to C9. After each stop, **every** me
 
 **Backup:** a restored backup from before the change has the removed method and `K(e)`. The delete list tells the service, and the key change runs again at the next unlock (6.2, NFR-54).
 
-**Limit (say it in the UI):** the data keys stay the same. A person who had the removed key **and** an old copy of the database has these data keys, and can open the same files from a later copy of the file storage too. New versions are safe at once.
+**Limit (say it in the UI):** the data keys stay the same. A person who had the removed code or key **and** an old copy of the database has these data keys, and can open the same files from a later copy of the file storage too. New versions are safe at once.
 
 ### 16.3 `REENCRYPT` ("lost or stolen")
 
 From the gate step. The path exists only if `docvault.key-change.reencrypt-enabled` is `true`; until then it answers `not_found`.
 
-1. Step 1 of 16.1, with one or more methods to remove. Kind `REENCRYPT`. Jobs that are not finished: results that wait are taken in first; then all other jobs of the vault are cancelled, because their packets hold old data keys. The user can start them again.
+**Before:** the user replaced the lost method (section 15), and this key change is `DONE`. So a vault never has fewer than its two methods, and the thief is locked out of the live vault first. Then the check `LOST_METHOD` and POST `/api/vault/key-change` with the body `{}`. The call removes no method.
+
+1. Step 1 of 16.1, without a method to remove. Kind `REENCRYPT`. Jobs that are not finished: results that wait are taken in first; then all other jobs of the vault are cancelled, because their packets hold old data keys. The user can start them again.
 2. Step 2 and 3 of 16.1, so that `K(e)` is gone.
 3. `REENCRYPTING`: go through `vault.data_key` in the order of the ID, with a cursor (the last finished `data_key.id`) in `vault.key_change`.
    - Database record: open with the old data key, make a new data key, lock the same content with the same check data, write the content and the new locked key **into the same rows**. Content and cursor are in one transaction.
@@ -871,15 +892,15 @@ Old objects stay for 35 days, because an older database backup points to them. U
 
 | Case | What the user does | Result |
 |---|---|---|
-| A. One passkey device lost, another method is there | Unlock with the other method. Remove the lost passkey (`RELOCK`); from the gate step, the UI proposes "lost or stolen" (`REENCRYPT`) | Vault stays |
-| B. All passkeys lost, recovery key is there | Unlock with the recovery key. The app offers: add a passkey, then replace the recovery key, then remove the lost passkeys. In this order | Vault stays |
-| C. Recovery key lost or seen by others | Unlock with a passkey. Replace the recovery key | Vault stays |
-| D. All methods lost | Nothing opens the vault. The operator cannot help. The user can delete the account (12.2, L07). The operator can then make a new account with an empty vault | **Data is lost** (FR-05) |
+| A. Vault code lost, recovery key is there | Unlock with the recovery key. The app offers: replace the vault code, then replace the recovery key. In this order | Vault stays |
+| B. Vault code seen by others, or the device or the password app was stolen | Unlock with the vault code or the recovery key. Replace the vault code at once (`RELOCK`). From the gate step, the UI then proposes "lost or stolen" (`REENCRYPT`) | Vault stays |
+| C. Recovery key lost or seen by others | Unlock with the vault code. Replace the recovery key. If others saw it: then as case B | Vault stays |
+| D. Both lost | Nothing opens the vault. The operator cannot help. The user can delete the account (12.2, L07). The operator can then make a new account with an empty vault | **Data is lost** (FR-05) |
 | E. Keycloak password or second factor lost | The operator resets the login | The vault stays locked until the user unlocks it |
-| F. The host name of the app changes | All passkeys stop. As case B, at the new address | Vault stays, if the recovery key is there |
-| G. The passkey is there, but the device gives no PRF value after an update | As case B on this or another device | Vault stays |
+| F. The host name of the app changes (D6) | Both methods still work, because no key depends on the host. The user changes the website of the entry in the password app. Until then the app does not offer the code, and the user pastes it after a look at the address | Vault stays |
+| G. The password app does not offer the code | Check the address first. Then paste or type the code, or use the recovery key | Vault stays |
 
-Case B as a sequence:
+Case A as a sequence:
 
 ```mermaid
 sequenceDiagram
@@ -891,17 +912,16 @@ sequenceDiagram
   B->>B: Check group, HKDF
   B->>V: Check UNLOCK, PUT unlock-key
   V-->>B: Vault open. Log RECOVERY_KEY_USED
-  B->>U: "Add a passkey for this device"
-  B->>V: Check ADD_METHOD with the recovery key, then add, enrol, test
+  B->>U: "Make a new vault code"
+  B->>V: Check REPLACE_VAULT_CODE with the recovery key, then make, save, enrol, test
+  V->>V: Key change 1: the lost vault code is removed
   B->>U: "Make a new recovery key"
-  B->>V: Check REPLACE_RECOVERY_KEY with the new passkey, then make, print, test
-  V->>V: Key change 1: old recovery key is removed
-  B->>U: "Remove passkeys that you do not have any more"
-  B->>V: After key change 1 is DONE: check REMOVE_METHOD, DELETE
-  V->>V: Key change 2
+  B->>V: After key change 1 is DONE: check REPLACE_RECOVERY_KEY with the new vault code
+  B->>V: Make, print, enrol, test
+  V->>V: Key change 2: the old recovery key is removed
 ```
 
-If the user stops at any point, the vault still has every method that worked before that point, except those that the app says it removed.
+If the user stops at any point, the server still accepts every method that worked before that point, except those that the app says it removed.
 
 ---
 
@@ -951,7 +971,7 @@ HPKE base mode does not prove who sealed a packet. A false packet can make a san
 |---|---|
 | Keys are `byte[]` in `KeyBytes`, never `String`, never in a record with a normal `toString()` | Architecture test |
 | A key lives in a `try` block, except in `OpenVault` | Code review |
-| No key, unlock key, session secret, cookie, PRF value or packet in a log, trace, metric or error text | `SafeLog`, canary test (part 10) |
+| No key, unlock key, session secret, cookie, vault code, recovery key or packet in a log, trace, metric or error text | `SafeLog`, canary test (part 10) |
 | The unlock key arrives as a raw body, not as JSON | API test |
 | No request or response body is logged, also not in `web` | Test of the logs |
 | Copies that we cannot erase: buffers of the web server, the cookie text, `SecretBytes` inside Tink, objects moved by the garbage collector | Accepted limit. Written in the review papers |
@@ -973,22 +993,24 @@ Browser: opened data only in memory. After a lock, the page drops the query cach
 
 | Who | Can do | Cannot do | Main wall |
 |---|---|---|---|
-| **Thief of storage**: copy of database, S3, backups, server secrets | See the readable fields of architecture.md 4.9. Try to guess: useless at 160 or 256 bits | Open content. Open a session copy without the cookie | Sections 2, 7, 10 |
-| Same thief, plus the printed recovery key or a passkey with its PIN | Open all data of this copy | Open versions that were written after the key change | Section 16 |
+| **Thief of storage**: copy of database, S3, backups, server secrets | See the readable fields of architecture.md 4.9. Try to guess: useless at 160 bits | Open content. Open a session copy without the cookie | Sections 2, 7, 10 |
+| Same thief, plus the vault code or the printed recovery key | Open all data of this copy | Open versions that were written after the key change | Section 16 |
 | Same thief, plus a future large quantum computer | Break X25519, open the sealed vault key | - | Suite can change. NFR-08 decides |
 | **Person who can write to the database** | Delete rows. Put back older complete rows. Change readable fields. See section 20.1 | Read existing content. Add an own method: the check value finds it. Move content to another record, vault or version. Extend the total session time | Check data, check value |
 | **Hacked runner**, local Docker | Everything: the Docker socket gives root on the host | - | Own machine only |
 | **Hacked runner**, Kubernetes before the gate step | Use the job token of a job that it starts, and get the data keys and the result key of this job | Get the vault key, other documents, or a second packet for the same attempt (alarm) | One public key per attempt |
 | Hacked runner, Kubernetes after the gate step | Stop or repeat jobs | Get a packet, as long as the admission policy and the pod proof hold | Part 04 |
 | **Hacked node or cluster admin** | Read the memory of `vault-service` and sandboxes: each vault that is open there at that time, and its vault key. With this key and a database copy: all data of this vault | Open vaults that nobody opens during that time | Short sessions. Named in 4.2 |
-| **Stolen cookies**: vault cookie and login cookie together | Use the open vault until the idle or total end, max 60 minutes: read, change, delete single documents, ask the analyst within an existing consent | Add or remove a method, export, give a consent, delete the account at once, open the vault again after a lock | `HttpOnly`, `Secure`, section 14 |
+| **Stolen cookies**: vault cookie and login cookie together | Use the open vault until the idle or total end, max 60 minutes: read, change, delete single documents, ask the analyst within an existing consent | Replace a method, export, give a consent, delete the account at once, open the vault again after a lock | `HttpOnly`, `Secure`, section 14 |
 | Stolen vault cookie alone | Nothing. It needs the same `sub` and `sid` | - | 10.4 |
-| **Lost device** with a passkey | Nothing without the PIN or biometrics of the device. The login is a second step | - | User verification. Section 17, case A |
+| **False website** that looks like the app | Take a code that the user pastes or types there. If it also takes the login with the one-time code: open the vault | Get the code from a password app that fills only on the known host | Exact host, the text beside the field (8.1), second factor for the login. A passkey would stop this; the vault code does not (D21) |
+| **Password app or browser extension** that is bad or hacked; another app that reads the clipboard | Read the vault code, and use it until it is replaced | Open the vault without the Keycloak login | Second factor for the login. Advice: keep the one-time codes in another app (FR-11). The CSP does not stop an extension |
+| **Person who can open the password app** of the user, on a device or through its cloud account | Has the vault code. If the login password and the one-time codes are there too: open the vault | Open the vault with the code alone | Same advice. Section 17, case B |
+| **Lost device**, locked | Nothing without the PIN or biometrics of the device and of the password app. The login is a second step | - | Section 17, case B |
 | Lost device with an **open** vault | As stolen cookies, until L01 | - | Idle end; "Lock everywhere" from another device |
-| Person with the cloud account of the user | Use a synced passkey on another device, by the rules of the cloud provider. Needs the Keycloak login too | - | The UI shows "synced"; the user can choose a hardware key |
 | Keycloak admin | Reset the login, log in as the user | Open the vault. Can start an account deletion, which waits 7 days | Two steps; L07 |
 | Another user of the app | Nothing | - | DAO, row-level security, key per vault |
-| Person who changes the web app or a script in our origin | Read the unlock key at the next unlock | - | One origin, strict CSP, signed images. Named in 4.2 |
+| Person who changes the web app or a script in our origin | Read the vault code or the recovery key when the user enters it, and use it until it is replaced | - | One origin, strict CSP, signed images. Named in 4.2 |
 
 ### 20.1 Limits of the design against a person who can write to the database
 
@@ -1010,11 +1032,11 @@ These limits do not touch the goal of the owner, which is protection against the
 |---|---|---|
 | T1 HPKE | [Test vectors of RFC 9180](https://github.com/cfrg/draft-irtf-cfrg-hpke/blob/5f503c564da00b0687b3de75f1dfbdfc4079ad31/test-vectors.json): mode 0, KEM 32, KDF 1, AEAD 2. The text of the RFC has no example with X25519 and AES-256-GCM, so use this file. Tink takes no check data, so test the key pair, `enc` and the shared steps, and use T3 for a full opening | Java |
 | T2 HKDF, AES-GCM, HMAC | RFC 5869, NIST, RFC 4231 | Java, TypeScript (HKDF), Python (AES-GCM) |
-| T3 Own vectors | File `vault-crypto/src/test/vectors/suite-1.json`, one entry per label of section 4. Values of 21.2 | Java, TypeScript (V1, V2, V10), Python (job packet, stream, result) |
+| T3 Own vectors | File `vault-crypto/src/test/vectors/suite-1.json`, one entry per label of section 4. Values of 21.2 | Java, TypeScript (V1, V2, V10, V12), Python (job packet, stream, result) |
 | T4 Cross tests | Java seals and Python opens; Python locks a result and Java opens it; both with streams of 0 bytes, 1 byte, 1 part, 1 part + 1 byte, 3 parts | CI job with both languages |
 | T5 Negative | For each label: change each field, one after the other. Opening must fail. Also: cut the last stream part, swap two parts, change byte 0 or 1, use the key of another record | Java |
 | T6 Old formats | One `TEST-` value of each format version and suite, stored in the repository, never made again | Java |
-| T7 Passkey | Virtual device in the browser test, with PRF if the browser tool has it (not verified). Stored answers for each step of 8.3, right and wrong | Java, browser |
+| T7 Entered text | Each rule of 7.2, right and wrong: small letters, spaces, `O`, `I`, `L`, `U`, missing check group, one changed character, two swapped groups, check group of the other kind | TypeScript |
 
 The samples of T6 are described in part 02, section 10.
 
@@ -1022,35 +1044,35 @@ Tests that need a fixed nonce or a fixed random key only **open** values. The pr
 
 ### 21.2 First values
 
-A small script made these values on 23.12.2026 with Node.js. The same script gave the right result for T1. Tink has **not** confirmed them yet. All secrets are counting bytes and must never be used.
+A small script made these values on 23.12.2026 with `node:crypto`. The same script gave the right result for T1. After the change to the vault code (D21), V1 to V4 and V7 were calculated again, and V12 is new. The second script first gave the right result for T1 and for the old V1 to V10. V11 did not change and was not calculated again. Tink has **not** confirmed them yet. All secrets are counting bytes and must never be used.
 
 Inputs: vault ID `00000000-0000-4000-8000-000000000001`, method ID `...0002`, record ID `...0003`, job ID `...0004`; epoch, version and attempt 1; format version 1.
 
 | No. | What | Input | Result (hex) |
 |---|---|---|---|
-| V1 | Unlock key, passkey | Secret `00..1f`, credential ID `a0..af` | `c2e1d0e4a0f068075aff14ba1053712359de01410acbb0f0d7f8037a48434727` |
-| V2 | Unlock key, recovery key | Secret `00..13` | `bc384d87e2968827376edb5ceb435d63e919f2e9ac872c9e0fbf7daa7eda5231` |
-| V3a | Input for `DeriveKeyPair` | V1 | `2b82fc1c4dbac12170ca53161dfb518b645136bf7e28e908fd0e2d4480a553a8` |
-| V3b | Method private key | V3a | `7dddc88ee9ec8ce252b778c576e9692818e0789695aceff210c2ff4dd64d937d` |
-| V3c | Method public key | V3b | `d3355228e98b305c87eb64bcf6a2f4d5e53334efd55fdec021acf1760b543a7e` |
-| V4 | `sealed_vault_key`, open only | Vault key `40..5f`, public key V3c | `01016c93e09869df3402d7bf231bf540fadd35cd56be14f97178f0954db94b7fc2568d3e912a204301a06b0390fef15422181903bd84db4dd8284a9f06459efc0594e6657fbf756831d2c088920224fd1e99` |
+| V1 | Unlock key, vault code | Secret `00..13` | `e71a44e2740ff5fb772d149e93d1ae4d4f8f61a2cc4085d733f3e4f1caf65a39` |
+| V2 | Unlock key, recovery key | Secret `00..13` | `4fb6d4022894be8ebbea377a8d910865c6d0dba9ced83d80cdc0d1cb96dc678a` |
+| V3a | Input for `DeriveKeyPair` | V1 | `d62293266964871aecad843a7483e3309ecede1bc02207a184309d258669ccac` |
+| V3b | Method private key | V3a | `460722cb15e81db0109bae3775d31ccc35cc4ad986ca825d613ec80bca8c6d97` |
+| V3c | Method public key | V3b | `5de4e208734bf51a5baccb3367290e7a32e515e1e802f4ec278358be43b3f620` |
+| V4 | `sealed_vault_key`, open only | Vault key `40..5f`, public key V3c. Sender key pair: `DeriveKeyPair` of `e0..ff` | `0101729d6561d2f278f4d70a0410502f81249b75689a7b0dfeb4d489aed6d481e362d751e0a5eba711aaf33a3a715609c391c60cb1a1584f68dcb7b6e3895dd2199d0bddbabfa77ec9c94e00529ea231a369` |
 | V5 | Locked data key, open only | Data key `60..7f`, vault key `40..5f`; `upload`, `content` | `0101f0f1f2f3f4f5f6f7f8f9fafbb35c14619b37b79f18d4f292c1d5c0359f06c0280e8127742c4ebfe0f0f43a112abf9f75d3fe61608647ee3d4139ae47` |
 | V6 | Locked content, open only | Text `TEST-content`, data key `60..7f`; `upload`, `content` | `0101f0f1f2f3f4f5f6f7f8f9fafb927348d2faca66435771ff07bc464cd07acc50f1f0dbff4ee24db003` |
-| V7 | Check value of the method list | One `ACTIVE` passkey: credential ID `a0..af`, PRF input `80..9f`, signature key = text `TEST-signature-key`, public key V3c | `e67fd2249baaddf1860fd7fe46a365107b2d7c9fb8f4c57a96306b9ad05480e9` |
+| V7 | Check value of the method list | One `ACTIVE` vault code, public key V3c | `7b6a485f5452c634e61032ad417a50b1d692a9848f6c9bbb6b51ec7c53c28c4f` |
 | V8a | Lookup ID | Session secret `20..3f` | `fa31386fb55e18939dd3301376118b870071ef4a03b58f2476b4a910f884a185` |
 | V8b | Session lock key | Session secret `20..3f` | `feecbed88f1730a621ab80934febbd29d0250570a3c5e02263b2c80f70546b1a` |
 | V9a | Result key (`RESULT`) | Result secret `c0..df` | `463b2a13c0ef561139ea1282c9209ea32a4b96352d4545238e77b3ec107cf8a7` |
 | V9b | Output key (`OUTPUT`) | Result secret `c0..df` | `3426eaf3202cedcc369ca5170c97748a4e09d3284d6e93b101e68ea4032e3f5a` |
 | V10 | Recovery key text | Secret `00..13` | `000G-40R4-0M30-E209-185G-R38E-1W81-24GK`, check group `PKBN` |
 | V11 | Stream, open only | Text `TEST-content`, data key `60..7f`; `stored_object`, `content` | `010128101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f505152535455563542901e16b748369e0a842a8b08fe461cf0d3af8b474d3ff19898ed` |
+| V12 | Vault code text | Secret `00..13` | `000G-40R4-0M30-E209-185G-R38E-1W81-24GK`, check group `FVAM` |
 
-One full example of the encoding, the `info` of V1 (69 bytes):
+One full example of the encoding, the `info` of V1 (54 bytes):
 
 ```text
 0016 646f637661756c742f76312f756e6c6f636b2d6b6579     docvault/v1/unlock-key
 0010 00000000000040008000000000000001                 vaultId
-0007 504153534b4559                                   PASSKEY
-0010 a0a1a2a3a4a5a6a7a8a9aaabacadaeaf                 credentialId
+000a 5641554c545f434f4445                             VAULT_CODE
 ```
 
 ---
@@ -1067,7 +1089,7 @@ Read at commit `992eb3a` of [code-spire](https://github.com/artyomsv/code-spire)
 | `.../orchestrator/security/OperatorAuthorization.java` | Pure start check for forwarded headers (`isForwardingSafe`) | The switch that turns the login off is **not** taken |
 | `spire-encryption` | Only the idea that check data is always required | Not the library: it is made for a key of the operator |
 
-New work: everything on passkeys, unlock, vault session, CSRF, fresh checks and key change.
+New work: everything on the vault code, unlock, vault session, CSRF, fresh checks and key change.
 
 ---
 
@@ -1077,13 +1099,13 @@ New work: everything on passkeys, unlock, vault session, CSRF, fresh checks and 
 |---|---|---|
 | Tink opens a value sealed to a key pair from `DeriveKeyPair` | Slice K03 | K10 |
 | Tink for Python: import of raw keys for AES-GCM, streaming and HPKE; export of the raw public key. The Python interface works with key sets, so a small helper may be needed | Spike 2 | Step 3a |
-| PRF on the real devices; `residentKey`; passkeys on `app.localhost` | Spike 1, with D15 | K10 |
-| Virtual passkey device with PRF in the browser tests | Spike 1 | K12 |
+| Vault code form of 8.1 with other password apps, in Firefox and on Android; the user name text; what each app does when a new code is saved for the same user name (section 15) | Spike 1, with D15 | K10 |
+| Derivation of 8.5 on the real devices | Spike 1 | K12 |
 | Quarkus 3.40: `sid` in the back-channel event, `prompt` through `forward-params`, a filter before the logout path | Slices K06, K15 | K06, K15 |
 | Keycloak 26.7: `sid` and `auth_time` in the ID token; new `auth_time` after `prompt=login` | Slices K06, K15 | K06, K15 |
 | If the web server writes small raw bodies to disk | Test in K10: search the file system for the unlock key | K10 |
 
-Questions for the external review (NFR-08): hybrid or post-quantum KEM; 160 bits as input for `DeriveKeyPair`; the vault key as AES key and HKDF input; false vault key by a database writer (20.1); signed list of versions; new PRF input at each unlock; own `DeriveKeyPair` code; own passkey check without a library.
+Questions for the external review (NFR-08): hybrid or post-quantum KEM; 160 bits as input for `DeriveKeyPair`; the vault key as AES key and HKDF input; false vault key by a database writer (20.1); signed list of versions; own `DeriveKeyPair` code; an unlock key that is the same at each unlock (8.5).
 
 Decisions of the owner that touch this part: D6 (host names, before real data), D14 (import after the lock), D15 (devices).
 
@@ -1102,16 +1124,16 @@ Each slice is one pull request on a short branch. CI runs the checks. Slices K01
 | K05 | Check value of the method list | K02 | V7 matches. A change of any field gives another value |
 | K06 | Keycloak login, `CurrentUser` with `sub` and `sid`, `/api/me`, logout, start checks. Same work as AP3 (03) | Keycloak realm (09, B10) | A script request without login gets 499. A token without `sid` counts as not logged in. A bad proxy range stops the start |
 | K07 | CSRF filter. Same work as the filter in AP4 (03) | K06, error format (03, AP1) | Each case of section 13: header, `Origin`, `Sec-Fetch-Site`. Each POST, PUT, PATCH and DELETE of the endpoint list is refused without the header |
-| K08 | Passkey checks as pure functions, `unlock_check` table and states | K06; 02: DM7 (tables, roles, row-level security) | Each step of 8.3 has one right and one wrong stored answer. A check works once, only for its `sub`, `sid` and purpose, and not after 2 minutes |
+| K08 | Check states as pure functions, `unlock_check` table | K06; 02: DM7 (tables, roles, row-level security) | Each step of 8.3 up to step 5 has one right and one wrong case. A check works once, only for its `sub`, `sid` and purpose, and not after 2 minutes |
 | K09 | Vault session, cookie, `OpenVaults`, idle and total time. The test makes the vault key itself | K02, K05, K06; 02: DM7 | With a test clock: idle and total end work. Polling does not extend. Another `sid` ends the session. After a restart the next request opens the vault again |
 | K10 | POST `/api/vault` with `restart`, methods, `ENROL_METHOD`, `TEST_METHOD`, `UNLOCK` | K03, K08, K09; 02: DM8, DM10; 03: AP7 | API test: `UNTESTED` to `ACTIVE`, then lock and unlock. Another unlock key gives `method_test_failed`. The unlock key is in no log, table or file |
 | K11 | Lock, lock everywhere, session list, sweep, timer | K09 | After the answer of the lock, the next request gets `vault_locked`. Memory is dropped in 5 s. `LOGOUT` ends only the sessions of this `sid` |
-| K12 | Browser: derivation, recovery key text, passkey calls (folder `session`) | K01 | V1, V2, V10 in the browser. Typing rules of 7.2. No request body holds the PRF value |
+| K12 | Browser: derivation, text of the vault code and the recovery key, code form of 8.1 (folder `session`) | K01 | V1, V2, V10, V12 in the browser. T7 passes. No request body, URL or browser storage holds the code or the 20 bytes |
 | K13 | First run and unlock with both methods, stop and continue | K09 to K12, pages (08) | Browser test: full first run; stop after each step of 9.1 and continue. Stolen copy test: a copy of all stores and server secrets opens no `TEST-` record |
-| K14 | Fresh check for actions; add and rename a passkey | K13 | Each action of section 14 without a check gives `fresh_check_required`. A check for another purpose is refused. A changed public key in the table gives `method_list_damaged` |
+| K14 | Fresh check for actions; rename a method | K13 | Each action of section 14 without a check gives `fresh_check_required`. A check for another purpose is refused. A changed public key in the table gives `method_list_damaged` |
 | K15 | Fresh login and back-channel logout | K11 | Logout in Keycloak ends the vault session without a request of the browser. An old `auth_time` gives `fresh_login_required` |
-| K16 | Key change `RELOCK`: step 1 and memory change | K14; 02: DM12 | The removed method gets `unlock_failed`. All others open. Other sessions are gone. Stops C1 to C3 pass |
-| K17 | `KeyChangeRun`, step 3, replace the recovery key | K16 | Stops C4 to C9 pass. A write with the old epoch is refused by the database. The old printed key opens nothing |
+| K16 | Key change `RELOCK`: step 1 and memory change, replace the vault code | K14; 02: DM12 | The removed method gets `unlock_failed`. All others open. Other sessions are gone. Stops C1 to C3 pass |
+| K17 | `KeyChangeRun`, step 3, replace the recovery key, start a replacement again | K16 | Stops C4 to C9 pass. A write with the old epoch is refused by the database. The old printed key opens nothing |
 | K18 | Job packet and result: Java side, Python side, cross tests | K04, job tables (04) | T4 passes in both directions. A second public key, a wrong attempt and a missing output are refused |
 | K19 | `REENCRYPT` behind its switch | K17, storage (05) | An old data key opens no current object. A stop at each point of 16.3 loses no record. Old objects go after L74 |
 

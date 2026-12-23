@@ -22,25 +22,27 @@
     render: function (ctx) {
       var s = ctx.state, wait = D.jobs.filter(function (j) { return j.state === 'QUEUED'; }).length;
       if (s === 'after-recovery') return Desk.page({
-        head: { title: 'You used your recovery key', sub: 'Your vault is open. Do these three steps now, in this order.', actions: B('Later', { href: '#p04', toast: 'The hint stays in the notice bar.' }) },
-        body: Desk.sheet('<ol class="c-after">' + [['Add a passkey for this device', 'Then you open the vault here with a finger, a face or a PIN.', 'Add a passkey'], ['Make a new recovery key', 'The old key was typed. A new one replaces it.', 'Make a new key'], ['Remove passkeys that you no longer have', 'For example of a lost phone.', 'Show my passkeys']].map(function (x, i) {
-          return '<li><i aria-hidden="true">' + (i + 1) + '</i><div><h2>' + E(x[0]) + '</h2><p>' + E(x[1]) + '</p></div>' + B(x[2], { kind: i ? 'secondary' : 'primary', href: '#p23' }) + '</li>';
+        head: { title: 'You used your recovery key', sub: 'Your vault is open. Do these two steps now, in this order.', actions: B('Later', { href: '#p04', toast: 'The hint stays in the notice bar.' }) },
+        body: Desk.sheet('<ol class="c-after">' + [['Replace the vault code', 'If the old code is lost, the new one takes its place. The old one no longer works.', 'Make a new code', '#p23-replace-code'], ['Make a new recovery key', 'The old key was typed. A new one replaces it.', 'Make a new key', '#p23/k3']].map(function (x, i) {
+          return '<li><i aria-hidden="true">' + (i + 1) + '</i><div><h2>' + E(x[0]) + '</h2><p>' + E(x[1]) + '</p></div>' + B(x[2], { kind: i ? 'secondary' : 'primary', href: x[3] }) + '</li>';
         }).join('') + '</ol>', { narrow: true })
       });
       var note = {
-        'window-closed': reason('warning', 'No passkey was used.', 'Try again, or use the recovery key.'), refused: reason('danger', 'This key does not open your vault.', 'Use another passkey, or the recovery key.'),
-        'no-prf': reason('warning', 'This passkey cannot open the vault on this device or browser.', 'Use the browser where you made it, or the recovery key.'), 'too-many': reason('danger', 'Too many tries.', 'Wait 4 minutes.'),
+        refused: reason('danger', 'This key does not open your vault.', 'Is it an older code? Use the newest one, or the recovery key.'), 'too-many': reason('danger', 'Too many tries.', 'Wait 4 minutes.'),
         capacity: reason('warning', 'Too many vaults are open at the moment.', 'Try again in a few minutes. Your data is not affected.'), damaged: reason('danger', 'The list of your keys was changed in a wrong way.', 'Your data was not changed. Contact the operator.')
       }[s] || '';
       var why = s === 'ready' && ctx.vault.soft === false ? 'You locked it at ' + D.now.time + '.' : 'Locked after 15 minutes without activity.';
-      var main = s === 'working' ? B('Waiting for your device...', { kind: 'primary', busy: true }) : s === 'damaged' ? B('Unlock with passkey', { kind: 'primary', off: 'No button repairs this. The vault stays closed.' }) : s === 'too-many' ? B('Unlock with passkey', { kind: 'primary', off: 'Possible again in 4 minutes.' }) : B(note ? 'Try again with passkey' : 'Unlock with passkey', { kind: 'primary', icon: 'passkey', act: 'unlock' });
+      var shut = s === 'damaged' ? 'No button repairs this. The vault stays closed.' : s === 'too-many' ? 'Possible again in 4 minutes.' : '', busy = s === 'working';
+      var main = busy ? B('Opening the vault...', { kind: 'primary', busy: true }) : shut ? B('Unlock', { kind: 'primary', off: shut }) : B('Unlock', { kind: 'primary', icon: 'key', submit: true });
+      var other = s === 'damaged' ? '' : B('Use the recovery key', { kind: 'quiet', href: '#p03-recovery' });
       return '<div class="c-lk" data-theme="dark"><div class="c-lk-main"><p class="c-lk-w">' + ic('lock', { size: 'l' }) + '<span>Locked</span></p><h1>Unlock your vault</h1>' +
-        (s === 'recovery' ? '<form class="c-lk-form" data-act="c-rec"><p>Type the recovery key from your paper.</p>' + Kit.recoveryInput() + '<div class="k-row">' + B('Unlock with the recovery key', { kind: 'primary', submit: true }) + B('Scan the code', { icon: 'photo', toast: 'The camera would open here.' }) + B('Use a passkey', { kind: 'quiet', href: '#p03' }) + '</div></form>'
-          : '<p class="c-lk-why">' + E(why) + '</p>' + note + '<div class="c-lk-go">' + main + (s === 'damaged' ? '' : B('Use the recovery key', { kind: 'quiet', href: '#p03-recovery' })) + '</div>' + (s === 'working' ? '<p class="k-sm k-muted">Your device asks for a finger, a face or a PIN.</p>' : '')) +
+        (s === 'recovery' ? '<form class="c-lk-form" data-act="c-rec"><p>Type the recovery key from your paper.</p>' + Kit.recoveryInput() + '<div class="k-row">' + B('Unlock with the recovery key', { kind: 'primary', submit: true }) + B('Scan the code', { icon: 'photo', toast: 'The camera would open here.' }) + B('Use the vault code', { kind: 'quiet', href: '#p03' }) + '</div></form>'
+          : '<p class="c-lk-why">' + E(why) + '</p>' + note + '<form class="c-lk-code" data-act="c-code">' + (shut ? '' : Kit.codeInput({ off: busy, filled: busy, error: s === 'mistake' ? Kit.codeText.mistake : '' })) + '<div class="c-lk-go">' + main + other + '</div></form>') +
         '</div><footer class="c-lk-foot"><div class="c-lk-mins" aria-hidden="true">' + Array(16).join('<i></i>') + '</div><p>An open vault locks 15 minutes after your last action.' + (wait ? ' <b>' + plural(wait, 'task') + (wait === 1 ? ' waits' : ' wait') + ' for unlock.</b>' : '') + '</p><p class="k-row">' + Kit.link('I lost all my keys', '#p27') + '<button type="button" class="k-btn k-btn-quiet k-btn-s" data-act="logout">Log out</button></p></footer></div>';
     },
-    mount: function (el, ctx) { if (ctx.state === 'ready' || ctx.locked && ctx.id !== 'p03') setTimeout(function () { var b = el.querySelector('.c-lk [data-act=unlock]'); if (b && !document.querySelector('dialog[open]') && document.hasFocus()) b.focus({ preventScroll: true }); }, 0); }
+    mount: function (el, ctx) { if (ctx.state === 'ready' || ctx.locked && ctx.id !== 'p03') setTimeout(function () { var b = el.querySelector('.c-lk [data-code]'); if (b && !document.querySelector('dialog[open]') && document.hasFocus()) b.focus({ preventScroll: true }); }, 0); }
   });
+  Mock.action('c-code', function (f) { if (Kit.readCode(f.querySelector('[data-code]').value)[0] === 'wrong-kind') return Mock.actions['c-rec'](); if (Mock.checkCode(f)) Mock.unlock(); });
   Mock.action('c-rec', function () { Mock.vault = Object.assign({}, Mock.vault, { state: 'open', idle: 15, idleEnd: '14:20', soft: false }); Mock.go('#p03-after-recovery'); });
 
   /* ================================================================ P04 Home ================================================================ */
