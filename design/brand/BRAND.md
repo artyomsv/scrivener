@@ -1,6 +1,6 @@
 # The Grid: brand rules for developers and agents
 
-Direction B. Source of values: `tokens.css`. Full picture: `brandbook.html`.
+Source of values: `tokens.css`. Full picture: `brandbook.html`.
 
 ## 1. The idea
 
