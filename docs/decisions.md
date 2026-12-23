@@ -14,6 +14,7 @@
 | D12 | Which stack? | **DECIDED 23.12.2026:** like code-spire: Java 25, Quarkus, Gradle, React. Without Kafka and event sourcing. A mix with Spring Boot was rejected |
 | D18 | Which object format does the Git repository use? | **DECIDED 23.12.2026:** SHA-256 object IDs |
 | D17 | Which brand book do we use? | **DECIDED 23.12.2026:** "The Grid", orange on pale sky: [design/brand/BRAND.md](../design/brand/BRAND.md). The symbol has no letter in it, so the name (D13) can still change |
+| D20 | Which version of the app layout do we build? | **DECIDED 23.12.2026:** version 1, "The Desk": navigation on the left; list, paper and values side by side. The target pictures and HTML are in [design/reference](../design/reference/README.md) |
 | D19 | Which branches exist? | **DECIDED 23.12.2026:** one trunk branch, `master`. Short work branches, feature flags for unfinished work |
 
 ### Open
@@ -32,7 +33,6 @@
 | D14 | May the server finish an import that you started, after the vault locks? | Yes: it keeps the data keys of exactly these documents in memory for max 12 hours (T), never the vault key. "Stop jobs", "Lock everywhere" or a restart drops the keys | No: jobs wait for the next unlock, and the app shows how many wait | The base rule: a job may start only while its vault is open | Step 3b |
 | D15 | Which device do you use each day for the passkey, and for the tests? | A Windows 11 PC (24H2 or later), a Mac or a phone | A Windows 10 PC, if spike 1 proves a way (for example a password manager in the browser) | Tests with a virtual passkey device | Spike 1 |
 | D16 | May container images be in a public registry? | No. Build and scan only; later private packages with a pull secret | Public images: easy to install, but everybody can copy the built product | Nothing is pushed | First deployment outside the build machine |
-| D20 | Which version of the app layout do we build? | Choose one of the three clickable versions | Mix parts of two versions | Page content from [spec part 08](spec/08-user-interface.md), no layout code | Step 2a |
 
 **Goal set by the owner (23.12.2026):** if the database or the file storage is stolen, the data stays encrypted and not readable. AI analysis of the data is permitted.
 
@@ -86,7 +86,7 @@ These rows are the technical base of the specification ([spec/README.md](spec/RE
 | TD10 | Crypto library | Google Tink for HPKE and streaming AEAD, in Java and Python. Versions and suites are pinned in the specification. Bouncy Castle is the second choice for Java | Java 25 has no HPKE |
 | TD11 | Framework | Quarkus 3.40 LTS. A version that nobody checked is marked "check when the build starts" | Longest support today: until 30.09.2027 |
 | TD12 | Images | No container image goes to a public registry until D16 is decided | A public image gives everybody the built product |
-| TD13 | User interface | One origin, strict content security policy, English and German, light and dark, WCAG 2.1 AA. Only token names, never colours | The browser makes the unlock key. The brand book is not chosen yet |
+| TD13 | User interface | One origin, strict content security policy, English and German, light and dark, WCAG 2.1 AA. Only token names, never colours | The browser makes the unlock key. The brand book is D17 |
 
 ## 5.6 Rule for IDs
 

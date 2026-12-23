@@ -432,6 +432,20 @@ The AI in tiers 1 to 4 is a fake server with fixed answers. It proves our code, 
 
 An automatic tool finds only a part of the faults. T-A11-07 is not optional at the gate.
 
+### 14.3 Comparison with the reference design
+
+The target is the chosen layout (D20) in [design/reference](../../design/reference/README.md). Each pull request that builds or changes a page or a dialog has this check.
+
+| ID | Test | How |
+|---|---|---|
+| T-REF-01 | For each page, state and dialog that the pull request touches, one picture shows the reference on the left and the built page on the right: desktop light, and for the normal state also desktop dark and phone light | Playwright makes the pictures with the sizes of `design/reference/index.json`. CI keeps them as a file of the run |
+
+1. The author opens each picture and the HTML file of the reference. The author checks: order and place of the parts, sizes and spacing, type sizes, icons, colours by meaning, the one primary button, all states.
+2. Each difference is repaired, or it is named in the pull request with a reason. The reviewer looks at the same pictures.
+3. No pixel comparison blocks a merge. The data of the test stack differs from the data of the reference, so a pixel number says little. People and review agents decide.
+4. A wanted change of the design goes into the mock-up and the reference first, after the owner agrees.
+5. The pictures show TEST data only. `report-guard.sh` checks the file before the upload.
+
 ---
 
 ## 15. Performance
@@ -577,7 +591,7 @@ One page per spike in `docs/spikes/`: question; answer (yes, no, yes if); machin
 3. All `gate` checks are green on the last commit.
 4. New table, column, route, code, state, limit or log field: README or the owner part is changed in the same pull request.
 5. A new route has an isolation case. A new table has row-level security. A new locked record is opened by T-CPY-03.
-6. New text exists in German and English. New page: axe, keyboard and 320 px pass.
+6. New text exists in German and English. New page: axe, keyboard and 320 px pass, and the page was compared with the reference design (14.3).
 7. No new readable field without a security review (NFR-05).
 8. Unfinished work is behind a flag. The flag has an end date.
 9. A claim without proof is in `docs/UNVERIFIED.md`.

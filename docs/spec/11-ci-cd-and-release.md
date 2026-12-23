@@ -421,7 +421,7 @@ e2e/
 
 Rules, each checked by ESLint or `arch`:
 
-1. Elements are found by role and name, never by CSS. So the open layout choice (D20) breaks no test.
+1. Elements are found by role and name, never by CSS. So a change of the layout breaks no test.
 2. `waitForTimeout` is forbidden.
 3. The listeners for CSP violations, console output and requests to another origin are on for every test.
 4. The target comes only from `E2E_BASE_URL`, `E2E_LOGIN_URL` and `E2E_USER_SOURCE`. The only default is the local stack.

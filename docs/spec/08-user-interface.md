@@ -314,6 +314,8 @@ Rules:
 
 ## 6. Shell, layout and common states
 
+The layout is version 1, "The Desk" (D20). [design/reference](../../design/reference/README.md) has a picture and an HTML file for each page, state and dialog. This part decides about content, texts and states; the reference decides about layout and look. The comparison is in [part 10, section 14.3](10-testing-and-quality.md#143-comparison-with-the-reference-design).
+
 ### 6.1 Widths
 
 | Name | Width | Rule |
@@ -1581,7 +1583,7 @@ Later: FR-07 (invite a member) gets a block in P22 and the purpose `INVITE_MEMBE
 
 | Point | Until then |
 |---|---|
-| D6 host names, D13 name, D20 layout version | Text key `app.name`, page content without a layout |
+| D6 host names, D13 name | Text key `app.name` |
 | D14: finish an import after the lock | Base rule: "Waits for unlock". If the answer is yes, only the texts of P03, P04, P05 and "Lock everywhere" change. No page and no state is added |
 | D15 and spike 1: list of supported devices | P02 and X6 show a general text |
 | React Aria, Lingui and the CSP | Slices 1 and 2 |

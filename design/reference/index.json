@@ -1,0 +1,4416 @@
+{
+ "source": "design/mocks/v1-desk",
+ "pages": [
+  {
+   "id": "p01",
+   "title": "Welcome",
+   "states": [
+    {
+     "state": "ready",
+     "html": "pages/p01/ready.html",
+     "pictures": [
+      {
+       "file": "pages/p01/ready-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 900
+      },
+      {
+       "file": "pages/p01/ready-desktop-dark.jpg",
+       "device": "desktop",
+       "theme": "dark",
+       "width": 1280,
+       "height": 900
+      },
+      {
+       "file": "pages/p01/ready-phone-light.jpg",
+       "device": "phone",
+       "theme": "light",
+       "width": 390,
+       "height": 1303
+      }
+     ]
+    },
+    {
+     "state": "logged-out",
+     "html": "pages/p01/logged-out.html",
+     "pictures": [
+      {
+       "file": "pages/p01/logged-out-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 900
+      }
+     ]
+    },
+    {
+     "state": "login-ended",
+     "html": "pages/p01/login-ended.html",
+     "pictures": [
+      {
+       "file": "pages/p01/login-ended-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 900
+      }
+     ]
+    },
+    {
+     "state": "deleted",
+     "html": "pages/p01/deleted.html",
+     "pictures": [
+      {
+       "file": "pages/p01/deleted-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 900
+      }
+     ]
+    },
+    {
+     "state": "error",
+     "html": "pages/p01/error.html",
+     "pictures": [
+      {
+       "file": "pages/p01/error-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 900
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "p02",
+   "title": "Set up your vault",
+   "states": [
+    {
+     "state": "ready",
+     "html": "pages/p02/ready.html",
+     "pictures": [
+      {
+       "file": "pages/p02/ready-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 900
+      },
+      {
+       "file": "pages/p02/ready-desktop-dark.jpg",
+       "device": "desktop",
+       "theme": "dark",
+       "width": 1280,
+       "height": 900
+      },
+      {
+       "file": "pages/p02/ready-phone-light.jpg",
+       "device": "phone",
+       "theme": "light",
+       "width": 390,
+       "height": 1164
+      }
+     ]
+    },
+    {
+     "state": "step2",
+     "html": "pages/p02/step2.html",
+     "pictures": [
+      {
+       "file": "pages/p02/step2-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 900
+      }
+     ]
+    },
+    {
+     "state": "step3",
+     "html": "pages/p02/step3.html",
+     "pictures": [
+      {
+       "file": "pages/p02/step3-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 900
+      }
+     ]
+    },
+    {
+     "state": "step4",
+     "html": "pages/p02/step4.html",
+     "pictures": [
+      {
+       "file": "pages/p02/step4-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 900
+      }
+     ]
+    },
+    {
+     "state": "step5",
+     "html": "pages/p02/step5.html",
+     "pictures": [
+      {
+       "file": "pages/p02/step5-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 900
+      }
+     ]
+    },
+    {
+     "state": "step6",
+     "html": "pages/p02/step6.html",
+     "pictures": [
+      {
+       "file": "pages/p02/step6-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 900
+      }
+     ]
+    },
+    {
+     "state": "no-prf",
+     "html": "pages/p02/no-prf.html",
+     "pictures": [
+      {
+       "file": "pages/p02/no-prf-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 900
+      }
+     ]
+    },
+    {
+     "state": "cancelled",
+     "html": "pages/p02/cancelled.html",
+     "pictures": [
+      {
+       "file": "pages/p02/cancelled-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 900
+      }
+     ]
+    },
+    {
+     "state": "test-failed",
+     "html": "pages/p02/test-failed.html",
+     "pictures": [
+      {
+       "file": "pages/p02/test-failed-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 900
+      }
+     ]
+    },
+    {
+     "state": "continue",
+     "html": "pages/p02/continue.html",
+     "pictures": [
+      {
+       "file": "pages/p02/continue-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 900
+      }
+     ]
+    },
+    {
+     "state": "loading",
+     "html": "pages/p02/loading.html",
+     "pictures": [
+      {
+       "file": "pages/p02/loading-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 900
+      }
+     ]
+    },
+    {
+     "state": "error",
+     "html": "pages/p02/error.html",
+     "pictures": [
+      {
+       "file": "pages/p02/error-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 900
+      }
+     ]
+    },
+    {
+     "state": "session-ended",
+     "html": "pages/p02/session-ended.html",
+     "pictures": [
+      {
+       "file": "pages/p02/session-ended-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 900
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "p03",
+   "title": "Unlock",
+   "states": [
+    {
+     "state": "ready",
+     "html": "pages/p03/ready.html",
+     "pictures": [
+      {
+       "file": "pages/p03/ready-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 900
+      },
+      {
+       "file": "pages/p03/ready-desktop-dark.jpg",
+       "device": "desktop",
+       "theme": "dark",
+       "width": 1280,
+       "height": 900
+      },
+      {
+       "file": "pages/p03/ready-phone-light.jpg",
+       "device": "phone",
+       "theme": "light",
+       "width": 390,
+       "height": 844
+      }
+     ]
+    },
+    {
+     "state": "recovery",
+     "html": "pages/p03/recovery.html",
+     "pictures": [
+      {
+       "file": "pages/p03/recovery-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 900
+      }
+     ]
+    },
+    {
+     "state": "after-recovery",
+     "html": "pages/p03/after-recovery.html",
+     "pictures": [
+      {
+       "file": "pages/p03/after-recovery-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 900
+      }
+     ]
+    },
+    {
+     "state": "working",
+     "html": "pages/p03/working.html",
+     "pictures": [
+      {
+       "file": "pages/p03/working-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 900
+      }
+     ]
+    },
+    {
+     "state": "window-closed",
+     "html": "pages/p03/window-closed.html",
+     "pictures": [
+      {
+       "file": "pages/p03/window-closed-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 900
+      }
+     ]
+    },
+    {
+     "state": "refused",
+     "html": "pages/p03/refused.html",
+     "pictures": [
+      {
+       "file": "pages/p03/refused-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 900
+      }
+     ]
+    },
+    {
+     "state": "no-prf",
+     "html": "pages/p03/no-prf.html",
+     "pictures": [
+      {
+       "file": "pages/p03/no-prf-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 900
+      }
+     ]
+    },
+    {
+     "state": "too-many",
+     "html": "pages/p03/too-many.html",
+     "pictures": [
+      {
+       "file": "pages/p03/too-many-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 900
+      }
+     ]
+    },
+    {
+     "state": "capacity",
+     "html": "pages/p03/capacity.html",
+     "pictures": [
+      {
+       "file": "pages/p03/capacity-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 900
+      }
+     ]
+    },
+    {
+     "state": "damaged",
+     "html": "pages/p03/damaged.html",
+     "pictures": [
+      {
+       "file": "pages/p03/damaged-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 900
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "p04",
+   "title": "Home",
+   "states": [
+    {
+     "state": "ready",
+     "html": "pages/p04/ready.html",
+     "pictures": [
+      {
+       "file": "pages/p04/ready-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 1372
+      },
+      {
+       "file": "pages/p04/ready-desktop-dark.jpg",
+       "device": "desktop",
+       "theme": "dark",
+       "width": 1280,
+       "height": 1372
+      },
+      {
+       "file": "pages/p04/ready-phone-light.jpg",
+       "device": "phone",
+       "theme": "light",
+       "width": 390,
+       "height": 2844
+      }
+     ]
+    },
+    {
+     "state": "empty",
+     "html": "pages/p04/empty.html",
+     "pictures": [
+      {
+       "file": "pages/p04/empty-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 900
+      }
+     ]
+    },
+    {
+     "state": "loading",
+     "html": "pages/p04/loading.html",
+     "pictures": [
+      {
+       "file": "pages/p04/loading-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 900
+      }
+     ]
+    },
+    {
+     "state": "error",
+     "html": "pages/p04/error.html",
+     "pictures": [
+      {
+       "file": "pages/p04/error-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 1178
+      }
+     ]
+    },
+    {
+     "state": "locked",
+     "html": "pages/p04/locked.html",
+     "pictures": [
+      {
+       "file": "pages/p04/locked-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 900
+      }
+     ]
+    },
+    {
+     "state": "waiting",
+     "html": "pages/p04/waiting.html",
+     "pictures": [
+      {
+       "file": "pages/p04/waiting-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 1308
+      }
+     ]
+    },
+    {
+     "state": "preparing",
+     "html": "pages/p04/preparing.html",
+     "pictures": [
+      {
+       "file": "pages/p04/preparing-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 900
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "p05",
+   "title": "Documents",
+   "states": [
+    {
+     "state": "ready",
+     "html": "pages/p05/ready.html",
+     "pictures": [
+      {
+       "file": "pages/p05/ready-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 2197
+      },
+      {
+       "file": "pages/p05/ready-desktop-dark.jpg",
+       "device": "desktop",
+       "theme": "dark",
+       "width": 1280,
+       "height": 2197
+      },
+      {
+       "file": "pages/p05/ready-phone-light.jpg",
+       "device": "phone",
+       "theme": "light",
+       "width": 390,
+       "height": 3064
+      }
+     ]
+    },
+    {
+     "state": "empty",
+     "html": "pages/p05/empty.html",
+     "pictures": [
+      {
+       "file": "pages/p05/empty-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 900
+      }
+     ]
+    },
+    {
+     "state": "loading",
+     "html": "pages/p05/loading.html",
+     "pictures": [
+      {
+       "file": "pages/p05/loading-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 900
+      }
+     ]
+    },
+    {
+     "state": "error",
+     "html": "pages/p05/error.html",
+     "pictures": [
+      {
+       "file": "pages/p05/error-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 994
+      }
+     ]
+    },
+    {
+     "state": "locked",
+     "html": "pages/p05/locked.html",
+     "pictures": [
+      {
+       "file": "pages/p05/locked-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 900
+      }
+     ]
+    },
+    {
+     "state": "upload",
+     "html": "pages/p05/upload.html",
+     "pictures": [
+      {
+       "file": "pages/p05/upload-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 2197
+      }
+     ]
+    },
+    {
+     "state": "no-match",
+     "html": "pages/p05/no-match.html",
+     "pictures": [
+      {
+       "file": "pages/p05/no-match-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 900
+      }
+     ]
+    },
+    {
+     "state": "selected",
+     "html": "pages/p05/selected.html",
+     "pictures": [
+      {
+       "file": "pages/p05/selected-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 2271
+      }
+     ]
+    },
+    {
+     "state": "waiting",
+     "html": "pages/p05/waiting.html",
+     "pictures": [
+      {
+       "file": "pages/p05/waiting-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 2191
+      }
+     ]
+    },
+    {
+     "state": "failed",
+     "html": "pages/p05/failed.html",
+     "pictures": [
+      {
+       "file": "pages/p05/failed-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 2440
+      }
+     ]
+    },
+    {
+     "state": "vault-full",
+     "html": "pages/p05/vault-full.html",
+     "pictures": [
+      {
+       "file": "pages/p05/vault-full-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 2197
+      }
+     ]
+    },
+    {
+     "state": "preparing",
+     "html": "pages/p05/preparing.html",
+     "pictures": [
+      {
+       "file": "pages/p05/preparing-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 900
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "p06",
+   "title": "Document",
+   "states": [
+    {
+     "state": "ready",
+     "html": "pages/p06/ready.html",
+     "pictures": [
+      {
+       "file": "pages/p06/ready-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 1025
+      },
+      {
+       "file": "pages/p06/ready-desktop-dark.jpg",
+       "device": "desktop",
+       "theme": "dark",
+       "width": 1280,
+       "height": 1025
+      },
+      {
+       "file": "pages/p06/ready-phone-light.jpg",
+       "device": "phone",
+       "theme": "light",
+       "width": 390,
+       "height": 2026
+      }
+     ]
+    },
+    {
+     "state": "reading",
+     "html": "pages/p06/reading.html",
+     "pictures": [
+      {
+       "file": "pages/p06/reading-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 900
+      }
+     ]
+    },
+    {
+     "state": "no-consent",
+     "html": "pages/p06/no-consent.html",
+     "pictures": [
+      {
+       "file": "pages/p06/no-consent-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 900
+      }
+     ]
+    },
+    {
+     "state": "no-values",
+     "html": "pages/p06/no-values.html",
+     "pictures": [
+      {
+       "file": "pages/p06/no-values-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 900
+      }
+     ]
+    },
+    {
+     "state": "all-checked",
+     "html": "pages/p06/all-checked.html",
+     "pictures": [
+      {
+       "file": "pages/p06/all-checked-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 1191
+      }
+     ]
+    },
+    {
+     "state": "duplicate",
+     "html": "pages/p06/duplicate.html",
+     "pictures": [
+      {
+       "file": "pages/p06/duplicate-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 1120
+      }
+     ]
+    },
+    {
+     "state": "failed",
+     "html": "pages/p06/failed.html",
+     "pictures": [
+      {
+       "file": "pages/p06/failed-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 900
+      }
+     ]
+    },
+    {
+     "state": "blocked",
+     "html": "pages/p06/blocked.html",
+     "pictures": [
+      {
+       "file": "pages/p06/blocked-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 900
+      }
+     ]
+    },
+    {
+     "state": "loading",
+     "html": "pages/p06/loading.html",
+     "pictures": [
+      {
+       "file": "pages/p06/loading-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 900
+      }
+     ]
+    },
+    {
+     "state": "error",
+     "html": "pages/p06/error.html",
+     "pictures": [
+      {
+       "file": "pages/p06/error-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 1025
+      }
+     ]
+    },
+    {
+     "state": "locked",
+     "html": "pages/p06/locked.html",
+     "pictures": [
+      {
+       "file": "pages/p06/locked-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 900
+      }
+     ]
+    },
+    {
+     "state": "not-found",
+     "html": "pages/p06/not-found.html",
+     "pictures": [
+      {
+       "file": "pages/p06/not-found-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 900
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "p07",
+   "title": "Split this scan",
+   "states": [
+    {
+     "state": "ready",
+     "html": "pages/p07/ready.html",
+     "pictures": [
+      {
+       "file": "pages/p07/ready-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 1441
+      },
+      {
+       "file": "pages/p07/ready-desktop-dark.jpg",
+       "device": "desktop",
+       "theme": "dark",
+       "width": 1280,
+       "height": 1441
+      },
+      {
+       "file": "pages/p07/ready-phone-light.jpg",
+       "device": "phone",
+       "theme": "light",
+       "width": 390,
+       "height": 3396
+      }
+     ]
+    },
+    {
+     "state": "no-proposal",
+     "html": "pages/p07/no-proposal.html",
+     "pictures": [
+      {
+       "file": "pages/p07/no-proposal-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 921
+      }
+     ]
+    },
+    {
+     "state": "one-page",
+     "html": "pages/p07/one-page.html",
+     "pictures": [
+      {
+       "file": "pages/p07/one-page-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 900
+      }
+     ]
+    },
+    {
+     "state": "decided",
+     "html": "pages/p07/decided.html",
+     "pictures": [
+      {
+       "file": "pages/p07/decided-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 1483
+      }
+     ]
+    },
+    {
+     "state": "waiting",
+     "html": "pages/p07/waiting.html",
+     "pictures": [
+      {
+       "file": "pages/p07/waiting-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 900
+      }
+     ]
+    },
+    {
+     "state": "loading",
+     "html": "pages/p07/loading.html",
+     "pictures": [
+      {
+       "file": "pages/p07/loading-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 900
+      }
+     ]
+    },
+    {
+     "state": "error",
+     "html": "pages/p07/error.html",
+     "pictures": [
+      {
+       "file": "pages/p07/error-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 900
+      }
+     ]
+    },
+    {
+     "state": "locked",
+     "html": "pages/p07/locked.html",
+     "pictures": [
+      {
+       "file": "pages/p07/locked-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 900
+      }
+     ]
+    },
+    {
+     "state": "conflict",
+     "html": "pages/p07/conflict.html",
+     "pictures": [
+      {
+       "file": "pages/p07/conflict-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 1492
+      }
+     ]
+    },
+    {
+     "state": "changed",
+     "html": "pages/p07/changed.html",
+     "pictures": [
+      {
+       "file": "pages/p07/changed-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 1503
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "p08",
+   "title": "Search",
+   "states": [
+    {
+     "state": "ready",
+     "html": "pages/p08/ready.html",
+     "pictures": [
+      {
+       "file": "pages/p08/ready-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 1211
+      },
+      {
+       "file": "pages/p08/ready-desktop-dark.jpg",
+       "device": "desktop",
+       "theme": "dark",
+       "width": 1280,
+       "height": 1211
+      },
+      {
+       "file": "pages/p08/ready-phone-light.jpg",
+       "device": "phone",
+       "theme": "light",
+       "width": 390,
+       "height": 1320
+      }
+     ]
+    },
+    {
+     "state": "empty",
+     "html": "pages/p08/empty.html",
+     "pictures": [
+      {
+       "file": "pages/p08/empty-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 962
+      }
+     ]
+    },
+    {
+     "state": "no-match",
+     "html": "pages/p08/no-match.html",
+     "pictures": [
+      {
+       "file": "pages/p08/no-match-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 962
+      }
+     ]
+    },
+    {
+     "state": "partial",
+     "html": "pages/p08/partial.html",
+     "pictures": [
+      {
+       "file": "pages/p08/partial-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 1253
+      }
+     ]
+    },
+    {
+     "state": "loading",
+     "html": "pages/p08/loading.html",
+     "pictures": [
+      {
+       "file": "pages/p08/loading-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 900
+      }
+     ]
+    },
+    {
+     "state": "error",
+     "html": "pages/p08/error.html",
+     "pictures": [
+      {
+       "file": "pages/p08/error-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 900
+      }
+     ]
+    },
+    {
+     "state": "locked",
+     "html": "pages/p08/locked.html",
+     "pictures": [
+      {
+       "file": "pages/p08/locked-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 900
+      }
+     ]
+    },
+    {
+     "state": "too-long",
+     "html": "pages/p08/too-long.html",
+     "pictures": [
+      {
+       "file": "pages/p08/too-long-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 962
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "p09",
+   "title": "Years",
+   "states": [
+    {
+     "state": "ready",
+     "html": "pages/p09/ready.html",
+     "pictures": [
+      {
+       "file": "pages/p09/ready-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 900
+      },
+      {
+       "file": "pages/p09/ready-desktop-dark.jpg",
+       "device": "desktop",
+       "theme": "dark",
+       "width": 1280,
+       "height": 900
+      },
+      {
+       "file": "pages/p09/ready-phone-light.jpg",
+       "device": "phone",
+       "theme": "light",
+       "width": 390,
+       "height": 844
+      }
+     ]
+    },
+    {
+     "state": "empty",
+     "html": "pages/p09/empty.html",
+     "pictures": [
+      {
+       "file": "pages/p09/empty-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 900
+      }
+     ]
+    },
+    {
+     "state": "loading",
+     "html": "pages/p09/loading.html",
+     "pictures": [
+      {
+       "file": "pages/p09/loading-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 900
+      }
+     ]
+    },
+    {
+     "state": "error",
+     "html": "pages/p09/error.html",
+     "pictures": [
+      {
+       "file": "pages/p09/error-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 900
+      }
+     ]
+    },
+    {
+     "state": "locked",
+     "html": "pages/p09/locked.html",
+     "pictures": [
+      {
+       "file": "pages/p09/locked-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 900
+      }
+     ]
+    },
+    {
+     "state": "not-supported",
+     "html": "pages/p09/not-supported.html",
+     "pictures": [
+      {
+       "file": "pages/p09/not-supported-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 900
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "p10",
+   "title": "Year",
+   "states": [
+    {
+     "state": "ready",
+     "html": "pages/p10/ready.html",
+     "pictures": [
+      {
+       "file": "pages/p10/ready-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 907
+      },
+      {
+       "file": "pages/p10/ready-desktop-dark.jpg",
+       "device": "desktop",
+       "theme": "dark",
+       "width": 1280,
+       "height": 907
+      },
+      {
+       "file": "pages/p10/ready-phone-light.jpg",
+       "device": "phone",
+       "theme": "light",
+       "width": 390,
+       "height": 1197
+      }
+     ]
+    },
+    {
+     "state": "empty",
+     "html": "pages/p10/empty.html",
+     "pictures": [
+      {
+       "file": "pages/p10/empty-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 900
+      }
+     ]
+    },
+    {
+     "state": "loading",
+     "html": "pages/p10/loading.html",
+     "pictures": [
+      {
+       "file": "pages/p10/loading-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 900
+      }
+     ]
+    },
+    {
+     "state": "error",
+     "html": "pages/p10/error.html",
+     "pictures": [
+      {
+       "file": "pages/p10/error-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 907
+      }
+     ]
+    },
+    {
+     "state": "locked",
+     "html": "pages/p10/locked.html",
+     "pictures": [
+      {
+       "file": "pages/p10/locked-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 900
+      }
+     ]
+    },
+    {
+     "state": "frozen",
+     "html": "pages/p10/frozen.html",
+     "pictures": [
+      {
+       "file": "pages/p10/frozen-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 1292
+      }
+     ]
+    },
+    {
+     "state": "archive",
+     "html": "pages/p10/archive.html",
+     "pictures": [
+      {
+       "file": "pages/p10/archive-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 1002
+      }
+     ]
+    },
+    {
+     "state": "partial",
+     "html": "pages/p10/partial.html",
+     "pictures": [
+      {
+       "file": "pages/p10/partial-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 958
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "p11",
+   "title": "Checklist",
+   "states": [
+    {
+     "state": "ready",
+     "html": "pages/p11/ready.html",
+     "pictures": [
+      {
+       "file": "pages/p11/ready-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 1386
+      },
+      {
+       "file": "pages/p11/ready-desktop-dark.jpg",
+       "device": "desktop",
+       "theme": "dark",
+       "width": 1280,
+       "height": 1386
+      },
+      {
+       "file": "pages/p11/ready-phone-light.jpg",
+       "device": "phone",
+       "theme": "light",
+       "width": 390,
+       "height": 1928
+      }
+     ]
+    },
+    {
+     "state": "all-here",
+     "html": "pages/p11/all-here.html",
+     "pictures": [
+      {
+       "file": "pages/p11/all-here-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 1389
+      }
+     ]
+    },
+    {
+     "state": "no-earlier-year",
+     "html": "pages/p11/no-earlier-year.html",
+     "pictures": [
+      {
+       "file": "pages/p11/no-earlier-year-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 1428
+      }
+     ]
+    },
+    {
+     "state": "loading",
+     "html": "pages/p11/loading.html",
+     "pictures": [
+      {
+       "file": "pages/p11/loading-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 900
+      }
+     ]
+    },
+    {
+     "state": "error",
+     "html": "pages/p11/error.html",
+     "pictures": [
+      {
+       "file": "pages/p11/error-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 900
+      }
+     ]
+    },
+    {
+     "state": "locked",
+     "html": "pages/p11/locked.html",
+     "pictures": [
+      {
+       "file": "pages/p11/locked-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 900
+      }
+     ]
+    },
+    {
+     "state": "partial",
+     "html": "pages/p11/partial.html",
+     "pictures": [
+      {
+       "file": "pages/p11/partial-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 1437
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "p12",
+   "title": "Fill guide",
+   "states": [
+    {
+     "state": "ready",
+     "html": "pages/p12/ready.html",
+     "pictures": [
+      {
+       "file": "pages/p12/ready-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 1159
+      },
+      {
+       "file": "pages/p12/ready-desktop-dark.jpg",
+       "device": "desktop",
+       "theme": "dark",
+       "width": 1280,
+       "height": 1159
+      },
+      {
+       "file": "pages/p12/ready-phone-light.jpg",
+       "device": "phone",
+       "theme": "light",
+       "width": 390,
+       "height": 1125
+      }
+     ]
+    },
+    {
+     "state": "empty",
+     "html": "pages/p12/empty.html",
+     "pictures": [
+      {
+       "file": "pages/p12/empty-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 900
+      }
+     ]
+    },
+    {
+     "state": "all-ready",
+     "html": "pages/p12/all-ready.html",
+     "pictures": [
+      {
+       "file": "pages/p12/all-ready-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 1175
+      }
+     ]
+    },
+    {
+     "state": "freeze",
+     "html": "pages/p12/freeze.html",
+     "pictures": [
+      {
+       "file": "pages/p12/freeze-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 1175
+      }
+     ]
+    },
+    {
+     "state": "changed",
+     "html": "pages/p12/changed.html",
+     "pictures": [
+      {
+       "file": "pages/p12/changed-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 1195
+      }
+     ]
+    },
+    {
+     "state": "not-supported",
+     "html": "pages/p12/not-supported.html",
+     "pictures": [
+      {
+       "file": "pages/p12/not-supported-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 900
+      }
+     ]
+    },
+    {
+     "state": "loading",
+     "html": "pages/p12/loading.html",
+     "pictures": [
+      {
+       "file": "pages/p12/loading-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 900
+      }
+     ]
+    },
+    {
+     "state": "error",
+     "html": "pages/p12/error.html",
+     "pictures": [
+      {
+       "file": "pages/p12/error-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 1159
+      }
+     ]
+    },
+    {
+     "state": "locked",
+     "html": "pages/p12/locked.html",
+     "pictures": [
+      {
+       "file": "pages/p12/locked-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 900
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "p13",
+   "title": "Attachments",
+   "states": [
+    {
+     "state": "ready",
+     "html": "pages/p13/ready.html",
+     "pictures": [
+      {
+       "file": "pages/p13/ready-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 1305
+      },
+      {
+       "file": "pages/p13/ready-desktop-dark.jpg",
+       "device": "desktop",
+       "theme": "dark",
+       "width": 1280,
+       "height": 1305
+      },
+      {
+       "file": "pages/p13/ready-phone-light.jpg",
+       "device": "phone",
+       "theme": "light",
+       "width": 390,
+       "height": 1941
+      }
+     ]
+    },
+    {
+     "state": "empty",
+     "html": "pages/p13/empty.html",
+     "pictures": [
+      {
+       "file": "pages/p13/empty-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 900
+      }
+     ]
+    },
+    {
+     "state": "loading",
+     "html": "pages/p13/loading.html",
+     "pictures": [
+      {
+       "file": "pages/p13/loading-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 900
+      }
+     ]
+    },
+    {
+     "state": "error",
+     "html": "pages/p13/error.html",
+     "pictures": [
+      {
+       "file": "pages/p13/error-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 900
+      }
+     ]
+    },
+    {
+     "state": "locked",
+     "html": "pages/p13/locked.html",
+     "pictures": [
+      {
+       "file": "pages/p13/locked-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 900
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "p14",
+   "title": "Frozen return",
+   "states": [
+    {
+     "state": "ready",
+     "html": "pages/p14/ready.html",
+     "pictures": [
+      {
+       "file": "pages/p14/ready-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 1220
+      },
+      {
+       "file": "pages/p14/ready-desktop-dark.jpg",
+       "device": "desktop",
+       "theme": "dark",
+       "width": 1280,
+       "height": 1220
+      },
+      {
+       "file": "pages/p14/ready-phone-light.jpg",
+       "device": "phone",
+       "theme": "light",
+       "width": 390,
+       "height": 1463
+      }
+     ]
+    },
+    {
+     "state": "differs",
+     "html": "pages/p14/differs.html",
+     "pictures": [
+      {
+       "file": "pages/p14/differs-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 1262
+      }
+     ]
+    },
+    {
+     "state": "loading",
+     "html": "pages/p14/loading.html",
+     "pictures": [
+      {
+       "file": "pages/p14/loading-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 900
+      }
+     ]
+    },
+    {
+     "state": "error",
+     "html": "pages/p14/error.html",
+     "pictures": [
+      {
+       "file": "pages/p14/error-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 900
+      }
+     ]
+    },
+    {
+     "state": "locked",
+     "html": "pages/p14/locked.html",
+     "pictures": [
+      {
+       "file": "pages/p14/locked-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 900
+      }
+     ]
+    },
+    {
+     "state": "document-deleted",
+     "html": "pages/p14/document-deleted.html",
+     "pictures": [
+      {
+       "file": "pages/p14/document-deleted-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 1220
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "p15",
+   "title": "Compare years",
+   "states": [
+    {
+     "state": "ready",
+     "html": "pages/p15/ready.html",
+     "pictures": [
+      {
+       "file": "pages/p15/ready-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 1059
+      },
+      {
+       "file": "pages/p15/ready-desktop-dark.jpg",
+       "device": "desktop",
+       "theme": "dark",
+       "width": 1280,
+       "height": 1059
+      },
+      {
+       "file": "pages/p15/ready-phone-light.jpg",
+       "device": "phone",
+       "theme": "light",
+       "width": 390,
+       "height": 1565
+      }
+     ]
+    },
+    {
+     "state": "empty",
+     "html": "pages/p15/empty.html",
+     "pictures": [
+      {
+       "file": "pages/p15/empty-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 900
+      }
+     ]
+    },
+    {
+     "state": "loading",
+     "html": "pages/p15/loading.html",
+     "pictures": [
+      {
+       "file": "pages/p15/loading-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 900
+      }
+     ]
+    },
+    {
+     "state": "error",
+     "html": "pages/p15/error.html",
+     "pictures": [
+      {
+       "file": "pages/p15/error-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 900
+      }
+     ]
+    },
+    {
+     "state": "locked",
+     "html": "pages/p15/locked.html",
+     "pictures": [
+      {
+       "file": "pages/p15/locked-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 900
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "p16",
+   "title": "Analyst",
+   "states": [
+    {
+     "state": "ready",
+     "html": "pages/p16/ready.html",
+     "pictures": [
+      {
+       "file": "pages/p16/ready-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 950
+      },
+      {
+       "file": "pages/p16/ready-desktop-dark.jpg",
+       "device": "desktop",
+       "theme": "dark",
+       "width": 1280,
+       "height": 950
+      },
+      {
+       "file": "pages/p16/ready-phone-light.jpg",
+       "device": "phone",
+       "theme": "light",
+       "width": 390,
+       "height": 1976
+      }
+     ]
+    },
+    {
+     "state": "empty",
+     "html": "pages/p16/empty.html",
+     "pictures": [
+      {
+       "file": "pages/p16/empty-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 950
+      }
+     ]
+    },
+    {
+     "state": "loading",
+     "html": "pages/p16/loading.html",
+     "pictures": [
+      {
+       "file": "pages/p16/loading-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 900
+      }
+     ]
+    },
+    {
+     "state": "error",
+     "html": "pages/p16/error.html",
+     "pictures": [
+      {
+       "file": "pages/p16/error-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 950
+      }
+     ]
+    },
+    {
+     "state": "locked",
+     "html": "pages/p16/locked.html",
+     "pictures": [
+      {
+       "file": "pages/p16/locked-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 900
+      }
+     ]
+    },
+    {
+     "state": "year",
+     "html": "pages/p16/year.html",
+     "pictures": [
+      {
+       "file": "pages/p16/year-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 1039
+      }
+     ]
+    },
+    {
+     "state": "limit80",
+     "html": "pages/p16/limit80.html",
+     "pictures": [
+      {
+       "file": "pages/p16/limit80-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 1001
+      }
+     ]
+    },
+    {
+     "state": "limit100",
+     "html": "pages/p16/limit100.html",
+     "pictures": [
+      {
+       "file": "pages/p16/limit100-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 1082
+      }
+     ]
+    },
+    {
+     "state": "no-provider",
+     "html": "pages/p16/no-provider.html",
+     "pictures": [
+      {
+       "file": "pages/p16/no-provider-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 900
+      }
+     ]
+    },
+    {
+     "state": "no-documents",
+     "html": "pages/p16/no-documents.html",
+     "pictures": [
+      {
+       "file": "pages/p16/no-documents-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 1151
+      }
+     ]
+    },
+    {
+     "state": "cost-unknown",
+     "html": "pages/p16/cost-unknown.html",
+     "pictures": [
+      {
+       "file": "pages/p16/cost-unknown-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 1009
+      }
+     ]
+    },
+    {
+     "state": "searching",
+     "html": "pages/p16/searching.html",
+     "pictures": [
+      {
+       "file": "pages/p16/searching-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 978
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "p17",
+   "title": "Answer",
+   "states": [
+    {
+     "state": "ready",
+     "html": "pages/p17/ready.html",
+     "pictures": [
+      {
+       "file": "pages/p17/ready-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 2334
+      },
+      {
+       "file": "pages/p17/ready-desktop-dark.jpg",
+       "device": "desktop",
+       "theme": "dark",
+       "width": 1280,
+       "height": 2334
+      },
+      {
+       "file": "pages/p17/ready-phone-light.jpg",
+       "device": "phone",
+       "theme": "light",
+       "width": 390,
+       "height": 2708
+      }
+     ]
+    },
+    {
+     "state": "year",
+     "html": "pages/p17/year.html",
+     "pictures": [
+      {
+       "file": "pages/p17/year-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 1789
+      }
+     ]
+    },
+    {
+     "state": "running",
+     "html": "pages/p17/running.html",
+     "pictures": [
+      {
+       "file": "pages/p17/running-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 925
+      }
+     ]
+    },
+    {
+     "state": "unknown",
+     "html": "pages/p17/unknown.html",
+     "pictures": [
+      {
+       "file": "pages/p17/unknown-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 900
+      }
+     ]
+    },
+    {
+     "state": "refused",
+     "html": "pages/p17/refused.html",
+     "pictures": [
+      {
+       "file": "pages/p17/refused-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 900
+      }
+     ]
+    },
+    {
+     "state": "failed",
+     "html": "pages/p17/failed.html",
+     "pictures": [
+      {
+       "file": "pages/p17/failed-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 900
+      }
+     ]
+    },
+    {
+     "state": "cancelled",
+     "html": "pages/p17/cancelled.html",
+     "pictures": [
+      {
+       "file": "pages/p17/cancelled-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 900
+      }
+     ]
+    },
+    {
+     "state": "withdrawn",
+     "html": "pages/p17/withdrawn.html",
+     "pictures": [
+      {
+       "file": "pages/p17/withdrawn-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 2439
+      }
+     ]
+    },
+    {
+     "state": "loading",
+     "html": "pages/p17/loading.html",
+     "pictures": [
+      {
+       "file": "pages/p17/loading-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 900
+      }
+     ]
+    },
+    {
+     "state": "error",
+     "html": "pages/p17/error.html",
+     "pictures": [
+      {
+       "file": "pages/p17/error-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 900
+      }
+     ]
+    },
+    {
+     "state": "locked",
+     "html": "pages/p17/locked.html",
+     "pictures": [
+      {
+       "file": "pages/p17/locked-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 900
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "p18",
+   "title": "Open questions",
+   "states": [
+    {
+     "state": "ready",
+     "html": "pages/p18/ready.html",
+     "pictures": [
+      {
+       "file": "pages/p18/ready-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 1072
+      },
+      {
+       "file": "pages/p18/ready-desktop-dark.jpg",
+       "device": "desktop",
+       "theme": "dark",
+       "width": 1280,
+       "height": 1072
+      },
+      {
+       "file": "pages/p18/ready-phone-light.jpg",
+       "device": "phone",
+       "theme": "light",
+       "width": 390,
+       "height": 844
+      }
+     ]
+    },
+    {
+     "state": "empty",
+     "html": "pages/p18/empty.html",
+     "pictures": [
+      {
+       "file": "pages/p18/empty-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 900
+      }
+     ]
+    },
+    {
+     "state": "loading",
+     "html": "pages/p18/loading.html",
+     "pictures": [
+      {
+       "file": "pages/p18/loading-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 900
+      }
+     ]
+    },
+    {
+     "state": "error",
+     "html": "pages/p18/error.html",
+     "pictures": [
+      {
+       "file": "pages/p18/error-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 900
+      }
+     ]
+    },
+    {
+     "state": "locked",
+     "html": "pages/p18/locked.html",
+     "pictures": [
+      {
+       "file": "pages/p18/locked-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 900
+      }
+     ]
+    },
+    {
+     "state": "closed",
+     "html": "pages/p18/closed.html",
+     "pictures": [
+      {
+       "file": "pages/p18/closed-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 900
+      }
+     ]
+    },
+    {
+     "state": "conflict",
+     "html": "pages/p18/conflict.html",
+     "pictures": [
+      {
+       "file": "pages/p18/conflict-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 1114
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "p19",
+   "title": "Official sources",
+   "states": [
+    {
+     "state": "ready",
+     "html": "pages/p19/ready.html",
+     "pictures": [
+      {
+       "file": "pages/p19/ready-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 900
+      },
+      {
+       "file": "pages/p19/ready-desktop-dark.jpg",
+       "device": "desktop",
+       "theme": "dark",
+       "width": 1280,
+       "height": 900
+      },
+      {
+       "file": "pages/p19/ready-phone-light.jpg",
+       "device": "phone",
+       "theme": "light",
+       "width": 390,
+       "height": 844
+      }
+     ]
+    },
+    {
+     "state": "empty",
+     "html": "pages/p19/empty.html",
+     "pictures": [
+      {
+       "file": "pages/p19/empty-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 900
+      }
+     ]
+    },
+    {
+     "state": "loading",
+     "html": "pages/p19/loading.html",
+     "pictures": [
+      {
+       "file": "pages/p19/loading-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 900
+      }
+     ]
+    },
+    {
+     "state": "error",
+     "html": "pages/p19/error.html",
+     "pictures": [
+      {
+       "file": "pages/p19/error-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 900
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "p20",
+   "title": "Source",
+   "states": [
+    {
+     "state": "ready",
+     "html": "pages/p20/ready.html",
+     "pictures": [
+      {
+       "file": "pages/p20/ready-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 900
+      },
+      {
+       "file": "pages/p20/ready-desktop-dark.jpg",
+       "device": "desktop",
+       "theme": "dark",
+       "width": 1280,
+       "height": 900
+      },
+      {
+       "file": "pages/p20/ready-phone-light.jpg",
+       "device": "phone",
+       "theme": "light",
+       "width": 390,
+       "height": 924
+      }
+     ]
+    },
+    {
+     "state": "replaced",
+     "html": "pages/p20/replaced.html",
+     "pictures": [
+      {
+       "file": "pages/p20/replaced-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 900
+      }
+     ]
+    },
+    {
+     "state": "withdrawn",
+     "html": "pages/p20/withdrawn.html",
+     "pictures": [
+      {
+       "file": "pages/p20/withdrawn-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 900
+      }
+     ]
+    },
+    {
+     "state": "loading",
+     "html": "pages/p20/loading.html",
+     "pictures": [
+      {
+       "file": "pages/p20/loading-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 900
+      }
+     ]
+    },
+    {
+     "state": "error",
+     "html": "pages/p20/error.html",
+     "pictures": [
+      {
+       "file": "pages/p20/error-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 900
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "p21",
+   "title": "Activity",
+   "states": [
+    {
+     "state": "ready",
+     "html": "pages/p21/ready.html",
+     "pictures": [
+      {
+       "file": "pages/p21/ready-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 1370
+      },
+      {
+       "file": "pages/p21/ready-desktop-dark.jpg",
+       "device": "desktop",
+       "theme": "dark",
+       "width": 1280,
+       "height": 1370
+      },
+      {
+       "file": "pages/p21/ready-phone-light.jpg",
+       "device": "phone",
+       "theme": "light",
+       "width": 390,
+       "height": 1508
+      }
+     ]
+    },
+    {
+     "state": "work",
+     "html": "pages/p21/work.html",
+     "pictures": [
+      {
+       "file": "pages/p21/work-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 900
+      }
+     ]
+    },
+    {
+     "state": "alarm",
+     "html": "pages/p21/alarm.html",
+     "pictures": [
+      {
+       "file": "pages/p21/alarm-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 1480
+      }
+     ]
+    },
+    {
+     "state": "waiting",
+     "html": "pages/p21/waiting.html",
+     "pictures": [
+      {
+       "file": "pages/p21/waiting-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 900
+      }
+     ]
+    },
+    {
+     "state": "empty",
+     "html": "pages/p21/empty.html",
+     "pictures": [
+      {
+       "file": "pages/p21/empty-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 900
+      }
+     ]
+    },
+    {
+     "state": "loading",
+     "html": "pages/p21/loading.html",
+     "pictures": [
+      {
+       "file": "pages/p21/loading-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 900
+      }
+     ]
+    },
+    {
+     "state": "error",
+     "html": "pages/p21/error.html",
+     "pictures": [
+      {
+       "file": "pages/p21/error-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 900
+      }
+     ]
+    },
+    {
+     "state": "work-empty",
+     "html": "pages/p21/work-empty.html",
+     "pictures": [
+      {
+       "file": "pages/p21/work-empty-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 900
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "p22",
+   "title": "General settings",
+   "states": [
+    {
+     "state": "ready",
+     "html": "pages/p22/ready.html",
+     "pictures": [
+      {
+       "file": "pages/p22/ready-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 1040
+      },
+      {
+       "file": "pages/p22/ready-desktop-dark.jpg",
+       "device": "desktop",
+       "theme": "dark",
+       "width": 1280,
+       "height": 1040
+      },
+      {
+       "file": "pages/p22/ready-phone-light.jpg",
+       "device": "phone",
+       "theme": "light",
+       "width": 390,
+       "height": 1330
+      }
+     ]
+    },
+    {
+     "state": "locked-part",
+     "html": "pages/p22/locked-part.html",
+     "pictures": [
+      {
+       "file": "pages/p22/locked-part-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 900
+      }
+     ]
+    },
+    {
+     "state": "loading",
+     "html": "pages/p22/loading.html",
+     "pictures": [
+      {
+       "file": "pages/p22/loading-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 900
+      }
+     ]
+    },
+    {
+     "state": "error",
+     "html": "pages/p22/error.html",
+     "pictures": [
+      {
+       "file": "pages/p22/error-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 900
+      }
+     ]
+    },
+    {
+     "state": "conflict",
+     "html": "pages/p22/conflict.html",
+     "pictures": [
+      {
+       "file": "pages/p22/conflict-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 1040
+      }
+     ]
+    },
+    {
+     "state": "no-profile",
+     "html": "pages/p22/no-profile.html",
+     "pictures": [
+      {
+       "file": "pages/p22/no-profile-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 956
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "p23",
+   "title": "Keys",
+   "states": [
+    {
+     "state": "ready",
+     "html": "pages/p23/ready.html",
+     "pictures": [
+      {
+       "file": "pages/p23/ready-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 900
+      },
+      {
+       "file": "pages/p23/ready-desktop-dark.jpg",
+       "device": "desktop",
+       "theme": "dark",
+       "width": 1280,
+       "height": 900
+      },
+      {
+       "file": "pages/p23/ready-phone-light.jpg",
+       "device": "phone",
+       "theme": "light",
+       "width": 390,
+       "height": 874
+      }
+     ]
+    },
+    {
+     "state": "too-few",
+     "html": "pages/p23/too-few.html",
+     "pictures": [
+      {
+       "file": "pages/p23/too-few-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 900
+      }
+     ]
+    },
+    {
+     "state": "changing",
+     "html": "pages/p23/changing.html",
+     "pictures": [
+      {
+       "file": "pages/p23/changing-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 900
+      }
+     ]
+    },
+    {
+     "state": "locked-part",
+     "html": "pages/p23/locked-part.html",
+     "pictures": [
+      {
+       "file": "pages/p23/locked-part-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 900
+      }
+     ]
+    },
+    {
+     "state": "loading",
+     "html": "pages/p23/loading.html",
+     "pictures": [
+      {
+       "file": "pages/p23/loading-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 900
+      }
+     ]
+    },
+    {
+     "state": "error",
+     "html": "pages/p23/error.html",
+     "pictures": [
+      {
+       "file": "pages/p23/error-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 900
+      }
+     ]
+    },
+    {
+     "state": "damaged",
+     "html": "pages/p23/damaged.html",
+     "pictures": [
+      {
+       "file": "pages/p23/damaged-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 900
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "p24",
+   "title": "Sessions",
+   "states": [
+    {
+     "state": "ready",
+     "html": "pages/p24/ready.html",
+     "pictures": [
+      {
+       "file": "pages/p24/ready-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 900
+      },
+      {
+       "file": "pages/p24/ready-desktop-dark.jpg",
+       "device": "desktop",
+       "theme": "dark",
+       "width": 1280,
+       "height": 900
+      },
+      {
+       "file": "pages/p24/ready-phone-light.jpg",
+       "device": "phone",
+       "theme": "light",
+       "width": 390,
+       "height": 931
+      }
+     ]
+    },
+    {
+     "state": "empty",
+     "html": "pages/p24/empty.html",
+     "pictures": [
+      {
+       "file": "pages/p24/empty-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 900
+      }
+     ]
+    },
+    {
+     "state": "loading",
+     "html": "pages/p24/loading.html",
+     "pictures": [
+      {
+       "file": "pages/p24/loading-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 900
+      }
+     ]
+    },
+    {
+     "state": "error",
+     "html": "pages/p24/error.html",
+     "pictures": [
+      {
+       "file": "pages/p24/error-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 900
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "p25",
+   "title": "AI",
+   "states": [
+    {
+     "state": "ready",
+     "html": "pages/p25/ready.html",
+     "pictures": [
+      {
+       "file": "pages/p25/ready-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 1379
+      },
+      {
+       "file": "pages/p25/ready-desktop-dark.jpg",
+       "device": "desktop",
+       "theme": "dark",
+       "width": 1280,
+       "height": 1379
+      },
+      {
+       "file": "pages/p25/ready-phone-light.jpg",
+       "device": "phone",
+       "theme": "light",
+       "width": 390,
+       "height": 1531
+      }
+     ]
+    },
+    {
+     "state": "outdated",
+     "html": "pages/p25/outdated.html",
+     "pictures": [
+      {
+       "file": "pages/p25/outdated-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 1421
+      }
+     ]
+    },
+    {
+     "state": "no-provider",
+     "html": "pages/p25/no-provider.html",
+     "pictures": [
+      {
+       "file": "pages/p25/no-provider-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 900
+      }
+     ]
+    },
+    {
+     "state": "limit80",
+     "html": "pages/p25/limit80.html",
+     "pictures": [
+      {
+       "file": "pages/p25/limit80-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 1421
+      }
+     ]
+    },
+    {
+     "state": "cost-unknown",
+     "html": "pages/p25/cost-unknown.html",
+     "pictures": [
+      {
+       "file": "pages/p25/cost-unknown-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 1379
+      }
+     ]
+    },
+    {
+     "state": "loading",
+     "html": "pages/p25/loading.html",
+     "pictures": [
+      {
+       "file": "pages/p25/loading-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 900
+      }
+     ]
+    },
+    {
+     "state": "error",
+     "html": "pages/p25/error.html",
+     "pictures": [
+      {
+       "file": "pages/p25/error-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 900
+      }
+     ]
+    },
+    {
+     "state": "limit100",
+     "html": "pages/p25/limit100.html",
+     "pictures": [
+      {
+       "file": "pages/p25/limit100-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 1421
+      }
+     ]
+    },
+    {
+     "state": "locked-part",
+     "html": "pages/p25/locked-part.html",
+     "pictures": [
+      {
+       "file": "pages/p25/locked-part-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 1379
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "p26",
+   "title": "Export",
+   "states": [
+    {
+     "state": "ready",
+     "html": "pages/p26/ready.html",
+     "pictures": [
+      {
+       "file": "pages/p26/ready-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 900
+      },
+      {
+       "file": "pages/p26/ready-desktop-dark.jpg",
+       "device": "desktop",
+       "theme": "dark",
+       "width": 1280,
+       "height": 900
+      },
+      {
+       "file": "pages/p26/ready-phone-light.jpg",
+       "device": "phone",
+       "theme": "light",
+       "width": 390,
+       "height": 1088
+      }
+     ]
+    },
+    {
+     "state": "parts",
+     "html": "pages/p26/parts.html",
+     "pictures": [
+      {
+       "file": "pages/p26/parts-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 900
+      }
+     ]
+    },
+    {
+     "state": "planning",
+     "html": "pages/p26/planning.html",
+     "pictures": [
+      {
+       "file": "pages/p26/planning-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 900
+      }
+     ]
+    },
+    {
+     "state": "empty",
+     "html": "pages/p26/empty.html",
+     "pictures": [
+      {
+       "file": "pages/p26/empty-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 900
+      }
+     ]
+    },
+    {
+     "state": "error",
+     "html": "pages/p26/error.html",
+     "pictures": [
+      {
+       "file": "pages/p26/error-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 900
+      }
+     ]
+    },
+    {
+     "state": "locked",
+     "html": "pages/p26/locked.html",
+     "pictures": [
+      {
+       "file": "pages/p26/locked-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 900
+      }
+     ]
+    },
+    {
+     "state": "part-running",
+     "html": "pages/p26/part-running.html",
+     "pictures": [
+      {
+       "file": "pages/p26/part-running-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 900
+      }
+     ]
+    },
+    {
+     "state": "expired",
+     "html": "pages/p26/expired.html",
+     "pictures": [
+      {
+       "file": "pages/p26/expired-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 1001
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "p27",
+   "title": "Account",
+   "states": [
+    {
+     "state": "ready",
+     "html": "pages/p27/ready.html",
+     "pictures": [
+      {
+       "file": "pages/p27/ready-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 900
+      },
+      {
+       "file": "pages/p27/ready-desktop-dark.jpg",
+       "device": "desktop",
+       "theme": "dark",
+       "width": 1280,
+       "height": 900
+      },
+      {
+       "file": "pages/p27/ready-phone-light.jpg",
+       "device": "phone",
+       "theme": "light",
+       "width": 390,
+       "height": 1312
+      }
+     ]
+    },
+    {
+     "state": "confirm",
+     "html": "pages/p27/confirm.html",
+     "pictures": [
+      {
+       "file": "pages/p27/confirm-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 900
+      }
+     ]
+    },
+    {
+     "state": "closing",
+     "html": "pages/p27/closing.html",
+     "pictures": [
+      {
+       "file": "pages/p27/closing-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 900
+      }
+     ]
+    },
+    {
+     "state": "running",
+     "html": "pages/p27/running.html",
+     "pictures": [
+      {
+       "file": "pages/p27/running-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 900
+      }
+     ]
+    },
+    {
+     "state": "error",
+     "html": "pages/p27/error.html",
+     "pictures": [
+      {
+       "file": "pages/p27/error-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 900
+      }
+     ]
+    },
+    {
+     "state": "fresh-login",
+     "html": "pages/p27/fresh-login.html",
+     "pictures": [
+      {
+       "file": "pages/p27/fresh-login-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 1024
+      }
+     ]
+    },
+    {
+     "state": "no-vault",
+     "html": "pages/p27/no-vault.html",
+     "pictures": [
+      {
+       "file": "pages/p27/no-vault-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 900
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "p28",
+   "title": "Administration: sources",
+   "states": [
+    {
+     "state": "ready",
+     "html": "pages/p28/ready.html",
+     "pictures": [
+      {
+       "file": "pages/p28/ready-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 900
+      },
+      {
+       "file": "pages/p28/ready-desktop-dark.jpg",
+       "device": "desktop",
+       "theme": "dark",
+       "width": 1280,
+       "height": 900
+      },
+      {
+       "file": "pages/p28/ready-phone-light.jpg",
+       "device": "phone",
+       "theme": "light",
+       "width": 390,
+       "height": 844
+      }
+     ]
+    },
+    {
+     "state": "empty",
+     "html": "pages/p28/empty.html",
+     "pictures": [
+      {
+       "file": "pages/p28/empty-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 900
+      }
+     ]
+    },
+    {
+     "state": "loading",
+     "html": "pages/p28/loading.html",
+     "pictures": [
+      {
+       "file": "pages/p28/loading-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 900
+      }
+     ]
+    },
+    {
+     "state": "error",
+     "html": "pages/p28/error.html",
+     "pictures": [
+      {
+       "file": "pages/p28/error-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 900
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "p29",
+   "title": "Administration: one source",
+   "states": [
+    {
+     "state": "ready",
+     "html": "pages/p29/ready.html",
+     "pictures": [
+      {
+       "file": "pages/p29/ready-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 1019
+      },
+      {
+       "file": "pages/p29/ready-desktop-dark.jpg",
+       "device": "desktop",
+       "theme": "dark",
+       "width": 1280,
+       "height": 1019
+      },
+      {
+       "file": "pages/p29/ready-phone-light.jpg",
+       "device": "phone",
+       "theme": "light",
+       "width": 390,
+       "height": 1149
+      }
+     ]
+    },
+    {
+     "state": "first-version",
+     "html": "pages/p29/first-version.html",
+     "pictures": [
+      {
+       "file": "pages/p29/first-version-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 958
+      }
+     ]
+    },
+    {
+     "state": "file-missing",
+     "html": "pages/p29/file-missing.html",
+     "pictures": [
+      {
+       "file": "pages/p29/file-missing-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 904
+      }
+     ]
+    },
+    {
+     "state": "loading",
+     "html": "pages/p29/loading.html",
+     "pictures": [
+      {
+       "file": "pages/p29/loading-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 900
+      }
+     ]
+    },
+    {
+     "state": "error",
+     "html": "pages/p29/error.html",
+     "pictures": [
+      {
+       "file": "pages/p29/error-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 900
+      }
+     ]
+    },
+    {
+     "state": "processing",
+     "html": "pages/p29/processing.html",
+     "pictures": [
+      {
+       "file": "pages/p29/processing-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 900
+      }
+     ]
+    },
+    {
+     "state": "conflict",
+     "html": "pages/p29/conflict.html",
+     "pictures": [
+      {
+       "file": "pages/p29/conflict-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 1081
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "p30",
+   "title": "Administration: operations",
+   "states": [
+    {
+     "state": "ready",
+     "html": "pages/p30/ready.html",
+     "pictures": [
+      {
+       "file": "pages/p30/ready-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 1488
+      },
+      {
+       "file": "pages/p30/ready-desktop-dark.jpg",
+       "device": "desktop",
+       "theme": "dark",
+       "width": 1280,
+       "height": 1488
+      },
+      {
+       "file": "pages/p30/ready-phone-light.jpg",
+       "device": "phone",
+       "theme": "light",
+       "width": 390,
+       "height": 2588
+      }
+     ]
+    },
+    {
+     "state": "loading",
+     "html": "pages/p30/loading.html",
+     "pictures": [
+      {
+       "file": "pages/p30/loading-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 900
+      }
+     ]
+    },
+    {
+     "state": "error",
+     "html": "pages/p30/error.html",
+     "pictures": [
+      {
+       "file": "pages/p30/error-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 900
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "p31",
+   "title": "Privacy",
+   "states": [
+    {
+     "state": "ready",
+     "html": "pages/p31/ready.html",
+     "pictures": [
+      {
+       "file": "pages/p31/ready-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 2994
+      },
+      {
+       "file": "pages/p31/ready-desktop-dark.jpg",
+       "device": "desktop",
+       "theme": "dark",
+       "width": 1280,
+       "height": 2994
+      },
+      {
+       "file": "pages/p31/ready-phone-light.jpg",
+       "device": "phone",
+       "theme": "light",
+       "width": 390,
+       "height": 4000
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "p32",
+   "title": "Page not found",
+   "states": [
+    {
+     "state": "ready",
+     "html": "pages/p32/ready.html",
+     "pictures": [
+      {
+       "file": "pages/p32/ready-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 900
+      },
+      {
+       "file": "pages/p32/ready-desktop-dark.jpg",
+       "device": "desktop",
+       "theme": "dark",
+       "width": 1280,
+       "height": 900
+      },
+      {
+       "file": "pages/p32/ready-phone-light.jpg",
+       "device": "phone",
+       "theme": "light",
+       "width": 390,
+       "height": 844
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "x1",
+   "title": "No connection",
+   "states": [
+    {
+     "state": "ready",
+     "html": "pages/x1/ready.html",
+     "pictures": [
+      {
+       "file": "pages/x1/ready-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 900
+      },
+      {
+       "file": "pages/x1/ready-desktop-dark.jpg",
+       "device": "desktop",
+       "theme": "dark",
+       "width": 1280,
+       "height": 900
+      },
+      {
+       "file": "pages/x1/ready-phone-light.jpg",
+       "device": "phone",
+       "theme": "light",
+       "width": 390,
+       "height": 853
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "x2",
+   "title": "Service not ready",
+   "states": [
+    {
+     "state": "ready",
+     "html": "pages/x2/ready.html",
+     "pictures": [
+      {
+       "file": "pages/x2/ready-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 900
+      },
+      {
+       "file": "pages/x2/ready-desktop-dark.jpg",
+       "device": "desktop",
+       "theme": "dark",
+       "width": 1280,
+       "height": 900
+      },
+      {
+       "file": "pages/x2/ready-phone-light.jpg",
+       "device": "phone",
+       "theme": "light",
+       "width": 390,
+       "height": 853
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "x3",
+   "title": "Login service",
+   "states": [
+    {
+     "state": "ready",
+     "html": "pages/x3/ready.html",
+     "pictures": [
+      {
+       "file": "pages/x3/ready-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 900
+      },
+      {
+       "file": "pages/x3/ready-desktop-dark.jpg",
+       "device": "desktop",
+       "theme": "dark",
+       "width": 1280,
+       "height": 900
+      },
+      {
+       "file": "pages/x3/ready-phone-light.jpg",
+       "device": "phone",
+       "theme": "light",
+       "width": 390,
+       "height": 853
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "x4",
+   "title": "Error in the program",
+   "states": [
+    {
+     "state": "ready",
+     "html": "pages/x4/ready.html",
+     "pictures": [
+      {
+       "file": "pages/x4/ready-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 900
+      },
+      {
+       "file": "pages/x4/ready-desktop-dark.jpg",
+       "device": "desktop",
+       "theme": "dark",
+       "width": 1280,
+       "height": 900
+      },
+      {
+       "file": "pages/x4/ready-phone-light.jpg",
+       "device": "phone",
+       "theme": "light",
+       "width": 390,
+       "height": 853
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "x5",
+   "title": "New version",
+   "states": [
+    {
+     "state": "ready",
+     "html": "pages/x5/ready.html",
+     "pictures": [
+      {
+       "file": "pages/x5/ready-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 900
+      },
+      {
+       "file": "pages/x5/ready-desktop-dark.jpg",
+       "device": "desktop",
+       "theme": "dark",
+       "width": 1280,
+       "height": 900
+      },
+      {
+       "file": "pages/x5/ready-phone-light.jpg",
+       "device": "phone",
+       "theme": "light",
+       "width": 390,
+       "height": 853
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "x6",
+   "title": "Old browser",
+   "states": [
+    {
+     "state": "ready",
+     "html": "pages/x6/ready.html",
+     "pictures": [
+      {
+       "file": "pages/x6/ready-desktop-light.jpg",
+       "device": "desktop",
+       "theme": "light",
+       "width": 1280,
+       "height": 900
+      },
+      {
+       "file": "pages/x6/ready-desktop-dark.jpg",
+       "device": "desktop",
+       "theme": "dark",
+       "width": 1280,
+       "height": 900
+      },
+      {
+       "file": "pages/x6/ready-phone-light.jpg",
+       "device": "phone",
+       "theme": "light",
+       "width": 390,
+       "height": 853
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "dialogs": [
+  {
+   "id": "ai-consent-analyst",
+   "html": "dialogs/ai-consent-analyst/dialog.html",
+   "pictures": [
+    {
+     "file": "dialogs/ai-consent-analyst/dialog-desktop-light.jpg",
+     "device": "desktop",
+     "theme": "light",
+     "width": 1280,
+     "height": 900
+    },
+    {
+     "file": "dialogs/ai-consent-analyst/dialog-phone-light.jpg",
+     "device": "phone",
+     "theme": "light",
+     "width": 390,
+     "height": 844
+    }
+   ]
+  },
+  {
+   "id": "ai-consent-read",
+   "html": "dialogs/ai-consent-read/dialog.html",
+   "pictures": [
+    {
+     "file": "dialogs/ai-consent-read/dialog-desktop-light.jpg",
+     "device": "desktop",
+     "theme": "light",
+     "width": 1280,
+     "height": 900
+    },
+    {
+     "file": "dialogs/ai-consent-read/dialog-phone-light.jpg",
+     "device": "phone",
+     "theme": "light",
+     "width": 390,
+     "height": 844
+    }
+   ]
+  },
+  {
+   "id": "b-approval-51",
+   "html": "dialogs/b-approval-51/dialog.html",
+   "pictures": [
+    {
+     "file": "dialogs/b-approval-51/dialog-desktop-light.jpg",
+     "device": "desktop",
+     "theme": "light",
+     "width": 1280,
+     "height": 900
+    },
+    {
+     "file": "dialogs/b-approval-51/dialog-phone-light.jpg",
+     "device": "phone",
+     "theme": "light",
+     "width": 390,
+     "height": 844
+    }
+   ]
+  },
+  {
+   "id": "b-approval-back",
+   "html": "dialogs/b-approval-back/dialog.html",
+   "pictures": [
+    {
+     "file": "dialogs/b-approval-back/dialog-desktop-light.jpg",
+     "device": "desktop",
+     "theme": "light",
+     "width": 1280,
+     "height": 900
+    },
+    {
+     "file": "dialogs/b-approval-back/dialog-phone-light.jpg",
+     "device": "phone",
+     "theme": "light",
+     "width": 390,
+     "height": 844
+    }
+   ]
+  },
+  {
+   "id": "b-approval-limit",
+   "html": "dialogs/b-approval-limit/dialog.html",
+   "pictures": [
+    {
+     "file": "dialogs/b-approval-limit/dialog-desktop-light.jpg",
+     "device": "desktop",
+     "theme": "light",
+     "width": 1280,
+     "height": 900
+    },
+    {
+     "file": "dialogs/b-approval-limit/dialog-phone-light.jpg",
+     "device": "phone",
+     "theme": "light",
+     "width": 390,
+     "height": 844
+    }
+   ]
+  },
+  {
+   "id": "b-approval-no-consent",
+   "html": "dialogs/b-approval-no-consent/dialog.html",
+   "pictures": [
+    {
+     "file": "dialogs/b-approval-no-consent/dialog-desktop-light.jpg",
+     "device": "desktop",
+     "theme": "light",
+     "width": 1280,
+     "height": 900
+    },
+    {
+     "file": "dialogs/b-approval-no-consent/dialog-phone-light.jpg",
+     "device": "phone",
+     "theme": "light",
+     "width": 390,
+     "height": 844
+    }
+   ]
+  },
+  {
+   "id": "b-approval-none",
+   "html": "dialogs/b-approval-none/dialog.html",
+   "pictures": [
+    {
+     "file": "dialogs/b-approval-none/dialog-desktop-light.jpg",
+     "device": "desktop",
+     "theme": "light",
+     "width": 1280,
+     "height": 900
+    },
+    {
+     "file": "dialogs/b-approval-none/dialog-phone-light.jpg",
+     "device": "phone",
+     "theme": "light",
+     "width": 390,
+     "height": 844
+    }
+   ]
+  },
+  {
+   "id": "b-check-expired",
+   "html": "dialogs/b-check-expired/dialog.html",
+   "pictures": [
+    {
+     "file": "dialogs/b-check-expired/dialog-desktop-light.jpg",
+     "device": "desktop",
+     "theme": "light",
+     "width": 1280,
+     "height": 900
+    },
+    {
+     "file": "dialogs/b-check-expired/dialog-phone-light.jpg",
+     "device": "phone",
+     "theme": "light",
+     "width": 390,
+     "height": 844
+    }
+   ]
+  },
+  {
+   "id": "b-check-refused",
+   "html": "dialogs/b-check-refused/dialog.html",
+   "pictures": [
+    {
+     "file": "dialogs/b-check-refused/dialog-desktop-light.jpg",
+     "device": "desktop",
+     "theme": "light",
+     "width": 1280,
+     "height": 900
+    },
+    {
+     "file": "dialogs/b-check-refused/dialog-phone-light.jpg",
+     "device": "phone",
+     "theme": "light",
+     "width": 390,
+     "height": 844
+    }
+   ]
+  },
+  {
+   "id": "b-check-too-many",
+   "html": "dialogs/b-check-too-many/dialog.html",
+   "pictures": [
+    {
+     "file": "dialogs/b-check-too-many/dialog-desktop-light.jpg",
+     "device": "desktop",
+     "theme": "light",
+     "width": 1280,
+     "height": 900
+    },
+    {
+     "file": "dialogs/b-check-too-many/dialog-phone-light.jpg",
+     "device": "phone",
+     "theme": "light",
+     "width": 390,
+     "height": 844
+    }
+   ]
+  },
+  {
+   "id": "b-conflict-list",
+   "html": "dialogs/b-conflict-list/dialog.html",
+   "pictures": [
+    {
+     "file": "dialogs/b-conflict-list/dialog-desktop-light.jpg",
+     "device": "desktop",
+     "theme": "light",
+     "width": 1280,
+     "height": 900
+    },
+    {
+     "file": "dialogs/b-conflict-list/dialog-phone-light.jpg",
+     "device": "phone",
+     "theme": "light",
+     "width": 390,
+     "height": 844
+    }
+   ]
+  },
+  {
+   "id": "conflict",
+   "html": "dialogs/conflict/dialog.html",
+   "pictures": [
+    {
+     "file": "dialogs/conflict/dialog-desktop-light.jpg",
+     "device": "desktop",
+     "theme": "light",
+     "width": 1280,
+     "height": 900
+    },
+    {
+     "file": "dialogs/conflict/dialog-phone-light.jpg",
+     "device": "phone",
+     "theme": "light",
+     "width": 390,
+     "height": 844
+    }
+   ]
+  },
+  {
+   "id": "delete-document",
+   "html": "dialogs/delete-document/dialog.html",
+   "pictures": [
+    {
+     "file": "dialogs/delete-document/dialog-desktop-light.jpg",
+     "device": "desktop",
+     "theme": "light",
+     "width": 1280,
+     "height": 900
+    },
+    {
+     "file": "dialogs/delete-document/dialog-phone-light.jpg",
+     "device": "phone",
+     "theme": "light",
+     "width": 390,
+     "height": 844
+    }
+   ]
+  },
+  {
+   "id": "delete-documents",
+   "html": "dialogs/delete-documents/dialog.html",
+   "pictures": [
+    {
+     "file": "dialogs/delete-documents/dialog-desktop-light.jpg",
+     "device": "desktop",
+     "theme": "light",
+     "width": 1280,
+     "height": 900
+    },
+    {
+     "file": "dialogs/delete-documents/dialog-phone-light.jpg",
+     "device": "phone",
+     "theme": "light",
+     "width": 390,
+     "height": 844
+    }
+   ]
+  },
+  {
+   "id": "delete-frozen",
+   "html": "dialogs/delete-frozen/dialog.html",
+   "pictures": [
+    {
+     "file": "dialogs/delete-frozen/dialog-desktop-light.jpg",
+     "device": "desktop",
+     "theme": "light",
+     "width": 1280,
+     "height": 900
+    },
+    {
+     "file": "dialogs/delete-frozen/dialog-phone-light.jpg",
+     "device": "phone",
+     "theme": "light",
+     "width": 390,
+     "height": 844
+    }
+   ]
+  },
+  {
+   "id": "delete-frozen-used",
+   "html": "dialogs/delete-frozen-used/dialog.html",
+   "pictures": [
+    {
+     "file": "dialogs/delete-frozen-used/dialog-desktop-light.jpg",
+     "device": "desktop",
+     "theme": "light",
+     "width": 1280,
+     "height": 900
+    },
+    {
+     "file": "dialogs/delete-frozen-used/dialog-phone-light.jpg",
+     "device": "phone",
+     "theme": "light",
+     "width": 390,
+     "height": 844
+    }
+   ]
+  },
+  {
+   "id": "delete-run",
+   "html": "dialogs/delete-run/dialog.html",
+   "pictures": [
+    {
+     "file": "dialogs/delete-run/dialog-desktop-light.jpg",
+     "device": "desktop",
+     "theme": "light",
+     "width": 1280,
+     "height": 900
+    },
+    {
+     "file": "dialogs/delete-run/dialog-phone-light.jpg",
+     "device": "phone",
+     "theme": "light",
+     "width": 390,
+     "height": 844
+    }
+   ]
+  },
+  {
+   "id": "delete-upload",
+   "html": "dialogs/delete-upload/dialog.html",
+   "pictures": [
+    {
+     "file": "dialogs/delete-upload/dialog-desktop-light.jpg",
+     "device": "desktop",
+     "theme": "light",
+     "width": 1280,
+     "height": 900
+    },
+    {
+     "file": "dialogs/delete-upload/dialog-phone-light.jpg",
+     "device": "phone",
+     "theme": "light",
+     "width": 390,
+     "height": 844
+    }
+   ]
+  },
+  {
+   "id": "delete-year",
+   "html": "dialogs/delete-year/dialog.html",
+   "pictures": [
+    {
+     "file": "dialogs/delete-year/dialog-desktop-light.jpg",
+     "device": "desktop",
+     "theme": "light",
+     "width": 1280,
+     "height": 900
+    },
+    {
+     "file": "dialogs/delete-year/dialog-phone-light.jpg",
+     "device": "phone",
+     "theme": "light",
+     "width": 390,
+     "height": 844
+    }
+   ]
+  },
+  {
+   "id": "fresh-check",
+   "html": "dialogs/fresh-check/dialog.html",
+   "pictures": [
+    {
+     "file": "dialogs/fresh-check/dialog-desktop-light.jpg",
+     "device": "desktop",
+     "theme": "light",
+     "width": 1280,
+     "height": 900
+    },
+    {
+     "file": "dialogs/fresh-check/dialog-phone-light.jpg",
+     "device": "phone",
+     "theme": "light",
+     "width": 390,
+     "height": 844
+    }
+   ]
+  },
+  {
+   "id": "leave-unsaved",
+   "html": "dialogs/leave-unsaved/dialog.html",
+   "pictures": [
+    {
+     "file": "dialogs/leave-unsaved/dialog-desktop-light.jpg",
+     "device": "desktop",
+     "theme": "light",
+     "width": 1280,
+     "height": 900
+    },
+    {
+     "file": "dialogs/leave-unsaved/dialog-phone-light.jpg",
+     "device": "phone",
+     "theme": "light",
+     "width": 390,
+     "height": 844
+    }
+   ]
+  },
+  {
+   "id": "lock-everywhere",
+   "html": "dialogs/lock-everywhere/dialog.html",
+   "pictures": [
+    {
+     "file": "dialogs/lock-everywhere/dialog-desktop-light.jpg",
+     "device": "desktop",
+     "theme": "light",
+     "width": 1280,
+     "height": 900
+    },
+    {
+     "file": "dialogs/lock-everywhere/dialog-phone-light.jpg",
+     "device": "phone",
+     "theme": "light",
+     "width": 390,
+     "height": 844
+    }
+   ]
+  },
+  {
+   "id": "lock-warning",
+   "html": "dialogs/lock-warning/dialog.html",
+   "pictures": [
+    {
+     "file": "dialogs/lock-warning/dialog-desktop-light.jpg",
+     "device": "desktop",
+     "theme": "light",
+     "width": 1280,
+     "height": 900
+    },
+    {
+     "file": "dialogs/lock-warning/dialog-phone-light.jpg",
+     "device": "phone",
+     "theme": "light",
+     "width": 390,
+     "height": 844
+    }
+   ]
+  },
+  {
+   "id": "passkey-wait",
+   "html": "dialogs/passkey-wait/dialog.html",
+   "pictures": [
+    {
+     "file": "dialogs/passkey-wait/dialog-desktop-light.jpg",
+     "device": "desktop",
+     "theme": "light",
+     "width": 1280,
+     "height": 900
+    },
+    {
+     "file": "dialogs/passkey-wait/dialog-phone-light.jpg",
+     "device": "phone",
+     "theme": "light",
+     "width": 390,
+     "height": 844
+    }
+   ]
+  },
+  {
+   "id": "recovery-check",
+   "html": "dialogs/recovery-check/dialog.html",
+   "pictures": [
+    {
+     "file": "dialogs/recovery-check/dialog-desktop-light.jpg",
+     "device": "desktop",
+     "theme": "light",
+     "width": 1280,
+     "height": 900
+    },
+    {
+     "file": "dialogs/recovery-check/dialog-phone-light.jpg",
+     "device": "phone",
+     "theme": "light",
+     "width": 390,
+     "height": 844
+    }
+   ]
+  },
+  {
+   "id": "remove-key",
+   "html": "dialogs/remove-key/dialog.html",
+   "pictures": [
+    {
+     "file": "dialogs/remove-key/dialog-desktop-light.jpg",
+     "device": "desktop",
+     "theme": "light",
+     "width": 1280,
+     "height": 900
+    },
+    {
+     "file": "dialogs/remove-key/dialog-phone-light.jpg",
+     "device": "phone",
+     "theme": "light",
+     "width": 390,
+     "height": 844
+    }
+   ]
+  },
+  {
+   "id": "run-approval",
+   "html": "dialogs/run-approval/dialog.html",
+   "pictures": [
+    {
+     "file": "dialogs/run-approval/dialog-desktop-light.jpg",
+     "device": "desktop",
+     "theme": "light",
+     "width": 1280,
+     "height": 900
+    },
+    {
+     "file": "dialogs/run-approval/dialog-phone-light.jpg",
+     "device": "phone",
+     "theme": "light",
+     "width": 390,
+     "height": 844
+    }
+   ]
+  },
+  {
+   "id": "run-approval-year",
+   "html": "dialogs/run-approval-year/dialog.html",
+   "pictures": [
+    {
+     "file": "dialogs/run-approval-year/dialog-desktop-light.jpg",
+     "device": "desktop",
+     "theme": "light",
+     "width": 1280,
+     "height": 900
+    },
+    {
+     "file": "dialogs/run-approval-year/dialog-phone-light.jpg",
+     "device": "phone",
+     "theme": "light",
+     "width": 390,
+     "height": 844
+    }
+   ]
+  },
+  {
+   "id": "session-ends",
+   "html": "dialogs/session-ends/dialog.html",
+   "pictures": [
+    {
+     "file": "dialogs/session-ends/dialog-desktop-light.jpg",
+     "device": "desktop",
+     "theme": "light",
+     "width": 1280,
+     "height": 900
+    },
+    {
+     "file": "dialogs/session-ends/dialog-phone-light.jpg",
+     "device": "phone",
+     "theme": "light",
+     "width": 390,
+     "height": 844
+    }
+   ]
+  },
+  {
+   "id": "stop-all",
+   "html": "dialogs/stop-all/dialog.html",
+   "pictures": [
+    {
+     "file": "dialogs/stop-all/dialog-desktop-light.jpg",
+     "device": "desktop",
+     "theme": "light",
+     "width": 1280,
+     "height": 900
+    },
+    {
+     "file": "dialogs/stop-all/dialog-phone-light.jpg",
+     "device": "phone",
+     "theme": "light",
+     "width": 390,
+     "height": 844
+    }
+   ]
+  },
+  {
+   "id": "withdraw-consent",
+   "html": "dialogs/withdraw-consent/dialog.html",
+   "pictures": [
+    {
+     "file": "dialogs/withdraw-consent/dialog-desktop-light.jpg",
+     "device": "desktop",
+     "theme": "light",
+     "width": 1280,
+     "height": 900
+    },
+    {
+     "file": "dialogs/withdraw-consent/dialog-phone-light.jpg",
+     "device": "phone",
+     "theme": "light",
+     "width": 390,
+     "height": 844
+    }
+   ]
+  }
+ ]
+}

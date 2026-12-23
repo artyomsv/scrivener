@@ -12,4 +12,4 @@ Open the `index.html` of a version in a browser. No build and no server are need
 
 Each version explains its rules in `DESIGN.md`. The shared parts are in [kit](kit/KIT.md); `kit.css`, `kit.js` and `tokens.css` are copies in each version, so change them in `kit` first.
 
-No version is chosen yet (decision D20).
+**Version 1, The Desk, is chosen (decision D20, 23.12.2026).** The pictures and HTML files to build from are in [design/reference](../reference/README.md). Versions 2 and 3 stay here only as a record.

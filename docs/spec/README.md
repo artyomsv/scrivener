@@ -1200,7 +1200,6 @@ Later: `MEMBER_INVITED`, `MEMBER_REMOVED`.
 | D14 | Import after the lock | Base rule of 10.2. Only part 04 describes the other answer, marked "not decided" |
 | D15 | Device for passkeys | Name no device of the owner. The list of supported devices comes from spike 1 |
 | D16 | Registry for images | Build and scan, no push |
-| D20 | Layout version of the app | Page content only |
 
 **Not verified, and used here:**
 
