@@ -44,6 +44,8 @@ Another spike branch gets this folder without a merge: `git checkout origin/spik
 | `hostile/pages-201.pdf` | One page more than L12 |
 | `hostile/eicar.txt` | The EICAR test text. Never commit or upload it |
 
+With the default options and `--hostile`, `(cd out && sha256sum -c ../expected.sha256)` shows if your files are the same as those of CI.
+
 Page types in turn: letter, table, form with single digits in boxes, small print in two columns. Fonts in turn: DejaVu Sans, Serif and Mono.
 
 ## Kinds of numbers
@@ -63,5 +65,6 @@ Page types in turn: letter, table, form with single digits in boxes, small print
 ## Limits
 
 - The pictures are clean: no noise, no fold, no shadow, not crooked. An engine reads them better than a real scan. The printed and scanned pages of E02-02 are the real test.
+- `s200-scan.pdf` has 111 MB and `s200-mixed.pdf` 68 MB. Both are over L11 (50 MB), so they are for the OCR tools and not for an upload. L11 and L12 together leave 250 KB per page; a grey page with 300 dpi and quality 60 has about 556 KB here.
 - An empty page cannot show the TEST line. The line is in the title of the PDF file.
 - Same bytes are only promised for the versions in `requirements.lock`. `large-picture.png` also needs the zlib of the machine to pack in the same way.
