@@ -1,0 +1,1154 @@
+# Specification 09: build, deploy, operate
+
+Status: design phase, 23.12.2026. No code exists. The shared contracts are in [README.md](README.md). (T) marks a target or a proposal that nobody measured. "Not verified" marks a fact that nobody tested.
+
+This part owns the repository layout, Gradle, CI, security scans, images, the local stack, the Helm chart, network rules outside the sandbox, the Keycloak realm, certificates, secrets, logs, metrics, alarms, backup, restore, updates and release. The tests themselves are in [10-testing-and-quality.md](10-testing-and-quality.md).
+
+Contents: 1 Rules. 2 Repository. 3 Gradle. 4 Code style. 5 CI. 6 Security scans. 7 Images. 8 Certificates. 9 The `web` proxy. 10 Local stack. 11 Keycloak realm. 12 Configuration and secrets. 13 Start-up checks. 14 Helm chart. 15 Network rules. 16 Logs. 17 Metrics. 18 Operator data. 19 Alarms. 20 Backup. 21 Restore. 22 Update. 23 Release. 24 Runbooks and policies. 25 Reuse from code-spire. 26 Not verified. 27 Build slices.
+
+---
+
+## 1. Rules for this part
+
+1. **Every check is a script with an exit code** in `ci/`. A workflow only calls the script. So a check still works when the repository is private, or on another CI system.
+2. **The same images run in every stage** (NFR-60). Only configuration, secrets and the number of bundled services change.
+3. **There is no mode without login, without TLS or without row-level security**, also not on a developer machine.
+4. **Nothing is pushed to a public registry** (D16). This includes image files as workflow artifacts and release files: everybody can download them from a public repository.
+5. **A readable user file never reaches a disk, a log, an artifact or a backup.**
+6. All pinned things have one home: versions in the catalogue, foreign images in `deploy/images.lock`, models in `docproc/models.lock`.
+
+---
+
+## 2. Repository layout
+
+```text
+.
+├── AGENTS.md                     rules for people and build agents, max 150 lines
+├── CONTRIBUTING.md  LICENSE  NOTICE  README.md
+├── settings.gradle.kts  build.gradle.kts  gradle.properties
+├── gradle/
+│   ├── libs.versions.toml        the only place with Java versions
+│   ├── verification-metadata.xml SHA-256 of every dependency
+│   └── wrapper/
+├── build-logic/                  convention plugins (included build)
+├── vault-crypto/  job-contract/  text-index/
+├── pack-api/  pack-ch-zh-tax/
+├── vault-service/
+├── sandbox-api/  sandbox-docker/  sandbox-k8s/  sandbox-runner/  sandbox-probe/
+├── gateway/  agent/
+├── docproc/                      Python; requirements.lock, models.lock
+├── ui/  web/  e2e/               npm project, nginx image, Playwright
+├── arch/  stack-tests/
+├── testdata/
+│   ├── made/                     TEST- files made by our own script
+│   ├── formats/                  one locked TEST- sample per format version (NFR-56)
+│   └── official/                 official samples with SOURCES.md (source, date, licence, hash)
+├── ci/                           one script per check
+├── deploy/
+│   ├── images/                   Dockerfiles, docker-bake.hcl
+│   ├── images.lock               digests of all foreign images
+│   ├── local/                    compose.yml, init script, .env.example
+│   ├── keycloak/                 realm template
+│   ├── postgres/                 01-roles.sh (part 02, section 2)
+│   ├── helm/docvault/            chart
+│   ├── ops/                      backup, restore, clean-up scripts
+│   └── alarms/                   Prometheus rules
+├── docs/
+│   ├── spec/                     this specification
+│   ├── policies/                 short security policies (compliance.md 6.5)
+│   ├── runbooks/                 section 24
+│   └── UNVERIFIED.md             claims that no test proves yet
+└── .github/                      workflows, composite actions, dependabot.yml, CODEOWNERS
+```
+
+- Modules are flat, with the names of README 3.1. Modules appear when a step needs them, not all on the first day.
+- `arch` has a list of permitted top-level names. A new name fails until a person adds it. This stops test output and private files from getting into Git by accident.
+- Files `*.pdf`, `*.jpg`, `*.jpeg`, `*.png`, `*.heic`, `*.xml` with tax content are permitted only under `testdata/`. `ci/file-guard.sh` checks this.
+- `CODEOWNERS` names the owner for `vault-crypto/`, `**/dao/`, `**/db/migration/`, `deploy/`, `.github/` and `ci/`.
+
+### SHA-256 object IDs in Git (D18)
+
+The commit ID has 64 characters, not 40. Consequences:
+
+| Topic | Rule |
+|---|---|
+| Tools with an own Git library | They may not know SHA-256 repositories. Example: tools on JGit. Not verified. So no Gradle plugin reads Git, and Spotless does not use `ratchetFrom` |
+| Version in the build | It comes in as `-PdocvaultVersion`, never from a Git plugin |
+| Short commit ID | The first 12 characters. No script expects a length of 40 |
+| Actions of other projects | Still pinned to the 40-character commit ID of *their* repository |
+| `actions/checkout`, Dependabot, CodeQL, Semgrep baseline, gitleaks | Not verified with a SHA-256 repository. Slice B01 tests them first. If a tool fails, its check runs on a plain file export (`git archive`) |
+
+---
+
+## 3. Gradle
+
+### 3.1 Settings
+
+```kotlin
+// settings.gradle.kts
+pluginManagement { includeBuild("build-logic") }
+
+dependencyResolutionManagement {
+    repositoriesMode = RepositoriesMode.FAIL_ON_PROJECT_REPOS
+    repositories { mavenCentral() }
+}
+
+rootProject.name = "docvault"
+include("vault-crypto", "job-contract", "arch")   // others when they start
+```
+
+```properties
+# gradle.properties
+org.gradle.parallel=true
+org.gradle.caching=true
+org.gradle.configuration-cache=true
+org.gradle.jvmargs=-Xmx2g -XX:MaxMetaspaceSize=1g
+```
+
+- Configuration cache with Quarkus 3.40: not verified. If it fails, switch it off and write the reason beside it.
+- `gradle-wrapper.properties` has `distributionSha256Sum`. `ci/wrapper-check.sh` compares the hash of `gradle-wrapper.jar` with a fixed value.
+- Dependency verification: `gradle/verification-metadata.xml` with SHA-256. An unknown or changed file stops the build.
+- Dependency locking: every module writes `gradle.lockfile`. The dependency scan reads it (section 6).
+- A Dependabot update of a Java library changes the catalogue only. A person or build agent then runs the documented command that writes the lock files and the hashes, looks at the difference, and commits it to the same pull request.
+
+### 3.2 Version catalogue
+
+```toml
+[versions]
+java = "25"
+quarkus = "3.40.x"          # newest patch, check when the build starts
+tink = "1.24.0"
+lucene = "check"
+langchain4j = "1.24.1"
+aws-sdk = "2.61.1"
+docker-java = "3.7.1"
+junit = "6.1.3"
+testcontainers = "2.0.5"
+wiremock = "3.13.2"
+
+[plugins]
+quarkus = { id = "io.quarkus", version.ref = "quarkus" }
+spotless = { id = "com.diffplug.spotless", version = "check" }
+errorprone = { id = "net.ltgt.errorprone", version = "check" }
+```
+
+`check` is not a value for the real file. Test T-ARC-17 refuses a version that is not a fixed number.
+
+**Forced versions.** When Quarkus brings a library with a known security fault, `build-logic` forces a newer one:
+
+```kotlin
+val forced = listOf(
+    Forced("group:artifact", "0.0.0", reason = "advisory ID", since = "1970-01-01"),
+)
+```
+
+Each entry has a reason and a date. A test fails when an entry is older than 180 days (T): then a person checks if Quarkus already has a newer version, because an old force later keeps the version *down*.
+
+### 3.3 Convention plugins
+
+| Plugin | Used by | Content |
+|---|---|---|
+| `docvault.java-base` | all Java modules | Toolchain 25, UTF-8, `-Xlint:all -Werror`, Error Prone, Spotless, locking, repeatable archives (no time stamps, fixed order) |
+| `docvault.java-library` | `vault-crypto`, `job-contract`, `pack-api`, `pack-ch-zh-tax`, `text-index`, `sandbox-api`, `sandbox-docker`, `sandbox-k8s` | `java-library`, `api` and `implementation` kept apart |
+| `docvault.java-program` | `gateway`, `agent`, `sandbox-probe` | `application`, `installDist`, fixed start options |
+| `docvault.quarkus-service` | `vault-service`, `sandbox-runner` | Quarkus BOM, Quarkus plugin, no Dev Services for Keycloak, test profile |
+| `docvault.test-tier` | all modules with tests | Tier of the module, JUnit, report path, `failOnNoDiscoveredTests` |
+
+A module file then holds only its name, its tier and its dependencies:
+
+```kotlin
+plugins {
+    id("docvault.java-library")
+    id("docvault.test-tier")
+}
+testTier { fast() }
+dependencies { api(libs.tink) }
+```
+
+If `-Werror` stops because of a warning in generated code or in a foreign annotation, only this warning category is switched off, with a reason in the plugin. Not in a module file.
+
+### 3.4 Test tasks
+
+| Task | Rule | Needs |
+|---|---|---|
+| `testFast` | The test starts nothing | JVM |
+| `testServices` | The test starts what it needs (Testcontainers, containers of the Docker arm) | Docker |
+| `testKubernetes` | The test gets a cluster | kind |
+| `testStack` | The test gets a running stack | compose stack |
+
+A module names its tier. Test T-ARC-16 fails if a module has none. Tests that create containers themselves share one Gradle build service with `maxParallelUsages = 1`, so that they do not disturb each other.
+
+---
+
+## 4. Code style
+
+| Language | Format | Static checks |
+|---|---|---|
+| Java | google-java-format in AOSP style (4 spaces) through Spotless. Support for Java 25: check when the build starts | `-Xlint:all -Werror`, Error Prone |
+| TypeScript, CSS, JSON, YAML, Markdown | Prettier, 2 spaces | ESLint with rules for types, React hooks and accessibility; `tsc` strict |
+| Python | Ruff format | Ruff lint, mypy strict (T) |
+| Shell | `shfmt`, 2 spaces | ShellCheck |
+| SQL | by hand: one clause per line | Migration test against PostgreSQL |
+| Dockerfile, workflows, chart | - | hadolint, actionlint, zizmor, kubeconform |
+
+Rules that a tool or `arch` checks:
+
+- No `var` in Java. No Lombok. Explicit types.
+- A class has max 300 lines, a method max 40 lines (T). An exception is a line in a list with a reason. An exception that is not used any more fails.
+- No boolean parameter that switches a mode in public methods.
+- Text comments say *why*, in simple English.
+- Every guard has a test that fails without the guard.
+
+Local hook: `ci/hooks/pre-commit`, switched on with `git config core.hooksPath ci/hooks`. It runs the secret scan and the file guard on the staged files. CI stays the real gate, because a hook can be skipped.
+
+---
+
+## 5. CI on GitHub Actions
+
+### 5.1 Common rules
+
+1. Each foreign action is pinned to a full commit ID, with the version in a comment. A tool that a job downloads is checked with SHA-256.
+2. `permissions: contents: read` at the top of each workflow. A job adds only what it needs.
+3. `persist-credentials: false` at each checkout.
+4. A text from a person (title, branch name, input) goes into a script only through `env`, never as `${{ }}` in `run`.
+5. No `pull_request_target`. No self-hosted runner. No job of a pull request needs a secret.
+6. `concurrency` cancels an older run of the same branch. Each job has a time limit.
+7. Path filters are inside the workflow (a job `changes`), not on the trigger. A required check must always give a result.
+8. Each workflow ends with a job `gate` (`if: always()`), which fails if a job of the workflow failed or was cancelled. Only the `gate` jobs are required checks.
+9. Setup steps are in two composite actions: `.github/actions/setup-java` and `.github/actions/setup-node`.
+10. An uploaded artifact holds test reports, screenshots with `TEST-` data and logs of a `TEST-` stack. Kept 7 days (T). Never an image, a database dump or a key.
+
+Settings on GitHub (a person does this by hand; not verified): approval for all runs of outside contributors, required checks, no force push on `master`, read-only default token, only pinned actions.
+
+### 5.2 Workflows one by one
+
+| Workflow | Trigger | Jobs | Time limit (T) |
+|---|---|---|---|
+| `ci.yml` | pull request, push to `master` | `static`, `java-fast`, `java-services`, `ui`, `docproc`, `gate` | 20 min |
+| `security.yml` | pull request, push, weekly | `secrets`, `files`, `semgrep`, `dependencies`, `workflows`, `licences`, `gate` | 15 min |
+| `codeql.yml` | pull request, push, weekly; only while the repository is public | `java`, `typescript`, `python` | 30 min |
+| `images.yml` | pull request, push | `build`, `scan`, `stack`, `browser-short`, `gate` | 40 min |
+| `cluster.yml` | pull request (filter: chart, runner, sandbox modules), nightly | `chart`, `kind-calico`; nightly also `kind-cilium`, `kind-open` | 45 min |
+| `nightly.yml` | nightly, by hand | `browser-full`, `crash`, `stolen-copy`, `canary`, `restore`, `image-rescan`, `size-and-speed` | 120 min |
+| `ai-quality.yml` | by hand, `master` only | `official-samples` | 120 min |
+| `release.yml` | by hand (always a dry run), tag `v*` | section 23 | 60 min |
+
+**`ci.yml`**
+
+| Job | Runs | Fails when |
+|---|---|---|
+| `static` | `ci/format.sh`, `ci/lint.sh`, `ci/wrapper-check.sh`, `ci/openapi-check.sh` | Format, lint, changed wrapper, OpenAPI file is not the one that the code makes |
+| `java-fast` | `./gradlew testFast` (includes `arch`) | Test |
+| `java-services` | `./gradlew testServices` | Test. Reports are uploaded also after a failure |
+| `ui` | `npm ci`, type check, ESLint, Vitest, production build, size check | A file is over its budget in part 08, section 20 |
+| `docproc` | Install from `requirements.lock` with hashes, Ruff, mypy, pytest | Test, or empty OCR language |
+
+**`images.yml`**
+
+1. `build`: `docker buildx bake` builds all own images for `linux/amd64`. No push. Images stay on the runner.
+2. `scan`: `ci/image-scan.sh` (section 6), and `ci/image-rules.sh`: user is not root, no shell in `agent` and `gateway`, no network tools in `docproc`, start options of section 7.3, labels, no file with a secret.
+3. `stack`: starts the local stack of section 10 with these images, runs `testStack` in the short set (health, login, headers, isolation, upload marker).
+4. `browser-short`: Playwright, one path: login, first run, upload, read, lock, unlock.
+
+Steps 1 to 4 run in one job if the image exchange between jobs would need an artifact. This follows rule 4 of section 1.
+
+**`cluster.yml`**
+
+- `chart`: `helm lint` (not a gate), `deploy/helm/docvault/tests/render.sh` and its `--self-test`, kubeconform with schema files from the repository.
+- `kind-calico`: cluster that enforces network rules. Installs the chart, runs `testKubernetes`, one `SCAN` job from start to end, and the network probe from each namespace.
+- `kind-cilium`: the same on another network plugin.
+- `kind-open`: a cluster that does **not** enforce rules. The runner must refuse to start.
+- gVisor in kind: not verified. The gVisor test runs on the k3s test system by hand until then.
+
+**`ai-quality.yml`** uses the GitHub environment `ai-quality`. It holds the AI key, permits only `master`, and needs the approval of the owner for each run. The job prints only total scores (NFR-43).
+
+### 5.3 When the repository becomes private
+
+Facts seen in the GitHub documents on 23.12.2026; check again before the change.
+
+| Part | Public | Private | What stays without a paid plan |
+|---|---|---|---|
+| Runners | free, 4 CPU, 16 GB | paid minutes, 2 CPU, 8 GB | Same workflows, longer time limits; `java-services` and `images` get one Gradle worker |
+| CodeQL and the Security tab | free | needs GitHub Code Security | `codeql.yml` stops. Semgrep, Error Prone and Ruff stay as gates |
+| GitHub secret scanning and push protection | free | needs GitHub Secret Protection | gitleaks in the hook and in CI |
+| Dependency review action | free | paid | `osv-scanner` on the lock files |
+| Required checks, branch rules | available | depends on the plan, not verified | `ci/merge-check.sh` reads the check results before a merge |
+
+`ci/private-mode-check.sh` runs in `security.yml` today. It fails if a gate exists only as a GitHub function: each required check must have a script in `ci/`.
+
+---
+
+## 6. Security scans
+
+| Scan | Script | Tool | Blocks when | Exceptions |
+|---|---|---|---|---|
+| Secrets | `ci/secret-scan.sh` | gitleaks binary, full history | any finding | `.gitleaks.toml`, by exact value with a reason. No path is excluded, also not Markdown |
+| Private data | same | own gitleaks rules: Swiss AHV number (`756.` form), Swiss IBAN, recovery key form of part 01, private key blocks | any finding | Only values that start with `TEST-` or `CANARY-` |
+| File types | `ci/file-guard.sh` | shell | document or image outside the permitted folders; file over 5 MB | list in the script |
+| Own code | `ci/semgrep.sh` | Semgrep, image by digest, rule sets `p/default` and `p/secrets`, own rules in `ci/semgrep/`, metrics off | a finding that the change brings in (`--baseline-commit`). The weekly run shows all | comment with rule ID and reason |
+| Dependencies | `ci/dependency-scan.sh` | osv-scanner on Gradle lock files, `package-lock.json`, `requirements.lock` | HIGH or CRITICAL with a fixed version | `ci/exceptions/dependencies.yaml` |
+| Images | `ci/image-scan.sh` | Trivy, exit code 1 | HIGH or CRITICAL with a fixed version | `ci/exceptions/images.yaml` |
+| Workflows | `ci/workflow-lint.sh` | actionlint, zizmor | any finding | comment with reason |
+| Licences | `ci/licence-check.sh` | list of licences of Java, npm, Python, models | a licence that is not on the permitted list | file with reason; a lawyer checks copyleft parts |
+| Chart | `render.sh`, Trivy config scan | - | rule of section 14.6 | comment in the chart |
+
+**Exceptions have an end date**, max 90 days (T):
+
+```yaml
+- id: TEST-ADVISORY-0000
+  where: vault-service
+  reason: not reachable, the class is not on the path
+  until: 1970-01-01
+```
+
+An entry after its date, or an entry that no scan uses, fails the check.
+
+**Lists for each build:** SBOM (CycloneDX) per image, and `docproc/models.lock` with name, version, source, SHA-256 and licence of each model file (NFR-63).
+
+**Dependabot:** Gradle, npm (`ui`, `e2e`), pip (`docproc`), GitHub Actions, and Docker for **each** folder with a Dockerfile. Waiting time 7 days; security updates do not wait. Test T-ARC-18 compares the folder list with the Dockerfiles. No automatic merge. `deploy/images.lock` is checked weekly by `ci/image-updates.sh`, which prints newer digests.
+
+---
+
+## 7. Images
+
+### 7.1 List
+
+| Image | Final base | User | Shell | Writable |
+|---|---|---|---|---|
+| `web` | `nginx-unprivileged` 1.30 Alpine | 101 | yes (start script) | `/tmp` in memory |
+| `vault-service` | Temurin 25 JRE, Alpine | 10010 | yes | `/tmp` in memory, 64 MB (T) |
+| `sandbox-runner` | same | 10011 | yes | `/tmp` in memory, 64 MB (T) |
+| `gateway` | small image with glibc, CA files and an own Java runtime from `jlink`. Also holds `sandbox-probe` | 10002 | **no** | `/tmp` in memory, 16 MiB (T) |
+| `agent` | same base as `gateway` | 10001 | **no** | `/work`, `/tmp` in memory |
+| `docproc` | Python slim; content: part 04, section 20 | 10001 | not used; no curl, wget, git, compiler | `/work`, `/tmp` in memory |
+| `ops-tools` | PostgreSQL 18 client, `rclone`, `age` | 10012 | yes | `/tmp` in memory |
+
+Users and memory folders of the three sandbox images follow part 04, section 15.2.
+
+`ops-tools` runs only short jobs: database start-up script, backup, restore, log clean-up. It never opens content and holds no crypto of the vault.
+
+The base for `gateway` and `agent` (for example a distroless image with glibc): check when the build starts. A glibc base is safer for `jlink` output from the Temurin JDK than Alpine.
+
+### 7.2 Build
+
+- One Dockerfile for the four Java images: `deploy/images/java.Dockerfile`, with one shared build stage and one final stage per image. One for `web` (Node stage, nginx stage), one for `docproc`, one for `ops-tools`.
+- `docker-bake.hcl` lists all targets. Test T-ARC-15 compares it with README 3.3 and section 7.1.
+- `.dockerignore` starts with `*` and then permits names. So private files on a developer machine never enter a build.
+- The build stage uses cache mounts for Gradle and npm. There is no list of `COPY` lines per module.
+- Quarkus output is copied in four layers, `lib/` first.
+- Base images are pinned by digest. Each build runs the package update of the base system with a build argument that changes for each run, so that the layer is not taken from an old cache.
+- Labels: title, version, full commit ID, licence "All rights reserved". No source label until D16 is decided, because a registry may link the package to the public repository (behaviour not verified).
+- `LICENSE`, `NOTICE` and the licence texts of third-party parts are in `/licenses`.
+
+```dockerfile
+# deploy/images/java.Dockerfile (short form)
+FROM eclipse-temurin:25-jdk@sha256:<digest> AS build
+WORKDIR /src
+COPY . .
+ARG DOCVAULT_VERSION=0.0.0-local
+RUN --mount=type=cache,target=/root/.gradle \
+    ./gradlew --no-daemon -PdocvaultVersion="$DOCVAULT_VERSION" \
+      :vault-service:quarkusBuild :sandbox-runner:quarkusBuild \
+      :gateway:installDist :agent:installDist :sandbox-probe:installDist
+
+FROM eclipse-temurin:25-jre-alpine@sha256:<digest> AS vault-service
+ARG PACKAGE_UPDATE=local
+RUN echo "update $PACKAGE_UPDATE" && apk --no-cache upgrade
+COPY --from=build --chown=0:0 /src/vault-service/build/quarkus-app/lib/ /app/lib/
+COPY --from=build --chown=0:0 /src/vault-service/build/quarkus-app/ /app/
+USER 10010:10010
+ENTRYPOINT ["java", "@/app/java.options", "-jar", "/app/quarkus-run.jar"]
+```
+
+Files in `/app` belong to root and are not writable for the process.
+
+### 7.3 Java start options
+
+`java.options` for `vault-service`. The names must be checked against Java 25 when the build starts.
+
+```text
+-XX:MaxRAMPercentage=65
+-XX:+ExitOnOutOfMemoryError
+-XX:-HeapDumpOnOutOfMemoryError
+-XX:+DisableAttachMechanism
+-XX:-CreateCoredumpOnCrash
+-XX:-UsePerfData
+-XX:ErrorFile=/tmp/java_error.log
+-Djava.io.tmpdir=/tmp
+```
+
+Not permitted in any image or stage: `-agentlib:jdwp`, `-javaagent`, `-XX:StartFlightRecording`, `-XX:+HeapDumpOnOutOfMemoryError`, `com.sun.management.jmxremote`. The variables `JAVA_TOOL_OPTIONS` and `JDK_JAVA_OPTIONS` can add options from outside. So the start-up check reads the real options of the running process (section 13), not only the file.
+
+`agent` and `gateway` use the same list with other memory values (L39).
+
+---
+
+## 8. Certificates and TLS
+
+All connections use TLS (NFR-07). TLS 1.3 is preferred, 1.2 is the minimum.
+
+| Connection | Certificate of | Local | Kubernetes |
+|---|---|---|---|
+| Browser -> `web` | app host | Local CA | cert-manager, public CA |
+| Browser -> Keycloak | Keycloak host | Local CA | cert-manager, public CA |
+| `web` -> `vault-service` 8443 | `vault-service` | Local CA, `web` checks name and CA | Cluster CA (cert-manager), checked |
+| runner, gateway -> `vault-service` 8444 | `vault-service` | same | same |
+| `vault-service` -> PostgreSQL | `postgres` | `sslmode=verify-full` | same |
+| `vault-service` -> S3 | `s3` | Local CA | Cluster CA, or public CA of the host |
+| `vault-service`, runner -> Keycloak | Keycloak | Local CA | Cluster CA |
+| sandbox -> gateway | one certificate per unit | part 04 | part 04 |
+| gateway -> AI provider | provider | public CA list of the image | same |
+| Prometheus -> 9000 | service certificate | - | Cluster CA |
+
+Rules:
+
+- No client in our code has a switch that skips the certificate check. Semgrep has an own rule for it.
+- `web` ends the browser connection and makes a new TLS connection to `vault-service`. `web` is our own image and logs no body and no cookie.
+- **No other proxy may open the traffic.** In Kubernetes the ingress passes TLS through by host name (SNI), or `web` and Keycloak have their own load balancer. An ingress that ends TLS is not permitted: it would see the unlock key, and it may write large bodies to disk.
+- The local CA is made by `deploy/local/init.sh` in a container, once per machine. Its private key stays in `deploy/local/secrets/`, is ignored by Git, and may sign only `localhost` names (name constraint). A person adds the CA to the browser by hand.
+- Passkeys need a valid certificate in the browser. If a browser permits WebAuthn after a certificate warning: not verified. The runbook says to install the CA first.
+- Lifetimes: local 1 year, cluster 90 days with automatic renewal. Services read a new certificate without a restart (Quarkus TLS registry reload: not verified). If this does not work, `vault-service` restarts at night, and users unlock again only if their session is over (state `DORMANT`).
+
+---
+
+## 9. The `web` proxy
+
+`web` serves the static files and forwards `/api`. Nothing else is forwarded: `/internal`, `/job`, `/q` and `/ai` give 404.
+
+```nginx
+# short form, one server block
+limit_req_zone $server_name zone=open_paths:1m rate=50r/s;     # one counter for all clients (03, section 7.3)
+limit_req_status 429;
+log_format safe escape=json
+  '{"ts":"$time_iso8601","service":"web","route":"$docvault_route","method":"$request_method",'
+  '"status":$status,"seconds":$request_time,"requestId":"$upstream_http_x_request_id"}';
+access_log /dev/stdout safe;
+error_log  /dev/stderr crit;
+
+server {
+  listen 8443 ssl;
+  server_name ${DOCVAULT_PUBLIC_HOST};
+  server_tokens off;
+
+  client_max_body_size      50000000;     # L11
+  client_body_buffer_size   64k;
+  proxy_request_buffering   off;          # no upload on disk
+  proxy_buffering           off;          # no download on disk
+  proxy_max_temp_file_size  0;
+  proxy_http_version        1.1;
+  large_client_header_buffers 4 32k;      # login cookie
+  proxy_buffer_size         16k;
+
+  proxy_ssl_verify               on;
+  proxy_ssl_trusted_certificate  /run/tls/ca.crt;
+  proxy_ssl_name                 vault-service;
+  proxy_set_header Host              ${DOCVAULT_PUBLIC_HOST_PORT};
+  proxy_set_header X-Forwarded-Host  ${DOCVAULT_PUBLIC_HOST_PORT};
+  proxy_set_header X-Forwarded-Proto https;
+  proxy_set_header X-Forwarded-For   $remote_addr;
+
+  location ~ ^/api/(public-config|me)$ {
+    limit_req zone=open_paths burst=100 nodelay;
+    set $docvault_route api; proxy_pass https://$docvault_upstream;
+  }
+  location /api/ { set $docvault_route api; proxy_pass https://$docvault_upstream; }
+  location /     { set $docvault_route static; root /srv/ui; try_files $uri /index.html; }
+}
+```
+
+- `$docvault_route` is only `api` or `static`. The log never holds a path, a query, an address or a cookie.
+- `X-Forwarded-For` is set new and not extended, because `web` is the first proxy. If the ingress passes TLS through, the client address is the address of the ingress. The limits of the app count per user, not per address, and the limit in `web` counts all clients together. So this is enough.
+- A request with another host name gets 421 from a second server block. The host is required, not optional.
+- No `proxy_set_header` inside a `location`: nginx then drops all outer ones.
+- `client_max_body_size` is the exact limit of L11. A larger body gives 413; the UI maps a 413 without a JSON body to `file_too_large`.
+- `/index.html` has `Cache-Control: no-store`. Files with a hash in the name have `max-age=31536000, immutable`.
+
+Headers of all static answers, also of error pages. Headers of `/api` are in part 03.
+
+| Header | Value |
+|---|---|
+| `Content-Security-Policy` | `default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; font-src 'self'; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; object-src 'none'; require-trusted-types-for 'script'` |
+| `Strict-Transport-Security` | `max-age=31536000`. Local: not set, so that other local projects still work |
+| `X-Content-Type-Options` | `nosniff` |
+| `Referrer-Policy` | `no-referrer` |
+| `Cross-Origin-Opener-Policy` | `same-origin` |
+| `Cross-Origin-Resource-Policy` | `same-origin` |
+| `Permissions-Policy` | `publickey-credentials-get=(self), publickey-credentials-create=(self), camera=(self)`, all others off |
+
+`form-action 'self'` can block a redirect to Keycloak after a form; the login uses a normal link, so it is not affected. Trusted Types with React Aria and Lingui: not verified. If the last directive breaks a library, it is removed in a pull request with a security note; the other directives stay.
+
+---
+
+## 10. Local stack
+
+`deploy/local/compose.yml` is the only compose file. All ports bind to `127.0.0.1`.
+
+### 10.1 Services
+
+| Service | Image | Networks | Notes |
+|---|---|---|---|
+| `web` | own | `edge`, `app`, `identity` (name `app.localhost`) | Port 8443 |
+| `keycloak` | Keycloak 26.7.0, normal start mode, not `start-dev` | `edge`, `identity` (name `id.localhost`), `data` | Port 8444, own database `keycloak` |
+| `postgres` | PostgreSQL 18 | `data` | TLS on. Volume |
+| `s3` | SeaweedFS 4.58 | `data` | TLS (options not verified). Volume |
+| `db-init` | `ops-tools` | `data` | Runs once: databases, roles, buckets. Safe to repeat |
+| `migrate` | `vault-service`, command `migrate` | `data` | Runs Flyway with the owner role, then ends |
+| `vault-service` | own | `app`, `identity`, `data`, `docvault-jobs` | Starts after `migrate` |
+| `sandbox-runner` | own | `identity`, `docvault-jobs` | **Profile `sandbox`**. Only service with the Docker socket |
+| `signatures` | ClamAV | `edge` | Profile `sandbox`. Runs `freshclam` once a day. Volume `clam-signatures` |
+
+All networks except `edge` are `internal`. So `vault-service` has no way to the internet. The runner connects each gateway to `docvault-jobs`, and gateways of unit B also to `docvault-ai-out`; both and the networks of a unit are in part 04, section 15.1.
+
+**The Docker socket gives root power on the host.** So the runner is behind a profile: a plain `up` never mounts the socket. Without the profile, uploads work and jobs stay `QUEUED`.
+
+```yaml
+name: docvault
+
+x-hard: &hard
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  ulimits: { core: 0 }
+  restart: unless-stopped
+  logging: { driver: json-file, options: { max-size: "10m", max-file: "3" } }
+
+services:
+  vault-service:
+    <<: *hard
+    image: vault-service:local
+    mem_limit: 4g
+    memswap_limit: 4g            # equal to mem_limit = no swap
+    tmpfs: ["/tmp:size=64m,mode=1777,noexec,nosuid"]
+    environment:
+      DOCVAULT_PUBLIC_ORIGIN: ${DOCVAULT_PUBLIC_ORIGIN:?set in .env}
+      DOCVAULT_RP_ID: ${DOCVAULT_RP_ID:?set in .env}
+      DOCVAULT_PACKS_ENABLED: ch-zh-tax
+    secrets: [db_app, db_worker, s3_app, oidc_web, oidc_accounts, corpus_signing_key, tls_vault]
+    networks: [app, identity, data, jobs]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      s3: { condition: service_healthy }
+      keycloak: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "--ca-certificate=/run/tls/ca.crt",
+             "https://localhost:9000/q/health/ready"]
+      interval: 10s
+      retries: 12
+
+networks:
+  edge: {}
+  app: { internal: true }
+  identity: { internal: true }
+  data: { internal: true }
+  jobs:
+    name: docvault-jobs
+    internal: true
+    driver_opts: { com.docker.network.bridge.gateway_mode_ipv4: isolated }   # part 04, 15.1
+    labels: { docvault.role: jobs-network }   # the runner uses only a labelled network
+  ai-out: { name: docvault-ai-out }
+```
+
+The options of the small `wget` in Alpine for an own CA are not verified. The other way is a one-class Java health client in the image.
+
+### 10.2 First start
+
+```bash
+deploy/local/init.sh          # CA, certificates, random secrets, .env; never overwrites
+docker buildx bake -f deploy/images/docker-bake.hcl
+docker compose -f deploy/local/compose.yml --profile sandbox up -d
+deploy/local/create-user.sh TEST-user-1   # creates a login with a random password
+```
+
+- `init.sh` makes random passwords in `deploy/local/secrets/` (file mode 600, folder in `.gitignore`). There is no default password in the repository.
+- `.env.example` lists all names without values. `:?` stops the start when a value is missing.
+- One host name inside and outside: `id.localhost:8444` is the port on the host and the network name in the container network. So the issuer in the tokens is the same for browser and service. Some resolvers map each `*.localhost` name to the own machine (not verified for our images). Fallback: the internal name `keycloak`, with `KC_HOSTNAME` fixed and `KC_HOSTNAME_BACKCHANNEL_DYNAMIC=true`, as code-spire does.
+- Passkeys with `app.localhost`: spike 1. Fallback `localhost` (README 13.3).
+
+### 10.3 UI development
+
+`npm run dev` in `ui/` serves with Vite on `https://app.localhost:5173` and forwards `/api` to `web`. The origin is then different, so this address must be in `docvault.public-origin` of the local stack. Vite needs a looser CSP. So browser tests always run against the `web` image.
+
+---
+
+## 11. Keycloak realm
+
+File: `deploy/keycloak/realm-docvault.json`. One template for all stages. It holds placeholders, no user and no secret. `ops-tools` fills the placeholders for local use; for other stages a person or the chart job does it. Test T-ARC-19 checks the file.
+
+### 11.1 Clients
+
+| Client | Type | Use | Settings |
+|---|---|---|---|
+| `docvault-web` | confidential, code flow, PKCE S256 required | Login of people | Redirect URI exactly `https://<app host>/api/auth/callback`; return after logout exactly `https://<app host>/`; back-channel logout URL `https://<app host>/api/auth/backchannel-logout` with `sid` required; no password grant, no implicit flow |
+| `docvault-runner` | confidential, service account only | `/internal` | Role `sandbox-runner`, audience `docvault-internal`, token life 5 min |
+| `docvault-accounts` | confidential, service account only | Delete a Keycloak user (architecture.md 4.13, step 4) | Smallest right that can delete a user. If this is less than `manage-users`: not verified |
+
+A thief of the `docvault-accounts` secret could reset logins. He still cannot open a vault. This is written in the risk list.
+
+### 11.2 Realm settings
+
+| Setting | Value |
+|---|---|
+| Self-registration | off (FR-12) |
+| Second factor | One-time code (TOTP) is a required action for each new user. The login flow requires it. Later: login passkey, on the Keycloak host only |
+| Password rule | min 12 characters, not the user name, blacklist (T) |
+| Brute-force protection | on, 10 failures, then a growing wait (T) |
+| Require TLS | all requests |
+| Access token | 5 min |
+| Login session idle / max | 60 min / 10 h (T). The maximum must be equal to `docvault.session.login-max` (part 01). The vault has its own, shorter limits (L01, L02) |
+| Refresh token | used once, then replaced |
+| Realm roles | `operator`, `corpus-editor`, `sandbox-runner`. No default role with rights |
+| Login event log | kept 30 days (T). It holds user names and addresses, no vault data |
+| Languages | `de`, `en` |
+| Email | not used in the MVP |
+
+The admin console is not reachable from the internet: in Kubernetes only by port-forward, on local Docker on `127.0.0.1`. The first admin account of Keycloak gets a second factor or is deleted after the set-up.
+
+**The Keycloak database is as important as the vault database.** The `sub` is the only link between a person and the vault. If the realm is made new, each user gets another `sub`, and no login finds its vault. So both databases are backed up in the same run (section 20).
+
+---
+
+## 12. Configuration and secrets
+
+### 12.1 Files
+
+- Defaults of limits: `application.yml` of each service, with the key names of README 13 and 14.
+- One example file per stage. The real values of the stages `owner` and production are **not** in the repository, because it is public: host names and addresses stay private.
+- `application.yml` has blocks for `%test` only. There is no `%dev` block that weakens security.
+- Quarkus profile in all images: `prod`.
+
+Feature flags for unfinished work (D19): `docvault.features.<name>`, default `false`. The UI gets the list from `/api/public-config`. A flag hides a function; it never replaces a security check. A flag is removed in the pull request that finishes the feature; Test T-ARC-20 fails for a flag older than 90 days (T).
+
+### 12.2 Secrets
+
+| Secret | Used by | Change |
+|---|---|---|
+| Password `docvault_migrate` | `migrate` only | with each new host |
+| Passwords `docvault_app`, `docvault_worker` | `vault-service` | yearly, or at once after a leak |
+| Password `docvault_logclean` | clean-up job | yearly |
+| Password `docvault_backup`, backup role of Keycloak | backup job | yearly |
+| S3 key "app": buckets `vault`, `corpus`, `control` | `vault-service` | yearly |
+| S3 key "backup": read on the live buckets, write on the backup place | backup job | yearly |
+| Client secrets `docvault-web`, `docvault-accounts` | `vault-service` | yearly |
+| Client secret `docvault-runner` | runner | yearly |
+| AI provider key | gateway of unit B. Kubernetes: Secret `ai-<providerId>` in the sandbox namespace, which the runner cannot read. Docker: the runner hands it over (part 04) | every 90 days (T) |
+| Corpus signing key | `vault-service` | when needed; old public keys stay for checking |
+| Private keys of certificates | each service | automatic |
+| Public backup key (`age` recipient) | backup job | not secret |
+| Private backup key | **nobody on the server.** Two offline copies, owner only | when needed; old key stays until old backups are gone |
+
+Rules:
+
+1. A secret is a mounted file (`/run/secrets/<name>`), not an environment variable, where the software permits it. Process lists and crash reports show environment variables.
+2. No secret here can open a vault. The stolen copy test (part 10, section 7) uses **all** of them.
+3. The chart names existing Secrets. It never makes a secret value and has no field for one.
+4. Kubernetes stores Secrets readable in etcd by default. The cluster needs encryption at rest for Secrets (k3s: `--secrets-encryption`); the runbook checks it.
+5. After a leak: runbook R06.
+
+---
+
+## 13. Start-up checks
+
+Class `docvault.service.ops.StartupChecks`. Each check is a pure function with a unit test. A failed check stops the service with one fixed code in the log.
+
+| No. | Check | Code |
+|---|---|---|
+| 1 | `docvault.public-origin` is `https`, and its host equals `docvault.rp-id` | `origin_not_valid` |
+| 2 | The login cookie is forced to `Secure`; the list of trusted proxies is set and has no `/0` range | `proxy_not_valid` |
+| 3 | `docvault_app` and `docvault_worker` own no table, are no superuser, have no BYPASSRLS, are no member of `docvault_migrate` | `role_too_strong` |
+| 4 | Every table with access V or U (README 7) has row-level security ENABLED and FORCED | `rls_missing` |
+| 5 | The schema version of Flyway is the one of this build | `schema_mismatch` |
+| 6 | No other instance holds the instance lock (below) | waits, then `second_instance` |
+| 7 | Real Java options: no debug port, agent, heap dump, flight recording | `java_option_refused` |
+| 8 | `/tmp` is a memory file system; the root file system is not writable | `disk_writable` |
+| 9 | No swap for this process: cgroup swap limit is 0 or the host has none | `swap_active` |
+| 10 | No core dump: limit 0, or the core pattern of the host drops it | `core_dump_active` |
+| 11 | Log level is not below INFO | `log_level_refused` |
+| 12 | The delete list is readable. All entries whose target still exists are planned again as deletion tasks, and these tasks are done. Exception: `UNLOCK_METHOD` waits for the next unlock (01, section 6.2) | `delete_list_unreadable` |
+| 13 | Enabled packs are found, and their IDs are valid | `pack_not_valid` |
+
+- Checks 8 to 10 are warnings in the Quarkus test profile and errors in each image.
+- Check 12 runs at **every** start, not only after a restore. So nobody can forget it. Most starts have nothing to do, because the targets are gone. Until it ends, the service is not ready. The actions per target type are in part 02, section 14.3.
+- **Instance lock:** `vault-service` takes a PostgreSQL advisory lock on one own connection and keeps it (TD3 and README 3.3: one instance). If this connection breaks, the service is "not ready", drops all open vaults, and tries again. Two pods can exist for a short time when a node fails; only one of them works.
+- `sandbox-runner` has own checks: Docker Engine is 28 or newer, network rules are enforced, the runtime class exists, no forbidden rights (part 04).
+
+---
+
+## 14. Helm chart
+
+One chart, `deploy/helm/docvault`. No kustomize and no rendered files in Git.
+
+### 14.1 Namespaces
+
+| Namespace | Content | Pod Security level |
+|---|---|---|
+| `<release>` | `web`, `vault-service`, `sandbox-runner`, clean-up and backup jobs | `restricted` |
+| `<release>-data` | PostgreSQL, SeaweedFS, Keycloak, only with `bundled.*: true` | `restricted` (Keycloak and PostgreSQL images: check) |
+| `<release>-sandbox` | Units, signature job | `restricted` |
+
+The stages `test` and `owner` are two releases with own namespaces, databases, buckets and secrets (architecture.md 4.10).
+
+### 14.2 Workloads
+
+| Workload | Kind | Replicas | Memory limit (T) | Notes |
+|---|---|---|---|---|
+| `web` | Deployment | 1; more is possible | 128 MiB | Config from the chart, certificate from cert-manager |
+| `vault-service` | Deployment, strategy `Recreate` | **always 1**; the chart refuses another number | 4 GiB, request = limit | Init container `migrate`. `terminationGracePeriodSeconds: 60` for `IndexSave` |
+| `sandbox-runner` | Deployment, `Recreate` | 1 | 512 MiB | Only pod with an API token, until `vault-service` gets one at the gate step (14.5) |
+| `postgres`, `s3` | StatefulSet | 1 | 1 GiB each | Bundled only |
+| `keycloak` | StatefulSet | 1 | 1 GiB | Normal start mode |
+| `backup` | CronJob, 01:30 UTC | - | 512 MiB | Section 20 |
+| `log-clean` | CronJob, 02:30 UTC | - | 128 MiB | Role `docvault_logclean`, L70 |
+| `signature-update` | CronJob, every 24 h | - | 4 GiB (T) | In the sandbox namespace |
+| `access-log-copy` | CronJob, daily | - | 256 MiB | From the gate step, bucket `audit` with object lock |
+
+**Migration in an init container.** Only this container has the password of `docvault_migrate`. `Recreate` guarantees that the old pod is gone before the migration starts. A Helm hook would run while the old version still works.
+
+### 14.3 Settings of every pod
+
+```yaml
+automountServiceAccountToken: false        # true only for sandbox-runner; from the gate step also vault-service
+enableServiceLinks: false
+securityContext:
+  runAsNonRoot: true
+  seccompProfile: { type: RuntimeDefault }
+containers:
+  - image: <repository>@sha256:<digest>    # a tag alone is refused
+    securityContext:
+      allowPrivilegeEscalation: false
+      readOnlyRootFilesystem: true
+      capabilities: { drop: [ALL] }
+    volumeMounts: [{ name: tmp, mountPath: /tmp }]
+volumes:
+  - { name: tmp, emptyDir: { medium: Memory, sizeLimit: 64Mi } }
+```
+
+Probes on port 9000 with HTTPS:
+
+| Probe | Path | Checks |
+|---|---|---|
+| start | `/q/health/started` | Start-up checks done; max 5 min (T) |
+| ready | `/q/health/ready` | PostgreSQL, S3, instance lock. **Not** Keycloak and not the AI provider: their failure must not stop reading of an open vault |
+| live | `/q/health/live` | Process answers. Never the database: a database fault must not close all open vaults by a restart |
+
+### 14.4 Virus signatures
+
+The sandbox needs signatures that are max 7 days old (L40) and has no internet.
+
+1. `signature-update` runs daily, loads the files with `freshclam`, checks them, writes them into a new folder on the volume `clam-signatures`, and then moves the link `current`. It keeps two versions.
+2. Each unit A mounts the volume read-only.
+3. The volume is `ReadWriteOnce` on a cluster with one node. With several nodes it needs a class that many nodes can read, or one volume per node. Decide this before D10.
+4. The job has its own role `signatures` with its own network rule (DNS and public 443) and its own form in the admission policy (part 04, sections 17 and 18). Besides it, only gateways of unit B reach the internet.
+
+### 14.5 Rights of the runner
+
+One Role in the sandbox namespace, no ClusterRole. The table of rights is in part 04, section 16.4; the chart copies it exactly, and `render.sh` compares it. The runner refuses to work if it has more rights than that.
+
+The chart also makes: the fixed service accounts `sandbox-work` and `sandbox-gateway` without rights, the fixed network policies of part 04, section 17.2, the resource quota with all keys set, and the Secret *name* `ai-<providerId>`.
+
+From the gate step, `vault-service` gets the right to create `tokenreviews`, and the chart installs the admission policies (content: part 04, section 18). The runner has no right on admission policies.
+
+### 14.6 Chart rules, checked by `tests/render.sh`
+
+Each rule has a self-test that breaks the rule and must be found.
+
+1. Every image has a digest. 2. Every pod has the settings of 14.3. 3. Default-deny exists in each namespace. 4. `vault-service` has one replica and `Recreate`. 5. Only the runner has an API token, and from the gate step `vault-service` for `tokenreviews`. 6. The role of the runner is exactly the list of part 04, 16.4. 7. The secret of `docvault_migrate` is only in the init container; the backup secret only in the backup job. 8. No secret value in the output. 9. No port 8444 or 9000 in an Ingress, load balancer or NodePort. 10. No `hostPath`, `hostNetwork`, `hostPID`. 11. A missing required value stops the render with a clear text. 12. `bundled.*` is false in the production example. 13. The sandbox namespace is not the release namespace. 14. The ingress passes TLS through.
+
+### 14.7 Nodes
+
+Runbook R08 checks each node: disks encrypted; swap off; core pattern drops dumps; clock in sync; `podPidsLimit` 512 or lower; Kubernetes 1.30 or newer; gVisor runtime class with its overlay set to `none` or `memory`; Kubernetes Secrets encrypted at rest; container logs rotated.
+
+---
+
+## 15. Network rules outside the sandbox
+
+Default-deny for incoming and outgoing traffic in every namespace. Then only these paths. Rules inside a unit are in part 04.
+
+| From | To | Port | Note |
+|---|---|---|---|
+| ingress or load balancer | `web` | 8443 | Only public path of the app |
+| ingress or load balancer | `keycloak` | 8444 | |
+| `web` | `vault-service` | 8443 | |
+| `sandbox-runner` | `vault-service` | 8444 | |
+| gateway pods (sandbox namespace) | `vault-service` | 8444 | |
+| `vault-service` | `postgres` / `s3` / `keycloak` | 5432 / S3 port / 8444 | |
+| `keycloak` | `postgres` | 5432 | |
+| `keycloak` | `web` | 8443 | Back-channel logout |
+| `sandbox-runner` | `keycloak`, Kubernetes API | 8444, API port | |
+| `vault-service` | Kubernetes API | API port | Only from the gate step (TokenReview) |
+| `backup` | `postgres`, `s3`, backup place | 5432, S3 port, 443 | |
+| `log-clean`, `access-log-copy` | `postgres`; the copy also `s3` | 5432, S3 port | |
+| `signature-update` | internet without private ranges | 443 | |
+| gateway of unit B | AI provider | 443 | Part 04 |
+| Prometheus | `vault-service`, `sandbox-runner` | 9000 | Only with `metrics.enabled` |
+| all pods above | cluster DNS | 53 | |
+
+- **No rule lets `vault-service` reach the internet.**
+- If the database or S3 is outside the cluster, the rule names its address range, not "any".
+- Some network plugins open a new pod for a short time before the rules work. Services here do not start untrusted code, so this matters only for units; see part 04.
+- Test: from a helper pod in each namespace, all forbidden targets are tried, and one permitted target must answer. Without the permitted target, a broken test looks like a safe network.
+
+---
+
+## 16. Logs
+
+### 16.1 Fields
+
+One JSON object per line to standard output. **Only** these fields:
+
+| Field | Type | Example |
+|---|---|---|
+| `ts` | time, UTC | `1970-01-01T00:00:00Z` |
+| `level` | `INFO`, `WARN`, `ERROR` | |
+| `service`, `version` | fixed text | `vault-service` |
+| `event` | code from an enum | `job_ended` |
+| `requestId`, `jobId`, `runnerId` | UUID | |
+| `route` | template, never the real path | `/api/documents/{documentId}` |
+| `method`, `status`, `durationMs` | | |
+| `jobType`, `jobState`, `attempt`, `failureCode` | README 10 | |
+| `errorClass`, `errorAt` | class name; own class and line number | |
+| `count`, `bytes` | number | |
+
+Not in the log: `sub`, `LogUserId`, vault ID, document ID, address, query, body, cookie, header, file name, message of an exception, SQL, AI text. A request ID connects a user report with the log. A job ID is random and tells nothing without the database.
+
+### 16.2 `SafeLog`
+
+```java
+public enum LogEvent { SERVICE_STARTED, REQUEST_ENDED, JOB_CLAIMED, JOB_ENDED, INTAKE_ENDED, SECURITY_ALARM /* ... */ }
+
+public final class SafeLog {
+    public static void info(LogEvent event, Field... fields) { ... }
+    public static void warn(LogEvent event, Field... fields) { ... }
+    public static void error(LogEvent event, Throwable cause, Field... fields) { ... }  // class names only
+}
+
+public sealed interface Field permits IdField, CodeField, NumberField, TimeField { }
+```
+
+There is no method that takes a free text. `CodeField` takes only an enum. `agent` has a small copy (README 3.1, rule 6). `gateway`, `sandbox-runner` and `docproc` use the same fields and the same idea.
+
+### 16.3 Logs of foreign libraries
+
+Libraries write messages that we do not control: a parser can put a part of a document into an exception. So the log handler has a second wall:
+
+- **After start-up:** a record that does not come from `SafeLog` is written without its message: `event: "library"`, logger name, level, `errorClass`, `errorAt`. The message is dropped.
+- **During start-up**, before the ready state and before any vault can open: the full message is written, because configuration faults need it.
+- This is the same in all stages. A looser mode for developers would make the canary test useless.
+- Root level is WARN, own packages INFO.
+
+### 16.4 Other parts
+
+| Part | Setting |
+|---|---|
+| `web` | Section 9 |
+| PostgreSQL | `log_statement=none`, `log_min_duration_statement=-1`, `log_parameter_max_length=0`, `log_parameter_max_length_on_error=0`, `log_min_error_statement=panic`, `log_error_verbosity=terse` |
+| JDBC driver | `logServerErrorDetail=false` |
+| Quarkus HTTP access log | off. Our filter writes `REQUEST_ENDED` with the route template |
+| Keycloak | WARN; login events in its database, 30 days (T) |
+| SeaweedFS | object names are random; lowest level |
+| Sandboxes | no container log, or fixed codes only (part 04) |
+| Traces | none in the MVP |
+
+Technical logs are kept 14 days (T). They are not the access log (part 02), which has its own table and time (L70).
+
+---
+
+## 17. Metrics
+
+Prometheus format on port 9000, path `/q/metrics`, extension `quarkus-micrometer-registry-prometheus` (name: check). Labels come only from fixed lists. Never a user, vault, document, file type or year.
+
+| Metric | Type | Labels |
+|---|---|---|
+| `http_server_requests_seconds` | histogram | `uri` (template), `method`, `status` |
+| `docvault_open_vaults` | gauge | - |
+| `docvault_index_bytes` | gauge | - |
+| `docvault_unlock_total` | counter | `result`: `ok`, `failed`, `refused`, `capacity` |
+| `docvault_jobs` | gauge | `type`, `state` |
+| `docvault_job_oldest_seconds` | gauge | `state`: `QUEUED`, `RESULT_STORED`. For `RESULT_STORED` only jobs whose vault is open now |
+| `docvault_job_duration_seconds` | histogram | `type`, `result` |
+| `docvault_job_end_total` | counter | `type`, `code` |
+| `docvault_ocr_page_seconds` | histogram | - |
+| `docvault_ai_tokens_total`, `docvault_ai_cost_micros_total` | counter | `provider`, `direction` |
+| `docvault_deletion_oldest_seconds` | gauge | - |
+| `docvault_runner_last_seen_seconds`, `docvault_signature_age_seconds` | gauge | - |
+| `docvault_backup_age_seconds` | gauge | `kind`: `database`, `objects`, `restore_test` |
+| `docvault_security_alarm_total` | counter | `kind` of section 19.2 |
+| `docvault_runner_units`, `docvault_runner_unit_start_seconds` | gauge, histogram | `sandbox`: `a`, `b` |
+
+A request without a known route gets the label `uri="UNKNOWN"`. The canary test reads this endpoint too, because a wrong setting can put real paths into labels.
+
+One user in the system means that "one failed unlock" points to this user. This is accepted: the operator already sees job states and cost per user ID (FR-91).
+
+---
+
+## 18. Operator data
+
+Page P30 reads three paths (README 8.6, role `operator`). Part 03, section 14, fixes the bodies. The sources:
+
+| Path | Fields | Source |
+|---|---|---|
+| `/api/admin/ops/jobs` | Counts by type, state and failure code; list with job ID, type, state, attempt, tries, times, cost | Worker role, readable columns of `vault.job` |
+| `/api/admin/ops/users` | `sub`, cost and reserved cost of the month, padded size of stored objects | Worker role on `vault.stored_object`, `vault.ai_month`, `vault.vault` (`id`, `owner_sub`) |
+| `/api/admin/ops/system` | Version, open vaults, runners (last sign of life, version, signature time, units), index memory, last backup, last object copy, last restore test, oldest waiting deletion | `ops.runner_state`, memory, status file of the backup job |
+
+- **Backup age:** the backup job writes `ops/backup-status.json` into the bucket `control` after each good run: kind, end time, size, count of objects. `vault-service` reads it every 10 minutes (T).
+- The class is `OpsReadDao` (part 02) with the worker role.
+- No name, email, document count or type is shown. The email of a `sub` is in the Keycloak admin console.
+
+---
+
+## 19. Alarms
+
+In the MVP only the owner uses the app. The operator page shows the state. Alarms with a message are required from the gate step (NFR-66), but the rules file exists earlier and is tested.
+
+### 19.1 Rules (`deploy/alarms/docvault-rules.yaml`), all values (T)
+
+| Alarm | Condition | Runbook |
+|---|---|---|
+| Service down | No good answer of `/api/public-config` for 5 min, asked from **outside** the cluster | R01 |
+| Not ready | `vault-service` not ready for 5 min | R01 |
+| Backup old | Database or object copy older than 26 h | R02 |
+| Restore test old | Older than 100 days | R03 |
+| Queue stuck | Oldest `QUEUED` job older than 15 min | R04 |
+| Results wait | Oldest `RESULT_STORED` older than 5 min while its vault is open | R04 |
+| Runner lost | No sign of life for 2 min | R04 |
+| Signatures old | Older than 3 days (warning), 6 days (error) | R04 |
+| Deletion late | A deletion task older than 24 h that is not `PLANNED` | R05 |
+| Error rate | More than 2% `internal_error` in 10 min | R01 |
+| Memory | Index memory over 80% of L60 | R01 |
+| Certificate | Ends in less than 14 days | R07 |
+| Disk | Less than 20% free on a data volume | R01 |
+| Security | `docvault_security_alarm_total` grows | R06 |
+
+### 19.2 Security alarms
+
+Made in `vault-service`. Counting per user happens in memory. The metric and the technical log get only the kind; the access log gets `SECURITY_ALARM` with the `LogUserId`.
+
+| Kind | Condition |
+|---|---|
+| `many_not_found` | More than 30 answers `not_found` on ID paths for one user in 5 min |
+| `many_failed_unlocks` | Limit L08 reached |
+| `method_list_damaged` | Check value of the method list is wrong |
+| `second_key_refused` | A job token was used with a second public key |
+| `isolation_not_proven` | A probe failed |
+| `session_mismatch` | Vault cookie with another `sub` or `sid` |
+| `corpus_signature_wrong` | A release or source version does not match its signature |
+| `passkey_counter` | The counter of a passkey did not grow (01, section 8.3) |
+| `object_changed` | A page image does not match the hash in its page set (05, section 4) |
+| `old_record` | A record is older than its entry in the index (05, section 14.5) |
+
+An alarm message holds the kind, the time and a link to the operator page. No user ID. The channel (mail or a messenger) is an owner decision.
+
+---
+
+## 20. Backup
+
+Targets: each day, lose max 24 hours, restore in max 8 hours (T), nothing older than 35 days (NFR-54, NFR-55, L72).
+
+### 20.1 What is saved
+
+| Data | How | Not saved |
+|---|---|---|
+| Database `docvault` | `pg_dump --format=custom --no-unlogged-table-data`, role `docvault_backup` | Rows of the schema `session`. The **table definitions** stay in the dump, or a restore would lack them |
+| Database `keycloak` | the same with its own role | - |
+| Bucket `vault` | Copy of new objects. Objects never change, a new version is a new object | - |
+| Bucket `corpus` | same | - |
+| Bucket `control` (delete list) | Own copy to a **separate** place | Never in the normal backup: a restore must not bring back an old list |
+| Configuration and secrets | The owner keeps them outside the system, encrypted | - |
+
+Disk snapshots are not backups: they would copy the session table.
+
+### 20.2 Steps of the job
+
+1. Make both dumps. Pipe each through `age` (public key) straight to the backup place. No dump touches a disk.
+2. **Then** copy new objects. This order matters: a row in the dump always finds its object. An object without a row is harmless.
+3. Objects that are gone on the live side move to `removed/<date>/` at the backup place.
+4. If more than 20% (T) of all objects would move in one run, stop and raise the alarm. This stops a fault or an attacker from emptying the copy.
+5. Delete dumps older than 34 days and `removed/` folders older than 33 days. With one run per day nothing is then older than 35 days.
+6. Read the new dump back: size, `age` header, and the hash that was made while writing. The job cannot open it, because the private key is not there.
+7. Write `ops/backup-status.json`.
+
+Why `age` when the content is locked: the dump also holds readable technical data and the logins of Keycloak. `age` is a tool for this one job; it is not part of suite 1 and never sees vault keys. `age` in this use: not verified.
+
+### 20.3 Backup place
+
+- Another account and another building than the live data. From the gate step: in Switzerland, with object lock.
+- The key of the job may write and list. If the storage permits it, only the deletion in step 5 may delete, and only by age.
+- The place for the first production system of the owner is an open owner decision.
+
+---
+
+## 21. Restore
+
+Runbook R03. Time target 8 hours (T). The restore test of CI follows the same script with `TEST-` data.
+
+| Step | Action |
+|---|---|
+| 1 | Stop `web`, `sandbox-runner`, `vault-service`, `keycloak`. Nobody can log in |
+| 2 | Make an empty database server. Run `db-init` (roles are not in a dump) |
+| 3 | The owner opens the dumps with the offline backup key, on the restore machine, as a stream |
+| 4 | `pg_restore` for `keycloak`, then for `docvault`, both from the **same** run |
+| 5 | Copy objects back: `current`, plus those from `removed/` that the restored rows name |
+| 6 | Run `deploy/ops/after-restore.sql` as the PostgreSQL superuser of the new server (below). `docvault_migrate` would see no row, because row-level security is forced |
+| 7 | Take the newest delete list from its separate place. If it cannot be found, stop: the owner decides, and all users are told |
+| 8 | Start `vault-service`. `migrate` brings the schema up. Check 12 of section 13 runs the command of part 02, section 14.3, and applies the delete list before the service is ready. Keycloak must run for the deletion of accounts, but its public path stays closed |
+| 9 | Run `deploy/ops/restore-check.sh`: counts, objects without row, rows without object, no session row, no deleted ID |
+| 10 | Look for vaults in which every `ACTIVE` method is on the delete list. Nobody can open them (part 01, section 6.2). If there is one, stop: the owner decides, for example for a newer backup |
+| 11 | Open the public paths. Write date and duration into the status file (`restore_test`) |
+
+What `after-restore.sql` does, and why:
+
+| Change | Reason |
+|---|---|
+| End all consents | A consent that a user took back after the backup would be active again. Users must agree again |
+| Set jobs that were `STARTING` or `RUNNING` back to a try | Their sandboxes are gone |
+| Empty `idempotency_key` (and `mail_outbox`, when it exists) | No old answers, no old mail |
+| Set `ai_month` of the current month to the highest of the restored value and the provider bill | The limit must not start again at a lower number. A person enters the number |
+
+Limits that the owner must know:
+
+- Work of the last hours is lost. The page after a restore says from which time the data is.
+- An unlock method that was removed after the backup is on the delete list. The user must do the key change again at the next unlock (NFR-54).
+- A password that was changed in Keycloak after the backup is old again.
+- An index that does not match is refused and built again (part 05).
+
+A restore of **one** user or one document is not offered. The export (FR-09) is the tool of the user for this.
+
+---
+
+## 22. Update
+
+Versions of the app, one instance, short stop (about 1 to 2 minutes, T).
+
+1. Read the release notes: migration yes or no, new required values, change of a data format.
+2. `ci/release-verify.sh <version>`: signature and digests (section 23).
+3. Run the backup job by hand, wait for the good end.
+4. Set the runner to 0. Running units may end; the lease time is the maximum wait. Or skip the wait: jobs go back to the queue.
+5. `helm upgrade --atomic`. `Recreate` stops the old `vault-service`: it saves the index, then ends. The init container migrates. The new one starts.
+6. Runner back to 1. Check the operator page and one `TEST-` job.
+
+- Vault sessions stay in the database (state `DORMANT`) and open again with the next request. PostgreSQL itself may restart in a planned way without loss of the unlogged tables; after a crash they are empty, and users unlock again.
+- From the first real document on, each migration works with the running and the next version (part 02, section 15).
+- **Way back:** without a migration, `helm rollback`. After a migration there is no automatic way back: fix forward, or restore. So a migration that removes or renames something comes one release later than the code that stops using it.
+- Until the first real document is stored, migrations may be rewritten (README 5). `docs/UNVERIFIED.md` and `AGENTS.md` name the day when this ended.
+- Locked content never changes in a migration (NFR-56).
+- PostgreSQL and Keycloak: minor versions in the normal way. A new main version of PostgreSQL uses dump and restore, which is also a restore test. Keycloak changes its database by itself; make a backup first.
+- Quarkus: plan the move to a Quarkus 4 LTS version before 30.09.2027.
+- Monthly: read the changes of code-spire in the files that we copied (section 25).
+
+---
+
+## 23. Release
+
+Version `0.N.P` until the gate step. Tag `vX.Y.Z`. The version is in the image label, in the start log and in `/api/public-config`.
+
+| Step of `release.yml` | By hand (dry run) | Tag |
+|---|---|---|
+| 1. The tag is on `master`, and all `gate` checks of this commit are green | yes | yes |
+| 2. Changelog has a section for this version | yes | yes |
+| 3. Build all images new, without cache | yes | yes |
+| 4. Scan, SBOM, image rules | yes | yes |
+| 5. Stack test, browser test, restore test on exactly these images | yes | yes |
+| 6. Write `release.json`: image names, digests, versions of schema, formats and pack | shown | release file |
+| 7. Push to the registry by digest | no | **only after D16**, private packages |
+| 8. Sign the digests and `release.json` | no | yes |
+| 9. GitHub release with notes, SBOM, `release.json`. **No image file** | no | yes |
+
+- **Before D16:** a deployment uses images that were built on the machine that runs them (local Docker, kind, or a load into k3s). `release.json` then holds the digests of the local build for the values file. Two builds of the same commit are not always equal, because system packages change; so digests of CI and of the machine can differ.
+- **Signature:** cosign with an own key (T). The key-free way of cosign writes the name of the repository into a public list for ever. The private key is in the GitHub environment `release`, which needs the approval of the owner.
+- **A signature that nobody checks protects nothing.** `ci/release-verify.sh` runs before each deployment. From the gate step, the cluster refuses unsigned images with an admission tool; which tool: not verified.
+- Architecture: `linux/amd64` only, until a target needs another one.
+- Changelog: from the first deployed version. One small file per change in `changelog.d/`, joined at the release. It is also the change record for ISO control 8.32.
+
+---
+
+## 24. Runbooks and policies
+
+`docs/runbooks/`, one page each. Public text: no host name, no address, no private process.
+
+| No. | Title | When |
+|---|---|---|
+| R01 | Service down, slow or full | Alarm |
+| R02 | Backup failed or old | Alarm |
+| R03 | Restore, and quarterly restore test | Fault, each quarter |
+| R04 | Jobs stuck, runner lost, signatures old | Alarm |
+| R05 | Deletion late; account deletion without login | Alarm, request |
+| R06 | Leak of a secret, security alarm, data breach. Includes the report to the FDPIC (NFR-34) with a contact list kept outside the repository | Alarm, report |
+| R07 | Certificates and yearly change of secrets | Alarm, yearly |
+| R08 | New node or new cluster | Set-up |
+| R09 | New user, lost second factor | Request |
+| R10 | Update and way back | Each release |
+
+R09 warns: a reset of the login never opens a vault, and an operator must not ask for a recovery key.
+
+`docs/policies/`, short pages for compliance.md 6.5: access, keys, development, suppliers, incidents, backup, deletion, risk list. Step 2a makes the folder with one page: which control is where, who owns it, what proves it.
+
+---
+
+## 25. Reuse from code-spire
+
+Source: [code-spire](https://github.com/artyomsv/code-spire), commit `992eb3a`. Copied and adapted (TD7). `NOTICE` gets one line per copied file: source path, commit. Before the copy, the author history of the file is checked on a full clone.
+
+| Take | From | Change |
+|---|---|---|
+| Test tiers, Docker lock for tests | root `build.gradle.kts` | Moved into a convention plugin; other modules |
+| Forced versions with a reason | same | Date and age test added |
+| Workflow patterns: pinned actions, `changes` and `gate` jobs, kind clusters with and without rules | `.github/workflows/ci.yml`, `manifests.yml` | Fewer jobs, scripts in `ci/` |
+| Semgrep gate for new findings | `semgrep.yml` | Script; report to the Security tab only while public |
+| CodeQL with a manual Java build, Gradle cache off | `codeql.yml` | Smaller |
+| Image layers, package update argument | `Dockerfile` | One build stage, digests, read-only files |
+| nginx: names found at request time, headers on one level, buffers for the login cookie | `spire-ui/nginx/default.conf.template` | No buffering, security headers, required host, TLS to the service |
+| Compose habits: `:?`, health order, socket only in a profile | `deploy/compose.yml` | TLS, secret files, internal networks |
+| Sandbox namespace, quota, role of the runner | `deploy/helm/spire/templates/run-namespace.yaml`, `run-worker-rbac.yaml` | Fewer rights, admission policy |
+| Rule test with self-test | `deploy/helm/spire/tests/render.sh` | Rules of 14.6 |
+| Realm template test | `spire-arch`, `ProductionRealmTemplateIsSafeTest` | One template |
+| Changelog tool, release with a dry run | `tools/changelog`, `release.yml` | Later; no push before D16 |
+
+Not taken: kustomize and rendered manifests, multi-architecture builds, automatic merge of updates, the switch for a mode without login.
+
+---
+
+## 26. Not verified, and open
+
+| Point | How to close it |
+|---|---|
+| GitHub Actions, Dependabot, CodeQL and scanners with a SHA-256 repository | Slice B01 |
+| Java option names and `jlink` base image for Java 25 | Slice B06 |
+| `*.localhost` names inside containers; browser with a local CA | Spike 1, slice B08 |
+| SeaweedFS: TLS options, object lock, versioning | Slice B08; object lock before the gate |
+| Quarkus: configuration cache, reload of certificates, metric labels for unknown paths | Slices B02, B09, B12 |
+| nginx: no temporary file for bodies up to 50 MB in both directions | Slice B07, upload marker test |
+| Trusted Types with the UI libraries | Slice B07 |
+| Smallest Keycloak right that can delete a user | Slice B10 |
+| Swap and core dump checks inside a container on Docker Desktop | Slice B09 |
+| `age` and `rclone` as a stream without a disk file | Slice B15 |
+| GitHub rules and prices for a private repository | Before the change |
+| Admission tool for signed images; signature volume on several nodes; passing TLS through the ingress of the chosen host | Before D10 |
+
+---
+
+## 27. Build slices
+
+Each slice is one small pull request. "Needs" names slices of this part, or a part of the specification.
+
+| No. | Slice | Needs | Acceptance check |
+|---|---|---|---|
+| B01 | One empty workflow with checkout, gitleaks, Semgrep baseline and Dependabot in the SHA-256 repository | - | Each tool runs or has a written second way; the result is in `docs/UNVERIFIED.md` |
+| B02 | Gradle skeleton: wrapper with hash, catalogue, `build-logic`, Spotless, Error Prone, one empty module `vault-crypto` | B01 | A wrong format and a compiler warning each fail CI; a changed dependency hash fails |
+| B03 | `arch` module with file reader, tier test, top-level names, version test | B02 | Each rule has a self-test that finds a planted fault |
+| B04 | `ci.yml` with composite actions and `gate` | B02 | A failing fast test turns `gate` red; a skipped job does not leave it open |
+| B05 | `security.yml`: secrets with own rules, file guard, dependencies, workflows, licences; local hook | B01 | A planted `TEST-` file with an AHV-like number outside the exception fails; an exception past its date fails |
+| B06 | Java image build with bake file, start options, image rules, Trivy | B02 | `vault-service` image with only a health path runs with a read-only root and without root rights; a debug option is refused |
+| B07 | `web` image: static page, headers, proxy to a test service | B06 | Header test on `/`, a hashed file, 404 and `/api`; a 50 MB body creates no file in the container |
+| B08 | Local stack: CA, secrets script, PostgreSQL, SeaweedFS, networks | B06, B07 | `up` works on a clean machine; no port listens outside `127.0.0.1`; PostgreSQL refuses a connection without TLS |
+| B09 | `db-init`, `migrate`, start-up checks 1 to 11, instance lock | B08, part 02 | A second instance waits; an owner role for the app stops the start |
+| B10 | Keycloak with the realm template and its test | B08 | Login of `TEST-user-1` with a second factor through a small test client; no user or secret in the file. Slice K15 of part 01 proves the back-channel logout |
+| B11 | `SafeLog`, log handler for libraries, PostgreSQL log settings | B09 | A planted exception with `CANARY-` text in its message leaves no trace in any log |
+| B12 | Metrics and operator data | B11, part 03 | Unknown paths give `UNKNOWN`; the three paths refuse a user without the role |
+| B13 | `images.yml` with stack test. Slice Q06 of part 10 adds the short browser path | B07 to B10, part 01 (K06) | A pull request that breaks the login turns `gate` red; no image is an artifact |
+| B14 | Chart: namespaces, default-deny, `web`, `vault-service`, bundled data services, `render.sh` | B09 | Self-test finds each broken rule; install on kind is ready; a forbidden path is blocked, a permitted one answers |
+| B15 | Backup job with order, `age`, retention and status file | B08, B14 | Backup of a `TEST-` stack; a dump holds no session row; time moved by 35 days leaves no old file |
+| B16 | Restore script, delete list at start, restore test in `nightly.yml` | B15, parts 02 and 05 | A document deleted after the backup is not there after the restore; a removed method forces a key change; consents are ended |
+| B17 | Runner, sandbox namespace, role, signature job in the chart; `cluster.yml` | B14, part 04 (slices 10 and 18) | `SCAN` job runs on kind; the runner refuses the cluster without network rules |
+| B18 | Alarm rules with a rule test; runbooks R01 to R10 | B12, B16 | Each alarm fires in a test with sample numbers and names an existing runbook |
+| B19 | `release.yml` as a dry run; `release.json`; update and way back on kind | B13, B14, B16 | Update keeps a `DORMANT` session usable; no push happens |
+| B20 | Gate step: signing with check at deployment, admission policy, write-once log copy, alarm channel | B17 to B19, D10, D16 | An unsigned image and a changed command are refused; a log copy cannot be deleted before its time |

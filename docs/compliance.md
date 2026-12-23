@@ -38,14 +38,14 @@ Control numbers are from Annex A of ISO/IEC 27001:2022. Check them against the b
 
 | Topic | ISO control | What we do | Where |
 |---|---|---|---|
-| Encryption and keys | 8.24 | User key, written key policy, change of keys | NFR-01 to 08 |
-| Access | 5.15, 8.2, 8.5 | Keycloak with strong login for operators, no permanent admin access to production | NFR-10 to 14, **new** |
-| Users kept apart | 8.22, cloud rule on separation | DAO, row-level security, key per vault, sandbox per job | NFR-10 to 25 |
-| Logs | 8.15, 8.16 | Access log that nobody can change later, alarms | FR-90, **new: write-once storage** |
-| Delete | 8.10 | Delete also from backups after max 35 days | NFR-55 |
+| Encryption and keys | 8.24 | User key, written key policy, change of keys | NFR-01 to 09 |
+| Access | 5.15, 8.2, 8.5 | Keycloak with strong login for operators, no permanent admin access to production | NFR-10 to 14, NFR-16, NFR-17 |
+| Users kept apart | 8.22, cloud rule on separation | DAO, row-level security, key per vault, sandbox per job | NFR-10 to 27 |
+| Logs | 8.15, 8.16 | Access log that nobody can change later, alarms. The log uses a random ID per user; the link to `sub` is in a normal table and is deleted with the account. The log is deleted after 12 months (T). The privacy notice says this. The production S3 service must support object lock; the lock time is fixed and limited | FR-90, NFR-15, NFR-58, NFR-66 |
+| Delete | 8.10 | Delete also from backups after max 35 days (T). Exception: the access log | FR-16, NFR-55, NFR-58, architecture.md 4.13 |
 | Backup and recovery | 8.13, 5.30 | Daily backup, tested restore | NFR-54 |
 | Safe development | 8.25, 8.28, 8.32 | Review, scans, CI gates, change record | NFR-63 |
-| Separate systems | 8.31, 8.33 | Real data never in test | NFR-40 |
+| Separate systems | 8.31, 8.33 | No real data in test systems or CI. One exception: the quality test set of NFR-40, with written consent, encrypted, outside the repository | NFR-40, NFR-43 |
 | Suppliers | 5.19 to 5.23 | List and contract for host and AI provider | NFR-31, 35 |
 | Incidents | 5.24 to 5.28 | Plan, contact list, exercise each year | NFR-34 |
 | Privacy | 5.34 | Impact assessment, list of processing | NFR-30 |
@@ -67,6 +67,7 @@ The AI provider is a supplier too. It must pass the same check as the host.
 - Which certifier checks 27017:2026 and 27018:2025, and the price: ask for two offers. See 6.7 for the price range.
 - Certificates of the host: ask for the documents and check that they cover the services that we use.
 - Infomaniak (possible AI provider) lists ISO 27001; 27017 and 27018 were not found.
+- If Art. 4 of the Swiss data protection ordinance (logs kept at least one year, separate from the system) applies to this app: lawyer. The [text](https://datenrecht.ch/en/gesetzestexte/dsv/) was not read on the official site.
 
 ## 6.7 Cost of ISO/IEC 27001 (rough, 23.12.2026)
 

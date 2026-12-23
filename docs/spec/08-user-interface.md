@@ -1,0 +1,1623 @@
+# 08 User interface
+
+Status: design phase, 23.12.2026. No code exists. Numbers with (T) are targets that we propose. They are not measured. "Not verified" marks a fact that nobody tested.
+
+This part owns pages, flows, components, texts, formats, keyboard, small screens, client state, lock behaviour in the browser and translation files. Names, paths, states, codes and limits come from [README.md](README.md) and are only used here. API bodies are in [03-api.md](03-api.md). Key formats are in [01-keys-and-sessions.md](01-keys-and-sessions.md).
+
+**For designers:** draw from sections 7 to 14. Each page sheet lists the content, the actions and all states. Section 6 lists the states that every page shares. Colours, fonts and sizes come from the [brand book](../../design/brand/BRAND.md) (D17). This file uses only token names. All sample content in a mock-up uses `TEST-` names, CHF 0.00 or 0.01, and dates 1970-01-01.
+
+Contents: 1 Principles. 2 Folders and rules. 3 Client state, requests, polling. 4 Lock in the browser. 5 Unlock secrets in the browser. 6 Shell, layout and common states. 7 Start and keys (P01 to P03). 8 Home and documents (P04 to P08). 9 Years and return (P09 to P15). 10 Analyst and questions (P16 to P18). 11 Sources and activity (P19 to P21). 12 Settings (P22 to P27). 13 Administration and public pages (P28 to P32). 14 Dialogs and error screens. 15 Components. 16 Forms. 17 Languages and formats. 18 Error texts. 19 Accessibility. 20 Performance budgets. 21 Browser security. 22 Reuse. 23 Trace. 24 Open points. 25 Build slices.
+
+---
+
+## 1. Principles
+
+1. **One clear next step.** Each page has at most one primary button.
+2. **A person checks, a machine reads.** Content made by a machine is always marked with an icon and a word. Colour alone never carries a meaning.
+3. **Unknown is not zero.** A missing value shows `—`. The app never shows `0`, `0.00` or an empty cell for a value that it does not know.
+4. **Login is not unlock.** The pages say "Log in" for Keycloak and "Unlock" for the vault, and never mix them.
+5. **Say the limit before the work.** Upload limits, AI cost and time limits are visible before the user starts.
+6. **Nothing private outside the page.** Not in the URL, title, history state, browser storage, console or HTTP cache (NFR-67).
+7. **No claim that is not true.** Security texts come only from [architecture.md, 4.2](../architecture.md). The UI never says "zero knowledge", "end-to-end encrypted" or "certified".
+8. **No measured state, no display.** A status is shown only if the app knows it. After a failed poll, the page says how old the state is.
+
+---
+
+## 2. Folders and rules
+
+### 2.1 Folders
+
+```text
+ui/
+  index.html              no inline script, no inline style
+  public/theme.js         sets data-theme and lang before the first paint
+  src/
+    app/                  start, router, guards, shell, error boundaries, flags
+    session/              app state, timers, lock, unlock, recovery key, memory store
+    api/                  apiFetch, upload, generated types, query keys, polling
+    design/
+      tokens.css          from the brand book, light and dark
+      primitives/         Button, TextField, Dialog, Table ...
+      domain/             ValueState, MoneyText, PageViewer ... props only, no fetch
+    i18n/                 set-up, formatters, locales/en, locales/de
+    features/
+      setup/ home/ documents/ review/ split/ search/ years/ analyst/
+      questions/ sources/ activity/ settings/ admin/
+    packs/
+      registry.ts
+      ch-zh-tax/          texts in both languages, optional return page
+    test/                 render helper, fake API, TEST- samples
+```
+
+### 2.2 Dependency rules (a linter checks them)
+
+| Folder | May import | Must not |
+|---|---|---|
+| `design` | `i18n` | `api`, `session`, `features`, `packs` |
+| `i18n` | nothing of ours | all others |
+| `api` | `session` only through the interface `SessionPort` that `app` passes in | `features` |
+| `session` | `api`, `design`, `i18n` | `features`, `packs` |
+| `features/<name>` | `api`, `session`, `design`, `i18n`, `packs/registry.ts` | another feature, a file inside a pack |
+| `packs/<id>` | `api`, `design`, `i18n` | `features`, `session` |
+| `app` | all | - |
+
+- Only `api` calls `fetch` or `XMLHttpRequest`.
+- Only `session` handles the unlock secret and the unlock key. The components that show or read the recovery key are therefore in `session`, not in `features`.
+- A component that two features need goes to `design/domain`. It gets data through props.
+- Forbidden everywhere: `dangerouslySetInnerHTML`, `eval`, `new Function`, `localStorage` outside `app/preferences.ts`, `sessionStorage` outside `session/returnPath.ts`, `console.*`, inline `style` in feature code.
+
+### 2.3 Routing
+
+`createBrowserRouter` of React Router with the paths P01 to P32 of [README, section 15](README.md#15-ui-pages). Each route has this handle:
+
+```ts
+export interface RouteHandle {
+  pageId: string;                          // 'P06'
+  titleKey: string;                        // 'page.document.title', never content
+  needs: 'A' | 'L' | 'S' | 'V' | 'CE' | 'OP';
+  nav?: 'home' | 'documents' | 'search' | 'years' | 'analyst'
+      | 'questions' | 'sources' | 'activity' | 'settings' | 'admin';
+}
+```
+
+Rules:
+
+- `/years/compare` (P15) is a static path and wins over `/years/:periodId`. A test proves it.
+- A path parameter that is not a lower-case UUID shows P32 without a request.
+- Query parameters that are permitted: `page` (number) and `sort` (a name from a fixed list). Filters, search text, names, years and amounts never go into the URL.
+- `history.state` holds nothing of ours. Browsers can write it to disk for a session restore.
+- On each route change: focus goes to the page heading (`h1`, `tabindex="-1"`), scroll goes to the top (Back restores the old place), and the title is `<page name> - <app.name>`.
+
+**Guard.** One component `RequireState` compares `needs` with `appState`:
+
+```mermaid
+flowchart TD
+  A[Route opens] --> B{"GET /api/me known?"}
+  B -- no --> W[Start screen, no page content]
+  B -- yes --> C{needs A?}
+  C -- yes --> P[Show page]
+  C -- no --> D{Logged in?}
+  D -- no --> P01["P01 /welcome"]
+  D -- yes --> R{needs CE or OP?}
+  R -- yes, role is there --> P
+  R -- yes, role is missing --> E404[Page not found]
+  R -- no --> S{appState}
+  S -- CLOSING --> P27["P27 /settings/account"]
+  S -- NO_VAULT or SETUP, page needs S or V --> P02["P02 /setup"]
+  S -- LOCKED, page needs V --> P03["P03 /unlock"]
+  S -- enough --> P
+```
+
+- In `CLOSING`, the pages P21, P22, P24, P25, P27 and P31 stay open. All others go to P27.
+- A user with a role but no vault can use the admin pages. P02 shows a link to them.
+- A missing role shows "Page not found", not "Forbidden".
+- **Return path.** Before a jump to `/welcome` or `/unlock`, `session/returnPath.ts` stores the wanted path in `sessionStorage` (key `docvault.return`). It is read once and deleted. It is used only if it matches a known route pattern with UUIDs. Anything else is ignored.
+
+### 2.4 Code splitting
+
+Each row is one lazy chunk. A chunk that is not needed is not loaded.
+
+| Chunk | Content |
+|---|---|
+| `start` | `app`, `session` without set-up, `api`, base primitives, P01, P03, P32, error screens, texts of one language |
+| `setup` | P02, QR code, print sheet |
+| `documents` | P05, upload panel |
+| `review` | P06, P07, `PageViewer` |
+| `search` | P08 |
+| `years` | P09, P10, P11, P13, P14, P15 |
+| `return` | P12, or the return page of the pack |
+| `analyst` | P16, P17, P18 |
+| `sources` | P19, P20, P31 |
+| `settings` | P21 to P27 |
+| `admin` | P28 to P30. Loaded only with a role |
+| `pack-ch-zh-tax-<lang>` | Texts of the pack |
+
+P04 is in `start`, because it is the first page after each unlock. When a chunk cannot be loaded (for example after an update of the app), the route boundary shows "A new version is available" with the button "Load again". It reloads once. It never reloads by itself, because unsaved input would be lost.
+
+### 2.5 Error boundaries
+
+| Level | Catches | Shows |
+|---|---|---|
+| Root | Error in the shell | Screen X4 (section 14.7) with "Load again" and "Lock now" |
+| Route | Error in one page | The shell stays. "This page cannot be shown." Buttons: "Try again", "Home" |
+| Panel | Error in one part: page viewer, values, answer, one home card | The other parts stay. "This part cannot be shown." Button: "Try again" |
+
+`createRoot` gets its own `onCaughtError`, `onUncaughtError` and `onRecoverableError`. They write nothing to the console, because an error message can hold content. They keep only the error class name and the page ID in memory for the screen "Details for support".
+
+### 2.6 Feature flags
+
+The list of flags `docvault.features.<name>` comes from `GET /api/public-config` (see [09](09-build-deploy-operate.md)). `app/flags.ts` joins each flag with a page or a button. A page that is off is not in the navigation, and its path shows P32. A flag never turns off a security rule.
+
+---
+
+## 3. Client state, requests, polling
+
+### 3.1 Where state lives
+
+| State | Place | Cleared at lock |
+|---|---|---|
+| App state, roles, end times | `session` store | set to `LOCKED` |
+| Opened vault data | TanStack Query, keys that start with `open` | yes |
+| Data that needs only the login (jobs, consents, sources, account) | TanStack Query, keys that start with `login` | no |
+| Page images | `ImageStore` in `api`: `blob:` URLs, max 12 full pages (T) | yes, `revokeObjectURL` |
+| Filters, search text, selected documents, places to mark | `session/memoryStore.ts` | yes |
+| Form input | Component state | yes, the page is removed |
+| Theme, language, width of split panes | `localStorage`, keys `docvault.theme`, `docvault.lang`, `docvault.layout` | no |
+| Files that wait to be sent | `session/pendingFiles.ts`: `File` objects of the device of the user, no vault data | no, but only their number is shown |
+| Return path | `sessionStorage` | no |
+
+There is no global state library. `session` uses `useSyncExternalStore`.
+
+### 3.2 Query keys
+
+```ts
+export const keys = {
+  open: ['open'] as const,
+  document: (id: string) => ['open', 'document', id] as const,
+  values: (id: string) => ['open', 'value_set', id] as const,
+  documentList: (q: DocumentQuery) => ['open', 'document', 'list', q] as const,
+  jobs: () => ['login', 'job'] as const,
+  consents: () => ['login', 'consent'] as const,
+};
+```
+
+The second part is the `kind` of `/api/changes`. So one notice can mark all queries of its kind as old. A test reads the endpoint table: each path with state V or V+F must use a key that starts with `open`.
+
+Defaults: `staleTime` 30 s (T), `gcTime` 5 min (T), no refetch on window focus (polling does this), `retry` only for GET with a network error or 503: 2 times, with the pause of `Retry-After`. Changes are never repeated automatically. Each read passes `signal`.
+
+### 3.3 `apiFetch`
+
+```ts
+export interface ApiError {
+  status: number;          // 0 = no connection
+  code: string;            // from README 11.2, or 'network'
+  requestId?: string;
+  retryAfterSeconds?: number;
+  fields?: { name: string; code: string }[];
+}
+
+export interface CallOptions {
+  method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+  json?: unknown;
+  raw?: Uint8Array | Blob;
+  signal?: AbortSignal;
+  userAction: boolean;     // no default: the caller must decide
+  checkId?: string;        // X-Docvault-Check
+  idempotencyKey?: string; // needed for creating POST calls
+}
+```
+
+Steps of each call:
+
+1. Take the abort signal of the current open period (section 4) and join it with `signal`.
+2. Set `X-Requested-With: JavaScript`. For POST, PUT, PATCH, DELETE also `X-Docvault-Request: 1`. If `userAction` is true, also `X-Docvault-Activity: user`.
+3. Send with `cache: 'no-store'`, `credentials: 'same-origin'`, `redirect: 'error'`.
+4. If the open period changed while the call ran, throw the answer away.
+5. On an error, read `application/problem+json`. Status 401 or 499, also with an empty body, becomes `login_required`. An answer that is not readable becomes `internal_error`.
+6. Run the central reaction (3.4), then throw `ApiError`.
+
+An idempotency key is made once per form opening, not per click. So a double click or a repeat after a lost answer makes one record.
+
+Types come from the OpenAPI file with `openapi-typescript` into `api/generated.ts`. CI fails if the file is old. If an answer holds an unknown state or type, the UI shows the word "Unknown state" with the icon `help` and offers no action for it. An unknown state never looks like success.
+
+### 3.4 Central reactions
+
+| Code | Reaction before the page sees the error |
+|---|---|
+| `login_required` | Clear all (section 4), go to `/welcome` with the message "Your login ended". No automatic redirect to Keycloak, so there is no loop |
+| `vault_locked` | Clear (section 4), go to `/unlock`. Never the login |
+| `vault_setup_incomplete` | Go to `/setup` |
+| `account_closing` | Go to `/settings/account` |
+| `version_conflict` | Open `D-CONFLICT` if the page gives a comparison, else load the record again and show a notice |
+| `consent_required`, `consent_outdated` | Open `D-AI-CONSENT` |
+| `fresh_check_required`, `check_expired` | Open `D-FRESH-CHECK` again, once per action |
+| all others | The page decides. Texts: section 18 |
+
+### 3.5 Uploads
+
+`fetch` gives no progress for a request body. So `api/upload.ts` uses `XMLHttpRequest` for `PUT /api/uploads/{uploadId}/content`, with `Content-Type: application/octet-stream` and the `File` object as body. Max 3 run at the same time (L14). The browser streams the file; the page never reads the full file into memory. After a lost connection the same PUT is sent again for the same upload ID, until L18.
+
+### 3.6 Files and images
+
+- **Page images:** `apiFetch` reads the image as a `Blob`, `ImageStore` makes a `blob:` URL. Not `<img src="/api/...">`: then the page could not set headers, see the error code or delete the image at lock.
+- **Original file:** a download only, never shown in a tab. A PDF that opens at the origin of the app could run code there. The server must send `Content-Disposition: attachment` (see 03). The UI reads the answer as a `Blob` and saves it with the name of the document.
+- **Export parts** can have 1 GB (L64). So they are a plain `<a download>` link to the path, and the browser writes them to disk. Before the click, the page calls `POST /api/vault/activity`, because a link cannot send the activity header.
+
+### 3.7 Polling
+
+One loop in `api/changes.ts` calls `GET /api/changes` by the rules of [README, section 12](README.md#12-changes-and-polling).
+
+- `userAction` is false. Polling never keeps the vault open.
+- For each item, the queries of this `kind` and ID become old. A read that is running may finish, then one more read follows. So fast notices do not cancel each read.
+- `reset: true` marks all queries as old.
+- The end times are server times. The browser compares them with the `Date` header of the same answer, not with its own clock. So a wrong clock on the device changes nothing.
+- After 3 failed polls the shell shows the bar "No connection. The state is from 00:00." with "Try again". It goes away after the next good answer.
+
+---
+
+## 4. Lock in the browser
+
+FR-06, FR-15, NFR-67.
+
+**Reasons to lock the page:** the user presses "Lock now"; a request gets `vault_locked`; a poll shows `appState` that is not `OPEN`; the end time of the local timer is reached; another tab sends `locked`; a hidden tab becomes visible or the page comes back from the back/forward cache (`pageshow` with `persisted`) and the end time is over.
+
+**`lockPage(reason)`, in this order, in one synchronous step up to 6:**
+
+1. Set the session store to `LOCKED`. The shell removes the page and all dialogs at once (`flushSync`).
+2. Abort the signal of the open period and raise its number. Late answers are thrown away.
+3. Abort running uploads. The files that were not sent stay in `pendingFiles`, without a name on the screen.
+4. Remove all queries with the key `open`, and clear the mutation cache.
+5. Revoke all `blob:` URLs. Clear the memory store.
+6. Send `{ "type": "locked" }` on the `BroadcastChannel` `docvault`.
+7. If the page needs V: go to `/unlock` with `replace`. If the page needs only L or S (for example P21), it stays.
+
+For "Lock now", the page is cleared first. Then `POST /api/vault/lock` is sent. If this call fails, the unlock page shows: "This page is empty, but the server did not answer. The vault can stay open until 00:00." with "Try again".
+
+**Target:** no opened data in the page 1 second (T) after the lock, in any visible tab. A hidden tab can be slower, because browsers slow down its timers; it is cleared before it is shown again. JavaScript cannot erase memory for sure. The app does not claim it.
+
+**What stays after a lock:** the return path; for P12 the number of the section and of the field on the page, not their IDs; and the files that were not sent yet. They are files of the user's own device, and only their number is shown. A logout or a reload drops them. Nothing else stays.
+
+**Messages on the channel:** `locked`, `opened`, `logged-out`, `preferences`. They hold no content. After `opened`, other tabs ask `/api/me`. The vault cookie belongs to the browser, so one unlock opens all tabs of this browser.
+
+**Activity.** A request has `userAction: true` only if a click, a key or a drop started it. Reading a long page makes no request. So if the page saw a real event (`isTrusted`: key, pointer, wheel, touch) since the last activity call, it sends `POST /api/vault/activity`, max once per 30 seconds (T, see [01](01-keys-and-sessions.md), section 10.3). No event, no call. Moving the mouse alone does not count.
+
+An import is one user action: only the start of the upload has the activity header, not each file.
+
+---
+
+## 5. Unlock secrets in the browser
+
+Formats, labels and server checks: [01](01-keys-and-sessions.md). This section fixes the call sites.
+
+| File in `session/` | Job |
+|---|---|
+| `prfSupport.ts` | Says `yes`, `no` or `unknown` for PRF. Uses `PublicKeyCredential.getClientCapabilities()` if it exists. No answer means `unknown`, not `no` |
+| `passkey.ts` | The only file that calls `navigator.credentials.create` and `.get` |
+| `recoveryKey.ts` | 160 bits from `crypto.getRandomValues`, print form, check group, reading of typed text |
+| `unlockKey.ts` | HKDF-SHA-256 with WebCrypto, sends the 32 bytes as raw body, overwrites the arrays |
+| `UnlockForm.tsx`, `RecoveryKeySheet.tsx`, `RecoveryKeyInput.tsx`, `QrScanner.tsx` | The only components that see a secret |
+
+Rules:
+
+1. The secret lives in a `Uint8Array` inside one function. It is overwritten in `finally`. It is never in React state, a query, a store, an error, a URL or the clipboard.
+2. **Never send the JSON form of the full passkey answer.** `credential.toJSON()` also has a field for extension results, and this field can hold the PRF value. `passkey.ts` builds the request field by field: credential ID, client data, authenticator data, signature. A test with a fake PRF value searches all request bodies for it.
+3. `get` always sends `allowCredentials` and the PRF input per credential. The browser then does not offer the login passkey.
+4. The input for the typed key is an uncontrolled field. The code reads it at submit and then empties it. A typed text is a JavaScript string and cannot be overwritten; this limit is known.
+5. The QR code holds only the key text, never a web address. Else a phone camera app would open the address and send the key to a server.
+6. The app has no button to copy or download the recovery key.
+
+**When the browser calls a passkey:** only after a click or Enter, never at page load. The click first starts the check on the server and then calls the browser. Some browsers permit the call only shortly after the click (not verified, spike 1). If the call is refused at once, the page keeps the challenge and says "Press the button again". The second click calls the browser without a request before it.
+
+**Hardware keys in Safari (FR-04):** the choice "Hardware key" is off with a reason. If a new passkey in Safari reports the transport `usb` or `nfc`, the app refuses it and does not store it.
+
+---
+
+## 6. Shell, layout and common states
+
+### 6.1 Widths
+
+| Name | Width | Rule |
+|---|---|---|
+| Phone | 320 to 639 px | One column, bottom navigation |
+| Tablet | 640 to 1023 px | One column, or two with a narrow second one; side navigation closed to icons with words below |
+| Desktop | from 1024 px | Side navigation open, two or three columns |
+
+Text columns have max 75 characters. Pages work at 320 px without scrolling in two directions, except page images, wide tables and the split view (WCAG 1.4.10 permits this). The fill guide is designed for desktop first (NFR-65), but it is usable on a phone.
+
+### 6.2 Shell
+
+```text
+Desktop
++----------------------------------------------------------------------+
+| [skip to content]                                                    |
+| app.name          (search: Ctrl+K)      [Open - 14 min v] [Lock now] |
++-----------+----------------------------------------------------------+
+| Home      |  notice bar (only if there is something to say)          |
+| Documents |  h1 Page name                          [primary action]  |
+| Search    |                                                          |
+| Years     |  content                                                 |
+| Analyst   |                                                          |
+| Questions |                                                          |
+| Sources   |                                                          |
+| --------- |                                                          |
+| Activity  |                                                          |
+| Settings  |                                                          |
+| Admin *   |                                                          |
++-----------+----------------------------------------------------------+
+* only with a role
+
+Phone
++--------------------------------+
+| app.name       [Open 14] [Lock]|
+| h1 Page name                   |
+| content                        |
+|                                |
++--------------------------------+
+| Home Documents Years Ask  More |
++--------------------------------+
+```
+
+| Part | Content and behaviour |
+|---|---|
+| Skip link | First focus on each page. Goes to `main` |
+| Vault state button | `LockState`: icon and word "Open" with full minutes left until the nearer end time, or "Locked". The menu has: "Stay open", "Lock now", "Lock everywhere", the two end times, "Log out". The minutes are not announced |
+| Lock now | Always visible when the vault is open. Shortcut `Ctrl+Shift+L` (T); it works on each page, also in an input |
+| Notice bar | One line, the most important one of: no connection; no more vault memory; key change is running ("New keys: 0 of 0 done"); AI limit at 80% or 100%; damaged method list; recovery key was used, make a new one |
+| Navigation | Real links in `nav`. The current page has `aria-current="page"`. Questions shows the number of open questions as text |
+| More (phone) | Search, Questions, Sources, Activity, Settings, Admin, Log out |
+| Locked or in set-up | Only links that work: Sources, Activity, Settings, Privacy, Log out, and the button "Unlock" |
+
+"Lock everywhere" asks once: "All open vaults of your account are locked, also on other devices. Work that did not start waits for the next unlock."
+
+"Log out" goes to `/api/auth/logout` as a page load. Before this, `lockPage('LOGOUT')` runs and `logged-out` is sent to the other tabs.
+
+### 6.3 Common states
+
+Each page sheet names only what is special. If a sheet says "common", this table applies.
+
+| State | What the user sees | Rule |
+|---|---|---|
+| **Start** | App name and a small progress sign | Until `/api/me` answers. After 10 s (T): "This takes longer than normal." |
+| **Loading** | Grey shapes in the form of the content (`Skeleton`), after 200 ms (T). `aria-busy` on the region, one announcement "Loading" | Old data stays while new data loads. No full-page spinner |
+| **Empty** | One sentence why it is empty and one button for the next step (`EmptyState`) | "No data" and "no match for the filter" are two different texts |
+| **Error** | `ErrorPanel`: text by code, "Try again", request ID under "Details" | Only the part that failed. Typed input stays |
+| **Locked** | The unlock page. No old content, not even blurred | Section 4 |
+| **Waiting** | `JobState` with the word, the reason and what continues it | A state with a waiting reason always names the action of the user |
+| **Partial** | The part that is there, and a line that says what is missing | For example "Text is there. Values are not read, because there is no AI consent." |
+| **Saving** | The button says "Saving...", the form is locked with `<fieldset disabled>` | No double send |
+| **Old state** | Bar "No connection. The state is from 00:00." | Buttons that change data stay active and give an error text if they fail |
+| **Not found** | "This does not exist, or it was deleted." Link to the list | Same text for an ID of another user |
+
+### 6.4 Notices
+
+- A **toast** only confirms something small that the user did ("Saved"). It stays 6 s (T), pauses with pointer or focus, and has role `status`.
+- An error, a loss of data or a needed decision is never only a toast.
+- Two dialogs are never open at the same time. A flow with several steps changes the content of one dialog.
+- Create and edit forms open in a `SidePanel` (desktop) or as a full page (phone). They are page parts, not extra fixed dialogs.
+
+### 6.5 Job and upload states as text
+
+| State | Text (en) | Text (de) | Actions |
+|---|---|---|---|
+| `RECEIVING` | Sending, 0% | Wird gesendet, 0 % | Cancel |
+| `STORED` | Stored. Not read yet | Gespeichert. Noch nicht gelesen | Read now, Delete |
+| `READING` | Reading | Wird gelesen | Cancel |
+| `SPLIT_REVIEW` | Your decision is needed: split this scan | Ihre Entscheidung fehlt: Scan aufteilen | Check the split |
+| `READ` | Read | Gelesen | Open |
+| `FAILED` | Reading failed: (reason) | Lesen fehlgeschlagen: (Grund) | Read again, Open original, Delete |
+| `BLOCKED` | Virus found. The file can only be deleted | Virus gefunden. Die Datei kann nur gelöscht werden | Delete |
+| Job `WAITING_UNLOCK` | Waits for unlock | Wartet auf das Entsperren | Unlock |
+| Job `QUEUED` | In the queue | In der Warteschlange | Cancel |
+| Job `STARTING` | Work starts | Arbeit beginnt | Cancel |
+| Job `RUNNING` | Work runs since 0 min | Arbeit läuft seit 0 Min. | Cancel |
+| Job `RESULT_STORED` | Done. The result is taken over | Fertig. Das Ergebnis wird übernommen | - |
+| Job `RESULT_STORED`, vault locked | Done. The result waits for unlock | Fertig. Das Ergebnis wartet auf das Entsperren | Unlock |
+| Job `DONE` | Done | Fertig | Open |
+| Job `CANCELLED` | Stopped | Gestoppt | Start again |
+
+---
+
+## 7. Start and keys
+
+### P01 Welcome, `/welcome` (FR-01, NFR-31, NFR-32)
+
+**Purpose:** say what the app is and start the login.
+
+**Content, from top to bottom**
+
+1. Name of the app and one sentence: "Keep your documents locked with your own key, find them, and prepare your tax return."
+2. Message area, only if there is a reason: "Your login ended.", "You are logged out.", "Your account is deleted.", or the login service is down.
+3. Primary button "Log in".
+4. Three short points with the true sentences of architecture.md 4.2: copied data stays closed; we store no key that opens your vault; your vault is open only during your session and for jobs that you started.
+5. "You need an account. Accounts are made by the operator." (FR-12)
+6. Footer: language switch, theme switch, Privacy, version.
+
+**Data:** `GET /api/public-config`, `GET /api/me`. Button: page load of `GET /api/auth/login`.
+
+| State | Display |
+|---|---|
+| Loading | The page is static. The button works at once |
+| Already logged in | Goes to the return path or to `/` |
+| `login_service_unavailable` | "The login service does not answer. Your documents are not affected." Button "Try again" |
+| Unsupported browser | Screen X6 |
+| Locked, waiting, partial, empty | Do not exist here |
+
+**Phone:** one column, the button is visible without scrolling at 320 x 568 px. **Keyboard:** the first Tab after the skip link is "Log in".
+
+The login page itself belongs to Keycloak. Its theme uses the same tokens (see 09).
+
+### P02 First run, `/setup` (FR-02, FR-03, FR-05, FR-11, FR-17)
+
+**Purpose:** make a vault with one tested passkey and one tested recovery key.
+
+```mermaid
+stateDiagram-v2
+  [*] --> Privacy
+  Privacy --> DeviceCheck: Continue
+  DeviceCheck --> NoPrf: PRF = no
+  DeviceCheck --> MakePasskey: PRF = yes or unknown
+  MakePasskey --> TestPasskey: passkey made and enrolled
+  MakePasskey --> NoPrf: no secret value from the login call
+  TestPasskey --> ShowRecoveryKey: ACTIVE
+  ShowRecoveryKey --> CheckRecoveryKey: I have printed it
+  CheckRecoveryKey --> ShowRecoveryKey: Make a new one
+  CheckRecoveryKey --> Warning: ACTIVE
+  Warning --> [*]: Home
+```
+
+**Frame:** heading "Set up your vault", step list "Step 1 of 6" (`Stepper`, with words, not only dots), content, "Continue", and "Stop and continue later". There is no Back after a key was made.
+
+| Step | Content | Actions and calls |
+|---|---|---|
+| 1 Privacy | Short text: what is stored, in which country, what a thief of the database could see, what an AI provider would get and only after consent. Link to P31 | "I have read this". No server call |
+| 2 Device | "We check if this device can keep your key." Result: "Can", "Cannot", "We will see it in the next step" | No server call. So a device that surely cannot give the PRF value never makes a vault (FR-02) |
+| 3 Passkey | "Your device will ask you three times: once to make the passkey and twice to test it." Explains: this is another passkey than the login passkey; its name is "Vault key". Field: name of this device, max 200 characters | "Make passkey": `POST /api/vault`, `POST .../methods/options`, create (stop if the answer says that PRF is not there), `POST .../methods`, check `ENROL_METHOD`, check `TEST_METHOD` |
+| 4 Recovery key | Button "Show my recovery key", then the sheet (below) and "Print". "The app shows this key only now." "Do not take a photo and do not send it by email." | The browser makes the key; `POST .../methods`, check `ENROL_METHOD`. "I have the key on paper" |
+| 5 Check | The key is hidden now. "Type the key from the paper", 9 empty fields of 4 characters, or "Scan the code with the camera" | Check `TEST_METHOD` with the typed key. "Make a new key" goes back to step 4 with a new key and `replaces` |
+| 6 Warning | The FR-05 sentence, large. "Where do you keep the paper?" (a hint, nothing is stored). Checkbox "I understand this" | "Open my vault" goes to `/` |
+
+If the passkey is synced (backup flag), step 3 ends with: "This passkey is stored in your cloud account. Protect this account well."
+
+**Recovery key sheet** (`RecoveryKeySheet`, screen and print):
+
+```text
+app.name - Recovery key                         Key no. 0   1970-01-01
+
+   TEST  TEST  TEST  TEST        [ QR code       ]
+   TEST  TEST  TEST  TEST        [ min 35 mm (T) ]
+   Check group: TEST
+
+This key opens your vault. Keep it where you keep your passport.
+If you lose all keys, the data is gone. We cannot help.
+```
+
+The print style shows only this sheet, black on white, also in the dark theme. The page heading is "Recovery key", so a PDF file name from the print dialog holds nothing private. Text beside the button: "Save as PDF is possible in the print window. Then the file opens your vault. Paper is better."
+
+**Typing the key:** small and large letters are equal; `O` is read as `0`, `I` and `L` as `1`; spaces and hyphens are ignored; pasting the full key fills all fields; after 4 characters the focus goes to the next field, Backspace in an empty field goes back. Errors are found in the browser first. A character that cannot occur: "Group 3 has a wrong character." A wrong check group: "One of the groups has a typing error. Compare each group with the paper."
+
+| State | Display |
+|---|---|
+| Loading | Step frame with a skeleton |
+| No PRF | "This device or browser cannot keep a vault key." List of what to do: another browser, another device, a password manager that supports it. The list of supported devices comes from spike 1. No key is stored, no data is lost. Button "Check again" |
+| Passkey cancelled | "You stopped the passkey window. Nothing was saved." Button "Try again" |
+| `method_test_failed` | "The key did not open the vault. It is not used." New passkey or new recovery key |
+| Continue later | Opening `/setup` again: a tested passkey stays, the user unlocks with it, and step 4 starts with a **new** recovery key. An untested passkey is tested first; if this device does not have it, step 3 starts again |
+| Vault session ended during set-up | "Your session ended for safety. Unlock with your new passkey to continue." |
+| The passkey of the set-up is lost | "Start again": deletes the empty vault and makes a new one (`POST /api/vault` with `restart: true`). Text: "No document is lost, because the vault is empty." |
+| Hardware key in Safari | "This browser has a known fault with hardware keys. Use another browser for this key." |
+| Error | Common. The step stays |
+
+**Phone:** same steps, one column. The QR code is hidden on a phone screen under "Show code", but always printed. If the phone cannot print: "Write the key by hand. It has 36 characters." **Keyboard:** Enter continues; no timer; focus goes to the heading of each step. The step change is announced.
+
+### P03 Unlock, `/unlock` (FR-02, FR-14, FR-34)
+
+**Purpose:** open the vault with a passkey or the recovery key.
+
+**Content:** lock icon with the word "Locked"; heading "Unlock your vault"; the reason of the last lock, if the page knows it ("Locked after 15 minutes without activity"); primary button "Unlock with passkey"; second link "Use the recovery key"; line "0 tasks wait for unlock", only if there are any; links "Log out", "I lost all my keys" (goes to P27).
+
+```mermaid
+sequenceDiagram
+  participant U as User
+  participant B as Browser (session/)
+  participant V as vault-service
+  U->>B: Click "Unlock with passkey"
+  B->>V: POST /api/vault/checks (purpose UNLOCK)
+  V-->>B: check ID, challenge, permitted passkeys, PRF inputs
+  B->>U: Passkey window
+  U-->>B: Finger, face or PIN
+  B->>V: POST /api/vault/checks/{checkId}/passkey (without the PRF value)
+  V-->>B: PASSKEY_OK
+  B->>B: Unlock key = HKDF(PRF value), then overwrite the PRF value
+  B->>V: PUT /api/vault/checks/{checkId}/unlock-key (32 bytes, raw)
+  V-->>B: Vault cookie, end times
+  B->>B: New open period, tell other tabs, go to the return path
+```
+
+**With the recovery key:** the same page shows `RecoveryKeyInput` and "Scan the code". After the unlock, one page part (not a dialog) says "You used your recovery key" and offers three steps in this order: 1. add a passkey for this device, 2. make a new recovery key, 3. remove passkeys that you no longer have. Each step opens P23. "Later" closes the part, and the notice bar keeps the hint.
+
+**Data:** `GET /api/vault` (methods without labels), `GET /api/jobs` for the waiting count.
+
+| State | Display |
+|---|---|
+| Loading | The button is active as soon as the methods are known |
+| In work | Button text "Waiting for your device...", then "Opening the vault..." (target 5 s, L63). A full vault shows a progress sign without a percentage |
+| Window closed or no passkey found | "No passkey was used. Try again, or use the recovery key." |
+| No PRF value on this device | "This passkey cannot open the vault on this device or browser. Use the browser where you made it, or the recovery key." |
+| `passkey_refused`, `unlock_failed` | "This key does not open your vault." |
+| `check_expired` | New check, "The time was over. Press the button again." |
+| `too_many_requests` | "Too many tries. Wait 0 minutes." The button is off until then, with a count in minutes |
+| `vault_capacity_reached` | "Too many vaults are open at the moment. Try again in a few minutes." |
+| `method_list_damaged` | The vault stays closed (01, section 6.2). "The list of your keys was changed in a wrong way. Your data was not changed. Contact the operator." No button repairs it |
+| Vault opened in another tab | Goes on by itself |
+
+**Phone:** button in the lower half, reachable with the thumb. **Keyboard:** the button has the focus, Enter starts.
+
+---
+
+## 8. Home and documents
+
+### P04 Home, `/` (FR-05, FR-11, FR-30, FR-32, FR-34)
+
+**Purpose:** show the next step and what waits for the user.
+
+| Block | Content | Source |
+|---|---|---|
+| 1 Next step | One card with one button. First match wins: upload the first papers; decide a split; check values ("0 values to check"); add missing papers; open the fill guide; freeze the filed copy; nothing to do | calculated in the browser from the calls below |
+| 2 Work in progress | Number of uploads that are read now, that wait or that failed. Link "Show" to P05. Time estimate (see P05) | `GET /api/uploads` |
+| 3 Current year | Year, state of the return, checklist "0 of 0 papers are here", number of values to check. Links to P10, P11, P12 | `GET /api/periods`, `GET /api/periods/{periodId}` |
+| 4 Open questions | The newest 3, link "All" | `GET /api/open-questions` |
+| 5 Last documents | The newest 5 with name, type, state | `POST /api/documents/query` |
+| 6 AI cost | Only from 80% of the limit | `GET /api/ai/use` |
+
+The current year is the newest year that the pack supports in full and that is not frozen. If there is none, it is the newest year.
+
+| State | Display |
+|---|---|
+| Empty (new vault) | "Your vault is empty and only you have the keys." Three steps: 1 upload papers, 2 check what the app read, 3 use the fill guide. Button "Upload documents". Second card: "Who belongs to your household?" leads to the household part of P22 |
+| Loading | Each card has its own skeleton. A slow card does not stop the others |
+| Error | Per card |
+| Waiting | "0 files wait in the queue. They continue only while your vault is open (until 00:00)." |
+| Index is built after the unlock (`service_unavailable`) | "Your documents are being prepared." per card, no numbers |
+
+**Phone:** cards one below the other in the order 1, 2, 3, 4, 5, 6. **Desktop:** card 1 over the full width, then two columns. **Keyboard:** each card is a section with a heading; the card itself is not a button.
+
+### P05 Documents, `/documents` (FR-10, FR-20, FR-24, FR-26, FR-32 to FR-35, FR-41)
+
+**Purpose:** find, add and manage documents.
+
+```text
+Desktop
++------------------------------------------------------------------------+
+| h1 Documents                                       [Upload documents]  |
+| [ In work (0): 0 reading, 0 wait, 0 failed, 0 need a decision   Show ] |
+| Year v  Type v  Person v  Issuer v  Amount v  State v    [Clear all]   |
+| 0 documents                                           Sort: newest v   |
+| [ ] Name              Type          Year  Person  Issuer   State       |
+| [ ] TEST-letter.pdf   (type name)   1970  TEST-A  TEST-B   (?) To check|
+| < 1 of 1 >                                                             |
++------------------------------------------------------------------------+
+```
+
+**Filters:** year (many), type (many, names from the pack), person, issuer (typing finds entries), amount from/to, check state (`NO_VALUES`, `TO_CHECK`, `CHECKED`), reading state, "possible duplicate". Year, type and person also have "not known". The number of documents per choice is shown if the answer has it. Filters are in the memory store: Back restores them, a lock clears them. `sort` in the URL: `uploaded` (newest first), `name`, `year`, `type`, `issuer`, `review-state`. Page size 50 (L21).
+
+**Row:** link with the name; type; year; person; issuer; state with icon and word; mark "Possible duplicate"; mark "Part of a scan, pages 1 to 1". Row menu: Open, Change details, Download original, Read again, Delete.
+
+**Selection:** checkboxes, then the bar "0 selected: Ask the analyst, Delete". "Ask the analyst" puts the IDs into the memory store and opens P16. Delete asks once for all and works one by one; the result names each document that was not deleted.
+
+**Change details (side panel):** name, type, year, person, issuer. Hint at year: "The year that the paper is for, not the date of the scan." "This paper belongs to no year" is a choice of its own. `PATCH /api/documents/{documentId}`.
+
+**Upload panel** (right side on desktop, full page on a phone)
+
+1. Limits, always visible: "PDF, JPEG, PNG. Max 50 MB and 200 pages per file, 100 files at once." Numbers come from `GET /api/public-config`.
+2. Drop area with the button "Choose files"; on touch devices also "Take a photo" (`accept="image/jpeg,image/png"`, `capture="environment"`) with the hint "One photo is one page. Scan a letter with several pages to one PDF."
+3. One line about AI: "Values are read by (provider) in (country)", or "Without AI consent the app reads only the text. Add consent". The link opens `D-AI-CONSENT` for `READ_UPLOADS`.
+4. File list: name, size, progress, state, one reason if refused, "Remove".
+5. Sum line: "0 of 0 sent. 0 refused." and the time estimate.
+
+Checks in the browser before the first request: number of files, size, not empty, first bytes are PDF, JPEG or PNG. A refused file stays in the list with its reason and does not stop the others. HEIC gets its own text: "This is a HEIC photo. Set the camera to JPEG, or send a PDF."
+
+```mermaid
+stateDiagram-v2
+  [*] --> Chosen
+  Chosen --> Refused: check in the browser
+  Chosen --> Waiting: more than 3 at the same time
+  Chosen --> Sending: POST /api/uploads, then PUT content
+  Waiting --> Sending
+  Sending --> Refused: 413, 422
+  Sending --> Lost: no connection
+  Lost --> Sending: PUT again
+  Sending --> Stored
+  Stored --> Reading: SCAN, OCR
+  Reading --> Decision: split found
+  Decision --> Reading: decided
+  Reading --> Ready: READ
+  Reading --> Failed: failure code
+  Reading --> Blocked: virus_found
+```
+
+**Time estimate (FR-34):** the rule is in [05](05-documents-and-search.md), section 3.7: measured time per page, and no estimate with fewer than 3 finished jobs. Text: "0 of 0 pages, about 0 min left". Before this: "The time is shown after the first files." If the estimate goes past the end of the session: "Your vault locks at 00:00. About 0 files will wait until you unlock again."
+
+**If the vault locks during an upload:** running files are stopped. The unlock page says "0 files wait to be sent". After the unlock they go on by themselves, if the tab was not loaded again. After a reload: "The upload was stopped. Choose the files again."
+
+**Calls:** `POST /api/documents/query`, `GET /api/uploads`, `POST /api/uploads`, `PUT .../content`, `POST .../read`, `DELETE /api/uploads/{uploadId}`, `GET /api/consents`, `GET /api/ai/providers`.
+
+| State | Display |
+|---|---|
+| Empty | "No documents yet." Button "Upload documents", hint about earlier years (FR-33) |
+| No match | "No document matches these filters." Button "Clear all" |
+| Loading | 10 grey rows; when the page changes, the old rows stay |
+| Waiting | In-work line: "0 files wait. They continue while your vault is open." |
+| Failed | In-work line opens the list with reasons (section 18.2), "Read again", "Delete" |
+| Index is built after the unlock (`service_unavailable`) | "Your documents are being prepared." The page asks again by `Retry-After`. It never shows a list with holes |
+| `vault_full`, `too_many_files` | At the top of the upload panel, with the limit |
+| Error, locked | Common |
+
+**Phone:** cards instead of a table: name, type and year, state. Filters open as a full page with "Show 0 documents". "Upload" is a fixed button above the bottom navigation. **Keyboard:** the table is a real table; the name is a link; the drop area is a button and never the only way.
+
+### P06 Document, `/documents/:documentId` (FR-22, FR-24, FR-26 to FR-28, FR-32)
+
+**Purpose:** compare the paper with the values and confirm each value. This is the most important page.
+
+```text
+Desktop
++------------------------------------------------------------------------+
+| < Documents   TEST-letter.pdf  (type)  1970  TEST-A        [... menu]  |
+| 0 of 0 values checked  [progress]              [Next document to check]|
++--------------------------------------+---------------------------------+
+| [Image] [Text]     Page 1 of 1       | Values           [Add a value]  |
+| - 100% +  Fit  Rotate                | ( ) To check  ( ) All           |
+| +----------------------------------+ | ------------------------------- |
+| |                                  | | (field name)                    |
+| |    page image                    | |  CHF 0.01      (?) unclear      |
+| |          [====] mark             | |  Page 1        [Check][Correct] |
+| |                                  | | ------------------------------- |
+| |                                  | | (field name)                    |
+| +----------------------------------+ |  CHF 0.01      (v) checked      |
++--------------------------------------+---------------------------------+
+```
+
+The line between the panes can be moved with pointer and keys. Its place is saved (`docvault.layout`).
+
+**Left, `PageViewer`:** image of the page, zoom 50 to 400%, fit width, rotate, page numbers. The marks are an SVG over the image with places from 0 to 1. The mark of the chosen value is strong, the others are thin. The tab "Text" shows the text of the page as real text. It is the accessible form of the image. A page number shows both counts if they differ: "Page 1 of 1 (page 3 of the scan)".
+
+**Right, top: details.** Type, year, person and issuer have the same states as a value and are checked like one, because a wrong year puts a right amount into the wrong return. "Check" and "Correct" both use `PATCH /api/documents/{documentId}`. Person is hidden if the household has one person.
+
+**Right, value list:** one item per value.
+
+| Part of an item | Content |
+|---|---|
+| Name | Name from the pack in the UI language, below it the official German name |
+| Content | Amount, date or text. `—` if empty |
+| State | Icon and word by the table below |
+| Place | "Page 1". Click or Enter shows the place. No place: "No place found on the page" |
+| Hints | "A new reading differs: CHF 0.01", "Corrected by you", "Year before: CHF 0.01" with its state |
+| Actions | Check, Correct, Not a value (dismiss, can be taken back), History. A calculated value has only "Show calculation"; it changes through its inputs |
+
+| State | en | de | Icon |
+|---|---|---|---|
+| `MACHINE` | read by machine | maschinell gelesen | `scan` |
+| `UNCLEAR` | unclear | unklar | `help` |
+| `CALCULATED` | calculated | berechnet | `sum` |
+| `CHECKED` | checked by a person | von einer Person geprüft | `check` |
+
+**Order:** as in [05](05-documents-and-search.md), section 10: `UNCLEAR`, open differences, machine values that are key amounts, other machine values, calculated, checked. The filter "To check" is on when there is something to check. After "Check", the focus goes to the next value to check. The item stays in its place until the page is loaded again, so the list does not jump.
+
+**Check:** the button is active only when the place of the value is on the screen, or when the item says that there is no place.
+
+**Correct:** the content changes to a field of the right type with the old value. A click on a word in the image takes its text and its place. Typing is always possible. "Save" sets `CHECKED`. The machine value stays in the history.
+
+**Saving:** all changes of one document go one after the other in a small queue, because all values of a document share one version. The next change uses the version of the last answer. An item shows "Saving..." until the server confirms. It never shows "checked" before that. On `version_conflict` the queue stops and the page reads the values again. If the value of this action did not change, the page repeats the action once. Else `D-CONFLICT` opens.
+
+**Page menu:** Change details, Download original, Read values again (needs consent; "Checked values stay"), Read the text again, Split (if the upload has more than one page), Delete.
+
+**Duplicate bar:** "This may be the same paper as TEST-letter.pdf (same file | same number, issuer and amount)." Buttons "Show both" (two images side by side, on a phone one below the other), "Same paper", "Not a duplicate". Nothing is deleted by itself. While the question is open, or after "Same paper", the later document does not count in the year; the bar says so. After "Same paper" it offers "Delete this copy". For an equal file, reading starts only after "Not a duplicate".
+
+**Calls:** `GET /api/documents/{documentId}`, `.../values`, `.../pages/{page}/image` and `/text`, `POST` and `PUT .../values`, `.../history`, `.../extraction`, `.../duplicate-decision`, `PATCH`, `DELETE`.
+
+| State | Display |
+|---|---|
+| Loading | Image and values load on their own. The next page image is loaded early |
+| Still reading | Left: "The page images are not ready." Right: `JobState`. "Download original" works |
+| Partial: no consent | "The text is read. Values are read only with your AI consent." Buttons "Add consent", "Add values by hand" |
+| Partial: text only | "No values were found." Button "Add a value" |
+| Failed | Reason, "Read again", "Download original", "Add a value" |
+| Blocked | No image, no download. "Virus found." Button "Delete" |
+| All checked | "All values are checked." Button "Next document to check" |
+| Page image missing | In the viewer only: "This page cannot be shown." The values work |
+| Locked, error, not found | Common |
+
+**Phone:** the page shows the image and the values one below the other (NFR-65). The image takes max 45% of the height and stays visible while the values scroll. If a value is chosen, the image zooms to its place. The bar with "Check" and "Correct" is at the bottom.
+
+**Keyboard,** only while the focus is in the value list, so WCAG 2.1.4 is kept:
+
+| Key | Action |
+|---|---|
+| Up, Down | Previous or next value, the image follows |
+| Enter | Check and go to the next one |
+| E | Correct |
+| D | Not a value |
+| H | History |
+| Escape | Leave the edit field without saving |
+| In the viewer: `+`, `-`, `0`, arrows, Page Up, Page Down | Zoom, fit, move, page |
+
+The list shows a line "Keys: Enter check, E correct ..." that can be hidden.
+
+### P07 Split, `/uploads/:uploadId/split` (FR-25)
+
+**Purpose:** approve or change how a scan is split into documents.
+
+```text
++------------------------------------------------------------------------+
+| h1 Split this scan          "The original stays as it is."             |
+| Document 1: pages 1-1  (type)   | Document 2: pages 2-2  (type)        |
+| +------+ | cut | +------+                                              |
+| | pg 1 | |  x  | | pg 2 |        ...                                   |
+| +------+ |     | +------+                                              |
+| [Do not split]                             [Approve: 0 documents]      |
++------------------------------------------------------------------------+
+```
+
+- The pages are in a row of groups. Between two pages there is a button "Cut here" or "Remove the cut". Each group shows the proposed type or "Type not known". The type is changed later in P06.
+- Page ranges are without gaps and overlaps by design, because only cuts exist. An empty page stays with the paper before it. Mixed pages (1, 3 and 2, 4) cannot be described: "Scan these papers again, one after the other."
+- A large view of one page opens in the viewer.
+- The proposal of the AI is marked "Proposed by AI". Each change of the user takes the mark away.
+- The page images come from the document that holds the page (`documentIds` of the upload). Only visible pages are loaded, max 6 at the same time, and shown small.
+
+**Calls:** `GET /api/uploads/{uploadId}`, `GET .../split-plan`, page images, `POST .../split-plan/decision` with the version.
+
+| State | Display |
+|---|---|
+| Loading | Grey pages with numbers |
+| Waiting | "The proposal is not ready." `JobState` |
+| No proposal (no AI consent, or one document) | The page starts with one group. The user can set cuts by hand |
+| Only one page | "A file with one page cannot be split." Link to the document |
+| Decided already | "You decided this on 1970-01-01. You can change it as long as no value of these documents is checked." |
+| `state_conflict` | "This cannot change any more, because a value of (document) is checked or used in a frozen return." |
+| `version_conflict` | "The split was decided in another window." Load again |
+| Sent | "0 documents were made. The values are read now." Goes to P05 |
+
+**Phone:** pages one below the other, cuts are full-width buttons between them. **Keyboard:** arrows move between pages and cuts, Enter sets or removes a cut, each group is announced as "Document 1, pages 1 to 1".
+
+### P08 Search, `/search` (FR-40 to FR-42)
+
+**Purpose:** find words in all documents.
+
+**Content:** search field (focus at start, max 200 characters), the same filters as P05, number of hits, hit list. A hit has: document name, type, year, "page 1", and a text part with the marked word (`<mark>`). The hits are grouped by document, max 3 pages each, with "0 more pages". Hint under the field: "Parts of words and ae for ä work. All words must be on the same page. Use quotes for an exact phrase."
+
+**Behaviour:** the search starts 300 ms (T) after the last key or with Enter, from 2 characters. A new search cancels the old one. `POST /api/search`, the text is in the body. The search text is only in the memory store: Back shows the search again, a lock or reload clears it. A click on a hit puts the places into the memory store and opens P06 at `?page=`; P06 marks the hits and shows "Hit 1 of 1" with next and previous.
+
+| State | Display |
+|---|---|
+| Before the first search | Empty list, 2 sentences of help. No list of old searches |
+| No hit | "Nothing found for this text." Ideas: fewer words, clear filters. "0 documents are not read yet", with a link, if this is true |
+| Loading | Old hits stay, a small sign in the field. "0 results" is announced after the answer |
+| Partial (`complete: false`) | "The index is built again: 0 of 0 pages. Some hits can be missing." |
+| Text too long (200 characters or 10 words, see 05) | "Use fewer words." |
+| Error, locked | Common |
+
+**Phone:** filters behind a button. **Keyboard:** `Ctrl+K` opens this page from everywhere; Down goes from the field to the first hit.
+
+---
+
+## 9. Years and return
+
+Content and rules of the pack: [07](07-tax-pack-zurich.md). The core draws it from data and knows no tax word.
+
+### P09 Years, `/years` (FR-10, FR-33)
+
+**Purpose:** list of all years, also earlier ones.
+
+**Content:** a table: year; support ("Full" or "Archive only: read, searchable, for comparison"); documents; values to check; missing papers; state of the return (`DRAFT`, `READY`, `FROZEN` or `—`) with filing date. Buttons "Add a year" (number field in a side panel, `POST /api/periods`) and "Compare years" (P15, S). Row menu: Delete year (`D-DELETE`).
+
+| State | Display |
+|---|---|
+| Empty | "No year yet. A year is added when you confirm the year of a document, or you add it here." |
+| `NOT_SUPPORTED` year typed | `year_not_supported`: "The app cannot prepare a return for this year." With "Add as archive" if the pack permits it |
+| Others | Common |
+
+A year appears only after a person confirmed the year of a document or added it here. A year that only a machine read makes no row (see 05, section 17).
+
+**Phone:** cards with year, state, two numbers.
+
+### P10 Year overview, `/years/:periodId` (FR-66, FR-87)
+
+**Purpose:** the state of one year at one look.
+
+**Content**
+
+1. Heading: the year. This is page content; the page title is only "Year".
+2. Tabs as links: Overview, Checklist, Fill guide, Attachments.
+3. Note, always visible: "This is not a tax calculation. Totals use only checked values."
+4. One block per `OverviewSection` (for example income, deductions, wealth, debts): name, total or `—`, button "Show values". The open block lists each value: field, person, document, amount, state. An unchecked value is in the list with its mark, is **not** in the total, and the block says "0 values are not checked and not included".
+5. Open items: values to check, missing papers, findings of the pack (large change, possible deduction), open questions. Each is a link to the place where it is solved.
+6. State of the return with the next button: "Create the return", "Open the fill guide", "Freeze the filed copy" or "Show the frozen copy".
+7. Button "Year analysis" opens the flow of P16 with this year.
+
+**Calls:** `GET /api/periods/{periodId}`, `.../overview`, `.../checklist`, `POST .../filing`.
+
+| State | Display |
+|---|---|
+| Empty | "No document for this year." Button "Upload documents" |
+| No earlier year | "There is no earlier year in your vault. Changes cannot be shown." (FR-66) |
+| Archive only | No fill guide tab; "The app can show and compare this year, but not prepare its return." |
+| Partial | "0 documents of this year are still read." The numbers can change |
+| Frozen | Bar "Filed on 1970-01-01. You see the live data. Show the frozen copy." |
+
+**Phone:** tabs scroll sideways; blocks are closed at first, with name and total. **Numbers:** right aligned, digits of the same width, currency once per column.
+
+### P11 Checklist, `/years/:periodId/checklist` (FR-30)
+
+**Content:** heading with "0 of 0 papers are here". Groups in this order: Missing, To check, Here, Not needed. An item: icon and word of the state, name from the pack, mark "Was here last year", documents as links, person if it matters. Actions: "Upload" (opens the panel), "Not needed", "Needed again". If `openDuplicates` is not 0: "0 papers are not counted, because you must decide if they are duplicates", with a link to P05. The same line stands on P10 and P12.
+
+**Calls:** `GET .../checklist`, `PATCH .../checklist`.
+
+| State | Display |
+|---|---|
+| No earlier year | "This is the standard list. There is no earlier year to compare with." |
+| All here | "All papers of the list are here." Button "Open the fill guide" |
+| Partial | "0 files are not read yet. They can change this list." |
+
+**Phone:** same list; actions in the item menu.
+
+### P12 Fill guide, `/years/:periodId/return` (FR-80, FR-81, FR-89)
+
+**Purpose:** show for each field of the Zurich return what to type, how it is calculated and where it comes from. The user types it in ZHprivateTax.
+
+```text
+Desktop
++------------------------------------------------------------------------+
+| h1 Fill guide      Working paper, not a tax form     0 of 0 ready      |
++----------------+-------------------------------+-----------------------+
+| Sections       | (section name)                | (field name)          |
+| (name) 0/0     | No.  Field        Amount State| CHF 0.01     [Copy]   |
+| (name) 0/0     | 1    (name)    CHF 0.01 Ready | Calculation           |
+|                | 2    (name)      —     Check  |  CHF 0.00 + CHF 0.01  |
+|                |                               | Values: 2 documents   |
+|                |                               | Source: (title), p. 1 |
+|                |                               | My entry   [Change]   |
++----------------+-------------------------------+-----------------------+
+| [Attachments]                          [Freeze the filed copy]         |
++------------------------------------------------------------------------+
+```
+
+| Field state | en / de | Display |
+|---|---|---|
+| `EMPTY` | nothing to fill / nichts auszufüllen | `—`. Can take an own entry |
+| `NEEDS_CHECK` | check first / zuerst prüfen | The amount is visible but marked. **No Copy button.** Link "Check 0 values" to P06 |
+| `READY` | ready / bereit | Amount, Copy |
+| `IMPORT_IN_FORM` | import the PDF in ZHprivateTax / PDF in ZHprivateTax importieren | "Import this PDF in ZHprivateTax. Do not type the lines." Download of the unchanged original, and the totals to compare |
+| `NOT_SUPPORTED` | not supported / nicht unterstützt | "The app does not know this field. Fill it in yourself." |
+
+- The field name is the official German name first, with an explanation in the UI language below.
+- **Calculation** (`CalculationView`): each step on one line: name, numbers, sign, result. Each number is a link to its value or to the constant with its source.
+- **Source:** publisher, title, page, year. Opens P20 at the page.
+- **My entry:** amount or text and a note (max 4,000 characters). It is marked "Your entry" and shows the calculated number beside it. `PATCH /api/filings/{filingId}`.
+- **Two columns:** some lines have an amount for state tax and one for federal tax. They stand side by side with the words above them; on a phone one below the other. So the pack brings its own return page (07, section 20).
+- **Questions without a paper** (07, section 4.2), for example the way to work: a block at the top of each section with yes/no, number, money and choice fields. Each question has a help text. A missing answer keeps its lines at `NEEDS_CHECK` with the link "Answer 0 questions". "I have nothing else to declare here" is a checkbox at the end of a part; without it, the total of this part shows `—`.
+- **Totals** say: "ZHprivateTax calculates this itself. Use it to compare."
+- The download of `IMPORT_IN_FORM` is off if the original file also holds other papers: "Upload the bank file alone, or take the file from your online banking."
+- **Copy** copies only the number, without `CHF` and without `'`. What ZHprivateTax accepts: not verified, see 07. Hint, shown once per visit: "Other programs can read the clipboard."
+- **Freeze** opens a side panel in 3 steps: 1. filing date (not in the future) and receipt document (optional, chosen from the vault); 2. a short list of the totals; 3. "The copy never changes. You can delete it only as a whole. You say that this was filed; the app cannot prove it." The button "Freeze the filed copy" is off with a reason until the return is `READY`. `POST /api/filings/{filingId}/freeze`, then P14.
+
+If the pack brings a `returnPage`, this page is replaced by it. It must show the same fields, states and the note "Working paper, not a tax form".
+
+**Calls:** `GET /api/periods/{periodId}`, `POST .../filing`, `GET /api/filings/{filingId}`, `.../guide`.
+
+| State | Display |
+|---|---|
+| No return yet | "Create the fill guide for this year." Button |
+| Year not supported | "A fill guide exists only for years that the app supports: (list)." |
+| All ready | "All fields are ready." Primary button "Attachments" |
+| `values_not_checked` | Jumps to the first field with `NEEDS_CHECK` |
+| Changed after freezing | "Changed after filing. The frozen copy of 1970-01-01 is not changed." Link to the copy, button "Freeze again" when `READY`. This makes a second copy |
+| Locked while the user types in the other program | After the unlock, the page opens at the same section and field |
+
+**Phone:** list of sections, then fields, then one field per page with "Previous" and "Next". Hint: "This page is easier to use on a computer." **Keyboard:** Up and Down move between fields, `C` copies (only with the focus in the field list), `Ctrl+Right` goes to the next section.
+
+### P13 Attachments, `/years/:periodId/return/attachments` (FR-82)
+
+**Content:** list of papers that the canton asks for: name, needed or optional, documents as links, state "here" or "missing". Each document: "Download original". Text: "Hand in the original files. The app does not send anything. ZHprivateTax decides which papers it needs." Lists that the form asks for (for example childcare) are shown as a table with date, receiver, amount and document, with "Print" and the note "Working paper". **Call:** `GET /api/filings/{filingId}/attachments`.
+
+States: "No attachment is needed." / missing needed papers at the top with "Upload" / common.
+
+### P14 Frozen return, `/frozen/:frozenFilingId` (FR-83, FR-10)
+
+**Content:** bar "Frozen copy, filed on 1970-01-01. It never changes."; receipt document; the fields as in P12 but without actions, with the amounts, calculations and sources of that day; version of the pack; if the filed return is a document of the vault: a list of amounts that differ from it; menu "Delete this frozen copy". **Calls:** `GET` and `DELETE /api/frozen-filings/{frozenFilingId}`.
+
+States: a document that was deleted later shows "The document was deleted. The value stays in this copy." / common.
+
+### P15 Compare years, `/years/compare` (S, FR-88)
+
+**Content:** choice of 2 to 5 years (T), table with one row per section of the overview and one column per year, the origin of each number ("from papers", "from the filed return", "from the tax decision"), and the change to the year before as amount and percent. Only checked values are counted; the head of each year shows how many values are not checked. Large changes carry the word "large change". `POST /api/periods/compare`. The chosen years are in the memory store, not in the URL. Less than 2 years: "Add an earlier year to compare."
+
+**Phone:** one year pair at a time, with a choice for the pair.
+
+---
+
+## 10. Analyst and questions
+
+Agent, checker and consent texts: [06](06-ai-analyst.md).
+
+### P16 Analyst, `/analyst` (FR-60, FR-64, FR-66, FR-92, NFR-32)
+
+**Purpose:** ask one question or start a year analysis, and find old answers.
+
+**Content**
+
+1. Note, always visible: "You talk to an AI. It reads only the documents that you approve. It can be wrong. It is not tax advice."
+2. Two choices: "Ask a question" and "Analyse a year".
+3. Question: text field (max 4,000 characters) and year. Year analysis: the year and an optional note, with the text "The app itself finds missing papers and large changes. The AI explains them."
+4. Button "Choose documents". Nothing is sent to the AI at this point.
+5. Cost line: "0% of CHF 20.00 used this month."
+6. List of runs: question (first line), year, date, state, "Delete".
+
+```mermaid
+flowchart TD
+  Q[Question and year] --> PV[POST /api/agent/runs/preview]
+  PV --> A[D-RUN-APPROVAL: documents, provider, country, max cost]
+  A -- change documents --> A
+  A --> C{Active consent ANALYST?}
+  C -- no --> AC[D-AI-CONSENT with fresh check] --> S
+  C -- yes --> S[POST /api/agent/runs]
+  S --> P17[P17: progress]
+  P17 --> R{Result}
+  R --> ANS[ANSWERED: statements, citations, proposals]
+  R --> UNK[UNKNOWN: I do not know]
+  R --> REF[REFUSED: the checker stopped the answer]
+  R --> FAI[FAILED: reason, try again]
+```
+
+| State | Display |
+|---|---|
+| Empty | Three example questions without personal data, for example "Which papers are missing for this year?" A click fills the field |
+| No documents | "Upload documents first." |
+| `ai_limit_reached` | "The monthly limit is reached. No AI call starts before (date)." Link to P25. The button is off with this reason |
+| 80% of the limit | Notice with the numbers |
+| AI cost not readable | "The cost cannot be read at the moment. No AI call starts." |
+| No provider configured | "The operator has not set up an AI provider." |
+| Preview is made | Button "Looking for documents..." |
+| Locked, error | Common. A lock deletes the typed question; `D-LOCK-WARNING` says so |
+
+**Phone:** the form first, then the list. **Keyboard:** Enter makes a new line; `Ctrl+Enter` goes on.
+
+### P17 Run and answer, `/analyst/:runId` (FR-60 to FR-66, FR-32)
+
+**While it runs.** The sandbox sends nothing readable before the end, so the page cannot show what the agent reads or thinks. It shows the true steps:
+
+| Step | Text | From |
+|---|---|---|
+| 1 | Waits for a free place | Job `QUEUED` |
+| 2 | A separate closed environment starts | `STARTING` |
+| 3 | The analyst works, 0 min (max 30 min) | `RUNNING` |
+| 4 | The app checks citations and amounts | `RESULT_STORED` and intake |
+| 5 | Answer | `DONE` |
+
+Buttons: "Stop", "Back to the list" ("You can leave this page."). If the vault locks in step 1 or 2: "Waits for unlock". In step 3: "It can finish, and the answer waits for your unlock." The time runs without a percentage bar.
+
+**Answer, desktop**
+
+```text
++------------------------------------------------------------------------+
+| Question (text), year, date              Made by AI   [Delete]         |
++--------------------------------------+---------------------------------+
+| Rule     (statement text)        [1] | [1] Source                      |
+| Amount   CHF 0.01  (v) checked   [2] |  (publisher, title, year, page) |
+| Explain  (statement text)            |  "(quote in German)"            |
+| Unknown  I do not know: (what)       |  (Explanation in your language) |
+|                                      |  [Open the source]              |
+| What this check proves ...           | [2] Value                       |
+|                                      |  TEST-letter.pdf, page 1 [Open] |
++--------------------------------------+---------------------------------+
+| Proposals (0)   one card per proposal: what, now -> new, Accept Reject |
+| Used: 0 documents, provider, model, corpus release, cost               |
++------------------------------------------------------------------------+
+```
+
+- Each statement carries its type as a word: Rule, Amount, Explanation, Unknown.
+- **Rule:** at least one citation. **Amount:** a link to the value or to `CalculationView`. An unchecked value has its mark and the text "No person has checked this value".
+- The text of an answer is plain text with paragraphs and lists. No images, no HTML, no free links. Links exist only to our own documents and approved sources, and the app makes them from IDs.
+- **Year analysis:** the findings that the app itself made stand first, marked "Found by the app". The statements of the AI stand below. If the AI part fails, the findings are still there.
+- Other warnings above the answer: a value is not checked; a value changed since this answer; a newer version of a source exists.
+- Text of the check, always at the end: "The app checked that each quote is in the official source and that each amount comes from your values. This does not prove that the law is read correctly."
+- **Withdrawn source:** bar above the answer: "Source [1] was withdrawn on 1970-01-01. Do not use this answer without a new check."
+- **Proposal card:** target, value now, new value, reason. For a value also the page image with the marked place; "Accept" is active only after this image was shown. "Accept", "Reject". `POST /api/proposals/{proposalId}/decision` with the version. There is no "Accept all". What "Accept" does for each kind: [06](06-ai-analyst.md), section 14.
+- Buttons: "Save as open question", "Ask again" (a new run with the same text and a new approval).
+
+| State | Display |
+|---|---|
+| `UNKNOWN` | "I do not know. No official source in the library answers this." Button "Save as open question" |
+| `REFUSED` | "The app blocked this answer, because a check failed." Reason by group: `SOURCE` "A quote or its source could not be proven", `AMOUNT` "An amount could not be proven", `FORMAT` "The answer had a wrong form". The answer is not shown. Button "Ask again". The cost is charged and shown |
+| `FAILED` | Text by failure code, "Try again" if permitted |
+| `CANCELLED` | "You stopped this run." The cost until then |
+| Proposal `OUTDATED` | "The value changed since this proposal." Only "Remove" |
+| Partial | Old run whose documents were deleted: the citation says "Document deleted" |
+
+**Phone:** a citation opens below its statement. **Keyboard:** each number `[1]` is a button that moves the focus to the citation; Escape goes back.
+
+### P18 Open questions, `/questions` (FR-67)
+
+**Content:** tabs Open and Closed; an item has a title (max 200 characters), year, where it comes from (own, run, deleted run), links to documents and sources, date, history of facts. Actions: "Add a question", "Add a fact", "Close" with a last note, "Open again", "Ask the analyst" (copies the title to P16; the history is not sent). Old facts cannot be changed or deleted; the page says so. **Calls:** `GET`, `POST /api/open-questions`, `PATCH .../{questionId}`.
+
+States: empty "No open question." / conflict: the new fact is added after the other one, after a notice / common. **Phone:** one list, an item opens as a page part.
+
+---
+
+## 11. Sources and activity
+
+### P19 Official sources, `/sources` (FR-50, FR-52, needs only L)
+
+**Content:** table: title, publisher, federation or canton, tax year, valid from and to, date of download. Filters: publisher, year, canton (public data, but also not in the URL). Text: "A person approved each source. The analyst can use only these." **Call:** `GET /api/corpus/sources`. Empty: "No source is approved yet. The analyst will answer 'I do not know'."
+
+### P20 Source, `/sources/:versionId` (FR-51, FR-55, FR-61)
+
+**Content:** all fields of FR-51 (publisher, URL as a normal external link, canton, tax year, valid from and to, download date, hash), state, text of one page with page numbers, the marked quote if the user came from a citation, "Download the official file". The mark comes from the memory store; after a reload the page opens without the mark.
+
+States: `REPLACED`: "There is a newer version." with a link / `WITHDRAWN`: "This source was withdrawn on 1970-01-01." / common. External links have `rel="noopener noreferrer"` and the words "opens the site of (publisher)".
+
+### P21 Activity, `/activity` (FR-32, FR-90, needs only L)
+
+**Tab Access log:** newest first: time, action as text, device or session, record ("a document", without its name). If the vault is open, the page can add a link "Open" to the record. Actions of README section 18 have the text key `log.<action in lower case>`. `SECURITY_ALARM` stands out with an icon and the text "Contact the operator". Hint: "Entries are kept for 12 months." **Call:** `GET /api/access-log`.
+
+**Tab Work:** own jobs: type as text, state, start, duration, reason of a failure. Actions: "Stop", "Try again" (needs an open vault), "Stop all work" (`POST /api/jobs/cancel-all`, asks once). Locked: jobs are shown without document names. **Calls:** `GET /api/jobs`, `POST .../cancel`, `.../retry`.
+
+States: empty "Nothing yet" per tab / waiting "0 tasks wait for unlock" with "Unlock" / common. **Phone:** lists with two lines per entry.
+
+---
+
+## 12. Settings
+
+`/settings` has a second navigation: General, Keys, Sessions, AI, Export, Account. On a phone it is a list of links, and each part is its own page. Each setting is saved by itself with a visible result. There is no "Save all".
+
+### P22 General, `/settings` (FR-13, needs L)
+
+| Block | Content | Call |
+|---|---|---|
+| Profile | Name and email of the login, read only: "You change this in your login account." | `GET /api/me` |
+| Language | English, Deutsch. Works at once. "Answers of the analyst use this language." | `PATCH /api/account` |
+| Theme | System, light, dark. Saved in this browser only | - |
+| Household (needs V) | Vault name; persons with name, role ("Person 1", "Partner", "Child", "Other person" for `PRIMARY`, `PARTNER`, `CHILD`, `OTHER`) and birth year if the pack needs it; add, change, remove | `GET /api/vault`, `PATCH /api/vault` |
+
+If the vault is locked, the household block shows "Unlock to see this." with a button. If `/api/me` has no name or email, the block shows only the link to the login account.
+
+### P23 Keys, `/settings/keys` (FR-03 to FR-05, FR-14, FR-17, FR-18, needs S)
+
+**Content**
+
+1. The FR-05 sentence.
+2. List of methods: icon and kind, name, made on, last use if 03 delivers it, "synced in a cloud account" or "only on this device or key", state (`UNTESTED`, `ENROLLED`: "not finished"). For the recovery key: key number and date.
+3. "Add a passkey", "Add a hardware key", "New recovery key".
+4. "Lost or stolen" (from the gate step): explains the full new encryption.
+5. During a key change: progress "0 of 0 done. You can go on working. It continues at the next unlock."
+
+**Add a method:** side panel: name, then `D-FRESH-CHECK` with an old method (`ADD_METHOD`), then create, enrol, test as in P02 step 3. The result says: "0 methods open your vault now."
+
+**Remove:** `D-DELETE` in a special form. It lists **all methods that stay** by name and asks: "Can you use one of these today?" Text: "This makes a new vault key and locks all other sessions. A person who had the removed key **and** an old copy of our database can still read what was stored then." Then `D-FRESH-CHECK` (`REMOVE_METHOD`). After it, all other sessions are ended, and the page says how to delete the passkey on the device, where it still exists. An `UNTESTED` method is removed without a key change.
+
+**New recovery key:** `D-FRESH-CHECK` (`REPLACE_RECOVERY_KEY`), sheet, typing test. Only then: "The old paper no longer works. Destroy it." Until the test passes, the old key stays valid.
+
+| State | Display |
+|---|---|
+| Locked | Kinds and states are shown, names are not: "Unlock to see names and change keys." |
+| `too_few_methods` | The button "Remove" is off with the reason "One passkey and one recovery key must stay. Add a new one first." |
+| `key_change_running` | All change buttons are off with the reason |
+| Test failed, window closed | As in P02 |
+
+### P24 Sessions, `/settings/sessions` (FR-15, needs L)
+
+**Content:** list of open vault sessions: device type, start, end time, mark "This browser". Actions: "End" per session, "Lock everywhere". Text: "End a session that you do not know, and then remove the lost key." with a link to P23. **Calls:** `GET /api/vault/sessions`, `DELETE .../{sessionId}`, `POST /api/vault/lock`. Empty: "No vault is open."
+
+### P25 AI, `/settings/ai` (FR-71, FR-92, NFR-31, NFR-32, needs L)
+
+1. **Provider:** name, model, country, how long the provider keeps the text, link to its terms. More than one provider: choice, each with these facts.
+2. **Consents:** one row per provider and purpose ("Read uploads", "Analyst"): state, text version, given on, taken back on. "Give consent" (needs an open vault, `D-AI-CONSENT`), "Take back" (works also with a locked vault). Before taking back: "Work that waits is cancelled, work that runs is stopped. Text that was already sent cannot be called back." Only one consent per purpose is active: a new provider replaces the old one, and the page says so.
+3. **Cost of this month:** used, reserved, limit, as numbers and as a bar (`Meter`) with a text, and "Calculated with our price list." Limit: `MoneyField`, `PATCH /api/account`. The highest permitted limit is fixed by the operator.
+
+| State | Display |
+|---|---|
+| Consent `OUTDATED` | "The provider changed (country, storage time or text). Agree again to go on." |
+| Numbers not readable | "The cost cannot be read. No AI call starts until then." |
+| No provider | "No AI provider is set up." The rest is hidden |
+
+### P26 Export, `/settings/export` (FR-09, needs V)
+
+1. What is inside (list of FR-09) and the warning: "The files are **not** encrypted. Keep them in a safe place."
+2. Button "Prepare the export": `D-FRESH-CHECK` (`EXPORT`), `POST /api/exports`.
+3. List of parts: number, size, state "not loaded", "started", and a download link each. "The app cannot see if your browser saved the file."
+
+| State | Display |
+|---|---|
+| Empty vault | "There is nothing to export." |
+| Planning | "Making the list of parts..." |
+| Locked between two parts | "Part 1 can finish. Unlock again for the next part." The list is valid for 4 hours (T, see 05); after this (`not_found`) or after "Lock everywhere": "Prepare the export again." |
+| A second part while one runs (`too_many_requests`) | "Wait until the first part is ready." |
+| Phone | Hint: "Use a computer for a large export." The size is shown before |
+
+### P27 Account, `/settings/account` (FR-16, needs L)
+
+**Content:** "Delete my account" with what is deleted, what stays (access log for 12 months without your name; backups for max 35 days; text at the AI provider by its own rules), "Export first" (link to P26).
+
+```mermaid
+flowchart TD
+  A[Delete my account] --> B{Can you use a passkey or the recovery key?}
+  B -- yes --> U[Unlock, if the vault is locked] --> E[Offer the export] --> G[Type DELETE] --> F["D-FRESH-CHECK: DELETE_ACCOUNT"] --> H["Deleted at once, back to /welcome"]
+  B -- no --> L[New login at Keycloak] --> M[Waiting time: 7 days] --> N[CLOSING: date, Cancel button]
+```
+
+The word to type is translated ("LÖSCHEN"). **Calls:** `POST /api/account/deletion`, `DELETE /api/account/deletion`.
+
+| State | Display |
+|---|---|
+| `CLOSING`, waiting | "Your account is deleted on 1970-01-01." Button "Cancel the deletion". All other pages except those of 2.3 lead here |
+| `CLOSING`, running | "The deletion runs. It cannot be stopped." |
+| `fresh_login_required` | "Log in again to confirm that it is you." The button loads `GET /api/auth/login?prompt=login` (01, section 12.2). The return path brings the user back to this page |
+| Without a vault | Only the way with the new login |
+
+---
+
+## 13. Administration and public pages
+
+The admin area is in the same app and shows "Administration" in the heading. It gives no access to a vault.
+
+### P28 Corpus editor: sources, `/admin/corpus` (FR-53, FR-55, needs CE)
+
+**Content:** table: title, publisher, canton or federation, newest approved version, number of drafts, "needed by the pack, missing" (from `coverage`, 06, section 16.8). Button "Add a source" (side panel: publisher, title, URL, jurisdiction). **Calls:** `GET`, `POST /api/admin/corpus/sources`. Empty: "No source yet."
+
+### P29 Corpus editor: one source, `/admin/corpus/:sourceId` (FR-51 to FR-55, needs CE)
+
+1. Versions with state, tax year, valid from and to, hash, who approved it and when. Coverage: which needs of the pack are covered per year.
+2. "Add a version": file and all fields of [06](06-ai-analyst.md), section 16.2. The hash is calculated by the server and shown.
+3. "Compare": old and new text side by side, changed lines with `+` and `-` signs and words, "Next change", and the fields that differ. "Download the file" opens the PDF outside the app, because the app has no PDF viewer.
+4. "Approve": lists all signed fields and the version that will be replaced. Four checkboxes with the points of 06, section 16.3. The button is off until all are set. "Withdraw": "Earlier answers that cite it show a warning."
+
+States: `DRAFT` without a file: "File is missing" / no earlier version: "First version, nothing to compare" / file is processed / `state_conflict`: "Another editor changed this version." / common. **Phone:** reading and withdrawing work; the comparison shows one text below the other.
+
+### P30 Operator, `/admin/operations` (FR-91, needs OP)
+
+**Content:** 1. Runners: last sign, version, age of the virus signatures, units. 2. Backup age, number of open vaults. 3. Jobs by type and state, failure codes of the last days. 4. Job list: ID, type, state, code, times, tries. 5. Table per user ID: storage and cost of the month. No name, no email, no document. An old number has the word "old" (runner without a sign, signatures over 7 days, backup over 24 hours).
+
+**Calls:** `GET /api/admin/ops/jobs`, `/users`, `/system`. Read again every 30 s (T) while visible. Text at the top: "This page shows technical data only." **Phone:** blocks one below the other; tables scroll sideways inside their frame.
+
+### P31 Privacy, `/privacy` (NFR-31, NFR-32, needs A)
+
+**Content:** what the app stores and where (countries); the true sentences of architecture.md 4.2, word by word, also "They can see technical data ..."; what the running server and an AI provider can read; how long data is kept; your rights and the contact of the operator; what the log holds. A lawyer checks the text before the first invited household. It is a static text in both languages with a version and a date. It works without login and in every app state.
+
+### P32 Not found, `*`
+
+"This page does not exist." Buttons "Home" and "Documents". Same page for a wrong ID in a path and for a missing role. The unknown path is not sent to the server and not shown on the page.
+
+---
+
+## 14. Dialogs and error screens
+
+All dialogs: name from the heading, focus goes in and back to the button that opened it, Escape means "no change", a click outside does nothing, the background is `inert`. The first focus is on the heading or the first field, never on the dangerous button.
+
+### 14.1 `D-LOCK-WARNING` (FR-06)
+
+Opens 2 minutes (L03) before the nearer end time, in each visible tab.
+
+| | Idle time ends | Total time ends |
+|---|---|---|
+| Heading | Your vault locks soon | Your session ends soon |
+| Text | "It locks at 00:00, because nothing was done." | "It ends at 00:00, after 60 minutes. For more time, unlock again." |
+| If there is unsaved input | "Unsaved input on this page will be lost." | same |
+| Primary | Stay open (`POST /api/vault/activity`) | Unlock again now (check `UNLOCK`) |
+| Second | Lock now | Lock now |
+
+- "Unlock again now" makes a new vault session while the page stays. The server then ends the old one (01, section 10.5). So the user keeps the page and the input. The other tabs get `opened` and stay open too. If it is refused, the old time goes on.
+- Escape closes the dialog and changes no time. The lock state button in the shell then shows the minutes.
+- The time is written as a clock time and as minutes. It is announced at opening and at 1 minute, not every second. Role `alertdialog`.
+- Another tab that extends the time closes the dialog.
+
+### 14.2 `D-FRESH-CHECK` (FR-18)
+
+Shows the action in words ("You want to export all your documents."), "Confirm with passkey", "Use the recovery key". Flow: `POST /api/vault/checks` with the purpose, passkey call, `POST .../passkey`; with the recovery key `PUT .../unlock-key` instead. The check ID goes only to the call that asked for it, in `X-Docvault-Check`, and is used once. It is valid for 2 minutes; if the action comes later, the dialog opens again. States: waiting for the device, refused, time over, too many tries (texts as in P03).
+
+### 14.3 `D-AI-CONSENT` (FR-64, FR-71)
+
+Texts: [06](06-ai-analyst.md), section 4.4. Order on the page: title; what is sent; `ProviderFacts` (provider, model, country of processing and of storage, how long the text is kept); that tax papers can show sensitive data; that the provider can read the text while it works; how to take it back; that the app also works without AI; text version. Two buttons of the same size: "Agree" and "No, thank you". Nothing is chosen before. "Agree" goes on to the content of `D-FRESH-CHECK` (`GIVE_CONSENT`) in the same dialog. After "No, thank you" the app goes on without AI and does not ask again in this session. One dialog, one purpose.
+
+### 14.4 `D-RUN-APPROVAL` (FR-64, FR-66)
+
+Full-height dialog, on a phone a full page.
+
+1. "These documents are sent to (provider) in (country)." with the number "0 of max 50".
+2. List: checkbox, name, type, year, pages, reason (found by your question, named in a finding, has unclear values, same year, chosen by you). The first proposals are already chosen. "Add documents": search field with the query of P05. "Show" opens a small view of the first page.
+3. For a year analysis also: "Values of **all** documents of both years are sent", with the full list, closed at first, and the list of findings that the app made.
+4. Also sent: the question or note, the year and the canton. Persons go as a role, for example "person 1". Never sent: file names, your name, your email.
+   Notes, if they apply: "There is no approved official source for this year yet. The app can find amounts, but it cannot answer questions about rules." "There is no earlier year." "Some values are not checked."
+5. Max cost of this run and what is left this month.
+6. "Send and start", "Cancel".
+
+States: no document found: "No document fits your question. Add documents by hand." / more than 50: the button is off, "Remove 0 documents" / `ai_limit_reached` / consent missing: the button says "Go on to consent".
+
+### 14.5 `D-CONFLICT`
+
+"This was changed in another window or on another device." Two columns: "There now" and "Yours", only the fields that differ. Buttons "Keep what is there", "Use mine" (sends again with the new version). If a comparison is not possible (page ranges, long lists): only "Load again", and own text can be marked and copied.
+
+### 14.6 `D-DELETE` (FR-10)
+
+Names the thing and the result: "Delete TEST-letter.pdf? The file, its text and its values are deleted. Backups keep locked copies for max 35 days." The button says "Delete document", not "OK".
+
+| Case | Extra |
+|---|---|
+| Used in a frozen return (`used_in_frozen_return`) | Second question: "A frozen return uses this document. The frozen copy stays, but the original is gone." Then the same call with `?confirm=frozen` |
+| One document of a split scan | "The original scan stays until its last document is deleted." |
+| Text was sent to an AI provider | "The provider can keep the text for (time)." |
+| Year | Number of documents, type the year to confirm. If the return has frozen copies: "0 frozen copies of this year are deleted too", with their filing dates, and the call with `?confirm=frozen` |
+
+### 14.7 Error screens
+
+They have no own path. They replace the page and never show content.
+
+| ID | When | Text and actions |
+|---|---|---|
+| X1 | No connection at start | "The app cannot reach the server." Try again. Tries again by itself with a growing pause |
+| X2 | `service_unavailable` at the start of the app. Later it is an error of the part that asked | "The service is not ready. Your data is not lost." Count down of `Retry-After`, Try again |
+| X3 | `login_service_unavailable` | "The login service does not answer." Try again |
+| X4 | Error in the program | "Something went wrong in this page." Load again, Lock now, Details (page ID, request ID, version) |
+| X5 | New version, old files are gone | "A new version is available." Load again |
+| X6 | Browser without the needed functions (passkey, WebCrypto, `BroadcastChannel`) | List of what is missing in plain words, link to P31 |
+
+`web` answers errors of its own (502, 413) with the same format or an empty body; the UI maps them to X2 or `file_too_large`. Unknown `/api` paths must never answer with `index.html` (see 09).
+
+---
+
+## 15. Components
+
+Behaviour from React Aria Components, look from CSS Modules with tokens. No component has a colour value. Sizes come from `--text-*` and `--space-*`.
+
+### 15.1 Primitives (`design/primitives`)
+
+| Component | Variants and states | Notes |
+|---|---|---|
+| `Button` | primary, secondary, quiet, danger; busy; off with reason | "Off with reason" stays focusable (`aria-disabled`) and shows the reason as text |
+| `IconButton` | | Name is required by type |
+| `Link`, `ExternalLink` | | |
+| `TextField`, `TextArea`, `SearchField` | error, hint, counter | Label always visible, never only a placeholder |
+| `MoneyField` | CHF and other currencies | Own component on a text field. Decimal text, never a JavaScript number |
+| `DateField`, `YearField` | | Typed input first, calendar second |
+| `Select`, `ComboBox`, `MultiSelect` | | |
+| `Checkbox`, `RadioGroup`, `Switch` | | |
+| `FileDrop` | idle, over, off | Always with a button |
+| `Dialog`, `AlertDialog`, `SidePanel` | | Name is required by type |
+| `Menu`, `Tabs`, `LinkTabs`, `Disclosure`, `Tooltip` | | A tooltip never holds needed information |
+| `Table`, `CardList`, `Pager` | sort, selection, empty, loading | The table becomes a `CardList` on a phone |
+| `Stepper` | done, now, open | |
+| `Toast`, `NoticeBar`, `ErrorPanel`, `EmptyState`, `Skeleton` | info, success, warning, danger | |
+| `Meter`, `Progress` | | Always with a text value |
+| `SplitPane` | | `role="separator"`, arrows change the size |
+| `Icon` | one set, fixed names | Own SVG files in the build. Which set: with the brand book |
+
+### 15.2 Domain components (`design/domain`)
+
+| Component | Shows | Used on |
+|---|---|---|
+| `LockState` | Open or locked, minutes left | Shell |
+| `ValueState` | One of 4 states: icon, word, token `--color-machine`, `--color-calculated`, `--color-checked`, `--color-unclear` | P06, P10, P12, P17 |
+| `MoneyText`, `DateText`, `YearText` | Swiss format, `—` if missing | All |
+| `JobState`, `UploadState` | Section 6.5 | P04, P05, P06, P17, P21 |
+| `DocumentTitle` | Type icon, name, year | All |
+| `PageViewer` | Image, SVG marks, text form, zoom | P06, P07, `D-RUN-APPROVAL` |
+| `ValueItem`, `ValueHistory` | One value | P06 |
+| `CalculationView` | Steps with links | P12, P14, P17 |
+| `CitationCard` | Source, page, year, quote, state | P12, P17 |
+| `StatementView` | One statement of an answer | P17 |
+| `ProposalCard` | Now, new, reason, decision | P17 |
+| `ProviderFacts` | Provider, country, model, storage time | P25, `D-AI-CONSENT`, `D-RUN-APPROVAL` |
+| `CostMeter` | Used, reserved, limit | P16, P25 |
+| `DocumentPicker` | Search and choose documents; gets a query function | `D-RUN-APPROVAL`, freeze panel |
+| `MachineMark` | "Made by AI" or "Read by machine" | P06, P07, P17 |
+
+An internal page of the development build shows each component with all states, in both themes and languages. It is not in the production build.
+
+### 15.3 Token use
+
+Token names: [README, section 15](README.md#15-ui-pages). Rules: a component uses only these names; both themes set the same names; the build fails if a CSS file has a colour value outside `tokens.css` or uses a name that does not exist. A test calculates the contrast of all text and background pairs that `design/pairs.ts` lists: 4.5:1 for text, 3:1 for large text, icons, borders of inputs and the focus ring, in both themes. Until D17 is decided, `tokens.css` holds neutral placeholder values marked `TEST-ONLY`, and the release build refuses this mark.
+
+---
+
+## 16. Forms
+
+No form library. A small hook `useRecordForm` does the same for each form:
+
+1. Start values from the record and its `version`. It knows if the input differs ("unsaved").
+2. Checks in the browser: needed, length (L23), format, limits. Limits come from `GET /api/public-config`. The server is still the judge.
+3. Errors show after leaving a field or at submit, not while typing. Each error is below its field, joined with `aria-describedby` and `aria-invalid`.
+4. After a refused submit: a summary at the top with links to the fields gets the focus. The typed input stays.
+5. `invalid_field` from the server goes to the field by `fields[].name`. An unknown name goes to the summary.
+6. While saving: `<fieldset disabled>`, button "Saving...". The request has the version and, for a create call, the idempotency key.
+7. Leaving with unsaved input asks: "Leave without saving?" A lock does not ask.
+
+There is no draft in browser storage. Fields that hold vault data have `autocomplete="off"`, so the browser does not offer them later. This is a request to the browser, not a guarantee.
+
+**Money input:** accepts `1234.5`, `1'234.50`, `1’234.50` and `1234,50`. It refuses `1.234,50` with "Write the amount like 1'234.50", because the meaning is not sure. The result is a decimal text with a point.
+
+---
+
+## 17. Languages and formats
+
+- **Library:** Lingui 6, messages compiled at build time. It must pass the CSP without `eval` (not verified; slice 1 proves it). Second choice: i18next.
+- **Files:** `src/i18n/locales/en.po` and `de.po` with fixed keys; pack texts in `src/packs/ch-zh-tax/<lang>.ts`. Pack texts are plain texts without variables or plural forms, because the pack interface delivers `Record<string, string>`.
+- **Choice:** before the login `docvault.lang`, then the browser language, then `de`. After the login the value of the account wins. The switch works without a reload and sets `<html lang>`.
+- **Keys:** `page.<name>.*`, `action.*`, `state.<record>.<state>`, `value.*`, `job.*`, `log.*`, `error.<code>`, `failure.<code>`, `field_error.<code>`, `dialog.<name>.*`, `nav.*`, `unit.*`.
+- **CI fails** if a key is missing in one language, if a code of README 10.3, 11.2 or 18 has no text, or if a component has a fixed text.
+- **German:** Swiss spelling without `ß`, polite form "Sie", gender-neutral words where they are short. **English:** British spelling, simple words.
+- German texts are often about one third longer (T for the layout). Buttons grow; they never cut text.
+- Text from a document, a quote or an official field name has `lang="de"`, so a screen reader speaks it correctly.
+
+| Data | Format in both languages | Rule |
+|---|---|---|
+| Amount | `CHF 1'234.50`, minus `-` before the number | Own formatter on the decimal text. The browser function uses another apostrophe and needs a number type |
+| Date | `31.12.2026` | Own formatter |
+| Time | `31.12.2026, 14:05`, time zone of the device | 24 hours |
+| Percent | `12.5%` | |
+| File size | `1.2 MB` (1 MB = 1,000,000 bytes) | |
+| AI cost | from micro-CHF, 2 decimals, below one Rappen "less than CHF 0.01" | |
+| Missing | `—`, read out as "no value" | |
+
+**Words of the UI**
+
+| en | de | Never |
+|---|---|---|
+| vault | Tresor | account, folder |
+| unlock / lock | entsperren / sperren | log in for the vault |
+| log in / log out | anmelden / abmelden | |
+| passkey | Passkey | password |
+| recovery key | Wiederherstellungsschlüssel | backup password |
+| fill guide | Ausfüllhilfe | tax return form |
+| frozen copy | Eingefrorene Kopie | |
+| analyst | KI-Analyst | adviser, Berater |
+| official source | Amtliche Quelle | |
+| open question | Offene Frage | |
+
+**Fixed texts**
+
+| Key | en | de |
+|---|---|---|
+| `warning.all_keys_lost` | If you lose all keys, the data is gone. We cannot help. | Wenn Sie alle Schlüssel verlieren, sind die Daten weg. Wir können nicht helfen. |
+| `promise.copy` | If someone copies our database, file storage or backups, they cannot open your documents, even with our server passwords. They can see technical data, for example how many files you have, about how large they are, and when you used the app. | Wenn jemand unsere Datenbank, unseren Dateispeicher oder unsere Backups kopiert, kann er Ihre Dokumente nicht öffnen, auch nicht mit unseren Server-Passwörtern. Er sieht technische Daten, zum Beispiel wie viele Dateien Sie haben, wie gross sie ungefähr sind und wann Sie die App benutzt haben. |
+| `promise.no_key` | We store no key that opens your vault. If you lose all your keys, we cannot help. | Wir speichern keinen Schlüssel, der Ihren Tresor öffnet. Wenn Sie alle Schlüssel verlieren, können wir nicht helfen. |
+| `promise.session` | Your vault is open only during your session, and for a job that you started. | Ihr Tresor ist nur während Ihrer Sitzung offen und für einen Auftrag, den Sie gestartet haben. |
+| `promise.ai` | Text that goes to an AI provider follows the storage rules of this provider. We show them before you agree. | Für Text, der an einen KI-Anbieter geht, gelten die Speicherregeln dieses Anbieters. Wir zeigen sie, bevor Sie zustimmen. |
+| `guide.note` | Working paper, not a tax form | Arbeitspapier, kein Steuerformular |
+| `overview.note` | This is not a tax calculation. | Das ist keine Steuerberechnung. |
+| `analyst.unknown` | I do not know. | Das weiss ich nicht. |
+| `analyst.ai_note` | You talk to an AI. It can be wrong. | Sie sprechen mit einer KI. Sie kann sich irren. |
+
+---
+
+## 18. Error texts
+
+The server sends a code, the UI has the sentence. A sentence says what happened, what it means for the data, and what to do. Request ID only under "Details". The German texts are written in the translation file with the same meaning.
+
+### 18.1 API codes
+
+| Code | Text (en) | Place |
+|---|---|---|
+| `network` | The server cannot be reached. Check your connection. | Part or X1 |
+| `malformed_request`, `internal_error`, unknown code | Something went wrong. Try again. If it happens again, give the operator the number under "Details". | Part |
+| `invalid_field` | Check the marked fields. | Form |
+| `login_required` | Your login ended. Log in again. | P01 |
+| `role_missing` | (page not found) | P32 |
+| `origin_refused` | The request was refused for safety. Load the page again. | Part |
+| `fresh_check_required`, `check_expired` | Confirm again with your key. | `D-FRESH-CHECK` |
+| `fresh_login_required` | Log in again to confirm that it is you. | P27 |
+| `consent_required`, `consent_outdated` | This needs your consent for the AI provider. / The provider changed. Agree again. | `D-AI-CONSENT` |
+| `not_found` | This does not exist, or it was deleted. | Page |
+| `method_not_allowed` | As `internal_error` | Part |
+| `version_conflict` | This was changed in another window or on another device. | `D-CONFLICT` |
+| `state_conflict` | This is not possible any more. The page was loaded again. | Notice |
+| `idempotency_conflict` | This was sent already with other content. Open the form again. | Form |
+| `vault_exists` | You already have a vault. | Goes to `/` |
+| `vault_setup_incomplete` | Finish the set-up of your vault first. | P02 |
+| `too_few_methods` | One passkey and one recovery key must stay. Add a new one first. | P23 |
+| `method_list_damaged` | The list of your keys was changed in a wrong way. Nothing was done. Contact the operator. | P03, P23, notice bar |
+| `key_change_running` | New keys are being set. Try again in a few minutes. | P23 |
+| `used_in_frozen_return` | A frozen return uses this. | `D-DELETE` |
+| `values_not_checked` | Check these values first. | P12 |
+| `account_closing` | Your account is being deleted. | P27 |
+| `file_too_large` | This file is larger than 50 MB. | Upload |
+| `media_type_refused`, `size_mismatch` | The file was not sent completely. Send it again. | Upload |
+| `passkey_refused`, `unlock_failed` | This key does not open your vault. | P03 |
+| `method_test_failed` | The new key did not pass the test. It is not used. | P02, P23 |
+| `file_type_refused` | Only PDF, JPEG and PNG are possible. | Upload |
+| `too_many_files` | Max 100 files at once. | Upload |
+| `vault_full` | Your vault is full. Delete documents, or export and delete old years. | Upload |
+| `too_many_documents` | Choose max 50 documents. | `D-RUN-APPROVAL` |
+| `year_not_supported` | The app cannot prepare a return for this year. | P09, P12 |
+| `vault_locked` | Your vault is locked. | P03 |
+| `too_many_requests` | Too many tries. Wait 0 minutes. | Part |
+| `ai_limit_reached` | The monthly AI limit is reached. | P16, P25 |
+| `vault_capacity_reached` | Too many vaults are open at the moment. Try again in a few minutes. | P03 |
+| `service_unavailable` | The service is not ready. Your data is not lost. | Part, X2 |
+| `login_service_unavailable` | The login service does not answer. | X3 |
+
+### 18.2 Failure codes of jobs
+
+| Code | Text (en) | Button |
+|---|---|---|
+| `virus_found` | A virus was found. The file can only be deleted. | Delete |
+| `signatures_too_old` | The virus scan is not ready. The app tries again by itself. | - |
+| `file_type_refused` | The content is not PDF, JPEG or PNG. | Delete |
+| `file_has_password` | The PDF has a password. Save it without a password and send it again. | Upload |
+| `file_damaged` | The file cannot be read. Try to open it on your computer. | Download original |
+| `too_many_pages` | The file has more than 200 pages. Cut it into smaller files. | Upload |
+| `page_too_large` | One page is too large. Scan it with a smaller size. | Upload |
+| `vault_full` | Your vault has too many pages. The original is safe. Delete documents, or export and delete old years. | Try again |
+| `ocr_failed` | The text could not be read. The original is safe. | Read again |
+| `statement_invalid` | The data of the bank statement is not complete. The app read the text instead. | Open |
+| `consent_missing` | There is no consent for the AI provider. | Add consent |
+| `ai_limit_reached` | The monthly AI limit is reached. | Open AI settings |
+| `job_budget_reached` | The work was larger than its budget. Choose fewer documents. | Ask again |
+| `ai_provider_unavailable` | The AI provider does not answer. | Try again |
+| `ai_request_refused` | The AI provider refused the request. | Try again |
+| `answer_invalid`, `answer_truncated` | The answer of the AI was not usable. | Try again |
+| `agent_step_limit` | The question needs too many steps. Ask a smaller question. | Ask again |
+| `job_timeout` | The work took longer than 30 minutes. | Try again |
+| `isolation_not_proven`, `second_key_refused` | The app stopped the work for safety. The operator is informed. | - |
+| all others | A technical error. The original is safe. | Try again |
+
+---
+
+## 19. Accessibility
+
+Goal: WCAG 2.1 AA (NFR-65). We do not claim conformance before a person tested it.
+
+1. **Keyboard:** everything works without a pointer. Focus is always visible (`--color-focus`, min 2 px). No keyboard trap, also in the page viewer.
+2. **Single-letter keys** work only while the focus is in the list that they belong to (2.1.4).
+3. **Structure:** one `h1` per page, `header`, `nav`, `main`; lists and tables are real ones. Tables have captions.
+4. **Meaning without colour:** icon and word for each state (1.4.1).
+5. **Contrast:** section 15.3.
+6. **Zoom and spacing:** 200% text and 320 px width without loss; text spacing of 1.4.12 cuts nothing.
+7. **Touch targets:** min 44 x 44 px (T) for main actions, 24 x 24 px (T) for all others with space between them.
+8. **Live regions:** one polite region for results ("Saved", "0 hits", step changes) and one assertive region for the lock warning and errors that stop work. Poll results are announced only if the user waits for them on this page.
+9. **Page images** have the name "Page 1, image" and the text form beside them. A mark is announced with its value.
+10. **Time limits (2.2.1):** the idle time can be extended with one key. The total time cannot be extended without a key, for safety. "Unlock again now" keeps the page. If this fits the exception of 2.2.1: not verified, an expert should check.
+11. **Motion:** `prefers-reduced-motion` turns off all movement. Tokens `--motion-*` become 0.
+12. **High contrast mode** of the system (`forced-colors`) keeps borders, focus and icons.
+13. **Recovery key input:** pasting is permitted, each group has a name ("Group 1 of 9"), errors name the group.
+14. **Dragging** is never the only way (upload, split, panes).
+
+Tests: axe on each page, state, theme and language; keyboard flows; a manual test with a screen reader in German and English before the MVP ends. Details: [10](10-testing-and-quality.md).
+
+---
+
+## 20. Performance budgets
+
+All (T). Measured on the production build with a `TEST-` vault. Device class: a normal laptop, and a phone with 4 times slower CPU and 10 Mbit/s.
+
+| Item | Budget |
+|---|---|
+| `start` chunk with one language, compressed JavaScript | 200 kB |
+| Each other chunk, compressed | 60 kB; `setup` 80 kB because of the QR code |
+| All CSS, compressed | 40 kB |
+| Fonts | max 3 files, 150 kB, from our origin |
+| Welcome page visible (LCP) | 2.5 s on the phone |
+| Reaction to a key or click (INP) | 200 ms |
+| Moving of content while loading (CLS) | 0.1 |
+| Unlock click to home page, without the time for the passkey window | 5 s with a full vault (L63), 1.5 s with 100 documents |
+| Document list and search, click to rows | 700 ms (server 500 ms, L62) |
+| First page image visible | 1.5 s on the laptop |
+| Next value after "Check" | Focus moves in 100 ms, the saving goes on behind it |
+| Memory of page images | max 12 full pages |
+| Page cleared after a lock | 1 s |
+| Polling | max 1 request per 3 s, 0 in a hidden tab |
+
+CI fails if a chunk is over its budget. The other numbers are measured in part 10 and reported, not guessed.
+
+---
+
+## 21. Browser security
+
+The headers are set by `web` ([09](09-build-deploy-operate.md)). The UI needs exactly this policy and must work with it:
+
+```text
+default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:;
+font-src 'self'; connect-src 'self'; manifest-src 'self'; base-uri 'none';
+form-action 'self'; frame-ancestors 'none'; object-src 'none';
+require-trusted-types-for 'script'
+```
+
+- `Permissions-Policy`: `publickey-credentials-get=(self)`, `publickey-credentials-create=(self)`, `camera=(self)` only for the QR scan, everything else off.
+- `Referrer-Policy: no-referrer`, `X-Content-Type-Options: nosniff`, `Cross-Origin-Opener-Policy: same-origin`.
+- If the login needs a `form-action` or a redirect to the Keycloak host: it is a page load of `/api/auth/login`, not a form. So no exception is planned (not verified in all browsers).
+- The page `index.html` is `no-store`; files with a hash in the name are kept for a year.
+- A part of React Aria may add a `<style>` element at run time, which this policy blocks (not verified). Slice 2 tests it. If it is blocked, the rule goes into our CSS. The policy is not made weaker.
+- If Trusted Types works with React, React Aria and Lingui: not verified. Slices 1 and 2 test it. Only this last directive may be removed, with a note in the pull request.
+- No service worker, no analytics, no error service, no CDN, no source maps on the server.
+- Vite in development needs a weaker policy. So browser tests run against the production image.
+
+---
+
+## 22. Reuse
+
+From [code-spire](https://github.com/artyomsv/code-spire), folder `spire-ui`, commit `992eb3a85c14779ce81e61636064776f7db4d022`, licence FSL-1.1-ALv2, same owner. Copied files get a note with path and commit.
+
+| File there | Use here | Change |
+|---|---|---|
+| `src/auth.ts` | `api/apiFetch.ts`, `session/returnPath.ts` | Only: marker header, status 499, "first caller wins", return path. One session prefix instead of three. Browser paths instead of hash paths. No automatic login |
+| `src/queryClient.ts` | `api/queryClient.ts` | Retry rule of 3.2 |
+| `src/liveCache.ts`, function `noticeLive` | `api/changes.ts` | Polling instead of a socket |
+| `src/hooks/useListParams.ts` | `api/useListState.ts` | Only page and sort in the URL. Filters and text in the memory store. `useDebounced` as it is |
+| `src/test/queryWrapper.tsx`, `src/vitest.setup.ts` | `test/` | As they are |
+| `src/money.ts` | `i18n/format.ts` | Only the rule "unknown is `—`" |
+
+Not reused: the look, the stylesheet, the dialogs, the page components.
+
+---
+
+## 23. Trace
+
+| Requirement | Pages |
+|---|---|
+| FR-01, FR-12 | P01 |
+| FR-02, FR-03, FR-05, FR-11, FR-17 | P02, P03, P23 |
+| FR-04, FR-14, FR-18 | P23, `D-FRESH-CHECK` |
+| FR-06, FR-15 | Shell, `D-LOCK-WARNING`, P24 |
+| FR-09 | P26 |
+| FR-10 | `D-DELETE`, P05, P06, P09, P14 |
+| FR-13 | P22 to P27 |
+| FR-16 | P27 |
+| FR-20, FR-24, FR-32 to FR-35, FR-41 | P05, P04, P21 |
+| FR-22, FR-23, FR-26 to FR-28 | P06 |
+| FR-25 | P07 |
+| FR-30 | P11, P04 |
+| FR-40, FR-42 | P08 |
+| FR-50 to FR-53, FR-55 | P19, P20, P28, P29 |
+| FR-60 to FR-66 | P16, P17, `D-RUN-APPROVAL`, `D-AI-CONSENT` |
+| FR-67 | P18 |
+| FR-71, FR-92 | P25, P16 |
+| FR-80 to FR-83, FR-89 | P12, P13, P14 |
+| FR-87, FR-88 | P10, P15 |
+| FR-90, FR-91 | P21, P30 |
+| NFR-31, NFR-32 | P31, P25, P16 |
+| NFR-64, NFR-65, NFR-67, NFR-68 | Sections 4, 17 to 21 |
+
+Later: FR-07 (invite a member) gets a block in P22 and the purpose `INVITE_MEMBER`. FR-43, FR-68, FR-69 and FR-84 to FR-86 have no page yet.
+
+---
+
+## 24. Open points
+
+| Point | Until then |
+|---|---|
+| D6 host names, D13 name, D20 layout version | Text key `app.name`, page content without a layout |
+| D14: finish an import after the lock | Base rule: "Waits for unlock". If the answer is yes, only the texts of P03, P04, P05 and "Lock everywhere" change. No page and no state is added |
+| D15 and spike 1: list of supported devices | P02 and X6 show a general text |
+| React Aria, Lingui and the CSP | Slices 1 and 2 |
+| QR code: library to draw and to read it. Reading in the browser without a library is not possible everywhere (not verified) | Typing the key always works. Scanning is added in slice 7 only if a small library passes the CSP and the licence check |
+| HEIC photos | Refused with help text |
+| Several photos of one paper become several documents. There is no "join" | The upload panel says: "Scan a letter with several pages to one PDF." |
+| The vault can lock while the user types in ZHprivateTax, because this is no activity for the app | Warning, and return to the same field |
+| Number format for "Copy" on P12 | Part 07 |
+
+---
+
+## 25. Build slices
+
+Each pull request brings its texts in both languages, light and dark, phone and desktop, and an axe test for new pages. "Needs" names slices of this list; "Server" names the build step of architecture.md 4.12. CI does the checks.
+
+| No. | Slice | Needs | Server | Acceptance check |
+|---|---|---|---|---|
+| 1 | Project: Vite, React, strict TypeScript, linter with the import rules of 2.2, Vitest, production image with the CSP of section 21; Lingui with `en` and `de`; formatters for money, date and size | - | 2a | An import from one feature to another fails in CI. The start page has 0 CSP reports in the production image, in both languages. A missing German key fails CI. `"1234.5"` gives `1'234.50`; a missing value gives `—` |
+| 2 | Tokens with placeholder values, `theme.js`, primitives `Button`, `TextField`, `Dialog`, `SidePanel`, `Table`, component page | 1 | 2a | The contrast test passes for all pairs in both themes. The dialog test proves focus in, Escape and focus back. 0 CSP reports, or the reason is written down |
+| 3 | `apiFetch`, generated types, `ApiError`, texts for all codes, X1 to X6, error boundaries | 2 | 2b | A test goes through all codes of README 11.2: each has a text and the reaction of 3.4. An error with a `CANARY-` text leaves nothing in the console |
+| 4 | Router, guard, shell, navigation, P01, P31, P32 | 3 | 2b | A table test covers each `appState` with each `needs` and gives the right page. After a login, the user is back at the wanted path; a foreign address as return path is ignored |
+| 5 | P02 steps 1 to 3: PRF support, passkey calls, unlock key, no-PRF screen | 4 | 2c | Test values of part 01 give the same bytes. With a virtual passkey device the passkey becomes `ACTIVE`. A fake PRF value is in no request body |
+| 6 | P02 steps 4 to 6: recovery key by typing, print sheet, continue later | 5 | 2c | One wrong character is refused before a request. After a reload in step 5, a new key is shown and the old one does not work. The print view holds only the sheet |
+| 7 | P03 with passkey and recovery key; QR scan if the library passes; offer after recovery | 6 | 2c | Unlock in a new browser profile with the recovery key only. All states of the P03 table are shown with fake answers |
+| 8 | Lock: `lockPage`, timers, `D-LOCK-WARNING`, activity rule, channel, polling loop | 7 | 2c | Two tabs hold a `CANARY-` record. After "Lock now" in one, the text is in no DOM, storage, URL or query cache of both. Polling alone for the idle time locks the vault |
+| 9 | P05 with upload panel, list and `D-DELETE`; P04 empty state | 8 | 2d | Upload of 5 `TEST-` files, one too large and one of a wrong type: 3 are stored, 2 show one clear reason each. No file name is in a URL |
+| 10 | P22, P23, P24, P21 (log), `D-FRESH-CHECK` | 8 | 2e | Removal lists the methods that stay, and needs a new check. With two methods, "Remove" is off with a reason. The other browser is locked after the removal |
+| 11 | P26, P27 with the waiting time and cancel | 10 | 2f | Export needs a new check. An account without a key goes to `CLOSING`, shows the date, and "Cancel" brings it back |
+| 12 | Job states in P04, P05 and P21, time estimate, P30 | 9, 10 | 3a | Each failure code of README 10.3 shows its text and button. After a lock, the unlock page shows the number of waiting tasks |
+| 13 | P06 viewer only: images, text form, zoom, original download | 9 | 3b | After a lock there are 0 `blob:` URLs. At 320 px, image and text are one below the other |
+| 14 | P08 and the filters of P05 | 13 | 3c | Search text and filters are in no URL, title or history state. Back restores them, a reload does not |
+| 15 | P25 and `D-AI-CONSENT` | 10 | 3d | Consent needs a fresh check and shows provider, country and storage time. Taking it back works with a locked vault |
+| 16 | Values in P06: details, list, keyboard flow, history, `D-CONFLICT` | 13, 15 | 3e | 20 `TEST-` values are checked with the keyboard only. A change in a second tab opens the conflict dialog, and nothing is lost |
+| 17 | P07 and the duplicate bar | 16 | 3f | A cut can be set and removed with the keyboard. The sent ranges cover all pages once |
+| 18 | P19, P20, then P28, P29 | 4 | 4a | Without the role, the admin paths show P32. "Approve" is off until all four points are set. P20 opens at a page and marks a quote |
+| 19 | P16 with `D-RUN-APPROVAL`, then P17, then P18 | 16, 18 | 4b, 4d | No run starts without the approval dialog. An answer with HTML, an image or a link in its text shows plain text. A withdrawn source shows the warning |
+| 20 | P09, P10, P11 with the pack registry and pack texts, then P12, P13, P14; P15 last (S) | 16, 18 | 4c, 5a to 5c | A field with an unchecked value has no Copy button and is not "ready". Unchecked values are not in a total. A test finds no tax word in the core folders |
+
+Slices 9, 10, 18, 19 and 20 are made of several pull requests, one per page, in the order of the table. Each one has the acceptance check for its page.

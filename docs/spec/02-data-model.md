@@ -1,0 +1,1719 @@
+# 02 Data model
+
+Status: design phase, 23.12.2026. No code exists. No SQL in this file was run. (T) marks a target that we propose and did not measure.
+
+This part owns: columns, types, constraints, indexes, Flyway files, database roles, row-level security, the `Sql` helper, the content of each locked record, format versions, S3 layout, padding, and the SQL order of deletion. Names, states, codes and limits (L01 to L74) come from [README.md](README.md). Byte formats of locked and sealed columns are in [01-keys-and-sessions.md](01-keys-and-sessions.md).
+
+Contents: 1 Rules. 2 Roles. 3 Row-level security. 4 Transactions and the `Sql` helper. 5 DAO classes. 6 Schema (DDL). 7 Grants and policies. 8 Data keys and record versions. 9 Content of locked records. 10 Format versions. 11 Padding. 12 S3 objects. 13 Important statements. 14 Deletion and retention. 15 Flyway. 16 Tests of this part. 17 Sizes. 18 Not verified. 19 Build slices.
+
+---
+
+## 1. Rules
+
+| No. | Rule |
+|---|---|
+| R1 | The readable columns are those of [architecture.md 4.9](../architecture.md). Section 16.1 has the test |
+| R2 | A column that holds user content is `BYTEA` with the prefix `locked_` or `sealed_`. There is no `JSONB` column |
+| R3 | The database never sees a file name, year, type, amount, person, issuer, question, page count or reading state |
+| R4 | Uniqueness of locked facts (for example "one period per year") cannot be a database constraint. The service checks it in the open vault, under one write lock per vault in memory. This is enough for one instance (TD3) |
+| R5 | All times come from the database clock (`now()`), never from Java |
+| R6 | Each child row names its `vault_id`. The foreign key is `(vault_id, parent_id)`, so a child can never point into another vault. This matters because foreign key checks bypass row-level security |
+| R7 | States are `TEXT` with a named `CHECK`, not a PostgreSQL enum |
+| R8 | No external call (S3, Keycloak, AI, sandbox) inside a database transaction |
+
+---
+
+## 2. Database roles
+
+Roles are global in PostgreSQL and need passwords. So a small init script makes them (`deploy/postgres/01-roles.sh`, part [09](09-build-deploy-operate.md)), not Flyway. It runs as the PostgreSQL superuser, once per database, and can be repeated.
+
+```sql
+CREATE ROLE docvault_migrate  LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS;
+CREATE ROLE docvault_app      LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS NOINHERIT;
+CREATE ROLE docvault_worker   LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS NOINHERIT;
+CREATE ROLE docvault_logclean LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS NOINHERIT;
+CREATE ROLE docvault_backup   LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE BYPASSRLS;
+GRANT pg_read_all_data TO docvault_backup;
+
+-- the database name comes from the configuration; "docvault" is the local name
+REVOKE ALL ON DATABASE docvault FROM PUBLIC;
+GRANT CONNECT ON DATABASE docvault
+   TO docvault_migrate, docvault_app, docvault_worker, docvault_logclean, docvault_backup;
+GRANT CREATE ON DATABASE docvault TO docvault_migrate;
+REVOKE ALL ON SCHEMA public FROM PUBLIC;
+
+ALTER ROLE docvault_app    SET statement_timeout = '15s';
+ALTER ROLE docvault_app    SET lock_timeout = '5s';
+ALTER ROLE docvault_app    SET idle_in_transaction_session_timeout = '30s';
+ALTER ROLE docvault_worker SET statement_timeout = '15s';
+ALTER ROLE docvault_worker SET lock_timeout = '5s';
+ALTER ROLE docvault_worker SET idle_in_transaction_session_timeout = '30s';
+```
+
+All times above are (T).
+
+- The password of `docvault_migrate` is not in the configuration of the running service. Migrations run as an own short step before the start (part 09). The service only compares the schema version with the one it was built for, and does not start if they differ.
+- Start check of `vault-service`: `docvault_app` and `docvault_worker` are not superuser, have no `BYPASSRLS`, own no table, and are no member of `docvault_migrate`. Each table that section 7 lists has `relrowsecurity` and `relforcerowsecurity`. One wrong answer stops the start.
+
+Connection settings: TLS with a checked certificate (`sslmode=verify-full`), and `logServerErrorDetail=false`, so that the driver does not put row data in an exception. Pools (T): 16 connections for `docvault.db.app`, 4 for `docvault.db.worker`.
+
+---
+
+## 3. Row-level security
+
+| Access code (README, section 7) | Rule for `docvault_app` | Rule for `docvault_worker` |
+|---|---|---|
+| V | `vault.may_access(vault_id)` | no right on the table |
+| V+W | `vault.may_access(vault_id)` | all rows, only the columns of section 7.2 |
+| U | `sub = current_setting('docvault.sub', true)` | no right |
+| U+W | same as U | all rows, only the columns of section 7.2 |
+| P | no rule, public data | no right |
+| S | no right | all |
+
+```sql
+CREATE FUNCTION vault.may_access(vault_id uuid) RETURNS boolean
+LANGUAGE sql STABLE SECURITY INVOKER
+SET search_path = pg_catalog
+AS $$
+  SELECT EXISTS (
+    SELECT 1 FROM vault.vault v
+     WHERE v.id = $1
+       AND v.owner_sub = current_setting('docvault.sub', true))
+$$;
+```
+
+How it works:
+
+- `current_setting('docvault.sub', true)` gives `NULL` when the setting was never set. After a transaction that set it, the same connection can give an **empty text** instead. Both match no row, because `CHECK` constraints forbid an empty `sub`.
+- `vault.vault` has its own direct rule on `owner_sub`. It must not call `may_access`, or the rule would call itself.
+- Partner access (FR-07) later changes only `may_access` and the rule of `vault.vault`.
+- The function runs once per row that the index finds. So each statement also names `vault_id = ?`. Large reads go in batches of max 500 rows (T).
+- `FORCE` makes the rule valid for the table owner too. Foreign key checks and cascades still work, because PostgreSQL runs them without row rules.
+
+---
+
+## 4. Transactions and the `Sql` helper
+
+There is no JPA and no `@Transactional`. One class opens every connection. The JTA integration of the two pools is off, so that a transaction never spans both roles by accident.
+
+```java
+package docvault.service.db;
+
+@ApplicationScoped
+public class Sql {
+
+    /** Work of the signed-in user. Takes the sub from the request, never from an argument. */
+    public <T> T asUser(Work<T> work) {
+        return run(appPool, currentUser.requireSub(), work);
+    }
+
+    /** Work without a request: only for an open vault or a deletion task. */
+    public <T> T asKnownUser(KnownUser user, Work<T> work) {
+        return run(appPool, user.sub(), work);
+    }
+
+    /** Background work: no user, second pool, named columns only. */
+    public <T> T asWorker(Work<T> work) {
+        return run(workerPool, null, work);
+    }
+
+    private <T> T run(DataSource pool, String sub, Work<T> work) {
+        if (Boolean.TRUE.equals(active.get())) {
+            throw new IllegalStateException("nested transaction");
+        }
+        active.set(true);
+        try (Connection connection = pool.getConnection()) {
+            connection.setAutoCommit(false);
+            try {
+                if (sub != null) {
+                    setUser(connection, sub);
+                }
+                T result = work.in(new Tx(connection));
+                connection.commit();
+                return result;
+            } catch (Throwable failure) {
+                connection.rollback();
+                throw failure;
+            }
+        } catch (SQLException failure) {
+            throw SqlFaults.toRefusal(failure);
+        } finally {
+            active.remove();
+        }
+    }
+
+    private static void setUser(Connection connection, String sub) throws SQLException {
+        try (PreparedStatement statement =
+                 connection.prepareStatement("SELECT set_config('docvault.sub', ?, true)")) {
+            statement.setString(1, sub);
+            statement.execute();
+        }
+    }
+}
+```
+
+`Tx` has four methods: `update(sql, binder)`, `one(sql, binder, mapper)`, `list(sql, binder, mapper)` and `batch(sql, items, binder)`. The idea of a small `Binder` comes from `ReviewRestartStore` in [code-spire](https://github.com/artyomsv/code-spire); the code is written new.
+
+Rules:
+
+1. The `true` in `set_config` limits the user to this transaction. A pooled connection cannot keep the last user.
+2. `KnownUser` is an interface with one method, `sub()`. Only `OpenVault` and `DeletionTask` implement it. A test in `arch` checks this list.
+3. Isolation level: `READ COMMITTED`. A place that reads and then writes locks the row (`FOR UPDATE`) or compares the version in the `UPDATE`.
+4. SQL is a constant text block with `?` only. No text is joined into SQL, except fixed column lists of the same class.
+5. Nested calls are refused. A service method that needs several DAO calls opens one `asUser` block and hands the `Tx` to each DAO.
+6. One request has at most one open transaction. No streaming answer keeps a connection.
+
+SQL errors:
+
+| SQLSTATE | Meaning | Result |
+|---|---|---|
+| `DV001` | Old epoch (own code, section 6.3) | Read the epoch again and repeat once. Then `key_change_running` |
+| `40001`, `40P01` | Serialisation fault, deadlock | Repeat the whole block once. Then `service_unavailable` |
+| `23505` on `idempotency_key_pk` | Second request with the same key | Replay, see [03, section 5](03-api.md) |
+| `57014`, `55P03` | Time limit, lock limit | `service_unavailable` |
+| `08xxx`, `53300` | No connection | `service_unavailable` |
+| all other | Fault in our code | `internal_error`. The log gets only the SQLSTATE and the constraint name |
+
+---
+
+## 5. DAO classes
+
+All are package-private in `docvault.service.<feature>.dao`, except the type that the service of the feature uses.
+
+```java
+/** Proof that the vault was loaded for the signed-in user. Only VaultDao can make one. */
+public final class VaultRef {
+    private final VaultId id;
+    private final int epoch;
+    VaultRef(VaultId id, int epoch) { this.id = id; this.epoch = epoch; }
+}
+
+/** One locked row with its locked data key. */
+public record LockedRecord(UUID id, int version, byte[] lockedContent, byte[] lockedKey, int keyEpoch) {
+    @Override public String toString() { return "LockedRecord[" + id + ", v" + version + "]"; }
+}
+```
+
+- `VaultDao.mine(tx)` loads the vault with `WHERE owner_sub = current_setting('docvault.sub')`. It returns `Optional<VaultRef>`.
+- Every DAO method of a V table takes a `VaultRef`. So a child row cannot be read before its vault (DAO principle).
+- "Not found" and "belongs to another user" give the same empty answer.
+- A DAO never opens a lock. It moves bytes. The service opens them with the open vault.
+- `create` of a U table writes the `sub` of the transaction, not an argument.
+
+| DAO | Tables | Pool |
+|---|---|---|
+| `UserDao` | `app_user` | app |
+| `VaultDao`, `UnlockMethodDao` | `vault`, `unlock_method` | app |
+| `KeyChangeDao` | `key_change`, `old_vault_key` | app |
+| `DataKeyDao` | `data_key` | app |
+| `VaultSessionDao`, `UnlockCheckDao` | `session.*` | app; `VaultSessionSweepDao` worker |
+| `StoredObjectDao` | `stored_object` | app; `ObjectPurgeDao` worker |
+| `UploadDao`, `PageSetDao`, `DocumentDao`, `ValueSetDao`, `SplitPlanDao` | same names | app |
+| `IndexSnapshotDao` | `index_snapshot` | app |
+| `JobDao` | `job`, `job_attempt`, `job_result` | app; `JobWorkDao` worker |
+| `ConsentDao`, `AiMonthDao` | `consent`, `ai_month` | app; `AiWorkDao` worker |
+| `AgentRunDao`, `ProposalDao`, `OpenQuestionDao` | same names | app |
+| `PeriodDao`, `FilingDao`, `FrozenFilingDao` | same names | app |
+| `DeletionTaskDao` | `deletion_task` | app; `DeletionPickDao` worker |
+| `IdempotencyDao` | `idempotency_key` | app; purge: worker |
+| `SourceDao`, `CorpusReleaseDao`, `CorpusEventDao` | `corpus.*` | app |
+| `AccessLogDao` | `audit.access_log` | app. Methods: `add`, `page`. No other |
+| `RunnerStateDao`, `OpsReadDao` | `ops.runner_state`, sums for the operator page | worker |
+
+---
+
+## 6. Schema
+
+The blocks below are the full content of the migrations, in order. Grants and policies are in section 7; in the real files they stand directly after the tables of the same migration.
+
+### 6.1 `V1__db_schemas.sql`, `V2__account_user.sql`
+
+```sql
+CREATE SCHEMA vault;
+CREATE SCHEMA session;
+CREATE SCHEMA corpus;
+CREATE SCHEMA audit;
+-- schema ops is made by Flyway for its own history table (section 15)
+
+CREATE TABLE vault.app_user (
+  sub                 TEXT PRIMARY KEY,
+  log_user_id         UUID NOT NULL,
+  language            TEXT NOT NULL DEFAULT 'en',
+  month_limit_micros  BIGINT,                     -- NULL = default L55
+  state               TEXT NOT NULL DEFAULT 'ACTIVE',
+  created_at          TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at          TIMESTAMPTZ NOT NULL DEFAULT now(),
+  CONSTRAINT app_user_log_id_uq   UNIQUE (log_user_id),
+  CONSTRAINT app_user_sub_ck      CHECK (length(sub) BETWEEN 1 AND 64),
+  CONSTRAINT app_user_language_ck CHECK (language IN ('de', 'en')),
+  CONSTRAINT app_user_limit_ck    CHECK (month_limit_micros >= 0),
+  CONSTRAINT app_user_state_ck    CHECK (state IN ('ACTIVE', 'CLOSING'))
+);
+```
+
+### 6.2 `V3__vault_keys.sql`: vault and unlock methods
+
+```sql
+CREATE TABLE vault.vault (
+  id                 UUID PRIMARY KEY,
+  owner_sub          TEXT NOT NULL REFERENCES vault.app_user (sub),
+  state              TEXT NOT NULL DEFAULT 'SETUP',
+  version            INT  NOT NULL DEFAULT 1,
+  epoch              INT  NOT NULL DEFAULT 1,
+  method_list_check  BYTEA,                       -- NULL until the first vault key exists
+  locked_content     BYTEA,                       -- NULL only in SETUP
+  created_at         TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at         TIMESTAMPTZ NOT NULL DEFAULT now(),
+  CONSTRAINT vault_owner_uq   UNIQUE (owner_sub),
+  CONSTRAINT vault_state_ck   CHECK (state IN ('SETUP', 'ACTIVE', 'CLOSING')),
+  CONSTRAINT vault_version_ck CHECK (version >= 1),
+  CONSTRAINT vault_epoch_ck   CHECK (epoch >= 1),
+  CONSTRAINT vault_check_ck   CHECK (octet_length(method_list_check) = 32),
+  CONSTRAINT vault_active_ck  CHECK (state <> 'ACTIVE' OR num_nulls(method_list_check, locked_content) = 0)
+);
+
+CREATE TABLE vault.unlock_method (
+  id                UUID PRIMARY KEY,
+  vault_id          UUID NOT NULL REFERENCES vault.vault (id) ON DELETE CASCADE,
+  kind              TEXT NOT NULL,
+  state             TEXT NOT NULL DEFAULT 'UNTESTED',
+  credential_id     BYTEA,
+  prf_input         BYTEA,
+  signature_key     BYTEA,                        -- public key of the passkey, SubjectPublicKeyInfo (DER)
+  sign_count        BIGINT,
+  backup_eligible   BOOLEAN,
+  backup_state      BOOLEAN,
+  public_key        BYTEA,                        -- X25519, 32 bytes
+  sealed_vault_key  BYTEA,
+  epoch             INT,
+  locked_content    BYTEA,                        -- label
+  created_at        TIMESTAMPTZ NOT NULL DEFAULT now(),
+  tested_at         TIMESTAMPTZ,
+  last_used_at      TIMESTAMPTZ,
+  CONSTRAINT unlock_method_vault_uq      UNIQUE (vault_id, id),
+  CONSTRAINT unlock_method_credential_uq UNIQUE (credential_id),
+  CONSTRAINT unlock_method_kind_ck       CHECK (kind IN ('PASSKEY', 'RECOVERY_KEY')),
+  CONSTRAINT unlock_method_state_ck      CHECK (state IN ('UNTESTED', 'ENROLLED', 'ACTIVE')),
+  CONSTRAINT unlock_method_passkey_ck    CHECK (
+    (kind = 'PASSKEY' AND num_nulls(credential_id, prf_input, signature_key, sign_count,
+                                    backup_eligible, backup_state) = 0)
+    OR (kind = 'RECOVERY_KEY' AND num_nonnulls(credential_id, prf_input, signature_key, sign_count,
+                                    backup_eligible, backup_state) = 0)),
+  CONSTRAINT unlock_method_sealed_ck     CHECK (
+    (state = 'UNTESTED' AND num_nonnulls(public_key, sealed_vault_key, epoch) = 0)
+    OR (state <> 'UNTESTED' AND num_nulls(public_key, sealed_vault_key, epoch) = 0)),
+  CONSTRAINT unlock_method_sizes_ck      CHECK (
+    octet_length(public_key) = 32 AND octet_length(prf_input) = 32
+    AND octet_length(credential_id) BETWEEN 1 AND 1023),
+  CONSTRAINT unlock_method_tested_ck     CHECK ((state = 'ACTIVE') = (tested_at IS NOT NULL))
+);
+-- at most one working recovery key, and at most one that is being made
+CREATE UNIQUE INDEX unlock_method_one_recovery_uq
+  ON vault.unlock_method (vault_id) WHERE kind = 'RECOVERY_KEY' AND state = 'ACTIVE';
+CREATE UNIQUE INDEX unlock_method_one_new_recovery_uq
+  ON vault.unlock_method (vault_id) WHERE kind = 'RECOVERY_KEY' AND state <> 'ACTIVE';
+```
+
+Notes:
+
+- `epoch = 1` in a new vault is only the number of the first key. The key exists when `method_list_check` is set.
+- A new recovery key replaces the old one in **one** transaction: delete the old row, set the new row `ACTIVE`, start the key change. So the first unique index never fails, and no column "replaces" is needed.
+- In `SETUP`, the first method has no label yet, because no vault key exists. The browser sends the label after the first `ENROL_METHOD`.
+
+### 6.3 `V3__vault_keys.sql`: data keys and key change
+
+```sql
+CREATE TABLE vault.data_key (
+  id              UUID PRIMARY KEY,
+  vault_id        UUID NOT NULL REFERENCES vault.vault (id) ON DELETE CASCADE,
+  record_type     TEXT NOT NULL,
+  record_id       UUID NOT NULL,
+  part            TEXT NOT NULL,
+  version         INT  NOT NULL,
+  epoch           INT  NOT NULL,
+  locked_key      BYTEA NOT NULL,
+  format_version  INT GENERATED ALWAYS AS (get_byte(locked_key, 0)) STORED,
+  CONSTRAINT data_key_record_uq  UNIQUE (vault_id, record_type, record_id, part, version),
+  CONSTRAINT data_key_type_ck    CHECK (record_type IN ('vault', 'unlock_method', 'stored_object', 'upload',
+    'page_set', 'document', 'value_set', 'split_plan', 'index_snapshot', 'job', 'agent_run', 'proposal',
+    'open_question', 'period', 'filing', 'frozen_filing')),
+  CONSTRAINT data_key_part_ck    CHECK (part IN ('content', 'values')),
+  CONSTRAINT data_key_version_ck CHECK (version >= 1),
+  CONSTRAINT data_key_format_ck  CHECK (format_version >= 1)
+);
+CREATE INDEX data_key_epoch_ix ON vault.data_key (vault_id, epoch);
+
+CREATE TABLE vault.old_vault_key (
+  vault_id    UUID NOT NULL REFERENCES vault.vault (id) ON DELETE CASCADE,
+  old_epoch   INT  NOT NULL,
+  new_epoch   INT  NOT NULL,
+  locked_key  BYTEA NOT NULL,                     -- old vault key, locked under the new one
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+  CONSTRAINT old_vault_key_pk       PRIMARY KEY (vault_id, old_epoch),
+  CONSTRAINT old_vault_key_epoch_ck CHECK (old_epoch >= 1 AND new_epoch = old_epoch + 1)
+);
+
+CREATE TABLE vault.key_change (
+  vault_id     UUID NOT NULL REFERENCES vault.vault (id) ON DELETE CASCADE,
+  new_epoch    INT  NOT NULL,
+  kind         TEXT NOT NULL,
+  state        TEXT NOT NULL DEFAULT 'KEY_CHANGED',
+  done_rows    BIGINT NOT NULL DEFAULT 0,
+  total_rows   BIGINT NOT NULL,
+  cursor_key   UUID,                              -- only REENCRYPT: last finished data_key.id
+  started_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
+  finished_at  TIMESTAMPTZ,
+  CONSTRAINT key_change_pk        PRIMARY KEY (vault_id, new_epoch),
+  CONSTRAINT key_change_kind_ck   CHECK (kind IN ('RELOCK', 'REENCRYPT')),
+  CONSTRAINT key_change_state_ck  CHECK (state IN ('KEY_CHANGED', 'RELOCKING', 'REENCRYPTING', 'DONE')),
+  CONSTRAINT key_change_only_ck   CHECK (state <> 'REENCRYPTING' OR kind = 'REENCRYPT'),
+  CONSTRAINT key_change_rows_ck   CHECK (done_rows >= 0 AND total_rows >= 0),
+  CONSTRAINT key_change_done_ck   CHECK ((state = 'DONE') = (finished_at IS NOT NULL))
+);
+-- a second key change must wait: 409 key_change_running
+CREATE UNIQUE INDEX key_change_one_running_uq ON vault.key_change (vault_id) WHERE state <> 'DONE';
+
+-- "The database refuses a write with an old epoch"
+CREATE FUNCTION vault.refuse_old_epoch() RETURNS trigger
+LANGUAGE plpgsql SECURITY INVOKER SET search_path = pg_catalog
+AS $$
+DECLARE
+  vault_epoch integer;
+BEGIN
+  IF NEW.epoch IS NULL THEN
+    RETURN NEW;
+  END IF;
+  SELECT v.epoch INTO vault_epoch FROM vault.vault v WHERE v.id = NEW.vault_id FOR SHARE;
+  IF vault_epoch IS NULL OR NEW.epoch <> vault_epoch THEN
+    RAISE EXCEPTION 'old epoch' USING ERRCODE = 'DV001';
+  END IF;
+  RETURN NEW;
+END
+$$;
+
+CREATE TRIGGER data_key_epoch_tr BEFORE INSERT OR UPDATE OF epoch ON vault.data_key
+  FOR EACH ROW EXECUTE FUNCTION vault.refuse_old_epoch();
+CREATE TRIGGER unlock_method_epoch_tr BEFORE INSERT OR UPDATE OF epoch ON vault.unlock_method
+  FOR EACH ROW EXECUTE FUNCTION vault.refuse_old_epoch();
+```
+
+`FOR SHARE` lets normal writers work side by side. The first transaction of a key change updates the vault row, so it waits for running writers, and later writers wait for it and then see the new epoch.
+
+### 6.4 `V4__session_tables.sql`
+
+```sql
+CREATE UNLOGGED TABLE session.vault_session (
+  lookup_id         BYTEA PRIMARY KEY,            -- HKDF of the session secret, 32 bytes
+  id                UUID NOT NULL,                -- public ID for the session list
+  sub               TEXT NOT NULL,
+  sid               TEXT NOT NULL,
+  vault_id          UUID NOT NULL REFERENCES vault.vault (id) ON DELETE CASCADE,
+  epoch             INT  NOT NULL,
+  device_type       TEXT NOT NULL,
+  locked_vault_key  BYTEA NOT NULL,
+  created_at        TIMESTAMPTZ NOT NULL DEFAULT now(),
+  last_active_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
+  idle_ends_at      TIMESTAMPTZ NOT NULL,
+  total_ends_at     TIMESTAMPTZ NOT NULL,
+  CONSTRAINT vault_session_id_uq     UNIQUE (id),
+  CONSTRAINT vault_session_lookup_ck CHECK (octet_length(lookup_id) = 32),
+  CONSTRAINT vault_session_sub_ck    CHECK (length(sub) BETWEEN 1 AND 64),
+  CONSTRAINT vault_session_sid_ck    CHECK (length(sid) BETWEEN 1 AND 255),
+  CONSTRAINT vault_session_device_ck CHECK (device_type IN ('DESKTOP', 'PHONE', 'TABLET', 'OTHER')),
+  CONSTRAINT vault_session_times_ck  CHECK (idle_ends_at <= total_ends_at)
+);
+CREATE INDEX vault_session_vault_ix ON session.vault_session (vault_id);
+CREATE INDEX vault_session_login_ix ON session.vault_session (sub, sid);
+CREATE INDEX vault_session_end_ix   ON session.vault_session (idle_ends_at);
+CREATE TRIGGER vault_session_epoch_tr BEFORE INSERT OR UPDATE OF epoch ON session.vault_session
+  FOR EACH ROW EXECUTE FUNCTION vault.refuse_old_epoch();
+
+CREATE UNLOGGED TABLE session.unlock_check (
+  id          UUID PRIMARY KEY,
+  sub         TEXT NOT NULL,
+  sid         TEXT NOT NULL,
+  vault_id    UUID NOT NULL REFERENCES vault.vault (id) ON DELETE CASCADE,
+  purpose     TEXT NOT NULL,
+  method_id   UUID,
+  challenge   BYTEA,                              -- only for passkeys, 32 random bytes
+  state       TEXT NOT NULL DEFAULT 'STARTED',
+  expires_at  TIMESTAMPTZ NOT NULL,
+  CONSTRAINT unlock_check_sub_ck       CHECK (length(sub) BETWEEN 1 AND 64),
+  CONSTRAINT unlock_check_purpose_ck   CHECK (purpose IN ('UNLOCK', 'ENROL_METHOD', 'TEST_METHOD', 'ADD_METHOD',
+    'REPLACE_RECOVERY_KEY', 'REMOVE_METHOD', 'LOST_METHOD', 'EXPORT', 'GIVE_CONSENT', 'DELETE_ACCOUNT',
+    'INVITE_MEMBER')),
+  CONSTRAINT unlock_check_state_ck     CHECK (state IN ('STARTED', 'PASSKEY_OK', 'PASSED', 'USED', 'FAILED', 'EXPIRED')),
+  CONSTRAINT unlock_check_challenge_ck CHECK (octet_length(challenge) = 32)
+);
+CREATE INDEX unlock_check_sub_ix ON session.unlock_check (sub, expires_at);
+```
+
+- After a database crash both tables are empty. The user unlocks again. Backups hold the empty tables only (section 14.4).
+- Failed unlocks for L08 are counted from rows with `state = 'FAILED'`. The sweep deletes a check 20 minutes (T) after `expires_at`, so the window of 10 minutes is always there.
+
+### 6.5 `V5__accesslog_table.sql`
+
+```sql
+CREATE TABLE audit.access_log (
+  id           BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  at           TIMESTAMPTZ NOT NULL DEFAULT now(),
+  log_user_id  UUID NOT NULL,
+  action       TEXT NOT NULL,
+  reason       TEXT,                              -- only for VAULT_LOCKED
+  record_id    UUID,
+  session_id   UUID,
+  CONSTRAINT access_log_action_ck CHECK (action ~ '^[A-Z][A-Z_]{2,39}$'),
+  CONSTRAINT access_log_reason_ck CHECK (reason IS NULL OR (action = 'VAULT_LOCKED' AND reason IN
+    ('IDLE', 'TOTAL', 'USER_LOCK', 'USER_LOCK_ALL', 'USER_ENDED_SESSION', 'LOGOUT', 'LOGIN_CHANGED',
+     'METHOD_REMOVED', 'ACCOUNT_CLOSING')))
+);
+CREATE INDEX access_log_user_ix ON audit.access_log (log_user_id, id DESC);
+CREATE INDEX access_log_at_ix   ON audit.access_log (at);
+```
+
+There is no foreign key to `app_user`: the log stays when the account goes. The list of actions is the Java enum `AccessAction`; a test compares it with README, section 18. The regular expression in SQL stops free text.
+
+The log line is written in the **same transaction** as the action. For an action without a database write (for example `EXPORT_STARTED`), the log line is written first; if this fails, the action does not start. One gap: a session that ended by time after a restart, before the vault was opened again, has no `VAULT_LOCKED` line, because nobody holds its user then.
+
+### 6.6 `V6__storage_object.sql`
+
+```sql
+CREATE TABLE vault.stored_object (
+  id              UUID PRIMARY KEY,
+  vault_id        UUID NOT NULL REFERENCES vault.vault (id),   -- no cascade: the S3 object must go first
+  object_name     UUID NOT NULL,                  -- name in S3, never the same as id
+  owner_type      TEXT NOT NULL,
+  owner_id        UUID NOT NULL,
+  kind            TEXT NOT NULL,
+  padded_bytes    BIGINT NOT NULL,
+  format_version  INT  NOT NULL DEFAULT 1,        -- same number as the first byte of the S3 object
+  state           TEXT NOT NULL DEFAULT 'WRITING',
+  created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
+  stored_at       TIMESTAMPTZ,
+  delete_after    TIMESTAMPTZ,
+  CONSTRAINT stored_object_name_uq   UNIQUE (object_name),
+  CONSTRAINT stored_object_names_ck  CHECK (object_name <> id),
+  CONSTRAINT stored_object_owner_ck  CHECK (owner_type IN ('upload', 'page_set', 'index_snapshot', 'job')),
+  CONSTRAINT stored_object_kind_ck   CHECK (
+    (kind = 'UPLOAD_FILE' AND owner_type = 'upload')
+    OR (kind IN ('PAGE_TEXT', 'PAGE_IMAGE') AND owner_type = 'page_set')
+    OR (kind = 'INDEX_FILE' AND owner_type = 'index_snapshot')
+    OR (kind IN ('RESULT', 'RESULT_PART') AND owner_type = 'job')),
+  CONSTRAINT stored_object_state_ck  CHECK (state IN ('WRITING', 'STORED', 'DELETE_PENDING')),
+  CONSTRAINT stored_object_size_ck   CHECK (padded_bytes > 0),
+  CONSTRAINT stored_object_stored_ck CHECK (state <> 'STORED' OR stored_at IS NOT NULL),
+  CONSTRAINT stored_object_delete_ck CHECK ((state = 'DELETE_PENDING') = (delete_after IS NOT NULL))
+);
+CREATE INDEX stored_object_owner_ix   ON vault.stored_object (vault_id, owner_type, owner_id);
+CREATE INDEX stored_object_delete_ix  ON vault.stored_object (delete_after) WHERE state = 'DELETE_PENDING';
+CREATE INDEX stored_object_writing_ix ON vault.stored_object (created_at) WHERE state = 'WRITING';
+```
+
+### 6.7 `V7__document_upload.sql`
+
+```sql
+CREATE TABLE vault.upload (
+  id              UUID NOT NULL,
+  vault_id        UUID NOT NULL REFERENCES vault.vault (id) ON DELETE CASCADE,
+  version         INT  NOT NULL DEFAULT 1,
+  locked_content  BYTEA NOT NULL,
+  format_version  INT GENERATED ALWAYS AS (get_byte(locked_content, 0)) STORED,
+  created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
+  CONSTRAINT upload_pk         PRIMARY KEY (vault_id, id),
+  CONSTRAINT upload_version_ck CHECK (version >= 1),
+  CONSTRAINT upload_format_ck  CHECK (format_version >= 1)
+);
+
+CREATE TABLE vault.document (
+  id              UUID NOT NULL,
+  vault_id        UUID NOT NULL,
+  upload_id       UUID NOT NULL,
+  version         INT  NOT NULL DEFAULT 1,
+  locked_content  BYTEA NOT NULL,
+  format_version  INT GENERATED ALWAYS AS (get_byte(locked_content, 0)) STORED,
+  created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
+  CONSTRAINT document_pk         PRIMARY KEY (vault_id, id),
+  CONSTRAINT document_upload_fk  FOREIGN KEY (vault_id, upload_id) REFERENCES vault.upload (vault_id, id) ON DELETE CASCADE,
+  CONSTRAINT document_version_ck CHECK (version >= 1),
+  CONSTRAINT document_format_ck  CHECK (format_version >= 1)
+);
+CREATE INDEX document_upload_ix ON vault.document (vault_id, upload_id);
+```
+
+The primary key starts with `vault_id`, because each read names the vault. IDs are random, so an ID is unique in practice over all vaults.
+
+### 6.8 `V8__web_idempotency.sql`, `V9__deletion_task.sql`
+
+```sql
+CREATE TABLE vault.idempotency_key (
+  sub         TEXT NOT NULL,
+  key_hash    BYTEA NOT NULL,                     -- SHA-256 of the key
+  route       TEXT NOT NULL,                      -- for example 'POST /api/uploads'
+  body_check  BYTEA NOT NULL,                     -- HMAC-SHA-256 of the body; key = the idempotency key itself
+  record_id   UUID NOT NULL,
+  expires_at  TIMESTAMPTZ NOT NULL,
+  CONSTRAINT idempotency_key_pk       PRIMARY KEY (sub, key_hash),
+  CONSTRAINT idempotency_key_sub_ck   CHECK (length(sub) BETWEEN 1 AND 64),
+  CONSTRAINT idempotency_key_sizes_ck CHECK (octet_length(key_hash) = 32 AND octet_length(body_check) = 32),
+  CONSTRAINT idempotency_key_route_ck CHECK (route ~ '^POST /api/[a-zA-Z0-9/{}-]{1,120}$')
+);
+CREATE INDEX idempotency_key_end_ix ON vault.idempotency_key (expires_at);
+
+CREATE TABLE vault.deletion_task (
+  id           UUID PRIMARY KEY,
+  sub          TEXT NOT NULL,                     -- no foreign key: the task outlives the user row
+  vault_id     UUID,                              -- NULL if the user never had a vault
+  target_type  TEXT NOT NULL,
+  target_id    UUID,
+  step         TEXT NOT NULL DEFAULT 'NEW',
+  state        TEXT NOT NULL DEFAULT 'PLANNED',
+  created_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
+  due_at       TIMESTAMPTZ NOT NULL DEFAULT now(),
+  finished_at  TIMESTAMPTZ,
+  CONSTRAINT deletion_task_sub_ck    CHECK (length(sub) BETWEEN 1 AND 64),
+  CONSTRAINT deletion_task_type_ck   CHECK (target_type IN ('ACCOUNT', 'PERIOD', 'UPLOAD', 'DOCUMENT', 'AGENT_RUN',
+    'FROZEN_FILING', 'UNLOCK_METHOD')),
+  CONSTRAINT deletion_task_target_ck CHECK ((target_type = 'ACCOUNT') = (target_id IS NULL)),
+  CONSTRAINT deletion_task_step_ck   CHECK (step IN ('NEW', 'LOCKED_OUT', 'KEYS', 'OBJECTS', 'ROWS', 'LOGIN', 'LISTED')),
+  CONSTRAINT deletion_task_state_ck  CHECK (state IN ('PLANNED', 'RUNNING', 'DONE', 'CANCELLED')),
+  CONSTRAINT deletion_task_done_ck   CHECK ((state IN ('DONE', 'CANCELLED')) = (finished_at IS NOT NULL))
+);
+CREATE UNIQUE INDEX deletion_task_one_account_uq
+  ON vault.deletion_task (sub) WHERE target_type = 'ACCOUNT' AND state IN ('PLANNED', 'RUNNING');
+CREATE INDEX deletion_task_due_ix ON vault.deletion_task (due_at) WHERE state IN ('PLANNED', 'RUNNING');
+```
+
+`body_check`: a request body can be short and easy to guess (a year, for example), so a plain hash would show it to a thief. The HMAC key is the idempotency key, 122 random bits, and the database holds only its hash.
+
+### 6.9 `V10__ai_consent_and_month.sql`
+
+```sql
+CREATE TABLE vault.consent (
+  id               UUID PRIMARY KEY,
+  sub              TEXT NOT NULL REFERENCES vault.app_user (sub),
+  vault_id         UUID NOT NULL REFERENCES vault.vault (id) ON DELETE CASCADE,
+  provider         TEXT NOT NULL,
+  model_group      TEXT NOT NULL,
+  country          TEXT NOT NULL,
+  purpose          TEXT NOT NULL,
+  retention_class  TEXT NOT NULL,
+  text_version     TEXT NOT NULL,
+  given_at         TIMESTAMPTZ NOT NULL DEFAULT now(),
+  withdrawn_at     TIMESTAMPTZ,
+  CONSTRAINT consent_codes_ck   CHECK (provider ~ '^[a-z0-9-]{1,40}$' AND model_group ~ '^[a-z0-9.-]{1,60}$'
+    AND retention_class ~ '^[a-z0-9-]{1,40}$' AND text_version ~ '^[a-z0-9.-]{1,40}$'),
+  CONSTRAINT consent_country_ck CHECK (country ~ '^[A-Z]{2}$'),
+  CONSTRAINT consent_purpose_ck CHECK (purpose IN ('READ_UPLOADS', 'ANALYST'))
+);
+-- one open consent per purpose: a new one closes the older row in the same transaction
+CREATE UNIQUE INDEX consent_one_open_uq
+  ON vault.consent (sub, purpose) WHERE withdrawn_at IS NULL;
+
+CREATE TABLE vault.ai_month (
+  sub              TEXT NOT NULL REFERENCES vault.app_user (sub),
+  month            DATE NOT NULL,                 -- first day of the month, UTC
+  input_tokens     BIGINT NOT NULL DEFAULT 0,
+  output_tokens    BIGINT NOT NULL DEFAULT 0,
+  cost_micros      BIGINT NOT NULL DEFAULT 0,
+  reserved_micros  BIGINT NOT NULL DEFAULT 0,
+  CONSTRAINT ai_month_pk       PRIMARY KEY (sub, month),
+  CONSTRAINT ai_month_first_ck CHECK (extract(day FROM month) = 1),
+  CONSTRAINT ai_month_sums_ck  CHECK (input_tokens >= 0 AND output_tokens >= 0
+                                      AND cost_micros >= 0 AND reserved_micros >= 0)
+);
+```
+
+The state `ACTIVE`, `WITHDRAWN` or `OUTDATED` of a consent is calculated: `withdrawn_at`, and a comparison with the provider list of the configuration. A new consent for the same purpose closes the older row, also of another provider, in the same transaction.
+
+### 6.10 `V11__job_tables.sql`, `V12__ops_runner_state.sql`
+
+```sql
+CREATE TABLE vault.job (
+  id                    UUID PRIMARY KEY,
+  vault_id              UUID NOT NULL REFERENCES vault.vault (id) ON DELETE CASCADE,
+  type                  TEXT NOT NULL,
+  state                 TEXT NOT NULL DEFAULT 'QUEUED',
+  attempt               INT  NOT NULL DEFAULT 0,  -- 0 = never claimed
+  tries                 INT  NOT NULL DEFAULT 0,
+  lease_owner           UUID,
+  lease_until           TIMESTAMPTZ,
+  failure_code          TEXT,
+  consent_id            UUID REFERENCES vault.consent (id),
+  input_tokens          BIGINT NOT NULL DEFAULT 0,
+  output_tokens         BIGINT NOT NULL DEFAULT 0,
+  cost_micros           BIGINT NOT NULL DEFAULT 0,
+  reserved_micros       BIGINT NOT NULL DEFAULT 0,
+  epoch                 INT  NOT NULL,            -- epoch of locked_result_secret
+  locked_content        BYTEA NOT NULL,
+  locked_result_secret  BYTEA,
+  format_version        INT GENERATED ALWAYS AS (get_byte(locked_content, 0)) STORED,
+  created_at            TIMESTAMPTZ NOT NULL DEFAULT now(),
+  due_at                TIMESTAMPTZ NOT NULL DEFAULT now(),
+  started_at            TIMESTAMPTZ,
+  hard_stop_at          TIMESTAMPTZ,
+  finished_at           TIMESTAMPTZ,
+  CONSTRAINT job_vault_uq    UNIQUE (vault_id, id),
+  CONSTRAINT job_type_ck     CHECK (type IN ('SCAN', 'OCR', 'STATEMENT_IMPORT', 'SPLIT', 'EXTRACT', 'QUESTION',
+    'YEAR_ANALYSIS')),
+  CONSTRAINT job_state_ck    CHECK (state IN ('WAITING_UNLOCK', 'QUEUED', 'STARTING', 'RUNNING', 'RESULT_STORED',
+    'DONE', 'FAILED', 'CANCELLED')),
+  CONSTRAINT job_counts_ck   CHECK (attempt >= 0 AND tries >= 0 AND reserved_micros >= 0 AND cost_micros >= 0),
+  CONSTRAINT job_lease_ck    CHECK ((state IN ('STARTING', 'RUNNING')) = (lease_until IS NOT NULL)
+                                    AND (lease_until IS NULL) = (lease_owner IS NULL)),
+  CONSTRAINT job_failure_ck  CHECK ((state = 'FAILED') = (failure_code IS NOT NULL)
+                                    AND failure_code ~ '^[a-z][a-z_]{2,39}$'),
+  CONSTRAINT job_end_ck      CHECK ((state IN ('DONE', 'FAILED', 'CANCELLED')) = (finished_at IS NOT NULL)),
+  CONSTRAINT job_secret_ck   CHECK (locked_result_secret IS NOT NULL OR state IN ('DONE', 'FAILED', 'CANCELLED')),
+  CONSTRAINT job_ai_ck       CHECK (consent_id IS NOT NULL OR type IN ('SCAN', 'OCR', 'STATEMENT_IMPORT')),
+  CONSTRAINT job_format_ck   CHECK (format_version >= 1)
+);
+CREATE INDEX job_due_ix    ON vault.job (due_at) WHERE state = 'QUEUED';
+CREATE INDEX job_lease_ix  ON vault.job (lease_until) WHERE state IN ('STARTING', 'RUNNING');
+CREATE INDEX job_vault_ix  ON vault.job (vault_id, created_at DESC);
+CREATE INDEX job_purge_ix  ON vault.job (finished_at) WHERE finished_at IS NOT NULL;
+CREATE TRIGGER job_epoch_tr BEFORE INSERT OR UPDATE OF epoch ON vault.job
+  FOR EACH ROW EXECUTE FUNCTION vault.refuse_old_epoch();
+
+CREATE TABLE vault.job_attempt (
+  job_id            UUID NOT NULL,
+  attempt           INT  NOT NULL,
+  vault_id          UUID NOT NULL,
+  runner_id         UUID NOT NULL,
+  token_hash        BYTEA NOT NULL,               -- SHA-256 of the job token
+  public_key        BYTEA,                        -- set once, by the first key request
+  pod_id            TEXT,
+  claimed_at        TIMESTAMPTZ NOT NULL DEFAULT now(),
+  token_expires_at  TIMESTAMPTZ NOT NULL,
+  key_given_at      TIMESTAMPTZ,
+  ended_at          TIMESTAMPTZ,
+  end_code          TEXT,
+  input_tokens      BIGINT,
+  output_tokens     BIGINT,
+  CONSTRAINT job_attempt_pk       PRIMARY KEY (job_id, attempt),
+  CONSTRAINT job_attempt_job_fk   FOREIGN KEY (vault_id, job_id) REFERENCES vault.job (vault_id, id) ON DELETE CASCADE,
+  CONSTRAINT job_attempt_token_uq UNIQUE (token_hash),
+  CONSTRAINT job_attempt_first_ck CHECK (attempt >= 1),
+  CONSTRAINT job_attempt_sizes_ck CHECK (octet_length(token_hash) = 32 AND octet_length(public_key) = 32),
+  CONSTRAINT job_attempt_pod_ck   CHECK (length(pod_id) <= 64),
+  CONSTRAINT job_attempt_key_ck   CHECK (key_given_at IS NULL OR public_key IS NOT NULL),
+  CONSTRAINT job_attempt_end_ck   CHECK ((end_code IS NULL) = (ended_at IS NULL)
+                                         AND end_code ~ '^[a-z][a-z_]{1,39}$')
+);
+
+CREATE TABLE vault.job_result (
+  job_id            UUID PRIMARY KEY,             -- one result per job
+  vault_id          UUID NOT NULL,
+  attempt           INT  NOT NULL,
+  result_object_id  UUID NOT NULL REFERENCES vault.stored_object (id),
+  part_object_ids   UUID[] NOT NULL DEFAULT '{}', -- in the order of the output numbers
+  created_at        TIMESTAMPTZ NOT NULL DEFAULT now(),
+  CONSTRAINT job_result_job_fk     FOREIGN KEY (vault_id, job_id) REFERENCES vault.job (vault_id, id) ON DELETE CASCADE,
+  CONSTRAINT job_result_attempt_fk FOREIGN KEY (job_id, attempt) REFERENCES vault.job_attempt (job_id, attempt)
+                                   ON DELETE CASCADE
+);
+
+CREATE TABLE ops.runner_state (
+  runner_id      UUID PRIMARY KEY,
+  version        TEXT NOT NULL,
+  started_at     TIMESTAMPTZ NOT NULL,
+  last_seen_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
+  signatures_at  TIMESTAMPTZ,                     -- time of the virus signatures
+  units          INT NOT NULL DEFAULT 0,
+  CONSTRAINT runner_state_version_ck CHECK (version ~ '^[0-9A-Za-z.+-]{1,60}$'),
+  CONSTRAINT runner_state_units_ck   CHECK (units >= 0)
+);
+```
+
+- The result itself is an S3 object (`RESULT`), not a column. A result can arrive after the lock. Then only the worker role can store it, and this role never touches a `locked_` column.
+- `job.epoch` belongs to the result secret. The key of `locked_content` is a normal data key with its own epoch.
+
+### 6.11 `V13` to `V16`: page sets, index, values, split
+
+```sql
+-- V13__document_page_set.sql
+CREATE TABLE vault.page_set (
+  id              UUID NOT NULL,
+  vault_id        UUID NOT NULL,
+  upload_id       UUID NOT NULL,
+  number          INT  NOT NULL,                  -- 1 = pages 1 to 40, 2 = pages 41 to 80
+  version         INT  NOT NULL DEFAULT 1,
+  locked_content  BYTEA NOT NULL,
+  format_version  INT GENERATED ALWAYS AS (get_byte(locked_content, 0)) STORED,
+  created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
+  CONSTRAINT page_set_pk         PRIMARY KEY (vault_id, id),
+  CONSTRAINT page_set_upload_fk  FOREIGN KEY (vault_id, upload_id) REFERENCES vault.upload (vault_id, id) ON DELETE CASCADE,
+  CONSTRAINT page_set_number_uq  UNIQUE (vault_id, upload_id, number),
+  CONSTRAINT page_set_number_ck  CHECK (number >= 1),
+  CONSTRAINT page_set_version_ck CHECK (version >= 1),
+  CONSTRAINT page_set_format_ck  CHECK (format_version >= 1)
+);
+
+-- V14__search_index_snapshot.sql
+CREATE TABLE vault.index_snapshot (
+  vault_id        UUID PRIMARY KEY REFERENCES vault.vault (id) ON DELETE CASCADE,
+  version         INT    NOT NULL DEFAULT 1,
+  padded_bytes    BIGINT NOT NULL,                -- sum of all index files
+  locked_content  BYTEA  NOT NULL,
+  format_version  INT GENERATED ALWAYS AS (get_byte(locked_content, 0)) STORED,
+  saved_at        TIMESTAMPTZ NOT NULL DEFAULT now(),
+  CONSTRAINT index_snapshot_numbers_ck CHECK (version >= 1 AND padded_bytes >= 0 AND format_version >= 1)
+);
+
+-- V15__document_value_set.sql
+CREATE TABLE vault.value_set (
+  id              UUID NOT NULL,
+  vault_id        UUID NOT NULL,
+  document_id     UUID NOT NULL,
+  version         INT  NOT NULL,                  -- 1, 2, 3 ... per document; old rows stay
+  locked_content  BYTEA NOT NULL,
+  format_version  INT GENERATED ALWAYS AS (get_byte(locked_content, 0)) STORED,
+  created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
+  CONSTRAINT value_set_pk          PRIMARY KEY (vault_id, id),
+  CONSTRAINT value_set_document_fk FOREIGN KEY (vault_id, document_id) REFERENCES vault.document (vault_id, id) ON DELETE CASCADE,
+  CONSTRAINT value_set_version_uq  UNIQUE (vault_id, document_id, version),
+  CONSTRAINT value_set_numbers_ck  CHECK (version >= 1 AND format_version >= 1)
+);
+
+-- V16__document_split_plan.sql
+CREATE TABLE vault.split_plan (
+  id              UUID NOT NULL,
+  vault_id        UUID NOT NULL,
+  upload_id       UUID NOT NULL,
+  version         INT  NOT NULL DEFAULT 1,
+  locked_content  BYTEA NOT NULL,
+  format_version  INT GENERATED ALWAYS AS (get_byte(locked_content, 0)) STORED,
+  created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
+  CONSTRAINT split_plan_pk         PRIMARY KEY (vault_id, id),
+  CONSTRAINT split_plan_upload_fk  FOREIGN KEY (vault_id, upload_id) REFERENCES vault.upload (vault_id, id) ON DELETE CASCADE,
+  CONSTRAINT split_plan_upload_uq  UNIQUE (vault_id, upload_id),
+  CONSTRAINT split_plan_numbers_ck CHECK (version >= 1 AND format_version >= 1)
+);
+```
+
+Two writers of values: both insert `version = n + 1`. The unique constraint `value_set_version_uq` lets one win; the other gets `version_conflict`.
+
+### 6.12 `V17__corpus_tables.sql`
+
+```sql
+CREATE TABLE corpus.source (
+  id            UUID PRIMARY KEY,
+  publisher     TEXT NOT NULL,
+  title         TEXT NOT NULL,                    -- official title, original language
+  url           TEXT NOT NULL,
+  jurisdiction  TEXT NOT NULL,                    -- for example 'CH' or 'CH-ZH'
+  version       INT  NOT NULL DEFAULT 1,
+  created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
+  CONSTRAINT source_texts_ck        CHECK (length(publisher) BETWEEN 1 AND 200 AND length(title) BETWEEN 1 AND 400),
+  CONSTRAINT source_url_ck          CHECK (url ~ '^https://' AND length(url) <= 1000),
+  CONSTRAINT source_jurisdiction_ck CHECK (jurisdiction ~ '^[A-Z]{2}(-[A-Z0-9]{1,3})?$'),
+  CONSTRAINT source_version_no_ck   CHECK (version >= 1)
+);
+
+CREATE TABLE corpus.source_version (
+  id               UUID PRIMARY KEY,
+  source_id        UUID NOT NULL REFERENCES corpus.source (id),
+  number           INT  NOT NULL,                 -- 1, 2, 3 ... per source
+  state            TEXT NOT NULL DEFAULT 'DRAFT',
+  valid_from_year  INT  NOT NULL,                 -- first year for which the text is valid
+  valid_to_year    INT,                           -- NULL = open end
+  valid_from       DATE,                          -- legal date, if the source names one
+  valid_to         DATE,
+  downloaded_on    DATE NOT NULL,
+  need_id          TEXT,                          -- ID of a SourceNeed of a pack
+  media_type       TEXT,
+  file_bytes       BIGINT,
+  file_sha256      BYTEA,
+  text_sha256      BYTEA,
+  page_count       INT,
+  file_object      UUID,                          -- name in the bucket "corpus"
+  text_object      UUID,
+  signature        BYTEA,                         -- over the file hash and all fields of FR-51 (part 06)
+  created_at       TIMESTAMPTZ NOT NULL DEFAULT now(),
+  approved_at      TIMESTAMPTZ,
+  CONSTRAINT source_version_number_uq UNIQUE (source_id, number),
+  CONSTRAINT source_version_state_ck  CHECK (state IN ('DRAFT', 'APPROVED', 'REPLACED', 'WITHDRAWN')),
+  CONSTRAINT source_version_years_ck  CHECK (valid_to_year IS NULL OR valid_to_year >= valid_from_year),
+  CONSTRAINT source_version_dates_ck  CHECK (valid_to IS NULL OR valid_from IS NULL OR valid_to >= valid_from),
+  CONSTRAINT source_version_hash_ck   CHECK (octet_length(file_sha256) = 32 AND octet_length(text_sha256) = 32),
+  CONSTRAINT source_version_ready_ck  CHECK (state IN ('DRAFT', 'WITHDRAWN') OR num_nulls(media_type, file_bytes,
+    file_sha256, text_sha256, page_count, file_object, text_object, signature, approved_at) = 0)
+);
+CREATE UNIQUE INDEX source_version_one_approved_uq
+  ON corpus.source_version (source_id, valid_from_year) WHERE state = 'APPROVED';
+
+CREATE TABLE corpus.corpus_release (
+  id             UUID PRIMARY KEY,
+  number         INT    NOT NULL,
+  version_ids    UUID[] NOT NULL,                 -- sorted; all are APPROVED at this time
+  bundle_object  UUID   NOT NULL,                 -- file that the sandbox gets, in the bucket "corpus"
+  bundle_sha256  BYTEA  NOT NULL,
+  signature      BYTEA  NOT NULL,
+  created_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
+  CONSTRAINT corpus_release_number_uq UNIQUE (number),
+  CONSTRAINT corpus_release_hash_ck   CHECK (octet_length(bundle_sha256) = 32)
+);
+
+CREATE TABLE corpus.corpus_event (
+  id          BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  at          TIMESTAMPTZ NOT NULL DEFAULT now(),
+  editor_sub  TEXT NOT NULL,
+  action      TEXT NOT NULL,
+  source_id   UUID NOT NULL REFERENCES corpus.source (id),
+  version_id  UUID REFERENCES corpus.source_version (id),
+  release_id  UUID REFERENCES corpus.corpus_release (id),
+  CONSTRAINT corpus_event_action_ck CHECK (action IN ('SOURCE_ADDED', 'VERSION_ADDED', 'FILE_STORED', 'APPROVED',
+    'REPLACED', 'WITHDRAWN'))
+);
+CREATE INDEX corpus_event_source_ix ON corpus.corpus_event (source_id, id DESC);
+```
+
+An array holds the versions of a release, because the release is signed as one fixed list and never changes. The service checks that each ID exists.
+
+### 6.13 `V18__agent_tables.sql`, `V19__period_tables.sql`
+
+```sql
+CREATE TABLE vault.agent_run (
+  id              UUID NOT NULL,
+  vault_id        UUID NOT NULL REFERENCES vault.vault (id) ON DELETE CASCADE,
+  job_id          UUID,                           -- NULL after the job row was purged
+  version         INT  NOT NULL DEFAULT 1,
+  locked_content  BYTEA NOT NULL,
+  format_version  INT GENERATED ALWAYS AS (get_byte(locked_content, 0)) STORED,
+  created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
+  CONSTRAINT agent_run_pk         PRIMARY KEY (vault_id, id),
+  CONSTRAINT agent_run_job_fk     FOREIGN KEY (vault_id, job_id) REFERENCES vault.job (vault_id, id)
+                                  ON DELETE SET NULL (job_id),
+  CONSTRAINT agent_run_numbers_ck CHECK (version >= 1 AND format_version >= 1)
+);
+CREATE INDEX agent_run_job_ix ON vault.agent_run (vault_id, job_id);
+
+CREATE TABLE vault.proposal (
+  id              UUID NOT NULL,
+  vault_id        UUID NOT NULL,
+  run_id          UUID NOT NULL,
+  version         INT  NOT NULL DEFAULT 1,
+  locked_content  BYTEA NOT NULL,
+  format_version  INT GENERATED ALWAYS AS (get_byte(locked_content, 0)) STORED,
+  created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
+  CONSTRAINT proposal_pk         PRIMARY KEY (vault_id, id),
+  CONSTRAINT proposal_run_fk     FOREIGN KEY (vault_id, run_id) REFERENCES vault.agent_run (vault_id, id) ON DELETE CASCADE,
+  CONSTRAINT proposal_numbers_ck CHECK (version >= 1 AND format_version >= 1)
+);
+CREATE INDEX proposal_run_ix ON vault.proposal (vault_id, run_id);
+
+CREATE TABLE vault.open_question (
+  id              UUID NOT NULL,
+  vault_id        UUID NOT NULL REFERENCES vault.vault (id) ON DELETE CASCADE,
+  run_id          UUID,                           -- NULL if a person wrote it, or the run was deleted
+  version         INT  NOT NULL DEFAULT 1,
+  locked_content  BYTEA NOT NULL,
+  format_version  INT GENERATED ALWAYS AS (get_byte(locked_content, 0)) STORED,
+  created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
+  CONSTRAINT open_question_pk         PRIMARY KEY (vault_id, id),
+  CONSTRAINT open_question_run_fk     FOREIGN KEY (vault_id, run_id) REFERENCES vault.agent_run (vault_id, id)
+                                      ON DELETE SET NULL (run_id),
+  CONSTRAINT open_question_numbers_ck CHECK (version >= 1 AND format_version >= 1)
+);
+CREATE INDEX open_question_run_ix ON vault.open_question (vault_id, run_id);
+
+CREATE TABLE vault.period (
+  id              UUID NOT NULL,
+  vault_id        UUID NOT NULL REFERENCES vault.vault (id) ON DELETE CASCADE,
+  version         INT  NOT NULL DEFAULT 1,
+  locked_content  BYTEA NOT NULL,
+  format_version  INT GENERATED ALWAYS AS (get_byte(locked_content, 0)) STORED,
+  created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
+  CONSTRAINT period_pk         PRIMARY KEY (vault_id, id),
+  CONSTRAINT period_numbers_ck CHECK (version >= 1 AND format_version >= 1)
+);
+
+CREATE TABLE vault.filing (
+  id              UUID NOT NULL,
+  vault_id        UUID NOT NULL,
+  period_id       UUID NOT NULL,
+  version         INT  NOT NULL DEFAULT 1,
+  locked_content  BYTEA NOT NULL,
+  format_version  INT GENERATED ALWAYS AS (get_byte(locked_content, 0)) STORED,
+  created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
+  CONSTRAINT filing_pk         PRIMARY KEY (vault_id, id),
+  CONSTRAINT filing_period_fk  FOREIGN KEY (vault_id, period_id) REFERENCES vault.period (vault_id, id) ON DELETE CASCADE,
+  CONSTRAINT filing_period_uq  UNIQUE (vault_id, period_id),
+  CONSTRAINT filing_numbers_ck CHECK (version >= 1 AND format_version >= 1)
+);
+
+CREATE TABLE vault.frozen_filing (
+  id              UUID NOT NULL,
+  vault_id        UUID NOT NULL,
+  filing_id       UUID NOT NULL,
+  locked_content  BYTEA NOT NULL,
+  format_version  INT GENERATED ALWAYS AS (get_byte(locked_content, 0)) STORED,
+  created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
+  CONSTRAINT frozen_filing_pk        PRIMARY KEY (vault_id, id),
+  CONSTRAINT frozen_filing_filing_fk FOREIGN KEY (vault_id, filing_id) REFERENCES vault.filing (vault_id, id) ON DELETE CASCADE,
+  CONSTRAINT frozen_filing_format_ck CHECK (format_version >= 1)
+);
+CREATE INDEX frozen_filing_filing_ix ON vault.frozen_filing (vault_id, filing_id);
+```
+
+A frozen row never changes. The only `UPDATE` that the DAO has for it is the new encryption of "lost or stolen" and of a format upgrade.
+
+### 6.14 Later: `vault.mail_outbox` (FR-93, S)
+
+This migration is written when FR-93 is built, not before.
+
+```sql
+CREATE TABLE vault.mail_outbox (
+  id          UUID PRIMARY KEY,
+  sub         TEXT NOT NULL,                      -- no foreign key: the last mail reports the account deletion
+  code        TEXT NOT NULL,
+  state       TEXT NOT NULL DEFAULT 'WAITING',
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+  sent_at     TIMESTAMPTZ,
+  CONSTRAINT mail_outbox_code_ck  CHECK (code ~ '^[a-z][a-z_]{2,39}$'),
+  CONSTRAINT mail_outbox_state_ck CHECK (state IN ('WAITING', 'SENT', 'FAILED'))
+);
+```
+
+---
+
+## 7. Grants and policies
+
+### 7.1 Application role
+
+```sql
+GRANT USAGE ON SCHEMA vault, session, corpus, audit TO docvault_app;
+GRANT EXECUTE ON FUNCTION vault.may_access(uuid) TO docvault_app;
+
+GRANT SELECT, INSERT, UPDATE, DELETE ON
+  vault.app_user, vault.vault, vault.unlock_method, vault.old_vault_key, vault.key_change, vault.data_key,
+  vault.stored_object, vault.upload, vault.page_set, vault.document, vault.value_set, vault.split_plan,
+  vault.index_snapshot, vault.job, vault.job_attempt, vault.job_result, vault.consent, vault.ai_month,
+  vault.agent_run, vault.proposal, vault.open_question, vault.period, vault.filing, vault.frozen_filing,
+  vault.deletion_task, vault.idempotency_key,
+  session.vault_session, session.unlock_check
+  TO docvault_app;
+
+GRANT SELECT, INSERT, UPDATE ON corpus.source, corpus.source_version TO docvault_app;
+GRANT SELECT, INSERT ON corpus.corpus_release, corpus.corpus_event, audit.access_log TO docvault_app;
+```
+
+The policies, in each migration for its own tables:
+
+```sql
+-- V tables
+DO $$
+DECLARE t text;
+BEGIN
+  FOREACH t IN ARRAY ARRAY['unlock_method', 'old_vault_key', 'key_change', 'data_key', 'stored_object', 'upload',
+    'page_set', 'document', 'value_set', 'split_plan', 'index_snapshot', 'job', 'job_attempt', 'job_result',
+    'agent_run', 'proposal', 'open_question', 'period', 'filing', 'frozen_filing']
+  LOOP
+    EXECUTE format('ALTER TABLE vault.%I ENABLE ROW LEVEL SECURITY', t);
+    EXECUTE format('ALTER TABLE vault.%I FORCE ROW LEVEL SECURITY', t);
+    EXECUTE format('CREATE POLICY user_rows ON vault.%I FOR ALL TO docvault_app
+                    USING (vault.may_access(vault_id)) WITH CHECK (vault.may_access(vault_id))', t);
+  END LOOP;
+END $$;
+
+-- the vault itself: direct rule
+ALTER TABLE vault.vault ENABLE ROW LEVEL SECURITY;
+ALTER TABLE vault.vault FORCE ROW LEVEL SECURITY;
+CREATE POLICY user_rows ON vault.vault FOR ALL TO docvault_app
+  USING (owner_sub = current_setting('docvault.sub', true))
+  WITH CHECK (owner_sub = current_setting('docvault.sub', true));
+
+-- U tables: the same three statements for vault.app_user, vault.consent, vault.ai_month, vault.deletion_task,
+-- vault.idempotency_key, session.vault_session, session.unlock_check
+ALTER TABLE vault.consent ENABLE ROW LEVEL SECURITY;
+ALTER TABLE vault.consent FORCE ROW LEVEL SECURITY;
+CREATE POLICY user_rows ON vault.consent FOR ALL TO docvault_app
+  USING (sub = current_setting('docvault.sub', true))
+  WITH CHECK (sub = current_setting('docvault.sub', true));
+
+-- rows with a sub AND a vault_id also check the vault on write
+CREATE POLICY own_vault ON vault.consent AS RESTRICTIVE FOR INSERT TO docvault_app
+  WITH CHECK (vault.may_access(vault_id));
+CREATE POLICY own_vault ON session.vault_session AS RESTRICTIVE FOR INSERT TO docvault_app
+  WITH CHECK (vault.may_access(vault_id));
+CREATE POLICY own_vault ON session.unlock_check AS RESTRICTIVE FOR INSERT TO docvault_app
+  WITH CHECK (vault.may_access(vault_id));
+
+-- access log: by the random log ID
+ALTER TABLE audit.access_log ENABLE ROW LEVEL SECURITY;
+ALTER TABLE audit.access_log FORCE ROW LEVEL SECURITY;
+CREATE POLICY user_read ON audit.access_log FOR SELECT TO docvault_app
+  USING (log_user_id = (SELECT u.log_user_id FROM vault.app_user u
+                         WHERE u.sub = current_setting('docvault.sub', true)));
+CREATE POLICY user_add ON audit.access_log FOR INSERT TO docvault_app
+  WITH CHECK (log_user_id = (SELECT u.log_user_id FROM vault.app_user u
+                              WHERE u.sub = current_setting('docvault.sub', true)));
+```
+
+### 7.2 Worker role: the complete list of its columns
+
+| Table | SELECT | INSERT | UPDATE | DELETE | Used by |
+|---|---|---|---|---|---|
+| `vault.vault` | `id`, `owner_sub` | - | - | - | Storage size per user on the operator page |
+| `vault.stored_object` | all | all | `state`, `stored_at`, `delete_after`, `padded_bytes` | yes | Job outputs, `ObjectPurge` |
+| `vault.job` | all except `locked_content`, `locked_result_secret` | - | `state`, `attempt`, `tries`, `lease_owner`, `lease_until`, `failure_code`, `input_tokens`, `output_tokens`, `cost_micros`, `reserved_micros`, `due_at`, `started_at`, `hard_stop_at`, `finished_at` | yes | Heartbeat, end, `LeaseSweep`, `JobPurge` |
+| `vault.job_attempt` | all | - | `public_key`, `pod_id`, `key_given_at`, `ended_at`, `end_code`, `input_tokens`, `output_tokens` | - | `/internal`, `/job` |
+| `vault.job_result` | all | all | - | - | `/job/v1/result` |
+| `vault.consent` | all | - | - | - | Check before a claim |
+| `vault.ai_month` | all | - | `input_tokens`, `output_tokens`, `cost_micros`, `reserved_micros` | - | Settle the cost |
+| `vault.deletion_task` | all | - | - | yes | Pick the next task, purge |
+| `vault.idempotency_key` | `sub`, `key_hash`, `expires_at` | - | - | yes | `IdempotencyPurge` |
+| `session.vault_session` | all except `locked_vault_key` | - | - | yes | `SessionSweep`, back-channel logout |
+| `session.unlock_check` | `id`, `sub`, `state`, `expires_at` | - | - | yes | `SessionSweep` |
+| `ops.runner_state` | all | all | all | yes | Runner heartbeat |
+
+Example of the form:
+
+```sql
+GRANT USAGE ON SCHEMA vault, session, ops TO docvault_worker;
+GRANT SELECT (id, vault_id, type, state, attempt, tries, lease_owner, lease_until, failure_code, consent_id,
+              input_tokens, output_tokens, cost_micros, reserved_micros, epoch, format_version, created_at,
+              due_at, started_at, hard_stop_at, finished_at),
+      UPDATE (state, attempt, tries, lease_owner, lease_until, failure_code, input_tokens, output_tokens,
+              cost_micros, reserved_micros, due_at, started_at, hard_stop_at, finished_at),
+      DELETE
+   ON vault.job TO docvault_worker;
+CREATE POLICY worker_rows ON vault.job FOR ALL TO docvault_worker USING (true) WITH CHECK (true);
+```
+
+Each table in the list gets the policy `worker_rows`. The worker cannot cancel a job in a state where `locked_result_secret` must be set to `NULL`: the constraint only asks for a secret in open states, so a cancelled job may keep its locked secret until the purge.
+
+### 7.3 Clean-up role of the access log
+
+```sql
+GRANT USAGE ON SCHEMA audit TO docvault_logclean;
+GRANT SELECT (at), DELETE ON audit.access_log TO docvault_logclean;
+CREATE POLICY old_rows ON audit.access_log FOR ALL TO docvault_logclean
+  USING (at < now() - interval '12 months');
+```
+
+The time of L70 is in the policy. So this role cannot delete a newer line, also with a wrong configuration. A change of L70 needs a migration.
+
+---
+
+## 8. Data keys and record versions
+
+| Rule | Text |
+|---|---|
+| K1 | Each version of a locked record has its own data key: a row in `vault.data_key` with record type, record ID, part and version |
+| K2 | Each S3 object is its own record: type `stored_object`, ID = `stored_object.id`, part `content`, version always 1. So a new name of an upload does not touch the file, and a job gets only the keys of the objects that it needs |
+| K3 | Part `values` is used only for `value_set`. All other records use `content` |
+| K4 | An update writes the new content and the new key row, and deletes the old key row, in one transaction. Only `value_set` keeps its old versions |
+| K5 | `version` goes up only when the locked content changes. A change of a readable state alone does not change it |
+| K6 | Tables without a `version` column (`unlock_method`, `frozen_filing`, `job`) take the version from the key row. `frozen_filing` and `job` always have 1 |
+| K7 | `index_snapshot` uses the vault ID as record ID |
+| K8 | Records of a purged job can leave a key row behind, because the worker role cannot see `data_key`. `IntakeRun` deletes such rows at the next unlock (statement 13.7) |
+
+What a job gets, and one limit: the keys travel per object. The text of a page set covers up to 40 pages. If one scan holds several documents, a job for one of them can open the text of the neighbour pages in the same set. `agent` must show the model only the pages that the packet names (parts [04](04-jobs-and-sandbox.md) and [06](06-ai-analyst.md)).
+
+---
+
+## 9. Content of locked records
+
+Form: JSON, UTF-8, camelCase, padded by section 11, then locked by part 01. A reader is strict: an unknown field is an error, because each change of the form raises the format version. Common types (`Money`, `Place`, dates) are in README, section 6. `?` marks an optional field.
+
+```ts
+// vault.vault
+interface VaultContentV1 {
+  name?: string;
+  jurisdiction?: string;                       // for example "CH-ZH"
+  persons: { personId: string; name: string; role: 'PRIMARY' | 'PARTNER' | 'CHILD' | 'OTHER'; birthYear?: number }[];
+}
+// vault.unlock_method
+interface UnlockMethodContentV1 { label: string; keyNumber?: number }
+
+// vault.upload
+interface UploadContentV1 {
+  name: string;
+  mediaType: 'application/pdf' | 'image/jpeg' | 'image/png';
+  trueBytes: number;                           // size before padding
+  sha256?: string;                             // hex, after the file is stored
+  objectId?: string;
+  readingState: 'RECEIVING' | 'STORED' | 'READING' | 'SPLIT_REVIEW' | 'READ' | 'FAILED' | 'BLOCKED';
+  pageCount?: number;                          // after SCAN
+  pages?: { page: number; textLayer: boolean; width: number; height: number }[];
+  problem?: string;                            // failure code
+  unreadablePages?: number[];
+  statement?: 'FOUND' | 'IMPORTED' | 'INVALID';
+  jobIds: string[];                            // jobs of the newest reading
+}
+// vault.page_set
+interface PageSetContentV1 {
+  firstPage: number; lastPage: number;
+  textObjectId: string; textSha256: string;    // S3 object: JSON of part 05, section 6.4, packed with Deflate
+  images: { page: number; objectId: string; sha256: string; type: string; width: number; height: number }[];
+}
+// vault.document
+// CHECKED without a value: a person said that there is none, for example "no year" (05, section 8.3)
+interface Attribute<T> { value?: T; state: 'MACHINE' | 'UNCLEAR' | 'CHECKED'; place?: Place; differs?: { value: T; place?: Place } }
+interface DocumentContentV1 {
+  firstPage?: number; lastPage?: number;       // missing before SCAN
+  name: string; namedByPerson: boolean;
+  type?: Attribute<string>; year?: Attribute<number>; person?: Attribute<string>; issuer?: Attribute<string>;
+  personText?: string; documentDate?: Attribute<string>;
+  duplicate?: { kind: 'SAME_FILE' | 'SAME_PAPER'; otherDocumentId: string; decision?: 'SAME' | 'DIFFERENT'; decidedAt?: string };
+  packId?: string; packVersion?: string;
+}
+// vault.value_set
+interface Reading { text: string; money?: Money; quote?: string; place?: Place }
+interface ValueSetContentV1 {
+  packId: string; packVersion: string; instructionsVersion?: string; modelName?: string; jobId?: string;
+  values: (Reading & {
+    valueId: string; fieldId: string; type: string; personId?: string; row?: number;
+    state: 'MACHINE' | 'UNCLEAR' | 'CALCULATED' | 'CHECKED';
+    origin: 'EXTRACT' | 'STATEMENT_IMPORT' | 'PERSON' | 'CALCULATION';
+    confidence?: number;                       // 0 to 100
+    corrected?: boolean; dismissed?: boolean;
+    machine?: Reading;                         // reading before a correction
+    differs?: Reading & { readAt: string };    // newer reading that is not equal
+    steps?: Step[];                            // only CALCULATED
+    checkedAt?: string; checkedBy?: string;    // only CHECKED
+  })[];
+}
+// vault.split_plan
+interface Range { firstPage: number; lastPage: number; documentTypeId?: string; confidence?: number }
+interface SplitPlanContentV1 {
+  origin: 'MACHINE' | 'PERSON'; ranges: Range[];
+  decision?: 'APPROVED' | 'REJECTED'; decidedAt?: string; approvedRanges?: Range[];
+}
+// vault.index_snapshot
+interface IndexSnapshotContentV1 {
+  indexVersion: string;                        // our own number: part 05, section 14.4
+  files: { name: string; objectId: string; bytes: number; sha256: string }[];
+  recordVersions: string;                      // hash over (record ID, version) of all indexed records
+}
+// vault.job
+interface JobContentV1 {
+  target?: { kind: 'upload' | 'document' | 'agent_run'; id: string };
+  parameters: Record<string, unknown>;         // by job type: part 04
+  retryOf?: string;
+}
+// vault.agent_run
+interface AgentRunContentV1 {
+  kind: 'QUESTION' | 'YEAR_ANALYSIS';
+  question?: string; year?: number; language: 'de' | 'en';
+  documents: { id: string; valueSetVersion?: number }[];       // approved by the user, sent as text
+  valuesOnly?: { id: string; valueSetVersion: number }[];      // year analysis: only values were sent
+  approvedAt: string; consentId: string;
+  provider: string; modelGroup: string; modelName?: string; country: string; corpusReleaseId: string;
+  promptVersion?: string; packInstructionsVersion?: string;    // after the run
+  findings?: Finding[];                        // YEAR_ANALYSIS: the findings of the pack that were sent
+  counts?: { turns: number; toolCalls: number; toolErrors: number };
+  outcome?: 'ANSWERED' | 'UNKNOWN' | 'REFUSED' | 'FAILED' | 'CANCELLED';
+  outcomeCodes?: string[];                     // failure code or checker codes
+  answer?: Record<string, unknown>;            // statements and calculations: part 06, section 11; never for REFUSED
+  costMicros?: number;
+}
+// vault.proposal
+interface ProposalContentV1 {
+  kind: 'VALUE_CORRECT' | 'VALUE_ADD' | 'DOCUMENT_CHANGE' | 'CHECKLIST_NOT_NEEDED' | 'OWN_ENTRY' | 'OPEN_QUESTION';
+  target?: { kind: string; id: string; version: number };
+  change: Record<string, unknown>; reason: string;             // forms: part 06, section 14
+  state: 'OPEN' | 'ACCEPTED' | 'REJECTED' | 'OUTDATED'; decidedAt?: string;
+}
+// vault.open_question
+interface OpenQuestionContentV1 {
+  title: string; periodId?: string; state: 'OPEN' | 'CLOSED';
+  links: { documentIds: string[]; valueIds: string[]; sourceVersionIds: string[] };
+  entries: { at: string; by: 'PERSON' | 'ANALYST'; kind: 'FACT' | 'CLOSED' | 'REOPENED'; text?: string }[];  // only grows
+}
+// vault.period
+interface PeriodContentV1 {
+  year: number; packId: string;
+  notNeeded: { itemId: string; at: string }[];
+}
+// vault.filing
+interface FilingContentV1 {
+  packVersion: string;
+  entries: { fieldId: string; amount?: Money; text?: string; note?: string }[];
+  frozenFingerprint?: string;                  // SHA-256 of the guide that was frozen last
+}
+// vault.frozen_filing
+interface FrozenFilingContentV1 {
+  year: number; packId: string; packVersion: string;
+  corpusReleaseId?: string; sourceVersionIds: string[];
+  filedOn: string; receiptDocumentId?: string;
+  persons: { personId: string; name: string; role: string }[];
+  guide: unknown;                              // full Guide of README, section 16, with its German label texts
+  values: { valueId: string; valueSetVersion: number; documentId: string; documentName: string;
+            place?: Place; text: string; money?: Money }[];
+  constants: { id: string; value: string; sourceVersionId?: string; page?: number }[];
+  ownEntries: { fieldId: string; amount?: Money; text?: string; note?: string }[];
+  attachments: { id: string; name: string; documentId: string; firstPage: number; lastPage: number; sha256: string }[];
+}
+```
+
+Notes:
+
+- The meaning of the fields belongs to parts 04 to 07. If one of them needs a new field, it changes the interface here in the same pull request.
+- The text of a page set is one S3 object, not part of the row. So the database stays small, and a job gets it like a file.
+- `recordVersions` in the index snapshot shows a stale index at unlock: the service calculates the same hash over the readable IDs and versions of `upload`, `document`, `page_set` and `value_set`. A difference means: index only the changed records, or build all again (part [05](05-documents-and-search.md)).
+- A failed or cancelled run gets its `outcome` at the next unlock (`IntakeRun`). If the job row was purged before that, the run shows `FAILED` without a code.
+- A frozen copy holds its own texts, so it stays complete when a used document is deleted later. The file itself is then gone.
+
+---
+
+## 10. Format versions
+
+Flyway cannot open locked data. So content changes happen in Java, while the vault is open.
+
+1. The first byte of each `locked_` and `sealed_` column and of each S3 object is the format version. The readable column `format_version` is **generated** from this byte, so the two cannot disagree. Only `stored_object` has a plain column, because its bytes are in S3. The service compares it with the first byte when it opens the object.
+2. The version is also in the check data (part 01). A changed byte makes the record unreadable, never wrongly read.
+3. The number counts per record type. It covers the suite, the padding and the JSON form together.
+4. One class per type knows the versions:
+
+```java
+public interface RecordFormat<T> {
+    String recordType();
+    int newest();
+    /** Reads any known version. Old forms go through the steps v1 -> v2 -> v3. */
+    T read(int formatVersion, byte[] openedContent);
+    byte[] write(T content);
+}
+```
+
+| Case | What happens |
+|---|---|
+| Read an old version | `read` upgrades in memory. Nothing is written |
+| Write a record | Always the newest version, with a new data key |
+| Unknown higher version (after a step back to an older build) | `internal_error` and an alarm. No write |
+| Upgrade in the background | Not in the MVP. It is needed before the first old reader is removed. It works like the key change: batches while the vault is open, statement 13.8 |
+| Old rows of `value_set` | The background step writes them again under the **same** record version with a new data key |
+| Index | Never upgraded. An unknown `indexVersion` deletes the snapshot and builds the index again |
+| Remove a reader | Only when `SELECT count(*) ... WHERE format_version = ?` is 0 in each table, and 35 days (L72) have passed, so no backup needs it |
+
+CI holds one `TEST-` sample of each version of each type, with a fixed test key, and opens it (NFR-56). The files are in `testdata/formats/<record type>/v<n>.bin` (part 09, section 2).
+
+---
+
+## 11. Padding
+
+The size of a file or text can tell which paper it is. So each plain content gets this frame before it is locked:
+
+```text
+8 bytes   real length n, unsigned, big endian
+n bytes   content
+z bytes   zero
+```
+
+The total `8 + n + z` is the Padmé size of `8 + n`, and at least 256 bytes.
+
+```java
+static long paddedLength(long length) {              // length = 8 + n
+    if (length <= 256) {
+        return 256;
+    }
+    int exponent = 63 - Long.numberOfLeadingZeros(length);
+    int bits = 32 - Integer.numberOfLeadingZeros(exponent);
+    long mask = (1L << (exponent - bits)) - 1;
+    return (length + mask) & ~mask;
+}
+```
+
+| Real length + 8 | Padded | More |
+|---|---|---|
+| 10 | 256 | - |
+| 2,500 | 2,560 | 2.4% |
+| 50,000,008 (L11 + 8) | 50,331,648 | 0.7% |
+
+- Each `locked_content` column and each S3 object uses this frame. Keys and secrets have a fixed length and need no padding.
+- The reader checks that the length fits and that all bytes after the content are zero. A difference is an error.
+- An upload is a stream: the announced size gives `n` before the first byte. If the stream has another length, the upload fails with `size_mismatch`, and the object is deleted.
+- The checksum in `UploadContentV1.sha256` is made over the real content only.
+
+---
+
+## 12. S3 objects
+
+### 12.1 Layout
+
+| Bucket | Object key | Content | Versioning |
+|---|---|---|---|
+| `vault` | `o/<object_name>` | One locked stream. First byte: format version | off |
+| `corpus` | `file/<uuid>`, `text/<uuid>`, `release/<uuid>` | Readable official data | off |
+| `control` | `deleted/<yyyy-mm-dd>/<uuid>.json` | Delete list | off |
+| `audit` | part 09, from the gate step | Daily copy of the access log | object lock |
+
+- `object_name` is random and is no record ID. No key, tag or metadata field holds a vault ID, a type or a size. The content type is always `application/octet-stream`.
+- The service sends no signed links. The browser gets files only through `/api`.
+- The S3 client is copied and adapted from `spire-object-store` of [code-spire](https://github.com/artyomsv/code-spire) (Apache-2.0; source path and commit are noted in each file). New: streams instead of full byte arrays, list, and no signed links.
+
+### 12.2 Write in three steps
+
+1. **Transaction A:** insert `stored_object` with `WRITING`, the new `object_name` and `padded_bytes`.
+2. **No transaction:** lock the stream and send it with one `PutObject`. The length is known before the start: padded size plus the fixed overhead of the stream format.
+3. **Transaction B:** set `STORED`, insert the data key, and write the owner record that names the object.
+
+If step 2 or 3 fails, the row goes to `DELETE_PENDING` with `delete_after = now()`. If the service dies, the row stays `WRITING` and `ObjectPurge` takes it after 1 hour (L18). An object without a data key is unreadable for ever, so a crash never leaves a readable copy.
+
+An upload that stays in `RECEIVING` is found by its planned deletion task (14.1), because its state is locked.
+
+A new try writes a new object with a new name. No object is ever overwritten.
+
+### 12.3 Garbage collection
+
+| Case | Found by | Time |
+|---|---|---|
+| Deleted record | `DELETE_PENDING`, tried directly after the commit, then by `DeletionRun` every 60 s | minutes |
+| Broken write | `WRITING` and older than L18 | `ObjectPurge`, daily |
+| Old index files, results after the intake | `DELETE_PENDING`, `delete_after = now()` | minutes |
+| Old files after "lost or stolen" | `DELETE_PENDING`, `delete_after = now() + 35 days` (L74) | `ObjectPurge`, daily |
+| Object in S3 without a row | List of the bucket, compared with `object_name`, only objects older than 24 hours (T) | once a week (T), part of `ObjectPurge` |
+
+The row is deleted only after S3 confirmed the deletion. "Not there" counts as deleted.
+
+Brake for the last case: if more than 1% of all objects, and more than 20 (T), have no row, nothing is deleted and an alarm starts. The reason is a restore of an old database: then newer objects look like garbage.
+
+"Lost or stolen" keeps the ID of an object and changes its name: the row gets the new `object_name` and a new data key. A second row with a new ID takes the old name in `DELETE_PENDING`. So no other record must change its references.
+
+If a provider forces versioning, the client deletes each version by its version ID. Part 09 tests this per provider.
+
+---
+
+## 13. Important statements
+
+`?` marks bound parameters. The exact flow of jobs is in part 04, of keys in part 01.
+
+**13.1 Session check before each use of the key**
+
+```sql
+SELECT id, vault_id, epoch, idle_ends_at, total_ends_at
+  FROM session.vault_session
+ WHERE lookup_id = ? AND sub = current_setting('docvault.sub') AND sid = ?
+   AND now() < least(idle_ends_at, total_ends_at);
+```
+
+**13.2 Activity of the user**
+
+```sql
+UPDATE session.vault_session
+   SET last_active_at = now(),
+       idle_ends_at = least(now() + make_interval(secs => ?), total_ends_at)
+ WHERE lookup_id = ? AND sid = ? AND now() < least(idle_ends_at, total_ends_at)
+RETURNING idle_ends_at, total_ends_at;
+```
+
+A gain of less than 15 seconds is skipped, to save writes (01, section 10.3).
+
+**13.3 Update with a version**
+
+```sql
+UPDATE vault.document
+   SET version = version + 1, locked_content = ?, updated_at = now()
+ WHERE vault_id = ? AND id = ? AND version = ?;
+```
+
+0 rows: read the row again. If it exists, the answer is `version_conflict`, else `not_found`.
+
+**13.4 Claim of a job.** The worker role finds candidates; then the application role takes one, with the user of the open vault.
+
+```sql
+-- worker pool: only vaults that are open in memory
+SELECT j.id, j.vault_id FROM vault.job j
+ WHERE j.state = 'QUEUED' AND j.due_at <= now() AND j.vault_id = ANY (?)
+   AND j.type = ANY (?) AND j.reserved_micros = 0
+   AND (SELECT count(*) FROM vault.job r
+         WHERE r.vault_id = j.vault_id AND r.state IN ('STARTING', 'RUNNING')) < ?      -- L36
+ ORDER BY j.due_at, j.id LIMIT 10;
+
+-- application pool, one transaction, docvault.sub from the open vault
+UPDATE vault.job
+   SET state = 'STARTING', attempt = attempt + 1, lease_owner = ?, started_at = now(),
+       lease_until = now() + make_interval(secs => ?), hard_stop_at = now() + make_interval(secs => ?),
+       reserved_micros = ?
+ WHERE vault_id = ? AND id = ? AND state = 'QUEUED'
+RETURNING attempt;
+INSERT INTO vault.job_attempt (job_id, attempt, vault_id, runner_id, token_hash, token_expires_at)
+VALUES (?, ?, ?, ?, ?, now() + make_interval(secs => ?));
+```
+
+Part 04, section 4.2, adds the order by job type. `hard_stop_at` is first the life of the job token (L34). When the packet is given, it becomes `now()` + L31.
+
+**13.5 Reserve the AI cost**, in the same transaction as the claim
+
+```sql
+INSERT INTO vault.ai_month (sub, month)
+VALUES (current_setting('docvault.sub'), date_trunc('month', now() AT TIME ZONE 'UTC')::date)
+ON CONFLICT DO NOTHING;
+
+UPDATE vault.ai_month m
+   SET reserved_micros = m.reserved_micros + ?
+  FROM vault.app_user u
+ WHERE m.sub = current_setting('docvault.sub') AND u.sub = m.sub
+   AND m.month = date_trunc('month', now() AT TIME ZONE 'UTC')::date
+   AND m.cost_micros + m.reserved_micros + ? <= least(coalesce(u.month_limit_micros, ?), ?);
+```
+
+0 rows: the job fails with `ai_limit_reached`. The settlement runs in the worker pool, in the month of `job_attempt.claimed_at`. It finds the user through `job.consent_id`. It sets `job.reserved_micros` to 0 in the same transaction, so a repeated end message changes nothing.
+
+**13.6 Relock during a key change** (one batch, one transaction)
+
+```sql
+SELECT id, record_type, record_id, part, version, epoch, locked_key FROM vault.data_key
+ WHERE vault_id = ? AND epoch < ? ORDER BY epoch, id LIMIT 500 FOR UPDATE;
+UPDATE vault.data_key SET locked_key = ?, epoch = ? WHERE id = ? AND epoch = ?;          -- JDBC batch
+UPDATE vault.key_change SET done_rows = done_rows + ? WHERE vault_id = ? AND new_epoch = ?;
+```
+
+The same form runs for `vault.job` where `locked_result_secret IS NOT NULL AND epoch < ?`. Finish: if no row of both tables has the old epoch, delete `old_vault_key` and set `DONE`, in one transaction.
+
+**13.7 Keys without a job**
+
+```sql
+DELETE FROM vault.data_key k
+ WHERE k.vault_id = ? AND k.record_type = 'job'
+   AND NOT EXISTS (SELECT 1 FROM vault.job j WHERE j.vault_id = k.vault_id AND j.id = k.record_id);
+```
+
+**13.8 New encryption under the same version** ("lost or stolen", format upgrade)
+
+```sql
+UPDATE vault.document SET locked_content = ? WHERE vault_id = ? AND id = ? AND version = ?;
+UPDATE vault.data_key SET locked_key = ?, epoch = ?
+ WHERE vault_id = ? AND record_type = 'document' AND record_id = ? AND part = 'content' AND version = ?;
+```
+
+If one of them changes 0 rows, the transaction rolls back, and the record is read again.
+
+---
+
+## 14. Deletion and retention
+
+### 14.1 One document, upload, year, run or frozen return
+
+One transaction with the application role:
+
+1. Delete the rows in `vault.data_key` for all records of the target: upload, page sets, documents, all value set versions, split plan, and all their stored objects.
+2. Set the stored objects to `DELETE_PENDING`, `delete_after = now()`.
+3. Cancel open jobs of the target. The service knows them from the locked content.
+4. Delete the owner rows. The foreign keys remove page sets, documents, value sets and split plans.
+5. Insert a `deletion_task` (`target_type`, `target_id`, step `ROWS`, state `RUNNING`).
+6. Insert the access log line.
+
+After the commit: delete the S3 objects, write the delete list, set the task to `DONE`. A crash here is repaired by `DeletionRun`.
+
+| Target | Special rule |
+|---|---|
+| Document | If it is not the last document of its upload, only the document and its value sets go. The file and the page sets stay until the last document is deleted |
+| Upload | All documents of the upload go |
+| Period | All documents whose year is this year, the return and its frozen copies. If a frozen copy exists, or a frozen return of another year uses one of the documents, `confirm=frozen` is needed. Frozen copies of other years stay. A document without a year stays |
+| Agent run | Its proposals go. Open questions stay, `run_id` becomes `NULL` |
+| Frozen return | Only this copy. The return goes back to `DRAFT` or `READY` |
+| Unlock method | Row deletion and the first step of the key change are one transaction (part 01) |
+
+**Unfinished upload.** The state `RECEIVING` is locked, so no background job can see it. So `POST /api/uploads` also inserts a deletion task for the upload: `PLANNED`, `due_at = now() + 1 hour` (L18). The transaction that stores the file sets this task to `CANCELLED`.
+
+The index entry is removed in memory at once, and the next `IndexSave` writes it.
+
+### 14.2 Account
+
+The task has one step after the other. Each step can be repeated. `DeletionRun` finds it with the worker role, and then works with the `sub` of the task.
+
+| Step reached | Work |
+|---|---|
+| `LOCKED_OUT` | `app_user.state` and `vault.state` = `CLOSING`; delete all rows in `session.*` of the user; cancel all jobs; drop the open vault |
+| `KEYS` | Delete `data_key`, `old_vault_key`, `unlock_method`, and set `job.locked_result_secret = NULL`. From here nobody can open the data |
+| `OBJECTS` | Delete the `job_result` rows, because they name objects. Then delete all S3 objects of the vault, then their rows, in batches of 500 (T) |
+| `ROWS` | Delete `job` rows, then `vault.vault` (cascade), `ai_month`, `consent`, `idempotency_key` |
+| `LOGIN` | Delete the Keycloak user (not found = done). Then in one transaction: log line `ACCOUNT_DELETED`, delete `app_user` |
+| `LISTED` | Write the delete list, then delete the task row |
+
+After the last step, no row with this `sub` is left, except `corpus.corpus_event` if the person was a corpus editor. The privacy notice must say this.
+
+A planned deletion (L07) has the state `PLANNED` and `due_at = now() + 7 days`. Cancel sets `CANCELLED` and is possible only in `PLANNED`.
+
+### 14.3 Delete list
+
+One small JSON file per deletion in the bucket `control`:
+
+```json
+{
+  "vaultId": "00000000-0000-4000-8000-000000000000",
+  "targetType": "DOCUMENT",
+  "targetId": "00000000-0000-4000-8000-000000000001",
+  "at": "1970-01-01T00:00:00Z"
+}
+```
+
+After a restore, and before the first login is possible, a command of `vault-service` reads all files whose time is after the backup:
+
+| `targetType` | Action |
+|---|---|
+| `ACCOUNT` | Run the steps of 14.2 again |
+| `UPLOAD`, `DOCUMENT`, `AGENT_RUN`, `FROZEN_FILING` | Delete the keys, objects and rows by ID. This needs no open vault, because the links between these tables are readable |
+| `PERIOD` | Delete the period row. Its documents have own entries, written in the same deletion |
+| `UNLOCK_METHOD` | Do not delete the row, because the method list check would then be wrong. The task stays `PLANNED` and `DeletionRun` skips it while the row exists. The service refuses this method. The next unlock with another method runs the first step of the key change again (part 01, section 6.2). The start does not wait for it |
+
+The command uses `docvault.sub` of each vault, read with the worker role. It is a deletion, so it follows the rule of README, section 7.
+
+### 14.4 Retention
+
+| Data | Time | Done by |
+|---|---|---|
+| Vault sessions, checks | End time; checks 20 min more | `SessionSweep` |
+| Idempotency keys | 24 h (L22) | `IdempotencyPurge` |
+| Finished job rows, with attempts and results | 30 days (L71) | `JobPurge`. Stored objects of the job go to `DELETE_PENDING` first |
+| Finished deletion tasks | 30 days | `JobPurge` |
+| `ai_month`, `consent`, corpus | Life of the account; corpus: no end | - |
+| Runner rows | 7 days after the last sign (T) | `JobPurge` |
+| Access log | 12 months (L70) | `docvault_logclean` |
+| Old S3 objects | 35 days (L74) | `ObjectPurge` |
+| Delete list | 40 days (L73) | `ObjectPurge` |
+
+Backup: `pg_dump` with the role `docvault_backup` and `--no-unlogged-table-data`. Disk snapshots are not used as backups. Details: part 09.
+
+---
+
+## 15. Flyway
+
+| Setting | Value |
+|---|---|
+| User | `docvault_migrate`, own short step, never in the running service |
+| History table | `ops.flyway_schema_history` (default schema `ops`) |
+| Files | `vault-service/src/main/resources/db/migration/V<number>__<feature>_<what>.sql` |
+| Line ends | `*.sql text eol=lf` in `.gitattributes`. Another line end changes the checksum |
+| Off | `clean`, baseline, out of order |
+
+Rules:
+
+1. A new table comes with its grants, `ENABLE`, `FORCE`, policies and the line in the column list of section 16.1, in the same pull request.
+2. Files may be rewritten until the first real document is stored. After that, a merged file never changes.
+3. From then on, each change works with the running version and the next version: first add, then use, then remove, in different releases.
+4. A migration never touches a `locked_` or `sealed_` value.
+5. The owner role also sees no rows, because row-level security is forced. A migration that must fill a **readable** column turns `FORCE` off and on again inside its own transaction. The review of such a file is by hand.
+6. No `ALTER DEFAULT PRIVILEGES`. Each right is written out.
+7. An index on a table with real data uses `CREATE INDEX CONCURRENTLY` in an own file without a transaction.
+
+---
+
+## 16. Tests of this part
+
+Test levels and tools are in part [10](10-testing-and-quality.md). This part fixes what is compared.
+
+### 16.1 Column list test (NFR-05)
+
+The file `vault-service/src/test/resources/columns.csv` has one line per column:
+
+```csv
+table,column,class,row in 4.9,words in 4.9
+vault.upload,version,READABLE,Upload,version
+vault.upload,locked_content,LOCKED,Upload,Name
+vault.stored_object,delete_after,READABLE,Stored object,times
+```
+
+1. The columns of the migrated database and the file are the same set.
+2. For each line, the row exists in the table of architecture.md 4.9, and the words stand in its cell "Readable" or "Locked".
+3. A `LOCKED` column has type `BYTEA` and the right prefix. A `BYTEA` column without the prefix must be on a short list: hashes, public keys, `credential_id`, `prf_input`, `signature_key`, `challenge`, `lookup_id`, `method_list_check`, `body_check`, `signature`.
+
+Columns that are easy to forget in the file:
+
+| Column | Row in 4.9 | Why it exists |
+|---|---|---|
+| `key_change.kind` | Old vault key, key change | README 9.3 |
+| `key_change.cursor_key` | same | Where a stopped new encryption continues |
+| `unlock_check.sid` | Unlock check | README 9.4: a check belongs to one login |
+| `idempotency_key.body_check` | Idempotency key | README 11.2 `idempotency_conflict` |
+| `access_log.reason` | Access log | README 9.2: the end reason is in the log |
+
+### 16.2 Other tests
+
+| Test | Proof |
+|---|---|
+| Policy test, from the catalog | Each table in `vault`, `session` and `audit` has `relrowsecurity` and `relforcerowsecurity`, and exactly the policies of section 7 |
+| Forgotten filter | Raw `SELECT` on each table as `docvault_app`: without a user 0 rows; with user A only rows of A |
+| Pool test | One connection: user A, commit, then a query without a user gives 0 rows |
+| Write test | User A cannot insert a row with the `vault_id` of B (refused by the policy) |
+| Foreign key test | A document of vault A cannot name an upload of vault B |
+| Worker test | `SELECT locked_content FROM vault.job` as `docvault_worker` is refused. Same for each `locked_` and `sealed_` column |
+| Log test | `UPDATE`, `DELETE` and `TRUNCATE` on the access log are refused for `docvault_app`. `docvault_logclean` deletes only old lines |
+| Epoch test | A second connection writes a data key with the old epoch after a key change: `DV001` |
+| Plan test | `EXPLAIN` of statement 13.3 and of a list by upload uses the primary key or the named index with row-level security on |
+| Orphan test | After each deletion test: no `data_key` without a record, no record without a key, no S3 object without a row |
+| Padding test | Values of section 11, and random lengths from 0 to 60,000,000: the padded size is never smaller and at most 12% larger above 256 bytes |
+
+---
+
+## 17. Sizes
+
+For one full vault: 5,000 documents, 25,000 pages (L16), each document from its own upload. All numbers are calculated from assumptions, not measured (T).
+
+| Table | Rows | Assumed row with index | Sum |
+|---|---|---|---|
+| `upload` | 5,000 | 0.7 KB | 4 MB |
+| `document` | 5,000 | 0.7 KB | 4 MB |
+| `page_set` | 5,000 | 1 KB | 5 MB |
+| `value_set` | 50,000 (10 versions per document; up to 150,000 if 30 values are confirmed one by one) | 4 KB | 200 MB |
+| `stored_object` | 35,000 (5,000 files, 5,000 texts, 25,000 images) | 0.4 KB | 14 MB |
+| `data_key` | 100,000 (one per row above) | 0.35 KB | 35 MB |
+| All other | small | | 10 MB |
+| **Database** | | | **about 270 MB** |
+
+| S3 content | Assumption | Sum |
+|---|---|---|
+| Original files | limit L15 | 5 GB |
+| Page images | 25,000 of 300 KB; at the limit L19 of 2 MB it is 50 GB | 7.5 GB |
+| Text and layout | 20 KB per page | 0.5 GB |
+| Index | max L60 | 0.25 GB |
+| **S3** | | **about 13 GB** |
+
+What this means:
+
+- A key change relocks about 100,000 rows, so 200 batches of 500. With 150,000 value sets it is 200,000 rows and 400 batches.
+- `value_set` is the largest table. If more than 10 versions per document are normal, the first step is to merge changes that one person makes within a few minutes. This needs a change of README, section 7, so it is not done now.
+- Spike 2 must measure the size of a page image and of the text with layout.
+
+---
+
+## 18. Not verified
+
+| Point | How to close it |
+|---|---|
+| All SQL of this file on PostgreSQL 18 | Slices DM1 to DM19 |
+| Index use with a policy function that reads another table | Plan test, slice DM11 |
+| Quarkus: two pools without the JTA integration, and Flyway as an own step | Slice DM2 |
+| `--no-unlogged-table-data` together with `pg_read_all_data` and row-level security | Restore test, part 09 |
+| `PutObject` with a stream of known length through the adapted client on SeaweedFS | Slice DM9 |
+| Size assumptions of section 17 | Spike 2 |
+
+---
+
+## 19. Build slices
+
+Each slice is one small pull request. "Needs" names slices of this file, or a part. The file numbers show the final order. A slice can come before a lower number (`V8` in DM8), so until the first real document the files are renumbered and test databases are made new (section 15, rule 2).
+
+| No. | Slice | Needs | Done when |
+|---|---|---|---|
+| DM1 | Role script and an empty PostgreSQL 18 in the test setup | 09: skeleton | A test logs in with all five roles; `docvault_app` cannot create a table |
+| DM2 | Flyway step, `V1`, `V2`, two pools, start check of roles and schema version | DM1 | The service refuses to start when `docvault_app` owns a table |
+| DM3 | `Sql` helper with `asUser`, `asWorker`, `asKnownUser`; error mapping | DM2 | Pool test and nested call test pass |
+| DM4 | `V3` table `vault`, `may_access`, first policies, `VaultDao`, `VaultRef` | DM3 | Two `TEST-` users: each sees only its vault, also with raw SQL |
+| DM5 | Column list test and policy test | DM4 | A new column without a line in the file makes the test red |
+| DM6 | Rest of `V3`: methods, data keys, key change, epoch trigger | DM4 | Epoch test with two connections passes |
+| DM7 | `V4` session tables and `SessionSweep` SQL | DM6 | An ended session gives 0 rows; the sweep deletes it with the worker role |
+| DM8 | `V5` access log, `AccessLogDao`, clean-up role; `V8` idempotency keys | DM4 | Log test passes; the same key twice for one `sub` gives one row |
+| DM9 | `V6` stored objects, S3 client, write in three steps | DM6, 01: stream format | A stop between the steps leaves no row in `STORED` without an object |
+| DM10 | Padding frame and `RecordFormat` with one type (`upload`) | DM6 | Padding test passes; the `TEST-` sample `v1.bin` opens |
+| DM11 | `V7` upload and document, their DAOs | DM9, DM10 | Foreign key test passes; statement 13.3 gives a conflict for an old version |
+| DM12 | `V9`: deletion tasks | DM11 | Deleting a document passes the orphan test, also after a stop before the S3 step |
+| DM13 | Account deletion steps and the delete list | DM12, DM8 | After a stop at each step the task finishes; no row with the `sub` is left |
+| DM14 | `V10` to `V12`: consent, AI month, jobs, attempts, results, runner state | DM6, DM9 | Worker test passes; two claims at the same time give one attempt |
+| DM15 | Cost reservation and settlement | DM14 | Two parallel reservations cannot pass the limit; a repeated end message changes nothing |
+| DM16 | `V13`, `V14`: page sets and index snapshot | DM14 | A result of 40 pages is stored and deleted without an orphan |
+| DM17 | `V15`, `V16`: value sets and split plans | DM16 | Two writers with the same version: one gets a conflict |
+| DM18 | `V17`: corpus | DM2 | A second approved version for the same source and year is refused |
+| DM19 | `V18`, `V19`: agent runs, proposals, questions, periods, returns, frozen returns | DM14, DM17 | Purging a job keeps the run; deleting a period removes its return |
+| DM20 | Garbage list of the bucket with its brake | DM9 | An extra object is deleted after 24 hours; 2% extra objects stop the run and raise the alarm |

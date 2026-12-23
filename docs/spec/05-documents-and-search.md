@@ -1,0 +1,1120 @@
+# Documents and search
+
+Status: design phase, 23.12.2026. No code exists. (T) marks a target that nobody measured. "Not verified" marks a fact that nobody tested.
+
+This part describes the way of a file from the upload to a searchable, checked document. It also describes the list, the search index, the export and the deletion of documents. Names, states, codes and limits come from [README.md](README.md). Limits are cited by number (L11).
+
+Contents: 1 Scope and rules. 2 Overview. 3 Upload. 4 File storage. 5 Scan. 6 Text, places and page images. 7 Split. 8 Document data. 9 Values. 10 Side-by-side review. 11 Duplicates. 12 Facts, checklist engine and calculated values. 13 Document list and filters. 14 Search index. 15 German text rules. 16 Search and highlighting. 17 History across years. 18 Export. 19 Deletion. 20 Errors that the user sees. 21 Reuse. 22 Not verified. 23 Build slices.
+
+---
+
+## 1. Scope and rules
+
+| Topic | Where |
+|---|---|
+| Key formats, check data, unlock, lock | [01](01-keys-and-sessions.md) |
+| Columns, JSON of locked records, padding, purge SQL | [02](02-data-model.md) |
+| Request and response bodies | [03](03-api.md). This part says what they must be able to express |
+| Jobs, packet, result intake order, sandbox, resources | [04](04-jobs-and-sandbox.md) |
+| AI calls for `SPLIT` and `EXTRACT`, prompts, consent | [06](06-ai-analyst.md) |
+| Document types, fields, checklist content | [07](07-tax-pack-zurich.md) |
+| Pages P05 to P08, P11, P26 | [08](08-user-interface.md) |
+
+Five rules hold for the whole part:
+
+1. **The original never changes.** All else (text, images, values, index) is derived from it or typed by a person.
+2. **The page image is the reference for a person.** The text layer of a PDF can say something else than the picture. A person checks a value against the picture.
+3. **Only a person sets `CHECKED`.** No intake, no pack and no import does it.
+4. **The database never sorts, filters or compares content.** It cannot read it. The open vault in memory does this.
+5. **The core knows no tax word.** Types and fields are IDs from a pack.
+
+Requirements: FR-09, FR-10, FR-20 to FR-30, FR-32 to FR-35, FR-40 to FR-42, NFR-01, NFR-05, NFR-24, NFR-50 to NFR-52, NFR-55 to NFR-57, NFR-62.
+
+Packages: `storage`, `document`, `search`, `export`, `deletion` in `vault-service`; the module `text-index`; the program `docproc`.
+
+---
+
+## 2. Overview
+
+```mermaid
+sequenceDiagram
+  participant B as Browser
+  participant V as vault-service
+  participant S as S3
+  participant A as docproc (sandbox A)
+  participant E as agent (sandbox B)
+  B->>V: POST /api/uploads (name, size, type)
+  V-->>B: uploadId, RECEIVING
+  B->>V: PUT content (raw stream)
+  V->>S: locked and padded stream
+  V-->>B: STORED or READING
+  V->>A: job SCAN
+  A-->>V: file type, pages, text layer
+  V->>A: jobs OCR, 40 pages each
+  A-->>V: page sets with text, places, images
+  Note over V: Text search works now
+  V->>E: job SPLIT (consent, more than 1 page)
+  E-->>V: proposed ranges
+  B->>V: decision on the split
+  V->>E: one job EXTRACT per document
+  E-->>V: values with places
+  B->>V: person checks each value
+```
+
+Every arrow from a sandbox ends in a locked result. `vault-service` takes it in only while the vault is open (04, "Result intake").
+
+| Moment | What the user can do |
+|---|---|
+| `STORED` | See the name, download the original, delete |
+| First page set taken in | Read these pages, search their text |
+| All page sets taken in | Search all, split by hand, add values by hand |
+| `EXTRACT` taken in | Check values |
+
+A document is useful without AI. Without the consent `READ_UPLOADS`, the way ends after OCR and the person types the values.
+
+---
+
+## 3. Upload
+
+### 3.1 Permitted files
+
+| Type | `mediaType` | Test of the first bytes | Notes |
+|---|---|---|---|
+| PDF | `application/pdf` | `%PDF-` inside the first 1,024 bytes | No password. Scripts, forms and attachments in it are never run |
+| JPEG | `image/jpeg` | `FF D8 FF` at the start | One page. The turn mark of the camera is applied |
+| PNG | `image/png` | `89 50 4E 47 0D 0A 1A 0A` at the start | One page. Only the first picture of an animated file |
+
+All other types are refused with `file_type_refused`. HEIC photos are refused in the MVP. The page then says: "Set the camera to JPEG, or send a PDF." If a phone browser changes HEIC to JPEG by itself: not verified.
+
+The test in `vault-service` looks only at first bytes. It parses nothing. The full test of the type runs in the sandbox (section 5).
+
+A photo is one upload with one page. The MVP cannot join several photos to one document. The page tells the user to scan a letter with several pages to one PDF.
+
+### 3.2 Limits
+
+| Limit | Checked at | Answer |
+|---|---|---|
+| L11 file size | announcement, and again while the stream runs | `file_too_large` |
+| L13 files per upload action | UI; the server allows max L13 uploads in `RECEIVING` per user | `too_many_files` |
+| L14 parallel streams | start of the stream | `too_many_requests` with `Retry-After` |
+| L15 size of the vault | announcement and end of the stream | `vault_full` |
+| L16 documents | announcement and split | `vault_full` |
+| L12 pages per file | `SCAN` | job failure `too_many_pages` |
+| L16 pages per vault | intake of `SCAN` | job failure `vault_full` |
+| L18 unfinished upload | 1 hour after the announcement | deleted |
+
+L15 is the sum of `padded_bytes` of all original files of the vault. This is a readable number, so SQL can add it.
+
+### 3.3 Step 1: announce
+
+`POST /api/uploads` with `Idempotency-Key`:
+
+```json
+{ "name": "TEST-letter.pdf", "sizeBytes": 1, "mediaType": "application/pdf" }
+```
+
+1. Check the vault state, the limits and the type. A size of 0 gives `invalid_field` with `sizeBytes: too_small`.
+2. Clean the name: Unicode NFC; remove control and direction characters; keep only the text after the last `/` or `\`; max L23. An empty name becomes the text key `upload.no_name` in the UI, never an invented name.
+3. In one transaction: insert the upload in state `RECEIVING`, and a deletion task `PLANNED` for this upload, due after L18.
+
+Why a deletion task: the state of an upload is locked, so a background job cannot see which uploads are unfinished. The planned task is readable and holds the `sub` that the deletion needs.
+
+One request announces one file. So one bad file never stops the others.
+
+### 3.4 Step 2: send the content
+
+`PUT /api/uploads/{uploadId}/content`, `Content-Type: application/octet-stream`, `Content-Length` must be there and equal to `sizeBytes`.
+
+```text
+request body
+  -> count bytes (stop above the announced size)
+  -> check the first bytes (max 1,024)
+  -> SHA-256 of the readable bytes
+  -> add zero bytes up to the padded size (Padme, 02)
+  -> streaming lock, parts of 1 MiB (01)
+  -> S3 PUT with a known length
+```
+
+Rules:
+
+- The code pulls the stream in one thread. A class `LockingInputStream` reads max 1 MiB, locks it and gives it on. There is no pipe and no full copy in memory. Memory per stream: max 8 MiB (T).
+- The length after the lock can be calculated from the padded size. S3 needs it before the first byte.
+- The S3 client does not repeat this PUT, because the stream cannot be read twice. A storage error gives `service_unavailable`; the browser sends the file again.
+- No multipart, no temporary file, no `Files.*` call. The proxy must not buffer the body on disk: `proxy_request_buffering off` for this path (09).
+- Before the PUT to S3, a short transaction inserts the row in `vault.stored_object` as "not finished". So an object without an owner is always known, and `ObjectPurge` deletes it.
+- No database transaction is open while the stream runs.
+
+After the last byte, one transaction:
+
+1. Check the session row, lock the upload row, check that the state is `RECEIVING`, and check L15 again.
+2. Cancel the planned deletion task. If it already runs: `state_conflict`.
+3. Store the data key of the file, mark the stored object as finished.
+4. Write the upload content with hash, true size and state.
+5. Insert one document over all pages (8.1).
+6. If the file is not an exact duplicate (11.1), create the job `SCAN`. The state is then `READING`, else `STORED`.
+7. Write `UPLOAD_STORED` to the access log.
+
+Then the service adds the document to the index and the change feed.
+
+| Event during the stream | Result |
+|---|---|
+| Browser stops, or the size is wrong | `size_mismatch` if an answer is still possible. The object is purged. The upload stays `RECEIVING`; the PUT can be repeated until L18 |
+| Wrong first bytes | `file_type_refused`; nothing was sent to S3. The upload is deleted at once |
+| Vault locks | The last transaction answers `vault_locked`. The object is purged. The user sends the file again after the unlock |
+| Second PUT after success | `state_conflict` |
+| Two PUTs at the same time | The first end wins; the second gets `state_conflict` |
+
+The browser sends `X-Docvault-Activity: user` only with the requests that a person started directly (drop or choose files). The rest of a long queue does not extend the idle time. Files that were not sent before the lock stay in the list of the page and continue after the unlock (08).
+
+### 3.5 Content of an upload (locked)
+
+| Field | Type | Meaning |
+|---|---|---|
+| `name` | text | Cleaned file name |
+| `mediaType` | text | From the first bytes, later from `SCAN` |
+| `trueBytes` | long | Size before padding |
+| `sha256` | 32 bytes | Hash of the original |
+| `objectId` | `ObjectId` | The stored file |
+| `readingState` | text | README 9.5 |
+| `pageCount` | int, optional | Missing before `SCAN` |
+| `pages` | list, optional | Per page: has a usable text layer, width, height |
+| `problem` | failure code, optional | Why `FAILED` or `BLOCKED` |
+| `unreadablePages` | list of int | Pages where OCR failed |
+| `statement` | text, optional | `FOUND`, `IMPORTED`, `INVALID` (bank tax statement) |
+
+02 fixes the stored JSON. The test of 02 must cover each field here.
+
+### 3.6 State of the reading
+
+`readingState` changes only in a transaction of an open vault. A job can fail while the vault is locked. So `IntakeRun` also looks at finished and failed jobs of the vault at each unlock and sets the state of their uploads. Until then the user cannot see the upload anyway.
+
+```text
+RECEIVING -> STORED -> READING -> SPLIT_REVIEW -> READING -> READ
+                         |                           |
+                         +-> FAILED <----------------+
+                         +-> BLOCKED (end)
+FAILED, READ, STORED -> READING   by POST /api/uploads/{uploadId}/read
+```
+
+"Read again" makes a new `SCAN`. It is refused with `state_conflict` in `RECEIVING`, `READING`, `SPLIT_REVIEW` and `BLOCKED`. Checked values stay (9.5). If the number of pages differs from the last reading, the read ends as `FAILED` with `result_invalid`, because the original did not change.
+
+A failure of `SPLIT` or `EXTRACT` does not make the upload `FAILED` if the text is there. The upload becomes `READ`, `problem` holds the code, and the page offers "find values again" or typing by hand.
+
+### 3.7 Progress of a large import (FR-34)
+
+- Progress = finished pages / known pages of all uploads in `READING`.
+- Time estimate = open pages x mean seconds per page of the last 20 finished `OCR` jobs of this instance / units that run in parallel (L36). With fewer than 3 finished jobs, the UI shows no estimate. It never shows an invented one.
+- "N tasks wait for unlock" = number of jobs in `WAITING_UNLOCK`. It works after the login, also with a locked vault. FR-34 says "documents", but a locked vault does not show which job belongs to which document. So the app counts tasks.
+- A job that waits continues at the next unlock. Finishing an import after the lock is the open decision D14. This part works with both answers; the design is only in 04.
+
+---
+
+## 4. File storage
+
+Package `docvault.service.storage`. Only this package talks to S3.
+
+```java
+public interface ObjectStore {
+    void put(ObjectName name, long length, InputStream locked);
+    InputStream open(ObjectName name, long maxBytes);
+    void deleteAllVersions(ObjectName name);
+    List<ObjectName> list(Optional<ObjectName> after, int max);
+}
+```
+
+| Kind of object | Owner record | Count |
+|---|---|---|
+| Original file | `upload` | 1 per upload |
+| Page text | `page_set` | 1 per page set |
+| Page image | `page_set` | 1 per page |
+| Index file | `index_snapshot` | about 10 to 40 per vault (T) |
+| Job result and outputs | `job` | until the intake |
+
+- Object names are random (README, section 6). They hold no vault ID.
+- Each page image is bound to its page: the page set holds its object ID, size and SHA-256. After opening, the service compares the hash. So two locked images of one page set cannot change places without notice. A difference gives `internal_error` and `SECURITY_ALARM`.
+- Job outputs are locked with the key of the attempt. The intake opens each image, locks it with a new data key and stores it as a new object. One image at a time is in memory.
+- Faults have fixed names without the text of the server. All of them become `service_unavailable` for the browser.
+
+**Delivery to the browser.** The original has `Content-Disposition: attachment` without a file name, and `Content-Type: application/octet-stream`. The browser never shows an original inside the app. The page takes the name from the document data. A page image is sent as `image/png` or `image/jpeg`, the type that we made. All have `Cache-Control: no-store` and `X-Content-Type-Options: nosniff` (03).
+
+---
+
+## 5. Scan (`SCAN`)
+
+Program `docproc`, sandbox A. The packet holds the data key of the file, its true size and the limits.
+
+Order. Each step stops the job on an error:
+
+1. Open the locked file into memory. Cut the padding by the true size.
+2. Age of the virus signatures: older than L40 gives `signatures_too_old`.
+3. ClamAV scans the file. A hit gives `virus_found`. The name of the virus is not sent, because it is not in the fixed list of codes.
+4. Find the real type from the content. It must be PDF, JPEG or PNG: else `file_type_refused`.
+5. PDF: open it. A password that is needed for reading gives `file_has_password`. A structure that cannot be read gives `file_damaged`.
+6. Count the pages: more than L12 gives `too_many_pages`.
+7. Page size: a side above 5,000 mm (T), or a picture above 100 million pixels (L47), gives `page_too_large`. The test uses the size in the header, before the picture is unpacked.
+8. Per page: test the text layer (6.1). Look for a bank tax statement (attachment or barcode on the first pages) and report only "found" or "not found".
+
+Result: `mediaType`, `pageCount`, `pages[]`, `statementFound`.
+
+Intake of `SCAN`:
+
+1. Check L16 for pages. Above it: job and upload are `FAILED` with `vault_full`.
+2. Set `pageCount` and the range of the document.
+3. Make one `OCR` job per 40 pages (L30): 1 to 40, 41 to 80, and so on. Make `STATEMENT_IMPORT` if a statement was found (S).
+
+After `virus_found` the upload is `BLOCKED`. Its content cannot be downloaded, read, exported or sent to a sandbox. Only delete is possible (`state_conflict` for all else).
+
+---
+
+## 6. Text, places and page images
+
+### 6.1 Text layer or OCR
+
+A page skips OCR only if its text layer is usable. All tests must pass (T, to be fixed in spike 2):
+
+| Test | Value |
+|---|---|
+| Characters on the page | at least 50 |
+| Characters that are letters, digits or usual signs | at least 95% |
+| Characters without a known Unicode value | max 1% |
+| Text that is invisible, outside of the page or smaller than 2 points | max 5% |
+| Pictures cover more than 50% of the page, and the text layer has fewer than 300 characters | then use OCR |
+
+A page without text and without marks is a blank page. It gets an empty text and is not an error.
+
+A hostile or bad PDF can still show one number and hold another in the text layer. Two measures: the person checks against the picture (rule 2), and spike 2 measures how much time a second OCR of the key amounts would cost. The result decides if we add it. Not verified.
+
+### 6.2 OCR rules
+
+- The language is always set: German first, then English. A test fails if the list is empty.
+- The engine is chosen in spike 2 (Tesseract, RapidOCR or EasyOCR). The format below does not depend on it.
+- The page is first made upright. All places belong to the upright page.
+- Each page has a time limit of 120 s (L46). A page that fails is stored with `source: "NONE"` and its image. The other pages continue. If all pages of the job fail, the job ends with `ocr_failed`.
+- Models come from the image, pinned by hash. Nothing is downloaded.
+
+### 6.3 Page images
+
+| Property | Value |
+|---|---|
+| Size | Longest side max 2,000 px (L19). Smaller pictures are not enlarged |
+| Format | PNG if it is below 500 kB (T), else JPEG with quality 85 (T) |
+| Max size | 2 MB (L19). Above it: quality 70, then a smaller side |
+| Data in the picture | Pixels only. No place, camera or author data, no colour profile |
+
+These images are the only form in which the browser shows a page. So hostile PDF code never runs in the page that can hold the unlock key.
+
+### 6.4 Page set content
+
+One page set holds up to 40 pages. Its content is one JSON text, packed with Deflate, padded and then locked. It is one S3 object of the kind `PAGE_TEXT`; the row holds only its ID and hash (02, section 9). In the result of the sandbox, `image` names the output number. The intake puts in the object ID.
+
+```json
+{
+  "format": 1,
+  "firstPage": 1,
+  "lastPage": 1,
+  "engine": { "name": "TEST", "version": "0", "languages": ["deu", "eng"] },
+  "pages": [
+    {
+      "page": 1,
+      "source": "OCR",
+      "turned": 0,
+      "text": "TEST Betrag CHF 0.01",
+      "image": { "objectId": "00000000-0000-4000-8000-000000000001", "type": "image/png",
+                 "width": 1, "height": 1, "bytes": 1, "sha256": "TEST" },
+      "words": [[0, 4, 0.1, 0.1, 0.2, 0.12, 99]],
+      "blocks": [{ "kind": "TEXT", "start": 0, "length": 20, "box": [0.1, 0.1, 0.6, 0.12] }]
+    }
+  ]
+}
+```
+
+| Field | Rule |
+|---|---|
+| `source` | `TEXT_LAYER`, `OCR`, `STATEMENT`, `NONE` |
+| `turned` | 0, 90, 180 or 270: how far the original was turned to make it upright |
+| `text` | Reading order. Lines end with `\n`, blocks with `\n\n`. Cells of one table row are split by a tab |
+| `words` | `[start, length, x0, y0, x1, y1, confidence]`. Places from 0 to 1 with 4 decimals. Confidence 0 to 100; for a text layer it is 100 |
+| `blocks` | `TITLE`, `TEXT`, `TABLE`, `LIST`, `HEADER`, `FOOTER`, `PICTURE` |
+
+**Characters.** The text is Unicode NFC. Control characters except `\n` and tab are removed, and soft hyphens too. Characters above U+FFFF are replaced by U+FFFD. Reason: Python counts code points, Java and JavaScript count UTF-16 units. Without these characters, `start` and `length` are equal in all three.
+
+**Check at the intake.** A result is refused with `result_invalid` if: pages are missing or double; a word leaves the text; words are not in ascending order; a place is outside 0 to 1 or `x0 > x1`; an image is not one of the outputs, has another hash, is not a real PNG or JPEG by its first bytes, or is larger than L19; a page has more than 200,000 characters or 50,000 words (T).
+
+**Repeatable intake.** A page set is unique by upload and number (`1` for pages 1 to 40). A second intake of the same work writes the next version and never a second row.
+
+### 6.5 After the last OCR job
+
+The intake looks at the jobs of the upload under the lock of the upload row. If no `SCAN` or `OCR` job is open, it makes the follow-up of README 10.1, step 3. Two intakes cannot both be the last one, because only one intake per vault runs at a time.
+
+---
+
+## 7. Split
+
+### 7.1 The plan
+
+| Field | Rule |
+|---|---|
+| `origin` | `MACHINE` (from `SPLIT`) or `PERSON` |
+| `ranges[]` | `firstPage`, `lastPage`, `documentTypeId` (optional), `confidence` (0 to 100, optional) |
+| `decision` | missing, `APPROVED` or `REJECTED` |
+| `decidedAt`, `approvedRanges[]` | What the person approved. The proposal stays unchanged |
+
+Rules for ranges, checked at the intake and at the decision (`invalid_field` with `ranges: not_allowed`):
+
+1. Sorted, first page 1, last page = `pageCount`.
+2. No gap and no overlap. Each page belongs to exactly one document. So no page can get lost. A blank page stays with the paper before it.
+3. At least one range. Known document types only.
+
+Pages of two papers that are mixed (1, 3, 5 and 2, 4, 6) cannot be described. The user must scan again.
+
+### 7.2 Decision
+
+`POST /api/uploads/{uploadId}/split-plan/decision`
+
+```json
+{ "version": 1, "decision": "APPROVED",
+  "ranges": [{ "firstPage": 1, "lastPage": 1 }, { "firstPage": 2, "lastPage": 3 }] }
+```
+
+**Approve**, in one transaction:
+
+1. Check the versions, the rules of 7.1 and L16.
+2. A document whose range is in the list stays as it is, with its ID.
+3. For each other range: a new document.
+4. Documents whose range is not in the list are deleted (19.2, without the original).
+5. One `EXTRACT` per new document if a consent `READ_UPLOADS` is active. State `READING`; without a consent `READ`.
+
+**Reject:** the one document over all pages stays. `EXTRACT` runs for it.
+
+### 7.3 Split by hand, and split again
+
+The same two paths serve a user without AI consent and a wrong first split:
+
+- `GET .../split-plan` works for each upload in `READ` or `SPLIT_REVIEW` with more than one page. Without a stored plan it gives the ranges of today with `origin: PERSON`.
+- A decision in `READ` is allowed only while no value of a document that would be deleted is `CHECKED`, and no frozen return uses such a document. Else: `state_conflict`. The page says which document stops it.
+
+While an upload is in `SPLIT_REVIEW`, values cannot be added (`state_conflict`), because the document can disappear.
+
+---
+
+## 8. Document data
+
+### 8.1 Content (locked)
+
+| Field | Type | Meaning |
+|---|---|---|
+| `firstPage`, `lastPage` | int, optional | Missing before `SCAN`: all pages |
+| `name` | text | See 8.2 |
+| `namedByPerson` | boolean | Then a new reading never changes the name |
+| `type` | attribute | Document type ID |
+| `year` | attribute | The year that the paper is *for* (FR-24) |
+| `person` | attribute | `PersonId` |
+| `personText` | text, optional | The name on the paper, if no person matches |
+| `issuer` | attribute | Text, max L23 |
+| `documentDate` | attribute | Date on the paper. Information only, never used as the year |
+| `duplicate` | object, optional | Section 11 |
+| `packId`, `packVersion` | text | Pack that gave the type |
+
+An **attribute** has the same marks as a value: `{ "value": ..., "state": "MACHINE" | "UNCLEAR" | "CHECKED", "place": {...}, "differs": {...} }`. A wrong year or person puts a correct amount into the wrong return. So these four are checked like an amount: type, year, person, issuer.
+
+`PATCH /api/documents/{documentId}` sets each sent attribute to `CHECKED`, also when the value stays the same. So "confirm" and "change" are one request.
+
+### 8.2 Name
+
+At upload, the name is the file name without the ending. After a split: file name, a space and the pages, for example `TEST-letter 2-3`. The app does not build names from an issuer or an amount. A person can change the name.
+
+### 8.3 Intake rules for attributes
+
+| Attribute | Rule |
+|---|---|
+| Type | Must be a type of an active pack. Else empty and `UNCLEAR` |
+| Year | A number from 1900 to the current year + 1. If the reading found only a document date and no year, the year stays empty and `UNCLEAR`. The code never takes the year from the scan or upload date |
+| Person | The name on the paper is folded (15.1) and compared with the persons of the vault. Exactly one match: `MACHINE`. None or more than one: empty, `UNCLEAR`, `personText` is kept |
+| Issuer | Text with a place. No place found: `UNCLEAR` |
+
+A paper that belongs to no year (for example a contract) keeps an empty year. A person can confirm "no year": the attribute is `CHECKED` without a value.
+
+### 8.4 Review state (calculated, never stored)
+
+| State | Rule |
+|---|---|
+| `NO_VALUES` | No value that counts (none at all, or all dismissed) |
+| `TO_CHECK` | One value is not checked, or type, year, person or issuer is not `CHECKED`, or a duplicate question is open, or a hint `differs` is open |
+| `CHECKED` | All else |
+
+The attribute `person` counts only if the vault has more than one person.
+
+---
+
+## 9. Values
+
+### 9.1 One value
+
+A value set holds all values of one document. Fields of one value:
+
+| Field | Type | Meaning |
+|---|---|---|
+| `valueId` | `ValueId` | Stays the same over all versions |
+| `fieldId` | text | Field of the pack |
+| `type` | `ValueType` | From the pack |
+| `text` | text | Normal form (9.2) |
+| `money` | `Money`, optional | Only for `MONEY` |
+| `quote` | text, optional | Exactly as on the paper |
+| `place` | place, optional | Page and box |
+| `personId` | `PersonId`, optional | Only if the value belongs to another person than the document |
+| `row` | int, optional | Groups values of one line of the paper, for example one account |
+| `state` | `ValueState` | README 9.6 |
+| `origin` | text | `EXTRACT`, `STATEMENT_IMPORT`, `PERSON`, `CALCULATION` |
+| `confidence` | int, optional | Lowest confidence of the words under the quote |
+| `machine` | object, optional | `text`, `money`, `quote`, `place` of the reading before a correction |
+| `corrected`, `dismissed` | boolean | README 9.6 |
+| `differs` | object, optional | A newer reading that is not equal: `text`, `money`, `place`, `readAt` |
+| `steps` | list, optional | Only for `CALCULATED`: the `Step` list of the pack |
+| `checkedAt`, `checkedBy` | time, `sub` | Only for `CHECKED` |
+
+The set also holds `packId`, `packVersion`, the version of the extraction instructions, the model name and the job ID.
+
+### 9.2 Normal form
+
+| `ValueType` | Form of `text` | Read from paper |
+|---|---|---|
+| `MONEY` | Decimal text with `.`, no group sign; currency separate | `'`, `’`, thin space and space as group sign; `.` or `,` as decimal sign; `.--` and `.-` as `.00`; minus before or after |
+| `NUMBER` | Decimal text | as above |
+| `PERCENT` | Number without `%` | as above |
+| `DATE` | `1970-01-01` | `01.01.1970`, `1.1.70`, name of the month in German or English |
+| `YEAR` | `1970` | four digits |
+| `TEXT` | NFC, one space between words | - |
+| `IDENTIFIER` | Upper case, without spaces and dots | - |
+| `YES_NO` | `true` or `false` | - |
+
+A number that can be read in two ways (`1.234`: thousands or decimals) is `UNCLEAR`. A date with two digits for the year: the century that gives a year not later than next year. Missing currency: the currency of the pack. The state is then `UNCLEAR` only if the page also shows another currency.
+
+### 9.3 Versions
+
+- One row per version. Each change writes a new row with the full set and a new data key. Old rows are never changed.
+- Each write names the version that the user saw. A newer one gives `version_conflict`. A unique key on document and version stops two writers.
+- `GET .../values/{valueId}/history` opens the old sets and shows only the versions in which this value changed: time, state, text, by machine or person.
+- "Confirm all" does not exist. A person confirms one value at a time.
+
+Size: a document with 30 values that a person confirms one by one gets about 30 rows and 30 data keys. 5,000 such documents would give 150,000 data keys. A key change must handle this number (01, L10). Not measured.
+
+### 9.4 Intake of a reading
+
+For each value of the result:
+
+1. **Unknown field:** drop it and count it. The count goes into the technical log, never the content.
+2. **Find the quote.** The code looks for the quote in the text of the pages of this document, first on the named page. It compares after the fold of 15.1 and with one space for all white space. The box is made from the words under it. The model never gives the box.
+3. **Parse** the quote with 9.2. The result must be equal to the value that the model gave.
+4. **State:** `MACHINE` if the quote was found once on the named page, the parsed value is equal, and the lowest word confidence is at least 80 (L28). In all other cases `UNCLEAR`.
+5. **Two readings:** if `STATEMENT_IMPORT` and `EXTRACT` give a different value for the same field, both the older and the newer reading are kept (`differs`) and the state is `UNCLEAR`.
+
+Page images as input of `EXTRACT` (`usePageImages`) do not change these rules: without a quote in the text there is no place, and the value is `UNCLEAR`.
+
+### 9.5 A new reading of an old document
+
+New values are matched to old ones, only inside the same field. Rules in this order: the boxes overlap by at least half; the normal form is equal; exactly one value is left on both sides.
+
+| Old value | Match in the new reading | Result |
+|---|---|---|
+| `CHECKED` | equal | No change. An old `differs` goes away |
+| `CHECKED` | other content | Value stays. `differs` is set |
+| `CHECKED` | none | No change |
+| `MACHINE`, `UNCLEAR` | any | Replaced, same `valueId` |
+| `MACHINE`, `UNCLEAR` | none | Not in the new version. It stays in the history |
+| dismissed | equal | Stays dismissed |
+| dismissed | other content | The new value is added as a new one |
+| `CALCULATED` | - | Not touched here; see 12.4 |
+| - | new value | Added with a new `valueId` |
+
+### 9.6 Actions of a person
+
+`PUT /api/documents/{documentId}/values/{valueId}` with `version` and one `action`:
+
+| Action | Effect | Not possible for |
+|---|---|---|
+| `CONFIRM` | `CHECKED`. If `differs` is open, it is closed | `CALCULATED` |
+| `CORRECT` with `text` or `money`, `place` optional | `CHECKED`, `corrected: true`, old reading in `machine` | `CALCULATED` |
+| `DISMISS` | `dismissed: true` | `CALCULATED` |
+| `RESTORE` | `dismissed: false`, state before the dismissal | `CALCULATED` |
+
+The refusal is `state_conflict`. A calculated value is changed through its inputs.
+
+`POST .../values` adds a value: `fieldId`, content, `place` optional, state `CHECKED`, origin `PERSON`. A value without a place is allowed, because a scan can be unreadable. The page then says "no place on the paper". FR-28 is met as far as a place exists.
+
+---
+
+## 10. Side-by-side review
+
+The page P06 is in 08. This is the logic behind it.
+
+**Data.** `GET /api/documents/{documentId}`, `/values`, `/pages/{page}/image` and `/pages/{page}/text`. The page loads the picture of the visible page and the next one, not all.
+
+**Order of the values.** First `UNCLEAR`, then an open `differs`, then `MACHINE` key amounts (`keyAmount` of the pack), then other `MACHINE` values, then `CALCULATED`, then `CHECKED`. Inside a group: page, then top to bottom.
+
+**Link.** A chosen value shows its box on the picture. A click on a word of the picture can set the place and the text of a value that the person corrects or adds. The words come from the text path; the browser compares only positions.
+
+**What a check means.** Before `CONFIRM`, the page must show the place of the value, or say that there is none. The server cannot prove that a person looked. The app does not claim it.
+
+**Conflict.** After `version_conflict` the page loads the new version and shows both contents for this one value (`D-CONFLICT`). It never sends again by itself.
+
+**A reading arrives while the person checks.** It makes a new version. The next action gets `version_conflict`. If the value of this action did not change, the page may repeat the action once with the new version. Else it asks.
+
+**Opened documents** give one `DOCUMENT_OPENED` line per document and vault session, not one per page.
+
+---
+
+## 11. Duplicates
+
+### 11.1 Same file
+
+At the end of an upload, the service compares the SHA-256 with the hashes in the open index. A hash is never readable in the database.
+
+If the hash exists: the upload is stored, but reading does not start (state `STORED`). `duplicate` names the other document. So a second copy costs no OCR and no AI money. The app deletes nothing.
+
+### 11.2 Same paper
+
+After each intake of `EXTRACT` and after each change of a value, the service makes a compare key for the document:
+
+```text
+document type | folded issuer | normal form of each field in duplicateFieldIds
+```
+
+`duplicateFieldIds` comes from the pack (for example invoice number and total). A key exists only if the issuer and **all** fields are there and not dismissed. Two documents with an equal key are a suspicion. The key is only in the locked index.
+
+### 11.3 Content and decision
+
+`duplicate`: `kind` (`SAME_FILE` or `SAME_PAPER`), `otherDocumentId`, `decision` (missing, `SAME` or `DIFFERENT`), `decidedAt`. The document that came later holds it.
+
+`POST /api/documents/{documentId}/duplicate-decision` with `version`, `otherDocumentId` and `decision`:
+
+| Decision | Effect |
+|---|---|
+| `SAME` | The later document stays in the list with a mark, but is not in the facts (section 12). The page offers to delete it |
+| `DIFFERENT` | Both count. This pair is never asked again. For `SAME_FILE`: reading starts |
+
+**While the question is open, the later document is not in the facts of its year.** Else one invoice could be deducted twice. The user must see this: the document is `TO_CHECK`, and all answers that use facts carry the number `openDuplicates`. A return with an open question of its year must not be frozen (`values_not_checked`, 07).
+
+If the first document is deleted, the mark goes away and the later document counts again.
+
+---
+
+## 12. Facts, checklist engine and calculated values
+
+### 12.1 Year facts
+
+`YearFactsBuilder` (package `document`) makes the `YearFacts` of README section 16 from the memory of the open vault. No other code gives data to a pack.
+
+| Rule | Reason |
+|---|---|
+| Only documents with this `year` value | - |
+| Without documents with `duplicate.decision = SAME` or an open duplicate question | 11.3 |
+| Without uploads in `BLOCKED` | - |
+| Without dismissed values | README 9.6 |
+| A value is given as `CHECKED` only if type, year and person of its document are `CHECKED` too. Else it is given as `MACHINE` | A checked amount in a guessed year is not checked |
+| Sorted by document ID and value ID | The same input always gives the same output |
+
+### 12.2 Checklist engine
+
+Class `ChecklistEngine` in the package `period`. It is a pure function. The content of the list is in 07.
+
+```java
+public ChecklistView build(Pack pack, YearFacts current, Optional<YearFacts> previous,
+                           Set<String> notNeeded, int openDuplicates) { ... }
+```
+
+Steps:
+
+1. Year before = exactly `year - 1`. No document in that year: `Optional.empty()`, and the answer says `hasPreviousYear: false` (FR-30).
+2. Call `pack.checklist(current, previous)`.
+3. Check the answer: IDs start with the pack ID, no double ID, all document IDs are in the facts. An error is a fault of the pack: `internal_error`, and the technical log gets the pack ID and the rule number.
+4. Lower a too good state: `PRESENT` with at least one named document that is not `CHECKED` becomes `TO_CHECK`. `PRESENT` without a document becomes `MISSING`.
+5. Lay the marks of the user on top:
+
+| State of the pack | Mark "not needed" | Shown |
+|---|---|---|
+| `MISSING` | yes | `NOT_NEEDED` |
+| `PRESENT`, `TO_CHECK` | yes | State of the pack. The paper is there, so the mark has no effect |
+| `NOT_NEEDED` | any | `NOT_NEEDED` |
+| any | no | State of the pack |
+
+6. Sort: `MISSING` with `seenInPreviousYear`, other `MISSING`, `TO_CHECK`, `PRESENT`, `NOT_NEEDED`. Inside a group the order of the pack stays.
+
+Marks are stored in the period by item ID. An item ID must be the same for the same paper at each call. If the pack no longer gives an ID, the mark stays stored without effect.
+
+The result is calculated at each request and not stored. So it is never old. Target: below 50 ms for 500 documents of a year (T).
+
+### 12.3 When facts change
+
+Each write to a document, a value set or a duplicate decision changes the facts of its year. A change of the year changes two years. The service then runs 12.4 and puts `document`, `value_set` and `period` into the change feed.
+
+### 12.4 Calculated values
+
+1. After a change, in the same transaction, the core calls `pack.calculatedValues(facts)` for each changed year.
+2. It compares the answer with the stored `CALCULATED` values of the year (by document and field) and writes a new value set version only for documents with a difference.
+3. A field can have a printed and a calculated value. Both stay. If the amounts differ, a printed value in state `MACHINE` becomes `UNCLEAR`; a `CHECKED` one gets `differs`.
+4. "Counts as checked" is calculated at reading time from the `Operand.valueId` list. It is not stored.
+5. The core calls the pack once per change. A result of a pack is never an input of the same call, so there is no loop.
+
+All writes of one vault that touch documents or values run one after the other (a lock in `OpenVault`). There is one instance, so this is enough. The versions in the database stay as the second wall.
+
+---
+
+## 13. Document list and filters
+
+The list comes from the **document catalogue**: a map in memory with one entry per document. The entries are stored inside the search index (14.2). There is no second store.
+
+| Entry field | From |
+|---|---|
+| IDs and versions: document, upload, value set | records |
+| Name, type, year, person, issuer, with states | document |
+| Values: field, normal form, money, state, dismissed | value set |
+| `readingState`, `problem`, file hash, page range, upload time | upload |
+| Duplicate mark, compare key, review state | calculated |
+
+`POST /api/documents/query` must be able to express (03 owns the body):
+
+| Filter | Rule |
+|---|---|
+| `years`, `noYear` | One of the years; `noYear: true` adds documents without a year |
+| `documentTypeIds`, `noType` | One of the types |
+| `personIds`, `noPerson` | One of the persons |
+| `issuers` | Equal after the fold of 15.1 |
+| `amount` | `min`, `max`, `currency`. At least one value of type `MONEY` that is not dismissed lies in the range, ends included |
+| `reviewStates`, `readingStates` | One of the states |
+| `openDuplicate` | true or false |
+
+- Different filters are joined with AND, entries of one filter with OR.
+- Sort: `UPLOADED` (default, newest first), `NAME`, `YEAR`, `TYPE`, `ISSUER`, `REVIEW_STATE`. Text is compared with the German rules of the JDK (`Collator`). An empty field is always last. The last sort key is the document ID, so pages never jump.
+- `total` is the full number after the filter. On request the answer holds counts per year, type, person, issuer (max 50) and state for the filter chips.
+- The code goes through all entries for each request. 5,000 entries need no other structure. Target: L62, server time below 50 ms (T).
+
+Uploads without a document (`RECEIVING`) are only in `GET /api/uploads`.
+
+---
+
+## 14. Search index
+
+### 14.1 Parts
+
+- `text-index` (module): analyser rules, index fields, query building, hit finder. No storage, no keys, no user. `agent` uses the same rules for the corpus.
+- `search` (package): one `VaultIndex` per open vault, snapshot, catch-up, limits.
+
+One `VaultIndex` = one Lucene `IndexWriter` on a `ByteBuffersDirectory`, one `SearcherManager`, and the catalogue. An architecture test refuses `FSDirectory`, `MMapDirectory` and `NIOFSDirectory` in the product code.
+
+### 14.2 Entries
+
+| Entry | Key | Stored | Searched |
+|---|---|---|---|
+| Document | `d:<documentId>` | Catalogue entry (JSON) | name, issuer |
+| Page | `p:<uploadId>:<page>` | document ID, page set version, page text | text |
+
+An update replaces the entry with the same key, so it can be repeated.
+
+Index fields of a text:
+
+| Field | Content | Use |
+|---|---|---|
+| `word` | Folded words with positions | Exact words, phrases |
+| `stem` | Words with German word endings removed | Other forms of a word |
+| `part` | Pieces of 3 characters | Parts of a word |
+| `number` | Numbers in the normal form of 9.2 | Amounts |
+
+Page entries hold no filter data. A search with filters first asks the catalogue for the permitted documents and then limits the pages by their document ID. So a changed year does not need the text again.
+
+### 14.3 Writing
+
+1. The records are written first, in their transaction.
+2. After the commit, the same thread updates the index and refreshes the searcher.
+3. Then the change goes into the feed. So a browser that reads after a change sees the new state.
+
+If step 2 fails, the index is marked as damaged and the catch-up of 14.5 runs. The records are always the truth.
+
+### 14.4 Snapshot
+
+The locked copy of the index in S3. It makes the next unlock fast. It is never needed to restore data.
+
+The row `index_snapshot` (one per vault) holds this locked list:
+
+| Field | Meaning |
+|---|---|
+| `indexVersion` | Our own number. It grows with each change of analyser rules, entry format or Lucene main version |
+| `files[]` | Lucene file name, object ID, true size, SHA-256 |
+| `recordVersions` | Hash over ID and version of all indexed records. If it fits, the catch-up of 14.5 is skipped |
+
+`IndexSave` (max every 60 s after changes (T), and at lock):
+
+1. Commit the writer and hold this commit (`SnapshotDeletionPolicy`).
+2. Lucene files never change after they are written. So only files with a new name are locked and sent. The others keep their object.
+3. One transaction: write the new list with version + 1, and mark the objects that are no longer named for deletion.
+4. Release the commit.
+
+A crash before step 3 leaves the old snapshot complete. The new objects have no owner and are purged.
+
+**At lock.** The session row is deleted first, and after that the vault key must not be used. So the service prepares the data keys for the next save early, while the session is valid: it makes them, locks them with the vault key and holds both forms in memory. The save at lock uses only these prepared keys. It has 3 s (L27) inside L04. If it does not finish, it is stopped, and the old snapshot stays. After a key change, prepared keys with an old epoch are thrown away.
+
+**File count.** Compound files on, max 10 segments (T), merges in the background with one thread. This keeps a snapshot at about 10 to 40 objects (T).
+
+### 14.5 Opening
+
+The unlock answer does not wait for the index. The vault is `OPEN` when the vault key is there. List and search requests wait up to 5 s for the index, then answer `service_unavailable` with `Retry-After: 2`.
+
+1. Check L60 and L61. The size of the snapshot is known from `padded_bytes`. If the sum of all open indexes would be above the limit: `vault_capacity_reached`, before the vault session is made.
+2. Open the locked list. Wrong `indexVersion`: rebuild (14.6).
+3. Load the files, 4 at a time (T), open them and compare the hashes. A missing file, a wrong hash or a Lucene error: rebuild.
+4. **Catch-up.** Read the versions of all records and compare them with the index:
+
+```sql
+SELECT id, version FROM vault.document WHERE vault_id = :vault;
+SELECT document_id, max(version) FROM vault.value_set WHERE vault_id = :vault GROUP BY document_id;
+SELECT id, version FROM vault.page_set WHERE vault_id = :vault;
+SELECT id, version FROM vault.upload WHERE vault_id = :vault;
+```
+
+| Compare | Action |
+|---|---|
+| Record is newer, or not in the index | Read the record, index it |
+| Entry has no record | Delete the entry |
+| Record is **older** than the entry | Index the record, write `SECURITY_ALARM`. Normal reasons do not exist: the index is always written after the record, and a restored database brings its own older list |
+| Equal | Nothing |
+
+5. Read the catalogue entries into the map.
+
+So a crash, a stopped save or an old snapshot never gives a wrong list. The last row is also a small extra test against a record that somebody put back. It is no full protection (architecture.md 4.4).
+
+### 14.6 Rebuild
+
+Reasons: first open, new `indexVersion`, damaged or missing file.
+
+1. First all documents: uploads, documents and value sets, in groups of 200 (T). Now list, filters, checklist and duplicates work.
+2. Then the page sets, newest documents first. Search works from the start and says in each answer: `complete: false`, `indexedPages`, `totalPages`.
+3. Save a snapshot every 60 s. A lock in the middle loses no work: the catch-up continues.
+
+Until step 1 is complete, list and facts requests get `service_unavailable`. They must not show a list with holes.
+
+The index is never migrated, only built again (NFR-56).
+
+### 14.7 Memory
+
+| Item | Rule |
+|---|---|
+| One index | L60: 256 MiB. Above it, new uploads get `vault_full`. The vault still opens, and reading and deleting work |
+| All open indexes | L60: 1 GiB |
+| Writer buffer | 16 MiB (T), counted in L60 |
+| Rebuild | Counts with 256 MiB until it is complete |
+
+Rough size for 25,000 pages with 2,000 characters each: about 50 MB of readable text, plus the pieces of 3 characters with positions. If this fits into 256 MiB: not verified, spike 2 measures it. If it does not fit, the first step is to make the field `part` smaller: pieces only from the list of different words instead of from the full text.
+
+After a lock, the service closes the writer, drops the map and forgets all references. Java uses the memory again later; it is not overwritten at once.
+
+---
+
+## 15. German text rules
+
+### 15.1 Fold
+
+The fold is a fixed table. It looks at one character at a time and never at its neighbours. So a word part is folded in the same way as the full word. For this reason we do not use the German normalisation of Lucene here: it treats `ue` differently after some letters.
+
+| Step | Rule |
+|---|---|
+| 1 | Unicode NFKC, then lower case with fixed rules (`Locale.ROOT`) |
+| 2 | `ä` to `ae`, `ö` to `oe`, `ü` to `ue`, `ß` to `ss` |
+| 3 | Other marks removed: `é` to `e`, `à` to `a` |
+| 4 | All kinds of apostrophe to `'`, all kinds of hyphen to `-` |
+
+Each step keeps a map from the new to the old position, so that a hit can be shown in the original text.
+
+### 15.2 Words
+
+- A word at a line end with a hyphen is joined for the index: letter, `-`, line end, **small** letter. `Kinderbe-` + `treuung` becomes one word. Exception: no join before `und`, `oder` and `bzw`, so `Ein-` + `und` stays two words.
+- Words are cut by the standard rules of Lucene. Max 100 characters per word.
+- No stop words are removed.
+- Nothing is joined over a page end.
+
+### 15.3 Fields
+
+| Field | Chain |
+|---|---|
+| `word` | join line ends, cut words, fold |
+| `stem` | join line ends, cut words, lower case, `GermanNormalizationFilter`, `GermanLightStemFilter` |
+| `part` | join line ends, cut words, fold, pieces of exactly 3 characters. The next piece has position + 1; a new word has position + 2 |
+| `number` | Words that 9.2 can read as a number |
+
+Because of the gap between words in `part`, a row of pieces matches only inside one word.
+
+### 15.4 Test table (part of the tests)
+
+| Search | Must find | By |
+|---|---|---|
+| `Betreuung` | `Kinderbetreuungskosten` | `part` |
+| `Betreuungen` | `Kinderbetreuungskosten` | `part` of the stem |
+| `aerzte` | `Ärzte` | `word` |
+| `Ärzte` | `Aerzte` | `word` |
+| `Beitrag` | `Beiträge` | `stem` |
+| `strasse` | `Straße` | `word` |
+| `teuer` | `Steuer` | `part` |
+| `Betreuung` | `Kinderbetreu-` line end `ungskosten` | `part` |
+| `0.01` | `0,01` | `number` |
+| `ab` | `ab`, and not `aber` | `word` only |
+
+OCR often loses the two dots (`Arzte`). `stem` finds this for full words, not for word parts.
+
+A German word list for compound words is not used. Its licence must be checked first (FR-42).
+
+---
+
+## 16. Search and highlighting
+
+### 16.1 Query
+
+There is no query language. All signs except double quotes are normal text.
+
+1. Max 200 characters and 10 words (L25). Above it: `invalid_field` with `too_long`.
+2. Text in double quotes is one phrase on `word`.
+3. Each other word becomes one group. All groups must match on the same page (AND).
+
+| Alternative in a group | Weight (T) | When |
+|---|---|---|
+| `word` equal | 8 | always |
+| `number` equal | 8 | if the word can be read as a number |
+| `stem` equal | 4 | word has letters |
+| `part` row of pieces of the word | 1 | word has at least 3 characters |
+| `part` row of pieces of the stem | 0.5 | stem has at least 5 characters |
+
+4. A document entry matches in the same way on name and issuer, with double weight.
+5. The filters of section 13 work for the search too.
+
+An empty query is `invalid_field` with `required`. The query is never logged, never in a URL and never in an error answer.
+
+### 16.2 Answer
+
+Hits are grouped by document. The order is the best page of a document, then the newest document. `total` counts documents.
+
+```json
+{
+  "complete": true, "indexedPages": 1, "totalPages": 1,
+  "total": 1, "offset": 0, "limit": 50,
+  "items": [{
+    "documentId": "00000000-0000-4000-8000-000000000002",
+    "nameMatches": [],
+    "pageCount": 1,
+    "pages": [{
+      "page": 1,
+      "pageSetVersion": 1,
+      "snippet": "TEST Betrag CHF 0.01",
+      "snippetMatches": [[5, 6]],
+      "matches": [[5, 6]]
+    }]
+  }]
+}
+```
+
+- Max 3 pages per document in the answer; `pageCount` says how many match. The page number is that of the upload.
+- `matches` and `snippetMatches` are lists of `[start, length]` in plain text, never HTML. The UI makes the marks itself, so text of a paper can never become code in the page.
+- A snippet has max 200 characters around the first match and is cut at word ends.
+
+### 16.3 Hit finder
+
+Lucene finds the pages. For the pages in the answer (max 3 x page size), the class `HitFinder` in `text-index` finds the places:
+
+1. Take the stored page text and run the same chains as for the index.
+2. For `word`, `stem` and `number`: keep the place of each equal word.
+3. For `part`: find the folded word part in the folded text of each word, and go back with the position map. Mark only the part, not the full word.
+4. Join overlapping places. Max 50 per page (T).
+
+A page without a place after this step is dropped and logged as a technical count. A test proves that this does not happen for the table of 15.4.
+
+### 16.4 On the picture
+
+The page P06 gets the document, the page and the `matches` from the search page in memory, not in the URL. It loads `/pages/{page}/text`, finds the words that overlap with each `[start, length]`, and draws their boxes over the picture. After a reload of the page, the marks are gone and the document stays.
+
+The words of the text path have the same `start` and `length` as the index, because both come from the same page set. Both answers hold `pageSetVersion`. If it changed since the search, the UI shows no marks.
+
+---
+
+## 17. History across years
+
+| Function | Rule |
+|---|---|
+| Papers of earlier years (FR-33) | Same upload, reading, list and search. There is no limit on the year except 8.3 |
+| Year in the list | The filter shows all years that documents have, also without a period |
+| New period | A year is made as a period only when a person confirms the year of a document or adds the year on P09. A year that a machine read makes no period. Else a wrong digit would create a year |
+| Same paper in other years | `GET /api/documents/{documentId}` gives `otherYears`: documents with the same type, person and folded issuer, one entry per document, newest year first, max 20 |
+| Value of the year before | For the same field in `otherYears`, year - 1, exactly one document and one value: shown beside the value with its state. If there are more, nothing is shown |
+| Filed returns of earlier years | A normal document with a type of the pack. It is not a `filing` |
+| No return for this year | `YearSupport` of the pack decides (07). List, search and checklist still work |
+
+Two histories are different things: 9.3 is the history of one value inside one document; this section compares different documents.
+
+---
+
+## 18. Export
+
+### 18.1 Flow
+
+1. Fresh check with purpose `EXPORT`. The page warns: the files are not encrypted.
+2. `POST /api/exports` makes a plan in memory: a list of record IDs and versions, cut into parts of max L64. It returns `exportId` and the parts with number and estimated size. The access log gets `EXPORT_STARTED`.
+3. `GET /api/exports/{exportId}/parts/{part}` streams one ZIP.
+
+| Rule | Value |
+|---|---|
+| Life of the plan | 4 h (L26), or until a restart, "Lock everywhere", or a new export of this user |
+| What stays in memory after a lock | Only IDs and numbers, no names |
+| Next part | Needs an open vault, but no new fresh check |
+| Running part after a lock | May finish. At the start, the service opens the data keys of exactly this part and does not use the vault key again |
+| Parallel | One part stream per user, else `too_many_requests` |
+| Repeat | Each part can be loaded again |
+
+The browser loads a part as a normal download, not into page memory.
+
+### 18.2 Content
+
+```text
+part 1
+  README.txt                 what is in it, in German and English
+  export.json                format version, app version, time, parts, skipped files
+  data/documents.csv         one row per document
+  data/values.csv            one row per value, newest version
+  data/values.json           the same with all versions, places and steps
+  data/returns.json          returns and frozen copies
+  data/questions.json        agent answers with citations, open questions
+  data/access-log.csv        own access log
+all parts
+  originals/00001_TEST-letter.pdf
+  text/00001_TEST-letter.txt
+  SHA256SUMS                 hash of each file in this part
+```
+
+- One upload is one original, also after a split. `documents.csv` names the original and the pages of each document.
+- Page images, the index and old page set versions are not in the export. They can be made again from the originals.
+- A blocked file (virus) is not exported. `export.json` lists it with the reason `virus_found`.
+- A record that was deleted after the plan was made is listed as `deleted`. A changed record is exported in its newest version.
+
+### 18.3 Format rules
+
+| Topic | Rule |
+|---|---|
+| File names | A number and the cleaned name. Not allowed: path signs, control signs, `:`, `*`, `?`, `"`, `<`, `>`, the vertical bar, a dot or space at the end, reserved Windows names. Max 100 characters |
+| ZIP | Names in UTF-8, no password, no ZIP64 needed below 1 GB. Originals and text are written one after the other, max 8 MiB in memory (T) |
+| CSV | UTF-8 with byte order mark, `;`, all text in double quotes, amounts with `.` and without group signs, one column for the currency |
+| CSV cells that a spreadsheet could run | Text that starts with `=`, `+`, `-`, `@`, tab or line end gets a `'` in front. Number columns hold only our own number format. `values.json` has the exact text |
+| Broken stream | The connection is cut. A ZIP without its end cannot be opened, so a half part is never taken for a full one |
+
+Test for MVP point 7: open the parts with a standard ZIP tool, compare all hashes with `SHA256SUMS`, and compare the number of originals with the vault.
+
+---
+
+## 19. Deletion
+
+Package `deletion`. The SQL is in 02. Order for all targets: **keys, rows, files, delete list.**
+
+### 19.1 What depends on what
+
+| User deletes | Goes away | Stays |
+|---|---|---|
+| Upload | File, all documents, page sets, values, split plan, jobs | Frozen returns, agent answers |
+| Document, other documents of the upload stay | Document, all versions of its values, its index entries | Original file and page sets, because the other documents need them |
+| Last document of an upload | As "upload" | As "upload" |
+| Year (07) | As "document" for each document of the year, and the period with its return. Also the frozen copies of this return, but only after a second confirmation (`confirm=frozen`) that names them | Frozen copies of other years; documents without a year |
+
+**The app must say it:** "This page is part of a scan with other papers. The scan stays until you delete the last of them." Agent answers can hold sentences from a deleted document. The delete dialog says so and links to the runs. It also names the storage time of the AI provider if a job sent the document there (NFR-55).
+
+### 19.2 Steps for a document
+
+1. Check the version and the frozen returns. If a frozen return uses the document and `confirm=frozen` is missing: `used_in_frozen_return`.
+2. One transaction: cancel open jobs of the document; delete its data keys; delete its value sets and the row; if it was the last document, the same for the upload, page sets and split plan; mark all stored objects for deletion; insert a deletion task `RUNNING`; write `DOCUMENT_DELETED`.
+3. Update the index. Pages of a deleted document are removed from the search at once, also when the scan stays. Clear marks in other documents (11.3). Run 12.4 for the year.
+4. `DeletionRun`: delete the S3 objects with all versions. Write vault ID, record ID and time to the delete list. Then `DONE`.
+
+After step 2 the content cannot be opened on the live system, even if step 4 waits for the storage. The worker repeats step 4 until it works. Each step can run twice.
+
+A result of a cancelled job is refused with `attempt_outdated`. The old index snapshot can still hold words of the document. So a deletion starts `IndexSave` at once and does not wait 60 s.
+
+After a restore, the delete list removes the same IDs again before any login (09).
+
+### 19.3 Deletion of an unfinished upload
+
+`DELETE /api/uploads/{uploadId}` in `RECEIVING` ends a running stream. The end transaction of 3.4 then finds no row and answers `not_found`.
+
+---
+
+## 20. Errors that the user sees
+
+Codes are from README section 11. Texts are in 08.
+
+| Situation | Code | What helps |
+|---|---|---|
+| Wrong file type | `file_type_refused` | Send PDF, JPEG or PNG |
+| PDF with password | `file_has_password` | Save it without a password and send it again |
+| Virus | `virus_found` | Only delete |
+| Damaged file | `file_damaged` | Send the file again |
+| Too long | `too_many_pages` | Cut the scan into two files |
+| Vault has too many pages | `vault_full` | Delete documents, or export and delete old years. Then read again |
+| Single pages not readable | upload `READ` with `unreadablePages` | Read again, or type the values |
+| OCR did not work after 3 tries | `ocr_failed` | Read again |
+| No consent | no error; the values stay empty | Give a consent, or type the values |
+| Limit of AI cost | `ai_limit_reached` | Type the values, or wait for the next month |
+| Index is loading | `service_unavailable` with `Retry-After` | The page repeats the request |
+
+A retry of a final error (`file_damaged`, `file_has_password`, `too_many_pages`) is possible, but the page does not offer it as the first choice: the original does not change.
+
+---
+
+## 21. Reuse from code-spire
+
+Copied and adapted, with source path and commit in the file header. After a check of the author history (decisions.md 5.3).
+
+| Take from `spire-object-store` (Apache-2.0) | Change |
+|---|---|
+| `ObjectStore`: one call, one time limit, fixed faults, max size of a read | `put` and `get` use a full `byte[]` today. New: streams with a known length, `list`, delete of all versions |
+| `StoreFault` and `StoreFaults`: no server text leaves the module | None |
+| `AddressGuard`, `NetworkAddresses`, `StoreAddressCheck` | They refuse loopback addresses. Local Docker uses the container name, so the rule can stay |
+| Test helper `S3TestServer` (SeaweedFS, pinned) | Tests for streams and versions |
+| Signed links | Not taken. The browser never talks to S3 |
+
+All else in this part is new. code-spire has no file upload, no Lucene index and no OCR.
+
+---
+
+## 22. Not verified
+
+| Point | How to close it |
+|---|---|
+| Speed, memory and quality of the OCR engines; temporary files of ClamAV, docling and Tesseract | Spike 2 |
+| Size of the index and time to open it with 25,000 pages; if L60 and L63 fit | Spike 2 |
+| Lucene writes no temporary file with `ByteBuffersDirectory` | Test in slice 12 |
+| Upload stream through nginx and Quarkus without a file on disk | Test in slice 2 |
+| S3 PUT of a stream with a known length, without a repeat, on SeaweedFS and on the final host | Test in slice 1 |
+| Values of 6.1 (text layer) and the confidence limit of 80 | Spike 2 with official samples |
+| Phone browsers and HEIC | Test with real phones |
+| Number of value set versions in real use | Count on the owner system |
+
+---
+
+## 23. Build slices
+
+Each slice is one small pull request. "Needs" names slices of this part, or another part. The numbers of architecture.md 4.12 are in brackets.
+
+| No. | Slice | Needs | Accepted when |
+|---|---|---|---|
+| 1 | `ObjectStore` with streams, faults, list and delete of all versions (2d) | 02: `stored_object` | A test against SeaweedFS writes and reads a 50 MB `TEST-` stream with max 64 MB heap. A too large read is refused |
+| 2 | Announce and send one file: `LockingInputStream`, hash, padding, end transaction (2d) | 1; 01: open vault, streaming lock; 03: idempotency | A file with a `CANARY-` text is stored. The text is not in S3, the database, a log or on any container disk. All rows of the event table in 3.4 have a test |
+| 3 | Limits and planned deletion of unfinished uploads (2d) | 2 | Each limit of 3.2 that the service checks gives its code. An upload without content is gone after L18 with a test clock |
+| 4 | Document over all pages, plain list, download of the original (2d) | 2 | The downloaded file has the same SHA-256. The ID of another user gives `not_found` |
+| 5 | Delete document and upload with deletion task and delete list (2d) | 4 | After a stop in each step, a restart finishes the work. No key, row or object is left |
+| 6 | `SCAN` in `docproc` and its intake (3a) | 2; 04: slices 1 to 9. Same work as slice 10 there | `TEST-` files for each failure code of section 5 give exactly this code. The EICAR test file gives `BLOCKED`, and only delete works |
+| 7 | `OCR` for pages with a text layer: page set format, intake checks (3b) | 6 | `start` and `length` cut the same word in Python, Java and TypeScript for a file with umlauts and an emoji. Each bad result of 6.4 is refused |
+| 8 | Page images and image path (3b) | 7 | Two locked images that are exchanged in S3 are not shown and raise the alarm. The pictures hold no camera data |
+| 9 | OCR engine for pictures, 40-page jobs, one bad page (3b) | 7, 8, spike 2 | A 90-page `TEST-` file makes 3 jobs. One damaged page is in `unreadablePages`; the rest is readable |
+| 10 | "Read again", progress and state after a failure while locked (3b) | 9 | A job that fails after the lock shows its reason at the next unlock |
+| 11 | `text-index`: fold, chains, query, `HitFinder` (3c) | - | The full table of 15.4 is green, with correct places in the original text |
+| 12 | `VaultIndex` in memory, catalogue, update after a commit (3c) | 7, 11 | A new document is in list and search without a new unlock. No file is written to disk |
+| 13 | Snapshot, prepared keys, opening, catch-up (3c) | 12 | The process is stopped at each step of `IndexSave`; after the unlock, list and search equal a full rebuild. A changed or missing index file starts a rebuild |
+| 14 | Rebuild with `complete: false`, memory limits (3c) | 13 | With 5,000 generated `TEST-` documents the list works before the page text is complete. L60 and L61 give their codes |
+| 15 | Filters, sort, counts, search path, marks on the picture (3c) | 12 | Each filter of section 13 has a test. A search word is in no URL and no log |
+| 16 | Document data with marks and value sets by hand: add, confirm, correct, dismiss, history (3e) | 4, 12 | Two browsers change the same value: the second gets `version_conflict`. The history shows all versions |
+| 17 | Intake of `EXTRACT`: quote search, state rules, match of a new reading (3e) | 16; 04: sandbox B; 06: reading call; 07: fields | Each row of 9.4 and 9.5 has a test. No path leads from a reading to `CHECKED` |
+| 18 | Split by hand, then with a proposal of `SPLIT` (3f) | 16, 17; for the second half 06: slice 9 | A plan with a gap is refused. A document with an unchanged range keeps its ID. No page is without a document |
+| 19 | Duplicates, year facts, calculated values, `ChecklistEngine` (3f, 4c) | 17; `pack-api` | The same `TEST-` file twice starts no second reading and counts once. The engine passes its table of 12.2 with a test pack that knows no tax word |
+| 20 | Export (2f; first originals and access log, later the rest) | 4; 01: fresh check | A standard ZIP tool opens each part, all hashes match. A part that started before the lock finishes; the next one gives `vault_locked` |
+
+Slices 1 to 5 and the first form of 20 come before OCR. Until 20 is done and D6 is decided, the app holds only `TEST-` data (architecture.md 4.12).
