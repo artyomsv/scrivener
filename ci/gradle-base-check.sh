@@ -1,10 +1,8 @@
 #!/usr/bin/env bash
-# Checks of the Gradle base. Each command ends with exit code 1 when its rule is broken.
+# Checks of the Gradle base. ci/wrapper-check.sh looks at the wrapper.
+# Each command ends with exit code 1 when its rule is broken.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-
-# Published at https://services.gradle.org/distributions/gradle-9.9.3-wrapper.jar.sha256
-wrapper_jar_sha256=621008afc4f5d59357fcf06ffa644dd5aade5e091bdc363742710445f73cdaf8
 
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
@@ -12,23 +10,6 @@ trap 'rm -rf "$work"' EXIT
 fail() {
   echo "FAIL: $*" >&2
   exit 1
-}
-
-# A changed distributionSha256Sum stops the wrapper.
-check_wrapper() {
-  echo "$wrapper_jar_sha256  gradle/wrapper/gradle-wrapper.jar" | sha256sum --check
-  mkdir -p "$work/clone/gradle"
-  cp gradlew "$work/clone/"
-  cp -r gradle/wrapper "$work/clone/gradle/"
-  sed -i "s/^distributionSha256Sum=.*/distributionSha256Sum=$(printf '0%.0s' {1..64})/" \
-    "$work/clone/gradle/wrapper/gradle-wrapper.properties"
-  if (cd "$work/clone" && GRADLE_USER_HOME="$work/home" ./gradlew --version) >"$work/log" 2>&1; then
-    fail "the wrapper started with a wrong hash"
-  fi
-  cat "$work/log"
-  grep -q 'Verification of Gradle distribution failed' "$work/log" ||
-    fail "the wrapper stopped for another reason"
-  echo "OK: a changed distributionSha256Sum stops the wrapper"
 }
 
 copy_of_head() {
@@ -114,27 +95,28 @@ check_dependencies() {
 }
 
 # build-logic keeps the rules that it gives to the modules, and never runs without the hashes.
+# shellcheck disable=SC2016 # "$a" is a sed command: append after the last line.
 check_build_logic() {
   copy_of_head "$work/copy"
   cd "$work/copy"
   local tests=build-logic/src/test/java/docvault/gradle main=build-logic/src/main/kotlin
   ./gradlew :build-logic:spotlessCheck :build-logic:testClasses --console=plain
 
-  plant $main/docvault/gradle/TestTier.kt 's/^  FAST(/      FAST(/' \
+  plant "$main/docvault/gradle/TestTier.kt" 's/^  FAST(/      FAST(/' \
     "a wrong format in Kotlin" ':build-logic:spotlessKotlinCheck' 'TestTier.kt' \
     :build-logic:spotlessCheck
-  plant $main/docvault.java-library.gradle.kts 's/^  id(/      id(/' \
+  plant "$main/docvault.java-library.gradle.kts" 's/^  id(/      id(/' \
     "a wrong format in a plugin script" ':build-logic:spotlessKotlinGradleCheck' \
     'docvault.java-library.gradle.kts' :build-logic:spotlessCheck
-  plant $tests/TestTierTest.java 's/^    @TempDir/  @TempDir/' \
+  plant "$tests/TestTierTest.java" 's/^    @TempDir/  @TempDir/' \
     "a wrong format in Java" ':build-logic:spotlessJavaCheck' 'TestTierTest.java' \
     :build-logic:spotlessCheck
-  plant $main/docvault/gradle/TestTier.kt \
+  plant "$main/docvault/gradle/TestTier.kt" \
     '$a @Deprecated("TEST-") internal fun planted() = 1\ninternal fun warned() = planted()' \
     "a Kotlin warning" ':build-logic:compileKotlin' '-Werror' help
-  plant $tests/TestTierTest.java '$a class Planted { java.util.List values; }' \
+  plant "$tests/TestTierTest.java" '$a class Planted { java.util.List values; }' \
     "a Java warning" ':build-logic:compileTestJava' '[rawtypes]' :build-logic:testClasses
-  plant $tests/TestTierTest.java \
+  plant "$tests/TestTierTest.java" \
     '$a class Planted { void test() { new IllegalStateException("TEST-"); } }' \
     "an Error Prone finding" ':build-logic:compileTestJava' '[DeadException]' :build-logic:testClasses
   stops "build-logic alone" 'Start build-logic from the root folder' 'build-logic' \
@@ -145,7 +127,10 @@ check_build_logic() {
 arch_runs_again() { # yes or no, title
   local run=no
   ./gradlew :arch:testFast --no-build-cache --console=plain >"$work/log" 2>&1 ||
-    { cat "$work/log"; fail "$2: the tests failed"; }
+    {
+      cat "$work/log"
+      fail "$2: the tests failed"
+    }
   if grep -qx '> Task :arch:testFast' "$work/log"; then
     run=yes
   elif ! grep -qx '> Task :arch:testFast UP-TO-DATE' "$work/log"; then
@@ -166,7 +151,7 @@ check_arch() {
   echo TEST- >vault-crypto/build/TEST/output.md
   arch_runs_again no "a new file in a build folder"
   for file in vault-crypto/src/main/java/docvault/crypto/package-info.java \
-    vault-crypto/src/main/resources/TEST.sql .github/workflows/gradle-base.yml \
+    vault-crypto/src/main/resources/TEST.sql .github/workflows/ci.yml \
     deploy/images/TEST/Dockerfile docs/decisions.md; do
     echo >>"$file"
     arch_runs_again yes "a change in $file"
@@ -234,7 +219,7 @@ check_quarkus_cache() {
   local app="$work/quarkus" run
   mkdir -p "$app/gradle" "$app/src/main/java/docvault/sample"
   cp gradlew gradle.properties "$app/"
-  cp -r gradle/wrapper gradle/libs.versions.toml "$app/gradle/"
+  cp -R gradle/wrapper gradle/libs.versions.toml "$app/gradle/"
   cat >"$app/settings.gradle.kts" <<'KTS'
 pluginManagement { repositories { mavenCentral(); gradlePluginPortal() } }
 dependencyResolutionManagement { repositories { mavenCentral() } }
@@ -274,7 +259,6 @@ JAVA
 }
 
 case "${1:-}" in
-  wrapper) check_wrapper ;;
   catalogue) check_catalogue ;;
   jars) check_jars ;;
   no-docker) check_no_docker ;;
@@ -282,5 +266,5 @@ case "${1:-}" in
   build-logic) check_build_logic ;;
   arch) check_arch ;;
   quarkus-cache) check_quarkus_cache ;;
-  *) fail "usage: $0 wrapper|catalogue|jars|no-docker|dependencies|build-logic|arch|quarkus-cache" ;;
+  *) fail "usage: $0 catalogue|jars|no-docker|dependencies|build-logic|arch|quarkus-cache" ;;
 esac

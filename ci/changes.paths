@@ -12,7 +12,7 @@
 # "images" is on for each image input (section 9.3). Steps of security.yml: semgrep to
 # private-mode-check. On a push they also run for each image input.
 
-names java-fast java-services ui docproc images cluster
+names java-fast java-services dependency-files ui docproc images cluster
 names semgrep dependency-scan licence-check private-mode-check
 
 # No image input. The tests in arch read the documents.
@@ -64,15 +64,25 @@ extra deploy/images.lock           java-services cluster
 extra deploy/helm/                 cluster
 
 # Pipeline
-place ci/                          java-fast java-services ui docproc images semgrep dependency-scan licence-check private-mode-check
+place ci/                          java-fast java-services dependency-files ui docproc images semgrep dependency-scan licence-check private-mode-check
 extra ci/changes.sh                all
 extra ci/changes.paths             all
 extra ci/gate.sh                   all
 place .github/                     java-fast images semgrep private-mode-check
 extra .github/actions/             all
-extra .github/workflows/ci.yml     java-services ui docproc
+extra .github/workflows/ci.yml     java-services dependency-files ui docproc
 extra .github/workflows/cluster.yml   cluster
 extra .github/workflows/security.yml  dependency-scan licence-check
+
+# Everything that decides which Java library or plugin Gradle loads
+extra gradle/                      dependency-files
+extra build-logic/                 dependency-files
+extra gradle.properties            dependency-files
+extra **/build.gradle.kts          dependency-files
+extra **/settings.gradle.kts       dependency-files
+extra **/gradle.lockfile           dependency-files
+extra **/buildscript-gradle.lockfile  dependency-files
+extra **/settings-gradle.lockfile  dependency-files
 
 # Lock files and lists of parts
 extra **/gradle.lockfile           dependency-scan licence-check
@@ -83,6 +93,7 @@ extra **/models.lock               licence-check
 
 # Top level
 place .gitignore                   java-fast images
+place .gitleaks.toml               java-fast
 place .dockerignore                java-fast images
 place LICENSE                      java-fast images licence-check
 place NOTICE                       java-fast images licence-check
