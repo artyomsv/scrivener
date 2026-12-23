@@ -1,0 +1,1071 @@
+# Specification 11: CI, end-to-end tests, changelog, images and release
+
+Status: design phase, 23.12.2026. No workflow exists. The shared contracts are in [README.md](README.md). (T) marks a target or an estimate that nobody measured here. "Not verified" marks a fact that nobody tested. "Measured" means: read from the GitHub run data of the public model project [code-spire](https://github.com/artyomsv/code-spire) on 23.12.2026. This repository has no workflow run yet.
+
+This part owns the workflows, required checks and branch rules, how end-to-end tests run, changelog fragments, the way of an image from commit to digest, the release, `release.json`, and our side of the interface to the deployment. Not here: scan rules, image content, Dockerfile rules, compose, chart, backup and restore ([09](09-build-deploy-operate.md)); the test cases, test data rules and architecture tests ([10](10-testing-and-quality.md)).
+
+Where this part and part 09, sections 5, 7.2, 22 and 23, say different things, this part is the newer proposal. Part 09 gets its correction in slice CD02.
+
+Contents: 1 Principles. 2 Pipeline map. 3 Common rules of all workflows. 4 Workflows one by one. 5 Required checks and branch rules. 6 Day-one set, and what each build step adds. 7 End-to-end tests. 8 Changelog fragments. 9 Images. 10 Release. 11 Hand-over to the deployment. 12 When the repository becomes private. 13 SHA-256 rules. 14 Numbers that the pipeline keeps about itself. 15 Open decisions. 16 Not verified. 17 Build slices.
+
+---
+
+## 1. Principles
+
+1. **Build once, promote by digest.** A commit on `master` is built one time. Tests, scan, release and every stage use exactly these bytes. A release builds nothing.
+2. **The proof belongs to a commit, not to a date.** "The night was green" proves nothing about a later commit.
+3. **A check that does not block is not a gate.** Each check has a place where it stops something: merge, candidate or release.
+4. **A red run has an owner on the same day.** In the model project a nightly run stayed red 116 times in a row (measured), because nothing depended on it.
+5. **The queue is a cost.** Few large jobs are faster than many small ones, because all jobs of an account share one limit.
+6. **Compile once.** One Gradle run and one npm run make the outputs. Image builds only copy them.
+7. **Pull, never push, to production.** This repository has no credential, address or trigger of a running system.
+8. **The main path runs in a browser on each pull request**, from the first page on.
+9. **Each check is a script in `ci/` with an exit code** (09, section 1). A workflow only calls it.
+10. **Every guard has a self-test with a planted fault** (10, section 1).
+
+What the model project taught us, in numbers:
+
+| Measured | Value | Effect on this design |
+|---|---|---|
+| Release with emulated arm64 / with native runners | median about 43 to 45 min / 6.7 min | No emulation. `amd64` only |
+| Release that builds each image a second time | 34.7 runner minutes in 22 jobs (one release) | Promote by digest |
+| Sign and tag ten images one after the other | 79 to 110 s | Sign one file |
+| Failed image runs caused by download limits of Maven Central inside parallel Docker builds | 9 of 10 | No Gradle in a Dockerfile |
+| Write the image layer cache to GitHub, per Java image | 23 to 103 s, saves about 35 to 45 s | No layer cache for the light images |
+| Image that only copies finished Gradle output | 8 to 17 s | Thin Dockerfiles |
+| Restore the scanner database from the GitHub cache / load it new | 11 to 32 s / 21 to 29 s. In all 8 jobs that we read, the cached one was too old and was loaded again | No cache for the scanner database |
+| A gate job that only waits for a free machine, worst case | 33 min | Few jobs in a row, not only few at the same time |
+| Pull request checks, normal / while many bot pull requests wait | median about 10 min / 43 to 52 min | Max 10 jobs per pull request; bots limited |
+
+---
+
+## 2. Pipeline map
+
+```mermaid
+flowchart TD
+    W["Work branch, local hook"] --> PR["Pull request"]
+    PR --> CI["ci gate"]
+    PR --> SEC["security gate"]
+    PR --> IMG["images gate: build, stack, browser"]
+    PR --> CLU["cluster gate"]
+    CI --> M["Merge to master"]
+    SEC --> M
+    IMG --> M
+    CLU --> M
+    B["bases.yml: weekly, on change, on a scan finding"] --> LOCK["Pull request with new base digests"]
+    LOCK --> PR
+    M --> BUILD["Build once, push by digest to private packages"]
+    BUILD --> SCAN["Scan and parts lists"]
+    BUILD --> STACK["Stack and browser tests"]
+    SCAN --> CAND["Candidate"]
+    STACK --> CAND
+    CAND --> FULL["Full run: each night and before a release"]
+    FULL --> READY["Release-ready"]
+    FRAG["changelog.d"] --> RPR["Release pull request"]
+    CAND --> RPR
+    RPR --> TAG["Tag vX.Y.Z"]
+    TAG --> CHECK["release.yml: checks, no build"]
+    READY --> CHECK
+    CHECK --> OK{"Owner approves"}
+    OK --> REL["Signed release.json, chart, notes"]
+    REL -. "is read by" .-> DEP["Separate private deployment repository"]
+    DEP --> TEST["Stage test: update, smoke test, stage tests"]
+    TEST --> OK2{"A person approves"}
+    OK2 --> PROD["Production: same digests, backup, update, smoke test"]
+```
+
+The dotted line is the only connection to the deployment. It goes from there to here.
+
+### 2.1 Words
+
+| Word | Meaning |
+|---|---|
+| Image input | Every file outside the list of section 9.3 "no image input". A commit that changes one needs a new build |
+| Candidate | A set of digests of one commit that passed `ci gate`, `security gate`, scan, image rules, the stack tests and the short browser tests |
+| Release-ready | A candidate that also passed the full run |
+| Release commit | The merge of a release pull request. It changes only `CHANGELOG.md`, `releases.json` and `changelog.d/` |
+| Image commit | The commit that built the digests. For a release it is an ancestor of the release commit |
+
+### 2.2 Time targets
+
+| Way | p50 (T) | p90 (T) |
+|---|---|---|
+| Pull request: first red signal | 3 min | 5 min |
+| Pull request: all required checks | 10 min | 15 min |
+| Pull request that changes the chart, the runner or a sandbox module | 25 min | 30 min |
+| Merge to candidate | 10 min | 15 min |
+| Tag of a release-ready commit to published release | 3 min | 5 min |
+| Start of `release-pr.sh` to published release, if the full run is already green | 10 min | 15 min |
+| Full run, until step 3a / later | 30 / 45 min | 60 min |
+| Repair: opened pull request to published release, everything included | 70 min | 100 min |
+
+All rows are without the wait for a runner and without the wait for a person. They hold only with a filled Gradle cache. **Without the cache, add 2 to 3 minutes** (measured in the model project: 45 to 66 s only to load the Java dependencies; the rest is compiling, not measured alone).
+
+For comparison, measured in the model project: a normal pull request 9.9 min (p50) and 11.0 min (p90), one with cluster tests 22.3 and 23.5 min, release pull request to published release 22 min (16.5 to 30.2).
+
+---
+
+## 3. Common rules of all workflows
+
+1. The rules of 09, section 5.1 stay: actions pinned to a full commit ID, downloads checked with SHA-256, `persist-credentials: false`, texts of people only through `env`, no `pull_request_target`, no `workflow_run`, no trigger by a comment, no self-hosted runner, reports only as artifacts. This part changes rules 6 to 8 as follows.
+2. **Cancel:** an older run is cancelled only on pull requests. On `master` a running run always ends.
+3. **Names of the required checks are unique.** GitHub compares only the name of the job. So the jobs are called `ci gate`, `security gate`, `images gate`, `cluster gate`, not four times `gate`.
+4. **Every job of a workflow is in the `needs` list of its gate job.** The gate runs with `if: always()`. It accepts `skipped` only for a job that the job `changes` switched off by name. A workflow with one job uses this job as the gate. The gate has no other `if`, because GitHub counts a skipped required check as passed.
+5. **A required check always starts.** No path filter on a `pull_request` trigger. A job without work ends green in seconds.
+6. **A test that needs a container, a stack or a cluster never comes from the build cache** (`outputs.cacheIf { false }`). Else a new version of the environment shows an old green result.
+7. A test that fails writes its full message into the job log, not only into an artifact.
+8. Each job has a time limit. Each download has three tries with a pause. No test has an automatic repeat, except at night (section 7.7).
+9. Rights start with `permissions: contents: read`. The table below is complete; T-ARC-27 (new) compares it with the files.
+10. No workflow needs a function that only a GitHub-hosted runner has. The runner label is one variable.
+11. **Which run counts as a proof.** A name is no proof: a fork can also have a branch `master`, and any workflow can have a job `ci gate`. So each script that reads a result or an artifact (`merge-check.sh`, `find-candidate.sh`, `release.yml`) asks the GitHub API for all of these, and stops if one is wrong: the path of the workflow file; repository **and** head repository are ours; branch `master`; event `push`, `schedule` or `workflow_dispatch`; result `success`. The commit comes from the event, or for a run by hand from the file in the artifact. No workflow ever reads an artifact of a pull request run.
+12. **A commit that a person types in** must be an ancestor of `master`, with 64 characters. This is checked before the checkout. GitHub also serves commits of forks under the address of this repository.
+13. A job with a secret, and each scheduled job, runs only in this repository, not in a fork.
+
+| Workflow | More rights | Environment with secrets |
+|---|---|---|
+| `ci.yml`, `cluster.yml` | none | none |
+| `security.yml` | none | none |
+| `codeql.yml` | `security-events: write` | none |
+| `images.yml`, pull request | `packages: read`, only for the base images, and only after the answer to OQ3 | none |
+| `images.yml`, `master` | `actions: read` in the job `candidate` | `registry` in the job `build` only; `registry-read` in `scan` and `stack` |
+| `bases.yml` | none | `registry` |
+| `nightly.yml` | `actions: read` in the job that finds the candidate; `issues: write` in the job `alarm` only | `registry-read` in the jobs that pull images |
+| `watch.yml` | `issues: write`, `actions: read` | none |
+| `ai-quality.yml` | none | `ai-quality` (09, section 5.2) |
+| `release.yml` | `actions: read`; `contents: write` in the job `publish` only | `registry-read` in the job `check`; `release` in the job `publish` only |
+
+Environments:
+
+| Environment | Permits | Secret | Approval |
+|---|---|---|---|
+| `registry` | Only `master` | Token of a separate machine account that can write exactly our packages | none |
+| `registry-read` | `master` and tags `v*` | Token of the same account that can only read | none |
+| `release` | Only tags `v*` | Private release key | The owner, for each run |
+| `ai-quality` | Only `master` | AI key | The owner, for each run |
+
+For each environment the option "Allow administrators to bypass" is off (GitHub has it on by default). "Prevent self-review" stays off: there is one owner.
+
+### 3.1 Attacks and what stops them
+
+| Attack | What the attacker gets | What stops or limits it |
+|---|---|---|
+| A stranger opens a pull request with changed workflow files | Code on a throw-away machine, a read-only token, no secret. A green gate that he wrote himself | Pull requests only from people with access (section 5); approval for each outside run; a person merges. Rule 11: his run is never a proof |
+| He fills a cache or an artifact | Only the cache of his own pull request (GitHub rule) and an artifact that nobody reads | Rule 11 |
+| He reads our caches | Dependencies and compiled classes of public code | No secret and no private file in a cache (4.10) |
+| A stolen token of the registry machine account | He can read our private images and push new ones. No delete and no change of visibility, because this needs the role "admin" (that "write" is not enough: not verified) | Nothing finds an image by a tag. A foreign digest is in no `candidate.json` |
+| A bad library or build tool, in a job on `master` | **Everything of this job, also the push token, and the content of the image.** "The token comes only in the last step" helps only against simple theft: a process that an earlier step left behind can still read it | Locked and hashed dependencies, 7 days of waiting time, `npm ci --ignore-scripts` with a list of exceptions, no release key in this job. The rest is an accepted risk |
+| A bad test library in `ci.yml` on `master` writes a false cache | Nothing in an image | The product build reads no build cache (4.10) |
+| **A stolen login of the owner** (for example the token of the command line tool on his machine) | He can merge, set a tag, **approve the environment `release` through the API**, and change every rule here | Only a signature with a key that is not on GitHub and needs a touch (OQ10), and the separate approval on the deployment side. The two approvals must not depend on the same stored token |
+
+---
+
+## 4. Workflows one by one
+
+| Workflow | Trigger | Group (`concurrency`) | Cancel older | Job limit (T) | Budget (T) |
+|---|---|---|---|---|---|
+| `ci.yml` | Pull request, push to `master` | Pull request number; on `master` the commit | Pull request only | 15 min | 10 min; on `master` 9 min |
+| `security.yml` | Pull request, push to `master`, weekly | same | Pull request only | 10 min | 4 min |
+| `images.yml` | Pull request; push to `master` that changes an image input | Pull request number; on `master` one group | Pull request only | 20 min | Pull request 7 min; `master` 10 min |
+| `cluster.yml` | Pull request | Pull request number | yes | 45 min | 1 min without work, else 25 min |
+| `codeql.yml` | At night, if `master` changed; only while public | `master` | no | 30 min | - |
+| `bases.yml` | Weekly; change of a base file; by hand (also after a scan finding) | one group | no | 45 min | 10 min |
+| `nightly.yml` | Nightly; by hand for one commit | At night one group; by hand the typed commit, so a release never waits for the night of another commit | no | 90 min | 30 min, later 45 min; one job per area |
+| `watch.yml` | Daily; the report weekly | one group | no | 10 min | 2 min |
+| `ai-quality.yml` | By hand | one group | no | 120 min | - |
+| `release.yml` | Tag `v*`; by hand (always a dry run) | Tags: one group, `queue: max`. Dry runs: an own group | no | 25 min | 3 min plus approval |
+
+A pull request starts at most 10 jobs: seven in `ci.yml` and one in each of the other three. A merge starts at most 12: seven, one, and four in `images.yml`. All repositories of the account share one limit (20 jobs on the Free plan, by the GitHub documents). **So two pull requests at the same time already fill it**, and the wait is then longer than the work.
+
+**Why `queue: max`:** without it GitHub keeps only the newest waiting run of a group and cancels the others. A release that waits for its approval holds its group for up to 30 days; a second tag would wait, and a third one, or a dry run, would cancel the second without a message.
+
+### 4.1 `ci.yml`
+
+| Job | Runs | When |
+|---|---|---|
+| `changes` | `ci/changes.sh`: prints which jobs have work. An unknown path switches on **all** jobs | always |
+| `static` | Format, lint, wrapper check, `changelog` (section 8.4), consistency of the documents | always |
+| `java-fast` | `testFast` with `arch`, OpenAPI check | Java, SQL, deploy, workflows, documents that `arch` reads |
+| `java-services` | `testServices` | Java, SQL |
+| `ui` | Type check, ESLint, Vitest, production build, size check | `ui/`, `e2e/`, OpenAPI file |
+| `docproc` | Ruff, mypy, pytest | `docproc/`, `job-contract/` |
+| `ci gate` | Result of all jobs above | always |
+
+`java-services` will be the longest job (measured in the model project: 8.5 to 9.1 min for its longest one, with much more code). If its median goes over 7 minutes, it is split into two by module: `changes` before it and the gate after it need 1 to 2 minutes together.
+
+### 4.2 `security.yml`
+
+One job, `security gate`. It runs the scripts of 09, section 6, one after the other: `secret-scan`, `file-guard`, `semgrep`, `dependency-scan`, `workflow-lint`, `licence-check`, `private-mode-check`. Each step runs also after a red one, so one fault never hides another. The job ends red if any step was red. One job instead of six saves five starts of a machine.
+
+`secret-scan`, `file-guard` and `workflow-lint` always run. The other steps run when one of their inputs changed, and always on `master` for a commit with an image input, and weekly. So a pull request with only documents, and a release commit, need about 1 minute (T).
+
+The secret scan also fails when the number of scanned commits is 0.
+
+### 4.3 `images.yml` on a pull request
+
+One job, `images gate`. No push, no artifact with an image, no secret.
+
+| Step | Budget (T) | Basis |
+|---|---|---|
+| Machine, checkout, JDK, Node, Gradle cache | 45 s | measured parts of 3 to 11 s each; Node and JDK estimated |
+| In parallel: `gradlew` for all Java outputs; `npm ci` and UI build; pull of the foreign images; browser install | 75 s | measured: 28 to 49 s for 37 modules with all dependencies in the cache; browser install not measured |
+| `docker buildx bake` of all images, load into Docker | 60 s | measured: 8 to 17 s per thin image |
+| Image rules (09, section 5.2) | 10 s | estimate |
+| Stack up and ready | 65 s | measured: 45 to 64 s for a similar stack |
+| Short `testStack` set, then the browser set `@pr` | 150 s | estimate; 15 s measured for a small curl set |
+| Check and upload of the reports | 15 s | estimate |
+| **Sum with a filled cache** | **7 min** | |
+| **Sum without a cache** | **9 to 10 min** | measured: 45 to 66 s more for the dependencies; more compiling |
+
+- The job writes the time of each step into its summary, and a warning above 9 minutes.
+- **From step 3b this budget needs the private bases** (OQ1 and OQ3). Without them each pull request with product code would build `docproc-base` again: 5 to 10 min more (T). Then the job is over its budget each time. Second way until then: `docproc` is built only when its folder changed, and the tests that need it run at night.
+- The job does nothing when the pull request changes no image input and no test of the stack.
+- The image scan is not here. Dependencies are scanned in `security.yml`, and the base images were scanned in `bases.yml`. The whole image is scanned on `master`, before it becomes a candidate.
+
+### 4.4 `images.yml` on `master`
+
+| Job | Needs | Work | Budget (T) |
+|---|---|---|---|
+| `build` | - | Same steps until the image rules, without the build cache (4.10). Then, as the last step, `ci/registry-guard.sh` (section 9.6) and the push by digest. Output: the list of digests | 4 min |
+| `scan` | `build` | `ci/image-scan.sh` for all images, one after the other with one download of the scanner database; a parts list (SBOM, CycloneDX) per image. Measured: 21 to 29 s for the database, 1 to 4 s to read one image | 2.5 min |
+| `stack` | `build` | Pull **by digest**, stack, `testStack` short set, browser set `@pr` | 5 min |
+| `candidate` | `scan`, `stack` | Waits for `ci gate` and `security gate` of the same commit (`ci/merge-check.sh --wait`), then writes `candidate.json` | 1 min |
+
+`scan` and `stack` run at the same time, so the sum is 4 + 5 + 1 = 10 min. A scan finding does not stop the tests, but there is no candidate.
+
+- **One group for `master`.** GitHub keeps one waiting run and drops an older waiting one. A dropped commit has no candidate; the next one has. A person can start the build of one commit again by hand, only from `master` (rule 12 of section 3).
+- **A red `stack` without a change in the code:** a person may repeat it once. `candidate.json` holds the number of the attempt; an attempt above 1 counts as an unstable test (7.7). A second red run is a fault, not bad luck.
+- The `push` trigger ignores the paths of section 9.3 "no image input". So a commit with only documents, or a release commit, never replaces a waiting build. This is the only path filter on a trigger; it is no required check.
+- **Until D16 is decided** (OQ1), the repository variable `DOCVAULT_PUSH` is `false`. Then `master` runs the one job of section 4.3, and no candidate exists. `nightly.yml` builds the images and scans them, so they are still scanned once a day.
+
+`candidate.json` is a workflow artifact (90 days, T):
+
+```json
+{
+  "candidateVersion": 1,
+  "commit": "<64 hex characters>",
+  "run": 0,
+  "attempt": 1,
+  "images": [{ "name": "web", "digest": "sha256:<64 hex>", "builtFrom": "<64 hex characters>" }],
+  "bases": [{ "name": "base-web", "digest": "sha256:<64 hex>" }],
+  "checks": { "scan": "passed", "imageRules": "passed", "stack": "passed", "browser": "passed" }
+}
+```
+
+The candidate has no signature. Its proof is the run that made it, checked by rule 11 of section 3. After 90 days GitHub deletes the artifact; then the commit is no candidate any more and must be built again.
+
+### 4.5 `cluster.yml`
+
+On a pull request: one job, `cluster gate`. It works only when the chart, the runner, a sandbox module, the gateway or `deploy/images.lock` changed. Steps: chart rules with self-test, kubeconform, install on kind with Calico, `testKubernetes`. The other clusters (Cilium, and one that enforces no rules) run in `nightly.yml`.
+
+This is the slowest check: in the model project the cluster tests alone need 19 to 20 min, and the start of the cluster with its network plugin about 1 min (measured). The job builds its images itself, about 3 min (T).
+
+### 4.6 `nightly.yml`, the full run
+
+It takes the newest candidate, or the commit that a person names, and pulls its digests. Before D16 it builds the images itself. The artifact names the full commit; the run belongs to the newest `master`, so its own commit ID says nothing. **If the newest candidate already has a green full run, only `image-rescan` runs.**
+
+| Job | Content | From step |
+|---|---|---|
+| `browser-full` | All browser tests, section 7.6 | 2a |
+| `stack-full` | Full `testStack` set, `crash`, `canary`, `stolen-copy` | 2a, grows |
+| `restore` | Restore test T-OPS-03 | 2f |
+| `cluster` | Update from the last release and way back (T-OPS-06); from step 3a Cilium and the open cluster | 2f |
+| `size-and-speed` | Numbers of 10, section 15. Reports only | 3b |
+| `image-rescan` | Scan of the digests of the last release and the newest candidate | 2a |
+| `result` | Writes `full-run.json`: full commit ID, all digests, result per area, tests that passed only the second time | 2a |
+| `alarm` | `if: always()`. Opens or updates one issue "Full run is red" with the areas and the first red commit. After a green night it writes "green again"; a person closes the issue | 2a |
+
+- One area is one job. A red area never hides another.
+- The real start of a GitHub schedule can be hours late (measured: planned 03:17, median 12:44 UTC). So no rule depends on the time.
+- A CRITICAL finding of `image-rescan` with a fixed version starts `bases.yml` by hand on the same day.
+
+### 4.7 `watch.yml`
+
+A workflow that never starts cannot report that it is broken. So a second one looks at it, daily:
+
+1. Each scheduled workflow had a run in the last 48 hours (weekly ones: 8 days). GitHub can delay, drop or switch off a schedule.
+2. No workflow failed at its start three times in a row.
+3. The cache of the repository is below 7 GB (T); the GitHub limit is 10 GB.
+4. No quarantine entry (7.7) or exception of 09, section 6 ends in the next 3 days. Without this warning, the day after the end date stops **every** pull request, also an urgent repair.
+
+An issue text holds only names of our workflows, numbers and our own commit IDs. Never a branch name, a title or a user name: strangers can choose these texts.
+
+A fault opens or updates one issue. Weekly it also writes the report of section 14.
+
+### 4.8 `codeql.yml`
+
+Java, TypeScript and Python, once a night if `master` changed, not on pull requests and not on each merge: the Java job needs 5 to 7 min (measured in the model project), and it would take places from the build of the candidate. It is no gate, because it stops when the repository becomes private. Semgrep, Error Prone, ESLint and Ruff are the gates.
+
+### 4.9 Dependabot
+
+- One group per ecosystem, max 3 open pull requests per ecosystem (T), each ecosystem on another weekday, waiting time 7 days (security updates do not wait).
+- No automatic merge and no workflow with more rights for a bot.
+- A bot pull request skips the changelog **gate**, not the validation. The check reads the author of the pull request, not the person who started the run.
+
+### 4.10 Caches
+
+| Cache | Content | Written by | Size (T) |
+|---|---|---|---|
+| Gradle | Dependencies and build cache. `setup-gradle` with the open cache provider (`basic`), because the other one is only a free preview for private repositories | `master` only | 0.5 GB |
+| npm | Download cache | `master` only | 0.2 GB |
+| Scanner database | **Not cached.** To restore it takes as long as to load it (section 1) | - | - |
+| Test browsers | **Not cached.** Only the headless shell of Chromium is loaded on a pull request | - | - |
+| Layers of the light images | **Not cached** | - | - |
+| Layers of the base images | Registry cache, private, only in `bases.yml`, after D16 | `bases.yml` | - |
+
+A pull request from a fork can read caches of `master` (GitHub rule). So no secret and no private file may be in a cache or a build layer.
+
+**The build of a candidate trusts no compiled cache.** Any job on `master` can write any cache of `master`, also a test job with many foreign libraries. So `build` in `images.yml` on `master`, and `bases.yml`, restore only the downloaded libraries of Gradle and npm. Both tools compare them with the hashes in Git (that Gradle does this also for files from a cache: not verified, CD18 tests it). They do not restore the build cache, transformed files or the Gradle program itself. Cost: up to 60 s (T), already in the budget of 4.4.
+
+---
+
+## 5. Required checks and branch rules
+
+`master` is the only long-lived branch (D19). Two modes:
+
+| | Mode A: direct commits | Mode B: pull requests |
+|---|---|---|
+| When | Now, while the repository holds documents, design and the pipeline itself | From the first commit with product code (slice CD12) |
+| Who writes to `master` | The owner | Nobody directly. Squash merge of a pull request |
+| Checks | Run **after** the push. They cannot block it | `ci gate`, `security gate`, `images gate`, `cluster gate` must be green |
+| Local hook (09, section 4) | required by agreement: secret scan, file guard, changelog validation | same |
+| Red `master` | The next commit repairs it. Nothing else is pushed before | same; the repair has priority |
+| Changelog gate | Compares the push: `before` to `after`. A `before` of only zeros means "check all files" | Compares base and head |
+| Release | not possible | possible |
+
+The proof of the SHA-256 tool chain (CD01) uses a real pull request already in mode A.
+
+Rules on GitHub, set by hand by the owner, and checked by `ci/repo-settings-check.sh`. The owner runs this script on his machine, because reading the settings needs a strong token, and such a token never goes into a workflow:
+
+| Rule | Mode A | Mode B |
+|---|---|---|
+| No force push, no deletion of `master` | yes | yes |
+| Straight history | yes | yes |
+| Pull request needed | no | yes |
+| Required approvals | - | **0**. There is one owner, and GitHub does not let an author approve an own pull request. The review of 10, section 20 is done by a second pair of eyes and written down in the pull request |
+| All review threads answered | - | yes |
+| Branch must be up to date before the merge | - | no. `master` tests each merge; this saves one more run per pull request |
+| Bypass | - | nobody. In an emergency the owner changes the rule by hand; GitHub keeps a record |
+| Tags `v*` | Only the owner makes them. Nobody moves or deletes them | same |
+| Pull requests | Only from people with access to the repository ("Collaborators only"). This agrees with the rule "no outside contributions". That Dependabot still works then: not verified | same |
+| Runs of outside people | Need an approval, for **all** outside people. The GitHub default asks only for the first one | same |
+| Foreign actions | Only the listed ones, and GitHub refuses one without a full commit ID | same |
+| Default token | read only; it cannot approve a pull request | same |
+| Environments | As in section 3, without a bypass for administrators | same |
+
+**A pull request brings its own checks.** It can change a workflow or a script in `ci/`, and then its green gate proves only what the new version tests. So the job summary of `ci gate` lists each changed file in `.github/`, `ci/`, `arch/` and `quarantine.yaml` first, and the second reader (10, section 20) reads these files. With one owner no GitHub function can replace this.
+
+**Order of priority on a red `master`:** repair, or revert within 1 hour (T). A revert is a normal pull request.
+
+---
+
+## 6. Day-one set, and what each build step adds
+
+### 6.1 Before the first product code
+
+| Wave | What exists | Slices |
+|---|---|---|
+| 0 Proof | Every tool ran once in this SHA-256 repository, or has a written second way | CD01 |
+| 1 Rules | `security.yml`, `ci.yml` with `static`, `java-fast` (only `arch`) and the gate; changelog tool and gate; Dependabot; rules on GitHub; `watch.yml` | CD02 to CD09 |
+| 2 Frame | The project `e2e` with its listeners, tested against small `TEST-` pages in a foreign nginx image. The pages hold planted faults, and the frame must find each one. These self-tests stay for ever | CD10, CD11 |
+
+### 6.2 Walking skeleton: the first product code
+
+The first product code is `vault-service` with only a health path and `/api/public-config`, and `web` with one start page. **No feature work (step 2b and later) starts before the skeleton went the whole way:** pull request, stack, browser test, merge, candidate, full run, release pull request, release dry run. Before D16 the way ends at the dry run, and the digest steps run against `TEST-` data in their self-tests.
+
+### 6.3 Growth
+
+**A build step is not done before its part of the main path runs in the pull request set.** The main path test T-UIX-01 is one test that grows. From about step 3b it is cut into parts that get their start state through the API; the unbroken path then runs in the full run.
+
+| Step | New in the pipeline | New in the browser set `@pr` |
+|---|---|---|
+| 2a | Everything of 6.1 and 6.2; `images.yml`, `bases.yml` with `base-jre` and `base-web`, `nightly.yml`, `release.yml` as a dry run | Start page in both languages; CSP, console, headers, axe; Keycloak shows its login form |
+| 2b | Isolation test in `java-services`; database in the stack; migration rules of 11.6 | Login with second factor, logout; a user without the role is refused |
+| 2c | Chromium with the virtual passkey; Firefox and WebKit at night | First run, unlock, recovery key, page is empty after the lock |
+| 2d | Upload marker test in the stack | Upload, list, view, download with the same hash, delete |
+| 2e | Break tests of the key change; `kill -9` at night | Add and remove an unlock method |
+| 2f | Chart, and `cluster gate` that installs it on kind; restore test, update and way back at night; first release for the stage `test` | Delete the account. From here each test can clean up through the product |
+| 3a | Sandbox tests in `cluster gate`; the other clusters at night; sandbox images; small virus signature set | One `SCAN` job; a file with the EICAR text is `BLOCKED` |
+| 3b | `docproc-base`; size limit of the image; time numbers for OCR | One page with a text layer. Real OCR of one page only at night |
+| 3c | Search numbers at night | Find a word, the hit is marked |
+| 3d | Fake AI server in the stack | Consent, limit reached |
+| 3e, 3f | - | Check a value with the keyboard; accept a split |
+| 4a to 4d | `ai-quality.yml` | Import a source; ask and get an answer with a citation; a false quote is refused; checklist; one finding |
+| 5a to 5c | T-UIX-01 is complete | Field, fill guide, frozen return |
+| 6 | Signed images in the registry, checked by the cluster | - |
+
+---
+
+## 7. End-to-end tests
+
+The cases are in part 10. This section fixes how they run.
+
+### 7.1 Stack
+
+- The same `deploy/local/compose.yml` as for developers, with a small overlay `deploy/local/compose.e2e.yml`: own project name `docvault-e2e`, health checks every 1 to 2 s, short limits for the lock tests, and later the fake AI server and the small signature volume. No second full compose file.
+- The production images. No switch for tests in the product.
+- `docker compose up --wait`, then the tests. No fixed waiting time.
+- On a CI machine the stack is not stopped at the end. The machine is thrown away.
+- The stack uses the local CA. First way: Chromium gets this CA. If the headless shell reads it: not verified. Second way: the browser ignores the certificate, and one separate check with `curl --cacert` proves the chain.
+
+### 7.2 Project `e2e`
+
+```text
+e2e/
+  playwright.config.ts     projects: pr, serial, full-chromium, full-firefox, full-webkit, stage
+  fixtures/                listeners, users, passkey, vault, documents
+  api/                     types generated from the OpenAPI file
+  tests/<feature>/         one file per page or flow
+  self-test/               TEST- pages with planted faults
+  quarantine.yaml          section 7.7
+```
+
+Rules, each checked by ESLint or `arch`:
+
+1. Elements are found by role and name, never by CSS. So the open layout choice (D20) breaks no test.
+2. `waitForTimeout` is forbidden.
+3. The listeners for CSP violations, console output and requests to another origin are on for every test.
+4. The target comes only from `E2E_BASE_URL`, `E2E_LOGIN_URL` and `E2E_USER_SOURCE`. The only default is the local stack.
+5. Data is prepared through the public API with the generated types, never with SQL. If the API changes, the compiler finds it.
+
+### 7.3 Users, vaults and limits
+
+| Need | Fixture |
+|---|---|
+| User | New per worker; new per test when the test changes keys, sessions or the account. Name `TEST-e2e-<run>-<worker>-<n>`, made through the admin API of the test Keycloak |
+| Second factor | One test sets it up through the page. All others use a known secret. **One login per user**: a one-time code works only once, so other tests load the stored login cookies |
+| Passkey test | Makes user, device and vault in its own tab |
+| Open vault | Made once per worker. The recovery key stays in the memory of the worker; each test opens a new context and unlocks with it |
+| End of each test | Locks the vault, also after a failure. Else limit L61 (8 open vaults) breaks the next tests |
+
+Two workers at first, three after a measurement. Tests that change a global setting or restart a service are in the project `serial`.
+
+### 7.4 Passkeys
+
+| Way | PRF | Browsers |
+|---|---|---|
+| DevTools protocol, `WebAuthn.addVirtualAuthenticator` with `hasPrf` | yes, read in the source; not run | Chromium only |
+| Playwright `context.credentials` (since 1.61) | **no**; the wish for it was refused (microsoft/playwright#43921) | all three |
+
+- Unlock with a passkey is tested in Chromium. Firefox and WebKit use the recovery key, and `context.credentials` gives them the case "a passkey without PRF" (T-PRF-04).
+- The PRF secret of a virtual passkey cannot be read out or loaded again, and the device ends with its tab. So a vault passkey is never shared between tests, and a test reloads the page but does not close the tab.
+- A second virtual passkey in one tab needs another transport (`usb` or `hybrid`).
+- A virtual device switches off the certificate check of WebAuthn in Chromium. Only spike 1 on real devices proves the certificate.
+- If `hasPrf` fails in the pinned Chromium: an init script replaces the browser function with a fixed test secret. This is weaker. It is decided in spike 1, step 7.
+
+### 7.5 Test data and fake services
+
+Test data follows 10, section 3. Added here:
+
+- **Fake AI:** one small server with TLS. A word in the `TEST-` paper chooses the answer, for example `TEST-SCENARIO-FALSE-QUOTE`. An unknown word gives an error, not a friendly default. It counts requests. Whether the gateway may trust its certificate is OQ4.
+- **Virus signatures:** a small file that knows only the EICAR text, so that no test needs the internet. The full set runs at night. Not verified.
+
+### 7.6 Which set runs when
+
+| Moment | Set | Browser | Blocks | Budget (T) |
+|---|---|---|---|---|
+| Pull request, `master` | `@pr`: main path, one test per page, passkey, lock, axe for these states | Chromium headless shell | merge, candidate | 2.5 min |
+| Full run | All: every axe state, 2 themes, 2 languages, 3 widths, long path | Chromium, Firefox, WebKit | release | 30 min |
+| Stage `test`, after an update | `@stage`: only browser and public API | Chromium | the step to production | 5 min |
+| Each stage, after an update | Smoke test (11.5), no login, no data | curl | the update is reported as failed | 30 s |
+
+- Shards come only when the browser set needs more than 4 minutes on a pull request. Each shard needs its own stack, about 4 to 6 minutes of fixed cost.
+- A test with `@stage` uses no Docker, no SQL, no restart and no clock. The set refuses to start on a wrong version. Before step 2f, clean-up means a new namespace.
+- The address and the results of a stage never appear in this repository.
+- Accessibility runs inside the normal tests, with one helper. `bypassCSP` is forbidden, because T-UIX-02 would then prove nothing.
+- Speed numbers of a shared machine are reported, never a gate. Counts are a gate: file sizes, requests per page, polls per interval.
+
+### 7.7 Rules for unstable tests and red runs
+
+1. Pull request and `master`: no automatic repeat. Full run: one repeat. A test that passes only the second time is reported as unstable, and the full run is still green. **Exception: tests of isolation, keys, lock and consent have no repeat anywhere**, because the full run is the proof for the release.
+2. One issue per unstable test. It is repaired or removed within 7 days (T).
+3. `quarantine.yaml` takes a test out for a time. An entry needs an issue (`owner/repo#N`), a reason and an end date, max 7 days (T). After this date `java-fast` is red.
+4. **Tests of isolation, keys, lock and consent are never in quarantine.** An unstable one can be a real race in the product.
+5. A new or changed browser test runs 10 times in its pull request, max 3 minutes.
+6. A red full run blocks the release of this commit (section 10.2). It does not block merges.
+7. "Run again" on GitHub is also a repeat. The scripts read the number of the attempt; the report of section 14 counts it.
+8. Why this is strict: 40 browser tests that each fail once in 200 runs give a red job in 18 of 100 runs (calculated). Then nobody believes a red job.
+
+### 7.8 Reports
+
+A Playwright trace holds page content, cookies and every typed text, also a recovery key. And everybody with an account can download artifacts of a public repository.
+
+| Place | Rule |
+|---|---|
+| CI with the throw-away stack | Trace and screenshot only after a failure (`retain-on-failure`), no video, kept 7 days. All users, keys and papers are made in this run and die with it |
+| Stage `test` | Off. Only test name and result |
+| Production | Never |
+
+`ci/report-guard.sh` checks the folder before each upload: known file types, max size, no value of the secrets folder of the stack, no address except `*.localhost`. A finding stops the upload, not the test result.
+
+---
+
+## 8. Changelog fragments
+
+Taken from the model project (`tools/changelog`, copied by rule TD7) with changes. It starts on day one. It is also the change record for ISO control 8.32.
+
+### 8.1 Folder and name
+
+```text
+changelog.d/
+  README.md
+  <type>-<slug>.md        one new file per change
+CHANGELOG.md              written only by the release command
+releases.json             written only by the release command
+tools/changelog/          the tool and its tests: Node, no libraries
+```
+
+`<slug>`: starts with a letter or digit, then letters, digits, `.`, `_`, `-`. Two pull requests never change the same file, so they never conflict.
+
+| Type | For | In `releases.json` |
+|---|---|---|
+| `added`, `changed`, `deprecated`, `removed`, `fixed`, `security` | What a user or operator can notice | yes |
+| `internal` | A change that nobody notices, but that belongs in the record | no, only in `CHANGELOG.md` |
+| `none` | Nothing to say | nowhere |
+
+### 8.2 Format
+
+```markdown
+---
+headline: The page shows when a file waits for the next unlock
+upgrade: none
+refs: owner/repo#0
+---
+- Before, the file had no mark in the list.
+```
+
+| Key | Rule |
+|---|---|
+| `headline` | Required for the six user types. One line, max 100 bytes, no control character. Says the result, not the technique |
+| `upgrade` | Required for the six user types, permitted for `internal`. One or more of `none`, `config`, `migration`, `format`, with commas; `none` stands alone |
+| `refs` | Optional. `owner/repo#N`, with commas. A bare number is refused |
+
+| `upgrade` | Meaning |
+|---|---|
+| `none` | An operator does nothing |
+| `config` | A new or changed required value or secret name |
+| `migration` | A Flyway file |
+| `format` | A new version of a locked record, a backup or a job message |
+
+- An unknown or repeated key is an error.
+- The body is a Markdown list without headings. It is required when `upgrade` is not `none`: it says what the operator does.
+- An `internal` fragment needs a body; its head is optional and holds only `upgrade` and `refs`. A `none` fragment holds one short reason.
+- Refused in head and body: a closing keyword before a reference, a bare `#N`, the working name of the product (D13), a value that the private data rules of 09, section 6 find.
+- Refused in the folder: a link, a sub-folder, an empty file, any other file.
+- English only. If the app later shows release news to users, the format first gets a German headline, because all UI texts exist in both languages. This window is not part of the MVP plan.
+
+### 8.3 Commands
+
+| Command | Does |
+|---|---|
+| `new <type> <slug>` | Writes a valid file |
+| `validate` | Checks every file in the folder |
+| `gate --base <id> --head <id>` | Fails when a counted file changed and no fragment was **added** |
+| `next` | Prints the smallest permitted version |
+| `release <version>` | Checks all, writes `CHANGELOG.md` and `releases.json`, deletes the fragments. `--way-back <class> --reason <text>` stores a stricter class than CI calculates (11.6) |
+| `check-release <version>` | Version, `CHANGELOG.md` and `releases.json` agree |
+| `section <version>` | Prints the text for the GitHub release |
+
+Gate and release use the same code, so they can never disagree.
+
+The fragments are gone after the release command. So `releases.json` keeps what `release.json` needs, newest version first:
+
+```json
+{
+  "releases": [
+    {
+      "version": "0.0.1",
+      "date": "1970-01-01",
+      "upgrade": ["none"],
+      "entries": [{ "type": "added", "headline": "TEST", "refs": ["owner/repo#0"] }]
+    }
+  ]
+}
+```
+
+`upgrade` joins the values of **all** fragments, also of `internal` ones. `wayBack` and `wayBackReason` are there only if a person chose a class.
+
+### 8.4 Gate and exceptions
+
+It is a step of the job `static`, so it is part of the required check `ci gate`.
+
+**Not counted:** `docs/`, `design/`, `ci/`, `tools/`, `.github/`, `changelog.d/`, `CHANGELOG.md`, `releases.json`, `*.md` at the top level, `arch/`, `e2e/`, `stack-tests/`, `testdata/`, `**/src/test/`, UI test files. This list is in the tool, once.
+
+**Counted**, because they change what runs: all product modules, `deploy/`, `gradle/libs.versions.toml`, `deploy/images.lock`, all lock files.
+
+The gate also compares the fragment with the change:
+
+| Change in the pull request | The added fragments must have |
+|---|---|
+| File in `db/migration/` | `upgrade: migration` |
+| New required value in the values schema of the chart, or a new secret name | `upgrade: config` |
+| New format sample in `testdata/formats/` | `upgrade: format` |
+
+The only exceptions are a `none-<slug>.md` file, which a reviewer sees, and Dependabot (4.9). No label, no text in a commit message.
+
+### 8.5 Version rules
+
+- `X.Y.Z`, three numbers. `0.N.P` until the gate step.
+- The next version is greater than the newest one in `releases.json`. It is used once.
+- **N** grows with `added`, `changed`, `deprecated`, `removed`, or any `upgrade` that is not `none`. **P** grows with only `fixed`, `security`, `internal`. `release` refuses a smaller step than `next` prints. A person may choose a larger one.
+- There are no release branches. A repair is a normal change on `master` and a new release. Unfinished work is behind a flag (README 13.2).
+
+---
+
+## 9. Images
+
+### 9.1 Decisions
+
+| Topic | Decision | Why |
+|---|---|---|
+| Where Java and UI are compiled | Once on the runner, with a pinned JDK and Node. Thin Dockerfiles copy the output. No Gradle and no npm in a Dockerfile | No repeated downloads; one build for tests and images |
+| Tool | One `docker buildx bake` call for all images in one job. The context is the checked-out folder, never a Git address | A release is one set; one start of a machine |
+| Architecture | `linux/amd64`. No Dockerfile names it, so a second one stays possible | No target needs another one. If one comes: native runners, never emulation |
+| Repeatable inputs | Bases by digest, libraries by hash, models by hash, JDK version | Needed for section 9.4 |
+| Package update of the base system | Only in `bases.yml` | Fast builds; equal layers when nothing changed |
+| Compression | gzip. No lazy loading of layers | A sandbox must not start before its image is complete |
+| Labels | Title, full commit ID, licence. **No version** | The version is not known when the commit is built. It comes from `release.json` and the chart |
+| Provenance and SBOM inside the build | Off. The scan job makes the SBOM | The digest holds no time |
+
+`ci/build.sh` runs the same steps on a developer machine: outputs first, then bake.
+
+### 9.2 Base images
+
+| Base | Content | Used by | From step |
+|---|---|---|---|
+| `base-jre` | Temurin 25 JRE, package update | `vault-service`, `sandbox-runner` | 2a |
+| `base-web` | nginx, package update | `web` | 2a |
+| `base-ops` | PostgreSQL client, `rclone`, `age` | `ops-tools` | 2b |
+| `base-jlink` | Small glibc image, own Java runtime | `gateway`, `agent` | 3a |
+| `docproc-base` | System, Python packages, models, in three independent layers | `docproc` | 3b |
+
+- Built weekly, on a change of their files, and on the same day after a CRITICAL finding with a fixed version. The system stage uses `--pull --no-cache`.
+- New digests arrive as a pull request that changes `deploy/images.lock`. A pull request made with the normal workflow token starts no checks. So `bases.yml` only prints the new digests, and a person runs `ci/bases-pr.sh`, which opens the pull request. An app can do this later (OQ2).
+- `docproc-base`: a system update must change less than 150 MB (T), so that a node does not load everything again. PyTorch for CPU only. Size limit of `docproc`: 1.2 GB compressed (T); the real size comes from spike 2.
+- A change of a base and the first use of this change are two pull requests: between them, `master` still builds with the old digest of `deploy/images.lock`.
+- Each base is also a bake target. Before D16, or for a pull request that changes a base, bake builds it in the same job from the foreign image.
+
+### 9.3 Which commit needs a build
+
+**No image input:** `docs/`, `design/`, `changelog.d/`, `CHANGELOG.md`, `releases.json`, `*.md` at the top level. All other paths are image inputs, also `e2e/`, the chart, `ci/`, `.github/`, and a Markdown file inside a module: it can be a prompt or a text that goes into a JAR file.
+
+If a file of this list still gets into an image, a release would ship an image without its last change. So there are two guards:
+
+- `.dockerignore` starts with `*` and permits names (09, section 7.2). It now permits the finished outputs and no path of the list above. T-ARC-29 (new) compares the lists.
+- `.dockerignore` does not see what Gradle and npm read, because they now run outside Docker. So in CI, `ci/build.sh` **deletes the paths of the list before it compiles**. A hidden use then breaks the build at once.
+
+**This makes the release fast:** a release commit changes no image input. So the digests of the commit before it stay valid, and nothing is built or tested again.
+
+### 9.4 Only changed images
+
+| Stage | Way |
+|---|---|
+| Day one | All images are built on each image input. Equal layers are neither pushed nor pulled again |
+| Later (CD29) | The digest of the last candidate is used again when the **input hash** of an image is the same |
+
+Input hash = SHA-256 over: all files of the module and of the modules that it depends on (the list comes from Gradle, never from a person), catalogue, lock files, `build-logic`, Dockerfile, base digest. It needs no build that repeats byte by byte. `candidate.json` names in `builtFrom` the commit that really built each image.
+
+Why it matters: a release that changes only the UI then does not restart `vault-service`, and no open vault closes. The whole set is still tested together.
+
+### 9.5 Scan, parts list, signature
+
+| | Blocks the build | Blocks the candidate | Blocks the release |
+|---|---|---|---|
+| Image rules (user, shell, tools, options, labels) | yes | yes | - |
+| Scan: HIGH or CRITICAL with a fixed version (09, section 6) | no | yes | yes, with the newest database |
+| SBOM (CycloneDX) per image | no | yes | - |
+| Signature | - | - | Only `release.json` is signed. It holds every digest |
+
+- **One signature is enough until the gate step**, because the deployment checks this one file and then uses only its digests. Signatures on the images themselves come with the admission check of the cluster (09, section 23). Then `release.yml` signs all digests in parallel.
+- Tool: cosign with an own key, `sign-blob`, **without an entry in a public log**. The right switches in the current version: not verified (CD23). Second way: `ssh-keygen -Y sign`.
+- No GitHub attestations: for a public repository they go into a public list for ever.
+
+### 9.6 Registry and visibility (D16)
+
+**Proposal: private packages on `ghcr.io`**, with the path `docvault/<image name>`. The host is one setting; a digest stays the same after a copy to another registry.
+
+GitHub says that a public package can never become private again. The sources disagree if a package that comes from a public repository becomes public by itself. So:
+
+1. A person makes each package first: private, not linked to a repository, no source label.
+2. The normal workflow token has no right on a product package. Only the machine account writes, only to these packages, only from `master`.
+3. Before each push, `ci/registry-guard.sh` asks the registry **without a login** for each package. An answer other than "not permitted" stops the job.
+4. The push is the last step of `build`, and the token is not in the job before it. This is no full protection (3.1). The release key is never in a job that runs build tools.
+5. Base images hold only foreign open parts and no code of ours. Pull requests may read them (OQ3). They stay private too.
+6. Pushed images get the tag `sha-<12 characters>` for people. No script finds an image by a tag, and there is no `latest`.
+7. **Released digests are never deleted** while a stage or a backup can still need them. Other digests older than 30 days (T) are removed by a person with `ci/registry-clean.sh`. It keeps every digest of a `release.json`, of a candidate that still exists, and of each version of `deploy/images.lock` in the last 90 days. Else the next pull request finds no base image.
+8. `ghcr.io` accepts only the old form of tokens (classic) for a person or machine account. So the machine account owns nothing else, its token ends after 90 days (T), and `registry-guard.sh` warns 14 days before.
+
+---
+
+## 10. Release
+
+### 10.1 Steps
+
+| Step | Who | What | Time (T) |
+|---|---|---|---|
+| 1 | Owner | `ci/release-pr.sh <version>` on the own machine: runs the changelog command, pushes `release/v<version>`, opens the pull request with the text of the section. It also starts `nightly.yml` for the newest candidate if this commit has no green full run. It stops if another `release/v*` branch is open | 1 min |
+| 2 | CI | Checks of the pull request. No image job, because nothing changed there | 3 min |
+| 3 | Owner | Merges. This is the release commit | - |
+| 4 | Owner | `ci/release-tag.sh <version>`: waits for the two gates of the release commit, then puts `v<version>` on it | 3 min |
+| 5 | CI | Job `check` of `release.yml` | 60 s |
+| 6 | Owner | Approves the environment `release`. **This is the release button** | - |
+| 7 | CI | Job `publish` | 60 s |
+
+**Sum: about 9 minutes from the script to the published release, plus the clicks of the owner.** Steps 5 and 7 alone are the 3 minutes of section 2.2 (with the start of two machines). This is only true if the full run is already green; else add up to 45 min.
+
+While the release pull request is open, merge nothing that is an image input. If it happens, the release has a new image commit, and that one first needs its own candidate and its own full run.
+
+A script on the machine of the owner needs no stored token in a public repository, and its pull request starts the checks, because a person opened it. A button in GitHub can come later with an app (OQ2).
+
+If a pull request is merged while the release pull request is open, its change is in the release, but its fragment waits for the next one. `check-release` names such late fragments, and the release text shows them.
+
+### 10.2 Job `check`
+
+It fails with one fixed code per line. It builds nothing.
+
+1. The tag has the form `v<version>`. Its commit is on `master`, and it is **the commit that added this version to `releases.json`**: its parent does not have it. A later commit also has the right `CHANGELOG.md`, but may hold a change that the changelog does not name.
+2. `check-release <version>` passes for this commit.
+3. `ci.yml` and `security.yml` are green for exactly this commit, by rule 11 of section 3. If they still run, the job waits.
+4. `ci/find-candidate.sh` goes back from the tag along `master` while the difference holds only "no image input" files. The first commit with an image input is the image commit. It must have a candidate. If its build still runs, the job waits. All waiting together: max 15 min.
+5. The image commit has a green full run, and `full-run.json` names the same commit and **the same digests** as `candidate.json`. If not: stop, with the command that starts one.
+6. The digests exist. The parts lists of the candidate are scanned with today's database and have no blocking finding. Lists and not images, because the images would have to be loaded first (about 1 GB, T). Measured: 5 to 7 s for the database. That the result is the same as for the image: not verified, CD22 compares both.
+7. The way back of 11.6 can be calculated and agrees with the entry in `releases.json`.
+8. The version is greater than each published one.
+
+**Repair in a hurry:** the same way. A normal repair needs about 10 min on the pull request, 10 min to the candidate, 30 to 45 min for the full run (at the same time as the release pull request) and 3 min for the release. **Together about 70 min (T), of which the full run needs most.** There is no shorter way with fewer checks. If this is too slow for a live fault, the way back (11.6) is the faster tool. For a security fault that the older version has too, the deployment closes `web` until the repair is there.
+
+A blocking finding in a system package needs a new base first: `bases.yml`, its pull request, then this way. About 90 min (T).
+
+### 10.3 Job `publish`
+
+0. Repeats checks 1, 5 and 8. The approval can come days later, and another release can be out by then. If job `check` is older than 24 hours (T), it stops, and the owner starts the run again.
+1. Packs the chart with this version (`helm package --version --app-version`).
+2. Writes `release.json` and signs it.
+3. Makes a draft GitHub release, uploads the files, and then publishes it. So nobody ever reads half a release.
+4. Checks the result with `ci/release-verify.sh`, as a reader would.
+
+Files of the release: `release.json`, `release.json.sig`, `docvault-<version>.tgz`, one SBOM per image, `smoke.sh`. **No image file.** The text is the changelog section plus the late fragments, not the automatic list of GitHub.
+
+A run by hand is always a dry run: it does job `check` and shows `release.json`. It cannot reach the key: the job `publish` starts only for the event `push` of a tag, and the environment permits only tags `v*`. The second rule alone is not enough, because a person can also start a run by hand on a tag.
+
+T-ARC-28 (new) reads `release.yml` and fails on `gradlew`, `npm`, `docker build` and `buildx`.
+
+---
+
+## 11. Hand-over to the deployment
+
+> Releases are deployed from a separate private deployment repository. This repository never deploys and holds no credential for a running system.
+
+### 11.1 Rights in each direction
+
+| | This repository | Deployment repository |
+|---|---|---|
+| May read | Nothing of the other side | Our GitHub releases; our packages by digest, with a read-only token |
+| May write | Own packages, own releases | Nothing here |
+| Knows | Nothing: no address, host name, cluster, stage result or schedule | Our public key, stored in **its own** Git and changed only by a person |
+| Starts | Nothing on the other side: no webhook, no dispatch, no pull request | Looks for a new release by schedule or by hand |
+| Has | The private release key, behind the approval of the owner | Every secret of a running system |
+
+- The deployment **never clones this repository**. It uses release files and digests only. (A tool that cannot read SHA-256 repositories is then no problem.)
+- It keeps its own reviewed copy of `ci/release-verify.sh`. A script that comes with the release would check itself.
+- A thief with the account of another person with write access gets no signed release without the approval. **A thief with a stored token of the owner can approve too** (3.1). Therefore the pick of OQ10: the signature needs a key in hardware.
+- A thief with the release key gets a signed file, but still no deployment: a person approves there. This approval must not depend on the same stored token as the one here.
+- **New release key** (planned, or after a leak): a person puts the new public key into the deployment. The old key stays there only for the versions that were released before the change, with their SHA-256, so that the way back still works. After a leak, each release since the possible leak is compared with its run.
+
+### 11.2 `release.json`, version 1
+
+All values are placeholders. The JSON schema is `deploy/release/release-v1.schema.json`.
+
+```json
+{
+  "manifestVersion": 1,
+  "product": "docvault",
+  "version": "0.0.1",
+  "commit": "<64 hex characters>",
+  "imageCommit": "<64 hex characters>",
+  "createdAt": "1970-01-01T00:00:00Z",
+  "platform": "linux/amd64",
+  "images": [
+    {
+      "name": "vault-service",
+      "repository": "<registry>/<path>",
+      "digest": "sha256:<64 hex>",
+      "sbom": "vault-service.cdx.json"
+    }
+  ],
+  "foreignImages": [
+    { "name": "postgres", "repository": "<repository>", "digest": "sha256:<64 hex>" }
+  ],
+  "chart": { "file": "docvault-0.0.1.tgz", "version": "0.0.1", "sha256": "<64 hex>" },
+  "files": [{ "name": "smoke.sh", "sha256": "<64 hex>" }],
+  "database": {
+    "schemaBefore": 0,
+    "schemaAfter": 0,
+    "oldestAppSchema": 0,
+    "emptyDatabaseOnly": false
+  },
+  "formats": {
+    "lockedRecord": { "writes": 1, "reads": 1 },
+    "backup": { "writes": 1, "reads": 1 },
+    "jobContract": { "writes": 1, "reads": 1 }
+  },
+  "packs": [{ "id": "ch-zh-tax", "version": "0.0.1" }],
+  "upgrade": {
+    "from": "0.0.0",
+    "kinds": ["none"],
+    "wayBack": "previous-images",
+    "newRequiredValues": [],
+    "newRequiredSecrets": []
+  },
+  "proof": { "candidateRun": 0, "fullRun": 0 }
+}
+```
+
+| Field | Rule |
+|---|---|
+| `manifestVersion` | A reader refuses a number that it does not know |
+| `commit`, `imageCommit` | Full IDs. `imageCommit` is an ancestor of `commit` or equal |
+| `images` | Exactly the list of README 3.3 that exists in this version |
+| `foreignImages` | From `deploy/images.lock`: tested together with this version |
+| `files` | Name and SHA-256 of every release file, except `release.json` and its signature |
+| `database` | Calculated from the Flyway files of this and the last release. Nobody writes it by hand. `emptyDatabaseOnly` is `true` when an old migration was rewritten (permitted until the first real document, README 5) |
+| `formats`, `packs` | Read from the code. `writes` and `reads` are the newest version that this release writes and can read |
+| `upgrade.from` | Oldest version from which a direct update is tested |
+| `upgrade.kinds` | From the entry in `releases.json` |
+| `upgrade.wayBack` | Section 11.6. **It is only true for an update from the release directly before.** For an older running version, `release-verify.sh` calculates it again |
+| `newRequiredValues`, `newRequiredSecrets` | Names only, from the values schema of the chart |
+
+`ci/release-verify.sh <folder> <public key>` refuses: a wrong key, a changed byte in any file, an unknown manifest version, a tag instead of a digest, a commit ID that has not 64 characters, and a version that is not greater than the one in `--running <release.json of the running version>`, without `--way-back`. The last rule stops somebody from offering an old, signed, weak version.
+
+With `--running` it also prints the class of the way back for **this** update. It is `previous-images` only if the running `schemaAfter` is not below the new `oldestAppSchema`, **and** the running version can read each format that the new one writes. Else it is `restore`. Example: a stage jumps over one release. The new release alone changes nothing important, but the one between removed a column. Without this rule the stage would believe that it can go back without a restore.
+
+### 11.3 What our side expects of a deployment
+
+This is the contract for the chart, the scripts and runbook R10. The other side can use another tool, but not another order.
+
+1. Verify `release.json`. Then the hashes of the files.
+2. Check that the running version is not older than `upgrade.from`, that new required values and secret names exist, and that every digest can be pulled. Take the class of the way back from `release-verify.sh --running`, not from the field.
+3. Render the chart with the digests of `release.json`. The rendered text is what gets applied.
+4. The stage `test` gets the update first. Then the smoke test and the browser set `@stage`.
+5. **A person approves production.** Production gets the same `release.json`, byte for byte.
+6. No stage builds an image. No stage uses a tag.
+
+| Approval | Who | Where |
+|---|---|---|
+| Release | Owner | Environment `release`, here |
+| Update of `test` | The rules of the deployment repository; it may be automatic | there |
+| Update of production | A person, after a green `test` | there |
+| Way back | A person, with the older `release.json` | there |
+
+### 11.4 Order of an update
+
+`vault-service` runs as one instance (TD3), so an update has a short stop: about 1 to 2 minutes (T).
+
+| Step | Action | If it fails |
+|---|---|---|
+| 1 | Load all new images on the nodes while the old version works. Sandbox images too, because each job starts a new container | Stop. Nothing changed |
+| 2 | Runner to 0. Units end, or their jobs go back to the queue after the lease | Runner to 1, stop |
+| 3 | If the class for this update is `restore`: close `web`, so that nothing is written after the backup | Open again, stop |
+| 4 | Run the backup job and wait for its good end | Back to the start, stop. **No backup, no update** |
+| 5 | Apply all except the runner. `Recreate` ends the old pod; the init container migrates; start-up checks run | The new version stays down. A person decides with the class of 11.6. **Nothing goes back by itself.** No script deletes a pod by force. After a failed migration the schema can stand between two versions: `ops.oldest_app_schema()` in the database decides if the older version may start |
+| 6 | Smoke test | same |
+| 7 | Runner to 1. It proves its network walls first | The app works, jobs wait |
+| 8 | Keep a record: version, digests, backup name, schema before and after, duration, result | - |
+
+- **No `helm upgrade --atomic`.** It would start the old version on the new schema.
+- The chart puts a component label on each object, so that a staged apply is possible, and it takes a pull secret in the release and the sandbox namespace.
+- The version is **not** a value of the pod template. It comes from a mounted file that the service reads again. So a release that does not change `vault-service` does not restart it. The time until a running pod sees the new file: not verified.
+
+### 11.5 Smoke test
+
+`deploy/smoke.sh <app address> <login address> <expected version>`. Only bash and curl, under 30 s (T) after the version is visible, no login, no data. It runs in CI against the test stack too, so it cannot become old.
+
+1. `/api/public-config` shows the expected version. Without this check the test can pass against the old version. It waits max 3 min (T).
+2. `/` and one file with a hash answer 200 with the headers of 09, section 9.
+3. `/api/me` answers as for a guest. A vault path without login is refused.
+4. `/internal`, `/job`, `/q` and `/ai` give 404.
+5. The login redirect names exactly the app address, and the login page shows its form.
+6. The certificate is valid for 14 more days (T).
+
+The version check proves the configuration, not the bytes. So the deployment also compares the digests of the running pods with `release.json`.
+
+A smoke test with a login and a `TEST-` vault runs on the stage `test` only. In production it would need a stored password, a second factor and a recovery key: a new target for a thief (OQ5).
+
+### 11.6 Database changes and the way back
+
+| Class (`wayBack`) | When | Way back | Data loss |
+|---|---|---|---|
+| `previous-images` | No migration, or only additions that the last version accepts | The older `release.json`, normal update | none |
+| `restore` | A migration removes or changes something that the last version uses, or a new locked format is written | Restore (09, section 21) with the older `release.json` | Everything after the backup |
+| `forward-only` | A restore would be worse than the fault, for example after days of use | Repair and release a new version | none |
+
+CI calculates `previous-images` or `restore`. A person may only choose a stricter class. A chosen class comes from the release command, with a reason (8.3).
+
+Rules for migrations, added to 02, section 15:
+
+1. First add, then use, then remove, in **different releases**.
+2. `ci/migration-check` reads each new file. `DROP`, `RENAME`, a changed column type and `SET NOT NULL` on an old column give the class `restore`, and the body of the fragment must say it. An unknown statement counts as `restore`.
+3. **The schema check accepts a compatible newer schema.** Today check 5 of 09, section 13 wants exactly the schema of the build; then even an added column blocks the older version. New rule: the function `ops.oldest_app_schema()` gives the oldest schema number whose app still works. A migration that breaks older versions replaces this function in the same file. A build starts when its number is equal to the schema, or when the schema is newer and the build is not older than this function says.
+4. A migration never touches a locked value. A new locked format is written only one release after the version that can read it.
+5. If a file fails, PostgreSQL undoes this file, but files before it stay. An index that was built `CONCURRENTLY` can stay broken; R10 has a step for it.
+6. After a restore the delete list is applied before anybody logs in (09, section 21). Else deleted data comes back.
+7. Each full run tests the update from the last release with data and an open session, and then the way back of its class. One more case has two `TEST-` migration files of which the second fails: the service stays down with a clear code, and the way back of the class works from this state.
+8. The older version finds newer Flyway files in the database when it comes back. Its `migrate` must accept them and change nothing (the Flyway default, not verified).
+
+---
+
+## 12. When the repository becomes private
+
+Facts from the GitHub documents, seen on 23.12.2026. Read them again before the change.
+
+| Part | Change | Our answer |
+|---|---|---|
+| Runners | 2 CPU and 8 GB instead of 4 and 16; paid minutes after a free part | Budgets grow, about 1.6 times (T). Estimate: 40 runner minutes per merged change for the image part alone. A normal pull request of the model project uses 42 runner minutes, one with cluster tests 87 (measured). A full run each night could need more than 4,000 a month (T), which is more than the free part of the Free and Pro plans (about 2,000 and 3,000). So it runs only for a new candidate (4.6) |
+| Own runner | Permitted only after the change (decisions.md 5.4). It can keep a cache on its disk, which is the fastest way | A separate machine without access to any running system. The label is one variable |
+| Approval of the environment `release` | Required reviewers need a public repository on the Free, Pro and Team plans | **Before** the change: move the signing to the machine of the owner, with a key in hardware (`ci/release-sign.sh`). `release.yml` then ends with an unsigned draft. If OQ10 is answered with the pick, this is already done |
+| **Environments and their secrets** | On the Free plan they stop: GitHub ignores the rules and the secrets of an environment as soon as the repository is private. Then no job can push or pull an image. On Pro they stay, with the limit to `master`, but without approvals | **Before** the change: the account has the Pro plan, or the pushes run on the own runner. Never move these secrets to repository secrets: each branch could read them |
+| Rules for branches | Depend on the plan | `ci/merge-check.sh` reads the results before a merge |
+| CodeQL, dependency review, GitHub secret scanning | Need a paid product | They are no gates here |
+| Release files | Need a login to read | The deployment gets a token that reads the contents of this one repository |
+| `setup-gradle` | Its faster cache is a free preview for private repositories | We use the open one from the start |
+| Base images | No fork can ask for them any more | - |
+| Artifacts and caches | Count against a storage limit | Short times; see 4.10 |
+
+`ci/private-mode-check.sh` fails today if a required check exists only as a GitHub function.
+
+---
+
+## 13. SHA-256 rules (D18)
+
+GitHub offers SHA-256 repositories as a public preview since 03.12.2026, and it can change. The format of a repository cannot be changed later. So **CD01 runs before all other slices, and before the tickets are created on GitHub.** If checkout fails there, the owner goes back to SHA-1 while this costs nothing.
+
+**If GitHub ends or breaks the preview later:** published releases and running systems are not affected, because they use digests and files, never Git. The way out is a new repository with a changed history; all commit IDs change. The `release.json` of that time gets `manifestVersion` 2 with the new length of the ID, so that no reader has to guess.
+
+| Topic | Rule |
+|---|---|
+| `actions/checkout` | v6.0.3 or newer; also v7.0.1. v4.4.0, v5.1.0 and v6.0.2 cannot read the format |
+| `github/codeql-action` | v4.36.0 or newer |
+| `gh` on machines and in agent images | 2.107.0 or newer; older ones cannot fill a pull request from commits |
+| Git in a container | 2.30 or newer |
+| Pattern for a full ID | `^([0-9a-f]{40}\|[0-9a-f]{64})$`. Foreign actions still have 40. Our own commits: exactly 64 |
+| "No commit" in an event | `^0+$`, never a fixed length |
+| Short ID | 12 characters |
+| Kubernetes | A label value has max 63 characters, so a full ID does not fit. Full ID as an annotation, 12 characters as a label |
+| Image | The full ID fits into a label and a tag. The build gets the ID as an argument |
+| JGit | Cannot read the repository. No Gradle plugin reads Git. Spotless: no `ratchetFrom`, `lineEndings = UNIX`. No Git data of `quarkus-info` |
+| Docker build | From the checked-out folder, never from a Git address |
+| Semgrep baseline, `osv-scanner`, Trivy on a folder, Spotless | Proven only in their source code. Second way: a plain file export with `git archive` |
+| Submodules, subtrees | None. Git cannot fetch between the two formats |
+| Reader of releases | Never clones this repository (11.1) |
+| Review and build agents | An agent that clones with JGit, or expects 40 characters, does not work here |
+
+---
+
+## 14. Numbers that the pipeline keeps about itself
+
+`ci/pipeline-report.mjs` reads the runs through the GitHub API. `watch.yml` runs it weekly: a table in the job summary, one JSON file as an artifact (90 days), and one line in the issue "Pipeline report". It needs no secret and holds no name of a person.
+
+| Number | Warning when (T) |
+|---|---|
+| Pull request: time to the last required check, p50 and p90, **with and without the queue** | p90 without the queue over 15 min |
+| Wait for a runner, per job, p50 and p90 | p90 over 5 min |
+| Merge to candidate, p50 and p90 | p50 over 12 min |
+| Tag to published release, without the approval | over 5 min |
+| Runs with an attempt above 1, per workflow | more than 5% |
+| Runner minutes and number of jobs per pull request | more than 10 jobs |
+| Time of each step in `images gate` | over its budget for two weeks |
+| Red runs without a change in the code: download, start of a container, unstable test | more than 5% |
+| Full runs red in a row; age of the newest green one | 3 in a row |
+| Tests in quarantine, and the oldest | any entry after its date |
+| Cache size and use | over 7 GB |
+| Compressed size of each image, and bytes that a node must load for an update | `docproc` over 1.2 GB; any image over 20% more than last week |
+| Commits on `master` without a candidate | more than 1 in 5 |
+
+A warning in two weeks in a row opens one issue. A budget is changed only in this file, with the measured numbers. Wait and work are always shown apart, because we can change only one of them.
+
+---
+
+## 15. Open decisions
+
+| No. | Question for the owner | Pick | Until then |
+|---|---|---|---|
+| OQ1 | D16: private packages on `ghcr.io`, written by a separate machine account? | Yes, before the first candidate, and at the latest before step 3b (4.3) | `DOCVAULT_PUSH=false`, dry run only, local Docker only |
+| OQ2 | Release pull request: script on the machine of the owner, or a button in GitHub with an app? | Script | Script |
+| OQ3 | May pull requests, and so perhaps forks, read the private base images? | Yes, they hold no code of ours | Bake builds the bases in the job |
+| OQ4 | May the gateway accept one more CA certificate, set only by the operator and written into the start log? The fake AI server needs it with the production images | Yes, after a security review | Decision before step 3d |
+| OQ5 | Is a smoke test without login enough for production until the gate step? | Yes | Yes |
+| OQ6 | Does a red full run stop a release? | Yes | Yes |
+| OQ7 | One network plugin on a pull request, the others at night? | Yes | Yes |
+| OQ8 | Released system packages can be up to 7 days old, unless a finding starts a new base. Accepted? | Yes | Yes |
+| OQ9 | Shall an agent that needs JGit review or build this repository from day one? | No. Else: go back to SHA-1 now | No |
+| OQ10 | Where is the release key? (a) In the environment `release`, used after a click. (b) In a hardware key of the owner: `release.yml` ends with an unsigned draft, and `ci/release-sign.sh` checks, signs after a touch, and publishes | (b), from the first real release. A stolen token cannot sign, no key is on GitHub, and nothing changes when the repository becomes private. It costs one command and about 1 min (T). `ssh-keygen -Y sign` can use such a key; a second key in another place is needed | The text of this part, (a) |
+
+---
+
+## 16. Not verified
+
+| Point | Closed by |
+|---|---|
+| All tools of section 13 in this repository | CD01 |
+| Limit of jobs at the same time and cache limit for this account. GitHub documents 20 jobs for the Free plan | CD09 |
+| Machine account with the right to write only single packages; visibility of such a package | CD17 |
+| Pull requests of forks reading private packages | CD17 |
+| Role "write" of a package cannot delete it or make it public | CD17 |
+| Dependabot with "pull requests from collaborators only" | CD08 |
+| Gradle compares files from a restored cache with the hashes in Git | CD18 |
+| Scan of a parts list finds the same as the scan of the image | CD22 |
+| Signature with a hardware key on the machine of the owner | CD23 |
+| cosign with an own key and without a public log entry | CD23 |
+| Local CA in the headless shell; `*.localhost` for Node on a CI machine | CD11, CD14 |
+| PRF of the virtual device in the pinned Chromium | Spike 1, CD25 |
+| One-time code only once, and making a second factor through the admin API of Keycloak | CD24 |
+| `COPY --link` with a numeric owner on a new base | CD13 |
+| Time until a mounted file with the version is visible in a running pod | CD27 |
+| ClamAV with a very small signature file | Step 3a |
+| Size of `docproc`, and time to load it | Spike 2 |
+| GitHub rules and prices for a private repository | Before the change |
+| All times and sizes with (T) | First 20 runs, section 14 |
+
+---
+
+## 17. Build slices
+
+Each slice is one small pull request (mode A: one small set of commits). "Needs" names slices of this part (CD), of 09 (B) and of 10 (Q). "Replaces" names slices whose work moves here.
+
+| No. | Slice | Needs | Acceptance check | Replaces |
+|---|---|---|---|---|
+| CD01 | Proof of the tool chain in the SHA-256 repository: one pull request, one workflow that is deleted at the end. Checkout first and alone, then Dependabot, gitleaks, Semgrep baseline, `osv-scanner`, Trivy on a folder, Spotless, CodeQL, bake, draft release | - | Each step has "works", "second way" or "stop" with a link to the run, in `docs/UNVERIFIED.md`. Checkout fails: stop, the owner decides | B01 |
+| CD02 | Correct 09, 10 and README with this part, after the answers to section 15 | CD01 | No two parts say different things about a workflow, the release or the schema check | - |
+| CD03 | Changelog tool, folder, README, tests | CD01 | Each refused case of 8.2 has a test; `new` writes a file that `validate` accepts | - |
+| CD04 | `security.yml` with one job | CD01 and the scripts of B05 | Two planted faults of different scans are both named in one run; 0 scanned commits is red | workflow part of B05 |
+| CD05 | `ci.yml` with `changes`, `static`, `java-fast` and `ci gate`; composite actions | B02, B03 | A red job, a cancelled job and a job that was skipped without an order each turn the gate red; an unknown path switches on all jobs | B04 |
+| CD06 | Changelog gate in `static` | CD03, CD05 | Product code without a fragment is red; a `none-` file is green; a Flyway file without `migration` is red; Dependabot passes | - |
+| CD07 | T-ARC-27: rules for workflow files (all jobs in the gate, the gate has no other `if`, permitted triggers, rights and environments as in section 3, cancel rule and `queue`, time limits, unique names of checks) | CD05, B03 | Each rule finds its planted fault | - |
+| CD08 | Rules on GitHub for mode A, Dependabot groups and limits, `repo-settings-check` | CD05 | A force push and a moved tag are refused; max 3 open bot pull requests per ecosystem; an action without a full commit ID is refused; the script names each setting of section 5 that is weaker than written | - |
+| CD09 | `watch.yml` and `pipeline-report.mjs` | CD05 | A schedule that did not run opens one issue, and the next day updates it; the report shows wait and work apart | - |
+| CD10 | Project `e2e`: configuration, listeners, lint rules, self-test pages | CD05 | A planted inline script, a console line, a foreign request and a `waitForTimeout` are each found | part of Q06 |
+| CD11 | Run the frame in CI with the headless shell and the local CA; `report-guard.sh` | CD10 | A planted secret stops the upload, not the result; reports live 7 days | - |
+| CD12 | Mode B: required checks and pull requests | CD06 to CD08 | A direct push to `master` is refused; a red gate cannot be merged; a pull request with only documents is green in under 3 min | - |
+| CD13 | Outputs once on the runner, thin Dockerfiles, bake file for `vault-service` (health path, `/api/public-config`) and `web` (start page), base targets | B02, CD12 | No Dockerfile runs Gradle or npm; the build works while Maven Central is blocked for Docker; one Java image takes under 20 s | build part of B06, B07 |
+| CD14 | `images.yml` on a pull request: build, rules, stack, first browser test, times in the summary | CD11, CD13, B08 | A broken start page turns `images gate` red; no image is an artifact; p50 under 7 min over 10 runs, and the time of one run without a cache is written down | B13 |
+| CD15 | `nightly.yml` with browser, stack, rescan, result and alarm; quarantine rules | CD14 | Two red nights give one issue with an update; a quarantine after its date is red; a red area does not hide a green one; a night without a new candidate runs only the rescan; a typed commit that is not on `master` is refused before the checkout | - |
+| CD16 | `smoke.sh`, run in CI against the stack | CD14 | A wrong version, a missing header and an open internal path each fail; only bash and curl; under 30 s. The login checks come with CD24 | - |
+| CD17 | Private packages, machine account, `registry-guard.sh` | OQ1 | A read without login fails for each package; a public `TEST-` package stops the job; a pull request cannot push; the token cannot delete a version and cannot make a package public | - |
+| CD18 | `images.yml` on `master`: push by digest, scan and stack in parallel, `candidate.json` | CD14, CD17 | All later jobs use digests; a scan finding leaves no candidate; a red `ci gate` leaves none; a changed library in the restored cache stops the build; 10 min p50 | - |
+| CD19 | `bases.yml` with `base-jre` and `base-web` | CD13, CD17 | A planted old package fails the scan; new digests arrive as a pull request that starts the checks | - |
+| CD20 | `find-candidate.sh`, and T-ARC-29: the list "no image input" against `.dockerignore` and the trigger | CD14 | With `TEST-` answers of the GitHub API: a release commit finds the digests of its parent; one changed product file finds none, also a Markdown file inside a module; a run of a fork with a branch `master`, and a job with the same name in another workflow, are no proof; the build works without the paths of the list | - |
+| CD21 | `release.json` schema, writer and `release-verify.sh` | CD03 | Each refusal of 11.2 has a test; a jump over a release with a removed column gives `restore` | part of B19 |
+| CD22 | `release.yml`, job `check`, as a dry run; T-ARC-28 | CD15, CD20, CD21 | A red gate, a missing full run, a full run with other digests, a tag outside `master`, a tag one commit after the release commit and a used version each give their code; the file has no build command; the scan of the lists and of the images find the same | part of B19 |
+| CD23 | Release key, environment `release`, job `publish`, `release-pr.sh`, `release-tag.sh`, runbook "Make a release" | CD22 | A run from a branch cannot reach the key; no public log entry; digests in the release are those in the test log; three tags in a row are worked off one after the other, and a dry run cancels none; an approval after 24 hours is refused; tag to release under 3 min without the approval. The runbook has "new release key". With OQ10 (b): a release without the touch of the key is not possible | - |
+| CD24 | Users, login with second factor and stored login in the browser frame | CD14, B10 | 20 runs in a row without a failure; two workers never use one user | - |
+| CD25 | Virtual passkey and vault fixtures; Firefox and WebKit at night with the recovery key | CD24, part 01 | Same PRF value after a reload; a vault is locked after a failed test; 12 tests in a row do not reach L61 | Q06 |
+| CD26 | `migration-check`, `ops.oldest_app_schema()`, new start-up check | B09 | A planted `DROP COLUMN` gives `restore`; the older build starts on an added column and refuses after a removed one | - |
+| CD27 | Chart: digests only, pull secret, component labels, mounted version file, no automatic way back | B14 | One self-test per rule; a new version alone restarts no `vault-service` | - |
+| CD28 | Update and way back on kind in the full run | CD21, CD26, CD27, B16 | Each class once, with data and a `DORMANT` session (T-OPS-06); a second migration file that fails leaves a state from which the way back works | part of B19 |
+| CD29 | Input hash: use the digest of an unchanged image again | CD18, 20 green candidates | A change in `ui` gives a new digest only for `web`; a change in `vault-crypto` gives one for each image that uses it | - |
+| CD30 | `cluster.yml` with one job on a pull request, other clusters at night | B17 | A pull request without a change there ends in under 1 min; a new plugin version really runs the tests again | - |
+| CD31 | Browser set `@stage`, with addresses from the environment | CD25, step 2f | A test with Docker or SQL and the tag `@stage` fails `arch`; no user is left behind | - |
+| CD32 | `base-jlink`, then `docproc-base` with independent layers | CD19, spike 2 | No shell in `gateway` and `agent`; a system update changes less than 150 MB; a wrong model hash stops the build | - |
+| CD33 | Fake AI server and the extra CA | OQ4, part 04 | Each scenario word gives its answer, an unknown one an error; without the setting a local CA is refused | - |
+| CD34 | Ready for private: signing outside GitHub, runner label, budgets | CD23 | A release works with `release.yml` that has no key; each required check runs as a plain script; the plan of the account keeps environments, or the push runs without them | - |
+
+**Order:** CD01 alone. Then CD02 to CD12. CD13 to CD16 are the walking skeleton. CD17 to CD19 and CD23 wait for the answer to OQ1; CD20 to CD22 do not. CD01 to CD16 and CD20 to CD22 are done before step 2b starts.

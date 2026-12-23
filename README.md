@@ -19,7 +19,7 @@ where they say that a decision is made. Nothing here can be installed or used.
 | [Functional requirements](docs/requirements-functional.md) | What the app must do |
 | [Non-functional requirements](docs/requirements-non-functional.md) | Security, privacy, quality, operation |
 | [Architecture](docs/architecture.md) | Parts, keys, sandbox, AI agent |
-| [Technical specification](docs/spec/README.md) | Shared contracts and 10 detailed parts |
+| [Technical specification](docs/spec/README.md) | Shared contracts and 11 detailed parts |
 | [Design](design/README.md) | Brand book and design tokens |
 | [Decisions](docs/decisions.md) | Decided and open points |
 | [Compliance](docs/compliance.md) | Data protection, FINMA, ISO. No certificate exists |
