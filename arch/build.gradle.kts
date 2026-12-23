@@ -7,7 +7,7 @@ testTier { fast() }
 
 // The rules can read only the files in this list. So each file that a rule reads is an input of the
 // task, and a change in it starts the tests again. Gradle itself leaves out .git, .gitignore and
-// .gitattributes. All other names are in .gitignore too.
+// .gitattributes. All other names except the last are in .gitignore too.
 val scannedFiles = fileTree(rootDir) {
   exclude("**/build", "**/.gradle", "**/.kotlin", "**/node_modules", "**/dist", "**/.vite")
   exclude("**/__pycache__", "**/.*_cache", "**/.venv", "**/coverage", "**/test-results")

@@ -134,6 +134,9 @@ check_build_logic() {
     "a Kotlin warning" ':build-logic:compileKotlin' '-Werror' help
   plant $tests/TestTierTest.java '$a class Planted { java.util.List values; }' \
     "a Java warning" ':build-logic:compileTestJava' '[rawtypes]' :build-logic:testClasses
+  plant $tests/TestTierTest.java \
+    '$a class Planted { void test() { new IllegalStateException("TEST-"); } }' \
+    "an Error Prone finding" ':build-logic:compileTestJava' '[DeadException]' :build-logic:testClasses
   stops "build-logic alone" 'Start build-logic from the root folder' 'build-logic' \
     -p build-logic help
   [ "$red" -eq 0 ] || fail "see above"

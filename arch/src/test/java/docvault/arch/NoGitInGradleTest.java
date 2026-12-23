@@ -7,7 +7,7 @@ import java.util.regex.Pattern;
 class NoGitInGradleTest extends ArchitectureTest {
 
     private static final Pattern GIT =
-            Pattern.compile("(?i)ratchetFrom|jgit|grgit|git-?version|git-properties");
+            Pattern.compile("(?i)ratchetFrom|git_attr|jgit|grgit|git-?version|git-properties");
 
     @Override
     Rule rule() {
@@ -18,6 +18,9 @@ class NoGitInGradleTest extends ArchitectureTest {
                         new PlantedFault(
                                 "TEST-module/build.gradle.kts",
                                 "spotless { ratchetFrom(\"origin/master\") }\n"),
+                        new PlantedFault(
+                                "TEST-module/build.gradle.kts",
+                                "spotless { lineEndings = LineEnding.GIT_ATTRIBUTES }\n"),
                         new PlantedFault(
                                 "gradle/libs.versions.toml",
                                 "[plugins]\ngit = { id = \"org.ajoberstar.grgit\" }\n")),
