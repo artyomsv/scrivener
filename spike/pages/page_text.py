@@ -35,9 +35,11 @@ ITEMS = (
   "Bögen, größer als A4", "Zähler für Räume", "Türschilder", "Körbe, stapelbar", "Lösungsblätter",
   "Fächer, beschriftet", "Stühle, zurückgegeben", "Äpfel aus Papier", "Öllampe ohne Öl",
 )
+# Label and kind of value, so that a label with "Betrag" only stands at CHF 0.00 or 0.01
 LABELS = (
-  "Prüfnummer", "Datum der Übung", "Anzahl Blätter", "Größe in Einheiten", "Rückgabe bis",
-  "Betrag für die Übung", "Schlüsselnummer", "Übertrag von Seite", "Zusätzlicher Betrag", "Gemessener Wert",
+  ("Prüfnummer", "r"), ("Datum der Übung", "d"), ("Anzahl Blätter", "n"), ("Größe in Einheiten", "m"),
+  ("Rückgabe bis", "d"), ("Betrag für die Übung", "a"), ("Schlüsselnummer", "r"), ("Übertrag von Seite", "n"),
+  ("Zusätzlicher Betrag", "a"), ("Gemessener Wert", "m"),
 )
 
 NUMBER = re.compile(r"(?P<amount>CHF \d+\.\d\d)|(?P<date>1970-01-01|01\.01\.1970)|(?P<reference>TEST-(?:PAGE-)?\d+)"
@@ -139,7 +141,7 @@ def _paragraph(page: Page, text: str, x: float, y: float, width: float, size: fl
 def _letter(page: Page, rnd: random.Random) -> None:
   for i, text in enumerate(("TEST-Absender", "TEST-Straße 1", "0000 TEST-Örtchen")):
     page.line(LEFT, 120 + i * 14, text, 10)
-  for i, text in enumerate(("TEST-Empfängerin", "TEST-Gässchen 2", "0000 TEST-Zürn")):
+  for i, text in enumerate(("TEST-Empfängerin", "TEST-Gässchen 2", "0000 TEST-Dörfchen")):
     page.line(320, 170 + i * 14, text, 10)
   page.line(LEFT, 235, f"Datum: {_date(rnd)}", 10)
   page.line(LEFT, 262, f"Übungsbrief {_reference(rnd)}", 12, bold=True)
@@ -147,7 +149,7 @@ def _letter(page: Page, rnd: random.Random) -> None:
   while y < 660:
     y = _paragraph(page, " ".join(_sentence(rnd) for _ in range(3)), LEFT, y, RIGHT - LEFT, 10) + 8
   page.line(LEFT, 745, "Freundliche Grüße", 10)
-  page.line(LEFT, 759, "TEST-Person Müller-Übung", 10)
+  page.line(LEFT, 759, "TEST-Person für Übungen", 10)
 
 
 def _table(page: Page, rnd: random.Random) -> None:
@@ -174,8 +176,9 @@ def _form(page: Page, rnd: random.Random) -> None:
   y = 140.0
   for i in range(11):
     page.rects.append((LEFT, y, 235, 44))
-    page.line(LEFT + 5, y + 11, f"{i + 1}. {rnd.choice(LABELS)}", 7)
-    page.line(LEFT + 5, y + 32, MAKERS[rnd.choice("nmrad")](rnd), 11)
+    label, kind = rnd.choice(LABELS)
+    page.line(LEFT + 5, y + 11, f"{i + 1}. {label}", 7)
+    page.line(LEFT + 5, y + 32, MAKERS[kind](rnd), 11)
     digits = f"{rnd.randrange(10 ** 11):011d}"
     page.line(305, y + 11, f"{i + 1}. Ziffern, einzeln in Kästchen", 7)
     for j in range(len(digits)):

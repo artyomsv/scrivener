@@ -51,8 +51,6 @@ jobs:
         run: |
           diff -r "$RUNNER_TEMP/a" "$RUNNER_TEMP/b"
           echo "same bytes in $(find "$RUNNER_TEMP/a" -type f | wc -l) files"
-          expected=$PWD/expected.sha256
-          cd "$RUNNER_TEMP/a" && sha256sum -c "$expected"
       - name: Check pages, known text and hostile files
         run: python check_pages.py "$RUNNER_TEMP/a"
       - name: The checks find planted faults
@@ -73,3 +71,7 @@ jobs:
           name: test-pages-python-${{ matrix.python }}
           path: ${{ runner.temp }}/look
           retention-days: 14
+      - name: Each machine gives the same bytes
+        run: |
+          expected=$PWD/expected.sha256
+          cd "$RUNNER_TEMP/a" && sha256sum -c "$expected"

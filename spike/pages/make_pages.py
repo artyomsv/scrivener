@@ -64,7 +64,8 @@ def draw(pdf: Canvas, page: page_text.Page) -> None:
 
 def text_pdf(pages: list, turn: int = 0, encrypt=None) -> bytes:
   buffer = io.BytesIO()
-  pdf = canvas(buffer, encrypt=encrypt)
+  # reportlab swaps width and height of a turned page. Without this swap the page is cut.
+  pdf = canvas(buffer, (HEIGHT, WIDTH) if turn in (90, 270) else (WIDTH, HEIGHT), encrypt)
   for page in pages:
     if turn:
       pdf.setPageRotation(turn)
