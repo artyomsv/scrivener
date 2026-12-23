@@ -1,0 +1,208 @@
+/* The Grid: design tokens. Colour is earned: orange means a person has checked it.
+   Fonts: Archivo and Martian Mono, both SIL Open Font License 1.1. Self-host them in the app. */
+:root {
+  --font-display: "Archivo", "Helvetica Neue", Arial, sans-serif;
+  --font-body: "Archivo", "Helvetica Neue", Arial, sans-serif;
+  --font-mono: "Martian Mono", ui-monospace, Consolas, monospace;
+
+  --text-xs: 0.8125rem;
+  --text-sm: 0.9375rem;
+  --text-base: 1.0625rem;
+  --text-lg: 1.25rem;
+  --text-xl: 1.5rem;
+  --text-2xl: 2rem;
+  --text-3xl: clamp(2.25rem, 1.6rem + 2.8vw, 3.5rem);
+  --text-4xl: clamp(3.25rem, 1.6rem + 7.2vw, 7.5rem);
+  --leading-tight: 1.02;
+  --leading-body: 1.5;
+
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+  --space-7: 2.5rem;
+  --space-8: 3rem;
+  --space-9: 4rem;
+  --space-10: 5rem;
+  --space-11: 6rem;
+  --space-12: 8rem;
+
+  --radius-sm: 0;
+  --radius-md: 0;
+  --radius-lg: 0;
+  --radius-full: 999px;
+
+  --motion-fast: 100ms;
+  --motion-base: 200ms;
+  --motion-slow: 480ms;
+  --ease-standard: cubic-bezier(0.3, 0, 0, 1);
+
+  --z-base: 0;
+  --z-sticky: 100;
+  --z-overlay: 200;
+  --z-dialog: 300;
+  --z-toast: 400;
+
+  /* Width axis of Archivo: narrow for long German words, wide for the one big figure. */
+  --brand-width-narrow: 78%;
+  --brand-width-text: 100%;
+  --brand-width-figure: 112%;
+  /* The source notch: a small square in the top right corner of a field. */
+  --brand-notch: 1.75rem;
+  --brand-notch-gap: 3px;
+  --brand-module: 0.5rem;
+}
+
+:root,
+[data-theme="light"] {
+  color-scheme: light;
+  --color-bg: #D4EDF7;
+  --color-surface: #FFFFFF;
+  --color-surface-raised: #FFFFFF;
+  --color-sunken: #BADFEE;
+  --color-ink: #000000;
+  --color-ink-muted: #324D57;
+  --color-line: #97C1D3;
+  --color-line-strong: #487384;
+  --color-primary: #000000;
+  --color-on-primary: #FFFFFF;
+  --color-primary-soft: #BADFEE;
+  --color-accent: #E4570F;
+  --color-on-accent: #000000;
+  --color-focus: #0038FF;
+  --color-success: #8F3000;
+  --color-success-soft: #FFDCC9;
+  --color-warning: #5A2BA6;
+  --color-warning-soft: #E8DEFF;
+  --color-danger: #AD0045;
+  --color-danger-soft: #FFDBE6;
+  --color-info: #0A45A8;
+  --color-info-soft: #DBE6FF;
+  --color-machine: #425A63;
+  --color-calculated: #000000;
+  --color-checked: #8F3000;
+  --color-unclear: #5A2BA6;
+  --color-citation: #000000;
+  --color-locked: #000000;
+  --color-open: #8F3000;
+  --brand-slab-locked: #000000;
+  --brand-on-slab-locked: #FFFFFF;
+  --brand-slab-open: #E4570F;
+  --brand-on-slab-open: #000000;
+  --brand-source: #000000;
+  --brand-on-source: #FFFFFF;
+  --brand-slab-line: #000000;
+  --brand-danger-solid: #AD0045;
+  --brand-on-danger-solid: #FFFFFF;
+  --brand-raster: radial-gradient(circle at 50% 50%, #425A63 0 1.6px, transparent 2px) 0 0 / 6px 6px;
+  --brand-lines: repeating-linear-gradient(0deg, #425A63 0 2px, transparent 2px 6px);
+  --shadow-1: 0 0 0 1px #97C1D3;
+  --shadow-2: 0 0 0 1px #487384, 0 6px 16px rgb(0 35 57 / 0.14);
+  --shadow-3: 0 0 0 1px #000000, 0 20px 56px rgb(0 35 57 / 0.28);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --color-bg: #072131;
+    --color-surface: #0E3045;
+    --color-surface-raised: #15415C;
+    --color-sunken: #031725;
+    --color-ink: #FFFFFF;
+    --color-ink-muted: #ACC7DC;
+    --color-line: #2C5773;
+    --color-line-strong: #7BA3BF;
+    --color-primary: #FFFFFF;
+    --color-on-primary: #000000;
+    --color-primary-soft: #15415C;
+    --color-accent: #FF7A33;
+    --color-on-accent: #000000;
+    --color-focus: #9DB8FF;
+    --color-success: #FFB08A;
+    --color-success-soft: #5C2508;
+    --color-warning: #CDB2FF;
+    --color-warning-soft: #3B2370;
+    --color-danger: #FF9DB8;
+    --color-danger-soft: #561530;
+    --color-info: #ADC6FF;
+    --color-info-soft: #1D3363;
+    --color-machine: #ACC7DC;
+    --color-calculated: #FFFFFF;
+    --color-checked: #FFB08A;
+    --color-unclear: #CDB2FF;
+    --color-citation: #FFFFFF;
+    --color-locked: #FFFFFF;
+    --color-open: #FFB08A;
+    --brand-slab-locked: #000000;
+    --brand-on-slab-locked: #FFFFFF;
+    --brand-slab-open: #FF7A33;
+    --brand-on-slab-open: #000000;
+    --brand-source: #FFFFFF;
+    --brand-on-source: #000000;
+    --brand-slab-line: #7BA3BF;
+    --brand-danger-solid: #FF9DB8;
+    --brand-on-danger-solid: #000000;
+    --brand-raster: radial-gradient(circle at 50% 50%, #ACC7DC 0 1.6px, transparent 2px) 0 0 / 6px 6px;
+    --brand-lines: repeating-linear-gradient(0deg, #ACC7DC 0 2px, transparent 2px 6px);
+    --shadow-1: 0 0 0 1px #2C5773;
+    --shadow-2: 0 0 0 1px #7BA3BF, 0 6px 16px rgb(0 0 0 / 0.4);
+    --shadow-3: 0 0 0 1px #7BA3BF, 0 20px 56px rgb(0 0 0 / 0.6);
+  }
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+  --color-bg: #072131;
+  --color-surface: #0E3045;
+  --color-surface-raised: #15415C;
+  --color-sunken: #031725;
+  --color-ink: #FFFFFF;
+  --color-ink-muted: #ACC7DC;
+  --color-line: #2C5773;
+  --color-line-strong: #7BA3BF;
+  --color-primary: #FFFFFF;
+  --color-on-primary: #000000;
+  --color-primary-soft: #15415C;
+  --color-accent: #FF7A33;
+  --color-on-accent: #000000;
+  --color-focus: #9DB8FF;
+  --color-success: #FFB08A;
+  --color-success-soft: #5C2508;
+  --color-warning: #CDB2FF;
+  --color-warning-soft: #3B2370;
+  --color-danger: #FF9DB8;
+  --color-danger-soft: #561530;
+  --color-info: #ADC6FF;
+  --color-info-soft: #1D3363;
+  --color-machine: #ACC7DC;
+  --color-calculated: #FFFFFF;
+  --color-checked: #FFB08A;
+  --color-unclear: #CDB2FF;
+  --color-citation: #FFFFFF;
+  --color-locked: #FFFFFF;
+  --color-open: #FFB08A;
+  --brand-slab-locked: #000000;
+  --brand-on-slab-locked: #FFFFFF;
+  --brand-slab-open: #FF7A33;
+  --brand-on-slab-open: #000000;
+  --brand-source: #FFFFFF;
+  --brand-on-source: #000000;
+  --brand-slab-line: #7BA3BF;
+  --brand-danger-solid: #FF9DB8;
+  --brand-on-danger-solid: #000000;
+  --brand-raster: radial-gradient(circle at 50% 50%, #ACC7DC 0 1.6px, transparent 2px) 0 0 / 6px 6px;
+  --brand-lines: repeating-linear-gradient(0deg, #ACC7DC 0 2px, transparent 2px 6px);
+  --shadow-1: 0 0 0 1px #2C5773;
+  --shadow-2: 0 0 0 1px #7BA3BF, 0 6px 16px rgb(0 0 0 / 0.4);
+  --shadow-3: 0 0 0 1px #7BA3BF, 0 20px 56px rgb(0 0 0 / 0.6);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion-fast: 0ms;
+    --motion-base: 0ms;
+    --motion-slow: 0ms;
+  }
+}

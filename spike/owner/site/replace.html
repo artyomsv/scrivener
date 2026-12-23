@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; font-src 'self'; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'self'; object-src 'none'; require-trusted-types-for 'script'" />
+    <meta name="robots" content="noindex" />
+    <meta name="referrer" content="no-referrer" />
+    <title>TEST: 2, new code</title>
+    <link rel="icon" href="icon.svg" />
+    <link rel="stylesheet" href="tokens.css" />
+    <link rel="stylesheet" href="style.css" />
+    <script src="csp-log.js"></script>
+    <script type="module" src="replace.js"></script>
+  </head>
+  <body>
+    <main>
+      <a class="back screen-only" href="./">Back to the list</a>
+      <h1>2. Replace the code</h1>
+      <p id="task"></p>
+      <div id="form-place"></div>
+      <p id="message" role="status"></p>
+      <div id="result-place"></div>
+    </main>
+  </body>
+</html>

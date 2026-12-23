@@ -1,0 +1,69 @@
+# Only for the branch spike-1-owner. Never merged.
+name: Spike 1 owner tests
+
+on:
+  pull_request:
+    paths: ['spike/owner/**', '.github/workflows/spike-1-owner.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: spike-1-owner-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  site:
+    name: Test site
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    defaults:
+      run:
+        shell: bash
+        working-directory: spike/owner
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '25.0.5'
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '26.15.1'
+      - name: Java makes the same keys
+        run: ./test-java-keys.sh
+      - name: Install the browsers and an independent QR reader
+        if: always()
+        run: |
+          npm ci --ignore-scripts
+          npx --no-install playwright install --with-deps chromium firefox webkit
+          sudo apt-get install -y --no-install-recommends zbar-tools poppler-utils
+      - name: The QR decoder is the file of the npm package
+        if: always()
+        run: |
+          (cd site/lib && sha256sum -c SHA256SUMS)
+          npm pack jsqr@1.4.0 --silent --pack-destination "$RUNNER_TEMP"
+          node -e '
+            const hash = require("node:crypto").createHash("sha512");
+            console.log("sha512-" + hash.update(require("node:fs").readFileSync(process.argv[1])).digest("base64"));
+          ' "$RUNNER_TEMP/jsqr-1.4.0.tgz" | tee /dev/stderr | grep -Fx \
+            'sha512-dxLob7q65Xg2DvstYkRpkYtmKm2sPJ9oFhrhmudT1dZvNFFTlroai3AWSpLey/w5vMcLBXRgOJsbXpdN9HzU/A=='
+          tar -xOf "$RUNNER_TEMP/jsqr-1.4.0.tgz" package/dist/jsQR.js | cmp - site/lib/jsQR.js
+          tar -xOf "$RUNNER_TEMP/jsqr-1.4.0.tgz" package/LICENSE | cmp - site/lib/jsQR-LICENSE.txt
+      - name: Test each page in three browsers and two sizes
+        if: always()
+        run: npm test
+      - name: An independent program reads the sheet
+        if: always()
+        run: ./test-sheet.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: spike-owner
+          retention-days: 30
+          path: |
+            spike/owner/out/shots
+            spike/owner/out/java-keys.js
+            spike/owner/out/tests
