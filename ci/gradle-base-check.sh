@@ -1,10 +1,8 @@
 #!/usr/bin/env bash
-# Checks of the Gradle base. Each command ends with exit code 1 when its rule is broken.
+# Checks of the Gradle base. ci/wrapper-check.sh looks at the wrapper.
+# Each command ends with exit code 1 when its rule is broken.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-
-# Published at https://services.gradle.org/distributions/gradle-9.9.3-wrapper.jar.sha256
-wrapper_jar_sha256=621008afc4f5d59357fcf06ffa644dd5aade5e091bdc363742710445f73cdaf8
 
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
@@ -12,23 +10,6 @@ trap 'rm -rf "$work"' EXIT
 fail() {
   echo "FAIL: $*" >&2
   exit 1
-}
-
-# A changed distributionSha256Sum stops the wrapper.
-check_wrapper() {
-  echo "$wrapper_jar_sha256  gradle/wrapper/gradle-wrapper.jar" | sha256sum --check
-  mkdir -p "$work/clone/gradle"
-  cp gradlew "$work/clone/"
-  cp -r gradle/wrapper "$work/clone/gradle/"
-  sed -i "s/^distributionSha256Sum=.*/distributionSha256Sum=$(printf '0%.0s' {1..64})/" \
-    "$work/clone/gradle/wrapper/gradle-wrapper.properties"
-  if (cd "$work/clone" && GRADLE_USER_HOME="$work/home" ./gradlew --version) >"$work/log" 2>&1; then
-    fail "the wrapper started with a wrong hash"
-  fi
-  cat "$work/log"
-  grep -q 'Verification of Gradle distribution failed' "$work/log" ||
-    fail "the wrapper stopped for another reason"
-  echo "OK: a changed distributionSha256Sum stops the wrapper"
 }
 
 catalogue_is_fixed() {
@@ -84,7 +65,7 @@ check_quarkus_cache() {
   local app="$work/quarkus" run
   mkdir -p "$app/gradle" "$app/src/main/java/docvault/sample"
   cp gradlew gradle.properties "$app/"
-  cp -r gradle/wrapper gradle/libs.versions.toml "$app/gradle/"
+  cp -R gradle/wrapper gradle/libs.versions.toml "$app/gradle/"
   cat >"$app/settings.gradle.kts" <<'KTS'
 pluginManagement { repositories { mavenCentral(); gradlePluginPortal() } }
 dependencyResolutionManagement { repositories { mavenCentral() } }
@@ -124,10 +105,9 @@ JAVA
 }
 
 case "${1:-}" in
-  wrapper) check_wrapper ;;
   catalogue) check_catalogue ;;
   jars) check_jars ;;
   no-docker) check_no_docker ;;
   quarkus-cache) check_quarkus_cache ;;
-  *) fail "usage: $0 wrapper|catalogue|jars|no-docker|quarkus-cache" ;;
+  *) fail "usage: $0 catalogue|jars|no-docker|quarkus-cache" ;;
 esac
