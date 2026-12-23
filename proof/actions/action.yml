@@ -1,6 +1,0 @@
-name: TEST sample
-description: An old action version that an update tool must find. Nothing runs this file.
-runs:
-  using: composite
-  steps:
-    - uses: actions/setup-node@8f152de45cc393bb48ce5d89d36b731f54556e65 # v4.0.0
