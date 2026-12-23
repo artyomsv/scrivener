@@ -240,8 +240,8 @@ Settings on GitHub (a person does this by hand; not verified): approval for all 
 
 | Job | Runs | Fails when |
 |---|---|---|
-| `static` | `ci/format.sh`, `ci/lint.sh`, `ci/wrapper-check.sh`, `ci/openapi-check.sh` | Format, lint, changed wrapper, OpenAPI file is not the one that the code makes |
-| `java-fast` | `./gradlew testFast` (includes `arch`) | Test |
+| `static` | `ci/format.sh`, `ci/lint.sh`, `ci/wrapper-check.sh`, the self-tests `ci/test-*.sh`, `ci/openapi-check.sh` | Format, lint, changed wrapper, a planted fault that is not found, OpenAPI file is not the one that the code makes |
+| `java-fast` | `./gradlew build`, which runs `testFast` with `arch`; the tests of `build-logic`; `ci/gradle-base-check.sh` | Test, compiler warning, other bytes in a second build, a fast test that needs Docker |
 | `java-services` | `./gradlew testServices` | Test. Reports are uploaded also after a failure |
 | `ui` | `npm ci`, type check, ESLint, Vitest, production build, size check | A file is over its budget in part 08, section 20 |
 | `docproc` | Install from `requirements.lock` with hashes, Ruff, mypy, pytest | Test, or empty OCR language |
