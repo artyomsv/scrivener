@@ -184,8 +184,8 @@ A pull request starts at most 10 jobs: seven in `ci.yml` and one in each of the 
 | `static` | Format, lint, wrapper check, self-tests of the scripts in `ci/`, `changelog` (section 8.4), consistency of the documents | always |
 | `java-fast` | Build of all modules, `testFast` with `arch`, tests of `build-logic`, equal bytes of two builds, OpenAPI check | All Java modules, `arch/`, `stack-tests/`, `build-logic/`, `gradle/`, the Gradle files at the top level; and what `arch` reads: `docs/`, `*.md`, `ui/`, `e2e/`, `web/`, `docproc/`, `tools/`, `testdata/`, `deploy/`, `ci/`, `.github/`, `.gitignore`, `.dockerignore`, `LICENSE`, `NOTICE` |
 | `java-services` | `testServices` | All Java modules, `arch/`, `stack-tests/`, `build-logic/`, `gradle/`, the Gradle files at the top level, `testdata/`, `deploy/postgres/`, `deploy/keycloak/`, `deploy/images.lock`, `ci/`, `.github/actions/`, `ci.yml` |
-| `ui` | Type check, ESLint, Vitest, production build, size check | `ui/`, `e2e/`, OpenAPI file |
-| `docproc` | Ruff, mypy, pytest | `docproc/`, `job-contract/` |
+| `ui` | Type check, ESLint, Vitest, production build, size check | `ui/` with the OpenAPI file, `e2e/`, `ci/`, `.github/actions/`, `ci.yml` |
+| `docproc` | Ruff, mypy, pytest | `docproc/`, `job-contract/`, `testdata/`, `ci/`, `.github/actions/`, `ci.yml` |
 | `ci gate` | Result of all jobs above | always |
 
 The exact list is `ci/changes.paths`. This table and that file change together.
