@@ -1,0 +1,5 @@
+# Made at run time, never in Git
+out*/
+*.pdf
+*.png
+*.jpg

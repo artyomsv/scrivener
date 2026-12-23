@@ -1,0 +1,17 @@
+# Only Linux x86_64, Python 3.12 and 3.14. The hashes are those that pypi.org shows for each file.
+# Install: pip install --require-hashes --only-binary :all: --no-deps -r requirements.lock
+reportlab==5.1.3 \
+  --hash=sha256:1e2f6879aa1c62c329620f2658204a2bf48dd4203d03d2b221b43aa466deb372
+charset-normalizer==3.5.3 \
+  --hash=sha256:96e268b0cbda016ac519513294fcd17032264085b600abaac58b93049477e132 \
+  --hash=sha256:e5e4785d8a0adeadfbdf75f4efc357911842674651cbafd7e97f69b11ec3cbc6 \
+  --hash=sha256:ee9de080e8d6221bbe4ba2667367b1cee0f47a53f60ffc5e431b698cd2f2b214
+pillow==13.0.0 \
+  --hash=sha256:42d63be3af4f9b951b199b0a9d23365d37ab14687e6d77b74940432c8515c4ca \
+  --hash=sha256:e91c2b1cbeae768c98752e67e717e283d68dae45717b41f2d91eaee648e37b7d
+pypdfium2==5.15.2 \
+  --hash=sha256:dc31aea5b0fb9fefc9b537a65f4113980b2c40798445736a7e6565bc85161e37
+# Only for its DejaVu font files. The program never imports it, so its other packages are not needed.
+matplotlib==3.11.2 \
+  --hash=sha256:df4f7784aca81a94f254c0a2767d592ee25f407e488f5fa7203e51093fb6ca27 \
+  --hash=sha256:8c8255de28f986d935a64c9ca71c0ec2d2f41d355691f5ea684725dc91413f71

@@ -1,0 +1,73 @@
+# Spike code, never merged. Makes the TEST- pages of spike 2 and checks them.
+name: Spike 2 pages
+
+on:
+  pull_request:
+    paths: [spike/pages/**, .github/workflows/spike-2-pages.yml]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: spike-2-pages-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  pages:
+    name: pages (Python ${{ matrix.python }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.12", "3.14"]
+    defaults:
+      run:
+        working-directory: spike/pages
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Show the machine
+        run: |
+          lscpu | grep -E 'Model name|^CPU\(s\)'
+          free -h | head -2
+          echo "image $ImageOS $ImageVersion"
+      - name: Install the pinned packages with the Python of the machine
+        run: |
+          python=$(ls -d /opt/hostedtoolcache/Python/${{ matrix.python }}.*/x64/bin/python | tail -1)
+          "$python" --version
+          "$python" -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --quiet --disable-pip-version-check \
+            --require-hashes --only-binary :all: --no-deps -r requirements.lock
+          echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
+          echo "PYTHONDONTWRITEBYTECODE=1" >> "$GITHUB_ENV"
+      - name: Make the pages two times
+        run: |
+          for run in a b; do
+            /usr/bin/time -f "run $run: %e s, largest memory %M KiB" python make_pages.py --hostile --out "$RUNNER_TEMP/$run"
+          done
+      - name: Two runs give the same bytes
+        run: |
+          diff -r "$RUNNER_TEMP/a" "$RUNNER_TEMP/b"
+          echo "same bytes in $(find "$RUNNER_TEMP/a" -type f | wc -l) files"
+      - name: Check pages, known text and hostile files
+        run: python check_pages.py "$RUNNER_TEMP/a"
+      - name: The checks find planted faults
+        run: ./test-checks.sh "$RUNNER_TEMP/a" "$RUNNER_TEMP/faults"
+      - name: No made file is in Git
+        run: ./check-git.sh "$RUNNER_TEMP/a"
+      - name: Load the official blank forms
+        run: ./load-forms.sh "$RUNNER_TEMP/forms"
+      # No hostile file and no official form goes into the artifact.
+      - name: Collect pages to look at
+        run: |
+          mkdir -p "$RUNNER_TEMP/look"
+          cd "$RUNNER_TEMP/a"
+          cp --parents manifest.json scans/p00[1-9].jpg scans/p01[0-2].jpg truth/p00[1-9].txt truth/p01[0-2].txt \
+            single/turned-*.pdf single/empty-*.pdf sets/s5-*.pdf "$RUNNER_TEMP/look"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-pages-python-${{ matrix.python }}
+          path: ${{ runner.temp }}/look
+          retention-days: 14

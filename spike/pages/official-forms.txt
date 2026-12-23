@@ -1,0 +1,8 @@
+# Blank official forms of the Canton of Zurich: sha256, pages, local name, address.
+# Loaded and hashed on 2026-12-23. The canton shows no hash, so this is the hash of our first load.
+# The files are not in Git: a permission to store them is not clear (part 10, section 3).
+fe7a0d160bb4070e988c065d2b1601586ece2479e4d714c23ce1ccb1617ceaea 4 form-300.pdf https://www.zh.ch/content/dam/zhweb/bilder-dokumente/themen/steuern-finanzen/steuern/natuerlichepersonen/2026/est-formulare-uj/300%20STE%20ZH%202026.pdf
+18f8f720265f0a1e0cf4990d33030d616f72c023ffd5c0ab20f515a542311cab 4 form-340.pdf https://www.zh.ch/content/dam/zhweb/bilder-dokumente/themen/steuern-finanzen/steuern/natuerlichepersonen/2026/est-formulare-uj/340%20WV%20ZH%202026.pdf
+3e08cc759cd94bdba2bf2f51c1a2f5f5474a3c7488aad23024ab6f65a7479185 2 form-360.pdf https://www.zh.ch/content/dam/zhweb/bilder-dokumente/themen/steuern-finanzen/steuern/natuerlichepersonen/2026/est-formulare-uj/360%20Berufsauslagen%20ZH%202026.pdf
+cdc5534f8bf3ac6b5a4c6b074bd2383b203543ef4de1a1c9bb3aed0dc609a290 1 form-365.pdf https://www.zh.ch/content/dam/zhweb/bilder-dokumente/themen/steuern-finanzen/steuern/natuerlichepersonen/2026/est-formulare-uj/365%20Versicherung%20ZH%202026.pdf
+1bdc347d95d1377dc42126c733c4e3be32f21b07d00d43b6c5c566ec7748cb24 1 form-367.pdf https://www.zh.ch/content/dam/zhweb/bilder-dokumente/themen/steuern-finanzen/steuern/natuerlichepersonen/2026/est-formulare-uj/367%20Aus-%20und%20Weiterbildung%20ZH%202026.pdf
