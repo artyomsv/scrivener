@@ -116,8 +116,8 @@ test_gate() {
   same "gate: a skipped job that changes does not name" "exit 1" "$(gate "{$off,\"static\":{\"result\":\"skipped\"}}")"
   same "gate: a skipped job without the job changes" "exit 1" "$(gate '{"ui":{"result":"skipped"}}')"
   same "gate: a switched-off job that ran and failed" "exit 1" "$(gate "{$off,\"ui\":{\"result\":\"failure\"}}")"
-  same "gate: a red job changes switches nothing off" "exit 1" \
-    "$(gate '{"changes":{"result":"failure","outputs":{"ui":"false"}},"ui":{"result":"skipped"}}' )"
+  same "gate: a red job changes, also with a job switched off" "exit 1" \
+    "$(gate '{"changes":{"result":"failure","outputs":{"ui":"false"}},"ui":{"result":"skipped"}}')"
   same "gate: a red job does not hide behind a green one" "exit 1" "$(gate '{"TEST-a":{"result":"failure"},"TEST-b":{"result":"success"}}')"
   same "gate: a job without a result" "exit 1" "$(gate '{"TEST-a":{}}')"
   same "gate: an unknown result" "exit 1" "$(gate '{"TEST-a":{"result":"TEST-new"}}')"
@@ -158,7 +158,6 @@ if [[ -z ${SCRIPTS:-} ]]; then
   plant "gate: a red job" gate.sh 's/then exit 1; fi/then exit 0; fi/'
   plant "gate: a cancelled job" gate.sh 's/if $result == "success"/if ($result == "success" or $result == "cancelled")/'
   plant "gate: a skipped job that has work" gate.sh 's/ and $switch\[.key\] == "false"//'
-  plant "gate: a red job changes switches nothing off" gate.sh 's/if .changes.result == "success"/if true/'
 fi
 
 echo "$cases cases, $red red"

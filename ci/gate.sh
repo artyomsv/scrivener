@@ -6,14 +6,14 @@
 #   run: ci/gate.sh <<<"$NEEDS"
 #
 # "skipped" is accepted only for a job that the job "changes" switched off by name with
-# "<job>=false". Exit code 1: a job is not green. Exit code 2: the input cannot be read.
+# "<job>=false". A red job "changes" is itself red here. Exit code 1: a job is not green. Exit code 2: the input cannot be read.
 set -euo pipefail
 
 report=$(
   jq --slurp --raw-output '
     if length != 1 or (.[0] | type) != "object" or (.[0] | length) == 0
     then error("no job results") else .[0] end
-    | (if .changes.result == "success" then .changes.outputs // {} else {} end) as $switch
+    | (.changes.outputs // {}) as $switch
     | to_entries[]
     | (.value.result // "no result") as $result
     | if $result == "success" then "ok   \(.key): success"
