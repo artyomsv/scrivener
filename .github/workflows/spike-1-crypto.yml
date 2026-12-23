@@ -14,13 +14,8 @@ concurrency:
 
 jobs:
   keys:
-    name: Same keys (${{ matrix.os }})
-    strategy:
-      fail-fast: false
-      matrix:
-        # WebKit uses another crypto library on macOS than on Linux.
-        os: [ubuntu-24.04, macos-15]
-    runs-on: ${{ matrix.os }}
+    name: Same keys
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     defaults:
       run:

@@ -12,6 +12,8 @@ Throwaway code for part 10, section 19.1. It is never merged. All codes and keys
 - `jars.sha256`: the hashes that Maven Central publishes. It publishes no SHA-256 for `protobuf-java` and `jsr305`; for these two the published SHA-1 was compared.
 - Each comparison runs again with one planted fault and must then fail.
 
+Not tested: WebKit on macOS or iOS, which uses another crypto library than WebKit on Linux. GitHub gave no macOS machine in three tries. The run on a phone with Safari covers this.
+
 ## By hand on a phone (open)
 
 1. Serve the folder `browser/` over HTTPS with a certificate that the phone trusts. Without HTTPS a browser has no WebCrypto, except on `localhost`.
