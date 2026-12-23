@@ -1,0 +1,34 @@
+# Throwaway workflow of spike 2, question S2-9. Never merged.
+name: Spike walls
+
+on:
+  pull_request:
+    paths:
+      - spike/walls/**
+      - .github/workflows/spike-walls.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: spike-walls-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  walls:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Machine and versions
+        run: |
+          nproc; free -h; uname -r; lscpu | grep 'Model name'
+          docker version
+          docker info --format 'Swap limit {{.SwapLimit}}, firewall {{json .FirewallBackend}}, {{.OperatingSystem}}' || true
+          python3 --version
+      - name: Build the trial image
+        run: docker build --tag test-walls:spike spike/walls
+      - name: Test the walls
+        run: sudo --preserve-env=GITHUB_STEP_SUMMARY python3 spike/walls/walls.py test-walls:spike
