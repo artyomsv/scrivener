@@ -406,7 +406,7 @@ Rules:
 - No client in our code has a switch that skips the certificate check. Semgrep has an own rule for it.
 - `web` ends the browser connection and makes a new TLS connection to `vault-service`. `web` is our own image and logs no body and no cookie.
 - **No other proxy may open the traffic.** In Kubernetes the ingress passes TLS through by host name (SNI), or `web` and Keycloak have their own load balancer. An ingress that ends TLS is not permitted: it would see the unlock key, and it may write large bodies to disk.
-- The local CA is made by `deploy/local/init.sh` in a container, once per machine. Its private key stays in `deploy/local/secrets/`, is ignored by Git, and may sign only `localhost` names (name constraint). A person adds the CA to the browser by hand.
+- The local CA is made by `deploy/local/init.sh` in a container, once per machine. Its private key stays in `deploy/local/secrets/`, is ignored by Git, and may sign only `localhost` names (name constraint). So each service also has such a name in the local container network: `vault-service.localhost`, `postgres.localhost`, `s3.localhost`. A person adds the CA to the browser by hand.
 - A password app can refuse to fill in the vault code on a page with a certificate warning: not verified. A user must also never learn to click such a warning away, because a false website can take a pasted code. The runbook says to install the CA first.
 - Lifetimes: local 1 year, cluster 90 days with automatic renewal. Services read a new certificate without a restart (Quarkus TLS registry reload: not verified). If this does not work, `vault-service` restarts at night, and users unlock again only if their session is over (state `DORMANT`).
 
@@ -490,11 +490,11 @@ Headers of all static answers, also of error pages. Headers of `/api` are in par
 |---|---|---|---|
 | `web` | own | `edge`, `app`, `identity` (name `app.localhost`) | Port 8443 |
 | `keycloak` | Keycloak 26.7.0, normal start mode, not `start-dev` | `edge`, `identity` (name `id.localhost`), `data` | Port 8444, own database `keycloak` |
-| `postgres` | PostgreSQL 18 | `data` | TLS on. Volume |
-| `s3` | SeaweedFS 4.58 | `data` | TLS (options not verified). Volume |
+| `postgres` | PostgreSQL 18 | `data` (name `postgres.localhost`) | TLS on. Volume |
+| `s3` | SeaweedFS 4.58 | `data` (name `s3.localhost`) | TLS (options not verified). Volume |
 | `db-init` | `ops-tools` | `data` | Runs once: databases, roles, buckets. Safe to repeat |
 | `migrate` | `vault-service`, command `migrate` | `data` | Runs Flyway with the owner role, then ends |
-| `vault-service` | own | `app`, `identity`, `data`, `docvault-jobs` | Starts after `migrate` |
+| `vault-service` | own | `app`, `identity`, `data`, `docvault-jobs` (name `vault-service.localhost`) | Starts after `migrate` |
 | `sandbox-runner` | own | `identity`, `docvault-jobs` | **Profile `sandbox`**. Only service with the Docker socket |
 | `signatures` | ClamAV | `edge` | Profile `sandbox`. Runs `freshclam` once a day. Volume `clam-signatures` |
 
@@ -522,7 +522,6 @@ services:
     tmpfs: ["/tmp:size=64m,mode=1777,noexec,nosuid"]
     environment:
       DOCVAULT_PUBLIC_ORIGIN: ${DOCVAULT_PUBLIC_ORIGIN:?set in .env}
-      DOCVAULT_RP_ID: ${DOCVAULT_RP_ID:?set in .env}
       DOCVAULT_PACKS_ENABLED: ch-zh-tax
     secrets: [db_app, db_worker, s3_app, oidc_web, oidc_accounts, corpus_signing_key, tls_vault]
     networks: [app, identity, data, jobs]
@@ -562,7 +561,7 @@ deploy/local/create-user.sh TEST-user-1   # creates a login with a random passwo
 
 - `init.sh` makes random passwords in `deploy/local/secrets/` (file mode 600, folder in `.gitignore`). There is no default password in the repository.
 - `.env.example` lists all names without values. `:?` stops the start when a value is missing.
-- One host name inside and outside: `id.localhost:8444` is the port on the host and the network name in the container network. So the issuer in the tokens is the same for browser and service. Some resolvers map each `*.localhost` name to the own machine (not verified for our images). Fallback: the internal name `keycloak`, with `KC_HOSTNAME` fixed and `KC_HOSTNAME_BACKCHANNEL_DYNAMIC=true`, as code-spire does.
+- One host name inside and outside: `id.localhost:8444` is the port on the host and the network name in the container network. So the issuer in the tokens is the same for browser and service. Some resolvers map each `*.localhost` name to the own machine. The Debian and Alpine base images do not (`ci/test-local-init.sh`); the other images are not verified. Fallback: the internal name `keycloak`, with a CA that permits it, and with `KC_HOSTNAME` fixed and `KC_HOSTNAME_BACKCHANNEL_DYNAMIC=true`, as code-spire does.
 - Password apps that fill in the vault code on `app.localhost`: spike 1. Fallback `localhost` (README 13.3).
 
 ### 10.3 UI development
@@ -1115,7 +1114,7 @@ Not taken: kustomize and rendered manifests, multi-architecture builds, automati
 |---|---|
 | GitHub Actions, Dependabot, CodeQL and scanners with a SHA-256 repository | Slice B01 |
 | Java option names and `jlink` base image for Java 25 | Slice B06 |
-| `*.localhost` names inside containers; browser with a local CA | Spike 1, slice B08 |
+| `*.localhost` names inside the images of Keycloak and SeaweedFS; browser with a local CA | Spike 1, slice B08 |
 | SeaweedFS: TLS options, object lock, versioning | Slice B08; object lock before the gate |
 | Quarkus: configuration cache, reload of certificates, metric labels for unknown paths | Slices B02, B09, B12 |
 | nginx: no temporary file for bodies up to 50 MB in both directions | Slice B07, upload marker test |
