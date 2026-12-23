@@ -5,7 +5,10 @@ plugins {
 
 testTier { fast() }
 
-dependencies { api(libs.lucene.core) }
+dependencies {
+  api(libs.lucene.core)
+  implementation(libs.lucene.analysis.common)
+}
 
 // DependenciesTest reads the names of all jars that a user of this module gets.
 tasks.named<Test>("testFast") {
