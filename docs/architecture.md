@@ -380,7 +380,7 @@ Each stage: default-deny network rules in every namespace, own namespace for san
 
 `vault-service` has a read-only root file system; `/tmp` is a small memory volume. In production: no heap dump on error, no attach, no debug port, no flight recording, and error files go to a memory volume. CI checks the start options.
 
-No container image goes to a public registry until the owner decides (D16).
+Container images are public packages on `ghcr.io` (D16). They are checked for secrets and private files before each push.
 
 ## 4.11 Main risks to test first (spikes)
 

@@ -54,7 +54,7 @@ flowchart TD
     CLU --> M
     B["bases.yml: weekly, on change, on a scan finding"] --> LOCK["Pull request with new base digests"]
     LOCK --> PR
-    M --> BUILD["Build once, push by digest to private packages"]
+    M --> BUILD["Build once, push by digest to public packages"]
     BUILD --> SCAN["Scan and parts lists"]
     BUILD --> STACK["Stack and browser tests"]
     SCAN --> CAND["Candidate"]
@@ -126,20 +126,18 @@ For comparison, measured in the model project: a normal pull request 9.9 min (p5
 | `ci.yml`, `cluster.yml` | none | none |
 | `security.yml` | none | none |
 | `codeql.yml` | `security-events: write` | none |
-| `images.yml`, pull request | `packages: read`, only for the base images, and only after the answer to OQ3 | none |
-| `images.yml`, `master` | `actions: read` in the job `candidate` | `registry` in the job `build` only; `registry-read` in `scan` and `stack` |
-| `bases.yml` | none | `registry` |
-| `nightly.yml` | `actions: read` in the job that finds the candidate; `issues: write` in the job `alarm` only | `registry-read` in the jobs that pull images |
+| `images.yml`, pull request | none. The base images are public | none |
+| `images.yml`, `master` | `packages: write` in the job `build` only; `actions: read` in the job `candidate` | none |
+| `bases.yml` | `packages: write` | none |
+| `nightly.yml` | `actions: read` in the job that finds the candidate; `issues: write` in the job `alarm` only | none |
 | `watch.yml` | `issues: write`, `actions: read` | none |
 | `ai-quality.yml` | none | `ai-quality` (09, section 5.2) |
-| `release.yml` | `actions: read`; `contents: write` in the job `publish` only | `registry-read` in the job `check`; `release` in the job `publish` only |
+| `release.yml` | `actions: read`; `contents: write` in the job `publish` only | `release` in the job `publish` only |
 
 Environments:
 
 | Environment | Permits | Secret | Approval |
 |---|---|---|---|
-| `registry` | Only `master` | Token of a separate machine account that can write exactly our packages | none |
-| `registry-read` | `master` and tags `v*` | Token of the same account that can only read | none |
 | `release` | Only tags `v*` | Private release key | The owner, for each run |
 | `ai-quality` | Only `master` | AI key | The owner, for each run |
 
@@ -152,7 +150,7 @@ For each environment the option "Allow administrators to bypass" is off (GitHub 
 | A stranger opens a pull request with changed workflow files | Code on a throw-away machine, a read-only token, no secret. A green gate that he wrote himself | Pull requests only from people with access (section 5); approval for each outside run; a person merges. Rule 11: his run is never a proof |
 | He fills a cache or an artifact | Only the cache of his own pull request (GitHub rule) and an artifact that nobody reads | Rule 11 |
 | He reads our caches | Dependencies and compiled classes of public code | No secret and no private file in a cache (4.10) |
-| A stolen token of the registry machine account | He can read our private images and push new ones. No delete and no change of visibility, because this needs the role "admin" (that "write" is not enough: not verified) | Nothing finds an image by a tag. A foreign digest is in no `candidate.json` |
+| A stolen workflow token with `packages: write` | He can push new images until the job ends. The token is only in jobs on `master` and ends with the job | Nothing finds an image by a tag. A foreign digest is in no `candidate.json` |
 | A bad library or build tool, in a job on `master` | **Everything of this job, also the push token, and the content of the image.** "The token comes only in the last step" helps only against simple theft: a process that an earlier step left behind can still read it | Locked and hashed dependencies, 7 days of waiting time, `npm ci --ignore-scripts` with a list of exceptions, no release key in this job. The rest is an accepted risk |
 | A bad test library in `ci.yml` on `master` writes a false cache | Nothing in an image | The product build reads no build cache (4.10) |
 | **A stolen login of the owner** (for example the token of the command line tool on his machine) | He can merge, set a tag, **approve the environment `release` through the API**, and change every rule here | Only a signature with a key that is not on GitHub and needs a touch (OQ10), and the separate approval on the deployment side. The two approvals must not depend on the same stored token |
@@ -217,7 +215,7 @@ One job, `images gate`. No push, no artifact with an image, no secret.
 | **Sum without a cache** | **9 to 10 min** | measured: 45 to 66 s more for the dependencies; more compiling |
 
 - The job writes the time of each step into its summary, and a warning above 9 minutes.
-- **From step 3b this budget needs the private bases** (OQ1 and OQ3). Without them each pull request with product code would build `docproc-base` again: 5 to 10 min more (T). Then the job is over its budget each time. Second way until then: `docproc` is built only when its folder changed, and the tests that need it run at night.
+- **From step 3b this budget needs the ready base images.** They are public, so each pull request can pull them. Without them it would build `docproc-base` again: 5 to 10 min more (T).
 - The job does nothing when the pull request changes no image input and no test of the stack.
 - The image scan is not here. Dependencies are scanned in `security.yml`, and the base images were scanned in `bases.yml`. The whole image is scanned on `master`, before it becomes a candidate.
 
@@ -225,7 +223,7 @@ One job, `images gate`. No push, no artifact with an image, no secret.
 
 | Job | Needs | Work | Budget (T) |
 |---|---|---|---|
-| `build` | - | Same steps until the image rules, without the build cache (4.10). Then, as the last step, `ci/registry-guard.sh` (section 9.6) and the push by digest. Output: the list of digests | 4 min |
+| `build` | - | Same steps until the image rules, without the build cache (4.10). Then, as the last step, `ci/push-check.sh` (section 9.6) and the push by digest. Output: the list of digests | 4 min |
 | `scan` | `build` | `ci/image-scan.sh` for all images, one after the other with one download of the scanner database; a parts list (SBOM, CycloneDX) per image. Measured: 21 to 29 s for the database, 1 to 4 s to read one image | 2.5 min |
 | `stack` | `build` | Pull **by digest**, stack, `testStack` short set, browser set `@pr` | 5 min |
 | `candidate` | `scan`, `stack` | Waits for `ci gate` and `security gate` of the same commit (`ci/merge-check.sh --wait`), then writes `candidate.json` | 1 min |
@@ -235,7 +233,6 @@ One job, `images gate`. No push, no artifact with an image, no secret.
 - **One group for `master`.** GitHub keeps one waiting run and drops an older waiting one. A dropped commit has no candidate; the next one has. A person can start the build of one commit again by hand, only from `master` (rule 12 of section 3).
 - **A red `stack` without a change in the code:** a person may repeat it once. `candidate.json` holds the number of the attempt; an attempt above 1 counts as an unstable test (7.7). A second red run is a fault, not bad luck.
 - The `push` trigger ignores the paths of section 9.3 "no image input". So a commit with only documents, or a release commit, never replaces a waiting build. This is the only path filter on a trigger; it is no required check.
-- **Until D16 is decided** (OQ1), the repository variable `DOCVAULT_PUSH` is `false`. Then `master` runs the one job of section 4.3, and no candidate exists. `nightly.yml` builds the images and scans them, so they are still scanned once a day.
 
 `candidate.json` is a workflow artifact (90 days, T):
 
@@ -261,7 +258,7 @@ This is the slowest check: in the model project the cluster tests alone need 19 
 
 ### 4.6 `nightly.yml`, the full run
 
-It takes the newest candidate, or the commit that a person names, and pulls its digests. Before D16 it builds the images itself. The artifact names the full commit; the run belongs to the newest `master`, so its own commit ID says nothing. **If the newest candidate already has a green full run, only `image-rescan` runs.**
+It takes the newest candidate, or the commit that a person names, and pulls its digests. The artifact names the full commit; the run belongs to the newest `master`, so its own commit ID says nothing. **If the newest candidate already has a green full run, only `image-rescan` runs.**
 
 | Job | Content | From step |
 |---|---|---|
@@ -310,7 +307,7 @@ Java, TypeScript and Python, once a night if `master` changed, not on pull reque
 | Scanner database | **Not cached.** To restore it takes as long as to load it (section 1) | - | - |
 | Test browsers | **Not cached.** Only the headless shell of Chromium is loaded on a pull request | - | - |
 | Layers of the light images | **Not cached** | - | - |
-| Layers of the base images | Registry cache, private, only in `bases.yml`, after D16 | `bases.yml` | - |
+| Layers of the base images | Registry cache, only in `bases.yml` | `bases.yml` | - |
 
 A pull request from a fork can read caches of `master` (GitHub rule). So no secret and no private file may be in a cache or a build layer.
 
@@ -370,7 +367,7 @@ Rules on GitHub, set by hand by the owner, and checked by `ci/repo-settings-chec
 
 ### 6.2 Walking skeleton: the first product code
 
-The first product code is `vault-service` with only a health path and `/api/public-config`, and `web` with one start page. **No feature work (step 2b and later) starts before the skeleton went the whole way:** pull request, stack, browser test, merge, candidate, full run, release pull request, release dry run. Before D16 the way ends at the dry run, and the digest steps run against `TEST-` data in their self-tests.
+The first product code is `vault-service` with only a health path and `/api/public-config`, and `web` with one start page. **No feature work (step 2b and later) starts before the skeleton went the whole way:** pull request, stack, browser test, merge, candidate, full run, release pull request, release dry run.
 
 ### 6.3 Growth
 
@@ -642,7 +639,7 @@ The only exceptions are a `none-<slug>.md` file, which a reviewer sees, and Depe
 - New digests arrive as a pull request that changes `deploy/images.lock`. A pull request made with the normal workflow token starts no checks. So `bases.yml` only prints the new digests, and a person runs `ci/bases-pr.sh`, which opens the pull request. An app can do this later (OQ2).
 - `docproc-base`: a system update must change less than 150 MB (T), so that a node does not load everything again. PyTorch for CPU only. Size limit of `docproc`: 1.2 GB compressed (T); the real size comes from spike 2.
 - A change of a base and the first use of this change are two pull requests: between them, `master` still builds with the old digest of `deploy/images.lock`.
-- Each base is also a bake target. Before D16, or for a pull request that changes a base, bake builds it in the same job from the foreign image.
+- Each base is also a bake target. For a pull request that changes a base, bake builds it in the same job from the foreign image.
 
 ### 9.3 Which commit needs a build
 
@@ -681,18 +678,19 @@ Why it matters: a release that changes only the UI then does not restart `vault-
 
 ### 9.6 Registry and visibility (D16)
 
-**Proposal: private packages on `ghcr.io`**, with the path `docvault/<image name>`. The host is one setting; a digest stays the same after a copy to another registry.
+**Decided by the owner on 23.12.2026: public packages on `ghcr.io`, in the same way as code-spire.** The path is `ghcr.io/artyomsv/docvault/<image name>`. The host is one setting; a digest stays the same after a copy to another registry.
 
-GitHub says that a public package can never become private again. The sources disagree if a package that comes from a public repository becomes public by itself. So:
+The repository is public, so the images show nothing that the code does not show. But a public image cannot be called back: other people can keep a copy, and GitHub says that a public package can never become private again. So the content is checked **before** the push.
 
-1. A person makes each package first: private, not linked to a repository, no source label.
-2. The normal workflow token has no right on a product package. Only the machine account writes, only to these packages, only from `master`.
-3. Before each push, `ci/registry-guard.sh` asks the registry **without a login** for each package. An answer other than "not permitted" stops the job.
-4. The push is the last step of `build`, and the token is not in the job before it. This is no full protection (3.1). The release key is never in a job that runs build tools.
-5. Base images hold only foreign open parts and no code of ours. Pull requests may read them (OQ3). They stay private too.
+1. The workflow token pushes, with `packages: write` only in the job `build` on `master` and in `bases.yml`. There is no machine account and no stored token. Each image has a source label that links it to this repository.
+2. Before each push, `ci/push-check.sh` looks into every image: no secret, no private key, no `.env` file, no test document, no path of a developer machine, and only files that the image rules permit. A finding stops the job.
+3. Everybody can download the images, so the licence of each foreign part in them must permit that: system packages, libraries, fonts, OCR and AI model files (NFR-63). A part without this permission is not in an image. Our own code keeps the label "All rights reserved".
+4. The push is the last step of `build`. This is no full protection (3.1). The release key is never in a job that runs build tools.
+5. Base images are public too. Pull requests, also from forks, pull them without a login.
 6. Pushed images get the tag `sha-<12 characters>` for people. No script finds an image by a tag, and there is no `latest`.
 7. **Released digests are never deleted** while a stage or a backup can still need them. Other digests older than 30 days (T) are removed by a person with `ci/registry-clean.sh`. It keeps every digest of a `release.json`, of a candidate that still exists, and of each version of `deploy/images.lock` in the last 90 days. Else the next pull request finds no base image.
-8. `ghcr.io` accepts only the old form of tokens (classic) for a person or machine account. So the machine account owns nothing else, its token ends after 90 days (T), and `registry-guard.sh` warns 14 days before.
+
+**Local builds:** a person or an agent may build the images on the own machine when a local test needs them (`ci/build.sh` and bake). Such an image is never pushed and is never in a release.
 
 ---
 
@@ -759,7 +757,7 @@ T-ARC-28 (new) reads `release.yml` and fails on `gradlew`, `npm`, `docker build`
 
 | | This repository | Deployment repository |
 |---|---|---|
-| May read | Nothing of the other side | Our GitHub releases; our packages by digest, with a read-only token |
+| May read | Nothing of the other side | Our GitHub releases; our public packages by digest, without a login |
 | May write | Own packages, own releases | Nothing here |
 | Knows | Nothing: no address, host name, cluster, stage result or schedule | Our public key, stored in **its own** Git and changed only by a person |
 | Starts | Nothing on the other side: no webhook, no dispatch, no pull request | Looks for a new release by schedule or by hand |
@@ -872,7 +870,7 @@ This is the contract for the chart, the scripts and runbook R10. The other side 
 | 8 | Keep a record: version, digests, backup name, schema before and after, duration, result | - |
 
 - **No `helm upgrade --atomic`.** It would start the old version on the new schema.
-- The chart puts a component label on each object, so that a staged apply is possible, and it takes a pull secret in the release and the sandbox namespace.
+- The chart puts a component label on each object, so that a staged apply is possible, and it can take a pull secret by name in the release and the sandbox namespace. Our public images need none; a copy in another registry can.
 - The version is **not** a value of the pod template. It comes from a mounted file that the service reads again. So a release that does not change `vault-service` does not restart it. The time until a running pod sees the new file: not verified.
 
 ### 11.5 Smoke test
@@ -922,12 +920,12 @@ Facts from the GitHub documents, seen on 23.12.2026. Read them again before the 
 | Runners | 2 CPU and 8 GB instead of 4 and 16; paid minutes after a free part | Budgets grow, about 1.6 times (T). Estimate: 40 runner minutes per merged change for the image part alone. A normal pull request of the model project uses 42 runner minutes, one with cluster tests 87 (measured). A full run each night could need more than 4,000 a month (T), which is more than the free part of the Free and Pro plans (about 2,000 and 3,000). So it runs only for a new candidate (4.6) |
 | Own runner | Permitted only after the change (decisions.md 5.4). It can keep a cache on its disk, which is the fastest way | A separate machine without access to any running system. The label is one variable |
 | Approval of the environment `release` | Required reviewers need a public repository on the Free, Pro and Team plans | **Before** the change: move the signing to the machine of the owner, with a key in hardware (`ci/release-sign.sh`). `release.yml` then ends with an unsigned draft. If OQ10 is answered with the pick, this is already done |
-| **Environments and their secrets** | On the Free plan they stop: GitHub ignores the rules and the secrets of an environment as soon as the repository is private. Then no job can push or pull an image. On Pro they stay, with the limit to `master`, but without approvals | **Before** the change: the account has the Pro plan, or the pushes run on the own runner. Never move these secrets to repository secrets: each branch could read them |
+| **Environments and their secrets** | On the Free plan they stop: GitHub ignores the rules and the secrets of an environment as soon as the repository is private. The push of images does not need them | The key for signing is the only one that matters: see the row above |
 | Rules for branches | Depend on the plan | `ci/merge-check.sh` reads the results before a merge |
 | CodeQL, dependency review, GitHub secret scanning | Need a paid product | They are no gates here |
 | Release files | Need a login to read | The deployment gets a token that reads the contents of this one repository |
 | `setup-gradle` | Its faster cache is a free preview for private repositories | We use the open one from the start |
-| Base images | No fork can ask for them any more | - |
+| **Images** | A public package can never become private again. All images from before the change stay public | **Before** the change the owner decides again: new private packages with new names and a pull secret, or public images as today |
 | Artifacts and caches | Count against a storage limit | Short times; see 4.10 |
 
 `ci/private-mode-check.sh` fails today if a required check exists only as a GitHub function.
@@ -988,9 +986,9 @@ A warning in two weeks in a row opens one issue. A budget is changed only in thi
 
 | No. | Question for the owner | Pick | Until then |
 |---|---|---|---|
-| OQ1 | D16: private packages on `ghcr.io`, written by a separate machine account? | Yes, before the first candidate, and at the latest before step 3b (4.3) | `DOCVAULT_PUSH=false`, dry run only, local Docker only |
+| OQ1 | D16: where are the images? | **DECIDED 23.12.2026:** public packages on `ghcr.io`, like code-spire (9.6) | - |
 | OQ2 | Release pull request: script on the machine of the owner, or a button in GitHub with an app? | Script | Script |
-| OQ3 | May pull requests, and so perhaps forks, read the private base images? | Yes, they hold no code of ours | Bake builds the bases in the job |
+| OQ3 | May pull requests, and so perhaps forks, read the base images? | **DECIDED 23.12.2026:** yes, they are public (D16) | - |
 | OQ4 | May the gateway accept one more CA certificate, set only by the operator and written into the start log? The fake AI server needs it with the production images | Yes, after a security review | Decision before step 3d |
 | OQ5 | Is a smoke test without login enough for production until the gate step? | Yes | Yes |
 | OQ6 | Does a red full run stop a release? | Yes | Yes |
@@ -1007,9 +1005,7 @@ A warning in two weeks in a row opens one issue. A budget is changed only in thi
 |---|---|
 | All tools of section 13 in this repository | CD01 |
 | Limit of jobs at the same time and cache limit for this account. GitHub documents 20 jobs for the Free plan | CD09 |
-| Machine account with the right to write only single packages; visibility of such a package | CD17 |
-| Pull requests of forks reading private packages | CD17 |
-| Role "write" of a package cannot delete it or make it public | CD17 |
+| The workflow token can create and link each package without a step by hand | CD17 |
 | Dependabot with "pull requests from collaborators only" | CD08 |
 | Gradle compares files from a restored cache with the hashes in Git | CD18 |
 | Scan of a parts list finds the same as the scan of the image | CD22 |
@@ -1049,7 +1045,7 @@ Each slice is one small pull request (mode A: one small set of commits). "Needs"
 | CD14 | `images.yml` on a pull request: build, rules, stack, first browser test, times in the summary | CD11, CD13, B08 | A broken start page turns `images gate` red; no image is an artifact; p50 under 7 min over 10 runs, and the time of one run without a cache is written down | B13 |
 | CD15 | `nightly.yml` with browser, stack, rescan, result and alarm; quarantine rules | CD14 | Two red nights give one issue with an update; a quarantine after its date is red; a red area does not hide a green one; a night without a new candidate runs only the rescan; a typed commit that is not on `master` is refused before the checkout | - |
 | CD16 | `smoke.sh`, run in CI against the stack | CD14 | A wrong version, a missing header and an open internal path each fail; only bash and curl; under 30 s. The login checks come with CD24 | - |
-| CD17 | Private packages, machine account, `registry-guard.sh` | OQ1 | A read without login fails for each package; a public `TEST-` package stops the job; a pull request cannot push; the token cannot delete a version and cannot make a package public | - |
+| CD17 | Public packages with the workflow token, `push-check.sh` | - | A read without login works for each package; an image with a planted `TEST-` secret or a `TEST-` private file stops the job before the push; a pull request cannot push | - |
 | CD18 | `images.yml` on `master`: push by digest, scan and stack in parallel, `candidate.json` | CD14, CD17 | All later jobs use digests; a scan finding leaves no candidate; a red `ci gate` leaves none; a changed library in the restored cache stops the build; 10 min p50 | - |
 | CD19 | `bases.yml` with `base-jre` and `base-web` | CD13, CD17 | A planted old package fails the scan; new digests arrive as a pull request that starts the checks | - |
 | CD20 | `find-candidate.sh`, and T-ARC-29: the list "no image input" against `.dockerignore` and the trigger | CD14 | With `TEST-` answers of the GitHub API: a release commit finds the digests of its parent; one changed product file finds none, also a Markdown file inside a module; a run of a fork with a branch `master`, and a job with the same name in another workflow, are no proof; the build works without the paths of the list | - |
@@ -1059,7 +1055,7 @@ Each slice is one small pull request (mode A: one small set of commits). "Needs"
 | CD24 | Users, login with second factor and stored login in the browser frame | CD14, B10 | 20 runs in a row without a failure; two workers never use one user | - |
 | CD25 | Virtual passkey and vault fixtures; Firefox and WebKit at night with the recovery key | CD24, part 01 | Same PRF value after a reload; a vault is locked after a failed test; 12 tests in a row do not reach L61 | Q06 |
 | CD26 | `migration-check`, `ops.oldest_app_schema()`, new start-up check | B09 | A planted `DROP COLUMN` gives `restore`; the older build starts on an added column and refuses after a removed one | - |
-| CD27 | Chart: digests only, pull secret, component labels, mounted version file, no automatic way back | B14 | One self-test per rule; a new version alone restarts no `vault-service` | - |
+| CD27 | Chart: digests only, optional pull secret, component labels, mounted version file, no automatic way back | B14 | One self-test per rule; a new version alone restarts no `vault-service` | - |
 | CD28 | Update and way back on kind in the full run | CD21, CD26, CD27, B16 | Each class once, with data and a `DORMANT` session (T-OPS-06); a second migration file that fails leaves a state from which the way back works | part of B19 |
 | CD29 | Input hash: use the digest of an unchanged image again | CD18, 20 green candidates | A change in `ui` gives a new digest only for `web`; a change in `vault-crypto` gives one for each image that uses it | - |
 | CD30 | `cluster.yml` with one job on a pull request, other clusters at night | B17 | A pull request without a change there ends in under 1 min; a new plugin version really runs the tests again | - |
@@ -1068,4 +1064,4 @@ Each slice is one small pull request (mode A: one small set of commits). "Needs"
 | CD33 | Fake AI server and the extra CA | OQ4, part 04 | Each scenario word gives its answer, an unknown one an error; without the setting a local CA is refused | - |
 | CD34 | Ready for private: signing outside GitHub, runner label, budgets | CD23 | A release works with `release.yml` that has no key; each required check runs as a plain script; the plan of the account keeps environments, or the push runs without them | - |
 
-**Order:** CD01 alone. Then CD02 to CD12. CD13 to CD16 are the walking skeleton. CD17 to CD19 and CD23 wait for the answer to OQ1; CD20 to CD22 do not. CD01 to CD16 and CD20 to CD22 are done before step 2b starts.
+**Order:** CD01 alone. Then CD02 to CD12. CD13 to CD16 are the walking skeleton. CD17 to CD22 come next; CD23 waits for the answer to OQ10. CD01 to CD16 and CD20 to CD22 are done before step 2b starts.

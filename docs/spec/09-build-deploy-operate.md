@@ -13,7 +13,7 @@ Contents: 1 Rules. 2 Repository. 3 Gradle. 4 Code style. 5 CI. 6 Security scans.
 1. **Every check is a script with an exit code** in `ci/`. A workflow only calls the script. So a check still works when the repository is private, or on another CI system.
 2. **The same images run in every stage** (NFR-60). Only configuration, secrets and the number of bundled services change.
 3. **There is no mode without login, without TLS or without row-level security**, also not on a developer machine.
-4. **Nothing is pushed to a public registry** (D16). This includes image files as workflow artifacts and release files: everybody can download them from a public repository.
+4. **Images are public packages on `ghcr.io`** (D16). Each image is checked for secrets and private files before the push (11, section 9.6). No image is a workflow artifact or a release file.
 5. **A readable user file never reaches a disk, a log, an artifact or a backup.**
 6. All pinned things have one home: versions in the catalogue, foreign images in `deploy/images.lock`, models in `docproc/models.lock`.
 
@@ -337,7 +337,7 @@ The base for `gateway` and `agent` (for example a distroless image with glibc): 
 - The build stage uses cache mounts for Gradle and npm. There is no list of `COPY` lines per module.
 - Quarkus output is copied in four layers, `lib/` first.
 - Base images are pinned by digest. Each build runs the package update of the base system with a build argument that changes for each run, so that the layer is not taken from an old cache.
-- Labels: title, version, full commit ID, licence "All rights reserved". No source label until D16 is decided, because a registry may link the package to the public repository (behaviour not verified).
+- Labels: title, version, full commit ID, licence "All rights reserved". The source label links the package to this repository.
 - `LICENSE`, `NOTICE` and the licence texts of third-party parts are in `/licenses`.
 
 ```dockerfile
@@ -1049,11 +1049,11 @@ Version `0.N.P` until the gate step. Tag `vX.Y.Z`. The version is in the image l
 | 4. Scan, SBOM, image rules | yes | yes |
 | 5. Stack test, browser test, restore test on exactly these images | yes | yes |
 | 6. Write `release.json`: image names, digests, versions of schema, formats and pack | shown | release file |
-| 7. Push to the registry by digest | no | **only after D16**, private packages |
+| 7. Push to the registry by digest | no | yes, public packages (D16) |
 | 8. Sign the digests and `release.json` | no | yes |
 | 9. GitHub release with notes, SBOM, `release.json`. **No image file** | no | yes |
 
-- **Before D16:** a deployment uses images that were built on the machine that runs them (local Docker, kind, or a load into k3s). `release.json` then holds the digests of the local build for the values file. Two builds of the same commit are not always equal, because system packages change; so digests of CI and of the machine can differ.
+- **Local test:** a local stack may use images that were built on the same machine. Two builds of the same commit are not always equal, because system packages change; so digests of CI and of the machine can differ. A stage uses only released digests.
 - **Signature:** cosign with an own key (T). The key-free way of cosign writes the name of the repository into a public list for ever. The private key is in the GitHub environment `release`, which needs the approval of the owner.
 - **A signature that nobody checks protects nothing.** `ci/release-verify.sh` runs before each deployment. From the gate step, the cluster refuses unsigned images with an admission tool; which tool: not verified.
 - Architecture: `linux/amd64` only, until a target needs another one.
@@ -1101,7 +1101,7 @@ Source: [code-spire](https://github.com/artyomsv/code-spire), commit `992eb3a`. 
 | Sandbox namespace, quota, role of the runner | `deploy/helm/spire/templates/run-namespace.yaml`, `run-worker-rbac.yaml` | Fewer rights, admission policy |
 | Rule test with self-test | `deploy/helm/spire/tests/render.sh` | Rules of 14.6 |
 | Realm template test | `spire-arch`, `ProductionRealmTemplateIsSafeTest` | One template |
-| Changelog tool, release with a dry run | `tools/changelog`, `release.yml` | Later; no push before D16 |
+| Changelog tool, release with a dry run | `tools/changelog`, `release.yml` | Later |
 
 Not taken: kustomize and rendered manifests, multi-architecture builds, automatic merge of updates, the switch for a mode without login.
 
@@ -1151,4 +1151,4 @@ Each slice is one small pull request. "Needs" names slices of this part, or a pa
 | B17 | Runner, sandbox namespace, role, signature job in the chart; `cluster.yml` | B14, part 04 (slices 10 and 18) | `SCAN` job runs on kind; the runner refuses the cluster without network rules |
 | B18 | Alarm rules with a rule test; runbooks R01 to R10 | B12, B16 | Each alarm fires in a test with sample numbers and names an existing runbook |
 | B19 | `release.yml` as a dry run; `release.json`; update and way back on kind | B13, B14, B16 | Update keeps a `DORMANT` session usable; no push happens |
-| B20 | Gate step: signing with check at deployment, admission policy, write-once log copy, alarm channel | B17 to B19, D10, D16 | An unsigned image and a changed command are refused; a log copy cannot be deleted before its time |
+| B20 | Gate step: signing with check at deployment, admission policy, write-once log copy, alarm channel | B17 to B19, D10 | An unsigned image and a changed command are refused; a log copy cannot be deleted before its time |
