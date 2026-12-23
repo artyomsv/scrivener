@@ -2,6 +2,8 @@
 # Tests ci/official-samples.sh without a network: a small program takes the place of curl.
 # First the script must pass all cases. Then each planted fault in a copy of the script must turn
 # the named case red, so a case that tests nothing is found.
+#
+# shellcheck disable=SC2016 # The sed commands of the planted faults hold the text "$name".
 set -euo pipefail
 
 self=$(cd "$(dirname "$0")" && pwd)/$(basename "$0")

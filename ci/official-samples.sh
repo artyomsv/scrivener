@@ -39,6 +39,7 @@ listed() { # name; prints its number in the list
 # A row of the list starts with "| `". Each such row must be complete, so none is skipped in silence.
 read_list() {
   local line rest name amounts date git hash address
+  # shellcheck disable=SC2016 # The backticks are Markdown, not a command.
   local row='^\| `([^`]*)` \| ([^|]*) \| ([^|]*) \| ([^|]*) \| `([^`]*)` \| <([^>]*)> \|$'
   [[ -f $list ]] || stop 2 "there is no $place/SOURCES.md"
   while IFS= read -r line; do
