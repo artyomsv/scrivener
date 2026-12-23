@@ -29,6 +29,13 @@ def texts(path: Path) -> list[str]:
   return [page.get_textpage().get_text_bounded() for page in document]
 
 
+def difference(got: str, want: str) -> str:
+  at = next((i for i, (a, b) in enumerate(zip(got, want)) if a != b), min(len(got), len(want)))
+  return (f"\n  {len(got)} characters, known text {len(want)}, first difference at {at}"
+          f"\n  got  {got[max(0, at - 20):at + 60]!a}\n  want {want[max(0, at - 20):at + 60]!a}"
+          f"\n  missing {dict(Counter(want) - Counter(got))} extra {dict(Counter(got) - Counter(want))}")
+
+
 def check_files(root: Path, files: dict) -> None:
   found = {p.relative_to(root).as_posix() for p in root.rglob("*") if p.is_file()} - {"manifest.json"}
   need(found == set(files), "folder and manifest name different files")
@@ -67,7 +74,7 @@ def check_pdfs(root: Path, files: dict) -> None:
     for i, (got, want) in enumerate(zip(layer, known)):
       has_text = "-text" in name or ("-mixed" in name and i % 2 == 0)
       got, want = plain(got), plain(want) if has_text else ""
-      need(got == want, f"text layer of page {i + 1}: {name}")
+      need(got == want, f"text layer of page {i + 1}: {name}{difference(got, want)}")
     size = entry["bytes"]
     print(f"{name}: {len(layer)} pages, {size} bytes{', OVER L11' if size > L11 else ''}")
 
