@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en" data-mock="plain">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Scrivener mock kit</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='%23E4570F' d='M0 0H9V7H16V16H0Z'/%3E%3Cpath d='M11 0H16V5H11Z'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..700&amp;family=Martian+Mono:wdth,wght@75..112.5,400&amp;display=swap">
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="kit.css">
+<script src="kit.js"></script>
+<script src="data.js"></script>
+<style>
+.w{max-width:80rem;margin:0 auto;padding:0 var(--space-4)}
+.top{display:flex;flex-wrap:wrap;justify-content:space-between;gap:var(--space-4);align-items:center;padding-block:var(--space-5)}
+section.s{padding-block:var(--space-8);border-top:2px solid var(--color-ink)}
+section.s>.w>h2{margin-bottom:var(--space-5)}
+.g{display:grid;gap:var(--space-5);grid-template-columns:repeat(auto-fit,minmax(min(100%,21rem),1fr));align-items:start}
+.g>*{min-width:0}
+.g2{grid-template-columns:repeat(auto-fit,minmax(min(100%,30rem),1fr))}
+.gap{display:grid;gap:var(--space-5);grid-template-columns:minmax(0,1fr)}
+.icons{display:grid;grid-template-columns:repeat(auto-fill,minmax(7.5rem,1fr));gap:2px}
+.icons li{background:var(--color-surface);--ground:var(--color-surface);padding:var(--space-3);font-size:var(--text-sm);display:grid;gap:var(--space-2)}
+.toc{columns:14rem;padding-bottom:var(--space-7)}
+</style>
+</head>
+<body>
+<div class="w"><div class="top" id="top"></div><h1 tabindex="-1">Mock kit</h1><p class="k-lg" style="max-width:42rem;margin:var(--space-4) 0 var(--space-6)">All parts for the mock-ups, with the TEST household. The kit has no page shell and no navigation: each version brings its own.</p><ul class="toc" id="toc"></ul></div>
+<div id="demo"></div>
+<script>
+(function () {
+  var K = Kit, out = '', toc = '';
+  function sec(id, title, html, cls) { toc += '<li><a href="#' + id + '">' + K.esc(title) + '</a></li>'; out += '<section class="s' + (cls ? ' ' + cls : '') + '" id="' + id + '"><div class="w"><h2>' + K.esc(title) + '</h2><div class="gap">' + html + '</div></div></section>'; }
+  function g(a, c) { return '<div class="g ' + (c || '') + '">' + a.map(function (x) { return '<div>' + x + '</div>'; }).join('') + '</div>'; }
+  document.getElementById('top').innerHTML = K.logo('lockup') + K.segmented('Colour theme', [{ value: 'light', label: 'Light' }, { value: 'dark', label: 'Dark' }, { value: 'system', label: 'System' }], { value: 'system', act: 'theme' });
+
+  sec('icons', 'Icons and logo', '<ul class="icons">' + K.iconNames.map(function (n) { return '<li>' + K.icon(n) + n + '</li>'; }).join('') + '</ul><div class="k-row">' + K.logo('symbol') + K.logo('lockup') + K.logo('lockup', { mono: true }) + '</div>');
+  sec('buttons', 'Buttons and links', '<div class="k-row">' + K.button('Check', { kind: 'primary' }) + K.button('Correct') + K.button('History', { kind: 'quiet' }) + K.button('Delete document', { kind: 'danger', dialog: 'delete-document' }) + K.button('Saving...', { kind: 'primary', busy: true }) + K.button('Upload', { icon: 'add', size: 's', panel: 'upload' }) + K.iconButton('more', 'More') + '</div>' + K.button('Remove', { off: 'One passkey and one recovery key must stay. Add a new one first.' }) + '<p>' + K.link('A link in the app', '#buttons') + ' ' + K.externalLink('TEST Wegleitung', 'https://example.invalid/', 'TEST Cantonal Office') + '</p>');
+  sec('forms', 'Form parts', g([K.input('Issuer', { value: 'TEST Bank', hint: 'The name on the paper.' }), K.moneyInput('Kinderbetreuungskosten', { value: '0.0x', lang: 'de', error: "Write the amount like 1'234.50", hint: '' }), K.select('Tax year', [1970, 1969], { value: 1970, hint: 'The year that the paper is for, not the date of the scan.' }), K.searchInput('Search', { placeholder: 'Word on a paper' }), K.dateInput('Filing date', { value: '20.01.1970' }), K.combo('Issuer, with suggestions', ['TEST Bank', 'TEST Insurer'], {}), K.textarea('Your question', { value: 'TEST question', counter: '13 of 4000' }), K.radios('Whose paper is it?', ['TEST Person 1', 'TEST Person 2'], { value: 'TEST Person 1' }), K.checkbox('I understand this', { checked: true, hint: 'A tick is a yes, so it is orange.' }) + K.checkbox('Select this row', { checked: true, pick: true, hint: 'pick: true. A choice, not a yes: ink.' }) + K.toggle('Compact list', { checked: true })]) + '<div class="k-row">' + K.segmented('Values', ['To check', 'All'], { value: 'To check' }) + K.filterMenu('Year', [{ value: 1970, label: '1970', count: 13, checked: true }, { value: 1969, label: '1969', count: 13 }]) + K.filterMenu('Type', [{ value: 'a', label: 'Lohnausweis', count: 5 }]) + '</div>');
+  sec('tabs', 'Tabs, table, pager, menu, disclosure', K.tabs('Documents', [
+    { id: 'all', label: 'All', count: D.docs.length, body: K.table({ caption: 'Documents', cols: [{ label: 'Name', sort: 'asc' }, { label: 'Type' }, { label: 'Year', sort: true }, { label: 'Issuer', hide: true }, { label: 'State' }, { label: 'Menu', end: true }], rows: D.docs.slice(3, 9).map(function (d, i) { return { select: true, selected: i === 1, name: d.name, key: d.id, cells: [K.link(d.name, '#p06/' + d.id), K.typeName(d.type), K.year(d.year), K.esc(d.issuer), K.docState(d), K.menu('Actions for ' + d.name, [{ label: 'Open', icon: 'document', href: '#p06/' + d.id }, { label: 'Change details', icon: 'edit', panel: 'details', arg: d.id }, { label: 'Delete', icon: 'delete', dialog: 'delete-document', arg: d.id, danger: true, line: true }])] }; }) }) + K.pager(1, 2, D.docs.length) },
+    { id: 'sum', label: 'Amounts', body: K.table({ caption: 'Income', cols: [{ label: 'Paper' }, { label: 'State' }, { label: 'Amount in CHF', r: true }], rows: D.section(1970, 'income_work').values.map(function (x) { return { cells: [K.esc(x.doc.name), K.valueState(x.value.state), K.money(x.value.amount)] }; }), foot: ['Total of checked values', '', K.money(D.section(1970, 'income_work').total)] }) }
+  ]) + K.linkTabs('Year', [{ label: 'Overview', href: '#tabs', current: true }, { label: 'Checklist', href: '#tabs', count: 2 }, { label: 'Fill guide', href: '#tabs' }]) + K.disclosure('Income', '<p>Text inside.</p>', { side: K.money(3) }) + '<p>' + K.tooltip('Reserved', 'Cost of a run that is not finished yet.') + '</p>');
+  sec('values', 'Value field, four states', g([K.valueList('d01', { compact: true }), '<div class="k-stack">' + K.bind('doc-progress', 'd01') + K.keysHint() + K.bind('calc', 'd01.net', 'div') + K.fieldBox({ label: 'Kinderbetreuung', sub: 'Childcare', state: 'checked', contentHtml: K.money(2), n: 1, srcHref: '#citation', dense: true }) + '</div>'], 'g2'));
+  sec('paper', 'Page viewer and papers', K.splitPane('<div style="height:44rem;display:grid">' + K.pageViewer('d07', { active: 'd07.costs' }) + '</div>', '<div style="padding:var(--space-4)">' + K.valueList('d07') + '</div>', 50) + g([K.paper('d02', {}), K.paper('d03', {}), K.paper('d28', { marks: false })]));
+  sec('map', 'Year map', g(['<div style="max-width:26rem">' + K.bind('map', 6, 'div') + '</div>', '<div style="max-width:20rem">' + K.bind('legend', '', 'div') + '</div>']));
+  sec('uploads', 'Upload and work', g([K.uploadPanel(), '<ul>' + D.uploads.concat([D.uploadBlocked]).map(K.uploadRow).join('') + '</ul>' + '<ul class="k-stack" style="margin-top:var(--space-5)">' + ['QUEUED', 'STARTING', 'RUNNING', 'RESULT_STORED', 'WAITING_UNLOCK', 'DONE', 'CANCELLED'].map(function (s) { return '<li>' + K.jobState(s, { mins: 4 }) + '</li>'; }).join('') + '</ul>'], 'g2'));
+  sec('messages', 'Notices, empty, loading, error', g([K.notice('info', 'The library has no guide for 1970 yet.', 'The app cannot cite a rule for this year.'), K.notice('warning', '1 value is unclear.', 'Look at the paper and enter the amount.'), K.notice('danger', 'TEST-Scan.jpg is not in your vault.', 'The connection stopped. Add the file again.', { actions: K.button('Try again', { size: 's' }) }), K.notice('checked', 'You have checked all values.', 'This paper is ready for the return.')], 'g2') + K.notice('info', 'No connection.', 'The state is from 14:02.', { bar: true, actions: K.button('Try again', { kind: 'quiet', size: 's' }) }) + g([K.emptyState('No documents yet', 'Papers of earlier years help too.', K.button('Upload documents', { kind: 'primary' })), K.loading('Reading TEST-Scan.jpg', 'You can leave this page.'), K.errorPanel('This part cannot be shown.')]) + '<div class="k-row">' + K.button('Show a toast', { toast: 'Saved' }) + K.button('Show an error', { act: 'demo-bad' }) + '</div>');
+  sec('progress', 'Progress, cost, steps', g([K.costMeter(), K.progress('Values checked', 9, 23, '9 of 23', { yes: true })]) + K.stepper(['Privacy', 'Device', 'Passkey', 'Recovery key', 'Check', 'Warning'], 3));
+  sec('citation', 'Answer, citation, proposal', g([K.statements(D.answers.r1.statements), '<div class="k-stack">' + D.answers.r1.citations.slice(0, 2).map(function (c) { return K.citationCard(c); }).join('') + K.citationCard({ n: 3, source: 's6', page: 1, quote: 'TEST-Text: zurückgezogen.' }) + '</div>'], 'g2') + g(D.answers.r1.proposals.map(K.proposal), 'g2'));
+  sec('vault', 'Vault indicator', '<div class="k-row">' + K.vault({ look: 'chip' }) + '</div>' + K.vault() + '<div class="k-row">' + ['open', 'soon', 'locked'].map(function (s) { return K.button('Show ' + s, { size: 's', act: 'demo-vault', arg: s }); }).join('') + '</div>' + g([K.vault({ look: 'stack' })]));
+  sec('ai', 'AI consent and run', g([K.consentCard(['d07', 'd20']), K.runProgress('running', 4, 3)], 'g2') + g([K.providerFacts('pr1'), K.documentPicker(D.approval.docs)]));
+  sec('checklist', 'Checklist rows', '<div>' + ['c06', 'c01', 'c02', 'c17'].map(function (id) { return K.checklistRow(D.checklistItems[1970].filter(function (i) { return i.id === id; })[0]); }).join('') + '</div>');
+  sec('keys', 'Recovery key and text comparison', g([K.recoverySheet(), K.recoveryInput({ error: 3 })], 'g2') + '<div class="k-surface">' + K.diff(D.admin.diff) + '</div>');
+  sec('dialogs', 'Dialogs and panels', '<div class="k-row">' + Object.keys(Mock.dialogs).map(function (n) { return K.button(n, { size: 's', dialog: n }); }).join('') + '</div><div class="k-row">' + ['upload', 'details'].map(function (n) { return K.button('Panel: ' + n, { size: 's', panel: n }); }).join('') + '</div>');
+  document.getElementById('demo').innerHTML = out; document.getElementById('toc').innerHTML = toc;
+  Mock.action('demo-vault', function (e, a) { Mock.vault = a === 'soon' ? { state: 'soon', idle: 2, idleEnd: '14:07', totalEnd: '14:46' } : { state: a, idle: 12, idleEnd: '14:17', totalEnd: '14:46' }; document.querySelectorAll('[data-vault]').forEach(function (v) { v.innerHTML = K.vaultInner(v.getAttribute('data-vault')); }); });
+  Mock.action('demo-bad', function () { Mock.toast('TEST-Scan.jpg was not stored. The connection stopped.', { bad: true }); });
+})();
+</script>
+</body>
+</html>

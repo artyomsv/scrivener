@@ -8,6 +8,7 @@
 | [brand/tokens.css](brand/tokens.css) | The only source of colours, type, space and motion. Never write a colour value in a component |
 | [brand/brandbook.html](brand/brandbook.html) | The visual brand book. Open it in a browser |
 | `brand/*.svg` | Logo and favicon |
+| [mocks/README.md](mocks/README.md) | Three clickable versions of the whole app. None is chosen yet |
 
 The one law: orange means "a person said yes". Buttons and links are never orange.
 
