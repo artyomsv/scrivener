@@ -102,8 +102,6 @@ async function runIn(type) {
     const problems = [];
     page.on('pageerror', (error) => problems.push(error.message));
     page.on('console', (message) => message.type() === 'error' && problems.push(message.text()));
-    // A browser may ask for an icon. The server has none, and the policy of the page refuses it.
-    await page.route('**/favicon.ico', (route) => route.fulfill({ status: 204 }));
 
     await page.goto(address);
     console.log(`${label}: ${await page.evaluate(() => navigator.userAgent)}`);

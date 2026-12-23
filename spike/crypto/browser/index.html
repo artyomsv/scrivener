@@ -3,7 +3,9 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; img-src data:; form-action 'none'" />
+    <!-- An empty icon, so that no browser asks for favicon.ico. -->
+    <link rel="icon" href="data:," />
     <title>TEST: same keys in the browser and in Java</title>
     <script src="vault-code.js" defer></script>
     <script src="page.js" defer></script>
