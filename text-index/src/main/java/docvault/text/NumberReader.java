@@ -28,7 +28,7 @@ public final class NumberReader {
      * it can be read in two ways, as {@code 1.234}.
      */
     public static Optional<String> read(String printed) {
-        Matcher number = NUMBER.matcher(withOneKindOfSign(printed.strip()));
+        Matcher number = NUMBER.matcher(withOneKindOfSign(printed).strip());
         if (!number.matches() || hasTwoEnds(number) || canBeGroupOrDecimals(number)) {
             return Optional.empty();
         }

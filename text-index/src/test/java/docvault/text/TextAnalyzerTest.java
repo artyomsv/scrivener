@@ -111,14 +111,29 @@ class TextAnalyzerTest {
                 "1 111.00",
                 "1\u00A0111,00",
                 "11 111 111",
-                "TEST 1 111, a"
+                "TEST 1 111, a",
+                "Fr.1 111.00",
+                "CHF1 111.00",
+                "1 111CHF",
+                "1 111.00CHF",
+                "1\u2007111.00",
+                "1\u2009111 111"
             })
     void aNumberWithTwoReadingsGivesNoEntry(String text) throws IOException {
         assertEquals(List.of(), terms(IndexField.NUMBER, text));
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"1\u2009111.00", "1\u202F111.00", "1'111.00", "1\u2019111,00"})
+    @ValueSource(
+            strings = {
+                "1\u2009111.00",
+                "1\u202F111.00",
+                "1'111.00",
+                "1\u2019111,00",
+                "1\u00B4111.00",
+                "1`111.00",
+                "1\u2032111.00"
+            })
     void digitGroupsAreOneNumber(String text) throws IOException {
         assertEquals(List.of(new Entry("1111.00", 0, text)), entries(IndexField.NUMBER, text));
     }
@@ -130,7 +145,10 @@ class TextAnalyzerTest {
         "0.01 111, 0.01 111",
         "5\t111, 5 111",
         "'5\n111', 5 111",
-        "5 1111, 5 1111"
+        "5 1111, 5 1111",
+        "10.50 111, 10.50 111",
+        "1\u2019111 222, 1111 222",
+        "5 111 2222, 2222"
     })
     void numbersSideBySideStayApart(String text, String numbers) throws IOException {
         assertEquals(List.of(numbers.split(" ", -1)), terms(IndexField.NUMBER, text));

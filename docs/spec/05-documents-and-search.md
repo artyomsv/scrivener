@@ -478,7 +478,7 @@ The set also holds `packId`, `packVersion`, the version of the extraction instru
 
 | `ValueType` | Form of `text` | Read from paper |
 |---|---|---|
-| `MONEY` | Decimal text with `.`, no group sign; currency separate | `'`, `’`, thin space and space as group sign; `.` or `,` as decimal sign; `.--` and `.-` as `.00`; minus before or after |
+| `MONEY` | Decimal text with `.`, no group sign; currency separate | all kinds of apostrophe (15.1), thin space and space as group sign; `.` or `,` as decimal sign; `.--` and `.-` as `.00`; minus before or after |
 | `NUMBER` | Decimal text | as above |
 | `PERCENT` | Number without `%` | as above |
 | `DATE` | `1970-01-01` | `01.01.1970`, `1.1.70`, name of the month in German or English |
@@ -839,7 +839,7 @@ Each step keeps a map from the new to the old position, so that a hit can be sho
 | `word` | join line ends, cut words, fold |
 | `stem` | join line ends, cut words, lower case, `GermanNormalizationFilter`, `GermanLightStemFilter` |
 | `part` | join line ends, cut words, fold, pieces of exactly 3 characters. The next piece has position + 1; a new word has position + 2 |
-| `number` | join line ends, connect digit groups, cut words. Only words that 9.2 can read as a number, in the normal form. Groups with a thin space are one number. Groups with a normal space (`1 111`) can also be two numbers, so they give no entry |
+| `number` | join line ends, connect digit groups, cut words. Only words that 9.2 can read as a number, in the normal form. Groups with an apostrophe or a thin space are one number. Groups with another space (`1 111`, also `CHF1 111`) can also be two numbers, so they give no entry |
 
 Because of the gap between words in `part`, a row of pieces matches only inside one word.
 

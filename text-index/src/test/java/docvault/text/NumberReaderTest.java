@@ -43,6 +43,8 @@ class NumberReaderTest {
                 "-7.--, -7.00",
                 "-0.00, 0.00",
                 "\"  0.01 \", 0.01",
+                "\u00A00.01\u00A0, 0.01",
+                "1\u00B4111.00, 1111.00",
             })
     void readsOneNumber(String printed, String normalForm) {
         assertEquals(Optional.of(normalForm), NumberReader.read(printed));

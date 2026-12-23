@@ -6,8 +6,7 @@ final class Signs {
     static final char SOFT_HYPHEN = '\u00AD';
 
     /** Grave, acute, four quotes, prime, two letters that look like an apostrophe. */
-    private static final String APOSTROPHES =
-            "'`\u00B4\u2018\u2019\u201A\u201B\u2032\u02BC\u02BB\uFF07";
+    static final String APOSTROPHES = "'`\u00B4\u2018\u2019\u201A\u201B\u2032\u02BC\u02BB\uFF07";
 
     /** Hyphens, dashes, the minus sign and the wide and small forms. */
     private static final String HYPHENS =
