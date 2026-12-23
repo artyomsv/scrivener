@@ -32,6 +32,7 @@ models() { docker run --rm -i --network none --user 0:0 --volume "$PWD/models.py
 models 'python /check/models.py check /models/models.lock /models'
 models 'python /check/models.py strays /models /'
 for fault in \
+  'echo x >/opt/venv/lib/TEST-planted.pth; python /check/models.py strays /models /' \
   'echo x >/opt/venv/TEST-planted.onnx; python /check/models.py strays /models /' \
   'echo x >/models/TEST-planted; python /check/models.py check /models/models.lock /models' \
   'sed -i "0,/^licence = .*/s///" /models/models.lock; python /check/models.py check /models/models.lock /models'; do

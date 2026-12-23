@@ -38,6 +38,7 @@ jobs:
       - name: Content, versions and licences
         run: ./check-image.sh spike2-ocr
       - name: Make the test pages and one own virus signature
+        if: ${{ !cancelled() }}
         run: |
           docker build --quiet --target pages --tag spike2-pages .
           docker run --rm --network none spike2-pages > "$RUNNER_TEMP/pages.tar"
@@ -48,8 +49,10 @@ jobs:
             cat /signatures/v1/test.ndb'
           df -h /
       - name: The check of the container settings sees planted faults
+        if: ${{ !cancelled() }}
         run: ./run-locked.sh spike2-ocr "$RUNNER_TEMP/pages.tar" self-test
       - name: All tools with the locked settings
+        if: ${{ !cancelled() }}
         run: ./run-locked.sh spike2-ocr "$RUNNER_TEMP/pages.tar" locked
       - name: The same with a writable root, to list the paths that tools want
         if: ${{ !cancelled() }}

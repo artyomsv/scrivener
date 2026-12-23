@@ -7,7 +7,10 @@ COPY requirements.lock /build/
 RUN python -m venv --without-pip /opt/venv \
  && python -m pip --python /opt/venv/bin/python install --no-cache-dir --no-deps \
       --only-binary :all: --require-hashes --disable-pip-version-check --progress-bar off \
-      -r /build/requirements.lock
+      -r /build/requirements.lock \
+ && cd /opt/venv/lib/python3.13/site-packages \
+ && rm -r onnxruntime/datasets torch/bin/test_interpreter_async.pt
+# The last line removes sample models of the packages. Only files of models.lock stay.
 
 FROM venv AS models
 COPY models.lock models.py /build/

@@ -101,7 +101,11 @@ def strays(folder: str, *roots: str) -> None:
     for root in roots:
         for base, folders, names in os.walk(root):
             folders[:] = [f for f in folders if os.path.join(base, f) not in ("/proc", "/sys", "/dev", folder)]
-            found += [os.path.join(base, n) for n in names if n.endswith(MODEL_ENDINGS)]
+            for name in names:
+                # Python itself uses the ending .pth for path files, only directly in site-packages.
+                path_file = name.endswith(".pth") and base.endswith("/site-packages")
+                if name.endswith(MODEL_ENDINGS) and not path_file:
+                    found.append(os.path.join(base, name))
     if found:
         stop("model files outside of the lock: " + ", ".join(found))
     print("no model file outside of", folder)
