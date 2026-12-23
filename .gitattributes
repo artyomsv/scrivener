@@ -1,6 +1,9 @@
 # LF everywhere, also on Windows. Shell scripts, gradlew and Flyway checksums need it.
 * text=auto eol=lf
 
+# Flyway calculates a checksum over the bytes of a migration.
+*.sql text eol=lf
+
 # Windows scripts need CRLF.
 *.bat text eol=crlf
 *.cmd text eol=crlf
