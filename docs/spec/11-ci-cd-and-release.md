@@ -116,7 +116,7 @@ For comparison, measured in the model project: a normal pull request 9.9 min (p5
 7. A test that fails writes its full message into the job log, not only into an artifact.
 8. Each job has a time limit. Each download has three tries with a pause. No test has an automatic repeat, except at night (section 7.7).
 9. Rights start with `permissions: contents: read`. The table below is complete; T-ARC-27 (new) compares it with the files.
-10. No workflow needs a function that only a GitHub-hosted runner has. The runner label is one variable.
+10. No workflow needs a function that only a GitHub-hosted runner has. The runner label is one variable: `vars.CI_RUNNER`, and `ubuntu-24.04` when it is not set.
 11. **Which run counts as a proof.** A name is no proof: a fork can also have a branch `master`, and any workflow can have a job `ci gate`. So each script that reads a result or an artifact (`merge-check.sh`, `find-candidate.sh`, `release.yml`) asks the GitHub API for all of these, and stops if one is wrong: the path of the workflow file; repository **and** head repository are ours; branch `master`; event `push`, `schedule` or `workflow_dispatch`; result `success`. The commit comes from the event, or for a run by hand from the file in the artifact. No workflow ever reads an artifact of a pull request run.
 12. **A commit that a person types in** must be an ancestor of `master`, with 64 characters. This is checked before the checkout. GitHub also serves commits of forks under the address of this repository.
 13. A job with a secret, and each scheduled job, runs only in this repository, not in a fork.
@@ -181,12 +181,14 @@ A pull request starts at most 10 jobs: seven in `ci.yml` and one in each of the 
 | Job | Runs | When |
 |---|---|---|
 | `changes` | `ci/changes.sh`: prints which jobs have work. An unknown path switches on **all** jobs | always |
-| `static` | Format, lint, wrapper check, `changelog` (section 8.4), consistency of the documents | always |
-| `java-fast` | `testFast` with `arch`, OpenAPI check | Java, SQL, deploy, workflows, documents that `arch` reads |
-| `java-services` | `testServices` | Java, SQL |
+| `static` | Format, lint, wrapper check, self-tests of the scripts in `ci/`, `changelog` (section 8.4), consistency of the documents | always |
+| `java-fast` | Build of all modules, `testFast` with `arch`, tests of `build-logic`, equal bytes of two builds, OpenAPI check | All Java modules, `arch/`, `stack-tests/`, `build-logic/`, `gradle/`, the Gradle files at the top level; and what `arch` reads: `docs/`, `*.md`, `ui/`, `e2e/`, `web/`, `docproc/`, `tools/`, `testdata/`, `deploy/`, `ci/`, `.github/`, `.gitignore`, `.dockerignore`, `LICENSE`, `NOTICE` |
+| `java-services` | `testServices` | All Java modules, `arch/`, `stack-tests/`, `build-logic/`, `gradle/`, the Gradle files at the top level, `testdata/`, `deploy/postgres/`, `deploy/keycloak/`, `deploy/images.lock`, `ci/`, `.github/actions/`, `ci.yml` |
 | `ui` | Type check, ESLint, Vitest, production build, size check | `ui/`, `e2e/`, OpenAPI file |
 | `docproc` | Ruff, mypy, pytest | `docproc/`, `job-contract/` |
 | `ci gate` | Result of all jobs above | always |
+
+The exact list is `ci/changes.paths`. This table and that file change together.
 
 `java-services` will be the longest job (measured in the model project: 8.5 to 9.1 min for its longest one, with much more code). If its median goes over 7 minutes, it is split into two by module: `changes` before it and the gate after it need 1 to 2 minutes together.
 
