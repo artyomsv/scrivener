@@ -92,6 +92,7 @@ test_values() {
   put package-lock.json "$token"
   put gitleaks.toml "$token"
   put inline.txt "$ahv_dots # gitleaks:allow"
+  put hidden.txt "$ahv_dots"
   put near.txt "$(printf '000G-40R4-0M30-E209-185G-R38E-1W81-24%s' GH)"
   put after.txt "000G-40R4-0M30-E209-185G-R38E-1W81-24GK $(groups "$recovery_key")"
   put marked.txt "TEST-$ahv_dots"
@@ -99,6 +100,7 @@ test_values() {
   # A later commit removes everything. The history keeps it.
   git rm -q -r .
   put README.md TEST-
+  put .gitattributes "hidden.txt -diff" # Git uses the present file for the whole history
   save
   scan
   same "a finding ends with exit code 1" "exit 1" "$result"
@@ -118,6 +120,7 @@ test_values() {
   found "a token in a lock file" github-pat package-lock.json
   found "a token in a file named gitleaks.toml" github-pat gitleaks.toml
   found "a comment in the line switches nothing off" docvault-ahv-number inline.txt
+  found "a line in .gitattributes hides nothing" docvault-ahv-number hidden.txt
   found "a value next to a published one" docvault-code-groups near.txt
   found "a real value after a published one" docvault-code-groups after.txt
   found "TEST- alone is no exception" docvault-ahv-number marked.txt
@@ -225,6 +228,10 @@ commits = [\"$(git rev-parse HEAD)\"]"
   exception "exception: the old form is refused" "exit 2" "[allowlist]
 paths = ['''a.txt''']"
 
+  exception "a rule that replaces a standard rule is refused" "exit 2" "[[rules]]
+id = \"github-pat\"
+regex = '''TEST'''"
+
   echo "$(git rev-parse HEAD):a.txt:docvault-ahv-number:2" >.gitleaksignore
   scan
   same "exception: a .gitleaksignore is refused" "exit 2" "$result"
@@ -252,7 +259,9 @@ plant() { # title of the case that must turn red, file, sed command
   fi
   cat "$work/new" >"$copy/$2" # keeps the file mode
   out=$(KIT=$copy "$self" 2>&1) || code=$?
-  if [[ $code -eq 1 ]] && grep -qxF "FAIL $1" <<<"$out"; then
+  # The second case shows that the copy still scans: a fault that only breaks the script proves nothing.
+  if [[ $code -eq 1 ]] && grep -qxF "FAIL $1" <<<"$out" &&
+    grep -qxF "ok   staged: a value that is not staged" <<<"$out"; then
     same "planted fault: $1" found found
   else
     same "planted fault: $1" found "not found, exit $code"
@@ -275,6 +284,9 @@ if [[ -z ${KIT:-} ]]; then
   plant "a private key block" $rules "/^regex/s/PRIVATE/PUBLIC/"
   plant "a token in a lock file" $scan_file "s/skip = 1/skip = 0/"
   plant "a comment in the line switches nothing off" $scan_file "s/ --ignore-gitleaks-allow//"
+  # shellcheck disable=SC2016 # text of the script, not a variable
+  plant "a line in .gitattributes hides nothing" $scan_file 's/ GIT_ATTR_SOURCE="$no_attributes"//'
+  plant "a rule that replaces a standard rule is refused" $scan_file 's/id = "docvault-/id = "/'
   plant "a value that only a merge commit adds" $scan_file "s/ --diff-merges=first-parent//"
   plant "0 scanned commits are refused" $scan_file "s/^.*0 commits were scanned.*$/  :/"
   plant "a history that is not complete is refused" $scan_file "/is-shallow-repository/s/.*/:/"

@@ -166,7 +166,9 @@ plant() { # title of the case that must turn red, file, sed command
   fi
   cat "$work/new" >"$copy/$2" # keeps the file mode
   out=$(KIT=$copy "$self" 2>&1) || code=$?
-  if [[ $code -eq 1 ]] && grep -qxF "FAIL $1" <<<"$out"; then
+  # The second case shows that the copy still works: a fault that only breaks the script proves nothing.
+  if [[ $code -eq 1 ]] && grep -qxF "FAIL $1" <<<"$out" &&
+    grep -qxF "ok   the same files in their permitted places pass" <<<"$out"; then
     same "planted fault: $1" found found
   else
     same "planted fault: $1" found "not found, exit $code"

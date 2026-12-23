@@ -59,7 +59,9 @@ check_config() {
     }
     part == "" && /^(title|minVersion) = "[^"]*"$/ { next }
     part == "[extend]" && $0 == "path = \"standard-rules.toml\"" { extended = 1; next }
-    part == "[[rules]]" && /^(id|description) = "[^"]+"$/ { next }
+    # Another ID could replace a standard rule.
+    part == "[[rules]]" && /^id = "docvault-[a-z-]+"$/ { next }
+    part == "[[rules]]" && /^description = "[^"]+"$/ { next }
     part == "[[rules]]" && /^regex = \047\047\047.+\047\047\047$/ { next }
     part == "[[rules]]" && /^keywords = \["[^"]+"\]$/ { next }
     part == "[[rules]]" && /^entropy = [0-9.]+$/ { next }
@@ -156,18 +158,21 @@ write_standard_rules() {
 }
 
 scan() { # arguments of gitleaks
-  local code=0
+  local code=0 no_attributes
   # shellcheck disable=SC2016 # a template of gitleaks, not of the shell
   echo '{{range .}}FOUND {{.RuleID}} {{printf "%q" .File}} line {{.StartLine}}{{if .Commit}} commit {{.Commit}}{{end}}
 {{end}}' >"$work/report.template"
   # Settings of the user must not change what "git log" prints. "./" keeps gitleaks from skipping a
   # file of the repository that has the name of the configuration.
   : >"$work/no-git-config"
+  # A line like "*.txt -diff" in .gitattributes hides the text of a file. So Git reads the attributes
+  # from an empty tree. Git before 2.41 does not know this setting; CI has a newer one.
+  no_attributes=$(git -C "$root" hash-object -t tree --stdin </dev/null)
   cp "$config" "$work/rules.toml"
   (
     cd "$work"
-    GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL="$work/no-git-config" "$gitleaks" git --no-banner --no-color \
-      --config ./rules.toml --ignore-gitleaks-allow --redact --exit-code 3 \
+    GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL="$work/no-git-config" GIT_ATTR_SOURCE="$no_attributes" \
+      "$gitleaks" git --no-banner --no-color --config ./rules.toml --ignore-gitleaks-allow --redact --exit-code 3 \
       --report-format template --report-template report.template --report-path report.txt \
       "$@" "$root"
   ) >"$work/out" 2>&1 || code=$?
