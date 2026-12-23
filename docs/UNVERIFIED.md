@@ -126,7 +126,7 @@ Source: [section 21](spec/06-ai-analyst.md#21-open-points).
 | Output cap for models that think. Swiss models: 4,096 (L53) | Spike 3 |
 | Characters per token in German for each model: 3.0 (T) | Spike 3 |
 | Text order of tables in official PDFs | The editor compares pages with tables |
-| Enough official samples with filled amounts exist (section 18) | Spike 3, S3 |
+| Enough official samples with filled amounts exist (section 18). Search of 24.12.2026 for tax year 2025: no, 41 key amounts by a first count, 50 are needed ([list](../testdata/official/SOURCES.md)) | Decision of the owner about real papers, E03-06; two people check the count, E03-07 |
 | Copies of official guides, liability for hints, consent texts | Lawyer |
 
 ### Part 07: Tax pack Zurich
@@ -192,7 +192,7 @@ Source: [section 22](spec/10-testing-and-quality.md#22-not-verified).
 | Reading all registered routes at test time in Quarkus | Slice Q03. Second way: the OpenAPI file alone |
 | Access to container layers and the daemon folder on a CI machine | Slice Q08 |
 | gVisor in kind | By hand on k3s until then |
-| Permission to store official samples in a public repository | Lawyer or office; until then the script loads them |
+| Permission to store official samples in a public repository. No clear permission found on the sites of 6 offices, 24.12.2026 ([list](../testdata/official/SOURCES.md#what-the-sites-say-about-reuse)) | Lawyer or office; until then the script loads them |
 | All pass marks and times with (T) | Spikes and section 15 |
 
 ### Part 11: CI, images and release
