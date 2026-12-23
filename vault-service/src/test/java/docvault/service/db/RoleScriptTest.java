@@ -132,7 +132,10 @@ class RoleScriptTest {
         assertTrue(first.getStdout().contains("docvault_app: password set"), first.getStdout());
         assertNoPassword(first.getStdout() + first.getStderr());
         assertNoPassword(second.getStdout() + second.getStderr());
-        assertNoPassword(database.log());
+        database.asSuperuser("SELECT 'CANARY-statement'");
+        String log = database.log();
+        assertTrue(log.contains("CANARY-statement"), "the server logs each statement");
+        assertNoPassword(log);
         assertTrue(
                 holdsPassword("CANARY-" + database.password(Role.APP)), "a planted one is found");
     }

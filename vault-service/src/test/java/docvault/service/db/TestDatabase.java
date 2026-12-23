@@ -53,7 +53,10 @@ public final class TestDatabase implements AutoCloseable {
     private static final String CERTIFICATE = "/run/tls/server.crt";
     private static final int PORT = 5432;
 
-    /** The local socket checks no password, as in the original image. The network always does. */
+    /**
+     * The local socket checks no password, as in the original image. The network always does. The
+     * server logs each statement, so a test can see if the script hides the passwords.
+     */
     private static final String START =
             """
             set -eu
@@ -65,7 +68,8 @@ public final class TestDatabase implements AutoCloseable {
             printf '%s\\n' 'local all all trust' 'hostssl all all all scram-sha-256' > pg_hba.conf
             chown postgres server.key
             exec docker-entrypoint.sh postgres -c ssl=on -c ssl_cert_file=/run/tls/server.crt \
-              -c ssl_key_file=/run/tls/server.key -c hba_file=/run/tls/pg_hba.conf
+              -c ssl_key_file=/run/tls/server.key -c hba_file=/run/tls/pg_hba.conf \
+              -c log_statement=all
             """;
 
     private final Map<Role, String> passwords = new EnumMap<>(Role.class);

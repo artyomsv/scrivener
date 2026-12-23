@@ -118,15 +118,17 @@ test_first_run() {
 }
 
 test_more_runs() {
-  local before ca
+  local before ca old
   before=$(state)
   same "a second run works" "exit 0" "$(run)"
   same "a second run changes no file" "$before" "$(state)"
 
+  old=$(cat "$local/secrets/db_app")
   rm "$local/secrets/db_app"
   before=$(state)
   same "a missing secret is made" "exit 0" "$(run)"
   same "a missing secret: the file is there" "$(expected_files)" "$(files)"
+  same "a missing secret gets a new value" new "$([[ $(cat "$local/secrets/db_app") == "$old" ]] && echo old || echo new)"
   same "a missing secret: no other file changes" "$before" "$(state_without secrets/db_app)"
 
   rm "$local/secrets/tls/web.crt" "$local/secrets/tls/web.key"
@@ -294,6 +296,7 @@ if [[ -z ${FAULT:-} && $red -eq 0 ]]; then
   fi
   plant "git status shows no secret" 's/secrets\//keys\//g'
   plant "a second run changes no file" '/if \[ -e "secrets\/$name" \]/d;s/^set -o noclobber.*//'
+  plant "a missing secret gets a new value" 's/value=$(od.*/value=$(printf %s "$name" | sha256sum | cut -c1-64)/'
   plant "a changed .env stays" '/if \[ -e .env \]/d;s/^set -o noclobber.*//'
   plant "no secret is in the output" 's/echo "made secrets\/$name"/echo "$value"/'
   plant "web lives 1 year" 's/-days 365 -out "$name.crt"/-days 3650 -out "$name.crt"/'
