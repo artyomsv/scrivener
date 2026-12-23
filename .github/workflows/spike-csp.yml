@@ -1,0 +1,45 @@
+# Spike 1, step 5 (docs/spec/10-testing-and-quality.md, section 19.1). Never merged.
+name: Spike CSP
+
+on:
+  pull_request:
+    paths: [spike/csp/**, .github/workflows/spike-csp.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  browsers:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: spike/csp
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+      - run: npm ci --ignore-scripts
+      - run: npm run build
+      - name: Install the browsers and an independent QR decoder
+        run: |
+          npx playwright install --with-deps chromium firefox webkit
+          sudo apt-get install -y --no-install-recommends zbar-tools poppler-utils
+      - run: npm test
+      - name: Show the record
+        if: always()
+        run: node scripts/record.mjs | tee -a "$GITHUB_STEP_SUMMARY"
+      # The owner runs this copy with: node spike/csp/server.mjs
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: spike-csp
+          retention-days: 30
+          path: |
+            spike/csp/dist
+            spike/csp/server.mjs
+            spike/csp/results
+            docs/spec/09-build-deploy-operate.md

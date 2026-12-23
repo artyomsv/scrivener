@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>TEST: strict CSP</title>
+    <!-- A classic script before all modules: it hears also the violations of the first module. -->
+    <script src="/csp-log.js"></script>
+  </head>
+  <body>
+    <p><strong>TEST page. Never type a real code here.</strong></p>
+    <div id="root"></div>
+    <h2>Violations: <span id="csp-count">0</span></h2>
+    <pre id="csp-log"></pre>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

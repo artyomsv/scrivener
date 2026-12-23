@@ -1,0 +1,77 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Language: en\n"
+
+#. js-lingui-explicit-id
+msgid "dialog.open"
+msgstr "Open the dialog"
+
+#. js-lingui-explicit-id
+msgid "dialog.title"
+msgstr "TEST dialog"
+
+#. js-lingui-explicit-id
+msgid "dialog.close"
+msgstr "Close"
+
+#. js-lingui-explicit-id
+msgid "select.label"
+msgstr "Type of document"
+
+#. js-lingui-explicit-id
+msgid "select.placeholder"
+msgstr "Choose a type"
+
+#. js-lingui-explicit-id
+msgid "select.first"
+msgstr "TEST type 1"
+
+#. js-lingui-explicit-id
+msgid "select.second"
+msgstr "TEST type 2"
+
+#. js-lingui-explicit-id
+msgid "sheet.title"
+msgstr "Recovery key"
+
+#. js-lingui-explicit-id
+msgid "unit.documents"
+msgstr "{count, plural, one {# document} other {# documents}}"
+
+#. js-lingui-explicit-id
+msgid "unlock.entry"
+msgstr "Entry in your password app"
+
+#. js-lingui-explicit-id
+msgid "unlock.code"
+msgstr "Vault code"
+
+#. js-lingui-explicit-id
+msgid "unlock.show"
+msgstr "Show"
+
+#. js-lingui-explicit-id
+msgid "unlock.hide"
+msgstr "Hide"
+
+#. js-lingui-explicit-id
+msgid "unlock.submit"
+msgstr "Open the vault"
+
+#. js-lingui-explicit-id
+msgid "unlock.hint"
+msgstr "Let your password app fill in the code. If it does not offer the code, check the address of this page first."
+
+#. js-lingui-explicit-id
+msgid "unlock.vaultCode"
+msgstr "This is a vault code."
+
+#. js-lingui-explicit-id
+msgid "unlock.recoveryKey"
+msgstr "This is a recovery key."
+
+#. js-lingui-explicit-id
+msgid "unlock.mistake"
+msgstr "There is a mistake in the code."

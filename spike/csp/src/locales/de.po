@@ -1,0 +1,77 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Language: de\n"
+
+#. js-lingui-explicit-id
+msgid "dialog.open"
+msgstr "Dialog öffnen"
+
+#. js-lingui-explicit-id
+msgid "dialog.title"
+msgstr "TEST-Dialog"
+
+#. js-lingui-explicit-id
+msgid "dialog.close"
+msgstr "Schliessen"
+
+#. js-lingui-explicit-id
+msgid "select.label"
+msgstr "Art des Dokuments"
+
+#. js-lingui-explicit-id
+msgid "select.placeholder"
+msgstr "Art wählen"
+
+#. js-lingui-explicit-id
+msgid "select.first"
+msgstr "TEST-Art 1"
+
+#. js-lingui-explicit-id
+msgid "select.second"
+msgstr "TEST-Art 2"
+
+#. js-lingui-explicit-id
+msgid "sheet.title"
+msgstr "Wiederherstellungsschlüssel"
+
+#. js-lingui-explicit-id
+msgid "unit.documents"
+msgstr "{count, plural, one {# Dokument} other {# Dokumente}}"
+
+#. js-lingui-explicit-id
+msgid "unlock.entry"
+msgstr "Eintrag in Ihrer Passwort-App"
+
+#. js-lingui-explicit-id
+msgid "unlock.code"
+msgstr "Tresorcode"
+
+#. js-lingui-explicit-id
+msgid "unlock.show"
+msgstr "Anzeigen"
+
+#. js-lingui-explicit-id
+msgid "unlock.hide"
+msgstr "Verbergen"
+
+#. js-lingui-explicit-id
+msgid "unlock.submit"
+msgstr "Tresor öffnen"
+
+#. js-lingui-explicit-id
+msgid "unlock.hint"
+msgstr "Lassen Sie Ihre Passwort-App den Code ausfüllen. Wenn sie den Code nicht anbietet, prüfen Sie zuerst die Adresse dieser Seite."
+
+#. js-lingui-explicit-id
+msgid "unlock.vaultCode"
+msgstr "Das ist ein Tresorcode."
+
+#. js-lingui-explicit-id
+msgid "unlock.recoveryKey"
+msgstr "Das ist ein Wiederherstellungsschlüssel."
+
+#. js-lingui-explicit-id
+msgid "unlock.mistake"
+msgstr "Der Code enthält einen Fehler."

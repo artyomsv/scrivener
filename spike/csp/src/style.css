@@ -1,0 +1,53 @@
+body {
+  font-family: system-ui, sans-serif;
+  margin: 1rem;
+}
+
+section {
+  border-top: 1px solid;
+  padding: 1rem 0;
+}
+
+label {
+  display: block;
+}
+
+/* The two rules that React Aria adds with a <style> element, which the policy blocks. */
+[data-react-aria-pressable] {
+  touch-action: pan-x pan-y pinch-zoom;
+}
+
+:root:has([role='dialog'], [role='listbox']) * {
+  overscroll-behavior: contain;
+}
+
+.overlay {
+  position: fixed;
+  inset: 0;
+  background: rgb(0 0 0 / 40%);
+}
+
+.modal,
+.popover {
+  background: white;
+  border: 1px solid;
+  padding: 1rem;
+}
+
+.modal {
+  margin: 4rem auto;
+  max-width: 24rem;
+}
+
+/* README: at least 35 mm on paper (T). */
+.sheet svg {
+  display: block;
+  width: 35mm;
+  height: 35mm;
+}
+
+@media print {
+  body > :not(#root) {
+    display: none;
+  }
+}

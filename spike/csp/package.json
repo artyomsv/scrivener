@@ -1,0 +1,28 @@
+{
+  "name": "spike-csp",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "build": "lingui compile --strict && tsc --noEmit && vite build",
+    "serve": "node server.mjs",
+    "test": "playwright test"
+  },
+  "dependencies": {
+    "@lingui/core": "6.13.0",
+    "@lingui/react": "6.13.0",
+    "lean-qr": "2.7.4",
+    "react": "19.3.1",
+    "react-aria-components": "1.23.0",
+    "react-dom": "19.3.1",
+    "uqr": "0.1.3"
+  },
+  "devDependencies": {
+    "@lingui/cli": "6.13.0",
+    "@playwright/test": "1.66.1",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "typescript": "7.0.2",
+    "vite": "8.4.2"
+  }
+}
