@@ -245,7 +245,7 @@ jobs:
             echo "exit code: $code"
           }
           echo "== good case"; run spotlessCheck
-          tail -n 5 "$RUNNER_TEMP/run.log"
+          if [ "$code" != 0 ]; then grep -vE '^\s+at ' "$RUNNER_TEMP/run.log" | head -n 60; fi
           test "$code" = 0
           printf 'package test;\npublic class Bad { int one=1; }\n' > src/main/java/test/Bad.java
           git add . && git commit -qm "TEST bad format"
@@ -258,7 +258,7 @@ jobs:
           git diff --quiet -- src/main/java/test/Good.java
           test "$(git diff --name-only)" = src/main/java/test/Bad.java
           echo "works with the rule of the specification: no ratchetFrom, lineEndings = UNIX"
-          git checkout -q .
+          git checkout -q . && git rm -q src/main/java/test/Bad.java && git commit -qm "TEST remove"
           show() { grep -m 6 -iE 'jgit|objectformat|repository|went wrong|^> |violations|Bad.java|BUILD' "$RUNNER_TEMP/run.log" || true; }
           echo "== for information: line endings from Git (the default)"; write_build ''; run spotlessCheck; show
           echo "== for information: ratchetFrom"; write_build "$unix; ratchetFrom(\"master\")"; run spotlessCheck; show
