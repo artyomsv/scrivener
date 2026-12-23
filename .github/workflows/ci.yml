@@ -47,13 +47,15 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # Before the first start of Gradle.
+      # Before the first start of Gradle in this job. In the other jobs setup-gradle looks at the jar.
       - name: Gradle wrapper
+        id: wrapper
         run: ci/wrapper-check.sh
       - uses: ./.github/actions/setup-java
-      # Each check also runs after a red one, so one fault does not hide another.
+      # Each check also runs after a red one, so one fault does not hide another. Only the steps that
+      # start Gradle need a good wrapper.
       - name: Format
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.wrapper.outcome == 'success' }}
         run: ci/format.sh
       - name: Lint
         if: ${{ !cancelled() }}
@@ -65,7 +67,7 @@ jobs:
         if: ${{ !cancelled() }}
         run: ci/test-job-scripts.sh
       - name: Format, lint and wrapper check find planted faults
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.wrapper.outcome == 'success' }}
         run: ci/test-static-scripts.sh
 
   java-fast:
