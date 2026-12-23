@@ -261,6 +261,8 @@ def one_start(lab: Lab, kind: str, number: int) -> Start:
         walls.open()
         run("docker", "rm", "--force", "--volumes", f"{unit}-probe", f"{unit}-gateway", check=False)
         network.remove()
+    print(f"{kind} {number}: exit {start.exit_code}, {len(start.rounds)} rounds, probe {start.seconds:.1f} s, "
+          f"{start.problems or 'ok'}")
     return start
 
 
@@ -337,6 +339,21 @@ def report(lab: Lab, starts: list[Start]) -> str:
     return "\n".join([*lines, "", *[f"- {line}" for line in details]])
 
 
+def series(lab: Lab, kind: str, amount: int, parallel: int) -> list[Start]:
+    """Groups of starts. If a whole first group fails, the rest is not started: it would only take time."""
+    done: list[Start] = []
+    group = max(parallel, 3)
+    while len(done) < amount:
+        numbers = range(len(done), min(len(done) + group, amount))
+        with ThreadPoolExecutor(max_workers=parallel) as pool:
+            done += pool.map(lambda number: one_start(lab, kind, number), numbers)
+        if len(done) == len(numbers) and all(start.problems for start in done):
+            print(f"{kind}: stopped after {len(done)} failed starts, {amount - len(done)} not done")
+            done[0].problems.append("series not complete")
+            break
+    return done
+
+
 def main() -> int:
     version = run("docker", "version", "--format", "{{.Server.Version}}")
     print(f"Docker Engine {version}")
@@ -357,12 +374,16 @@ def main() -> int:
             print(f"Facts, {name}, {number}: "
                   + json.dumps({key: facts[key] for key in ("lookup", "system_lookup", "gateway_name",
                                                             "direct_udp_dns", "default_route", "ipv6_addresses")}))
+    walls = Walls(lab.control.subnet)
+    walls.close()
+    facts = lab.look("TEST-look-closed", [lab.control.name], lab.targets)
+    walls.open()
+    print(f"Facts, bridge closed by firewall rules: {json.dumps(facts)}")
     starts: list[Start] = []
     for kind in ("correct", "late", "reopen"):  # one after the other, so that the times mean something
-        starts += [one_start(lab, kind, number) for number in range(STARTS)]
+        starts += series(lab, kind, STARTS, 1)
     for kind, amount in (("bridge", STARTS), ("internal", STARTS), ("dead", 5)):  # 60 s each
-        with ThreadPoolExecutor(max_workers=PARALLEL) as pool:
-            starts += pool.map(lambda number, kind=kind: one_start(lab, kind, number), range(amount))
+        starts += series(lab, kind, amount, PARALLEL)
     text = report(lab, starts)
     print(text)
     with open(os.environ.get("GITHUB_STEP_SUMMARY", os.devnull), "a", encoding="utf-8") as file:

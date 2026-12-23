@@ -26,9 +26,9 @@ jobs:
         run: |
           nproc; free -h; uname -r; lscpu | grep 'Model name'
           docker version
-          docker info --format 'Swap limit {{.SwapLimit}}, firewall {{json .FirewallBackend}}, {{.OperatingSystem}}' || true
+          docker info --format 'Swap limit {{.SwapLimit}}, {{.OperatingSystem}}'
           python3 --version
       - name: Build the trial image
         run: docker build --tag test-walls:spike spike/walls
       - name: Test the walls
-        run: sudo --preserve-env=GITHUB_STEP_SUMMARY python3 spike/walls/walls.py test-walls:spike
+        run: sudo --preserve-env=GITHUB_STEP_SUMMARY python3 -u spike/walls/walls.py test-walls:spike
