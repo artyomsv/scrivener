@@ -1,0 +1,12 @@
+# Not verified yet
+
+Claims that nobody has proven, and the proof when it exists. A claim leaves this page when a test in CI covers it.
+
+## Tools in this SHA-256 repository
+
+Rules: [part 11, section 13](spec/11-ci-cd-and-release.md#13-sha-256-rules-d18).
+
+| Tool | Event | Result | Proof |
+|---|---|---|---|
+| `actions/checkout` v7.0.1 | push | not run yet | - |
+| `actions/checkout` v7.0.1 | pull request | not run yet | - |
