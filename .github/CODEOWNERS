@@ -1,0 +1,7 @@
+# Changes in these places need the approval of the owner (part 10, section 20, number 10).
+/vault-crypto/     @artyomsv
+**/dao/            @artyomsv
+**/db/migration/   @artyomsv
+/deploy/           @artyomsv
+/.github/          @artyomsv
+/ci/               @artyomsv
