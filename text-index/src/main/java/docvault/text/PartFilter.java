@@ -1,12 +1,11 @@
 package docvault.text;
 
+import java.io.IOException;
 import org.apache.lucene.analysis.TokenFilter;
 import org.apache.lucene.analysis.TokenStream;
 import org.apache.lucene.analysis.tokenattributes.CharTermAttribute;
 import org.apache.lucene.analysis.tokenattributes.PositionIncrementAttribute;
 import org.apache.lucene.util.AttributeSource;
-
-import java.io.IOException;
 
 /**
  * Cuts each word into all its pieces of 3 characters. The free position between two words is the

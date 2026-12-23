@@ -1,10 +1,9 @@
 package docvault.text;
 
+import java.io.IOException;
 import org.apache.lucene.analysis.TokenFilter;
 import org.apache.lucene.analysis.TokenStream;
 import org.apache.lucene.analysis.tokenattributes.CharTermAttribute;
-
-import java.io.IOException;
 
 /** Folds each word. */
 final class FoldFilter extends TokenFilter {

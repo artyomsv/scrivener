@@ -3,10 +3,9 @@ package docvault.text;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import org.junit.jupiter.api.Test;
-
 import java.util.List;
 import java.util.stream.Stream;
+import org.junit.jupiter.api.Test;
 
 /** T-ARC-01 for this module: only the JDK and Lucene. */
 class DependenciesTest {

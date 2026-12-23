@@ -1,13 +1,12 @@
 package docvault.text;
 
+import java.io.Reader;
 import org.apache.lucene.analysis.Analyzer;
 import org.apache.lucene.analysis.LowerCaseFilter;
 import org.apache.lucene.analysis.TokenStream;
 import org.apache.lucene.analysis.de.GermanLightStemFilter;
 import org.apache.lucene.analysis.de.GermanNormalizationFilter;
 import org.apache.lucene.analysis.standard.StandardTokenizer;
-
-import java.io.Reader;
 
 /** The chains of part 05, section 15.3. No chain removes stop words. */
 public final class TextAnalyzer extends Analyzer {

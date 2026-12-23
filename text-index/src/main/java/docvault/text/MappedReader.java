@@ -1,10 +1,9 @@
 package docvault.text;
 
-import org.apache.lucene.analysis.CharFilter;
-
 import java.io.IOException;
 import java.io.Reader;
 import java.util.function.Function;
+import org.apache.lucene.analysis.CharFilter;
 
 /** Gives Lucene a changed text and leads the places of its words back to the original text. */
 final class MappedReader extends CharFilter {

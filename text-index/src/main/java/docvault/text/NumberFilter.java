@@ -1,10 +1,9 @@
 package docvault.text;
 
+import java.util.Optional;
 import org.apache.lucene.analysis.FilteringTokenFilter;
 import org.apache.lucene.analysis.TokenStream;
 import org.apache.lucene.analysis.tokenattributes.CharTermAttribute;
-
-import java.util.Optional;
 
 /** Keeps only the words that are a number, in the normal form. */
 final class NumberFilter extends FilteringTokenFilter {
