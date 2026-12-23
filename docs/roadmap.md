@@ -35,7 +35,7 @@ Priority 1 is now, 2 is next, 3 is the rest of the first complete version (MVP),
 |---|---|---|---|---|
 | [E05-01](https://github.com/artyomsv/scrivener/issues/83) | Prove that checkout works in the SHA-256 repository | agent | 630 | G0 |
 | [E01-02](https://github.com/artyomsv/scrivener/issues/38) | Build a static test page that creates a passkey and reads the PRF value | agent | 400 | G0 |
-| [E01-01](https://github.com/artyomsv/scrivener/issues/37) | Decide the daily device for the passkey and list the test devices | **owner** | 395 | G0 |
+| [E01-01](https://github.com/artyomsv/scrivener/issues/37) | List the test devices for the passkey and choose the second device | **owner** | 395 | G0 |
 | [E01-09](https://github.com/artyomsv/scrivener/issues/45) | Prove that Tink opens values sealed to a derived key pair | agent | 404 | G0 |
 | [E07-01](https://github.com/artyomsv/scrivener/issues/151) | Record the chosen layout: The Desk (D20) | **owner** | 217 | G2 |
 | [E02-01](https://github.com/artyomsv/scrivener/issues/49) | Make the TEST- pages, the known text and the hostile files | agent | 231 | R |
@@ -68,7 +68,7 @@ Prove the two things that can stop the project. Priority 1.
 |---|---|---|---|
 | 1 | [E05-01](https://github.com/artyomsv/scrivener/issues/83) | Prove that checkout works in the SHA-256 repository | S |
 | 2 | [E01-02](https://github.com/artyomsv/scrivener/issues/38) | Build a static test page that creates a passkey and reads the PRF value | M |
-| 3 | [E01-01](https://github.com/artyomsv/scrivener/issues/37) | Decide the daily device for the passkey and list the test devices | S |
+| 3 | [E01-01](https://github.com/artyomsv/scrivener/issues/37) | List the test devices for the passkey and choose the second device | S |
 | 4 | [E01-03](https://github.com/artyomsv/scrivener/issues/39) | Serve the test page over TLS with a local CA under both localhost names | S |
 | 5 | [E01-04](https://github.com/artyomsv/scrivener/issues/40) | Test PRF on the daily device, the second device and the other browsers | M |
 | 6 | [E01-07](https://github.com/artyomsv/scrivener/issues/43) | Test strict CSP and Trusted Types with the passkey, QR and UI libraries | M |

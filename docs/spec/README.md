@@ -1198,7 +1198,6 @@ Later: `MEMBER_INVITED`, `MEMBER_REMOVED`.
 | D6 | Host names | Use `docvault.public-origin` and `docvault.rp-id`. Never a real domain name |
 | D13 | Product name | Use "the app" or the text key `app.name` |
 | D14 | Import after the lock | Base rule of 10.2. Only part 04 describes the other answer, marked "not decided" |
-| D15 | Device for passkeys | Name no device of the owner. The list of supported devices comes from spike 1 |
 
 **Not verified, and used here:**
 
