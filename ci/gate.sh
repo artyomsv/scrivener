@@ -6,7 +6,8 @@
 #   run: ci/gate.sh <<<"$NEEDS"
 #
 # "skipped" is accepted only for a job that the job "changes" switched off by name with
-# "<job>=false". A red job "changes" is itself red here. Exit code 1: a job is not green. Exit code 2: the input cannot be read.
+# "<job>=false". A red job "changes" is red here like any other job.
+# Exit code 1: a job is not green. Exit code 2: the input cannot be read.
 set -euo pipefail
 
 report=$(
