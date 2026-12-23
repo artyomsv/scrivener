@@ -1,0 +1,66 @@
+# Only for the branch of spike 2, size and stream. Never merged.
+name: Spike 2 size and stream
+
+on:
+  pull_request:
+    paths: ['spike/size-stream/**', '.github/workflows/spike-size-stream.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: spike-size-stream-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  index:
+    name: Index size and opening time
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '25.0.5'
+      - name: Load the libraries and the German words
+        run: bash spike/size-stream/index/load.sh
+      - name: E02-14 Build, open and search
+        run: bash spike/size-stream/index/run.sh
+
+  stream:
+    name: 50 MB through nginx and Quarkus
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '25.0.5'
+      - name: Build the service
+        run: ./gradlew -p spike/size-stream/stream/service quarkusBuild --write-verification-metadata sha256 --console=plain
+      - name: Show the hashes of all downloads
+        if: always()
+        run: |
+          file=spike/size-stream/stream/service/gradle/verification-metadata.xml
+          gzip -9c "$file" | base64 -w 160 | sed 's/^/META /'
+      - name: Install strace
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq strace
+      - name: E02-15 Send, search and measure
+        run: bash spike/size-stream/stream/run.sh
+      - name: Write the summary
+        if: always()
+        run: |
+          {
+            echo '### E02-15 Stream'
+            echo '```text'
+            cat spike/size-stream/stream/out/result.txt
+            echo '```'
+          } >>"$GITHUB_STEP_SUMMARY"
