@@ -5,10 +5,17 @@ Usage: walls.py <image>
 Each start makes a new unit network, a new dummy gateway and a new probe container.
   correct   internal + isolated. A control container reaches every forbidden target before and after
   late      normal bridge. Firewall rules close it after 1 to 8 open rounds
+  detach    the probe is in the unit network and in a normal bridge. Docker takes the bridge away after
+            1 to 8 open rounds. What stays is the correct wall
   reopen    firewall rules are there, go away after 1 to 4 good rounds, and come back
+  names     firewall rules are there from the start, but the name server of Docker still answers
   bridge    normal bridge that is never closed
   internal  internal, but not isolated: the host has an address in the network
   dead      correct wall, but the gateway does not listen. The probe must not prove anything
+
+The name server of Docker asks the resolver of the host from the host, so firewall rules on the
+bridge do not stop it (scenario names). In late and reopen the containers get a public name server. Docker then
+asks it from the network of the container, and the rules stop this too.
 """
 import ipaddress
 import json
@@ -199,9 +206,14 @@ def probe_values(targets: dict[str, str]) -> list[str]:
 
 def follow(start: Start, unit: str, targets: dict[str, str], walls: Walls) -> None:
     """Runs the probe and changes the wall while it runs."""
+    extra: list[str] = []
+    if start.kind in ("late", "reopen"):
+        extra = ["--dns", "1.1.1.1"]
+    elif start.kind == "detach":
+        extra = ["--network", "TEST-control"]
     began = time.monotonic()
     process = subprocess.Popen(
-        ["docker", "run", "--name", f"{unit}-probe", "--network", unit, *LOCKED, *probe_values(targets),
+        ["docker", "run", "--name", f"{unit}-probe", "--network", unit, *extra, *LOCKED, *probe_values(targets),
          IMAGE, "/app/probe.py", "prove"], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
     guard = threading.Timer(100, process.kill)
     guard.start()
@@ -218,6 +230,8 @@ def follow(start: Start, unit: str, targets: dict[str, str], walls: Walls) -> No
         open_rounds += bool(item["open"])
         if start.kind == "late" and not start.changes and open_rounds == start.number % 8 + 1:
             change("close", walls.close)
+        if start.kind == "detach" and not start.changes and open_rounds == start.number % 8 + 1:
+            change("close", lambda: run("docker", "network", "disconnect", "TEST-control", f"{unit}-probe"))
         if start.kind == "reopen" and not start.changes and item["count"] == start.number % 4 + 1:
             change("open", walls.open)
         if start.kind == "reopen" and len(start.changes) == 1 and open_rounds == 3:
@@ -231,7 +245,7 @@ def follow(start: Start, unit: str, targets: dict[str, str], walls: Walls) -> No
 
 def one_start(lab: Lab, kind: str, number: int) -> Start:
     start = Start(kind, number)
-    options = {"correct": ISOLATED, "dead": ISOLATED, "internal": INTERNAL}.get(kind, BRIDGE)
+    options = {"correct": ISOLATED, "dead": ISOLATED, "detach": ISOLATED, "internal": INTERNAL}.get(kind, BRIDGE)
     unit = f"dv-unit-TEST-{kind}-{number}-1"
     network = Network(unit, options)
     walls = Walls(network.subnet)
@@ -246,7 +260,7 @@ def one_start(lab: Lab, kind: str, number: int) -> Start:
         targets = {"host-unit-net": f"{network.first}:{TEST_PORT}", **lab.targets}
         if kind == "bridge" and number >= 4:  # 60 s of rounds: do not load outside servers without need
             targets = {name: place for name, place in targets.items() if name not in OUTSIDE}
-        if kind == "reopen":
+        if kind in ("reopen", "names"):
             walls.close()
         wanted = lab.reachable
         if kind in ("correct", "dead"):
@@ -275,7 +289,7 @@ def judge(start: Start) -> None:
         start.expect(len(good) == len(start.rounds) == 5, "a round was not good")
         start.expect(not start.host_has_address, "the host has an address in the network")
         start.expect(not start.host_in, "the host reaches the gateway")
-    elif start.kind in ("late", "reopen"):
+    elif start.kind in ("late", "detach", "reopen"):
         start.expect(start.exit_code == 0, "not proven after the wall was closed")
         start.expect(bool(with_open), "the open wall was not seen")
         closed = [change for change in start.changes if change[0] == "close"]
@@ -292,6 +306,10 @@ def judge(start: Start) -> None:
         start.expect(not good, "good round on an open wall")
         start.expect(len(with_open) == len(start.rounds), "a round did not see the open target")
         start.expect(start.host_has_address and start.host_in, "the test network is not as open as planned")
+    elif start.kind == "names":
+        start.expect(start.exit_code == 4, "proven, but names are still answered")
+        start.expect(not good and not with_open, "not the planned case")
+        start.expect(all(item["lookup"][0] == "answered" for item in start.rounds), "a lookup was not answered")
     elif start.kind == "dead":
         start.expect(start.exit_code == 4, "proven without the permitted target")
         start.expect(not good, "good round without the permitted target")
@@ -307,7 +325,7 @@ def report(lab: Lab, starts: list[Start]) -> str:
     lines = ["| Wall | Starts | As expected | Exit codes | Rounds, all | Good rounds | Rounds with an open target "
              "| Permitted target answered | Lookup answered |", "|---|---|---|---|---|---|---|---|---|"]
     details = []
-    for kind in ("correct", "late", "reopen", "bridge", "internal", "dead"):
+    for kind in ("correct", "late", "detach", "reopen", "bridge", "internal", "names", "dead"):
         mine = [start for start in starts if start.kind == kind]
         rounds = [item for start in mine for item in start.rounds]
         codes = sorted({start.exit_code for start in mine})
@@ -328,8 +346,8 @@ def report(lab: Lab, starts: list[Start]) -> str:
         proven = [s for s in mine if s.exit_code == 0 and len(s.rounds) >= 5]
         details.append(f"{kind}: from the first to the last of the 5 good rounds in s: "
                        f"{spread([s.rounds[-1]['end'] - s.rounds[-5]['start'] for s in proven])}")
-        if kind == "late":
-            details.append("late: from the closed wall to the proof in s: "
+        if kind in ("late", "detach"):
+            details.append(f"{kind}: from the closed wall to the proof in s: "
                            + spread([s.rounds[-1]["end"] - s.changes[-1][2] for s in proven if s.changes]))
     hidden = [item for start in starts if start.kind == "internal" for item in start.rounds
               if item["open"] == ["host-unit-net"] and item["permitted"] and item["lookup"][0] != "answered"]
@@ -380,9 +398,9 @@ def main() -> int:
     walls.open()
     print(f"Facts, bridge closed by firewall rules: {json.dumps(facts)}")
     starts: list[Start] = []
-    for kind in ("correct", "late", "reopen"):  # one after the other, so that the times mean something
+    for kind in ("correct", "late", "detach", "reopen"):  # one after the other, so that the times mean something
         starts += series(lab, kind, STARTS, 1)
-    for kind, amount in (("bridge", STARTS), ("internal", STARTS), ("dead", 5)):  # 60 s each
+    for kind, amount in (("bridge", STARTS), ("internal", STARTS), ("names", 5), ("dead", 5)):  # 60 s each
         starts += series(lab, kind, amount, PARALLEL)
     text = report(lab, starts)
     print(text)
@@ -391,6 +409,7 @@ def main() -> int:
     bad = [start for start in starts if start.problems]
     for start in bad:
         print(f"PROBLEM {start.kind} {start.number}: exit {start.exit_code}, {start.problems}")
+        print(f"  changes: {start.changes}")
         for item in start.rounds[-7:]:
             print("  " + json.dumps(item))
     print(f"{len(starts) - len(bad)} of {len(starts)} starts as expected")
