@@ -36,7 +36,7 @@ export function showResult({ test, passed, why, lines = [] }) {
   copyMessage.textContent = '';
   if (area.hidden) {
     area.hidden = false;
-    area.scrollIntoView({ block: 'nearest' });
+    area.scrollIntoView();
   }
 }
 
@@ -56,11 +56,12 @@ export async function attempt(test, work) {
 }
 
 /** Asks one question below the result. The answer comes back each time it changes. */
-export function ask(label, answers, changed) {
+export function ask(label, answers, changed, chosen = '') {
   const select = element('select', { id: 'answer' }, element('option', { value: '' }, 'Choose an answer'));
   for (const [value, answer] of Object.entries(answers)) {
     select.append(element('option', { value }, answer));
   }
+  select.value = chosen;
   select.addEventListener('change', () => changed(select.value));
   question.replaceChildren(element('label', { for: 'answer' }, label), select);
 }

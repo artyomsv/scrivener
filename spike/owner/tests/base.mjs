@@ -16,22 +16,29 @@ export const PAGES = [
   'csp.html',
 ];
 
+/** The screenshot tool of WebKit adds a style, and the policy stops it. This is not a fault of the page. */
+const SCREENSHOT = /^Refused to apply a stylesheet because its hash/;
+const withScreenshot = new WeakSet();
+
 /** Each test also proves: no error, no request to another place, nothing stored. */
 export const test = base.extend({
   expectedErrors: [[], { option: true }],
   page: async ({ page, baseURL, expectedErrors }, use) => {
     const problems = [];
-    const expected = (text) => expectedErrors.some((pattern) => pattern.test(text));
+    const expected = (text) =>
+      expectedErrors.some((pattern) => pattern.test(text)) ||
+      (withScreenshot.has(page) && SCREENSHOT.test(text));
     const note = (text) => expected(text) || problems.push(text);
-    page.on('pageerror', (error) => note(`error: ${error.message}`));
-    page.on('console', (message) => message.type() === 'error' && note(`console: ${message.text()}`));
+    page.on('pageerror', (error) => note(error.message));
+    page.on('console', (message) => message.type() === 'error' && note(message.text()));
     page.on('request', (request) => {
       if (!request.url().startsWith(baseURL) || request.method() !== 'GET') {
         problems.push(`request: ${request.method()} ${request.url()}`);
       }
     });
     await use(page);
-    problems.push(...(await stored(page)));
+    // A skipped test has no page.
+    if (page.url() !== 'about:blank') problems.push(...(await stored(page)));
     expect(problems).toEqual([]);
   },
 });
@@ -84,6 +91,7 @@ export async function save(page) {
 
 /** Last step of a test: a screenshot in WebKit makes a violation of its own. */
 export async function shoot(page, info, name) {
+  withScreenshot.add(page);
   await page.screenshot({ path: `out/shots/${name}-${info.project.name}.png`, fullPage: true });
 }
 

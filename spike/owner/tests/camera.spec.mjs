@@ -42,7 +42,7 @@ test('test 4: the camera reads the sheet', async ({ page, playwright, browserNam
   await withCamera({ page, playwright, browserName, baseURL, viewport }, V10, async (own) => {
     await own.locator('#start').click();
     const text = await expectResult(own, 'PASSED', 'The camera read the sheet in');
-    expect(text).toMatch(/Time: \d+\.\d seconds/);
+    expect(text).toMatch(/Time from the first picture: \d+\.\d seconds/);
     expect(text).toContain('Picture: 640 x 480');
     expect(text).toContain('CSP violations on this page: 0');
     expect(text).not.toContain('000G');

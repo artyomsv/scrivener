@@ -6,12 +6,17 @@ test('test 1: the saved code is PASSED', async ({ page }, info) => {
   expect(page.url()).not.toContain(code.slice(0, 4));
   await expect(page.locator('#code')).toHaveValue('');
   await check(page, code);
+  await expectResult(page, 'ONE QUESTION', 'Now answer the question.');
+  await expect(page.locator('#copy-result')).toBeDisabled();
   await page.locator('#answer').selectOption('offered');
   const text = await expectResult(page, 'PASSED', 'The code is the one that you saved.');
   expect(text).toContain('Filled by: password app or browser');
   expect(text).toContain('Did the app offer to save: Yes, it asked me');
   expect(text).toContain('CSP violations on this page: 0');
   expect(text).not.toContain(code.slice(0, 9));
+  // A second check keeps the answer.
+  await check(page, code);
+  await expectResult(page, 'PASSED', 'The code is the one that you saved.');
   await expect(page.locator('#code')).toHaveValue('');
   await shoot(page, info, 'result-1-passed');
 });
@@ -59,6 +64,7 @@ test('test 1: typing and pasting are named', async ({ page, context, browserName
   await page.locator('#code').click();
   await page.keyboard.press('ControlOrMeta+V');
   await page.locator('#submit').click();
+  await page.locator('#answer').selectOption('hand');
   expect(await expectResult(page, 'PASSED', 'that you saved')).toContain('Filled by: pasted by hand');
   await page.locator('#copy-result').click();
   await expect(page.locator('#copy-message')).toHaveText('Copied.');

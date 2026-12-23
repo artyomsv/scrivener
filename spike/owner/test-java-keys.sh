@@ -7,7 +7,8 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
 git fetch --quiet --depth 1 origin "$crypto"
-git archive "$crypto:spike/crypto" | tar -x -C "$work"
+# From the top folder: in a subfolder git archive takes only that folder.
+git -C ../.. archive "$crypto:spike/crypto" | tar -x -C "$work"
 bash "$work/load.sh"
 cp java/OwnerKeys.java "$work/java/"
 mkdir -p out

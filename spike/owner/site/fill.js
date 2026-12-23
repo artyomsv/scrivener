@@ -9,6 +9,8 @@ const SAVED = {
   none: 'I could not save it',
 };
 const saved = markFromAddress('saved');
+// The answer stays for a second check on the same page.
+let offered = '';
 if (!saved) $('second-device').hidden = false;
 
 async function check(value) {
@@ -33,19 +35,22 @@ drawForm({
     attempt(TEST, async () => {
       const { passed, why, mark = '-' } = await check(value);
       const device = saved ? [] : ['Device: second device, or a new visit'];
-      const show = (answer) =>
+      const show = (answer) => {
+        offered = answer;
+        const open = passed && saved && !answer;
         showResult({
           test: TEST,
-          passed,
-          why,
+          passed: open ? null : passed,
+          why: open ? `${why} Now answer the question.` : why,
           lines: [
             `Mark: ${mark}`,
             ...filled,
             ...(saved ? [`Did the app offer to save: ${SAVED[answer] ?? 'not answered'}`] : device),
           ],
         });
-      if (saved) ask('Did your password app offer to save the code?', SAVED, show);
-      show('');
+      };
+      if (saved) ask('Did your password app offer to save the code?', SAVED, show, offered);
+      show(offered);
       if (passed) {
         $('next').hidden = false;
         $('next-link').href = `replace.html#old=${mark}`;

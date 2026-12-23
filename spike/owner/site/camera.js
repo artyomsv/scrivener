@@ -73,7 +73,7 @@ async function scan(stopped) {
     }
     const time = seconds().toFixed(1);
     lines.push(`Read by: ${text ? (browserReader ? 'the browser' : 'jsQR') : 'nothing'}`);
-    lines.push(`Time: ${time} seconds`, `Picture: ${video.videoWidth} x ${video.videoHeight}`);
+    lines.push(`Time from the first picture: ${time} seconds`, `Picture: ${video.videoWidth} x ${video.videoHeight}`);
     if (!text) {
       const why = stopped() ? 'You stopped before a code was read.' : `No code was read in ${LIMIT_SECONDS} seconds.`;
       return { passed: false, why, lines };

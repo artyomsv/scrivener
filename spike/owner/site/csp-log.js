@@ -4,8 +4,7 @@
 (() => {
   const PLANTED = 'planted-style';
   const events = [];
-  const plantedKeys = new Set();
-  let reports = [];
+  let planted = 0;
 
   function place(address) {
     if (!address) return 'unknown';
@@ -20,58 +19,48 @@
     return { directive, blocked: place(blocked), source: place(source), line: line || 0, element };
   }
 
-  const key = (item) => [item.directive, item.blocked, item.source, item.line].join('|');
-
   window.addEventListener(
     'securitypolicyviolation',
     (event) => {
       const target = event.target instanceof Element ? event.target : null;
-      const item = entry(
-        event.effectiveDirective,
-        event.blockedURI,
-        event.sourceFile,
-        event.lineNumber,
-        target ? target.localName : 'page',
+      if (target?.id === PLANTED) {
+        planted++;
+        return;
+      }
+      const element = target ? target.localName : 'page';
+      events.push(
+        entry(event.effectiveDirective, event.blockedURI, event.sourceFile, event.lineNumber, element),
       );
-      if (target?.id === PLANTED) plantedKeys.add(key(item));
-      else events.push(item);
     },
     true,
   );
 
   // Some browsers also keep the violations from before this script.
-  let observer;
   if ('ReportingObserver' in window) {
-    observer = new ReportingObserver((list) => (reports = reports.concat(list)), {
-      types: ['csp-violation'],
-      buffered: true,
-    });
+    const observer = new ReportingObserver(() => {}, { types: ['csp-violation'], buffered: true });
     observer.observe();
+    for (const { body } of observer.takeRecords()) {
+      events.push(
+        entry(body.effectiveDirective, body.blockedURL, body.sourceFile, body.lineNumber, 'page'),
+      );
+    }
+    observer.disconnect();
   }
 
   window.cspLog = {
-    all() {
-      reports = reports.concat(observer?.takeRecords() ?? []);
-      const known = new Set([...plantedKeys, ...events.map(key)]);
-      const early = reports
-        .map(({ body }) =>
-          entry(body.effectiveDirective, body.blockedURL, body.sourceFile, body.lineNumber, 'page'),
-        )
-        .filter((item) => !known.has(key(item)));
-      return [...events, ...early];
-    },
+    all: () => [...events],
     // Plants one forbidden style and says if the listener heard it. It is not counted.
     async hearsPlanted() {
-      plantedKeys.clear();
+      planted = 0;
       const style = document.createElement('style');
       style.id = PLANTED;
       style.textContent = '#planted-nothing{color:red}';
       document.head.append(style);
-      for (let i = 0; i < 20 && plantedKeys.size === 0; i++) {
+      for (let i = 0; i < 20 && planted === 0; i++) {
         await new Promise((done) => setTimeout(done, 50));
       }
       style.remove();
-      return plantedKeys.size === 1;
+      return planted === 1;
     },
   };
 })();

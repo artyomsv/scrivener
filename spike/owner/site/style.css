@@ -133,6 +133,10 @@ pre {
   font-family: var(--font-mono);
 }
 
+p.code {
+  margin-bottom: var(--space-2);
+}
+
 .code {
   font-weight: 600;
 }
@@ -195,9 +199,9 @@ video {
     padding: 0;
   }
 
-  /* README of the specification: at least 35 mm on paper. */
+  /* The code itself is 29 of 37 parts: 35 mm on paper. */
   .qr {
-    width: 40mm;
-    height: 40mm;
+    width: 45mm;
+    height: 45mm;
   }
 }

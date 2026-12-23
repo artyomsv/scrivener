@@ -1,7 +1,7 @@
 import { check, expect, expectResult, shoot, test, V12 } from './base.mjs';
 
 // The browser writes each violation to the console. The page checks itself with one planted violation.
-test.use({ expectedErrors: [[/Content[- ]Security[- ]Policy|stylesheet/i], { option: true }] });
+test.use({ expectedErrors: [[/Content[- ]Security[- ]Policy|stylesheet|TrustedHTML/i], { option: true }] });
 
 const addStyle = () => {
   const style = document.createElement('style');
