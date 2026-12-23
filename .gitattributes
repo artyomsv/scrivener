@@ -1,0 +1,16 @@
+# LF everywhere, also on Windows. Shell scripts, gradlew and Flyway checksums need it.
+* text=auto eol=lf
+
+# Windows scripts need CRLF.
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# Never change the bytes of these files.
+*.jar  binary
+*.pdf  binary
+*.png  binary
+*.jpg  binary
+*.jpeg binary
+*.webp binary
+*.ico  binary
+*.woff2 binary

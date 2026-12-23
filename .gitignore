@@ -1,0 +1,56 @@
+# Secrets: never commit real values
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p8
+*.p12
+*.pfx
+*.jks
+*.keystore
+id_rsa*
+id_ed25519*
+credentials.json
+.npmrc
+
+# Private notes and local data
+HANDOFF.md
+.handoff/
+/private/
+
+# Java and Gradle
+.gradle/
+build/
+!gradle/wrapper/gradle-wrapper.jar
+*.class
+hs_err_pid*
+*.hprof
+
+# Quarkus
+.quarkus/
+
+# Node and Vite
+node_modules/
+dist/
+.vite/
+coverage/
+*.tsbuildinfo
+npm-debug.log*
+
+# IDE
+.idea/
+*.iml
+.vscode/
+.settings/
+.classpath
+.project
+
+# Local agent settings
+.claude/settings.local.json
+
+# Logs and OS files
+*.log
+*.orig
+.DS_Store
+Thumbs.db
