@@ -55,6 +55,22 @@ check_catalogue() {
   echo "OK: the catalogue holds only fixed numbers, and each planted version is found"
 }
 
+# Two builds of the same commit, in two folders and with other file rights, give the same jar bytes.
+check_jars() {
+  local copy
+  for copy in one two; do
+    mkdir "$work/$copy"
+    git archive HEAD | tar -x -C "$work/$copy"
+  done
+  chmod -R go-rwx "$work/two"
+  for copy in one two; do
+    (cd "$work/$copy" && ./gradlew jar --no-build-cache)
+    (cd "$work/$copy" && sha256sum -- */build/libs/*.jar) | tee "$work/$copy.sums"
+  done
+  diff "$work/one.sums" "$work/two.sums" || fail "the jar bytes are different"
+  echo "OK: two builds give the same jar bytes"
+}
+
 # Answers for docs/UNVERIFIED.md if the configuration cache works with Quarkus.
 check_quarkus_cache() {
   local app="$work/quarkus" run
@@ -102,6 +118,7 @@ JAVA
 case "${1:-}" in
   wrapper) check_wrapper ;;
   catalogue) check_catalogue ;;
+  jars) check_jars ;;
   quarkus-cache) check_quarkus_cache ;;
-  *) fail "usage: $0 wrapper|catalogue|quarkus-cache" ;;
+  *) fail "usage: $0 wrapper|catalogue|jars|quarkus-cache" ;;
 esac

@@ -27,6 +27,12 @@ jobs:
         run: ci/gradle-base-check.sh wrapper
       - name: The catalogue holds only fixed numbers
         run: ci/gradle-base-check.sh catalogue
+      - name: The convention plugins find each planted fault
+        run: ./gradlew -p build-logic check
+      - name: All modules build
+        run: ./gradlew build
+      - name: Two builds give the same jar bytes
+        run: ci/gradle-base-check.sh jars
 
   quarkus-cache:
     runs-on: ubuntu-24.04
