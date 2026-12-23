@@ -1,0 +1,59 @@
+# Spike 2, throwaway. Builds the trial image and runs it in a locked container. The image is never pushed.
+name: Spike OCR image
+
+on:
+  pull_request:
+    paths:
+      - spike/ocr-image/**
+      - .github/workflows/spike-ocr-image.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: spike-ocr-image-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  image:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: spike/ocr-image
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Machine
+        run: |
+          date -u +%F; lscpu | grep -E "Model name|^CPU\(s\)"; free -m; df -h / ; uname -r
+          docker version --format 'Docker {{.Server.Version}}'; docker info --format '{{.CgroupVersion}} {{.Driver}} {{.DefaultRuntime}}'
+      - name: Build the trial image
+        run: |
+          time docker build --progress plain --target runtime --tag spike2-ocr .
+          df -h /
+      - name: The build stops at a planted wrong hash
+        run: ./planted-hash.sh
+      - name: Content, versions and licences
+        run: ./check-image.sh spike2-ocr
+      - name: Make the test pages and one own virus signature
+        run: |
+          docker build --quiet --target pages --tag spike2-pages .
+          docker run --rm --network none spike2-pages > "$RUNNER_TEMP/pages.tar"
+          tar -tvf "$RUNNER_TEMP/pages.tar"
+          docker run --rm --network none --user 0:0 --mount type=volume,source=spike2-signatures,target=/signatures spike2-ocr sh -c '
+            mkdir /signatures/v1 && ln -s v1 /signatures/current
+            printf "TEST.Marker:0:*:%s\n" "$(printf TEST-VIRUS-MARKER | od -An -v -tx1 | tr -d " \n")" > /signatures/v1/test.ndb
+            cat /signatures/v1/test.ndb'
+          df -h /
+      - name: The check of the container settings sees planted faults
+        run: ./run-locked.sh spike2-ocr "$RUNNER_TEMP/pages.tar" self-test
+      - name: All tools with the locked settings
+        run: ./run-locked.sh spike2-ocr "$RUNNER_TEMP/pages.tar" locked
+      - name: The same with a writable root, to list the paths that tools want
+        if: ${{ !cancelled() }}
+        run: ./run-locked.sh spike2-ocr "$RUNNER_TEMP/pages.tar" open-root
+      - name: Disk at the end
+        if: ${{ !cancelled() }}
+        run: df -h /; docker system df
