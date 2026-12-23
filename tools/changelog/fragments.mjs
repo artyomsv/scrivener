@@ -30,9 +30,10 @@ const REFERENCE = /[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+#[0-9]+(?![A-Za-z0-9_])/;
 const ONE_REFERENCE = new RegExp(`^${REFERENCE.source}$`);
 const ALL_REFERENCES = new RegExp(REFERENCE, "g");
 const BARE_NUMBER = /(?<!&)#[0-9]+(?![A-Za-z0-9_])/g;
-// GitHub also reads "GH-1" and the address of an issue after such a word.
+// GitHub also reads "GH-1" and the address of an issue after such a word. Marks of
+// Markdown between the two do not make the text right.
 const CLOSING_KEYWORD =
-  /\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\b:?\s+(?:[\w./-]*#[0-9]+|GH-[0-9]+|https?:\/\/\S+\/(?:issues|pull)\/[0-9]+)/gi;
+  /\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\b[*_`]*(?:\s*:\s*|\s+)[*_`[(<]*(?:[\w./-]*#[0-9]+|GH-[0-9]+|https?:\/\/\S+\/(?:issues|pull)\/[0-9]+)/gi;
 // Git and gitleaks take a file with a NUL for a binary file and do not read it.
 const CONTROL = /[^\P{Cc}\t\n]|[\u2028\u2029]/gu;
 const HEADING = /^[\s*+-]*(?:#{1,6}(?:\s|$)|<h[1-6][\s>])|^\s*(?:=+|-+)\s*$/i;

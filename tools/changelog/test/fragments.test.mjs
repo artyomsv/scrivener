@@ -179,7 +179,20 @@ test("a closing keyword before a reference is refused", () => {
   for (const target of ["GH-0", "https://example.invalid/issues/0"]) {
     refused(fixed(HEAD, `- fixes\n  ${target}\n`), /line 5: a closing keyword/);
   }
+  for (const text of [
+    "fixes:owner/repo#0",
+    "fixes : owner/repo#0",
+    "fixes [owner/repo#0](TEST)",
+    "**fixes** owner/repo#0",
+    "fixes `owner/repo#0`",
+    "fixed (owner/repo#0)",
+  ]) {
+    refused(fixed(HEAD, `- ${text}\n`), /line 5: a closing keyword/);
+  }
   accepted(fixed(HEAD, "- TEST is fixed. See owner/repo#0, a prefix\n"));
+  accepted(
+    fixed("headline: TEST is fixed\nrefs: owner/repo#0\nupgrade: none\n"),
+  );
 });
 
 test("the working name is refused in head and body", () => {

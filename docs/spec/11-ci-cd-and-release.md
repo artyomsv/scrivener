@@ -540,7 +540,7 @@ refs: owner/repo#0
 - An unknown or repeated key is an error.
 - The body is a Markdown list without headings: a line starts with `- `, or it is indented and belongs to the point above. It is required when `upgrade` is not `none`: it says what the operator does.
 - An `internal` fragment needs a body; its head is optional and holds only `upgrade` and `refs`. A `none` fragment has no head and holds one short reason: one line, max 100 bytes.
-- Refused in head and body: a closing keyword before a reference, a bare `#N`, the working name of the product (D13), a value that the private data rules of 09, section 6 find. The tool reads the working name from the sentence in `README.md` that calls it so, because code must not hold it (T-ARC-14). A reference may hold it. When the final name is there, this rule goes away.
+- Refused in head and body: a closing keyword before a reference (also with a colon or marks of Markdown between them), a bare `#N`, the working name of the product (D13), a value that the private data rules of 09, section 6 find. The tool reads the working name from the sentence in `README.md` that calls it so, because code must not hold it (T-ARC-14). A reference may hold it. When the final name is there, this rule goes away.
 - Refused in the folder: a link, a sub-folder, an empty file, a file that is not UTF-8 or holds a control character, any other file.
 - The tool never prints the text of a fragment, only its file, line and rule: the log is public.
 - English only. If the app later shows release news to users, the format first gets a German headline, because all UI texts exist in both languages. This window is not part of the MVP plan.
