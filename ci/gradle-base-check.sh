@@ -71,6 +71,14 @@ check_jars() {
   echo "OK: two builds give the same jar bytes"
 }
 
+# The fast tests need no Docker. The caller stops Docker first.
+check_no_docker() {
+  if docker info >/dev/null 2>&1; then fail "Docker still answers"; fi
+  ./gradlew testFast --rerun-tasks --no-build-cache --console=plain | tee "$work/log"
+  grep -q '^> Task :vault-crypto:testFast$' "$work/log" || fail "no fast test ran"
+  echo "OK: testFast runs without Docker"
+}
+
 # Answers for docs/UNVERIFIED.md if the configuration cache works with Quarkus.
 check_quarkus_cache() {
   local app="$work/quarkus" run
@@ -119,6 +127,7 @@ case "${1:-}" in
   wrapper) check_wrapper ;;
   catalogue) check_catalogue ;;
   jars) check_jars ;;
+  no-docker) check_no_docker ;;
   quarkus-cache) check_quarkus_cache ;;
-  *) fail "usage: $0 wrapper|catalogue|jars|quarkus-cache" ;;
+  *) fail "usage: $0 wrapper|catalogue|jars|no-docker|quarkus-cache" ;;
 esac

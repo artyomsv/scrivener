@@ -61,6 +61,14 @@ final class TestBuild {
         }
     }
 
+    String read(String path) {
+        try {
+            return Files.readString(file(path));
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
     BuildResult run(String... arguments) {
         return runner(arguments).build();
     }
