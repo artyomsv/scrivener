@@ -822,7 +822,7 @@ An ID in a request body that does not exist for this user also gives 404 `not_fo
 
 | Point | How to close it |
 |---|---|
-| Quarkus gives a raw body as a stream and writes nothing to disk | Test in slice AP9 |
+| Quarkus gives a raw body as a stream and writes nothing to disk. Works in the trial with 50 MB, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51478162346)) | Test in slice AP9 |
 | Order of the Quarkus login check before our filters, and 499 for script requests, with 3.40 | Slice AP3 |
 | Two ports with different paths in one service | Part 04 |
 | `quarkus-smallrye-openapi` keeps our `x-` fields; the file is the same in each build | Slice AP2 |
