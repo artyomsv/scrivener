@@ -132,8 +132,9 @@ test_limits() {
   if [[ ! -e $work/too-large ]]; then head -c "$((max_bytes + 1))" /dev/zero >"$work/too-large"; fi
   answer "one byte over the limit" 413 "$no_store" "" "$upload" app.localhost --upload-file "$work/too-large"
   no_body "one byte over the limit"
-  ask /api/TEST app.localhost --cookie "TEST=$(printf '%020000d' 0)"
-  same "a login cookie of 20,000 characters" 200 "$status"
+  # The service gives it back, so the test also sees that curl sent all of it.
+  ask /api/TEST app.localhost --header "Cookie: TEST=$(printf '%020000d' 0)"
+  same "a login cookie of 20,000 characters" "200 20000" "$status $(sed -n 's/^Cookie: TEST=//p' "$work/body" | tr -d '\n' | wc -c)"
 }
 
 # The limit is 50 per second and 100 at once, for both paths together. So the number of good answers
@@ -275,7 +276,7 @@ test_planted_faults() {
   plant "the forwarded headers are those of web" '/X-Forwarded-Port/d' all_cases
   plant "the forwarded headers are those of web" 's/X-Forwarded-For \$remote_addr/X-Forwarded-For $proxy_add_x_forwarded_for/' all_cases
   plant "/internal/TEST" 's/\(internal\|job/(job/' all_cases
-  plant "/internal/..%2fapi/TEST" 's/default "";$/default yes;/' all_cases
+  plant "/internal/..%2fapi/TEST" '/docvault_plain_path \{/,/\}/ s/default "";/default yes;/' all_cases
   plant "the open paths have one limit together" 's/limit_req_zone \$server_name/limit_req_zone $uri/' all_cases
   plant "too many requests to the open paths" '/limit_req zone/d' all_cases
   plant "the log holds no path, query, cookie or address" 's/"method":"\$request_method"/"method":"$request_uri"/' all_cases
