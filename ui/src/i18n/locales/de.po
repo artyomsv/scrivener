@@ -9,9 +9,6 @@ msgid "app.name"
 msgstr "Scrivener"
 
 #. js-lingui-explicit-id
-msgid "nav.home"
-msgstr "Start"
-
 #. js-lingui-explicit-id
 msgid "nav.documents"
 msgstr "Dokumente"
