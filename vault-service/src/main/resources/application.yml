@@ -4,6 +4,9 @@ quarkus:
     enabled: false
   log:
     level: WARN
+    category:
+      "docvault":
+        level: INFO
 
   # One certificate for all ports. Without these two files the service does not start.
   tls:
@@ -18,6 +21,9 @@ quarkus:
   http:
     ssl-port: 8443
     insecure-requests: disabled
+    # It writes real paths. RequestLog writes the templates. AccessLogCheck refuses the value true.
+    access-log:
+      enabled: false
     tls-configuration-name: service
 
   # Health, never public. ManagementPaths holds the list of paths.

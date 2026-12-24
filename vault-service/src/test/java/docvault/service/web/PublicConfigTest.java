@@ -1,8 +1,10 @@
 package docvault.service.web;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 
 import docvault.service.db.PoolSettings;
+import docvault.service.log.LogLines;
 import docvault.service.ops.TestCertificate;
 import io.quarkus.test.common.WithTestResource;
 import io.quarkus.test.junit.QuarkusTest;
@@ -13,6 +15,8 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.file.Path;
+import java.util.List;
+import java.util.logging.Logger;
 import org.eclipse.microprofile.config.ConfigProvider;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -71,6 +75,23 @@ class PublicConfigTest {
     @ValueSource(strings = {"POST", "PUT", "PATCH", "DELETE"})
     void nobodyCanChangeIt(String method) throws Exception {
         assertEquals(405, send(method, PATH).statusCode());
+    }
+
+    /** Main does not run in this test, so only the request can end the start. */
+    @Test
+    void afterARequestTheMessageOfALibraryIsDropped() throws Exception {
+        send("GET", PATH);
+
+        List<JsonObject> lines =
+                LogLines.of(() -> Logger.getLogger("test.Library").warning("CANARY-message"));
+
+        assertFalse(lines.toString().contains("CANARY-"), lines::toString);
+        assertEquals(
+                List.of("test.Library"),
+                lines.stream()
+                        .filter(line -> line.getString("event").equals("library"))
+                        .map(line -> line.getString("logger"))
+                        .toList());
     }
 
     private HttpResponse<String> send(String method, String path)

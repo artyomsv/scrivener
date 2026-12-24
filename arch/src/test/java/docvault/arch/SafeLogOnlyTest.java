@@ -48,6 +48,14 @@ class SafeLogOnlyTest extends ArchitectureTest {
                                 "System.out",
                                 "The one place that writes the log"),
                         new Allowed(
+                                "vault-service/src/main/java/docvault/service/log/LibraryLog.java",
+                                "import java.util.logging.",
+                                "It takes the records of the libraries and drops their messages"),
+                        new Allowed(
+                                "vault-service/src/main/java/docvault/service/log/LibraryLog.java",
+                                "import org.jboss.logmanager.",
+                                "It removes each other handler"),
+                        new Allowed(
                                 "gateway/src/main/java/docvault/gateway/GatewayLog.java",
                                 "System.out",
                                 "The one place in the gateway that writes a line")));

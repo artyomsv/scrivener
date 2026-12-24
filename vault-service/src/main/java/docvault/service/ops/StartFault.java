@@ -6,6 +6,7 @@ import java.util.Locale;
 public enum StartFault {
     COMMAND_UNKNOWN,
     FEATURE_UNKNOWN,
+    ACCESS_LOG_REFUSED,
     ORIGIN_NOT_VALID,
     PROXY_NOT_VALID,
     JAVA_OPTION_REFUSED,
