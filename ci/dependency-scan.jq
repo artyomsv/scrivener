@@ -19,9 +19,10 @@ def severe_words: ["HIGH", "CRITICAL"];
       blocks: ($malware or ($severe and $fixed != [])),
       $ids,
       where: $library.where,
-      text: "\($library.name) \($library.version): \($ids | join(", ")), "
+      # In brackets, because an older jq takes no "+" in an object without them.
+      text: ("\($library.name) \($library.version): \($ids | join(", ")), "
         + (if $malware then "malware"
            else "\(if $severe then "HIGH or CRITICAL" else "below HIGH" end), score \($score), "
              + (if $fixed == [] then "no fixed version" else "fixed in \($fixed | unique | join(", "))" end)
-           end)
+           end))
     } ]

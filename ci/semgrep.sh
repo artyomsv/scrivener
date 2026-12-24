@@ -39,16 +39,13 @@ bad_exceptions() {
 # A copy with the full history: Semgrep writes into the folder when it looks at the base.
 copy_repository() {
   git init -q --object-format="$(git -C "$root" rev-parse --show-object-format)" "$work/code"
-  git -C "$work/code" fetch -q --no-tags "$root" '+refs/*:refs/copy/*' '+HEAD:refs/copy-of-head' 2>"$work/git" &&
-    git -C "$work/code" -c advice.detachedHead=false checkout -q refs/copy-of-head 2>>"$work/git" || {
-      cat "$work/git" >&2
-      fail "cannot copy the repository"
-    }
+  git -C "$work/code" fetch -q --no-tags "$root" '+refs/*:refs/copy/*' '+HEAD:refs/copy-of-head'
+  git -C "$work/code" -c advice.detachedHead=false checkout -q refs/copy-of-head
 }
 
 image=$(awk '$1 == "semgrep" { print $3 }' "$folder/../deploy/images.lock")
 [[ $image == *@sha256:* ]] || fail "no image in deploy/images.lock"
-copy_repository
+(copy_repository) || fail "cannot copy the repository"
 
 options=()
 if [[ $gate == yes ]]; then

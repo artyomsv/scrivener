@@ -40,7 +40,7 @@ shipped() {
 }
 
 rows() { # file, names of the columns as JSON
-  grep -vE '^ *(#|$)' "$1" | jq --raw-input --argjson columns "$2" \
+  sed -E '/^ *(#|$)/d' "$1" | jq --raw-input --argjson columns "$2" \
     '[splits(" +")] as $row | if ($row | length) != ($columns | length) then error("a bad row: \(.)") else . end
       | [$columns, $row] | transpose | map({(.[0]): .[1]}) | add' | jq --slurp .
 }

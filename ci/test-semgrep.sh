@@ -106,19 +106,21 @@ good() {
 
 rule=docvault-skipped-certificate-python
 fault() { printf 'requests.get("https://test.invalid", ver%s=False)' ify; }
+# Only our own rule knows this one, so an exception for one rule is enough.
+own_fault() { printf 'pool = Pool(assert_%s=False)' hostname; }
 comment() { printf '  # no%s' semgrep; }
 
 mkdir -p "$tree/ci" "$tree/deploy"
 git init -q --object-format=sha256 -b TEST "$tree"
-cp -r ci/semgrep.sh ci/semgrep "$tree/ci"
+cp -R ci/semgrep.sh ci/semgrep "$tree/ci"
 cp deploy/images.lock "$tree/deploy"
 fault >"$tree/TEST-old.py"
 save
 base=$(git -C "$tree" rev-parse HEAD)
 
 good
-printf '%s%s: %s only a test server\n' "$(fault)" "$(comment)" "$rule" >"$tree/TEST-exception.py"
-printf '#%s: %s only a test server\n%s\n' "$(comment | tr -d ' #' | sed 's/^/ /')" "$rule" "$(fault)" >"$tree/TEST-exception-above.py"
+printf '%s%s: %s only a test server\n' "$(own_fault)" "$(comment)" "$rule" >"$tree/TEST-exception.py"
+printf '#%s: %s only a test server\n%s\n' "$(comment | tr -d ' #' | sed 's/^/ /')" "$rule" "$(own_fault)" >"$tree/TEST-exception-above.py"
 save
 scan "an old finding, good code and exceptions with a reason" 0 pull_request "$base"
 same "no finding is named" no "$(found 'FOUND ')"
