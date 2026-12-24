@@ -128,14 +128,19 @@ add_secrets() {
 
 add_env() {
   if [ -e .env ]; then return 0; fi
-  cat >.env <<'ENV'
+  cat >.env <<ENV
 DOCVAULT_PUBLIC_ORIGIN=https://app.localhost:8443
 DOCVAULT_PUBLIC_HOST=app.localhost
 DOCVAULT_PUBLIC_HOST_PORT=app.localhost:8443
 KC_HOSTNAME=https://id.localhost:8444
+DOCVAULT_UID=$(id -u)
+DOCVAULT_GID=$(id -g)
 ENV
   echo "made .env"
 }
+
+# The containers run as this user (section 10.1), and PostgreSQL does not start as root.
+[ "$(id -u)" -ne 0 ] || fail "run it as a normal user, not as root"
 
 mkdir -p secrets/tls
 new=$(mktemp -d secrets/new.XXXXXX)
