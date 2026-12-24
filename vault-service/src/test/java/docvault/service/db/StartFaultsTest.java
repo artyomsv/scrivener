@@ -59,7 +59,7 @@ class StartFaultsTest {
         CERTIFICATE.stop();
     }
 
-    static Stream<Arguments> faultsOfTheDatabase() {
+    static Stream<Arguments> faultsOfTheRoles() {
         return Stream.of(
                 arguments(
                         "role_too_strong",
@@ -81,7 +81,11 @@ class StartFaultsTest {
                 arguments(
                         "role_too_strong",
                         "GRANT docvault_backup TO docvault_worker",
-                        "REVOKE docvault_backup FROM docvault_worker"),
+                        "REVOKE docvault_backup FROM docvault_worker"));
+    }
+
+    static Stream<Arguments> faultsOfTheTables() {
+        return Stream.of(
                 arguments(
                         "rls_missing",
                         "ALTER TABLE vault.app_user NO FORCE ROW LEVEL SECURITY",
@@ -111,7 +115,7 @@ class StartFaultsTest {
     }
 
     @ParameterizedTest
-    @MethodSource("faultsOfTheDatabase")
+    @MethodSource({"faultsOfTheRoles", "faultsOfTheTables"})
     void aFaultOfTheDatabaseStopsTheStart(String code, String plant, String repair)
             throws Exception {
         database.asSuperuser(plant);
