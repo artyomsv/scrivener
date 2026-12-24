@@ -6,11 +6,13 @@ plugins {
 testTier { services() }
 
 dependencies {
+  implementation(libs.flyway.database.postgresql)
+  implementation(libs.postgresql)
   implementation(libs.quarkus.config.yaml)
+  implementation(libs.quarkus.rest.jackson)
   implementation(libs.quarkus.smallrye.health)
 
   testImplementation(libs.testcontainers)
-  testRuntimeOnly(libs.postgresql)
 }
 
 // Testcontainers starts this image itself, so its digest must come from our list too.

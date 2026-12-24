@@ -19,7 +19,7 @@ Max 150 lines. The specification decides: [docs/spec/README.md](docs/spec/README
 - **Each change of a product file adds one new file to `changelog.d/`:** `node tools/changelog/changelog.mjs new <type> <slug> <text>`. Changes of only documents, `ci/`, `tools/` or tests need none. Rules: [changelog.d/README.md](changelog.d/README.md).
   - A user or operator can notice it: `added`, `changed`, `deprecated`, `removed`, `fixed` or `security`. Nobody can: `internal`. Nothing to say: `none`, with the reason.
   - An operator must do something: set `upgrade` and say it in the body.
-- Unfinished work is behind a feature flag with an end date. `master` always works.
+- Unfinished work is behind a feature flag. `master` always works. A flag is one entry in `docvault.service.ops.Features` with its day and reason, off by default, and gone before it is 90 days old (T-ARC-20). It hides a function and never replaces a security check.
 - Copy code only from code-spire and adapt it (TD7). Check the author history of the file first, and add one line to `NOTICE`: source path and commit.
 
 ## UI work
