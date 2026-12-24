@@ -28,6 +28,9 @@ quarkus:
 
 # The tests use the real ports.
 "%test":
+  docvault:
+    brand:
+      name: TEST-app
   quarkus:
     http:
       test-ssl-port: 8443
