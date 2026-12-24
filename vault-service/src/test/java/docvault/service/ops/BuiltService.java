@@ -89,7 +89,8 @@ public final class BuiltService implements AutoCloseable {
 
     /**
      * The service sees the program and the temporary folder of the tests under the same names. It
-     * runs as the owner of the files, because only the owner can read them.
+     * runs as the owner of the files, because only the owner can read them. The folder is not /tmp:
+     * build.gradle.kts sets it.
      */
     private static List<String> files(Path example) throws IOException {
         Path program = Path.of(jar()).getParent();
