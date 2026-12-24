@@ -153,14 +153,14 @@ Format: README, section 11. One class `ErrorMapper` in `docvault.service.web` ma
 
 | Cause | Answer |
 |---|---|
-| `Refusal(code)` from our code | Status of the code. `Refusal` has a code and field codes, no free text |
+| `Refusal(code)` from our code | Status of the code. `Refusal` has a code, field codes with the names of our fields, and a waiting time. No free text |
 | Fault in reading JSON | 400 `malformed_request` |
 | Unknown path, bad UUID in the path | 404 `not_found` |
 | SQL and S3 faults | Table in [02, section 4](02-data-model.md); S3 not reachable: 503 `service_unavailable` |
 | Keycloak not reachable | 503 `login_service_unavailable` |
 | Everything else | 500 `internal_error`. The log gets request ID, class name and route name, no message text |
 
-- `Retry-After` is in seconds and is on each 429 and on 503 `service_unavailable`.
+- `Retry-After` is in seconds and is on each 429 and on 503 `service_unavailable`. Without a value in section 7.3 it is 1 for `too_many_requests`, 3600 for `ai_limit_reached` and 5 for `service_unavailable` (T).
 - 499 comes from Quarkus and can have no body. The browser handles the status, not the body.
 - After headers of a raw answer are sent, no error body is possible. The connection is closed.
 
