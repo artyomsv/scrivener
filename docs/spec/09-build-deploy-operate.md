@@ -153,7 +153,7 @@ val forcedVersions: List<Forced> = listOf(
 )
 ```
 
-Each entry has a reason and a date. T-ARC-17 fails when one of them is missing, and when an entry is older than 180 days (T): then a person checks if Quarkus already has a newer version, because an old force later keeps the version *down*.
+Each entry has a reason and a date. T-ARC-17 fails when one of them is missing, and when an entry is older than 180 days (T): then a person checks if Quarkus already has a newer version, because an old force later keeps the version *down*. T-ARC-17 also fails when a library of the catalogue is in the lock files only with another version: the BOM of Quarkus and an old force win over the catalogue without a message.
 
 The list is for the modules. A library that only the plugins of `build-logic` load gets its newer version from a constraint in `build-logic/build.gradle.kts`. A constraint never keeps a version down.
 
