@@ -39,7 +39,8 @@ const ONLY_FOR_SESSION = ["session/unlockSecret", "session/unlockKey"];
 function placeOf(file: string): Place | null {
   const relative = path.relative(SOURCE, file).replaceAll("\\", "/");
   if (relative.startsWith("../") || path.isAbsolute(relative)) return null;
-  const name = relative.replace(/\.tsx?$/, "");
+  // A test belongs to the place of the file that it tests.
+  const name = relative.replace(/(\.test)?\.tsx?$/, "");
   if (name === REGISTRY) {
     return { folder: REGISTRY, unit: REGISTRY, path: name };
   }
