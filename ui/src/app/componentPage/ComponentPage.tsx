@@ -12,6 +12,7 @@ import {
 } from "../preferences";
 import { ButtonSamples } from "./ButtonSamples";
 import styles from "./ComponentPage.module.css";
+import { DialogSamples } from "./DialogSamples";
 import { FieldSamples } from "./FieldSamples";
 import { IconSamples } from "./IconSamples";
 import { Sample } from "./Sample";
@@ -73,6 +74,7 @@ export function ComponentPage(): ReactElement {
       <ButtonSamples />
       <FieldSamples />
       <TableSamples />
+      <DialogSamples />
     </main>
   );
 }

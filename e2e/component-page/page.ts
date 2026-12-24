@@ -60,7 +60,11 @@ async function openMock(page: Page, theme: string) {
 }
 
 /** T-REF-01: the mock-up on the left, the built component on the right. */
-async function saveComparison(page: Page, name: string, pictures: Buffer[]) {
+export async function saveComparison(
+  page: Page,
+  name: string,
+  pictures: Buffer[],
+) {
   const width = page.viewportSize()?.width ?? 0;
   await page.goto("about:blank");
   await page.setViewportSize({ width: 2 * width, height: 100 });

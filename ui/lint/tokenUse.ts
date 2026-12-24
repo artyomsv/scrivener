@@ -6,8 +6,11 @@ import { cssRules } from "./cssRules.ts";
 /** Names of ours that are no token: a part of the page sets them for its content. */
 const OWN_NAMES = ["--ground"];
 
-/** React Aria sets it on a list: as wide as the field. A CSS file only reads it. */
-const LIBRARY_NAMES = ["--trigger-width"];
+/**
+ * React Aria sets them, and a CSS file only reads them: the width of the field above a list, and the
+ * height above the keyboard of a phone.
+ */
+const LIBRARY_NAMES = ["--trigger-width", "--visual-viewport-height"];
 
 const COLOUR_VALUE =
   /(?<![\w&/-])(?:#(?:[\da-f]{8}|[\da-f]{6}|[\da-f]{3,4})(?![\w-])|(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color|color-mix|light-dark)\()/gi;
