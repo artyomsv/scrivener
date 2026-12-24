@@ -1,0 +1,79 @@
+import type { Locator, Page } from "@playwright/test";
+import { expect } from "../fixtures/listeners.ts";
+
+// The component page, the mock-up and the pictures of both, for all tests of this folder.
+
+const PAGE = "/component-page/components.html";
+export const PICTURES = "component-page/test-results/pictures";
+
+// The sizes of design/reference/index.json
+export const VIEWS = [
+  { name: "desktop-light", theme: "light", width: 1280, height: 900 },
+  { name: "desktop-dark", theme: "dark", width: 1280, height: 900 },
+  { name: "phone-light", theme: "light", width: 390, height: 844 },
+] as const;
+
+/** The line of the page that names the theme and the language. Another status is a live region. */
+export function shownChoice(page: Page): Locator {
+  return page.getByRole("main").getByRole("status");
+}
+
+export async function open(page: Page, theme: string, language: string) {
+  // Without motion, as in design/reference. Else a picture can show half a change of a colour.
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto(PAGE);
+  await page.getByRole("button", { name: `Theme ${theme}` }).click();
+  await page.getByRole("button", { name: `Language ${language}` }).click();
+  await expect(shownChoice(page)).toHaveText(
+    `Theme: ${theme}. Language: ${language}.`,
+  );
+  // The pointer would leave the last button in its state "hovered".
+  await page.mouse.move(0, 0);
+  await page.evaluate(() => document.fonts.ready.then(() => null));
+}
+
+/** The section of a heading, over the full width of the window. So both sides have one scale. */
+export async function pictureOfPart(page: Page, title: string) {
+  const heading = page.getByRole("heading", { name: title, exact: true });
+  const { y, height } = await heading.evaluate((element) => {
+    let part: Element | null = element;
+    while (part !== null && part.localName !== "section") {
+      part = part.parentElement;
+    }
+    if (part === null) throw new Error("The heading stands in no section");
+    const box = part.getBoundingClientRect();
+    return { y: box.y + window.scrollY, height: box.height };
+  });
+  return page.screenshot({
+    clip: { x: 0, y, width: page.viewportSize()?.width ?? 0, height },
+    fullPage: true,
+  });
+}
+
+/** The mock-up with the font of the app. */
+export async function openMock(page: Page, theme: string) {
+  await page.goto("/mock/demo.html");
+  await page.evaluate((value) => {
+    document.documentElement.setAttribute("data-theme", value);
+  }, theme);
+  await page.evaluate(() => document.fonts.ready.then(() => null));
+}
+
+/** T-REF-01: the mock-up on the left, the built component on the right. */
+export async function saveComparison(
+  page: Page,
+  name: string,
+  pictures: Buffer[],
+) {
+  const width = page.viewportSize()?.width ?? 0;
+  await page.goto("about:blank");
+  await page.setViewportSize({ width: 2 * width, height: 100 });
+  const images = pictures.map(
+    (picture) =>
+      `<img alt="" width="50%" src="data:image/png;base64,${picture.toString("base64")}">`,
+  );
+  await page.setContent(
+    `<body style="margin:0;display:flex;align-items:start">${images.join("")}`,
+  );
+  await page.screenshot({ path: `${PICTURES}/${name}.png`, fullPage: true });
+}

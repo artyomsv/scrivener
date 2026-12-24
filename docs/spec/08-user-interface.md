@@ -418,7 +418,7 @@ Each page sheet names only what is special. If a sheet says "common", this table
 
 ### 6.4 Notices
 
-- A **toast** only confirms something small that the user did ("Saved"). It stays 6 s (T), pauses with pointer or focus, and has role `status`.
+- A **toast** only confirms something small that the user did ("Saved"). It stays 6 s (T) and pauses with pointer or focus. It has a "Close" button, which gives the focus back. The polite region (role `status`, section 19) reads it once.
 - An error, a loss of data or a needed decision is never only a toast.
 - Two dialogs are never open at the same time. A flow with several steps changes the content of one dialog.
 - Create and edit forms open in a `SidePanel` (desktop) or as a full page (phone). They are page parts, not extra fixed dialogs.
@@ -1305,10 +1305,10 @@ Behaviour from React Aria Components, look from CSS Modules with tokens. No comp
 | `Checkbox`, `RadioGroup`, `Switch` | | |
 | `FileDrop` | idle, over, off | Always with a button |
 | `Dialog`, `AlertDialog`, `SidePanel` | | Name is required by type |
-| `Menu`, `Tabs`, `LinkTabs`, `Disclosure`, `Tooltip` | | A tooltip never holds needed information |
+| `Menu`, `Tabs`, `LinkTabs`, `Disclosure`, `Tooltip` | | A tooltip never holds needed information. `IconButton` shows its name in one |
 | `Table`, `CardList`, `Pager` | sort, selection, empty, loading | The table becomes a `CardList` on a phone |
 | `Stepper` | done, now, open | |
-| `Toast`, `NoticeBar`, `ErrorPanel`, `EmptyState`, `Skeleton` | info, success, warning, danger | |
+| `Toast`, `NoticeBar`, `ErrorPanel`, `EmptyState`, `Skeleton` | `NoticeBar`: info, success, warning, danger | `NoticeBar` with danger and `ErrorPanel` speak through the assertive region. `Skeleton` with a title says what runs |
 | `Meter`, `Progress` | | Always with a text value |
 | `SplitPane` | | `role="separator"`, arrows change the size |
 | `Icon` | one set, fixed names | Own SVG files in `design/icons`; the file name is the name. `scripts/icons.ts` makes the shapes for the code, and a test compares both |
@@ -1509,7 +1509,7 @@ Goal: WCAG 2.1 AA (NFR-65). We do not claim conformance before a person tested i
 5. **Contrast:** section 15.3.
 6. **Zoom and spacing:** 200% text and 320 px width without loss; text spacing of 1.4.12 cuts nothing.
 7. **Touch targets:** min 44 x 44 px (T) for main actions, 24 x 24 px (T) for all others with space between them.
-8. **Live regions:** one polite region for results ("Saved", "0 hits", step changes) and one assertive region for the lock warning and errors that stop work. Poll results are announced only if the user waits for them on this page.
+8. **Live regions** (`LiveRegions`, around the whole app): one polite region for results ("Saved", "0 hits", step changes) and one assertive region for the lock warning and errors that stop work. Poll results are announced only if the user waits for them on this page.
 9. **Page images** have the name "Page 1, image" and the text form beside them. A mark is announced with its value.
 10. **Time limits (2.2.1):** the idle time can be extended with one key. The total time cannot be extended without a key, for safety. "Unlock again now" keeps the page. If this fits the exception of 2.2.1: not verified, an expert should check.
 11. **Motion:** `prefers-reduced-motion` turns off all movement. Tokens `--motion-*` become 0.
@@ -1563,7 +1563,8 @@ require-trusted-types-for 'script'
 - The page `index.html` is `no-store`; files with a hash in the name are kept for a year.
 - A part of React Aria adds a `<style>` element at run time, which this policy blocks. The rule goes into our CSS. The policy is not made weaker.
 - `index.html` has the element `<meta id="react-aria-pressable-style">`. If an element with this ID exists, React Aria does not add its style; the same rule is in `ui/src/design/base.css`. The ID is internal to the library, so `ui/src/design/reactAria.test.tsx` checks both at each update.
-- Trusted Types works with React, Lingui and the buttons and links of React Aria: `ci/component-page.sh` finds no report in Chromium. Other components of React Aria: not verified until their samples are on the component page. Only this last directive may be removed, with a note in the pull request.
+- Trusted Types works with React, Lingui and the buttons, links, menus, tabs and tooltips of React Aria: `ci/component-page.sh` finds no report in Chromium. Other components of React Aria: not verified until their samples are on the component page. Only this last directive may be removed, with a note in the pull request.
+- A modal popover of React Aria adds one more `<style>` element on an iPhone. So `Menu` uses a popover that is not modal, with an own layer over the page that closes it.
 - No service worker, no analytics, no error service, no CDN, no source maps on the server.
 - Vite in development needs a weaker policy. So browser tests run against the production image.
 

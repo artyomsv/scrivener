@@ -13,6 +13,7 @@ import {
 import { ButtonSamples } from "./ButtonSamples";
 import styles from "./ComponentPage.module.css";
 import { IconSamples } from "./IconSamples";
+import { NoticeSamples } from "./NoticeSamples";
 import { Sample } from "./Sample";
 
 /**
@@ -69,6 +70,7 @@ export function ComponentPage(): ReactElement {
         <IconSamples />
       </Sample>
       <ButtonSamples />
+      <NoticeSamples />
     </main>
   );
 }

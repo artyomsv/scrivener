@@ -65,6 +65,10 @@ msgid "action.check"
 msgstr "Check"
 
 #. js-lingui-explicit-id
+msgid "action.close"
+msgstr "Close"
+
+#. js-lingui-explicit-id
 msgid "action.copy"
 msgstr "Copy"
 
@@ -163,6 +167,18 @@ msgstr "less than CHF 0.01"
 #. js-lingui-explicit-id
 msgid "value.request"
 msgstr "Request {id}"
+
+#. js-lingui-explicit-id
+msgid "notice.loading"
+msgstr "Loading"
+
+#. js-lingui-explicit-id
+msgid "notice.messages"
+msgstr "Messages"
+
+#. js-lingui-explicit-id
+msgid "notice.details"
+msgstr "Details"
 
 #. js-lingui-explicit-id
 msgid "error.network"
