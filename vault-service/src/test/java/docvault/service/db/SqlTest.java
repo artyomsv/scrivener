@@ -78,6 +78,17 @@ class SqlTest {
         assertEquals(process, connection.askWithoutUser(SERVER_PROCESS));
     }
 
+    /** The planted fault: a user who stays on the connection is found by the test above. */
+    @Test
+    void aUserWhoStaysOnTheConnectionIsSeen() throws SQLException {
+        connection.askWithoutUser("SELECT set_config('docvault.sub', '" + A + "', false)");
+        try {
+            assertEquals("1", connection.askWithoutUser(COUNT));
+        } finally {
+            connection.askWithoutUser("SELECT set_config('docvault.sub', '', false)");
+        }
+    }
+
     @Test
     void aFailedBlockChangesNothing() {
         assertThrows(ArithmeticException.class, SqlTest::failAfterAChange);
