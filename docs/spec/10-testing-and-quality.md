@@ -738,7 +738,7 @@ Tests that are not in the tables (for example T-ARC-14 or T-SES-08) guard a cont
 | NFR-16 | 09 | T-SES-11, T-ARC-19; from the gate: document |
 | NFR-17 | 01, 03 | T-SES-05, T-SES-06, T-SES-07, T-SES-01, T-OPS-01 |
 | NFR-20 | 04 | T-SBX-01, T-SBX-05 |
-| NFR-21 | 04 | T-SBX-02, T-SBX-06, T-CAN-02 |
+| NFR-21 | 04, 09 | T-SBX-02, T-SBX-06, T-CAN-02, T-OPS-01 |
 | NFR-22 | 04 | T-SBX-03, T-GTW-05, T-GTW-07, T-GTW-09, T-SBX-08 |
 | NFR-23 | 04 | T-GTW-03, T-GTW-08, T-ARC-02, T-SBX-02 |
 | NFR-24 | 05, 04 | T-UPL-01, T-UPL-04, T-UPL-05, T-SBX-07, T-JOB-10 |
