@@ -31,5 +31,6 @@ include(
   "vault-service",
   "fake-ai",
   "gateway",
+  "stack-tests",
   "arch",
 )
