@@ -16,7 +16,7 @@ val forcedVersions: List<Forced> =
       "42.7.15",
       reason = "CVE-2026-134841 to CVE-2026-134848",
       since = "2026-12-24",
-    )
+    ),
   )
 
 fun Project.forceVersions(entries: List<Forced>) {
