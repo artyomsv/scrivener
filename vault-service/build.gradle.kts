@@ -6,6 +6,7 @@ plugins {
 testTier { services() }
 
 dependencies {
+  implementation(project(":pack-api"))
   implementation(libs.agroal.pool)
   implementation(libs.flyway.database.postgresql)
   implementation(libs.postgresql)
@@ -27,9 +28,11 @@ tasks.withType<Test>().configureEach {
   environment("TESTCONTAINERS_RYUK_CONTAINER_IMAGE", ryuk.get())
 }
 
-// One test starts the built service as its own process, as an image does.
+// Some tests start the built service in a container, as an image does. It has its own /tmp in memory,
+// so the files that the tests give to it are in another folder.
 tasks.named<Test>("testServices") {
   dependsOn(tasks.named("quarkusBuild"))
   val jar = layout.buildDirectory.file("quarkus-app/quarkus-run.jar")
   systemProperty("docvault.service.jar", jar.get().asFile.path)
+  systemProperty("java.io.tmpdir", temporaryDir.path)
 }

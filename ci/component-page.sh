@@ -76,17 +76,19 @@ make_certificates() {
   cp deploy/local/init.sh "$stack/local/"
   "$stack/local/init.sh" >/dev/null
   mkdir -m 755 "$work/tls"
+  install -m 644 "$ca" "$work/tls/ca.crt"
   install -m 644 "$stack/local/secrets/tls/web.crt" "$work/tls/tls.crt"
   install -m 644 "$stack/local/secrets/tls/web.key" "$work/tls/tls.key"
 }
 
-# Started as in ci/test-web.sh.
+# Started as in ci/web-cases.sh. No service answers behind /api.
 start_web() { # word for docker run...
   docker rm --force "$container" >/dev/null 2>&1 || true
   docker run --detach --name "$container" --network host --read-only \
     --tmpfs /tmp:size=64m,mode=1777,noexec,nosuid --cap-drop ALL --security-opt no-new-privileges \
     --volume "$work/tls:/run/tls:ro" --volume "$work/pages:/srv/ui:ro" \
-    --env DOCVAULT_PUBLIC_HOST=app.localhost "$@" web:local >/dev/null
+    --env DOCVAULT_PUBLIC_HOST=app.localhost --env DOCVAULT_PUBLIC_HOST_PORT=app.localhost:8443 \
+    --env DOCVAULT_UPSTREAM=vault-service.localhost:8443 "$@" web:local >/dev/null
   if ! curl --silent --show-error --fail --output "$work/served" --cacert "$ca" --retry 20 --retry-delay 1 \
     --retry-all-errors --max-time 5 https://app.localhost:8443/; then
     docker logs "$container"

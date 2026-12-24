@@ -138,6 +138,7 @@ class StartFaultsTest {
         "java_option_refused, JDK_JAVA_OPTIONS, -XX:+HeapDumpOnOutOfMemoryError",
         "log_level_refused, QUARKUS_LOG_LEVEL, DEBUG",
         "log_level_refused, QUARKUS_LOG_CATEGORY__TEST_LIBRARY__LEVEL, TRACE",
+        "pack_not_valid, DOCVAULT_PACKS_ENABLED, CANARY-pack",
         "database_config_not_valid, DOCVAULT_DB_APP_CA, /CANARY-ca",
         "database_config_not_valid, DOCVAULT_DB_WORKER_PASSWORD_FILE, /CANARY-file",
         "database_refused, DOCVAULT_DB_APP_URL, jdbc:postgresql://localhost:1/docvault"
@@ -162,6 +163,12 @@ class StartFaultsTest {
 
         assertRefused(
                 "database_refused", with("DOCVAULT_DB_WORKER_PASSWORD_FILE", file.toString()));
+    }
+
+    /** The pack for tests is only in the test code, so no image can have it. */
+    @Test
+    void theBuiltServiceDoesNotHoldThePackForTests() throws Exception {
+        assertRefused("pack_not_valid", with("DOCVAULT_PACKS_ENABLED", "TEST-read"));
     }
 
     /** The profile for tests has other values, but the same checks. */
