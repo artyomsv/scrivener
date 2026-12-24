@@ -9,6 +9,7 @@
 #
 # In a workflow, append the output to $GITHUB_OUTPUT and declare each name as an output of the job
 # "changes". ci/gate.sh reads these outputs.
+# shellcheck disable=SC2086 # Lists of names are split on purpose, and set -f is on.
 set -euo pipefail
 set -f # "*" in the table is a pattern for paths, never for files in this folder
 
@@ -26,8 +27,13 @@ wanted=()
 while read -r kind first rest; do
   case $kind in
     "" | "#"*) ;;
-    names) all_names+="$first $rest " ;;
+    names)
+      [[ -n $first ]] || fail "a 'names' row in $table has no name"
+      all_names+="$first $rest "
+      ;;
     place | extra)
+      # Without this line a forgotten name means "no work", and nobody sees it.
+      [[ -n $rest ]] || fail "the row '$kind $first' in $table has no names"
       kinds+=("$kind")
       patterns+=("$first")
       wanted+=("$rest")
@@ -62,8 +68,11 @@ matches() {
   case $pattern in
     "**/"*) [[ ${path##*/} == "${pattern#"**/"}" ]] ;;
     */) [[ $path == "$pattern"* ]] ;;
-    # The right side is a pattern on purpose. Equal numbers of "/" keep "*" inside one folder.
-    *) [[ $path == $pattern && ${path//[!\/]/} == "${pattern//[!\/]/}" ]] ;;
+    *)
+      # The right side is a pattern on purpose. Equal numbers of "/" keep "*" inside one folder.
+      # shellcheck disable=SC2053
+      [[ $path == $pattern && ${path//[!\/]/} == "${pattern//[!\/]/}" ]]
+      ;;
   esac
 }
 

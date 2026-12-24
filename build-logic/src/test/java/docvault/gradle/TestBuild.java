@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.stream.Stream;
 import org.gradle.testkit.runner.BuildResult;
 import org.gradle.testkit.runner.GradleRunner;
 import org.gradle.testkit.runner.TaskOutcome;
@@ -37,7 +38,7 @@ final class TestBuild {
                 }
                 rootProject.name = "TEST-build"
                 """
-                        .formatted(System.getProperty("docvault.catalogue").replace('\\', '/')));
+                        .formatted(shared("libs.versions.toml").toString().replace('\\', '/')));
         write(
                 "gradle.properties",
                 """
@@ -45,6 +46,7 @@ final class TestBuild {
                 org.gradle.configuration-cache=true
                 org.gradle.jvmargs=-Xmx1g
                 """);
+        write("gradle/verification-metadata.xml", textOf(shared("verification-metadata.xml")));
     }
 
     Path file(String path) {
@@ -62,8 +64,17 @@ final class TestBuild {
     }
 
     String read(String path) {
+        return textOf(file(path));
+    }
+
+    /** A file from the folder "gradle" of the real build. */
+    private static Path shared(String name) {
+        return Path.of(System.getProperty("docvault." + name));
+    }
+
+    private static String textOf(Path file) {
         try {
-            return Files.readString(file(path));
+            return Files.readString(file);
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
@@ -81,10 +92,12 @@ final class TestBuild {
         return result.task(task).getOutcome();
     }
 
+    /** The convention plugins demand lock files. A new small build writes them in each run. */
     private GradleRunner runner(String... arguments) {
         return GradleRunner.create()
                 .withProjectDir(root.toFile())
                 .withPluginClasspath()
-                .withArguments(arguments);
+                .withArguments(
+                        Stream.concat(Stream.of("--write-locks"), Stream.of(arguments)).toList());
     }
 }

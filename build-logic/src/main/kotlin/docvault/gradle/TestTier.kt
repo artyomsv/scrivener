@@ -90,7 +90,9 @@ private fun Project.registerTierTask(tier: TestTier): TaskProvider<Test> {
     failOnNoDiscoveredTests.set(true)
     testLogging.exceptionFormat = TestExceptionFormat.FULL
     reports.html.outputLocation.set(project.layout.buildDirectory.dir("reports/tests/${tier.task}"))
-    reports.junitXml.outputLocation.set(project.layout.buildDirectory.dir("test-results/${tier.task}"))
+    reports.junitXml.outputLocation.set(
+      project.layout.buildDirectory.dir("test-results/${tier.task}"),
+    )
 
     // The result depends on containers, a cluster or a stack, and Gradle does not see them.
     if (tier != TestTier.FAST) {
@@ -101,7 +103,7 @@ private fun Project.registerTierTask(tier: TestTier): TaskProvider<Test> {
       usesService(
         project.gradle.sharedServices.registerIfAbsent("dockerSlot", DockerSlot::class.java) {
           maxParallelUsages.set(1)
-        }
+        },
       )
     }
   }
