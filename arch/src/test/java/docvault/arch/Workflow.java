@@ -16,7 +16,8 @@ record Workflow(String path, YamlNode root) {
      * GitHub makes GITHUB_TOKEN for each job. It is no stored secret, and "permissions" limits it.
      */
     private static final Pattern SECRET =
-            Pattern.compile("\\$\\{\\{[^}]*\\bsecrets\\b(?!\\.GITHUB_TOKEN\\b)");
+            Pattern.compile(
+                    "\\$\\{\\{(?:(?!}}).)*\\bsecrets\\b(?!\\.GITHUB_TOKEN\\b)", Pattern.DOTALL);
 
     /** Runs a check on each workflow and gives each text that it returns as a finding. */
     static List<Finding> check(Repository repository, Function<Workflow, List<String>> check) {

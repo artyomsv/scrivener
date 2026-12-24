@@ -115,6 +115,7 @@ class WorkflowRightsTest extends ArchitectureTest {
 
         assertFindings(CI, GOOD + "    steps:\n      - run: ${{ secrets.TEST }}\n", text);
         assertFindings(CI, GOOD + "    env:\n      A: ${{ toJSON(secrets) }}\n", text);
+        assertFindings(CI, GOOD + "    env:\n      A: ${{ format('{0}', secrets.TEST) }}\n", text);
         assertFindings(CI, GOOD + "    secrets: inherit\n", text);
         assertFindings(
                 CI,

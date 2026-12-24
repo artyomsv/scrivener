@@ -95,6 +95,9 @@ class WorkflowGateTest extends ArchitectureTest {
         assertFindings(
                 GOOD.replace("runs-on: test", "continue-on-error: true"),
                 "the job 'a' hides its result with continue-on-error");
+        assertFindings(
+                GOOD + "    continue-on-error: true\n",
+                "the gate hides its result with continue-on-error");
     }
 
     @Test
@@ -154,6 +157,9 @@ class WorkflowGateTest extends ArchitectureTest {
         String condition = gate.at("if").text().replaceAll("^\\$\\{\\{ *| *}}$", "");
         if (!condition.equals("always()") && !(condition.isEmpty() && others.isEmpty())) {
             texts.add("the gate must always run, but it has the 'if': " + condition);
+        }
+        if (gate.at("continue-on-error").exists()) {
+            texts.add("the gate hides its result with continue-on-error");
         }
         for (String other : others) {
             if (!gate.at("needs").items().contains(other)) {
