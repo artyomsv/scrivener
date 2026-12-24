@@ -80,7 +80,7 @@ class StartValuesTest {
             strings = {
                 "DOCVAULT_GATEWAY_TEST",
                 "DOCVAULT_TEST",
-                // There is no AI route yet, so this gateway cannot be one of unit B.
+                // This gateway cannot call a provider yet, so it cannot be one of unit B.
                 "DOCVAULT_GATEWAY_AI_ORIGIN",
             })
     void anUnknownNameStopsTheStart(String name) {
