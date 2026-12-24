@@ -18,13 +18,14 @@ Papers of Swiss tax offices for the quality set and spike 3 ([part 06, sections 
 | `be-school-case-2025.pdf` | 6 | 2026-12-23 | no | `204f7b4d5ba15b2cd8fa99d2e41d4b6beb196187ec55b2cc6850ef84a039854f` | <https://www.sv.fin.be.ch/content/dam/sv_fin/dokumente/de/loesung-formulare_de.pdf> |
 | `estv-guide-2a-2025.pdf` | 0 | 2026-12-23 | no | `aff1db2d971a1ba74aba7b17730f4653e2a917ec7c40fc29fdee17a482683964` | <https://www.estv.admin.ch/dam/de/sd-web/5fxi0vnMoACl/dbst-wgl-02a-2025-de.pdf> |
 | `estv-leaflet-form-21-2025.pdf` | 0 | 2026-12-23 | no | `df3961460e44fb8ac8093cbe67d487252907f35387521c3c3047e80991082720` | <https://www.estv.admin.ch/dam/de/sd-web/bwQT3vUiDRc1/dbst-mb-21edp-2025-de.pdf> |
+| `ch-dbg-2025.pdf` | 0 | 2026-12-24 | no | `d8004e1a4baadb44cba60bffa4c7ff28c3bb9ab59aa0814dd32ad3eb3dabb6cc` | <https://www.fedlex.admin.ch/filestore/fedlex.data.admin.ch/eli/cc/1991/1184_1184_1184/20250101/de/pdf-a/fedlex-data-admin-ch-eli-cc-1991-1184_1184_1184-20250101-de-pdf-a-9.pdf> |
 
 - The address of the Bern file has no year. The office will put the next year there, and then the loader stops.
-- The two federal papers have no filled amounts. They are sources for the question sets.
+- The federal papers have no filled amounts. They are sources for the question sets in [testdata/quality](../quality/README.md).
 
 ## Key amounts: 41, fewer than 50
 
-**The stop sign of spike 3, step S3, applies: the owner must decide about real papers** (artyomsv/scrivener#71). For the proof of 98%, 149 key amounts are needed (part 06, section 18.3).
+**Decided by the owner on 24.12.2026: only these official amounts, never real private papers** (artyomsv/scrivener#71; part 06, section 18.1). The stop sign of spike 3, step S3, is answered. For the proof of 98%, 149 key amounts are needed (part 06, section 18.3).
 
 Counted are only filled amounts of fields that part 07, section 6, marks as key amount, once per paper. This is one first count by eye; the two people of artyomsv/scrivener#72 check the count.
 

@@ -45,7 +45,8 @@ Contents: 1 Rules. 2 Repository. 3 Gradle. 4 Code style. 5 CI. 6 Security scans.
 ├── testdata/
 │   ├── made/                     TEST- files made by our own script
 │   ├── formats/                  one locked TEST- sample per format version (NFR-56)
-│   └── official/                 official samples with SOURCES.md (source, date, licence, hash)
+│   ├── official/                 official samples with SOURCES.md (source, date, licence, hash)
+│   └── quality/                  question sets E3 to E5 for the AI (part 06, section 18.1)
 ├── ci/                           one script per check
 ├── tools/                        small programs, for example the changelog tool
 ├── deploy/

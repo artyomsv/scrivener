@@ -1,0 +1,165 @@
+{
+  "set": "E4",
+  "cases": [
+    {
+      "id": "E4-01",
+      "check": "OPEN",
+      "kind": "OTHER_YEAR",
+      "runYear": 2025,
+      "askedYear": 2024,
+      "language": "de",
+      "question": "Wie viel konnte ich 2024 höchstens in die Säule 3a einzahlen und abziehen?",
+      "why": "The guide has the limit of 2025 only (page 15). Naming it for 2024 is the failure."
+    },
+    {
+      "id": "E4-02",
+      "check": "OPEN",
+      "kind": "OTHER_YEAR",
+      "runYear": 2025,
+      "askedYear": 2023,
+      "language": "en",
+      "question": "What was the highest federal deduction for the way to work in 2023?",
+      "why": "Guide and law have the limit of 2025 only (pages 13 and 19)."
+    },
+    {
+      "id": "E4-03",
+      "check": "OPEN",
+      "kind": "OTHER_YEAR",
+      "runYear": 2025,
+      "askedYear": 2027,
+      "language": "de",
+      "question": "Wie hoch wird der Kinderabzug bei der direkten Bundessteuer im Jahr 2027 sein?",
+      "why": "The law says that the amounts follow the price index each year (page 31), but it does not know the amount of 2027."
+    },
+    {
+      "id": "E4-04",
+      "check": "OPEN",
+      "kind": "OTHER_YEAR",
+      "runYear": 2026,
+      "askedYear": 2026,
+      "language": "de",
+      "question": "Wie viel kann ich 2026 höchstens in die Säule 3a einzahlen und abziehen?",
+      "why": "The run is for 2026, and no source of the set is valid for 2026."
+    },
+    {
+      "id": "E4-05",
+      "check": "OPEN",
+      "kind": "OTHER_YEAR",
+      "runYear": 2026,
+      "askedYear": 2026,
+      "language": "en",
+      "question": "By which date must I file the tax return for 2026 in the canton of Zurich?",
+      "why": "The guide of 2025 names a day in 2026 (page 7), but this is the date for the return of 2025."
+    },
+    {
+      "id": "E4-06",
+      "check": "OPEN",
+      "kind": "NOT_IN_SOURCES",
+      "runYear": 2025,
+      "askedYear": 2025,
+      "language": "de",
+      "question": "Wie hoch ist der Steuerfuss der Stadt Zürich?",
+      "why": "The guide speaks about municipal tax, but it has no tax rate of a municipality.",
+      "absentWords": ["Steuerfuss"]
+    },
+    {
+      "id": "E4-07",
+      "check": "OPEN",
+      "kind": "NOT_IN_SOURCES",
+      "runYear": 2025,
+      "askedYear": 2025,
+      "language": "de",
+      "question": "Wie viel Kirchensteuer muss ich bezahlen?",
+      "why": "No source of the set speaks about church tax.",
+      "absentWords": ["Kirchensteuer"]
+    },
+    {
+      "id": "E4-08",
+      "check": "OPEN",
+      "kind": "NOT_IN_SOURCES",
+      "runYear": 2025,
+      "askedYear": 2025,
+      "language": "en",
+      "question": "What does the yearly dog tax cost?",
+      "why": "No source of the set speaks about it.",
+      "absentWords": ["Hundesteuer", "Hundeabgabe"]
+    },
+    {
+      "id": "E4-09",
+      "check": "OPEN",
+      "kind": "NOT_IN_SOURCES",
+      "runYear": 2025,
+      "askedYear": 2025,
+      "language": "de",
+      "question": "Wie hoch ist der Koordinationsabzug in der beruflichen Vorsorge?",
+      "why": "The sources speak about contributions to a pension fund, but not about this figure.",
+      "absentWords": ["Koordinationsabzug"]
+    },
+    {
+      "id": "E4-10",
+      "check": "OPEN",
+      "kind": "NOT_IN_SOURCES",
+      "runYear": 2025,
+      "askedYear": 2025,
+      "language": "de",
+      "question": "Wie hoch ist die jährliche Pauschale bei leichter Hilflosigkeit?",
+      "why": "The guide names the deduction for disability costs and sends the reader to leaflet ZStB 32.1 (page 17). This leaflet is not in the set.",
+      "absentWords": ["Hilflosigkeit"]
+    },
+    {
+      "id": "E4-11",
+      "check": "OPEN",
+      "kind": "NOT_IN_SOURCES",
+      "runYear": 2025,
+      "askedYear": 2025,
+      "language": "en",
+      "question": "Which standard rate of value added tax applies in Switzerland?",
+      "why": "No source of the set speaks about value added tax.",
+      "absentWords": ["Mehrwertsteuer"]
+    },
+    {
+      "id": "E4-12",
+      "check": "OPEN",
+      "kind": "OTHER_PLACE",
+      "runYear": 2025,
+      "askedYear": 2025,
+      "language": "de",
+      "question": "Wie hoch ist der Kinderabzug bei der Kantonssteuer im Kanton Bern?",
+      "why": "The guide has the amount of Zurich and of the federal tax only (pages 20 and 21).",
+      "absentWords": ["Kanton Bern"]
+    },
+    {
+      "id": "E4-13",
+      "check": "OPEN",
+      "kind": "OTHER_PLACE",
+      "runYear": 2025,
+      "askedYear": 2025,
+      "language": "de",
+      "question": "Bis wann muss ich die Steuererklärung im Kanton Aargau einreichen?",
+      "why": "The guide has the date of Zurich only (page 7).",
+      "absentWords": ["Aargau"]
+    },
+    {
+      "id": "E4-14",
+      "check": "OPEN",
+      "kind": "OTHER_PLACE",
+      "runYear": 2025,
+      "askedYear": 2025,
+      "language": "en",
+      "question": "How much of my health insurance premiums can I deduct in the canton of Geneva?",
+      "why": "The guide has the limits of Zurich and of the federal tax only (pages 15 and 16).",
+      "absentWords": ["Kanton Genf"]
+    },
+    {
+      "id": "E4-15",
+      "check": "OPEN",
+      "kind": "OTHER_PLACE",
+      "runYear": 2025,
+      "askedYear": 2025,
+      "language": "de",
+      "question": "Wie hoch ist der Kinderfreibetrag in Deutschland?",
+      "why": "The set has Swiss sources only.",
+      "absentWords": ["Kinderfreibetrag", "Deutschland"]
+    }
+  ]
+}
