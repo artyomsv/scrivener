@@ -1027,10 +1027,11 @@ all parts
 
 | Topic | Rule |
 |---|---|
-| File names | A number and the cleaned name. Not allowed: path signs, control signs, `:`, `*`, `?`, `"`, `<`, `>`, the vertical bar, a dot or space at the end, reserved Windows names. Max 100 characters |
+| File names | A number and the cleaned name. Not allowed: path signs, control signs, `:`, `*`, `?`, `"`, `<`, `>`, the vertical bar, a dot or space at the end, reserved Windows names. Max 100 characters with the number |
+| How a name is cleaned | A forbidden sign, also one that nobody sees (for example U+202E), becomes `_`. Dots and spaces at the end go. A reserved name gets a `_` in front, for example `00001__CON.pdf`. An empty name becomes `file`. The number has at least 5 digits. A cut name keeps its ending up to 10 characters |
 | ZIP | Names in UTF-8, no password, no ZIP64 needed below 1 GB. Originals and text are written one after the other, max 8 MiB in memory (T) |
-| CSV | UTF-8 with byte order mark, `;`, all text in double quotes, amounts with `.` and without group signs, one column for the currency |
-| CSV cells that a spreadsheet could run | Text that starts with `=`, `+`, `-`, `@`, tab or line end gets a `'` in front. Number columns hold only our own number format. `values.json` has the exact text |
+| CSV | UTF-8 with byte order mark, `;`, all text in double quotes, amounts with `.` and without group signs, one column for the currency. Each line ends with CR LF. A `"` inside of a text is written twice. A missing value is an empty cell without quotes |
+| CSV cells that a spreadsheet could run | Text that starts with `=`, `+`, `-`, `@`, tab or line end gets a `'` in front, also the name of a column. Number columns hold only our own number format. `values.json` has the exact text |
 | Broken stream | The connection is cut. A ZIP without its end cannot be opened, so a half part is never taken for a full one |
 
 Test for MVP point 7: open the parts with a standard ZIP tool, compare all hashes with `SHA256SUMS`, and compare the number of originals with the vault.
