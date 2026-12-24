@@ -262,7 +262,7 @@ The settings on GitHub are in part 11, section 5. A person sets them by hand, an
 | `dependency-files` | `ci/dependency-files.sh check`, `ci/gradle-base-check.sh dependencies` | A hash or lock file is not the one that the command writes, or a planted wrong hash or missing entry stops nothing |
 | `local-init` | `ci/test-local-init.sh` on Linux and in Git Bash | `deploy/local/init.sh` changes an existing file, prints a secret or makes a wrong certificate |
 | `ui` | `npm ci`, type check, ESLint, Vitest, production build, size check, `ci/test-browser-frame.sh` | A file is over its budget in part 08, section 20, or a listener of the browser tests misses a planted fault |
-| `images`, until `images.yml` exists | `ci/build.sh`, `ci/image-rules.sh`, then `ci/test-images.sh` starts `vault-service` with a database and its command `migrate`, `ci/test-web.sh` starts `web`, then `ci/test-image-rules.sh`, `ci/image-scan.sh` and `ci/test-build.sh` | An image does not build or start, breaks a rule of step 2 below or has writable files, `web` sends a wrong header (section 9), or a planted fault is not found. A finding of the scan is only a warning here |
+| `images`, until `images.yml` exists | `ci/build.sh`, `ci/image-rules.sh`, then `ci/test-images.sh` starts `vault-service` with a database and its command `migrate`, `ci/test-web.sh` starts `web`, `ci/test-web-proxy.sh` starts it with a small test service behind it, then `ci/test-image-rules.sh`, `ci/image-scan.sh` and `ci/test-build.sh` | An image does not build or start, breaks a rule of step 2 below or has writable files, `web` sends a wrong header, writes a body to a file or forwards a wrong path (section 9), or a planted fault is not found. A finding of the scan is only a warning here |
 | `docproc` | Install from `requirements.txt` with hashes, Ruff, mypy, pytest | Test, or empty OCR language |
 
 **`images.yml`**
@@ -435,22 +435,23 @@ Rules:
 
 `web` serves the static files and forwards `/api`. Nothing else is forwarded: `/internal`, `/job`, `/q` and `/ai` give 404.
 
-The configuration is `web/nginx.conf`. At the start, `web/start.sh` checks `DOCVAULT_PUBLIC_HOST`, writes it into the configuration in `/tmp` and starts nginx. A wrong or missing host stops the start. The certificate is `/run/tls/tls.crt`, its key `/run/tls/tls.key`. Until E06-02 brings the proxy, `/api` gives 404 too.
+The configuration is `web/nginx.conf`. At the start, `web/start.sh` checks the names of the table, writes them into the configuration in `/tmp` and starts nginx. A wrong or missing name stops the start. The certificate is `/run/tls/tls.crt`, its key `/run/tls/tls.key`, and the CA of the service `/run/tls/ca.crt`.
+
+| Variable | Content |
+|---|---|
+| `DOCVAULT_PUBLIC_HOST` | Host name of the app, in small letters, without a port |
+| `DOCVAULT_PUBLIC_HOST_PORT` | The same with the port, as the browser sends it in `Host`. Without a port if it is 443 |
+| `DOCVAULT_UPSTREAM` | Name and port of `vault-service`. `web` compares the name with the certificate. Local: `vault-service.localhost:8443`. Cluster: the full name of the service, because nginx does not use the search list of `/etc/resolv.conf` |
 
 ```nginx
-# short form, one server block. The headers and the block for other host names are left out
-limit_req_zone $server_name zone=open_paths:1m rate=50r/s;     # one counter for all clients (03, section 7.3)
-limit_req_status 429;
-log_format safe escape=json
-  '{"ts":"$time_iso8601","service":"web","route":"$docvault_route","method":"$request_method",'
-  '"status":$status,"seconds":$request_time,"requestId":"$upstream_http_x_request_id"}';
-access_log /dev/stdout safe;
-error_log  /dev/stderr crit;
-
-server {
-  listen 8443 ssl;
-  server_name ${DOCVAULT_PUBLIC_HOST};
-  server_tokens off;
+# short form. The blocks for the headers, static files and other host names are left out
+http {
+  map $uri $docvault_route { default static; "~^/api(/|$)" api; }
+  log_format safe escape=json
+    '{"ts":"$time_iso8601","service":"web","route":"$docvault_route","method":"$request_method",'
+    '"status":$status,"seconds":$request_time,"requestId":"$upstream_http_x_request_id"}';
+  access_log /dev/stdout safe;
+  error_log  stderr crit;
 
   client_max_body_size      50000000;     # L11
   client_body_buffer_size   64k;
@@ -464,32 +465,55 @@ server {
 
   proxy_ssl_verify               on;
   proxy_ssl_trusted_certificate  /run/tls/ca.crt;
-  proxy_ssl_name                 vault-service;
+  proxy_ssl_name                 $proxy_host;         # the name of DOCVAULT_UPSTREAM
+  resolver ${DOCVAULT_RESOLVER} valid=10s;            # the name server of the container
   proxy_set_header Host              ${DOCVAULT_PUBLIC_HOST_PORT};
   proxy_set_header X-Forwarded-Host  ${DOCVAULT_PUBLIC_HOST_PORT};
   proxy_set_header X-Forwarded-Proto https;
   proxy_set_header X-Forwarded-For   $remote_addr;
+  proxy_set_header X-Forwarded-Port  "";              # not sent. Also -Prefix, -Ssl and Forwarded
 
-  location ~ ^/api/(public-config|me)$ {
-    limit_req zone=open_paths burst=100 nodelay;
-    set $docvault_route api; proxy_pass https://$docvault_upstream;
+  limit_req_zone $server_name zone=open_paths:1m rate=50r/s;     # one counter for all clients (03, section 7.3)
+  limit_req_status 429;
+  map $request_uri $docvault_plain_path { default ""; "~^/api/[A-Za-z0-9/_-]*(\?|$)" yes; }
+
+  server {
+    listen 8443 ssl;
+    server_name ${DOCVAULT_PUBLIC_HOST};
+    set $docvault_upstream ${DOCVAULT_UPSTREAM};
+    error_page 413 429 502 504 @no_body;
+
+    location ~ ^/(api$|(internal|job|q|ai)(/|$)) { return 404; }
+    location ~ ^/api/(public-config|me)$ {
+      if ($docvault_plain_path = "") { return 404; }
+      limit_req zone=open_paths burst=100 nodelay;
+      proxy_pass https://$docvault_upstream;
+    }
+    location /api/ {
+      if ($docvault_plain_path = "") { return 404; }
+      proxy_pass https://$docvault_upstream;
+    }
   }
-  location /api/ { set $docvault_route api; proxy_pass https://$docvault_upstream; }
-  location /assets/ { set $docvault_route static; root /srv/ui; try_files $uri =404; }
-  location /        { set $docvault_route static; root /srv/ui; try_files $uri /index.html; }
 }
 ```
 
-- `$docvault_route` is only `api` or `static`. The log never holds a path, a query, an address or a cookie.
+- `$docvault_route` is only `api` or `static`. The log never holds a path, a query, an address or a cookie. `requestId` is the random ID of the service, and empty if `web` answered itself.
+- **Paths:** nginx chooses the block by the decoded path, but it forwards the path as it came. With `%2f` and `..`, a path can look like `/api` for nginx and like `/internal` for the service. So `web` forwards only paths under `/api/` with letters, digits, `/`, `-` and `_`. All paths of part 03 have this form. Each other one gets 404.
 - `X-Forwarded-For` is set new and not extended, because `web` is the first proxy. If the ingress passes TLS through, the client address is the address of the ingress. The limits of the app count per user, not per address, and the limit in `web` counts all clients together. So this is enough.
+- The service trusts the forward headers of `web`. So `web` also drops `Forwarded`, `X-Forwarded-Port`, `X-Forwarded-Prefix` and `X-Forwarded-Ssl` of a client.
 - A request with another host name gets 421 from a second server block. The host is required, not optional.
 - No `proxy_set_header` inside a `location`: nginx then drops all outer ones.
+- **Address of the service:** the name is in a variable, so nginx looks for it at a request and not at the start. `web` starts without the service, and finds a new container after max 10 seconds. Without `valid=10s`, Docker lets it keep the old address for 10 minutes.
 - `client_max_body_size` is the exact limit of L11. A larger body gives 413; the UI maps a 413 without a JSON body to `file_too_large`.
+- Errors of `web` itself on the way to the service (413, 429, 502, 504) have no body. A 429 has `Retry-After: 1`.
+- A service with a wrong name, or with a certificate of another CA, gives 502.
 - Files with a hash in the name (`/assets/`) have `Cache-Control: max-age=31536000, immutable`. All other answers have `no-store`: `/index.html`, `theme.js` and each error page. A missing file in `/assets/` gives 404 and never the start page.
 - Scripts, styles and HTML are compressed with gzip. Answers of `/api` are not: the size of a compressed answer can show parts of its content.
-- All headers stand on one level, `http`. nginx drops them where a server or a location adds a header of its own. `ci/test-web.sh` (T-OPS-10) compares them with the table below.
+- All headers stand on one level, `http`. nginx drops them where a server or a location adds a header of its own. `ci/test-web.sh` and `ci/test-web-proxy.sh` (T-OPS-10) compare them with the table below.
+- **Headers on `/api`:** part 03, section 1, lists those that the service sets. `web` adds each header of the table below that the answer does not have. So no header comes twice, the strict policy of the service wins, and an answer without the headers of the service gets those of `web`.
+- **No file:** `ci/test-web-proxy.sh` sends 50,000,000 bytes slowly in both directions, and reads all open files and `/tmp` of the container again and again (first part of T-UPL-02).
 
-Headers of all static answers, also of error pages. Headers of `/api` are in part 03.
+Headers of all answers of `web` itself, also of error pages.
 
 | Header | Value |
 |---|---|
