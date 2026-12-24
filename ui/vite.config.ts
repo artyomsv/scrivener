@@ -1,6 +1,7 @@
 import path from "node:path";
 import { lingui } from "@lingui/vite-plugin";
 import { defineConfig } from "vitest/config";
+import { noScrollStyle } from "./scripts/scrollStyle.ts";
 
 /** The internal page with all components. It is never in the production build. */
 const COMPONENT_PAGE = {
@@ -11,8 +12,10 @@ const COMPONENT_PAGE = {
 };
 
 export default defineConfig(({ mode }) => ({
-  base: mode === "components" ? "/component-page/" : "/",
-  plugins: [lingui({ failOnMissing: true, failOnCompileError: true })],
+  plugins: [
+    lingui({ failOnMissing: true, failOnCompileError: true }),
+    noScrollStyle(),
+  ],
   build: {
     // The CSP permits no "data:" address, so no file goes into the code as text.
     assetsInlineLimit: 0,

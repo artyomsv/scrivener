@@ -186,10 +186,10 @@ A normal pull request starts at most 10 jobs: seven in `ci.yml` and one in each 
 | `java-fast` | Build of all modules, `testFast` with `arch`, tests of `build-logic`, equal bytes of two builds, OpenAPI check | All Java modules, `arch/`, `stack-tests/`, `fake-ai/`, `build-logic/`, `gradle/`, the Gradle files at the top level; and what `arch` reads: `docs/`, `design/`, `changelog.d/`, `*.md`, `ui/`, `e2e/`, `web/`, `docproc/`, `tools/`, `testdata/`, `deploy/`, `ci/`, `.github/`, `.gitignore`, `.dockerignore`, `LICENSE`, `NOTICE` |
 | `java-services` | `testServices` | All Java modules, `arch/`, `stack-tests/`, `fake-ai/`, `build-logic/`, `gradle/`, the Gradle files at the top level, `testdata/`, `deploy/postgres/`, `deploy/keycloak/`, `deploy/images.lock`, `ci/`, `.github/actions/`, `ci.yml` |
 | `dependency-files` | Writes `gradle/verification-metadata.xml` and all Gradle lock files again with an empty Gradle home. Red if one is different; the new files are then an artifact. Planted wrong hashes and missing lock entries | `gradle/`, `build-logic/`, `gradle.properties`, each `build.gradle.kts`, `settings.gradle.kts` and Gradle lock file, `ci/`, `.github/actions/`, `ci.yml` |
-| `local-init` | `ci/test-local-init.sh` on Linux with Docker, and in Git Bash on Windows, where a small program stands for Docker. On Linux also `ci/test-local-stack.sh`: starts `compose.yml` and checks users, rights, networks, TLS, the logs, and the keys, versions and locks of the S3 storage | `deploy/local/`, `deploy/postgres/`, `deploy/images.lock`, `.gitignore`, `.github/actions/`, `ci/test-local-init.sh`, `ci/test-local-stack.sh`, `ci/changes.sh`, `ci/changes.paths`, `ci/gate.sh`, `ci.yml` |
-| `ui` | For each npm project that exists (`ui`, `e2e`), `ci/npm-projects.sh`: `npm ci --ignore-scripts`, then the npm scripts `typecheck`, `lint`, `test` and `build`. `e2e` has nothing to build: there `build` loads the configuration and lists the tests of each project, without a browser. Size check. An install script runs only if `ci/npm-install-scripts.allowed` names its package. Then `ci/component-page.sh` opens the start page and the component page with the CSP of 08, section 21, and the local CA, and keeps the pictures as the artifact `component-pictures` (08, section 15.2). Then `ci/test-browser-frame.sh` tests the frame of `e2e` with a real browser and the local CA (sections 7.1, 7.2 and 7.7), and on a pull request `ci/repeat-browser-tests.sh` looks for new and changed browser tests (section 7.7) | `ui/` with the OpenAPI file, `e2e/`, `docs/spec/README.md` (its lists of codes), `docs/spec/08-user-interface.md` (the CSP), `design/brand/tokens.css`, `design/mocks/`, `deploy/images.lock`, `deploy/local/init.sh`, `ci/`, `.github/actions/`, `ci.yml` |
+| `local-init` | `ci/test-local-init.sh` on Linux with Docker, and in Git Bash on Windows, where a small program stands for Docker. On Linux also `ci/test-local-stack.sh`: builds our images with `ci/build.sh`, starts `compose.yml` and checks users, rights, secrets, networks, TLS, the logs, a second run of `db-init` and `migrate`, and the keys, versions and locks of the S3 storage. Then `ci/test-keycloak-realm.sh`: fills the realm template, loads it into Keycloak and tries the login | `deploy/local/`, `deploy/images/`, `deploy/ops/`, `deploy/postgres/`, `deploy/keycloak/`, `deploy/images.lock`, `.gitignore`, `.github/actions/`, `ci/test-local-init.sh`, `ci/test-local-stack.sh`, `ci/test-keycloak-realm.sh`, `ci/build.sh`, `ci/changes.sh`, `ci/changes.paths`, `ci/gate.sh`, `ci.yml` |
+| `ui` | For each npm project that exists (`ui`, `e2e`), `ci/npm-projects.sh`: `npm ci --ignore-scripts`, then the npm scripts `typecheck`, `lint`, `test` and `build`. `e2e` has nothing to build: there `build` loads the configuration and lists the tests of each project, without a browser. Size check. An install script runs only if `ci/npm-install-scripts.allowed` names its package. Then `ci/test-browser-frame.sh` tests the frame of `e2e` with a real browser and the local CA (sections 7.1, 7.2 and 7.7), and on a pull request `ci/repeat-browser-tests.sh` looks for new and changed browser tests (section 7.7) | `ui/` with the OpenAPI file, `e2e/`, `docs/spec/README.md` (its lists of codes), `design/brand/tokens.css`, `deploy/images.lock`, `deploy/local/init.sh`, `ci/`, `.github/actions/`, `ci.yml` |
 | `made-files` | `ci/made-files.sh`: `tools/test-files` writes the files of `testdata/made/` again, byte by byte. Red if one is different; the new files are then an artifact. Ruff and the self-test of the script | `testdata/made/`, `tools/test-files/`, `ci/made-files.sh`, `ci/tools.lock`, `ci/changes.sh`, `ci/changes.paths`, `ci/gate.sh`, `.github/actions/`, `ci.yml` |
-| `images`, until `images.yml` exists | `ci/build.sh` builds all outputs and images and pushes nothing. `ci/test-images.sh` looks at the images and starts them. `ci/test-build.sh` plants a use of a document | Each image input (section 9.3) |
+| `images`, until `images.yml` exists | `ci/build.sh` builds all outputs and images and pushes nothing. `ci/image-rules.sh` checks the rules of each image, and `ci/test-image-rules.sh` plants a fault for each. `ci/test-images.sh` starts `vault-service` with a database and the tools of `ops-tools`. `ci/test-web.sh` tests the headers of `web` and opens its start page in a real browser; its pictures are a file of the run. `ci/test-web-proxy.sh` tests how `web` forwards `/api` to a small test service, and that no body reaches a file. `ci/component-page.sh` puts the component page into `web` in the place of the start page, opens it in the browser, and keeps the pictures as the artifact `component-pictures` (08, section 15.2). `ci/image-scan.sh` scans the images and writes the parts lists. Its finding is only a warning, because the merge does not wait for it; a scan that did not run is red. `ci/test-build.sh` plants a use of a document | Each image input (section 9.3), `docs/spec/08-user-interface.md` (the CSP), `design/mocks/` |
 | `docproc` | `ci/docproc.sh`: installs `docproc/requirements.txt` with hashes and runs the tests with `unittest`. Ruff, mypy and pytest come with the `docproc` image | `docproc/`, `job-contract/`, `testdata/`, `ci/`, `.github/actions/`, `ci.yml` |
 | `ci gate` | Result of all jobs above | always |
 
@@ -431,8 +431,9 @@ e2e/
   fixtures/                listeners, users, vault, documents
   api/                     types generated from the OpenAPI file
   tests/<feature>/         one file per page or flow
-  component-page/          the component page of ui and its pictures, own configuration and nginx file
+  component-page/          the component page of ui and its pictures, own configuration, behind the image `web`
   self-test/               TEST- pages with planted faults, their own configuration and nginx file
+  start-page/              the start page of the image `web`, started by ci/test-web.sh, until E33-05
   quarantine.yaml          section 7.7, read by quarantine.ts
 ```
 
@@ -677,7 +678,7 @@ The only exceptions are a `none-<slug>.md` file, which a reviewer sees, and Depe
 | Base | Content | Used by | From step |
 |---|---|---|---|
 | `base-jre` | Temurin 25 JRE, package update | `vault-service`, `sandbox-runner` | 2a |
-| `base-web` | nginx, package update | `web` | 2a |
+| `base-web` | nginx, package update. The update does not change nginx: the foreign image takes it from nginx.org with a fixed number. A new nginx is a new row in `deploy/images.lock` | `web` | 2a |
 | `base-ops` | PostgreSQL client, `rclone`, `age` | `ops-tools` | 2b |
 | `base-jlink` | Small glibc image, own Java runtime | `gateway`, `agent` | 3a |
 | `docproc-base` | System, Python packages, models, in three independent layers | `docproc` | 3b |
@@ -772,7 +773,7 @@ It fails with one fixed code per line. It builds nothing.
 3. `ci.yml` and `security.yml` are green for exactly this commit, by rule 11 of section 3. If they still run, the job waits.
 4. `ci/find-candidate.sh` goes back from the tag along `master` while the difference holds only "no image input" files. The first commit with an image input is the image commit. It must have a candidate. If its build still runs, the job waits. All waiting together: max 15 min.
 5. The image commit has a green full run, and `full-run.json` names the same commit and **the same digests** as `candidate.json`. If not: stop, with the command that starts one.
-6. The digests exist. The parts lists of the candidate are scanned with today's database and have no blocking finding. Lists and not images, because the images would have to be loaded first (about 1 GB, T). Measured: 5 to 7 s for the database. That the result is the same as for the image: not verified, CD22 compares both.
+6. The digests exist. The parts lists of the candidate are scanned with today's database and have no blocking finding. Lists and not images, because the images would have to be loaded first (about 1 GB, T). Measured: 5 to 7 s for the database. `ci/test-image-scan.sh` shows for a test image with old parts that its list gives the same findings. CD22 compares both for the real images.
 7. The way back of 11.6 can be calculated and agrees with the entry in `releases.json`.
 8. The version is greater than each published one.
 
@@ -1061,7 +1062,7 @@ A warning in two weeks in a row opens one issue. A budget is changed only in thi
 | The changelog gate skips a real pull request of Dependabot, and the run on `master` after its merge: GitHub names `dependabot[bot]` as the author of the squash commit | First pull request of Dependabot |
 | Gradle compares files from a restored cache with the hashes in Git | CD18 |
 | Why Maven Central sometimes gives no plugin to a CI machine: Gradle does not write the reason in its log | The next red job of this kind |
-| Scan of a parts list finds the same as the scan of the image | CD22 |
+| Scan of the parts lists finds the same as the scan of the real images. For a test image it does (`ci/test-image-scan.sh`) | CD22 |
 | Signature with a hardware key on the machine of the owner | CD23 |
 | cosign with an own key and without a public log entry | CD23 |
 | Local CA in the full Chromium, Firefox and WebKit. The headless shell and Node are tested (section 7.1) | CD15, CD25 |

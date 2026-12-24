@@ -65,6 +65,10 @@ msgid "action.check"
 msgstr "Prüfen"
 
 #. js-lingui-explicit-id
+msgid "action.close"
+msgstr "Schliessen"
+
+#. js-lingui-explicit-id
 msgid "action.copy"
 msgstr "Kopieren"
 
@@ -117,6 +121,50 @@ msgid "link.opens_site"
 msgstr "öffnet die Website von {publisher} in einem neuen Tab"
 
 #. js-lingui-explicit-id
+msgid "list.select_all"
+msgstr "Alle auswählen"
+
+#. js-lingui-explicit-id
+msgid "list.select"
+msgstr "{name} auswählen"
+
+#. js-lingui-explicit-id
+msgid "list.sort_by"
+msgstr "Sortieren nach"
+
+#. js-lingui-explicit-id
+msgid "list.ascending"
+msgstr "aufsteigend"
+
+#. js-lingui-explicit-id
+msgid "list.descending"
+msgstr "absteigend"
+
+#. js-lingui-explicit-id
+msgid "list.sorted_ascending"
+msgstr "Sortiert nach {column}, aufsteigend"
+
+#. js-lingui-explicit-id
+msgid "list.sorted_descending"
+msgstr "Sortiert nach {column}, absteigend"
+
+#. js-lingui-explicit-id
+msgid "list.pages"
+msgstr "Seiten"
+
+#. js-lingui-explicit-id
+msgid "list.previous"
+msgstr "Vorherige"
+
+#. js-lingui-explicit-id
+msgid "list.next"
+msgstr "Nächste"
+
+#. js-lingui-explicit-id
+msgid "list.page_of"
+msgstr "{page} von {pages}"
+
+#. js-lingui-explicit-id
 msgid "warning.all_keys_lost"
 msgstr "Wenn Sie alle Schlüssel verlieren, sind die Daten weg. Wir können nicht helfen."
 
@@ -153,6 +201,22 @@ msgid "analyst.ai_note"
 msgstr "Sie sprechen mit einer KI. Sie kann sich irren."
 
 #. js-lingui-explicit-id
+msgid "field.choose"
+msgstr "Auswählen"
+
+#. js-lingui-explicit-id
+msgid "field.counter"
+msgstr "{count} von {max}"
+
+#. js-lingui-explicit-id
+msgid "field.clear_search"
+msgstr "Suche leeren"
+
+#. js-lingui-explicit-id
+msgid "field.suggestions"
+msgstr "Vorschläge zeigen"
+
+#. js-lingui-explicit-id
 msgid "value.missing"
 msgstr "kein Wert"
 
@@ -163,6 +227,18 @@ msgstr "weniger als CHF 0.01"
 #. js-lingui-explicit-id
 msgid "value.request"
 msgstr "Anfrage {id}"
+
+#. js-lingui-explicit-id
+msgid "notice.loading"
+msgstr "Wird geladen"
+
+#. js-lingui-explicit-id
+msgid "notice.messages"
+msgstr "Meldungen"
+
+#. js-lingui-explicit-id
+msgid "notice.details"
+msgstr "Details"
 
 #. js-lingui-explicit-id
 msgid "error.network"
@@ -459,3 +535,119 @@ msgstr "Diese Eingabe ist hier nicht möglich."
 #. js-lingui-explicit-id
 msgid "value.unknown_name"
 msgstr "Name nicht bekannt"
+
+#. js-lingui-explicit-id
+msgid "screen.no_connection"
+msgstr "Die App erreicht den Server nicht."
+
+#. js-lingui-explicit-id
+msgid "screen.no_connection_lead"
+msgstr "Prüfen Sie Ihre Verbindung. Ihre Dokumente sind nicht betroffen."
+
+#. js-lingui-explicit-id
+msgid "screen.no_connection_wait"
+msgstr "Die App versucht es in {seconds, plural, one {<0>#</0> Sekunde} other {<0>#</0> Sekunden}} von selbst erneut."
+
+#. js-lingui-explicit-id
+msgid "screen.not_ready"
+msgstr "Der Dienst ist nicht bereit."
+
+#. js-lingui-explicit-id
+msgid "screen.not_ready_lead"
+msgstr "Ihre Daten sind nicht verloren."
+
+#. js-lingui-explicit-id
+msgid "screen.not_ready_wait"
+msgstr "Die App versucht es in {seconds, plural, one {<0>#</0> Sekunde} other {<0>#</0> Sekunden}} erneut."
+
+#. js-lingui-explicit-id
+msgid "screen.tries_now"
+msgstr "Die App versucht es jetzt erneut."
+
+#. js-lingui-explicit-id
+msgid "screen.no_login_service_lead"
+msgstr "Sie können sich im Moment nicht anmelden. Ihre Dokumente sind nicht betroffen."
+
+#. js-lingui-explicit-id
+msgid "screen.program_error"
+msgstr "Auf dieser Seite ist etwas schiefgegangen."
+
+#. js-lingui-explicit-id
+msgid "screen.program_error_lead"
+msgstr "Ihre Dokumente sind nicht betroffen. Nicht gespeicherte Eingaben sind verloren."
+
+#. js-lingui-explicit-id
+msgid "screen.lock_failed"
+msgstr "Ihr Tresor konnte nicht gesperrt werden."
+
+#. js-lingui-explicit-id
+msgid "screen.lock_failed_help"
+msgstr "Er kann offen bleiben, bis seine Zeit abgelaufen ist. Versuchen Sie es erneut."
+
+#. js-lingui-explicit-id
+msgid "screen.new_version"
+msgstr "Eine neue Version ist verfügbar."
+
+#. js-lingui-explicit-id
+msgid "screen.new_version_lead"
+msgstr "Laden Sie die App neu, um weiterzumachen. Ihre Dokumente sind nicht betroffen."
+
+#. js-lingui-explicit-id
+msgid "screen.old_browser"
+msgstr "Dieser Browser kann Ihren Tresor nicht öffnen."
+
+#. js-lingui-explicit-id
+msgid "screen.old_browser_lead"
+msgstr "Diese Teile fehlen:"
+
+#. js-lingui-explicit-id
+msgid "screen.old_browser_help"
+msgstr "Verwenden Sie einen neueren Browser oder ein anderes Gerät."
+
+#. js-lingui-explicit-id
+msgid "screen.missing_encryption"
+msgstr "Verschlüsselung im Browser"
+
+#. js-lingui-explicit-id
+msgid "screen.missing_encryption_why"
+msgstr "Der Browser kann keinen Schlüssel sperren oder öffnen."
+
+#. js-lingui-explicit-id
+msgid "screen.missing_tab_messages"
+msgstr "Nachrichten zwischen Tabs"
+
+#. js-lingui-explicit-id
+msgid "screen.missing_tab_messages_why"
+msgstr "Eine Sperre in einem Tab würde die anderen nicht erreichen."
+
+#. js-lingui-explicit-id
+msgid "screen.read_privacy"
+msgstr "Datenschutzseite lesen"
+
+#. js-lingui-explicit-id
+msgid "screen.page_failed"
+msgstr "Diese Seite kann nicht angezeigt werden."
+
+#. js-lingui-explicit-id
+msgid "screen.page_failed_lead"
+msgstr "Die anderen Seiten funktionieren weiter. Nicht gespeicherte Eingaben sind verloren."
+
+#. js-lingui-explicit-id
+msgid "screen.part_failed"
+msgstr "Dieser Teil kann nicht angezeigt werden."
+
+#. js-lingui-explicit-id
+msgid "support.page"
+msgstr "Seite"
+
+#. js-lingui-explicit-id
+msgid "support.request"
+msgstr "Anfrage"
+
+#. js-lingui-explicit-id
+msgid "support.version"
+msgstr "Version"
+
+#. js-lingui-explicit-id
+msgid "support.error"
+msgstr "Art des Fehlers"
