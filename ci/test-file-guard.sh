@@ -78,6 +78,24 @@ test_types() {
   same "the number of files is printed" 1 "$(grep -c '10 files checked, 0 findings' "$work/log")"
 }
 
+test_made_files() {
+  local made file
+  made=$(dirname "$(dirname "$self")")/testdata/made
+  repo made
+  mkdir -p testdata docs
+  cp -R "$made" testdata/made
+  git add -A
+  git commit -q -m TEST
+  guard
+  same "the made files pass in testdata" "exit 0" "$result"
+  cp -R "$made" docs/made
+  git add -A
+  git commit -q -m TEST
+  guard
+  same "the made files are refused in another folder" "exit 1" "$result"
+  for file in docs/made/*; do same "refused: $file" 1 "$(lines "$file")"; done
+}
+
 test_size() {
   repo size
   mkdir -p testdata/made
@@ -175,6 +193,7 @@ plant() { # title of the case that must turn red, file, sed command
 }
 
 test_types
+test_made_files
 test_size
 test_staged
 test_hook

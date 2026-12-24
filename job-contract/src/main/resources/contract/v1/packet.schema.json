@@ -1,0 +1,148 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://docvault.invalid/contract/v1/packet.schema.json",
+  "title": "Job packet",
+  "description": "Part 04, section 10. A type is permitted here together with its file for the work.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "contract",
+    "jobId",
+    "vaultId",
+    "attempt",
+    "type",
+    "deadlineSeconds",
+    "resultKey",
+    "outputKey",
+    "inputs",
+    "limits",
+    "work"
+  ],
+  "properties": {
+    "contract": { "type": "integer", "const": 1 },
+    "jobId": { "$ref": "values.schema.json#/$defs/id" },
+    "vaultId": { "$ref": "values.schema.json#/$defs/id" },
+    "attempt": { "$ref": "values.schema.json#/$defs/positive" },
+    "type": { "enum": ["SCAN", "OCR"] },
+    "deadlineSeconds": { "$ref": "values.schema.json#/$defs/positive" },
+    "resultKey": { "$ref": "values.schema.json#/$defs/key" },
+    "outputKey": { "$ref": "values.schema.json#/$defs/key" },
+    "inputs": { "type": "array", "items": { "$ref": "#/$defs/input" } },
+    "limits": { "$ref": "#/$defs/limits" },
+    "work": { "type": "object" }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "type": { "const": "SCAN" } } },
+      "then": {
+        "properties": {
+          "inputs": {
+            "minItems": 1,
+            "maxItems": 1,
+            "items": { "properties": { "kind": { "const": "UPLOAD" } } }
+          },
+          "work": { "$ref": "scan-work.schema.json" }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "type": { "const": "OCR" } } },
+      "then": {
+        "properties": {
+          "inputs": {
+            "minItems": 1,
+            "maxItems": 1,
+            "items": { "properties": { "kind": { "const": "UPLOAD" } } }
+          },
+          "work": { "$ref": "ocr-work.schema.json" }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "input": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["number", "kind", "lock", "sizeBytes"],
+      "properties": {
+        "number": { "$ref": "values.schema.json#/$defs/positive" },
+        "kind": {
+          "enum": ["UPLOAD", "PAGE_SET", "PAGE_IMAGE", "CORPUS_RELEASE"]
+        },
+        "lock": { "enum": ["STREAM", "NONE"] },
+        "dataKey": { "$ref": "values.schema.json#/$defs/key" },
+        "recordType": { "type": "string", "const": "stored_object" },
+        "recordId": { "$ref": "values.schema.json#/$defs/id" },
+        "part": { "type": "string", "const": "content" },
+        "recordVersion": { "type": "integer", "const": 1 },
+        "formatVersion": { "type": "integer", "minimum": 1, "maximum": 255 },
+        "sizeBytes": { "$ref": "values.schema.json#/$defs/size" },
+        "sha256": { "$ref": "values.schema.json#/$defs/hash" },
+        "pages": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["firstPage", "lastPage"],
+          "properties": {
+            "firstPage": { "$ref": "values.schema.json#/$defs/positive" },
+            "lastPage": { "$ref": "values.schema.json#/$defs/positive" }
+          }
+        }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "kind": { "const": "CORPUS_RELEASE" } } },
+          "then": {
+            "required": ["sha256"],
+            "properties": {
+              "lock": { "const": "NONE" },
+              "dataKey": false,
+              "recordType": false,
+              "recordId": false,
+              "part": false,
+              "recordVersion": false,
+              "formatVersion": false
+            }
+          },
+          "else": {
+            "required": [
+              "dataKey",
+              "recordType",
+              "recordId",
+              "part",
+              "recordVersion",
+              "formatVersion"
+            ],
+            "properties": { "lock": { "const": "STREAM" } }
+          }
+        },
+        {
+          "if": {
+            "properties": { "kind": { "enum": ["PAGE_SET", "PAGE_IMAGE"] } }
+          },
+          "then": { "required": ["pages"] },
+          "else": { "properties": { "pages": false } }
+        }
+      ]
+    },
+    "limits": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "maxOutputs",
+        "maxOutputBytes",
+        "maxResultBytes",
+        "pageTimeoutSeconds",
+        "maxPagePixels",
+        "imageSide"
+      ],
+      "properties": {
+        "maxOutputs": { "$ref": "values.schema.json#/$defs/positive" },
+        "maxOutputBytes": { "$ref": "values.schema.json#/$defs/size" },
+        "maxResultBytes": { "$ref": "values.schema.json#/$defs/size" },
+        "pageTimeoutSeconds": { "$ref": "values.schema.json#/$defs/positive" },
+        "maxPagePixels": { "$ref": "values.schema.json#/$defs/size" },
+        "imageSide": { "$ref": "values.schema.json#/$defs/positive" }
+      }
+    }
+  }
+}

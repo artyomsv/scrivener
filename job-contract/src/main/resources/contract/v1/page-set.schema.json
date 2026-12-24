@@ -1,0 +1,167 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://docvault.invalid/contract/v1/page-set.schema.json",
+  "title": "Page set content",
+  "description": "Part 05, section 6.4. This is the stored form. A sandbox knows no object ID, so its output has the form #/$defs/fromSandbox.",
+  "$ref": "#/$defs/stored",
+  "$defs": {
+    "stored": {
+      "description": "Each image has an object ID.",
+      "$ref": "#/$defs/pageSet",
+      "properties": {
+        "pages": {
+          "items": {
+            "properties": {
+              "image": {
+                "required": ["objectId"],
+                "not": { "required": ["output"] }
+              }
+            }
+          }
+        }
+      }
+    },
+    "fromSandbox": {
+      "description": "Each image has the number of an output of the same result.",
+      "$ref": "#/$defs/pageSet",
+      "properties": {
+        "pages": {
+          "items": {
+            "properties": {
+              "image": {
+                "required": ["output"],
+                "not": { "required": ["objectId"] }
+              }
+            }
+          }
+        }
+      }
+    },
+    "pageSet": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["format", "firstPage", "lastPage", "engine", "pages"],
+      "properties": {
+        "format": { "type": "integer", "const": 1 },
+        "firstPage": { "$ref": "values.schema.json#/$defs/positive" },
+        "lastPage": { "$ref": "values.schema.json#/$defs/positive" },
+        "engine": { "$ref": "#/$defs/engine" },
+        "pages": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 40,
+          "items": { "$ref": "#/$defs/page" }
+        }
+      }
+    },
+    "engine": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "version", "languages"],
+      "properties": {
+        "name": { "$ref": "result.schema.json#/$defs/shortText" },
+        "version": { "$ref": "result.schema.json#/$defs/shortText" },
+        "languages": { "$ref": "values.schema.json#/$defs/languages" }
+      }
+    },
+    "page": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "page",
+        "source",
+        "turned",
+        "text",
+        "image",
+        "words",
+        "blocks"
+      ],
+      "properties": {
+        "page": { "$ref": "values.schema.json#/$defs/positive" },
+        "source": { "enum": ["TEXT_LAYER", "OCR", "STATEMENT", "NONE"] },
+        "turned": { "enum": [0, 90, 180, 270] },
+        "text": {
+          "description": "Refused: control characters except tab and line feed, the soft hyphen, half characters, and all above U+FFFF.",
+          "type": "string",
+          "maxLength": 200000,
+          "not": {
+            "pattern": "[^\\t\\n\\u0020-\\u007e\\u00a0-\\u00ac\\u00ae-\\ud7ff\\ue000-\\uffff]"
+          }
+        },
+        "image": { "$ref": "#/$defs/image" },
+        "words": {
+          "type": "array",
+          "maxItems": 50000,
+          "items": { "$ref": "#/$defs/word" }
+        },
+        "blocks": { "type": "array", "items": { "$ref": "#/$defs/block" } }
+      }
+    },
+    "image": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "width", "height", "bytes", "sha256"],
+      "properties": {
+        "output": { "type": "integer", "minimum": 2, "maximum": 41 },
+        "objectId": { "$ref": "values.schema.json#/$defs/id" },
+        "type": { "enum": ["image/png", "image/jpeg"] },
+        "width": { "$ref": "values.schema.json#/$defs/positive" },
+        "height": { "$ref": "values.schema.json#/$defs/positive" },
+        "bytes": { "$ref": "values.schema.json#/$defs/size" },
+        "sha256": { "$ref": "values.schema.json#/$defs/hash" }
+      }
+    },
+    "word": {
+      "description": "Start, length, x0, y0, x1, y1, confidence.",
+      "type": "array",
+      "minItems": 7,
+      "maxItems": 7,
+      "prefixItems": [
+        { "$ref": "#/$defs/start" },
+        { "$ref": "values.schema.json#/$defs/positive" },
+        { "$ref": "#/$defs/place" },
+        { "$ref": "#/$defs/place" },
+        { "$ref": "#/$defs/place" },
+        { "$ref": "#/$defs/place" },
+        { "type": "integer", "minimum": 0, "maximum": 100 }
+      ]
+    },
+    "block": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "start", "length", "box"],
+      "properties": {
+        "kind": {
+          "enum": [
+            "TITLE",
+            "TEXT",
+            "TABLE",
+            "LIST",
+            "HEADER",
+            "FOOTER",
+            "PICTURE"
+          ]
+        },
+        "start": { "$ref": "#/$defs/start" },
+        "length": {
+          "description": "0 for a picture without text.",
+          "$ref": "#/$defs/start"
+        },
+        "box": {
+          "description": "x0, y0, x1, y1.",
+          "type": "array",
+          "minItems": 4,
+          "maxItems": 4,
+          "items": { "$ref": "#/$defs/place" }
+        }
+      }
+    },
+    "start": { "type": "integer", "minimum": 0, "maximum": 200000 },
+    "place": {
+      "description": "A part of the width or height of the page.",
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    }
+  }
+}

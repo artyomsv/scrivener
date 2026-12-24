@@ -6,6 +6,13 @@ source-visible, all rights reserved. "Scrivener" is a working name.
 Third-party parts keep their own licences and belong to their own copyright
 holders.
 
+Fonts in ui/src/design/fonts, both under the SIL Open Font License 1.1. The files are unchanged, from
+the npm packages @fontsource-variable/archivo and @fontsource-variable/martian-mono, version 5.3.1.
+The licence texts are in ui/public/licences, so each installation has them too:
+
+  Archivo, Copyright 2020 The Archivo Project Authors (https://github.com/Omnibus-Type/Archivo)
+  Martian Mono, Copyright 2020 The Martian Mono Project Authors (https://github.com/evilmartians/mono)
+
 Copied files, one line per file with source path and commit:
 
   tools/changelog/fragments.mjs, from artyomsv/code-spire tools/changelog/changelog.mjs, commit 22b0dfa77e39fe1c65f00084e720c78c9e7f0bab, changed

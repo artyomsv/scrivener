@@ -5,12 +5,16 @@ plugins {
 
 testTier { fast() }
 
+// This module only holds the schemas. Its tests read them with a validator.
+dependencies { testImplementation(libs.json.schema.validator) }
+
 tasks.named<Test>("testFast") {
   // The tests compare the lists of this module with the lists of the specification.
   inputs
     .files(
       layout.settingsDirectory.file("docs/spec/README.md"),
       layout.settingsDirectory.file("docs/spec/04-jobs-and-sandbox.md"),
+      layout.settingsDirectory.file("docs/spec/05-documents-and-search.md"),
     )
     .withPropertyName("specification")
     .withPathSensitivity(PathSensitivity.RELATIVE)

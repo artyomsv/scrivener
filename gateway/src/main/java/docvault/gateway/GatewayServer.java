@@ -64,7 +64,7 @@ final class GatewayServer implements AutoCloseable {
 
     /** The server calls this when the first byte of a request is there. */
     private void execute(Runnable request) {
-        threads.execute(() -> RequestClock.run(settings.limits().requestTime(), timer, request));
+        threads.execute(() -> RequestClock.run(settings.limits(), timer, request));
     }
 
     /** After an exception, the server closes the connection. */

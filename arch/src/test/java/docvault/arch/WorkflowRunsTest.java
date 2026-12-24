@@ -13,6 +13,7 @@ import org.junit.jupiter.api.Test;
  * T-ARC-27: only a pull request cancels an older run, runs of a tag wait in a queue, and each job
  * has a time limit (part 11, section 3, rules 2 and 8, and section 4).
  */
+@Covers("NFR-63")
 class WorkflowRunsTest extends ArchitectureTest {
 
     private static final String CI = ".github/workflows/ci.yml";

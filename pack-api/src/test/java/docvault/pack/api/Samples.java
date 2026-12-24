@@ -82,6 +82,7 @@ final class Samples {
                     new PackInfo(MARK, MARK, MARK, "CHF", List.of("de"), List.of(MARK)),
                     new DocumentTypeDef(MARK, MARK, MARK, List.of(MARK), List.of(MARK)),
                     new FieldDef(MARK, MARK, MARK, ValueType.MONEY, true, false),
+                    new OwnEntryDef(MARK, MARK, true),
                     new SplitDef(MARK, MARK),
                     new ExtractionDef(MARK, MARK, MARK, false),
                     new AgentDef(MARK, MARK, List.of(MARK)),

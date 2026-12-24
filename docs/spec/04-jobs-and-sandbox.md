@@ -484,7 +484,23 @@ The pod proof is only as good as the admission policy (section 18). Without the 
 
 ## 10. Job packet
 
-The packet is one JSON text in UTF-8, sealed as a whole, max 4 MiB (T). The schemas are `contract/v1/packet.schema.json` and one file per type, in module `job-contract`. `docproc` reads the same files. Unknown fields are refused on both sides.
+The packet is one JSON text in UTF-8, sealed as a whole, max 4 MiB (T). The schemas are in the folder `contract/v1/` of the resources of module `job-contract` (`job-contract/src/main/resources/`). `docproc` reads the same files. Unknown fields are refused on both sides.
+
+| File | Content |
+|---|---|
+| `packet.schema.json` | Common fields, inputs and limits of the packet |
+| `result.schema.json` | Common fields and outputs of the result (section 11) |
+| `values.schema.json` | Forms of single values, for example an ID or a key |
+| `<type>-work.schema.json` | `work` of one type, for example `scan-work` |
+| `<type>-result.schema.json` | `body` of one type, for example `scan-result`. Both agent types share `agent-result` |
+| `page-set.schema.json` | Content of a page set ([05, section 6.4](05-documents-and-search.md)). It is output 1 of `OCR` and an input of later jobs |
+
+- The first two files permit a type only together with its own file. Now these are `SCAN` and `OCR`.
+- The language is JSON Schema 2020-12. The addresses in `$id` do not exist, and no program loads them.
+- An ID has small letters. A hash is hex with small letters. A time is `1970-01-01T00:00:00Z`, without parts of a second. An `INT` is 1 to 2,147,483,647.
+- A schema checks the form of each value. The code checks what depends on other values: numbers 1 to n without a gap, first and last page in order, each page once, and the numbers of `limits` and section 22.
+- The form of a time also permits a day or an hour that does not exist, for example `1970-02-30T25:00:00Z`. So the code of the intake (section 12.2, step 3) and of `docproc` must refuse an impossible date or time.
+- The `TEST-` samples are in `job-contract/src/test/resources/samples/`: good ones, and bad ones with exactly one fault. `samples.csv` names the fault of each one. The tests in Java and in Python (`docproc/tests/`) read this list and must give the same answers.
 
 ### 10.1 Common fields
 
@@ -511,10 +527,12 @@ Two keys, because a key is never used with two algorithms. Both are made from th
 | `kind` | `UPLOAD`, `PAGE_SET`, `PAGE_IMAGE`, `CORPUS_RELEASE` |
 | `lock` | `STREAM` or `NONE` (`NONE` only for `CORPUS_RELEASE`, which is public) |
 | `dataKey` | 32 bytes, base64url. Missing for `NONE` |
-| `recordType`, `recordId`, `part`, `recordVersion`, `formatVersion` | For the check data (part 01) |
+| `recordType`, `recordId`, `part`, `recordVersion`, `formatVersion` | For the check data (part 01). Missing for `NONE`. Each input is an S3 object, so the values are always `stored_object`, the object ID, `content` and 1 ([02, K2](02-data-model.md)), and the format version of the lock |
 | `sizeBytes` | Real size. The rest is padding and is cut |
 | `sha256` | Hash of the readable bytes. Required for `NONE` |
-| `pages` | First and last page, for `PAGE_SET` and `PAGE_IMAGE` |
+| `pages` | Object with `firstPage` and `lastPage`. Required for `PAGE_SET` and `PAGE_IMAGE`, missing for the others |
+
+A `SCAN` packet and an `OCR` packet have exactly one input, of the kind `UPLOAD`.
 
 Each input is one S3 object with its own data key: the file, the text of one page set (max 40 pages) or one page image. A job gets only the inputs of its work description. `PAGE_SET` can carry pages of a neighbour document if one scan holds two documents. `work.pages` limits the use: the sandbox drops the other pages directly after opening, before any AI call. A test proves it with a `CANARY-` text on a neighbour page.
 
@@ -523,11 +541,13 @@ Each input is one S3 object with its own data key: the file, the text of one pag
 | Type | Fields in `work` |
 |---|---|
 | `SCAN` | `maxPages`, `maxSignatureAgeDays` |
-| `OCR` | `firstPage`, `lastPage`, `ocrPages`, `languages` (never empty, first is `deu`) |
+| `OCR` | `firstPage`, `lastPage`, `ocrPages`, `languages` (never empty, German first) |
 | `STATEMENT_IMPORT` | `pages`, `schemaName`, `schemaVersions`, `fieldMapping`, `maxUnpackedBytes` |
 | `SPLIT` | `pages`, `documentTypes` (ID and original name), `instructions`, `instructionsVersion`, `answerSchema`, `modelProfile` |
 | `EXTRACT` | `mode` (`TYPED`, `OPEN`), `pages`, `documentTypes`, `fields`, `usePageImages`, `instructions`, `instructionsVersion`, `answerSchema`, `modelProfile` |
 | `QUESTION`, `YEAR_ANALYSIS` | `runContext` ([06, section 7.2](06-ai-analyst.md)), limits L51 and L52, `modelProfile` ([06, section 2.3](06-ai-analyst.md)) |
+
+In `OCR`, `languages` holds 1 to 10 names of language data with three small letters. The first is always `deu`. `ocrPages` are the pages without a usable text layer; the list is empty when each page has one.
 
 Parts 05, 06 and 07 own the meaning of the values.
 
@@ -542,8 +562,8 @@ The result is one JSON text, locked with `resultKey` as one value. Each output p
 | Common field | Meaning |
 |---|---|
 | `contract`, `jobId`, `attempt`, `type` | Must equal the job |
-| `tool` | Name and version of the program, engine and model |
-| `outputs` | List: `number`, `kind` (`PAGE_TEXT`, `PAGE_IMAGE`), `page`, `sizeBytes`, and `sha256` of the readable bytes |
+| `tool` | Object with `program`, and `engine` and `model` if there is one. Each has a `name` and a `version`: 1 to 100 printable ASCII characters |
+| `outputs` | List: `number`, `kind` (`PAGE_TEXT`, `PAGE_IMAGE`), `page` (for a page set its first page), `sizeBytes`, and `sha256` of the readable bytes. Empty for `SCAN` |
 | `body` | By type |
 
 ### 11.2 Body by type
@@ -555,6 +575,10 @@ The result is one JSON text, locked with `resultKey` as one value. Each output p
 | `STATEMENT_IMPORT` | `schemaVersion`, `values` with places |
 | `SPLIT`, `EXTRACT` | [06, section 6](06-ai-analyst.md) |
 | `QUESTION`, `YEAR_ANALYSIS` | `agent-result` ([06, section 11.2](06-ai-analyst.md)) |
+
+In the body of `OCR`, `engine` is the same object as in the page set: `name`, `version`, `languages`. Each page has one image, so a result has 2 to 41 outputs.
+
+In the body of `SCAN`, `pages` has one entry per page: `page`, `textLayer` (usable or not, [05, section 6.1](05-documents-and-search.md)), `width` and `height`. The two sizes are points for a PDF and pixels for a picture, so only their ratio can be compared. `signaturesAt` is the date of `daily.cvd` (20.4).
 
 One bad page does not fail an `OCR` job: it has `source: "NONE"` and its image, and the user sees it. If no page can be read, the job fails with `ocr_failed`.
 
@@ -679,13 +703,15 @@ public interface SandboxRuntime {
     /** Throws HostNotFitException with a fixed code. */
     void checkHost();
 
-    /** Returns when the gateway listens, the walls are proven and the sandbox runs. Destroys the rest on error. */
+    /** Returns when the gateway listens, the walls are proven and the sandbox runs. Destroys the rest on error.
+        Clears the secrets, also on error. */
     UnitRef start(UnitSpec spec, UnitSecrets secrets) throws UnitStartException;
 
-    /** Waits for the end of the sandbox. Returns at the latest at the deadline or when stop is set. */
+    /** Waits for the end of the sandbox. Returns at the latest at the deadline or when stop is set.
+        A unit that is gone gives LOST. An interrupt of the thread counts as stop. */
     UnitEnd await(UnitRef unit, Duration max, StopSignal stop);
 
-    /** Counters of the gateway. Empty if they cannot be read. */
+    /** Counters of the gateway. Empty if they cannot be read, or if the unit is gone. */
     Optional<GatewayReport> gatewayReport(UnitRef unit);
 
     /** Can be repeated. No error if the unit is gone. */
@@ -705,6 +731,8 @@ public enum SandboxKind { A, B }
 
 public record Resources(long memoryBytes, long nanoCpus, int maxProcesses, long workBytes, long tmpBytes) { }
 
+public record ProbeTarget(String address, int port) { }
+
 public record AiRoute(String providerId, String origin, String path, String authKind, String model,
                       ToolSet tools, int maxCalls, long maxInputTokens, long maxOutputTokens,
                       int maxOutputTokensPerCall) { }
@@ -716,9 +744,16 @@ public enum EndKind { EXITED, OUT_OF_MEMORY, TIME_OVER, STOPPED, LOST }
 public record GatewayReport(int calls, long inputTokens, long outputTokens, int refused, boolean complete) { }
 ```
 
-- `UnitSecrets` holds the job token, the PKCS12 file and its password. It is a class, not a record. `toString()` shows only names. It is cleared after `start`.
+- `UnitSecrets` holds the job token, the PKCS12 file and its password. It is a class, not a record. `toString()` shows only names. It is cleared after `start`. It gives out no copies, because a copy would stay in memory.
+- `ToolSet` (`NONE`, `AGENT`) is in `job-contract`, because the service and the gateway use it too.
+- `StopSignal` is a switch that is set once: `set()`, `isSet()`, and `await(max)` for an arm that waits.
+- A `ProbeTarget` has an IP address, never a name (17.3).
+- A `UnitSpec` has an `AiRoute` exactly when its kind is `B`.
+- `exitCode` is there only for `EXITED`. `peakMemoryBytes` is 0 if nobody could read it.
+- `HostNotFitException` has a code: `NOT_REACHABLE`, `ENGINE_TOO_OLD`, `WRONG_RIGHTS`, `CLUSTER_RULES_MISSING`.
 - `UnitStartException` has a code: `IMAGE`, `RESOURCES`, `GATEWAY`, `WALL_OPEN`, `WALL_NOT_PROVEN`, `RUNTIME`. The two `WALL` codes become `isolation_not_proven`.
 - There is no method for logs, exec, copy or pause. An arm that needs one is wrong.
+- The contract test `SandboxContract` and the fake arm are test fixtures of `sandbox-api`, so other modules use them only in tests. An arm gives the contract test a look at its host that does not go through `SandboxRuntime`. So the test also finds what `discover()` hides.
 
 Exit codes of a sandbox: `0` = it sent a result or a failure code. Any other code = crash, `sandbox_lost`. The meaning of a failure never travels in an exit code.
 
@@ -1043,6 +1078,15 @@ The JDK server refuses a few requests itself, before our code: a target that is 
 | POST `/job/v1/result` | A, B | `vault-service` | 16 MiB | none |
 | POST `/ai/v1/chat/completions` | B | AI provider, fixed address and path | 8 MiB (L54) | 2 MiB (T) |
 
+The job route refuses these calls itself, and nothing of them reaches `vault-service`:
+
+| Call | Answer |
+|---|---|
+| No exact length of the body (`Transfer-Encoding`), or an `X-Docvault-` header that goes out on this route (19.2) with a wrong value or sent twice | 400 `malformed_request` |
+| Announced length over the limit of the table; an output number that is not 1 to 41 (L43); outputs of the job over L37 together | 413 `file_too_large` |
+
+A repeated output counts once, with its largest size. The gateway never reads more bytes than announced.
+
 `{number}` is 0 to 999 without leading zeros. In unit A the AI path does not exist: the class `AiRoute` is not created, no AI address is configured, and there is no key.
 
 ### 19.2 Headers
@@ -1053,6 +1097,15 @@ The gateway never copies a header list. It builds new requests.
 |---|---|---|
 | Job | `Authorization` with the job token, `Content-Type`, `Content-Length`, `X-Docvault-End`, `X-Docvault-Outputs`, and only on `/key` `X-Docvault-Pod-Token` | Status, `Content-Type`, `Content-Length`, `Retry-After` |
 | AI | `Authorization: Bearer` with the AI key, `Content-Type: application/json`, `Accept: application/json`, `Accept-Encoding: identity` | Status, `Content-Type`, `Retry-After` |
+
+Rules of the job route:
+
+- `Content-Type` is a fixed value of the gateway: `application/json` for `/key`, `application/octet-stream` for all others.
+- `X-Docvault-End` (small letters and `_`, max 64) and `X-Docvault-Outputs` (one or two digits) go out only on `/result`. The HTTP client adds `Host` and `User-Agent`.
+- A good answer is 200 with a `Content-Length` for `/key` and `/inputs`, and 204 for the others.
+- An answer 400 to 599 keeps its status. The gateway reads max 64 KiB of its body and writes a new one with only the `code`. Without a readable code it is `internal_error`. `Retry-After` passes only as a number of seconds.
+- No connection, a wrong certificate, a redirect or another answer that does not fit: 503 `service_unavailable` with `Retry-After: 1`. If a body breaks in the middle, the connection to the sandbox is closed.
+- So the sandbox never sees the job token, also when `vault-service` repeats it in a header or in an error. The body of a good answer passes unchanged.
 
 Redirects are never followed. TLS: job route trusts only the internal CA; AI route trusts the CAs of the Java runtime.
 
@@ -1140,7 +1193,8 @@ Never in a line: header, body, query, path of the caller, message of an exceptio
 | Time to receive a request, from its first byte: TLS handshake, headers and body | 60 s; inputs and outputs 5 min. Then the connection is closed |
 | Time to send an answer, after the whole request is there | 5 min. The AI route needs more, because the provider alone may take 5 min: slice 14 |
 | Request line and headers | 16 KiB, with 32 bytes more counted for each header. Then the connection is closed |
-| Job stream | Passed on in pieces of 64 KiB, never held as a whole |
+| Whole call, from the first byte of the request to the end of the answer | 10 min. Then the connection is closed, also when `vault-service` does not answer |
+| Job stream | Passed on in pieces of max 64 KiB, never held as a whole |
 | Own end | After start limit + run limit + 60 s the gateway ends itself, also if the runner is dead |
 
 Memory check: one AI request of 8 MiB is held up to three times (bytes, object, new bytes). With one call at a time this fits into 192 MiB (T, not measured).
