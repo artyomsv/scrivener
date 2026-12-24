@@ -593,10 +593,10 @@ If the hash exists: the upload is stored, but reading does not start (state `STO
 After each intake of `EXTRACT` and after each change of a value, the service makes a compare key for the document:
 
 ```text
-document type | folded issuer | normal form of each field in duplicateFieldIds
+document type | year | folded issuer | normal form of each field in duplicateFieldIds
 ```
 
-`duplicateFieldIds` comes from the pack (for example invoice number and total). A key exists only if the issuer and **all** fields are there and not dismissed. Two documents with an equal key are a suspicion. The key is only in the locked index.
+`duplicateFieldIds` comes from the pack (for example invoice number and total). A key exists only if the issuer and **all** fields are there and not dismissed, and if the list is not empty. A missing year is an empty part of the key. The year is in the key because many papers have the same amounts each year, for example the largest payment into a pension plan. Two documents with an equal key are a suspicion. The key is only in the locked index.
 
 ### 11.3 Content and decision
 
