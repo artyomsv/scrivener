@@ -1,0 +1,37 @@
+# Local stack
+
+Rules: [part 09, sections 8 and 10](../../docs/spec/09-build-deploy-operate.md#8-certificates-and-tls).
+
+## First start
+
+```bash
+deploy/local/init.sh
+```
+
+It needs Docker and works in Bash on Linux and in Git Bash on Windows. It makes what is missing and never changes a file:
+
+| File in `deploy/local/` | Content |
+|---|---|
+| `secrets/tls/ca.crt`, `ca.key` | The CA of this computer. It can sign only `localhost` names |
+| `secrets/tls/<service>.crt`, `.key` | One certificate per service |
+| `secrets/<name>` | One random password per file |
+| `.env` | Addresses, no secret. `.env.example` lists the names |
+
+- Git ignores all these files. On Linux they have the mode 600. Windows has no such modes: keep the repository in a folder that only you can read.
+- To get a new password, delete its file and run the script again. For a new certificate, delete the `.crt` and the `.key`.
+- All certificates end after 1 year. Then delete `secrets/tls`, run the script again, and add the new CA to the browser.
+
+## Add the CA to the browser
+
+Do this by hand, before you open the app the first time. Add only `ca.crt`, never `ca.key`.
+
+| System | Steps |
+|---|---|
+| Windows (Chrome, Edge) | Double-click `ca.crt` > Install Certificate > Current User > "Trusted Root Certification Authorities" |
+| macOS (Chrome, Safari) | Open `ca.crt` in Keychain Access, keychain "login" > double-click the entry > Trust > "Always Trust" |
+| Linux (Chrome) | Settings > Privacy and security > Security > Manage certificates > add `ca.crt` as a trusted authority |
+| Firefox | Settings > Privacy & Security > Certificates > View Certificates > Authorities > Import > "Trust this CA to identify websites" |
+
+The entry is named "Local CA, only for localhost names". Remove it when you no longer use the stack.
+
+**Never click a certificate warning away.** A false website could take your vault code. If a warning comes, add the CA first.

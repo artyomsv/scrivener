@@ -1,0 +1,71 @@
+# Own rules and exceptions of ci/secret-scan.sh (part 09, section 6). The script refuses any other
+# kind of line, so no path, commit or loose pattern can be excluded here.
+#
+# A rule finds the form of a value. gitleaks cannot calculate a check digit, a check sum or a
+# check group, so a number with a wrong check digit is a finding too.
+#
+# An exception names one exact value and its reason. The value starts with TEST- or CANARY-, or it
+# is an example that part 01, section 7.1 publishes.
+title = "docvault"
+minVersion = "8.30.1"
+
+# The standard rules of gitleaks without their list of skipped paths. ci/secret-scan.sh writes the file.
+[extend]
+path = "standard-rules.toml"
+
+[[rules]]
+id = "docvault-ahv-number"
+description = "Swiss AHV number: 13 digits that start with 756"
+regex = '''(?:\b|_)((?:TEST-|CANARY-)?756[. \x{A0}-]?[0-9]{4}[. \x{A0}-]?[0-9]{4}[. \x{A0}-]?[0-9]{2})(?:\b|_)'''
+keywords = ["756"]
+
+[[rules]]
+id = "docvault-swiss-iban"
+description = "Swiss IBAN: CH, 2 digits, 5 digits of the bank, 12 characters of the account"
+regex = '''(?i)(?:\b|_)((?:TEST-|CANARY-)?CH[0-9]{2}[ \x{A0}-]?[0-9]{4}[ \x{A0}-]?[0-9][0-9A-Z]{3}[ \x{A0}-]?[0-9A-Z]{4}[ \x{A0}-]?[0-9A-Z]{4}[ \x{A0}-]?[0-9A-Z])(?:\b|_)'''
+keywords = ["ch"]
+
+# Vault code and recovery key have the same form (part 01, section 7.1).
+[[rules]]
+id = "docvault-code-groups"
+description = "Vault code or recovery key: 8 groups of 4 characters, with or without the check group"
+regex = '''(?i)(?:\b|_)((?:TEST-|CANARY-)?[0-9A-HJKMNP-TV-Z]{4}(?:[ -][0-9A-HJKMNP-TV-Z]{4}){7,8})(?:\b|_)'''
+
+# The entropy leaves out constants like 000...001. A real code is random and far above it.
+[[rules]]
+id = "docvault-code-compact"
+description = "Vault code or recovery key without the hyphens, as in the QR code: 36 characters"
+regex = '''(?:\b|_)((?:TEST-|CANARY-)?(?:[0-9A-HJKMNP-TV-Z]{36}|[0-9a-hjkmnp-tv-z]{36}))(?:\b|_)'''
+entropy = 3.0
+
+# Also finds a block without its end. A header alone, as in code that reads such files, is no finding.
+[[rules]]
+id = "docvault-private-key"
+description = "Private key block"
+regex = '''-----BEGIN[ A-Z0-9]{0,40}PRIVATE KEY(?: BLOCK)?-----[\s\S]{0,200}?[0-9A-Za-z+/]{40}'''
+keywords = ["private key"]
+
+[[allowlists]]
+description = "Part 01, section 7.1: the published test secret 00 01 02 ... 13 without a check group"
+targetRules = ["docvault-code-groups"]
+regexes = ['''^000G-40R4-0M30-E209-185G-R38E-1W81-24GK$''']
+
+[[allowlists]]
+description = "Part 01, section 7.1: the same test secret as a vault code"
+targetRules = ["docvault-code-groups"]
+regexes = ['''^000G-40R4-0M30-E209-185G-R38E-1W81-24GK-FVAM$''']
+
+[[allowlists]]
+description = "Part 01, section 7.1: the same test secret as a recovery key"
+targetRules = ["docvault-code-groups"]
+regexes = ['''^000G-40R4-0M30-E209-185G-R38E-1W81-24GK-PKBN$''']
+
+[[allowlists]]
+description = "Part 01, section 7.1: the same recovery key as in its QR code"
+targetRules = ["docvault-code-compact"]
+regexes = ['''^000G40R40M30E209185GR38E1W8124GKPKBN$''']
+
+[[allowlists]]
+description = "design: the example that the pages of the mock-up show for a vault code and a recovery key"
+targetRules = ["docvault-code-groups"]
+regexes = ['''^TEST-TEST-TEST-TEST-TEST-TEST-TEST-TEST-TEST$''']

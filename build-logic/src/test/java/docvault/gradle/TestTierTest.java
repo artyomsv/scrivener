@@ -115,8 +115,7 @@ class TestTierTest {
                 twoModulesWithOneSlot("fast()")
                         .runAndFail("testFast", "--max-workers=4", "--continue");
 
-        assertTrue(
-                result.getOutput().contains("FileAlreadyExistsException"), result.getOutput());
+        assertTrue(result.getOutput().contains("FileAlreadyExistsException"), result.getOutput());
     }
 
     private TestBuild module(String tier) {
