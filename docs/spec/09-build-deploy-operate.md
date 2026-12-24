@@ -246,7 +246,7 @@ The settings on GitHub are in part 11, section 5. A person sets them by hand, an
 | `images.yml` | pull request, push | `build`, `scan`, `stack`, `browser-short`, `gate` | 40 min |
 | `cluster.yml` | pull request (filter: chart, runner, sandbox modules), nightly | `chart`, `kind-calico`; nightly also `kind-cilium`, `kind-open` | 45 min |
 | `nightly.yml` | nightly, by hand | `browser-full`, `crash`, `stolen-copy`, `canary`, `restore`, `image-rescan`, `size-and-speed` | 120 min |
-| `watch.yml` | daily | `watch`: looks at the other workflows (part 11, section 4.7) | 10 min |
+| `watch.yml` | daily | `watch`: looks at the other workflows (part 11, section 4.7); each Monday it writes the numbers of the pipeline (part 11, section 14) | 10 min |
 | `ai-quality.yml` | by hand, `master` only | `official-samples` | 120 min |
 | `release.yml` | by hand (always a dry run), tag `v*` | section 23 | 60 min |
 
