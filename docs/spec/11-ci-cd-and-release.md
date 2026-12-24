@@ -585,7 +585,7 @@ refs: owner/repo#0
 - An `internal` fragment needs a body; its head is optional and holds only `upgrade` and `refs`. A `none` fragment has no head and holds one short reason: one line, max 100 bytes.
 - Refused in head and body: a closing keyword before a reference (also with a colon or marks of Markdown between them), a bare `#N`, the working name of the product (D13), a value that the private data rules of 09, section 6 find. The tool reads the working name from the sentence in `README.md` that calls it so, because code must not hold it (T-ARC-14). A reference may hold it. When the final name is there, this rule goes away.
 - Refused in the folder: a link, a sub-folder, an empty file, a file that is not UTF-8 or holds a control character, any other file.
-- The tool never prints the text of a fragment, only its file, line and rule: the log is public.
+- A message of the tool never holds the text of a fragment, only its file, line and rule: the log is public. Only `section` prints text, after the check.
 - English only. If the app later shows release news to users, the format first gets a German headline, because all UI texts exist in both languages. This window is not part of the MVP plan.
 
 ### 8.3 Commands
@@ -593,12 +593,12 @@ refs: owner/repo#0
 | Command | Does |
 |---|---|
 | `new <type> <slug> <text>` | Writes a valid file and never changes one that exists. The text is the headline, the point of an `internal` fragment or the reason of a `none` fragment. It is required, because a sample text would be valid too and could reach a release. `upgrade` is `none` until the author changes it |
-| `validate` | Checks every file in the folder and names every wrong one. Exit code 1: a file is wrong. 2: the check could not run, for example without `ci/secret-scan.sh` |
+| `validate` | Checks every file in the folder and names every wrong one. Exit code 1: a file is wrong. 2: the check could not run, for example without `ci/secret-scan.sh`. `--staged` is for the local hook: it checks the staged files and not the folder, and leaves the private data rules to the secret scan of the hook |
 | `gate --base <id> --head <id>` | Fails when a counted file changed and no fragment was **added**. A renamed fragment is not an added one. Exit code 2: an ID does not have 64 characters, or the commit is missing. `--author <name>` is the author of the pull request, for the exception of 4.9 |
 | `next` | Prints the smallest permitted version |
-| `release <version>` | Checks all, writes `CHANGELOG.md` and `releases.json`, deletes the fragments. `--way-back <class> --reason <text>` stores a stricter class than CI calculates (11.6) |
-| `check-release <version>` | Version, `CHANGELOG.md` and `releases.json` agree |
-| `section <version>` | Prints the text for the GitHub release |
+| `release <version>` | Checks all, writes `CHANGELOG.md` and `releases.json`, deletes the fragments. If anything is wrong, it changes nothing. `--way-back <class> --reason <text>` stores a stricter class than CI calculates (11.6): `restore` or `forward-only`. The reason has the rules of a `none` fragment |
+| `check-release <version>` | The version is the newest one, and `CHANGELOG.md` and `releases.json` agree: versions, dates, `upgrade`, way back, headlines and references. Names each late fragment with its `upgrade` (10.1); that is no fault |
+| `section <version>` | Prints the text for the GitHub release. For the newest version the late fragments follow, under a heading of their own and with their `upgrade` |
 
 Gate and release use the same code, so they can never disagree.
 
@@ -617,7 +617,9 @@ The fragments are gone after the release command. So `releases.json` keeps what 
 }
 ```
 
-`upgrade` joins the values of **all** fragments, also of `internal` ones. `wayBack` and `wayBackReason` are there only if a person chose a class.
+`upgrade` joins the values of **all** fragments, also of `internal` ones. `wayBack` and `wayBackReason` are there only if a person chose a class. `date` is the day of the release command in UTC.
+
+`CHANGELOG.md` has one section per version, newest first: `## <version> - <date>`, then `upgrade`, then the fragments by type. The text of `none` fragments is in neither file. CI does not check the format of `releases.json`, because only the tool writes it.
 
 ### 8.4 Gate and exceptions
 
@@ -871,7 +873,7 @@ All values are placeholders. The JSON schema is `deploy/release/release-v1.schem
 | `database` | Calculated from the Flyway files of this and the last release. Nobody writes it by hand. `emptyDatabaseOnly` is `true` when an old migration was rewritten (permitted until the first real document, README 5) |
 | `formats`, `packs` | Read from the code. `writes` and `reads` are the newest version that this release writes and can read |
 | `upgrade.from` | Oldest version from which a direct update is tested |
-| `upgrade.kinds` | From the entry in `releases.json` |
+| `upgrade.kinds` | From the entry in `releases.json`, joined with `upgrade` of the late fragments (10.1): their changes are in the images too |
 | `upgrade.wayBack` | Section 11.6. **It is only true for an update from the release directly before.** For an older running version, `release-verify.sh` calculates it again |
 | `newRequiredValues`, `newRequiredSecrets` | Names only, from the values schema of the chart |
 
@@ -1066,6 +1068,7 @@ A warning in two weeks in a row opens one issue. A budget is changed only in thi
 | ClamAV with a very small signature file. An own signature works without the age option, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51482966641)). Open: a signature for the EICAR text, and the age check without a dated file | Step 3a |
 | Size of `docproc`, and time to load it. The trial image with three OCR engines has 2,730,924,562 bytes, not compressed, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51482966641)). Open: the compressed size and the time | Spike 2 |
 | GitHub rules and prices for a private repository | Before the change |
+| The local hook needs less than 2 s for a good fragment on Windows. A commit on a CI machine took 0.7 to 0.8 s, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51568652261)). On one Windows computer the secret scan alone took 3.1 s and the check of the fragments 0.7 s | A faster start of the secret scan |
 | The weekly run of `security.yml` runs every scan | First Monday after the merge |
 | All times and sizes with (T) | First 20 runs, section 14 |
 
