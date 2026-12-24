@@ -498,6 +498,7 @@ The packet is one JSON text in UTF-8, sealed as a whole, max 4 MiB (T). The sche
 - The language is JSON Schema 2020-12. The addresses in `$id` do not exist, and no program loads them.
 - An ID has small letters. A hash is hex with small letters. A time is `1970-01-01T00:00:00Z`, without parts of a second. An `INT` is 1 to 2,147,483,647.
 - A schema checks the form of each value. The code checks what depends on other values: numbers 1 to n without a gap, first and last page in order, each page once, and the numbers of `limits` and section 22.
+- The form of a time also permits a day or an hour that does not exist, for example `1970-02-30T25:00:00Z`. So the code of the intake (section 12.2, step 3) and of `docproc` must refuse an impossible date or time.
 - The `TEST-` samples are in `job-contract/src/test/resources/samples/`: good ones, and bad ones with exactly one fault.
 
 ### 10.1 Common fields
