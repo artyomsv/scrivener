@@ -16,8 +16,11 @@ import java.util.concurrent.TimeUnit;
 /** The installed gateway as its own process, as the image starts it, with values of a unit A. */
 final class InstalledProgram implements AutoCloseable {
 
-    /** The memory settings are the ones that Java takes in a container with 192 MiB (L39). */
-    static final String CONTAINER_MEMORY = "-XX:MaxRAM=192m -XX:+UseSerialGC";
+    /**
+     * The heap of docs/spec/09, section 7.3. The other two are what Java takes itself in a
+     * container with half a processor (L39). With more processors it would need more memory.
+     */
+    static final String CONTAINER_MEMORY = "-Xmx72m -XX:+UseSerialGC -XX:ActiveProcessorCount=1";
 
     static final InetSocketAddress UNIT =
             new InetSocketAddress(InetAddress.getLoopbackAddress(), Gateway.PORT);

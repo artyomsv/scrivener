@@ -89,6 +89,8 @@ class AiProgramTest {
             assertTrue(call.body().count() > JobLimits.MAX_AI_REQUEST_BYTES - 100, call::toString);
         }
         String memory = program.memory().toString();
+        // The test report keeps it, so everybody can see how much is left.
+        System.out.println(memory);
         assertTrue(program.peakMemoryKib() < 192L * 1024, memory);
         assertFalse((program.output() + program.errors()).contains(AiSample.KEY));
     }
