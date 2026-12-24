@@ -81,11 +81,10 @@ class ReleaseVersionTest {
         Files.writeString(file, text);
 
         List<JsonObject> lines =
-                LogLines.of(
-                        () -> {
-                            assertEquals("0.0.1", later());
-                            assertEquals("0.0.1", later());
-                        });
+                LogLines.of(() -> {
+                    assertEquals("0.0.1", later());
+                    assertEquals("0.0.1", later());
+                });
 
         assertOneCode("release_file_not_valid", lines);
     }
