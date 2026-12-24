@@ -51,11 +51,7 @@ const FAULTS = {
       "each(text, CLOSING_KEYWORD",
       "each('', CLOSING_KEYWORD",
     ],
-    [
-      "a closing keyword before a reference is refused",
-      "[*_`[(<]*",
-      "",
-    ],
+    ["a closing keyword before a reference is refused", "[*_`[(<]*", ""],
     [
       "the working name is refused in head and body",
       'new RegExp(workingName, "gi")',
