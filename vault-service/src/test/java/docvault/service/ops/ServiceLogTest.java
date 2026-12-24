@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import docvault.service.db.PoolSettings;
 import io.vertx.core.json.JsonObject;
 import java.io.IOException;
 import java.net.ServerSocket;
@@ -31,6 +32,7 @@ class ServiceLogTest {
     @TempDir Path folder;
 
     private final TestCertificate certificate = new TestCertificate();
+    private final PoolSettings pools = new PoolSettings();
     private Map<String, String> environment;
     private String health;
     private String api;
@@ -39,7 +41,7 @@ class ServiceLogTest {
     void chooseThePorts() throws IOException {
         int healthPort = BuiltServiceTest.freePort();
         int publicPort = BuiltServiceTest.freePort();
-        environment = BuiltServiceTest.environment(certificate);
+        environment = BuiltServiceTest.environment(certificate, pools);
         environment.put("QUARKUS_MANAGEMENT_PORT", Integer.toString(healthPort));
         environment.put("QUARKUS_HTTP_SSL_PORT", Integer.toString(publicPort));
         health = "https://localhost:" + healthPort + "/q/health/live";
@@ -47,8 +49,9 @@ class ServiceLogTest {
     }
 
     @AfterEach
-    void deleteCertificate() {
+    void deleteFiles() {
         certificate.stop();
+        pools.stop();
     }
 
     @Test
