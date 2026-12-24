@@ -13,7 +13,10 @@ public enum LogEvent {
     JOB_CLAIMED,
     JOB_ENDED,
     INTAKE_ENDED,
-    SECURITY_ALARM;
+    SECURITY_ALARM,
+
+    /** A record of a library. Only LibraryLog writes it. */
+    LIBRARY;
 
     String code() {
         return name().toLowerCase(Locale.ROOT);

@@ -4,6 +4,7 @@ import io.vertx.core.json.JsonObject;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.Arrays;
+import java.util.regex.Pattern;
 import org.eclipse.microprofile.config.ConfigProvider;
 
 /**
@@ -18,7 +19,13 @@ public final class SafeLog {
                     .getOptionalValue("quarkus.application.version", String.class)
                     .orElse("unknown");
 
-    private enum Level {
+    /** A logger normally has the name of a class. Another name could hold content. */
+    private static final Pattern LOGGER_NAME =
+            Pattern.compile("[A-Za-z_$][A-Za-z0-9_$]*(?:\\.[A-Za-z_$][A-Za-z0-9_$]*)*");
+
+    private static final int MOST_LOGGER_NAME = 200;
+
+    enum Level {
         INFO,
         WARN,
         ERROR
@@ -40,6 +47,19 @@ public final class SafeLog {
      */
     public static void error(LogEvent event, Throwable cause, Field... fields) {
         JsonObject line = line(Level.ERROR, event, fields);
+        if (cause != null) {
+            addCause(line, cause);
+        }
+        write(line);
+    }
+
+    /** A line for a record of a library. There is no parameter for its message. */
+    static void library(Level level, String logger, Throwable cause) {
+        boolean known =
+                logger != null
+                        && logger.length() <= MOST_LOGGER_NAME
+                        && LOGGER_NAME.matcher(logger).matches();
+        JsonObject line = line(level, LogEvent.LIBRARY).put("logger", known ? logger : "other");
         if (cause != null) {
             addCause(line, cause);
         }

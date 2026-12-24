@@ -1,8 +1,11 @@
 import { defineConfig, devices } from "@playwright/test";
+import { QUARANTINED } from "./quarantine.ts";
 import { target } from "./target.ts";
 
 /** For tests that change a global setting or restart a service. */
-const SERIAL = /@serial(?![\w-])/;
+export const SERIAL = /@serial(?![\w-])/;
+
+const NOT_HERE = [SERIAL, ...QUARANTINED];
 
 // The set for pull requests uses the small headless shell. This is the full browser.
 const chromium = { ...devices["Desktop Chrome"], channel: "chromium" };
@@ -24,32 +27,33 @@ export default defineConfig({
     {
       name: "pr",
       grep: /@pr(?![\w-])/,
-      grepInvert: SERIAL,
+      grepInvert: NOT_HERE,
       use: { ...devices["Desktop Chrome"] },
     },
     {
       // Start it alone. "workers" does not hold back the other projects of the same run.
       name: "serial",
       grep: SERIAL,
+      grepInvert: QUARANTINED,
       workers: 1,
       use: { ...devices["Desktop Chrome"] },
     },
-    { name: "full-chromium", grepInvert: SERIAL, use: chromium },
+    { name: "full-chromium", grepInvert: NOT_HERE, use: chromium },
     {
       name: "full-firefox",
-      grepInvert: SERIAL,
+      grepInvert: NOT_HERE,
       use: { ...devices["Desktop Firefox"] },
     },
     {
       name: "full-webkit",
-      grepInvert: SERIAL,
+      grepInvert: NOT_HERE,
       use: { ...devices["Desktop Safari"] },
     },
     {
       // Nothing of a stage may get into a report.
       name: "stage",
       grep: /@stage(?![\w-])/,
-      grepInvert: SERIAL,
+      grepInvert: NOT_HERE,
       use: { ...chromium, trace: "off", screenshot: "off" },
     },
   ],

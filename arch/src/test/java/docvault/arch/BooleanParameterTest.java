@@ -13,6 +13,7 @@ import org.junit.jupiter.api.Test;
  * "save(true)". A text rule cannot see what the value does. So each boolean parameter is a finding,
  * and one that is only a value gets an exception with a reason.
  */
+@Covers("NFR-62")
 class BooleanParameterTest extends ArchitectureTest {
 
     private static final Pattern BOOLEAN =

@@ -19,12 +19,22 @@ const RESTRICTED_PROPERTIES = [
   ...["fail", "expectedStatus"],
 ].map((property) => ({ property, message: NOT_OFF }));
 
+// A test that is switched off here has no owner and no end date.
+const SWITCHED_OFF = ["skip", "fixme"].map((property) => ({
+  property,
+  message: "Only quarantine.yaml takes a test out for some days.",
+}));
+
 const ENVIRONMENT_IMPORTS = ["process", "node:process"].map((name) => ({
   name,
   message: "Only target.ts reads the environment.",
 }));
 
 const RESTRICTED_CODE = [
+  ...["name", "value"].map((kind) => ({
+    selector: `Property[key.${kind}='retries'][value.raw!='0']`,
+    message: "A test has no automatic repeat (part 11, section 7.7).",
+  })),
   ...[
     "Identifier[name='pageListeners']",
     "Literal[value='pageListeners']",
@@ -88,6 +98,7 @@ export default defineConfig(
           message: "Only target.ts reads the environment.",
         },
         ...RESTRICTED_PROPERTIES,
+        ...SWITCHED_OFF,
       ],
       "@typescript-eslint/no-restricted-imports": [
         "error",
