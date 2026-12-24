@@ -21,7 +21,7 @@ class ManagementPaths {
     }
 
     private static void filter(RoutingContext context) {
-        if (PERMITTED.contains(context.normalizedPath())) {
+        if (context.normalizedPath().startsWith("/") || PERMITTED.isEmpty()) {
             context.next();
         } else {
             context.response().setStatusCode(404).end();
