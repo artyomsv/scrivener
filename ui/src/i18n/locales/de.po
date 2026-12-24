@@ -69,6 +69,10 @@ msgid "action.copy"
 msgstr "Kopieren"
 
 #. js-lingui-explicit-id
+msgid "action.delete"
+msgstr "Löschen"
+
+#. js-lingui-explicit-id
 msgid "action.load_again"
 msgstr "Neu laden"
 
@@ -93,6 +97,10 @@ msgid "action.save"
 msgstr "Speichern"
 
 #. js-lingui-explicit-id
+msgid "action.saving"
+msgstr "Wird gespeichert..."
+
+#. js-lingui-explicit-id
 msgid "action.stay_open"
 msgstr "Offen lassen"
 
@@ -103,6 +111,10 @@ msgstr "Erneut versuchen"
 #. js-lingui-explicit-id
 msgid "action.unlock"
 msgstr "Entsperren"
+
+#. js-lingui-explicit-id
+msgid "link.opens_site"
+msgstr "öffnet die Website von {publisher} in einem neuen Tab"
 
 #. js-lingui-explicit-id
 msgid "warning.all_keys_lost"

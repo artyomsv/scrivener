@@ -1036,6 +1036,7 @@ Token names that the brand book must deliver (light and dark). No part names a c
 
 - Colour: `--color-bg`, `--color-surface`, `--color-surface-raised`, `--color-sunken`, `--color-ink`, `--color-ink-muted`, `--color-line`, `--color-line-strong`, `--color-primary`, `--color-primary-soft`, `--color-on-primary`, `--color-accent`, `--color-on-accent`, `--color-focus`, `--color-info`, `--color-success`, `--color-warning`, `--color-danger` (each of the last four also with `-soft`), `--color-citation`, `--color-locked`, `--color-open`.
 - Value states: `--color-machine`, `--color-calculated`, `--color-checked`, `--color-unclear`. Always with an icon and a word.
+- Brand additions: the names `--brand-*`, listed in [the brand rules, section 3](../../design/brand/BRAND.md#3-colour).
 - Other: `--space-1` to `--space-12`, `--radius-sm`, `--radius-md`, `--radius-lg`, `--radius-full`, `--shadow-1` to `--shadow-3`, `--font-body`, `--font-display`, `--font-mono`, `--text-xs`, `--text-sm`, `--text-base`, `--text-lg`, `--text-xl`, `--text-2xl`, `--text-3xl`, `--text-4xl`, `--leading-body`, `--leading-tight`, `--motion-fast`, `--motion-base`, `--motion-slow`, `--ease-standard`, `--z-base`, `--z-sticky`, `--z-overlay`, `--z-dialog`, `--z-toast`.
 
 ---

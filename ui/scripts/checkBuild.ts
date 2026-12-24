@@ -48,8 +48,10 @@ function openPage(html: string, language: string): Document {
 async function start(html: string, language: string): Promise<void> {
   if (!refusesCodeFromText()) fail(`Node ran without ${NO_CODE_FROM_TEXT}`);
   const document = openPage(html, language);
-  const source = document.querySelector("script[src]")?.getAttribute("src");
-  if (source == null) fail("index.html starts no script");
+  const source = document
+    .querySelector("script[type=module]")
+    ?.getAttribute("src");
+  if (source == null) fail("index.html starts no module");
   await import(pathToFileURL(path.join(DIST, source)).href);
 
   const end = Date.now() + 10_000;
