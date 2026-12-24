@@ -28,12 +28,9 @@ class TestTierRuleTest extends ArchitectureTest {
                         fault("plugins { id(\"docvault.java-base\") }\n"),
                         fault("plugins { id(\"docvault.test-tier\") }\n"),
                         fault("testTier { fast() }\n"),
+                        fault("plugins { id(\"docvault.test-tier\") } // testTier { fast() }\n"),
                         fault(
-                                "plugins { id(\"docvault.test-tier\") }\n"
-                                        + "// testTier { fast() }\n"),
-                        fault(
-                                "plugins { id(\"docvault.test-tier\") }\n"
-                                        + "testTier { fast(); services() }\n")),
+                                "plugins { id(\"docvault.test-tier\") } testTier { fast(); services() }\n")),
                 List.of(
                         new Allowed(
                                 "build-logic/build.gradle.kts",
