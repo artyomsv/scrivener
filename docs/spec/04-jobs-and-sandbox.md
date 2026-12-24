@@ -493,13 +493,14 @@ The packet is one JSON text in UTF-8, sealed as a whole, max 4 MiB (T). The sche
 | `values.schema.json` | Forms of single values, for example an ID or a key |
 | `<type>-work.schema.json` | `work` of one type, for example `scan-work` |
 | `<type>-result.schema.json` | `body` of one type, for example `scan-result`. Both agent types share `agent-result` |
+| `page-set.schema.json` | Content of a page set ([05, section 6.4](05-documents-and-search.md)). It is output 1 of `OCR` and an input of later jobs |
 
-- The first two files permit a type only together with its own file. Now this is `SCAN`.
+- The first two files permit a type only together with its own file. Now these are `SCAN` and `OCR`.
 - The language is JSON Schema 2020-12. The addresses in `$id` do not exist, and no program loads them.
 - An ID has small letters. A hash is hex with small letters. A time is `1970-01-01T00:00:00Z`, without parts of a second. An `INT` is 1 to 2,147,483,647.
 - A schema checks the form of each value. The code checks what depends on other values: numbers 1 to n without a gap, first and last page in order, each page once, and the numbers of `limits` and section 22.
 - The form of a time also permits a day or an hour that does not exist, for example `1970-02-30T25:00:00Z`. So the code of the intake (section 12.2, step 3) and of `docproc` must refuse an impossible date or time.
-- The `TEST-` samples are in `job-contract/src/test/resources/samples/`: good ones, and bad ones with exactly one fault.
+- The `TEST-` samples are in `job-contract/src/test/resources/samples/`: good ones, and bad ones with exactly one fault. `samples.csv` names the fault of each one. The tests in Java and in Python (`docproc/tests/`) read this list and must give the same answers.
 
 ### 10.1 Common fields
 
@@ -531,7 +532,7 @@ Two keys, because a key is never used with two algorithms. Both are made from th
 | `sha256` | Hash of the readable bytes. Required for `NONE` |
 | `pages` | Object with `firstPage` and `lastPage`. Required for `PAGE_SET` and `PAGE_IMAGE`, missing for the others |
 
-A `SCAN` packet has exactly one input, of the kind `UPLOAD`.
+A `SCAN` packet and an `OCR` packet have exactly one input, of the kind `UPLOAD`.
 
 Each input is one S3 object with its own data key: the file, the text of one page set (max 40 pages) or one page image. A job gets only the inputs of its work description. `PAGE_SET` can carry pages of a neighbour document if one scan holds two documents. `work.pages` limits the use: the sandbox drops the other pages directly after opening, before any AI call. A test proves it with a `CANARY-` text on a neighbour page.
 
@@ -540,11 +541,13 @@ Each input is one S3 object with its own data key: the file, the text of one pag
 | Type | Fields in `work` |
 |---|---|
 | `SCAN` | `maxPages`, `maxSignatureAgeDays` |
-| `OCR` | `firstPage`, `lastPage`, `ocrPages`, `languages` (never empty, first is `deu`) |
+| `OCR` | `firstPage`, `lastPage`, `ocrPages`, `languages` (never empty, German first) |
 | `STATEMENT_IMPORT` | `pages`, `schemaName`, `schemaVersions`, `fieldMapping`, `maxUnpackedBytes` |
 | `SPLIT` | `pages`, `documentTypes` (ID and original name), `instructions`, `instructionsVersion`, `answerSchema`, `modelProfile` |
 | `EXTRACT` | `mode` (`TYPED`, `OPEN`), `pages`, `documentTypes`, `fields`, `usePageImages`, `instructions`, `instructionsVersion`, `answerSchema`, `modelProfile` |
 | `QUESTION`, `YEAR_ANALYSIS` | `runContext` ([06, section 7.2](06-ai-analyst.md)), limits L51 and L52, `modelProfile` ([06, section 2.3](06-ai-analyst.md)) |
+
+In `OCR`, `languages` holds 1 to 10 names of language data with three small letters. The first is always `deu`. `ocrPages` are the pages without a usable text layer; the list is empty when each page has one.
 
 Parts 05, 06 and 07 own the meaning of the values.
 
@@ -572,6 +575,8 @@ The result is one JSON text, locked with `resultKey` as one value. Each output p
 | `STATEMENT_IMPORT` | `schemaVersion`, `values` with places |
 | `SPLIT`, `EXTRACT` | [06, section 6](06-ai-analyst.md) |
 | `QUESTION`, `YEAR_ANALYSIS` | `agent-result` ([06, section 11.2](06-ai-analyst.md)) |
+
+In the body of `OCR`, `engine` is the same object as in the page set: `name`, `version`, `languages`. Each page has one image, so a result has 2 to 41 outputs.
 
 In the body of `SCAN`, `pages` has one entry per page: `page`, `textLayer` (usable or not, [05, section 6.1](05-documents-and-search.md)), `width` and `height`. The two sizes are points for a PDF and pixels for a picture, so only their ratio can be compared. `signaturesAt` is the date of `daily.cvd` (20.4).
 
@@ -1073,6 +1078,15 @@ The JDK server refuses a few requests itself, before our code: a target that is 
 | POST `/job/v1/result` | A, B | `vault-service` | 16 MiB | none |
 | POST `/ai/v1/chat/completions` | B | AI provider, fixed address and path | 8 MiB (L54) | 2 MiB (T) |
 
+The job route refuses these calls itself, and nothing of them reaches `vault-service`:
+
+| Call | Answer |
+|---|---|
+| No exact length of the body (`Transfer-Encoding`), or an `X-Docvault-` header that goes out on this route (19.2) with a wrong value or sent twice | 400 `malformed_request` |
+| Announced length over the limit of the table; an output number that is not 1 to 41 (L43); outputs of the job over L37 together | 413 `file_too_large` |
+
+A repeated output counts once, with its largest size. The gateway never reads more bytes than announced.
+
 `{number}` is 0 to 999 without leading zeros. In unit A the AI path does not exist: the class `AiRoute` is not created, no AI address is configured, and there is no key.
 
 ### 19.2 Headers
@@ -1083,6 +1097,15 @@ The gateway never copies a header list. It builds new requests.
 |---|---|---|
 | Job | `Authorization` with the job token, `Content-Type`, `Content-Length`, `X-Docvault-End`, `X-Docvault-Outputs`, and only on `/key` `X-Docvault-Pod-Token` | Status, `Content-Type`, `Content-Length`, `Retry-After` |
 | AI | `Authorization: Bearer` with the AI key, `Content-Type: application/json`, `Accept: application/json`, `Accept-Encoding: identity` | Status, `Content-Type`, `Retry-After` |
+
+Rules of the job route:
+
+- `Content-Type` is a fixed value of the gateway: `application/json` for `/key`, `application/octet-stream` for all others.
+- `X-Docvault-End` (small letters and `_`, max 64) and `X-Docvault-Outputs` (one or two digits) go out only on `/result`. The HTTP client adds `Host` and `User-Agent`.
+- A good answer is 200 with a `Content-Length` for `/key` and `/inputs`, and 204 for the others.
+- An answer 400 to 599 keeps its status. The gateway reads max 64 KiB of its body and writes a new one with only the `code`. Without a readable code it is `internal_error`. `Retry-After` passes only as a number of seconds.
+- No connection, a wrong certificate, a redirect or another answer that does not fit: 503 `service_unavailable` with `Retry-After: 1`. If a body breaks in the middle, the connection to the sandbox is closed.
+- So the sandbox never sees the job token, also when `vault-service` repeats it in a header or in an error. The body of a good answer passes unchanged.
 
 Redirects are never followed. TLS: job route trusts only the internal CA; AI route trusts the CAs of the Java runtime.
 
@@ -1170,7 +1193,8 @@ Never in a line: header, body, query, path of the caller, message of an exceptio
 | Time to receive a request, from its first byte: TLS handshake, headers and body | 60 s; inputs and outputs 5 min. Then the connection is closed |
 | Time to send an answer, after the whole request is there | 5 min. The AI route needs more, because the provider alone may take 5 min: slice 14 |
 | Request line and headers | 16 KiB, with 32 bytes more counted for each header. Then the connection is closed |
-| Job stream | Passed on in pieces of 64 KiB, never held as a whole |
+| Whole call, from the first byte of the request to the end of the answer | 10 min. Then the connection is closed, also when `vault-service` does not answer |
+| Job stream | Passed on in pieces of max 64 KiB, never held as a whole |
 | Own end | After start limit + run limit + 60 s the gateway ends itself, also if the runner is dead |
 
 Memory check: one AI request of 8 MiB is held up to three times (bytes, object, new bytes). With one call at a time this fits into 192 MiB (T, not measured).

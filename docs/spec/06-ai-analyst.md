@@ -1091,7 +1091,7 @@ The user can take documents out and put others in. The approval screen says how 
 | `VALUE_ADD` | A document and a field | New content and the place on the page | Same as adding a value by hand |
 | `DOCUMENT_CHANGE` | Type, year, person or issuer | Old and new | Same as `PATCH /api/documents/{documentId}` |
 | `CHECKLIST_NOT_NEEDED` | A checklist item of the year | Item and reason | Sets the mark `NOT_NEEDED` |
-| `OWN_ENTRY` | A field of the return, state `DRAFT` or `READY` | Field, amount, calculation steps | Adds the entry. The field is `READY` only by the rules of README 9.6 and 16 |
+| `OWN_ENTRY` | An own entry of money (README 16, rule 16) of a return in state `DRAFT` or `READY` | Name of the entry, amount, calculation steps | Adds the entry. A line that uses it is `READY` only by the rules of README 9.6 and 16 |
 | `OPEN_QUESTION` | The list of open questions | Title and text | Adds the question, with the run as origin |
 
 "Accept" always calls the normal service of the feature. There is no second write path. For `VALUE_CORRECT` and `VALUE_ADD`, the accept button is active only after the page image with the marked place was shown.
@@ -1103,7 +1103,7 @@ A proposal that fails is dropped, and its code is counted. It does not block the
 | Test | Code |
 |---|---|
 | The target belongs to this run and to this vault | `proposal_target_unknown` |
-| Field, type, attribute and checklist item are known to the pack | `proposal_field_unknown` |
+| Field, type, attribute and checklist item are known to the pack. For `OWN_ENTRY`: `field` is in `Pack.ownEntries(year)` for the year of the return, and it is an entry of money | `proposal_field_unknown` |
 | `newText` stands exactly once on `page` of the document (values) | `proposal_text_not_found` |
 | The amount comes from a value or a recalculated calculation (`OWN_ENTRY`) | `proposal_amount_unknown` |
 | `reason` and `title` pass C02 and C25 | `proposal_text_refused` |

@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://docvault.invalid/contract/v1/ocr-result.schema.json",
+  "title": "Body of the result of an OCR job",
+  "description": "Part 04, section 11.2. The text is in output 1, see page-set.schema.json.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["firstPage", "lastPage", "engine"],
+  "properties": {
+    "firstPage": { "$ref": "values.schema.json#/$defs/positive" },
+    "lastPage": { "$ref": "values.schema.json#/$defs/positive" },
+    "engine": { "$ref": "page-set.schema.json#/$defs/engine" }
+  }
+}

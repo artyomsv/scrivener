@@ -167,7 +167,7 @@ Foreign images: PostgreSQL, Keycloak, SeaweedFS (local, test, k3s), a daily Clam
 
 ## 4. Stack and versions
 
-"Seen" = the version was seen in release notes, a package index or in the code of code-spire on 23.12.2026. "Check" = check the newest stable version when the build starts, then pin it. All versions live in `gradle/libs.versions.toml`, `ui/package.json`, `e2e/package.json`, `docproc/requirements.lock`, `tools/test-files/requirements.txt`, `deploy/images.lock` (digests) and `ci/tools.lock` (programs of the checks, and the JDK and Node of CI).
+"Seen" = the version was seen in release notes, a package index or in the code of code-spire on 23.12.2026. "Check" = check the newest stable version when the build starts, then pin it. All versions live in `gradle/libs.versions.toml`, `ui/package.json`, `e2e/package.json`, `docproc/requirements.txt`, `tools/test-files/requirements.txt`, `deploy/images.lock` (digests) and `ci/tools.lock` (programs of the checks, and the JDK, Node and Python of CI).
 
 | Item | Version | Status |
 |---|---|---|
@@ -1040,6 +1040,7 @@ Token names that the brand book must deliver (light and dark). No part names a c
 
 - Colour: `--color-bg`, `--color-surface`, `--color-surface-raised`, `--color-sunken`, `--color-ink`, `--color-ink-muted`, `--color-line`, `--color-line-strong`, `--color-primary`, `--color-primary-soft`, `--color-on-primary`, `--color-accent`, `--color-on-accent`, `--color-focus`, `--color-info`, `--color-success`, `--color-warning`, `--color-danger` (each of the last four also with `-soft`), `--color-citation`, `--color-locked`, `--color-open`.
 - Value states: `--color-machine`, `--color-calculated`, `--color-checked`, `--color-unclear`. Always with an icon and a word.
+- Brand additions: the names `--brand-*`, listed in [the brand rules, section 3](../../design/brand/BRAND.md#3-colour).
 - Other: `--space-1` to `--space-12`, `--radius-sm`, `--radius-md`, `--radius-lg`, `--radius-full`, `--shadow-1` to `--shadow-3`, `--font-body`, `--font-display`, `--font-mono`, `--text-xs`, `--text-sm`, `--text-base`, `--text-lg`, `--text-xl`, `--text-2xl`, `--text-3xl`, `--text-4xl`, `--leading-body`, `--leading-tight`, `--motion-fast`, `--motion-base`, `--motion-slow`, `--ease-standard`, `--z-base`, `--z-sticky`, `--z-overlay`, `--z-dialog`, `--z-toast`.
 
 ---
@@ -1068,6 +1069,7 @@ public interface Pack {
     List<Finding> findings(YearFacts current, Optional<YearFacts> previous);
 
     // Return
+    List<OwnEntryDef> ownEntries(int year);
     Guide guide(YearFacts facts, List<OwnEntry> entries);
     List<Attachment> attachments(YearFacts facts, Guide guide);
 
@@ -1122,6 +1124,7 @@ public record GuideSection(String id, String nameKey, String originalName, List<
 public record GuideField(String id, String nameKey, String originalName, GuideFieldState state,
                          Optional<Money> amount, Optional<String> text, List<Step> steps,
                          List<UUID> valueIds, List<String> sourceNeedIds, Optional<String> noteKey) { }
+public record OwnEntryDef(String id, String nameKey, boolean money) { }
 public record OwnEntry(String fieldId, Optional<Money> amount, Optional<String> text, Optional<String> note) { }
 public record Attachment(String id, String nameKey, List<UUID> documentIds, boolean required) { }
 
@@ -1148,6 +1151,9 @@ Rules:
 13. If the current corpus release has no approved source for a `sourceNeedId` of a `READY` field, the package `period` lowers the field to `NEEDS_CHECK`.
 14. A pack uses only `java.lang`, `java.math`, `java.text`, `java.time`, `java.util` with `function`, `regex` and `stream`, and `docvault.pack`. T-ARC-35 finds each other package, and also what breaks the first sentence of this section inside of these, for example `now()`, `Random`, `System` or the default language and time zone of the computer.
 15. The records refuse a wrong form with an `IllegalArgumentException`, and its text never holds a value: an empty text, a currency that is not three capital letters, a `YearFacts.year` outside 1900 to 2100, an unknown `Finding.kind` or `PersonFact.role`, an `Operand` against rule 10, `money` in a `ValueFact` that is not `MONEY`, a number of unchecked values below 0, a `SourceNeed` that ends before it starts. They copy each list. The core checks all else (rule 5).
+16. `ownEntries(year)` lists each own entry that a return of this year can hold, each by its full ID. The core learns the valid IDs only from this list. It compares two things with it: the entries of `PATCH /api/filings/{filingId}` (03, section 14) and a proposal `OWN_ENTRY` (06, section 14.2). `money` = true: the entry holds an amount and no text. False: a text and no amount. No ID is twice in the list or also in `fields()`. A year without a return gives an empty list.
+17. The core does not know which words or numbers a text of an own entry may hold. The pack treats a text that it cannot read like a missing entry, so the line is `NEEDS_CHECK`.
+18. A new version of a pack can drop an own entry. A stored entry with an ID that is no longer in the list stays in the return, but `guide` does not get it. The return is not `READY` until the user removes it. So no typed amount disappears in silence.
 
 UI side:
 

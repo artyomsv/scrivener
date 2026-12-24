@@ -30,10 +30,13 @@ beforeEach(() => {
   document.head.replaceChildren();
 });
 
-it("React Aria adds no style element to our index.html", () => {
-  loadHead(readFileSync(path.join(ROOT, "index.html"), "utf8"));
-  expect(renderButton()).toEqual([]);
-});
+it.each(["index.html", "components.html"])(
+  "React Aria adds no style element to our %s",
+  (name) => {
+    loadHead(readFileSync(path.join(ROOT, name), "utf8"));
+    expect(renderButton()).toEqual([]);
+  },
+);
 
 it("without the element in index.html it adds one, and base.css has the same rule", () => {
   const [style, ...others] = renderButton();

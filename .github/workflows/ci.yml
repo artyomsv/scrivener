@@ -1,4 +1,4 @@
-# Part 11, section 4.1. The job docproc comes with E17-12.
+# Part 11, section 4.1.
 name: CI
 
 on:
@@ -34,6 +34,8 @@ jobs:
       dependency-files: ${{ steps.filter.outputs.dependency-files }}
       local-init: ${{ steps.filter.outputs.local-init }}
       ui: ${{ steps.filter.outputs.ui }}
+      docproc: ${{ steps.filter.outputs.docproc }}
+      images: ${{ steps.filter.outputs.images }}
       made-files: ${{ steps.filter.outputs.made-files }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -83,6 +85,12 @@ jobs:
       - name: The plan of CodeQL finds planted faults
         if: ${{ !cancelled() }}
         run: ci/test-codeql-plan.sh
+      - name: The check of trusted runs and gates finds planted faults
+        if: ${{ !cancelled() }}
+        run: ci/test-merge-check.sh
+      - name: The daily look at the workflows finds planted faults
+        if: ${{ !cancelled() }}
+        run: ci/test-watch.sh
       - name: The digest check for images finds planted faults
         if: ${{ !cancelled() }}
         run: ci/test-image-updates.sh
@@ -246,6 +254,24 @@ jobs:
       - name: The npm checks find planted faults
         if: ${{ !cancelled() }}
         run: ci/test-npm-projects.sh
+      - name: The component page works in a browser with the real CSP
+        id: component-page
+        if: ${{ !cancelled() }}
+        run: ci/component-page.sh "$RUNNER_TEMP/component-page"
+      # Part 10, section 14.3: a person compares the pictures with the reference.
+      - name: Check the pictures of the component page before the upload
+        id: component-pictures
+        if: ${{ !cancelled() && steps.component-page.outcome != 'skipped' }}
+        continue-on-error: true
+        run: ci/report-guard.sh e2e/component-page/test-results "$RUNNER_TEMP/component-page/local/secrets"
+      - name: Keep the pictures of the component page
+        if: ${{ !cancelled() && steps.component-pictures.outcome == 'success' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: component-pictures
+          path: e2e/component-page/test-results/
+          retention-days: 7
+          if-no-files-found: error
       - name: The frame of the browser tests finds planted faults
         id: browser-frame
         if: ${{ !cancelled() }}
@@ -269,6 +295,41 @@ jobs:
       - name: New and changed browser tests pass 10 times
         if: ${{ !cancelled() && github.event_name == 'pull_request' }}
         run: ci/repeat-browser-tests.sh "$BASE" "$HEAD"
+
+  docproc:
+    needs: changes
+    if: needs.changes.outputs.docproc == 'true'
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: The packages have their hashes and the tests are green
+        run: ci/docproc.sh
+
+  # Until images.yml takes over (E35-03). Builds the images and pushes nothing.
+  images:
+    needs: changes
+    if: needs.changes.outputs.images == 'true'
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # nosemgrep: yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag an own action of this commit
+      - uses: $/.github/actions/setup-java
+      # nosemgrep: yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag an own action of this commit
+      - uses: $/.github/actions/setup-node
+      # Deletes docs/ and other paths of this folder, see ci/no-image-input.
+      - name: Build the outputs and the images
+        run: ci/build.sh
+      - name: The images keep their rules and start
+        run: ci/test-images.sh
+      - name: The build finds planted faults
+        if: ${{ !cancelled() }}
+        run: ci/test-build.sh
 
   # Part 10, section 3. The packages come from pypi.org, so this is no step of a job that always runs.
   made-files:
@@ -304,6 +365,8 @@ jobs:
       - dependency-files
       - local-init
       - ui
+      - docproc
+      - images
       - made-files
     if: always()
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}

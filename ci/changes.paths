@@ -20,8 +20,13 @@ place docs/                        java-fast
 place *.md                         java-fast
 # The UI tests read the lists of codes.
 extra docs/spec/README.md          ui
-place design/                      -
-place changelog.d/                 -
+# The CSP of the component page
+extra docs/spec/08-user-interface.md  ui
+place design/                      java-fast
+# ui has a copy of the tokens. Its pictures stand beside the mock-up.
+extra design/brand/tokens.css      ui
+extra design/mocks/                ui
+place changelog.d/                 java-fast
 place releases.json                -
 
 # Java

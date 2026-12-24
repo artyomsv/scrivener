@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://docvault.invalid/contract/v1/ocr-work.schema.json",
+  "title": "Work of an OCR job",
+  "description": "Part 04, section 10.3.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["firstPage", "lastPage", "ocrPages", "languages"],
+  "properties": {
+    "firstPage": { "$ref": "values.schema.json#/$defs/positive" },
+    "lastPage": { "$ref": "values.schema.json#/$defs/positive" },
+    "ocrPages": {
+      "description": "Pages without a usable text layer. Empty when each page has one.",
+      "type": "array",
+      "maxItems": 40,
+      "uniqueItems": true,
+      "items": { "$ref": "values.schema.json#/$defs/positive" }
+    },
+    "languages": { "$ref": "values.schema.json#/$defs/languages" }
+  }
+}

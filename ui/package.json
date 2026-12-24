@@ -10,7 +10,7 @@
     "typecheck": "node node_modules/typescript7/bin/tsc --noEmit",
     "lint": "eslint . --max-warnings 0",
     "test": "vitest run",
-    "build": "vite build && node scripts/checkBuild.ts"
+    "build": "vite build && vite build --mode components && node scripts/checkBuild.ts && node scripts/checkDesign.ts"
   },
   "dependencies": {
     "@lingui/core": "6.13.0",
