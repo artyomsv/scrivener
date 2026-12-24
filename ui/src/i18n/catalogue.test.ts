@@ -88,6 +88,7 @@ describe("T-ARC-26 no text makes a forbidden promise", () => {
     "FINMA compliant",
     "Nobody can ever see your data.",
     "Niemand kann Ihre Daten sehen.",
+    'msgstr ""\n"This is zero "\n"knowledge."',
   ])("finds: %s", (text) => {
     expect(promiseProblems("TEST", text)).toHaveLength(1);
   });

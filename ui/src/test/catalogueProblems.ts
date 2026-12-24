@@ -43,8 +43,10 @@ export function catalogueProblems(en: string, de: string): string[] {
 
 /** T-ARC-26: the promises that we never make. */
 export function promiseProblems(name: string, text: string): string[] {
+  // A long text in a .po file goes over several lines, each in its own quotes.
+  const joined = text.replaceAll(/"\r?\n"/g, "");
   return FORBIDDEN_PROMISES.flatMap((promise) => {
-    const found = promise.exec(text);
+    const found = promise.exec(joined);
     return found === null ? [] : [`${name} says: ${found[0]}`];
   });
 }

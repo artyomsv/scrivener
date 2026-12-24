@@ -40,7 +40,8 @@ install_scripts() { # project
       echo "npm-projects: $name is not installed, so its row in ${table##*/} must go"
       return 1
     fi
-    npm rebuild --foreground-scripts "$name" || return 1
+    # Without its own input the script could read the next rows of the table.
+    npm rebuild --foreground-scripts "$name" </dev/null || return 1
     allowed+="$name "
   done <"$table"
 
