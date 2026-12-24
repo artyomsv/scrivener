@@ -332,6 +332,11 @@ const PERMITTED: [title: string, file: string, code: string][] = [
     'export const load = () => import("./test-pack/de");',
   ],
   [
+    "the test of the registry",
+    "packs/registry.test.ts",
+    'import "../test/TestB";\nimport "./registry";',
+  ],
+  [
     "a test uses the test helpers",
     "features/home/TestA.test.ts",
     'import "../../test/TestB";',
