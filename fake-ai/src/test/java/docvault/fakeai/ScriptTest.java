@@ -58,6 +58,8 @@ class ScriptTest {
                 "TEST-text with CHF 0.02",
                 "TEST-text with CHF 5",
                 "TEST-text with CHF -5",
+                "TEST-text with 5 CHF",
+                "TEST-text with 0.01 CHF 5",
                 "TEST-text with 1'250.00",
                 "TEST-text with 7,50 and more",
             })
@@ -71,6 +73,7 @@ class ScriptTest {
     @ValueSource(
             strings = {
                 "TEST-text with CHF 0.01, 0.00 and 0,01.",
+                "TEST-text with 0.01 CHF",
                 "CANARY-text of 01.01.1970, page 2",
             })
     void permitsAMadeUpText(String text) {

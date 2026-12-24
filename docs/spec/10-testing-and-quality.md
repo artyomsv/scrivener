@@ -97,7 +97,7 @@ They read the files of the repository as text, so they see Java, SQL, YAML, Dock
 | T-ARC-25 | Each requirement ID of both requirement files is in section 21. Each test ID there exists in code or in section 18. IDs without a test need the word "later" or "document" |
 | T-ARC-26 | No document or text in the UI says one of the forbidden promises of architecture.md 4.2 and README 2, except in the lists that forbid them |
 | T-ARC-30 | No Gradle file reads Git: no `ratchetFrom`, no line endings from Git, no JGit, no Git plugin (part 11, section 13) |
-| T-ARC-31 | Other modules use `fake-ai` only as `testImplementation`, and no file of the product images or of the deployment names it |
+| T-ARC-34 | Other modules use `fake-ai` only as `testImplementation`, and no file of the product images or of the deployment names it |
 
 ---
 
