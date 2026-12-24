@@ -94,7 +94,7 @@ enum Status { PRELIMINARY, CONFIRMED }
 
 Rules:
 
-1. A constant without `sourceNeedId`, `sourcePlace` and `readOn` does not pass the pack test. `constants(year)` gives the ID, `sourceNeedId` and `sourcePlace` to the core.
+1. A constant without `sourceNeedId`, `sourcePlace` and `readOn` does not pass the pack test. `constants(year)` gives the ID, `sourceNeedId` and `sourcePlace` to the core. No ID is twice in a rule set: a constant with another value or place per column is two constants with the endings `.state` and `.federal`, like the lines of 10.1. Else a frozen copy has two values for one ID.
 2. `PRELIMINARY` = the source is official, but not the final document of this year. Calculations with it give at most `NEEDS_CHECK`.
 3. The pack version is `<tax year of the newest rule set>.<number>`, for example `2026.1`. Each change of a constant or a formula raises the number.
 4. An old rule set stays in the code as long as a return of its year can be a draft. A frozen return does not need it (section 15).
@@ -576,7 +576,7 @@ Notes on hard cases:
 
 ## 12. Constants for 2026
 
-Read on 23.12.2026 in the official files linked in section 18. ID = `ch-zh-tax.2026.` + short ID. All `PRELIMINARY` until slice 19. "Guide" = Zurich guide 2026 (part-year edition), page number as printed.
+Read on 23.12.2026 in the official files linked in section 18. ID = `ch-zh-tax.2026.` + short ID, and the ending of the column if the two columns differ (3.3, rule 1), for example `ch-zh-tax.2026.travel_limit.state`. All `PRELIMINARY` until slice 19. "Guide" = Zurich guide 2026 (part-year edition), page number as printed.
 
 | Constant | State | Federal | Place |
 |---|---|---|---|
@@ -709,7 +709,7 @@ The pack gives the table as `rows` of the attachment (README, section 16, rules 
 | `donations_list` | `donation_receipt` with `receiver_kind` = `CHARITY` | `date` | Issuer | `amount` |
 | `job_costs_list` | Person and kind of job with actual costs in 213 or 217 | - | None. `nameKey` names the kind of cost and the person | The own entry, from the step in the guide that names it with `refId` |
 
-A date comes only from a date field of the paper, never from the year or the day of the upload. So "-" in the table above is `—` on the page. `health_list` never holds `cost_group` or another word about the illness.
+A date comes only from a date field of the paper, never from the year or the day of the upload. So "-" in the table above is `—` on the page. `health_list` never holds `cost_group` or another word about the illness. If the canton wants exactly these amounts in the lists: **not verified** (section 23).
 
 The user downloads one paper after the other. Accepted file types and sizes of ZHprivateTax: not verified.
 
@@ -938,6 +938,7 @@ G1 to G4 and G8 to G11 are settled: README, sections 9.9 and 16, has the change.
 | Full-year guide and forms 2026 | Look at the forms page of the canton in January 2027 |
 | Year of a medical bill: bill date or payment date | Corpus: ZStB 32.1, federal circular 11; else tax office |
 | Rounding of form lines | Demo of ZHprivateTax; else tax office |
+| Amounts in the lists for childcare and health costs (section 14) | ZStB 34.1, no. 46, and ZStB 32.1; else tax office |
 | Part-time and part-year rule for flat job costs | Text of the order behind ZStB 26.1 |
 | 3a purchase and the two-earner deduction (C24) | Tax office or tax expert |
 | Names and order in ZHprivateTax 2026, accepted file types | Demo, when the 2026 version is online |

@@ -136,6 +136,12 @@ class RecordRulesTest {
 
         assertEquals(List.of(MARK), agent.jurisdictions());
         assertEquals(List.of(), guide.sections());
+
+        List<ListRow> rows = new ArrayList<>();
+        Attachment attachment = new Attachment(MARK, MARK, List.of(), true, rows);
+        rows.add(Samples.LIST_ROW);
+
+        assertEquals(List.of(), attachment.rows());
         Map<String, String> mapping =
                 new StatementImportDef(MARK, List.of(), Map.of()).fieldMapping();
         assertThrows(UnsupportedOperationException.class, () -> mapping.put(MARK, MARK));

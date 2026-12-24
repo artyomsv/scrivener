@@ -1658,6 +1658,6 @@ Each pull request brings its texts in both languages, light and dark, phone and 
 | 17 | P07 and the duplicate bar | 16 | 3f | A cut can be set and removed with the keyboard. The sent ranges cover all pages once |
 | 18 | P19, P20, then P28, P29 | 4 | 4a | Without the role, the admin paths show P32. "Approve" is off until all four points are set. P20 opens at a page and marks a quote |
 | 19 | P16 with `D-RUN-APPROVAL`, then P17, then P18 | 16, 18 | 4b, 4d | No run starts without the approval dialog. An answer with HTML, an image or a link in its text shows plain text. A withdrawn source shows the warning |
-| 20 | P09, P10, P11 with the pack registry and pack texts, then P12, P13, P14; P15 last (S) | 16, 18 | 4c, 5a to 5c | A field with an unchecked value has no Copy button and is not "ready". Unchecked values are not in a total. A test finds no tax word in the core folders |
+| 20 | P09, P10, P11 with the pack registry and pack texts, then P12, P13, P14; P15 last (S) | 16, 18 | 4c, 5a to 5c | A field with an unchecked value has no Copy button and is not "ready". Unchecked values are not in a total of P10; a list of P13 counts them below its total. A test finds no tax word in the core folders |
 
 Slices 9, 10, 18, 19 and 20 are made of several pull requests, one per page, in the order of the table. Each one has the acceptance check for its page.
