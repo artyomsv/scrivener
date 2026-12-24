@@ -65,6 +65,10 @@ msgid "action.check"
 msgstr "Check"
 
 #. js-lingui-explicit-id
+msgid "action.close"
+msgstr "Close"
+
+#. js-lingui-explicit-id
 msgid "action.copy"
 msgstr "Copy"
 
@@ -117,6 +121,50 @@ msgid "link.opens_site"
 msgstr "opens the site of {publisher} in a new tab"
 
 #. js-lingui-explicit-id
+msgid "list.select_all"
+msgstr "Select all"
+
+#. js-lingui-explicit-id
+msgid "list.select"
+msgstr "Select {name}"
+
+#. js-lingui-explicit-id
+msgid "list.sort_by"
+msgstr "Sort by"
+
+#. js-lingui-explicit-id
+msgid "list.ascending"
+msgstr "ascending"
+
+#. js-lingui-explicit-id
+msgid "list.descending"
+msgstr "descending"
+
+#. js-lingui-explicit-id
+msgid "list.sorted_ascending"
+msgstr "Sorted by {column}, ascending"
+
+#. js-lingui-explicit-id
+msgid "list.sorted_descending"
+msgstr "Sorted by {column}, descending"
+
+#. js-lingui-explicit-id
+msgid "list.pages"
+msgstr "Pages"
+
+#. js-lingui-explicit-id
+msgid "list.previous"
+msgstr "Previous"
+
+#. js-lingui-explicit-id
+msgid "list.next"
+msgstr "Next"
+
+#. js-lingui-explicit-id
+msgid "list.page_of"
+msgstr "{page} of {pages}"
+
+#. js-lingui-explicit-id
 msgid "warning.all_keys_lost"
 msgstr "If you lose all keys, the data is gone. We cannot help."
 
@@ -153,6 +201,22 @@ msgid "analyst.ai_note"
 msgstr "You talk to an AI. It can be wrong."
 
 #. js-lingui-explicit-id
+msgid "field.choose"
+msgstr "Choose"
+
+#. js-lingui-explicit-id
+msgid "field.counter"
+msgstr "{count} of {max}"
+
+#. js-lingui-explicit-id
+msgid "field.clear_search"
+msgstr "Clear the search"
+
+#. js-lingui-explicit-id
+msgid "field.suggestions"
+msgstr "Show suggestions"
+
+#. js-lingui-explicit-id
 msgid "value.missing"
 msgstr "no value"
 
@@ -163,6 +227,18 @@ msgstr "less than CHF 0.01"
 #. js-lingui-explicit-id
 msgid "value.request"
 msgstr "Request {id}"
+
+#. js-lingui-explicit-id
+msgid "notice.loading"
+msgstr "Loading"
+
+#. js-lingui-explicit-id
+msgid "notice.messages"
+msgstr "Messages"
+
+#. js-lingui-explicit-id
+msgid "notice.details"
+msgstr "Details"
 
 #. js-lingui-explicit-id
 msgid "error.network"
