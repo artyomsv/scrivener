@@ -57,7 +57,6 @@ Source: [section 18](spec/02-data-model.md#18-not-verified).
 |---|---|
 | All SQL of this file on PostgreSQL 18 | Slices DM1 to DM19 |
 | Index use with a policy function that reads another table | Plan test, slice DM11 |
-| Quarkus: two pools without the JTA integration. Flyway works as an own step, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51527325367)) | Slice DM2 |
 | `--no-unlogged-table-data` together with `pg_read_all_data` and row-level security | Restore test, part 09 |
 | `PutObject` with a stream of known length through the adapted client on SeaweedFS | Slice DM9 |
 | Size assumptions of section 17. Only the index is measured: 142.3 MiB of locked files for 25,000 pages, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51478162346)) | Spike 2 |
@@ -154,7 +153,8 @@ Source: [section 24](spec/08-user-interface.md#24-open-points).
 
 | Point | Closed by |
 |---|---|
-| React Aria and Trusted Types work with the strict CSP: dialogs, lists and fields. For buttons, links and Lingui, `ci/component-page.sh` finds no report in Chromium | Slice 2 |
+| React Aria and Trusted Types work with the strict CSP. For buttons, links, fields, lists, dialogs, the side panel, menus, tabs, tooltips and Lingui, `ci/component-page.sh` finds no report in Chromium, also when the browser says that it is an iPhone. Open: a list and a dialog in Safari on a real iPhone, also with its keyboard open | Slice 2 |
+| Form fields and their lists keep borders, focus and icons in the high contrast mode of the system (08, section 16). They are drawn with borders for this, but Chromium in CI did not replace the colours, so nobody has seen it | Slice 2 |
 | Filling of the vault code by other password apps, in Firefox and on Android | Spike 1. Pasting and typing always work |
 | QR code: a small library that draws and reads it, passes the CSP and the licence check. Reading without a library in each browser | Slice 7 |
 | The total time limit of a session fits the exception of WCAG 2.2.1 (section 19) | Accessibility expert |
@@ -171,8 +171,10 @@ Source: [section 26](spec/09-build-deploy-operate.md#26-not-verified-and-open).
 | `*.localhost` names inside the image of Keycloak; browser with a local CA | Spike 1, slice B08 |
 | SeaweedFS 4.58, checked by `ci/test-local-stack.sh`, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51523895153)). **TLS:** works with `-s3.cert.file` and `-s3.key.file`; 1.2 and 1.3 work, 1.1 is refused; the inner parts have no TLS and stay on 127.0.0.1. **Versioning:** works; off by default; a deletion of each version leaves nothing. **Object lock:** works, only for a bucket that was made with it. With `COMPLIANCE` also the key with all rights cannot delete a version or make its time shorter. With `GOVERNANCE` it can. Open: the lock stops S3 clients, not a person who can reach the volume or the inner parts; object lock at the final host of the storage | Before the gate |
 | Quarkus: reload of certificates, metric labels for unknown paths | Slices B09, B12 |
+| Start check 2 with a real login: the extension `quarkus-oidc` is not there yet, so only the key is checked | Slice K06 |
+| Start checks 1 to 5, 7 and 11 in the local stack. The faults are tested without an image. `ci/test-images.sh` starts the image with a good database | Compose service `vault-service` |
 | nginx: no temporary file for bodies up to 50 MB in both directions. Works in the trial with the block of section 9, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51478162346)). nginx deletes the name of a temporary file at once, so the test must also look at open files, not only search by name | Slice B07, upload marker test |
-| Trusted Types with the UI libraries | Slice B07 |
+| Trusted Types with dialogs, lists and fields of React Aria. The start page of the image `web` has no report in Chromium (`ci/test-web.sh`) | Part 08, slice 2 |
 | The local stack on Docker Desktop: files of the host, names, start. CI has only Linux, and imitates the file modes (`ci/test-local-stack.sh`) | Start by hand on Windows |
 | Smallest Keycloak right that can delete a user | Slice B10 |
 | Swap and core dump checks inside a container on Docker Desktop | Slice B09 |
@@ -210,6 +212,7 @@ Source: [section 16](spec/11-ci-cd-and-release.md#16-not-verified).
 | Limit of jobs at the same time and cache limit for this account. GitHub documents 20 jobs for the Free plan | CD09 |
 | The workflow token can create and link each package without a step by hand | CD17 |
 | Dependabot with "pull requests from collaborators only" | CD08 |
+| Dependabot offers patches of Quarkus 3.40, and nothing from 3.41 on, for the BOM and the plugin | First pull request of Dependabot for Gradle after the merge |
 | The changelog gate skips a real pull request of Dependabot, and the run on `master` after its merge: GitHub names `dependabot[bot]` as the author of the squash commit | First pull request of Dependabot |
 | Gradle compares files from a restored cache with the hashes in Git | CD18 |
 | Why Maven Central sometimes gives no plugin to a CI machine: Gradle does not write the reason in its log | The next red job of this kind |

@@ -133,7 +133,7 @@ docker-java = "3.7.1"
 junit = "6.1.3"
 testcontainers = "2.0.5"
 wiremock = "3.13.2"
-jackson = "2.22.3"
+jackson = "2.23.1"
 
 [plugins]
 quarkus = { id = "io.quarkus", version.ref = "quarkus" }
@@ -143,6 +143,8 @@ errorprone = { id = "net.ltgt.errorprone", version = "check" }
 
 `check` is not a value for the real file. Test T-ARC-17 refuses a version that is not a fixed number, and a version in a Gradle file. It also looks at the npm and Python lock files, at `deploy/images.lock`, and at the foreign images in Dockerfiles and YAML files.
 
+**Quarkus stays on 3.40.** It is the newest line with long support: fixes [until 30.09.2027](https://quarkus.io/releases). Quarkus 4.0 has no long support and gets them only until 27.01.2027. So we take each patch of 3.40, and Dependabot offers no version from 3.41 on, for the BOM and the plugin (part 11, section 4.9). The move to a Quarkus 4 with long support is an own piece of work before the end date (section 22). It changes this text, the catalogue and the `ignore` entry together.
+
 **Forced versions.** When Quarkus brings a library with a known security fault, `build-logic` forces a newer one. The list is in `docvault/gradle/Forced.kt`, and there is no other way to force a version:
 
 ```kotlin
@@ -151,7 +153,7 @@ val forcedVersions: List<Forced> = listOf(
 )
 ```
 
-Each entry has a reason and a date. T-ARC-17 fails when one of them is missing, and when an entry is older than 180 days (T): then a person checks if Quarkus already has a newer version, because an old force later keeps the version *down*.
+Each entry has a reason and a date. T-ARC-17 fails when one of them is missing, and when an entry is older than 180 days (T): then a person checks if Quarkus already has a newer version, because an old force later keeps the version *down*. T-ARC-17 also fails when a library of the catalogue is in the lock files only with another version: the BOM of Quarkus and an old force win over the catalogue without a message.
 
 The list is for the modules. A library that only the plugins of `build-logic` load gets its newer version from a constraint in `build-logic/build.gradle.kts`. A constraint never keeps a version down.
 
@@ -260,7 +262,7 @@ The settings on GitHub are in part 11, section 5. A person sets them by hand, an
 | `dependency-files` | `ci/dependency-files.sh check`, `ci/gradle-base-check.sh dependencies` | A hash or lock file is not the one that the command writes, or a planted wrong hash or missing entry stops nothing |
 | `local-init` | `ci/test-local-init.sh` on Linux and in Git Bash | `deploy/local/init.sh` changes an existing file, prints a secret or makes a wrong certificate |
 | `ui` | `npm ci`, type check, ESLint, Vitest, production build, size check, `ci/test-browser-frame.sh` | A file is over its budget in part 08, section 20, or a listener of the browser tests misses a planted fault |
-| `images`, until `images.yml` exists | `ci/build.sh`, `ci/image-rules.sh`, then `ci/test-images.sh` starts `vault-service`, its command `migrate` and `web`, then `ci/test-image-rules.sh`, `ci/image-scan.sh` and `ci/test-build.sh` | An image does not build or start, breaks a rule of step 2 below or has writable files, or a planted fault is not found. A finding of the scan is only a warning here |
+| `images`, until `images.yml` exists | `ci/build.sh`, `ci/image-rules.sh`, then `ci/test-images.sh` starts `vault-service` with a database and its command `migrate`, `ci/test-web.sh` starts `web`, then `ci/test-image-rules.sh`, `ci/image-scan.sh` and `ci/test-build.sh` | An image does not build or start, breaks a rule of step 2 below or has writable files, `web` sends a wrong header (section 9), or a planted fault is not found. A finding of the scan is only a warning here |
 | `docproc` | Install from `requirements.txt` with hashes, Ruff, mypy, pytest | Test, or empty OCR language |
 
 **`images.yml`**
@@ -433,8 +435,10 @@ Rules:
 
 `web` serves the static files and forwards `/api`. Nothing else is forwarded: `/internal`, `/job`, `/q` and `/ai` give 404.
 
+The configuration is `web/nginx.conf`. At the start, `web/start.sh` checks `DOCVAULT_PUBLIC_HOST`, writes it into the configuration in `/tmp` and starts nginx. A wrong or missing host stops the start. The certificate is `/run/tls/tls.crt`, its key `/run/tls/tls.key`. Until E06-02 brings the proxy, `/api` gives 404 too.
+
 ```nginx
-# short form, one server block
+# short form, one server block. The headers and the block for other host names are left out
 limit_req_zone $server_name zone=open_paths:1m rate=50r/s;     # one counter for all clients (03, section 7.3)
 limit_req_status 429;
 log_format safe escape=json
@@ -471,7 +475,8 @@ server {
     set $docvault_route api; proxy_pass https://$docvault_upstream;
   }
   location /api/ { set $docvault_route api; proxy_pass https://$docvault_upstream; }
-  location /     { set $docvault_route static; root /srv/ui; try_files $uri /index.html; }
+  location /assets/ { set $docvault_route static; root /srv/ui; try_files $uri =404; }
+  location /        { set $docvault_route static; root /srv/ui; try_files $uri /index.html; }
 }
 ```
 
@@ -480,21 +485,25 @@ server {
 - A request with another host name gets 421 from a second server block. The host is required, not optional.
 - No `proxy_set_header` inside a `location`: nginx then drops all outer ones.
 - `client_max_body_size` is the exact limit of L11. A larger body gives 413; the UI maps a 413 without a JSON body to `file_too_large`.
-- `/index.html` has `Cache-Control: no-store`. Files with a hash in the name have `max-age=31536000, immutable`.
+- Files with a hash in the name (`/assets/`) have `Cache-Control: max-age=31536000, immutable`. All other answers have `no-store`: `/index.html`, `theme.js` and each error page. A missing file in `/assets/` gives 404 and never the start page.
+- Scripts, styles and HTML are compressed with gzip. Answers of `/api` are not: the size of a compressed answer can show parts of its content.
+- All headers stand on one level, `http`. nginx drops them where a server or a location adds a header of its own. `ci/test-web.sh` (T-OPS-10) compares them with the table below.
 
 Headers of all static answers, also of error pages. Headers of `/api` are in part 03.
 
 | Header | Value |
 |---|---|
 | `Content-Security-Policy` | `default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; font-src 'self'; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; object-src 'none'; require-trusted-types-for 'script'` |
-| `Strict-Transport-Security` | `max-age=31536000`. Local: not set, so that other local projects still work |
+| `Strict-Transport-Security` | `max-age=31536000`. For `localhost` and names below it: not set, so that other local projects still work |
 | `X-Content-Type-Options` | `nosniff` |
 | `Referrer-Policy` | `no-referrer` |
 | `Cross-Origin-Opener-Policy` | `same-origin` |
 | `Cross-Origin-Resource-Policy` | `same-origin` |
-| `Permissions-Policy` | `camera=(self)`, all others off |
+| `Permissions-Policy` | `camera=(self), clipboard-write=(self), accelerometer=(), autoplay=(), clipboard-read=(), display-capture=(), encrypted-media=(), fullscreen=(), gamepad=(), geolocation=(), gyroscope=(), hid=(), idle-detection=(), keyboard-map=(), local-fonts=(), magnetometer=(), microphone=(), midi=(), payment=(), picture-in-picture=(), publickey-credentials-create=(), publickey-credentials-get=(), screen-wake-lock=(), serial=(), storage-access=(), sync-xhr=(), usb=(), window-management=(), xr-spatial-tracking=()` |
 
-`form-action 'self'` can block a redirect to Keycloak after a form; the login uses a normal link, so it is not affected. The form of the vault code never leaves the page: a script stops the sending and takes the code out of the field (part 08). Trusted Types with React Aria and Lingui: not verified. If the last directive breaks a library, it is removed in a pull request with a security note; the other directives stay.
+`camera` is for the QR scan, `clipboard-write` for the "Copy" buttons (part 08). All others in the list are off. A function that is not in the list keeps the default of the browser: Chromium writes a line to the console for a name that it does not know, for example for `bluetooth`. The app uses no such function.
+
+`form-action 'self'` can block a redirect to Keycloak after a form; the login uses a normal link, so it is not affected. The form of the vault code never leaves the page: a script stops the sending and takes the code out of the field (part 08). Trusted Types works on the start page (`ci/test-web.sh`); for the parts of React Aria see part 08, section 21. If the last directive breaks a library, it is removed in a pull request with a security note; the other directives stay.
 
 ---
 
@@ -708,7 +717,20 @@ Class `docvault.service.ops.StartupChecks`. Each check is a pure function with a
 | 14 | Each name under `docvault.features` is in the list of flags (section 12.1) | `feature_unknown` |
 | 15 | The access log of Quarkus is off. It can write real paths into a file, past the log handler (section 16.3) | `access_log_refused` |
 
-The log line is `start_refused` with the code in `failureCode`. A command that is not `migrate` also gives it, with the code `command_unknown`.
+The log line is `start_refused` with the code in `failureCode`. A command that is not `migrate` also gives it, with the code `command_unknown`. Two more codes come from the two pools (02, section 2):
+
+| Code | Meaning |
+|---|---|
+| `database_config_not_valid` | An address has a wrong form, or the file of a CA or a password is missing |
+| `database_refused` | No answer: address, certificate, password or server. `errorClass` has the class of the cause |
+
+- The first fault stops the start, so our log has one line with one code. Quarkus then writes its own lines about the failed start. They repeat the code and show places in the code, no value. Order: first the checks of the process and its configuration, then the database. Check 5 runs before check 4, because an empty database has no table to look at.
+- **Check 1** wants the spelling of a browser: lower case, no slash at the end, no port 443. The header `Origin` is compared with it byte by byte.
+- **Check 2** reads `quarkus.http.proxy.trusted-proxies`: addresses, ranges or host names. As soon as there is a key of `quarkus.oidc`, `quarkus.oidc.authentication.cookie-force-secure` must be `true`.
+- **Checks 3 and 4** ask the catalogue of PostgreSQL, not a list in the code. All tables with access V or U are in the schemas `vault`, `session` and `audit`, and these have no other table. So a new table is checked at once.
+- **Check 5:** the number is in `docvault.service.db.StartState`. A test fails when a new migration does not change it. A database without migrations gives the same code.
+- **Check 7** refuses each option that starts with `-agentlib:`, `-agentpath:`, `-javaagent:`, `-Xrun`, `-XX:StartFlightRecording`, `-XX:+FlightRecorder`, `-XX:+HeapDump` or `-Dcom.sun.management.`. It reads the arguments of the running process, the variables `JAVA_TOOL_OPTIONS`, `JDK_JAVA_OPTIONS` and `_JAVA_OPTIONS`, and asks the Java machine if a heap dump is on.
+- **Check 11** reads the root level and the level of each category.
 
 - Checks 8 to 10 are warnings in the Quarkus test profile and errors in each image.
 - **Check 10 also protects the keys in `vault-service`.** If the core pattern starts with `|`, the kernel gives the dump to a program of the host and ignores the limit 0. In the trial, page content of a crashed Python worker was then on the host disk ([run](https://github.com/artyomsv/scrivener/actions/runs/51500228295)). A dump of `vault-service` would hold keys. The crash of a Java process was not tested. The option `-XX:-CreateCoredumpOnCrash` stays, but it is no proof.
@@ -1175,7 +1197,7 @@ Not taken: kustomize and rendered manifests, multi-architecture builds, automati
 | SeaweedFS: TLS, versioning and object lock work (`ci/test-local-stack.sh`). Open: object lock at the final host of the storage | Before the gate |
 | Quarkus: reload of certificates, metric labels for unknown paths | Slices B09, B12 |
 | nginx: no temporary file for bodies up to 50 MB in both directions. Works in the trial with the block of section 9, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51478162346)) | Slice B07, upload marker test |
-| Trusted Types with the UI libraries | Slice B07 |
+| Trusted Types with dialogs, lists and fields of React Aria. The start page of the image `web` has no report in Chromium (`ci/test-web.sh`) | Part 08, slice 2 |
 | The local stack on Docker Desktop. CI has only Linux, and imitates the file modes there | Start by hand on Windows |
 | Smallest Keycloak right that can delete a user | Slice B10 |
 | Swap and core dump checks inside a container on Docker Desktop | Slice B09 |

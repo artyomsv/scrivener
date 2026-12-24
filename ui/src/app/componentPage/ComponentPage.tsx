@@ -12,8 +12,12 @@ import {
 } from "../preferences";
 import { ButtonSamples } from "./ButtonSamples";
 import styles from "./ComponentPage.module.css";
+import { DialogSamples } from "./DialogSamples";
+import { FieldSamples } from "./FieldSamples";
 import { IconSamples } from "./IconSamples";
+import { NoticeSamples } from "./NoticeSamples";
 import { Sample } from "./Sample";
+import { TableSamples } from "./TableSamples";
 
 /**
  * Each component with all its states, in both themes and languages (part 08, section 15.2). Only
@@ -69,6 +73,10 @@ export function ComponentPage(): ReactElement {
         <IconSamples />
       </Sample>
       <ButtonSamples />
+      <FieldSamples />
+      <TableSamples />
+      <DialogSamples />
+      <NoticeSamples />
     </main>
   );
 }

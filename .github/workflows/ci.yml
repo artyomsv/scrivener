@@ -324,6 +324,24 @@ jobs:
       - name: The images hold only the outputs and start
         if: ${{ !cancelled() }}
         run: ci/test-images.sh
+      - name: The web server sends the right headers, and its start page works in a browser
+        id: web
+        if: ${{ !cancelled() }}
+        run: ci/test-web.sh "$RUNNER_TEMP/web"
+      # Part 10, section 14.3: a person compares the pictures with the reference.
+      - name: Check the pictures of the start page before the upload
+        id: web-pictures
+        if: ${{ !cancelled() && steps.web.outcome != 'skipped' }}
+        continue-on-error: true
+        run: ci/report-guard.sh e2e/start-page/test-results "$RUNNER_TEMP/web/local/secrets"
+      - name: Keep the pictures of the start page
+        if: ${{ !cancelled() && steps.web-pictures.outcome == 'success' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: start-page-pictures
+          path: e2e/start-page/test-results/
+          retention-days: 7
+          if-no-files-found: error
       - name: The rules of the images find planted faults
         if: ${{ !cancelled() }}
         run: ci/test-image-rules.sh

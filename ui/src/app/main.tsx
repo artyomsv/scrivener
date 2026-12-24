@@ -1,9 +1,10 @@
 import "../design/base.css";
-import { I18nProvider } from "@lingui/react";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import { i18n } from "../i18n/i18n";
+import { LiveRegions } from "../design/primitives/LiveRegions";
+import { Toasts } from "../design/primitives/Toasts";
 import { chooseLanguage } from "../i18n/language";
+import { LanguageProvider } from "../i18n/LanguageProvider";
 import { switchLanguage } from "../i18n/switchLanguage";
 import { readPreference } from "./preferences";
 import { StartPage } from "./StartPage";
@@ -17,9 +18,13 @@ async function start(container: HTMLElement): Promise<void> {
   );
   createRoot(container).render(
     <StrictMode>
-      <I18nProvider i18n={i18n}>
-        <StartPage />
-      </I18nProvider>
+      <LanguageProvider>
+        <LiveRegions>
+          <Toasts>
+            <StartPage />
+          </Toasts>
+        </LiveRegions>
+      </LanguageProvider>
     </StrictMode>,
   );
 }

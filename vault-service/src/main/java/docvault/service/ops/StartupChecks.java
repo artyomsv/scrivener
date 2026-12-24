@@ -1,0 +1,98 @@
+package docvault.service.ops;
+
+import docvault.service.db.DatabaseRefusedException;
+import docvault.service.db.Pools;
+import docvault.service.db.StartState;
+import docvault.service.log.CodeField;
+import docvault.service.log.LogEvent;
+import docvault.service.log.SafeLog;
+import io.quarkus.runtime.StartupEvent;
+import jakarta.annotation.Priority;
+import jakarta.enterprise.event.Observes;
+import jakarta.inject.Inject;
+import jakarta.inject.Singleton;
+import java.util.List;
+import java.util.Optional;
+import java.util.function.BooleanSupplier;
+import org.eclipse.microprofile.config.Config;
+
+/**
+ * The start checks (docs/spec/09, section 13). The first fault stops the service with its code. No
+ * key of the configuration switches a check off. The rules are in {@link StartRules}.
+ */
+@Singleton
+class StartupChecks {
+
+    private final StartConfig config;
+    private final Pools pools;
+    private final StartState database;
+
+    /** The start goes on when "good" gives true. */
+    record Check(StartFault fault, BooleanSupplier good) {}
+
+    @Inject
+    StartupChecks(Config config, Pools pools, StartState database) {
+        this.config = new StartConfig(config);
+        this.pools = pools;
+        this.database = database;
+    }
+
+    /** Runs before other observers and before a port is open. */
+    void run(@Observes @Priority(1) StartupEvent event) {
+        run(checks());
+    }
+
+    /**
+     * No connection is made before the process itself is good. The version comes before the tables,
+     * because a database without our schema has no table to look at.
+     */
+    private List<Check> checks() {
+        return List.of(
+                new Check(StartFault.ORIGIN_NOT_VALID, () -> StartRules.isOrigin(config.origin())),
+                new Check(
+                        StartFault.PROXY_NOT_VALID,
+                        () ->
+                                StartRules.isCookieSecure(config.hasLogin(), config.secureCookies())
+                                        && StartRules.areProxiesValid(config.trustedProxies())),
+                new Check(
+                        StartFault.JAVA_OPTION_REFUSED,
+                        () -> StartRules.areOptionsPermitted(JavaOptions.ofThisProcess())),
+                new Check(
+                        StartFault.LOG_LEVEL_REFUSED,
+                        () -> StartRules.areLogLevelsPermitted(config.logLevels())),
+                new Check(StartFault.DATABASE_CONFIG_NOT_VALID, pools::open),
+                new Check(
+                        StartFault.ROLE_TOO_STRONG,
+                        () -> StartRules.areRolesWeak(database.roles())),
+                new Check(StartFault.SCHEMA_MISMATCH, this::isSchemaOfThisBuild),
+                new Check(
+                        StartFault.RLS_MISSING,
+                        () -> StartRules.isRowSecurityOn(database.tables())));
+    }
+
+    private boolean isSchemaOfThisBuild() {
+        return database.schemaVersion().equals(Optional.of(StartState.SCHEMA_OF_THIS_BUILD));
+    }
+
+    static void run(List<Check> checks) {
+        for (Check check : checks) {
+            try {
+                if (!check.good().getAsBoolean()) {
+                    throw refused(check.fault(), null);
+                }
+            } catch (DatabaseRefusedException e) {
+                throw refused(StartFault.DATABASE_REFUSED, e.getCause());
+            }
+        }
+    }
+
+    /**
+     * Quarkus writes the message of this exception and of each cause. So it has only the code, and
+     * the cause gives only its class to our own line.
+     */
+    private static IllegalStateException refused(StartFault fault, Throwable cause) {
+        SafeLog.error(
+                LogEvent.START_REFUSED, cause, new CodeField(CodeField.Name.FAILURE_CODE, fault));
+        return new IllegalStateException(fault.toString());
+    }
+}

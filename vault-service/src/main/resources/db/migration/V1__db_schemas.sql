@@ -8,3 +8,6 @@ CREATE SCHEMA audit;
 GRANT USAGE ON SCHEMA vault, session, corpus, audit TO docvault_app;
 GRANT USAGE ON SCHEMA vault, session, ops TO docvault_worker;
 GRANT USAGE ON SCHEMA audit TO docvault_logclean;
+
+-- The running service compares the version of the schema with its own (part 09, section 13).
+GRANT SELECT (installed_rank, version, success) ON ops.flyway_schema_history TO docvault_worker;
