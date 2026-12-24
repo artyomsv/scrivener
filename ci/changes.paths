@@ -63,7 +63,7 @@ place testdata/                    java-fast java-services docproc images
 place deploy/                      java-fast images semgrep
 extra deploy/postgres/             java-services local-init
 extra deploy/keycloak/             java-services
-extra deploy/images.lock           java-services local-init cluster
+extra deploy/images.lock           java-services local-init ui cluster
 extra deploy/local/                local-init
 extra deploy/helm/                 cluster
 

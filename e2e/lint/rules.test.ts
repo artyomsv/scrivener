@@ -13,6 +13,7 @@ const NO_TIME = "never for a time";
 const NO_BYPASS = "Without the CSP the tests prove nothing";
 const NO_ADDRESS = "Only target.ts holds an address";
 const NO_ENVIRONMENT = "Only target.ts reads the environment";
+const NOT_OFF = "The listeners are on in every test";
 
 type Fault = [title: string, code: string, message: string];
 
@@ -88,6 +89,28 @@ const IN_A_TEST: Fault[] = [
     'await page.goto(globalThis.process.env["TEST"] ?? "/");',
     NO_ENVIRONMENT,
   ],
+  ["listeners that are taken away", "page.removeAllListeners();", NOT_OFF],
+  [
+    "one listener that is taken away",
+    'page.context().off("console", () => undefined);',
+    NOT_OFF,
+  ],
+  [
+    "a context without listeners",
+    "await page.context().browser()?.newPage();",
+    NOT_OFF,
+  ],
+  ["a red result that counts as green", "test.fail();", NOT_OFF],
+  [
+    "a red result that counts as green, by another way",
+    'test.info().expectedStatus = "failed";',
+    NOT_OFF,
+  ],
+  [
+    "the test of Playwright, loaded late",
+    'await import("@playwright/test");',
+    NOT_OFF,
+  ],
   [
     "a comment that switches a rule off",
     "// eslint-disable-next-line no-restricted-properties\nawait page.waitForTimeout(1);",
@@ -96,6 +119,36 @@ const IN_A_TEST: Fault[] = [
 ];
 
 const IN_A_FILE: [file: string, ...Fault][] = [
+  [
+    SAMPLE,
+    "the test of Playwright",
+    'import { test } from "@playwright/test";\ntest("TEST", () => undefined);',
+    NOT_OFF,
+  ],
+  [
+    SAMPLE,
+    "the test of Playwright from another package",
+    'import * as all from "playwright/test";\nall.test("TEST", () => undefined);',
+    NOT_OFF,
+  ],
+  [
+    SAMPLE,
+    "a switched off listener",
+    'import { test } from "../fixtures/listeners.ts";\ntest.use({ pageListeners: undefined });',
+    NOT_OFF,
+  ],
+  [
+    "fixtures/TestSample.ts",
+    "a listener that does nothing",
+    'import { test as base } from "./listeners.ts";\nexport const test = base.extend({ "pageListeners": async ({}, use) => use(undefined) });',
+    NOT_OFF,
+  ],
+  [
+    "fixtures/TestSample.ts",
+    "the browser as a fixture",
+    'import { test as base } from "./listeners.ts";\nexport const test = base.extend<{ other: unknown }>({ other: async ({ browser }, use) => use(await browser.newPage()) });',
+    NOT_OFF,
+  ],
   [
     SAMPLE,
     "bypassCSP for a file",
@@ -135,6 +188,7 @@ const PERMITTED = [
   'await page.getByLabel("TEST").press("Enter");',
   'await expect(page.getByRole("alert")).toHaveText("TEST");',
   'await page.waitForURL("/test");',
+  "await (await page.context().newPage()).close();",
 ].join("\n");
 
 // The samples are no files on the disk, so the compiler gets them by name.
@@ -160,7 +214,7 @@ async function messagesOf(file: string, code: string): Promise<string[]> {
 }
 
 function testWith(code: string): string {
-  return `import { expect, test } from "@playwright/test";
+  return `import { expect, test } from "../fixtures/listeners.ts";
 test("TEST", async ({ page }) => {
 await expect(page).toHaveURL("/");
 ${code}

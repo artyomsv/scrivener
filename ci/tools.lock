@@ -3,6 +3,8 @@
 #   shfmt, shellcheck, hadolint, actionlint, zizmor, yq  the page of the release on GitHub
 #   jdk        the file .sha256.txt beside the archive
 #   node       the file SHASUMS256.txt beside the archive
+#   chromium-headless-shell  nowhere. Two servers gave this file on 2026-12-24: the one of
+#              Playwright and storage.googleapis.com. ci/browser-folder.sh compares the version
 #   prettier   npm publishes only SHA-512. This hash is of the file that has it
 #
 # name  SHA-256  program in the archive, "-" for a file that is the program  address
@@ -15,3 +17,4 @@ actionlint 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8 acti
 zizmor 3e6a301c7a820a2501915f5a9de8c0486da82bdec7965f068477538a98743d43 zizmor https://github.com/zizmorcore/zizmor/releases/download/v1.33.1/zizmor-x86_64-unknown-linux-gnu.tar.gz
 yq 6e92be74575f4a03255b0aff9f7fcba37071a26c955387d4f62ca21ed4e190e9 - https://github.com/mikefarah/yq/releases/download/v4.55.1/yq_linux_amd64
 node 8cca2e7a67e8e7d21ba7929638b18c5ad1c77a3229c1105b687dd1522b7c3fc6 node-v26.15.0-linux-x64/bin/node https://nodejs.org/dist/v26.15.0/node-v26.15.0-linux-x64.tar.xz
+chromium-headless-shell 0809928b7d89fff5fbb0f135afd93b950be8d4260631eda83f9ab7bda23e5e2b chrome-headless-shell-linux64/chrome-headless-shell https://cdn.playwright.dev/builds/cft/160.0.8195.19/linux64/chrome-headless-shell-linux64.zip

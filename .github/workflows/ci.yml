@@ -84,6 +84,9 @@ jobs:
       - name: The digest check for images finds planted faults
         if: ${{ !cancelled() }}
         run: ci/test-image-updates.sh
+      - name: The check of test reports finds planted faults
+        if: ${{ !cancelled() }}
+        run: ci/test-report-guard.sh
 
   java-fast:
     needs: changes
@@ -218,6 +221,24 @@ jobs:
       - name: The npm checks find planted faults
         if: ${{ !cancelled() }}
         run: ci/test-npm-projects.sh
+      - name: The listeners of the browser tests find planted faults
+        id: browser-frame
+        if: ${{ !cancelled() }}
+        run: ci/test-browser-frame.sh "$RUNNER_TEMP/browser-frame"
+      # Part 11, section 7.8. A finding stops the upload and does not change the result of the tests.
+      - name: Check the browser reports before the upload
+        id: browser-reports
+        if: ${{ !cancelled() && steps.browser-frame.outcome == 'failure' }}
+        continue-on-error: true
+        run: ci/report-guard.sh e2e/test-results "$RUNNER_TEMP/browser-frame"
+      - name: Keep the browser reports
+        if: ${{ !cancelled() && steps.browser-reports.outcome == 'success' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: browser-reports
+          path: e2e/test-results/
+          retention-days: 7
+          if-no-files-found: error
 
   # The required check. Every other job is in "needs", and there is no other "if".
   # ci/gate-needs.sh checks the list.
