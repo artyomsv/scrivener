@@ -39,26 +39,33 @@ public final class SearchQueryBuilder {
      * @throws SearchTextRefused if the text has no word or is above L25
      */
     public Query build(String typed) {
+        BooleanQuery.Builder all = new BooleanQuery.Builder();
+        for (List<Alternative> alternatives : groups(typed)) {
+            all.add(group(alternatives), BooleanClause.Occur.MUST);
+        }
+        return all.build();
+    }
+
+    /** One list of alternatives for each word or phrase, for the query and for the hit finder. */
+    List<List<Alternative>> groups(String typed) {
         String text = SearchText.pageForm(typed);
         if (text.length() > MAX_LENGTH || countWords(text) > MAX_WORDS) {
             throw new SearchTextRefused(Reason.TOO_LONG);
         }
-        BooleanQuery.Builder all = new BooleanQuery.Builder();
-        int groups = 0;
+        List<List<Alternative>> groups = new ArrayList<>();
         for (SearchText.Part part : SearchText.cut(text)) {
             List<Alternative> alternatives =
                     part.phrase()
                             ? SearchWord.ofPhrase(analyzer, part.text())
                             : SearchWord.ofWord(analyzer, part.text());
             if (!alternatives.isEmpty()) {
-                all.add(group(alternatives), BooleanClause.Occur.MUST);
-                groups++;
+                groups.add(alternatives);
             }
         }
-        if (groups == 0) {
+        if (groups.isEmpty()) {
             throw new SearchTextRefused(Reason.REQUIRED);
         }
-        return all.build();
+        return groups;
     }
 
     /** A piece of only signs, for example {@code &}, is not a word. */
