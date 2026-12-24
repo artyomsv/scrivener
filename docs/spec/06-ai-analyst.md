@@ -1191,7 +1191,10 @@ In the MVP the owner is the only editor (D8). Each step writes a `corpus_event`:
 ### 16.4 Signature
 
 - Algorithm: ECDSA with P-256 and SHA-256. The private key is a server secret (`docvault.corpus.signing-key`), with a key ID. The public key goes into the job packet, so the sandbox can check a release and can never make one.
-- What is signed: the fixed encoding `enc(label, fields)` of part 01, section 4, with the field types from there. A date is `TEXT` in the form `1970-01-01`. A missing optional field, also a missing year, has the length 0.
+- Form of a signature: 64 bytes, `r` and `s` with 32 bytes each, big endian (IEEE P1363). Another size is a wrong signature. The form with ASN.1 is not used, because it has several sizes.
+- `docvault.corpus.signing-key` is the path of one PEM file with the private key (PKCS #8) and its public key. `docvault.corpus.old-public-keys` is a list of paths, one PEM file per old public key. How to make them: [09, section 12.2](09-build-deploy-operate.md#122-secrets).
+- The key ID is calculated, so nobody can set a wrong one: the first 16 hex characters of the SHA-256 of the public key (DER, `SubjectPublicKeyInfo`). It is no secret. No signature holds it: the service tries the current key and each old public key. The packet gets the public key that fits.
+- What is signed: the fixed encoding `enc(label, fields)` of part 01, section 4, with the field types from there. A date is `TEXT` in the form `1970-01-01`. A missing optional field, also a missing year, has the length 0. An empty `needId` is refused. Test values: `vault-crypto/src/test/vectors/corpus-signature.json`.
 
 | Label | Fields in this order |
 |---|---|

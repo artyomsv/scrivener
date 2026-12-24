@@ -64,6 +64,9 @@ class BuiltServiceTest {
 
             String all = service.allOutput();
             assertFalse(all.contains("CANARY-"), all);
+            for (String line : Files.readAllLines(certificate.corpusKey())) {
+                assertFalse(all.contains(line), "a line of the corpus key");
+            }
             List<JsonObject> lines = service.output().lines().map(JsonObject::new).toList();
             assertEquals(2, lines.size(), all);
             assertEquals("request_ended", lines.getLast().getString("event"));
@@ -99,6 +102,14 @@ class BuiltServiceTest {
         environment.remove("DOCVAULT_DB_WORKER_URL");
 
         assertDoesNotStart(environment, "docvault.db.worker.url");
+    }
+
+    @Test
+    void theServiceDoesNotStartWithoutTheCorpusKey() throws Exception {
+        Map<String, String> environment = environment(certificate, pools);
+        environment.remove("DOCVAULT_CORPUS_SIGNING_KEY");
+
+        assertDoesNotStart(environment, "docvault.corpus.signing-key");
     }
 
     @Test

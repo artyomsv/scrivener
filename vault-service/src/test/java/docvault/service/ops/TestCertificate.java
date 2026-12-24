@@ -1,5 +1,6 @@
 package docvault.service.ops;
 
+import docvault.service.corpus.TestCorpusKey;
 import io.quarkus.test.common.QuarkusTestResourceLifecycleManager;
 import java.io.IOException;
 import java.io.InputStream;
@@ -23,7 +24,7 @@ import javax.net.ssl.TrustManagerFactory;
 
 /**
  * Makes a new certificate for "localhost" and its key in a temporary folder. The service has no
- * mode without TLS, also not in a test.
+ * mode without TLS, also not in a test. The corpus key is here too, because each start needs both.
  */
 public final class TestCertificate implements QuarkusTestResourceLifecycleManager {
 
@@ -41,6 +42,7 @@ public final class TestCertificate implements QuarkusTestResourceLifecycleManage
                     certificate(), pem("CERTIFICATE", store.getCertificate(ALIAS).getEncoded()));
             Files.writeString(
                     key(), pem("PRIVATE KEY", store.getKey(ALIAS, password).getEncoded()));
+            new TestCorpusKey().write(corpusKey());
         } catch (IOException | GeneralSecurityException e) {
             throw new IllegalStateException("No test certificate", e);
         } catch (InterruptedException e) {
@@ -49,7 +51,8 @@ public final class TestCertificate implements QuarkusTestResourceLifecycleManage
         }
         return Map.of(
                 "docvault.tls.certificate", certificate().toString(),
-                "docvault.tls.key", key().toString());
+                "docvault.tls.key", key().toString(),
+                "docvault.corpus.signing-key", corpusKey().toString());
     }
 
     @Override
@@ -90,6 +93,10 @@ public final class TestCertificate implements QuarkusTestResourceLifecycleManage
 
     Path key() {
         return folder.resolve("tls.key");
+    }
+
+    Path corpusKey() {
+        return folder.resolve("corpus.key");
     }
 
     /** The JDK has no public class that makes a certificate, but it has this program. */
@@ -133,7 +140,7 @@ public final class TestCertificate implements QuarkusTestResourceLifecycleManage
         return store;
     }
 
-    private static String pem(String type, byte[] content) {
+    public static String pem(String type, byte[] content) {
         String text = Base64.getMimeEncoder(64, new byte[] {'\n'}).encodeToString(content);
         return "-----BEGIN " + type + "-----\n" + text + "\n-----END " + type + "-----\n";
     }

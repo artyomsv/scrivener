@@ -97,7 +97,7 @@ expected_files() {
   {
     echo .env
     printf 'secrets/%s\n' db_superuser db_migrate db_app db_worker db_logclean db_backup \
-      db_keycloak s3_admin s3_app keycloak_admin oidc_web oidc_runner oidc_accounts
+      db_keycloak s3_admin s3_app keycloak_admin oidc_web oidc_runner oidc_accounts corpus_signing_key
     for entry in ca $services; do printf 'secrets/tls/%s\n' "${entry%=*}.crt" "${entry%=*}.key"; done
   } | LC_ALL=C sort
 }
@@ -116,7 +116,11 @@ test_first_run() {
   if [[ $red -gt 0 ]]; then cat "$work/out"; fi
   same "the first run makes all files" "$(expected_files)" "$(files)"
   same "git status shows no secret" "" "$(git -C "$work/repo" status --porcelain)"
-  same "each secret has 64 characters" "" "$(find "$local/secrets" -maxdepth 1 -type f ! -size 64c)"
+  same "each random secret has 64 characters" "" \
+    "$(find "$local/secrets" -maxdepth 1 -type f ! -name corpus_signing_key ! -size 64c)"
+  same "the corpus key is a key for P-256 with its public key" \
+    "$(openssl pkey -in "$local/secrets/corpus_signing_key" -pubout) 1 1" \
+    "$(corpus_key_part 'PUBLIC KEY') $(corpus_key_part 'PRIVATE KEY' | grep -c 'BEGIN PRIVATE KEY') $(openssl pkey -in "$local/secrets/corpus_signing_key" -noout -text | grep -c 'NIST CURVE: P-256')"
   same "each secret is different" "" "$(cd "$local/secrets" && find . -maxdepth 1 -type f -exec sha256sum {} + | cut -d' ' -f1 | sort | uniq -d)"
   same ".env has the names of .env.example" "$(grep -oE '^[A-Z_]+=' "$local/.env.example")" "$(grep -oE '^[A-Z_]+=' "$local/.env")"
   same ".env.example has no value" "" "$(grep -E '^[^#]*=.' "$local/.env.example" || true)"
@@ -126,6 +130,10 @@ test_first_run() {
     same "all files have the mode 600" "600" "$(cd "$local" && files | xargs stat -c %a | sort -u)"
     same "the folders have the mode 700" "700" "$(stat -c %a "$local/secrets" "$local/secrets/tls" | sort -u)"
   fi
+}
+
+corpus_key_part() { # type of the block
+  sed -n "/BEGIN $1/,/END $1/p" "$local/secrets/corpus_signing_key"
 }
 
 test_more_runs() {
@@ -141,6 +149,13 @@ test_more_runs() {
   same "a missing secret: the file is there" "$(expected_files)" "$(files)"
   same "a missing secret gets a new value" new "$([[ $(cat "$local/secrets/db_app") == "$old" ]] && echo old || echo new)"
   same "a missing secret: no other file changes" "$before" "$(state_without secrets/db_app)"
+
+  old=$(cat "$local/secrets/corpus_signing_key")
+  rm "$local/secrets/corpus_signing_key"
+  before=$(state)
+  same "a missing corpus key is made" "exit 0" "$(run)"
+  same "a missing corpus key gets a new value" new "$([[ $(cat "$local/secrets/corpus_signing_key") == "$old" ]] && echo old || echo new)"
+  same "a missing corpus key: no other file changes" "$before" "$(state_without secrets/corpus_signing_key)"
 
   rm "$local/secrets/tls/web.crt" "$local/secrets/tls/web.key"
   before=$(state)
@@ -309,6 +324,7 @@ if [[ -z ${FAULT:-} && $red -eq 0 ]]; then
   plant ".env names the user who ran the script" 's/^DOCVAULT_UID=.*/DOCVAULT_UID=999/'
   plant "git status shows no secret" 's/secrets\//keys\//g'
   plant "a second run changes no file" '/if \[ -e "secrets\/$name" \]/d;s/^set -o noclobber.*//'
+  plant "the corpus key is a key for P-256 with its public key" 's/cat private.pem public.pem/cat private.pem/'
   plant "a missing secret gets a new value" 's/value=$(od.*/value=$(printf %s "$name" | sha256sum | cut -c1-64)/'
   plant "a changed .env stays" '/if \[ -e .env \]/d;s/^set -o noclobber.*//'
   plant "no secret is in the output" 's/echo "made secrets\/$name"/echo "$value"/'

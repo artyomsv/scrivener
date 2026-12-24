@@ -174,8 +174,12 @@ test_start() {
   mkdir -m 755 "$work/tls"
   openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -noenc -days 2 -subj "/CN=TEST" \
     -addext "subjectAltName=DNS:localhost,DNS:test-database" -keyout "$work/tls/server.key" -out "$work/tls/server.crt" 2>/dev/null
+  # The commands of part 09, section 12.2, for the corpus key.
+  openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -out "$work/tls/private.pem"
+  openssl pkey -in "$work/tls/private.pem" -pubout -out "$work/tls/public.pem"
+  cat "$work/tls/private.pem" "$work/tls/public.pem" >"$work/tls/corpus.key"
   # Only for this test: the user of the image is not the user of this machine.
-  chmod 644 "$work/tls/server.key" "$work/tls/server.crt"
+  chmod 644 "$work/tls/server.key" "$work/tls/server.crt" "$work/tls/corpus.key"
 
   start_database
   test_migrate
@@ -183,7 +187,8 @@ test_start() {
   app=("${login[@]}")
   login_of worker
   start 9000 --network "$network" "${app[@]}" "${login[@]}" --env DOCVAULT_TLS_CERTIFICATE=/tls/server.crt \
-    --env DOCVAULT_TLS_KEY=/tls/server.key --env DOCVAULT_BRAND_NAME=TEST-app \
+    --env DOCVAULT_TLS_KEY=/tls/server.key --env DOCVAULT_CORPUS_SIGNING_KEY=/tls/corpus.key \
+    --env DOCVAULT_BRAND_NAME=TEST-app \
     --env DOCVAULT_PUBLIC_ORIGIN=https://localhost:8443 --env QUARKUS_HTTP_PROXY_TRUSTED_PROXIES=127.0.0.1 \
     vault-service:local
   same "vault-service answers on its health path" UP "$(load /q/health/live | jq -r .status)"

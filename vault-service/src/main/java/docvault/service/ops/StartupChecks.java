@@ -1,5 +1,6 @@
 package docvault.service.ops;
 
+import docvault.service.corpus.CorpusKeys;
 import docvault.service.db.DatabaseRefusedException;
 import docvault.service.db.Pools;
 import docvault.service.db.StartState;
@@ -24,6 +25,7 @@ import org.eclipse.microprofile.config.Config;
 class StartupChecks {
 
     private final StartConfig config;
+    private final CorpusKeys corpusKeys;
     private final Pools pools;
     private final StartState database;
 
@@ -31,8 +33,9 @@ class StartupChecks {
     record Check(StartFault fault, BooleanSupplier good) {}
 
     @Inject
-    StartupChecks(Config config, Pools pools, StartState database) {
+    StartupChecks(Config config, CorpusKeys corpusKeys, Pools pools, StartState database) {
         this.config = new StartConfig(config);
+        this.corpusKeys = corpusKeys;
         this.pools = pools;
         this.database = database;
     }
@@ -60,6 +63,7 @@ class StartupChecks {
                 new Check(
                         StartFault.LOG_LEVEL_REFUSED,
                         () -> StartRules.areLogLevelsPermitted(config.logLevels())),
+                new Check(StartFault.CORPUS_KEY_NOT_VALID, corpusKeys::load),
                 new Check(StartFault.DATABASE_CONFIG_NOT_VALID, pools::open),
                 new Check(
                         StartFault.ROLE_TOO_STRONG,
