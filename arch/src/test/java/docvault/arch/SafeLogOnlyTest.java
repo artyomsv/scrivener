@@ -8,6 +8,7 @@ import java.util.regex.Pattern;
  * reads the message of an exception, because it can hold content. So no message comes into a log
  * line or an answer.
  */
+@Covers({"NFR-62", "NFR-66"})
 class SafeLogOnlyTest extends ArchitectureTest {
 
     private static final Pattern LOG_OR_MESSAGE =
