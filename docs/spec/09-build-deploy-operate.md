@@ -133,7 +133,7 @@ docker-java = "3.7.1"
 junit = "6.1.3"
 testcontainers = "2.0.5"
 wiremock = "3.13.2"
-jackson = "2.22.3"
+jackson = "2.23.1"
 
 [plugins]
 quarkus = { id = "io.quarkus", version.ref = "quarkus" }
@@ -142,6 +142,8 @@ errorprone = { id = "net.ltgt.errorprone", version = "check" }
 ```
 
 `check` is not a value for the real file. Test T-ARC-17 refuses a version that is not a fixed number, and a version in a Gradle file. It also looks at the npm and Python lock files, at `deploy/images.lock`, and at the foreign images in Dockerfiles and YAML files.
+
+**Quarkus stays on 3.40.** It is the newest line with long support: fixes [until 30.09.2027](https://quarkus.io/releases). Quarkus 4.0 has no long support and gets them only until 27.01.2027. So we take each patch of 3.40, and Dependabot offers no version from 3.41 on, for the BOM and the plugin (part 11, section 4.9). The move to a Quarkus 4 with long support is an own piece of work before the end date (section 22). It changes this text, the catalogue and the `ignore` entry together.
 
 **Forced versions.** When Quarkus brings a library with a known security fault, `build-logic` forces a newer one. The list is in `docvault/gradle/Forced.kt`, and there is no other way to force a version:
 

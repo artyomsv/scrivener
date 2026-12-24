@@ -23,6 +23,8 @@ record DependabotEntry(int line, String ecosystem, String text) {
             Pattern.compile("(?m)^ {4}open-pull-requests-limit: (\\d{1,4})$");
     private static final Pattern WAITING =
             Pattern.compile("(?m)^ {4}cooldown:\\n {6}default-days: (\\d{1,4})$");
+    private static final Pattern IGNORE =
+            Pattern.compile("(?m)^ {4}ignore:.*\\n(?: {5,}.*\\n|\\n)*");
 
     /** All entries of the file. The comments must be removed before. */
     static List<DependabotEntry> read(String code) {
@@ -70,6 +72,12 @@ record DependabotEntry(int line, String ecosystem, String text) {
 
     OptionalInt waitingDays() {
         return number(WAITING);
+    }
+
+    /** The updates that Dependabot leaves out, as one line, or an empty text. */
+    String leftOut() {
+        Matcher ignore = IGNORE.matcher(text);
+        return ignore.find() ? ignore.group().replaceAll("\\s+", " ").strip() : "";
     }
 
     /** True when one group takes all updates of this kind. */
