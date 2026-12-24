@@ -15,6 +15,7 @@ export function TextArea({
         className={classes(styles["input"], styles["area"])}
         placeholder={placeholder}
         autoComplete="off"
+        spellCheck={false}
       />
     </TextInput>
   );

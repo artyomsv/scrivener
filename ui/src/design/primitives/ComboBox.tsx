@@ -43,6 +43,7 @@ export function ComboBox({
           className={classes(styles["input"], styles["withButton"])}
           placeholder={placeholder}
           autoComplete="off"
+          spellCheck={false}
         />
         <FieldButton icon="down" label={text("field.suggestions")} />
       </span>

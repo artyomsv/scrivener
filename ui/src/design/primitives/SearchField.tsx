@@ -50,6 +50,7 @@ export function SearchField({
           )}
           placeholder={placeholder}
           autoComplete="off"
+          spellCheck={false}
         />
         {value !== "" && (
           <FieldButton icon="cross" label={text("field.clear_search")} />

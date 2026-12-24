@@ -1353,7 +1353,7 @@ No form library. A small hook `useRecordForm` does the same for each form:
 6. While saving: `<fieldset disabled>`, button "Saving...". The request has the version and, for a create call, the idempotency key.
 7. Leaving with unsaved input asks: "Leave without saving?" A lock does not ask.
 
-There is no draft in browser storage. Fields that hold vault data, and the fields of the recovery key, have `autocomplete="off"`, so the browser does not offer them later. This is a request to the browser, not a guarantee. The one exception is the vault code (section 5).
+There is no draft in browser storage. Fields that hold vault data, and the fields of the recovery key, have `autocomplete="off"`, so the browser does not offer them later. This is a request to the browser, not a guarantee. The one exception is the vault code (section 5). Each text field, search field, text area and combo box has `spellcheck="false"`, because the spell check of some browsers sends the typed text to the vendor of the browser.
 
 **Money input:** accepts `1234.5`, `1'234.50`, `1’234.50` and `1234,50`. It refuses `1.234,50` with "Write the amount like 1'234.50", because the meaning is not sure. The result is a decimal text with a point.
 

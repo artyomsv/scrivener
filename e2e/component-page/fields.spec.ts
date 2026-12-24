@@ -113,13 +113,16 @@ test("a field is read with its error, its hint and its counter", async ({
   );
 });
 
-test("the browser offers no text of a field later", async ({ page }) => {
+test("the browser offers no text of a field later and does not check it", async ({
+  page,
+}) => {
   await open(page, "light", "en");
   for (const role of ["textbox", "searchbox", "combobox"] as const) {
     const fields = await page.getByRole(role).all();
     expect(fields.length).toBeGreaterThan(0);
     for (const field of fields) {
       await expect(field).toHaveAttribute("autocomplete", "off");
+      await expect(field).toHaveAttribute("spellcheck", "false");
     }
   }
 });

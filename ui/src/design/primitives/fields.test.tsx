@@ -145,6 +145,12 @@ describe("fields with text", () => {
     expect(element.getAttribute("autocomplete")).toBe("off");
   });
 
+  // The spell check of some browsers sends the typed text to the vendor of the browser.
+  it.each(TEXT_FIELDS)("%s has no spell check", async (_, role, field) => {
+    await renderWithText(field({ label: LABEL }), "en");
+    expect(screen.getByRole(role).getAttribute("spellcheck")).toBe("false");
+  });
+
   it.each(TEXT_FIELDS)(
     "%s says that it is needed or off",
     async (_, role, field) => {

@@ -15,6 +15,7 @@ export function TextField({
         className={classes(styles["input"])}
         placeholder={placeholder}
         autoComplete="off"
+        spellCheck={false}
       />
     </TextInput>
   );
