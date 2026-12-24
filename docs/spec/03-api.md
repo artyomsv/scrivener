@@ -221,7 +221,7 @@ Table columns below: **State** as in README, section 8. **I** = idempotency key.
 
 ```ts
 interface PublicConfig {
-  appName: string; languages: ('de' | 'en')[]; version: string;
+  appName: string; languages: ('de' | 'en')[]; version: string;    // version: of the release (11, section 11.4)
   features: string[];                               // names of the flags that are on
   limits: { fileBytes: number; filePages: number; filesPerUpload: number; parallelUploads: number;
             idleSeconds: number; totalSeconds: number; warningSeconds: number };
@@ -266,7 +266,7 @@ interface SessionView {
 
 | Method and path | State | Request | Answer | Special errors |
 |---|---|---|---|---|
-| GET `/api/public-config` | A | - | `PublicConfig` | - |
+| GET `/api/public-config` | A | - | `PublicConfig`. Until slice AP2 only `appName`, `languages` and `version` | - |
 | GET `/api/me` | A | - | `Me`. Without login: `ANONYMOUS`, no other data than `version` and `roles: []` | - |
 | GET `/api/auth/login` | A | `prompt=login` for a fresh login | 302 to Keycloak. After the login always to `/`. No target parameter, so no open redirect | - |
 | GET `/api/auth/callback` | A | Query of Keycloak | 302 to `/`. Also for an old callback | - |

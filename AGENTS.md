@@ -16,7 +16,7 @@ Max 150 lines. The specification decides: [docs/spec/README.md](docs/spec/README
 - Name an issue in the full form: `Part of artyomsv/scrivener#N`.
 - One small pull request per task or group of tasks. Never push to `master` when pull requests are required. Never merge your own work without the check of a second reader.
 - Commit: imperative subject, max 72 characters. The body says why. It names no tool, model or company as author.
-- Unfinished work is behind a feature flag with an end date. `master` always works.
+- Unfinished work is behind a feature flag. `master` always works. A flag is one entry in `docvault.service.ops.Features` with its day and reason, off by default, and gone before it is 90 days old (T-ARC-20). It hides a function and never replaces a security check.
 - Copy code only from code-spire and adapt it (TD7). Check the author history of the file first, and add one line to `NOTICE`: source path and commit.
 
 ## UI work

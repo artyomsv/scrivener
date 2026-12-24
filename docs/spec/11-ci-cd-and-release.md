@@ -876,6 +876,9 @@ This is the contract for the chart, the scripts and runbook R10. The other side 
 - **No `helm upgrade --atomic`.** It would start the old version on the new schema.
 - The chart puts a component label on each object, so that a staged apply is possible, and it can take a pull secret by name in the release and the sandbox namespace. Our public images need none; a copy in another registry can.
 - The version is **not** a value of the pod template. It comes from a mounted file that the service reads again. So a release that does not change `vault-service` does not restart it. The time until a running pod sees the new file: not verified.
+- The file holds only the version `X.Y.Z` and at most one line end. Its path is `docvault.release.version-file`. The service reads max 64 bytes, and again when a question comes and the last reading is older than 10 s (T).
+- Without the file the answer is the text `local`. A file with another form, or one that cannot be read, never changes the answer: the last good version stays, and the log gets `release_file_refused` with the code `release_file_not_valid` or `release_file_unreadable`. The smoke test then sees the wrong version.
+- The build of the image sets `DOCVAULT_BUILD_COMMIT` to the full commit ID. The start log shows its first 12 characters.
 
 ### 11.5 Smoke test
 
