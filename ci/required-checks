@@ -1,0 +1,13 @@
+# The checks that must be green before a merge (part 11, section 5), and the script in ci/ that
+# decides about each one. No check is only a function of GitHub, because some of them end when the
+# repository becomes private (part 11, section 12).
+#
+#   <name of the check> | <workflow> | <master or -> | <script>
+#
+# "master": this check also runs for each commit on master, and a candidate needs it (section 4.4).
+# Read by ci/private-mode-check.sh, which compares it with the workflows, and by ci/merge-check.sh.
+
+ci gate       | ci.yml       | master | ci/gate.sh
+security gate | security.yml | master | ci/gate.sh
+images gate   | images.yml   | -      | ci/gate.sh
+cluster gate  | cluster.yml  | -      | ci/gate.sh
