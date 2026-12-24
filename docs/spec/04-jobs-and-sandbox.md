@@ -493,13 +493,14 @@ The packet is one JSON text in UTF-8, sealed as a whole, max 4 MiB (T). The sche
 | `values.schema.json` | Forms of single values, for example an ID or a key |
 | `<type>-work.schema.json` | `work` of one type, for example `scan-work` |
 | `<type>-result.schema.json` | `body` of one type, for example `scan-result`. Both agent types share `agent-result` |
+| `page-set.schema.json` | Content of a page set ([05, section 6.4](05-documents-and-search.md)). It is output 1 of `OCR` and an input of later jobs |
 
-- The first two files permit a type only together with its own file. Now this is `SCAN`.
+- The first two files permit a type only together with its own file. Now these are `SCAN` and `OCR`.
 - The language is JSON Schema 2020-12. The addresses in `$id` do not exist, and no program loads them.
 - An ID has small letters. A hash is hex with small letters. A time is `1970-01-01T00:00:00Z`, without parts of a second. An `INT` is 1 to 2,147,483,647.
 - A schema checks the form of each value. The code checks what depends on other values: numbers 1 to n without a gap, first and last page in order, each page once, and the numbers of `limits` and section 22.
 - The form of a time also permits a day or an hour that does not exist, for example `1970-02-30T25:00:00Z`. So the code of the intake (section 12.2, step 3) and of `docproc` must refuse an impossible date or time.
-- The `TEST-` samples are in `job-contract/src/test/resources/samples/`: good ones, and bad ones with exactly one fault.
+- The `TEST-` samples are in `job-contract/src/test/resources/samples/`: good ones, and bad ones with exactly one fault. `samples.csv` names the fault of each one. The tests in Java and in Python (`docproc/tests/`) read this list and must give the same answers.
 
 ### 10.1 Common fields
 
@@ -531,7 +532,7 @@ Two keys, because a key is never used with two algorithms. Both are made from th
 | `sha256` | Hash of the readable bytes. Required for `NONE` |
 | `pages` | Object with `firstPage` and `lastPage`. Required for `PAGE_SET` and `PAGE_IMAGE`, missing for the others |
 
-A `SCAN` packet has exactly one input, of the kind `UPLOAD`.
+A `SCAN` packet and an `OCR` packet have exactly one input, of the kind `UPLOAD`.
 
 Each input is one S3 object with its own data key: the file, the text of one page set (max 40 pages) or one page image. A job gets only the inputs of its work description. `PAGE_SET` can carry pages of a neighbour document if one scan holds two documents. `work.pages` limits the use: the sandbox drops the other pages directly after opening, before any AI call. A test proves it with a `CANARY-` text on a neighbour page.
 
@@ -540,11 +541,13 @@ Each input is one S3 object with its own data key: the file, the text of one pag
 | Type | Fields in `work` |
 |---|---|
 | `SCAN` | `maxPages`, `maxSignatureAgeDays` |
-| `OCR` | `firstPage`, `lastPage`, `ocrPages`, `languages` (never empty, first is `deu`) |
+| `OCR` | `firstPage`, `lastPage`, `ocrPages`, `languages` (never empty, German first) |
 | `STATEMENT_IMPORT` | `pages`, `schemaName`, `schemaVersions`, `fieldMapping`, `maxUnpackedBytes` |
 | `SPLIT` | `pages`, `documentTypes` (ID and original name), `instructions`, `instructionsVersion`, `answerSchema`, `modelProfile` |
 | `EXTRACT` | `mode` (`TYPED`, `OPEN`), `pages`, `documentTypes`, `fields`, `usePageImages`, `instructions`, `instructionsVersion`, `answerSchema`, `modelProfile` |
 | `QUESTION`, `YEAR_ANALYSIS` | `runContext` ([06, section 7.2](06-ai-analyst.md)), limits L51 and L52, `modelProfile` ([06, section 2.3](06-ai-analyst.md)) |
+
+In `OCR`, `languages` holds 1 to 10 names of language data with three small letters. The first is always `deu`. `ocrPages` are the pages without a usable text layer; the list is empty when each page has one.
 
 Parts 05, 06 and 07 own the meaning of the values.
 
@@ -572,6 +575,8 @@ The result is one JSON text, locked with `resultKey` as one value. Each output p
 | `STATEMENT_IMPORT` | `schemaVersion`, `values` with places |
 | `SPLIT`, `EXTRACT` | [06, section 6](06-ai-analyst.md) |
 | `QUESTION`, `YEAR_ANALYSIS` | `agent-result` ([06, section 11.2](06-ai-analyst.md)) |
+
+In the body of `OCR`, `engine` is the same object as in the page set: `name`, `version`, `languages`. Each page has one image, so a result has 2 to 41 outputs.
 
 In the body of `SCAN`, `pages` has one entry per page: `page`, `textLayer` (usable or not, [05, section 6.1](05-documents-and-search.md)), `width` and `height`. The two sizes are points for a PDF and pixels for a picture, so only their ratio can be compared. `signaturesAt` is the date of `daily.cvd` (20.4).
 

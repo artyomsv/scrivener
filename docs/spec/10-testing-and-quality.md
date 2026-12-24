@@ -337,7 +337,7 @@ The old test IDs of the passkey (group `PRF`) are not used again.
 | T-JOB-07 | Consent missing, taken back before the claim, during the run, and `OUTDATED`: no new request reaches the fake AI server later than one heartbeat (L33) plus one running call after the withdrawal (MVP check 6) | 2, 3 |
 | T-JOB-08 | 200 pages become 5 OCR jobs; the split runs after the last one; pages with a text layer skip OCR | 2, 3 |
 | T-JOB-09 | Two runners ask at the same time: no job is given twice, with a control case that other jobs are not blocked | 2 |
-| T-JOB-10 | Schemas of packet and result: the good samples pass. An unknown field in any object, a missing field and a wrong type are refused. The field names are those of part 04 | 1 |
+| T-JOB-10 | Schemas of packet and result: the good samples pass. An unknown field in any object, a missing field and a wrong type are refused. The field names are those of parts 04 and 05. Java and Python read one list of samples and give the same answer for each | 1 |
 
 ### 12.2 Sandbox: one contract test for Docker and Kubernetes
 
@@ -657,7 +657,7 @@ Tests that are not in the tables (for example T-ARC-14 or T-SES-08) guard a cont
 | FR-18 | M | 01 | T-VCO-09 |
 | FR-20 | M | 05, 08 | T-UPL-01, T-UIX-01 |
 | FR-21 | M | 05, 09 | T-UPL-02, T-ARC-12 |
-| FR-22 | M | 05 | T-DOC-01 |
+| FR-22 | M | 05 | T-DOC-01, T-JOB-10 |
 | FR-23 | M | 05, 06, 07 | T-QUA-01, T-QUA-06, T-UIX-01 |
 | FR-24 | M | 06, 07 | T-DOC-02, T-QUA-06 |
 | FR-25 | M | 05, 06 | T-DOC-03, T-QUA-06 |

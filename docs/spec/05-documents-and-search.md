@@ -317,7 +317,9 @@ These images are the only form in which the browser shows a page. So hostile PDF
 
 ### 6.4 Page set content
 
-One page set holds up to 40 pages. Its content is one JSON text, packed with Deflate, padded and then locked. It is one S3 object of the kind `PAGE_TEXT`; the row holds only its ID and hash (02, section 9). In the result of the sandbox, `image` names the output number. The intake puts in the object ID.
+One page set holds up to 40 pages. Its content is one JSON text, packed with Deflate, padded and then locked. It is one S3 object of the kind `PAGE_TEXT`; the row holds only its ID and hash (02, section 9). The sample shows the stored form. In the result of the sandbox, `image` has `output` with the output number (2 to 41) instead of `objectId`. The intake puts in the object ID.
+
+The schema is `contract/v1/page-set.schema.json` ([04, section 10](04-jobs-and-sandbox.md)). It is the stored form; `#/$defs/fromSandbox` is the form of the sandbox. A result with an `objectId` is refused, because a sandbox may not choose an object.
 
 ```json
 {
@@ -332,7 +334,8 @@ One page set holds up to 40 pages. Its content is one JSON text, packed with Def
       "turned": 0,
       "text": "TEST Betrag CHF 0.01",
       "image": { "objectId": "00000000-0000-4000-8000-000000000001", "type": "image/png",
-                 "width": 1, "height": 1, "bytes": 1, "sha256": "TEST" },
+                 "width": 1, "height": 1, "bytes": 1,
+                 "sha256": "0000000000000000000000000000000000000000000000000000000000000000" },
       "words": [[0, 4, 0.1, 0.1, 0.2, 0.12, 99]],
       "blocks": [{ "kind": "TEXT", "start": 0, "length": 20, "box": [0.1, 0.1, 0.6, 0.12] }]
     }
@@ -346,9 +349,11 @@ One page set holds up to 40 pages. Its content is one JSON text, packed with Def
 | `turned` | 0, 90, 180 or 270: how far the original was turned to make it upright |
 | `text` | Reading order. Lines end with `\n`, blocks with `\n\n`. Cells of one table row are split by a tab |
 | `words` | `[start, length, x0, y0, x1, y1, confidence]`. Places from 0 to 1 with 4 decimals. Confidence 0 to 100; for a text layer it is 100 |
-| `blocks` | `TITLE`, `TEXT`, `TABLE`, `LIST`, `HEADER`, `FOOTER`, `PICTURE` |
+| `blocks` | `TITLE`, `TEXT`, `TABLE`, `LIST`, `HEADER`, `FOOTER`, `PICTURE`. `box` is `[x0, y0, x1, y1]`. `length` is 0 for a picture without text |
 
 **Characters.** The text is Unicode NFC. Control characters except `\n` and tab are removed, and soft hyphens too. Characters above U+FFFF are replaced by U+FFFD. Reason: Python counts code points, Java and JavaScript count UTF-16 units. Without these characters, `start` and `length` are equal in all three.
+
+**What the schema checks:** all fields, their types and lists, the characters, places from 0 to 1, and the two limits of a page below. NFC, the 4 decimals and everything that compares two values are checked by the code.
 
 **Check at the intake.** A result is refused with `result_invalid` if: pages are missing or double; a word leaves the text; words are not in ascending order; a place is outside 0 to 1 or `x0 > x1`; an image is not one of the outputs, has another hash, is not a real PNG or JPEG by its first bytes, or is larger than L19; a page has more than 200,000 characters or 50,000 words (T).
 

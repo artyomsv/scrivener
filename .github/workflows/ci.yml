@@ -1,4 +1,4 @@
-# Part 11, section 4.1. The job docproc comes with E17-12.
+# Part 11, section 4.1.
 name: CI
 
 on:
@@ -34,6 +34,7 @@ jobs:
       dependency-files: ${{ steps.filter.outputs.dependency-files }}
       local-init: ${{ steps.filter.outputs.local-init }}
       ui: ${{ steps.filter.outputs.ui }}
+      docproc: ${{ steps.filter.outputs.docproc }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -257,6 +258,18 @@ jobs:
           retention-days: 7
           if-no-files-found: error
 
+  docproc:
+    needs: changes
+    if: needs.changes.outputs.docproc == 'true'
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: The packages have their hashes and the tests are green
+        run: ci/docproc.sh
+
   # The required check. Every other job is in "needs", and there is no other "if".
   # ci/gate-needs.sh checks the list.
   gate:
@@ -269,6 +282,7 @@ jobs:
       - dependency-files
       - local-init
       - ui
+      - docproc
     if: always()
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 5

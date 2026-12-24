@@ -78,6 +78,8 @@ class ContractRulesTest {
         "hash, 0",
         "time, 1970-01-01T00:00:00+00:00",
         "time, 1970-01-01",
+        "language, DEU",
+        "language, de",
     })
     void aValueInAnotherFormIsRefused(String form, String value) {
         Schema schema = ContractFiles.schema("values.schema.json#/$defs/" + form);
@@ -87,7 +89,7 @@ class ContractRulesTest {
 
     /** In Python, "$" also fits before a line end. So the length refuses it too. */
     @ParameterizedTest
-    @CsvSource({"id, 36", "key, 43", "hash, 64", "time, 20"})
+    @CsvSource({"id, 36", "key, 43", "hash, 64", "time, 20", "language, 3"})
     void eachPatternHasALength(String form, int length) throws IOException {
         JsonNode schema = ContractFiles.schemaText("values.schema.json").at("/$defs/" + form);
 
@@ -114,9 +116,9 @@ class ContractRulesTest {
         assertEquals(
                 firstCells(SpecTable.rows(spec, "### 10.2 Inputs", "| Field |")),
                 fields("packet", "/$defs/input/properties"));
-        assertEquals(
-                codesOf(row(SpecTable.rows(spec, "### 10.3 Work", "| Type |"), "SCAN").get(1)),
-                fields("scan-work", "/properties"));
+        List<List<String>> works = SpecTable.rows(spec, "### 10.3 Work", "| Type |");
+        assertEquals(codesOf(row(works, "SCAN").get(1)), fields("scan-work", "/properties"));
+        assertEquals(codesOf(row(works, "OCR").get(1)), fields("ocr-work", "/properties"));
     }
 
     @Test
@@ -128,6 +130,7 @@ class ContractRulesTest {
                 firstCells(SpecTable.rows(spec, "### 11.1 Form", "| Common field |")),
                 fields("result", "/properties"));
         assertEquals(codesOf(row(bodies, "SCAN").get(1)), fields("scan-result", "/properties"));
+        assertEquals(codesOf(row(bodies, "OCR").get(1)), fields("ocr-result", "/properties"));
     }
 
     private static ObjectNode input(String kind) {
