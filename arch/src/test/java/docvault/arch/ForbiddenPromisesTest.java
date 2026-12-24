@@ -4,10 +4,11 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Set;
-import java.util.TreeSet;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.MatchResult;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -31,7 +32,7 @@ class ForbiddenPromisesTest extends ArchitectureTest {
                     // German
                     words("ende~zu~ende~verschl\u00fcssel\\w*"),
                     words("verschl\u00fcssel\\w*~(?:von~)?ende~zu~ende"),
-                    words("zertifiziert(?:e[nmrs]?)?|(?:\\w+-)?konform(?:e[nmrs]?)?"),
+                    words("zertifiziert(?:e[nmrs]?)?|konform(?:e[nmrs]?)?"),
                     words("niemand\\b[^.|]{0,60}\\bDaten\\b[^.|]{0,40}\\b(?:sehen|lesen)"));
 
     /** The compliance page must name the authority. A text for users has no reason to. */
@@ -57,6 +58,11 @@ class ForbiddenPromisesTest extends ArchitectureTest {
                             "docs/requirements-non-functional.md",
                             "Only certified companies count as adequate",
                             "Is about AI providers, not about us"));
+
+    /** Each planted fault changes one page. So the others, some megabytes, are read only once. */
+    private static final Map<Page, List<Finding>> READ = new ConcurrentHashMap<>();
+
+    private record Page(String path, String content) {}
 
     @Override
     Rule rule() {
@@ -107,24 +113,40 @@ class ForbiddenPromisesTest extends ArchitectureTest {
     }
 
     private static List<Finding> check(Repository repository) {
-        List<String> ofUi = textsOfUi(repository);
-        Set<String> paths = new TreeSet<>(ofUi);
-        paths.addAll(repository.pathsEndingWith(".md", ".html", ".properties", ".ftl"));
         List<Finding> findings = new ArrayList<>();
-        for (String path : paths) {
-            String content = repository.text(path);
-            PROMISES.forEach(promise -> findings.addAll(find(promise, path, content)));
+        for (String path :
+                repository.pathsEndingWith(
+                        ".md", ".html", ".properties", ".ftl", ".po", ".ts", ".tsx", ".json")) {
+            if (isPage(path) || isTextOfUi(path)) {
+                Page page = new Page(path, repository.text(path));
+                findings.addAll(READ.computeIfAbsent(page, ForbiddenPromisesTest::read));
+            }
         }
-        ofUi.forEach(path -> findings.addAll(find(AUTHORITY, path, repository.text(path))));
         return findings;
     }
 
+    private static boolean isPage(String path) {
+        return Stream.of(".md", ".html", ".properties", ".ftl").anyMatch(path::endsWith);
+    }
+
     /** The translation files, and the code of the UI without its tests. */
-    private static List<String> textsOfUi(Repository repository) {
-        return repository.pathsEndingWith(".po", ".ts", ".tsx", ".json").stream()
-                .filter(path -> path.endsWith(".po") || path.startsWith("ui/src/"))
-                .filter(path -> !path.startsWith("ui/src/test/") && !path.contains(".test."))
-                .toList();
+    private static boolean isTextOfUi(String path) {
+        boolean code =
+                path.startsWith("ui/src/")
+                        && !path.startsWith("ui/src/test/")
+                        && !path.contains(".test.");
+        return code || path.endsWith(".po");
+    }
+
+    private static List<Finding> read(Page page) {
+        List<Finding> findings = new ArrayList<>();
+        for (Pattern promise : PROMISES) {
+            findings.addAll(find(promise, page.path(), page.content()));
+        }
+        if (isTextOfUi(page.path())) {
+            findings.addAll(find(AUTHORITY, page.path(), page.content()));
+        }
+        return List.copyOf(findings);
     }
 
     /** A finding shows its whole lines, so an exception can name the words around it. */

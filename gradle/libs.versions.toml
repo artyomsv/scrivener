@@ -16,6 +16,9 @@ jackson = "2.22.3"
 errorprone = "2.54.0"
 google-java-format = "2.0.0"
 ktfmt = "0.65.1"
+# Newer than the plugin of Quarkus asks for, see build-logic/build.gradle.kts
+jackson-plugins = "2.22.3"
+plexus-utils = "4.0.3"
 
 # The first module that needs a library adds its line here.
 [libraries]
@@ -33,6 +36,9 @@ junit-launcher = { module = "org.junit.platform:junit-platform-launcher" }
 testcontainers = { module = "org.testcontainers:testcontainers", version.ref = "testcontainers" }
 postgresql = { module = "org.postgresql:postgresql", version.ref = "postgresql" }
 errorprone-core = { module = "com.google.errorprone:error_prone_core", version.ref = "errorprone" }
+jackson-bom = { module = "com.fasterxml.jackson:jackson-bom", version.ref = "jackson-plugins" }
+plexus-utils = { module = "org.codehaus.plexus:plexus-utils", version.ref = "plexus-utils" }
+snakeyaml = { module = "org.yaml:snakeyaml", version = "2.7" }
 
 [plugins]
 quarkus = { id = "io.quarkus", version.ref = "quarkus" }
