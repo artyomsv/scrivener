@@ -27,6 +27,7 @@ same() { # title, expected, actual
 #   test/same     nothing new. Its other tags have another form or another first number
 #   test/rebuilt  the tag of its version has a new digest
 #   test/newer    1.10 is on the second page and is higher than 1.9
+#   test/java     its numbers have the form of Java
 mkdir "$work/bin"
 cat >"$work/bin/curl" <<'CURL'
 #!/usr/bin/env bash
@@ -58,6 +59,12 @@ case "$url" in
   https://registry-1.docker.io/v2/test/rebuilt/manifests/1.9 | \
     https://registry-1.docker.io/v2/test/newer/manifests/1.10)
     reply 200 "docker-content-digest: $TEST_NEW" "" ;;
+  https://registry-1.docker.io/v2/test/java/manifests/1.0.5_8-jre)
+    reply 200 "Docker-Content-Digest: $TEST_OLD" "" ;;
+  https://registry-1.docker.io/v2/test/java/manifests/1.0.5.1_2-jre)
+    reply 200 "Docker-Content-Digest: $TEST_NEW" "" ;;
+  https://registry-1.docker.io/v2/test/java/tags/list\?n=1000)
+    reply 200 "TEST: a" '{"tags":["1.0.5.1_2-jre","1.0.5_8-jre","1.0.4.1_9-jre","1.0.6_1-jdk","1.0.7-jre","2.0.1_1-jre"]}' ;;
   https://registry-1.docker.io/v2/test/newer/tags/list\?n=1000)
     reply 200 'Link: </v2/test/newer/tags/list?last=TEST>; rel="next"' '{"tags":["1.8","1.9"]}' ;;
   https://registry-1.docker.io/v2/test/newer/tags/list\?last=TEST)
@@ -86,6 +93,9 @@ same "the same version with a new digest" \
 same "a newer version on the second page" \
   "NEW  TEST-a 1.10 instead of 1.9: docker.io/test/newer@$new exit 0" \
   "$(updates "TEST-a 1.9 docker.io/test/newer@$old")"
+same "a newer version of Java" \
+  "NEW  TEST-a 1.0.5.1_2-jre instead of 1.0.5_8-jre: docker.io/test/java@$new exit 0" \
+  "$(updates "TEST-a 1.0.5_8-jre docker.io/test/java@$old")"
 same "an unknown image is red and hides no other one" "ok   TEST-b 1.9 exit 1" \
   "$(updates "TEST-a 1.9 docker.io/test/unknown@$old" "TEST-b 1.9 docker.io/test/same@$old")"
 same "a row without a digest" " exit 1" "$(updates "TEST-a 1.9 docker.io/test/same")"
@@ -111,6 +121,7 @@ if [[ -z ${SCRIPT:-} ]]; then
   plant "nothing new" 's/^  newest=.*/  newest=$(sort --version-sort "$work\/tags" | tail -n 1)/'
   plant "the same version with a new digest" 's/if \[\[ $digest != "$known" \]\]/if false/'
   plant "a newer version on the second page" 's/ --version-sort//'
+  plant "a newer version of Java" 's/ | tr _ "~"//'
   plant "an unknown image is red and hides no other one" 's/ || red=1$/ || exit 1/'
   plant "a file without a row" '/-gt 0 ]] || problem/d'
 fi

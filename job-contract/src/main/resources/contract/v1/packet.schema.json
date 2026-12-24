@@ -23,7 +23,7 @@
     "jobId": { "$ref": "values.schema.json#/$defs/id" },
     "vaultId": { "$ref": "values.schema.json#/$defs/id" },
     "attempt": { "$ref": "values.schema.json#/$defs/positive" },
-    "type": { "enum": ["SCAN"] },
+    "type": { "enum": ["SCAN", "OCR"] },
     "deadlineSeconds": { "$ref": "values.schema.json#/$defs/positive" },
     "resultKey": { "$ref": "values.schema.json#/$defs/key" },
     "outputKey": { "$ref": "values.schema.json#/$defs/key" },
@@ -42,6 +42,19 @@
             "items": { "properties": { "kind": { "const": "UPLOAD" } } }
           },
           "work": { "$ref": "scan-work.schema.json" }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "type": { "const": "OCR" } } },
+      "then": {
+        "properties": {
+          "inputs": {
+            "minItems": 1,
+            "maxItems": 1,
+            "items": { "properties": { "kind": { "const": "UPLOAD" } } }
+          },
+          "work": { "$ref": "ocr-work.schema.json" }
         }
       }
     }

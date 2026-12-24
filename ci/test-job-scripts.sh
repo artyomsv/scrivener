@@ -55,7 +55,7 @@ gate() { # JSON
   echo "exit $code"
 }
 
-everything="java-fast java-services dependency-files local-init ui docproc images cluster semgrep dependency-scan licence-check private-mode-check scan-tests"
+everything="java-fast java-services dependency-files local-init ui docproc made-files images cluster semgrep dependency-scan licence-check private-mode-check scan-tests"
 
 test_paths() {
   same "each name is printed once" "$(wc -w <<<"$everything" | tr -d ' ')" \
@@ -69,7 +69,10 @@ test_paths() {
   same "an empty list switches on everything" "$everything" "$(files pull_request "")"
   same "documents" "java-fast" "$(files pull_request docs/spec/TEST-a.md README.md)"
   same "the lists of codes also test the UI" "java-fast ui" "$(files pull_request docs/spec/README.md)"
-  same "design and changelog give no work" "" "$(files pull_request design/a.svg changelog.d/none-TEST.md releases.json)"
+  same "the tokens of the brand also test the UI" "java-fast ui" "$(files pull_request design/brand/tokens.css)"
+  same "the list of releases gives no work" "" "$(files pull_request releases.json)"
+  same "a page of the design is a document" "java-fast" "$(files pull_request design/reference/TEST/a.html)"
+  same "a changelog fragment is a document" "java-fast" "$(files pull_request changelog.d/none-TEST.md)"
   same "a Java module" "java-fast java-services images semgrep" "$(files pull_request vault-service/src/TEST.java)"
   same "a Markdown file inside a module is an image input" "java-fast java-services images semgrep" "$(files pull_request agent/TEST.md)"
   same "the build file of a module" "java-fast java-services dependency-files images semgrep" "$(files pull_request vault-service/build.gradle.kts)"
@@ -85,7 +88,10 @@ test_paths() {
   same "the gateway needs the cluster" "java-fast java-services images cluster semgrep" "$(files pull_request gateway/src/TEST.java)"
   same "the list of foreign images" "java-fast java-services local-init ui images cluster semgrep scan-tests" "$(files pull_request deploy/images.lock)"
   same "the database roles" "java-fast java-services local-init images semgrep" "$(files pull_request deploy/postgres/TEST.sh)"
-  same "the first start of the local stack" "java-fast local-init images semgrep" "$(files pull_request deploy/local/init.sh)"
+  same "the first start of the local stack" "java-fast local-init ui images semgrep" "$(files pull_request deploy/local/init.sh)"
+  same "a made file" "java-fast java-services docproc made-files images" "$(files pull_request testdata/made/TEST-a.pdf)"
+  same "an official sample is no made file" "java-fast java-services docproc images" "$(files pull_request testdata/official/SOURCES.md)"
+  same "the script of the made files" "java-fast made-files images semgrep" "$(files pull_request tools/test-files/make.py)"
   same "two paths are added together" "java-fast ui docproc images semgrep" "$(files pull_request ui/TEST.ts docproc/TEST.py)"
   same "the job filter tests everything" "$everything" "$(files pull_request ci/changes.paths)"
   same "the gate tests everything" "$everything" "$(files pull_request ci/gate.sh)"
@@ -231,6 +237,7 @@ if [[ -z ${SCRIPTS:-} ]]; then
   plant "the list of foreign images" changes.paths '/^extra deploy\/images.lock/d'
   plant "the database roles" changes.paths '/^extra deploy\/postgres/d'
   plant "the first start of the local stack" changes.paths '/^extra deploy\/local/d'
+  plant "a made file" changes.paths '/^extra testdata\/made/d'
   plant "the gate tests everything" changes.paths '/^extra ci\/gate.sh/d'
   plant "a row without names is refused" changes.sh '/-n $rest/d'
   plant "a list of names without a name is refused" changes.sh '/-n $first/d'

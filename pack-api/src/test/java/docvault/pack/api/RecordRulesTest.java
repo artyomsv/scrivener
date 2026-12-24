@@ -23,6 +23,8 @@ class RecordRulesTest {
     void anEmptyTextIsRefused() {
         refused("id is empty", () -> new Attachment("", MARK, List.of(), false));
         refused("nameKey is empty", () -> new Attachment(MARK, " ", List.of(), false));
+        refused("id is empty", () -> new OwnEntryDef("", MARK, true));
+        refused("nameKey is empty", () -> new OwnEntryDef(MARK, " ", false));
         refused("fieldId is empty", () -> entry("", Optional.empty()));
         refused("note is empty", () -> entry(MARK, Optional.of("")));
         refused("jurisdictions is empty", () -> new AgentDef(MARK, MARK, List.of(MARK, "")));

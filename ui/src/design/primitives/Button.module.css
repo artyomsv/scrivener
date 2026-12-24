@@ -1,0 +1,107 @@
+.button {
+  display: inline-flex;
+  min-height: 3rem;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-2) var(--space-5);
+  border: 2px solid var(--color-primary);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  font: inherit;
+  font-weight: 600;
+  gap: var(--space-2);
+  line-height: 1.2;
+  text-align: left;
+  transition:
+    background-color var(--motion-fast),
+    color var(--motion-fast);
+}
+
+.small {
+  min-height: 2.75rem;
+  padding: 0.35rem var(--space-4);
+  font-size: var(--text-sm);
+}
+
+.block {
+  width: 100%;
+}
+
+.primary {
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+}
+
+.primary[data-hovered] {
+  background: var(--color-surface);
+  color: var(--color-ink);
+}
+
+.secondary {
+  background: var(--color-surface);
+  color: var(--color-ink);
+}
+
+.secondary[data-hovered] {
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+}
+
+.quiet {
+  padding-inline: var(--space-2);
+  border-color: transparent;
+  background: none;
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+}
+
+.quiet[data-hovered] {
+  text-decoration-thickness: 3px;
+}
+
+.danger {
+  border-color: var(--brand-danger-solid);
+  background: var(--brand-danger-solid);
+  color: var(--brand-on-danger-solid);
+}
+
+.danger[data-hovered] {
+  background: var(--color-surface);
+  color: var(--color-danger);
+}
+
+.button[data-pending] {
+  cursor: progress;
+}
+
+/* "Off" wins over the kind and over the pointer. */
+.button.off {
+  border-color: var(--color-line-strong);
+  background: var(--color-sunken);
+  color: var(--color-ink-muted);
+  cursor: not-allowed;
+}
+
+.button.quiet.off {
+  border-color: transparent;
+  background: none;
+  text-decoration-thickness: auto;
+}
+
+/* The button stands in the layout as if this element was not there. */
+.alone {
+  display: contents;
+}
+
+.withReason {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+
+.reason {
+  max-width: 26rem;
+  font-size: var(--text-sm);
+}

@@ -1,4 +1,4 @@
-# Part 11, section 4.1. The job docproc comes with E17-12.
+# Part 11, section 4.1.
 name: CI
 
 on:
@@ -34,6 +34,9 @@ jobs:
       dependency-files: ${{ steps.filter.outputs.dependency-files }}
       local-init: ${{ steps.filter.outputs.local-init }}
       ui: ${{ steps.filter.outputs.ui }}
+      docproc: ${{ steps.filter.outputs.docproc }}
+      images: ${{ steps.filter.outputs.images }}
+      made-files: ${{ steps.filter.outputs.made-files }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -237,6 +240,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 0 # the step for new and changed browser tests compares two commits
           persist-credentials: false
       - uses: $/.github/actions/setup-node
       - name: Types, lint, tests and build of each npm project
@@ -244,7 +248,25 @@ jobs:
       - name: The npm checks find planted faults
         if: ${{ !cancelled() }}
         run: ci/test-npm-projects.sh
-      - name: The listeners of the browser tests find planted faults
+      - name: The component page works in a browser with the real CSP
+        id: component-page
+        if: ${{ !cancelled() }}
+        run: ci/component-page.sh "$RUNNER_TEMP/component-page"
+      # Part 10, section 14.3: a person compares the pictures with the reference.
+      - name: Check the pictures of the component page before the upload
+        id: component-pictures
+        if: ${{ !cancelled() && steps.component-page.outcome != 'skipped' }}
+        continue-on-error: true
+        run: ci/report-guard.sh e2e/component-page/test-results "$RUNNER_TEMP/component-page/local/secrets"
+      - name: Keep the pictures of the component page
+        if: ${{ !cancelled() && steps.component-pictures.outcome == 'success' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: component-pictures
+          path: e2e/component-page/test-results/
+          retention-days: 7
+          if-no-files-found: error
+      - name: The frame of the browser tests finds planted faults
         id: browser-frame
         if: ${{ !cancelled() }}
         run: ci/test-browser-frame.sh "$RUNNER_TEMP/browser-frame"
@@ -253,7 +275,7 @@ jobs:
         id: browser-reports
         if: ${{ !cancelled() && steps.browser-frame.outcome == 'failure' }}
         continue-on-error: true
-        run: ci/report-guard.sh e2e/test-results "$RUNNER_TEMP/browser-frame"
+        run: ci/report-guard.sh e2e/test-results "$RUNNER_TEMP/browser-frame/local/secrets"
       - name: Keep the browser reports
         if: ${{ !cancelled() && steps.browser-reports.outcome == 'success' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -262,6 +284,68 @@ jobs:
           path: e2e/test-results/
           retention-days: 7
           if-no-files-found: error
+      # This job has no stack, so a new test is red here until its pull request moves this step to the
+      # job with the stack.
+      - name: New and changed browser tests pass 10 times
+        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+        run: ci/repeat-browser-tests.sh "$BASE" "$HEAD"
+
+  docproc:
+    needs: changes
+    if: needs.changes.outputs.docproc == 'true'
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: The packages have their hashes and the tests are green
+        run: ci/docproc.sh
+
+  # Until images.yml takes over (E35-03). Builds the images and pushes nothing.
+  images:
+    needs: changes
+    if: needs.changes.outputs.images == 'true'
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # nosemgrep: yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag an own action of this commit
+      - uses: $/.github/actions/setup-java
+      # nosemgrep: yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag an own action of this commit
+      - uses: $/.github/actions/setup-node
+      # Deletes docs/ and other paths of this folder, see ci/no-image-input.
+      - name: Build the outputs and the images
+        run: ci/build.sh
+      - name: The images keep their rules and start
+        run: ci/test-images.sh
+      - name: The build finds planted faults
+        if: ${{ !cancelled() }}
+        run: ci/test-build.sh
+
+  # Part 10, section 3. The packages come from pypi.org, so this is no step of a job that always runs.
+  made-files:
+    needs: changes
+    if: needs.changes.outputs.made-files == 'true'
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: The script writes the files of testdata/made again
+        id: files
+        run: ci/made-files.sh "$RUNNER_TEMP/made-files"
+      - name: Offer the new files
+        if: failure() && steps.files.outcome == 'failure'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: made-files
+          path: ${{ runner.temp }}/made-files
+          if-no-files-found: ignore
+          retention-days: 3
 
   # The required check. Every other job is in "needs", and there is no other "if".
   # ci/gate-needs.sh checks the list.
@@ -275,6 +359,9 @@ jobs:
       - dependency-files
       - local-init
       - ui
+      - docproc
+      - images
+      - made-files
     if: always()
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 5
