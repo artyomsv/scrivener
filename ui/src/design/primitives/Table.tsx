@@ -2,22 +2,23 @@ import {
   type ReactElement,
   type ReactNode,
   useCallback,
+  useEffect,
   useState,
 } from "react";
 import { useText } from "../../i18n/useText";
 import { classes } from "../classes";
 import { CardList } from "./CardList";
+import { useAnnouncer } from "./LiveRegions";
 import { SelectAll, SelectRow } from "./SelectBox";
+import { Skeleton } from "./Skeleton";
 import { SortButton } from "./SortButton";
 import styles from "./Table.module.css";
 import { type Column, type ListProps, nextSort, type Sort } from "./tableTypes";
 
-const GREY_ROWS = Array.from({ length: 10 }, (_, index) => index);
-
 export interface TableProps<Row> extends ListProps<Row> {
   /**
-   * What stands here without rows: why it is empty, and one next step. "No data" and "no match for
-   * the filter" are two texts.
+   * What stands here without rows, an EmptyState: why it is empty, and one next step. "No data" and
+   * "no match for the filter" are two texts.
    */
   empty: ReactNode;
   /** New rows are on their way. The old ones stay until then. */
@@ -47,24 +48,42 @@ export function Table<Row>({
       },
     },
   };
-  const sorted = hasSorted ? sortedBy(list) : undefined;
+  const hasRows = list.rows.length > 0;
+  const sorted = hasSorted && !isLoading ? sortedBy(list) : undefined;
+  useSpeech(
+    sorted && text(`list.sorted_${sorted.direction}`, { column: sorted.label }),
+    // Without rows, the Skeleton says it.
+    isLoading && hasRows ? text("notice.loading") : undefined,
+  );
   let content: ReactNode = empty;
-  if (list.rows.length > 0) {
+  if (hasRows) {
     content = isNarrow ? <CardList {...list} /> : <Rows {...list} />;
   } else if (isLoading) {
-    content = <GreyRows />;
+    content = (
+      <div className={styles["loading"]}>
+        <Skeleton rows={10} />
+      </div>
+    );
   }
   return (
-    <div ref={ref} className={styles["frame"]}>
-      {/* Outside the busy part, because a screen reader can keep quiet about a busy one. */}
-      <p aria-live="polite" className={styles["hidden"]}>
-        {isLoading && text("list.loading")}
-        {!isLoading &&
-          sorted !== undefined &&
-          text(`list.sorted_${sorted.direction}`, { column: sorted.label })}
-      </p>
-      <div aria-busy={isLoading}>{content}</div>
+    <div ref={ref} className={styles["frame"]} aria-busy={isLoading}>
+      {content}
     </div>
+  );
+}
+
+/** Through the polite region of the app, because a screen reader can keep quiet about a busy table. */
+function useSpeech(
+  sorted: string | undefined,
+  loading: string | undefined,
+): void {
+  const { announce, startLoading } = useAnnouncer();
+  useEffect(() => {
+    if (sorted !== undefined) announce(sorted);
+  }, [announce, sorted]);
+  useEffect(
+    () => (loading === undefined ? undefined : startLoading(loading)),
+    [startLoading, loading],
   );
 }
 
@@ -182,15 +201,5 @@ function Head<Row>({
         {label}
       </SortButton>
     </th>
-  );
-}
-
-function GreyRows(): ReactElement {
-  return (
-    <div className={styles["greyRows"]} aria-hidden="true">
-      {GREY_ROWS.map((row) => (
-        <i key={row} />
-      ))}
-    </div>
   );
 }

@@ -49,6 +49,10 @@ describe("in a CSS file", () => {
     ["--color-ink: var(--color-bg)", "--color-ink is a new name"],
     ["--trigger-width: 1rem", "--trigger-width is a new name"],
     [
+      "--visual-viewport-height: 1rem",
+      "--visual-viewport-height is a new name",
+    ],
+    [
       "background: var(--color-sunken); color: var(--color-accent)",
       "--color-accent on --color-sunken is not in design/pairs.ts",
     ],
@@ -65,6 +69,7 @@ describe("in a CSS file", () => {
     "border-color: CanvasText",
     "--ground: var(--color-surface)",
     "min-width: var(--trigger-width)",
+    "height: var(--visual-viewport-height)",
     'background: url("./red.svg")',
     "animation: wheat-field 1s",
     "margin: 0 /* red */",
