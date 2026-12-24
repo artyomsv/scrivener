@@ -84,6 +84,11 @@ const IN_A_TEST: Fault[] = [
     NO_ENVIRONMENT,
   ],
   [
+    "a variable of the environment by another way",
+    'await page.goto(globalThis.process.env["TEST"] ?? "/");',
+    NO_ENVIRONMENT,
+  ],
+  [
     "a comment that switches a rule off",
     "// eslint-disable-next-line no-restricted-properties\nawait page.waitForTimeout(1);",
     NO_TIME,

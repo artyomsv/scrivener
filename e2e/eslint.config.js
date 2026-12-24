@@ -63,7 +63,6 @@ export default defineConfig(
           message: "Wait for a state of the page, never for a time.",
         },
         {
-          object: "process",
           property: "env",
           message: "Only target.ts reads the environment.",
         },

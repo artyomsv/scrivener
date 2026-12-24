@@ -9,6 +9,16 @@ interface Listing {
   };
 }
 
+interface Written {
+  workers: number;
+  retries: number;
+  use: Record<string, unknown>;
+  projects: { name: string; use: Record<string, unknown> }[];
+}
+
+const PRINT =
+  'import config from "./playwright.config.ts"; console.log(JSON.stringify(config));';
+
 /** Playwright reads its configuration in an own process. It starts no browser. */
 function list(variables: Record<string, string>) {
   return spawnSync(
@@ -44,6 +54,24 @@ describe("configuration of Playwright", { timeout: 60_000 }, () => {
       "stage",
     ]);
     expect(config.projects.every(({ retries }) => retries === 0)).toBe(true);
+  });
+
+  // The list above also holds default values: a machine with four cores gives two workers.
+  it("writes the limits and the reports itself", () => {
+    const run = spawnSync(
+      process.execPath,
+      ["--input-type=module", "--eval", PRINT],
+      { cwd: import.meta.dirname, encoding: "utf8" },
+    );
+    expect(run.status, run.stderr).toBe(0);
+    const config = JSON.parse(run.stdout) as Written;
+    expect(config).toMatchObject({
+      workers: 2,
+      retries: 0,
+      use: { trace: "retain-on-failure", video: "off" },
+    });
+    const stage = config.projects.find(({ name }) => name === "stage");
+    expect(stage?.use).toMatchObject({ trace: "off", screenshot: "off" });
   });
 
   it("does not start with an unknown source of users", () => {
