@@ -949,16 +949,16 @@ Hits are grouped by document. The order is the best page of a document, then the
 
 - Max 3 pages per document in the answer; `pageCount` says how many match. The page number is that of the upload.
 - `matches` and `snippetMatches` are lists of `[start, length]` in plain text, never HTML. The UI makes the marks itself, so text of a paper can never become code in the page.
-- A snippet has max 200 characters around the first match and is cut at word ends.
+- A snippet has max 200 characters (UTF-16 units) around the first match and is cut at word ends. A word that is joined over a line end (15.2) is not cut there. Only a word that alone is longer than the snippet is cut inside, and never inside a character.
 
 ### 16.3 Hit finder
 
 Lucene finds the pages. For the pages in the answer (max 3 x page size), the class `HitFinder` in `text-index` finds the places:
 
 1. Take the stored page text and run the same chains as for the index.
-2. For `word`, `stem` and `number`: keep the place of each equal word.
+2. For `word`, `stem` and `number`: keep the place of each equal word. Each word of a phrase or of a row (`Nord-See`) has its own place.
 3. For `part`: find the folded word part in the folded text of each word, and go back with the position map. Mark only the part, not the full word.
-4. Join overlapping places. Max 50 per page (T).
+4. Join overlapping places. Max 50 per page (T): the first ones in the text.
 
 A page without a place after this step is dropped and logged as a technical count. A test proves that this does not happen for the table of 15.4.
 

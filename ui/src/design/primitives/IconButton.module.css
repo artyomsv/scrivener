@@ -1,0 +1,17 @@
+.button {
+  display: inline-grid;
+  width: 2.75rem;
+  height: 2.75rem;
+  flex: none;
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: var(--radius-md);
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  place-items: center;
+}
+
+.button[data-hovered] {
+  border-color: currentColor;
+}

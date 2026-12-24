@@ -128,7 +128,7 @@ const source = {
 };
 
 export default defineConfig(
-  globalIgnores(["dist/"]),
+  globalIgnores(["build/", "dist/"]),
   // A comment cannot switch off a rule. An exception is a line in this file.
   { linterOptions: { noInlineConfig: true } },
   {
@@ -157,6 +157,21 @@ export default defineConfig(
     files: ["src/session/returnPath{,.test}.ts"],
     rules: globalsExcept("sessionStorage"),
   },
-  // Tests show TEST- texts.
-  { files: TESTS, rules: { "docvault/fixed-text": "off" } },
+  // Tests show TEST- texts, and only developers read the component page.
+  {
+    files: [...TESTS, "src/app/componentPage/**"],
+    rules: { "docvault/fixed-text": "off" },
+  },
+  {
+    // The page loads this file as it is, without "type=module".
+    files: ["public/theme.js"],
+    languageOptions: {
+      sourceType: "script",
+      globals: {
+        document: "readonly",
+        localStorage: "readonly",
+        navigator: "readonly",
+      },
+    },
+  },
 );

@@ -1078,6 +1078,15 @@ The JDK server refuses a few requests itself, before our code: a target that is 
 | POST `/job/v1/result` | A, B | `vault-service` | 16 MiB | none |
 | POST `/ai/v1/chat/completions` | B | AI provider, fixed address and path | 8 MiB (L54) | 2 MiB (T) |
 
+The job route refuses these calls itself, and nothing of them reaches `vault-service`:
+
+| Call | Answer |
+|---|---|
+| No exact length of the body (`Transfer-Encoding`), or an `X-Docvault-` header that goes out on this route (19.2) with a wrong value or sent twice | 400 `malformed_request` |
+| Announced length over the limit of the table; an output number that is not 1 to 41 (L43); outputs of the job over L37 together | 413 `file_too_large` |
+
+A repeated output counts once, with its largest size. The gateway never reads more bytes than announced.
+
 `{number}` is 0 to 999 without leading zeros. In unit A the AI path does not exist: the class `AiRoute` is not created, no AI address is configured, and there is no key.
 
 ### 19.2 Headers
@@ -1088,6 +1097,15 @@ The gateway never copies a header list. It builds new requests.
 |---|---|---|
 | Job | `Authorization` with the job token, `Content-Type`, `Content-Length`, `X-Docvault-End`, `X-Docvault-Outputs`, and only on `/key` `X-Docvault-Pod-Token` | Status, `Content-Type`, `Content-Length`, `Retry-After` |
 | AI | `Authorization: Bearer` with the AI key, `Content-Type: application/json`, `Accept: application/json`, `Accept-Encoding: identity` | Status, `Content-Type`, `Retry-After` |
+
+Rules of the job route:
+
+- `Content-Type` is a fixed value of the gateway: `application/json` for `/key`, `application/octet-stream` for all others.
+- `X-Docvault-End` (small letters and `_`, max 64) and `X-Docvault-Outputs` (one or two digits) go out only on `/result`. The HTTP client adds `Host` and `User-Agent`.
+- A good answer is 200 with a `Content-Length` for `/key` and `/inputs`, and 204 for the others.
+- An answer 400 to 599 keeps its status. The gateway reads max 64 KiB of its body and writes a new one with only the `code`. Without a readable code it is `internal_error`. `Retry-After` passes only as a number of seconds.
+- No connection, a wrong certificate, a redirect or another answer that does not fit: 503 `service_unavailable` with `Retry-After: 1`. If a body breaks in the middle, the connection to the sandbox is closed.
+- So the sandbox never sees the job token, also when `vault-service` repeats it in a header or in an error. The body of a good answer passes unchanged.
 
 Redirects are never followed. TLS: job route trusts only the internal CA; AI route trusts the CAs of the Java runtime.
 
@@ -1175,7 +1193,8 @@ Never in a line: header, body, query, path of the caller, message of an exceptio
 | Time to receive a request, from its first byte: TLS handshake, headers and body | 60 s; inputs and outputs 5 min. Then the connection is closed |
 | Time to send an answer, after the whole request is there | 5 min. The AI route needs more, because the provider alone may take 5 min: slice 14 |
 | Request line and headers | 16 KiB, with 32 bytes more counted for each header. Then the connection is closed |
-| Job stream | Passed on in pieces of 64 KiB, never held as a whole |
+| Whole call, from the first byte of the request to the end of the answer | 10 min. Then the connection is closed, also when `vault-service` does not answer |
+| Job stream | Passed on in pieces of max 64 KiB, never held as a whole |
 | Own end | After start limit + run limit + 60 s the gateway ends itself, also if the runner is dead |
 
 Memory check: one AI request of 8 MiB is held up to three times (bytes, object, new bytes). With one call at a time this fits into 192 MiB (T, not measured).

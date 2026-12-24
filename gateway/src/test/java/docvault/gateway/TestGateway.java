@@ -5,6 +5,7 @@ import java.io.IOException;
 import java.io.PrintStream;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
+import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
 import java.util.List;
@@ -30,6 +31,13 @@ final class TestGateway implements AutoCloseable {
                                 limits,
                                 new GatewayLog(
                                         new PrintStream(log, true, StandardCharsets.UTF_8))));
+    }
+
+    /** A gateway with the real job route. It trusts only this certificate. */
+    static TestGateway to(URI service, TestUnit trusted, Limits limits)
+            throws IOException, GeneralSecurityException, StartRefusedException {
+        return new TestGateway(
+                new JobTarget(service, List.of(trusted.certificate()), TestUnit.TOKEN), limits);
     }
 
     RawCall open() throws IOException {
