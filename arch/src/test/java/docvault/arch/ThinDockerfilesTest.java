@@ -14,9 +14,11 @@ import org.junit.jupiter.api.Test;
  */
 class ThinDockerfilesTest extends ArchitectureTest {
 
-    /** With all lines that belong to it. */
+    /** With all lines that belong to it, also those of a text after "<<". */
     private static final Pattern COMMAND =
-            Pattern.compile("(?im)^[ \\t]*RUN\\b(?:[^\\n]*\\\\\\r?\\n)*[^\\n]*");
+            Pattern.compile(
+                    "(?im)^[ \\t]*RUN\\b(?:[^\\n]*\\\\\\r?\\n)*"
+                            + "(?:[^\\n]*<<-?[\"']?(\\w+)[\\s\\S]*?^\\t*\\1$|[^\\n]*)");
 
     private static final Pattern BUILD_TOOL =
             Pattern.compile("\\b(?:gradlew?|mvnw?|npm|npx|pnpm|yarn|node|javac)\\b");
@@ -29,7 +31,8 @@ class ThinDockerfilesTest extends ArchitectureTest {
                 List.of(
                         dockerfile("RUN ./gradlew build"),
                         dockerfile("run --mount=type=cache,target=/a npm ci"),
-                        dockerfile("RUN echo a \\\n  && gradle build")),
+                        dockerfile("RUN echo a \\\n  && gradle build"),
+                        dockerfile("RUN <<EOF\nset -e\nnpm ci\nEOF")),
                 List.of());
     }
 
