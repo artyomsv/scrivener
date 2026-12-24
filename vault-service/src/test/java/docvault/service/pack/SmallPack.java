@@ -4,6 +4,7 @@ import docvault.pack.api.AgentDef;
 import docvault.pack.api.Attachment;
 import docvault.pack.api.CalculatedValue;
 import docvault.pack.api.ChecklistItem;
+import docvault.pack.api.ConstantDef;
 import docvault.pack.api.DocumentTypeDef;
 import docvault.pack.api.ExtractionDef;
 import docvault.pack.api.FieldDef;
@@ -107,6 +108,11 @@ public class SmallPack implements Pack {
     }
 
     @Override
+    public List<ConstantDef> constants(int year) {
+        return List.of();
+    }
+
+    @Override
     public Guide guide(YearFacts facts, List<OwnEntry> entries) {
         return new Guide(id + ".guide", List.of());
     }
@@ -114,6 +120,11 @@ public class SmallPack implements Pack {
     @Override
     public List<Attachment> attachments(YearFacts facts, Guide guide) {
         return List.of();
+    }
+
+    @Override
+    public Optional<String> germanText(String key) {
+        return Optional.empty();
     }
 
     @Override
