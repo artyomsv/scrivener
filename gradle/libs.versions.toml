@@ -12,6 +12,7 @@ junit = "6.1.3"
 testcontainers = "2.0.5"
 postgresql = "42.7.14"
 wiremock = "3.13.2"
+jackson = "2.22.3"
 errorprone = "2.54.0"
 google-java-format = "2.0.0"
 ktfmt = "0.65.1"
@@ -28,6 +29,7 @@ quarkus-smallrye-health = { module = "io.quarkus:quarkus-smallrye-health" }
 quarkus-junit = { module = "io.quarkus:quarkus-junit" }
 lucene-core = { module = "org.apache.lucene:lucene-core", version.ref = "lucene" }
 lucene-analysis-common = { module = "org.apache.lucene:lucene-analysis-common", version.ref = "lucene" }
+jackson-core = { module = "com.fasterxml.jackson.core:jackson-core", version.ref = "jackson" }
 junit-bom = { module = "org.junit:junit-bom", version.ref = "junit" }
 junit-jupiter = { module = "org.junit.jupiter:junit-jupiter" }
 junit-launcher = { module = "org.junit.platform:junit-platform-launcher" }

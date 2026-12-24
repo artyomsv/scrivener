@@ -75,7 +75,7 @@ They read the files of the repository as text, so they see Java, SQL, YAML, Dock
 | T-ARC-03 | The core does not name the pack, and has no text "tax", "zurich", "steuer", "ech-0" in code, tables or paths. `docproc` and `agent` too. "Syntax" is permitted, and comments in Java, SQL, YAML and shell files |
 | T-ARC-04 | Tink and `javax.crypto` only in `vault-crypto`, with the exceptions of README 3.1, rule 4 |
 | T-ARC-05 | SQL text, `java.sql` and `javax.sql` only in `dao` packages and `docvault.service.db`. No SQL text is joined with a value |
-| T-ARC-06 | Loggers and `System.out` only in `SafeLog`. No `getMessage()` of an exception goes into a log or an answer |
+| T-ARC-06 | Loggers and `System.out` only in `SafeLog`, and in `GatewayLog` of `gateway`. No `getMessage()` of an exception goes into a log or an answer |
 | T-ARC-07 | A feature package does not use the `dao` of another feature. A REST class does not use a `dao` |
 | T-ARC-08 | Each REST method names its minimum state and role, and has an entry in the isolation list |
 | T-ARC-09 | All GET methods are in a list with "no effect", "access log line" or "logout". No other entry kind exists |
@@ -102,6 +102,7 @@ They read the files of the repository as text, so they see Java, SQL, YAML, Dock
 | T-ARC-32 | A Java class has max 300 lines, a method max 40 (T), counted from the line of its name to its last bracket |
 | T-ARC-33 | No boolean parameter in a public Java method. One that is only a value and switches no mode gets an exception with a reason |
 | T-ARC-34 | Other modules use `fake-ai` only as `testImplementation`, and no file of the product images or of the deployment names it |
+| T-ARC-35 | `pack-api` and each pack are pure (README, section 16): no input or output, clock, log, network, database, thread or random number. The rule has a list of permitted packages and a list of forbidden names inside of them |
 
 ---
 
@@ -362,6 +363,8 @@ The old test IDs of the passkey (group `PRF`) are not used again.
 | T-GTW-04 | Token counting, broken answer, missing numbers. Stop at the budget **before** the call |
 | T-GTW-05 | Only the two routes exist; all others give `route_refused`. In unit A the AI route does not exist |
 | T-GTW-06 | Provider: wrong certificate, slow answer, redirect, 401, 429, 500. The right code, and no redirect is followed |
+| T-GTW-07 | Limits of part 04, section 19.7: one request too many, one connection too many, too large headers; a handshake, headers and a body that never end; a file gets more time |
+| T-GTW-08 | The installed program: it listens only on its address in the unit network and ends itself after its time, also when it never gets its secrets. A missing, unknown or wrong start value stops the start and only its name is written. No line holds a header, a body, a query or a path |
 
 ---
 
@@ -694,7 +697,7 @@ Tests that are not in the tables (for example T-ARC-14 or T-SES-08) guard a cont
 | FR-83 | M | 07 | T-PAC-05 |
 | FR-84 | C | 07 | later |
 | FR-85 | C | 07 | later |
-| FR-86 | C | 07 | later; T-ARC-03 and T-PAC-01 keep the way open |
+| FR-86 | C | 07 | later; T-ARC-03, T-ARC-35 and T-PAC-01 keep the way open |
 | FR-87 | M | 07, 08 | T-PAC-02 |
 | FR-88 | S | 07 | later |
 | FR-89 | M | 07, 08 | T-PAC-06 |
@@ -726,12 +729,12 @@ Tests that are not in the tables (for example T-ARC-14 or T-SES-08) guard a cont
 | NFR-17 | 01, 03 | T-SES-05, T-SES-06, T-SES-07, T-SES-01 |
 | NFR-20 | 04 | T-SBX-01, T-SBX-05 |
 | NFR-21 | 04 | T-SBX-02, T-SBX-06, T-CAN-02 |
-| NFR-22 | 04 | T-SBX-03, T-GTW-05, T-SBX-08 |
-| NFR-23 | 04 | T-GTW-03, T-ARC-02, T-SBX-02 |
+| NFR-22 | 04 | T-SBX-03, T-GTW-05, T-GTW-07, T-SBX-08 |
+| NFR-23 | 04 | T-GTW-03, T-GTW-08, T-ARC-02, T-SBX-02 |
 | NFR-24 | 05, 04 | T-UPL-01, T-UPL-04, T-UPL-05, T-SBX-07 |
 | NFR-25 | 04, 09 | T-SBX-10, T-SBX-08 |
 | NFR-26 | 04 | T-SBX-04, T-SBX-09, T-ISO-09 |
-| NFR-27 | 04 | T-GTW-01, T-GTW-02, T-GTW-04 |
+| NFR-27 | 04 | T-GTW-01, T-GTW-02, T-GTW-04, T-GTW-05 |
 | NFR-30 | - | document |
 | NFR-31 | 08, 06 | T-UIX-08 |
 | NFR-32 | 08, 06 | T-UIX-08, T-AGT-05 |

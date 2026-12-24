@@ -1,0 +1,1 @@
+- The new module `pack-api` holds the interface between the core and a pack. A test keeps each pack free of files, network, clock, log, database, threads and random numbers.
