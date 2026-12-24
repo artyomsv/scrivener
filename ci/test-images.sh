@@ -74,6 +74,18 @@ in_image() { # image, program, word...
   docker run --rm --network none --entrypoint "$program" "$image:local" "$@" 2>&1 || true
 }
 
+# The hash and the name of each file below the folder "."
+hashes='find . -type f -exec sha256sum {} + | LC_ALL=C sort -k 2'
+
+# The user of the image reads all files. The list of the libraries is no part of the image.
+test_content() {
+  same "vault-service: its user can read each file that Gradle made" \
+    "$(cd vault-service/build/quarkus-app && bash -c "$hashes" | grep -v ' \./quarkus-app-dependencies\.txt$')" \
+    "$(in_image vault-service sh -c "cd /app && $hashes")"
+  same "web: its user can read each file that npm made" "$(cd ui/dist && bash -c "$hashes")" \
+    "$(in_image web sh -c "cd /srv/ui && $hashes")"
+}
+
 test_files() {
   same "vault-service: the files belong to root" $'755 0:0\n755 0:0\n644 0:0\n644 0:0' \
     "$(in_image vault-service stat -c '%a %u:%g' /app /app/lib /app/quarkus-run.jar /licenses/LICENSE)"
@@ -193,6 +205,7 @@ show_times() {
 test_context
 test_settings
 test_files
+test_content
 test_start
 test_new_base
 test_no_network

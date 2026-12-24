@@ -92,8 +92,7 @@ test_runs() {
   echo "ok   CI: the paths that no image needs are gone, and a text in a module stays"
 
   # With the variable CI, Quarkus has another setting for its cache. So only two runs with it are equal.
-  expect "CI: the same run again" 0 CI=true GRADLE_OPTS=-Dorg.gradle.logging.level=info
-  grep -A 4 'not up-to-date because' "$work/log" || true
+  expect "CI: the same run again" 0 CI=true
   for task in :vault-service:compileJava :vault-service:quarkusBuild :gateway:compileJava :gateway:installDist; do
     unchanged "$task" || fail "$task did its work again"
   done
@@ -116,6 +115,8 @@ test_planted_use() {
     >>"$tree/ui/src/app/main.tsx"
   commit
   expect "a planted use of two documents, on a developer machine" 0
+  # A machine of CI has no output of an older run.
+  rm -r "$tree/build/state"
   expect "CI: a planted use of two documents" 1 CI=true
   finds "docs/roadmap.md"
   finds "vault-service/build.gradle.kts"
