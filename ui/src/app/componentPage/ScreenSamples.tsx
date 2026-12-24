@@ -7,7 +7,7 @@ import { ScreenFrame } from "../errors/ScreenFrame";
 import { OldBrowserScreen, StartErrorScreen } from "../errors/startScreens";
 import { setSupportFacts } from "../errors/supportFacts";
 
-// An error screen takes the whole page, so each one has an own address: "components.html#x1". The
+// An error screen takes the whole page, so each one has an own address: "/#x1". The
 // names are the ones of design/reference/pages.
 
 const NO_WORK = (): void => undefined;
