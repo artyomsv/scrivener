@@ -97,7 +97,7 @@ answer() { # title, status, Cache-Control, Strict-Transport-Security or nothing,
   local title=$1 wanted=$2 cache=$3 forced=$4 all
   shift 4
   ask "$@"
-  all=$(IFS='|' && echo "${names[*]}")
+  all="$(printf '%s|' "${names[@]}")Cache-Control|Strict-Transport-Security"
   same "$title" \
     "$({
       echo "$wanted"
@@ -108,7 +108,7 @@ answer() { # title, status, Cache-Control, Strict-Transport-Security or nothing,
     "$({
       echo "$status"
       tr -d '\r' <"$work/headers" |
-        grep -iE "^($all|Cache-Control|Strict-Transport-Security):" || true
+        grep -iE "^($all):" || true
     } | LC_ALL=C sort)"
 }
 
@@ -146,13 +146,14 @@ test_errors() {
 
 # All fields are fixed or a number. The marker would be in a path, a query, a cookie or an address.
 test_log() {
-  local log tries=0
+  local log last="" tries=0
   ask "/CANARY-path?CANARY-query" app.localhost --cookie CANARY-name=CANARY-value --referer "$page/CANARY-from"
   ask /assets/CANARY-file app.localhost
   # nginx writes the line after the answer.
-  until docker logs --tail 1 "$container" 2>&1 | grep -q '"status":404' || [[ $tries -eq 20 ]]; do
+  until [[ $last == *'"status":404'* || $tries -eq 20 ]]; do
+    sleep 0.1
+    last=$(docker logs --tail 1 "$container" 2>&1)
     tries=$((tries + 1))
-    sleep 0.25
   done
   log=$(docker logs "$container" 2>&1)
   same "each line of the log has only these fields" '["method","route","seconds","service","status","ts"]' \
