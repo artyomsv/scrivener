@@ -22,4 +22,13 @@ dependencyResolutionManagement {
 
 rootProject.name = "docvault"
 
-include("vault-crypto", "job-contract", "text-index", "vault-service", "fake-ai", "gateway", "arch")
+include(
+  "vault-crypto",
+  "job-contract",
+  "pack-api",
+  "text-index",
+  "vault-service",
+  "fake-ai",
+  "gateway",
+  "arch",
+)
