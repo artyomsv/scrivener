@@ -177,8 +177,8 @@ Source: [section 26](spec/09-build-deploy-operate.md#26-not-verified-and-open).
 | Trusted Types with dialogs, lists and fields of React Aria. The start page of the image `web` has no report in Chromium (`ci/test-web.sh`) | Part 08, slice 2 |
 | The local stack on Docker Desktop: files of the host, names, start. CI has only Linux, and imitates the file modes (`ci/test-local-stack.sh`) | Start by hand on Windows |
 | Smallest Keycloak right that can delete a user | Slice B10 |
-| Swap and core dump checks inside a container on Docker Desktop | Slice B09 |
-| Core dump limit 1 in a pod, and no dump on the host after the crash of a Java process (section 13). With limit 0, a crashed Python worker left page content on the host, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51500228295)) | E02-13, slice B09 |
+| Start checks 8 to 10 (disk, swap, core dump) in a container on Docker Desktop. Nobody has tried it: CI has only Linux, and there `ci/test-images.sh` tests them. To look at: the version of the cgroup, `memory.swap.max`, the core pattern of its virtual machine | Start the image by hand on Windows with the common block of Compose |
+| Core dump limit 1 in a pod, and no dump on the host after the crash of a Java process (section 13). With limit 0, a crashed Python worker left page content on the host, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51500228295)). Also open: a core pattern with `@` ignores each limit. This is only read in the source of Linux, so start check 10 refuses it | E02-13 |
 | Signature job with `freshclam` and `sigtool` (section 14.4). Loading and checking work in the trial with ClamAV 1.4.6, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51490953600)). Open: ClamAV 1.4.7, the answer 429 of the servers | Slice B17 |
 | `age` and `rclone` as a stream without a disk file | Slice B15 |
 | GitHub rules and prices for a private repository | Before the change |
