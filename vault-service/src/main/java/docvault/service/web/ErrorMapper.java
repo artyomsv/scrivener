@@ -45,20 +45,11 @@ public class ErrorMapper implements ExceptionMapper<Throwable> {
     @Override
     public Response toResponse(Throwable failure) {
         RoutingContext context = request.getCurrent();
-        Refusal refusal;
-        if (failure instanceof Refusal own) {
-            refusal = own;
-        } else if (failure instanceof WebApplicationException found) {
-            int status = found.getResponse().getStatus();
-            if (status < 400) {
-                return found.getResponse();
-            }
-            refusal = refusalFor(status);
-        } else if (failure instanceof ForbiddenException) {
-            refusal = new Refusal(ErrorCode.ROLE_MISSING);
-        } else {
-            refusal = new Refusal(ErrorCode.INTERNAL_ERROR);
+        if (failure instanceof WebApplicationException found
+                && found.getResponse().getStatus() < 400) {
+            return found.getResponse();
         }
+        Refusal refusal = refusalOf(failure);
         logOwnFault(context, refusal, failure);
         closeWhenTooLarge(context, refusal);
         Response.ResponseBuilder answer =
@@ -114,6 +105,15 @@ public class ErrorMapper implements ExceptionMapper<Throwable> {
         } else {
             response.end(body);
         }
+    }
+
+    private static Refusal refusalOf(Throwable failure) {
+        return switch (failure) {
+            case Refusal own -> own;
+            case WebApplicationException found -> refusalFor(found.getResponse().getStatus());
+            case ForbiddenException _ -> new Refusal(ErrorCode.ROLE_MISSING);
+            default -> new Refusal(ErrorCode.INTERNAL_ERROR);
+        };
     }
 
     /** What Quarkus found. We have no code for each status, for example none for "Accept". */
