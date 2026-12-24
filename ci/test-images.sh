@@ -94,6 +94,8 @@ test_files() {
     "$(in_image web stat -c '%a %u:%g' /srv/ui /srv/ui/index.html /app/start.sh /app/nginx.conf /licenses/LICENSE)"
   same "vault-service: the process cannot change a file" "touch: cannot touch '/app/quarkus-run.jar': Permission denied" \
     "$(in_image vault-service touch /app/quarkus-run.jar)"
+  same "web: nginx is the one of deploy/images.lock" \
+    "nginx version: nginx/$(awk '$1 == "nginx" { sub(/-.*/, "", $2); print $2 }' deploy/images.lock)" "$(in_image web nginx -v)"
   same "web: the foreign server block is gone" "" "$(in_image web ls /etc/nginx/conf.d)"
   [[ $(in_image vault-service ls /licenses/libraries) == *Maven~io.quarkus* ]] || fail "no licence of a Java library"
   [[ $(in_image web ls /licenses/libraries) == *npm~react~* ]] || fail "no licence of an npm library"
