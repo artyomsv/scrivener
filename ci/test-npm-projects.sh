@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Tests ci/npm-projects.sh in a copy of this repository: a small made project for the install
-# scripts, then the real project ui with planted faults. Needs Node, jq and the network.
+# scripts, then the real projects ui and e2e with planted faults. Needs Node, jq and the network.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -70,7 +70,7 @@ EOF
   finds "test-missing is not installed"
 }
 
-test_planted_faults() {
+test_ui() {
   plant ui/src/app/TestType.ts <<<'export const planted: number = "TEST";'
   plant ui/src/app/TestImplied.ts <<<'window.setTimeout("1", 0);'
   plant ui/src/features/home/TestImport.ts <<<'import "../documents/TestOther";'
@@ -85,6 +85,9 @@ EOF
   sed -i '/^msgid "nav.home"$/,/^$/d' "$tree/ui/src/i18n/locales/de.po"
   sed -i '/^msgid "nav.more"$/,/^$/s/^msgstr .*/msgstr "TEST zero knowledge"/' "$tree/ui/src/i18n/locales/en.po"
 
+  # A code without a text in any language.
+  sed -i "/^| 400 | .malformed_request. |/i | 400 | \`test_code\` | TEST |" "$tree/docs/spec/README.md"
+
   expect "ui: planted faults" 1 ui
   finds "TestType.ts"
   finds "RED  ui: typecheck"
@@ -94,12 +97,61 @@ EOF
   finds "TEST planted fault"
   finds "de: nav.home has no text"
   finds "en.po says: zero knowledge"
+  finds "en: error.test_code has no text"
+  finds "de: error.test_code has no text"
   finds "RED  ui: test"
   finds "RED  ui: build"
 }
 
+test_e2e() {
+  plant e2e/fixtures/TestType.ts <<<'export const planted: number = "TEST";'
+  plant e2e/tests/test/TestLint.spec.ts <<'EOF'
+import { test } from "@playwright/test";
+test.use({ bypassCSP: true });
+test("TEST a @pr", async ({ page }) => {
+  await page.locator(".test").click();
+  await page.waitForTimeout(1);
+});
+EOF
+  plant e2e/tests/test/TestTags.spec.ts <<'EOF'
+import { test } from "@playwright/test";
+test("TEST b @pr @serial", () => {});
+test("TEST c @stage", () => {});
+test("TEST d @private", () => {});
+EOF
+  plant e2e/TestFault.test.ts <<'EOF'
+import { expect, it } from "vitest";
+it("TEST planted fault", () => {
+  expect(1).toBe(2);
+});
+EOF
+
+  expect "e2e: planted faults" 1 e2e
+  finds "TestType.ts"
+  finds "RED  e2e: typecheck"
+  finds "Without the CSP the tests prove nothing about it"
+  finds "Find an element by its role and name"
+  finds "'waitForTimeout' is restricted"
+  finds "RED  e2e: lint"
+  finds "TEST planted fault"
+  finds "RED  e2e: test"
+
+  # The list of Playwright: which project runs which test.
+  local all="a c d" want got project
+  want=$(printf '%s\n' "pr a" "serial b" "stage c" "full-chromium $all" "full-firefox $all" "full-webkit $all")
+  got=$(for project in pr serial stage full-chromium full-firefox full-webkit; do
+    echo "$project $(sed -n "s/^ *\[$project\] .* TEST \([a-z]\) @.*/\1/p" "$work/log" | sort | paste -sd ' ' -)"
+  done)
+  [[ $got == "$want" ]] || fail "e2e: a project runs other tests: $got"
+  echo "ok   e2e: the tags choose the tests of each project"
+}
+
 mkdir "$tree"
-git ls-files -z -- ci ui | xargs -0 cp --parents -t "$tree"
+git ls-files -z -- ci ui docs/spec/README.md | xargs -0 cp --parents -t "$tree"
 test_install_scripts
-test_planted_faults
+test_ui
+# The made project had the name e2e. Now comes the real one.
+rm -rf "$tree/e2e"
+git ls-files -z -- ci e2e | xargs -0 cp --parents -t "$tree"
+test_e2e
 echo "All planted faults were found"
