@@ -226,6 +226,8 @@ public final class Suite1 {
     public SealKeyPair methodKeyPair(KeyBytes unlockKey, UUID vaultId, UUID methodId);
     public SealKeyPair newJobKeyPair();                                    // in the sandbox
     public byte[] methodListCheck(KeyBytes vaultKey, MethodList list);
+    public byte[] sessionLookupId(KeyBytes sessionSecret);
+    public KeyBytes sessionLockKey(KeyBytes sessionSecret);
 }
 ```
 
