@@ -4,6 +4,7 @@ import docvault.service.log.CodeField;
 import docvault.service.log.LogEvent;
 import docvault.service.log.SafeLog;
 import io.quarkus.runtime.StartupEvent;
+import io.smallrye.config.EnvConfigSource;
 import jakarta.annotation.Priority;
 import jakarta.enterprise.event.Observes;
 import jakarta.inject.Inject;
@@ -12,9 +13,9 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import java.util.TreeSet;
-import java.util.stream.Collectors;
-import java.util.stream.StreamSupport;
+import java.util.regex.Pattern;
 import org.eclipse.microprofile.config.Config;
+import org.eclipse.microprofile.config.spi.ConfigSource;
 
 /**
  * The flags docvault.features.name (docs/spec/09, section 12.1). A flag is off until the
@@ -30,6 +31,9 @@ public class Features {
     static final List<Feature> ALL = List.of();
 
     private static final String PREFIX = "docvault.features.";
+
+    /** A value for one profile starts with its name, for example "%test.". */
+    private static final Pattern PROFILE = Pattern.compile("^%[^.]+\\.");
 
     private final Config config;
     private final List<Feature> known;
@@ -63,17 +67,33 @@ public class Features {
         }
     }
 
-    /** A file writes docvault.features.a-b, the environment writes DOCVAULT_FEATURES_A_B. */
+    /**
+     * A file writes docvault.features.a-b, the environment writes DOCVAULT_FEATURES_A_B. The source
+     * of the environment also gives this name as docvault.features.a.b. In a file that spelling is
+     * unknown, because isOn does not read it.
+     */
     Set<String> unknownNames() {
-        String prefix = environmentForm(PREFIX);
-        Set<String> knownForms =
-                known.stream()
-                        .map(feature -> environmentForm(PREFIX + feature.name()))
-                        .collect(Collectors.toSet());
-        return StreamSupport.stream(config.getPropertyNames().spliterator(), false)
-                .filter(name -> environmentForm(name).startsWith(prefix))
-                .filter(name -> !knownForms.contains(environmentForm(name)))
-                .collect(Collectors.toCollection(TreeSet::new));
+        Set<String> unknown = new TreeSet<>();
+        for (ConfigSource source : config.getConfigSources()) {
+            boolean environment = source instanceof EnvConfigSource;
+            source.getPropertyNames().stream()
+                    .map(name -> PROFILE.matcher(name).replaceFirst(""))
+                    .filter(name -> environmentForm(name).startsWith(environmentForm(PREFIX)))
+                    .filter(name -> !isKnown(name, environment))
+                    .forEach(unknown::add);
+        }
+        return unknown;
+    }
+
+    private boolean isKnown(String name, boolean environment) {
+        for (Feature feature : known) {
+            String flag = PREFIX + feature.name();
+            if (flag.equals(name)
+                    || (environment && environmentForm(flag).equals(environmentForm(name)))) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static String environmentForm(String name) {

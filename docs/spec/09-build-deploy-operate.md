@@ -643,7 +643,7 @@ Feature flags for unfinished work (D19): `docvault.features.<name>`, default `fa
 
 - The only list is `docvault.service.ops.Features`. Each entry has a name, the day on which it was added, and a reason.
 - No file of the product or of the deployment turns a flag on. A stage can do it in its own configuration.
-- A name that is not in the list stops the start with `feature_unknown`. So a spelling mistake, or an old flag, is seen at once.
+- A name that is not in the list stops the start with `feature_unknown`. In a file, only the exact name counts: `docvault.features.a.b` is not the flag `a-b`. The environment writes `DOCVAULT_FEATURES_A_B`. So a spelling mistake, or an old flag, is seen at once.
 
 ### 12.2 Secrets
 
