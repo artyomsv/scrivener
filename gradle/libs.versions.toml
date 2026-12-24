@@ -13,6 +13,7 @@ testcontainers = "2.0.5"
 postgresql = "42.7.14"
 wiremock = "3.13.2"
 jackson = "2.22.3"
+json-schema-validator = "3.0.9"
 errorprone = "2.54.0"
 google-java-format = "2.0.0"
 ktfmt = "0.65.1"
@@ -38,6 +39,7 @@ testcontainers = { module = "org.testcontainers:testcontainers", version.ref = "
 # Its version and the one of flyway-core come from quarkus-bom.
 flyway-database-postgresql = { module = "org.flywaydb:flyway-database-postgresql" }
 postgresql = { module = "org.postgresql:postgresql", version.ref = "postgresql" }
+json-schema-validator = { module = "com.networknt:json-schema-validator", version.ref = "json-schema-validator" }
 errorprone-core = { module = "com.google.errorprone:error_prone_core", version.ref = "errorprone" }
 jackson-bom = { module = "com.fasterxml.jackson:jackson-bom", version.ref = "jackson-plugins" }
 plexus-utils = { module = "org.codehaus.plexus:plexus-utils", version.ref = "plexus-utils" }
