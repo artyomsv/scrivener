@@ -136,8 +136,9 @@ scan "a scan that is not complete" 2 "ended with exit code 127"
 cp ci/load-tool.sh ci/tools.lock "$tree/ci"
 lock gradle.lockfile org.apache.logging.log4j:log4j-core:2.14.1
 lock settings-gradle.lockfile org.apache.logging.log4j:log4j-core:2.14.1
-mkdir -p "$tree/docproc" "$tree/ui"
+mkdir -p "$tree/docproc" "$tree/tools" "$tree/ui"
 echo 'jinja2==2.4.1' >"$tree/docproc/requirements.lock"
+echo 'jinja2==2.4.1' >"$tree/tools/requirements.txt"
 cat >"$tree/ui/package-lock.json" <<'JSON'
 {"name": "test", "version": "0.0.0", "lockfileVersion": 3, "packages": {"": {"name": "test", "version": "0.0.0"},
   "node_modules/minimist": {"version": "0.0.8", "resolved": "https://registry.npmjs.org/minimist/-/minimist-0.0.8.tgz"}}}
@@ -145,7 +146,7 @@ JSON
 printf '[[IgnoredVulns]]\nid = "GHSA-jfh8-c2jp-5v3q"\n' >"$tree/osv-scanner.toml"
 scan "the real scanner finds an old library in each kind of lock file" 1 \
   "RED  .: org.apache.logging.log4j:log4j-core 2.14.1" "GHSA-jfh8-c2jp-5v3q" \
-  "RED  docproc: jinja2 2.4.1" "RED  ui: minimist 0.0.8" "4 libraries in 4 lock files"
+  "RED  docproc: jinja2 2.4.1" "RED  tools: jinja2 2.4.1" "RED  ui: minimist 0.0.8" "5 libraries in 5 lock files"
 
 echo "$cases cases, $red red"
 [[ $cases -gt 0 && $red -eq 0 ]]
