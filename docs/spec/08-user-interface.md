@@ -30,13 +30,18 @@ Contents: 1 Principles. 2 Folders and rules. 3 Client state, requests, polling. 
 ```text
 ui/
   index.html              no inline script, no inline style
+  components.html         start of the internal component page (15.2)
   public/theme.js         sets data-theme and lang before the first paint
+  public/licences/        licence texts of the fonts
   src/
     app/                  start, router, guards, shell, error boundaries, flags
+      componentPage/      samples of all components, not in the production build
     session/              app state, timers, lock, unlock, recovery key, memory store
     api/                  apiFetch, upload, generated types, query keys, polling
     design/
-      tokens.css          from the brand book, light and dark
+      tokens.css          a copy of design/brand/tokens.css, light and dark
+      pairs.ts            pairs of colours for the contrast test
+      fonts/ icons/       own files: WOFF2 and SVG
       primitives/         Button, TextField, Dialog, Table ...
       domain/             ValueState, MoneyText, PageViewer ... props only, no fetch
     i18n/                 set-up, formatters, locales/en, locales/de
@@ -69,7 +74,7 @@ ui/
 - Only `api` calls `fetch` or `XMLHttpRequest`.
 - Only `session` handles the unlock secret and the unlock key. The components that show or read the recovery key are therefore in `session`, not in `features`.
 - A component that two features need goes to `design/domain`. It gets data through props.
-- Forbidden everywhere: `dangerouslySetInnerHTML`, `eval`, `new Function`, `localStorage` outside `app/preferences.ts`, `sessionStorage` outside `session/returnPath.ts`, `console.*`, `innerHTML` and its relatives, `indexedDB`, `caches`, cookies, `WebSocket`, `EventSource`, `sendBeacon`, `style` and `script` elements, a fixed text in a component, inline `style` outside `design`.
+- Forbidden everywhere: `dangerouslySetInnerHTML`, `eval`, `new Function`, `localStorage` outside `app/preferences.ts` (`public/theme.js` only reads it), `sessionStorage` outside `session/returnPath.ts`, `console.*`, `innerHTML` and its relatives, `indexedDB`, `caches`, cookies, `WebSocket`, `EventSource`, `sendBeacon`, `style` and `script` elements, a fixed text in a component, inline `style` outside `design`.
 
 ### 2.3 Routing
 
@@ -1066,7 +1071,7 @@ States: empty "No open question." / conflict: the new fact is added after the ot
 
 **Content:** all fields of FR-51 (publisher, URL as a normal external link, canton, tax year, valid from and to, download date, hash), state, text of one page with page numbers, the marked quote if the user came from a citation, "Download the official file". The mark comes from the memory store; after a reload the page opens without the mark.
 
-States: `REPLACED`: "There is a newer version." with a link / `WITHDRAWN`: "This source was withdrawn on 1970-01-01." / common. External links have `rel="noopener noreferrer"` and the words "opens the site of (publisher)".
+States: `REPLACED`: "There is a newer version." with a link / `WITHDRAWN`: "This source was withdrawn on 1970-01-01." / common. External links have `target="_blank"`, `rel="noopener noreferrer"` and the words "opens the site of (publisher) in a new tab". In the same tab the opened vault would be gone.
 
 ### P21 Activity, `/activity` (FR-32, FR-90, needs only L)
 
@@ -1306,7 +1311,7 @@ Behaviour from React Aria Components, look from CSS Modules with tokens. No comp
 | `Toast`, `NoticeBar`, `ErrorPanel`, `EmptyState`, `Skeleton` | info, success, warning, danger | |
 | `Meter`, `Progress` | | Always with a text value |
 | `SplitPane` | | `role="separator"`, arrows change the size |
-| `Icon` | one set, fixed names | Own SVG files in the build. Which set: with the brand book |
+| `Icon` | one set, fixed names | Own SVG files in `design/icons`; the file name is the name. `scripts/icons.ts` makes the shapes for the code, and a test compares both |
 
 ### 15.2 Domain components (`design/domain`)
 
@@ -1328,11 +1333,11 @@ Behaviour from React Aria Components, look from CSS Modules with tokens. No comp
 | `DocumentPicker` | Search and choose documents; gets a query function | `D-RUN-APPROVAL`, freeze panel |
 | `MachineMark` | "Made by AI" or "Read by machine" | P06, P07, P17 |
 
-An internal page of the development build shows each component with all states, in both themes and languages. It is not in the production build.
+An internal page shows each component with all states, in both themes and languages. Only `vite build --mode components` builds it, into `ui/build/components`. It is not in the production build: `ui/scripts/checkDesign.ts` searches `dist/` for its title, and must find the title in the build of the page. A new component gets its samples in `app/componentPage`. `ci/component-page.sh` opens the page in a real browser with the policy of section 21 and makes the pictures of [part 10, section 14.3](10-testing-and-quality.md#143-comparison-with-the-reference-design).
 
 ### 15.3 Token use
 
-Token names: [README, section 15](README.md#15-ui-pages). Rules: a component uses only these names; both themes set the same names; the build fails if a CSS file has a colour value outside `tokens.css` or uses a name that does not exist. A test calculates the contrast of all text and background pairs that `design/pairs.ts` lists: 4.5:1 for text, 3:1 for large text, icons, borders of inputs and the focus ring, in both themes. Until D17 is decided, `tokens.css` holds neutral placeholder values marked `TEST-ONLY`, and the release build refuses this mark.
+Token names: [README, section 15](README.md#15-ui-pages). Rules: a component uses only these names; both themes set the same names. CI fails if a file in `src` has a colour value outside `tokens.css`, uses a name that does not exist, or sets in one CSS rule a text colour and a ground that `design/pairs.ts` does not list as a pair (`ui/lint/tokenUse.ts`). If the ground comes from another rule, the author adds the pair, and axe (T-A11-01) checks the page. `tokens.css` is a copy of `design/brand/tokens.css`, byte by byte, and a test compares them. The one name of ours that is no token is `--ground`: the colour behind a part of the page. A test calculates the contrast of all text and background pairs that `design/pairs.ts` lists: 4.5:1 for text, 3:1 for large text, icons, borders of inputs and the focus ring, in both themes. A placeholder value has the mark `TEST-ONLY`, and the production build refuses this mark.
 
 ---
 
@@ -1525,7 +1530,7 @@ All (T). Measured on the production build with a `TEST-` vault. Device class: a 
 | `start` chunk with one language, compressed JavaScript | 200 kB |
 | Each other chunk, compressed | 60 kB; `setup` 80 kB because of the QR code |
 | All CSS, compressed | 40 kB |
-| Fonts | max 3 files, 150 kB, from our origin |
+| Fonts | max 3 files, 150 kB, from our origin: Archivo (Latin with the width axis, more Latin letters without it) and Martian Mono (Latin) |
 | Welcome page visible (LCP) | 2.5 s on the phone |
 | Reaction to a key or click (INP) | 200 ms |
 | Moving of content while loading (CLS) | 0.1 |
@@ -1556,9 +1561,9 @@ require-trusted-types-for 'script'
 - `Referrer-Policy: no-referrer`, `X-Content-Type-Options: nosniff`, `Cross-Origin-Opener-Policy: same-origin`.
 - If the login needs a `form-action` or a redirect to the Keycloak host: it is a page load of `/api/auth/login`, not a form. So no exception is planned (not verified in all browsers).
 - The page `index.html` is `no-store`; files with a hash in the name are kept for a year.
-- A part of React Aria may add a `<style>` element at run time, which this policy blocks (not verified). Slice 2 tests it. If it is blocked, the rule goes into our CSS. The policy is not made weaker.
+- A part of React Aria adds a `<style>` element at run time, which this policy blocks. The rule goes into our CSS. The policy is not made weaker.
 - `index.html` has the element `<meta id="react-aria-pressable-style">`. If an element with this ID exists, React Aria does not add its style; the same rule is in `ui/src/design/base.css`. The ID is internal to the library, so `ui/src/design/reactAria.test.tsx` checks both at each update.
-- If Trusted Types works with React, React Aria and Lingui: not verified. Slices 1 and 2 test it. Only this last directive may be removed, with a note in the pull request.
+- Trusted Types works with React, Lingui and the buttons and links of React Aria: `ci/component-page.sh` finds no report in Chromium. Other components of React Aria: not verified until their samples are on the component page. Only this last directive may be removed, with a note in the pull request.
 - No service worker, no analytics, no error service, no CDN, no source maps on the server.
 - Vite in development needs a weaker policy. So browser tests run against the production image.
 
@@ -1619,7 +1624,7 @@ Later: FR-07 (invite a member) gets a block in P22 and the purpose `INVITE_MEMBE
 | D6 host names, D13 name | Text key `app.name` |
 | D14: finish an import after the lock | Base rule: "Waits for unlock". If the answer is yes, only the texts of P03, P04, P05 and "Lock everywhere" change. No page and no state is added |
 | Spike 1: filling by other password apps, in Firefox and on Android | Pasting and typing always work. The page names no password app |
-| React Aria, Lingui and the CSP | Slices 1 and 2 |
+| React Aria and the CSP: dialogs, lists and fields. Buttons, links and Lingui have no report in Chromium | Slice 2 |
 | QR code: library to draw and to read it. Reading in the browser without a library is not possible everywhere (not verified) | Typing the key always works. Scanning is added in slice 7 only if a small library passes the CSP and the licence check |
 | HEIC photos | Refused with help text |
 | Several photos of one paper become several documents. There is no "join" | The upload panel says: "Scan a letter with several pages to one PDF." |

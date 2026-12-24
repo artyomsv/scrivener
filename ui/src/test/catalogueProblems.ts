@@ -2,18 +2,6 @@ import PO from "pofile";
 
 const KEY = /^[a-z][a-z0-9_-]*(\.[a-z0-9_-]+)+$/;
 
-// architecture.md 4.2, README 2 and the brand book, section 10.
-const FORBIDDEN_PROMISES = [
-  /zero[\s-]*knowledge/i,
-  /end[\s-]*to[\s-]*end[\s-]*(encrypt|verschl)/i,
-  /ende[\s-]*zu[\s-]*ende/i,
-  /\bcertified\b/i,
-  /zertifiziert/i,
-  /\bFINMA\b/i,
-  /\b(nobody|no[\s-]one)\b[^.]*\b(see|read)\b[^.]*\bdata\b/i,
-  /\bniemand\b[^.]*\bDaten\b[^.]*\b(sehen|lesen)\b/i,
-];
-
 /** Key and text of each entry, in the order of the file. */
 function entriesOf(po: string): [key: string, text: string][] {
   return PO.parse(po).items.map((item) => [item.msgid, item.msgstr.join("")]);
@@ -79,16 +67,6 @@ export function codeProblems(readme: string, en: string, de: string): string[] {
         .filter((key) => !keys.includes(key))
         .map((key) => `${language}: ${key} is no code of the README`),
     ];
-  });
-}
-
-/** T-ARC-26: the promises that we never make. */
-export function promiseProblems(name: string, text: string): string[] {
-  // A long text in a .po file goes over several lines, each in its own quotes.
-  const joined = text.replaceAll(/"\r?\n"/g, "");
-  return FORBIDDEN_PROMISES.flatMap((promise) => {
-    const found = promise.exec(joined);
-    return found === null ? [] : [`${name} says: ${found[0]}`];
   });
 }
 

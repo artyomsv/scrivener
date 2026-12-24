@@ -23,6 +23,7 @@ export function makeKit(fragments = {}) {
   folders.push(root);
   const parts = ["tools/changelog", "changelog.d/README.md"];
   parts.push("ci/secret-scan.sh", ".gitleaks.toml");
+  parts.push("ci/file-guard.sh", "ci/hooks");
   for (const part of parts) {
     fs.cpSync(path.join(REPOSITORY, part), path.join(root, part), {
       recursive: true,
@@ -63,14 +64,21 @@ const TEST_GIT = {
   GIT_COMMITTER_EMAIL: "TEST@invalid",
 };
 
-export function runGit(root, ...args) {
+/** Runs Git in a kit. Returns the exit code and the whole output. */
+export function tryGit(root, ...args) {
   const result = spawnSync("git", args, {
     cwd: root,
     env: { ...process.env, ...TEST_GIT },
     encoding: "utf8",
   });
-  if (result.status !== 0) throw new Error(`git ${args[0]}: ${result.stderr}`);
-  return result.stdout.trim();
+  const { status, stdout, stderr } = result;
+  return { code: status, stdout, out: stdout + stderr };
+}
+
+export function runGit(root, ...args) {
+  const { code, stdout, out } = tryGit(root, ...args);
+  if (code !== 0) throw new Error(`git ${args[0]}: ${out}`);
+  return stdout.trim();
 }
 
 /** Writes these files, or deletes one with null as its text. Returns the ID of the new commit. */

@@ -7,6 +7,7 @@ import path from "node:path";
 import { test } from "node:test";
 import { GATE_FAULTS } from "./gate-faults.mjs";
 import { makeKit, runNode } from "./kit.mjs";
+import { RELEASE_FAULTS } from "./release-faults.mjs";
 
 const FAULTS = {
   fragments: [
@@ -180,6 +181,7 @@ const FAULTS = {
     ],
   ],
   ...GATE_FAULTS,
+  ...RELEASE_FAULTS,
 };
 
 /** The titles of the red tests in a kit. Without a title it runs the whole suite. */

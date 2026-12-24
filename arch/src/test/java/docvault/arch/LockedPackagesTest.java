@@ -67,7 +67,7 @@ class LockedPackagesTest extends ArchitectureTest {
     }
 
     private static PlantedFault python(String text) {
-        return new PlantedFault("docproc/requirements.lock", text);
+        return new PlantedFault("docproc/requirements.txt", text);
     }
 
     /** With a lock file beside it, only the version itself can be the fault. */
@@ -117,7 +117,7 @@ class LockedPackagesTest extends ArchitectureTest {
                                 "engines": { "node": ">=6" }
                                 """)
                         .with(
-                                "docproc/requirements.lock",
+                                "docproc/requirements.txt",
                                 "# a comment\ntest[extra]==1.0.post1 \\\n   " + HASH + "\n");
 
         assertEquals(List.of(), check(repository));
