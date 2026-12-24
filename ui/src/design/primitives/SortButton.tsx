@@ -23,6 +23,8 @@ export function SortButton({
   return (
     <AriaButton className={styles["button"] ?? ""} onPress={onPress}>
       {children}
+      {/* Else a screen reader can join the two words. */}
+      {directionLabel !== undefined && " "}
       {direction !== undefined && (
         <Icon
           name={direction === "ascending" ? "up" : "down"}

@@ -95,7 +95,7 @@ function State({ isChecked }: { isChecked: boolean }): ReactElement {
         isChecked ? styles["checked"] : styles["unclear"],
       )}
     >
-      <Icon name={isChecked ? "checked" : "unclear"} />
+      <Icon name={isChecked ? "checked" : "unclear"} size="small" />
       {isChecked ? "Checked" : "3 to check"}
     </span>
   );
