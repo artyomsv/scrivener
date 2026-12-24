@@ -1,0 +1,40 @@
+# Spike 2, throwaway (E02-10). Java and Python open each other's sealed and locked data.
+name: Spike 2 crypto
+
+on:
+  pull_request:
+    paths:
+      - spike/crypto-cross/**
+      - .github/workflows/spike-2-crypto.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: spike-2-crypto-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  cross:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-java
+      - name: Machine
+        run: |
+          date -u +%F; lscpu | grep -E "Model name|^CPU\(s\)"; free -m; uname -r
+          docker version --format 'Docker {{.Server.Version}}'
+      - name: The libraries of vault-crypto
+        run: |
+          echo "SPIKE_CLASSPATH=$RUNNER_TEMP/classpath" >>"$GITHUB_ENV"
+          SPIKE_CLASSPATH=$RUNNER_TEMP/classpath ./gradlew --console=plain \
+            --init-script spike/crypto-cross/classpath.init.gradle.kts :vault-crypto:spikeClasspath
+      - name: Cross test
+        run: spike/crypto-cross/run.sh

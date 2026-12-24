@@ -1,5 +1,0 @@
-docling-slim[standard,feat-ocr-easyocr,feat-ocr-rapidocr-onnx]==2.159.2
-easyocr==1.7.2
-rapidocr==3.10.1
-onnxruntime==1.32.0
-tink==1.16.1
