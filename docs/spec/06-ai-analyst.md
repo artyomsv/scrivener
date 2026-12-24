@@ -1019,7 +1019,11 @@ The editor sets the years. The service helps: if a legal date `validFrom` is lat
 
 The same function runs on the page text and on the quote:
 
-1. Unicode NFKC. 2. Remove soft hyphens and signs without shape. 3. `’` and `‘` become `'`; `„ “ ” « »` become `"`; `– —` become `-`. 4. A hyphen at a line end before a small letter is removed with the line break. 5. Each run of white space becomes one space. 6. Cut spaces at both ends.
+1. Unicode NFKC, but a character that is not a normal digit and would give one stays as it is. 2. Remove soft hyphens and signs without shape (format and control signs, variation selectors), also between a letter and its mark. 3. `’` and `‘` become `'`; `„ “ ” « »` become `"`; `– —` become `-`. 4. A word that was cut at a line end is joined by the rule of part 05, section 15.2: letter, hyphen, line end, small letter, but not before `und`, `oder` and `bzw`. 5. Each run of white space becomes one space. 6. Cut spaces at both ends.
+
+Step 1 keeps raised, lowered and circled digits, fractions such as `½`, and signs such as `㎡`. NFKC alone makes `102` from `10²` and `101⁄2` from `10½`, so a quote with another number would fit. Digits that differ only in font or width, such as `１`, become normal digits.
+
+Step 4 needs the letter before the hyphen, because a dash can also stand at a line end. Without the exception, `Ein-` line end `und Ausgang` would never fit the quote `Ein- und Ausgang`. The result leads each place back to the original text. A quote that is empty after these steps is never found.
 
 Upper and lower case, digits and all other signs must be equal. There is no "almost equal". A blocked good answer is better than a passed false one.
 
@@ -1213,6 +1217,9 @@ A release never changes. A run keeps the release that was newest when the run wa
 ### 16.6 Passages and search
 
 - `PassageSplitter` cuts each page into passages of max 1,200 characters (T), at headings and paragraphs. A passage never crosses a page. Its version is in the bundle.
+  - Characters are UTF-16 units, as in the page text (05, section 6.4). The passages of a page have no gap and no overlap: together they are the text of the page.
+  - A block is the text between two blank lines. A heading is a block of one line with max 120 characters (T) that has a letter and no tab, starts with a letter, a digit or `§`, and does not end with `. , ; : ! ?` or a hyphen. A heading starts a new passage, except directly after another heading.
+  - Paragraphs fill a passage up to the limit. A longer paragraph is cut at the last good place in the second half of the passage: after a sentence, else after a line, else after a word. In a table only the line and the word count.
 - The search uses the German rules of `text-index`, the same as the vault search (part 05): word stems, `ae` = `ä`, n-grams for parts of compound words. Score: BM25. Words in a heading count double (T).
 - There is no search by meaning in the MVP. The model tries several German words. Metric M11 in section 18 shows if this is enough.
 - Only versions valid by rule V are in the index of a run.

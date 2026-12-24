@@ -15,7 +15,7 @@ public final class TextAnalyzer extends Analyzer {
      * Raise it with each change of a chain, of the entry format or of the main version of Lucene. A
      * stored index with another number is built again.
      */
-    public static final int INDEX_VERSION = 1;
+    public static final int INDEX_VERSION = 2;
 
     static final int MAX_WORD_LENGTH = 100;
 
