@@ -1,12 +1,15 @@
 package docvault.service.db;
 
+import static docvault.service.db.TestSql.actAs;
+import static docvault.service.db.TestSql.ask;
+import static docvault.service.db.TestSql.assertRefused;
+import static docvault.service.db.TestSql.run;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import docvault.service.db.TestDatabase.Role;
 import java.sql.Connection;
 import java.sql.DriverManager;
-import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.Properties;
@@ -17,7 +20,6 @@ import org.junit.jupiter.params.provider.EnumSource;
 
 /** What each role of part 02, section 2, may do, and what the server refuses. */
 class DatabaseRolesTest {
-    private static final String REFUSED = "42501";
     private static final String WRONG_PASSWORD = "28P01";
     private static final String NOT_ALLOWED_TO_CONNECT = "28000";
 
@@ -155,40 +157,9 @@ class DatabaseRolesTest {
                 "f", ask(Role.APP, "SELECT has_schema_privilege('public', 'public', 'USAGE')"));
     }
 
-    private static String actAs(String user) {
-        return "SET docvault.sub = '" + user + "'; ";
-    }
-
     private static String insert(int id, String owner, String at) {
         return "INSERT INTO test_rights.entry VALUES (%d, '%s', '%s', 'TEST-')"
                 .formatted(id, owner, at);
-    }
-
-    private static void run(Role role, String sql) throws SQLException {
-        try (Connection connection = DATABASE.connect(role);
-                Statement statement = connection.createStatement()) {
-            statement.execute(sql);
-        }
-    }
-
-    /** The first value of the last statement. */
-    private static String ask(Role role, String sql) throws SQLException {
-        try (Connection connection = DATABASE.connect(role);
-                Statement statement = connection.createStatement()) {
-            boolean rows = statement.execute(sql);
-            while (!rows) {
-                rows = statement.getMoreResults();
-            }
-            try (ResultSet result = statement.getResultSet()) {
-                result.next();
-                return result.getString(1);
-            }
-        }
-    }
-
-    private static void assertRefused(Role role, String sql) {
-        SQLException error = assertThrows(SQLException.class, () -> run(role, sql), sql);
-        assertEquals(REFUSED, error.getSQLState(), sql);
     }
 
     private static void assertLoginFails(String state, Properties properties) {

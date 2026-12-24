@@ -644,7 +644,11 @@ The admin console is not reachable from the internet: in Kubernetes only by port
 - `application.yml` has blocks for `%test` only. There is no `%dev` block that weakens security.
 - Quarkus profile in all images: `prod`.
 
-Feature flags for unfinished work (D19): `docvault.features.<name>`, default `false`. The UI gets the list from `/api/public-config`. A flag hides a function; it never replaces a security check. A flag is removed in the pull request that finishes the feature; Test T-ARC-20 fails for a flag older than 90 days (T).
+Feature flags for unfinished work (D19): `docvault.features.<name>`, default `false`. The UI gets the list from `/api/public-config`. A flag hides a function; it never replaces a security check. A flag is removed in the pull request that finishes the feature; Test T-ARC-20 fails for a flag that is 90 days old (T).
+
+- The only list is `docvault.service.ops.Features`. Each entry has a name, the day on which it was added, and a reason.
+- No file of the product or of the deployment turns a flag on. A stage can do it in its own configuration.
+- A name that is not in the list stops the start with `feature_unknown`. In a file, only the exact name counts: `docvault.features.a.b` is not the flag `a-b`. The environment writes `DOCVAULT_FEATURES_A_B`. So a spelling mistake, or an old flag, is seen at once.
 
 ### 12.2 Secrets
 
@@ -693,6 +697,9 @@ Class `docvault.service.ops.StartupChecks`. Each check is a pure function with a
 | 11 | Log level is not below INFO | `log_level_refused` |
 | 12 | The delete list is readable. All entries whose target still exists are planned again as deletion tasks, and these tasks are done. Exception: `UNLOCK_METHOD` waits for the next unlock (01, section 6.2) | `delete_list_unreadable` |
 | 13 | Enabled packs are found, and their IDs are valid | `pack_not_valid` |
+| 14 | Each name under `docvault.features` is in the list of flags (section 12.1) | `feature_unknown` |
+
+The log line is `start_refused` with the code in `failureCode`. A command that is not `migrate` also gives it, with the code `command_unknown`.
 
 - Checks 8 to 10 are warnings in the Quarkus test profile and errors in each image.
 - **Check 10 also protects the keys in `vault-service`.** If the core pattern starts with `|`, the kernel gives the dump to a program of the host and ignores the limit 0. In the trial, page content of a crashed Python worker was then on the host disk ([run](https://github.com/artyomsv/scrivener/actions/runs/51500228295)). A dump of `vault-service` would hold keys. The crash of a Java process was not tested. The option `-XX:-CreateCoredumpOnCrash` stays, but it is no proof.
@@ -839,7 +846,8 @@ One JSON object per line to standard output. **Only** these fields:
 | `requestId`, `jobId`, `runnerId` | UUID | |
 | `route` | template, never the real path | `/api/documents/{documentId}` |
 | `method`, `status`, `durationMs` | | |
-| `jobType`, `jobState`, `attempt`, `failureCode` | README 10 | |
+| `jobType`, `jobState`, `attempt`, `failureCode` | README 10. `failureCode` also holds the fixed codes of section 13, of `migrate` (02, section 15) and of the release file (11, section 11.4) | |
+| `commit` | first 12 characters of the commit ID, only in `service_started` of an image | `000000000000` |
 | `errorClass`, `errorAt` | class name; own class and line number | Missing when an error has no cause |
 | `count`, `bytes` | number | |
 
@@ -848,7 +856,7 @@ Not in the log: `sub`, `LogUserId`, vault ID, document ID, address, query, body,
 ### 16.2 `SafeLog`
 
 ```java
-public enum LogEvent { SERVICE_STARTED, REQUEST_ENDED, JOB_CLAIMED, JOB_ENDED, INTAKE_ENDED, SECURITY_ALARM /* ... */ }
+public enum LogEvent { SERVICE_STARTED, START_REFUSED, MIGRATE_ENDED, MIGRATE_FAILED, RELEASE_FILE_REFUSED, REQUEST_ENDED, JOB_CLAIMED, JOB_ENDED, INTAKE_ENDED, SECURITY_ALARM /* ... */ }
 
 public final class SafeLog {
     public static void info(LogEvent event, Field... fields) { ... }
@@ -856,10 +864,10 @@ public final class SafeLog {
     public static void error(LogEvent event, Throwable cause, Field... fields) { ... }  // class names only
 }
 
-public sealed interface Field permits IdField, CodeField, NumberField, TimeField { }
+public sealed interface Field permits IdField, CodeField, NumberField, TimeField, CommitField { }
 ```
 
-There is no method that takes a free text. `CodeField` takes only an enum and writes its `toString()`, so an enum of routes can give the template. `TimeField` is `durationMs`; `ts` comes from `SafeLog`. The name of a field is a constant of its type, so another name cannot be made. `agent` has a small copy (README 3.1, rule 6). `gateway`, `sandbox-runner` and `docproc` use the same fields and the same idea.
+There is no method that takes a free text. `CodeField` takes only an enum and writes its `toString()`, so an enum of routes can give the template. `CommitField` takes only a full commit ID. `TimeField` is `durationMs`; `ts` comes from `SafeLog`. The name of a field is a constant of its type, so another name cannot be made. `agent` has a small copy (README 3.1, rule 6). `gateway`, `sandbox-runner` and `docproc` use the same fields and the same idea.
 
 ### 16.3 Logs of foreign libraries
 
@@ -1075,7 +1083,7 @@ Versions of the app, one instance, short stop (about 1 to 2 minutes, T).
 
 ## 23. Release
 
-Version `0.N.P` until the gate step. Tag `vX.Y.Z`. The version is in the image label, in the start log and in `/api/public-config`.
+Version `0.N.P` until the gate step. Tag `vX.Y.Z`. The version is in `/api/public-config`, from a mounted file. An image knows only its commit, which is in its label and in the start log (part 11, sections 9.1 and 11.4).
 
 | Step of `release.yml` | By hand (dry run) | Tag |
 |---|---|---|
