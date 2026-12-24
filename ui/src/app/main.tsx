@@ -19,6 +19,7 @@ import { ROOT_HANDLERS } from "./errors/supportFacts";
 import { lockNow } from "./lockNow";
 import { readPreference } from "./preferences";
 import { StartPage } from "./StartPage";
+import { registerStartReactions } from "./startReactions";
 
 const PRIVACY = "/privacy";
 
@@ -49,6 +50,8 @@ function App(): ReactElement {
 
 async function start(container: HTMLElement): Promise<void> {
   connectSession({ openPeriod });
+  // Until the router is there, each of these pages is a new load of the app.
+  registerStartReactions(queryClient, openPath);
   await switchLanguage(
     chooseLanguage({
       stored: readPreference("lang"),
