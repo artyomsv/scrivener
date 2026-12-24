@@ -14,6 +14,8 @@ cd "$(dirname "$0")/.."
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 own=ci/licences/texts
+central=https://repo1.maven.org/maven2
+mirror=https://maven-central.storage-download.googleapis.com/maven2
 licence_name='(^|/)(un)?(licen[cs]e|copying)[^/]*$'
 notice_name='(^|/)notice[^/]*$'
 no_text='\.(class|java|js|cjs|mjs|ts|json|map|properties|html?)$'
@@ -64,7 +66,7 @@ make_plan() {
       number=$((number + 1))
       if [[ $registry == Maven && $file != - ]]; then
         path=${name%%:*}
-        file=https://repo1.maven.org/maven2/${path//.//}/${name#*:}/$version/$file
+        file=$central/${path//.//}/${name#*:}/$version/$file
       fi
       printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\n' \
         "$registry" "$name" "$version" "${licence:--}" "$file" "$hash" "$work/files/$number" >>"$work/plan"
@@ -72,12 +74,28 @@ make_plan() {
   done <"$list"
 }
 
+# Loads the files that are still missing. Maven Central answers 429 when many machines behind one
+# address ask it, so each second try asks its mirror. The hash decides if a file is good, not the server.
+load_missing() { # server for the Java libraries
+  local address file
+  while IFS=$'\t' read -r _ _ _ _ address _ file; do
+    [[ $address != - && ! -f $file ]] || continue
+    printf 'url = "%s"\noutput = "%s"\n' "${address/#"$central"/"$1"}" "$file"
+  done <"$work/plan" >"$work/curl"
+  [[ -s $work/curl ]] || return 0
+  curl --config "$work/curl" --parallel --parallel-max 5 --fail --remove-on-error --silent \
+    --show-error --location --proto '=https' --proto-redir '=https' --max-time 120 2>"$work/errors"
+}
+
 load_all() {
+  local pause
   mkdir "$work/files"
-  awk -F '\t' '$5 != "-" { printf "url = \"%s\"\noutput = \"%s\"\n", $5, $7 }' "$work/plan" >"$work/curl"
-  [[ ! -s $work/curl ]] || curl --config "$work/curl" --parallel --parallel-max 10 --fail --silent \
-    --show-error --location --proto '=https' --proto-redir '=https' --retry 2 --retry-delay 5 \
-    --retry-all-errors --max-time 120 || fail "cannot load each library"
+  for pause in 5 20 0; do
+    if load_missing "$central" || load_missing "$mirror"; then return; fi
+    echo "licence-texts: $(wc -l <"$work/errors" | tr -d ' ') errors, the last one: $(tail -n 1 "$work/errors")" >&2
+    sleep "$pause"
+  done
+  fail "cannot load each library"
 }
 
 good_hash() { # registry, hash, file

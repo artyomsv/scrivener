@@ -59,13 +59,28 @@ cp ci/{licence-check.sh,licence-check.jq,licence-texts.sh,check-exceptions.sh} "
 git init -q -b TEST "$tree"
 printf '#!/usr/bin/env bash\ncat "%s"\n' "$work/packages.json" >"$tree/ci/lock-packages.sh"
 printf '#!/usr/bin/env bash\n"%s/ci/load-tool.sh" "$1"\n' "$root" >"$tree/ci/load-tool.sh"
-# Copies the planted library of each address to the place that curl would write.
+# Copies the planted library of each address to the place that curl would write. A server whose name is
+# in the file "busy" gives nothing, but the other files of the same call still arrive.
 cat >"$work/bin/curl" <<STUB
 #!/usr/bin/env bash
 sed -n 's/^url = "\(.*\)"/\1/p' "\$2" | paste - <(sed -n 's/^output = "\(.*\)"/\1/p' "\$2") |
-  while IFS=\$'\t' read -r url output; do cp "$work/files/\${url##*/}" "\$output" || exit 22; done
+  {
+    code=0
+    while IFS=\$'\t' read -r url output; do
+      server=\${url#https://}
+      if grep -qxF "\${server%%/*}" "$work/busy"; then
+        echo "TEST-busy" >&2
+        code=22
+      else
+        cp "$work/files/\${url##*/}" "\$output" || code=22
+      fi
+    done
+    exit "\$code"
+  }
 STUB
-chmod +x "$tree/ci/lock-packages.sh" "$tree/ci/load-tool.sh" "$work/bin/curl"
+: >"$work/busy"
+printf '#!/usr/bin/env bash\n' >"$work/bin/sleep"
+chmod +x "$tree/ci/lock-packages.sh" "$tree/ci/load-tool.sh" "$work/bin/curl" "$work/bin/sleep"
 
 echo "TEST-licence of the library" >"$work/files/META-INF/LICENSE.txt"
 echo "TEST-notice of the library" >"$work/files/META-INF/NOTICE"
@@ -115,6 +130,12 @@ same "the texts that a library ships" "TEST-licence of the library TEST-notice o
 same "a library with only a notice gets the general text" "TEST-general text TEST-notice of the library" \
   "$(grep '^TEST-' "$work/texts/Maven~test~b~0.0.1.txt" | paste -s -d ' ')"
 same "the text of an npm library" "TEST-licence of the library" "$(grep '^TEST-' "$work/texts/npm~@test~c~0.0.1.txt")"
+
+echo repo1.maven.org >"$work/busy"
+run "Maven Central is busy, its mirror is not" 0 "3 texts in"
+echo maven-central.storage-download.googleapis.com >>"$work/busy"
+run "no server gives the library" 2 "the last one: TEST-busy" "cannot load each library"
+: >"$work/busy"
 
 libraries "$a" 'TEST-a Maven test:b ["TEST-licence"]'
 run "a licence outside the list" 1 "RED  TEST-a: Maven test:b 0.0.1 in an image: TEST-licence"
