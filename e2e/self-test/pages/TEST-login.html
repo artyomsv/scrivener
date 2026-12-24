@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>TEST not ready</title>
+  </head>
+  <body>
+    <h1>TEST</h1>
+    <!-- On its own origin the login page can load what it needs. -->
+    <script nonce="TEST">
+      fetch("/TEST-clean.html").then(() => {
+        document.title = "TEST login";
+      });
+    </script>
+  </body>
+</html>
