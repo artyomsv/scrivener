@@ -2,10 +2,12 @@
 # The digest decides. The version only tells a person what it is.
 postgres 18.7 docker.io/library/postgres@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579
 alpine 3.24.4 docker.io/library/alpine@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf
+# The base of our Java images. Its number is the one of the JDK in ci/tools.lock.
+temurin-jre 25.0.5.1_2-jre-alpine docker.io/library/eclipse-temurin@sha256:69c2a26e9894016e274c880fa542956d005b3755f84db765145185e87405bd89
 seaweedfs 4.58 docker.io/chrislusf/seaweedfs@sha256:f26673b1a6c7545d8b68f70513ebe07b71d2c5d1173357039e5b679bcb5ea168
 # Testcontainers starts it to remove the containers of a test run.
 ryuk 0.14.0 docker.io/testcontainers/ryuk@sha256:7c1a8a9a47c780ed0f983770a662f80deb115d95cce3e2daa3d12115b8cd28f0
 # ci/semgrep.sh starts it to look at our code.
 semgrep 1.190.0 docker.io/semgrep/semgrep@sha256:7addb2e70ff1a67e571b3b5ace219c6148b3cb0ba533008a6e1cf5d6ef164402
-# Serves the self-test pages of the browser tests.
+# The base of the image "web". It also serves the self-test pages of the browser tests.
 nginx-unprivileged 1.30.6-alpine docker.io/nginxinc/nginx-unprivileged@sha256:f5116ed4606f3eb015dd4a8e28cb9b351476dc0ad4bc6e9f93b19cec130cdf03

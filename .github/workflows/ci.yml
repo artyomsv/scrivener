@@ -34,6 +34,7 @@ jobs:
       dependency-files: ${{ steps.filter.outputs.dependency-files }}
       local-init: ${{ steps.filter.outputs.local-init }}
       ui: ${{ steps.filter.outputs.ui }}
+      images: ${{ steps.filter.outputs.images }}
       made-files: ${{ steps.filter.outputs.made-files }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -264,6 +265,29 @@ jobs:
         if: ${{ !cancelled() && github.event_name == 'pull_request' }}
         run: ci/repeat-browser-tests.sh "$BASE" "$HEAD"
 
+  # Until images.yml takes over (E35-03). Builds the images and pushes nothing.
+  images:
+    needs: changes
+    if: needs.changes.outputs.images == 'true'
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # nosemgrep: yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag an own action of this commit
+      - uses: $/.github/actions/setup-java
+      # nosemgrep: yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag an own action of this commit
+      - uses: $/.github/actions/setup-node
+      # Deletes docs/ and other paths of this folder, see ci/no-image-input.
+      - name: Build the outputs and the images
+        run: ci/build.sh
+      - name: The images keep their rules and start
+        run: ci/test-images.sh
+      - name: The build finds planted faults
+        if: ${{ !cancelled() }}
+        run: ci/test-build.sh
+
   # Part 10, section 3. The packages come from pypi.org, so this is no step of a job that always runs.
   made-files:
     needs: changes
@@ -298,6 +322,7 @@ jobs:
       - dependency-files
       - local-init
       - ui
+      - images
       - made-files
     if: always()
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
