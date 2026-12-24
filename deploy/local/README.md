@@ -28,9 +28,11 @@ It needs Docker and works in Bash on Linux and in Git Bash on Windows. It makes 
 docker compose -f deploy/local/compose.yml up -d --wait
 ```
 
-At the moment this starts only PostgreSQL. It has no port on the host and refuses a connection without TLS. `docker compose -f deploy/local/compose.yml down` stops it and keeps the data; with `--volumes` it deletes the data too.
+At the moment this starts PostgreSQL and the S3 storage (SeaweedFS). They have no port on the host and refuse a connection without TLS. `docker compose -f deploy/local/compose.yml down` stops them and keeps the data; with `--volumes` it deletes the data too.
 
 The password of the superuser is set at the first start. If you delete `secrets/db_superuser`, delete the volume too.
+
+The S3 keys are read at each start. After a change of `secrets/s3_app` or `secrets/s3_admin`, restart the container `s3`. If Compose says that `secrets/s3_admin` is missing, run `init.sh` again.
 
 ## Add the CA to the browser
 

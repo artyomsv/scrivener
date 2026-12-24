@@ -97,7 +97,7 @@ The product name can change (D13). So no module, package, table, path or configu
 | `pack-ch-zh-tax` | Java library, no framework | `docvault.pack.chzhtax` | Pack "Swiss tax, Zurich" | `pack-api` |
 | `text-index` | Java library, no framework | `docvault.text` | Lucene analyser rules, index and query building, `QuoteNormaliser`, `PassageSplitter` | JDK, Lucene |
 | `vault-service` | Quarkus service | `docvault.service` | See 3.2 | `vault-crypto`, `job-contract`, `pack-api`, `text-index`. The pack only as `runtimeOnly` |
-| `sandbox-api` | Java library, no framework | `docvault.sandbox` | `SandboxRuntime`, records, contract test for all arms | `job-contract` |
+| `sandbox-api` | Java library, no framework | `docvault.sandbox` | `SandboxRuntime`, records, contract test for all arms, fake arm for tests | `job-contract` |
 | `sandbox-docker` | Java library | `docvault.sandbox.docker` | Docker arm | `sandbox-api`, docker-java |
 | `sandbox-k8s` | Java library | `docvault.sandbox.k8s` | Kubernetes arm and cluster check | `sandbox-api`, fabric8 client |
 | `sandbox-runner` | Quarkus service | `docvault.runner` | Asks for jobs, runs units, reports | `sandbox-api`, `sandbox-docker`, `sandbox-k8s`, `job-contract` |
@@ -107,7 +107,7 @@ The product name can change (D13). So no module, package, table, path or configu
 | `docproc` | Python program (no Gradle code) | `docproc` | Sandbox A: virus scan, parsing, OCR, page images. Also the offline command `corpus-text` for the corpus editor (06) | Tink for Python, docling, Tesseract, ClamAV |
 | `ui` | npm project | - | Web app | npm only |
 | `web` | nginx image | - | Serves `ui`, proxies `/api` | output of `ui` |
-| `arch` | Java tests | `docvault.arch` | Architecture tests, read files as text | JUnit only |
+| `arch` | Java tests | `docvault.arch` | Architecture tests, read files as text | JUnit, SnakeYAML for the workflow files |
 | `fake-ai` | Java library for tests | `docvault.fakeai` | Fake AI provider: chat completions over TLS, answers from a script (10, section 13) | JDK |
 | `stack-tests` | Java tests | `docvault.stack` | Black-box tests against a running stack | JUnit, HTTP client, `fake-ai`, no product module except `vault-crypto` for the stolen copy test |
 | `e2e` | npm project | - | Browser tests | Playwright |
@@ -185,7 +185,7 @@ Foreign images: PostgreSQL, Keycloak, SeaweedFS (local, test, k3s), a daily Clam
 | Spotless, Error Prone | newest | Check |
 | PostgreSQL | 18 (18.4 seen) | Seen |
 | Keycloak | 26.7.0, one version in all stages | Seen |
-| SeaweedFS | 4.58 | Seen; object lock and versioning: not verified |
+| SeaweedFS | 4.58 | Seen; TLS, versioning and object lock work |
 | nginx | `nginx-unprivileged` 1.30.6 | Seen |
 | Node | 26 (26.15.0) | Seen |
 | React / TypeScript / Vite | 19.3.1 / 7.0.2 / 8.4.4. TypeScript 7 checks the types. ESLint needs the program interface of TypeScript 6, so 6.0.3 is there only for ESLint | Seen |
@@ -882,7 +882,10 @@ Prefix of all own keys: `docvault.` in YAML, `DOCVAULT_` in the environment (`do
 | `docvault.session.*`, `docvault.checks.*` | Times of sessions and checks. `session.login-max`: longest Keycloak login | 01 |
 | `docvault.key-change.*` | Batch size. `reencrypt-enabled`: "lost or stolen", `false` until the gate step | 01 |
 | `docvault.features.*` | Switches for pages that are not finished. Never for a security rule | 09 |
+| `docvault.release.*` | `version-file`: path of the mounted file with the version. `default-text`: the answer without a file (`local`). `read-every`: 10 s (T) | 11 |
+| `docvault.build.commit` | Full commit ID, set by the build of the image. Only for the start log | 11 |
 | `docvault.db.app.*`, `docvault.db.worker.*` | Two connection pools | 02 |
+| `docvault.db.migrate.*` | Address, CA and password file. Only for the command `migrate`, never for the running service | 02 |
 | `docvault.storage.*` | S3 address, region, buckets, access | 02 |
 | `docvault.retention.*` | Retention times | 02 |
 | `docvault.web.*` | Paging, idempotency, polling | 03 |
