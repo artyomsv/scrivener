@@ -1,7 +1,7 @@
 import { defineConfig, devices } from "@playwright/test";
 import { target } from "../target.ts";
 
-// Tests the start page and the internal component page of ui with the real CSP (part 08, sections
+// Tests the internal component page of ui with the real CSP (part 08, sections
 // 15.2 and 21), and makes the pictures for a person. Start it only with ci/component-page.sh.
 export default defineConfig({
   testDir: ".",
