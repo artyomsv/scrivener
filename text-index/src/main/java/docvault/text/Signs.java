@@ -22,6 +22,16 @@ final class Signs {
         return HYPHENS.indexOf(codePoint) >= 0;
     }
 
+    /** A sign that nobody sees on the paper: format and control signs, and choices of a shape. */
+    static boolean isShapeless(int codePoint) {
+        int type = Character.getType(codePoint);
+        return type == Character.FORMAT
+                || (type == Character.CONTROL && !Character.isWhitespace(codePoint))
+                || (codePoint >= 0xFE00 && codePoint <= 0xFE0F)
+                || (codePoint >= 0xE0100 && codePoint <= 0xE01EF)
+                || codePoint == 0x034F;
+    }
+
     /** A mark that belongs to the character before it, for example the two dots of an umlaut. */
     static boolean isMark(int codePoint) {
         int type = Character.getType(codePoint);
