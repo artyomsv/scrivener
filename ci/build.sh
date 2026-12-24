@@ -119,8 +119,8 @@ build_images() { # word for bake...
   FOREIGN_ALPINE=$(foreign_image alpine)
   # COPY keeps the rights, and the umask of this machine must not decide who can read a file in the
   # image. The option --chmod of COPY takes the right to open them from the folders below.
-  chmod -R u=rwX,go=rX LICENSE NOTICE deploy/images/java.options build/licences deploy/ops deploy/postgres \
-    ui/dist vault-service/build/quarkus-app web
+  chmod -R u=rwX,go=rX LICENSE NOTICE deploy/images/java.options build/licences deploy/keycloak deploy/ops \
+    deploy/postgres ui/dist vault-service/build/quarkus-app web
   # An image has no record of its build: its digest would hold the time.
   BUILDX_NO_DEFAULT_ATTESTATIONS=1
   export COMMIT FOREIGN_JRE FOREIGN_NGINX FOREIGN_ALPINE BUILDX_NO_DEFAULT_ATTESTATIONS

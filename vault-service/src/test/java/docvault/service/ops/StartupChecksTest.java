@@ -9,6 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import docvault.service.log.LogLines;
 import docvault.service.ops.StartupChecks.Check;
+import io.quarkus.runtime.LaunchMode;
 import io.smallrye.config.EnvConfigSource;
 import io.smallrye.config.PropertiesConfigSource;
 import io.smallrye.config.SmallRyeConfigBuilder;
@@ -52,6 +53,33 @@ class StartupChecksTest {
 
         assertEquals(
                 List.of(), LogLines.of(() -> assertDoesNotThrow(() -> StartupChecks.run(checks))));
+    }
+
+    @Test
+    void aFaultOfTheHostIsAWarningOnlyInATestOfQuarkus() {
+        List<Check> checks = StartupChecks.checksOfTheHost(new HostState("", "", "", "", ""));
+
+        List<JsonObject> warnings =
+                LogLines.of(() ->
+                        assertDoesNotThrow(() -> StartupChecks.runOnHost(checks, LaunchMode.TEST)));
+        assertEquals(
+                List.of("disk_writable", "swap_active", "core_dump_active"),
+                warnings.stream().map(line -> line.getString("failureCode")).toList());
+        for (JsonObject line : warnings) {
+            assertEquals("start_warned", line.getString("event"));
+            assertEquals("WARN", line.getString("level"));
+        }
+
+        for (LaunchMode mode : List.of(LaunchMode.NORMAL, LaunchMode.DEVELOPMENT)) {
+            List<JsonObject> lines =
+                    LogLines.of(() ->
+                            assertThrows(
+                                    IllegalStateException.class,
+                                    () -> StartupChecks.runOnHost(checks, mode)));
+            assertEquals(1, lines.size(), lines::toString);
+            assertEquals("start_refused", lines.getFirst().getString("event"));
+            assertEquals("disk_writable", lines.getFirst().getString("failureCode"));
+        }
     }
 
     @Test
