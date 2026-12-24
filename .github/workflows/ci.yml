@@ -1,4 +1,4 @@
-# Part 11, section 4.1. The jobs ui and docproc come with E05-16 and E17-12.
+# Part 11, section 4.1. The job docproc comes with E17-12.
 name: CI
 
 on:
@@ -33,6 +33,7 @@ jobs:
       java-services: ${{ steps.filter.outputs.java-services }}
       dependency-files: ${{ steps.filter.outputs.dependency-files }}
       local-init: ${{ steps.filter.outputs.local-init }}
+      ui: ${{ steps.filter.outputs.ui }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -188,6 +189,22 @@ jobs:
       - name: init.sh works and its test finds planted faults
         run: ci/test-local-init.sh
 
+  ui:
+    needs: changes
+    if: needs.changes.outputs.ui == 'true'
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-node
+      - name: Types, lint, tests and build of each npm project
+        run: ci/npm-projects.sh
+      - name: The npm checks find planted faults
+        if: ${{ !cancelled() }}
+        run: ci/test-npm-projects.sh
+
   # The required check. Every other job is in "needs", and there is no other "if".
   # ci/gate-needs.sh checks the list.
   gate:
@@ -199,6 +216,7 @@ jobs:
       - java-services
       - dependency-files
       - local-init
+      - ui
     if: always()
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 5

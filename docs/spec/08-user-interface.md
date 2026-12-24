@@ -59,12 +59,16 @@ ui/
 | `session` | `api`, `design`, `i18n` | `features`, `packs` |
 | `features/<name>` | `api`, `session`, `design`, `i18n`, `packs/registry.ts` | another feature, a file inside a pack |
 | `packs/<id>` | `api`, `design`, `i18n` | `features`, `session` |
-| `app` | all | - |
+| `packs/registry.ts` | `packs/<id>`, `api`, `design`, `i18n` | `features`, `session` |
+| `app` | all, but a pack only through `packs/registry.ts` | a file inside a pack |
+| `test` | all, but a pack only through `packs/registry.ts` | - |
 
+- The rules are in `ui/eslint.config.js` and `ui/lint/`. `ui/lint/rules.test.ts` holds one planted fault per rule; the fault for the rule that needs types is in `ci/test-npm-projects.sh`. Code in `src` is only `.ts` and `.tsx`, because the rules read no other file. A comment cannot switch a rule off.
+- Only test files import `test`.
 - Only `api` calls `fetch` or `XMLHttpRequest`.
 - Only `session` handles the unlock secret and the unlock key. The components that show or read the recovery key are therefore in `session`, not in `features`.
 - A component that two features need goes to `design/domain`. It gets data through props.
-- Forbidden everywhere: `dangerouslySetInnerHTML`, `eval`, `new Function`, `localStorage` outside `app/preferences.ts`, `sessionStorage` outside `session/returnPath.ts`, `console.*`, inline `style` in feature code.
+- Forbidden everywhere: `dangerouslySetInnerHTML`, `eval`, `new Function`, `localStorage` outside `app/preferences.ts`, `sessionStorage` outside `session/returnPath.ts`, `console.*`, `innerHTML` and its relatives, `indexedDB`, `caches`, cookies, `WebSocket`, `EventSource`, `sendBeacon`, `style` and `script` elements, a fixed text in a component, inline `style` outside `design`.
 
 ### 2.3 Routing
 
@@ -1362,12 +1366,12 @@ There is no draft in browser storage. Fields that hold vault data, and the field
 
 | Data | Format in both languages | Rule |
 |---|---|---|
-| Amount | `CHF 1'234.50`, minus `-` before the number | Own formatter on the decimal text. The browser function uses another apostrophe and needs a number type |
+| Amount | `CHF 1'234.50`, minus `-` before the number | Own formatter on the decimal text. The browser function uses another apostrophe and needs a number type. At least 2 decimals; more stay, because no digit is lost |
 | Date | `31.12.2026` | Own formatter |
 | Time | `31.12.2026, 14:05`, time zone of the device | 24 hours |
 | Percent | `12.5%` | |
-| File size | `1.2 MB` (1 MB = 1,000,000 bytes) | |
-| AI cost | from micro-CHF, 2 decimals, below one Rappen "less than CHF 0.01" | |
+| File size | `1.2 MB` (1 MB = 1,000,000 bytes) | Below 1 MB in whole `kB`, below 1 kB in `B` |
+| AI cost | from micro-CHF, 2 decimals, below one Rappen "less than CHF 0.01" | Rounded to the nearest Rappen. Exactly 0 is `CHF 0.00` |
 | Missing | `—`, read out as "no value" | |
 
 **Words of the UI**
@@ -1537,6 +1541,7 @@ require-trusted-types-for 'script'
 - If the login needs a `form-action` or a redirect to the Keycloak host: it is a page load of `/api/auth/login`, not a form. So no exception is planned (not verified in all browsers).
 - The page `index.html` is `no-store`; files with a hash in the name are kept for a year.
 - A part of React Aria may add a `<style>` element at run time, which this policy blocks (not verified). Slice 2 tests it. If it is blocked, the rule goes into our CSS. The policy is not made weaker.
+- `index.html` has the element `<meta id="react-aria-pressable-style">`. If an element with this ID exists, React Aria does not add its style; the same rule is in `ui/src/design/base.css`. The ID is internal to the library, so `ui/src/design/reactAria.test.tsx` checks both at each update.
 - If Trusted Types works with React, React Aria and Lingui: not verified. Slices 1 and 2 test it. Only this last directive may be removed, with a note in the pull request.
 - No service worker, no analytics, no error service, no CDN, no source maps on the server.
 - Vite in development needs a weaker policy. So browser tests run against the production image.
