@@ -175,7 +175,7 @@ Foreign images: PostgreSQL, Keycloak, SeaweedFS (local, test, k3s), a daily Clam
 | Quarkus | 3.40 LTS, newest patch | Seen; patch: check |
 | Tink Java | 1.24.0 | Seen |
 | Tink Python | newest that has HPKE and streaming AEAD | Check |
-| Lucene | newest 10.x or later for Java 25 | Check |
+| Lucene | 10.6.1 | Seen |
 | LangChain4j (`langchain4j-open-ai`) | 1.24.1. Low-level `ChatModel` only, automatic tool execution off, retries 0 | Seen |
 | AWS SDK for Java, S3 | 2.61.1 | Seen |
 | docker-java | 3.7.1 | Seen |
