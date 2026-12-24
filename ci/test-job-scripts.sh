@@ -85,6 +85,8 @@ test_paths() {
   same "the gateway needs the cluster" "java-fast java-services images cluster semgrep" "$(files pull_request gateway/src/TEST.java)"
   same "the list of foreign images" "java-fast java-services local-init ui images cluster semgrep scan-tests" "$(files pull_request deploy/images.lock)"
   same "the database roles" "java-fast java-services local-init images semgrep" "$(files pull_request deploy/postgres/TEST.sh)"
+  same "the scripts of ops-tools" "java-fast local-init images semgrep" "$(files pull_request deploy/ops/TEST.sh)"
+  same "the images of the local stack" "java-fast local-init images semgrep" "$(files pull_request deploy/images/TEST.Dockerfile)"
   same "the first start of the local stack" "java-fast local-init ui images semgrep" "$(files pull_request deploy/local/init.sh)"
   same "two paths are added together" "java-fast ui docproc images semgrep" "$(files pull_request ui/TEST.ts docproc/TEST.py)"
   same "the job filter tests everything" "$everything" "$(files pull_request ci/changes.paths)"
@@ -230,6 +232,8 @@ if [[ -z ${SCRIPTS:-} ]]; then
   plant "the lock file of the plugins in the settings" changes.paths '/^extra .*settings-gradle.lockfile  dependency-scan/d'
   plant "the list of foreign images" changes.paths '/^extra deploy\/images.lock/d'
   plant "the database roles" changes.paths '/^extra deploy\/postgres/d'
+  plant "the scripts of ops-tools" changes.paths '/^extra deploy\/ops/d'
+  plant "the images of the local stack" changes.paths '/^extra deploy\/images\//d'
   plant "the first start of the local stack" changes.paths '/^extra deploy\/local/d'
   plant "the gate tests everything" changes.paths '/^extra ci\/gate.sh/d'
   plant "a row without names is refused" changes.sh '/-n $rest/d'

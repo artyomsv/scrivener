@@ -2,6 +2,7 @@
 # docker-bake.hcl gives the foreign images with their digest.
 ARG FOREIGN_JRE
 ARG FOREIGN_NGINX
+ARG FOREIGN_ALPINE
 
 # hadolint ignore=DL3006
 FROM ${FOREIGN_JRE} AS base-jre
@@ -26,3 +27,10 @@ STOPSIGNAL SIGQUIT
 USER 101
 ENTRYPOINT ["/docker-entrypoint.sh"]
 CMD ["nginx", "-g", "daemon off;"]
+
+# apk checks the signature of each package. Alpine deletes old versions, so a fixed number would stop
+# the build one day. The name fixes the main version of the PostgreSQL client.
+# hadolint ignore=DL3006
+FROM ${FOREIGN_ALPINE} AS base-ops
+# hadolint ignore=DL3017,DL3018
+RUN apk --no-cache upgrade && apk --no-cache add age bash postgresql18-client rclone

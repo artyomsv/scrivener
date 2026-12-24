@@ -5,6 +5,8 @@
 !LICENSE
 !NOTICE
 !build/licences/*.txt
+!deploy/ops/*.sh
+!deploy/postgres/*.sh
 !ui/dist/
 !vault-service/build/quarkus-app/quarkus-run.jar
 !vault-service/build/quarkus-app/app/*.jar

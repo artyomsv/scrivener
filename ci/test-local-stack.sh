@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Starts deploy/local/compose.yml from a copy of the committed files and looks at the running
-# containers. Needs Linux with Docker, bash, git and sudo. Not as root. Then planted faults in
-# compose.yml and pg_hba.conf must turn the named cases red.
+# containers. Needs Linux with Docker, bash, git, jq and sudo, and the images of ci/build.sh. Not as
+# root. Then planted faults in compose.yml and pg_hba.conf must turn the named cases red.
 # shellcheck disable=SC2016 # Texts for the shell in the container and for the templates of Docker.
 set -euo pipefail
 
@@ -33,7 +33,11 @@ same() { # title, expected, actual
 
 image() { # service
   local name=$1
-  if [[ $name == s3 ]]; then name=seaweedfs; fi
+  case $name in
+    s3) name=seaweedfs ;;
+    db-init) echo ops-tools:local && return ;;
+    migrate) echo vault-service:local && return ;;
+  esac
   awk -v name="$name" '$1 == name { print $3 }' "$work/deploy/images.lock"
 }
 
@@ -42,7 +46,8 @@ copy_files() {
   if [[ -n ${FAULT:-} ]]; then
     sed -i "$FAULT" "$local/compose.yml" "$work/deploy/postgres/pg_hba.conf"
   fi
-  # Compose makes only networks that a service uses. The other services come later.
+  # Compose makes only networks that a service uses. The other services come later. One of them needs
+  # the jobs, as vault-service will: without it, "up --wait" does not accept that a job ends.
   cat >"$work/networks.yml" <<YML
 services:
   test-networks:
@@ -52,6 +57,8 @@ services:
     networks: [edge, app, identity, data, jobs, ai-out]
     secrets: [tls_ca]
     user: "$(id -u):$(id -g)"
+    depends_on:
+      migrate: { condition: service_completed_successfully }
   test-client:
     image: $(image s3)
     entrypoint: [sleep, "3600"]
@@ -62,23 +69,24 @@ services:
 YML
 }
 
-# True if each service runs and none has a health check that is not green.
+# True if both storages have a green health check, both jobs ended well and the clients run.
 all_healthy() {
-  local states
-  states=$(docker compose ps --all --format '{{.State}}/{{.Health}}')
-  [[ -n $states ]] && ! grep -qvxE 'running/(healthy)?' <<<"$states"
+  [[ $(docker compose ps --all --format '{{.Service}} {{.State}} {{.Health}} {{.ExitCode}}' | LC_ALL=C sort) == \
+    $'db-init exited  0\nmigrate exited  0\npostgres running healthy 0\ns3 running healthy 0\ntest-client running  0\ntest-networks running  0' ]]
 }
 
-# "up --wait" can end with 0 when its time is over, so the states are read too.
-start() { # prints yes when all services are healthy
-  local seconds=90
-  if [[ -n ${FAULT:-} ]]; then seconds=45; fi
-  if docker compose up --detach --wait --wait-timeout "$seconds" >"$work/up" 2>&1 && all_healthy; then
+# "up --wait" can end with 0 when its time is over, so the states are read too. Its own time limit
+# does not count while it waits for a service that another one needs.
+start() { # prints yes when the storages are healthy and the jobs ended well
+  local seconds=120
+  if [[ -n ${FAULT:-} ]]; then seconds=60; fi
+  if timeout --kill-after 10 "$seconds" docker compose up --detach --wait >"$work/up" 2>&1 && all_healthy; then
     echo yes
   else
     echo no
     docker compose ps --all >&2
-    docker compose logs --no-color postgres s3 2>&1 | tail -n 40 >&2
+    tail -n 20 "$work/up" >&2
+    docker compose logs --no-color --tail 40 postgres s3 db-init migrate >&2
   fi
 }
 
@@ -117,22 +125,39 @@ test_secrets() {
     "$(docker compose exec -T --user 0:0 postgres cat "$file" 2>&1 || true)"
 }
 
-test_container() { # service
+# What is the same for a service and for a job that ended
+test_settings() { # service, names of its secrets
   local id
-  id=$(docker compose ps --quiet "$1")
-  same "$1: the image is the one of images.lock" "$(image "$1")" "$(docker inspect -f '{{.Config.Image}}' "$id")"
-  same "$1: it has a health check" healthy \
-    "$(docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}' "$id")"
+  id=$(docker compose ps --all --quiet "$1")
+  same "$1: the image is the right one" "$(image "$1")" "$(docker inspect -f '{{.Config.Image}}' "$id")"
   same "$1: it has no port on the host" "0 false" \
     "$(docker inspect -f '{{len .HostConfig.PortBindings}} {{.HostConfig.PublishAllPorts}}' "$id")"
   same "$1: the root file system is read-only" true "$(docker inspect -f '{{.HostConfig.ReadonlyRootfs}}' "$id")"
-  same "$1: it has only its own volume" "${COMPOSE_PROJECT_NAME}_$1-data" \
-    "$(docker inspect -f '{{range .Mounts}}{{if eq .Type "volume"}}{{.Name}} {{end}}{{end}}' "$id" | xargs)"
+  same "$1: it is only in the network data" "${COMPOSE_PROJECT_NAME}_data" \
+    "$(docker inspect -f '{{range $name, $net := .NetworkSettings.Networks}}{{$name}} {{end}}' "$id" | xargs)"
+  same "$1: it gets only its secrets" "$2" \
+    "$(docker inspect -f '{{range .Mounts}}{{println .Destination}}{{end}}' "$id" | sed -n 's|^/run/secrets/||p' | LC_ALL=C sort | xargs)"
+}
+
+volumes() { # service
+  docker inspect -f '{{range .Mounts}}{{if eq .Type "volume"}}{{.Name}} {{end}}{{end}}' "$(docker compose ps --all --quiet "$1")" | xargs
+}
+
+test_container() { # service, names of its secrets
+  test_settings "$@"
+  same "$1: it has only its own volume" "${COMPOSE_PROJECT_NAME}_$1-data" "$(volumes "$1")"
   same "$1: no process can get a capability" "CapBnd: 0000000000000000" "$(within "$1" grep CapBnd /proc/1/status | tr -s '\t ' ' ')"
   same "$1: no process can get new rights" "NoNewPrivs: 1" "$(within "$1" grep NoNewPrivs /proc/1/status | tr -s '\t ' ' ')"
   same "$1: there is no core dump" "1 1" "$(within "$1" grep 'Max core file size' /proc/1/limits | awk '{ print $5, $6 }')"
-  same "$1: it is only in the network data" "${COMPOSE_PROJECT_NAME}_data" \
-    "$(docker inspect -f '{{range $name, $net := .NetworkSettings.Networks}}{{$name}} {{end}}' "$id" | xargs)"
+}
+
+# A job ended, so nobody can look into its container. Only its settings are left.
+test_job() { # service, names of its secrets
+  test_settings "$@"
+  same "$1: it has no volume" "" "$(volumes "$1")"
+  same "$1: no capability, no new rights, no core dump, and it runs once" \
+    "$(id -u):$(id -g) [ALL] [no-new-privileges:true] core=1:1 no" \
+    "$(docker inspect -f '{{.Config.User}} {{.HostConfig.CapDrop}} {{.HostConfig.SecurityOpt}} {{range .HostConfig.Ulimits}}{{.Name}}={{.Soft}}:{{.Hard}}{{end}} {{.HostConfig.RestartPolicy.Name}}' "$(docker compose ps --all --quiet "$1")")"
 }
 
 test_networks() {
@@ -205,6 +230,76 @@ SQL
   done
 }
 
+# Runs a job again. Prints its output and its exit code.
+run_again() { # service, command...
+  docker compose run --rm --no-deps -T "$@" 2>&1 </dev/null && echo "exit 0" || echo "exit $?"
+}
+
+# Everything that db-init makes, with the hashes of the passwords.
+made_state() {
+  sql <<'SQL'
+SELECT 'role', * FROM pg_authid WHERE rolname !~ '^pg_' ORDER BY oid;
+SELECT 'setting', * FROM pg_db_role_setting ORDER BY setdatabase, setrole;
+SELECT 'member', * FROM pg_auth_members ORDER BY oid;
+SELECT 'database', oid, datname, datdba, datacl FROM pg_database ORDER BY oid;
+SQL
+  sql dbname=docvault <<<"SELECT 'schema', nspname, nspowner, nspacl FROM pg_namespace ORDER BY oid"
+  s3 admin ""
+}
+
+# As Keycloak will connect
+as_keycloak() { # database, SQL
+  run_again db-init bash -c 'PGPASSWORD=$(cat /run/secrets/db_keycloak) exec psql -X -q -w -At -U keycloak -d "$1" -c "$2"' psql "$1" "$2"
+}
+
+secret_lines() {
+  local file
+  for file in "$local"/secrets/*_*; do
+    cat "$file"
+    echo
+  done
+}
+
+test_db_init() {
+  local before
+  same "db-init: the databases exist" "docvault keycloak postgres" \
+    "$(sql <<<"SELECT string_agg(datname, ' ' ORDER BY datname) FROM pg_database WHERE NOT datistemplate")"
+  same "db-init: the five roles and the one of Keycloak exist" \
+    "docvault_app docvault_backup docvault_logclean docvault_migrate docvault_worker keycloak postgres" \
+    "$(sql <<<"SELECT string_agg(rolname, ' ' ORDER BY rolname) FROM pg_roles WHERE rolcanlogin")"
+  same "db-init: the buckets exist" "control corpus vault" \
+    "$(s3 admin "" | grep -oE '<Name>[^<]+' | cut -d '>' -f 2 | LC_ALL=C sort | xargs)"
+  same "db-init: Keycloak can make a table in its database" "keycloak exit 0" \
+    "$(as_keycloak keycloak 'CREATE TABLE test_own (); DROP TABLE test_own; SELECT current_user' | grep -xE 'keycloak|exit 0' | xargs)"
+  same "db-init: Keycloak cannot reach the database of the app" "permission denied" \
+    "$(as_keycloak docvault 'SELECT 1' | grep -oE 'permission denied' | head -n 1)"
+  same "db-init: no role of the app can reach the database of Keycloak" 0 \
+    "$(sql <<<"SELECT count(*) FROM pg_roles WHERE rolname LIKE 'docvault%' AND has_database_privilege(rolname, 'keycloak', 'CONNECT')")"
+  before=$(made_state)
+  same "db-init: the state holds roles, databases and buckets" "role database schema <Name>vault" \
+    "$(grep -oE '^(role|database|schema)|<Name>vault' <<<"$before" | uniq | xargs)"
+  run_again db-init >"$work/second"
+  same "db-init: a second run ends with exit code 0" "exit 0" "$(tail -n 1 "$work/second")"
+  same "db-init: a second run changes nothing" "$before" "$(made_state)"
+  docker compose logs --no-color db-init >"$work/first" 2>&1
+  same "db-init: both runs wrote into the log" 2 "$(cat "$work/first" "$work/second" | grep -cF 'db-init.sh: the databases, roles and buckets are ready')"
+  same "db-init: its log holds no secret" 0 "$(cat "$work/first" "$work/second" | grep -cF -f <(secret_lines) || true)"
+}
+
+migrations() { jq --raw-input --raw-output 'fromjson? | select(.event == "migrate_ended") | .count'; }
+
+test_migrate() {
+  local count
+  count=$(docker compose logs --no-color --no-log-prefix migrate 2>&1 | migrations)
+  same "migrate: it ran each file on the empty database" \
+    "$(git -C "$root" ls-tree --name-only HEAD vault-service/src/main/resources/db/migration/ | wc -l | tr -d ' ')" "$count"
+  same "migrate: the history is in the database docvault" "$count" \
+    "$(sql dbname=docvault <<<'SELECT count(*) FROM ops.flyway_schema_history WHERE version IS NOT NULL AND success')"
+  run_again migrate >"$work/migrate"
+  same "migrate: a second run ends with exit code 0 and changes nothing" "0 exit 0" \
+    "$(migrations <"$work/migrate") $(tail -n 1 "$work/migrate")"
+}
+
 # An HTTPS client in another container. curl leads each name under localhost to its own machine, so
 # the option --connect-to leads it to the service. Prints the answer, a space and the status. The
 # status is 000 when there is no answer.
@@ -240,10 +335,7 @@ versions() { # bucket. Their IDs, also those of the marks for a deletion
 
 test_s3_keys() {
   local bucket
-  # Without its health check the storage can still be on its way up here.
-  same "s3: the key admin makes a bucket" yes "$(wait_for 30 is_status 200 admin -X PUT vault && echo yes || echo no)"
-  same "s3: the key admin makes the other buckets" "200 200 200" \
-    "$(for bucket in corpus control test-other; do status admin -X PUT "$bucket"; done | xargs)"
+  same "s3: the key admin makes a bucket" 200 "$(status admin -X PUT test-other)"
   same "s3: the key app writes an object" yes \
     "$(wait_for 60 is_status 200 app -X PUT --data-binary TEST-object vault/TEST-kept && echo yes || echo no)"
   same "s3: the key app reads the object" "TEST-object 200" "$(s3 app vault/TEST-kept)"
@@ -389,8 +481,12 @@ copy_files
 same "the stack starts" yes "$(start)"
 if [[ $red -eq 0 ]]; then
   test_secrets
-  test_container postgres
-  test_container s3
+  test_container postgres "db_superuser tls_ca tls_postgres_crt tls_postgres_key"
+  test_container s3 "s3_admin s3_app tls_ca tls_s3_crt tls_s3_key"
+  test_job db-init "db_app db_backup db_keycloak db_logclean db_migrate db_superuser db_worker s3_admin tls_ca"
+  test_job migrate "db_migrate tls_ca"
+  test_db_init
+  test_migrate
   test_networks
   test_tls
   test_log_settings
@@ -408,7 +504,7 @@ if [[ -z ${FAULT:-} && $red -eq 0 ]]; then
   # A good pair, but for another name: only the health check can see it.
   plant 's/tls\/postgres\./tls\/web./' "the stack starts"
   plant 's/tls\/s3\./tls\/web./' "the stack starts"
-  plant '/^    healthcheck:/,/start_interval/d' "postgres: it has a health check" "s3: it has a health check"
+  plant '/^    healthcheck:/,/start_interval/d' "the stack starts"
   plant 's/ssl_key_file=.*/ssl_key_file=\/run\/secrets\/tls_postgres_key/
     s/^  read_only: true/  read_only: false/
     s/cap_drop: \[ALL\]/cap_drop: []/
@@ -422,6 +518,10 @@ if [[ -z ${FAULT:-} && $red -eq 0 ]]; then
     s/"Write:vault"/"Write", "Read", "PutBucketVersioning"/
     s/^        umask 077/&; set -x/
     s/stderrthreshold=ERROR/stderrthreshold=INFO/
+    s/secrets: \[s3_admin, /&db_migrate, /
+    s/^    secrets: \[db_migrate, /&db_app, /
+    s/restart: "no"/restart: on-failure/
+    s/command: \[\/ops\/db-init.sh\]/command: [bash, -xc, ". \/ops\/db-init.sh; name=test$$(date +%s); echo CREATE DATABASE $$name | psql -Xq postgres; echo GRANT CONNECT ON DATABASE docvault, keycloak TO PUBLIC | psql -Xq postgres; rclone mkdir s3:$$name"]/
     s/^  app: { internal: true }/  app: {}/
     s/gateway_mode_ipv4: isolated/gateway_mode_ipv4: nat/
     s/docvault.role: jobs-network/docvault.role: TEST/
@@ -435,6 +535,18 @@ if [[ -z ${FAULT:-} && $red -eq 0 ]]; then
     "postgres: no process can get new rights" \
     "postgres: there is no core dump" \
     "postgres: it has no port on the host" \
+    "db-init: the root file system is read-only" \
+    "db-init: no capability, no new rights, no core dump, and it runs once" \
+    "db-init: the databases exist" \
+    "db-init: the buckets exist" \
+    "db-init: Keycloak cannot reach the database of the app" \
+    "db-init: no role of the app can reach the database of Keycloak" \
+    "db-init: a second run changes nothing" \
+    "db-init: its log holds no secret" \
+    "migrate: the root file system is read-only" \
+    "migrate: no capability, no new rights, no core dump, and it runs once" \
+    "migrate: it gets only its secrets" \
+    "s3: it gets only its secrets" \
     "s3: the root file system is read-only" \
     "s3: no process can get a capability" \
     "s3: no process can get new rights" \

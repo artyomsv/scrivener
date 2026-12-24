@@ -1,0 +1,74 @@
+#!/usr/bin/env bash
+# Prepares the empty storage of the local stack (docs/spec/09-build-deploy-operate.md, section 10.1):
+# the databases docvault and keycloak with their roles, and the buckets. It makes only what is
+# missing, so it can be repeated. It runs in the image ops-tools.
+# PostgreSQL: the superuser, with the PG* variables of libpq. S3: DOCVAULT_S3_ENDPOINT and the key
+# "admin"; RCLONE_CA_CERT is the CA. The passwords are files in the folder DOCVAULT_SECRETS.
+set -euo pipefail
+umask 077
+
+: "${PGHOST:?}" "${PGUSER:?}" "${DOCVAULT_S3_ENDPOINT:?}"
+secrets=${DOCVAULT_SECRETS:-/run/secrets}
+folder=$(dirname "${BASH_SOURCE[0]}")
+buckets=(vault corpus control)
+
+fail() {
+  echo "db-init.sh: $*" >&2
+  exit 1
+}
+
+# In the repository the file is in another folder than in the image.
+# shellcheck source=deploy/postgres/passwords.sh
+. "$folder/passwords.sh"
+
+# Both tools read their secret from a file, so no secret is in a variable of the environment.
+write_logins() {
+  export PGPASSFILE=/tmp/pgpass RCLONE_CONFIG=/tmp/rclone.conf
+  printf '*:*:*:%s:%s\n' "$PGUSER" "$(sed 's/[\\:]/\\&/g' "$secrets/db_superuser")" >"$PGPASSFILE"
+  cat >"$RCLONE_CONFIG" <<CONF
+[s3]
+type = s3
+provider = SeaweedFS
+endpoint = $DOCVAULT_S3_ENDPOINT
+access_key_id = admin
+secret_access_key = $(cat "$secrets/s3_admin")
+CONF
+}
+
+# Keycloak owns its database and can reach no other one. 01-roles.sh gives the rights on docvault.
+make_databases() {
+  PGDATABASE=postgres run_sql <<'SQL'
+SET client_min_messages = warning;
+SELECT 'CREATE ROLE keycloak'
+ WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'keycloak')
+\gexec
+ALTER ROLE keycloak LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS;
+SELECT 'CREATE DATABASE docvault'
+ WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'docvault')
+\gexec
+SELECT 'CREATE DATABASE keycloak OWNER keycloak'
+ WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'keycloak')
+\gexec
+REVOKE ALL ON DATABASE keycloak FROM PUBLIC;
+SQL
+}
+
+make_buckets() {
+  local bucket there
+  there=$(rclone lsf --dirs-only s3:)
+  for bucket in "${buckets[@]}"; do
+    if grep -qxF "$bucket/" <<<"$there"; then continue; fi
+    rclone mkdir "s3:$bucket"
+    echo "bucket $bucket: made"
+  done
+}
+
+for name in db_superuser db_keycloak s3_admin; do
+  [[ -s $secrets/$name ]] || fail "$secrets/$name is missing or empty"
+done
+write_logins
+make_databases
+PGDATABASE=docvault "$folder/01-roles.sh"
+PGDATABASE=keycloak ensure_password keycloak "$secrets/db_keycloak"
+make_buckets
+echo "db-init.sh: the databases, roles and buckets are ready"

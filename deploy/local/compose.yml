@@ -150,6 +150,56 @@ services:
       start_period: 60s
       start_interval: 1s
 
+  # The two jobs run at each "up" and end. A second run changes nothing. "never": the images are only
+  # on this computer (ci/build.sh), so Docker must not look for the names on the internet.
+  db-init:
+    <<: *hard
+    image: ops-tools:local
+    pull_policy: never
+    command: [/ops/db-init.sh]
+    restart: "no"
+    environment:
+      PGHOST: postgres.localhost
+      PGUSER: postgres
+      PGSSLMODE: verify-full
+      PGSSLROOTCERT: /run/secrets/tls_ca
+      DOCVAULT_S3_ENDPOINT: https://s3.localhost:8333
+      RCLONE_CA_CERT: /run/secrets/tls_ca
+    secrets:
+      - db_superuser
+      - db_migrate
+      - db_app
+      - db_worker
+      - db_logclean
+      - db_backup
+      - db_keycloak
+      - s3_admin
+      - tls_ca
+    tmpfs:
+      - /tmp:size=16m,mode=1777,noexec,nosuid
+    networks: [data]
+    depends_on:
+      postgres: { condition: service_healthy }
+      s3: { condition: service_healthy }
+
+  # Part 02, section 15. The service itself never gets the password of docvault_migrate.
+  migrate:
+    <<: *hard
+    image: vault-service:local
+    pull_policy: never
+    command: [migrate]
+    restart: "no"
+    environment:
+      DOCVAULT_DB_MIGRATE_URL: jdbc:postgresql://postgres.localhost:5432/docvault
+      DOCVAULT_DB_MIGRATE_CA: /run/secrets/tls_ca
+      DOCVAULT_DB_MIGRATE_PASSWORD_FILE: /run/secrets/db_migrate
+    secrets: [db_migrate, tls_ca]
+    tmpfs:
+      - /tmp:size=64m,mode=1777,noexec,nosuid
+    networks: [data]
+    depends_on:
+      db-init: { condition: service_completed_successfully }
+
 volumes:
   postgres-data: {}
   s3-data: {}
@@ -168,6 +218,12 @@ networks:
 
 secrets:
   db_superuser: { file: ./secrets/db_superuser }
+  db_migrate: { file: ./secrets/db_migrate }
+  db_app: { file: ./secrets/db_app }
+  db_worker: { file: ./secrets/db_worker }
+  db_logclean: { file: ./secrets/db_logclean }
+  db_backup: { file: ./secrets/db_backup }
+  db_keycloak: { file: ./secrets/db_keycloak }
   s3_admin: { file: ./secrets/s3_admin }
   s3_app: { file: ./secrets/s3_app }
   tls_ca: { file: ./secrets/tls/ca.crt }

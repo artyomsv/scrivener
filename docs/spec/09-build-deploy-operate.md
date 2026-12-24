@@ -346,7 +346,7 @@ Facts seen in the GitHub documents on 23.12.2026; check again before the change.
 
 Users and memory folders of the three sandbox images follow part 04, section 15.2.
 
-`ops-tools` runs only short jobs: database start-up script, backup, restore, log clean-up. It never opens content and holds no crypto of the vault.
+`ops-tools` runs only short jobs: database start-up script, backup, restore, log clean-up. It never opens content and holds no crypto of the vault. Its scripts are in `/ops`: those of `deploy/ops/`, and `01-roles.sh` with `passwords.sh` of `deploy/postgres/`. Its base is the Alpine of `deploy/images.lock`; the tools are packages of Alpine, which `apk` checks by their signature. The image has no default job.
 
 The base for `gateway` and `agent` (for example a distroless image with glibc): check when the build starts. A glibc base is safer for `jlink` output from the Temurin JDK than Alpine.
 
@@ -508,8 +508,8 @@ Headers of all static answers, also of error pages. Headers of `/api` are in par
 | `keycloak` | Keycloak 26.7.0, normal start mode, not `start-dev` | `edge`, `identity` (name `id.localhost`), `data` | Port 8444, own database `keycloak` |
 | `postgres` | PostgreSQL 18 | `data` (name `postgres.localhost`) | TLS on, a connection without TLS is refused (`deploy/postgres/pg_hba.conf`). Volume. No port on the host |
 | `s3` | SeaweedFS 4.58 | `data` (name `s3.localhost`) | TLS, a client without a key is refused. Volume. No port on the host. Details below |
-| `db-init` | `ops-tools` | `data` | Runs once: databases, roles, buckets. Safe to repeat |
-| `migrate` | `vault-service`, command `migrate` | `data` | Runs Flyway with the owner role, then ends |
+| `db-init` | `ops-tools` | `data` | `deploy/ops/db-init.sh`: databases, roles, buckets. Runs at each `up` and ends. Safe to repeat. Details below |
+| `migrate` | `vault-service`, command `migrate` | `data` | Runs Flyway with the owner role, then ends. Starts after `db-init` |
 | `vault-service` | own | `app`, `identity`, `data`, `docvault-jobs` (name `vault-service.localhost`) | Starts after `migrate` |
 | `sandbox-runner` | own | `identity`, `docvault-jobs` | **Profile `sandbox`**. Only service with the Docker socket |
 | `signatures` | ClamAV | `edge` | Profile `sandbox`. Runs `freshclam` once a day. Volume `clam-signatures` |
@@ -525,6 +525,14 @@ All networks except `edge` and `ai-out` are `internal`. So `vault-service` has n
 - An own image must work with any user ID: it writes only to its volumes and to `/tmp`, and a folder for a volume has the mode 1777 in the image.
 - Docker Desktop shows each file of the host as a file of root with the mode 777. PostgreSQL refuses such a private key, so its container makes a copy with the mode 600 in memory. On Windows the folder of the repository protects the files (section 10.2).
 - Docker without root (rootless mode) maps user IDs in another way. It is not supported.
+
+**`db-init`.** It makes only what is missing, so a second run changes nothing. A new password file replaces the password of its role.
+
+- Databases: `docvault` for the app, and `keycloak`. Buckets: `vault`, `corpus`, `control`.
+- Roles: the five of part [02](02-data-model.md), section 2, by `01-roles.sh`. One more for Keycloak: `keycloak` owns the database `keycloak`, is no superuser, and cannot connect to `docvault`. The five roles cannot connect to `keycloak`.
+- It connects as the superuser of PostgreSQL and with the S3 key "admin". Only the two storages themselves also get them, and no secret is in its log.
+- `db-init` and `migrate` have no restart. If one fails, the services after it do not start.
+- The own images are only on this computer, so Compose never looks for them in a registry (`pull_policy: never`).
 
 **SeaweedFS.** One process holds the master, the volume, the filer and the S3 part. Only the S3 part asks for a key and has TLS. So the others listen only on 127.0.0.1 inside the container. `ci/test-local-stack.sh` checks this and all points here.
 
@@ -587,7 +595,7 @@ The options of the small `wget` in Alpine for an own CA are not verified. The ot
 
 ```bash
 deploy/local/init.sh          # CA, certificates, random secrets, .env; never overwrites
-docker buildx bake -f deploy/images/docker-bake.hcl
+ci/build.sh                   # our images, only on this computer
 docker compose -f deploy/local/compose.yml --profile sandbox up -d
 deploy/local/create-user.sh TEST-user-1   # creates a login with a random password
 ```
@@ -659,7 +667,9 @@ Feature flags for unfinished work (D19): `docvault.features.<name>`, default `fa
 
 | Secret | Used by | Change |
 |---|---|---|
-| Password `docvault_migrate` | `migrate` only | with each new host |
+| Password `docvault_migrate` | `migrate`. `db-init` sets it, as all passwords of roles. Never `vault-service` | with each new host |
+| Password of the superuser of PostgreSQL | `postgres` at its first start, and `db-init` | with each new host |
+| Password of the database role `keycloak` | Keycloak | yearly |
 | Passwords `docvault_app`, `docvault_worker` | `vault-service` | yearly, or at once after a leak |
 | Password `docvault_logclean` | clean-up job | yearly |
 | Password `docvault_backup`, backup role of Keycloak | backup job | yearly |
