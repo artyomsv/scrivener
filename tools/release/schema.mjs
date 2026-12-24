@@ -22,6 +22,7 @@ const RULES = {
   const: same,
   enum: (list, value) => list.some((one) => same(one, value)),
   pattern: (text, value) =>
+    // nosemgrep: javascript.lang.security.audit.detect-non-literal-regexp.detect-non-literal-regexp the pattern comes from our own schema
     typeof value !== "string" || new RegExp(text, "u").test(value),
   maxLength: (most, value) => typeof value !== "string" || value.length <= most,
   minimum: (least, value) => typeof value !== "number" || value >= least,

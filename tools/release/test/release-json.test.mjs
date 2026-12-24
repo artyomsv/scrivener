@@ -146,7 +146,7 @@ test("the same input gives the same bytes but createdAt, and the file passes the
   assert.equal(a, b);
   const folder = makeFolder({
     "good.json": texts[0],
-    "bad.json": texts[0].replace("{", '{ "CANARY": 0,'),
+    "bad.json": JSON.stringify({ ...JSON.parse(texts[0]), CANARY: 0 }),
   });
   const check = (file) => runWriter(root, "check", path.join(folder, file));
   assert.equal(check("good.json").code, 0);
