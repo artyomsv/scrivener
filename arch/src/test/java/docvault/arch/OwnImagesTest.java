@@ -37,7 +37,7 @@ class OwnImagesTest extends ArchitectureTest {
 
     /** The two lists are complete, and the bake file grows with the modules. */
     private static final List<String> LATER =
-            List.of("sandbox-runner", "gateway", "docproc", "agent", "ops-tools");
+            List.of("sandbox-runner", "gateway", "docproc", "agent");
 
     @Override
     Rule rule() {
