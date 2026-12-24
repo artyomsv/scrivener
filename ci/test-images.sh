@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Tests the images that ci/build.sh built from the commit HEAD: what goes into the build, users,
-# rights and labels, and that vault-service and web start with a read-only root. Needs Docker with
-# buildx, curl, jq and openssl. The rules for each image are in ci/image-rules.sh later (E05-14).
+# Tests the images that ci/build.sh built from the commit HEAD: what goes into the build, the
+# rights of the files, and that vault-service, its command migrate and web start with a read-only
+# root. Needs Docker with buildx, curl, jq and openssl. ci/image-rules.sh has the rules of each image.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -36,10 +36,11 @@ context_files() { # folder
 
 test_context() {
   local app=vault-service/build/quarkus-app file folder=$work/context
-  local good=(LICENSE NOTICE "build/licences/Maven~TEST~1.txt" ui/dist/index.html ui/dist/assets/TEST.js
-    "$app/app/TEST.jar" "$app/lib/boot/TEST.jar" "$app/lib/main/TEST.jar" "$app/quarkus-run.jar"
-    "$app/quarkus/TEST.jar" "$app/quarkus/quarkus-application.dat")
-  local private=(.env TEST-private.txt docs/TEST.md deploy/local/secrets/TEST-key ui/.env ui/TEST.pdf
+  local good=(LICENSE NOTICE deploy/images/java.options "build/licences/Maven~TEST~1.txt"
+    ui/dist/index.html ui/dist/assets/TEST.js "$app/app/TEST.jar" "$app/lib/boot/TEST.jar"
+    "$app/lib/main/TEST.jar" "$app/quarkus-run.jar" "$app/quarkus/TEST.jar" "$app/quarkus/quarkus-application.dat")
+  local private=(.env TEST-private.txt docs/TEST.md deploy/images/TEST-private.txt
+    deploy/local/secrets/TEST-key ui/.env ui/TEST.pdf
     vault-service/.env vault-service/build/TEST-private "$app/.env" "$app/TEST-private.txt" "$app/app/.env"
     "$app/lib/main/TEST-key.pem" "$app/quarkus/TEST-private.txt" build/licences/TEST-key.pem build/state/ui)
   for file in "${good[@]}" "${private[@]}"; do
@@ -54,18 +55,11 @@ test_context() {
   echo "ok   a planted hole in .dockerignore is found"
 }
 
-test_settings() {
-  local name user
-  while read -r name user; do
-    same "$name: user" "$user" "$(docker image inspect -f '{{.Config.User}}' "$name:local")"
-    same "$name: only the labels title, commit and licence" \
-      "$(jq -ncS --arg title "$name" --arg commit "$(git rev-parse HEAD)" '{
-        "org.opencontainers.image.title": $title,
-        "org.opencontainers.image.revision": $commit,
-        "org.opencontainers.image.licenses": "All rights reserved"}')" \
-      "$(docker image inspect -f '{{json .Config.Labels}}' "$name:local" | jq -cS .)"
+test_platform() {
+  local name
+  for name in vault-service web; do
     same "$name: linux/amd64" linux/amd64 "$(docker image inspect -f '{{.Os}}/{{.Architecture}}' "$name:local")"
-  done <<<$'vault-service 10010:10010\nweb 101'
+  done
 }
 
 in_image() { # image, program, word...
@@ -128,10 +122,18 @@ test_start() {
   same "vault-service answers on its health path" UP "$(load /q/health/live | jq -r .status)"
   same "vault-service writes the commit into its first line" "$(git rev-parse HEAD | cut -c 1-12)" \
     "$(docker logs "$container" | jq -r 'select(.event == "service_started") | .commit')"
+  same "vault-service runs with the options of its file" "java @/app/java.options -jar /app/quarkus-run.jar" \
+    "$(docker exec "$container" cat /proc/1/cmdline | tr '\0' ' ' | sed 's/ $//')"
   same "vault-service runs as its user" "10010:10010" \
     "$(docker exec "$container" stat -c '%u:%g' /proc/1)"
   same "the root of vault-service is read-only" "touch: cannot touch '/TEST': Read-only file system" \
     "$(docker exec --user 0 "$container" touch /TEST 2>&1 || true)"
+
+  # Without the address of a database it starts, says what is missing and ends.
+  same "the command migrate starts" "migrate_failed migrate_url_not_valid" \
+    "$({ docker run --rm --network none --read-only --tmpfs /tmp:size=64m,mode=1777,noexec,nosuid \
+      --cap-drop ALL --security-opt no-new-privileges vault-service:local migrate || true; } |
+      jq -r '"\(.event) \(.failureCode)"')"
 
   cat >"$work/server.conf" <<'CONF'
 server {
@@ -211,7 +213,7 @@ show_times() {
 }
 
 test_context
-test_settings
+test_platform
 test_files
 test_content
 test_start
