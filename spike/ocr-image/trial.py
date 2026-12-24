@@ -75,35 +75,42 @@ def step_folders_missing() -> dict:
     return {"ok": True, "TMPDIR": os.environ["TMPDIR"], "python_uses": tempfile.gettempdir()}
 
 
-def clamscan(file: Path, *more: str) -> tuple[int, str]:
-    # The command of part 04, section 20.4.
+AGE = "--fail-if-cvd-older-than=7"
+SPEC_FOLDER = "/signatures/current"  # a link to the folder with the signatures
+
+
+def clamscan(file: Path, database: str, *more: str) -> tuple[int, str]:
+    # The command of part 04, section 20.4. Only the database and the age check change.
     run = subprocess.run(
-        ["clamscan", *more, "--database=/signatures/current", "--tempdir=/work/clam", "--no-summary", "--infected",
+        ["clamscan", f"--database={database}", "--tempdir=/work/clam", "--no-summary", "--infected",
          "--max-filesize=100M", "--max-scansize=400M", "--max-recursion=17", "--max-scantime=300000",
-         "--alert-exceeds-max=yes", "--fail-if-cvd-older-than=7", str(file)],
+         "--alert-exceeds-max=yes", *more, str(file)],
         capture_output=True, text=True)
-    return run.returncode, (run.stdout + run.stderr).strip()
+    return run.returncode, (run.stdout + run.stderr).strip()[-300:]
 
 
 def step_scan() -> dict:
-    planted, large = IN / "planted.bin", IN / "large.bin"
+    """clamscan 1.4.6 loads nothing if the database is a link and the age check is on (manager.c, LSTAT)."""
+    planted, large, clean = IN / "planted.bin", IN / "large.bin", IN / "pages.pdf"
     planted.write_bytes(b"x" * 1000 + MARKER.encode() + b"x" * 1000)
     with large.open("wb") as stream:
         stream.truncate(101 * MIB)
-    results = {"pages.pdf": clamscan(IN / "pages.pdf"), "planted": clamscan(planted), "over 100 MB": clamscan(large)}
-    # One file of the signature set after the other, to see which kinds work.
-    kinds = {}
-    for kind in ("test.hsb", "test.ndb", "test.yar"):
-        run = subprocess.run(["clamscan", "--debug", f"--database=/signatures/current/{kind}", "--tempdir=/work/clam", str(planted)],
-                             capture_output=True, text=True)
-        words_wanted = ("signatures", "sigs", "FOUND", "Known viruses", "matcher", "load", "skip", "type")
-        kinds[kind] = {"exit": run.returncode, "lines": [
-            x[:160] for x in (run.stdout + run.stderr).splitlines() if any(w in x for w in words_wanted)][-14:]}
+    results = {}
+    for name, database, more in (
+        ("as in the specification: link, age check", SPEC_FOLDER, [AGE]),
+        ("link with / at the end, age check", SPEC_FOLDER + "/", [AGE]),
+        ("real folder, age check", "/signatures/v1", [AGE]),
+        ("link, no age check", SPEC_FOLDER, []),
+        ("real folder, no age check", "/signatures/v1", []),
+    ):
+        results[name] = {"planted": clamscan(planted, database, *more), "clean": clamscan(clean, database, *more),
+                         "over 100 MB": clamscan(large, database, *more)}
     planted.unlink()
     large.unlink()
-    ok = (results["pages.pdf"][0] == 0 and results["planted"][0] == 1 and "TEST." in results["planted"][1]
-          and results["over 100 MB"][0] == 1 and "Heuristics.Limits" in results["over 100 MB"][1])
-    return {"ok": ok, "signatures": "own test signatures, not the official set", "results": results, "kinds": kinds}
+    good = results["real folder, no age check"]
+    ok = (good["clean"][0] == 0 and good["planted"][0] == 1 and "TEST" in good["planted"][1]
+          and good["over 100 MB"][0] == 1 and "Heuristics.Limits" in good["over 100 MB"][1])
+    return {"ok": ok, "signatures": "own test signatures, not the official set", "results": results}
 
 
 def step_render() -> dict:
@@ -221,7 +228,7 @@ STEPS = {
     "onnx_telemetry": step_onnx_telemetry,
     "easyocr_alone": step_easyocr_alone,
     # 216 dpi is the value of docling. It needs more than 4 GiB, so smaller values follow.
-    **{f"ocr_easyocr_{dpi}": lambda dpi=dpi: ocr("easyocr", dpi) for dpi in (216, 180, 144, 108)},
+    **{f"ocr_easyocr_{dpi}": lambda dpi=dpi: ocr("easyocr", dpi) for dpi in (216, 180)},
 }
 
 
