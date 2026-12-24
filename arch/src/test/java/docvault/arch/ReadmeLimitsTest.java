@@ -64,11 +64,12 @@ class ReadmeLimitsTest extends ArchitectureTest {
                                 "    @ConfigProperty(name = \"docvault.session.idle\","
                                         + " defaultValue = \"16m\") Duration idle;\n"),
                         java(
-                                "    @ConfigMapping(prefix = \"docvault.key-change\") interface B"
-                                        + " {\n"
-                                        + "    @WithDefault(\"501\")\n"
-                                        + "    int batch();\n"
-                                        + "    }\n"),
+                                """
+                                    @ConfigMapping(prefix = "docvault.key-change") interface B {
+                                    @WithDefault("501")
+                                    int batch();
+                                    }
+                                """),
                         new PlantedFault(YAML, "docvault:\n  session:\n    idle: 16m\n"),
                         new PlantedFault(YAML, "docvault:\n  test-key: 0\n")),
                 List.of());
@@ -82,20 +83,41 @@ class ReadmeLimitsTest extends ArchitectureTest {
     @ValueSource(
             strings = {
                 "    // L31\n    static final Duration A = Duration.ofSeconds(30 * 60);\n",
-                "    // L33\n    public static final Duration A = Duration.ofSeconds(15);\n"
-                        + "    public static final Duration B = Duration.ofSeconds(90);\n",
+                """
+                    // L33
+                    public static final Duration A = Duration.ofSeconds(15);
+                    public static final Duration B = Duration.ofSeconds(90);
+                """,
                 "    // L33\n    static final Duration B = Duration.ofSeconds(90);\n",
-                "    // L41\n    static final int A =\n            4 * M;\n\n"
-                        + "    private static final int M = 1024 * 1024;\n",
+                """
+                    // L41
+                    static final int A =
+                            4 * M;
+
+                    private static final int M = 1024 * 1024;
+                """,
                 "    // L39\n    static final long A = 1_000_000_000L / 2;\n",
-                "    /**\n     * L25, TEST.\n     */\n    static final int A = 200;\n\n"
-                        + "    static final int OTHER = 0;\n",
+                """
+                    /**
+                     * L25, TEST.
+                     */
+                    static final int A = 200;
+
+                    static final int OTHER = 0;
+                """,
                 "    // See L31\n    static final int OTHER = 0;\n",
-                "    @ConfigProperty(name = \"docvault.jobs.pause\", defaultValue = \"30s\")\n"
-                        + "    Duration a;\n",
-                "    @ConfigMapping(prefix = \"docvault.jobs\") interface B {\n"
-                        + "        @WithDefault(\"4M\")\n        MemorySize maxPacket();\n"
-                        + "        @WithDefault(\"0\")\n        int other();\n    }\n"
+                """
+                    @ConfigProperty(name = "docvault.jobs.pause", defaultValue = "30s")
+                    Duration a;
+                """,
+                """
+                    @ConfigMapping(prefix = "docvault.jobs") interface B {
+                        @WithDefault("4M")
+                        MemorySize maxPacket();
+                        @WithDefault("0")
+                        int other();
+                    }
+                """
             })
     void theDefaultInJavaIsNoFault(String body) {
         assertEquals(List.of(), in(java(body)));
@@ -104,8 +126,11 @@ class ReadmeLimitsTest extends ArchitectureTest {
     @ParameterizedTest
     @ValueSource(
             strings = {
-                "    // L33\n    static final Duration B = Duration.ofSeconds(90);\n"
-                        + "    static final Duration A = Duration.ofSeconds(15);\n",
+                """
+                    // L33
+                    static final Duration B = Duration.ofSeconds(90);
+                    static final Duration A = Duration.ofSeconds(15);
+                """,
                 "    // L41\n    static final int A = 4_000_000;\n",
                 "    // L41\n    static final int A = Other.SIZE + 1;\n",
                 "    // L70\n    // L98\n    static final int A = 0;\n"
