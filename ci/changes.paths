@@ -20,9 +20,8 @@ place docs/                        java-fast
 place *.md                         java-fast
 # The UI tests read the lists of codes.
 extra docs/spec/README.md          ui
-place design/                      -
-extra design/brand/*               java-fast
-place changelog.d/                 -
+place design/                      java-fast
+place changelog.d/                 java-fast
 place releases.json                -
 
 # Java

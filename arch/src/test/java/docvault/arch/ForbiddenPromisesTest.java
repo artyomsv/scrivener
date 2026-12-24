@@ -24,14 +24,14 @@ class ForbiddenPromisesTest extends ArchitectureTest {
             List.of(
                     // English
                     words("zero~knowledge"),
-                    words("end~to~end~encrypt\\w*"),
+                    words("end~to~end~(?:encrypt|verschl\u00fcssel)\\w*"),
                     words("encrypt\\w*~(?:from~)?end~to~end"),
                     words("e2ee|e2e~(?:encrypt|verschl\u00fcssel)\\w*"),
                     words("certified|compliant"),
                     words("(?:nobody|no~one)\\b[^.|]{0,60}\\b(?:see|read)\\b[^.|]{0,40}\\bdata"),
                     // German
-                    words("ende~zu~ende~verschl\u00fcssel\\w*"),
-                    words("verschl\u00fcssel\\w*~(?:von~)?ende~zu~ende"),
+                    words("ende~zu~ende~(?:verschl\u00fcssel|encrypt)\\w*"),
+                    words("verschl\u00fcssel\\w*~(?:von~)?(?:ende~zu~ende|end~to~end)"),
                     words("zertifiziert(?:e[nmrs]?)?|konform(?:e[nmrs]?)?"),
                     words("niemand\\b[^.|]{0,60}\\bDaten\\b[^.|]{0,40}\\b(?:sehen|lesen)"));
 
@@ -80,6 +80,9 @@ class ForbiddenPromisesTest extends ArchitectureTest {
                         document("Nobody can ever see your\ndata."),
                         document("Ihre Dokumente sind Ende-zu-Ende-verschl\u00fcsselt."),
                         document("Verschl\u00fcsselung von Ende zu Ende"),
+                        document("End-to-End-Verschl\u00fcsselung"),
+                        document("Ende-zu-Ende-Encryption"),
+                        document("Verschl\u00fcsselt end-to-end"),
                         document("Eine zertifizierte App"),
                         document("FINMA-konform"),
                         document("Niemand kann Ihre Daten sehen."),
