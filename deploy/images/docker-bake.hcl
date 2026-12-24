@@ -12,9 +12,10 @@ variable "COMMIT" {}
 # Foreign images with their digest, from deploy/images.lock
 variable "FOREIGN_JRE" {}
 variable "FOREIGN_NGINX" {}
+variable "FOREIGN_ALPINE" {}
 
 group "default" {
-  targets = ["vault-service", "web"]
+  targets = ["vault-service", "web", "ops-tools"]
 }
 
 # No version: nobody knows it when the commit is built.
@@ -41,8 +42,9 @@ target "_base" {
   no-cache   = true
   output     = ["type=cacheonly"]
   args = {
-    FOREIGN_JRE   = FOREIGN_JRE
-    FOREIGN_NGINX = FOREIGN_NGINX
+    FOREIGN_JRE    = FOREIGN_JRE
+    FOREIGN_NGINX  = FOREIGN_NGINX
+    FOREIGN_ALPINE = FOREIGN_ALPINE
   }
 }
 
@@ -63,6 +65,11 @@ target "base-web" {
   target   = "base-web"
 }
 
+target "base-ops" {
+  inherits = ["_base"]
+  target   = "base-ops"
+}
+
 target "vault-service" {
   inherits   = ["_image"]
   dockerfile = "deploy/images/java.Dockerfile"
@@ -79,4 +86,12 @@ target "web" {
   contexts   = { base-web = "target:base-web" }
   labels     = labels("web")
   tags       = ["web:local"]
+}
+
+target "ops-tools" {
+  inherits   = ["_image"]
+  dockerfile = "deploy/images/ops.Dockerfile"
+  contexts   = { base-ops = "target:base-ops" }
+  labels     = labels("ops-tools")
+  tags       = ["ops-tools:local"]
 }
