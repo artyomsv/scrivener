@@ -25,6 +25,7 @@ dependencyLocking {
 dependencies {
   implementation(marker(libs.plugins.spotless))
   implementation(marker(libs.plugins.errorprone))
+  implementation(marker(libs.plugins.quarkus))
   errorprone(libs.errorprone.core)
 
   testImplementation(platform(libs.junit.bom))

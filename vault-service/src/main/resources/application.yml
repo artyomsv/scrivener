@@ -1,0 +1,35 @@
+# The only profile block is "%test". There is no "%dev" block (docs/spec/09, section 12.1).
+quarkus:
+  banner:
+    enabled: false
+  log:
+    level: WARN
+
+  # One certificate for all ports. Without these two files the service does not start.
+  tls:
+    service:
+      key-store:
+        pem:
+          service:
+            cert: ${docvault.tls.certificate}
+            key: ${docvault.tls.key}
+
+  # The port for "web".
+  http:
+    ssl-port: 8443
+    insecure-requests: disabled
+    tls-configuration-name: service
+
+  # Health, never public. ManagementPaths holds the list of paths.
+  management:
+    enabled: true
+    port: 9000
+    tls-configuration-name: service
+
+# The tests use the real ports.
+"%test":
+  quarkus:
+    http:
+      test-ssl-port: 8443
+    management:
+      test-port: 9000

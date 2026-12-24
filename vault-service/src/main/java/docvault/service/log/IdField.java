@@ -1,0 +1,30 @@
+package docvault.service.log;
+
+import java.util.UUID;
+
+/** A random ID that tells nothing without the database. */
+public record IdField(Name name, UUID id) implements Field {
+
+    /** There is no name for a user, a vault or a document. */
+    public enum Name {
+        REQUEST_ID("requestId"),
+        JOB_ID("jobId"),
+        RUNNER_ID("runnerId");
+
+        private final String key;
+
+        Name(String key) {
+            this.key = key;
+        }
+    }
+
+    @Override
+    public String key() {
+        return name.key;
+    }
+
+    @Override
+    public String value() {
+        return id.toString();
+    }
+}
