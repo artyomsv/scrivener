@@ -1348,7 +1348,7 @@ Behaviour from React Aria Components, look from CSS Modules with tokens. No comp
 | `DocumentPicker` | Search and choose documents; gets a query function | `D-RUN-APPROVAL`, freeze panel |
 | `MachineMark` | "Made by AI" or "Read by machine" | P06, P07, P17 |
 
-An internal page shows each component with all states, in both themes and languages. Only `vite build --mode components` builds it, into `ui/build/components`. It is not in the production build: `ui/scripts/checkDesign.ts` searches `dist/` for its title, and must find the title in the build of the page. A new component gets its samples in `app/componentPage`. `ci/component-page.sh` opens the page in a real browser with the policy of section 21 and makes the pictures of [part 10, section 14.3](10-testing-and-quality.md#143-comparison-with-the-reference-design).
+An internal page shows each component with all states, in both themes and languages. Only `vite build --mode components` builds it, into `ui/build/components`. It is not in the production build: `ui/scripts/checkDesign.ts` searches `dist/` for its title, and must find the title in the build of the page. A new component gets its samples in `app/componentPage`. `ci/component-page.sh` opens the page in a real browser behind the image `web`, with its server and its headers. Only the folder with the pages is another one. It also makes the pictures of [part 10, section 14.3](10-testing-and-quality.md#143-comparison-with-the-reference-design).
 
 ### 15.3 Token use
 
