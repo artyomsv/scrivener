@@ -6,6 +6,8 @@ plugins {
   id("docvault.test-tier")
 }
 
+dependencies { testImplementation(libs.snakeyaml) }
+
 testTier { fast() }
 
 // The rules can read only the files in this list. So each file that a rule reads is an input of the
