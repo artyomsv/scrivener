@@ -260,8 +260,12 @@ pluginManagement {
 }
 EOF
   echo 'plugins { id("test.planted") version "1.0" }' >"$1/build.gradle.kts"
-  if ./gradlew -p "$1" help --no-configuration-cache --console=plain \
-    -Dorg.gradle.internal.repository.initial.backoff=10 >"$1/log" 2>&1; then
+  # An own wrapper: it also reads the gradle.properties beside it.
+  mkdir "$1/gradle"
+  cp gradlew "$1/"
+  cp -r gradle/wrapper "$1/gradle/"
+  if (cd "$1" && ./gradlew help --no-configuration-cache --console=plain \
+    -Dorg.gradle.internal.repository.initial.backoff=10) >"$1/log" 2>&1; then
     stopped=no
   fi
   kill "$server"
