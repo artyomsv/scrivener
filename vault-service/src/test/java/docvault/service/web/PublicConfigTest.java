@@ -2,6 +2,7 @@ package docvault.service.web;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import docvault.service.db.PoolSettings;
 import docvault.service.ops.TestCertificate;
 import io.quarkus.test.common.WithTestResource;
 import io.quarkus.test.junit.QuarkusTest;
@@ -20,6 +21,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 @QuarkusTest
 @WithTestResource(TestCertificate.class)
+@WithTestResource(PoolSettings.class)
 class PublicConfigTest {
 
     private static final String PATH = "/api/public-config";

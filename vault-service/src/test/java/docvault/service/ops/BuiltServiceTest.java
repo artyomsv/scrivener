@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import docvault.service.db.PoolSettings;
 import io.vertx.core.json.JsonObject;
 import java.io.IOException;
 import java.net.ServerSocket;
@@ -15,7 +16,6 @@ import java.net.http.HttpResponse;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -31,10 +31,12 @@ class BuiltServiceTest {
     @TempDir Path folder;
 
     private final TestCertificate certificate = new TestCertificate();
+    private final PoolSettings pools = new PoolSettings();
 
     @AfterEach
-    void deleteCertificate() {
+    void deleteFiles() {
         certificate.stop();
+        pools.stop();
     }
 
     @Test
@@ -91,6 +93,14 @@ class BuiltServiceTest {
     }
 
     @Test
+    void theServiceDoesNotStartWithoutAnAddressOfTheDatabase() throws Exception {
+        Map<String, String> environment = environment();
+        environment.remove("DOCVAULT_DB_WORKER_URL");
+
+        assertDoesNotStart(environment, "docvault.db.worker.url");
+    }
+
+    @Test
     void anUnknownFlagStopsTheStart() throws Exception {
         Map<String, String> environment = environment();
         environment.put("DOCVAULT_FEATURES_TEST_UNKNOWN", "false");
@@ -111,16 +121,8 @@ class BuiltServiceTest {
         }
     }
 
-    /** All that a start needs. The port 0 is any free port. */
     private Map<String, String> environment() {
-        Map<String, String> tls = certificate.start();
-        return new HashMap<>(
-                Map.of(
-                        "DOCVAULT_TLS_CERTIFICATE", tls.get("docvault.tls.certificate"),
-                        "DOCVAULT_TLS_KEY", tls.get("docvault.tls.key"),
-                        "DOCVAULT_BRAND_NAME", "CANARY-brand",
-                        "QUARKUS_MANAGEMENT_PORT", "0",
-                        "QUARKUS_HTTP_SSL_PORT", "0"));
+        return BuiltService.environment(certificate.start(), pools.start());
     }
 
     private static void waitUntilLive(BuiltService service, HttpClient client, String address)

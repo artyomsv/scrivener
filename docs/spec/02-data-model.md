@@ -53,9 +53,17 @@ ALTER ROLE docvault_worker SET idle_in_transaction_session_timeout = '30s';
 All times above are (T).
 
 - The password of `docvault_migrate` is not in the configuration of the running service. Migrations run as an own short step before the start (part 09). The service only compares the schema version with the one it was built for, and does not start if they differ.
-- Start check of `vault-service`: `docvault_app` and `docvault_worker` are not superuser, have no `BYPASSRLS`, own no table, and are no member of `docvault_migrate`. Each table that section 7 lists has `relrowsecurity` and `relforcerowsecurity`. One wrong answer stops the start.
+- Start check of `vault-service`: `docvault_app` and `docvault_worker` are not superuser, have no `BYPASSRLS`, own no table, and are no member of `docvault_migrate`. A role also counts as too strong when it is a member of another role with such a right. Each table of the schemas `vault`, `session` and `audit` has `relrowsecurity` and `relforcerowsecurity`. One wrong answer stops the start.
 
-Connection settings: TLS with a checked certificate (`sslmode=verify-full`), and `logServerErrorDetail=false`, so that the driver does not put row data in an exception. Pools (T): 16 connections for `docvault.db.app`, 4 for `docvault.db.worker`.
+Connection settings: TLS with a checked certificate (`sslmode=verify-full`), and `logServerErrorDetail=false`, so that the driver does not put row data in an exception. Pools (T): 16 connections for `docvault.db.app`, 4 for `docvault.db.worker`. Who gets no connection within 5 seconds (T) gets an error.
+
+`docvault.service.db.Pools` makes both pools with Agroal, not with the data source extension of Quarkus. So there is no JTA, and no library writes an address into the log. Each group has three keys, all without a default:
+
+| Key under `docvault.db.app` and `docvault.db.worker` | Value |
+|---|---|
+| `url` | `jdbc:postgresql://<host>:<port>/<name>`, without a parameter, as in section 15 |
+| `ca` | File with the CA of the server |
+| `password-file` | File with the password of the role. The name of the role is fixed |
 
 ---
 
@@ -235,7 +243,8 @@ CREATE SCHEMA session;
 CREATE SCHEMA corpus;
 CREATE SCHEMA audit;
 -- schema ops is made by Flyway for its own history table (section 15)
--- V1 also gives USAGE on the schemas to the three roles of section 7
+-- V1 also gives USAGE on the schemas to the three roles of section 7, and the worker may read three
+-- columns of the history table (section 7.2)
 
 CREATE TABLE vault.app_user (
   sub                 TEXT PRIMARY KEY,
@@ -1063,6 +1072,7 @@ CREATE POLICY user_add ON audit.access_log FOR INSERT TO docvault_app
 | `session.vault_session` | all except `locked_vault_key` | - | - | yes | `SessionSweep`, back-channel logout |
 | `session.unlock_check` | `id`, `sub`, `state`, `expires_at` | - | - | yes | `SessionSweep` |
 | `ops.runner_state` | all | all | all | yes | Runner heartbeat |
+| `ops.flyway_schema_history` | `installed_rank`, `version`, `success` | - | - | - | Start check 5 (09, section 13) |
 
 Example of the form:
 

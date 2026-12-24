@@ -884,7 +884,7 @@ Prefix of all own keys: `docvault.` in YAML, `DOCVAULT_` in the environment (`do
 | `docvault.features.*` | Switches for pages that are not finished. Never for a security rule | 09 |
 | `docvault.release.*` | `version-file`: path of the mounted file with the version. `default-text`: the answer without a file (`local`). `read-every`: 10 s (T) | 11 |
 | `docvault.build.commit` | Full commit ID, set by the build of the image. Only for the start log | 11 |
-| `docvault.db.app.*`, `docvault.db.worker.*` | Two connection pools | 02 |
+| `docvault.db.app.*`, `docvault.db.worker.*` | Two connection pools: `url`, `ca` and `password-file`. No default | 02 |
 | `docvault.db.migrate.*` | Address, CA and password file. Only for the command `migrate`, never for the running service | 02 |
 | `docvault.storage.*` | S3 address, region, buckets, access | 02 |
 | `docvault.retention.*` | Retention times | 02 |
