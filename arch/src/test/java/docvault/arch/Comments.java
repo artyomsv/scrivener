@@ -13,7 +13,12 @@ import java.util.stream.Stream;
 final class Comments {
 
     /** A part of a text from one mark to the next. Marks inside of it have no meaning. */
-    private record Span(String open, String close, boolean escapes, boolean comment) {}
+    private record Span(String open, String close, boolean escapes, boolean comment) {
+
+        Span asComment() {
+            return new Span(open, close, escapes, true);
+        }
+    }
 
     private static final List<Span> JAVA =
             List.of(
@@ -47,10 +52,15 @@ final class Comments {
         if (hasEnd(path, ".yml", ".yaml", ".toml", ".sh")) {
             return eachLine(text, Comments::removeEndOfLine);
         }
-        if (hasEnd(path, "Dockerfile", ".properties")) {
+        if (hasEnd(path, "Dockerfile", ".properties", ".lock")) {
             return eachLine(text, line -> line.stripLeading().startsWith("#") ? blank(line) : line);
         }
         return text;
+    }
+
+    /** Java code without comments and texts in quotes. Each character keeps its place. */
+    static String removeWithTexts(String java) {
+        return removeSpans(java, JAVA.stream().map(Span::asComment).toList());
     }
 
     private static boolean hasEnd(String path, String... ends) {
@@ -111,6 +121,10 @@ final class Comments {
     }
 
     private static String blank(String part) {
-        return part.replaceAll("[^\n]", " ");
+        char[] blank = part.toCharArray();
+        for (int index = 0; index < blank.length; index++) {
+            blank[index] = blank[index] == '\n' ? '\n' : ' ';
+        }
+        return String.valueOf(blank);
     }
 }
