@@ -15,6 +15,7 @@ import java.util.regex.Pattern;
 import org.junit.jupiter.api.Test;
 
 /** T-ARC-01: a module depends only on what the table of README, section 3.1 permits. */
+@Covers("NFR-06")
 class ModuleDependenciesTest extends ArchitectureTest {
 
     private static final Pattern MODULE_FILE = Pattern.compile("([^/]+)/build\\.gradle\\.kts");

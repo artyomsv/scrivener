@@ -12,6 +12,7 @@ import org.junit.jupiter.api.Test;
  * T-ARC-03: the core does not know the pack. No code, table or path of it holds a word of the tax
  * pack. The name of the pack holds such a word too.
  */
+@Covers("FR-86")
 class NoPackInCoreTest extends ArchitectureTest {
 
     private static final Pattern WORD =
