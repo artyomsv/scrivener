@@ -82,6 +82,8 @@ describe("in a component file", () => {
     ["<p style={{ color: 'rgb(0 0 0)' }} />", "rgb( is a colour value"],
     ['<path stroke="black" />', "black is a colour value"],
     ['<p style={{ backgroundColor: "white" }} />', "white is a colour value"],
+    ['<path fill={on ? "none" : "red"} />', "red is a colour value"],
+    ['<p style={{ color: on ? "teal" : x }} />', "teal is a colour value"],
     ['<p style={{ top: "var(--TEST)" }} />', "--TEST is no token"],
   ])("finds: %s", (planted, problem) => {
     expect(codeProblems(planted, tokens)).toEqual([problem]);
@@ -91,6 +93,7 @@ describe("in a component file", () => {
     '<path fill="none" stroke="currentColor" />',
     "// Part of artyomsv/scrivener#157",
     'const text = "It is black.";',
+    '<path fill="none" className="red" />',
     '<p style={{ top: "var(--space-1)" }} />',
   ])("permits: %s", (code) => {
     expect(codeProblems(code, tokens)).toEqual([]);

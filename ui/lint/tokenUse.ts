@@ -67,14 +67,16 @@ export function codeProblems(
   code: string,
   tokens: ReadonlySet<string>,
 ): string[] {
-  const named = code.matchAll(
-    /\b(?:fill|stroke|background|\w*color)["']?\s*[=:]\s*\{?\s*["'`]([a-z]+)["'`]/gi,
+  // The value of an attribute or of a style: "{...}", a text, or the rest up to a comma.
+  const values = code.matchAll(
+    /\b(?:fill|stroke|background|\w*color)["']?\s*[=:]\s*(\{[^{}]*\}|(["'`])(?:(?!\2).)*\2|[^,;{}\n]*)/gi,
   );
   return [
     ...[...code.matchAll(/(["'`])(?:(?!\1).)*\1/g)].flatMap(
       ([text]) => text.match(COLOUR_VALUE) ?? [],
     ),
-    ...[...named]
+    ...[...values]
+      .flatMap(([, value = ""]) => [...value.matchAll(/["'`]([a-z]+)["'`]/gi)])
       .map((match) => match[1] ?? "")
       .filter((name) => COLOUR_NAMES.has(name.toLowerCase())),
   ]
