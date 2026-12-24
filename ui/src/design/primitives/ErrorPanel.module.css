@@ -1,0 +1,24 @@
+.plate {
+  display: grid;
+  width: 4.5rem;
+  height: 4.5rem;
+  margin-bottom: var(--space-3);
+  background: var(--brand-danger-solid);
+  color: var(--brand-on-danger-solid);
+  place-items: center;
+}
+
+/* Larger than each size of Icon, as in the mock-up */
+.plate > svg {
+  width: 3rem;
+  height: 3rem;
+}
+
+.action {
+  margin-top: var(--space-3);
+}
+
+.details {
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}

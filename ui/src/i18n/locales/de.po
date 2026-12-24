@@ -65,6 +65,10 @@ msgid "action.check"
 msgstr "Prüfen"
 
 #. js-lingui-explicit-id
+msgid "action.close"
+msgstr "Schliessen"
+
+#. js-lingui-explicit-id
 msgid "action.copy"
 msgstr "Kopieren"
 
@@ -145,10 +149,6 @@ msgid "list.sorted_descending"
 msgstr "Sortiert nach {column}, absteigend"
 
 #. js-lingui-explicit-id
-msgid "list.loading"
-msgstr "Wird geladen"
-
-#. js-lingui-explicit-id
 msgid "list.pages"
 msgstr "Seiten"
 
@@ -227,6 +227,18 @@ msgstr "weniger als CHF 0.01"
 #. js-lingui-explicit-id
 msgid "value.request"
 msgstr "Anfrage {id}"
+
+#. js-lingui-explicit-id
+msgid "notice.loading"
+msgstr "Wird geladen"
+
+#. js-lingui-explicit-id
+msgid "notice.messages"
+msgstr "Meldungen"
+
+#. js-lingui-explicit-id
+msgid "notice.details"
+msgstr "Details"
 
 #. js-lingui-explicit-id
 msgid "error.network"

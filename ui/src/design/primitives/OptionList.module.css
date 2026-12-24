@@ -17,7 +17,7 @@
   max-width: min(22rem, calc(100vw - 2rem));
 }
 
-/* "contain" is also the rule that React Aria would add on an iPhone, and that the CSP blocks. */
+/* At the end of the list, the page behind it does not scroll. */
 .list {
   overflow: auto;
   max-height: inherit;

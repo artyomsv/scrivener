@@ -1,0 +1,45 @@
+/* The place is there from the start, so the page does not jump. */
+.waiting {
+  visibility: hidden;
+}
+
+.shapes {
+  display: grid;
+  width: 100%;
+  gap: var(--space-2);
+}
+
+.shapes i {
+  height: 2.5rem;
+  border: 2px solid var(--color-line);
+  background: var(--brand-raster);
+}
+
+.normal i {
+  height: 3rem;
+}
+
+.large i {
+  height: 4rem;
+}
+
+/* Different widths, like text */
+.shapes i:nth-child(4n + 2) {
+  width: 88%;
+}
+
+.shapes i:nth-child(4n + 3) {
+  width: 94%;
+}
+
+.shapes i:nth-child(4n) {
+  width: 76%;
+}
+
+.work {
+  display: inline-flex;
+  align-items: center;
+  font-size: var(--text-sm);
+  gap: var(--space-2);
+  line-height: 1.25;
+}

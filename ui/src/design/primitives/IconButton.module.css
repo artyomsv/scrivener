@@ -12,6 +12,8 @@
   place-items: center;
 }
 
-.button[data-hovered] {
+/* The second one: its menu is open. */
+.button[data-hovered],
+.button[aria-expanded="true"] {
   border-color: currentColor;
 }

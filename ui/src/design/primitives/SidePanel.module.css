@@ -1,0 +1,66 @@
+.place {
+  position: fixed;
+  z-index: var(--z-overlay);
+  width: min(32rem, 100%);
+  /* React Aria sets this height. It is smaller while the keyboard of a phone is open. */
+  height: var(--visual-viewport-height);
+  box-shadow: var(--shadow-3);
+  inset: 0 0 auto auto;
+  transition: opacity var(--motion-base) var(--ease-standard);
+}
+
+.place[data-entering] {
+  opacity: 0;
+}
+
+.modal {
+  height: 100%;
+}
+
+.panel {
+  --ground: var(--color-surface-raised);
+
+  display: flex;
+  height: 100%;
+  flex-direction: column;
+  background: var(--color-surface-raised);
+  color: var(--color-ink);
+}
+
+.header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-4) var(--space-3) var(--space-4) var(--space-5);
+  border-bottom: 2px solid var(--color-ink);
+  gap: var(--space-3);
+}
+
+.header h2 {
+  min-width: 0;
+  font-size: var(--text-xl);
+  letter-spacing: -0.015em;
+}
+
+.content {
+  display: grid;
+  padding: var(--space-5);
+  gap: var(--space-5);
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.actions {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  padding: var(--space-4) var(--space-5);
+  border-top: 2px solid var(--color-ink);
+  gap: var(--space-3);
+}
+
+@media (max-width: 39.99rem) {
+  .place {
+    width: 100%;
+  }
+}
