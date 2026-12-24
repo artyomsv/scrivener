@@ -173,7 +173,7 @@ For each environment the option "Allow administrators to bypass" is off (GitHub 
 | `ai-quality.yml` | By hand | one group | no | 120 min | - |
 | `release.yml` | Tag `v*`; by hand (always a dry run) | Tags: one group, `queue: max`. Dry runs: an own group | no | 25 min | 3 min plus approval |
 
-A normal pull request starts at most 10 jobs: seven in `ci.yml` and one in each of the other three. A merge starts at most 12: seven, one, and four in `images.yml`. Three jobs come on top, and most changes give them no work: `dependency-files` when a build file, a lock file or the pipeline changed, `local-init` (two machines) when the local stack changed, and `made-files` when the made test files changed. All repositories of the account share one limit (20 jobs on the Free plan, by the GitHub documents). **So two pull requests at the same time already fill it**, and the wait is then longer than the work.
+A normal pull request starts at most 10 jobs: seven in `ci.yml` and one in each of the other three. A merge starts at most 12: seven, one, and four in `images.yml`. Until `images.yml` exists, its work is one more job in `ci.yml`. Three jobs come on top, and most changes give them no work: `dependency-files` when a build file, a lock file or the pipeline changed, `local-init` (two machines) when the local stack changed, and `made-files` when the made test files changed. All repositories of the account share one limit (20 jobs on the Free plan, by the GitHub documents). **So two pull requests at the same time already fill it**, and the wait is then longer than the work.
 
 **Why `queue: max`:** without it GitHub keeps only the newest waiting run of a group and cancels the others. A release that waits for its approval holds its group for up to 30 days; a second tag would wait, and a third one, or a dry run, would cancel the second without a message.
 
@@ -189,6 +189,7 @@ A normal pull request starts at most 10 jobs: seven in `ci.yml` and one in each 
 | `local-init` | `ci/test-local-init.sh` on Linux with Docker, and in Git Bash on Windows, where a small program stands for Docker. On Linux also `ci/test-local-stack.sh`: starts `compose.yml` and checks users, rights, networks, TLS, the logs, and the keys, versions and locks of the S3 storage | `deploy/local/`, `deploy/postgres/`, `deploy/images.lock`, `.gitignore`, `.github/actions/`, `ci/test-local-init.sh`, `ci/test-local-stack.sh`, `ci/changes.sh`, `ci/changes.paths`, `ci/gate.sh`, `ci.yml` |
 | `ui` | For each npm project that exists (`ui`, `e2e`), `ci/npm-projects.sh`: `npm ci --ignore-scripts`, then the npm scripts `typecheck`, `lint`, `test` and `build`. `e2e` has nothing to build: there `build` loads the configuration and lists the tests of each project, without a browser. Size check. An install script runs only if `ci/npm-install-scripts.allowed` names its package. Then `ci/component-page.sh` opens the start page and the component page with the CSP of 08, section 21, and keeps the pictures as the artifact `component-pictures` (08, section 15.2). Then `ci/test-browser-frame.sh` tests the frame of `e2e` with a real browser and the local CA (sections 7.1, 7.2 and 7.7), and on a pull request `ci/repeat-browser-tests.sh` looks for new and changed browser tests (section 7.7) | `ui/` with the OpenAPI file, `e2e/`, `docs/spec/README.md` (its lists of codes), `docs/spec/08-user-interface.md` (the CSP), `design/brand/tokens.css`, `design/mocks/`, `deploy/images.lock`, `deploy/local/init.sh`, `ci/`, `.github/actions/`, `ci.yml` |
 | `made-files` | `ci/made-files.sh`: `tools/test-files` writes the files of `testdata/made/` again, byte by byte. Red if one is different; the new files are then an artifact. Ruff and the self-test of the script | `testdata/made/`, `tools/test-files/`, `ci/made-files.sh`, `ci/tools.lock`, `ci/changes.sh`, `ci/changes.paths`, `ci/gate.sh`, `.github/actions/`, `ci.yml` |
+| `images`, until `images.yml` exists | `ci/build.sh` builds all outputs and images and pushes nothing. `ci/test-images.sh` looks at the images and starts them. `ci/test-build.sh` plants a use of a document | Each image input (section 9.3) |
 | `docproc` | Ruff, mypy, pytest | `docproc/`, `job-contract/`, `testdata/`, `ci/`, `.github/actions/`, `ci.yml` |
 | `ci gate` | Result of all jobs above | always |
 
@@ -664,7 +665,7 @@ The only exceptions are a `none-<slug>.md` file, which a reviewer sees, and Depe
 | Labels | Title, full commit ID, licence. **No version** | The version is not known when the commit is built. It comes from `release.json` and the chart |
 | Provenance and SBOM inside the build | Off. The scan job makes the SBOM | The digest holds no time |
 
-`ci/build.sh` runs the same steps on a developer machine: outputs first, then bake.
+`ci/build.sh` runs the same steps on a developer machine: outputs first, then bake. It stops when the JDK or Node is not the one of `ci/tools.lock`, and a second run without a change compiles nothing.
 
 ### 9.2 Base images
 
@@ -689,7 +690,7 @@ The only exceptions are a `none-<slug>.md` file, which a reviewer sees, and Depe
 If a file of this list still gets into an image, a release would ship an image without its last change. So there are two guards:
 
 - `.dockerignore` starts with `*` and permits names (09, section 7.2). It now permits the finished outputs and no path of the list above. T-ARC-29 (new) compares the lists.
-- `.dockerignore` does not see what Gradle and npm read, because they now run outside Docker. So in CI, `ci/build.sh` **deletes the paths of the list before it compiles**. A hidden use then breaks the build at once.
+- `.dockerignore` does not see what Gradle and npm read, because they now run outside Docker. So in CI, `ci/build.sh` **deletes the paths of the list before it compiles**. A hidden use then breaks the build at once. The list is the file `ci/no-image-input`. Without the variable `CI` the script deletes nothing, and with uncommitted files it stops.
 
 **This makes the release fast:** a release commit changes no image input. So the digests of the commit before it stay valid, and nothing is built or tested again.
 
@@ -1060,7 +1061,7 @@ A warning in two weeks in a row opens one issue. A budget is changed only in thi
 | cosign with an own key and without a public log entry | CD23 |
 | Local CA in the full Chromium, Firefox and WebKit. The headless shell and Node are tested (section 7.1) | CD15, CD25 |
 | One-time code only once, and making a second factor through the admin API of Keycloak | CD24 |
-| `COPY --link` with a numeric owner on a new base | CD13 |
+| `COPY --link` on a new base keeps our layers. With the builder of the Docker daemon it does not: each layer got a new ID, also with equal files, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51578566869)). Open: another builder, and fixed times in the layers | CD18 |
 | Time until a mounted file with the version is visible in a running pod | CD27 |
 | ClamAV with a very small signature file. An own signature works without the age option, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51482966641)). Open: a signature for the EICAR text, and the age check without a dated file | Step 3a |
 | Size of `docproc`, and time to load it. The trial image with three OCR engines has 2,730,924,562 bytes, not compressed, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51482966641)). Open: the compressed size and the time | Spike 2 |

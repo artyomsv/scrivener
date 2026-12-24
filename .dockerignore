@@ -1,0 +1,13 @@
+# Nothing reaches the build of an image but the names below (part 09, section 7.2). So a private file
+# on the computer of a person stays there. ci/test-images.sh plants some and looks for them.
+*
+
+!LICENSE
+!NOTICE
+!build/licences/*.txt
+!ui/dist/
+!vault-service/build/quarkus-app/quarkus-run.jar
+!vault-service/build/quarkus-app/app/*.jar
+!vault-service/build/quarkus-app/lib/**/*.jar
+!vault-service/build/quarkus-app/quarkus/*.jar
+!vault-service/build/quarkus-app/quarkus/*.dat
