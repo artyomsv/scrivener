@@ -455,7 +455,7 @@ Two workers at first, three after a measurement. Tests that change a global sett
 Test data follows 10, section 3. Added here:
 
 - **Fake AI:** one small server with TLS. A word in the `TEST-` paper chooses the answer, for example `TEST-SCENARIO-FALSE-QUOTE`. An unknown word gives an error, not a friendly default. It counts requests. Whether the gateway may trust its certificate is OQ4.
-- **Virus signatures:** a small file that knows only the EICAR text, so that no test needs the internet. The full set runs at night. Not verified.
+- **Virus signatures:** a small file that knows only the EICAR text, so that no test needs the internet. The full set runs at night. Not verified. Such a loose file has no date, so `--fail-if-cvd-older-than` must not be used with it (04, section 20.4). How the test keeps the age check is open.
 
 ### 7.6 Which set runs when
 
@@ -1017,8 +1017,8 @@ A warning in two weeks in a row opens one issue. A budget is changed only in thi
 | One-time code only once, and making a second factor through the admin API of Keycloak | CD24 |
 | `COPY --link` with a numeric owner on a new base | CD13 |
 | Time until a mounted file with the version is visible in a running pod | CD27 |
-| ClamAV with a very small signature file | Step 3a |
-| Size of `docproc`, and time to load it | Spike 2 |
+| ClamAV with a very small signature file. An own signature works without the age option, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51482966641)). Open: a signature for the EICAR text, and the age check without a dated file | Step 3a |
+| Size of `docproc`, and time to load it. The trial image with three OCR engines has 2,730,924,562 bytes, not compressed, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51482966641)). Open: the compressed size and the time | Spike 2 |
 | GitHub rules and prices for a private repository | Before the change |
 | All times and sizes with (T) | First 20 runs, section 14 |
 
