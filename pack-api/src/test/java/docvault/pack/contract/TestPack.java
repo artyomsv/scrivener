@@ -95,8 +95,7 @@ class TestPack implements Pack {
     public List<DocumentTypeDef> documentTypes() {
         List<String> fields = List.of(name("field"));
         return List.of(
-                new DocumentTypeDef(
-                        name("type"), name("type_name"), "TEST-paper", fields, fields));
+                new DocumentTypeDef(name("type"), name("type_name"), "TEST-paper", fields, fields));
     }
 
     @Override
