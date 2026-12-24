@@ -9,7 +9,6 @@ work=${work:?set by ci/test-local-stack.sh}
 dump_name=docvault-test-dump
 # The comment of a table stands in the dump as it is. The rows are compressed.
 dump_marker=CANARY-dump
-dump_pid=""
 dump_job='
   umask 077
   export PGUSER=docvault_backup PGDATABASE=${PGDATABASE:-docvault} PGPASSWORD=$(cat /run/secrets/db_backup)
@@ -33,12 +32,27 @@ SQL
   same "dump: the bucket for the test is there" 200 "$(status admin -X PUT test-dump)"
 }
 
-run_dump() { # bucket and object, option of "docker compose run"...
-  docker compose run --rm --no-deps -T --name "$dump_name" -v "$work/recipient:/recipient:ro" "${@:2}" \
-    db-init bash -euc "$dump_job" job "$1" </dev/null
+# In the background: the client of Compose gives up when its container is paused.
+launch_dump() { # bucket and object, option of "docker compose run"...
+  docker compose run --detach --no-deps -T --name "$dump_name" -v "$work/recipient:/recipient:ro" "${@:2}" \
+    db-init bash -euc "$dump_job" job "$1" >"$work/launch" 2>&1 </dev/null || cat "$work/launch" >&2
 }
 
-# Puts a planted program before the real one. Prints the option for run_dump.
+# Prints the code of the script, if there is one, and the exit code. Its output is then in dump-out.
+end_dump() {
+  local code
+  code=$(timeout 120 docker wait "$dump_name") || code=none
+  docker logs "$dump_name" >"$work/dump-out" 2>"$work/dump-messages" || true
+  docker rm --force --volumes "$dump_name" >/dev/null || true
+  echo "$(sed -n 's/^dump-stream.sh: //p' "$work/dump-messages") exit $code" | xargs
+}
+
+run_dump() { # as for launch_dump
+  launch_dump "$@"
+  end_dump
+}
+
+# Puts a planted program before the real one. Prints the option for launch_dump.
 planted_tool() { # name, script
   printf '#!/bin/sh\n%s\n' "$2" >"$work/tools/$1"
   chmod 755 "$work/tools/$1"
@@ -51,19 +65,11 @@ dump_sends() {
   [[ ${sent:-0} -gt 1000000 ]]
 }
 
-# Starts a slow upload in the background and waits until a part of it is sent.
-start_dump() { # as for run_dump
+# Starts a slow upload and waits until a part of it is sent.
+start_dump() { # as for launch_dump
   touch "$work/dump-start"
-  run_dump "$1" -e RCLONE_BWLIMIT=1M -e RCLONE_S3_UPLOAD_CONCURRENCY=1 "${@:2}" \
-    >"$work/dump-out" 2>"$work/dump-messages" &
-  dump_pid=$!
+  launch_dump "$1" -e RCLONE_BWLIMIT=1M -e RCLONE_S3_UPLOAD_CONCURRENCY=1 "${@:2}"
   wait_for 60 dump_sends || true
-}
-
-end_dump() { # prints the code of the script, if there is one, and the exit code
-  local code=0
-  wait "$dump_pid" || code=$?
-  echo "$(sed -n 's/^dump-stream.sh: //p' "$work/dump-messages") exit $code" | xargs
 }
 
 # Where the marker is while the job stands still: "memory" is a folder in memory, "open" a file that
@@ -83,8 +89,7 @@ dump_traces() {
     if sudo test -d "$folder"; then
       sudo find "$folder/" -xdev -path "$postgres_folder" -prune -o -type f -newer "$work/dump-start" -print0
     fi
-  done | sudo xargs -0 -r grep -lsaF -e "$dump_marker" >"$work/traces" || true
-  if [[ -s $work/traces ]]; then echo disk; fi
+  done | sudo xargs -0 -r grep -lsaF -e "$dump_marker" | sed 's/.*/disk/' | sort -u || true
 }
 
 # The program age is replaced by one that leaves a readable copy in each place.
@@ -141,23 +146,17 @@ test_dump_opens() {
 # Without the lock everything else looks right, so only the marker shows it.
 test_dump_readable() {
   same "dump: a planted run without the lock ends well" "exit 0" \
-    "$(run_dump test-dump/TEST-readable -v "$(planted_tool age 'exec cat')" >/dev/null 2>&1 && echo "exit 0" || echo "exit $?")"
+    "$(run_dump test-dump/TEST-readable -v "$(planted_tool age 'exec cat')")"
   fetch test-dump/TEST-readable
   same "dump: the search finds a readable object" yes "$(has_marker <"$work/object")"
 }
 
-dump_error() { # as for run_dump
-  local code=0
-  run_dump "$@" >/dev/null 2>"$work/dump-messages" || code=$?
-  echo "$(sed -n 's/^dump-stream.sh: //p' "$work/dump-messages") exit $code"
-}
-
 test_dump_errors() {
-  same "dump: a database that is not there" "dump_failed exit 1" "$(dump_error test-dump/TEST-2 -e PGDATABASE=TEST-none)"
-  same "dump: a wrong public key" "encrypt_failed exit 1" "$(dump_error test-dump/TEST-2 -e TEST_RECIPIENT=/etc/hostname)"
-  same "dump: a bucket that is not there" "upload_failed exit 1" "$(dump_error test-none/TEST-2)"
+  same "dump: a database that is not there" "dump_failed exit 1" "$(run_dump test-dump/TEST-2 -e PGDATABASE=TEST-none)"
+  same "dump: a wrong public key" "encrypt_failed exit 1" "$(run_dump test-dump/TEST-2 -e TEST_RECIPIENT=/etc/hostname)"
+  same "dump: a bucket that is not there" "upload_failed exit 1" "$(run_dump test-none/TEST-2)"
   same "dump: no hash" "hash_failed exit 1" \
-    "$(dump_error test-dump/TEST-2 -v "$(planted_tool sha256sum 'exec cat >/dev/null')")"
+    "$(run_dump test-dump/TEST-2 -v "$(planted_tool sha256sum 'exec cat >/dev/null')")"
   start_dump test-dump/TEST-cut
   docker exec "$dump_name" pkill pg_dump || true
   same "dump: pg_dump dies in the middle" "dump_failed exit 1" "$(end_dump)"
