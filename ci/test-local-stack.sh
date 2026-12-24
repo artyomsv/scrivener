@@ -493,6 +493,9 @@ if [[ $red -eq 0 ]]; then
   test_container s3 "s3_admin s3_app tls_ca tls_s3_crt tls_s3_key"
   test_job db-init "db_app db_backup db_keycloak db_logclean db_migrate db_superuser db_worker s3_admin tls_ca"
   test_job migrate "db_migrate tls_ca"
+  # Also a service of a later change must not get this password.
+  same "only db-init and migrate get the password of docvault_migrate" "db-init migrate" \
+    "$(docker compose config --format json | jq -r '.services | to_entries[] | select(any(.value.secrets[]?; .source == "db_migrate")) | .key' | LC_ALL=C sort | xargs)"
   test_db_init
   test_migrate
   test_networks
@@ -529,7 +532,7 @@ if [[ -z ${FAULT:-} && $red -eq 0 ]]; then
     s/secrets: \[s3_admin, /&db_migrate, /
     s/^    secrets: \[db_migrate, /&db_app, /
     s/restart: "no"/restart: on-failure/
-    s/command: \[\/ops\/db-init.sh\]/command: [bash, -xc, ". \/ops\/db-init.sh; name=test$$(date +%s); echo CREATE DATABASE $$name | psql -Xq postgres; echo GRANT CONNECT ON DATABASE docvault, keycloak TO PUBLIC | psql -Xq postgres; rclone mkdir s3:$$name"]/
+    s/command: \[\/ops\/db-init.sh\]/command: [bash, -xc, ". \/ops\/db-init.sh; name=test$$(date +%s); echo CREATE DATABASE $$name | psql -Xq postgres; echo CREATE ROLE $$name LOGIN | psql -Xq postgres; echo GRANT CONNECT ON DATABASE docvault, keycloak TO PUBLIC | psql -Xq postgres; rclone mkdir s3:$$name"]/
     s/^  app: { internal: true }/  app: {}/
     s/gateway_mode_ipv4: isolated/gateway_mode_ipv4: nat/
     s/docvault.role: jobs-network/docvault.role: TEST/
@@ -545,7 +548,9 @@ if [[ -z ${FAULT:-} && $red -eq 0 ]]; then
     "postgres: it has no port on the host" \
     "db-init: the root file system is read-only" \
     "db-init: no capability, no new rights, no core dump, and it runs once" \
+    "only db-init and migrate get the password of docvault_migrate" \
     "db-init: the databases exist" \
+    "db-init: the five roles and the one of Keycloak exist" \
     "db-init: the buckets exist" \
     "db-init: Keycloak cannot reach the database of the app" \
     "db-init: no role of the app can reach the database of Keycloak" \

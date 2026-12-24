@@ -35,7 +35,7 @@ secret_access_key = $(cat "$secrets/s3_admin")
 CONF
 }
 
-# Keycloak owns its database and can reach no other one. 01-roles.sh gives the rights on docvault.
+# Keycloak owns its database and cannot connect to docvault: 01-roles.sh takes that right from PUBLIC.
 make_databases() {
   PGDATABASE=postgres run_sql <<'SQL'
 SET client_min_messages = warning;
