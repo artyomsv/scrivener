@@ -116,8 +116,8 @@ Hard rules, each with a test in `arch`:
 
 1. No module depends on `vault-service` or `sandbox-runner`.
 2. `sandbox-runner`, `sandbox-*` and `gateway` never depend on `vault-crypto`. They must not be able to open anything.
-3. `vault-service` does not import `docvault.pack.chzhtax`. The core has no text "tax", "zurich", "steuer", "ech-0" in code, tables or paths.
-4. Tink and `javax.crypto` only in `vault-crypto`. Exception: TLS classes.
+3. `vault-service` does not import `docvault.pack.chzhtax`. The core has no text "tax", "zurich", "steuer", "ech-0" in code, tables or paths. The core is every Java module but the pack, `arch` and `stack-tests`, and also `docproc`.
+4. Tink and `javax.crypto` only in `vault-crypto`. Exception: TLS classes (`javax.net.ssl`).
 5. SQL and `java.sql` only in packages named `dao` and in `docvault.service.db`.
 6. `vault-service` and `agent` write logs only through their own small class `SafeLog` (`docvault.service.log.SafeLog`, `docvault.agent.SafeLog`). It accepts only codes, IDs, numbers and times.
 
@@ -206,7 +206,7 @@ Not used: Kafka, event store, Spring, JPA or Hibernate ORM, Lombok, Tailwind, a 
 
 | Thing | Rule | Example |
 |---|---|---|
-| Java | 4 spaces, explicit types instead of `var`, records for data. Content records override `toString()` and show only IDs and sizes | `DocumentId`, `UploadService` |
+| Java | 4 spaces, explicit types instead of `var`, records for data. A record with content has the line `// holds content` before it, overrides `toString()` and shows only IDs and sizes (T-ARC-13) | `DocumentId`, `UploadService` |
 | TypeScript | 2 spaces, `interface` for object shapes | `interface JobView` |
 | DAO classes | `<Record>Dao` in package `dao` | `UploadDao` |
 | Tables, columns | singular, snake case. Times end in `_at` (`TIMESTAMPTZ`, UTC, from the database clock). Sizes end in `_bytes` | `created_at`, `padded_bytes` |

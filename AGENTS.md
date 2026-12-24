@@ -45,7 +45,7 @@ The full list is in [README, section 5](docs/spec/README.md#5-naming-rules).
 
 - The code name is `docvault`. The product name can change, so it is only in `app.name` and `docvault.brand.name`.
 - A name, state, path, code or limit changes in the specification first, in the same pull request. A used code is never used again for something else.
-- Java: 4 spaces, explicit types and no `var`, records for data. Everything else: 2 spaces. TypeScript: `interface` for object shapes.
+- Java: 4 spaces, explicit types and no `var`, records for data. A record with content has the line `// holds content` before it and its own `toString()`. Everything else: 2 spaces. TypeScript: `interface` for object shapes.
 - Tables and columns: singular, snake case. States: `UPPER_SNAKE`. Codes: `lower_snake`. REST paths: plural, kebab case, only opaque IDs. JSON: camelCase.
 - Migrations: `V<number>__<feature>_<what>.sql`. They may be rewritten until the first real document is stored. This has not happened yet.
 - A class has max 300 lines, a method max 40. Comments say why, in simple English.
