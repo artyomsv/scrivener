@@ -11,7 +11,11 @@
       "id": "V1",
       "label": "docvault/v1/unlock-key",
       "fields": [
-        { "name": "vaultId", "type": "ID", "value": "00000000-0000-4000-8000-000000000001" },
+        {
+          "name": "vaultId",
+          "type": "ID",
+          "value": "00000000-0000-4000-8000-000000000001"
+        },
         { "name": "kind", "type": "TEXT", "value": "VAULT_CODE" }
       ],
       "bytes": "0016646f637661756c742f76312f756e6c6f636b2d6b6579001000000000000040008000000000000001000a5641554c545f434f4445"
@@ -20,7 +24,11 @@
       "id": "V2",
       "label": "docvault/v1/unlock-key",
       "fields": [
-        { "name": "vaultId", "type": "ID", "value": "00000000-0000-4000-8000-000000000001" },
+        {
+          "name": "vaultId",
+          "type": "ID",
+          "value": "00000000-0000-4000-8000-000000000001"
+        },
         { "name": "kind", "type": "TEXT", "value": "RECOVERY_KEY" }
       ],
       "bytes": "0016646f637661756c742f76312f756e6c6f636b2d6b6579001000000000000040008000000000000001000c5245434f564552595f4b4559"
@@ -29,8 +37,16 @@
       "id": "V3a",
       "label": "docvault/v1/method-key-pair",
       "fields": [
-        { "name": "vaultId", "type": "ID", "value": "00000000-0000-4000-8000-000000000001" },
-        { "name": "methodId", "type": "ID", "value": "00000000-0000-4000-8000-000000000002" }
+        {
+          "name": "vaultId",
+          "type": "ID",
+          "value": "00000000-0000-4000-8000-000000000001"
+        },
+        {
+          "name": "methodId",
+          "type": "ID",
+          "value": "00000000-0000-4000-8000-000000000002"
+        }
       ],
       "bytes": "001b646f637661756c742f76312f6d6574686f642d6b65792d70616972001000000000000040008000000000000001001000000000000040008000000000000002"
     },
@@ -40,8 +56,16 @@
       "fields": [
         { "name": "formatVersion", "type": "U8", "value": 1 },
         { "name": "suite", "type": "U8", "value": 1 },
-        { "name": "vaultId", "type": "ID", "value": "00000000-0000-4000-8000-000000000001" },
-        { "name": "methodId", "type": "ID", "value": "00000000-0000-4000-8000-000000000002" },
+        {
+          "name": "vaultId",
+          "type": "ID",
+          "value": "00000000-0000-4000-8000-000000000001"
+        },
+        {
+          "name": "methodId",
+          "type": "ID",
+          "value": "00000000-0000-4000-8000-000000000002"
+        },
         { "name": "epoch", "type": "INT", "value": 1 }
       ],
       "bytes": "0017646f637661756c742f76312f7365616c2f6d6574686f64000101000101001000000000000040008000000000000001001000000000000040008000000000000002000400000001"
@@ -52,9 +76,17 @@
       "fields": [
         { "name": "formatVersion", "type": "U8", "value": 1 },
         { "name": "suite", "type": "U8", "value": 1 },
-        { "name": "vaultId", "type": "ID", "value": "00000000-0000-4000-8000-000000000001" },
+        {
+          "name": "vaultId",
+          "type": "ID",
+          "value": "00000000-0000-4000-8000-000000000001"
+        },
         { "name": "recordType", "type": "TEXT", "value": "upload" },
-        { "name": "recordId", "type": "ID", "value": "00000000-0000-4000-8000-000000000003" },
+        {
+          "name": "recordId",
+          "type": "ID",
+          "value": "00000000-0000-4000-8000-000000000003"
+        },
         { "name": "part", "type": "TEXT", "value": "content" },
         { "name": "recordVersion", "type": "INT", "value": 1 },
         { "name": "epoch", "type": "INT", "value": 1 }
@@ -67,9 +99,17 @@
       "fields": [
         { "name": "formatVersion", "type": "U8", "value": 1 },
         { "name": "suite", "type": "U8", "value": 1 },
-        { "name": "vaultId", "type": "ID", "value": "00000000-0000-4000-8000-000000000001" },
+        {
+          "name": "vaultId",
+          "type": "ID",
+          "value": "00000000-0000-4000-8000-000000000001"
+        },
         { "name": "recordType", "type": "TEXT", "value": "upload" },
-        { "name": "recordId", "type": "ID", "value": "00000000-0000-4000-8000-000000000003" },
+        {
+          "name": "recordId",
+          "type": "ID",
+          "value": "00000000-0000-4000-8000-000000000003"
+        },
         { "name": "part", "type": "TEXT", "value": "content" },
         { "name": "recordVersion", "type": "INT", "value": 1 }
       ],
@@ -79,7 +119,11 @@
       "id": "V7-info",
       "label": "docvault/v1/method-list",
       "fields": [
-        { "name": "vaultId", "type": "ID", "value": "00000000-0000-4000-8000-000000000001" },
+        {
+          "name": "vaultId",
+          "type": "ID",
+          "value": "00000000-0000-4000-8000-000000000001"
+        },
         { "name": "epoch", "type": "INT", "value": 1 }
       ],
       "bytes": "0017646f637661756c742f76312f6d6574686f642d6c697374001000000000000040008000000000000001000400000001"
@@ -88,13 +132,25 @@
       "id": "V7-message",
       "label": "docvault/v1/method-list",
       "fields": [
-        { "name": "vaultId", "type": "ID", "value": "00000000-0000-4000-8000-000000000001" },
+        {
+          "name": "vaultId",
+          "type": "ID",
+          "value": "00000000-0000-4000-8000-000000000001"
+        },
         { "name": "epoch", "type": "INT", "value": 1 },
         { "name": "count", "type": "INT", "value": 1 },
-        { "name": "methodId", "type": "ID", "value": "00000000-0000-4000-8000-000000000002" },
+        {
+          "name": "methodId",
+          "type": "ID",
+          "value": "00000000-0000-4000-8000-000000000002"
+        },
         { "name": "kind", "type": "TEXT", "value": "VAULT_CODE" },
         { "name": "state", "type": "TEXT", "value": "ACTIVE" },
-        { "name": "methodPublicKey", "type": "BYTES", "value": "5de4e208734bf51a5baccb3367290e7a32e515e1e802f4ec278358be43b3f620" },
+        {
+          "name": "methodPublicKey",
+          "type": "BYTES",
+          "value": "5de4e208734bf51a5baccb3367290e7a32e515e1e802f4ec278358be43b3f620"
+        },
         { "name": "methodEpoch", "type": "INT", "value": 1 }
       ],
       "bytes": "0017646f637661756c742f76312f6d6574686f642d6c697374001000000000000040008000000000000001000400000001000400000001001000000000000040008000000000000002000a5641554c545f434f4445000641435449564500205de4e208734bf51a5baccb3367290e7a32e515e1e802f4ec278358be43b3f620000400000001"
@@ -115,7 +171,11 @@
       "id": "V9a",
       "label": "docvault/v1/result-key",
       "fields": [
-        { "name": "jobId", "type": "ID", "value": "00000000-0000-4000-8000-000000000004" },
+        {
+          "name": "jobId",
+          "type": "ID",
+          "value": "00000000-0000-4000-8000-000000000004"
+        },
         { "name": "attempt", "type": "INT", "value": 1 },
         { "name": "use", "type": "TEXT", "value": "RESULT" }
       ],
@@ -125,7 +185,11 @@
       "id": "V9b",
       "label": "docvault/v1/result-key",
       "fields": [
-        { "name": "jobId", "type": "ID", "value": "00000000-0000-4000-8000-000000000004" },
+        {
+          "name": "jobId",
+          "type": "ID",
+          "value": "00000000-0000-4000-8000-000000000004"
+        },
         { "name": "attempt", "type": "INT", "value": 1 },
         { "name": "use", "type": "TEXT", "value": "OUTPUT" }
       ],
@@ -137,9 +201,17 @@
       "fields": [
         { "name": "formatVersion", "type": "U8", "value": 1 },
         { "name": "suite", "type": "U8", "value": 1 },
-        { "name": "vaultId", "type": "ID", "value": "00000000-0000-4000-8000-000000000001" },
+        {
+          "name": "vaultId",
+          "type": "ID",
+          "value": "00000000-0000-4000-8000-000000000001"
+        },
         { "name": "recordType", "type": "TEXT", "value": "stored_object" },
-        { "name": "recordId", "type": "ID", "value": "00000000-0000-4000-8000-000000000003" },
+        {
+          "name": "recordId",
+          "type": "ID",
+          "value": "00000000-0000-4000-8000-000000000003"
+        },
         { "name": "part", "type": "TEXT", "value": "content" },
         { "name": "recordVersion", "type": "INT", "value": 1 }
       ],
@@ -151,8 +223,16 @@
       "fields": [
         { "name": "formatVersion", "type": "U8", "value": 1 },
         { "name": "suite", "type": "U8", "value": 1 },
-        { "name": "vaultId", "type": "ID", "value": "00000000-0000-4000-8000-000000000001" },
-        { "name": "jobId", "type": "ID", "value": "00000000-0000-4000-8000-000000000004" },
+        {
+          "name": "vaultId",
+          "type": "ID",
+          "value": "00000000-0000-4000-8000-000000000001"
+        },
+        {
+          "name": "jobId",
+          "type": "ID",
+          "value": "00000000-0000-4000-8000-000000000004"
+        },
         { "name": "attempt", "type": "INT", "value": 1 },
         { "name": "podUid", "type": "TEXT", "value": "" }
       ],
@@ -164,9 +244,17 @@
       "fields": [
         { "name": "formatVersion", "type": "U8", "value": 1 },
         { "name": "suite", "type": "U8", "value": 1 },
-        { "name": "vaultId", "type": "ID", "value": "00000000-0000-4000-8000-000000000001" },
+        {
+          "name": "vaultId",
+          "type": "ID",
+          "value": "00000000-0000-4000-8000-000000000001"
+        },
         { "name": "recordType", "type": "TEXT", "value": "old_vault_key" },
-        { "name": "recordId", "type": "ID", "value": "00000000-0000-4000-8000-000000000001" },
+        {
+          "name": "recordId",
+          "type": "ID",
+          "value": "00000000-0000-4000-8000-000000000001"
+        },
         { "name": "part", "type": "TEXT", "value": "key" },
         { "name": "oldEpoch", "type": "INT", "value": 1 },
         { "name": "newEpoch", "type": "INT", "value": 2 }
@@ -179,9 +267,17 @@
       "fields": [
         { "name": "formatVersion", "type": "U8", "value": 1 },
         { "name": "suite", "type": "U8", "value": 1 },
-        { "name": "vaultId", "type": "ID", "value": "00000000-0000-4000-8000-000000000001" },
+        {
+          "name": "vaultId",
+          "type": "ID",
+          "value": "00000000-0000-4000-8000-000000000001"
+        },
         { "name": "recordType", "type": "TEXT", "value": "job" },
-        { "name": "recordId", "type": "ID", "value": "00000000-0000-4000-8000-000000000004" },
+        {
+          "name": "recordId",
+          "type": "ID",
+          "value": "00000000-0000-4000-8000-000000000004"
+        },
         { "name": "part", "type": "TEXT", "value": "key" },
         { "name": "epoch", "type": "INT", "value": 1 }
       ],
@@ -193,14 +289,26 @@
       "fields": [
         { "name": "formatVersion", "type": "U8", "value": 1 },
         { "name": "suite", "type": "U8", "value": 1 },
-        { "name": "vaultId", "type": "ID", "value": "00000000-0000-4000-8000-000000000001" },
+        {
+          "name": "vaultId",
+          "type": "ID",
+          "value": "00000000-0000-4000-8000-000000000001"
+        },
         { "name": "recordType", "type": "TEXT", "value": "vault_session" },
-        { "name": "recordId", "type": "ID", "value": "00000000-0000-4000-8000-000000000005" },
+        {
+          "name": "recordId",
+          "type": "ID",
+          "value": "00000000-0000-4000-8000-000000000005"
+        },
         { "name": "part", "type": "TEXT", "value": "session" },
         { "name": "sub", "type": "TEXT", "value": "TEST-sub" },
         { "name": "sid", "type": "TEXT", "value": "TEST-sid" },
         { "name": "epoch", "type": "INT", "value": 1 },
-        { "name": "totalEndsAt", "type": "TIME", "value": "1970-01-01T00:00:01Z" }
+        {
+          "name": "totalEndsAt",
+          "type": "TIME",
+          "value": "1970-01-01T00:00:01Z"
+        }
       ],
       "bytes": "0018646f637661756c742f76312f6c6f636b2f73657373696f6e000101000101001000000000000040008000000000000001000d7661756c745f73657373696f6e001000000000000040008000000000000005000773657373696f6e0008544553542d7375620008544553542d736964000400000001000800000000000003e8"
     },
@@ -210,9 +318,17 @@
       "fields": [
         { "name": "formatVersion", "type": "U8", "value": 1 },
         { "name": "suite", "type": "U8", "value": 1 },
-        { "name": "vaultId", "type": "ID", "value": "00000000-0000-4000-8000-000000000001" },
+        {
+          "name": "vaultId",
+          "type": "ID",
+          "value": "00000000-0000-4000-8000-000000000001"
+        },
         { "name": "recordType", "type": "TEXT", "value": "job_result" },
-        { "name": "recordId", "type": "ID", "value": "00000000-0000-4000-8000-000000000004" },
+        {
+          "name": "recordId",
+          "type": "ID",
+          "value": "00000000-0000-4000-8000-000000000004"
+        },
         { "name": "part", "type": "TEXT", "value": "result" },
         { "name": "attempt", "type": "INT", "value": 1 },
         { "name": "jobType", "type": "TEXT", "value": "SCAN" },
@@ -224,8 +340,16 @@
       "id": "E6",
       "label": "docvault/v1/sign/corpus-version",
       "fields": [
-        { "name": "sourceVersionId", "type": "ID", "value": "00000000-0000-4000-8000-000000000006" },
-        { "name": "sourceId", "type": "ID", "value": "00000000-0000-4000-8000-000000000007" },
+        {
+          "name": "sourceVersionId",
+          "type": "ID",
+          "value": "00000000-0000-4000-8000-000000000006"
+        },
+        {
+          "name": "sourceId",
+          "type": "ID",
+          "value": "00000000-0000-4000-8000-000000000007"
+        },
         { "name": "publisher", "type": "TEXT", "value": "TEST-publisher" },
         { "name": "title", "type": "TEXT", "value": "TEST-title" },
         { "name": "url", "type": "TEXT", "value": "https://TEST.invalid/" },
@@ -236,10 +360,18 @@
         { "name": "validTo", "type": "TEXT", "value": "1970-01-01" },
         { "name": "downloadedOn", "type": "TEXT", "value": "1970-01-01" },
         { "name": "needId", "type": "TEXT", "value": "TEST-need" },
-        { "name": "fileSha256", "type": "BYTES", "value": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f" },
+        {
+          "name": "fileSha256",
+          "type": "BYTES",
+          "value": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
+        },
         { "name": "fileBytes", "type": "INT", "value": 1 },
         { "name": "pageCount", "type": "INT", "value": 1 },
-        { "name": "textSha256", "type": "BYTES", "value": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f" }
+        {
+          "name": "textSha256",
+          "type": "BYTES",
+          "value": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
+        }
       ],
       "bytes": "001f646f637661756c742f76312f7369676e2f636f727075732d76657273696f6e001000000000000040008000000000000006001000000000000040008000000000000007000e544553542d7075626c6973686572000a544553542d7469746c65001568747470733a2f2f544553542e696e76616c69642f0004544553540004000007b20004000007b2000a313937302d30312d3031000a313937302d30312d3031000a313937302d30312d30310009544553542d6e6565640020000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f0004000000010004000000010020000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
     },
@@ -247,12 +379,28 @@
       "id": "E7",
       "label": "docvault/v1/sign/corpus-release",
       "fields": [
-        { "name": "releaseId", "type": "ID", "value": "00000000-0000-4000-8000-000000000008" },
+        {
+          "name": "releaseId",
+          "type": "ID",
+          "value": "00000000-0000-4000-8000-000000000008"
+        },
         { "name": "number", "type": "INT", "value": 1 },
         { "name": "count", "type": "INT", "value": 1 },
-        { "name": "versionId", "type": "ID", "value": "00000000-0000-4000-8000-000000000006" },
-        { "name": "signature", "type": "BYTES", "value": "544553542d7369676e6174757265" },
-        { "name": "bundleSha256", "type": "BYTES", "value": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f" }
+        {
+          "name": "versionId",
+          "type": "ID",
+          "value": "00000000-0000-4000-8000-000000000006"
+        },
+        {
+          "name": "signature",
+          "type": "BYTES",
+          "value": "544553542d7369676e6174757265"
+        },
+        {
+          "name": "bundleSha256",
+          "type": "BYTES",
+          "value": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
+        }
       ],
       "bytes": "001f646f637661756c742f76312f7369676e2f636f727075732d72656c65617365001000000000000040008000000000000008000400000001000400000001001000000000000040008000000000000006000e544553542d7369676e61747572650020000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
     }
