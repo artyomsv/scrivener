@@ -37,6 +37,7 @@ refuse() { # code
 form='
 def number: "(?:0|[1-9][0-9]*)";
 def version: "\(number)\\.\(number)\\.\(number)";
+def pack_version: "\(number)(?:\\.\(number)){1,2}";
 def hash: "[0-9a-f]{64}";
 def digest: "sha256:\(hash)";
 def name: "(?=.{1,100}\\z)[a-z][a-z0-9-]*";
@@ -64,7 +65,7 @@ def rules: {
     backup: format,
     jobContract: format
   },
-  packs: [{ id: name, version: version }, 0],
+  packs: [{ id: name, version: pack_version }, 0],
   upgrade: {
     from: version,
     kinds: ["none|config|migration|format", 1],

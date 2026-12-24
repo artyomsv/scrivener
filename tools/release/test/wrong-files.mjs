@@ -7,7 +7,7 @@ import { CHART, makeProduct, release, write } from "./kit.mjs";
 function makeGood() {
   const { root } = makeProduct({
     [CHART]: '{ "required": ["test", "secrets"] }\n',
-    "pack-test/src/main/java/TEST.java": 'new PackInfo("test", "0.0.1")\n',
+    "pack-test/src/main/java/TEST.java": 'new PackInfo("test", "1970.0")\n',
     "testdata/formats/test_a/v1.bin": "TEST",
   });
   release(root, "0.0.1");
