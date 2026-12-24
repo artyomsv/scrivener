@@ -1,0 +1,79 @@
+# Part 11, section 4.8. At night, if master changed, and only while the repository is public.
+# It is no gate and has no gate job: it stops when the repository becomes private.
+name: CodeQL
+
+on:
+  schedule:
+    - cron: "37 1 * * *"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: codeql-master
+  cancel-in-progress: false
+
+# With "shell: bash" a red command before a "|" makes the step red.
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  plan:
+    # No scheduled job runs in a fork (part 11, section 3, rule 13).
+    if: github.repository == 'artyomsv/scrivener'
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      security-events: read
+    outputs:
+      languages: ${{ steps.plan.outputs.languages }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Which languages have no result for this commit
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: ci/codeql-plan.sh | tee -a "$GITHUB_OUTPUT"
+
+  analyze:
+    name: codeql ${{ matrix.language }}
+    needs: plan
+    if: needs.plan.outputs.languages != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        language: ${{ fromJSON(needs.plan.outputs.languages) }}
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: $/.github/actions/setup-java
+        if: matrix.language == 'java-kotlin'
+      # Before CodeQL starts, because it watches each compiler and must see only our modules.
+      - name: Compile build-logic
+        if: matrix.language == 'java-kotlin'
+        run: ./gradlew help --no-daemon --console=plain
+      - uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: ${{ matrix.language == 'java-kotlin' && 'manual' || 'none' }}
+          # The mock-ups in design/ never run in the product.
+          config: |
+            paths-ignore:
+              - design
+      # CodeQL sees only code that is compiled now, so nothing may come from a cache or a daemon.
+      - name: Compile all modules
+        if: matrix.language == 'java-kotlin'
+        run: ./gradlew classes testClasses --no-daemon --no-build-cache --no-configuration-cache --console=plain
+      - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          category: /language:${{ matrix.language }}
