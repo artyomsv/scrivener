@@ -65,6 +65,10 @@ jobs:
         id: workflow-lint
         if: ${{ !cancelled() }}
         run: ci/workflow-lint.sh
+      - name: Licences of the libraries
+        id: licence-check
+        if: ${{ !cancelled() && steps.changes.outputs.licence-check != 'false' }}
+        run: ci/licence-check.sh
       - name: The scans find planted faults
         id: scan-tests
         if: ${{ !cancelled() && steps.changes.outputs.scan-tests != 'false' }}

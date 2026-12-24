@@ -304,7 +304,7 @@ Facts seen in the GitHub documents on 23.12.2026; check again before the change.
 | Dependencies | `ci/dependency-scan.sh` | osv-scanner on Gradle lock files, `package-lock.json`, `requirements.lock`. `ci/lock-packages.sh` reads them, also those of the build itself | HIGH or CRITICAL with a fixed version, and malware (`MAL-`), which has neither a number nor a fixed version | `ci/exceptions/dependencies.yaml` |
 | Images | `ci/image-scan.sh` | Trivy, exit code 1 | HIGH or CRITICAL with a fixed version | `ci/exceptions/images.yaml` |
 | Workflows | `ci/workflow-lint.sh` | actionlint, zizmor, own rules in `ci/workflow-rules.jq` | any finding | zizmor: comment with reason beside the line. The own rules have none, and a settings file of a tool is refused |
-| Licences | `ci/licence-check.sh` | list of licences of Java, npm, Python, models | a licence that is not on the permitted list | file with reason; a lawyer checks copyleft parts |
+| Licences | `ci/licence-check.sh` | osv-scanner and deps.dev for Java, npm and Python; later the list of the models | a licence that is not in `ci/licences/permitted`, or a library without a known licence | `ci/exceptions/licences.yaml` |
 | Chart | `render.sh`, Trivy config scan | - | rule of section 14.6 | comment in the chart |
 
 **Exceptions have an end date**, max 90 days (T). Only an exception of the secret scan has none, because the value stays in the history:
@@ -317,6 +317,8 @@ Facts seen in the GitHub documents on 23.12.2026; check again before the change.
 ```
 
 `id` is the ID of the finding, for a library also its CVE. `where` is the folder of the lock file, `.` for the top level. An entry after its date, or an entry that no scan uses, fails the check. All files in `ci/exceptions/` have this form, and `ci/check-exceptions.sh` reads them.
+
+**Licences.** `ci/licences/permitted` has two kinds of rows: `image` for a library that may be in an image, `build` for one that only builds or tests. A lawyer checks the rows for copyleft before the launch. A library is in an image when it is on the `runtimeClasspath` of a module, in `docproc/requirements.lock`, or in `ui/package-lock.json` and not only for development. `arch`, `stack-tests`, `fake-ai` and `build-logic` are in no image. When deps.dev cannot name a licence, a person reads it and adds a row with the address to `ci/licences/known`; a row that nothing needs fails. The script also writes one text for each Java and npm library of the images to `build/licences`, and a library without a text fails. Python packages bring their texts in their installed folder.
 
 **Lists for each build:** SBOM (CycloneDX) per image, and `docproc/models.lock` with name, version, source, SHA-256 and licence of each model file (NFR-63).
 
@@ -353,7 +355,7 @@ The base for `gateway` and `agent` (for example a distroless image with glibc): 
 - Quarkus output is copied in four layers, `lib/` first.
 - Base images are pinned by digest. Each build runs the package update of the base system with a build argument that changes for each run, so that the layer is not taken from an old cache.
 - Labels: title, version, full commit ID, licence "All rights reserved". The source label links the package to this repository.
-- `LICENSE`, `NOTICE` and the licence texts of third-party parts are in `/licenses`.
+- `LICENSE`, `NOTICE` and the licence texts of third-party parts are in `/licenses`. Those of the libraries come from `ci/licence-check.sh` (section 6).
 
 ```dockerfile
 # deploy/images/java.Dockerfile (short form)

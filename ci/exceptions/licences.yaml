@@ -1,0 +1,9 @@
+# Libraries with a licence that ci/licences/permitted does not name, for some time (part 09,
+# section 6). Read by ci/licence-check.sh. An entry lasts max 90 days, and an entry that the check
+# does not need fails. A licence that stays is a row in ci/licences/permitted, after a lawyer read it.
+#
+# - id: Maven test:test             registry and name of the library
+#   where: vault-service            the folder of the lock file, "." for the top level
+#   reason: a lawyer reads the licence until the date
+#   until: 1970-01-01
+[]
