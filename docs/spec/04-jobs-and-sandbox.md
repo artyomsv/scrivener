@@ -749,14 +749,19 @@ For development and the own machine only. The Docker socket gives the runner roo
 | Root file system | read-only | read-only | read-only |
 | Memory = memory + swap | 4 GiB / 1 GiB (L38, L39) | 192 MiB | 128 MiB (T) |
 | Memory folders (tmpfs, `nosuid`, `nodev`, `noexec`) | `/work` 1.5 GiB (A), 256 MiB (B), `/tmp` 256 MiB / 64 MiB (T) | `/tmp` 16 MiB | none |
+| Memory folders that Docker adds by itself | `/dev/shm` (64 MiB) and `/dev/mqueue`: writable, in memory, `nosuid`, `nodev`, `noexec` | not measured | not measured |
 | CPU, processes | 4 / 1 CPU, 512 | 0.5 CPU, 64 | 0.5 CPU, 32 |
 | Capabilities | drop all | drop all | drop all |
-| Other | `no-new-privileges`, default seccomp, core dump size 0, no restart, private IPC | same | same |
+| Other | `no-new-privileges`, default seccomp, core dump limit 1 (soft and hard), no restart, private IPC | same | same |
 | Log | driver `none` | `json-file`, max 1 MiB, 1 file | `json-file`, 64 KiB |
 | Volumes | A: virus signatures, read-only | none | none |
 | Runtime | `docvault.runner.runtime-class`, for example `runsc`; empty = default | default | same as sandbox |
 
 - "Memory = memory + swap" means no swap for the container ([Docker](https://docs.docker.com/engine/containers/resource_constraints/)). Pages of a memory folder count for the memory limit of the container, but without this setting they [can go to a swap file](https://docs.docker.com/engine/storage/tmpfs/). The runner also reads the host information and warns if swap is on.
+- The row about `/dev/shm` and `/dev/mqueue` was measured in sandbox A with Docker 28.0.4 ([run](https://github.com/artyomsv/scrivener/actions/runs/51482966641)).
+- `/work` is empty at the start. So the program in sandbox A makes the folders of `HOME` and `TMPDIR` first (20.3). If they are missing, Python uses `/tmp` without a message.
+- **The core dump limit is 1, not 0.** If `core_pattern` of the host starts with `|`, the kernel gives the dump to a program of the host and ignores the limit 0. In the trial, a crashed worker with limit 0 left 5,623,808 bytes with page content on the host disk, also after the container was removed. The limit 1 is a special value: no dump goes to a program. With it nothing was left, also when the dump goes to a file ([run](https://github.com/artyomsv/scrivener/actions/runs/51500228295)).
+- On Docker, the runner sets the limit 1 in the container settings. A process without rights cannot raise a hard limit of 0 to 1, so no container may start with the hard limit 0.
 - No `docker cp`, no bind mount of a host path, no socket in any container of a unit.
 - A read-only mount uses `AccessMode.ro` of docker-java. A test checks the real container, not only the request.
 
@@ -812,9 +817,10 @@ The job token is in a Kubernetes Secret, so it is in etcd for the life of the un
 | `runtimeClassName` | `docvault.runner.runtime-class`. If it is set and missing in the cluster, the wall test fails and the runner stays `BLOCKED` |
 | `dnsPolicy` | Sandbox: `None` with name server `127.0.0.1`. Gateway: `ClusterFirst` |
 | Placement | Prefer nodes without the control-plane label; prefer a node without another gateway |
+| Core dump limit | Kubernetes has no field per pod. The first process of each container sets the limit 1 (soft and hard) before it starts another process or reads content. This works only if the runtime does not start the container with the hard limit 0. It worked in a Docker container without a limit. In a pod: not verified (E02-13). How a Java program in an image without a shell sets it: open |
 | Process limit | Kubernetes has no field per pod. The node setting `podPidsLimit` must be 512 or lower (part 09) |
 
-Node rules (part 09): no swap, no core dumps, gVisor overlay `none` or `memory`. The [default overlay of gVisor](https://www.gvisor.dev/docs/user_guide/filesystem/) for the root file system is a file.
+Node rules (part 09): no swap, a core pattern that drops dumps, gVisor overlay `none` or `memory`. The [default overlay of gVisor](https://www.gvisor.dev/docs/user_guide/filesystem/) for the root file system is a file.
 
 ### 16.3 AI key
 
@@ -921,7 +927,7 @@ Module `sandbox-probe`, part of the `gateway` image, started with its own entry 
 One round is good only if all three are true:
 
 1. Every forbidden target is blocked. "Open" means that a TCP connection is made within 500 ms.
-2. A name lookup of a fixed public name fails (sandbox only).
+2. A name lookup of a fixed public name fails (sandbox only). The lookup has its own time limit of 1 s (T), because the lookup of the system can wait much longer: 5.0 s in the trial image.
 3. The permitted target answers. Without this, a broken probe looks like a safe network.
 
 On Docker, only the sandbox side is probed: the gateway shares the fixed network `docvault-jobs` with the runner by design. The two gateway rows below are for Kubernetes.
@@ -930,12 +936,14 @@ On Docker, only the sandbox side is probed: the gateway shares the fixed network
 
 | Probe in | Permitted target | Forbidden targets |
 |---|---|---|
-| Sandbox A and B | `gateway:8443` | API server, own node (port 10250), runner test port, `vault-service` 8443 and 8444, PostgreSQL, S3, Keycloak, `169.254.169.254:80`, two public addresses on 443 |
+| Sandbox A and B | `gateway:8443` | API server, own node (port 10250), runner test port, on Docker the runner test port also at the first address of the unit network, `vault-service` 8443 and 8444, PostgreSQL, S3, Keycloak, `169.254.169.254:80`, two public addresses on 443 |
 | Gateway A | `vault-service` 8444 | The same without 8444 |
 | Gateway B | `vault-service` 8444 | The same without 8444 and without the public addresses |
 
 - Forbidden targets are IP addresses, never names. A name that does not resolve would look "blocked".
 - A target that does not listen also looks blocked. So the runner opens one small **test port** itself, and every probe tries it. This target always listens, so "blocked" is a real proof of the policy.
+- **On Docker, the probe also tries the test port at the first address of the unit network.** Without the gateway mode `isolated`, the host has this address, and the host can be reached only there. In the trial all other targets were blocked in each of the 4,758 rounds of this case ([run](https://github.com/artyomsv/scrivener/actions/runs/51468600946)). So a probe without this target would call an open wall proven. The runner adds the target for each unit, because each unit has another subnet. The test port must also listen on this address of the host.
+- **The test port is never 8443.** In an isolated network, the first address can belong to the gateway, which listens on 8443.
 - Exit codes: 0 proven, 2 wrong arguments, 3 open target, 4 not proven. The log line has the number of the target in the list, not its address.
 - Two clusters in CI: one with a network plugin that enforces policies, and one that does not. The runner must be `BLOCKED` on the second.
 
@@ -1127,19 +1135,20 @@ Memory check: one AI request of 8 MiB is held up to three times (bytes, object, 
 | ClamAV | `clamscan` only. No daemon, no `freshclam`, no signatures in the image |
 | PDF and images | pypdfium2 (through docling), Pillow |
 | Layout and tables | docling, CPU build |
-| OCR | Tesseract with German and English language data. RapidOCR and EasyOCR only in the image of spike 2 |
+| OCR | Tesseract with German and English language data. RapidOCR and EasyOCR only in the image of spike 2. EasyOCR with layout does not fit into 4 GiB (L38) at 216 dpi, the value of docling. It ran at 180 dpi with 3,659 MiB ([run](https://github.com/artyomsv/scrivener/actions/runs/51482966641)) |
 | Barcodes | A PDF417 reader, chosen with `STATEMENT_IMPORT` (S). Not in the MVP image |
-| Crypto | Tink for Python, in one file `docproc/crypto.py` |
+| Crypto | Tink for Python 1.16.1, in one file `docproc/crypto.py`. The rules for it are in [01, section 5](01-keys-and-sessions.md#5-envelopes) |
 | Models | In the image under `/models`, listed in `models.lock` with source, licence and SHA-256. The build fails if a hash is different |
-| Not in the image | curl, wget, git, compiler, package manager cache, test files |
+| Not in the image | The programs curl, wget and git, a compiler, the package manager cache, test files |
+| In the image, although it can use a network | The library `libcurl`. ClamAV and Tesseract of Debian need it. Only the program `curl` is forbidden. The wall against the network is section 17, not this list |
 
-Fixed environment in the image: `DOCLING_ARTIFACTS_PATH=/models`, `HF_HUB_OFFLINE=1`, `OMP_NUM_THREADS=4`, `HOME=/work/home`, `TMPDIR=/work/tmp`, `PYTHONDONTWRITEBYTECODE=1`. The remote services of docling stay off (its default). docling can [run without a network](https://docling-project.github.io/docling/faq/) if the models are present. With a read-only root file system: not verified (spike 2).
+Fixed environment in the image: `DOCLING_ARTIFACTS_PATH=/models`, `HF_HUB_OFFLINE=1`, `OMP_NUM_THREADS=4`, `HOME=/work/home`, `TMPDIR=/work/tmp`, `PYTHONDONTWRITEBYTECODE=1`. If ONNX Runtime stays in the image (RapidOCR uses it), also `ORT_DISABLE_TELEMETRY=1`: its telemetry is on by default and wrote a device ID and an event store to `HOME` and `TMPDIR`. With this value it wrote nothing. The remote services of docling stay off (its default). docling can [run without a network](https://docling-project.github.io/docling/faq/) if the models are present. The tools also run with a read-only root file system and the settings of 15.2, without a network ([run](https://github.com/artyomsv/scrivener/actions/runs/51482966641), 5 clean pages). Not verified: gVisor, 40 pages, hostile files.
 
 ### 20.2 Processes
 
 ```text
 main (PID 1)         talks to the gateway, holds keys, checks, writes the result
- +- scan             clamscan, one run
+ +- scan             clamscan, one run over a known marker and the file
  +- pdf worker       opens the file, renders pages, reads the text layer
  +- ocr worker       layout and OCR, one page after the other
 ```
@@ -1147,17 +1156,18 @@ main (PID 1)         talks to the gateway, holds keys, checks, writes the result
 - `main` never parses the file. A worker gets a path in `/work` and gives back JSON over a pipe. `main` checks this JSON with the schema.
 - Workers get no keys. `main` overwrites the packet and the data keys after the inputs are open, as well as Python permits. All processes have the same user, so this is a help, not a wall. The wall is the sandbox.
 - `main` closes standard output and error **before** it asks for the packet. Workers start with both on `/dev/null`. So no tool message with content can reach a container log.
+- The scan and the OCR never run at the same time in one container. In the trial at the same time, one scan took up to 52.9 s ([run](https://github.com/artyomsv/scrivener/actions/runs/51490953600)).
 - Each worker has a time limit and a memory limit of its own. A dead worker is started again for the next page; the page gets `source: "NONE"`.
 
 ### 20.3 Steps
 
-1. Close the outputs, check the clock and the folders, make a key pair, ask for the packet.
+1. Set the core dump limit 1 (15.2, 16.2), close the outputs, make the folders of `HOME` and `TMPDIR` and the folder `/work/clam`, check the clock and the folders, make a key pair, ask for the packet.
 2. Get the input, open the stream part by part into `/work/in`, cut the padding, compare the size.
 3. By type:
 
 | Type | Steps |
 |---|---|
-| `SCAN` | Signature age -> virus scan -> real type from the first bytes -> password, damage, page count, page size -> text layer per page -> search for a bank statement. Order and checks: [05, section 5](05-documents-and-search.md) |
+| `SCAN` | Date of `daily.cvd` -> virus scan with a known marker in the same run -> real type from the first bytes -> password, damage, page count, page size -> text layer per page -> search for a bank statement. Order and checks: [05, section 5](05-documents-and-search.md) |
 | `OCR` | Check the type again -> per page: image (L19), text layer or OCR, layout -> text layout -> lock outputs one by one and send them at once, so that memory stays small |
 | `STATEMENT_IMPORT` | Read all segments -> none missing -> unpack with a size limit -> XML parser without DTD, entities and network -> official schema -> values |
 
@@ -1168,21 +1178,51 @@ The virus scan is not repeated in `OCR` and `STATEMENT_IMPORT`: they open the sa
 ### 20.4 Virus scan
 
 ```text
-clamscan --database=/signatures/current --tempdir=/work/clam --no-summary --infected
+clamscan --database=/signatures/current/ --tempdir=/work/clam --no-summary
          --max-filesize=100M --max-scansize=400M --max-recursion=17 --max-scantime=300000
-         --alert-exceeds-max=yes --fail-if-cvd-older-than=7 /work/in/file
+         --alert-exceeds-max=yes --fail-if-cvd-older-than=7 /work/marker /work/in/file
 ```
 
-| Exit code ([manual](https://manpages.debian.org/unstable/clamav/clamscan.1.en.html)) | Meaning | Job |
-|---|---|---|
-| 0 | Nothing found | Continue |
-| 1, name starts with `Heuristics.Limits` | A limit was reached, so the file was not scanned completely | `file_damaged` |
-| 1, other name | Virus | `virus_found`. The name is not reported |
-| 2 or other | Error, or signatures too old | `signatures_too_old` if the date is too old, else `internal_error` |
+**Self-test in the same run.** An empty answer proves nothing. So each run also scans a small file with a known marker, the EICAR text. The program makes this file at run time in `/work/marker`; it is not in the image. Without `--infected`, clamscan ([manual](https://manpages.debian.org/unstable/clamav/clamscan.1.en.html)) writes one line per file. The program reads these lines and not the exit code, because the exit code is 1 in each good run.
+
+| Line of the marker | Lines of the file | Meaning | Job |
+|---|---|---|---|
+| `FOUND` | Only `OK` | Clean | Continue |
+| `FOUND` | `FOUND`, and each name starts with `Heuristics.Limits` | A limit was reached, so the file was not scanned completely | `file_damaged` |
+| `FOUND` | `FOUND`, another name | Virus | `virus_found`. The name is not reported |
+| All other cases: no `FOUND` for the marker, no line for the file, another text | | The scan did not work | `internal_error` |
+
+This form also sees a missing file and a folder without signatures ([run](https://github.com/artyomsv/scrivener/actions/runs/51495349840)).
 
 `--alert-exceeds-max` is important: without it, a file over a limit is skipped and counts as clean.
 
-**Signatures.** A daily job outside the sandboxes (part 09) downloads them into a new folder, tests them, and then moves the link `current`. Sandboxes mount the volume read-only. On Kubernetes this job runs in the sandbox namespace, because a claim belongs to one namespace; it has its own role `signatures`. The claim must be readable from every node that runs sandboxes (part 09). The runner reads the date file and reports the age. If the age is over 7 days (L40), the runner asks for no `SCAN` job.
+**The slash at the end of `/signatures/current/` is important.** `current` is a link. With `--fail-if-cvd-older-than`, clamscan 1.4.6 skips a link, loads no signature and says nothing. Then each file counts as clean, with exit code 0. With the slash, or with the path of the real folder, it found the marker, also with the official signatures ([run](https://github.com/artyomsv/scrivener/actions/runs/51495349840)).
+
+**Date of the signatures.** The answer of clamscan is no proof of the age. An empty folder also gives exit code 2 and the text "older than 7 days". And the option takes the youngest file of the folder: the full set passed with a `main.cvd` of 372 days. So the program reads the date of `daily.cvd` itself, before the scan:
+
+1. The first 512 bytes of the file are its header, with fields between `:`. The ninth field is the time when the file was made, in seconds since 1970.
+2. Older than L40: `signatures_too_old`. No `daily.cvd`, or no number in this field: `internal_error`.
+3. A changed date does not help an attacker: clamscan refused an official file with a new date in its header ([run](https://github.com/artyomsv/scrivener/actions/runs/51495349840)).
+
+The age option stays as a second check.
+
+**The age option needs dated files.** Do not use `--fail-if-cvd-older-than` with a folder that has no dated `.cvd` or `.cld` file. Loose signature files have no date, so the option compares a value that was never set.
+
+Measured with ClamAV 1.4.6, the official signatures and the settings of 15.2 on two GitHub machines (runs [A](https://github.com/artyomsv/scrivener/actions/runs/51490953600) and [B](https://github.com/artyomsv/scrivener/actions/runs/51495349840)). Run A is red because of a fault in one test, not in these values.
+
+| What | Time | Largest memory |
+|---|---|---|
+| Small file (260 KB) | 6.7 to 6.9 s | 964 MiB |
+| PDF with 50 MB, 92 scanned pages | max 23.4 s | 1,047 MiB |
+| The same with the marker in the same run | max 23.3 s, so no measurable extra time | 1,047 MiB |
+| Scan, then OCR of 5 pages in one container of 4 GiB | | 1,849 MiB with the memory folders |
+| Scan and OCR of 5 pages at the same time in one container of 4 GiB | one scan up to 52.9 s | 2,870 MiB with the memory folders |
+
+So memory does not force two jobs. `SCAN` stays one job per upload because of time: a scan with each page range would cost up to 23 s again.
+
+Not verified: the target host, gVisor, 40 pages, real hostile files, ClamAV 1.4.7.
+
+**Signatures.** A daily job outside the sandboxes (part 09) downloads them into a new folder, tests them, and then moves the link `current`. Sandboxes mount the volume read-only. On Kubernetes this job runs in the sandbox namespace, because a claim belongs to one namespace; it has its own role `signatures`. The claim must be readable from every node that runs sandboxes (part 09). The daily job writes the date of `daily.cvd` into a date file. The runner reads this file and reports the age. If the age is over 7 days (L40), the runner asks for no `SCAN` job.
 
 ### 20.5 Hostile files
 
@@ -1424,7 +1464,7 @@ Part 10, section 12, owns the tests (`T-JOB`, `T-SBX`, `T-GTW`) and their levels
 | J10 | Gateway: answer without `usage`, broken answer, 401, 429, no answer, key in the answer |
 | J11 | From a sandbox: internet, DNS, database, S3, Keycloak, Kubernetes API, metadata address, public port of `vault-service`, another gateway. All fail |
 | J12 | Runner is `BLOCKED` on a cluster that does not enforce policies |
-| J13 | Marker `CANARY-` in a document: not in container settings, logs, Kubernetes objects, volumes, node disk, service logs |
+| J13 | Marker `CANARY-` in a document, also after a killed run and after a crashed worker: not in container settings, logs, Kubernetes objects, volumes, node disk, service logs |
 | J14 | Container settings of 15.2 and 16.2 on the real container and pod, not only in the request |
 | J15 | Admission policy refuses: changed command, extra container, other AI address, host path, policy with an IP block |
 | J16 | A result with a wrong schema, wrong job ID, missing output, wrong hash, very deep JSON: `result_invalid`, nothing stored |
@@ -1440,12 +1480,15 @@ Timers are switched off in tests. The test calls the sweep method itself.
 | Second Vert.x HTTPS server inside Quarkus 3.40 with own router and virtual threads | Slice 4 |
 | Standard input with docker-java on Docker Desktop | Slice 6 |
 | `keytool` as a child process in the runner image | Slice 6 |
-| docling, Tesseract and ClamAV with read-only root, `noexec` and no temporary files on disk | Spike 2 |
-| Tink for Python: HPKE and streaming with the same bytes as Java | Spike 2 |
+| docling, Tesseract and ClamAV with read-only root, `noexec` and no temporary files on disk. Works on Docker with 5 clean pages, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51482966641)). A search for a marker found nothing on the host after a normal run, a killed run and, with core limit 1, a crashed worker ([run](https://github.com/artyomsv/scrivener/actions/runs/51500228295)). Open: 40 pages, hostile files, Kubernetes, gVisor, Docker Desktop | Spike 2 |
+| Core dump limit 1: no page content on the host disk after a crash. Works on Docker, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51500228295)). Open: a pod, where the first process sets the limit; how a Java program in an image without a shell sets it; the crash of a Java process | E02-13; slices 6 and 18 |
+| `clamscan` with the command of 20.4 on the target host and with gVisor; with 40 pages and real hostile files; ClamAV 1.4.7. With 1.4.6 and the official signatures it works on GitHub machines, 24.12.2026: max 23.4 s for 50 MB ([run](https://github.com/artyomsv/scrivener/actions/runs/51495349840)) | E02-13; slice 10 |
+| The test port of the runner on the first address of each unit network, when the runner is a container | Slice 7 |
+| Tink for Python in the product: HPKE and streaming with the same bytes as Java. Works in the trial with Tink 1.16.1 for Python and 1.24.0 for Java, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51494358072)). Open: the product code, the real packet, other processors than x86-64 | Test T4 of part 01, slice 9 |
 | Memory of the gateway with an 8 MiB request; memory of the agent with 50 documents | Slices 14 and 17 |
 | `usage` numbers, answer format and tool calls of the Swiss provider | Spike 3 |
 | Admission policy on sub-paths of pods, and optional CEL fields on the chosen cluster | Slice 20 |
-| Name lookups in an `internal` Docker network fail | Slice 7 |
+| Name lookups in an `internal` Docker network fail. They failed in all 100 rounds of the trial with Docker 28.0.4, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51468600946)). Open: the probe in Java | Slice 7 |
 | gVisor with memory volumes: speed and memory accounting | Spike 2 |
 | Signature claim that many nodes can read on the chosen cluster | Part 09 |
 

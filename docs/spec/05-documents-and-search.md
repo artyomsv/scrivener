@@ -235,6 +235,18 @@ public interface ObjectStore {
 - Job outputs are locked with the key of the attempt. The intake opens each image, locks it with a new data key and stores it as a new object. One image at a time is in memory.
 - Faults have fixed names without the text of the server. All of them become `service_unavailable` for the browser.
 
+**A download waits for each write.** The code reads one part of max 64 KiB, writes it, waits until this write is complete, and only then reads the next part. A REST method never returns an `InputStream`: Quarkus REST then reads faster than the client takes, and the bodies fill the memory. This rule is for originals and export parts, and also for the inputs that `vault-service` sends to a sandbox (04).
+
+Measured on a GitHub machine with files of 50 MB ([run](https://github.com/artyomsv/scrivener/actions/runs/51478162346)):
+
+| 8 downloads at once | Growth of the memory |
+|---|---|
+| Method returns an `InputStream`, heap 512 MiB | 634 MiB |
+| Wait for each write, heap 512 MiB | 129 MiB |
+| Wait for each write, heap 40 MiB | 12 MiB, all complete |
+
+With an `InputStream` and a heap of 40 MiB, already the second of two single downloads was cut after an `OutOfMemoryError`.
+
 **Delivery to the browser.** The original has `Content-Disposition: attachment` without a file name, and `Content-Type: application/octet-stream`. The browser never shows an original inside the app. The page takes the name from the document data. A page image is sent as `image/png` or `image/jpeg`, the type that we made. All have `Cache-Control: no-store` and `X-Content-Type-Options: nosniff` (03).
 
 ---
@@ -246,8 +258,8 @@ Program `docproc`, sandbox A. The packet holds the data key of the file, its tru
 Order. Each step stops the job on an error:
 
 1. Open the locked file into memory. Cut the padding by the true size.
-2. Age of the virus signatures: older than L40 gives `signatures_too_old`.
-3. ClamAV scans the file. A hit gives `virus_found`. The name of the virus is not sent, because it is not in the fixed list of codes.
+2. Age of the virus signatures, by the date of `daily.cvd` (04, section 20.4): older than L40 gives `signatures_too_old`.
+3. ClamAV scans a known marker and the file in one run. The file is clean only if the marker is `FOUND` and the file is `OK` (04, section 20.4). A hit in the file gives `virus_found`. The name of the virus is not sent, because it is not in the fixed list of codes.
 4. Find the real type from the content. It must be PDF, JPEG or PNG: else `file_type_refused`.
 5. PDF: open it. A password that is needed for reading gives `file_has_password`. A structure that cannot be read gives `file_damaged`.
 6. Count the pages: more than L12 gives `too_many_pages`.
@@ -687,6 +699,7 @@ The list comes from the **document catalogue**: a map in memory with one entry p
 - Sort: `UPLOADED` (default, newest first), `NAME`, `YEAR`, `TYPE`, `ISSUER`, `REVIEW_STATE`. Text is compared with the German rules of the JDK (`Collator`). An empty field is always last. The last sort key is the document ID, so pages never jump.
 - `total` is the full number after the filter. On request the answer holds counts per year, type, person, issuer (max 50) and state for the filter chips.
 - The code goes through all entries for each request. 5,000 entries need no other structure. Target: L62, server time below 50 ms (T).
+- **Open: the 50 ms are not reached.** The trial needed 71 ms (median) for 5,000 entries on one GitHub machine ([run](https://github.com/artyomsv/scrivener/actions/runs/51478162346)) and 138.5 ms on another one ([run](https://github.com/artyomsv/scrivener/actions/runs/51482848129)). The code was not tuned. L62 passes. The target stays.
 
 Uploads without a document (`RECEIVING`) are only in `GET /api/uploads`.
 
@@ -699,7 +712,7 @@ Uploads without a document (`RECEIVING`) are only in `GET /api/uploads`.
 - `text-index` (module): analyser rules, index fields, query building, hit finder. No storage, no keys, no user. `agent` uses the same rules for the corpus.
 - `search` (package): one `VaultIndex` per open vault, snapshot, catch-up, limits.
 
-One `VaultIndex` = one Lucene `IndexWriter` on a `ByteBuffersDirectory`, one `SearcherManager`, and the catalogue. An architecture test refuses `FSDirectory`, `MMapDirectory` and `NIOFSDirectory` in the product code.
+One `VaultIndex` = one Lucene `IndexWriter` on a `ByteBuffersDirectory` with blocks of max 256 KiB, one `SearcherManager`, and the catalogue. The default blocks of Lucene are larger and need too much memory (14.7). An architecture test refuses `FSDirectory`, `MMapDirectory` and `NIOFSDirectory` in the product code.
 
 ### 14.2 Entries
 
@@ -758,7 +771,7 @@ A crash before step 3 leaves the old snapshot complete. The new objects have no 
 
 The unlock answer does not wait for the index. The vault is `OPEN` when the vault key is there. List and search requests wait up to 5 s for the index, then answer `service_unavailable` with `Retry-After: 2`.
 
-1. Check L60 and L61. The size of the snapshot is known from `padded_bytes`. If the sum of all open indexes would be above the limit: `vault_capacity_reached`, before the vault session is made.
+1. Check L60 and L61. The size of the snapshot is known from `padded_bytes`. A vault without a snapshot needs a rebuild, so it counts with L66. If the sum of all open indexes would be above the limit: `vault_capacity_reached`, before the vault session is made.
 2. Open the locked list. Wrong `indexVersion`: rebuild (14.6).
 3. Load the files, 4 at a time (T), open them and compare the hashes. A missing file, a wrong hash or a Lucene error: rebuild.
 4. **Catch-up.** Read the versions of all records and compare them with the index:
@@ -797,12 +810,26 @@ The index is never migrated, only built again (NFR-56).
 
 | Item | Rule |
 |---|---|
-| One index | L60: 256 MiB. Above it, new uploads get `vault_full`. The vault still opens, and reading and deleting work |
+| One open index at rest | L60: 256 MiB. Above it, new uploads get `vault_full`. The vault still opens, and reading and deleting work |
+| One index during a rebuild or a merge | Counts with L66: 320 MiB, until the rebuild or the merge is complete. This alone never gives `vault_full` |
 | All open indexes | L60: 1 GiB |
 | Writer buffer | 16 MiB (T), counted in L60 |
-| Rebuild | Counts with 256 MiB until it is complete |
+| Blocks of the `ByteBuffersDirectory` | Max 256 KiB |
 
-Rough size for 25,000 pages with 2,000 characters each: about 50 MB of readable text, plus the pieces of 3 characters with positions. If this fits into 256 MiB: not verified, spike 2 measures it. If it does not fit, the first step is to make the field `part` smaller: pieces only from the list of different words instead of from the full text.
+Measured in spike 2 with 25,000 made pages of about 2,000 characters and the garbage collector G1, on GitHub machines and not on the target host (run [1](https://github.com/artyomsv/scrivener/actions/runs/51478162346) and run [2](https://github.com/artyomsv/scrivener/actions/runs/51482848129)). The Lucene files have 141.8 MiB.
+
+| Heap | Default blocks | Blocks of max 256 KiB | Run |
+|---|---|---|---|
+| Fresh index, open | 213.9 MiB | 158.9 MiB | 1 |
+| At rest, after new pages for 999 of 5,000 documents | **314.5 MiB** | 181.1 MiB | 2 |
+| Largest of 9 samples during these changes, with merges | 491.8 MiB | 303.5 MiB | 2 |
+| Smallest heap for a complete rebuild, without the test program | 416 MiB | **320 MiB** | 1 |
+| Smallest heap of the whole process for these changes in one go, with 32 MiB of the test program | more than 768 MiB | 640 MiB | 2 |
+
+- With default blocks, an index that was changed does not fit into L60. With small blocks it fits, also with the writer buffer.
+- L66 is the measured need of a rebuild. It is also above the largest sample during merges.
+- The last line is a hard case: one document of five changes in one go. If L66 is enough for it: not verified.
+- A smaller field `part` (pieces only from the list of different words) is not needed for L60. It makes the files smaller (89.6 MiB), but saves little heap with default blocks (194.1 MiB).
 
 After a lock, the service closes the writer, drops the map and forgets all references. Java uses the memory again later; it is not overwritten at once.
 
@@ -1081,10 +1108,13 @@ All else in this part is new. code-spire has no file upload, no Lucene index and
 
 | Point | How to close it |
 |---|---|
-| Speed, memory and quality of the OCR engines; temporary files of ClamAV, docling and Tesseract | Spike 2 |
-| Size of the index and time to open it with 25,000 pages; if L60 and L63 fit | Spike 2 |
+| Speed, memory and quality of the OCR engines on scanned papers. First numbers with 5 clean pages, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51482966641)). ClamAV, docling and Tesseract wrote no file outside of the memory folders there | Spike 2 |
+| Memory and opening time of a full index on the target host; L63 with S3, the queries of the catch-up and the check of the vault code. On GitHub machines L60 fits with small blocks (14.7), and opening from the disk took max 2.60 s for the measured part ([run](https://github.com/artyomsv/scrivener/actions/runs/51482848129)) | Slices 13 and 14; T-PER-01 and T-PER-05 |
+| L66 is enough when many documents change in one go; what happens when a merge, or a rebuild that is found only after the opening, has no room in the sum of all indexes | Slice 14 |
+| Document list with 5,000 entries in less than 50 ms (section 13) | Slice 15 |
+| L12 with scans: a clean grey page with 300 dpi has about 556 KB ([run](https://github.com/artyomsv/scrivener/actions/runs/51467829995)), so such a scan reaches L11 at about 90 pages and never the 200 pages of L12 | Decision about L11 and L12; real scans |
 | Lucene writes no temporary file with `ByteBuffersDirectory` | Test in slice 12 |
-| Upload stream through nginx and Quarkus without a file on disk | Test in slice 2 |
+| Upload stream through nginx and Quarkus without a file on disk. Works in the trial with 50 MB in both directions, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51478162346)) | Test in slice 2 |
 | S3 PUT of a stream with a known length, without a repeat, on SeaweedFS and on the final host | Test in slice 1 |
 | Values of 6.1 (text layer) and the confidence limit of 80 | Spike 2 with official samples |
 | Phone browsers and HEIC | Test with real phones |

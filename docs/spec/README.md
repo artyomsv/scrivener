@@ -164,7 +164,7 @@ Foreign images: PostgreSQL, Keycloak, SeaweedFS (local, test, k3s), a daily Clam
 
 ## 4. Stack and versions
 
-"Seen" = the version was seen in release notes, a package index or in the code of code-spire on 23.12.2026. "Check" = check the newest stable version when the build starts, then pin it. All versions live in `gradle/libs.versions.toml`, `ui/package.json`, `docproc/requirements.lock`, `deploy/images.lock` (digests) and `ci/tools.lock` (programs of the checks, and the JDK of CI).
+"Seen" = the version was seen in release notes, a package index or in the code of code-spire on 23.12.2026. "Check" = check the newest stable version when the build starts, then pin it. All versions live in `gradle/libs.versions.toml`, `ui/package.json`, `docproc/requirements.lock`, `deploy/images.lock` (digests) and `ci/tools.lock` (programs of the checks, and the JDK and Node of CI).
 
 | Item | Version | Status |
 |---|---|---|
@@ -172,7 +172,7 @@ Foreign images: PostgreSQL, Keycloak, SeaweedFS (local, test, k3s), a daily Clam
 | Gradle | 9.9.3, with `distributionSha256Sum` | Seen |
 | Quarkus | 3.40 LTS, newest patch | Seen; patch: check |
 | Tink Java | 1.24.0 | Seen |
-| Tink Python | newest that has HPKE and streaming AEAD | Check |
+| Tink Python | 1.16.1. Has HPKE and streaming AEAD, works with Tink Java 1.24.0 ([run](https://github.com/artyomsv/scrivener/actions/runs/51494358072)) | Seen |
 | Lucene | 10.6.1 | Seen |
 | LangChain4j (`langchain4j-open-ai`) | 1.24.1. Low-level `ChatModel` only, automatic tool execution off, retries 0 | Seen |
 | AWS SDK for Java, S3 | 2.61.1 | Seen |
@@ -184,16 +184,16 @@ Foreign images: PostgreSQL, Keycloak, SeaweedFS (local, test, k3s), a daily Clam
 | Keycloak | 26.7.0, one version in all stages | Seen |
 | SeaweedFS | 4.58 | Seen; object lock and versioning: not verified |
 | nginx | `nginx-unprivileged` 1.30 | Seen |
-| Python, docling, Tesseract, ClamAV | newest stable; German language data in the image | Check in spike 2 |
-| Node | 26 | Seen |
-| React / TypeScript / Vite | 19.3.1 / 7.0.2 / 8.4.2 | Seen |
+| Node | 26 (26.15.0) | Seen |
+| React / TypeScript / Vite | 19.3.1 / 7.0.2 / 8.4.4. TypeScript 7 checks the types. ESLint needs the program interface of TypeScript 6, so 6.0.3 is there only for ESLint | Seen |
+| Python, docling, Tesseract, ClamAV | newest stable; German language data in the image. ClamAV: only 1.4.6 was tested, `freshclam` recommends 1.4.7 | Check in spike 2 |
 | React Router / TanStack Query | 8.5.3 / 5.108.7 | Seen |
 | React Aria Components | 1.23.0. Works with the strict CSP: not verified | Seen |
 | Lingui (`@lingui/core`) | 6.13.0. Works with the strict CSP: not verified. Second choice: i18next | Seen |
 | openapi-typescript | 7.13.0. Support for TypeScript 7: not verified | Seen |
 | QR code library for the recovery key: draw a code; reading with the camera is optional | newest small one that works with the strict CSP | Check |
 | Vitest / Playwright / axe for Playwright | 5.1.2 / 1.66.1 / 4.14.1 | Seen |
-| ESLint, Prettier | newest | Check |
+| ESLint / typescript-eslint / Prettier | 10.17.0 / 8.76.0 / 3.10.3 | Seen |
 | Helm, kind, scanners | see part 09 | Check |
 
 Libraries that Quarkus brings with a known security fault get a forced newer version, one line with a reason and a date.
@@ -891,6 +891,7 @@ Prefix of all own keys: `docvault.` in YAML, `DOCVAULT_` in the environment (`do
 | `docvault.corpus.*` | Signing key | 06 |
 | `docvault.packs.enabled` | List of pack IDs. MVP: `ch-zh-tax` | 07 |
 | `docvault.log.*`, `docvault.metrics.*` | Logs and metrics | 09 |
+| `docvault.tls.*` | Paths of the PEM files `certificate` and `key` of the service. No default | 09 |
 
 ### 13.3 Ports and local names
 
@@ -908,7 +909,7 @@ Local Docker: app `https://app.localhost:8443`, Keycloak `https://id.localhost:8
 
 ## 14. Limits
 
-All values are defaults, and all are targets (T). The numbers L66 to L69 are free. "Checked by" names the place that refuses; the UI also shows the limit.
+All values are defaults, and all are targets (T), except L66, which was measured on a GitHub machine and not on the target host. The numbers L67 to L69 are free. "Checked by" names the place that refuses; the UI also shows the limit.
 
 | No. | Limit | Value | Key `docvault.` | Checked by |
 |---|---|---|---|---|
@@ -971,12 +972,13 @@ All values are defaults, and all are targets (T). The numbers L66 to L69 are fre
 | L57 | Large change between years | more than 20% and more than CHF 500 | in the pack | pack |
 | L58 | Answer of a run: statements / proposals / characters of a quote | 25 / 20 / 20 to 500 | fixed in the answer schema | `agent`, checker |
 | L59 | AI calls per job: `SPLIT`, `EXTRACT` / agent run | 3 / 30 | `ai.max-calls` | gateway |
-| L60 | Memory of one open index / all open indexes | 256 MiB / 1 GiB | `index.max-vault`, `index.max-total` | `vault-service` |
+| L60 | Memory of one open index at rest / all open indexes | 256 MiB / 1 GiB | `index.max-vault`, `index.max-total` | `vault-service` |
 | L61 | Open vaults at the same time | 8 | `index.max-open-vaults` | `vault-service` |
 | L62 | Search and document list answer | 500 ms | - | test |
 | L63 | Opening a full vault | 5 s | - | test |
 | L64 | Export part | 1 GB | `export.part-bytes` | `vault-service` |
 | L65 | Warning for the operator: a price is older than | 90 days | `ai.price-max-age` | `vault-service` |
+| L66 | Memory of one index during a rebuild or a merge | 320 MiB | `index.max-rebuild` | `vault-service` |
 | L70 | Access log is kept | 12 months | `retention.access-log` | clean-up job |
 | L71 | Finished job rows are kept | 30 days | `retention.jobs` | `vault-service` |
 | L72 | Backups are kept | 35 days | part 09 | backup job |
@@ -1201,6 +1203,6 @@ Later: `MEMBER_INVITED`, `MEMBER_REMOVED`.
 
 - A second HTTPS server with its own port inside one Quarkus service (13.3).
 - Filling of the vault code by password apps on `app.localhost` (13.3).
-- Tink: import of a key pair made with `DeriveKeyPair`, and equal bytes in Java and Python (17).
+- Tink in the product code: import of a key pair made with `DeriveKeyPair`, and equal bytes in Java and Python (17). A trial with both languages passed (01, section 23).
 - React Aria Components and Lingui with the strict CSP; openapi-typescript with TypeScript 7 (4).
 - All limits with (T) (14).
