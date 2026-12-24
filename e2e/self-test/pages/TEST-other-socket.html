@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>TEST not ready</title>
+  </head>
+  <body>
+    <h1>TEST</h1>
+    <script nonce="TEST">
+      const socket = new WebSocket("wss://other.localhost:8443/");
+      socket.addEventListener("error", () => {
+        document.title = "TEST other-socket";
+      });
+    </script>
+  </body>
+</html>

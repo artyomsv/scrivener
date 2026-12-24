@@ -53,10 +53,22 @@ jobs:
         id: file-guard
         if: ${{ !cancelled() }}
         run: ci/file-guard.sh
+      - name: Faults in our own code
+        id: semgrep
+        if: ${{ !cancelled() && steps.changes.outputs.semgrep != 'false' }}
+        run: ci/semgrep.sh "$EVENT" "$BASE"
+      - name: Known faults of the libraries
+        id: dependency-scan
+        if: ${{ !cancelled() && steps.changes.outputs.dependency-scan != 'false' }}
+        run: ci/dependency-scan.sh
       - name: Workflows and actions
         id: workflow-lint
         if: ${{ !cancelled() }}
         run: ci/workflow-lint.sh
+      - name: Licences of the libraries
+        id: licence-check
+        if: ${{ !cancelled() && steps.changes.outputs.licence-check != 'false' }}
+        run: ci/licence-check.sh
       - name: The scans find planted faults
         id: scan-tests
         if: ${{ !cancelled() && steps.changes.outputs.scan-tests != 'false' }}

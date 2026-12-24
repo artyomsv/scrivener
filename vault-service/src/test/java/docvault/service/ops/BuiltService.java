@@ -1,0 +1,74 @@
+package docvault.service.ops;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Duration;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.TimeUnit;
+import java.util.stream.Stream;
+
+/** The built service as its own process with the profile "prod", as an image starts it. */
+public final class BuiltService implements AutoCloseable {
+
+    static final Duration LIMIT = Duration.ofSeconds(60);
+
+    private final Process process;
+    private final Path output;
+    private final Path errors;
+
+    private BuiltService(Process process, Path output, Path errors) {
+        this.process = process;
+        this.output = output;
+        this.errors = errors;
+    }
+
+    /** The words after the name of the program are the command, for example "migrate". */
+    public static BuiltService start(Map<String, String> environment, String... words)
+            throws IOException {
+        String java = Path.of(System.getProperty("java.home"), "bin", "java").toString();
+        String jar = System.getProperty("docvault.service.jar");
+        List<String> command =
+                Stream.concat(Stream.of(java, "-jar", jar), Stream.of(words)).toList();
+        ProcessBuilder builder = new ProcessBuilder(command);
+        builder.environment().putAll(environment);
+        Path output = Files.createTempFile("TEST-output", ".txt");
+        Path errors = Files.createTempFile("TEST-errors", ".txt");
+        Process process =
+                builder.redirectOutput(output.toFile()).redirectError(errors.toFile()).start();
+        return new BuiltService(process, output, errors);
+    }
+
+    boolean isAlive() {
+        return process.isAlive();
+    }
+
+    void askToStop() {
+        process.destroy();
+    }
+
+    /** Waits for the end and gives the exit code. */
+    public int exitCode() throws InterruptedException {
+        if (!process.waitFor(LIMIT.toSeconds(), TimeUnit.SECONDS)) {
+            throw new AssertionError("The process did not end");
+        }
+        return process.exitValue();
+    }
+
+    public String output() throws IOException {
+        return Files.readString(output);
+    }
+
+    /** What it wrote to both places. */
+    public String allOutput() throws IOException {
+        return output() + Files.readString(errors);
+    }
+
+    @Override
+    public void close() throws IOException {
+        process.destroyForcibly().onExit().join();
+        Files.delete(output);
+        Files.delete(errors);
+    }
+}
