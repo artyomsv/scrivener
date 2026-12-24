@@ -41,6 +41,13 @@ class FeatureFlagsTest extends ArchitectureTest {
     private static final Pattern FULL_NAME =
             Pattern.compile("(?i)\\bdocvault[._]features[._][\\w.-]+[\"']?\\s*[=:]\\s*(.*)$");
 
+    /** The form of Kubernetes: the name in one line and its value in the next one. */
+    private static final Pattern NAME_ENTRY =
+            Pattern.compile("(?i)\\bname[\"']?\\s*:\\s*[\"']?docvault_features_");
+
+    private static final Pattern VALUE_OFF =
+            Pattern.compile("(?i)\\bvalue[\"']?\\s*:\\s*[\"']?false\\b");
+
     /** A flag may be on only in the profile of the tests. */
     private static final Pattern OTHER_PROFILE = Pattern.compile("^%(?!test\\.)\\w+\\.");
 
@@ -103,7 +110,10 @@ class FeatureFlagsTest extends ArchitectureTest {
                 "docvault.features.test-flag: true",
                 "docvault.features.test-flag=true",
                 "- DOCVAULT_FEATURES_TEST_FLAG=true",
-                "DOCVAULT_FEATURES_TEST_FLAG: \"true\""
+                "DOCVAULT_FEATURES_TEST_FLAG: \"true\"",
+                "- name: DOCVAULT_FEATURES_TEST_FLAG\n  value: \"true\"",
+                "- { name: DOCVAULT_FEATURES_TEST_FLAG, value: \"true\" }",
+                "- name: DOCVAULT_FEATURES_TEST_FLAG\n  valueFrom:\n    key: TEST-key"
             })
     void aFlagThatIsOnIsFoundInEachForm(String text) {
         assertEquals(1, onInConfig(text).size(), text);
@@ -118,6 +128,7 @@ class FeatureFlagsTest extends ArchitectureTest {
                 "# docvault.features.test-flag: true",
                 "\"%test\":\n  docvault:\n    features:\n      test-flag: true",
                 "DOCVAULT_FEATURES_TEST_FLAG: \"false\"",
+                "- name: DOCVAULT_FEATURES_TEST_FLAG\n  value: \"false\"",
                 "other:\n  features:\n    test-flag: true"
             })
     void otherLinesAreNoFault(String text) {
@@ -154,7 +165,11 @@ class FeatureFlagsTest extends ArchitectureTest {
             String line = lines[index].stripTrailing();
             Matcher fullName = FULL_NAME.matcher(line);
             Matcher yaml = YAML_LINE.matcher(line);
-            boolean on = fullName.find() && isOn(fullName.group(1));
+            String next = index + 1 < lines.length ? lines[index + 1] : "";
+            boolean on =
+                    (fullName.find() && isOn(fullName.group(1)))
+                            || (NAME_ENTRY.matcher(line).find()
+                                    && !VALUE_OFF.matcher(line + "\n" + next).find());
             if (yaml.matches()) {
                 open.tailMap(yaml.group(1).length(), true).clear();
                 open.put(yaml.group(1).length(), yaml.group(2));
