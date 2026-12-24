@@ -53,7 +53,7 @@ Contents: 1 Rules. 2 Repository. 3 Gradle. 4 Code style. 5 CI. 6 Security scans.
 │   ├── images.lock               digests of all foreign images
 │   ├── local/                    compose.yml, init script, .env.example
 │   ├── keycloak/                 realm template
-│   ├── postgres/                 01-roles.sh (part 02, section 2)
+│   ├── postgres/                 01-roles.sh (part 02, section 2), pg_hba.conf
 │   ├── helm/docvault/            chart
 │   ├── ops/                      backup, restore, clean-up scripts
 │   └── alarms/                   Prometheus rules
@@ -504,7 +504,7 @@ Headers of all static answers, also of error pages. Headers of `/api` are in par
 |---|---|---|---|
 | `web` | own | `edge`, `app`, `identity` (name `app.localhost`) | Port 8443 |
 | `keycloak` | Keycloak 26.7.0, normal start mode, not `start-dev` | `edge`, `identity` (name `id.localhost`), `data` | Port 8444, own database `keycloak` |
-| `postgres` | PostgreSQL 18 | `data` (name `postgres.localhost`) | TLS on. Volume |
+| `postgres` | PostgreSQL 18 | `data` (name `postgres.localhost`) | TLS on, a connection without TLS is refused (`deploy/postgres/pg_hba.conf`). Volume. No port on the host |
 | `s3` | SeaweedFS 4.58 | `data` (name `s3.localhost`) | TLS (options not verified). Volume |
 | `db-init` | `ops-tools` | `data` | Runs once: databases, roles, buckets. Safe to repeat |
 | `migrate` | `vault-service`, command `migrate` | `data` | Runs Flyway with the owner role, then ends |
@@ -512,14 +512,23 @@ Headers of all static answers, also of error pages. Headers of `/api` are in par
 | `sandbox-runner` | own | `identity`, `docvault-jobs` | **Profile `sandbox`**. Only service with the Docker socket |
 | `signatures` | ClamAV | `edge` | Profile `sandbox`. Runs `freshclam` once a day. Volume `clam-signatures` |
 
-All networks except `edge` are `internal`. So `vault-service` has no way to the internet. The runner connects each gateway to `docvault-jobs`, and gateways of unit B also to `docvault-ai-out`; both and the networks of a unit are in part 04, section 15.1.
+All networks except `edge` and `ai-out` are `internal`. So `vault-service` has no way to the internet. The runner connects each gateway to `docvault-jobs`, and gateways of unit B also to `docvault-ai-out`; both and the networks of a unit are in part 04, section 15.1.
 
 **The Docker socket gives root power on the host.** So the runner is behind a profile: a plain `up` never mounts the socket. Without the profile, uploads work and jobs stay `QUEUED`.
+
+**User of the containers.** The secret files have the mode 600 and belong to the person who ran `init.sh`. Compose mounts a secret file as it is; it cannot change the owner or the mode. So the user of an image cannot read it, and root without capabilities cannot either (`ci/test-local-stack.sh`). Therefore each service of the local stack that gets a secret runs with the user and group ID of this person. `init.sh` writes them to `.env` and refuses to run as root.
+
+- Other ways were refused: mode 644 lets every user of the computer read the secrets, and a start as root that copies them needs capabilities.
+- What this costs: a process that breaks out of a container has the rights of this person, not of an unknown user. This is only for the local stack. The chart keeps the user of the image (section 7.1).
+- An own image must work with any user ID: it writes only to its volumes and to `/tmp`, and a folder for a volume has the mode 1777 in the image.
+- Docker Desktop shows each file of the host as a file of root with the mode 777. PostgreSQL refuses such a private key, so its container makes a copy with the mode 600 in memory. On Windows the folder of the repository protects the files (section 10.2).
+- Docker without root (rootless mode) maps user IDs in another way. It is not supported.
 
 ```yaml
 name: docvault
 
 x-hard: &hard
+  user: "${DOCVAULT_UID:?run init.sh}:${DOCVAULT_GID:?run init.sh}"   # below
   read_only: true
   cap_drop: [ALL]
   security_opt: ["no-new-privileges:true"]
@@ -573,7 +582,7 @@ docker compose -f deploy/local/compose.yml --profile sandbox up -d
 deploy/local/create-user.sh TEST-user-1   # creates a login with a random password
 ```
 
-- `init.sh` makes random passwords in `deploy/local/secrets/` (file mode 600, folder in `.gitignore`). There is no default password in the repository.
+- `init.sh` makes random passwords in `deploy/local/secrets/` (file mode 600, folder in `.gitignore`). There is no default password in the repository. Windows has no such modes: the repository must be in a folder that only its user can read.
 - `.env.example` lists all names without values. `:?` stops the start when a value is missing.
 - One host name inside and outside: `id.localhost:8444` is the port on the host and the network name in the container network. So the issuer in the tokens is the same for browser and service. Some resolvers map each `*.localhost` name to the own machine. The Debian and Alpine base images do not (`ci/test-local-init.sh`); the other images are not verified. Fallback: the internal name `keycloak`, with a CA that permits it, and with `KC_HOSTNAME` fixed and `KC_HOSTNAME_BACKCHANNEL_DYNAMIC=true`, as code-spire does.
 - Password apps that fill in the vault code on `app.localhost`: spike 1. Fallback `localhost` (README 13.3).
@@ -861,7 +870,7 @@ Libraries write messages that we do not control: a parser can put a part of a do
 | Part | Setting |
 |---|---|
 | `web` | Section 9 |
-| PostgreSQL | `log_statement=none`, `log_min_duration_statement=-1`, `log_parameter_max_length=0`, `log_parameter_max_length_on_error=0`, `log_min_error_statement=panic`, `log_error_verbosity=terse` |
+| PostgreSQL | `log_statement=none`, `log_min_duration_statement=-1`, `log_parameter_max_length=0`, `log_parameter_max_length_on_error=0`, `log_min_error_statement=panic`, `log_error_verbosity=terse`, `log_min_messages=log`. The last one keeps errors of statements out of the log, because the message itself can hold a value: `invalid input syntax for type integer: "..."`. The service logs the SQLSTATE code instead. Start, stop, crash and refused logins stay in the log |
 | JDBC driver | `logServerErrorDetail=false` |
 | Quarkus HTTP access log | off. Our filter writes `REQUEST_ENDED` with the route template |
 | Keycloak | WARN; login events in its database, 30 days (T) |
@@ -1140,6 +1149,7 @@ Not taken: kustomize and rendered manifests, multi-architecture builds, automati
 | Quarkus: reload of certificates, metric labels for unknown paths | Slices B09, B12 |
 | nginx: no temporary file for bodies up to 50 MB in both directions. Works in the trial with the block of section 9, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51478162346)) | Slice B07, upload marker test |
 | Trusted Types with the UI libraries | Slice B07 |
+| The local stack on Docker Desktop. CI has only Linux, and imitates the file modes there | Start by hand on Windows |
 | Smallest Keycloak right that can delete a user | Slice B10 |
 | Swap and core dump checks inside a container on Docker Desktop | Slice B09 |
 | Core dump limit 1 in a pod, and no dump on the host after the crash of a Java process (section 13) | E02-13, slice B09 |
