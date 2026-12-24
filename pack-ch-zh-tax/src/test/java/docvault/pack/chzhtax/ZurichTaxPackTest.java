@@ -8,6 +8,7 @@ import docvault.pack.api.PackInfo;
 import docvault.pack.api.YearSupport;
 import docvault.pack.contract.PackContract;
 import java.util.List;
+import java.util.Optional;
 import java.util.ServiceLoader;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.DynamicTest;
@@ -36,6 +37,15 @@ class ZurichTaxPackTest {
         assertEquals("ch-zh-tax.name", info.nameKey());
         assertEquals("CHF", info.currency());
         assertEquals(List.of("CH", "CH-ZH"), info.jurisdictions());
+    }
+
+    /** docs/spec/07, section 10.1. A key that no return uses has no text here. */
+    @Test
+    void onlyTheFormHasAGermanText() {
+        Pack pack = new ZurichTaxPack();
+
+        assertEquals(Optional.of("Formular 300"), pack.germanText("ch-zh-tax.guide.form_300"));
+        assertEquals(Optional.empty(), pack.germanText("ch-zh-tax.name"));
     }
 
     @ParameterizedTest

@@ -4,6 +4,7 @@ import docvault.pack.api.AgentDef;
 import docvault.pack.api.Attachment;
 import docvault.pack.api.CalculatedValue;
 import docvault.pack.api.ChecklistItem;
+import docvault.pack.api.ConstantDef;
 import docvault.pack.api.DocumentTypeDef;
 import docvault.pack.api.ExtractionDef;
 import docvault.pack.api.FieldDef;
@@ -28,6 +29,8 @@ import java.util.Optional;
 public final class ZurichTaxPack implements Pack {
 
     private static final String ID = "ch-zh-tax";
+
+    private static final String FORM = ID + ".guide.form_300";
 
     private static final List<String> JURISDICTIONS = List.of("CH", "CH-ZH");
 
@@ -104,14 +107,26 @@ public final class ZurichTaxPack implements Pack {
         return List.of();
     }
 
+    /** The rule set of the year brings them. */
+    @Override
+    public List<ConstantDef> constants(int year) {
+        return List.of();
+    }
+
     @Override
     public Guide guide(YearFacts facts, List<OwnEntry> entries) {
-        return new Guide(ID + ".guide.form_300", List.of());
+        return new Guide(FORM, List.of());
     }
 
     @Override
     public List<Attachment> attachments(YearFacts facts, Guide guide) {
         return List.of();
+    }
+
+    /** The guide has no line yet, so the name of the form is the only text of a frozen copy. */
+    @Override
+    public Optional<String> germanText(String key) {
+        return key.equals(FORM) ? Optional.of("Formular 300") : Optional.empty();
     }
 
     @Override

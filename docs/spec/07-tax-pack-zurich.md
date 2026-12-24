@@ -450,7 +450,7 @@ A finding is a question, not advice: "Did you pay into pillar 3a?" The text neve
 
 ### 10.1 Form
 
-`formNameKey` = `ch-zh-tax.guide.form_300`. Lines, numbers and codes are from [form 300 for 2026](https://www.zh.ch/content/dam/zhweb/bilder-dokumente/themen/steuern-finanzen/steuern/natuerlichepersonen/2026/est-formulare-uj/300%20STE%20ZH%202026.pdf) and its sub-forms. The online form ZHprivateTax can show other names or another order: **not verified** for 2026. The [official demo](https://intzhs-zhp.services.zh.ch/app/ZHprivateTax2025/demo/home) of 2025 is the check for slice 20.
+`formNameKey` = `ch-zh-tax.guide.form_300`, in German "Formular 300". Lines, numbers and codes are from [form 300 for 2026](https://www.zh.ch/content/dam/zhweb/bilder-dokumente/themen/steuern-finanzen/steuern/natuerlichepersonen/2026/est-formulare-uj/300%20STE%20ZH%202026.pdf) and its sub-forms. The online form ZHprivateTax can show other names or another order: **not verified** for 2026. The [official demo](https://intzhs-zhp.services.zh.ch/app/ZHprivateTax2025/demo/home) of 2025 is the check for slice 20.
 
 Each page of the guide shows: "Working paper, not a tax form" (FR-80).
 

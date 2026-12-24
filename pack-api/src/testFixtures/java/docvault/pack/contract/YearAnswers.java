@@ -4,10 +4,12 @@ import docvault.pack.api.AgentDef;
 import docvault.pack.api.Attachment;
 import docvault.pack.api.CalculatedValue;
 import docvault.pack.api.ChecklistItem;
+import docvault.pack.api.ConstantDef;
 import docvault.pack.api.Finding;
 import docvault.pack.api.Guide;
 import docvault.pack.api.GuideField;
 import docvault.pack.api.GuideSection;
+import docvault.pack.api.Operand;
 import docvault.pack.api.Overview;
 import docvault.pack.api.OverviewSection;
 import docvault.pack.api.OwnEntryDef;
@@ -27,6 +29,7 @@ record YearAnswers(
         Overview overview,
         List<Finding> findings,
         List<OwnEntryDef> ownEntries,
+        List<ConstantDef> constants,
         Optional<Guide> guide,
         List<Attachment> attachments,
         AgentDef agent,
@@ -49,6 +52,7 @@ record YearAnswers(
                 pack.overview(facts),
                 pack.findings(facts, previous),
                 pack.ownEntries(year),
+                pack.constants(year),
                 guide,
                 guide.map(form -> pack.attachments(facts, form)).orElse(List.of()),
                 pack.agent(year),
@@ -62,6 +66,7 @@ record YearAnswers(
                         overview.sections().stream().map(OverviewSection::id),
                         findings.stream().map(Finding::id),
                         ownEntries.stream().map(OwnEntryDef::id),
+                        constants.stream().map(ConstantDef::id),
                         guideSections().map(GuideSection::id),
                         guideFields().map(GuideField::id),
                         guideFields().flatMap(field -> field.sourceNeedIds().stream()),
@@ -71,23 +76,46 @@ record YearAnswers(
     }
 
     Stream<String> keys() {
-        Stream<Step> steps =
-                Stream.concat(
-                        calculated.stream().flatMap(value -> value.steps().stream()),
-                        guideFields().flatMap(field -> field.steps().stream()));
         return Stream.of(
                         checklist.stream().map(ChecklistItem::nameKey),
                         overview.sections().stream().map(OverviewSection::nameKey),
                         findings.stream().map(Finding::textKey),
+                        valueSteps().map(Step::labelKey),
+                        sources.stream().map(SourceNeed::titleKey),
+                        labelKeys())
+                .flatMap(keys -> keys);
+    }
+
+    /** The keys that a frozen copy needs as a text (README, section 16, rule 21). */
+    Stream<String> labelKeys() {
+        return Stream.of(
                         ownEntries.stream().map(OwnEntryDef::nameKey),
                         guide.stream().map(Guide::formNameKey),
                         guideSections().map(GuideSection::nameKey),
                         guideFields().map(GuideField::nameKey),
                         guideFields().flatMap(field -> field.noteKey().stream()),
-                        steps.map(Step::labelKey),
+                        guideSteps().map(Step::labelKey),
                         attachments.stream().map(Attachment::nameKey),
-                        sources.stream().map(SourceNeed::titleKey))
+                        attachments.stream()
+                                .flatMap(attachment -> attachment.rows().stream())
+                                .flatMap(row -> row.nameKey().stream()))
                 .flatMap(keys -> keys);
+    }
+
+    /** The constants that a step names. */
+    Stream<String> usedConstants() {
+        return Stream.concat(valueSteps(), guideSteps())
+                .flatMap(step -> step.operands().stream())
+                .map(Operand::constantId)
+                .flatMap(Optional::stream);
+    }
+
+    private Stream<Step> valueSteps() {
+        return calculated.stream().flatMap(value -> value.steps().stream());
+    }
+
+    private Stream<Step> guideSteps() {
+        return guideFields().flatMap(field -> field.steps().stream());
     }
 
     private Stream<GuideSection> guideSections() {

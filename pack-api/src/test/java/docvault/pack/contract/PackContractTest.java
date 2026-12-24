@@ -30,6 +30,10 @@ class PackContractTest {
     private static final String UNIQUE = "no type and no field is there twice";
     private static final String ENTRIES = "an own entry has its own ID";
     private static final String NO_RETURN = "a year without a return has no own entry";
+    private static final String CONSTANTS = "no constant is there twice";
+    private static final String STEPS = "a step names only constants of its year";
+    private static final String SOURCES = "each constant has a source of its year";
+    private static final String LABELS = "each label of a frozen copy has a German text";
     private static final String SAME = "the same input gives the same output";
 
     @TestFactory
@@ -68,13 +72,16 @@ class PackContractTest {
                             }
                         };
 
-        assertEquals(List.of(IDS, KEYS, FIELDS, ENTRIES, SAME), redChecks(pack));
+        assertEquals(
+                List.of(IDS, KEYS, FIELDS, ENTRIES, CONSTANTS, STEPS, SOURCES, LABELS, SAME),
+                redChecks(pack));
     }
 
     static Stream<Arguments> brokenPacks() {
         return Stream.of(
                         TestPack.IDS.stream().map(place -> foreign(IDS, place)),
                         TestPack.KEYS.stream().map(place -> foreign(KEYS, place)),
+                        TestPack.LABELS.stream().map(PackContractTest::withoutText),
                         Stream.of(
                                 broken(FIELDS, () -> withType(List.of("unknown"), List.of())),
                                 broken(FIELDS, () -> withType(List.of(), List.of("field"))),
@@ -84,12 +91,24 @@ class PackContractTest {
                                 broken(ENTRIES, () -> withEntries("entry", "entry")),
                                 broken(ENTRIES, () -> withEntries("field")),
                                 broken(NO_RETURN, PackContractTest::withAnEntryInEachYear),
-                                broken(SAME, PackContractTest::withAMemory)))
+                                broken(CONSTANTS, BrokenReturns::withTwoEqualConstants),
+                                broken(STEPS, BrokenReturns::withAnUnknownConstantInTheGuide),
+                                broken(STEPS, BrokenReturns::withAnUnknownConstantInAValue),
+                                broken(STEPS, BrokenReturns::withTheConstantInAnotherYear),
+                                broken(SOURCES, BrokenReturns::withAConstantWithoutSource),
+                                broken(LABELS, BrokenReturns::withABlankText),
+                                broken(SAME, PackContractTest::withAMemory),
+                                broken(SAME, BrokenReturns::withAMemoryInAConstant),
+                                broken(SAME, BrokenReturns::withAMemoryInAText)))
                 .flatMap(rows -> rows);
     }
 
     private static Arguments foreign(String check, String place) {
         return broken(check, () -> new TestPack(place));
+    }
+
+    private static Arguments withoutText(String place) {
+        return broken(LABELS, () -> BrokenReturns.withoutText(place));
     }
 
     private static Arguments broken(String check, Supplier<Pack> pack) {
