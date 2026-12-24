@@ -71,11 +71,11 @@ class StreamMemoryTest {
                                 Path.of(System.getProperty("java.home"), "bin", "java").toString(),
                                 "-Xmx64m",
                                 "-XX:-UsePerfData",
-                                "-Djava.io.tmpdir=" + folder,
                                 "-cp",
                                 System.getProperty("java.class.path"),
                                 StreamMemoryProgram.class.getName(),
-                                use.name())
+                                use.name(),
+                                folder.toString())
                         .redirectErrorStream(true)
                         .redirectOutput(output.toFile())
                         .start();

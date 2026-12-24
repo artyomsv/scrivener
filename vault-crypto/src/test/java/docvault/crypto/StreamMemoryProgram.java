@@ -13,7 +13,7 @@ import java.util.zip.CRC32C;
 
 /**
  * Locks 50 MB and opens them again at the same time, in one thread. StreamMemoryTest starts it in
- * an own Java with a small heap. It prints what it saw.
+ * an own Java with a small heap, with a use and an empty folder. It prints what it saw.
  */
 final class StreamMemoryProgram {
 
@@ -38,7 +38,7 @@ final class StreamMemoryProgram {
         try (KeyBytes key = KeyBytes.random();
                 Locked locked = new Locked(suite, key);
                 OpeningInput stream = suite.openStream(key, locked, Streams.CONTEXT);
-                OutputStream target = target(Use.valueOf(arguments[0]))) {
+                OutputStream target = target(Use.valueOf(arguments[0]), Path.of(arguments[1]))) {
             byte[] step = new byte[65_536];
             long size = 0;
             for (int read = stream.read(step); read >= 0; read = stream.read(step)) {
@@ -54,13 +54,13 @@ final class StreamMemoryProgram {
         }
     }
 
-    private static OutputStream target(Use use) throws IOException {
+    private static OutputStream target(Use use, Path folder) throws IOException {
         return switch (use) {
             case DROP -> OutputStream.nullOutputStream();
             case KEEP_ALL -> new ByteArrayOutputStream();
             case WRITE_A_FILE ->
                     Files.newOutputStream(
-                            Files.createTempFile("TEST-", ".bin"),
+                            Files.createTempFile(folder, "TEST-", ".bin"),
                             StandardOpenOption.DELETE_ON_CLOSE);
         };
     }
