@@ -2,13 +2,12 @@ package docvault.arch;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-import org.junit.jupiter.api.Test;
-
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
+import org.junit.jupiter.api.Test;
 
 /**
  * T-ARC-27: only a pull request cancels an older run, runs of a tag wait in a queue, and each job
@@ -93,8 +92,16 @@ class WorkflowRunsTest extends ArchitectureTest {
     @Test
     void runsOfATagWaitInAQueue() {
         String tag =
-                "on:\n  push:\n    tags: [v*]\nconcurrency:\n  group: a\n"
-                        + "jobs:\n  a:\n    timeout-minutes: 5\n";
+                """
+                on:
+                  push:
+                    tags: [v*]
+                concurrency:
+                  group: a
+                jobs:
+                  a:
+                    timeout-minutes: 5
+                """;
 
         assertFindings(tag, "runs of a tag need 'queue: max'");
         assertFindings(tag.replace("group: a\n", "group: a\n  queue: max\n"));

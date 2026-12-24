@@ -2,12 +2,11 @@ package docvault.arch;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-import org.junit.jupiter.api.Test;
-
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import org.junit.jupiter.api.Test;
 
 /**
  * T-ARC-27: a workflow has only the rights, environments and secrets of its row in the table of

@@ -2,12 +2,11 @@ package docvault.arch;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-import org.junit.jupiter.api.Test;
-
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import org.junit.jupiter.api.Test;
 
 /**
  * T-ARC-27: only four triggers are permitted, and a pull request starts each of its checks (part
