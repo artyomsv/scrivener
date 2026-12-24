@@ -305,7 +305,7 @@ The job `plan` runs `ci/codeql-plan.sh`: it asks GitHub for the visibility of th
 - One entry per ecosystem, with max 3 open pull requests (T), an own weekday and a waiting time of 7 days. GitHub applies the limit and the waiting time only to new versions, not to repairs of a security fault. So each entry has two groups that take everything, one for each kind, and an ecosystem has one open pull request of each kind.
 - Weekdays: Gradle Monday, GitHub Actions Tuesday, npm Wednesday, pip Thursday, Docker Friday. An entry comes with its first folder. T-ARC-18 checks this list.
 - No automatic merge and no workflow with more rights for a bot.
-- A bot pull request skips the changelog **gate**, not the validation. The check reads the author of the pull request, not the person who started the run.
+- A bot pull request skips the changelog **gate**, not the validation. The check reads the author of the pull request, not the person who started the run. After the merge, the run on `master` reads the author of the squash commit, which GitHub takes from the pull request.
 
 ### 4.10 Caches
 
@@ -335,7 +335,7 @@ A pull request from a fork can read caches of `master` (GitHub rule). So no secr
 | Checks | Run **after** the push. They cannot block it | `ci gate`, `security gate`, `images gate`, `cluster gate` must be green |
 | Local hook (09, section 4) | required by agreement: secret scan, file guard, changelog validation | same |
 | Red `master` | The next commit repairs it. Nothing else is pushed before | same; the repair has priority |
-| Changelog gate | Compares the push: `before` to `after`. A `before` of only zeros means "check all files" | Compares base and head |
+| Changelog gate | Compares the push: `before` to `after`. A `before` of only zeros means "check all files" | Compares base and head. After the merge also as in mode A |
 | Release | not possible | possible |
 
 The proof of the SHA-256 tool chain (CD01) uses a real pull request already in mode A.
@@ -561,9 +561,9 @@ refs: owner/repo#0
 
 | Command | Does |
 |---|---|
-| `new <type> <slug>` | Writes a valid file |
+| `new <type> <slug> <text>` | Writes a valid file and never changes one that exists. The text is the headline, the point of an `internal` fragment or the reason of a `none` fragment. It is required, because a sample text would be valid too and could reach a release. `upgrade` is `none` until the author changes it |
 | `validate` | Checks every file in the folder and names every wrong one. Exit code 1: a file is wrong. 2: the check could not run, for example without `ci/secret-scan.sh` |
-| `gate --base <id> --head <id>` | Fails when a counted file changed and no fragment was **added** |
+| `gate --base <id> --head <id>` | Fails when a counted file changed and no fragment was **added**. A renamed fragment is not an added one. Exit code 2: an ID does not have 64 characters, or the commit is missing. `--author <name>` is the author of the pull request, for the exception of 4.9 |
 | `next` | Prints the smallest permitted version |
 | `release <version>` | Checks all, writes `CHANGELOG.md` and `releases.json`, deletes the fragments. `--way-back <class> --reason <text>` stores a stricter class than CI calculates (11.6) |
 | `check-release <version>` | Version, `CHANGELOG.md` and `releases.json` agree |
@@ -592,9 +592,9 @@ The fragments are gone after the release command. So `releases.json` keeps what 
 
 It is a step of the job `static`, so it is part of the required check `ci gate`.
 
-**Not counted:** `docs/`, `design/`, `ci/`, `tools/`, `.github/`, `changelog.d/`, `CHANGELOG.md`, `releases.json`, `*.md` at the top level, `arch/`, `e2e/`, `stack-tests/`, `fake-ai/`, `testdata/`, `**/src/test/`, UI test files. This list is in the tool, once.
+**Not counted:** `docs/`, `design/`, `ci/`, `tools/`, `.github/`, `changelog.d/`, `CHANGELOG.md`, `releases.json`, `*.md` at the top level, `arch/`, `e2e/`, `stack-tests/`, `fake-ai/`, `testdata/`, `**/src/test/`, UI test files (`*.test.ts` and `*.test.tsx` in `ui/`). This list is in the tool, once.
 
-**Counted**, because they change what runs: all product modules, `deploy/`, `gradle/libs.versions.toml`, `deploy/images.lock`, all lock files.
+**Counted**, because they change what runs: all product modules, `deploy/`, `gradle/libs.versions.toml`, `deploy/images.lock`, all lock files. **Everything that is not in the first list counts**, also a new folder and a deleted file.
 
 The gate also compares the fragment with the change:
 
@@ -604,6 +604,10 @@ The gate also compares the fragment with the change:
 | New required value in the values schema of the chart, or a new secret name | `upgrade: config` |
 | New format sample in `testdata/formats/` | `upgrade: format` |
 
+- The values schema is `deploy/helm/docvault/values.schema.json`. A value is required when a list `required` names it.
+- The name of a secret is a name in the top list `secrets` of a compose file in `deploy/`, or the name after `/run/secrets/` in a counted file. It is new when no such place held it before. The secrets of the chart are values of its schema.
+- A format sample is each new file in that folder that is not Markdown.
+
 The only exceptions are a `none-<slug>.md` file, which a reviewer sees, and Dependabot (4.9). No label, no text in a commit message.
 
 ### 8.5 Version rules
@@ -611,6 +615,7 @@ The only exceptions are a `none-<slug>.md` file, which a reviewer sees, and Depe
 - `X.Y.Z`, three numbers. `0.N.P` until the gate step.
 - The next version is greater than the newest one in `releases.json`. It is used once.
 - **N** grows with `added`, `changed`, `deprecated`, `removed`, or any `upgrade` that is not `none`. **P** grows with only `fixed`, `security`, `internal`. `release` refuses a smaller step than `next` prints. A person may choose a larger one.
+- Before the first release the newest version counts as `0.0.0`. Without a fragment **P** grows, because the updates of Dependabot need a release too.
 - There are no release branches. A repair is a normal change on `master` and a new release. Unfinished work is behind a flag (README 13.2).
 
 ---
@@ -1014,6 +1019,7 @@ A warning in two weeks in a row opens one issue. A budget is changed only in thi
 | Limit of jobs at the same time and cache limit for this account. GitHub documents 20 jobs for the Free plan | CD09 |
 | The workflow token can create and link each package without a step by hand | CD17 |
 | Dependabot with "pull requests from collaborators only" | CD08 |
+| The changelog gate skips a real pull request of Dependabot, and the run on `master` after its merge: GitHub names `dependabot[bot]` as the author of the squash commit | First pull request of Dependabot |
 | Gradle compares files from a restored cache with the hashes in Git | CD18 |
 | Scan of a parts list finds the same as the scan of the image | CD22 |
 | Signature with a hardware key on the machine of the owner | CD23 |

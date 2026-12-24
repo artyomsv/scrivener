@@ -134,7 +134,16 @@ test("without the working name or the folder the check stops", () => {
 });
 
 test("a wrong command is a usage error", () => {
-  for (const args of [[], ["TEST"], ["validate", "TEST"]]) {
+  const wrong = [
+    [],
+    ["TEST"],
+    ["validate", "TEST"],
+    ["next", "TEST"],
+    ["new", "none", "TEST"],
+    ["gate", "--base", "TEST"],
+    ["gate", "--base", "TEST", "--head", "TEST", "--skip"],
+  ];
+  for (const args of wrong) {
     const { code, out } = runTool(makeKit(), args);
     assert.equal(code, 2, out);
     assert.match(out, /^usage: /);
