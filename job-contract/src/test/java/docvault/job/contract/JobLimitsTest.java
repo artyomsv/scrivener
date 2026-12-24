@@ -2,14 +2,13 @@ package docvault.job.contract;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-import org.junit.jupiter.api.Test;
-
 import java.io.IOException;
 import java.time.Duration;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
+import org.junit.jupiter.api.Test;
 
 /** Writes each limit as README, section 14 writes it, and compares the two. */
 class JobLimitsTest {
