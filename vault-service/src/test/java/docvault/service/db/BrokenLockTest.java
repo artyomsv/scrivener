@@ -3,6 +3,7 @@ package docvault.service.db;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import docvault.arch.Covers;
 import docvault.service.ops.BuiltService;
 import docvault.service.ops.InstanceLockLost;
 import docvault.service.ops.TestCertificate;
@@ -21,6 +22,7 @@ import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.junit.jupiter.api.Test;
 
 /** T-OPS-01: when the connection with the instance lock breaks, all open vaults are dropped. */
+@Covers("NFR-61")
 @QuarkusTest
 @WithTestResource(TestCertificate.class)
 @WithTestResource(PoolSettings.class)

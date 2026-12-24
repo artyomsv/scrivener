@@ -3,11 +3,16 @@ package docvault.service.pack;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import docvault.arch.Covers;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
-/** The portable form of docs/spec/06, section 8.1. Each fault is planted into a good schema. */
+/**
+ * T-OPS-01: start check 13 wants the portable form of docs/spec/06, section 8.1. Each fault is
+ * planted into a good schema.
+ */
+@Covers("FR-86")
 class AnswerSchemaTest {
 
     @Test

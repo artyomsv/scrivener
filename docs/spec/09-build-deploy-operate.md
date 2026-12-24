@@ -1198,6 +1198,7 @@ Not taken: kustomize and rendered manifests, multi-architecture builds, automati
 | Quarkus: reload of certificates, metric labels for unknown paths | Slices B09, B12 |
 | nginx: no temporary file for bodies up to 50 MB in both directions. Works in the trial with the block of section 9, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51478162346)) | Slice B07, upload marker test |
 | Trusted Types with the UI libraries | Slice B07 |
+| PostgreSQL gives up the instance lock of a dead computer after about 25 s, and the old instance stops before that (section 13). The settings are sent, but no test cuts the network | Two pods on two nodes, slice B14 |
 | The local stack on Docker Desktop. CI has only Linux, and imitates the file modes there | Start by hand on Windows |
 | Smallest Keycloak right that can delete a user | Slice B10 |
 | Swap and core dump checks inside a container on Docker Desktop | Slice B09 |

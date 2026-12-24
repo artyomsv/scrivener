@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import docvault.arch.Covers;
 import docvault.service.db.InstanceLock.Answer;
 import docvault.service.log.LogLines;
 import java.util.ArrayDeque;
@@ -15,6 +16,7 @@ import org.eclipse.microprofile.health.HealthCheckResponse.Status;
 import org.junit.jupiter.api.Test;
 
 /** T-OPS-01: what the service does with each answer about the instance lock. */
+@Covers("NFR-61")
 class InstanceGuardTest {
 
     private static final String WAITS = "instance_lock_waits";

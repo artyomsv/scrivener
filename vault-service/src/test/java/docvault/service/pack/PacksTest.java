@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import docvault.arch.Covers;
 import docvault.pack.api.DocumentTypeDef;
 import docvault.pack.api.ExtractionDef;
 import docvault.pack.api.FieldDef;
@@ -20,6 +21,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 /** T-OPS-01: start check 13. The two packs of the class path are in META-INF/services. */
+@Covers("FR-86")
 class PacksTest {
 
     private static final String ID = "TEST-a";

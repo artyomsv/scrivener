@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import docvault.arch.Covers;
 import docvault.service.db.InstanceLock.Answer;
 import docvault.service.db.PoolsTest.TestConfig;
 import docvault.service.db.PoolsTest.TestLogin;
@@ -25,6 +26,7 @@ import org.junit.jupiter.api.io.TempDir;
  * T-OPS-01: only one instance works. It has its own database, because the service of another test
  * can hold the lock of the shared one.
  */
+@Covers("NFR-61")
 class InstanceLockTest {
 
     @TempDir static Path folder;
