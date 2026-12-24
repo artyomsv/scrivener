@@ -84,6 +84,16 @@ class LockedPackagesTest extends ArchitectureTest {
     }
 
     @Test
+    void aVersionInOverridesIsFound() {
+        String text = "{ \"overrides\": {\n\"a\": { \"b\": \"1.0.0\" },\n\"c\": \"~1.0.0\"\n} }";
+        Repository repository =
+                Repository.empty().with("ui/package-lock.json", "{}").with("ui/package.json", text);
+
+        Finding expected = new Finding("ui/package.json", 3, "\"c\": \"~1.0.0\"");
+        assertEquals(List.of(expected), check(repository));
+    }
+
+    @Test
     void goodFilesHaveNoFault() {
         Repository repository =
                 Repository.empty()

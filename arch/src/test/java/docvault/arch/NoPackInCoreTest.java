@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.Test;
 
@@ -16,11 +17,8 @@ class NoPackInCoreTest extends ArchitectureTest {
     private static final Pattern WORD =
             Pattern.compile("(?iu)(?<!syn)tax|z(?:ue?|\u00fc)rich|steuer|ech[-_]?0");
 
-    /** All modules but the pack, the tests over all modules, and the user interface. */
-    private static final Pattern CORE =
-            Pattern.compile(
-                    "(?:vault-crypto|vault-service|job-contract|pack-api|text-index"
-                            + "|sandbox-[a-z0-9]+|gateway|agent|docproc)/.+");
+    /** Java modules that may know the pack. Each other one, also a new one, is in the core. */
+    private static final Set<String> NOT_CORE = Set.of(Modules.PACK, "arch", "stack-tests");
 
     /** vault-service loads the pack at run time. T-ARC-01 looks at this one line. */
     private static final Pattern GRADLE = Pattern.compile("[^/]+/[^/]*gradle[^/]*");
@@ -84,10 +82,16 @@ class NoPackInCoreTest extends ArchitectureTest {
         assertEquals(List.of(), check(repository));
     }
 
+    private static boolean isCore(String path) {
+        String module = path.split("/", 2)[0];
+        return module.equals("docproc")
+                || (Modules.TABLE.containsKey(module) && !NOT_CORE.contains(module));
+    }
+
     private static List<Finding> check(Repository repository) {
         List<String> core =
                 repository.paths().stream()
-                        .filter(path -> CORE.matcher(path).matches())
+                        .filter(NoPackInCoreTest::isCore)
                         .filter(path -> !GRADLE.matcher(path).matches())
                         .toList();
         List<Finding> findings = new ArrayList<>();

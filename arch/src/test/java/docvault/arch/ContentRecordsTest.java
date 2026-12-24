@@ -19,6 +19,10 @@ class ContentRecordsTest extends ArchitectureTest {
 
     private static final Pattern MARKER = Pattern.compile("(?m)^\\s*// holds content$");
 
+    /** Also a marker with a small mistake, which would else protect nothing in silence. */
+    private static final Pattern ANY_MARKER =
+            Pattern.compile("(?i)//[ \\t]*holds?[ \\t]+content\\b");
+
     /** IDs, and numbers that say by their name that they are an ID or a size. */
     private static final Pattern HARMLESS =
             Pattern.compile(
@@ -43,6 +47,7 @@ class ContentRecordsTest extends ArchitectureTest {
                                 "// holds content\nrecord A(long cents) {\n"
                                         + method("\"\" + cents")),
                         fault("record A" + FIELDS + " {\n// holds content\n}"),
+                        fault("//Holds content.\nrecord A" + FIELDS + " {}"),
                         fault(
                                 "// holds content\nrecord A"
                                         + FIELDS
@@ -96,7 +101,7 @@ class ContentRecordsTest extends ArchitectureTest {
     }
 
     private static List<Finding> checkFile(String path, String text) {
-        long markers = MARKER.matcher(text).results().count();
+        long markers = ANY_MARKER.matcher(text).results().count();
         if (markers == 0) {
             return List.of();
         }
@@ -114,7 +119,7 @@ class ContentRecordsTest extends ArchitectureTest {
             }
         }
         if (marked != markers) {
-            findings.add(new Finding(path, 1, "a line \"holds content\" is not before a record"));
+            findings.add(new Finding(path, 1, "a marker \"holds content\" with a wrong form or place"));
         }
         return List.copyOf(findings);
     }

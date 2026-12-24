@@ -72,7 +72,7 @@ They read the files of the repository as text, so they see Java, SQL, YAML, Dock
 |---|---|
 | T-ARC-01 | Module dependencies are only those of README 3.1. Nobody depends on `vault-service` or `sandbox-runner`; the pack is `runtimeOnly` |
 | T-ARC-02 | `sandbox-*` and `gateway` have no path to `vault-crypto` or Tink, also not over another module or a lock file |
-| T-ARC-03 | The core does not name the pack, and has no text "tax", "zurich", "steuer", "ech-0" in code, tables or paths. `docproc` and `agent` too. "Syntax" and comments are permitted |
+| T-ARC-03 | The core does not name the pack, and has no text "tax", "zurich", "steuer", "ech-0" in code, tables or paths. `docproc` and `agent` too. "Syntax" is permitted, and comments in Java, SQL, YAML and shell files |
 | T-ARC-04 | Tink and `javax.crypto` only in `vault-crypto`, with the exceptions of README 3.1, rule 4 |
 | T-ARC-05 | SQL text, `java.sql` and `javax.sql` only in `dao` packages and `docvault.service.db`. No SQL text is joined with a value |
 | T-ARC-06 | Loggers and `System.out` only in `SafeLog`. No `getMessage()` of an exception goes into a log or an answer |
@@ -749,7 +749,7 @@ Tests that are not in the tables (for example T-ARC-14 or T-SES-08) guard a cont
 | NFR-58 | 02, 09 | T-OPS-08, T-OPS-02 |
 | NFR-60 | 09 | T-OPS-13, T-OPS-06 |
 | NFR-61 | 09 | T-OPS-04 |
-| NFR-62 | 09 | T-CAN-01, T-ARC-06, T-ARC-13 |
+| NFR-62 | 09 | T-CAN-01, T-ARC-06, T-ARC-13, T-ARC-31 to T-ARC-33 |
 | NFR-63 | 09 | T-OPS-09, T-ARC-17, scans of part 09, section 6 |
 | NFR-64 | 09, 08 | T-UIX-02, T-OPS-10, T-ARC-23 |
 | NFR-65 | 08 | T-A11-01 to T-A11-07, T-UIX-05, T-ARC-24 |

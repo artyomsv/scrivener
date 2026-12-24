@@ -18,11 +18,13 @@ class CatalogueVersionsTest extends ArchitectureTest {
 
     /** A version in a line of a library or plugin. The groups are empty for a list of rules. */
     private static final Pattern INLINE =
-            Pattern.compile("\\bversion\\s*=\\s*(?:\"([^\"]*)\"|\\{)|\"[^\":]+:[^\":]+:([^\"]*)\"");
+            Pattern.compile(
+                    "\\bversion\\s*=\\s*(?:\"([^\"]*)\"|\\{)|\\bversion\\.(?!ref\\b)\\w+"
+                            + "|\"[^\":]+:[^\":]+:([^\"]*)\"");
 
     /** The same in a Gradle file, where no version may be. */
     private static final Pattern OUTSIDE =
-            Pattern.compile("\"[\\w.-]+:[\\w.-]+:[^\"]+\"|\\)\\s*version\\s*\\(?\\s*\"");
+            Pattern.compile("\"[\\w.-]+:[\\w.-]+:[^\"]+\"|\\)\\s*\\.?\\s*version\\s*\\(?\\s*\"");
 
     @Override
     Rule rule() {
@@ -39,9 +41,11 @@ class CatalogueVersionsTest extends ArchitectureTest {
                         libraries("test = { module = \"test:test\", version = \"1.+\" }"),
                         libraries(
                                 "test = { module = \"test:test\", version = { prefer = \"1\" } }"),
+                        libraries("test = { module = \"test:test\", version.require = \"1.+\" }"),
                         libraries("test = \"test:test:1.+\""),
                         gradleFile("dependencies { api(\"test:test:1.0\") }"),
-                        gradleFile("plugins { id(\"test\") version \"1.0\" }")),
+                        gradleFile("plugins { id(\"test\") version \"1.0\" }"),
+                        gradleFile("plugins { id(\"test\").version(\"1.0\") }")),
                 List.of());
     }
 
