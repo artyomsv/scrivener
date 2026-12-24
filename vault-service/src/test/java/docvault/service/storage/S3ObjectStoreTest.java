@@ -205,9 +205,8 @@ class S3ObjectStoreTest {
 
     /** An empty text, or the exit code and all that the process wrote. */
     private String runWithSmallHeap(String way) throws IOException, InterruptedException {
-        // nosemgrep: command-injection-process-builder a test starts its own class without a shell
-        ProcessBuilder builder =
-                new ProcessBuilder(
+        List<String> command =
+                List.of(
                         Path.of(System.getProperty("java.home"), "bin", "java").toString(),
                         "-Xmx64m",
                         "-XX:+ExitOnOutOfMemoryError",
@@ -216,6 +215,8 @@ class S3ObjectStoreTest {
                         server.ca().toString(),
                         server.appKey().name(),
                         way);
+        // nosemgrep: command-injection-process-builder a test starts its own class without a shell
+        ProcessBuilder builder = new ProcessBuilder(command);
         builder.environment().put("CLASSPATH", System.getProperty("java.class.path"));
         builder.environment().put(LargeFile.SECRET, server.appKey().secret());
         Path output = folder.resolve(way + ".txt");
