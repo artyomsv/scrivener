@@ -16,6 +16,7 @@ Max 150 lines. The specification decides: [docs/spec/README.md](docs/spec/README
 - Name an issue in the full form: `Part of artyomsv/scrivener#N`.
 - One small pull request per task or group of tasks. Never push to `master` when pull requests are required. Never merge your own work without the check of a second reader.
 - Commit: imperative subject, max 72 characters. The body says why. It names no tool, model or company as author.
+- A change of product files adds one new file to `changelog.d/`: `node tools/changelog/changelog.mjs new <type> <slug> <text>`. Rules: [changelog.d/README.md](changelog.d/README.md).
 - Unfinished work is behind a feature flag with an end date. `master` always works.
 - Copy code only from code-spire and adapt it (TD7). Check the author history of the file first, and add one line to `NOTICE`: source path and commit.
 

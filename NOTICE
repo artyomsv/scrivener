@@ -9,6 +9,8 @@ holders.
 Copied files, one line per file with source path and commit:
 
   tools/changelog/fragments.mjs, from artyomsv/code-spire tools/changelog/changelog.mjs, commit 22b0dfa77e39fe1c65f00084e720c78c9e7f0bab, changed
+  tools/changelog/gate.mjs, from artyomsv/code-spire tools/changelog/changelog.mjs, commit 22b0dfa77e39fe1c65f00084e720c78c9e7f0bab, changed
+  tools/changelog/versions.mjs, from artyomsv/code-spire tools/changelog/changelog.mjs, commit 22b0dfa77e39fe1c65f00084e720c78c9e7f0bab, changed
   tools/changelog/test/fragments.test.mjs, from artyomsv/code-spire tools/changelog/test/validate.test.mjs, commit 22b0dfa77e39fe1c65f00084e720c78c9e7f0bab, changed
   changelog.d/README.md, from artyomsv/code-spire changelog.d/README.md, commit 22b0dfa77e39fe1c65f00084e720c78c9e7f0bab, changed
   gateway/src/main/java/docvault/gateway/GatewayLog.java, from artyomsv/code-spire spire-model-proxy/src/main/java/dev/codespire/modelproxy/RequestLine.java, commit 992eb3a85c14779ce81e61636064776f7db4d022, changed
