@@ -26,6 +26,7 @@ include(
   "vault-crypto",
   "job-contract",
   "pack-api",
+  "sandbox-api",
   "text-index",
   "vault-service",
   "fake-ai",

@@ -42,7 +42,7 @@ class BuiltServiceTest {
         int healthPort = freePort();
         int publicPort = freePort();
         Path versionFile = Files.writeString(folder.resolve("version"), "0.0.1\n");
-        Map<String, String> environment = environment();
+        Map<String, String> environment = environment(certificate);
         environment.put("DOCVAULT_BUILD_COMMIT", COMMIT);
         environment.put("DOCVAULT_RELEASE_VERSION_FILE", versionFile.toString());
         environment.put("QUARKUS_MANAGEMENT_PORT", Integer.toString(healthPort));
@@ -63,7 +63,8 @@ class BuiltServiceTest {
             String all = service.allOutput();
             assertFalse(all.contains("CANARY-"), all);
             List<JsonObject> lines = service.output().lines().map(JsonObject::new).toList();
-            assertEquals(1, lines.size(), all);
+            assertEquals(2, lines.size(), all);
+            assertEquals("request_ended", lines.getLast().getString("event"));
             assertEquals("service_started", lines.getFirst().getString("event"));
             assertEquals("0.0.0-local", lines.getFirst().getString("version"));
             assertEquals("0123456789ab", lines.getFirst().getString("commit"));
@@ -75,7 +76,7 @@ class BuiltServiceTest {
 
     @Test
     void theServiceDoesNotStartWithoutACertificate() throws Exception {
-        Map<String, String> environment = environment();
+        Map<String, String> environment = environment(certificate);
         environment.remove("DOCVAULT_TLS_CERTIFICATE");
         environment.remove("DOCVAULT_TLS_KEY");
 
@@ -84,7 +85,7 @@ class BuiltServiceTest {
 
     @Test
     void theServiceDoesNotStartWithoutTheNameOfTheProduct() throws Exception {
-        Map<String, String> environment = environment();
+        Map<String, String> environment = environment(certificate);
         environment.remove("DOCVAULT_BRAND_NAME");
 
         assertDoesNotStart(environment, "docvault.brand.name");
@@ -92,7 +93,7 @@ class BuiltServiceTest {
 
     @Test
     void anUnknownFlagStopsTheStart() throws Exception {
-        Map<String, String> environment = environment();
+        Map<String, String> environment = environment(certificate);
         environment.put("DOCVAULT_FEATURES_TEST_UNKNOWN", "false");
 
         assertDoesNotStart(environment, "\"failureCode\":\"feature_unknown\"");
@@ -100,11 +101,12 @@ class BuiltServiceTest {
 
     @Test
     void anUnknownCommandStopsTheStart() throws Exception {
-        assertDoesNotStart(environment(), "\"failureCode\":\"command_unknown\"", "TEST-command");
+        assertDoesNotStart(
+                environment(certificate), "\"failureCode\":\"command_unknown\"", "TEST-command");
     }
 
-    private static void assertDoesNotStart(
-            Map<String, String> environment, String reason, String... words) throws Exception {
+    static void assertDoesNotStart(Map<String, String> environment, String reason, String... words)
+            throws Exception {
         try (BuiltService service = BuiltService.start(environment, words)) {
             assertNotEquals(0, service.exitCode());
             assertTrue(service.allOutput().contains(reason), service.allOutput());
@@ -112,7 +114,7 @@ class BuiltServiceTest {
     }
 
     /** All that a start needs. The port 0 is any free port. */
-    private Map<String, String> environment() {
+    static Map<String, String> environment(TestCertificate certificate) {
         Map<String, String> tls = certificate.start();
         return new HashMap<>(
                 Map.of(
@@ -123,7 +125,7 @@ class BuiltServiceTest {
                         "QUARKUS_HTTP_SSL_PORT", "0"));
     }
 
-    private static void waitUntilLive(BuiltService service, HttpClient client, String address)
+    static void waitUntilLive(BuiltService service, HttpClient client, String address)
             throws IOException, InterruptedException {
         Instant end = Instant.now().plus(BuiltService.LIMIT);
         while (Instant.now().isBefore(end) && service.isAlive()) {
@@ -139,13 +141,13 @@ class BuiltServiceTest {
         throw new AssertionError("The service did not start: " + service.allOutput());
     }
 
-    private static HttpResponse<String> get(HttpClient client, String address)
+    static HttpResponse<String> get(HttpClient client, String address)
             throws IOException, InterruptedException {
         HttpRequest request = HttpRequest.newBuilder(URI.create(address)).build();
         return client.send(request, HttpResponse.BodyHandlers.ofString());
     }
 
-    private static int freePort() throws IOException {
+    static int freePort() throws IOException {
         try (ServerSocket socket = new ServerSocket(0)) {
             return socket.getLocalPort();
         }

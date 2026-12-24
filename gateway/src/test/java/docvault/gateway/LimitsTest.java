@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import docvault.arch.Covers;
 import java.io.IOException;
 import java.net.Socket;
 import java.net.SocketTimeoutException;
@@ -25,6 +26,7 @@ import org.junit.jupiter.api.Test;
  * T-GTW-07: the limits of part 04, section 19.7. Here a request has 1 second, and the JDK server
  * closes a file after 5 seconds (build.gradle.kts).
  */
+@Covers("NFR-22")
 class LimitsTest {
 
     private static final int REQUESTS = 4;

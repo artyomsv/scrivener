@@ -15,6 +15,7 @@ import org.junit.jupiter.api.Test;
  * T-ARC-27: the gate job of a workflow sees each other job, always runs, and nobody else has its
  * name (part 11, section 3, rules 3 and 4).
  */
+@Covers("NFR-63")
 class WorkflowGateTest extends ArchitectureTest {
 
     private static final String CI = ".github/workflows/ci.yml";
