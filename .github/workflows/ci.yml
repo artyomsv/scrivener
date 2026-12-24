@@ -31,6 +31,7 @@ jobs:
     outputs:
       java-fast: ${{ steps.filter.outputs.java-fast }}
       java-services: ${{ steps.filter.outputs.java-services }}
+      dependency-files: ${{ steps.filter.outputs.dependency-files }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -66,6 +67,9 @@ jobs:
       - name: The job filter and the gate find planted faults
         if: ${{ !cancelled() }}
         run: ci/test-job-scripts.sh
+      - name: The gate needs every job
+        if: ${{ !cancelled() }}
+        run: ci/gate-needs.sh
       - name: Format, lint and wrapper check find planted faults
         if: ${{ !cancelled() && steps.wrapper.outcome == 'success' }}
         run: ci/test-static-scripts.sh
@@ -85,9 +89,13 @@ jobs:
       - name: Gradle starts on a clean clone
         run: ./gradlew help
       - name: The convention plugins and test tiers find each planted fault
-        run: ./gradlew -p build-logic check
+        run: ./gradlew :build-logic:check
+      - name: build-logic keeps its own rules
+        run: ci/gradle-base-check.sh build-logic
       - name: All modules build and testFast is green
         run: ./gradlew build
+      - name: A change in a scanned file starts the tests of arch again
+        run: ci/gradle-base-check.sh arch
       - name: Two builds give the same jar bytes
         run: ci/gradle-base-check.sh jars
       - name: Stop Docker
@@ -131,10 +139,43 @@ jobs:
           retention-days: 7
           if-no-files-found: ignore
 
+  # Writes all hashes and lock files again with an empty Gradle home.
+  dependency-files:
+    needs: changes
+    if: needs.changes.outputs.dependency-files == 'true'
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-java
+      - name: The hashes and lock files are complete and current
+        id: files
+        run: ci/dependency-files.sh check
+      - name: Offer the new files
+        if: failure() && steps.files.outcome == 'failure'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dependency-files
+          path: |
+            gradle/verification-metadata.xml
+            **/*gradle.lockfile
+          if-no-files-found: error
+          retention-days: 3
+      - name: A changed hash or a missing lock entry stops the build
+        run: ci/gradle-base-check.sh dependencies
+
   # The required check. Every other job is in "needs", and there is no other "if".
+  # ci/gate-needs.sh checks the list.
   gate:
     name: ci gate
-    needs: [changes, static, java-fast, java-services]
+    needs:
+      - changes
+      - static
+      - java-fast
+      - java-services
+      - dependency-files
     if: always()
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 5

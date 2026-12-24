@@ -1,22 +1,66 @@
-plugins { `kotlin-dsl` }
+import com.diffplug.spotless.LineEnding
 
-fun marker(plugin: Provider<PluginDependency>): Provider<String> =
-  plugin.map { "${it.pluginId}:${it.pluginId}.gradle.plugin:${it.version}" }
+buildscript {
+  dependencyLocking {
+    lockAllConfigurations()
+    lockMode = LockMode.STRICT
+  }
+}
+
+plugins {
+  `kotlin-dsl`
+  alias(libs.plugins.spotless)
+  alias(libs.plugins.errorprone)
+}
+
+fun marker(plugin: Provider<PluginDependency>): Provider<String> = plugin.map {
+  "${it.pluginId}:${it.pluginId}.gradle.plugin:${it.version}"
+}
+
+dependencyLocking {
+  lockAllConfigurations()
+  lockMode = LockMode.STRICT
+}
 
 dependencies {
   implementation(marker(libs.plugins.spotless))
   implementation(marker(libs.plugins.errorprone))
+  errorprone(libs.errorprone.core)
 
   testImplementation(platform(libs.junit.bom))
   testImplementation(libs.junit.jupiter)
   testRuntimeOnly(libs.junit.launcher)
 }
 
+// The same rules as in docvault.java-base. This build cannot use its own plugins.
+kotlin { compilerOptions { allWarningsAsErrors = true } }
+
+tasks.withType<JavaCompile>().configureEach {
+  options.encoding = "UTF-8"
+  options.compilerArgs.addAll(listOf("-Xlint:all", "-Werror"))
+}
+
+spotless {
+  lineEndings = LineEnding.UNIX
+  java { googleJavaFormat(libs.versions.google.java.format.get()).aosp() }
+  kotlin {
+    target("src/**/*.kt")
+    ktfmt(libs.versions.ktfmt.get()).googleStyle()
+  }
+  kotlinGradle {
+    target("*.gradle.kts", "src/**/*.gradle.kts")
+    ktfmt(libs.versions.ktfmt.get()).googleStyle()
+  }
+}
+
 tasks.test {
   useJUnitPlatform()
-  val catalogue = file("../gradle/libs.versions.toml")
-  inputs.file(catalogue).withPathSensitivity(PathSensitivity.NONE)
-  systemProperty("docvault.catalogue", catalogue.path)
+  // The small builds of the tests use our catalogue and check the same hashes.
+  for (name in listOf("libs.versions.toml", "verification-metadata.xml")) {
+    val shared = file("../gradle/$name")
+    inputs.file(shared).withPathSensitivity(PathSensitivity.NAME_ONLY)
+    systemProperty("docvault.$name", shared.path)
+  }
   testLogging {
     events("passed", "skipped", "failed")
     exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Tests ci/changes.sh, ci/gate.sh and ci/review-list.sh without GitHub. Needs bash, git and jq.
-# First the scripts must pass all cases. Then each planted fault in a copy of the scripts must
+# Tests ci/changes.sh, ci/gate.sh, ci/gate-needs.sh and ci/review-list.sh without GitHub. Needs bash,
+# git and jq. First the scripts must pass all cases. Then each planted fault in a copy of the scripts must
 # turn the named case red, so a case that tests nothing is found.
 # shellcheck disable=SC2016 # The sed commands of the planted faults hold the text "$name".
 set -euo pipefail
@@ -55,7 +55,7 @@ gate() { # JSON
   echo "exit $code"
 }
 
-everything="java-fast java-services ui docproc images cluster semgrep dependency-scan licence-check private-mode-check"
+everything="java-fast java-services dependency-files ui docproc images cluster semgrep dependency-scan licence-check private-mode-check"
 
 test_paths() {
   same "each name is printed once" "$(wc -w <<<"$everything" | tr -d ' ')" \
@@ -71,6 +71,9 @@ test_paths() {
   same "design and changelog give no work" "" "$(files pull_request design/a.svg changelog.d/none-TEST.md releases.json)"
   same "a Java module" "java-fast java-services images semgrep" "$(files pull_request vault-service/src/TEST.java)"
   same "a Markdown file inside a module is an image input" "java-fast java-services images semgrep" "$(files pull_request agent/TEST.md)"
+  same "the build file of a module" "java-fast java-services dependency-files images semgrep" "$(files pull_request vault-service/build.gradle.kts)"
+  same "a Java lock file" "java-fast java-services dependency-files images semgrep dependency-scan licence-check" "$(files pull_request agent/gradle.lockfile)"
+  same "the hashes of the Java libraries" "java-fast java-services dependency-files images semgrep dependency-scan licence-check" "$(files pull_request gradle/verification-metadata.xml)"
   same "the job contract also tests docproc" "java-fast java-services docproc images semgrep" "$(files pull_request job-contract/TEST.json)"
   same "a sandbox module needs the cluster" "java-fast java-services images cluster semgrep" "$(files pull_request sandbox-k8s/TEST.java)"
   same "the UI" "java-fast ui images semgrep" "$(files pull_request ui/src/TEST.ts)"
@@ -155,11 +158,31 @@ test_gate() {
   same "gate: broken input" "exit 2" "$(gate '{"TEST-a":')"
 }
 
+needs() { # the lines of the jobs
+  local code=0
+  printf 'on:\n  push:\njobs:\n%s\n' "$1" >"$work/workflow.yml"
+  "$scripts/gate-needs.sh" "$work/workflow.yml" >/dev/null 2>&1 || code=$?
+  echo "exit $code"
+}
+
+test_gate_needs() {
+  local jobs=$'  TEST-a:\n    needs: TEST-b\n    steps:\n      - run: TEST\n  TEST-b:\n    steps: []\n  gate:\n    name: TEST'
+  same "needs: every job is in the list" "exit 0" "$(needs "$jobs"$'\n    needs:\n      - TEST-a\n      - TEST-b # TEST\n    if: always()')"
+  same "needs: a list in one line" "exit 0" "$(needs "$jobs"$'\n    needs: [TEST-a, TEST-b]\n    steps: []')"
+  same "needs: a job is not in the list" "exit 1" "$(needs "$jobs"$'\n    needs:\n      - TEST-a\n    if: always()')"
+  same "needs: a job is only in a comment of the list" "exit 1" "$(needs "$jobs"$'\n    needs:\n      - TEST-a\n      # - TEST-b\n    if: always()')"
+  same "needs: a job after the gate is not in the list" "exit 1" "$(needs "$jobs"$'\n    needs: [TEST-a, TEST-b]\n  TEST-d:\n    steps: []')"
+  same "needs: a comment is not a job" "exit 0" "$(needs $'  # TEST-c:\n'"$jobs"$'\n    needs: [TEST-a, TEST-b]')"
+  same "needs: a gate without a list" "exit 2" "$(needs "$jobs")"
+  same "needs: no jobs" "exit 2" "$(needs "")"
+}
+
 plant() { # title of the case that must turn red, script, sed command
   local copy=$work/fault out code=0
   rm -rf "$copy"
   mkdir "$copy"
-  cp "$scripts/changes.sh" "$scripts/changes.paths" "$scripts/gate.sh" "$scripts/review-list.sh" "$copy"
+  cp "$scripts/changes.sh" "$scripts/changes.paths" "$scripts/gate.sh" "$scripts/gate-needs.sh" \
+    "$scripts/review-list.sh" "$copy"
   sed "$3" "$copy/$2" >"$copy/new"
   if cmp -s "$copy/new" "$copy/$2"; then
     same "planted fault: $1" "a changed $2" "the sed command changed nothing"
@@ -177,6 +200,7 @@ plant() { # title of the case that must turn red, script, sed command
 test_paths
 test_commits
 test_gate
+test_gate_needs
 if [[ -z ${SCRIPTS:-} ]]; then
   plant "an unknown path switches on everything" changes.sh 's/everything "unknown path.*/true/'
   plant "a lock file in an unknown folder is unknown" changes.sh 's/\[\[ .* == extra \]\] || known=yes/known=yes/'
@@ -191,6 +215,9 @@ if [[ -z ${SCRIPTS:-} ]]; then
   plant "a row without names is refused" changes.sh '/-n $rest/d'
   plant "a list of names without a name is refused" changes.sh '/-n $first/d'
   plant "review: files that decide about the checks" review-list.sh "s/ ':(top)ci'//"
+  plant "the build file of a module" changes.paths '/^extra \*\*\/build.gradle.kts/d'
+  plant "needs: a job is not in the list" gate-needs.sh 's/^  exit 1$/  exit 0/'
+  plant "needs: a job is only in a comment of the list" gate-needs.sh '/sub(.*#/d'
   plant "gate: a red job" gate.sh 's/then exit 1; fi/then exit 0; fi/'
   plant "gate: a cancelled job" gate.sh 's/if $result == "success"/if ($result == "success" or $result == "cancelled")/'
   plant "gate: a skipped job that has work" gate.sh 's/ and $switch\[.key\] == "false"//'

@@ -42,9 +42,8 @@ lines() { # path as it is printed
 }
 
 pdf='%%PDF-1.7 TEST'
-jpeg='\377\330\377\340TEST'
-png='\211PNG\r\n\032\nTEST'
-heic='\0\0\0\030ftypheicTEST'
+# shellcheck disable=SC2034 # test_types reads them by their name.
+jpeg='\377\330\377\340TEST' png='\211PNG\r\n\032\nTEST' heic='\0\0\0\030ftypheicTEST'
 xml='<TEST/>'
 
 test_types() {

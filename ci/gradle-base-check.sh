@@ -12,6 +12,161 @@ fail() {
   exit 1
 }
 
+copy_of_head() {
+  mkdir "$1"
+  git archive HEAD | tar -x -C "$1"
+}
+
+red=0
+note_red() {
+  echo "FAIL: $*" >&2
+  red=1
+}
+
+# Gradle must stop with both texts in its output.
+stops() { # title, text, text, Gradle arguments...
+  local title=$1 one=$2 two=$3
+  shift 3
+  if ./gradlew "$@" --console=plain >"$work/log" 2>&1; then
+    note_red "$title: the build passed"
+  elif grep -qF -- "$one" "$work/log" && grep -qF -- "$two" "$work/log"; then
+    echo "OK: $title"
+  else
+    cat "$work/log"
+    note_red "$title: the build stopped for another reason"
+  fi
+}
+
+# Changes one file, expects that Gradle stops, and brings the file back.
+plant() { # file, sed command, title, text, text, Gradle arguments...
+  local file=$1 edit=$2
+  shift 2
+  cp "$file" "$work/original"
+  sed -i "$edit" "$file"
+  if cmp -s "$file" "$work/original"; then
+    note_red "$1: nothing was planted in $file"
+  else
+    stops "$@"
+  fi
+  cp "$work/original" "$file"
+}
+
+changed_hash() { # name of a file without its version, Gradle arguments...
+  local name=$1
+  shift
+  plant gradle/verification-metadata.xml \
+    "/<artifact name=\"$name-[0-9][^\"]*\.jar\"/,/<\/artifact>/s/value=\"[0-9a-f]\{8\}/value=\"00000000/" \
+    "a changed hash of $name stops the build" 'Dependency verification failed' "$name-" "$@"
+}
+
+missing_lock() { # lock file, group and name, Gradle arguments...
+  local file=$1 name=$2
+  shift 2
+  plant "$file" "/^$name:/d" "$name without an entry in $file stops the build" \
+    'not part of the dependency lock state' "$name" "$@"
+}
+
+# An unknown or changed file and a missing lock entry stop the build: for a library, a tool, a
+# plugin and the plugins of build-logic.
+check_dependencies() {
+  copy_of_head "$work/copy"
+  cd "$work/copy"
+  local all=(help :vault-crypto:compileTestJava :vault-crypto:spotlessJava)
+  ./gradlew "${all[@]}" --console=plain
+
+  changed_hash tink "${all[@]}"
+  changed_hash error_prone_core "${all[@]}"
+  changed_hash google-java-format "${all[@]}"
+  changed_hash spotless-plugin-gradle "${all[@]}"
+  changed_hash gradle-kotlin-dsl-plugins "${all[@]}"
+  plant gradle/verification-metadata.xml 's/<artifact name="tink-/<artifact name="TEST-/' \
+    "a file without a hash stops the build" 'Dependency verification failed' 'tink-' "${all[@]}"
+
+  missing_lock vault-crypto/gradle.lockfile com.google.crypto.tink:tink "${all[@]}"
+  missing_lock buildscript-gradle.lockfile com.diffplug.spotless:spotless-plugin-gradle "${all[@]}"
+  missing_lock build-logic/gradle.lockfile com.diffplug.spotless:spotless-plugin-gradle "${all[@]}"
+  missing_lock build-logic/buildscript-gradle.lockfile com.diffplug.spotless:spotless-plugin-gradle \
+    "${all[@]}"
+  plant vault-crypto/gradle.lockfile d "a module without lock entries stops the build" \
+    'does not have lock state' ':vault-crypto:' "${all[@]}"
+
+  ./gradlew "${all[@]}" --console=plain
+  [ "$red" -eq 0 ] || fail "see above"
+}
+
+# build-logic keeps the rules that it gives to the modules, and never runs without the hashes.
+# shellcheck disable=SC2016 # "$a" is a sed command: append after the last line.
+check_build_logic() {
+  copy_of_head "$work/copy"
+  cd "$work/copy"
+  local tests=build-logic/src/test/java/docvault/gradle main=build-logic/src/main/kotlin
+  ./gradlew :build-logic:spotlessCheck :build-logic:testClasses --console=plain
+
+  plant "$main/docvault/gradle/TestTier.kt" 's/^  FAST(/      FAST(/' \
+    "a wrong format in Kotlin" ':build-logic:spotlessKotlinCheck' 'TestTier.kt' \
+    :build-logic:spotlessCheck
+  plant "$main/docvault.java-library.gradle.kts" 's/^  id(/      id(/' \
+    "a wrong format in a plugin script" ':build-logic:spotlessKotlinGradleCheck' \
+    'docvault.java-library.gradle.kts' :build-logic:spotlessCheck
+  plant "$tests/TestTierTest.java" 's/^    @TempDir/  @TempDir/' \
+    "a wrong format in Java" ':build-logic:spotlessJavaCheck' 'TestTierTest.java' \
+    :build-logic:spotlessCheck
+  plant "$main/docvault/gradle/TestTier.kt" \
+    '$a @Deprecated("TEST-") internal fun planted() = 1\ninternal fun warned() = planted()' \
+    "a Kotlin warning" ':build-logic:compileKotlin' '-Werror' help
+  plant "$tests/TestTierTest.java" '$a class Planted { java.util.List values; }' \
+    "a Java warning" ':build-logic:compileTestJava' '[rawtypes]' :build-logic:testClasses
+  plant "$tests/TestTierTest.java" \
+    '$a class Planted { void test() { new IllegalStateException("TEST-"); } }' \
+    "an Error Prone finding" ':build-logic:compileTestJava' '[DeadException]' :build-logic:testClasses
+  stops "build-logic alone" 'Start build-logic from the root folder' 'build-logic' \
+    -p build-logic help
+  [ "$red" -eq 0 ] || fail "see above"
+}
+
+arch_runs_again() { # yes or no, title
+  local run=no
+  ./gradlew :arch:testFast --no-build-cache --console=plain >"$work/log" 2>&1 ||
+    {
+      cat "$work/log"
+      fail "$2: the tests failed"
+    }
+  if grep -qx '> Task :arch:testFast' "$work/log"; then
+    run=yes
+  elif ! grep -qx '> Task :arch:testFast UP-TO-DATE' "$work/log"; then
+    cat "$work/log"
+    fail "$2: unknown result"
+  fi
+  if [ "$run" == "$1" ]; then echo "OK: $2, run: $run"; else note_red "$2, run: $run"; fi
+}
+
+# A change in each kind of scanned file starts the tests of arch again.
+check_arch() {
+  local file
+  copy_of_head "$work/copy"
+  cd "$work/copy"
+  arch_runs_again yes "the first run"
+  arch_runs_again no "nothing changed"
+  mkdir -p vault-crypto/build/TEST vault-crypto/src/main/resources deploy/images/TEST
+  echo TEST- >vault-crypto/build/TEST/output.md
+  arch_runs_again no "a new file in a build folder"
+  for file in vault-crypto/src/main/java/docvault/crypto/package-info.java \
+    vault-crypto/src/main/resources/TEST.sql .github/workflows/ci.yml \
+    deploy/images/TEST/Dockerfile docs/decisions.md; do
+    echo >>"$file"
+    arch_runs_again yes "a change in $file"
+  done
+  arch_runs_again no "nothing changed after the changes"
+  file=arch/src/test/java/docvault/arch/NoGitInGradleTest.java
+  plant "$file" '/^ *List\.of($/,/\\n")),$/c\List.of(),' \
+    "a rule without a self-test" 'has no self-test' 'NoGitInGradleTest' :arch:testFast
+  plant "$file" 's/^ *List\.of());$/List.of(new Allowed("TEST-a", "TEST-b", "TEST-c")));/' \
+    "an unused exception" 'has an unused exception' 'NoGitInGradleTest' :arch:testFast
+  echo 'internal val planted = "ratchetFrom"' >build-logic/src/main/kotlin/docvault/gradle/Planted.kt
+  stops "a file that breaks a rule" 'T-ARC-30 is broken' 'Planted.kt:1' :arch:testFast
+  [ "$red" -eq 0 ] || fail "see above"
+}
+
 catalogue_is_fixed() {
   local versions
   if grep -qiwE 'check|latest|strictly|require|prefer|reject' "$1"; then return 1; fi
@@ -40,8 +195,7 @@ check_catalogue() {
 check_jars() {
   local copy
   for copy in one two; do
-    mkdir "$work/$copy"
-    git archive HEAD | tar -x -C "$work/$copy"
+    copy_of_head "$work/$copy"
   done
   chmod -R go-rwx "$work/two"
   for copy in one two; do
@@ -108,6 +262,9 @@ case "${1:-}" in
   catalogue) check_catalogue ;;
   jars) check_jars ;;
   no-docker) check_no_docker ;;
+  dependencies) check_dependencies ;;
+  build-logic) check_build_logic ;;
+  arch) check_arch ;;
   quarkus-cache) check_quarkus_cache ;;
-  *) fail "usage: $0 catalogue|jars|no-docker|quarkus-cache" ;;
+  *) fail "usage: $0 catalogue|jars|no-docker|dependencies|build-logic|arch|quarkus-cache" ;;
 esac
