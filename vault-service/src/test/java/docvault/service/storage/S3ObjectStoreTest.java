@@ -173,15 +173,11 @@ class S3ObjectStoreTest {
             List<ObjectName> second = lists.list(Optional.of(first.getLast()), 4);
             List<ObjectName> third = lists.list(Optional.of(second.getLast()), 4);
 
-            assertEquals(List.of(4, 4, 1), sizes(first, second, third));
+            assertEquals(4, first.size());
+            assertEquals(4, second.size());
             assertEquals(written, Stream.of(first, second, third).flatMap(List::stream).toList());
             assertEquals(List.of(), lists.list(Optional.of(third.getLast()), 4));
         }
-    }
-
-    @SafeVarargs
-    private static List<Integer> sizes(List<ObjectName>... lists) {
-        return Stream.of(lists).map(List::size).toList();
     }
 
     /** The client has 50 connections. With a leak, the last calls get none. */
