@@ -1,0 +1,206 @@
+#!/usr/bin/env bash
+# Tests ci/report-guard.sh with made report folders. All planted values are made here at run time.
+# First all cases must pass. Then each planted fault in a copy of the script must turn the named case
+# red. ci/test-browser-frame.sh runs the script on real traces. Needs zip and unzip.
+# shellcheck disable=SC2016 # The sed commands of the planted faults hold the text "$name".
+set -euo pipefail
+
+self=$(cd "$(dirname "$0")" && pwd)/$(basename "$0")
+guard=${GUARD:-$(dirname "$self")/report-guard.sh}
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+report=$work/report
+stack=$work/secrets
+cases=0
+red=0
+
+same() { # title, expected, actual
+  cases=$((cases + 1))
+  if [[ $2 == "$3" ]]; then
+    echo "ok   $1"
+  else
+    red=$((red + 1))
+    printf 'FAIL %s\n  expected: %s\n  actual:   %s\n' "$1" "$2" "$3"
+  fi
+}
+
+random() { od -An -v -N32 -tx1 /dev/urandom | tr -d ' \n'; }
+secret=$(random)
+key_line=$(random)
+host=host-$(random | head -c 12).invalid
+hash=$(printf TEST | sha1sum | cut -d' ' -f1)
+
+put() { # path, content
+  mkdir -p "$(dirname "$1")"
+  printf '%s\n' "$2" >"$1"
+}
+
+fresh() { # a good report folder, and the files of one trace in $work/trace
+  rm -rf "$report" "$work/trace"
+  put "$report/.last-run.json" '{"status":"failed"}'
+  put "$report/TEST-case/error-context.md" "TEST https://app.localhost:8443/test"
+  put "$report/TEST-case/test-failed-1.png" TEST
+  put "$work/trace/trace.trace" '{"url":"https://id.localhost:8444/?to=https%3A%2F%2Fapp.localhost%3A8443"}'
+  put "$work/trace/trace.network" '{"url":"wss://app.localhost:8443/test"}'
+  put "$work/trace/trace.stacks" '{}'
+  put "$work/trace/resources/$hash.html" '<svg xmlns="http://www.w3.org/2000/svg"></svg>'
+  put "$work/trace/src/$hash.ts" 'const test = `https://${name}`;'
+  put "$work/trace/attachments/$hash" TEST
+}
+
+pack() { # packs $work/trace into the report
+  rm -f "$report/TEST-case/trace.zip"
+  (cd "$work/trace" && zip -q -r -D "$report/TEST-case/trace.zip" .)
+}
+
+check() { # title, exit code, text that the log must have
+  local code=0 log
+  log=$("$guard" "$report" "$stack" 2>&1) || code=$?
+  if [[ $log != *"$3"* ]]; then
+    same "$1" "a log with: $3" "exit $code, $log"
+  elif [[ $log == *"$secret"* || $log == *"$key_line"* || $log == *"$host"* ]]; then
+    same "$1" "a log without the value" "the value is in the log"
+  else
+    same "$1" "exit $2" "exit $code"
+  fi
+}
+
+test_secrets() {
+  fresh
+  put "$report/TEST-case/error-context.md" "TEST $secret TEST"
+  check "a secret in a file" 1 "FOUND TEST-case/error-context.md: a secret of the stack"
+  fresh
+  put "$work/trace/resources/$hash.json" "{\"test\":\"$secret\"}"
+  pack
+  check "a secret inside a trace" 1 "FOUND TEST-case/trace.zip:resources/$hash.json: a secret of the stack"
+  fresh
+  put "$work/trace/trace.trace" "{\"value\":\"-----BEGIN TEST-----\\n$key_line\\n\"}"
+  pack
+  check "a line of a key inside a trace" 1 "trace.zip:trace.trace: a secret of the stack"
+  fresh
+  put "$report/$secret.md" TEST
+  check "a secret in the name of a file" 1 "FOUND (a name with a secret): a secret of the stack in the name"
+}
+
+test_addresses() {
+  fresh
+  put "$work/trace/trace.network" "{\"url\":\"https://$host/test\"}"
+  pack
+  check "a foreign address inside a trace" 1 "trace.zip:trace.network: an address that is not *.localhost"
+  fresh
+  put "$report/TEST-case/error-context.md" "https://app.localhost:8443/?to=https%3A%2F%2F$host"
+  check "a foreign address in a query" 1 "error-context.md: an address"
+  fresh
+  put "$report/TEST-case/error-context.md" "{\"url\":\"https:\\/\\/$host\"}"
+  check "a foreign address in JSON" 1 "error-context.md: an address"
+  fresh
+  put "$report/TEST-case/error-context.md" "https://app.localhost.$host/"
+  check "an address that only starts like a good one" 1 "error-context.md: an address"
+  fresh
+  put "$report/TEST-case/error-context.md" "https://app.localhost:8443@$host/"
+  check "a good name before the foreign one" 1 "error-context.md: an address"
+}
+
+test_files() {
+  fresh
+  put "$report/TEST-case/video.webm" TEST
+  check "a wrong file type" 1 "FOUND TEST-case/video.webm: file type is not permitted"
+  fresh
+  put "$work/trace/resources/$hash.pdf" TEST
+  pack
+  check "a wrong file type inside a trace" 1 "$hash.pdf: file type is not permitted"
+  fresh
+  ln -s "$stack/TEST-value" "$report/TEST-case/TEST-link.md"
+  check "a link" 1 "TEST-link.md: no normal file"
+  fresh
+  truncate -s 50000001 "$report/TEST-case/test-failed-1.png"
+  check "a folder over the limit" 1 "the limit is 50000000"
+  fresh
+  truncate -s 200000001 "$work/trace/resources/$hash.bin"
+  pack
+  check "a small ZIP file with too much content" 1 "trace.zip: the unpacked files are over the limit"
+}
+
+test_zip() {
+  fresh
+  put "$work/trace/attachments/$hash" "$secret"
+  pack
+  rm -rf "$work/trace"
+  mkdir -p "$work/trace/resources"
+  mv "$report/TEST-case/trace.zip" "$work/trace/resources/$hash.bin"
+  pack
+  check "a secret in a ZIP file with another name, inside a trace" 1 \
+    "trace.zip:resources/$hash.bin:attachments/$hash: a secret of the stack"
+  fresh
+  put "$report/TEST-case/trace.zip" TEST
+  check "a broken ZIP file" 1 "trace.zip: this ZIP file cannot be read"
+  fresh
+  (cd "$work/trace" && zip -q -r -D -P TEST-other "$report/TEST-case/trace.zip" .)
+  check "a ZIP file with a password" 1 "trace.zip: this ZIP file cannot be read"
+}
+
+test_no_check() {
+  rm -rf "$report"
+  check "no report folder" 2 "there is no report folder"
+  mkdir "$report"
+  check "an empty report folder" 2 "the report folder is empty"
+  fresh
+  put "$stack/TEST-short" TEST
+  check "a secret that is too short to search" 2 "has no value"
+  rm "$stack/TEST-short"
+  mv "$stack" "$work/away"
+  check "no secrets folder" 2 "there is no secrets folder"
+  mkdir "$stack"
+  check "an empty secrets folder" 2 "the secrets folder is empty"
+  rmdir "$stack"
+  mv "$work/away" "$stack"
+}
+
+plant() { # title of the case that must turn red, sed command
+  local out code=0
+  sed "$2" "$guard" >"$work/fault.sh"
+  chmod +x "$work/fault.sh"
+  if cmp -s "$work/fault.sh" "$guard"; then
+    same "planted fault: $1" "a changed script" "the sed command changed nothing"
+    return
+  fi
+  out=$(GUARD=$work/fault.sh "$self" 2>&1) || code=$?
+  if [[ $code -eq 1 ]] && grep -qxF "FAIL $1" <<<"$out"; then
+    same "planted fault: $1" found found
+  else
+    same "planted fault: $1" found "not found, exit $code"
+  fi
+}
+
+put "$stack/TEST-value" "$secret"
+put "$stack/tls/TEST.key" "-----BEGIN TEST-----
+$(random)
+$key_line
+-----END TEST-----"
+fresh
+pack
+check "a good report" 0 "report-guard: 9 files checked, 0 findings"
+test_secrets
+test_addresses
+test_files
+test_zip
+test_no_check
+if [[ -z ${GUARD:-} ]]; then
+  plant "a good report" 's/|^http:.*w3.*react/|^https:\/\/react/'
+  plant "a secret inside a trace" 's/^  check_folder "$folder" zip .*/  :/'
+  plant "a line of a key inside a trace" 's/>>"$work\/secrets" ||/| head -n 1 &/'
+  plant "a secret in the name of a file" 's/^  if has_secret <<<"$1".*//'
+  plant "a foreign address in a query" 's/s\/%3a\/:\/gI; //'
+  plant "a foreign address in JSON" "s/; s.*u002f.*/' |/"
+  plant "an address that only starts like a good one" 's/localhost\$/localhost/'
+  plant "a wrong file type" 's/|| found "$4" "file type.*/|| true/'
+  plant "a link" 's/-L $file || ! -f $file/! -e $file/'
+  plant "a folder over the limit" 's/^max_bytes=.*/max_bytes=60000000/'
+  plant "a small ZIP file with too much content" 's/^max_unpacked=.*/max_unpacked=900000000/'
+  plant "a secret in a ZIP file with another name, inside a trace" 's/== 504b0304 /== 504b0304 \&\& $3 == *.zip /'
+  plant "an empty report folder" 's/^\[\[ $checked -gt 0 \]\].*//'
+  plant "a secret that is too short to search" 's/^      fail "a file of.*/      true/'
+fi
+
+echo "$cases cases, $red red"
+[[ $cases -gt 0 && $red -eq 0 ]]
