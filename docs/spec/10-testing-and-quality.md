@@ -71,8 +71,8 @@ They read the files of the repository as text, so they see Java, SQL, YAML, Dock
 | ID | Rule |
 |---|---|
 | T-ARC-01 | Module dependencies are only those of README 3.1. Nobody depends on `vault-service` or `sandbox-runner`; the pack is `runtimeOnly` |
-| T-ARC-02 | `sandbox-*` and `gateway` have no path to `vault-crypto` or Tink |
-| T-ARC-03 | The core does not name the pack, and has no text "tax", "zurich", "steuer", "ech-0" in code, tables or paths. `docproc` and `agent` too |
+| T-ARC-02 | `sandbox-*` and `gateway` have no path to `vault-crypto` or Tink, also not over another module or a lock file |
+| T-ARC-03 | The core does not name the pack, and has no text "tax", "zurich", "steuer", "ech-0" in code, tables or paths. `docproc` and `agent` too. "Syntax" is permitted, and comments in Java, SQL, YAML and shell files |
 | T-ARC-04 | Tink and `javax.crypto` only in `vault-crypto`, with the exceptions of README 3.1, rule 4 |
 | T-ARC-05 | SQL text, `java.sql` and `javax.sql` only in `dao` packages and `docvault.service.db`. No SQL text is joined with a value |
 | T-ARC-06 | Loggers and `System.out` only in `SafeLog`. No `getMessage()` of an exception goes into a log or an answer |
@@ -82,12 +82,12 @@ They read the files of the repository as text, so they see Java, SQL, YAML, Dock
 | T-ARC-10 | Each table with access V or U has ENABLE, FORCE and a policy for reading and writing in the migrations. No migration gives ownership or BYPASSRLS to an application role |
 | T-ARC-11 | The list in architecture.md 4.9 and the readable columns of the migrated database are equal. Runs in tier 2 against a real database. The file `columns.csv` of part 02, section 16.1, joins column and list entry; a column without an entry fails |
 | T-ARC-12 | `vault-service` has no multipart, `@RestForm`, `FileUpload`, `createTempFile`, `FileOutputStream` or `Files.write` |
-| T-ARC-13 | Records with content have their own `toString()` with only IDs and sizes |
+| T-ARC-13 | Records with content have their own `toString()` with only IDs and sizes. The line `// holds content` before the record marks it. The rule cannot find a record without this line, so the second reader looks for it |
 | T-ARC-14 | Names in code are the names in README: tables, states, job types, failure codes, error codes, access log actions, limits and their defaults. The product name is only in `app.name` and `docvault.brand.name` |
 | T-ARC-15 | The bake file, the image list and the chart name the same images |
 | T-ARC-16 | Each module with tests has one tier |
-| T-ARC-17 | Versions are fixed numbers. Foreign images have a digest. Forced versions have a reason and are younger than 180 days (T) |
-| T-ARC-18 | Dependabot covers each folder with a Dockerfile, `package.json`, Gradle or Python lock file |
+| T-ARC-17 | Versions are fixed numbers. Foreign images have a digest. Forced versions have a reason and are not older than 180 days (T) |
+| T-ARC-18 | Dependabot covers each folder with a Dockerfile, `package.json`, Gradle or Python lock file, workflow or own action, and names no folder without one. Its settings follow part 11, section 4.9 |
 | T-ARC-19 | The realm template has no user, no secret, no `http://`, no wildcard, no password grant; PKCE is required; the audience is set |
 | T-ARC-20 | Feature flags are `false` by default and younger than 90 days (T) |
 | T-ARC-21 | Only known names exist at the top level of the repository. `AGENTS.md` has max 150 lines |
@@ -97,6 +97,10 @@ They read the files of the repository as text, so they see Java, SQL, YAML, Dock
 | T-ARC-25 | Each requirement ID of both requirement files is in section 21. Each test ID there exists in code or in section 18. IDs without a test need the word "later" or "document" |
 | T-ARC-26 | No document or text in the UI says one of the forbidden promises of architecture.md 4.2 and README 2, except in the lists that forbid them |
 | T-ARC-30 | No Gradle file reads Git: no `ratchetFrom`, no line endings from Git, no JGit, no Git plugin (part 11, section 13) |
+| T-ARC-31 | Java has no `var` and no Lombok |
+| T-ARC-32 | A Java class has max 300 lines, a method max 40 (T), counted from the line of its name to its last bracket |
+| T-ARC-33 | No boolean parameter in a public Java method. One that is only a value and switches no mode gets an exception with a reason |
+| T-ARC-34 | Other modules use `fake-ai` only as `testImplementation`, and no file of the product images or of the deployment names it |
 
 ---
 
@@ -106,9 +110,9 @@ They read the files of the repository as text, so they see Java, SQL, YAML, Dock
 |---|---|---|
 | T-CRY-01 | HPKE: test values of RFC 9180 for suite 1, including `DeriveKeyPair` | 1 |
 | T-CRY-02 | HKDF, AES-256-GCM and HMAC: published test values | 1 |
-| T-CRY-03 | Java seals and locks, Python opens; Python locks, Java opens. For the packet, a stream of 0 bytes, 1 byte, 1 MiB - 1, 1 MiB, 1 MiB + 1 and 50 MB | 2 |
+| T-CRY-03 | Java seals and locks, Python opens; Python locks, Java opens. For the packet, a stream of 0 bytes, 1 byte, one full part (1,048,520 readable bytes), one full part + 1 byte, 1 MiB - 1, 1 MiB, 1 MiB + 1 and 50 MB | 2 |
 | T-CRY-04 | One changed field in the check data (each of them, one after the other) stops the opening. The list of fields comes from the code, so a new field needs no new test | 1 |
-| T-CRY-05 | A stream that is cut, extended, or has two exchanged parts does not open. No bytes of a wrong part come out | 1 |
+| T-CRY-05 | A stream that is cut, extended, or has two exchanged parts does not open, also if bytes are added after a full last part. No bytes of a wrong part come out. A source that fails in the middle never leaves a stream that opens. In Java and in Python | 1 |
 | T-CRY-06 | The reader opens the stored sample of **each** format version. The writer writes only the newest | 1 |
 | T-CRY-07 | The same unlock secret gives the same key pair in the browser, Java and after a restart. The same 20 bytes give another unlock key for each kind and each vault. Vault code and recovery key: form, own check group of each kind, letters that are read as digits (`O`, `I`, `L`), lower case, spaces | 1 |
 | T-CRY-08 | Each lock uses a new random value: 100,000 locks have no equal nonce. Key arrays are zero after `close()` | 1 |
@@ -195,7 +199,7 @@ Limit of the test: it shows that these keys do not open the data. It does not pr
 
 The forms of the markers are those of 7.2, step 3. File names of the user and `sub` are searched in technical logs too.
 
-**T-CAN-02, sandbox.** One file with a marker goes through `SCAN`, `OCR`, `EXTRACT` and `QUESTION`. Search while the job runs, and again after the end:
+**T-CAN-02, sandbox.** One file with a marker goes through `SCAN`, `OCR`, `EXTRACT` and `QUESTION`. Search while the job runs, again after the end, and after a worker that crashed:
 
 | Docker | Kubernetes |
 |---|---|
@@ -294,7 +298,7 @@ The old test IDs of the passkey (group `PRF`) are not used again.
 | T-UPL-02 | **Nothing on disk.** A 50 MB file with a marker in each 4 KB, sent slowly. During and after: search `web`, `vault-service`, their volumes and layers. The same for a download | 3 |
 | T-UPL-03 | Broken stream, wrong size, two streams at once for one upload, S3 stops in the middle: no half object stays after L18 | 2 |
 | T-UPL-04 | File type by content: a renamed program, a PDF with a ZIP in it, an image with a wrong name, HEIC, PDF with a password | 2, 3 |
-| T-UPL-05 | EICAR text in a PDF: `virus_found`, state `BLOCKED`, only delete is possible | 3 |
+| T-UPL-05 | EICAR text in a PDF: `virus_found`, state `BLOCKED`, only delete is possible. An empty signature folder, and a file that is missing at the scan, never count as clean | 3 |
 | T-DOC-01 | OCR gives text and places; a click on a value marks the right place. German language is set; an empty setting fails the start | 3, 4 |
 | T-DOC-02 | Year rule: paper dated 1970 *for* the year 1969 goes to 1969 | 1, 3 |
 | T-DOC-03 | Split: proposal, changed ranges, reject; the original has the same hash after it | 3, 4 |
@@ -336,7 +340,7 @@ The old test IDs of the passkey (group `PRF`) are not used again.
 | ID | Test |
 |---|---|
 | T-SBX-01 | Start, wait, destroy, find again by label; destroy twice; after it nothing of the unit is left |
-| T-SBX-02 | Settings, checked on the made request without Docker and again on the running unit: no root, no capabilities, read-only root, memory-only folders with a size, swap 0, core 0, process, CPU and memory limits, no volume except the signatures, no API token |
+| T-SBX-02 | Settings, checked on the made request without Docker and again on the running unit: no root, no capabilities, read-only root, memory-only folders with a size, swap 0, core limit 1, process, CPU and memory limits, no volume except the signatures, no API token |
 | T-SBX-03 | **Walls.** From the work container and from the gateway, every forbidden target: internet by name and address, DNS, database, S3, Keycloak, `web`, public port of `vault-service`, Kubernetes API, address of the host, metadata address 169.254.169.254, IPv6, another unit. Each must fail, and the permitted target must answer. What is permitted for which pod: part 04, section 17 (a gateway may use `vault-service` 8444 and DNS, gateway B also the AI route). Sandbox A cannot reach the AI route |
 | T-SBX-04 | Job token: second public key gives `second_key_refused`, stops the job, raises the alarm. The same key again works. Used after 5 min, for another job, for an old attempt: refused |
 | T-SBX-05 | Runner killed in each phase; Docker restarted; node stopped: no unit lives longer than the lease time plus one start of a runner |
@@ -363,6 +367,12 @@ The old test IDs of the passkey (group `PRF`) are not used again.
 ## 13. Analyst, corpus, pack
 
 The AI in tiers 1 to 4 is a fake server with fixed answers. It proves our code, not the model.
+
+The server is the module `fake-ai`. A script file gives one answer per request, and the class `Script` describes its form. An answer is one of: `TEXT`, `TOOL_CALL`, `CUT`, `BROKEN_BODY`, `NO_USAGE`, `UNAUTHORIZED`, `RATE_LIMITED`, `SERVER_ERROR`, `REDIRECT`, `LATE`, `REPEATS_KEY`.
+
+- It accepts only a key that starts with `TEST-`. When the script has no answer left, it gives 501.
+- It keeps each request with its headers and counts requests and tokens.
+- A text of the script without `TEST-` or `CANARY-`, or with an amount other than 0.00 and 0.01, stops the start.
 
 | ID | Test | Tier |
 |---|---|---|
@@ -701,7 +711,7 @@ Tests that are not in the tables (for example T-ARC-14 or T-SES-08) guard a cont
 | NFR-03 | 01, 02 | T-CPY-01, T-CPY-02, T-CPY-05 |
 | NFR-04 | 04 | T-JOB-02, T-JOB-08, T-SBX-05, T-SBX-06 |
 | NFR-05 | 02 | T-ARC-11, T-CPY-04 |
-| NFR-06 | 01 | T-ARC-04, T-CRY-01 to T-CRY-05, T-CRY-08 |
+| NFR-06 | 01 | T-ARC-01, T-ARC-04, T-CRY-01 to T-CRY-05, T-CRY-08 |
 | NFR-07 | 09, 04 | T-OPS-11, T-SBX-11, T-GTW-06 |
 | NFR-08 | 01 | document |
 | NFR-09 | 01 | T-KEY-01 to T-KEY-06 |
@@ -731,7 +741,7 @@ Tests that are not in the tables (for example T-ARC-14 or T-SES-08) guard a cont
 | NFR-37 | - | document (questions for the lawyer) |
 | NFR-38 | 09 | document |
 | NFR-39 | 09 | document |
-| NFR-40 | 10 | Section 3, `ci/file-guard.sh`, document (consent) |
+| NFR-40 | 10 | Section 3, T-ARC-21, `ci/file-guard.sh`, document (consent) |
 | NFR-41 | 06, 10 | T-QUA-01 |
 | NFR-42 | 06 | T-AGT-02, T-QUA-02 |
 | NFR-43 | 06, 10 | T-QUA-01 to T-QUA-07, T-ARC-17 |
@@ -746,7 +756,7 @@ Tests that are not in the tables (for example T-ARC-14 or T-SES-08) guard a cont
 | NFR-58 | 02, 09 | T-OPS-08, T-OPS-02 |
 | NFR-60 | 09 | T-OPS-13, T-OPS-06 |
 | NFR-61 | 09 | T-OPS-04 |
-| NFR-62 | 09 | T-CAN-01, T-ARC-06, T-ARC-13 |
+| NFR-62 | 09 | T-CAN-01, T-ARC-06, T-ARC-13, T-ARC-31 to T-ARC-33 |
 | NFR-63 | 09 | T-OPS-09, T-ARC-17, scans of part 09, section 6 |
 | NFR-64 | 09, 08 | T-UIX-02, T-OPS-10, T-ARC-23 |
 | NFR-65 | 08 | T-A11-01 to T-A11-07, T-UIX-05, T-ARC-24 |

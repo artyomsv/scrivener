@@ -9,11 +9,11 @@
 # any depth, all others are one full path, where "*" does not cross a "/".
 # Every row that fits counts. "all" is every name, "-" is none.
 #
-# "images" is on for each image input (section 9.3). Steps of security.yml: semgrep to
-# private-mode-check. On a push they also run for each image input.
+# "images" is on for each image input (section 9.3). Steps of security.yml: semgrep to scan-tests.
+# On a push all of them but scan-tests also run for each image input.
 
 names java-fast java-services dependency-files local-init ui docproc images cluster
-names semgrep dependency-scan licence-check private-mode-check
+names semgrep dependency-scan licence-check private-mode-check scan-tests
 
 # No image input. The tests in arch read the documents.
 place docs/                        java-fast
@@ -38,6 +38,7 @@ place gateway/                     java-fast java-services images semgrep cluste
 place agent/                       java-fast java-services images semgrep
 place arch/                        java-fast java-services images semgrep
 place stack-tests/                 java-fast java-services images semgrep
+place fake-ai/                     java-fast java-services images semgrep
 place build-logic/                 java-fast java-services images semgrep
 place gradle/                      java-fast java-services images semgrep dependency-scan licence-check
 place settings.gradle.kts          java-fast java-services images semgrep
@@ -65,7 +66,7 @@ extra deploy/local/                local-init
 extra deploy/helm/                 cluster
 
 # Pipeline
-place ci/                          java-fast java-services dependency-files ui docproc images semgrep dependency-scan licence-check private-mode-check
+place ci/                          java-fast java-services dependency-files ui docproc images semgrep dependency-scan licence-check private-mode-check scan-tests
 extra ci/changes.sh                all
 extra ci/changes.paths             all
 extra ci/gate.sh                   all
@@ -75,7 +76,7 @@ place .github/                     java-fast images semgrep private-mode-check
 extra .github/actions/             all
 extra .github/workflows/ci.yml     java-services dependency-files local-init ui docproc
 extra .github/workflows/cluster.yml   cluster
-extra .github/workflows/security.yml  dependency-scan licence-check
+extra .github/workflows/security.yml  dependency-scan licence-check scan-tests
 
 # Everything that decides which Java library or plugin Gradle loads
 extra gradle/                      dependency-files
@@ -97,7 +98,7 @@ extra **/models.lock               licence-check
 # Top level
 place .gitignore                   java-fast images
 extra .gitignore                   local-init
-place .gitleaks.toml               java-fast
+place .gitleaks.toml               java-fast scan-tests
 place .dockerignore                java-fast images
 place LICENSE                      java-fast images licence-check
 place NOTICE                       java-fast images licence-check

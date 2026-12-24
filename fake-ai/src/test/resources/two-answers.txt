@@ -1,0 +1,11 @@
+# The first answer asks for a tool, the second one ends the talk.
+kind: TOOL_CALL
+tool: calculate
+arguments: {"text":"TEST-sum CHF 0.01"}
+inputTokens: 7
+outputTokens: 3
+
+kind: TEXT
+text: TEST-result: "CHF 0.01" \ end
+inputTokens: 11
+outputTokens: 5

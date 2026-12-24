@@ -1,0 +1,105 @@
+#!/usr/bin/env bash
+# Tests ci/npm-projects.sh in a copy of this repository: a small made project for the install
+# scripts, then the real project ui with planted faults. Needs Node, jq and the network.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+export NO_COLOR=1
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+tree=$work/tree
+
+fail() {
+  cat "$work/log"
+  echo "FAIL $1"
+  exit 1
+}
+
+expect() { # title, exit code, project
+  local code=0
+  "$tree/ci/npm-projects.sh" "$3" >"$work/log" 2>&1 || code=$?
+  [[ $code -eq $2 ]] || fail "$1: exit code $code and not $2"
+  echo "ok   $1"
+}
+
+finds() { # text that the last command must have printed
+  grep -qF -- "$1" "$work/log" || fail "the output does not name '$1'"
+  echo "ok   found: $1"
+}
+
+plant() { # path. The content comes from standard input
+  mkdir -p "$(dirname "$tree/$1")"
+  cat >"$tree/$1"
+}
+
+make_package() { # name. A package whose install script reads its input and leaves a file
+  mkdir -p "$work/$1"
+  cat >"$work/$1/package.json" <<EOF
+{"name": "$1", "version": "0.0.0", "scripts": {"postinstall": "cat >/dev/null; echo TEST >ran.txt"}}
+EOF
+  (cd "$work/$1" && npm pack --silent --ignore-scripts --pack-destination "$tree/e2e" >/dev/null)
+}
+
+test_install_scripts() {
+  local table=$tree/ci/npm-install-scripts.allowed
+  mkdir "$tree/e2e"
+  make_package test-allowed
+  make_package test-refused
+  plant e2e/package.json <<'EOF'
+{
+  "name": "test-e2e",
+  "private": true,
+  "scripts": {"typecheck": "true", "lint": "true", "test": "true", "build": "true"},
+  "dependencies": {
+    "test-allowed": "file:test-allowed-0.0.0.tgz",
+    "test-refused": "file:test-refused-0.0.0.tgz"
+  }
+}
+EOF
+  (cd "$tree/e2e" && npm install --package-lock-only --ignore-scripts --no-audit --no-fund >/dev/null)
+
+  echo "e2e test-allowed TEST reason" >>"$table"
+  expect "install scripts: one of two is in the list" 0 e2e
+  finds "The install script of test-refused did not run"
+  [[ -f $tree/e2e/node_modules/test-allowed/ran.txt ]] || fail "the permitted script did not run"
+  [[ ! -e $tree/e2e/node_modules/test-refused/ran.txt ]] || fail "a refused script ran"
+  echo "ok   only the permitted script ran"
+
+  echo "e2e test-missing TEST reason" >>"$table"
+  expect "install scripts: a row without a package" 1 e2e
+  finds "test-missing is not installed"
+}
+
+test_planted_faults() {
+  plant ui/src/app/TestType.ts <<<'export const planted: number = "TEST";'
+  plant ui/src/app/TestImplied.ts <<<'window.setTimeout("1", 0);'
+  plant ui/src/features/home/TestImport.ts <<<'import "../documents/TestOther";'
+  plant ui/src/features/documents/TestOther.ts <<<'export {};'
+  plant ui/src/app/TestFault.test.ts <<'EOF'
+import { expect, it } from "vitest";
+it("TEST planted fault", () => {
+  expect(1).toBe(2);
+});
+EOF
+  # One key less in German, and a promise that is not true in English.
+  sed -i '/^msgid "nav.home"$/,/^$/d' "$tree/ui/src/i18n/locales/de.po"
+  sed -i '/^msgid "nav.more"$/,/^$/s/^msgstr .*/msgstr "TEST zero knowledge"/' "$tree/ui/src/i18n/locales/en.po"
+
+  expect "ui: planted faults" 1 ui
+  finds "TestType.ts"
+  finds "RED  ui: typecheck"
+  finds '"features/home" must not import "features/documents"'
+  finds "no-implied-eval"
+  finds "RED  ui: lint"
+  finds "TEST planted fault"
+  finds "de: nav.home has no text"
+  finds "en.po says: zero knowledge"
+  finds "RED  ui: test"
+  finds "RED  ui: build"
+}
+
+mkdir "$tree"
+git ls-files -z -- ci ui | xargs -0 cp --parents -t "$tree"
+test_install_scripts
+test_planted_faults
+echo "All planted faults were found"

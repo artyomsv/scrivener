@@ -18,16 +18,11 @@ Rules: [part 11, section 13](spec/11-ci-cd-and-release.md#13-sha-256-rules-d18).
 | `docker buildx bake` from the folder, no push | pull request | works, 23.12.2026: the 64-character commit is in the tag and the label; a missing file fails | [job](https://github.com/artyomsv/scrivener/actions/runs/51439014505/job/158951196459) |
 | `github/codeql-action` v4.39.7 from a workflow | pull request | works, 23.12.2026: GitHub accepted the upload for a 64-character commit; a planted fault is found (not uploaded). On a pull request it reports only changed lines | [job](https://github.com/artyomsv/scrivener/actions/runs/51439014505/job/158951196510), [planted fault](https://github.com/artyomsv/scrivener/actions/runs/51439014505/job/158951196590) |
 | Dependabot updater, command line tool 1.99.0 | pull request | second way works, 23.12.2026: `--commit` refuses 64 characters, `--branch` finds an old npm library and an old action and names the right base commit | [job](https://github.com/artyomsv/scrivener/actions/runs/51439014505/job/158951196548), [action](https://github.com/artyomsv/scrivener/actions/runs/51439014505/job/158951196802), [refused](https://github.com/artyomsv/scrivener/actions/runs/51438300240/job/158948752792) |
-| Dependabot on GitHub | - | open, needs the owner: merge a `.github/dependabot.yml` to `master` and look at its first pull request (E05-12). For security updates, switch on Settings, Advanced Security, "Dependabot alerts" and "Dependabot security updates" (both are off) | - |
+| Dependabot on GitHub | - | open: `.github/dependabot.yml` starts only on `master`. After its merge, look at the first pull request: its folders, that all required checks start, and that the group for actions finds `.github/actions/*` (E05-12). The owner must switch on for security updates: Settings, Advanced Security, "Dependabot alerts" and "Dependabot security updates" (both are off) | - |
 | Draft release through the API | by hand | works, 23.12.2026: GitHub kept a draft with a 64-character `target_commitish`; it was deleted, and no tag was made. Publishing it is not tested | - |
+| `codeql.yml` | push, once on its branch | works, 24.12.2026: a result for Java and for JavaScript with a 64-character commit; the second run of the same commit gives no work. Open: GitHub starts the schedule only from `master`. After the merge, look at the first night (E05-11) | [run](https://github.com/artyomsv/scrivener/actions/runs/51478770094), [same commit again](https://github.com/artyomsv/scrivener/actions/runs/51476296430) |
 
 **Answer: works.** The repository stays with SHA-256. One point is open: Dependabot on GitHub, which E05-12 switches on and checks.
-
-## Gradle
-
-| Claim | Result | Proof |
-|---|---|---|
-| The configuration cache works with Quarkus 3.40 | works for `quarkusBuild` with Quarkus 3.40.2.1 and Gradle 9.9.3, 23.12.2026: the second build reuses the entry. Not tested: `@QuarkusTest` (E04-07) | [run](https://github.com/artyomsv/scrivener/actions/runs/51439531988) |
 
 ## Claims of the specification
 
@@ -46,8 +41,8 @@ Source: [section 23](spec/01-keys-and-sessions.md#23-not-verified-and-open).
 
 | Point | Closed by |
 |---|---|
-| Tink opens a value sealed to a key pair from `DeriveKeyPair` | Slice K03, before K10 |
-| Tink for Python: import of raw keys for AES-GCM, streaming and HPKE; export of the raw public key. The Python interface works with key sets, so a small helper may be needed | Spike 2, before step 3a |
+| Tink opens a value sealed to a key pair from `DeriveKeyPair`. V4 opened in the trial in Java and Python, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51494358072)). Open: the product code | Slice K03, before K10 |
+| Tink for Python: import of raw keys for AES-GCM, streaming and HPKE; export of the raw public key. Works in the trial with 1.16.1 and a small helper, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51494358072)). Open: the product code `docproc/crypto.py` | Slice K18, step 3a |
 | Vault code form of 8.1 with other password apps, in Firefox and on Android; the user name text; what each app does when a new code is saved for the same user name (section 15) | Spike 1, with D15, before K10 |
 | Derivation of 8.5 on the real devices | Spike 1, before K12 |
 | Quarkus 3.40: `sid` in the back-channel event, `prompt` through `forward-params`, a filter before the logout path | Slices K06, K15 |
@@ -89,10 +84,11 @@ Source: [section 29](spec/04-jobs-and-sandbox.md#29-not-verified).
 | Second Vert.x HTTPS server inside Quarkus 3.40 with own router and virtual threads | Slice 4 |
 | Standard input with docker-java on Docker Desktop | Slice 6 |
 | `keytool` as a child process in the runner image | Slice 6 |
-| docling, Tesseract and ClamAV with read-only root, `noexec` and no temporary files on disk. Works on Docker with 5 clean pages and own signatures, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51482966641)). Open: 40 pages, hostile files | Spike 2 |
-| `clamscan` with the full command of section 20.4, the official signatures and the self-test: result, time and memory | Spike 2, E02-09 |
+| docling, Tesseract and ClamAV with read-only root, `noexec` and no temporary files on disk. Works on Docker with 5 clean pages, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51482966641)). A search for a marker found nothing on the host after a normal run, a killed run and, with core limit 1, a crashed worker ([run](https://github.com/artyomsv/scrivener/actions/runs/51500228295)). Open: 40 pages, hostile files, Kubernetes, gVisor, Docker Desktop | Spike 2 |
+| Core dump limit 1: no page content on the host disk after a crash. Works on Docker, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51500228295)). Open: a pod, where the first process sets the limit; how a Java program in an image without a shell sets it; the crash of a Java process | E02-13; slices 6 and 18 |
+| `clamscan` with the command of section 20.4 on the target host and with gVisor; with 40 pages and real hostile files; ClamAV 1.4.7. With 1.4.6 and the official signatures it works on GitHub machines, 24.12.2026: max 23.4 s for 50 MB ([run](https://github.com/artyomsv/scrivener/actions/runs/51495349840)) | E02-13; slice 10 |
 | The test port of the runner on the first address of each unit network, when the runner is a container (section 17.3) | Slice 7 |
-| Tink for Python: HPKE and streaming with the same bytes as Java | Spike 2 |
+| Tink for Python in the product: HPKE and streaming with the same bytes as Java. Works in the trial with Tink 1.16.1 for Python and 1.24.0 for Java, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51494358072)). Open: the product code, the real packet, other processors than x86-64 | Test T4 of part 01, slice 9 |
 | Memory of the gateway with an 8 MiB request; memory of the agent with 50 documents | Slices 14 and 17 |
 | `usage` numbers, answer format and tool calls of the Swiss provider | Spike 3 |
 | Admission policy on sub-paths of pods, and optional CEL fields on the chosen cluster | Slice 20 |
@@ -174,12 +170,14 @@ Source: [section 26](spec/09-build-deploy-operate.md#26-not-verified-and-open).
 | Java option names and `jlink` base image for Java 25 | Slice B06 |
 | `*.localhost` names inside the images of Keycloak and SeaweedFS; browser with a local CA | Spike 1, slice B08 |
 | SeaweedFS: TLS options, object lock, versioning | Slice B08; object lock before the gate |
-| Quarkus: configuration cache, reload of certificates, metric labels for unknown paths | Slices B02, B09, B12 |
+| Quarkus: reload of certificates, metric labels for unknown paths | Slices B09, B12 |
 | nginx: no temporary file for bodies up to 50 MB in both directions. Works in the trial with the block of section 9, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51478162346)). nginx deletes the name of a temporary file at once, so the test must also look at open files, not only search by name | Slice B07, upload marker test |
 | Trusted Types with the UI libraries | Slice B07 |
 | The local stack on Docker Desktop: files of the host, names, start. CI has only Linux, and imitates the file modes (`ci/test-local-stack.sh`) | Start by hand on Windows |
 | Smallest Keycloak right that can delete a user | Slice B10 |
 | Swap and core dump checks inside a container on Docker Desktop | Slice B09 |
+| Core dump limit 1 in a pod, and no dump on the host after the crash of a Java process (section 13). With limit 0, a crashed Python worker left page content on the host, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51500228295)) | E02-13, slice B09 |
+| Signature job with `freshclam` and `sigtool` (section 14.4). Loading and checking work in the trial with ClamAV 1.4.6, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51490953600)). Open: ClamAV 1.4.7, the answer 429 of the servers | Slice B17 |
 | `age` and `rclone` as a stream without a disk file | Slice B15 |
 | GitHub rules and prices for a private repository | Before the change |
 | Admission tool for signed images; signature volume on several nodes; passing TLS through the ingress of the chosen host | Before D10 |
@@ -224,6 +222,7 @@ Source: [section 16](spec/11-ci-cd-and-release.md#16-not-verified).
 | Size of `docproc`, and time to load it. The trial image with three OCR engines has 2,730,924,562 bytes, not compressed, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51482966641)). Open: the compressed size and the time | Spike 2 |
 | GitHub rules and prices for a private repository | Before the change |
 | All times and sizes with (T) | First 20 runs, section 14 |
+| The weekly run of `security.yml` runs every scan | First Monday after the merge |
 | An older version accepts newer Flyway files in the database and changes nothing (section 11.6) | T-OPS-06, way back |
 
 ### Outside the parts

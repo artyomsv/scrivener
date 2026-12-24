@@ -108,7 +108,8 @@ The product name can change (D13). So no module, package, table, path or configu
 | `ui` | npm project | - | Web app | npm only |
 | `web` | nginx image | - | Serves `ui`, proxies `/api` | output of `ui` |
 | `arch` | Java tests | `docvault.arch` | Architecture tests, read files as text | JUnit only |
-| `stack-tests` | Java tests | `docvault.stack` | Black-box tests against a running stack | JUnit, HTTP client, no product module except `vault-crypto` for the stolen copy test |
+| `fake-ai` | Java library for tests | `docvault.fakeai` | Fake AI provider: chat completions over TLS, answers from a script (10, section 13) | JDK |
+| `stack-tests` | Java tests | `docvault.stack` | Black-box tests against a running stack | JUnit, HTTP client, `fake-ai`, no product module except `vault-crypto` for the stolen copy test |
 | `e2e` | npm project | - | Browser tests | Playwright |
 | `build-logic` | included Gradle build | - | Convention plugins | - |
 
@@ -116,10 +117,11 @@ Hard rules, each with a test in `arch`:
 
 1. No module depends on `vault-service` or `sandbox-runner`.
 2. `sandbox-runner`, `sandbox-*` and `gateway` never depend on `vault-crypto`. They must not be able to open anything.
-3. `vault-service` does not import `docvault.pack.chzhtax`. The core has no text "tax", "zurich", "steuer", "ech-0" in code, tables or paths.
-4. Tink and `javax.crypto` only in `vault-crypto`. Exception: TLS classes.
+3. `vault-service` does not import `docvault.pack.chzhtax`. The core has no text "tax", "zurich", "steuer", "ech-0" in code, tables or paths. The core is every Java module but the pack, `arch` and `stack-tests`, and also `docproc`.
+4. Tink and `javax.crypto` only in `vault-crypto`. Exception: TLS classes (`javax.net.ssl`).
 5. SQL and `java.sql` only in packages named `dao` and in `docvault.service.db`.
 6. `vault-service` and `agent` write logs only through their own small class `SafeLog` (`docvault.service.log.SafeLog`, `docvault.agent.SafeLog`). It accepts only codes, IDs, numbers and times.
+7. `fake-ai` is test code. Other modules use it only as `testImplementation`, and no image holds it.
 
 ### 3.2 Packages of `vault-service`
 
@@ -164,7 +166,7 @@ Foreign images: PostgreSQL, Keycloak, SeaweedFS (local, test, k3s), a daily Clam
 
 ## 4. Stack and versions
 
-"Seen" = the version was seen in release notes, a package index or in the code of code-spire on 23.12.2026. "Check" = check the newest stable version when the build starts, then pin it. All versions live in `gradle/libs.versions.toml`, `ui/package.json`, `docproc/requirements.lock`, `deploy/images.lock` (digests) and `ci/tools.lock` (programs of the checks, and the JDK of CI).
+"Seen" = the version was seen in release notes, a package index or in the code of code-spire on 23.12.2026. "Check" = check the newest stable version when the build starts, then pin it. All versions live in `gradle/libs.versions.toml`, `ui/package.json`, `docproc/requirements.lock`, `deploy/images.lock` (digests) and `ci/tools.lock` (programs of the checks, and the JDK and Node of CI).
 
 | Item | Version | Status |
 |---|---|---|
@@ -172,7 +174,7 @@ Foreign images: PostgreSQL, Keycloak, SeaweedFS (local, test, k3s), a daily Clam
 | Gradle | 9.9.3, with `distributionSha256Sum` | Seen |
 | Quarkus | 3.40 LTS, newest patch | Seen; patch: check |
 | Tink Java | 1.24.0 | Seen |
-| Tink Python | newest that has HPKE and streaming AEAD | Check |
+| Tink Python | 1.16.1. Has HPKE and streaming AEAD, works with Tink Java 1.24.0 ([run](https://github.com/artyomsv/scrivener/actions/runs/51494358072)) | Seen |
 | Lucene | 10.6.1 | Seen |
 | LangChain4j (`langchain4j-open-ai`) | 1.24.1. Low-level `ChatModel` only, automatic tool execution off, retries 0 | Seen |
 | AWS SDK for Java, S3 | 2.61.1 | Seen |
@@ -184,16 +186,16 @@ Foreign images: PostgreSQL, Keycloak, SeaweedFS (local, test, k3s), a daily Clam
 | Keycloak | 26.7.0, one version in all stages | Seen |
 | SeaweedFS | 4.58 | Seen; object lock and versioning: not verified |
 | nginx | `nginx-unprivileged` 1.30 | Seen |
-| Python, docling, Tesseract, ClamAV | newest stable; German language data in the image | Check in spike 2 |
-| Node | 26 | Seen |
-| React / TypeScript / Vite | 19.3.1 / 7.0.2 / 8.4.2 | Seen |
+| Node | 26 (26.15.0) | Seen |
+| React / TypeScript / Vite | 19.3.1 / 7.0.2 / 8.4.4. TypeScript 7 checks the types. ESLint needs the program interface of TypeScript 6, so 6.0.3 is there only for ESLint | Seen |
+| Python, docling, Tesseract, ClamAV | newest stable; German language data in the image. ClamAV: only 1.4.6 was tested, `freshclam` recommends 1.4.7 | Check in spike 2 |
 | React Router / TanStack Query | 8.5.3 / 5.108.7 | Seen |
 | React Aria Components | 1.23.0. Works with the strict CSP: not verified | Seen |
 | Lingui (`@lingui/core`) | 6.13.0. Works with the strict CSP: not verified. Second choice: i18next | Seen |
 | openapi-typescript | 7.13.0. Support for TypeScript 7: not verified | Seen |
 | QR code library for the recovery key: draw a code; reading with the camera is optional | newest small one that works with the strict CSP | Check |
 | Vitest / Playwright / axe for Playwright | 5.1.2 / 1.66.1 / 4.14.1 | Seen |
-| ESLint, Prettier | newest | Check |
+| ESLint / typescript-eslint / Prettier | 10.17.0 / 8.76.0 / 3.10.3 | Seen |
 | Helm, kind, scanners | see part 09 | Check |
 
 Libraries that Quarkus brings with a known security fault get a forced newer version, one line with a reason and a date.
@@ -206,7 +208,7 @@ Not used: Kafka, event store, Spring, JPA or Hibernate ORM, Lombok, Tailwind, a 
 
 | Thing | Rule | Example |
 |---|---|---|
-| Java | 4 spaces, explicit types instead of `var`, records for data. Content records override `toString()` and show only IDs and sizes | `DocumentId`, `UploadService` |
+| Java | 4 spaces, explicit types instead of `var`, records for data. A record with content has the line `// holds content` before it, overrides `toString()` and shows only IDs and sizes (T-ARC-13) | `DocumentId`, `UploadService` |
 | TypeScript | 2 spaces, `interface` for object shapes | `interface JobView` |
 | DAO classes | `<Record>Dao` in package `dao` | `UploadDao` |
 | Tables, columns | singular, snake case. Times end in `_at` (`TIMESTAMPTZ`, UTC, from the database clock). Sizes end in `_bytes` | `created_at`, `padded_bytes` |
@@ -891,6 +893,7 @@ Prefix of all own keys: `docvault.` in YAML, `DOCVAULT_` in the environment (`do
 | `docvault.corpus.*` | Signing key | 06 |
 | `docvault.packs.enabled` | List of pack IDs. MVP: `ch-zh-tax` | 07 |
 | `docvault.log.*`, `docvault.metrics.*` | Logs and metrics | 09 |
+| `docvault.tls.*` | Paths of the PEM files `certificate` and `key` of the service. No default | 09 |
 
 ### 13.3 Ports and local names
 
@@ -1202,6 +1205,6 @@ Later: `MEMBER_INVITED`, `MEMBER_REMOVED`.
 
 - A second HTTPS server with its own port inside one Quarkus service (13.3).
 - Filling of the vault code by password apps on `app.localhost` (13.3).
-- Tink: import of a key pair made with `DeriveKeyPair`, and equal bytes in Java and Python (17).
+- Tink in the product code: import of a key pair made with `DeriveKeyPair`, and equal bytes in Java and Python (17). A trial with both languages passed (01, section 23).
 - React Aria Components and Lingui with the strict CSP; openapi-typescript with TypeScript 7 (4).
 - All limits with (T) (14).

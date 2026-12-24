@@ -1,11 +1,13 @@
 pluginManagement {
   repositories {
-    // This plugin is not on Maven Central. Nothing else may come from here.
+    // These plugins are not on Maven Central. Nothing else may come from here.
     exclusiveContent {
       forRepository { gradlePluginPortal() }
       filter {
         includeGroup("net.ltgt.errorprone")
         includeGroup("net.ltgt.gradle")
+        includeModule("io.quarkus", "io.quarkus.gradle.plugin")
+        includeModule("io.quarkus", "gradle-application-plugin")
       }
     }
     mavenCentral()
@@ -20,4 +22,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "docvault"
 
-include("vault-crypto", "text-index", "vault-service", "arch")
+include("vault-crypto", "job-contract", "text-index", "vault-service", "fake-ai", "arch")

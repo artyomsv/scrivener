@@ -1,4 +1,6 @@
 import com.diffplug.spotless.LineEnding
+import docvault.gradle.forceVersions
+import docvault.gradle.forcedVersions
 
 plugins {
   java
@@ -19,6 +21,8 @@ dependencyLocking {
   lockAllConfigurations()
   lockMode = LockMode.STRICT
 }
+
+forceVersions(forcedVersions)
 
 dependencies { errorprone(libs.findLibrary("errorprone-core").get()) }
 
