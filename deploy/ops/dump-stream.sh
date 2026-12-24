@@ -51,7 +51,8 @@ object=$(hash_of object)
 [[ -n $dump && -n $object ]] || fail hash_failed
 
 # When pg_dump dies, the others see only an end of the input, so a cut dump is stored as well. This
-# small object comes last and says that the dump is complete.
+# small object comes last. The dump is good only if it is there and its hash fits: beside a cut
+# dump that replaced a good one, the old hash is still there.
 printf '%s  %s\n' "$object" "${target##*/}" | store "$target.sha256" || fail upload_failed
 echo "dump $dump"
 echo "object $object"
