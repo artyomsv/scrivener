@@ -136,14 +136,20 @@ public final class S3ObjectStore implements ObjectStore, AutoCloseable {
     private List<String> versions(String key) {
         ListObjectVersionsResponse page =
                 client.listObjectVersions(request -> request.bucket(bucket).prefix(key));
-        return Stream.concat(
-                        page.versions().stream()
-                                .filter(version -> version.key().equals(key))
-                                .map(ObjectVersion::versionId),
-                        page.deleteMarkers().stream()
-                                .filter(mark -> mark.key().equals(key))
-                                .map(DeleteMarkerEntry::versionId))
-                .toList();
+        List<String> versions =
+                Stream.concat(
+                                page.versions().stream()
+                                        .filter(version -> version.key().equals(key))
+                                        .map(ObjectVersion::versionId),
+                                page.deleteMarkers().stream()
+                                        .filter(mark -> mark.key().equals(key))
+                                        .map(DeleteMarkerEntry::versionId))
+                        .toList();
+        if (versions.isEmpty() && Boolean.TRUE.equals(page.isTruncated())) {
+            // More follow, so the empty list does not confirm the deletion.
+            throw new ObjectStoreException(StoreFault.OTHER);
+        }
+        return versions;
     }
 
     @Override

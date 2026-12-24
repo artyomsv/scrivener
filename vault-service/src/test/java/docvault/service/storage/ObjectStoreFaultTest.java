@@ -158,6 +158,15 @@ class ObjectStoreFaultTest {
     }
 
     @Test
+    void anUnfinishedListOfVersionsConfirmsNothing() throws IOException, GeneralSecurityException {
+        String page = "<ListVersionsResult><IsTruncated>true</IsTruncated></ListVersionsResult>";
+        try (StandInStore server = new StandInStore(StandInStore.text(200, page));
+                S3ObjectStore store = server.open()) {
+            assertFault(StoreFault.OTHER, () -> store.deleteAllVersions(NAME));
+        }
+    }
+
+    @Test
     void nothingIsSentToAWrongPlace() throws IOException, GeneralSecurityException {
         TestCertificate other = new TestCertificate();
         Path wrongCa = Path.of(other.start().get("docvault.tls.certificate"));
