@@ -173,8 +173,8 @@ Foreign images: PostgreSQL, Keycloak, SeaweedFS (local, test, k3s), a daily Clam
 | Item | Version | Status |
 |---|---|---|
 | Java | 25 (Temurin) | Seen |
-| Gradle | 9.9.3, with `distributionSha256Sum` | Seen |
-| Quarkus | 3.40 LTS, newest patch | Seen; patch: check |
+| Gradle | 9.9.4, with `distributionSha256Sum` | Seen |
+| Quarkus | 3.40 LTS, newest patch, not 3.41 or 4 (part 09, section 3.2) | Seen; patch: check |
 | Tink Java | 1.24.0 | Seen |
 | Tink Python | 1.16.1. Has HPKE and streaming AEAD, works with Tink Java 1.24.0 ([run](https://github.com/artyomsv/scrivener/actions/runs/51494358072)) | Seen |
 | Lucene | 10.6.1 | Seen |
