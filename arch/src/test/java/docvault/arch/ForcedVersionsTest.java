@@ -14,6 +14,7 @@ import org.junit.jupiter.api.Test;
  * T-ARC-17: a forced version has a reason and a date. After 180 days a person looks at it again,
  * because an old entry later keeps the version of a library down.
  */
+@Covers({"NFR-43", "NFR-63"})
 class ForcedVersionsTest extends ArchitectureTest {
 
     private static final int MAX_DAYS = 180;
