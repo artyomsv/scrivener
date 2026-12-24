@@ -93,12 +93,24 @@ def _sealer(public: bytes) -> hybrid.HybridEncrypt:
     return handle.primitive(hybrid.HybridEncrypt)
 
 
-def _opener(pair: KeyPair) -> hybrid.HybridDecrypt:
+def tink_opener(pair: KeyPair) -> hybrid.HybridDecrypt:
+    """Tink for Python takes a public key that does not belong to the private key. Tink for Java refuses it."""
     message = hpke_pb2.HpkePrivateKey(
         version=0, public_key=_public_message(pair.public), private_key=pair.private
     )
     handle = _import("HpkePrivateKey", message, tink_pb2.KeyData.ASYMMETRIC_PRIVATE)
     return handle.primitive(hybrid.HybridDecrypt)
+
+
+def _opener(pair: KeyPair) -> hybrid.HybridDecrypt:
+    """A small message to the own public key shows that the two keys belong together."""
+    opener = tink_opener(pair)
+    probe = _sealer(pair.public).encrypt(b"", b"")
+    try:
+        opener.decrypt(probe, b"")
+    except tink.TinkError as error:
+        raise ValueError("The public key does not belong to the private key") from error
+    return opener
 
 
 def new_key_pair() -> KeyPair:

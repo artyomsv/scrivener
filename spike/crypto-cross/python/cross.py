@@ -251,10 +251,18 @@ def check(own: Path, other: Path) -> None:
 
 def _mixed_pair_refused(own: Path, other: Path) -> bool:
     mixed = KeyPair(_pair(own).private, _pair(other).public)
+    value, info = (other / "packet-1-byte").read_bytes(), enc(*PACKET)
     try:
-        suite1._opener(mixed)
+        opener = suite1.tink_opener(mixed)
+        print("python fact: Tink alone, a pair that does not fit: import ACCEPTED")
+        opener.decrypt(value[2:], info)
+        print("python fact: Tink alone, a pair that does not fit: OPENS a packet for the private key")
     except tink.TinkError as error:
-        print(f"python fact: a pair that does not fit: {error}")
+        print(f"python fact: Tink alone, a pair that does not fit: {error}")
+    try:
+        suite1.unseal(mixed, value, info)
+    except ValueError as error:
+        print(f"python fact: suite1.py, a pair that does not fit: {error}")
         return True
     return False
 
