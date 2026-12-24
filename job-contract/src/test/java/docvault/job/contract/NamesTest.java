@@ -1,9 +1,12 @@
 package docvault.job.contract;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
 import java.util.List;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -34,16 +37,23 @@ class NamesTest {
 
     @Test
     void theFailureCodesAndTheirReactionsAreThoseOfTheSpecification() {
-        List<List<String>> expected =
-                SpecTable.rows(readme, "### 10.3 Failure codes of jobs", "| Code |").stream()
-                        .map(row -> List.of(SpecTable.codes(row.getFirst()).getFirst(), row.get(1)))
-                        .toList();
+        assertEquals(failureCodes(readme), failureCodesOfTheModule());
+    }
 
-        assertEquals(
-                expected,
-                Stream.of(FailureCode.values())
-                        .map(code -> List.of(code.code(), reaction(code)))
-                        .toList());
+    @Test
+    void aMissingExtraOrChangedFailureCodeIsFound() {
+        String row = "| `vault_full` | no |";
+        assertTrue(readme.contains(row));
+
+        for (String planted :
+                List.of("| `test_code` | no | - |\n" + row, "| `vault_full` | yes |")) {
+            assertNotEquals(failureCodes(readme.replace(row, planted)), failureCodesOfTheModule());
+        }
+        String without =
+                readme.lines()
+                        .filter(line -> !line.startsWith(row))
+                        .collect(Collectors.joining("\n"));
+        assertNotEquals(failureCodes(without), failureCodesOfTheModule());
     }
 
     @Test
@@ -56,6 +66,19 @@ class NamesTest {
 
         assertEquals(
                 SpecTable.codes(line), Stream.of(NormalEnd.values()).map(NormalEnd::code).toList());
+    }
+
+    /** Each code with the text of the column "Try again automatically". */
+    private static List<List<String>> failureCodes(String text) {
+        return SpecTable.rows(text, "### 10.3 Failure codes of jobs", "| Code |").stream()
+                .map(row -> List.of(SpecTable.codes(row.getFirst()).getFirst(), row.get(1)))
+                .toList();
+    }
+
+    private static List<List<String>> failureCodesOfTheModule() {
+        return Stream.of(FailureCode.values())
+                .map(code -> List.of(code.code(), reaction(code)))
+                .toList();
     }
 
     private static List<String> firstCodes(String heading, String header) {
