@@ -32,13 +32,14 @@ SETTINGS = [
   *WALLS, "--memory", "4g", "--memory-swap", "4g", "--cpus", "4", "--pids-limit", "512",
   "--tmpfs", "/work:rw,nosuid,nodev,noexec,size=1536m,mode=0700,uid=10001,gid=10001",
   "--tmpfs", "/tmp:rw,nosuid,nodev,noexec,size=256m,mode=0700,uid=10001,gid=10001",
-  "--ulimit", "core=0:0", "--log-driver", "none",
+  "--log-driver", "none",
   "--mount", "type=volume,source=spike2-signatures,target=/signatures,readonly"]
 UNPACK = ('import os,sys,tarfile\n'
           'tarfile.open(fileobj=sys.stdin.buffer, mode="r|").extractall("/work/in", filter="data")\n'
           'os.execvp("python", ["python", "/work/in/tools.py", sys.argv[1]])')
 
 needles: dict[str, bytes] = {}
+fonts: list[bytes] = []  # the pages hold parts of these files, and they are also in the image
 places_of: dict[str, set[str]] = {}  # name of a control -> the kinds of place where it must be found
 problems: list[str] = []
 start_time = 0
@@ -168,6 +169,8 @@ def plant() -> None:
       data = base64.b64encode(b"x" * int(form[-1]) + text.encode() + b"yz")
     Path(f"/tmp/spike-control-form-{form}").write_bytes(b"before " + data + b" after")
   Path("/tmp/spike-control-packed").write_bytes(gzip.compress(control("GZIP", "host files") * 3))
+  packed = subprocess.run(["zstd", "-cq"], input=control("ZSTD", "host files") * 3, stdout=subprocess.PIPE, check=True).stdout
+  Path("/tmp/spike-control-zstd").write_bytes(packed)
   data = secrets.token_bytes(48)
   needles["CONTROL-BYTES/x"], places_of["CONTROL-BYTES"] = data, {"host files"}
   Path("/tmp/spike-control-bytes").write_bytes(bytes(5000) + data + bytes(5000))
@@ -208,10 +211,14 @@ def unpacked(paths: list[str]) -> list[str]:
   for path in paths:
     try:
       with open(path, "rb") as stream:
-        if stream.read(2) != b"\x1f\x8b":
-          continue
+        first = stream.read(4)
         stream.seek(0)
-        data = gzip.GzipFile(fileobj=stream).read(200 * MIB)
+        if first[:2] == b"\x1f\x8b":
+          data = gzip.GzipFile(fileobj=stream).read(200 * MIB)
+        elif first == b"\x28\xb5\x2f\xfd":
+          data = subprocess.run(["zstd", "-dcq"], stdin=stream, stdout=subprocess.PIPE).stdout
+        else:
+          continue
     except (OSError, EOFError):
       continue
     made.append(str(folder / f"{len(made)}-{Path(path).name}"))
@@ -255,7 +262,8 @@ def look(program: str, paths: list[str]) -> tuple[dict[str, str], str]:
   return found, answer[-1]
 
 
-def search(program: str, title: str) -> None:
+def search(program: str, title: str, expected: str = "") -> None:
+  """expected: the kind of place where this run must leave page content, as a control for the run before it."""
   print(f"\n== search: {title} ({len(needles)} byte strings)")
   sh("sync")
   Path("/proc/sys/vm/drop_caches").write_text("3")
@@ -283,6 +291,14 @@ def search(program: str, title: str) -> None:
       problem(f"{title}: {kind}: the search did not find {missing}")
     if any(name.startswith("CONTROL-NOSWAP/") for name in found):
       problem(f"{title}: {kind}: the container without swap left its marker")
+    if kind == expected:
+      print("  found here:", dict(Counter(name.split("/")[0] for name in leaks)), "in",
+            sorted({Path(where.split(" ", 2)[2]).name.split(".")[0] for where in leaks.values()}))
+      for name, where in list(leaks.items())[:3]:
+        print("  ", hide(f"{name}: number, offset, first path: {where}"))
+      if not leaks:
+        problem(f"{title}: {kind}: control: no page content")
+      continue
     for name, where in list(leaks.items())[:40]:
       problem(f"{title}: {kind}: found {name}: number, offset, first path: {where}")
 
@@ -290,6 +306,9 @@ def search(program: str, title: str) -> None:
 # --- runs
 
 def make_pages(python: str, program: str) -> bytes:
+  fonts.extend(x.read_bytes() for x in Path(python).parents[1].glob("lib/python3.*/site-packages/matplotlib/**/*.ttf"))
+  if not fonts:
+    raise SystemExit("the fonts of the pages were not found")
   marker = new_marker("SPIKE2")
   add_text("PAGE", marker)
   pages = RAM / "pages"
@@ -313,12 +332,16 @@ def make_pages(python: str, program: str) -> bytes:
 
 
 class Run:
-  def __init__(self, mode: str, trace: bool = False) -> None:
-    self.mode, self.name = mode, f"sandbox-{mode}"
+  def __init__(self, mode: str, trace: bool = False, core: str = "0:0") -> None:
+    self.mode, self.name = mode, f"sandbox-{mode}-{core[0]}"
     self.output, self.trace = RAM / f"output-{mode}", RAM / f"trace-{mode}"
-    sh("docker", "create", "-i", "--name", self.name, *SETTINGS, IMAGE, "python", "-c", UNPACK, mode)
-    settings = sh("python3", "-B", HERE.parent / "ocr-image/check_settings.py", self.name)
-    print(f"\n== run: {mode};", settings.splitlines()[-1], "settings (part 04, section 15.2)")
+    sh("docker", "create", "-i", "--name", self.name, *SETTINGS, "--ulimit", f"core={core}", IMAGE, "python", "-c",
+       UNPACK, mode)
+    settings = subprocess.run(["python3", "-B", HERE.parent / "ocr-image/check_settings.py", self.name],
+                              stdout=subprocess.PIPE, text=True).stdout.splitlines()[-1]
+    print(f"\n== run: {mode}, core={core}; different from part 04, section 15.2: {settings}")
+    if settings != ("wrong: none" if core == "0:0" else "wrong: ['core dump']"):
+      problem(f"{mode}: settings {settings}")
     self.start = time.time()
     self.client = subprocess.Popen(["docker", "start", "--attach", "--interactive", self.name], stdin=subprocess.PIPE,
                                    stdout=self.output.open("wb"), stderr=subprocess.STDOUT)
@@ -357,11 +380,15 @@ class Run:
     self.client.wait(timeout=2700)
     print(f"{self.mode}: exit code {self.state('ExitCode')}, killed for memory {self.state('OOMKilled')}, "
           f"{time.time() - self.start:.0f} s; docker diff: {sh('docker', 'diff', self.name).split()}")
-    samples = 0
+    samples = font_parts = 0
     for line in self.lines():
       if "sample" in line:
+        data = base64.b64decode(line["sample"])
+        if any(data in font for font in fonts):
+          font_parts += 1
+          continue
         samples += 1
-        needles.setdefault(f"SAMPLE/{self.mode}-{samples}{line['path']}", base64.b64decode(line["sample"]))
+        needles.setdefault(f"SAMPLE/{self.mode}-{samples}{line['path']}", data)
       elif "end" in line:
         words = line.get("marker_words", [])
         for number, word in enumerate(words):
@@ -376,7 +403,7 @@ class Run:
         problem(f"the write to the root was not refused: {line}")
       elif "left" in line:
         print("  files in the memory folders at the end:", line["left"])
-    print(f"  byte strings taken from temporary files: {samples}")
+    print(f"  byte strings taken from temporary files: {samples}, and left out as part of a font: {font_parts}")
 
   def files_written(self) -> None:
     """Each file that was made or opened for writing, also a file that was deleted at once."""
@@ -399,6 +426,7 @@ class Run:
           base = re.search(r"AT_FDCWD<([^>]*)>", values)
           path = os.path.join(base.group(1) if base else "?", path)
         step = next((name for name, first, last in steps if first <= float(when) <= last), "between the steps")
+        path = re.sub(r"(?<=^/work/tmp/)[a-z0-9_]{8}$|(?<=/sem\.)[A-Za-z0-9]{6}$|(?<=/sem\.mp-)[a-z0-9_]{8}$", "*", path)
         path = re.sub(r"[0-9a-f]{8,}", "*", re.sub(r"(?<=tmp)[a-z0-9_]{8}\b", "*", path))
         path = re.sub(r"\d+", "#", path)
         result = error if int(code) < 0 else "ok"
@@ -417,7 +445,10 @@ class Run:
 
 
 def core_dumps() -> None:
-  """Does "core dump size 0" hold back a dump if the host gives dumps to a program ("|" in core_pattern)?"""
+  """Does "core dump size 0" hold back a dump if the host gives dumps to a program ("|" in core_pattern)?
+
+  own: no limit from Docker, and the first process sets the limit 1 itself. A pod has no setting for this limit.
+  """
   pattern = Path("/proc/sys/kernel/core_pattern")
   before = pattern.read_text().strip()
   CORES.mkdir()
@@ -428,7 +459,7 @@ def core_dumps() -> None:
   try:
     for kind, value in (("program", f"|/usr/bin/dd of={CORES}/core bs=1M"), ("file", f"{CORES}/core")):
       pattern.write_text(value)
-      for limit in ("0:0", "1:1", "-1:-1"):
+      for limit in ("0:0", "1:1", "-1:-1", "own"):
         text = new_marker("CORE").encode()
         target = CORES / "core"
         target.unlink(missing_ok=True)
@@ -436,8 +467,9 @@ def core_dumps() -> None:
         if kind == "file":
           pattern.write_text("/dev/shm/core")
         shown = subprocess.run(
-          ["docker", "run", "--rm", "-i", *WALLS, "--log-driver", "none", "--ulimit", f"core={limit}", IMAGE, "python", "-c",
-           parent + "; import os; p='/dev/shm/core'; f=[x for x in os.listdir('/dev/shm') if x.startswith('core')]; "
+          ["docker", "run", "--rm", "-i", *WALLS, "--log-driver", "none", "--ulimit",
+           "core=-1:-1" if limit == "own" else f"core={limit}", IMAGE, "python", "-c",
+           ("import resource; resource.setrlimit(resource.RLIMIT_CORE, (1, 1)); " if limit == "own" else "") + parent + "; import os; p='/dev/shm/core'; f=[x for x in os.listdir('/dev/shm') if x.startswith('core')]; "
                     "print(sum(os.path.getsize('/dev/shm/'+x) for x in f), any(data in open('/dev/shm/'+x,'rb').read() for x in f))"],
           input=text, stdout=subprocess.PIPE, check=True).stdout.decode().split()
         time.sleep(3)
@@ -446,7 +478,7 @@ def core_dumps() -> None:
           answer = f"{len(data)} bytes on the host disk, marker in it: {text in data}"
         else:
           answer = f"{shown[1]} bytes in the container, marker in it: {shown[2]}"
-        print(f"  dump goes to a {kind:7} --ulimit core={limit:6} exit of the worker {shown[0]}: {answer}")
+        print(f"  dump goes to a {kind:7} limit {limit:6} exit of the worker {shown[0]}: {answer}")
         if limit == "-1:-1" and "True" not in answer:
           problem(f"control: no dump to a {kind} without a limit")
   finally:
@@ -493,10 +525,13 @@ def everything(program: str, python: str, make: str) -> None:
   search(program, "after a run that was killed at the memory limit")
   sh("docker", "rm", "--volumes", memory.name)
 
-  crash = Run("crash")
-  crash.finish(marker)
-  sh("docker", "rm", "--volumes", crash.name)
-  search(program, "after a crashed worker, all sandboxes removed")
+  # First with the limit that holds. The second run is its control: the same crash with the value of the specification.
+  for core, expected in (("1:1", ""), ("0:0", "host files")):
+    crash = Run("crash", core=core)
+    crash.finish(marker)
+    sh("docker", "rm", "--volumes", crash.name)
+    time.sleep(5)
+    search(program, f"after a crashed worker with core={core}, all sandboxes removed", expected)
   if images != sh("docker", "images", "--no-trunc", "-q", IMAGE):
     problem("the image changed")
 

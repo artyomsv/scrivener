@@ -10,6 +10,6 @@ Throwaway code of E02-05, never merged. Question S2-2 of part 04, section 27.1. 
 
 The image and the check of the settings come from `spike/ocr-image`, the pages from a fixed commit of the branch `spike-2-pages`.
 
-What is searched for: the marker with a random end, the marker as each tool read it, bytes out of the scanned pictures, and bytes out of each temporary file. Forms: UTF-8, UTF-16, upper and lower case, hexadecimal, Base64 at three positions; gzip files are opened.
+What is searched for: the marker with a random end, the marker as each tool read it, bytes out of the scanned pictures, and bytes out of each temporary file. Forms: UTF-8, UTF-16, upper and lower case, hexadecimal, Base64 at three positions; gzip and zstd files are opened. Bytes that belong to a font of the pages are left out, because the image has the same font.
 
 The controls stay in their places during each search. A search without all of its controls is red.
