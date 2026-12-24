@@ -117,7 +117,9 @@ class ContractSamplesTest {
 
     private static Schema schema(String kind) {
         return ContractFiles.schema(
-                kind.equals("page-set") ? FROM_SANDBOX : kind.split("-")[0] + ".schema.json");
+                kind.equals("page-set")
+                        ? FROM_SANDBOX
+                        : kind.substring(0, kind.indexOf('-')) + ".schema.json");
     }
 
     private static JsonNode good(String kind) throws IOException {
