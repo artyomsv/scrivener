@@ -23,9 +23,10 @@ final class SqlTexts {
     private static final Pattern SQL =
             Pattern.compile(
                     "^\\s*SELECT\\s|(?is)^\\s*(?:select\\b.*\\bfrom\\b|insert\\s+into\\s"
-                        + "|update\\s+[\\w.]+\\s+(?:(?:as\\s+)?\\w+\\s+)?set\\s|delete\\s+from\\s"
-                        + "|merge\\s+into\\s|with\\s+(?:recursive\\s+)?\\w+\\s+as\\b"
-                        + "|(?:create|alter|drop|truncate|lock|grant|revoke)\\s+"
+                            + "|update\\s+[\\w.]+\\s+(?:(?:as\\s+)?\\w+\\s+)?set\\s"
+                            + "|delete\\s+from\\s"
+                            + "|merge\\s+into\\s|with\\s+(?:recursive\\s+)?\\w+\\s+as\\b"
+                            + "|(?:create|alter|drop|truncate|lock|grant|revoke)\\s+"
                             + OBJECT
                             + ")|(?is)\\b(?:from|join|into|update|table)\\s+"
                             + "(?:vault|session|corpus|audit|ops)\\.\\w");

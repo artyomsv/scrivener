@@ -36,8 +36,8 @@ class SqlOnlyInDaoTest extends ArchitectureTest {
                         outside("class A { String a = \"delete from vault.test\"; }"),
                         outside(
                                 "class A { String a = \"\"\"\n"
-                                    + "  UPDATE vault.test SET a = 0\n"
-                                    + "\"\"\"; }"),
+                                        + "  UPDATE vault.test SET a = 0\n"
+                                        + "\"\"\"; }"),
                         outside("class A { String a = b + \" JOIN vault.test\"; }"),
                         inDao("class A { void a() { tx.one(" + SQL + " + b); } }"),
                         inDao("class A { void a() { String b = " + SQL + "; b += c; } }"),

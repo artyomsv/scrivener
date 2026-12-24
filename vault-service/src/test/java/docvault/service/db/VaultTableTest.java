@@ -152,8 +152,10 @@ class VaultTableTest {
 
     /** How many rows of A the statement reaches. */
     private static String countOf(String change) {
-        return "WITH changed AS (%s WHERE owner_sub = '%s' RETURNING 1) SELECT count(*) FROM changed"
-                .formatted(change, A);
+        String sql =
+                "WITH changed AS (%s WHERE owner_sub = '%s' RETURNING 1)"
+                        + " SELECT count(*) FROM changed";
+        return sql.formatted(change, A);
     }
 
     private static String insert(String id, String owner) {

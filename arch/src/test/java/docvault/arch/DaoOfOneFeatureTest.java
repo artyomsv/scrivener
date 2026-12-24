@@ -58,10 +58,10 @@ class DaoOfOneFeatureTest extends ArchitectureTest {
                                 "import docvault.service.other.dao.OtherDao;\n"),
                         fault(
                                 "import docvault.service.test.dao.TestDao;\n"
-                                    + "@Path(\"/a\") class A {}"),
+                                        + "@Path(\"/a\") class A {}"),
                         fault(
                                 "import docvault.service.vault.dao.VaultRef;\n"
-                                    + "class A { @GET void a(); }"),
+                                        + "class A { @GET void a(); }"),
                         new PlantedFault(
                                 SERVICE + "test/dao/A.java",
                                 "package docvault.service.test.dao;\n@Path(\"/a\") class A {}\n"),

@@ -106,25 +106,12 @@ class SqlFaultsTest {
 
     /** One language makes one statement, more make a batch. */
     private static void add(OneConnection connection, List<String> languages) {
-        Refusal refusal =
-                assertThrows(
-                        Refusal.class,
-                        () ->
-                                connection.asUser(
-                                        "TEST-fault",
-                                        tx ->
-                                                languages.size() == 1
-                                                        ? tx.update(
-                                                                ADD,
-                                                                statement ->
-                                                                        bind(
-                                                                                statement,
-                                                                                languages
-                                                                                        .getFirst()))
-                                                        : tx.batch(
-                                                                ADD,
-                                                                languages,
-                                                                SqlFaultsTest::bind)));
+        Work<Integer> work =
+                languages.size() == 1
+                        ? tx -> tx.update(ADD, statement -> bind(statement, languages.getFirst()))
+                        : tx -> tx.batch(ADD, languages, SqlFaultsTest::bind);
+
+        Refusal refusal = assertThrows(Refusal.class, () -> connection.asUser("TEST-fault", work));
         assertEquals(ErrorCode.INTERNAL_ERROR, refusal.code());
     }
 
