@@ -172,7 +172,7 @@ For each environment the option "Allow administrators to bypass" is off (GitHub 
 | `ai-quality.yml` | By hand | one group | no | 120 min | - |
 | `release.yml` | Tag `v*`; by hand (always a dry run) | Tags: one group, `queue: max`. Dry runs: an own group | no | 25 min | 3 min plus approval |
 
-A normal pull request starts at most 10 jobs: seven in `ci.yml` and one in each of the other three. A merge starts at most 12: seven, one, and four in `images.yml`. The job `dependency-files` comes on top. It has work only when a build file, a lock file or the pipeline changed. All repositories of the account share one limit (20 jobs on the Free plan, by the GitHub documents). **So two pull requests at the same time already fill it**, and the wait is then longer than the work.
+A normal pull request starts at most 10 jobs: seven in `ci.yml` and one in each of the other three. A merge starts at most 12: seven, one, and four in `images.yml`. Two jobs come on top, and most changes give them no work: `dependency-files` when a build file, a lock file or the pipeline changed, and `local-init` (two machines) when the first start of the local stack changed. All repositories of the account share one limit (20 jobs on the Free plan, by the GitHub documents). **So two pull requests at the same time already fill it**, and the wait is then longer than the work.
 
 **Why `queue: max`:** without it GitHub keeps only the newest waiting run of a group and cancels the others. A release that waits for its approval holds its group for up to 30 days; a second tag would wait, and a third one, or a dry run, would cancel the second without a message.
 
@@ -185,6 +185,7 @@ A normal pull request starts at most 10 jobs: seven in `ci.yml` and one in each 
 | `java-fast` | Build of all modules, `testFast` with `arch`, tests of `build-logic`, equal bytes of two builds, OpenAPI check | All Java modules, `arch/`, `stack-tests/`, `build-logic/`, `gradle/`, the Gradle files at the top level; and what `arch` reads: `docs/`, `*.md`, `ui/`, `e2e/`, `web/`, `docproc/`, `tools/`, `testdata/`, `deploy/`, `ci/`, `.github/`, `.gitignore`, `.dockerignore`, `LICENSE`, `NOTICE` |
 | `java-services` | `testServices` | All Java modules, `arch/`, `stack-tests/`, `build-logic/`, `gradle/`, the Gradle files at the top level, `testdata/`, `deploy/postgres/`, `deploy/keycloak/`, `deploy/images.lock`, `ci/`, `.github/actions/`, `ci.yml` |
 | `dependency-files` | Writes `gradle/verification-metadata.xml` and all Gradle lock files again with an empty Gradle home. Red if one is different; the new files are then an artifact. Planted wrong hashes and missing lock entries | `gradle/`, `build-logic/`, `gradle.properties`, each `build.gradle.kts`, `settings.gradle.kts` and Gradle lock file, `ci/`, `.github/actions/`, `ci.yml` |
+| `local-init` | `ci/test-local-init.sh` on Linux with Docker, and in Git Bash on Windows, where a small program stands for Docker | `deploy/local/`, `deploy/images.lock`, `.gitignore`, `.github/actions/`, `ci/test-local-init.sh`, `ci/changes.sh`, `ci/changes.paths`, `ci/gate.sh`, `ci.yml` |
 | `ui` | For each npm project that exists (`ui`, `e2e`), `ci/npm-projects.sh`: `npm ci --ignore-scripts`, then the npm scripts `typecheck`, `lint`, `test` and `build`. Size check. An install script runs only if `ci/npm-install-scripts.allowed` names its package | `ui/` with the OpenAPI file, `e2e/`, `ci/`, `.github/actions/`, `ci.yml` |
 | `docproc` | Ruff, mypy, pytest | `docproc/`, `job-contract/`, `testdata/`, `ci/`, `.github/actions/`, `ci.yml` |
 | `ci gate` | Result of all jobs above | always |
@@ -530,7 +531,7 @@ refs: owner/repo#0
 | Key | Rule |
 |---|---|
 | `headline` | Required for the six user types. One line, max 100 bytes, no control character. Says the result, not the technique |
-| `upgrade` | Required for the six user types, permitted for `internal`. One or more of `none`, `config`, `migration`, `format`, with commas; `none` stands alone |
+| `upgrade` | Required for the six user types, permitted for `internal`. One or more of `none`, `config`, `migration`, `format`, with commas; `none` stands alone. An `internal` fragment without the key counts as `none` |
 | `refs` | Optional. `owner/repo#N`, with commas. A bare number is refused |
 
 | `upgrade` | Meaning |
@@ -541,10 +542,11 @@ refs: owner/repo#0
 | `format` | A new version of a locked record, a backup or a job message |
 
 - An unknown or repeated key is an error.
-- The body is a Markdown list without headings. It is required when `upgrade` is not `none`: it says what the operator does.
-- An `internal` fragment needs a body; its head is optional and holds only `upgrade` and `refs`. A `none` fragment holds one short reason.
-- Refused in head and body: a closing keyword before a reference, a bare `#N`, the working name of the product (D13), a value that the private data rules of 09, section 6 find.
-- Refused in the folder: a link, a sub-folder, an empty file, any other file.
+- The body is a Markdown list without headings: a line starts with `- `, or it is indented and belongs to the point above. It is required when `upgrade` is not `none`: it says what the operator does.
+- An `internal` fragment needs a body; its head is optional and holds only `upgrade` and `refs`. A `none` fragment has no head and holds one short reason: one line, max 100 bytes.
+- Refused in head and body: a closing keyword before a reference (also with a colon or marks of Markdown between them), a bare `#N`, the working name of the product (D13), a value that the private data rules of 09, section 6 find. The tool reads the working name from the sentence in `README.md` that calls it so, because code must not hold it (T-ARC-14). A reference may hold it. When the final name is there, this rule goes away.
+- Refused in the folder: a link, a sub-folder, an empty file, a file that is not UTF-8 or holds a control character, any other file.
+- The tool never prints the text of a fragment, only its file, line and rule: the log is public.
 - English only. If the app later shows release news to users, the format first gets a German headline, because all UI texts exist in both languages. This window is not part of the MVP plan.
 
 ### 8.3 Commands
@@ -552,7 +554,7 @@ refs: owner/repo#0
 | Command | Does |
 |---|---|
 | `new <type> <slug>` | Writes a valid file |
-| `validate` | Checks every file in the folder |
+| `validate` | Checks every file in the folder and names every wrong one. Exit code 1: a file is wrong. 2: the check could not run, for example without `ci/secret-scan.sh` |
 | `gate --base <id> --head <id>` | Fails when a counted file changed and no fragment was **added** |
 | `next` | Prints the smallest permitted version |
 | `release <version>` | Checks all, writes `CHANGELOG.md` and `releases.json`, deletes the fragments. `--way-back <class> --reason <text>` stores a stricter class than CI calculates (11.6) |

@@ -166,7 +166,7 @@ Source: [section 26](spec/09-build-deploy-operate.md#26-not-verified-and-open).
 |---|---|
 | GitHub Actions, Dependabot, CodeQL and scanners with a SHA-256 repository | Slice B01 |
 | Java option names and `jlink` base image for Java 25 | Slice B06 |
-| `*.localhost` names inside containers; browser with a local CA | Spike 1, slice B08 |
+| `*.localhost` names inside the images of Keycloak and SeaweedFS; browser with a local CA | Spike 1, slice B08 |
 | SeaweedFS: TLS options, object lock, versioning | Slice B08; object lock before the gate |
 | Quarkus: configuration cache, reload of certificates, metric labels for unknown paths | Slices B02, B09, B12 |
 | nginx: no temporary file for bodies up to 50 MB in both directions | Slice B07, upload marker test |
