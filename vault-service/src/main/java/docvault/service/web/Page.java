@@ -17,6 +17,6 @@ public record Page<T>(List<T> items, long total, int offset, int limit) {
 
     @Override
     public String toString() {
-        return "Page[" + items.size() + " of " + total + ", offset " + offset + "]";
+        return "Page[" + items.size() + "]";
     }
 }

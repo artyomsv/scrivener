@@ -111,6 +111,6 @@ class PagingTest {
     void aPageShowsNoItemInItsText() {
         Page<String> page = Page.of(new PageParams(0, 50), List.of("CANARY-item"), 1);
 
-        assertEquals("Page[1 of 1, offset 0]", page.toString());
+        assertEquals("Page[1]", page.toString());
     }
 }
