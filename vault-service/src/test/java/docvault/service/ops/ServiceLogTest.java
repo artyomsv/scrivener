@@ -13,6 +13,7 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -21,6 +22,8 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /** The log of the built service, with the real handlers of Quarkus. */
 class ServiceLogTest {
@@ -88,7 +91,7 @@ class ServiceLogTest {
 
     /**
      * Quarkus writes "stopped in" at its end. No request comes to the public port, so only the open
-     * port can end the start. The configuration asks for more messages and for a file.
+     * ports can end the start. The configuration asks for more messages and for a file.
      */
     @Test
     void noConfigurationBringsAMessageBackAfterTheStart() throws Exception {
@@ -99,6 +102,7 @@ class ServiceLogTest {
         HttpClient client = TestCertificate.clientFor(certificate.certificate());
 
         try (BuiltService service = BuiltService.start(environment)) {
+            waitForTheLastMessageOfTheStart(service);
             BuiltServiceTest.waitUntilLive(service, client, health);
             service.askToStop();
             service.exitCode();
@@ -110,12 +114,14 @@ class ServiceLogTest {
         }
     }
 
-    @Test
-    void aFaultOfTheConfigurationIsReadable() throws Exception {
+    /** The health port opens at the same time as the public port, so its fault can come later. */
+    @ParameterizedTest
+    @ValueSource(strings = {"QUARKUS_HTTP_SSL_PORT", "QUARKUS_MANAGEMENT_PORT"})
+    void aFaultOfTheConfigurationIsReadable(String key) throws Exception {
         // nosemgrep: unencrypted-socket it only holds the port, no data goes over it
         try (ServerSocket used = new ServerSocket(0)) {
             String port = Integer.toString(used.getLocalPort());
-            environment.put("QUARKUS_HTTP_SSL_PORT", port);
+            environment.put(key, port);
 
             BuiltServiceTest.assertDoesNotStart(environment, port);
         }
@@ -126,6 +132,15 @@ class ServiceLogTest {
         environment.put("QUARKUS_HTTP_ACCESS_LOG_ENABLED", "true");
 
         BuiltServiceTest.assertDoesNotStart(environment, "\"failureCode\":\"access_log_refused\"");
+    }
+
+    private static void waitForTheLastMessageOfTheStart(BuiltService service)
+            throws IOException, InterruptedException {
+        Instant end = Instant.now().plus(BuiltService.LIMIT);
+        while (!service.output().contains("Installed features")) {
+            assertTrue(service.isAlive() && Instant.now().isBefore(end), service.allOutput());
+            Thread.sleep(200);
+        }
     }
 
     private static List<JsonObject> requests(BuiltService service) throws IOException {

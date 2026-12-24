@@ -877,7 +877,7 @@ Libraries write messages that we do not control: a parser can put a part of a do
 
 - **After start-up:** a record that does not come from `SafeLog` is written without its message: `event: "library"`, logger name, level, `errorClass`, `errorAt`. The message is dropped. Below INFO the whole record is dropped. The class of a cause of the cause is not written.
 - **During start-up**, before the ready state and before any vault can open: the full message is written, because configuration faults need it. This is the plain form of Quarkus, not JSON.
-- **The start ends** when the public port is open, or with the first request to it if that is earlier. No vault can open before a request.
+- **The start ends** when all ports are open, or with the first request to the public port if that is earlier. So a port in use is readable. No vault can open before a request.
 - Then `LibraryLog` replaces every handler, also one that the configuration added for a file, a server or one category. So no key brings a message back.
 - A fault that ends a thread is also a `library` record. Without this, Java prints its message.
 - What a library prints to standard output or standard error itself does not pass the handler. T-CAN-01 searches the whole output of the container.
