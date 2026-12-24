@@ -56,14 +56,14 @@ public final class JobLimits {
     public static final Duration AI_TIMEOUT = Duration.ofMinutes(5);
     public static final int MAX_AI_ANSWER_BYTES = 2 * MIB;
     // L46
-    public static final Duration PAGE_TIMEOUT = Duration.ofSeconds(120);
+    public static final Duration PAGE_TIMEOUT = Duration.ofMinutes(2);
     // L47
     public static final int MAX_PAGE_PIXELS = 100_000_000;
     // L48
     public static final int PACKETS_PER_ATTEMPT = 3;
     // L49
     public static final int PROBE_ROUNDS = 5;
-    public static final Duration PROBE_DEADLINE = Duration.ofSeconds(60);
+    public static final Duration PROBE_DEADLINE = Duration.ofMinutes(1);
     // L51
     public static final int MAX_TURNS = 20;
     public static final int MAX_TOOL_CALLS = 40;
