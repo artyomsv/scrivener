@@ -1306,7 +1306,7 @@ Behaviour from React Aria Components, look from CSS Modules with tokens. No comp
 | `FileDrop` | idle, over, off | Always with a button |
 | `Dialog`, `AlertDialog`, `SidePanel` | | Name is required by type |
 | `Menu`, `Tabs`, `LinkTabs`, `Disclosure`, `Tooltip` | | A tooltip never holds needed information |
-| `Table`, `CardList`, `Pager` | sort, selection, empty, loading | The table becomes a `CardList` on a phone |
+| `Table`, `CardList`, `Pager` | sort, selection, empty, loading | The table becomes a `CardList` where it has less than 52 rem, so always on a phone. A table with few columns can have a lower limit. `Pager` says "1 of 1" |
 | `Stepper` | done, now, open | |
 | `Toast`, `NoticeBar`, `ErrorPanel`, `EmptyState`, `Skeleton` | info, success, warning, danger | |
 | `Meter`, `Progress` | | Always with a text value |
@@ -1364,7 +1364,7 @@ There is no draft in browser storage. Fields that hold vault data, and the field
 - **Library:** Lingui 6, messages compiled at build time. It must pass the CSP without `eval` (not verified; slice 1 proves it). Second choice: i18next.
 - **Files:** `src/i18n/locales/en.po` and `de.po` with fixed keys; pack texts in `src/packs/ch-zh-tax/<lang>.ts`. Pack texts are plain texts without variables or plural forms, because the pack interface delivers `Record<string, string>`.
 - **Choice:** before the login `docvault.lang`, then the browser language, then `de`. After the login the value of the account wins. The switch works without a reload and sets `<html lang>`.
-- **Keys:** `page.<name>.*`, `action.*`, `state.<record>.<state>`, `value.*`, `job.*`, `log.*`, `error.<code>`, `failure.<code>`, `field_error.<code>`, `dialog.<name>.*`, `nav.*`, `unit.*`.
+- **Keys:** `page.<name>.*`, `action.*`, `state.<record>.<state>`, `value.*`, `job.*`, `log.*`, `error.<code>`, `failure.<code>`, `field_error.<code>`, `dialog.<name>.*`, `nav.*`, `list.*` (tables and lists), `unit.*`.
 - **CI fails** if a key is missing in one language, if a code of README 10.3, 11.1, 11.2 or 18 has no text, or if a component has a fixed text.
 - **German:** Swiss spelling without `ß`, polite form "Sie", gender-neutral words where they are short. **English:** British spelling, simple words.
 - German texts are often about one third longer (T for the layout). Buttons grow; they never cut text.

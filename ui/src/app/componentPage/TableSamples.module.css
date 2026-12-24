@@ -1,0 +1,20 @@
+.state {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.checked svg {
+  color: var(--color-checked);
+}
+
+.unclear svg {
+  color: var(--color-unclear);
+}
+
+.empty {
+  display: grid;
+  padding: var(--space-6);
+  gap: var(--space-4);
+  justify-items: start;
+}

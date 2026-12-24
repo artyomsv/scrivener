@@ -14,6 +14,7 @@ import { ButtonSamples } from "./ButtonSamples";
 import styles from "./ComponentPage.module.css";
 import { IconSamples } from "./IconSamples";
 import { Sample } from "./Sample";
+import { TableSamples } from "./TableSamples";
 
 /**
  * Each component with all its states, in both themes and languages (part 08, section 15.2). Only
@@ -69,6 +70,7 @@ export function ComponentPage(): ReactElement {
         <IconSamples />
       </Sample>
       <ButtonSamples />
+      <TableSamples />
     </main>
   );
 }
