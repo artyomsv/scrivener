@@ -23,8 +23,7 @@ IN, OUT, CLAM = Path("/work/in"), Path("/work/out"), Path("/work/clam")
 LINK = "/signatures/current"
 FIXED = LINK + "/"
 AGE = "--fail-if-cvd-older-than=7"
-LIMITS = ["--max-filesize=100M", "--max-scansize=400M", "--max-recursion=17", "--max-scantime=300000",
-          "--alert-exceeds-max=yes"]
+LIMITS = ["--max-filesize=100M", "--max-scansize=400M", "--max-recursion=17", "--alert-exceeds-max=yes"]
 MARKER = OUT / "marker"
 FIFTY = 50 * 1000 * 1000
 
@@ -39,10 +38,12 @@ def say(**values: object) -> None:
   print("RESULT " + json.dumps(values, ensure_ascii=False), flush=True)
 
 
-def scan(files: list[Path], database: str = FIXED, more: tuple[str, ...] = (AGE,), infected: bool = True) -> dict:
+def scan(files: list[Path], database: str = FIXED, more: tuple[str, ...] = (AGE,), infected: bool = True,
+         scan_ms: int = 300000) -> dict:
   """The command of part 04, section 20.4. Without --infected there is also a line for a clean file."""
   command = ["clamscan", f"--database={database}", f"--tempdir={CLAM}", "--no-summary",
-             *(["--infected"] if infected else []), *LIMITS, *more, *map(str, files)]
+             *(["--infected"] if infected else []), *LIMITS, f"--max-scantime={scan_ms}",
+             *more, *map(str, files)]
   start = time.monotonic()
   child = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
   output = child.stdout.read()
@@ -187,23 +188,38 @@ def checks() -> bool:
   judge("marker, missing file", scan([MARKER, files["missing"]], infected=False), {"missing": "scan did not work"})
   judge("marker, link of the specification", scan([MARKER, *clean], LINK, infected=False),
         {"clean": "scan did not work"})
-  judge("marker, scan time of 1 ms", scan([MARKER, files["fifty.pdf"]], more=(AGE, "--max-scantime=1"), infected=False),
+  # The first run of this spike gave the option twice. Then the first value counts, and nothing was limited.
+  judge("marker, scan time of 2 s", scan([MARKER, files["fifty.pdf"]], infected=False, scan_ms=2000),
         {"fifty.pdf": "limit"})
+  expect("scan time of 2 s, no marker", scan([files["fifty.pdf"]], scan_ms=2000), 1, "Heuristics.Limits")
   left = [str(x) for x in CLAM.rglob("*")]
   say(step="end", other_than_expected=wrong, left_in_tempdir=left)
   return not wrong and not left
 
 
+def make_heavy(path: Path) -> None:
+  """4 files with 90 MB each, just under the 400 MB of --max-scansize. No two blocks are the same."""
+  block = os.urandom(20_000)
+  with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as packed:
+    for number in range(4):
+      with packed.open(f"TEST-{number}", "w") as stream:
+        for part in range(4500):
+          stream.write(f"{number:04d}{part:08d}".encode() + block[12:])
+
+
 def measure() -> bool:
   files = make_files()
+  heavy = OUT / "heavy"
+  make_heavy(heavy)
   small, large = files["clean"], files["fifty.pdf"]
   for name in ("fifty-virus.pdf", "zip-virus", "zip-large", "zip-deep", "over-limit", "eicar"):
     files[name].unlink()
   good = True
-  for name, given, infected, code in (("small file", [small], True, 0), ("50 MB file", [large], True, 0),
-                                      ("50 MB file and marker", [MARKER, large], False, 1)):
+  for name, given, infected, code, count in (
+      ("small file", [small], True, 0, 6), ("50 MB file", [large], True, 0, 6),
+      ("50 MB file and marker", [MARKER, large], False, 1, 6), ("360 MB in a zip", [heavy], True, 0, 3)):
     with Watch() as watch:
-      runs = [scan(given, infected=infected) for _ in range(6)]
+      runs = [scan(given, infected=infected) for _ in range(count)]
     assert all(x["exit"] == code for x in runs), runs
     seconds = [x["seconds"] for x in runs]
     good &= max(seconds) <= 60
