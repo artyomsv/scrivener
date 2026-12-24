@@ -1,0 +1,8 @@
+# Known faults in our images that stay for some time (part 09, section 6). Read by ci/image-scan.sh.
+# An entry lasts max 90 days, and an entry that the scan does not need fails.
+#
+# - id: TEST-ADVISORY-0000          the ID of the finding
+#   where: vault-service            the name of the image
+#   reason: not reachable, the program is never started
+#   until: 1970-01-01
+[]
