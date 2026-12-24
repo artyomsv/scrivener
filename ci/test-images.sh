@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Tests the images that ci/build.sh built from the commit HEAD: what goes into the build, the
-# rights of the files, and that vault-service and its command migrate start with a read-only root.
-# vault-service gets a database, because its start checks want one (part 09, section 13).
-# ci/test-web.sh starts web, and ci/image-rules.sh has the rules of each image. Needs Docker with
-# buildx, curl, jq and openssl.
+# rights of the files, and that vault-service, its command migrate and the tools of ops-tools start
+# with a read-only root. vault-service gets a database, because its start checks want one (part 09,
+# section 13). ci/test-web.sh starts web, and ci/image-rules.sh has the rules of each image. Needs
+# Docker with buildx, curl, jq and openssl.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -43,9 +43,9 @@ test_context() {
   local good=(LICENSE NOTICE deploy/images/java.options "build/licences/Maven~TEST~1.txt"
     ui/dist/index.html ui/dist/assets/TEST.js "$app/app/TEST.jar" "$app/lib/boot/TEST.jar"
     "$app/lib/main/TEST.jar" "$app/quarkus-run.jar" "$app/quarkus/TEST.jar" "$app/quarkus/quarkus-application.dat"
-    web/nginx.conf web/start.sh)
+    deploy/ops/TEST.sh deploy/postgres/TEST.sh web/nginx.conf web/start.sh)
   local private=(.env TEST-private.txt docs/TEST.md deploy/images/TEST-private.txt
-    deploy/local/secrets/TEST-key ui/.env ui/TEST.pdf
+    deploy/local/secrets/TEST-key deploy/ops/TEST-private.txt deploy/postgres/TEST-private.txt ui/.env ui/TEST.pdf
     vault-service/.env vault-service/build/TEST-private "$app/.env" "$app/TEST-private.txt" "$app/app/.env"
     "$app/lib/main/TEST-key.pem" "$app/quarkus/TEST-private.txt" build/licences/TEST-key.pem build/state/ui
     web/TEST-private.txt)
@@ -63,7 +63,7 @@ test_context() {
 
 test_platform() {
   local name
-  for name in vault-service web; do
+  for name in vault-service web ops-tools; do
     same "$name: linux/amd64" linux/amd64 "$(docker image inspect -f '{{.Os}}/{{.Architecture}}' "$name:local")"
   done
 }
@@ -204,6 +204,19 @@ test_start() {
       jq -r '"\(.event) \(.failureCode)"')"
 }
 
+# The age key is only for this test. Without a network, psql and rclone can only show their version.
+test_ops_tools() {
+  same "ops-tools: root owns the scripts" "755 0:0 /ops/01-roles.sh 755 0:0 /ops/db-init.sh" \
+    "$(in_image ops-tools stat -c '%a %u:%g %n' /ops/01-roles.sh /ops/db-init.sh | xargs)"
+  same "ops-tools: with a read-only root and any user, its tools work" "PostgreSQL) 18 PostgreSQL) 18 rclone v1 TEST-text" \
+    "$(docker run --rm --network none --read-only --tmpfs /tmp:size=16m,mode=1777,noexec,nosuid --cap-drop ALL \
+      --security-opt no-new-privileges --user 12345:12345 ops-tools:local bash -euc '
+        for tool in psql pg_dump; do $tool --version | grep -o "PostgreSQL) 18"; done
+        rclone version | grep -o "^rclone v1"
+        age-keygen -o /tmp/TEST-key 2>/dev/null
+        echo TEST-text | age -e -i /tmp/TEST-key | age -d -i /tmp/TEST-key' 2>&1 | xargs)"
+}
+
 # Rights, owner and name of each of our files and folders
 rights() { # tag of vault-service
   docker run --rm --network none --entrypoint find "vault-service:$1" /app /licenses -exec stat -c '%a %u:%g %n' {} + |
@@ -270,6 +283,7 @@ test_platform
 test_files
 test_content
 test_start
+test_ops_tools
 test_new_base
 test_no_network
 show_times
