@@ -209,7 +209,7 @@ Rules that a tool or `arch` checks:
 - Text comments say *why*, in simple English.
 - Every guard has a test that fails without the guard.
 
-Local hook: `ci/hooks/pre-commit`, switched on with `git config core.hooksPath ci/hooks`. It runs the secret scan and the file guard on the staged files. CI stays the real gate, because a hook can be skipped.
+Local hook: `ci/hooks/pre-commit`, switched on with `git config core.hooksPath ci/hooks`. It runs the secret scan and the file guard on the staged files. If a file in `changelog.d/` is staged, it also checks the staged fragments (part 11, section 8.3). CI stays the real gate, because a hook can be skipped.
 
 ---
 
