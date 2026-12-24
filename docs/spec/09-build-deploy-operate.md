@@ -52,7 +52,7 @@ Contents: 1 Rules. 2 Repository. 3 Gradle. 4 Code style. 5 CI. 6 Security scans.
 │   ├── images/                   Dockerfiles, docker-bake.hcl
 │   ├── images.lock               digests of all foreign images
 │   ├── local/                    compose.yml, init script, .env.example
-│   ├── keycloak/                 realm template
+│   ├── keycloak/                 realm template, list of refused passwords
 │   ├── postgres/                 01-roles.sh (part 02, section 2), pg_hba.conf
 │   ├── helm/docvault/            chart
 │   ├── ops/                      backup, restore, clean-up scripts
@@ -248,7 +248,7 @@ The settings on GitHub are in part 11, section 5. A person sets them by hand, an
 | `images.yml` | pull request, push | `build`, `scan`, `stack`, `browser-short`, `gate` | 40 min |
 | `cluster.yml` | pull request (filter: chart, runner, sandbox modules), nightly | `chart`, `kind-calico`; nightly also `kind-cilium`, `kind-open` | 45 min |
 | `nightly.yml` | nightly, by hand | `browser-full`, `crash`, `stolen-copy`, `canary`, `restore`, `image-rescan`, `size-and-speed` | 120 min |
-| `watch.yml` | daily | `watch`: looks at the other workflows (part 11, section 4.7) | 10 min |
+| `watch.yml` | daily | `watch`: looks at the other workflows (part 11, section 4.7); each Monday it writes the numbers of the pipeline (part 11, section 14) | 10 min |
 | `ai-quality.yml` | by hand, `master` only | `official-samples` | 120 min |
 | `release.yml` | by hand (always a dry run), tag `v*` | section 23 | 60 min |
 
@@ -260,15 +260,15 @@ The settings on GitHub are in part 11, section 5. A person sets them by hand, an
 | `java-fast` | `./gradlew build`, which runs `testFast` with `arch`; the tests of `build-logic`; `ci/gradle-base-check.sh` | Test, compiler warning, other bytes in a second build, a fast test that needs Docker |
 | `java-services` | `./gradlew testServices` | Test. Reports are uploaded also after a failure |
 | `dependency-files` | `ci/dependency-files.sh check`, `ci/gradle-base-check.sh dependencies` | A hash or lock file is not the one that the command writes, or a planted wrong hash or missing entry stops nothing |
-| `local-init` | `ci/test-local-init.sh` on Linux and in Git Bash | `deploy/local/init.sh` changes an existing file, prints a secret or makes a wrong certificate |
+| `local-init` | `ci/test-local-init.sh` on Linux and in Git Bash. On Linux also `ci/test-local-stack.sh` and `ci/test-keycloak-realm.sh` | `deploy/local/init.sh` changes an existing file, prints a secret or makes a wrong certificate. The stack breaks a rule of section 10. Keycloak does not take a setting of the realm template, or a login works without the second factor |
 | `ui` | `npm ci`, type check, ESLint, Vitest, production build, size check, `ci/test-browser-frame.sh` | A file is over its budget in part 08, section 20, or a listener of the browser tests misses a planted fault |
-| `images`, until `images.yml` exists | `ci/build.sh`, then `ci/test-images.sh` starts `vault-service` and `web`, then `ci/test-build.sh` | An image does not build or start, has another user, other labels or writable files, or a planted fault is not found |
+| `images`, until `images.yml` exists | `ci/build.sh`, `ci/image-rules.sh`, then `ci/test-images.sh` starts `vault-service` with a database and its command `migrate`, `ci/test-web.sh` starts `web`, `ci/test-web-proxy.sh` starts it with a small test service behind it, then `ci/test-image-rules.sh`, `ci/image-scan.sh` and `ci/test-build.sh` | An image does not build or start, breaks a rule of step 2 below or has writable files, `web` sends a wrong header, writes a body to a file or forwards a wrong path (section 9), or a planted fault is not found. A finding of the scan is only a warning here |
 | `docproc` | Install from `requirements.txt` with hashes, Ruff, mypy, pytest | Test, or empty OCR language |
 
 **`images.yml`**
 
 1. `build`: `docker buildx bake` builds all own images for `linux/amd64`. No push. Images stay on the runner.
-2. `scan`: `ci/image-scan.sh` (section 6), and `ci/image-rules.sh`: user is not root, no shell in `agent` and `gateway`, no network tools in `docproc`, start options of section 7.3, labels, no file with a secret.
+2. `scan`: `ci/image-scan.sh` (section 6), and `ci/image-rules.sh`: user is not root, no shell in `agent` and `gateway`, no network tools in `docproc`, start options of section 7.3, labels, licence files, no file and no variable with a secret, also in a layer below. Compilers count as network tools. The self-test `ci/test-image-rules.sh` plants a fault for each rule (T-OPS-09).
 3. `stack`: starts the local stack of section 10 with these images, runs `testStack` in the short set (health, login, headers, isolation, upload marker).
 4. `browser-short`: Playwright, one path: login, first run, upload, read, lock, unlock.
 
@@ -309,7 +309,7 @@ Facts seen in the GitHub documents on 23.12.2026; check again before the change.
 | File types | `ci/file-guard.sh` | shell | document or image outside the permitted folders; file over 5 MB | list in the script |
 | Own code | `ci/semgrep.sh` | Semgrep, image by digest, rule sets `p/default` and `p/secrets`, own rules in `ci/semgrep/`, metrics off | a finding that the change brings in (`--baseline-commit`). The weekly run shows all and stays green. In a pull request also a comment without rule ID or reason | comment `nosemgrep: <rule ID> <reason>` |
 | Dependencies | `ci/dependency-scan.sh` | osv-scanner on Gradle lock files, `package-lock.json`, `requirements.lock`, `requirements.txt`. `ci/lock-packages.sh` reads them, also those of the build itself | HIGH or CRITICAL with a fixed version, and malware (`MAL-`), which has neither a number nor a fixed version | `ci/exceptions/dependencies.yaml` |
-| Images | `ci/image-scan.sh` | Trivy, exit code 1 | HIGH or CRITICAL with a fixed version | `ci/exceptions/images.yaml` |
+| Images | `ci/image-scan.sh` | Trivy, exit code 1 | HIGH or CRITICAL with a fixed version. It stops the candidate and the release, not the merge: there, `ci/image-scan.sh warn` makes a finding a warning. A database that does not load, a scan that stops, a missing parts list and a bad exception are red there too | `ci/exceptions/images.yaml` |
 | Workflows | `ci/workflow-lint.sh` | actionlint, zizmor, own rules in `ci/workflow-rules.jq` | any finding | zizmor: comment with reason beside the line. The own rules have none, and a settings file of a tool is refused |
 | Licences | `ci/licence-check.sh` | osv-scanner and deps.dev for Java, npm and Python; later the list of the models | a licence that is not in `ci/licences/permitted`, or a library without a known licence | `ci/exceptions/licences.yaml` |
 | Chart | `render.sh`, Trivy config scan | - | rule of section 14.6 | comment in the chart |
@@ -323,11 +323,11 @@ Facts seen in the GitHub documents on 23.12.2026; check again before the change.
   until: 1970-01-01
 ```
 
-`id` is the ID of the finding, for a library also its CVE. `where` is the folder of the lock file, `.` for the top level. An entry after its date, or an entry that no scan uses, fails the check. All files in `ci/exceptions/` have this form, and `ci/check-exceptions.sh` reads them.
+`id` is the ID of the finding, for a library also its CVE. `where` is the folder of the lock file, `.` for the top level; for an image it is the name of the image. An entry after its date, or an entry that no scan uses, fails the check. All files in `ci/exceptions/` have this form, and `ci/check-exceptions.sh` reads them.
 
 **Licences.** `ci/licences/permitted` has two kinds of rows: `image` for a library that may be in an image, `build` for one that only builds or tests. A lawyer checks the rows for copyleft before the launch. A library is in an image when it is on the `runtimeClasspath` of a module, in `docproc/requirements.txt`, or in `ui/package-lock.json` and not only for development. `arch`, `stack-tests`, `fake-ai` and `build-logic` are in no image. When deps.dev cannot name a licence, a person reads it and adds a row with the address to `ci/licences/known`; a row that nothing needs fails. The script also writes one text for each Java and npm library of the images to `build/licences`, and a library without a text fails. It loads them from Maven Central, or from the mirror of Maven Central at Google when that is busy, and compares each with the hash in Git. Python packages bring their texts in their installed folder.
 
-**Lists for each build:** SBOM (CycloneDX) per image, and `docproc/models.lock` with name, version, source, SHA-256 and licence of each model file (NFR-63).
+**Lists for each build:** SBOM (CycloneDX) per image, which `ci/image-scan.sh` writes to `build/sbom/<image>.cdx.json`. `ci/image-scan.sh sbom <file>...` scans such lists with the database of today instead of the images. Also `docproc/models.lock` with name, version, source, SHA-256 and licence of each model file (NFR-63).
 
 **Dependabot:** Gradle, npm (`ui`, `e2e`), pip (`docproc`), GitHub Actions, and Docker for **each** folder with a Dockerfile. Waiting time 7 days; security updates do not wait. Test T-ARC-18 compares the folder list with the repository. No automatic merge. `deploy/images.lock` is checked weekly by `ci/image-updates.sh`, which prints newer digests: of the same version when it was built again, and of the newest version with the same first number. It changes no file.
 
@@ -339,7 +339,7 @@ Facts seen in the GitHub documents on 23.12.2026; check again before the change.
 
 | Image | Final base | User | Shell | Writable |
 |---|---|---|---|---|
-| `web` | `nginx-unprivileged` 1.30 Alpine | 101 | yes (start script) | `/tmp` in memory |
+| `web` | official `nginx` 1.30 Alpine, slim | 101 | yes (start script) | `/tmp` in memory |
 | `vault-service` | Temurin 25 JRE, Alpine | 10010 | yes | `/tmp` in memory, 64 MB (T) |
 | `sandbox-runner` | same | 10011 | yes | `/tmp` in memory, 64 MB (T) |
 | `gateway` | small image with glibc, CA files and an own Java runtime from `jlink`. Also holds `sandbox-probe` | 10002 | **no** | `/tmp` in memory, 16 MiB (T) |
@@ -349,7 +349,7 @@ Facts seen in the GitHub documents on 23.12.2026; check again before the change.
 
 Users and memory folders of the three sandbox images follow part 04, section 15.2.
 
-`ops-tools` runs only short jobs: database start-up script, backup, restore, log clean-up. It never opens content and holds no crypto of the vault.
+`ops-tools` runs only short jobs: database start-up script, backup, restore, log clean-up. It never opens content and holds no crypto of the vault. Its scripts are in `/ops`: those of `deploy/ops/`, `01-roles.sh` with `passwords.sh` of `deploy/postgres/`, and the realm template of `deploy/keycloak/`. Its base is the Alpine of `deploy/images.lock`; the tools are packages of Alpine, which `apk` checks by their signature. They have no fixed number, as the system packages of the other bases: Alpine deletes old versions, so a number would stop the build one day. The image has no default job.
 
 The base for `gateway` and `agent` (for example a distroless image with glibc): check when the build starts. A glibc base is safer for `jlink` output from the Temurin JDK than Alpine.
 
@@ -371,6 +371,7 @@ The base for `gateway` and `agent` (for example a distroless image with glibc): 
 # deploy/images/java.Dockerfile (short form)
 FROM base-jre AS vault-service
 COPY --link --chown=0:0 vault-service/build/quarkus-app/lib/ /app/lib/
+COPY --link --chown=0:0 deploy/images/java.options /app/
 COPY --link --chown=0:0 vault-service/build/quarkus-app/quarkus-run.jar /app/
 COPY --link --chown=0:0 vault-service/build/quarkus-app/quarkus/ /app/quarkus/
 COPY --link --chown=0:0 vault-service/build/quarkus-app/app/ /app/app/
@@ -378,11 +379,11 @@ USER 10010:10010
 ENTRYPOINT ["java", "@/app/java.options", "-jar", "/app/quarkus-run.jar"]
 ```
 
-The file `java.options` (section 7.3) comes with slice B06. Files in `/app` belong to root and are not writable for the process.
+The file is `deploy/images/java.options` (section 7.3). Files in `/app` belong to root and are not writable for the process.
 
 ### 7.3 Java start options
 
-`java.options` for `vault-service`. The names must be checked against Java 25 when the build starts.
+`java.options` for `vault-service`. `ci/image-rules.sh` holds the same list and refuses any other line, so a change needs both. It also starts Java with the file: Java stops at a name that it does not know, and a warning about an old name is red too.
 
 ```text
 -XX:MaxRAMPercentage=65
@@ -434,22 +435,23 @@ Rules:
 
 `web` serves the static files and forwards `/api`. Nothing else is forwarded: `/internal`, `/job`, `/q` and `/ai` give 404.
 
-The configuration is `web/nginx.conf`. At the start, `web/start.sh` checks `DOCVAULT_PUBLIC_HOST`, writes it into the configuration in `/tmp` and starts nginx. A wrong or missing host stops the start. The certificate is `/run/tls/tls.crt`, its key `/run/tls/tls.key`. Until E06-02 brings the proxy, `/api` gives 404 too.
+The configuration is `web/nginx.conf`. At the start, `web/start.sh` checks the names of the table, writes them into the configuration in `/tmp` and starts nginx. A wrong or missing name stops the start. The certificate is `/run/tls/tls.crt`, its key `/run/tls/tls.key`, and the CA of the service `/run/tls/ca.crt`.
+
+| Variable | Content |
+|---|---|
+| `DOCVAULT_PUBLIC_HOST` | Host name of the app, in small letters, without a port |
+| `DOCVAULT_PUBLIC_HOST_PORT` | The same with the port, as the browser sends it in `Host`. Without a port if it is 443 |
+| `DOCVAULT_UPSTREAM` | Name and port of `vault-service`. `web` compares the name with the certificate. Local: `vault-service.localhost:8443`. Cluster: the full name of the service, because nginx does not use the search list of `/etc/resolv.conf` |
 
 ```nginx
-# short form, one server block. The headers and the block for other host names are left out
-limit_req_zone $server_name zone=open_paths:1m rate=50r/s;     # one counter for all clients (03, section 7.3)
-limit_req_status 429;
-log_format safe escape=json
-  '{"ts":"$time_iso8601","service":"web","route":"$docvault_route","method":"$request_method",'
-  '"status":$status,"seconds":$request_time,"requestId":"$upstream_http_x_request_id"}';
-access_log /dev/stdout safe;
-error_log  /dev/stderr crit;
-
-server {
-  listen 8443 ssl;
-  server_name ${DOCVAULT_PUBLIC_HOST};
-  server_tokens off;
+# short form. The blocks for the headers, static files and other host names are left out
+http {
+  map $uri $docvault_route { default static; "~^/api(/|$)" api; }
+  log_format safe escape=json
+    '{"ts":"$time_iso8601","service":"web","route":"$docvault_route","method":"$request_method",'
+    '"status":$status,"seconds":$request_time,"requestId":"$upstream_http_x_request_id"}';
+  access_log /dev/stdout safe;
+  error_log  stderr crit;
 
   client_max_body_size      50000000;     # L11
   client_body_buffer_size   64k;
@@ -463,32 +465,56 @@ server {
 
   proxy_ssl_verify               on;
   proxy_ssl_trusted_certificate  /run/tls/ca.crt;
-  proxy_ssl_name                 vault-service;
+  proxy_ssl_name                 $proxy_host;         # the name of DOCVAULT_UPSTREAM
+  resolver ${DOCVAULT_RESOLVER} valid=10s;            # the name server of the container
   proxy_set_header Host              ${DOCVAULT_PUBLIC_HOST_PORT};
   proxy_set_header X-Forwarded-Host  ${DOCVAULT_PUBLIC_HOST_PORT};
   proxy_set_header X-Forwarded-Proto https;
   proxy_set_header X-Forwarded-For   $remote_addr;
+  proxy_set_header X-Forwarded-Port  "";              # not sent. Also -Prefix, -Ssl and Forwarded
 
-  location ~ ^/api/(public-config|me)$ {
-    limit_req zone=open_paths burst=100 nodelay;
-    set $docvault_route api; proxy_pass https://$docvault_upstream;
+  limit_req_zone $server_name zone=open_paths:1m rate=50r/s;     # one counter for all clients (03, section 7.3)
+  limit_req_status 429;
+  map $request_uri $docvault_plain_path { default ""; "~^/api/[A-Za-z0-9/_-]*(\?|$)" yes; }
+
+  server {
+    listen 8443 ssl;
+    server_name ${DOCVAULT_PUBLIC_HOST};
+    set $docvault_upstream ${DOCVAULT_UPSTREAM};
+    error_page 413 429 502 504 @no_body;
+
+    location ~ ^/(internal|job|q|ai)(/|$) { return 404; }
+    location = /api { return 404; }       # without it: 301 to /api/
+    location ~ ^/api/(public-config|me)/?$ {
+      if ($docvault_plain_path = "") { return 404; }
+      limit_req zone=open_paths burst=100 nodelay;
+      proxy_pass https://$docvault_upstream;
+    }
+    location /api/ {
+      if ($docvault_plain_path = "") { return 404; }
+      proxy_pass https://$docvault_upstream;
+    }
   }
-  location /api/ { set $docvault_route api; proxy_pass https://$docvault_upstream; }
-  location /assets/ { set $docvault_route static; root /srv/ui; try_files $uri =404; }
-  location /        { set $docvault_route static; root /srv/ui; try_files $uri /index.html; }
 }
 ```
 
-- `$docvault_route` is only `api` or `static`. The log never holds a path, a query, an address or a cookie.
+- `$docvault_route` is only `api` or `static`. The log never holds a path, a query, an address or a cookie. `requestId` is the random ID of the service, and empty if `web` answered itself.
+- **Paths:** nginx chooses the block by the decoded path, but it forwards the path as it came. With `%2f` and `..`, a path can look like `/api` for nginx and like `/internal` for the service. So `web` forwards only paths under `/api/` with letters, digits, `/`, `-` and `_`. All paths of part 03 have this form. Each other one gets 404.
 - `X-Forwarded-For` is set new and not extended, because `web` is the first proxy. If the ingress passes TLS through, the client address is the address of the ingress. The limits of the app count per user, not per address, and the limit in `web` counts all clients together. So this is enough.
+- The service trusts the forward headers of `web`. So `web` also drops `Forwarded`, `X-Forwarded-Port`, `X-Forwarded-Prefix` and `X-Forwarded-Ssl` of a client.
 - A request with another host name gets 421 from a second server block. The host is required, not optional.
 - No `proxy_set_header` inside a `location`: nginx then drops all outer ones.
+- **Address of the service:** the name is in a variable, so nginx looks for it at a request and not at the start. `web` starts without the service, and finds a new container after max 10 seconds. Without `valid=10s`, Docker lets it keep the old address for 10 minutes.
 - `client_max_body_size` is the exact limit of L11. A larger body gives 413; the UI maps a 413 without a JSON body to `file_too_large`.
+- Errors of `web` itself on the way to the service (413, 429, 502, 504) have no body. A 429 has `Retry-After: 1`.
+- A service with a wrong name, or with a certificate of another CA, gives 502.
 - Files with a hash in the name (`/assets/`) have `Cache-Control: max-age=31536000, immutable`. All other answers have `no-store`: `/index.html`, `theme.js` and each error page. A missing file in `/assets/` gives 404 and never the start page.
 - Scripts, styles and HTML are compressed with gzip. Answers of `/api` are not: the size of a compressed answer can show parts of its content.
-- All headers stand on one level, `http`. nginx drops them where a server or a location adds a header of its own. `ci/test-web.sh` (T-OPS-10) compares them with the table below.
+- All headers stand on one level, `http`. nginx drops them where a server or a location adds a header of its own. `ci/test-web.sh` and `ci/test-web-proxy.sh` (T-OPS-10) compare them with the table below.
+- **Headers on `/api`:** part 03, section 1, lists those that the service sets. `web` adds each header of the table below that the answer does not have. So no header comes twice, the strict policy of the service wins, and an answer without the headers of the service gets those of `web`.
+- **No file:** `ci/test-web-proxy.sh` sends 50,000,000 bytes slowly in both directions, and reads all open files and `/tmp` of the container again and again (first part of T-UPL-02).
 
-Headers of all static answers, also of error pages. Headers of `/api` are in part 03.
+Headers of all answers of `web` itself, also of error pages.
 
 | Header | Value |
 |---|---|
@@ -518,8 +544,8 @@ Headers of all static answers, also of error pages. Headers of `/api` are in par
 | `keycloak` | Keycloak 26.7.0, normal start mode, not `start-dev` | `edge`, `identity` (name `id.localhost`), `data` | Port 8444, own database `keycloak` |
 | `postgres` | PostgreSQL 18 | `data` (name `postgres.localhost`) | TLS on, a connection without TLS is refused (`deploy/postgres/pg_hba.conf`). Volume. No port on the host |
 | `s3` | SeaweedFS 4.58 | `data` (name `s3.localhost`) | TLS, a client without a key is refused. Volume. No port on the host. Details below |
-| `db-init` | `ops-tools` | `data` | Runs once: databases, roles, buckets. Safe to repeat |
-| `migrate` | `vault-service`, command `migrate` | `data` | Runs Flyway with the owner role, then ends |
+| `db-init` | `ops-tools` | `data` | `deploy/ops/db-init.sh`: databases, roles, buckets. Runs at each `up` and ends. Safe to repeat. Details below |
+| `migrate` | `vault-service`, command `migrate` | `data` | Runs Flyway with the owner role, then ends. Starts after `db-init` |
 | `vault-service` | own | `app`, `identity`, `data`, `docvault-jobs` (name `vault-service.localhost`) | Starts after `migrate` |
 | `sandbox-runner` | own | `identity`, `docvault-jobs` | **Profile `sandbox`**. Only service with the Docker socket |
 | `signatures` | ClamAV | `edge` | Profile `sandbox`. Runs `freshclam` once a day. Volume `clam-signatures` |
@@ -535,6 +561,14 @@ All networks except `edge` and `ai-out` are `internal`. So `vault-service` has n
 - An own image must work with any user ID: it writes only to its volumes and to `/tmp`, and a folder for a volume has the mode 1777 in the image.
 - Docker Desktop shows each file of the host as a file of root with the mode 777. PostgreSQL refuses such a private key, so its container makes a copy with the mode 600 in memory. On Windows the folder of the repository protects the files (section 10.2).
 - Docker without root (rootless mode) maps user IDs in another way. It is not supported.
+
+**`db-init`.** It makes only what is missing, so a second run changes nothing. A new password file replaces the password of its role.
+
+- Databases: `docvault` for the app, and `keycloak`. Buckets: `vault`, `corpus`, `control`.
+- Roles: the five of part [02](02-data-model.md), section 2, by `01-roles.sh`. One more for Keycloak: `keycloak` owns the database `keycloak`, is no superuser, and cannot connect to `docvault`. The five roles cannot connect to `keycloak`.
+- It connects as the superuser of PostgreSQL and with the S3 key "admin". Only the two storages themselves also get them, and no secret is in its log.
+- `db-init` and `migrate` have no restart. If one fails, the services after it do not start.
+- The own images are only on this computer, so Compose never looks for them in a registry (`pull_policy: never`).
 
 **SeaweedFS.** One process holds the master, the volume, the filer and the S3 part. Only the S3 part asks for a key and has TLS. So the others listen only on 127.0.0.1 inside the container. `ci/test-local-stack.sh` checks this and all points here.
 
@@ -597,7 +631,7 @@ The options of the small `wget` in Alpine for an own CA are not verified. The ot
 
 ```bash
 deploy/local/init.sh          # CA, certificates, random secrets, .env; never overwrites
-docker buildx bake -f deploy/images/docker-bake.hcl
+ci/build.sh                   # our images, only on this computer
 docker compose -f deploy/local/compose.yml --profile sandbox up -d
 deploy/local/create-user.sh TEST-user-1   # creates a login with a random password
 ```
@@ -615,7 +649,16 @@ deploy/local/create-user.sh TEST-user-1   # creates a login with a random passwo
 
 ## 11. Keycloak realm
 
-File: `deploy/keycloak/realm-docvault.json`. One template for all stages. It holds placeholders, no user and no secret. `ops-tools` fills the placeholders for local use; for other stages a person or the chart job does it. Test T-ARC-19 checks the file.
+File: `deploy/keycloak/realm-docvault.json`. One template for all stages. It holds placeholders, no user and no secret. `ops-tools` fills the placeholders for local use; for other stages a person or the chart job does it. Test T-ARC-19 checks the file. `ci/test-keycloak-realm.sh` loads it into a real Keycloak, compares each setting and tries the login.
+
+| Placeholder | Value | From |
+|---|---|---|
+| `@PUBLIC_HOST_PORT@` | Address of the app without `https://` | `DOCVAULT_PUBLIC_HOST_PORT` |
+| `@OIDC_WEB@`, `@OIDC_RUNNER@`, `@OIDC_ACCOUNTS@` | Secret of the client, 32 or more letters, digits, `-` or `_` | The secret files `oidc_web`, `oidc_runner`, `oidc_accounts` |
+
+- The script is `deploy/ops/keycloak-realm.sh`. It writes `realm-docvault.json` with the mode 600 into the folder `DOCVAULT_REALM_DIR`. The filled file holds the three secrets, so only Keycloak gets it. A wrong value or an unknown placeholder stops the script, and no file is written.
+- Keycloak loads the file at its start (`--import-realm`), but only when it has no realm `docvault`. A later change of the template does not reach a realm that exists.
+- The password rule needs `deploy/keycloak/refused-passwords.txt` in the folder `data/password-blacklists` of Keycloak.
 
 ### 11.1 Clients
 
@@ -625,6 +668,11 @@ File: `deploy/keycloak/realm-docvault.json`. One template for all stages. It hol
 | `docvault-runner` | confidential, service account only | `/internal` | Role `sandbox-runner`, audience `docvault-internal`, token life 5 min |
 | `docvault-accounts` | confidential, service account only | Delete a Keycloak user (architecture.md 4.13, step 4) | Smallest right that can delete a user. If this is less than `manage-users`: not verified |
 
+- Until B10 finds a smaller right, `docvault-accounts` has `manage-users`.
+- The two service clients get their role from a fixed entry of the client ("hardcoded role"), not from their user in Keycloak. So the template needs no user.
+- The token of a client holds only the roles that its entry in the template names. No client can ask for an offline token: it would live longer than the login.
+- Keycloak makes some clients itself in each realm. `account` is in the template without a login and without rights, so users have no account page: the operator resets a login. `admin-cli` has the password grant by default, so the realm refuses this grant for all clients.
+
 A thief of the `docvault-accounts` secret could reset logins. He still cannot open a vault. This is written in the risk list.
 
 ### 11.2 Realm settings
@@ -632,16 +680,16 @@ A thief of the `docvault-accounts` secret could reset logins. He still cannot op
 | Setting | Value |
 |---|---|
 | Self-registration | off (FR-12) |
-| Second factor | One-time code (TOTP) is a required action for each new user. The login flow requires it. Later: login passkey, on the Keycloak host only |
-| Password rule | min 12 characters, not the user name, blacklist (T) |
-| Brute-force protection | on, 10 failures, then a growing wait (T) |
+| Second factor | One-time code (TOTP) is a required action for each new user. The login flow requires it, also when somebody removed this action from a user. The first login sets it up. Later: login passkey, on the Keycloak host only |
+| Password rule | min 12 characters, not the user name, not in `refused-passwords.txt` (T) |
+| Brute-force protection | on, 10 failures, then a wait that grows from 1 to 15 min (T) |
 | Require TLS | all requests |
 | Access token | 5 min |
 | Login session idle / max | 60 min / 10 h (T). The maximum must be equal to `docvault.session.login-max` (part 01). The vault has its own, shorter limits (L01, L02) |
 | Refresh token | used once, then replaced |
-| Realm roles | `operator`, `corpus-editor`, `sandbox-runner`. No default role with rights |
-| Login event log | kept 30 days (T). It holds user names and addresses, no vault data |
-| Languages | `de`, `en` |
+| Realm roles | `operator`, `corpus-editor`, `sandbox-runner`. No default role with rights: the default role of Keycloak holds no other role. The template also names `offline_access` and `uma_authorization`, because Keycloak gives them to each user when they are missing |
+| Login event log | kept 30 days (T). It holds user names and addresses, no vault data. It is only in the database: no login event goes to the log of the container. When an operator types a password that the rule refuses, Keycloak writes the user name into this log |
+| Languages | `de`, `en`. The browser decides, else `de` |
 | Email | not used in the MVP |
 
 The admin console is not reachable from the internet: in Kubernetes only by port-forward, on local Docker on `127.0.0.1`. The first admin account of Keycloak gets a second factor or is deleted after the set-up.
@@ -669,7 +717,9 @@ Feature flags for unfinished work (D19): `docvault.features.<name>`, default `fa
 
 | Secret | Used by | Change |
 |---|---|---|
-| Password `docvault_migrate` | `migrate` only | with each new host |
+| Password `docvault_migrate` | `migrate`. `db-init` sets it, as all passwords of roles. Never `vault-service` | with each new host |
+| Password of the superuser of PostgreSQL | `postgres` at its first start, and `db-init` | with each new host |
+| Password of the database role `keycloak` | Keycloak | yearly |
 | Passwords `docvault_app`, `docvault_worker` | `vault-service` | yearly, or at once after a leak |
 | Password `docvault_logclean` | clean-up job | yearly |
 | Password `docvault_backup`, backup role of Keycloak | backup job | yearly |
@@ -709,7 +759,7 @@ Class `docvault.service.ops.StartupChecks`. Each check is a pure function with a
 | 7 | Real Java options: no debug port, agent, heap dump, flight recording | `java_option_refused` |
 | 8 | `/tmp` is a memory file system; the root file system is not writable | `disk_writable` |
 | 9 | No swap for this process: cgroup swap limit is 0 or the host has none | `swap_active` |
-| 10 | No core dump: the limit is 1, or the core pattern of the host drops dumps. The limit 0 is enough only if the core pattern does not start with `\|` | `core_dump_active` |
+| 10 | No core dump: the limit is 1, or the core pattern of the host drops dumps. The limit 0 is enough only if the core pattern does not start with `\|`. No limit helps if it starts with `@` | `core_dump_active` |
 | 11 | Log level is not below INFO | `log_level_refused` |
 | 12 | The delete list is readable. All entries whose target still exists are planned again as deletion tasks, and these tasks are done. Exception: `UNLOCK_METHOD` waits for the next unlock (01, section 6.2) | `delete_list_unreadable` |
 | 13 | Enabled packs are found, and their IDs and answer schemas are valid (below) | `pack_not_valid` |
@@ -737,7 +787,12 @@ The log line is `start_refused` with the code in `failureCode`. A command that i
   - Each answer schema has the portable form (06, section 8.1).
   - IDs that depend on a year or on the facts of a user are not known at the start. T-PAC-01 and rule 5 of README 16 look at them.
 
-- Checks 8 to 10 are warnings in the Quarkus test profile and errors in each image.
+- **Checks 8 to 10** read what the kernel says about this process. What cannot be read is refused.
+  - They are warnings (`start_warned` with the same code) in a test of Quarkus and errors in each image. The build fixes this mode in the program. So `QUARKUS_PROFILE=test` changes nothing in an image.
+  - Check 8 reads `/proc/self/mountinfo`. The root needs the option `ro`, and `/tmp` needs its own mount of the type `tmpfs`.
+  - Check 9 reads `memory.swap.max` of its own cgroup, version 2, and `SwapTotal` of the host. With the old cgroup version 1 only a host without swap is good.
+  - Check 10 reads `/proc/self/limits` and the core pattern of the host. The soft and the hard limit must both be 1, or both 0. Only a pattern that starts `/bin/false` or `/bin/true` (also below `/usr`) drops dumps.
+  - **A core pattern that starts with `@` is refused with each limit.** Since Linux 6.16 the kernel can give a dump to a socket of the host, and then it does not look at the limit, also not at 1 (read in `fs/coredump.c`, not tried).
 - **Check 10 also protects the keys in `vault-service`.** If the core pattern starts with `|`, the kernel gives the dump to a program of the host and ignores the limit 0. In the trial, page content of a crashed Python worker was then on the host disk ([run](https://github.com/artyomsv/scrivener/actions/runs/51500228295)). A dump of `vault-service` would hold keys. The crash of a Java process was not tested. The option `-XX:-CreateCoredumpOnCrash` stays, but it is no proof.
 - Locally, Compose sets the limit 1. A pod has no field for it: the first process of the container sets it (part 04, section 16.2; not verified, E02-13).
 - Check 12 runs at **every** start, not only after a restore. So nobody can forget it. Most starts have nothing to do, because the targets are gone. Until it ends, the service is not ready. The actions per target type are in part 02, section 14.3.
@@ -897,7 +952,7 @@ Not in the log: `sub`, `LogUserId`, vault ID, document ID, address, query, body,
 ### 16.2 `SafeLog`
 
 ```java
-public enum LogEvent { SERVICE_STARTED, START_REFUSED, MIGRATE_ENDED, MIGRATE_FAILED, RELEASE_FILE_REFUSED, INSTANCE_LOCK_WAITS, INSTANCE_LOCK_TAKEN, INSTANCE_LOCK_LOST, REQUEST_ENDED, JOB_CLAIMED, JOB_ENDED, INTAKE_ENDED, SECURITY_ALARM, LIBRARY /* ... */ }
+public enum LogEvent { SERVICE_STARTED, START_REFUSED, START_WARNED, MIGRATE_ENDED, MIGRATE_FAILED, RELEASE_FILE_REFUSED, INSTANCE_LOCK_WAITS, INSTANCE_LOCK_TAKEN, INSTANCE_LOCK_LOST, REQUEST_ENDED, JOB_CLAIMED, JOB_ENDED, INTAKE_ENDED, SECURITY_ALARM, LIBRARY /* ... */ }
 
 public final class SafeLog {
     public static void info(LogEvent event, Field... fields) { ... }
@@ -1201,17 +1256,16 @@ Not taken: kustomize and rendered manifests, multi-architecture builds, automati
 | Point | How to close it |
 |---|---|
 | GitHub Actions, Dependabot, CodeQL and scanners with a SHA-256 repository | Slice B01 |
-| Java option names and `jlink` base image for Java 25 | Slice B06 |
+| `jlink` base image for Java 25 | Slice B06 |
 | `*.localhost` names inside the image of Keycloak; browser with a local CA | Spike 1, slice B08 |
 | SeaweedFS: TLS, versioning and object lock work (`ci/test-local-stack.sh`). Open: object lock at the final host of the storage | Before the gate |
 | Quarkus: reload of certificates, metric labels for unknown paths | Slices B09, B12 |
-| nginx: no temporary file for bodies up to 50 MB in both directions. Works in the trial with the block of section 9, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51478162346)) | Slice B07, upload marker test |
-| Trusted Types with dialogs, lists and fields of React Aria. The start page of the image `web` has no report in Chromium (`ci/test-web.sh`) | Part 08, slice 2 |
+| No file with a body of 50 MB in `vault-service` behind `web`. `web` alone is tested in both directions with a small test service (`ci/test-web-proxy.sh`) | Upload path of `vault-service`, second part of T-UPL-02 |
 | PostgreSQL gives up the instance lock of a dead computer after about 25 s, and the old instance stops before that (section 13). The settings are sent, but no test cuts the network | Two pods on two nodes, slice B14 |
 | The local stack on Docker Desktop. CI has only Linux, and imitates the file modes there | Start by hand on Windows |
 | Smallest Keycloak right that can delete a user | Slice B10 |
-| Swap and core dump checks inside a container on Docker Desktop | Slice B09 |
-| Core dump limit 1 in a pod, and no dump on the host after the crash of a Java process (section 13) | E02-13, slice B09 |
+| Start checks 8 to 10 in a container on Docker Desktop. On Docker on Linux `ci/test-images.sh` tests them | Start by hand on Windows |
+| Core dump limit 1 in a pod, and no dump on the host after the crash of a Java process (section 13) | E02-13 |
 | Signature job with `freshclam` and `sigtool` (section 14.4). Loading and checking work in the trial with ClamAV 1.4.6, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51490953600)). Open: ClamAV 1.4.7, the answer 429 of the servers | Slice B17 |
 | `age` and `rclone` as a stream without a disk file | Slice B15 |
 | GitHub rules and prices for a private repository | Before the change |

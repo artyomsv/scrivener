@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
-# Tests the images that ci/build.sh built from the commit HEAD: what goes into the build, users,
-# rights and labels, and that vault-service starts with a read-only root. It gets a database, because
-# its start checks want one (part 09, section 13). ci/test-web.sh starts web. Needs Docker with buildx,
-# curl, jq and openssl. The rules for each image are in ci/image-rules.sh later (E05-14).
+# Tests the images that ci/build.sh built from the commit HEAD: what goes into the build, the
+# rights of the files, and that vault-service, its command migrate and the tools of ops-tools start
+# with a read-only root. vault-service gets a database, because its start checks want one (part 09,
+# section 13). It runs with the common block of deploy/local/compose.yml, and without one of these walls
+# it does not start (T-OPS-01). ci/test-web.sh starts web, and ci/image-rules.sh has the rules of each
+# image. Needs Docker with buildx and Compose, curl, jq and openssl. The machine needs swap.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -39,11 +41,13 @@ context_files() { # folder
 
 test_context() {
   local app=vault-service/build/quarkus-app file folder=$work/context
-  local good=(LICENSE NOTICE "build/licences/Maven~TEST~1.txt" ui/dist/index.html ui/dist/assets/TEST.js
-    "$app/app/TEST.jar" "$app/lib/boot/TEST.jar" "$app/lib/main/TEST.jar" "$app/quarkus-run.jar"
-    "$app/quarkus/TEST.jar" "$app/quarkus/quarkus-application.dat" web/nginx.conf web/start.sh)
-  local private=(.env TEST-private.txt docs/TEST.md deploy/local/secrets/TEST-key ui/.env ui/TEST.pdf
-    vault-service/.env vault-service/build/TEST-private "$app/.env" "$app/TEST-private.txt" "$app/app/.env"
+  local good=(LICENSE NOTICE deploy/images/java.options "build/licences/Maven~TEST~1.txt"
+    ui/dist/index.html ui/dist/assets/TEST.js "$app/app/TEST.jar" "$app/lib/boot/TEST.jar"
+    "$app/lib/main/TEST.jar" "$app/quarkus-run.jar" "$app/quarkus/TEST.jar" "$app/quarkus/quarkus-application.dat"
+    deploy/keycloak/realm-docvault.json deploy/ops/TEST.sh deploy/postgres/TEST.sh web/nginx.conf web/start.sh)
+  local private=(.env TEST-private.txt docs/TEST.md deploy/images/TEST-private.txt
+    deploy/keycloak/TEST-private.json deploy/local/secrets/TEST-key deploy/ops/TEST-private.txt
+    deploy/postgres/TEST-private.txt ui/.env ui/TEST.pdf vault-service/.env vault-service/build/TEST-private "$app/.env" "$app/TEST-private.txt" "$app/app/.env"
     "$app/lib/main/TEST-key.pem" "$app/quarkus/TEST-private.txt" build/licences/TEST-key.pem build/state/ui
     web/TEST-private.txt)
   for file in "${good[@]}" "${private[@]}"; do
@@ -58,18 +62,11 @@ test_context() {
   echo "ok   a planted hole in .dockerignore is found"
 }
 
-test_settings() {
-  local name user
-  while read -r name user; do
-    same "$name: user" "$user" "$(docker image inspect -f '{{.Config.User}}' "$name:local")"
-    same "$name: only the labels title, commit and licence" \
-      "$(jq -ncS --arg title "$name" --arg commit "$(git rev-parse HEAD)" '{
-        "org.opencontainers.image.title": $title,
-        "org.opencontainers.image.revision": $commit,
-        "org.opencontainers.image.licenses": "All rights reserved"}')" \
-      "$(docker image inspect -f '{{json .Config.Labels}}' "$name:local" | jq -cS .)"
+test_platform() {
+  local name
+  for name in vault-service web ops-tools; do
     same "$name: linux/amd64" linux/amd64 "$(docker image inspect -f '{{.Os}}/{{.Architecture}}' "$name:local")"
-  done <<<$'vault-service 10010:10010\nweb 101'
+  done
 }
 
 in_image() { # image, program, word...
@@ -81,11 +78,12 @@ in_image() { # image, program, word...
 # The hash and the name of each file below the folder "."
 hashes='find . -type f -exec sha256sum {} + | LC_ALL=C sort -k 2'
 
-# The user of the image must open each folder and read each file. The list of the libraries is no part of the image.
+# The user of the image must open each folder and read each file. The list of the libraries is no part of the
+# image, and java.options does not come from Gradle.
 test_content() {
   same "vault-service: its user can read each file that Gradle made" \
     "$(cd vault-service/build/quarkus-app && bash -c "$hashes" | grep -v ' \./quarkus-app-dependencies\.txt$')" \
-    "$(in_image vault-service sh -c "cd /app && $hashes")"
+    "$(in_image vault-service sh -c "cd /app && $hashes" | grep -v ' \./java\.options$')"
   same "web: its user can read each file that npm made" "$(cd ui/dist && bash -c "$hashes")" \
     "$(in_image web sh -c "cd /srv/ui && $hashes")"
 }
@@ -97,17 +95,37 @@ test_files() {
     "$(in_image web stat -c '%a %u:%g' /srv/ui /srv/ui/index.html /app/start.sh /app/nginx.conf /licenses/LICENSE)"
   same "vault-service: the process cannot change a file" "touch: cannot touch '/app/quarkus-run.jar': Permission denied" \
     "$(in_image vault-service touch /app/quarkus-run.jar)"
+  same "web: nginx is the one of deploy/images.lock" \
+    "nginx version: nginx/$(awk '$1 == "nginx" { sub(/-.*/, "", $2); print $2 }' deploy/images.lock)" "$(in_image web nginx -v)"
   same "web: the foreign server block is gone" "" "$(in_image web ls /etc/nginx/conf.d)"
   [[ $(in_image vault-service ls /licenses/libraries) == *Maven~io.quarkus* ]] || fail "no licence of a Java library"
   [[ $(in_image web ls /licenses/libraries) == *npm~react~* ]] || fail "no licence of an npm library"
   echo "ok   the licences of the libraries are in the images"
 }
 
+# The common block of deploy/local/compose.yml as words for docker run. The service "migrate" has it and
+# starts the same image. The user stays the one of the image. The memory is the one of part 09, section
+# 10.1. Sets "walls".
+read_walls() {
+  DOCVAULT_UID=1 DOCVAULT_GID=1 docker compose --file deploy/local/compose.yml config --format json >"$work/compose.json"
+  jq --raw-output '.services.migrate
+    | (if .read_only then "--read-only" else empty end),
+      (.tmpfs[] | "--tmpfs=\(.)"),
+      (.cap_drop[] | "--cap-drop=\(.)"),
+      (.security_opt[] | "--security-opt=\(.)"),
+      (.ulimits | to_entries[] | "--ulimit=\(.key)=\(.value | if type == "object" then "\(.soft):\(.hard)" else . end)")' \
+    "$work/compose.json" >"$work/walls"
+  mapfile -t walls <"$work/walls"
+  walls+=(--memory=4g --memory-swap=4g)
+  same "the common block of Compose has all walls" \
+    "--read-only --tmpfs=/tmp --cap-drop=ALL --security-opt=no-new-privileges:true --ulimit=core=1" \
+    "$(sed 's/^\(--tmpfs=[^:]*\):.*/\1/; s/=1:1$/=1/' "$work/walls" | xargs)"
+}
+
 start() { # container port, word for docker run... Sets "container" and "address"
   local port=$1
   shift
-  container=$(docker run --detach --read-only --tmpfs /tmp:size=64m,mode=1777,noexec,nosuid --cap-drop ALL \
-    --security-opt no-new-privileges --volume "$work/tls:/tls:ro" --publish "127.0.0.1::$port" "$@")
+  container=$(docker run --detach "${walls[@]}" --volume "$work/tls:/tls:ro" --publish "127.0.0.1::$port" "$@")
   containers+=("$container")
   address=https://localhost:$(docker port "$container" "$port/tcp" | sed 's/.*://')
 }
@@ -170,8 +188,46 @@ test_migrate() {
   echo "ok   vault-service migrates an empty database"
 }
 
+# The code with which vault-service refuses to start. Nothing when it starts: then it is stopped.
+refusal_with() { # word for docker run...
+  timeout 60 docker run --rm "$@" --volume "$work/tls:/tls:ro" "${service[@]}" >"$work/refusal" 2>&1 || true
+  jq --raw-input --raw-output 'fromjson? | objects | select(.event == "start_refused") | .failureCode' \
+    "$work/refusal" >"$work/code"
+  [[ -s $work/code ]] || tail -n 20 "$work/refusal" >&2
+  cat "$work/code"
+}
+
+without() { # start of a word. The walls without the words that begin with it, in "rest"
+  local word
+  rest=()
+  for word in "${walls[@]}"; do [[ $word == "$1"* ]] || rest+=("$word"); done
+  [[ ${#rest[@]} -lt ${#walls[@]} ]] || fail "there is no wall $1"
+}
+
+# One wall is missing in each start. test_start shows the good case with the same words.
+test_walls() {
+  local -a rest
+  echo "this machine: core pattern '$(</proc/sys/kernel/core_pattern)', $(grep SwapTotal /proc/meminfo | tr -s ' ')"
+  without --read-only
+  same "a writable root stops the start" disk_writable "$(refusal_with "${rest[@]}")"
+  same "the profile for tests changes nothing" disk_writable "$(refusal_with "${rest[@]}" --env QUARKUS_PROFILE=test)"
+  without --tmpfs
+  same "a /tmp on the disk stops the start" disk_writable "$(refusal_with "${rest[@]}" --volume /tmp)"
+  without --ulimit
+  same "a core dump limit above 1 stops the start" core_dump_active "$(refusal_with "${rest[@]}" --ulimit core=-1)"
+  if [[ $(</proc/sys/kernel/core_pattern) == '|'* ]]; then
+    same "the limit 0 is refused, because a program of this machine gets the dumps" core_dump_active \
+      "$(refusal_with "${rest[@]}" --ulimit core=0)"
+  fi
+  if grep -qE '^SwapTotal: +0 kB$' /proc/meminfo; then fail "this machine has no swap, so the next fault cannot be planted"; fi
+  without --memory
+  same "a start without a limit for swap is refused" swap_active "$(refusal_with "${rest[@]}")"
+  same "a start with a part of the swap is refused" swap_active "$(refusal_with "${rest[@]}" --memory=1g --memory-swap=2g)"
+}
+
 test_start() {
-  local -a login app
+  local -a login app service
+  read_walls
   mkdir -m 755 "$work/tls"
   openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -noenc -days 2 -subj "/CN=TEST" \
     -addext "subjectAltName=DNS:localhost,DNS:test-database" -keyout "$work/tls/server.key" -out "$work/tls/server.crt" 2>/dev/null
@@ -183,17 +239,41 @@ test_start() {
   login_of app
   app=("${login[@]}")
   login_of worker
-  start 9000 --network "$network" "${app[@]}" "${login[@]}" --env DOCVAULT_TLS_CERTIFICATE=/tls/server.crt \
-    --env DOCVAULT_TLS_KEY=/tls/server.key --env DOCVAULT_BRAND_NAME=TEST-app \
-    --env DOCVAULT_PUBLIC_ORIGIN=https://localhost:8443 --env QUARKUS_HTTP_PROXY_TRUSTED_PROXIES=127.0.0.1 \
-    --env DOCVAULT_PACKS_ENABLED=ch-zh-tax vault-service:local
+  service=(--network "$network" "${app[@]}" "${login[@]}" --env DOCVAULT_TLS_CERTIFICATE=/tls/server.crt
+    --env DOCVAULT_TLS_KEY=/tls/server.key --env DOCVAULT_BRAND_NAME=TEST-app
+    --env DOCVAULT_PUBLIC_ORIGIN=https://localhost:8443 --env QUARKUS_HTTP_PROXY_TRUSTED_PROXIES=127.0.0.1
+    --env DOCVAULT_PACKS_ENABLED=ch-zh-tax vault-service:local)
+  start 9000 "${service[@]}"
   same "vault-service answers on its health path" UP "$(load /q/health/live | jq -r .status)"
   same "vault-service writes the commit into its first line" "$(git rev-parse HEAD | cut -c 1-12)" \
     "$(docker logs "$container" | jq -r 'select(.event == "service_started") | .commit')"
+  same "vault-service runs with the options of its file" \
+    "java $(paste -sd ' ' deploy/images/java.options) -jar /app/quarkus-run.jar" \
+    "$(docker exec "$container" cat /proc/1/cmdline | tr '\0' ' ' | sed 's/ $//')"
   same "vault-service runs as its user" "10010:10010" \
     "$(docker exec "$container" stat -c '%u:%g' /proc/1)"
   same "the root of vault-service is read-only" "touch: cannot touch '/TEST': Read-only file system" \
     "$(docker exec --user 0 "$container" touch /TEST 2>&1 || true)"
+  test_walls
+
+  # Without the address of a database it says what is missing and ends.
+  same "the command migrate names the missing address" "migrate_failed migrate_url_not_valid" \
+    "$({ docker run --rm --network none --read-only --tmpfs /tmp:size=64m,mode=1777,noexec,nosuid \
+      --cap-drop ALL --security-opt no-new-privileges vault-service:local migrate || true; } |
+      jq -r '"\(.event) \(.failureCode)"')"
+}
+
+# The age key is only for this test. Without a network, psql and rclone can only show their version.
+test_ops_tools() {
+  same "ops-tools: root owns the scripts" "755 0:0 /ops/01-roles.sh 755 0:0 /ops/db-init.sh 644 0:0 /ops/realm-docvault.json" \
+    "$(in_image ops-tools stat -c '%a %u:%g %n' /ops/01-roles.sh /ops/db-init.sh /ops/realm-docvault.json | xargs)"
+  same "ops-tools: with a read-only root and any user, its tools work" "PostgreSQL) 18 PostgreSQL) 18 rclone v1 TEST-text" \
+    "$(docker run --rm --network none --read-only --tmpfs /tmp:size=16m,mode=1777,noexec,nosuid --cap-drop ALL \
+      --security-opt no-new-privileges --user 12345:12345 ops-tools:local bash -euc '
+        for tool in psql pg_dump; do $tool --version | grep -o "PostgreSQL) 18"; done
+        rclone version | grep -o "^rclone v1"
+        age-keygen -o /tmp/TEST-key 2>/dev/null
+        echo TEST-text | age -e -i /tmp/TEST-key | age -d -i /tmp/TEST-key' 2>&1 | xargs)"
 }
 
 # Rights, owner and name of each of our files and folders
@@ -258,10 +338,11 @@ show_times() {
 }
 
 test_context
-test_settings
+test_platform
 test_files
 test_content
 test_start
+test_ops_tools
 test_new_base
 test_no_network
 show_times

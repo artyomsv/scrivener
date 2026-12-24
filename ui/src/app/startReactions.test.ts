@@ -1,0 +1,57 @@
+import type { QueryClient } from "@tanstack/react-query";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { apiFetch } from "../api/apiFetch";
+import { makeQueryClient } from "../api/queryClient";
+import { keys } from "../api/queryKeys";
+import { connectSession } from "../api/sessionPort";
+import { openPeriod } from "../session/openPeriod";
+import { registerStartReactions } from "./startReactions";
+
+const openPage = vi.fn<(page: string) => void>();
+let client: QueryClient;
+let end: () => void;
+
+beforeEach(() => {
+  openPage.mockReset();
+  connectSession({ openPeriod });
+  client = makeQueryClient();
+  client.setQueryData(keys.document("TEST"), "CANARY-1");
+  client.setQueryData(keys.jobs(), "TEST");
+  end = registerStartReactions(client, openPage);
+});
+
+afterEach(() => {
+  end();
+});
+
+async function refusedWith(status: number, code: string): Promise<void> {
+  const answer = new Response(JSON.stringify({ code }), {
+    status,
+    headers: { "Content-Type": "application/problem+json" },
+  });
+  vi.stubGlobal("fetch", () => Promise.resolve(answer));
+  await expect(apiFetch("/api/me", { userAction: false })).rejects.toThrow();
+}
+
+it("vault_locked drops the opened data and opens /unlock", async () => {
+  const { signal } = openPeriod();
+  await refusedWith(423, "vault_locked");
+  expect(signal.aborted).toBe(true);
+  expect(client.getQueryData(keys.document("TEST"))).toBeUndefined();
+  expect(client.getQueryData(keys.jobs())).toBe("TEST");
+  expect(openPage.mock.calls).toEqual([["/unlock"]]);
+});
+
+it("login_required drops all data and opens /welcome", async () => {
+  const { signal } = openPeriod();
+  await refusedWith(401, "login_required");
+  expect(signal.aborted).toBe(true);
+  expect(client.getQueryCache().getAll()).toEqual([]);
+  expect(openPage.mock.calls).toEqual([["/welcome"]]);
+});
+
+it("another code drops nothing and opens no page", async () => {
+  await refusedWith(409, "state_conflict");
+  expect(client.getQueryData(keys.document("TEST"))).toBe("CANARY-1");
+  expect(openPage).not.toHaveBeenCalled();
+});
