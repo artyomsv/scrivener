@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <!-- React Aria adds a style element at run time, which the CSP blocks, unless an element with
+         this ID exists. The rule is in src/design/base.css. Guard: src/design/reactAria.test.tsx -->
+    <meta id="react-aria-pressable-style" />
+    <script type="module" src="/src/app/main.tsx"></script>
+  </head>
+  <body>
+    <div id="root"></div>
+  </body>
+</html>
