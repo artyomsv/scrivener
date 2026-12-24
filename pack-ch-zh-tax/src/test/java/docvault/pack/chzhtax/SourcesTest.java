@@ -32,7 +32,7 @@ class SourcesTest {
             Pattern.compile("(?<from>from )?(?<first>\\d{4})(?: to (?<last>\\d{4}))?");
 
     private static final Pattern TEXT =
-            Pattern.compile("\"(ch-zh-tax\\.src\\.[^\"]+)\":\\s*\"[^\"]*\\S[^\"]*\"");
+            Pattern.compile("\"(ch-zh-tax\\.src\\.[^\"]+)\":\\s*\"[^\"]*[^\"\\s][^\"]*\"");
 
     @Test
     void theSourcesAreThoseOfTheSpecification() throws IOException {
