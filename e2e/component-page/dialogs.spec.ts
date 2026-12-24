@@ -167,7 +167,7 @@ for (const layer of LAYERS) {
             ...nodes.map(({ target }) => String(target)),
           ]),
         ).toEqual([]);
-        // T-A11-03: nothing is wider than the window.
+        // Nothing is wider than the window.
         const right = await shown.evaluate((element) => {
           const parts = document.createTreeWalker(
             element,
@@ -250,7 +250,6 @@ test("the keyboard scrolls long content, and the buttons stay", async ({
   const shown = await openLayer(page, LAYERS[2]);
   const area = shown.getByRole("group", { name: LAYERS[2].title });
   await page.keyboard.press("Shift+Tab");
-  await page.keyboard.press("Tab");
   await expect(area).toBeFocused();
   await page.keyboard.press("End");
   await expect
@@ -277,18 +276,22 @@ test.describe("on an iPhone", () => {
         });
       });
       await openPage(page, { width: 390, height: 844 });
+      const usual = await page.evaluateHandle(
+        () => Reflect.get(HTMLElement.prototype, "focus") as unknown,
+      );
       const shown = await openLayer(page, layer);
       const behaviour = () =>
-        page.evaluate(() => ({
-          // React Aria has its own "focus" only on the way for an iPhone.
-          isPhoneWay: !HTMLElement.prototype.focus
-            .toString()
-            .includes("[native code]"),
-          scroll: getComputedStyle(document.body).overscrollBehaviorY,
-          styles: [...document.head.children].filter(
-            ({ localName }) => localName === "style",
-          ).length,
-        }));
+        page.evaluate(
+          (focus) => ({
+            // An open dialog has its own "focus" only on the way for an iPhone.
+            isPhoneWay: HTMLElement.prototype.focus !== focus,
+            scroll: getComputedStyle(document.body).overscrollBehaviorY,
+            styles: [...document.head.children].filter(
+              ({ localName }) => localName === "style",
+            ).length,
+          }),
+          usual,
+        );
       expect(await behaviour()).toEqual({
         isPhoneWay: true,
         scroll: "contain",

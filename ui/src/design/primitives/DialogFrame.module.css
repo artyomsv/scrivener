@@ -16,16 +16,16 @@
   opacity: 0;
 }
 
-.overlay::before {
+/* An element and no "::before": axe cannot calculate the contrast in front of that one. */
+.scrim {
   position: absolute;
-  z-index: -1;
   background: var(--color-sunken);
-  content: "";
   inset: 0;
   opacity: 0.88;
 }
 
 .modal {
+  position: relative;
   display: flex;
   width: min(34rem, 100%);
   max-height: 100%;

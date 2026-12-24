@@ -1,5 +1,5 @@
 import { Fragment, type ReactElement, type ReactNode, useId } from "react";
-import { Modal, ModalOverlay } from "react-aria-components";
+import { Dialog, Modal, ModalOverlay } from "react-aria-components";
 import { useText } from "../../i18n/useText";
 import { IconButton } from "./IconButton";
 import { LayerHeading } from "./LayerHeading";
@@ -45,7 +45,12 @@ export function SidePanel({
       className={styles["place"] ?? ""}
     >
       <Modal className={styles["modal"] ?? ""}>
-        <aside aria-labelledby={titleId} className={styles["panel"]}>
+        {/* From "Dialog" comes that the focus stays inside. Its role does not fit. */}
+        <Dialog
+          aria-labelledby={titleId}
+          className={styles["panel"] ?? ""}
+          render={(props) => <section {...props} role="complementary" />}
+        >
           <Fragment key={step}>
             <header className={styles["header"]}>
               <LayerHeading id={titleId} focusField={focusField}>
@@ -64,7 +69,7 @@ export function SidePanel({
               <footer className={styles["actions"]}>{actions}</footer>
             )}
           </Fragment>
-        </aside>
+        </Dialog>
       </Modal>
     </ModalOverlay>
   );

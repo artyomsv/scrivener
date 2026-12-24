@@ -57,6 +57,7 @@ export function DialogFrame({
       restoreFocus={openerOfDialog}
       className={classes(styles["overlay"], isLarge && styles["largeOverlay"])}
     >
+      <div className={styles["scrim"]} />
       <Modal className={classes(styles["modal"], isLarge && styles["large"])}>
         <AriaDialog
           role={role}

@@ -23,7 +23,7 @@ export function LayerHeading({
   const ref = useRef<HTMLHeadingElement>(null);
   useLayoutEffect(() => {
     const heading = ref.current;
-    const layer = heading?.closest("section, aside");
+    const layer = heading?.closest("section");
     const field = focusField
       ? layer?.querySelector<HTMLElement>(FIELD)
       : undefined;
