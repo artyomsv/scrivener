@@ -5,6 +5,7 @@ import static docvault.gradle.TestBuild.outcome;
 import static org.gradle.testkit.runner.TaskOutcome.FAILED;
 import static org.gradle.testkit.runner.TaskOutcome.SUCCESS;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -75,6 +76,35 @@ class JavaPluginsTest {
 
         assertEquals(FAILED, outcome(result, ":compileJava"));
         assertTrue(result.getOutput().contains("[DeadException]"), result.getOutput());
+    }
+
+    /**
+     * Version 0.0.0 does not exist, so the build works only when the forced version replaces it.
+     */
+    @Test
+    void aForcedVersionReplacesTheOneThatIsAskedFor() {
+        TestBuild build =
+                new TestBuild(folder)
+                        .write(
+                                "build.gradle.kts",
+                                """
+                                import docvault.gradle.Forced
+                                import docvault.gradle.forceVersions
+
+                                plugins { id("docvault.java-library") }
+                                val tink = libs.versions.tink.get()
+                                forceVersions(
+                                  listOf(Forced("com.google.crypto.tink:tink", tink, "TEST-", "1970-01-01"))
+                                )
+                                dependencies { api("com.google.crypto.tink:tink:0.0.0") }
+                                """)
+                        .write(SAMPLE_FILE, SAMPLE);
+
+        assertEquals(SUCCESS, outcome(build.run("compileJava"), ":compileJava"));
+
+        String locks = build.read("gradle.lockfile");
+        assertTrue(locks.contains("com.google.crypto.tink:tink:"), locks);
+        assertFalse(locks.contains("com.google.crypto.tink:tink:0.0.0"), locks);
     }
 
     @Test

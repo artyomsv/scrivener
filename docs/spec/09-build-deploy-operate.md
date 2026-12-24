@@ -138,17 +138,17 @@ spotless = { id = "com.diffplug.spotless", version = "check" }
 errorprone = { id = "net.ltgt.errorprone", version = "check" }
 ```
 
-`check` is not a value for the real file. Test T-ARC-17 refuses a version that is not a fixed number.
+`check` is not a value for the real file. Test T-ARC-17 refuses a version that is not a fixed number, and a version in a Gradle file. It also looks at the npm and Python lock files, at `deploy/images.lock`, and at the foreign images in Dockerfiles and YAML files.
 
-**Forced versions.** When Quarkus brings a library with a known security fault, `build-logic` forces a newer one:
+**Forced versions.** When Quarkus brings a library with a known security fault, `build-logic` forces a newer one. The list is in `docvault/gradle/Forced.kt`, and there is no other way to force a version:
 
 ```kotlin
-val forced = listOf(
+val forcedVersions: List<Forced> = listOf(
     Forced("group:artifact", "0.0.0", reason = "advisory ID", since = "1970-01-01"),
 )
 ```
 
-Each entry has a reason and a date. A test fails when an entry is older than 180 days (T): then a person checks if Quarkus already has a newer version, because an old force later keeps the version *down*.
+Each entry has a reason and a date. T-ARC-17 fails when one of them is missing, and when an entry is older than 180 days (T): then a person checks if Quarkus already has a newer version, because an old force later keeps the version *down*.
 
 ### 3.3 Convention plugins
 
