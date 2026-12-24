@@ -50,7 +50,7 @@ msgstr "Admin"
 
 #. js-lingui-explicit-id
 msgid "nav.more"
-msgstr "TEST zero knowledge"
+msgstr "More"
 
 #. js-lingui-explicit-id
 msgid "nav.skip_to_content"
