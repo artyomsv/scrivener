@@ -56,7 +56,8 @@ rules:
     severity: ERROR
     message: This command accepts every certificate or every host name (part 09, section 8).
     paths:
-      include: ["*.sh", "ci/hooks/*", "*.yml", "*.yaml", "*Dockerfile*", "gradlew"]
+      include:
+        ["*.sh", "ci/hooks/*", "*.yml", "*.yaml", "*Dockerfile*", "gradlew"]
       # This file holds the patterns themselves
       exclude: ["ci/semgrep/*"]
     patterns:
