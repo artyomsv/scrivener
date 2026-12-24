@@ -6,7 +6,10 @@ plugins {
 // The tests start servers, the program itself, and a program of the JDK that makes a certificate.
 testTier { services() }
 
-dependencies { implementation(libs.jackson.core) }
+dependencies {
+  implementation(project(":job-contract"))
+  implementation(libs.jackson.core)
+}
 
 application { mainClass = "docvault.gateway.Gateway" }
 
