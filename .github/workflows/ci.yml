@@ -227,9 +227,20 @@ jobs:
           persist-credentials: false
       - name: init.sh works and its test finds planted faults
         run: ci/test-local-init.sh
-      # The machine with Windows starts no Linux container.
-      - name: The local stack keeps its rules and its test finds planted faults
+      # The machine with Windows starts no Linux container. The jobs of the stack use our images.
+      # nosemgrep: yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag an own action of this commit
+      - uses: $/.github/actions/setup-java
         if: ${{ !cancelled() && runner.os == 'Linux' }}
+      # nosemgrep: yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag an own action of this commit
+      - uses: $/.github/actions/setup-node
+        if: ${{ !cancelled() && runner.os == 'Linux' }}
+      # Deletes docs/ and other paths of this folder, see ci/no-image-input.
+      - name: Build the images of the local stack
+        id: build
+        if: ${{ !cancelled() && runner.os == 'Linux' }}
+        run: ci/build.sh
+      - name: The local stack keeps its rules and its test finds planted faults
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: ci/test-local-stack.sh
 
   ui:
@@ -242,6 +253,7 @@ jobs:
         with:
           fetch-depth: 0 # the step for new and changed browser tests compares two commits
           persist-credentials: false
+      # nosemgrep: yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag an own action of this commit
       - uses: $/.github/actions/setup-node
       - name: Types, lint, tests and build of each npm project
         run: ci/npm-projects.sh
@@ -319,7 +331,10 @@ jobs:
       # Deletes docs/ and other paths of this folder, see ci/no-image-input.
       - name: Build the outputs and the images
         run: ci/build.sh
-      - name: The images keep their rules and start
+      - name: The images keep their rules
+        run: ci/image-rules.sh
+      - name: The images hold only the outputs and start
+        if: ${{ !cancelled() }}
         run: ci/test-images.sh
       - name: The web server sends the right headers, and its start page works in a browser
         id: web
@@ -339,6 +354,14 @@ jobs:
           path: e2e/start-page/test-results/
           retention-days: 7
           if-no-files-found: error
+      - name: The rules of the images find planted faults
+        if: ${{ !cancelled() }}
+        run: ci/test-image-rules.sh
+      # A finding stops a candidate and not a merge (part 09, section 6), so here it is only a warning.
+      # Everything else is red: no database, a scan that stops, a missing parts list, a bad exception.
+      - name: Scan the images and write their parts lists
+        if: ${{ !cancelled() }}
+        run: ci/image-scan.sh warn
       - name: The build finds planted faults
         if: ${{ !cancelled() }}
         run: ci/test-build.sh

@@ -72,8 +72,9 @@ start_pages() {
   make_mock design/mocks/kit/demo.html mock
   # The chosen version. design/reference is made from it.
   make_mock design/mocks/v1-desk/index.html mock/desk
-  image=$(awk '$1 == "nginx-unprivileged" { print $3 }' deploy/images.lock)
+  image=$(awk '$1 == "nginx" { print $3 }' deploy/images.lock)
   docker run --detach --name "$container" --user "$(id -u):$(id -g)" --read-only --tmpfs /tmp \
+    --tmpfs /run:mode=1777 --tmpfs /var/cache/nginx:mode=1777 \
     --cap-drop ALL --security-opt no-new-privileges --network host \
     --volume "$secrets/tls:/tls:ro" --volume "$work/pages:/pages:ro" \
     --volume "$work/nginx.conf:/etc/nginx/conf.d/default.conf:ro" \

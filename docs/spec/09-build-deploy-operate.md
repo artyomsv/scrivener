@@ -262,13 +262,13 @@ The settings on GitHub are in part 11, section 5. A person sets them by hand, an
 | `dependency-files` | `ci/dependency-files.sh check`, `ci/gradle-base-check.sh dependencies` | A hash or lock file is not the one that the command writes, or a planted wrong hash or missing entry stops nothing |
 | `local-init` | `ci/test-local-init.sh` on Linux and in Git Bash | `deploy/local/init.sh` changes an existing file, prints a secret or makes a wrong certificate |
 | `ui` | `npm ci`, type check, ESLint, Vitest, production build, size check, `ci/test-browser-frame.sh` | A file is over its budget in part 08, section 20, or a listener of the browser tests misses a planted fault |
-| `images`, until `images.yml` exists | `ci/build.sh`, then `ci/test-images.sh` starts `vault-service` and `web`, then `ci/test-build.sh` | An image does not build or start, has another user, other labels or writable files, or a planted fault is not found |
+| `images`, until `images.yml` exists | `ci/build.sh`, `ci/image-rules.sh`, then `ci/test-images.sh` starts `vault-service` with a database and its command `migrate`, `ci/test-web.sh` starts `web`, then `ci/test-image-rules.sh`, `ci/image-scan.sh` and `ci/test-build.sh` | An image does not build or start, breaks a rule of step 2 below or has writable files, `web` sends a wrong header (section 9), or a planted fault is not found. A finding of the scan is only a warning here |
 | `docproc` | Install from `requirements.txt` with hashes, Ruff, mypy, pytest | Test, or empty OCR language |
 
 **`images.yml`**
 
 1. `build`: `docker buildx bake` builds all own images for `linux/amd64`. No push. Images stay on the runner.
-2. `scan`: `ci/image-scan.sh` (section 6), and `ci/image-rules.sh`: user is not root, no shell in `agent` and `gateway`, no network tools in `docproc`, start options of section 7.3, labels, no file with a secret.
+2. `scan`: `ci/image-scan.sh` (section 6), and `ci/image-rules.sh`: user is not root, no shell in `agent` and `gateway`, no network tools in `docproc`, start options of section 7.3, labels, licence files, no file and no variable with a secret, also in a layer below. Compilers count as network tools. The self-test `ci/test-image-rules.sh` plants a fault for each rule (T-OPS-09).
 3. `stack`: starts the local stack of section 10 with these images, runs `testStack` in the short set (health, login, headers, isolation, upload marker).
 4. `browser-short`: Playwright, one path: login, first run, upload, read, lock, unlock.
 
@@ -309,7 +309,7 @@ Facts seen in the GitHub documents on 23.12.2026; check again before the change.
 | File types | `ci/file-guard.sh` | shell | document or image outside the permitted folders; file over 5 MB | list in the script |
 | Own code | `ci/semgrep.sh` | Semgrep, image by digest, rule sets `p/default` and `p/secrets`, own rules in `ci/semgrep/`, metrics off | a finding that the change brings in (`--baseline-commit`). The weekly run shows all and stays green. In a pull request also a comment without rule ID or reason | comment `nosemgrep: <rule ID> <reason>` |
 | Dependencies | `ci/dependency-scan.sh` | osv-scanner on Gradle lock files, `package-lock.json`, `requirements.lock`, `requirements.txt`. `ci/lock-packages.sh` reads them, also those of the build itself | HIGH or CRITICAL with a fixed version, and malware (`MAL-`), which has neither a number nor a fixed version | `ci/exceptions/dependencies.yaml` |
-| Images | `ci/image-scan.sh` | Trivy, exit code 1 | HIGH or CRITICAL with a fixed version | `ci/exceptions/images.yaml` |
+| Images | `ci/image-scan.sh` | Trivy, exit code 1 | HIGH or CRITICAL with a fixed version. It stops the candidate and the release, not the merge: there, `ci/image-scan.sh warn` makes a finding a warning. A database that does not load, a scan that stops, a missing parts list and a bad exception are red there too | `ci/exceptions/images.yaml` |
 | Workflows | `ci/workflow-lint.sh` | actionlint, zizmor, own rules in `ci/workflow-rules.jq` | any finding | zizmor: comment with reason beside the line. The own rules have none, and a settings file of a tool is refused |
 | Licences | `ci/licence-check.sh` | osv-scanner and deps.dev for Java, npm and Python; later the list of the models | a licence that is not in `ci/licences/permitted`, or a library without a known licence | `ci/exceptions/licences.yaml` |
 | Chart | `render.sh`, Trivy config scan | - | rule of section 14.6 | comment in the chart |
@@ -323,11 +323,11 @@ Facts seen in the GitHub documents on 23.12.2026; check again before the change.
   until: 1970-01-01
 ```
 
-`id` is the ID of the finding, for a library also its CVE. `where` is the folder of the lock file, `.` for the top level. An entry after its date, or an entry that no scan uses, fails the check. All files in `ci/exceptions/` have this form, and `ci/check-exceptions.sh` reads them.
+`id` is the ID of the finding, for a library also its CVE. `where` is the folder of the lock file, `.` for the top level; for an image it is the name of the image. An entry after its date, or an entry that no scan uses, fails the check. All files in `ci/exceptions/` have this form, and `ci/check-exceptions.sh` reads them.
 
 **Licences.** `ci/licences/permitted` has two kinds of rows: `image` for a library that may be in an image, `build` for one that only builds or tests. A lawyer checks the rows for copyleft before the launch. A library is in an image when it is on the `runtimeClasspath` of a module, in `docproc/requirements.txt`, or in `ui/package-lock.json` and not only for development. `arch`, `stack-tests`, `fake-ai` and `build-logic` are in no image. When deps.dev cannot name a licence, a person reads it and adds a row with the address to `ci/licences/known`; a row that nothing needs fails. The script also writes one text for each Java and npm library of the images to `build/licences`, and a library without a text fails. It loads them from Maven Central, or from the mirror of Maven Central at Google when that is busy, and compares each with the hash in Git. Python packages bring their texts in their installed folder.
 
-**Lists for each build:** SBOM (CycloneDX) per image, and `docproc/models.lock` with name, version, source, SHA-256 and licence of each model file (NFR-63).
+**Lists for each build:** SBOM (CycloneDX) per image, which `ci/image-scan.sh` writes to `build/sbom/<image>.cdx.json`. `ci/image-scan.sh sbom <file>...` scans such lists with the database of today instead of the images. Also `docproc/models.lock` with name, version, source, SHA-256 and licence of each model file (NFR-63).
 
 **Dependabot:** Gradle, npm (`ui`, `e2e`), pip (`docproc`), GitHub Actions, and Docker for **each** folder with a Dockerfile. Waiting time 7 days; security updates do not wait. Test T-ARC-18 compares the folder list with the repository. No automatic merge. `deploy/images.lock` is checked weekly by `ci/image-updates.sh`, which prints newer digests: of the same version when it was built again, and of the newest version with the same first number. It changes no file.
 
@@ -339,7 +339,7 @@ Facts seen in the GitHub documents on 23.12.2026; check again before the change.
 
 | Image | Final base | User | Shell | Writable |
 |---|---|---|---|---|
-| `web` | `nginx-unprivileged` 1.30 Alpine | 101 | yes (start script) | `/tmp` in memory |
+| `web` | official `nginx` 1.30 Alpine, slim | 101 | yes (start script) | `/tmp` in memory |
 | `vault-service` | Temurin 25 JRE, Alpine | 10010 | yes | `/tmp` in memory, 64 MB (T) |
 | `sandbox-runner` | same | 10011 | yes | `/tmp` in memory, 64 MB (T) |
 | `gateway` | small image with glibc, CA files and an own Java runtime from `jlink`. Also holds `sandbox-probe` | 10002 | **no** | `/tmp` in memory, 16 MiB (T) |
@@ -349,7 +349,7 @@ Facts seen in the GitHub documents on 23.12.2026; check again before the change.
 
 Users and memory folders of the three sandbox images follow part 04, section 15.2.
 
-`ops-tools` runs only short jobs: database start-up script, backup, restore, log clean-up. It never opens content and holds no crypto of the vault.
+`ops-tools` runs only short jobs: database start-up script, backup, restore, log clean-up. It never opens content and holds no crypto of the vault. Its scripts are in `/ops`: those of `deploy/ops/`, and `01-roles.sh` with `passwords.sh` of `deploy/postgres/`. Its base is the Alpine of `deploy/images.lock`; the tools are packages of Alpine, which `apk` checks by their signature. They have no fixed number, as the system packages of the other bases: Alpine deletes old versions, so a number would stop the build one day. The image has no default job.
 
 The base for `gateway` and `agent` (for example a distroless image with glibc): check when the build starts. A glibc base is safer for `jlink` output from the Temurin JDK than Alpine.
 
@@ -371,6 +371,7 @@ The base for `gateway` and `agent` (for example a distroless image with glibc): 
 # deploy/images/java.Dockerfile (short form)
 FROM base-jre AS vault-service
 COPY --link --chown=0:0 vault-service/build/quarkus-app/lib/ /app/lib/
+COPY --link --chown=0:0 deploy/images/java.options /app/
 COPY --link --chown=0:0 vault-service/build/quarkus-app/quarkus-run.jar /app/
 COPY --link --chown=0:0 vault-service/build/quarkus-app/quarkus/ /app/quarkus/
 COPY --link --chown=0:0 vault-service/build/quarkus-app/app/ /app/app/
@@ -378,11 +379,11 @@ USER 10010:10010
 ENTRYPOINT ["java", "@/app/java.options", "-jar", "/app/quarkus-run.jar"]
 ```
 
-The file `java.options` (section 7.3) comes with slice B06. Files in `/app` belong to root and are not writable for the process.
+The file is `deploy/images/java.options` (section 7.3). Files in `/app` belong to root and are not writable for the process.
 
 ### 7.3 Java start options
 
-`java.options` for `vault-service`. The names must be checked against Java 25 when the build starts.
+`java.options` for `vault-service`. `ci/image-rules.sh` holds the same list and refuses any other line, so a change needs both. It also starts Java with the file: Java stops at a name that it does not know, and a warning about an old name is red too.
 
 ```text
 -XX:MaxRAMPercentage=65
@@ -518,8 +519,8 @@ Headers of all static answers, also of error pages. Headers of `/api` are in par
 | `keycloak` | Keycloak 26.7.0, normal start mode, not `start-dev` | `edge`, `identity` (name `id.localhost`), `data` | Port 8444, own database `keycloak` |
 | `postgres` | PostgreSQL 18 | `data` (name `postgres.localhost`) | TLS on, a connection without TLS is refused (`deploy/postgres/pg_hba.conf`). Volume. No port on the host |
 | `s3` | SeaweedFS 4.58 | `data` (name `s3.localhost`) | TLS, a client without a key is refused. Volume. No port on the host. Details below |
-| `db-init` | `ops-tools` | `data` | Runs once: databases, roles, buckets. Safe to repeat |
-| `migrate` | `vault-service`, command `migrate` | `data` | Runs Flyway with the owner role, then ends |
+| `db-init` | `ops-tools` | `data` | `deploy/ops/db-init.sh`: databases, roles, buckets. Runs at each `up` and ends. Safe to repeat. Details below |
+| `migrate` | `vault-service`, command `migrate` | `data` | Runs Flyway with the owner role, then ends. Starts after `db-init` |
 | `vault-service` | own | `app`, `identity`, `data`, `docvault-jobs` (name `vault-service.localhost`) | Starts after `migrate` |
 | `sandbox-runner` | own | `identity`, `docvault-jobs` | **Profile `sandbox`**. Only service with the Docker socket |
 | `signatures` | ClamAV | `edge` | Profile `sandbox`. Runs `freshclam` once a day. Volume `clam-signatures` |
@@ -535,6 +536,14 @@ All networks except `edge` and `ai-out` are `internal`. So `vault-service` has n
 - An own image must work with any user ID: it writes only to its volumes and to `/tmp`, and a folder for a volume has the mode 1777 in the image.
 - Docker Desktop shows each file of the host as a file of root with the mode 777. PostgreSQL refuses such a private key, so its container makes a copy with the mode 600 in memory. On Windows the folder of the repository protects the files (section 10.2).
 - Docker without root (rootless mode) maps user IDs in another way. It is not supported.
+
+**`db-init`.** It makes only what is missing, so a second run changes nothing. A new password file replaces the password of its role.
+
+- Databases: `docvault` for the app, and `keycloak`. Buckets: `vault`, `corpus`, `control`.
+- Roles: the five of part [02](02-data-model.md), section 2, by `01-roles.sh`. One more for Keycloak: `keycloak` owns the database `keycloak`, is no superuser, and cannot connect to `docvault`. The five roles cannot connect to `keycloak`.
+- It connects as the superuser of PostgreSQL and with the S3 key "admin". Only the two storages themselves also get them, and no secret is in its log.
+- `db-init` and `migrate` have no restart. If one fails, the services after it do not start.
+- The own images are only on this computer, so Compose never looks for them in a registry (`pull_policy: never`).
 
 **SeaweedFS.** One process holds the master, the volume, the filer and the S3 part. Only the S3 part asks for a key and has TLS. So the others listen only on 127.0.0.1 inside the container. `ci/test-local-stack.sh` checks this and all points here.
 
@@ -597,7 +606,7 @@ The options of the small `wget` in Alpine for an own CA are not verified. The ot
 
 ```bash
 deploy/local/init.sh          # CA, certificates, random secrets, .env; never overwrites
-docker buildx bake -f deploy/images/docker-bake.hcl
+ci/build.sh                   # our images, only on this computer
 docker compose -f deploy/local/compose.yml --profile sandbox up -d
 deploy/local/create-user.sh TEST-user-1   # creates a login with a random password
 ```
@@ -669,7 +678,9 @@ Feature flags for unfinished work (D19): `docvault.features.<name>`, default `fa
 
 | Secret | Used by | Change |
 |---|---|---|
-| Password `docvault_migrate` | `migrate` only | with each new host |
+| Password `docvault_migrate` | `migrate`. `db-init` sets it, as all passwords of roles. Never `vault-service` | with each new host |
+| Password of the superuser of PostgreSQL | `postgres` at its first start, and `db-init` | with each new host |
+| Password of the database role `keycloak` | Keycloak | yearly |
 | Passwords `docvault_app`, `docvault_worker` | `vault-service` | yearly, or at once after a leak |
 | Password `docvault_logclean` | clean-up job | yearly |
 | Password `docvault_backup`, backup role of Keycloak | backup job | yearly |
@@ -1201,7 +1212,7 @@ Not taken: kustomize and rendered manifests, multi-architecture builds, automati
 | Point | How to close it |
 |---|---|
 | GitHub Actions, Dependabot, CodeQL and scanners with a SHA-256 repository | Slice B01 |
-| Java option names and `jlink` base image for Java 25 | Slice B06 |
+| `jlink` base image for Java 25 | Slice B06 |
 | `*.localhost` names inside the image of Keycloak; browser with a local CA | Spike 1, slice B08 |
 | SeaweedFS: TLS, versioning and object lock work (`ci/test-local-stack.sh`). Open: object lock at the final host of the storage | Before the gate |
 | Quarkus: reload of certificates, metric labels for unknown paths | Slices B09, B12 |

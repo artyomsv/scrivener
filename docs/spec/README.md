@@ -187,7 +187,7 @@ Foreign images: PostgreSQL, Keycloak, SeaweedFS (local, test, k3s), a daily Clam
 | PostgreSQL | 18 (18.4 seen) | Seen |
 | Keycloak | 26.7.0, one version in all stages | Seen |
 | SeaweedFS | 4.58 | Seen; TLS, versioning and object lock work |
-| nginx | `nginx-unprivileged` 1.30.6 | Seen |
+| nginx | official image `nginx` 1.30.9, Alpine, slim | Seen |
 | Node | 26 (26.15.0) | Seen |
 | React / TypeScript / Vite | 19.3.1 / 7.0.2 / 8.4.4. TypeScript 7 checks the types. ESLint needs the program interface of TypeScript 6, so 6.0.3 is there only for ESLint | Seen |
 | Python, docling, Tesseract, ClamAV | newest stable; German language data in the image. ClamAV: only 1.4.6 was tested, `freshclam` recommends 1.4.7 | Check in spike 2 |
@@ -335,6 +335,8 @@ Database roles:
 | `docvault_worker` | Second pool of `vault-service` for work without a user. Only the tables with +W and `ops`, only named columns, never a `locked_` or `sealed_` column |
 | `docvault_logclean` | Only DELETE on `audit.access_log` older than the retention time. Used by a separate clean-up job |
 | `docvault_backup` | Read only, with BYPASSRLS, for `pg_dump`. Used only by the backup job, never by the application |
+
+The role `keycloak` owns the database `keycloak` and has no right in ours (part 09, section 10.1).
 
 Names for row-level security: setting `docvault.sub` (set with `set_config(..., true)` in each transaction), function `vault.may_access(vault_id uuid)`. Two kinds of work run without a request of the user and still set `docvault.sub`: work for an open vault (job packet, intake, key change, index save) takes it from the open vault in memory, and a deletion takes it from its `deletion_task` row. No other code may do this.
 
