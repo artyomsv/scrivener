@@ -36,6 +36,9 @@ jobs:
         with:
           persist-credentials: false
       - name: Look at the schedules, the starts, the cache and the end dates
-        run: ci/watch.sh | tee "$RUNNER_TEMP/faults" || [[ ${PIPESTATUS[0]} -eq 1 ]]
+        # Exit code 1 without a line is a broken script, not "no fault".
+        run: |
+          ci/watch.sh | tee "$RUNNER_TEMP/faults" ||
+            [[ ${PIPESTATUS[0]} -eq 1 && -s $RUNNER_TEMP/faults ]]
       - name: Open or update the issue
         run: ci/watch-issue.sh "$RUNNER_TEMP/faults"

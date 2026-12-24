@@ -318,6 +318,8 @@ if [[ -z ${SCRIPTS:-} ]]; then
   plant "one more fault also gives a comment" watch-issue.sh 's/$points != "$before"/-z $points/'
   plant "the days after it are quiet" watch-issue.sh 's/-z $points && -z $before/-n ""/'
   plant "an issue of a stranger with our title is not used" watch-issue.sh 's/ and .user.login == $author//'
+  plant "a text of a stranger is not in the issue" watch.sh \
+    's/else "off" end/else .state end/; s/is switched off, or/is $state, or/'
   plant "a line with other characters is refused" watch-issue.sh '/^if grep -qvE/d'
 fi
 
