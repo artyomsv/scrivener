@@ -32,10 +32,10 @@ plant() { # path. The content comes from standard input
   cat >"$tree/$1"
 }
 
-make_package() { # name. A package whose install script leaves a file
+make_package() { # name. A package whose install script reads its input and leaves a file
   mkdir -p "$work/$1"
   cat >"$work/$1/package.json" <<EOF
-{"name": "$1", "version": "0.0.0", "scripts": {"postinstall": "echo TEST >ran.txt"}}
+{"name": "$1", "version": "0.0.0", "scripts": {"postinstall": "cat >/dev/null; echo TEST >ran.txt"}}
 EOF
   (cd "$work/$1" && npm pack --silent --ignore-scripts --pack-destination "$tree/e2e" >/dev/null)
 }
@@ -72,6 +72,7 @@ EOF
 
 test_planted_faults() {
   plant ui/src/app/TestType.ts <<<'export const planted: number = "TEST";'
+  plant ui/src/app/TestImplied.ts <<<'window.setTimeout("1", 0);'
   plant ui/src/features/home/TestImport.ts <<<'import "../documents/TestOther";'
   plant ui/src/features/documents/TestOther.ts <<<'export {};'
   plant ui/src/app/TestFault.test.ts <<'EOF'
@@ -88,6 +89,7 @@ EOF
   finds "TestType.ts"
   finds "RED  ui: typecheck"
   finds '"features/home" must not import "features/documents"'
+  finds "no-implied-eval"
   finds "RED  ui: lint"
   finds "TEST planted fault"
   finds "de: nav.home has no text"

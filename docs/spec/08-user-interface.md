@@ -63,7 +63,7 @@ ui/
 | `app` | all, but a pack only through `packs/registry.ts` | a file inside a pack |
 | `test` | all, but a pack only through `packs/registry.ts` | - |
 
-- The rules are in `ui/eslint.config.js` and `ui/lint/`. `ui/lint/rules.test.ts` holds one planted fault per rule. A comment cannot switch a rule off.
+- The rules are in `ui/eslint.config.js` and `ui/lint/`. `ui/lint/rules.test.ts` holds one planted fault per rule; the fault for the rule that needs types is in `ci/test-npm-projects.sh`. Code in `src` is only `.ts` and `.tsx`, because the rules read no other file. A comment cannot switch a rule off.
 - Only test files import `test`.
 - Only `api` calls `fetch` or `XMLHttpRequest`.
 - Only `session` handles the unlock secret and the unlock key. The components that show or read the recovery key are therefore in `session`, not in `features`.

@@ -6,7 +6,8 @@ import tseslint from "typescript-eslint";
 import { fixedText } from "./lint/fixedText.ts";
 import { folders } from "./lint/folders.ts";
 
-// Each rule of this file has a planted fault in lint/rules.test.ts.
+// Each rule of this file has a planted fault in lint/rules.test.ts, or in ci/test-npm-projects.sh if
+// it needs types.
 
 const TESTS = ["src/**/*.test.{ts,tsx}", "src/test/**"];
 const GLOBAL_OBJECTS = ["window", "self", "globalThis"];

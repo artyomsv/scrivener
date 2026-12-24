@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { globSync } from "node:fs";
 import path from "node:path";
 import { ESLint } from "eslint";
 import tseslint from "typescript-eslint";
@@ -227,6 +228,24 @@ const FAULTS: Sample[] = [
     "The Function constructor is eval",
   ],
   [
+    "an address with code",
+    "app/TestA.ts",
+    'export const link = "javascript:1";',
+    "Script URL is a form of eval",
+  ],
+  [
+    "a picture without a text",
+    "design/TestA.tsx",
+    "export const A = () => <img />;",
+    "must have an alt prop",
+  ],
+  [
+    "a hook behind a condition",
+    "design/TestA.tsx",
+    "export function A({ on }: { on: boolean }) {\n  if (on) useTest();\n  return null;\n}",
+    "is called conditionally",
+  ],
+  [
     "dangerouslySetInnerHTML",
     "design/TestA.tsx",
     'export const A = () => <p dangerouslySetInnerHTML={{ __html: "" }} />;',
@@ -339,7 +358,8 @@ const PERMITTED: [title: string, file: string, code: string][] = [
   ],
 ];
 
-// The samples are no files, so the rules that need types are off. They belong to typescript-eslint.
+// The samples are no files, so the rules that need types are off. ci/test-npm-projects.sh plants a
+// fault for no-implied-eval, the only one of them that eslint.config.js names.
 const eslint = new ESLint({
   cwd: path.resolve(import.meta.dirname, ".."),
   overrideConfig: [tseslint.configs.disableTypeChecked],
@@ -352,6 +372,22 @@ async function messagesOf(file: string, code: string): Promise<string[]> {
     result.messages.map((message) => message.message),
   );
 }
+
+/** Code files that the rules for src do not read. */
+function unreadCode(files: string[]): string[] {
+  return files.filter((file) => /\.([cm]?jsx?|[cm]ts)$/.test(file));
+}
+
+it("T-ARC-23 the rules read each code file in src", () => {
+  const files = globSync("**/*", {
+    cwd: path.resolve(import.meta.dirname, "../src"),
+  });
+  expect(files.length).toBeGreaterThan(0);
+  expect(unreadCode(files)).toEqual([]);
+
+  const planted = ["TestA.js", "TestA.jsx", "TestA.mjs", "TestA.cts"];
+  expect(unreadCode([...planted, "TestA.ts", "TestA.tsx"])).toEqual(planted);
+});
 
 describe("T-ARC-23 lint rules", { timeout: 30_000 }, () => {
   it.each(FAULTS)("finds: %s", async (_title, file, code, message) => {
