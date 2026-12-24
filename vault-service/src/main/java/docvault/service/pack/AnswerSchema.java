@@ -5,6 +5,7 @@ import com.fasterxml.jackson.core.StreamReadFeature;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.json.JsonMapper;
+import com.fasterxml.jackson.databind.node.NullNode;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -105,6 +106,7 @@ final class AnswerSchema {
         return found.equals(names);
     }
 
+    /** A type with "null" lists null too. Else "not given" would be no valid answer. */
     private static boolean isEnum(JsonNode words, boolean nullable) {
         if (!words.isArray() || words.isEmpty()) {
             return false;
@@ -115,7 +117,7 @@ final class AnswerSchema {
                 return false;
             }
         }
-        return true;
+        return !nullable || different.contains(NullNode.getInstance());
     }
 
     private static Set<String> names(JsonNode node) {

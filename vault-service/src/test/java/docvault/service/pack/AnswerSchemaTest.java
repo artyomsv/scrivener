@@ -71,6 +71,7 @@ class AnswerSchemaTest {
                 "{'type': 'string', 'enum': []}",
                 "{'type': 'string', 'enum': 'TEST-a'}",
                 "{'type': 'string', 'enum': ['TEST-a', null]}",
+                "{'type': ['string', 'null'], 'enum': ['TEST-a']}",
                 "{'type': 'string', 'enum': ['TEST-a', 'TEST-a']}",
                 "{'type': 'integer', 'enum': [1]}",
                 // Objects that are open, empty or have an optional field
