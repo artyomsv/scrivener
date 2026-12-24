@@ -66,10 +66,6 @@ for (const { name, theme, width, height } of VIEWS) {
     test(`T-REF-01 ${id} beside the mock-up: ${name}`, async ({ page }) => {
       await page.setViewportSize({ width, height });
       await open(page, theme, "en");
-      // The loading shapes come after 200 ms.
-      await expect(
-        page.getByRole("heading", { name: "Reading TEST-Scan.jpg" }),
-      ).toBeVisible();
       const built = await pictureOfPart(page, title);
       await openMock(page, theme);
       const mock = await pictureOfPart(page, mockTitle);
@@ -113,6 +109,9 @@ for (const theme of ["light", "dark"] as const) {
         expect(await faults(page)).toEqual([]);
 
         await page.getByRole("button", { name: "Show a toast" }).click();
+        await expect(
+          page.getByRole("region", { name: /^(Messages|Meldungen)$/ }),
+        ).toBeVisible();
         await page.getByRole("button", { name: MENU }).focus();
         await page.keyboard.press("Enter");
         await expect(page.getByRole("menu")).toBeVisible();
@@ -126,41 +125,50 @@ for (const theme of ["light", "dark"] as const) {
   }
 }
 
-test("T-A11-08 axe finds a planted fault", async ({ page }) => {
-  await open(page, "light", "en");
-  await page.evaluate(() => {
-    document.body.append(document.createElement("img"));
-  });
-  expect(await faults(page)).toEqual(["image-alt: img"]);
-});
+test(
+  "T-A11-08 axe finds a planted fault",
+  { tag: "@NFR-65" },
+  async ({ page }) => {
+    await open(page, "light", "en");
+    await page.evaluate(() => {
+      document.body.append(document.createElement("img"));
+    });
+    expect(await faults(page)).toEqual(["image-alt: img"]);
+  },
+);
 
-test("T-A11-08 loading is announced once, and there is one region of each kind", async ({
-  page,
-}) => {
-  await open(page, "light", "en");
-  // The first status is the line of this page that names the theme.
-  await expect(page.getByRole("status")).toHaveCount(2);
-  await expect(page.getByRole("alert")).toHaveCount(1);
-  await expect(page.getByRole("status").last()).toHaveText("Loading");
-});
+test(
+  "T-A11-08 loading is announced once, and there is one region of each kind",
+  { tag: "@NFR-65" },
+  async ({ page }) => {
+    await open(page, "light", "en");
+    // The first status is the line of this page that names the theme.
+    await expect(page.getByRole("status")).toHaveCount(2);
+    await expect(page.getByRole("alert")).toHaveCount(1);
+    await expect(page.getByRole("status").last()).toHaveText("Loading");
+  },
+);
 
-test("T-A11-08 reduced motion stops all movement, and the text says what runs", async ({
-  page,
-}) => {
-  const movements = () => page.evaluate(() => document.getAnimations().length);
-  await open(page, "light", "en");
-  const part = page.getByRole("region", { name: "Notices, empty" });
-  await expect(
-    part.getByRole("heading", { name: "Reading TEST-Scan.jpg" }),
-  ).toBeVisible();
-  await expect(
-    part.getByRole("paragraph").filter({ hasText: /^Loading$/ }),
-  ).toBeVisible();
-  expect(await movements()).toBe(0);
-  // The planted fault: with motion the search finds some.
-  await page.emulateMedia({ reducedMotion: "no-preference" });
-  await expect.poll(movements).toBeGreaterThan(0);
-});
+test(
+  "T-A11-08 reduced motion stops all movement, and the text says what runs",
+  { tag: "@NFR-65" },
+  async ({ page }) => {
+    const movements = () =>
+      page.evaluate(() => document.getAnimations().length);
+    await open(page, "light", "en");
+    const part = page.getByRole("region", { name: "Notices, empty" });
+    await expect(
+      part.getByRole("heading", { name: "Reading TEST-Scan.jpg" }),
+    ).toBeVisible();
+    await expect(
+      part.getByRole("paragraph").filter({ hasText: /^Loading$/ }),
+    ).toBeVisible();
+    expect(await movements()).toBe(0);
+    // The planted fault: with motion the search finds some.
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await expect.poll(movements).toBeGreaterThan(0);
+  },
+);
 
 test("a menu works with the keyboard and gives the focus back", async ({
   page,

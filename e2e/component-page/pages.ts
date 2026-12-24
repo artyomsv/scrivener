@@ -27,6 +27,10 @@ export async function open(page: Page, theme: string, language: string) {
   await expect(shownChoice(page)).toHaveText(
     `Theme: ${theme}. Language: ${language}.`,
   );
+  // The loading shapes come after 200 ms. Else a picture or axe can miss them.
+  await expect(
+    page.getByRole("heading", { name: "Reading TEST-Scan.jpg" }),
+  ).toBeVisible();
   // The pointer would leave the last button in its state "hovered".
   await page.mouse.move(0, 0);
   await page.evaluate(() => document.fonts.ready.then(() => null));
