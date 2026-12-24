@@ -27,8 +27,10 @@ class HostRulesTest {
     private static final String DISK_TMP =
             "601 600 8:1 /TEST /tmp rw,relatime master:1 shared:2 - ext4 /dev/TEST rw\n";
     private static final String OTHER =
-            "602 600 0:61 / /proc rw,nosuid - proc proc rw\n"
-                    + "603 600 8:1 /TEST /run/TEST ro - ext4 /dev/TEST rw\n";
+            """
+            602 600 0:61 / /proc rw,nosuid - proc proc rw
+            603 600 8:1 /TEST /run/TEST ro - ext4 /dev/TEST rw
+            """;
 
     @TempDir Path folder;
 

@@ -215,6 +215,10 @@ test_walls() {
   same "a /tmp on the disk stops the start" disk_writable "$(refusal_with "${rest[@]}" --volume /tmp)"
   without --ulimit
   same "a core dump limit above 1 stops the start" core_dump_active "$(refusal_with "${rest[@]}" --ulimit core=-1)"
+  if [[ $(</proc/sys/kernel/core_pattern) == '|'* ]]; then
+    same "the limit 0 is refused, because a program of this machine gets the dumps" core_dump_active \
+      "$(refusal_with "${rest[@]}" --ulimit core=0)"
+  fi
   if grep -qE '^SwapTotal: +0 kB$' /proc/meminfo; then fail "this machine has no swap, so the next fault cannot be planted"; fi
   without --memory
   same "a start without a limit for swap is refused" swap_active "$(refusal_with "${rest[@]}")"
