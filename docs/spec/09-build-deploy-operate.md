@@ -133,7 +133,7 @@ docker-java = "3.7.1"
 junit = "6.1.3"
 testcontainers = "2.0.5"
 wiremock = "3.13.2"
-jackson = "2.22.3"
+jackson = "2.23.1"
 
 [plugins]
 quarkus = { id = "io.quarkus", version.ref = "quarkus" }
@@ -143,6 +143,8 @@ errorprone = { id = "net.ltgt.errorprone", version = "check" }
 
 `check` is not a value for the real file. Test T-ARC-17 refuses a version that is not a fixed number, and a version in a Gradle file. It also looks at the npm and Python lock files, at `deploy/images.lock`, and at the foreign images in Dockerfiles and YAML files.
 
+**Quarkus stays on 3.40.** It is the newest line with long support: fixes [until 30.09.2027](https://quarkus.io/releases). Quarkus 4.0 has no long support and gets them only until 27.01.2027. So we take each patch of 3.40, and Dependabot offers no version from 3.41 on, for the BOM and the plugin (part 11, section 4.9). The move to a Quarkus 4 with long support is an own piece of work before the end date (section 22). It changes this text, the catalogue and the `ignore` entry together.
+
 **Forced versions.** When Quarkus brings a library with a known security fault, `build-logic` forces a newer one. The list is in `docvault/gradle/Forced.kt`, and there is no other way to force a version:
 
 ```kotlin
@@ -151,7 +153,7 @@ val forcedVersions: List<Forced> = listOf(
 )
 ```
 
-Each entry has a reason and a date. T-ARC-17 fails when one of them is missing, and when an entry is older than 180 days (T): then a person checks if Quarkus already has a newer version, because an old force later keeps the version *down*.
+Each entry has a reason and a date. T-ARC-17 fails when one of them is missing, and when an entry is older than 180 days (T): then a person checks if Quarkus already has a newer version, because an old force later keeps the version *down*. T-ARC-17 also fails when a library of the catalogue is in the lock files only with another version: the BOM of Quarkus and an old force win over the catalogue without a message.
 
 The list is for the modules. A library that only the plugins of `build-logic` load gets its newer version from a constraint in `build-logic/build.gradle.kts`. A constraint never keeps a version down.
 
@@ -246,6 +248,7 @@ The settings on GitHub are in part 11, section 5. A person sets them by hand, an
 | `images.yml` | pull request, push | `build`, `scan`, `stack`, `browser-short`, `gate` | 40 min |
 | `cluster.yml` | pull request (filter: chart, runner, sandbox modules), nightly | `chart`, `kind-calico`; nightly also `kind-cilium`, `kind-open` | 45 min |
 | `nightly.yml` | nightly, by hand | `browser-full`, `crash`, `stolen-copy`, `canary`, `restore`, `image-rescan`, `size-and-speed` | 120 min |
+| `watch.yml` | daily | `watch`: looks at the other workflows (part 11, section 4.7) | 10 min |
 | `ai-quality.yml` | by hand, `master` only | `official-samples` | 120 min |
 | `release.yml` | by hand (always a dry run), tag `v*` | section 23 | 60 min |
 
@@ -293,7 +296,7 @@ Facts seen in the GitHub documents on 23.12.2026; check again before the change.
 | Dependency review action | free | paid | `osv-scanner` on the lock files |
 | Required checks, branch rules | available | depends on the plan, not verified | `ci/merge-check.sh` reads the check results before a merge |
 
-`ci/private-mode-check.sh` runs in `security.yml` today. It fails if a gate exists only as a GitHub function: each required check must have a script in `ci/`.
+`ci/private-mode-check.sh` runs in `security.yml` today. It fails if a gate exists only as a GitHub function: each required check must have a script in `ci/`. The list is `ci/required-checks` (part 11, section 12).
 
 ---
 
@@ -706,7 +709,20 @@ Class `docvault.service.ops.StartupChecks`. Each check is a pure function with a
 | 14 | Each name under `docvault.features` is in the list of flags (section 12.1) | `feature_unknown` |
 | 15 | The access log of Quarkus is off. It can write real paths into a file, past the log handler (section 16.3) | `access_log_refused` |
 
-The log line is `start_refused` with the code in `failureCode`. A command that is not `migrate` also gives it, with the code `command_unknown`.
+The log line is `start_refused` with the code in `failureCode`. A command that is not `migrate` also gives it, with the code `command_unknown`. Two more codes come from the two pools (02, section 2):
+
+| Code | Meaning |
+|---|---|
+| `database_config_not_valid` | An address has a wrong form, or the file of a CA or a password is missing |
+| `database_refused` | No answer: address, certificate, password or server. `errorClass` has the class of the cause |
+
+- The first fault stops the start, so our log has one line with one code. Quarkus then writes its own lines about the failed start. They repeat the code and show places in the code, no value. Order: first the checks of the process and its configuration, then the database. Check 5 runs before check 4, because an empty database has no table to look at.
+- **Check 1** wants the spelling of a browser: lower case, no slash at the end, no port 443. The header `Origin` is compared with it byte by byte.
+- **Check 2** reads `quarkus.http.proxy.trusted-proxies`: addresses, ranges or host names. As soon as there is a key of `quarkus.oidc`, `quarkus.oidc.authentication.cookie-force-secure` must be `true`.
+- **Checks 3 and 4** ask the catalogue of PostgreSQL, not a list in the code. All tables with access V or U are in the schemas `vault`, `session` and `audit`, and these have no other table. So a new table is checked at once.
+- **Check 5:** the number is in `docvault.service.db.StartState`. A test fails when a new migration does not change it. A database without migrations gives the same code.
+- **Check 7** refuses each option that starts with `-agentlib:`, `-agentpath:`, `-javaagent:`, `-Xrun`, `-XX:StartFlightRecording`, `-XX:+FlightRecorder`, `-XX:+HeapDump` or `-Dcom.sun.management.`. It reads the arguments of the running process, the variables `JAVA_TOOL_OPTIONS`, `JDK_JAVA_OPTIONS` and `_JAVA_OPTIONS`, and asks the Java machine if a heap dump is on.
+- **Check 11** reads the root level and the level of each category.
 
 - Checks 8 to 10 are warnings in the Quarkus test profile and errors in each image.
 - **Check 10 also protects the keys in `vault-service`.** If the core pattern starts with `|`, the kernel gives the dump to a program of the host and ignores the limit 0. In the trial, page content of a crashed Python worker was then on the host disk ([run](https://github.com/artyomsv/scrivener/actions/runs/51500228295)). A dump of `vault-service` would hold keys. The crash of a Java process was not tested. The option `-XX:-CreateCoredumpOnCrash` stays, but it is no proof.

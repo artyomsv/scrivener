@@ -117,7 +117,7 @@ For comparison, measured in the model project: a normal pull request 9.9 min (p5
 8. Each job has a time limit. Each download has three tries with a pause; Gradle has six (`gradle.properties`), because a CI machine sometimes gets no answer from Maven Central for some seconds. No test has an automatic repeat, except at night (section 7.7).
 9. Rights start with `permissions: contents: read`. The table below is complete; T-ARC-27 compares it with the files. A right or an environment with "in the job" is for that job only, and a new workflow needs a row first.
 10. No workflow needs a function that only a GitHub-hosted runner has. The runner label is one variable: `vars.CI_RUNNER`, and `ubuntu-24.04` when it is not set.
-11. **Which run counts as a proof.** A name is no proof: a fork can also have a branch `master`, and any workflow can have a job `ci gate`. So each script that reads a result or an artifact (`merge-check.sh`, `find-candidate.sh`, `release.yml`) asks the GitHub API for all of these, and stops if one is wrong: the path of the workflow file; repository **and** head repository are ours; branch `master`; event `push`, `schedule` or `workflow_dispatch`; result `success`. The commit comes from the event, or for a run by hand from the file in the artifact. No workflow ever reads an artifact of a pull request run.
+11. **Which run counts as a proof.** A name is no proof: a fork can also have a branch `master`, and any workflow can have a job `ci gate`. So each script that reads a result or an artifact (`merge-check.sh`, `find-candidate.sh`, `release.yml`) asks the GitHub API for all of these, and stops if one is wrong: the path of the workflow file; repository **and** head repository are ours; branch `master`; event `push`, `schedule` or `workflow_dispatch`; result `success`. The commit comes from the event, or for a run by hand from the file in the artifact. No workflow ever reads an artifact of a pull request run. All of them ask one shared script, `ci/trusted-runs.sh`. One exception: before a merge without branch rules (section 12) a person starts `ci/merge-check.sh --pull-request`, which reads runs of the event `pull_request` from our own branches.
 12. **A commit that a person types in** must be an ancestor of `master`, with 64 characters. This is checked before the checkout. GitHub also serves commits of forks under the address of this repository.
 13. A job with a secret, and each scheduled job, runs only in this repository, not in a fork. Exception: `security gate`. It is a gate, so rule 4 permits it no `if`, and it has no secret and no right to write.
 
@@ -235,7 +235,7 @@ One job, `images gate`. No push, no artifact with an image, no secret.
 | `build` | - | Same steps until the image rules, without the build cache (4.10). Then, as the last step, `ci/push-check.sh` (section 9.6) and the push by digest. Output: the list of digests | 4 min |
 | `scan` | `build` | `ci/image-scan.sh` for all images, one after the other with one download of the scanner database; a parts list (SBOM, CycloneDX) per image. Measured: 21 to 29 s for the database, 1 to 4 s to read one image | 2.5 min |
 | `stack` | `build` | Pull **by digest**, stack, `testStack` short set, browser set `@pr` | 5 min |
-| `candidate` | `scan`, `stack` | Waits for `ci gate` and `security gate` of the same commit (`ci/merge-check.sh --wait`), then writes `candidate.json` | 1 min |
+| `candidate` | `scan`, `stack` | Waits for `ci gate` and `security gate` of the same commit (`ci/merge-check.sh --wait <minutes> <commit>`), then writes `candidate.json` | 1 min |
 
 `scan` and `stack` run at the same time, so the sum is 4 + 5 + 1 = 10 min. A scan finding does not stop the tests, but there is no candidate.
 
@@ -288,14 +288,16 @@ It takes the newest candidate, or the commit that a person names, and pulls its 
 
 A workflow that never starts cannot report that it is broken. So a second one looks at it, daily:
 
-1. Each scheduled workflow had a run in the last 48 hours (weekly ones: 8 days). GitHub can delay, drop or switch off a schedule.
-2. No workflow failed at its start three times in a row.
+1. Each scheduled workflow was started by its schedule in the last 48 hours (weekly ones: 8 days), and is not switched off. GitHub can delay, drop or switch off a schedule. The list comes from the files. Only daily and weekly schedules are permitted; with another one the check stops.
+2. No workflow failed at its start three times in a row on `master`. Such a run has the result `startup_failure`, or it is red and has no job.
 3. The cache of the repository is below 7 GB (T); the GitHub limit is 10 GB.
 4. No quarantine entry (7.7) or exception of 09, section 6 ends in the next 3 days. Without this warning, the day after the end date stops **every** pull request, also an urgent repair.
 
-An issue text holds only names of our workflows, numbers and our own commit IDs. Never a branch name, a title or a user name: strangers can choose these texts.
+An issue text holds only names of our workflows, numbers, days and our own commit IDs, and for check 4 the file, ID and place of the entry from our own files. Never a branch name, a title or a user name: strangers can choose these texts.
 
-A fault opens or updates one issue. Weekly it also writes the report of section 14.
+`ci/watch.sh` runs the checks, and `ci/watch-issue.sh` opens or updates one issue, "Pipeline watch". Each day it writes the new state there, with a comment when the faults changed. An issue of a stranger with the same title is not used. When no fault is left, the issue says so, and a person closes it. The run stays green after a fault, and is red when a check could not run.
+
+Weekly it also writes the report of section 14.
 
 ### 4.8 `codeql.yml`
 
@@ -307,6 +309,7 @@ The job `plan` runs `ci/codeql-plan.sh`: it asks GitHub for the visibility of th
 
 - One entry per ecosystem, with max 3 open pull requests (T), an own weekday and a waiting time of 7 days. GitHub applies the limit and the waiting time only to new versions, not to repairs of a security fault. So each entry has two groups that take everything, one for each kind, and an ecosystem has one open pull request of each kind.
 - Weekdays: Gradle Monday, GitHub Actions Tuesday, npm Wednesday, pip Thursday, Docker Friday. An entry comes with its first folder. T-ARC-18 checks this list.
+- One thing is left out: `io.quarkus*` from 3.41 on, because Quarkus stays on the long support line (part 09, section 3.2). GitHub applies this also to repairs of a security fault. When a repair exists only in a newer line, no pull request comes; `ci/dependency-scan.sh` finds the fault. T-ARC-18 fails when this entry is missing or wider, or when another ecosystem leaves something out.
 - For Python, Dependabot finds only names that end with `.txt` or `.in` (read in its source, 24.12.2026). So the packages of `docproc` and `tools/test-files` are in `requirements.txt`.
 - No automatic merge and no workflow with more rights for a bot.
 - A bot pull request skips the changelog **gate**, not the validation. The check reads the author of the pull request, not the person who started the run. After the merge, the run on `master` reads the author of the squash commit, which GitHub takes from the pull request.
@@ -975,7 +978,7 @@ Facts from the GitHub documents, seen on 23.12.2026. Read them again before the 
 | **Images** | A public package can never become private again. All images from before the change stay public | **Before** the change the owner decides again: new private packages with new names and a pull secret, or public images as today |
 | Artifacts and caches | Count against a storage limit | Short times; see 4.10 |
 
-`ci/private-mode-check.sh` fails today if a required check exists only as a GitHub function.
+`ci/required-checks` names each required check with its workflow and its script. `ci/private-mode-check.sh` fails today if a required check exists only as a GitHub function: a gate that is not in this list, a job of such a workflow that starts no script in `ci/`, or a foreign action that does more than bring files and take reports away. `ci/merge-check.sh` reads the same list.
 
 ---
 
@@ -1054,6 +1057,7 @@ A warning in two weeks in a row opens one issue. A budget is changed only in thi
 | Limit of jobs at the same time and cache limit for this account. GitHub documents 20 jobs for the Free plan | CD09 |
 | The workflow token can create and link each package without a step by hand | CD17 |
 | Dependabot with "pull requests from collaborators only" | CD08 |
+| Dependabot offers patches of Quarkus 3.40, and nothing from 3.41 on, for the BOM and the plugin | First pull request of Dependabot for Gradle after the merge |
 | The changelog gate skips a real pull request of Dependabot, and the run on `master` after its merge: GitHub names `dependabot[bot]` as the author of the squash commit | First pull request of Dependabot |
 | Gradle compares files from a restored cache with the hashes in Git | CD18 |
 | Why Maven Central sometimes gives no plugin to a CI machine: Gradle does not write the reason in its log | The next red job of this kind |
@@ -1067,6 +1071,7 @@ A warning in two weeks in a row opens one issue. A budget is changed only in thi
 | ClamAV with a very small signature file. An own signature works without the age option, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51482966641)). Open: a signature for the EICAR text, and the age check without a dated file | Step 3a |
 | Size of `docproc`, and time to load it. The trial image with three OCR engines has 2,730,924,562 bytes, not compressed, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51482966641)). Open: the compressed size and the time | Spike 2 |
 | GitHub rules and prices for a private repository | Before the change |
+| `watch.yml` on GitHub: the token may read the runs and the cache, and `github-actions[bot]` opens and updates the issue. The self-tests use a small program instead of GitHub | First day after the merge, and the first fault |
 | The local hook needs less than 2 s for a good fragment on Windows. A commit on a CI machine took 0.7 to 0.8 s, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51568652261)). On one Windows computer the secret scan alone took 3.1 s and the check of the fragments 0.7 s | A faster start of the secret scan |
 | The weekly run of `security.yml` runs every scan | First Monday after the merge |
 | All times and sizes with (T) | First 20 runs, section 14 |
