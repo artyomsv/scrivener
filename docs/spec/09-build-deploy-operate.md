@@ -1047,7 +1047,7 @@ Disk snapshots are not backups: they would copy the session table.
 
 ### 20.2 Steps of the job
 
-1. Make both dumps. Pipe each through `age` (public key) straight to the backup place. No dump touches a disk.
+1. Make both dumps. Pipe each through `age` (public key) straight to the backup place. No dump touches a disk. `/ops/dump-stream.sh` of `ops-tools` does this for one database (details below).
 2. **Then** copy new objects. This order matters: a row in the dump always finds its object. An object without a row is harmless.
 3. Objects that are gone on the live side move to `removed/<date>/` at the backup place.
 4. If more than 20% (T) of all objects would move in one run, stop and raise the alarm. This stops a fault or an attacker from emptying the copy.
@@ -1055,9 +1055,11 @@ Disk snapshots are not backups: they would copy the session table.
 6. Read the new dump back: size, `age` header, and the hash that was made while writing. The job cannot open it, because the private key is not there.
 7. Write `ops/backup-status.json`.
 
+**The stream of step 1.** `dump-stream.sh` gets the public key and the target. It looks at the exit code of each part and ends with one fixed code: `dump_failed`, `encrypt_failed`, `upload_failed` or `hash_failed`. It hides the messages of the tools, because they name hosts and tables. It prints two hashes that were made while writing: of the dump, and of the stored object. **A dump that was cut is stored too:** when `pg_dump` dies, `age` and `rclone` see only the end of their input and finish well. So the script writes `<object>.sha256` last, with the hash of the object. A dump without it is not good, and nobody restores it. `rclone` uploads parts of 5 MiB from memory, so one dump has max 48 GiB.
+
 **Backup on request.** After each finished replacement of a vault code or recovery key, `vault-service` writes `ops/backup-request.json` (only the time) into the bucket `control`. A second CronJob looks every 30 minutes (T). If the request is newer than the last good database dump, it runs steps 1, 2, 6 and 7. The two jobs never run at the same time. The extra dump replaces the older extra dump of the same day. Reason: a restore of a backup from before the change refuses the old code or key, and if both were replaced, nothing opens the vault (section 21, step 10). A gap of about 30 minutes stays. So the restore uses the newest good dump first.
 
-Why `age` when the content is locked: the dump also holds readable technical data and the logins of Keycloak. `age` is a tool for this one job; it is not part of suite 1 and never sees vault keys. `age` in this use: not verified.
+Why `age` when the content is locked: the dump also holds readable technical data and the logins of Keycloak. `age` is a tool for this one job; it is not part of suite 1 and never sees vault keys. `ci/dump-stream-cases.sh` proves the stream with a test key.
 
 ### 20.3 Backup place
 

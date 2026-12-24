@@ -85,6 +85,7 @@ extra ci/changes.paths             all
 extra ci/gate.sh                   all
 extra ci/test-local-init.sh        local-init
 extra ci/test-local-stack.sh       local-init
+extra ci/dump-stream-cases.sh      local-init
 extra ci/build.sh                  local-init
 extra ci/made-files.sh             made-files
 extra ci/tools.lock                made-files
