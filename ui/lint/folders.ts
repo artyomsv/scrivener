@@ -1,5 +1,9 @@
 import path from "node:path";
-import { ESLintUtils, type TSESTree } from "@typescript-eslint/utils";
+import {
+  AST_NODE_TYPES,
+  ESLintUtils,
+  type TSESTree,
+} from "@typescript-eslint/utils";
 
 interface Place {
   /** The row of the table in part 08, section 2.2. */
@@ -73,11 +77,13 @@ export const folders = ESLintUtils.RuleCreator.withoutDocs({
     },
     schema: [],
   },
-  defaultOptions: [],
   create(context) {
     function check(source: TSESTree.Node | null): void {
       if (source === null) return;
-      if (source.type !== "Literal" || typeof source.value !== "string") {
+      if (
+        source.type !== AST_NODE_TYPES.Literal ||
+        typeof source.value !== "string"
+      ) {
         context.report({ node: source, messageId: "unknown" });
         return;
       }

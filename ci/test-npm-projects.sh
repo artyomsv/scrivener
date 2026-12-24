@@ -91,7 +91,7 @@ EOF
   finds "RED  ui: lint"
   finds "TEST planted fault"
   finds "de: nav.home has no text"
-  finds 'says "zero knowledge"'
+  finds "en.po says: zero knowledge"
   finds "RED  ui: test"
   finds "RED  ui: build"
 }

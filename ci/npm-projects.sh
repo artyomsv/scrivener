@@ -23,9 +23,11 @@ check() { # title, command...
   fi
 }
 
+# shellcheck disable=SC2329 # The function check calls it.
 install_packages() { npm ci --ignore-scripts --no-audit --no-fund; }
 
 # Runs in the folder of the project.
+# shellcheck disable=SC2329 # The function check calls it.
 install_scripts() { # project
   local project name reason allowed=" " skipped
   while read -r project name reason; do

@@ -1,4 +1,8 @@
-import { ESLintUtils, type TSESTree } from "@typescript-eslint/utils";
+import {
+  AST_NODE_TYPES,
+  ESLintUtils,
+  type TSESTree,
+} from "@typescript-eslint/utils";
 
 const LETTER = /\p{L}/u;
 
@@ -9,24 +13,24 @@ const READ_BY_PEOPLE =
 /** The parts of an expression that hold fixed text and that the page can show. */
 function fixedTexts(node: TSESTree.Node): TSESTree.Node[] {
   switch (node.type) {
-    case "Literal":
+    case AST_NODE_TYPES.Literal:
       return typeof node.value === "string" && LETTER.test(node.value)
         ? [node]
         : [];
-    case "TemplateLiteral":
+    case AST_NODE_TYPES.TemplateLiteral:
       return node.quasis.some((part) => LETTER.test(part.value.raw))
         ? [node]
         : [];
-    case "ConditionalExpression":
+    case AST_NODE_TYPES.ConditionalExpression:
       return [...fixedTexts(node.consequent), ...fixedTexts(node.alternate)];
-    case "LogicalExpression":
+    case AST_NODE_TYPES.LogicalExpression:
       return [...fixedTexts(node.left), ...fixedTexts(node.right)];
-    case "BinaryExpression":
+    case AST_NODE_TYPES.BinaryExpression:
       // A comparison gives no text.
       return node.operator === "+"
         ? [...fixedTexts(node.left), ...fixedTexts(node.right)]
         : [];
-    case "JSXExpressionContainer":
+    case AST_NODE_TYPES.JSXExpressionContainer:
       return fixedTexts(node.expression);
     default:
       return [];
@@ -42,7 +46,6 @@ export const fixedText = ESLintUtils.RuleCreator.withoutDocs({
     },
     schema: [],
   },
-  defaultOptions: [],
   create(context) {
     function check(node: TSESTree.Node | null): void {
       if (node === null) return;

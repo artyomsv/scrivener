@@ -45,7 +45,7 @@ export function catalogueProblems(en: string, de: string): string[] {
 export function promiseProblems(name: string, text: string): string[] {
   return FORBIDDEN_PROMISES.flatMap((promise) => {
     const found = promise.exec(text);
-    return found === null ? [] : [`${name} says "${found[0]}"`];
+    return found === null ? [] : [`${name} says: ${found[0]}`];
   });
 }
 

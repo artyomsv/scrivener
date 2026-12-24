@@ -219,7 +219,7 @@ const FAULTS: Sample[] = [
     'console.log("TEST");',
     "The console can keep content",
   ],
-  ["eval", "app/TestA.ts", 'eval("1");', "eval can be harmful"],
+  ["eval", "app/TestA.ts", 'eval("1");', "can be harmful"],
   [
     "new Function",
     "app/TestA.ts",
