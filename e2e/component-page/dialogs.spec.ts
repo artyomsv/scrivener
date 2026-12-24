@@ -287,7 +287,9 @@ test.describe("on an iPhone", () => {
     expect(
       await page.evaluate(() => [
         getComputedStyle(document.body).overscrollBehaviorY,
-        document.head.getElementsByTagName("style").length,
+        [...document.head.children].filter(
+          ({ localName }) => localName === "style",
+        ).length,
       ]),
     ).toEqual(["contain", 0]);
   });
