@@ -6,6 +6,9 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.vertx.core.json.JsonObject;
+
+import org.junit.jupiter.api.Test;
+
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
@@ -14,10 +17,10 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.UUID;
-import org.junit.jupiter.api.Test;
 
 class SafeLogTest {
 
@@ -36,6 +39,8 @@ class SafeLogTest {
                     "attempt",
                     "failureCode",
                     "commit",
+                    "sqlState",
+                    "constraint",
                     "count",
                     "bytes");
 
@@ -130,6 +135,18 @@ class SafeLogTest {
         }
     }
 
+    @Test
+    void aTextOfAnotherFormIsNoSqlName() {
+        for (String good : List.of("23505", "40P01", "DV001", "test_name_ck")) {
+            assertEquals(Optional.of(new SqlName(good)), SqlName.of(good));
+        }
+        for (String wrong :
+                List.of("", "CANARY-a", "canary a", "canary=0", "0", "a".repeat(64), "a\n")) {
+            assertEquals(Optional.empty(), SqlName.of(wrong));
+            assertThrows(IllegalArgumentException.class, () -> new SqlName(wrong));
+        }
+    }
+
     /** So there is no way to log a user, a vault or a document by its own name. */
     @Test
     void theFieldTypesHaveExactlyTheNamesOfTheSpecification() throws ReflectiveOperationException {
@@ -181,6 +198,9 @@ class SafeLogTest {
         }
         if (type == CommitField.class) {
             return COMMIT;
+        }
+        if (type == SqlField.class) {
+            return new SqlName("test_name_ck");
         }
         return type == NumberField.class ? (Object) 0L : Duration.ZERO;
     }

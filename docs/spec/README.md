@@ -126,7 +126,7 @@ Hard rules, each with a test in `arch`:
 
 ### 3.2 Packages of `vault-service`
 
-Each feature package holds its REST resource, service and records. Its SQL is in the sub-package `dao`. A feature may call the service of another feature, never its `dao`.
+Each feature package holds its REST resource, service and records. Its SQL is in the sub-package `dao`. A feature may call the service of another feature, never its `dao`. The one type of a `dao` that all may name is `VaultRef` (02, section 5).
 
 | Package `docvault.service.` | Job | Owner part |
 |---|---|---|

@@ -3,18 +3,23 @@ package docvault.service.db;
 import io.agroal.api.AgroalDataSource;
 import io.agroal.api.configuration.supplier.AgroalConnectionFactoryConfigurationSupplier;
 import io.agroal.api.configuration.supplier.AgroalDataSourceConfigurationSupplier;
+import io.agroal.api.exceptionsorter.PostgreSQLExceptionSorter;
 import io.agroal.api.security.NamePrincipal;
 import io.agroal.api.security.SimplePassword;
+
 import jakarta.annotation.PreDestroy;
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
+
+import org.postgresql.Driver;
+
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.sql.SQLException;
 import java.time.Duration;
+
 import javax.sql.DataSource;
-import org.postgresql.Driver;
 
 /**
  * The two connection pools (docs/spec/02, section 2). They are made here and not by an extension of
@@ -76,12 +81,13 @@ public class Pools {
                 && Files.isReadable(login.passwordFile());
     }
 
-    private static AgroalDataSource pool(PoolsConfig.Login login, String role, int size) {
+    static AgroalDataSource pool(PoolsConfig.Login login, String role, int size) {
         AgroalDataSourceConfigurationSupplier configuration =
                 new AgroalDataSourceConfigurationSupplier()
                         .connectionPoolConfiguration(pool ->
                                 pool.maxSize(size)
                                         .acquisitionTimeout(WAIT)
+                                        .exceptionSorter(new PostgreSQLExceptionSorter())
                                         .connectionFactoryConfiguration(
                                                 factory -> login(factory, login, role)));
         try {

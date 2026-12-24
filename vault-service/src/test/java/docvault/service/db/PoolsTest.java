@@ -6,6 +6,15 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import docvault.service.ops.TestCertificate;
+
+import io.agroal.api.AgroalDataSource;
+import io.agroal.api.transaction.TransactionIntegration;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.Connection;
@@ -16,11 +25,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+
 import javax.sql.DataSource;
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
 
 /** Both pools against the shared database, and what the start checks read over them. */
 class PoolsTest {
@@ -56,6 +62,20 @@ class PoolsTest {
     void eachPoolHasItsRoleItsSizeAndTls() throws SQLException {
         assertPool("docvault_app", 16, pools.app());
         assertPool("docvault_worker", 4, pools.worker());
+    }
+
+    /** So no transaction can span both roles. */
+    @Test
+    void noPoolTakesPartInATransactionOfAnother() throws SQLException {
+        for (DataSource pool : List.of(pools.app(), pools.worker())) {
+            TransactionIntegration integration =
+                    pool.unwrap(AgroalDataSource.class)
+                            .getConfiguration()
+                            .connectionPoolConfiguration()
+                            .transactionIntegration();
+
+            assertEquals(TransactionIntegration.none().getClass(), integration.getClass());
+        }
     }
 
     /** Else the text of the error could hold the values of a row. */

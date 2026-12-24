@@ -76,9 +76,9 @@ They read the files of the repository as text, so they see Java, SQL, YAML, Dock
 | T-ARC-02 | `sandbox-*` and `gateway` have no path to `vault-crypto` or Tink, also not over another module or a lock file |
 | T-ARC-03 | The core does not name the pack, and has no text "tax", "zurich", "steuer", "ech-0" in code, tables or paths. `docproc` and `agent` too. "Syntax" is permitted, and comments in Java, SQL, YAML and shell files |
 | T-ARC-04 | Tink and `javax.crypto` only in `vault-crypto`, with the exceptions of README 3.1, rule 4 |
-| T-ARC-05 | SQL text, `java.sql` and `javax.sql` only in `dao` packages and `docvault.service.db`. No SQL text is joined with a value |
+| T-ARC-05 | SQL text, `java.sql` and `javax.sql` only in `dao` packages and `docvault.service.db`. No SQL text is joined with a value: SQL is a private constant of its class, made only from texts and constants of this class, and goes unchanged into a call |
 | T-ARC-06 | Loggers and `System.out` only in `SafeLog`, and in `GatewayLog` of `gateway`. No `getMessage()` of an exception goes into a log or an answer |
-| T-ARC-07 | A feature package does not use the `dao` of another feature. A REST class does not use a `dao` |
+| T-ARC-07 | A feature package does not use the `dao` of another feature. A REST class does not use a `dao`. Exception: `VaultRef` (02, section 5), but not in a REST class. Only `OpenVault` and `DeletionTask` implement `KnownUser` (02, section 4) |
 | T-ARC-08 | Each REST method names its minimum state and role, and has an entry in the isolation list |
 | T-ARC-09 | All GET methods are in a list with "no effect", "access log line" or "logout". No other entry kind exists |
 | T-ARC-10 | Each table with access V or U has ENABLE, FORCE and a policy for reading and writing in the migrations. No migration gives ownership or BYPASSRLS to an application role |

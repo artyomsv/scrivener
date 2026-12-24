@@ -2,6 +2,7 @@ package docvault.service.db;
 
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
+
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -9,6 +10,7 @@ import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+
 import javax.sql.DataSource;
 
 /** Reads what the start checks 3 to 5 compare (docs/spec/09, section 13). It decides nothing. */
@@ -16,7 +18,7 @@ import javax.sql.DataSource;
 public class StartState {
 
     /** The number of the newest file in db/migration. A new file changes it. */
-    public static final String SCHEMA_OF_THIS_BUILD = "2";
+    public static final String SCHEMA_OF_THIS_BUILD = "3";
 
     /** "used" is the role itself and each role that it can become with SET ROLE. */
     private static final String ROLES =

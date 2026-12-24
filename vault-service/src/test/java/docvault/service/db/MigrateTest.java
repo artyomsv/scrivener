@@ -5,17 +5,20 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 
 import docvault.service.ops.BuiltService;
 import docvault.service.ops.TestCertificate;
+
 import io.vertx.core.json.JsonObject;
+
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import org.junit.jupiter.api.AfterAll;
-import org.junit.jupiter.api.BeforeAll;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
 
 /** The command "migrate" of the built service, as compose.yml and the init container start it. */
 class MigrateTest {
@@ -54,9 +57,9 @@ class MigrateTest {
 
     @Test
     void anEmptyDatabaseGetsAllMigrations() throws Exception {
-        assertEnded(2, first);
+        assertEnded(3, first);
         assertEquals(
-                "V1__db_schemas.sql V2__account_user.sql",
+                "V1__db_schemas.sql V2__account_user.sql V3__vault_keys.sql",
                 database.asSuperuser(
                         "SELECT string_agg(script, ' ' ORDER BY installed_rank)"
                                 + " FROM ops.flyway_schema_history WHERE version IS NOT NULL"));

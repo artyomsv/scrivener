@@ -4,15 +4,18 @@ import static docvault.service.db.TestSql.actAs;
 import static docvault.service.db.TestSql.ask;
 import static docvault.service.db.TestSql.assertRefused;
 import static docvault.service.db.TestSql.run;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import docvault.service.db.TestDatabase.Role;
-import java.sql.SQLException;
+
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+
+import java.sql.SQLException;
 
 /** The rights on the schemas and on vault.app_user after V1 and V2 (part 02, sections 3 and 7). */
 class AccountUserTest {
@@ -109,7 +112,7 @@ class AccountUserTest {
     void onlyTheWorkerReadsTheVersionOfTheSchema() throws SQLException {
         String version = "SELECT count(version) FROM ops.flyway_schema_history WHERE success";
 
-        assertEquals("2", ask(Role.WORKER, version));
+        assertEquals("3", ask(Role.WORKER, version));
         assertRefused(Role.APP, version);
         assertRefused(Role.LOGCLEAN, version);
     }
