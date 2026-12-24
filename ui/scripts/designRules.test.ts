@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { expect, it } from "vitest";
-import { designProblems, type Files } from "./designRules.ts";
+import { designProblems } from "./designRules.ts";
+import type { Files } from "./files.ts";
 
 const PAGE = "TEST component page";
 const HTML =
