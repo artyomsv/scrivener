@@ -237,7 +237,7 @@ The settings on GitHub are in part 11, section 5. A person sets them by hand, an
 |---|---|---|---|
 | `ci.yml` | pull request, push to `master` | `static`, `java-fast`, `java-services`, `dependency-files`, `local-init`, `ui`, `docproc`, `gate` | 20 min |
 | `security.yml` | pull request, push to `master`, weekly | one job, `security gate`, with one step per scan (part 11, section 4.2) | 10 min |
-| `codeql.yml` | pull request, push, weekly; only while the repository is public | `java`, `typescript`, `python` | 30 min |
+| `codeql.yml` | at night, if `master` changed; only while the repository is public (part 11, section 4.8) | `plan`, `analyze` for each language | 30 min |
 | `images.yml` | pull request, push | `build`, `scan`, `stack`, `browser-short`, `gate` | 40 min |
 | `cluster.yml` | pull request (filter: chart, runner, sandbox modules), nightly | `chart`, `kind-calico`; nightly also `kind-cilium`, `kind-open` | 45 min |
 | `nightly.yml` | nightly, by hand | `browser-full`, `crash`, `stolen-copy`, `canary`, `restore`, `image-rescan`, `size-and-speed` | 120 min |
@@ -318,7 +318,7 @@ An entry after its date, or an entry that no scan uses, fails the check.
 
 **Lists for each build:** SBOM (CycloneDX) per image, and `docproc/models.lock` with name, version, source, SHA-256 and licence of each model file (NFR-63).
 
-**Dependabot:** Gradle, npm (`ui`, `e2e`), pip (`docproc`), GitHub Actions, and Docker for **each** folder with a Dockerfile. Waiting time 7 days; security updates do not wait. Test T-ARC-18 compares the folder list with the Dockerfiles. No automatic merge. `deploy/images.lock` is checked weekly by `ci/image-updates.sh`, which prints newer digests.
+**Dependabot:** Gradle, npm (`ui`, `e2e`), pip (`docproc`), GitHub Actions, and Docker for **each** folder with a Dockerfile. Waiting time 7 days; security updates do not wait. Test T-ARC-18 compares the folder list with the repository. No automatic merge. `deploy/images.lock` is checked weekly by `ci/image-updates.sh`, which prints newer digests: of the same version when it was built again, and of the newest version with the same first number. It changes no file.
 
 ---
 
