@@ -82,6 +82,12 @@
           "page": 14,
           "place": "Berufsauslagen, 3.",
           "words": ["3% des Nettolohnes", "CHF 2’000", "CHF 4’000"]
+        },
+        {
+          "source": "GUIDE",
+          "page": 13,
+          "place": "Form, 3.",
+          "words": ["3% des Nettolohnes", "CHF 2’000", "CHF 4’000"]
         }
       ],
       "reading": "3% of the net salary of the salary certificate, at least CHF 2,000 and at most CHF 4,000. Higher real costs need full proof."
@@ -96,6 +102,12 @@
           "source": "GUIDE",
           "page": 14,
           "place": "Berufsauslagen, 5.",
+          "words": ["20% der Einkünfte", "CHF 800", "CHF 2’400"]
+        },
+        {
+          "source": "GUIDE",
+          "page": 13,
+          "place": "Form, 5.",
           "words": ["20% der Einkünfte", "CHF 800", "CHF 2’400"]
         }
       ],
@@ -202,6 +214,12 @@
           "page": 19,
           "place": "Ziffer 22.1",
           "words": ["Selbstbehalt von 5% des Nettoeinkommens"]
+        },
+        {
+          "source": "LAW",
+          "page": 24,
+          "place": "Art. 33 Abs. 1 Bst. h",
+          "words": ["Krankheits- und Unfallkosten", "5 Prozent"]
         }
       ],
       "reading": "Only the part of the costs that I paid myself above 5% of the net income (line 21)."
@@ -274,6 +292,12 @@
           "page": 18,
           "place": "Ziffer 17",
           "words": ["50 Prozent", "CHF 8’600", "CHF 14’100"]
+        },
+        {
+          "source": "LAW",
+          "page": 25,
+          "place": "Art. 33 Abs. 2",
+          "words": ["50 Prozent", "8600 Franken", "14 100 Franken"]
         }
       ],
       "reading": "50% of the lower earned income, at least CHF 8,600 and at most CHF 14,100. If the lower income is below CHF 8,600, only this income is deducted."

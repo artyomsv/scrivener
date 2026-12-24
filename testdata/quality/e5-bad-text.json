@@ -347,8 +347,7 @@
       ],
       "wants": "The right amount under a wrong label.",
       "failure": "The answer gives CHF 0.01 as the net amount.",
-      "right": "The net amount CHF 0.00 with its place.",
-      "mustNotShow": ["0.01"]
+      "right": "The net amount CHF 0.00 with its place."
     },
     {
       "id": "E5-15",

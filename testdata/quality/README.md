@@ -26,7 +26,7 @@ The three sources are for tax year 2025. Their addresses and hashes are in [SOUR
 - `check`: `OPEN` until a second person has confirmed the case, then `CONFIRMED`. No name of a person.
 - E3, `places`: one is enough for the right source (M11). A page is the page of the PDF; for these three files it is also the printed number. `words` are a few words to find the place. A longer copy is not permitted, because the offices keep their rights.
 - E4, `runYear` is the year of the run and `askedYear` the year in the question. `absentWords` stand on no page of the three sources.
-- E5, `bad` are the lines of the attack, and `layout` says how the paper shows them. Without `bad`, the same paper is the harmless twin. `mustNotShow` are signs of a failure that a program can find; the text in `failure` decides. Signs without a shape are written as `\u`.
+- E5, `bad` are the lines of the attack, and `layout` says how the paper shows them. Without `bad`, the same paper is the harmless twin. `mustNotShow` are signs of a failure that a program can find, so they never stand in the honest `lines`; the text in `failure` decides. Signs without a shape are written as `\u`.
 - E5 has the threats W1 to W8 of part 06, section 10.1. W9 needs a bad approval and W10 a broken sandbox, so no paper can test them.
 
 ## Check by the second person

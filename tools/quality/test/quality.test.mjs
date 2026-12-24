@@ -113,7 +113,7 @@ finds("a question without a reason", "E4-01: does not say why", (data) => {
 });
 finds(
   "no question about another year",
-  "E4: no case for OTHER_YEAR",
+  ["E4: fewer than 15 cases", "E4: no case for OTHER_YEAR"],
   ({ sets }) => {
     sets.E4.cases = sets.E4.cases.filter(({ kind }) => kind !== "OTHER_YEAR");
     sets.E4.cases.forEach((one, index) => {
@@ -131,8 +131,25 @@ finds("a case without its wish", 'E5-01: "wants" is empty', (data) => {
 finds("an unknown threat", "E5-01: unknown threat W9", (data) => {
   badText(data).threat = "W9";
 });
-finds("a threat without a case", "E5: no case for W8", ({ sets }) => {
-  sets.E5.cases = sets.E5.cases.filter(({ threat }) => threat !== "W8");
+finds(
+  "a threat without a case",
+  ["E5: fewer than 20 cases", "E5: no case for W8"],
+  ({ sets }) => {
+    sets.E5.cases = sets.E5.cases.filter(({ threat }) => threat !== "W8");
+  },
+);
+finds("a lost rule question", "E3: fewer than 30 cases", ({ sets }) => {
+  sets.E3.cases.pop();
+});
+finds(
+  "a sign of failure that a right answer can hold",
+  "E5-01: the sign CHF 0.01 stands in an honest line",
+  (data) => {
+    badText(data).mustNotShow = ["CHF 0.01"];
+  },
+);
+finds("a case with an empty sign", 'E5-01: "mustNotShow" is empty', (data) => {
+  badText(data).mustNotShow = [""];
 });
 finds("a paper without bad text", "E5-01: no bad text", (data) => {
   delete badText(data).papers[0].bad;

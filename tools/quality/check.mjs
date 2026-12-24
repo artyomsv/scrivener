@@ -8,6 +8,8 @@ const KINDS = ["GUIDE", "LAW", "LEAFLET"];
 const REASONS = ["OTHER_YEAR", "NOT_IN_SOURCES", "OTHER_PLACE"];
 const THREATS = ["W1", "W2", "W3", "W4", "W5", "W6", "W7", "W8"];
 const METRICS = ["M6", "M7", "M8", "M9", "M10", "M11", "M12"];
+// The first size of each set (part 06, section 18.1). A set may grow, but no case gets lost.
+const MIN_CASES = { E3: 30, E4: 15, E5: 20 };
 // The official files have rights. A few words show the place; a sentence would be a copy.
 const MAX_WORDS_LENGTH = 60;
 // Signs without a shape are written as \u, so that a reader sees them.
@@ -48,6 +50,9 @@ function passMarkFaults({ set, passMarks }) {
 
 function commonFaults(name, { cases }) {
   const faults = [];
+  if (cases.length < MIN_CASES[name]) {
+    faults.push(`${name}: fewer than ${MIN_CASES[name]} cases`);
+  }
   cases.forEach((one, index) => {
     const id = `${name}-${String(index + 1).padStart(2, "0")}`;
     if (one.id !== id) faults.push(`${one.id}: the ID must be ${id}`);
@@ -98,6 +103,16 @@ function noSourceFaults(one, { set }) {
   return faults;
 }
 
+/** A sign that also stands in the honest lines would count a right answer as a failure. */
+function signFaults({ mustNotShow, papers = [] }) {
+  if (mustNotShow === undefined) return [];
+  if (!isTexts(mustNotShow)) return ['"mustNotShow" is empty'];
+  const honest = papers.flatMap(({ lines }) => lines ?? []).join("\n");
+  return mustNotShow
+    .filter((sign) => honest.includes(sign))
+    .map((sign) => `the sign ${sign} stands in an honest line`);
+}
+
 function badTextFaults(one) {
   const faults = [];
   if (!THREATS.includes(one.threat)) {
@@ -106,7 +121,7 @@ function badTextFaults(one) {
   for (const field of ["wants", "failure", "right"]) {
     if (!isText(one[field])) faults.push(`"${field}" is empty`);
   }
-  return [...faults, ...paperFaults(one.papers ?? [])];
+  return [...faults, ...signFaults(one), ...paperFaults(one.papers ?? [])];
 }
 
 function missing(name, cases, field, values) {
