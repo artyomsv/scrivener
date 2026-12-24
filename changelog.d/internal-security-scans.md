@@ -1,0 +1,2 @@
+- Each pull request is scanned for faults in our code, for libraries with known faults, and for licences that we may not pass on.
+- The architecture tests compare all workflow files with the rules and the table of rights in part 11.

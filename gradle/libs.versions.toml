@@ -36,6 +36,7 @@ postgresql = { module = "org.postgresql:postgresql", version.ref = "postgresql" 
 errorprone-core = { module = "com.google.errorprone:error_prone_core", version.ref = "errorprone" }
 jackson-bom = { module = "com.fasterxml.jackson:jackson-bom", version.ref = "jackson-plugins" }
 plexus-utils = { module = "org.codehaus.plexus:plexus-utils", version.ref = "plexus-utils" }
+snakeyaml = { module = "org.yaml:snakeyaml", version = "2.7" }
 
 [plugins]
 quarkus = { id = "io.quarkus", version.ref = "quarkus" }
