@@ -181,13 +181,6 @@ send_json() { # curl option..., path below the realm. Prints the status
   admin -H 'Content-Type: application/json' --data-binary @- -o /dev/null -w '%{http_code}' "$@"
 }
 
-user() { # name, file with the password, option of jq that changes the user. Prints the status
-  jq -n --arg name "$1" --rawfile password "$2" "${@:3}" \
-    '{username: $name, enabled: true, credentials: [{type: "password", value: $password, temporary: false}]}
-      + ($ARGS.named.more // {})' |
-    admin -X POST -H 'Content-Type: application/json' --data-binary @- -o /dev/null -w '%{http_code}' /users
-}
-
 user() { admin "/users?exact=true&username=$1" | jq -r ".[0] | $2"; } # name, filter
 
 # TEST-user-1 is like each user that an operator makes. The operator took the task to set up the second
