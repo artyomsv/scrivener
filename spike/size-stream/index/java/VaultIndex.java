@@ -170,6 +170,18 @@ final class VaultIndex implements AutoCloseable {
         }
     }
 
+    /** Replaced entries stay in the files until a merge removes them. */
+    String deleted() throws IOException {
+        IndexSearcher searcher = searchers.acquire();
+        try {
+            IndexReader reader = searcher.getIndexReader();
+            return "entries=" + reader.numDocs() + " replaced_but_kept=" + reader.numDeletedDocs() + " segments="
+                    + reader.leaves().size();
+        } finally {
+            searchers.release(searcher);
+        }
+    }
+
     long bytes() throws IOException {
         long sum = 0;
         for (String name : directory.listAll()) {

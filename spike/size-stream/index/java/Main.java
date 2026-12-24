@@ -13,7 +13,7 @@ import org.apache.lucene.store.ByteBuffersDirectory;
 import org.apache.lucene.store.Directory;
 import org.apache.lucene.store.SingleInstanceLockFactory;
 
-/** Commands: curve, build, open, fits. Each line that starts with RESULT is a measured number. */
+/** Commands: curve, build, open, fits, change. Each line that starts with RESULT is a measured number. */
 public final class Main {
     private static final int PAGES_PER_DOCUMENT = 5;
     private static final double MIB = 1024 * 1024;
@@ -51,6 +51,7 @@ public final class Main {
             case "build" -> build(Path.of(args[1]), Integer.parseInt(args[2]), VaultIndex.Form.valueOf(args[3]),
                     Double.parseDouble(args[4]), Path.of(args[5]), args[6].equals("small-blocks"));
             case "open" -> open(Path.of(args[1]), VaultIndex.Form.valueOf(args[2]), args[3].equals("small-blocks"));
+            case "change" -> change(Path.of(args[1]), Path.of(args[2]), args[3].equals("small-blocks"));
             case "fits" -> {
                 try (VaultIndex index = openOnce(Path.of(args[1]), VaultIndex.Form.valueOf(args[2]),
                         args[3].equals("small-blocks"), new ArrayList<>())) {
@@ -194,6 +195,51 @@ public final class Main {
         check(index, Files.readString(folder.resolve("planted-document")));
         measureCalls(index, id);
         index.close();
+    }
+
+    /** Normal use of a full index: 1,000 of the 5,000 documents get new pages, 5 documents per commit. */
+    private static void change(Path words, Path folder, boolean smallBlocks) throws Exception {
+        Pages pages = new Pages(words, 1.0, 1971);
+        SplittableRandom random = new SplittableRandom(1971);
+        long before = Memory.afterCollection();
+        VaultIndex index = openOnce(folder, VaultIndex.Form.FULL, smallBlocks, new ArrayList<>());
+        long opened = Memory.afterCollection();
+        long openedBytes = index.bytes();
+        AtomicBoolean stop = new AtomicBoolean();
+        AtomicLong highest = new AtomicLong();
+        Thread watcher = Thread.ofPlatform().start(() -> watchSize(index, highest, stop));
+        String planted = Files.readString(folder.resolve("planted-document"));
+        List<Catalogue.Entry> entries = new ArrayList<>(index.catalogue.values());
+        entries.removeIf(entry -> entry.documentId().equals(planted));
+        entries.sort(java.util.Comparator.comparing(Catalogue.Entry::documentId));
+        int changed = entries.size() / 5;
+        long largestHeap = 0;
+        for (int i = 0; i < changed; i++) {
+            Catalogue.Entry entry = entries.remove(random.nextInt(entries.size()));
+            index.addDocument(entry);
+            for (int page = 1; page <= PAGES_PER_DOCUMENT; page++) {
+                index.addPage(entry, page, pages.page(i, page));
+            }
+            if (i % 5 == 4) {
+                index.commit();
+            }
+            if (i % 100 == 99) {
+                largestHeap = Math.max(largestHeap, Memory.afterCollection());
+            }
+        }
+        index.finishMerges();
+        long after = Memory.afterCollection();
+        stop.set(true);
+        watcher.join();
+        result("change folder=%s blocks=%s gc=%s documents=%d heap_opened_mib=%.1f heap_largest_of_samples_mib=%.1f "
+                + "heap_after_mib=%.1f index_opened_mib=%.1f index_peak_mib=%.1f index_after_mib=%.1f %s "
+                + "heap_of_the_page_maker_mib=%.1f", folder.getFileName(), smallBlocks ? "small" : "default",
+                Memory.collectors(), changed, (opened - before) / MIB, (largestHeap - before) / MIB,
+                (after - before) / MIB, openedBytes / MIB, highest.get() / MIB, index.bytes() / MIB, index.deleted(),
+                before / MIB);
+        check(index, planted);
+        index.close();
+        java.lang.ref.Reference.reachabilityFence(pages);
     }
 
     private static void measureCalls(VaultIndex index, String id) throws IOException {

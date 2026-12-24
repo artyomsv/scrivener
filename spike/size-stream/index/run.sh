@@ -28,6 +28,33 @@ run() { timeout "${limit:-600}" java "${heap:--Xmx4g}" "${gc:--XX:+UseG1GC}" -cp
   run open out/25000-full FULL small-blocks
   gc=-XX:+UseSerialGC run open out/25000-full FULL default
 
+  # The files were written a moment ago, so the runs above read them from the memory of Linux. Here from the disk.
+  for _ in 1 2 3; do
+    sync
+    echo 3 | sudo tee /proc/sys/vm/drop_caches >/dev/null
+    run open out/25000-full FULL default | grep 'RESULT open-first' | sed 's/^RESULT/RESULT cold-disk/'
+  done
+
+  # Normal use: a full index in which one document of five gets new pages.
+  run change "$words" out/25000-full default
+  run change "$words" out/25000-full small-blocks
+  gc=-XX:+UseSerialGC run change "$words" out/25000-full default
+  for row in G1:default G1:small-blocks Serial:default; do
+    smallest=none
+    for size in 768 640 512 448 384 352 320 288 256 224; do
+      code=0
+      limit=240 heap="-Xmx${size}m" gc="-XX:+Use${row%:*}GC" \
+        run change "$words" out/25000-full "${row#*:}" >out/fits.log 2>&1 || code=$?
+      if [ "$code" = 0 ] && grep -q 'RESULT check' out/fits.log; then
+        smallest=$size
+      else
+        grep -q OutOfMemoryError out/fits.log || [ "$code" = 124 ] || { cat out/fits.log; exit 1; }
+        break
+      fi
+    done
+    echo "RESULT smallest-heap-change gc=${row%:*} blocks=${row#*:} mib=$smallest (with the page maker)"
+  done
+
   # The heap of the whole process, so about 10 MiB more than the index alone.
   for row in 25000-full:FULL 25000-full-book:FULL 25000-words:WORDS 25000-none:NONE; do
     for collector in G1 Serial; do

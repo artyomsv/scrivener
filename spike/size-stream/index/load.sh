@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Loads the libraries and the two German word sources into lib/, and checks each file.
-# Jars: the hash that Maven Central publishes. Packages: the hash in the package list of Ubuntu 24.04.
+# Jars: the SHA-256 that Maven Central publishes. It publishes none for protobuf-java and jsr305, so these two were
+# compared with the published SHA-1, and the SHA-256 comes from that file. Packages: the hash in the package list of Ubuntu 24.04.
 set -euo pipefail
 cd "$(dirname "$0")"
 mkdir -p lib
