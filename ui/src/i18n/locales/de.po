@@ -139,3 +139,11 @@ msgstr "Das weiss ich nicht."
 #. js-lingui-explicit-id
 msgid "analyst.ai_note"
 msgstr "Sie sprechen mit einer KI. Sie kann sich irren."
+
+#. js-lingui-explicit-id
+msgid "value.missing"
+msgstr "kein Wert"
+
+#. js-lingui-explicit-id
+msgid "value.cost_below_rappen"
+msgstr "weniger als CHF 0.01"

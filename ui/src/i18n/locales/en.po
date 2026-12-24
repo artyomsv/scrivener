@@ -139,3 +139,11 @@ msgstr "I do not know."
 #. js-lingui-explicit-id
 msgid "analyst.ai_note"
 msgstr "You talk to an AI. It can be wrong."
+
+#. js-lingui-explicit-id
+msgid "value.missing"
+msgstr "no value"
+
+#. js-lingui-explicit-id
+msgid "value.cost_below_rappen"
+msgstr "less than CHF 0.01"
