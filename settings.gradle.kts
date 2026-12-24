@@ -32,4 +32,3 @@ include(
   "gateway",
   "arch",
 )
-// TEST- another name of the cache, removed again in the next commit.
