@@ -7,6 +7,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.GeneralSecurityException;
 import java.security.KeyStore;
+import java.security.cert.Certificate;
 import java.util.Base64;
 import java.util.List;
 import java.util.UUID;
@@ -21,6 +22,7 @@ final class TestUnit {
     private static final String ALIAS = "gateway";
 
     private static TestUnit shared;
+    private static TestUnit service;
 
     private final byte[] keyStore;
     private final String password;
@@ -33,17 +35,25 @@ final class TestUnit {
     /** One certificate for many tests, because each one takes a second. */
     static synchronized TestUnit shared() throws IOException {
         if (shared == null) {
-            shared = create();
+            shared = create("gateway");
         }
         return shared;
     }
 
-    static TestUnit create() throws IOException {
+    /** Key and certificate of the fake service, which is its own CA. */
+    static synchronized TestUnit service() throws IOException {
+        if (service == null) {
+            service = create("localhost");
+        }
+        return service;
+    }
+
+    static TestUnit create(String host) throws IOException {
         String password = "CANARY-" + UUID.randomUUID();
         Path folder = Files.createTempDirectory("TEST-unit-");
         Path file = folder.resolve("unit.p12");
         try {
-            runKeytool(file, password);
+            runKeytool(file, password, host);
             return new TestUnit(Files.readAllBytes(file), password);
         } finally {
             Files.deleteIfExists(file);
@@ -70,17 +80,20 @@ final class TestUnit {
                 new ByteArrayInputStream(startText().getBytes(StandardCharsets.UTF_8)));
     }
 
+    Certificate certificate() throws IOException, GeneralSecurityException {
+        return store().getCertificate(ALIAS);
+    }
+
     String certificatePem() throws IOException, GeneralSecurityException {
-        byte[] certificate = store().getCertificate(ALIAS).getEncoded();
         return "-----BEGIN CERTIFICATE-----\n"
-                + Base64.getMimeEncoder().encodeToString(certificate)
+                + Base64.getMimeEncoder().encodeToString(certificate().getEncoded())
                 + "\n-----END CERTIFICATE-----\n";
     }
 
     SSLContext sandboxTls() throws IOException, GeneralSecurityException {
         KeyStore trusted = KeyStore.getInstance("PKCS12");
         trusted.load(null, null);
-        trusted.setCertificateEntry(ALIAS, store().getCertificate(ALIAS));
+        trusted.setCertificateEntry(ALIAS, certificate());
         TrustManagerFactory trust =
                 TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm());
         trust.init(trusted);
@@ -96,15 +109,15 @@ final class TestUnit {
     }
 
     /** The JDK has no public class that makes a certificate, but it has this program. */
-    private static void runKeytool(Path file, String password) throws IOException {
+    private static void runKeytool(Path file, String password, String host) throws IOException {
         String keytool = Path.of(System.getProperty("java.home"), "bin", "keytool").toString();
         String options =
                 "-genkeypair -alias gateway -keyalg EC -groupname secp256r1 -dname CN=gateway"
-                        + " -ext san=dns:gateway -validity 1 -storetype PKCS12"
+                        + " -validity 1 -storetype PKCS12"
                         + " -storepass:env TEST_PASSWORD -keystore";
         ProcessBuilder command = new ProcessBuilder(keytool);
         command.command().addAll(List.of(options.split(" ", -1)));
-        command.command().add(file.toString());
+        command.command().addAll(List.of(file.toString(), "-ext", "san=dns:" + host));
         command.environment().put("TEST_PASSWORD", password);
         Process process = command.redirectErrorStream(true).start();
         String output = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
