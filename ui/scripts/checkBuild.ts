@@ -1,0 +1,86 @@
+// Checks the production build in dist/. Exit code 1: a check is red.
+//
+//   node scripts/checkBuild.ts   index.html has no inline code, and the app starts in each language
+//                                while Node refuses to make code from text, as the CSP does
+import { spawnSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { pathToFileURL } from "node:url";
+import { JSDOM } from "jsdom";
+import { inlineCode } from "./inlineCode.ts";
+
+const DIST = path.resolve(import.meta.dirname, "../dist");
+const NO_CODE_FROM_TEXT = "--disallow-code-generation-from-strings";
+const LANGUAGES = ["en", "de"];
+
+function fail(problem: string): never {
+  console.error(`RED  build: ${problem}`);
+  process.exit(1);
+}
+
+function refusesCodeFromText(): boolean {
+  try {
+    // eval with other names is the planted fault: it must not run.
+    (0, eval)("1");
+    return false;
+  } catch {
+    return true;
+  }
+}
+
+/** Gives the app the names of a browser. Node keeps its own where it has them. */
+function openPage(html: string, language: string): Document {
+  const { window } = new JSDOM(html, {
+    url: "https://app.localhost/",
+    pretendToBeVisual: true,
+  });
+  Object.defineProperty(window.navigator, "languages", { value: [language] });
+  for (const name of ["window", "document", "navigator", "localStorage"]) {
+    Object.defineProperty(globalThis, name, {
+      configurable: true,
+      value: name === "window" ? window : window[name as "document"],
+    });
+  }
+  return window.document;
+}
+
+/** Runs in an own process, because a module starts only once. */
+async function start(html: string, language: string): Promise<void> {
+  if (!refusesCodeFromText()) fail(`Node ran without ${NO_CODE_FROM_TEXT}`);
+  const document = openPage(html, language);
+  const source = document.querySelector("script[src]")?.getAttribute("src");
+  if (source == null) fail("index.html starts no script");
+  await import(pathToFileURL(path.join(DIST, source)).href);
+
+  const end = Date.now() + 10_000;
+  while (document.querySelector("h1") === null && Date.now() < end) {
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  }
+  const heading = document.querySelector("h1")?.textContent ?? "";
+  if (heading === "" || heading === "app.name") {
+    fail(`the start page in ${language} shows "${heading}"`);
+  }
+  if (document.documentElement.lang !== language) {
+    fail(`the page in ${language} has lang="${document.documentElement.lang}"`);
+  }
+  console.log(`ok   build: starts in ${language} without code from text`);
+  process.exit(0);
+}
+
+const html = readFileSync(path.join(DIST, "index.html"), "utf8");
+const [language] = process.argv.slice(2);
+if (language !== undefined) {
+  await start(html, language);
+} else {
+  const problems = inlineCode(html);
+  if (problems.length > 0) fail(`index.html has ${problems.join(", ")}`);
+  console.log("ok   build: index.html has no inline code");
+  for (const each of LANGUAGES) {
+    const run = spawnSync(
+      process.execPath,
+      [NO_CODE_FROM_TEXT, import.meta.filename, each],
+      { stdio: "inherit" },
+    );
+    if (run.status !== 0) fail(`the app does not start in ${each}`);
+  }
+}

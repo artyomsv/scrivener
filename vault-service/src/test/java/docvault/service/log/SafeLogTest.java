@@ -109,6 +109,14 @@ class SafeLogTest {
                 line.fieldNames());
     }
 
+    @Test
+    void anErrorWithoutACauseIsStillWritten() {
+        JsonObject line = onlyLine(() -> SafeLog.error(LogEvent.JOB_ENDED, null));
+
+        assertEquals("ERROR", line.getString("level"));
+        assertEquals(Set.of("ts", "level", "service", "version", "event"), line.fieldNames());
+    }
+
     /** So there is no way to log a user, a vault or a document by its own name. */
     @Test
     void theFieldTypesHaveExactlyTheNamesOfTheSpecification() throws ReflectiveOperationException {

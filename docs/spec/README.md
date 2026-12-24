@@ -116,8 +116,8 @@ Hard rules, each with a test in `arch`:
 
 1. No module depends on `vault-service` or `sandbox-runner`.
 2. `sandbox-runner`, `sandbox-*` and `gateway` never depend on `vault-crypto`. They must not be able to open anything.
-3. `vault-service` does not import `docvault.pack.chzhtax`. The core has no text "tax", "zurich", "steuer", "ech-0" in code, tables or paths.
-4. Tink and `javax.crypto` only in `vault-crypto`. Exception: TLS classes.
+3. `vault-service` does not import `docvault.pack.chzhtax`. The core has no text "tax", "zurich", "steuer", "ech-0" in code, tables or paths. The core is every Java module but the pack, `arch` and `stack-tests`, and also `docproc`.
+4. Tink and `javax.crypto` only in `vault-crypto`. Exception: TLS classes (`javax.net.ssl`).
 5. SQL and `java.sql` only in packages named `dao` and in `docvault.service.db`.
 6. `vault-service` and `agent` write logs only through their own small class `SafeLog` (`docvault.service.log.SafeLog`, `docvault.agent.SafeLog`). It accepts only codes, IDs, numbers and times.
 
@@ -164,7 +164,7 @@ Foreign images: PostgreSQL, Keycloak, SeaweedFS (local, test, k3s), a daily Clam
 
 ## 4. Stack and versions
 
-"Seen" = the version was seen in release notes, a package index or in the code of code-spire on 23.12.2026. "Check" = check the newest stable version when the build starts, then pin it. All versions live in `gradle/libs.versions.toml`, `ui/package.json`, `docproc/requirements.lock`, `deploy/images.lock` (digests) and `ci/tools.lock` (programs of the checks, and the JDK of CI).
+"Seen" = the version was seen in release notes, a package index or in the code of code-spire on 23.12.2026. "Check" = check the newest stable version when the build starts, then pin it. All versions live in `gradle/libs.versions.toml`, `ui/package.json`, `docproc/requirements.lock`, `deploy/images.lock` (digests) and `ci/tools.lock` (programs of the checks, and the JDK and Node of CI).
 
 | Item | Version | Status |
 |---|---|---|
@@ -184,16 +184,16 @@ Foreign images: PostgreSQL, Keycloak, SeaweedFS (local, test, k3s), a daily Clam
 | Keycloak | 26.7.0, one version in all stages | Seen |
 | SeaweedFS | 4.58 | Seen; object lock and versioning: not verified |
 | nginx | `nginx-unprivileged` 1.30 | Seen |
+| Node | 26 (26.15.0) | Seen |
+| React / TypeScript / Vite | 19.3.1 / 7.0.2 / 8.4.4. TypeScript 7 checks the types. ESLint needs the program interface of TypeScript 6, so 6.0.3 is there only for ESLint | Seen |
 | Python, docling, Tesseract, ClamAV | newest stable; German language data in the image. ClamAV: only 1.4.6 was tested, `freshclam` recommends 1.4.7 | Check in spike 2 |
-| Node | 26 | Seen |
-| React / TypeScript / Vite | 19.3.1 / 7.0.2 / 8.4.2 | Seen |
 | React Router / TanStack Query | 8.5.3 / 5.108.7 | Seen |
 | React Aria Components | 1.23.0. Works with the strict CSP: not verified | Seen |
 | Lingui (`@lingui/core`) | 6.13.0. Works with the strict CSP: not verified. Second choice: i18next | Seen |
 | openapi-typescript | 7.13.0. Support for TypeScript 7: not verified | Seen |
 | QR code library for the recovery key: draw a code; reading with the camera is optional | newest small one that works with the strict CSP | Check |
 | Vitest / Playwright / axe for Playwright | 5.1.2 / 1.66.1 / 4.14.1 | Seen |
-| ESLint, Prettier | newest | Check |
+| ESLint / typescript-eslint / Prettier | 10.17.0 / 8.76.0 / 3.10.3 | Seen |
 | Helm, kind, scanners | see part 09 | Check |
 
 Libraries that Quarkus brings with a known security fault get a forced newer version, one line with a reason and a date.
@@ -206,7 +206,7 @@ Not used: Kafka, event store, Spring, JPA or Hibernate ORM, Lombok, Tailwind, a 
 
 | Thing | Rule | Example |
 |---|---|---|
-| Java | 4 spaces, explicit types instead of `var`, records for data. Content records override `toString()` and show only IDs and sizes | `DocumentId`, `UploadService` |
+| Java | 4 spaces, explicit types instead of `var`, records for data. A record with content has the line `// holds content` before it, overrides `toString()` and shows only IDs and sizes (T-ARC-13) | `DocumentId`, `UploadService` |
 | TypeScript | 2 spaces, `interface` for object shapes | `interface JobView` |
 | DAO classes | `<Record>Dao` in package `dao` | `UploadDao` |
 | Tables, columns | singular, snake case. Times end in `_at` (`TIMESTAMPTZ`, UTC, from the database clock). Sizes end in `_bytes` | `created_at`, `padded_bytes` |

@@ -25,7 +25,10 @@ Contents: 1 Rules. 2 Repository. 3 Gradle. 4 Code style. 5 CI. 6 Security scans.
 .
 ├── AGENTS.md                     rules for people and build agents, max 150 lines
 ├── CONTRIBUTING.md  LICENSE  NOTICE  README.md
-├── settings.gradle.kts  build.gradle.kts  gradle.properties
+├── CHANGELOG.md  releases.json    made at a release (part 11, section 8)
+├── changelog.d/                  one file per change, joined at the release
+├── settings.gradle.kts  build.gradle.kts  gradle.properties  gradlew  gradlew.bat
+├── settings-gradle.lockfile  buildscript-gradle.lockfile
 ├── gradle/
 │   ├── libs.versions.toml        the only place with Java versions
 │   ├── verification-metadata.xml SHA-256 of every dependency
@@ -44,6 +47,7 @@ Contents: 1 Rules. 2 Repository. 3 Gradle. 4 Code style. 5 CI. 6 Security scans.
 │   ├── formats/                  one locked TEST- sample per format version (NFR-56)
 │   └── official/                 official samples with SOURCES.md (source, date, licence, hash)
 ├── ci/                           one script per check
+├── tools/                        small programs, for example the changelog tool
 ├── deploy/
 │   ├── images/                   Dockerfiles, docker-bake.hcl
 │   ├── images.lock               digests of all foreign images
@@ -58,11 +62,12 @@ Contents: 1 Rules. 2 Repository. 3 Gradle. 4 Code style. 5 CI. 6 Security scans.
 │   ├── policies/                 short security policies (compliance.md 6.5)
 │   ├── runbooks/                 section 24
 │   └── UNVERIFIED.md             claims that no test proves yet
+├── .gitattributes  .gitignore  .gitleaks.toml  .dockerignore
 └── .github/                      workflows, composite actions, dependabot.yml, CODEOWNERS
 ```
 
 - Modules are flat, with the names of README 3.1. Modules appear when a step needs them, not all on the first day.
-- `arch` has a list of permitted top-level names. A new name fails until a person adds it. This stops test output and private files from getting into Git by accident.
+- `arch` has this list of permitted top-level names (T-ARC-21). A new name fails until a person adds it here and there. This stops test output and private files from getting into Git by accident.
 - Files `*.pdf`, `*.jpg`, `*.jpeg`, `*.png`, `*.heic`, `*.xml` with tax content are permitted only under `testdata/`. Pictures of the design are in `design/`. `ci/file-guard.sh` checks this and holds the list of permitted places.
 - `CODEOWNERS` names the owner for `vault-crypto/`, `**/dao/`, `**/db/migration/`, `deploy/`, `.github/` and `ci/`.
 
@@ -133,17 +138,17 @@ spotless = { id = "com.diffplug.spotless", version = "check" }
 errorprone = { id = "net.ltgt.errorprone", version = "check" }
 ```
 
-`check` is not a value for the real file. Test T-ARC-17 refuses a version that is not a fixed number.
+`check` is not a value for the real file. Test T-ARC-17 refuses a version that is not a fixed number, and a version in a Gradle file. It also looks at the npm and Python lock files, at `deploy/images.lock`, and at the foreign images in Dockerfiles and YAML files.
 
-**Forced versions.** When Quarkus brings a library with a known security fault, `build-logic` forces a newer one:
+**Forced versions.** When Quarkus brings a library with a known security fault, `build-logic` forces a newer one. The list is in `docvault/gradle/Forced.kt`, and there is no other way to force a version:
 
 ```kotlin
-val forced = listOf(
+val forcedVersions: List<Forced> = listOf(
     Forced("group:artifact", "0.0.0", reason = "advisory ID", since = "1970-01-01"),
 )
 ```
 
-Each entry has a reason and a date. A test fails when an entry is older than 180 days (T): then a person checks if Quarkus already has a newer version, because an old force later keeps the version *down*.
+Each entry has a reason and a date. T-ARC-17 fails when one of them is missing, and when an entry is older than 180 days (T): then a person checks if Quarkus already has a newer version, because an old force later keeps the version *down*.
 
 ### 3.3 Convention plugins
 
@@ -177,7 +182,7 @@ If `-Werror` stops because of a warning in generated code or in a foreign annota
 | `testKubernetes` | The test gets a cluster | kind |
 | `testStack` | The test gets a running stack | compose stack |
 
-A module names its tier. Test T-ARC-16 fails if a module has none. Tests that create containers themselves share one Gradle build service with `maxParallelUsages = 1`, so that they do not disturb each other.
+A module names its tier. Test T-ARC-16 fails if a module with tests has none. `build-logic` makes the tiers and cannot use them; `:build-logic:check` runs its tests. Tests that create containers themselves share one Gradle build service with `maxParallelUsages = 1`, so that they do not disturb each other.
 
 ---
 
@@ -197,9 +202,9 @@ Two things are not checked by Prettier: `design/`, which is a reference, and Mar
 
 Rules that a tool or `arch` checks:
 
-- No `var` in Java. No Lombok. Explicit types.
-- A class has max 300 lines, a method max 40 lines (T). An exception is a line in a list with a reason. An exception that is not used any more fails.
-- No boolean parameter that switches a mode in public methods.
+- No `var` in Java. No Lombok. Explicit types (T-ARC-31).
+- A class has max 300 lines, a method max 40 lines (T), counted from the line of its name to its last bracket (T-ARC-32). An exception is a line in a list with a reason. An exception that is not used any more fails.
+- No boolean parameter that switches a mode in public methods (T-ARC-33). The rule reports each boolean parameter; one that is only a value gets an exception.
 - Text comments say *why*, in simple English.
 - Every guard has a test that fails without the guard.
 
@@ -222,14 +227,16 @@ Local hook: `ci/hooks/pre-commit`, switched on with `git config core.hooksPath c
 9. Setup steps are in two composite actions: `.github/actions/setup-java` and `.github/actions/setup-node`.
 10. An uploaded artifact holds test reports, screenshots with `TEST-` data and logs of a `TEST-` stack. Kept 7 days (T). Never an image, a database dump or a key.
 
-Settings on GitHub (a person does this by hand; not verified): approval for all runs of outside contributors, required checks, no force push on `master`, read-only default token, only pinned actions.
+`ci/workflow-lint.sh` (section 6) checks rules 1 and 3 to 5. A runner is `vars.CI_RUNNER` or a machine of GitHub with a fixed version. An action of this repository is named with `$/`, not `./`: so it comes from the commit and not from the folder, which an earlier step can change. No `${{ }}` stands inside `run`, also not a harmless one. The rules about gates, rights and groups are in T-ARC-27.
+
+The settings on GitHub are in part 11, section 5. A person sets them by hand, and `ci/repo-settings-check.sh` compares them.
 
 ### 5.2 Workflows one by one
 
 | Workflow | Trigger | Jobs | Time limit (T) |
 |---|---|---|---|
 | `ci.yml` | pull request, push to `master` | `static`, `java-fast`, `java-services`, `dependency-files`, `local-init`, `ui`, `docproc`, `gate` | 20 min |
-| `security.yml` | pull request, push, weekly | `secrets`, `files`, `semgrep`, `dependencies`, `workflows`, `licences`, `gate` | 15 min |
+| `security.yml` | pull request, push to `master`, weekly | one job, `security gate`, with one step per scan (part 11, section 4.2) | 10 min |
 | `codeql.yml` | at night, if `master` changed; only while the repository is public (part 11, section 4.8) | `plan`, `analyze` for each language | 30 min |
 | `images.yml` | pull request, push | `build`, `scan`, `stack`, `browser-short`, `gate` | 40 min |
 | `cluster.yml` | pull request (filter: chart, runner, sandbox modules), nightly | `chart`, `kind-calico`; nightly also `kind-cilium`, `kind-open` | 45 min |
@@ -241,7 +248,7 @@ Settings on GitHub (a person does this by hand; not verified): approval for all 
 
 | Job | Runs | Fails when |
 |---|---|---|
-| `static` | `ci/format.sh`, `ci/lint.sh`, `ci/wrapper-check.sh`, the self-tests `ci/test-*.sh`, `ci/openapi-check.sh` | Format, lint, changed wrapper, a planted fault that is not found, OpenAPI file is not the one that the code makes |
+| `static` | `ci/format.sh`, `ci/lint.sh`, `ci/wrapper-check.sh`, the self-tests `ci/test-*.sh` (those of the scans are in `security.yml`), `ci/openapi-check.sh` | Format, lint, changed wrapper, a planted fault that is not found, OpenAPI file is not the one that the code makes |
 | `java-fast` | `./gradlew build`, which runs `testFast` with `arch`; the tests of `build-logic`; `ci/gradle-base-check.sh` | Test, compiler warning, other bytes in a second build, a fast test that needs Docker |
 | `java-services` | `./gradlew testServices` | Test. Reports are uploaded also after a failure |
 | `dependency-files` | `ci/dependency-files.sh check`, `ci/gradle-base-check.sh dependencies` | A hash or lock file is not the one that the command writes, or a planted wrong hash or missing entry stops nothing |
@@ -294,7 +301,7 @@ Facts seen in the GitHub documents on 23.12.2026; check again before the change.
 | Own code | `ci/semgrep.sh` | Semgrep, image by digest, rule sets `p/default` and `p/secrets`, own rules in `ci/semgrep/`, metrics off | a finding that the change brings in (`--baseline-commit`). The weekly run shows all | comment with rule ID and reason |
 | Dependencies | `ci/dependency-scan.sh` | osv-scanner on Gradle lock files, `package-lock.json`, `requirements.lock` | HIGH or CRITICAL with a fixed version | `ci/exceptions/dependencies.yaml` |
 | Images | `ci/image-scan.sh` | Trivy, exit code 1 | HIGH or CRITICAL with a fixed version | `ci/exceptions/images.yaml` |
-| Workflows | `ci/workflow-lint.sh` | actionlint, zizmor | any finding | comment with reason |
+| Workflows | `ci/workflow-lint.sh` | actionlint, zizmor, own rules in `ci/workflow-rules.jq` | any finding | zizmor: comment with reason beside the line. The own rules have none, and a settings file of a tool is refused |
 | Licences | `ci/licence-check.sh` | list of licences of Java, npm, Python, models | a licence that is not on the permitted list | file with reason; a lawyer checks copyleft parts |
 | Chart | `render.sh`, Trivy config scan | - | rule of section 14.6 | comment in the chart |
 
@@ -819,7 +826,7 @@ One JSON object per line to standard output. **Only** these fields:
 | `route` | template, never the real path | `/api/documents/{documentId}` |
 | `method`, `status`, `durationMs` | | |
 | `jobType`, `jobState`, `attempt`, `failureCode` | README 10 | |
-| `errorClass`, `errorAt` | class name; own class and line number | |
+| `errorClass`, `errorAt` | class name; own class and line number | Missing when an error has no cause |
 | `count`, `bytes` | number | |
 
 Not in the log: `sub`, `LogUserId`, vault ID, document ID, address, query, body, cookie, header, file name, message of an exception, SQL, AI text. A request ID connects a user report with the log. A job ID is random and tells nothing without the database.
