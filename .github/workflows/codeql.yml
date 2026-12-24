@@ -72,6 +72,10 @@ jobs:
         with:
           languages: ${{ matrix.language }}
           build-mode: ${{ matrix.language == 'java-kotlin' && 'manual' || 'none' }}
+          # The mock-ups in design/ never run in the product.
+          config: |
+            paths-ignore:
+              - design
       # CodeQL sees only code that is compiled now, so nothing may come from a cache or a daemon.
       - name: Compile all modules
         if: matrix.language == 'java-kotlin'

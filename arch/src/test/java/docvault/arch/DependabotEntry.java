@@ -74,8 +74,7 @@ record DependabotEntry(int line, String ecosystem, String text) {
 
     /** True when one group takes all updates of this kind. */
     boolean hasGroupFor(String kind) {
-        return Pattern.compile(
-                        "(?m)^ {8}applies-to: " + kind + "\\n {8}patterns: \\[\"\\*\"\\]$")
+        return Pattern.compile("(?m)^ {8}applies-to: " + kind + "\\n {8}patterns: \\[\"\\*\"\\]$")
                 .matcher(text)
                 .find();
     }
