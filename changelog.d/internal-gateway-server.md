@@ -1,0 +1,1 @@
+- The new module `gateway` is the only way out of a sandbox. It permits only the fixed job routes, has limits for requests, connections, time and header size, and ends itself after its time. It does not pass any call on yet.
