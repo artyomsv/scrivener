@@ -20,8 +20,8 @@ fail() {
 # The permitted places. A new row needs a reason.
 is_permitted() { # kind, path
   case "$1 $2" in
-    *" testdata/"*) ;;                        # made, formats and official samples
-    "picture design/"*) ;;                    # brand and reference pictures of the design
+    *" testdata/"*) ;;                         # made, formats and official samples
+    "picture design/"*) ;;                     # brand and reference pictures of the design
     "xml gradle/verification-metadata.xml") ;; # hashes of the dependencies, no tax content
     *) return 1 ;;
   esac
@@ -30,9 +30,9 @@ is_permitted() { # kind, path
 # The first bytes decide before the name, so a renamed document is found too.
 kind_of() { # path, first 12 bytes as hex
   case $2 in
-    255044462d* | d0cf11e0*) echo document ;;                # PDF, old Office
-    ffd8ff* | 89504e47* | 47494638*) echo picture ;;         # JPEG, PNG, GIF
-    49492a00* | 4d4d002a* | 52494646????????57454250) echo picture ;; # TIFF, WebP
+    255044462d* | d0cf11e0*) echo document ;;                               # PDF, old Office
+    ffd8ff* | 89504e47* | 47494638*) echo picture ;;                        # JPEG, PNG, GIF
+    49492a00* | 4d4d002a* | 52494646????????57454250) echo picture ;;       # TIFF, WebP
     ????????667479706865* | ????????667479706d* | ????????6674797061766966) # HEIC, HEIF, AVIF
       # MP4 also starts with "m". It is no document, but nobody needs a film here.
       echo picture

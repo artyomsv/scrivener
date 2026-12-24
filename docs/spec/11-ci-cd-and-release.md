@@ -35,7 +35,7 @@ What the model project taught us, in numbers:
 | Image that only copies finished Gradle output | 8 to 17 s | Thin Dockerfiles |
 | Restore the scanner database from the GitHub cache / load it new | 11 to 32 s / 21 to 29 s. In all 8 jobs that we read, the cached one was too old and was loaded again | No cache for the scanner database |
 | A gate job that only waits for a free machine, worst case | 33 min | Few jobs in a row, not only few at the same time |
-| Pull request checks, normal / while many bot pull requests wait | median about 10 min / 43 to 52 min | Max 10 jobs per pull request; bots limited |
+| Pull request checks, normal / while many bot pull requests wait | median about 10 min / 43 to 52 min | Max 10 jobs in a normal pull request (section 4); bots limited |
 
 ---
 
@@ -110,7 +110,7 @@ For comparison, measured in the model project: a normal pull request 9.9 min (p5
 1. The rules of 09, section 5.1 stay: actions pinned to a full commit ID, downloads checked with SHA-256, `persist-credentials: false`, texts of people only through `env`, no `pull_request_target`, no `workflow_run`, no trigger by a comment, no self-hosted runner, reports only as artifacts. This part changes rules 6 to 8 as follows.
 2. **Cancel:** an older run is cancelled only on pull requests. On `master` a running run always ends.
 3. **Names of the required checks are unique.** GitHub compares only the name of the job. So the jobs are called `ci gate`, `security gate`, `images gate`, `cluster gate`, not four times `gate`.
-4. **Every job of a workflow is in the `needs` list of its gate job.** The gate runs with `if: always()`. It accepts `skipped` only for a job that the job `changes` switched off by name. A workflow with one job uses this job as the gate. The gate has no other `if`, because GitHub counts a skipped required check as passed.
+4. **Every job of a workflow is in the `needs` list of its gate job.** The gate runs with `if: always()`. It accepts `skipped` only for a job that the job `changes` switched off by name. `ci/gate-needs.sh` compares the list of `ci.yml` with its jobs. A workflow with one job uses this job as the gate. The gate has no other `if`, because GitHub counts a skipped required check as passed.
 5. **A required check always starts.** No path filter on a `pull_request` trigger. A job without work ends green in seconds.
 6. **A test that needs a container, a stack or a cluster never comes from the build cache** (`outputs.cacheIf { false }`). Else a new version of the environment shows an old green result.
 7. A test that fails writes its full message into the job log, not only into an artifact.
@@ -172,7 +172,7 @@ For each environment the option "Allow administrators to bypass" is off (GitHub 
 | `ai-quality.yml` | By hand | one group | no | 120 min | - |
 | `release.yml` | Tag `v*`; by hand (always a dry run) | Tags: one group, `queue: max`. Dry runs: an own group | no | 25 min | 3 min plus approval |
 
-A pull request starts at most 10 jobs: seven in `ci.yml` and one in each of the other three. A merge starts at most 12: seven, one, and four in `images.yml`. All repositories of the account share one limit (20 jobs on the Free plan, by the GitHub documents). **So two pull requests at the same time already fill it**, and the wait is then longer than the work.
+A normal pull request starts at most 10 jobs: seven in `ci.yml` and one in each of the other three. A merge starts at most 12: seven, one, and four in `images.yml`. The job `dependency-files` comes on top. It has work only when a build file, a lock file or the pipeline changed. All repositories of the account share one limit (20 jobs on the Free plan, by the GitHub documents). **So two pull requests at the same time already fill it**, and the wait is then longer than the work.
 
 **Why `queue: max`:** without it GitHub keeps only the newest waiting run of a group and cancels the others. A release that waits for its approval holds its group for up to 30 days; a second tag would wait, and a third one, or a dry run, would cancel the second without a message.
 
@@ -184,6 +184,7 @@ A pull request starts at most 10 jobs: seven in `ci.yml` and one in each of the 
 | `static` | Format, lint, wrapper check, self-tests of the scripts in `ci/`, `changelog` (section 8.4), consistency of the documents | always |
 | `java-fast` | Build of all modules, `testFast` with `arch`, tests of `build-logic`, equal bytes of two builds, OpenAPI check | All Java modules, `arch/`, `stack-tests/`, `build-logic/`, `gradle/`, the Gradle files at the top level; and what `arch` reads: `docs/`, `*.md`, `ui/`, `e2e/`, `web/`, `docproc/`, `tools/`, `testdata/`, `deploy/`, `ci/`, `.github/`, `.gitignore`, `.dockerignore`, `LICENSE`, `NOTICE` |
 | `java-services` | `testServices` | All Java modules, `arch/`, `stack-tests/`, `build-logic/`, `gradle/`, the Gradle files at the top level, `testdata/`, `deploy/postgres/`, `deploy/keycloak/`, `deploy/images.lock`, `ci/`, `.github/actions/`, `ci.yml` |
+| `dependency-files` | Writes `gradle/verification-metadata.xml` and all Gradle lock files again with an empty Gradle home. Red if one is different; the new files are then an artifact. Planted wrong hashes and missing lock entries | `gradle/`, `build-logic/`, `gradle.properties`, each `build.gradle.kts`, `settings.gradle.kts` and Gradle lock file, `ci/`, `.github/actions/`, `ci.yml` |
 | `ui` | Type check, ESLint, Vitest, production build, size check | `ui/` with the OpenAPI file, `e2e/`, `ci/`, `.github/actions/`, `ci.yml` |
 | `docproc` | Ruff, mypy, pytest | `docproc/`, `job-contract/`, `testdata/`, `ci/`, `.github/actions/`, `ci.yml` |
 | `ci gate` | Result of all jobs above | always |
@@ -965,7 +966,7 @@ GitHub offers SHA-256 repositories as a public preview since 03.12.2026, and it 
 | Merge to candidate, p50 and p90 | p50 over 12 min |
 | Tag to published release, without the approval | over 5 min |
 | Runs with an attempt above 1, per workflow | more than 5% |
-| Runner minutes and number of jobs per pull request | more than 10 jobs |
+| Runner minutes and number of jobs per pull request | more than 10 jobs in a normal pull request |
 | Time of each step in `images gate` | over its budget for two weeks |
 | Red runs without a change in the code: download, start of a container, unstable test | more than 5% |
 | Full runs red in a row; age of the newest green one | 3 in a row |

@@ -14,6 +14,12 @@ java {
   }
 }
 
+// Strict: a module without a lock file stops too, not only a library without an entry.
+dependencyLocking {
+  lockAllConfigurations()
+  lockMode = LockMode.STRICT
+}
+
 dependencies { errorprone(libs.findLibrary("errorprone-core").get()) }
 
 tasks.withType<JavaCompile>().configureEach {
