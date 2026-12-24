@@ -39,8 +39,8 @@ final class JobAnswer {
             throws IOException {
         int status = answer.statusCode();
         if (status >= 400 && status <= 599) {
-            Replies.problem(
-                    exchange, status, code(content), header(answer, "Retry-After", SECONDS));
+            Optional<String> retryAfter = header(answer, "Retry-After", SECONDS);
+            Replies.problem(exchange, status, code(content), retryAfter);
             return;
         }
         switch (route) {
