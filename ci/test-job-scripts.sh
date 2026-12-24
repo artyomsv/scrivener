@@ -84,7 +84,7 @@ test_paths() {
   same "the gateway needs the cluster" "java-fast java-services images cluster semgrep" "$(files pull_request gateway/src/TEST.java)"
   same "the list of foreign images" "java-fast java-services local-init ui images cluster semgrep" "$(files pull_request deploy/images.lock)"
   same "the database roles" "java-fast java-services local-init images semgrep" "$(files pull_request deploy/postgres/TEST.sh)"
-  same "the first start of the local stack" "java-fast local-init images semgrep" "$(files pull_request deploy/local/init.sh)"
+  same "the first start of the local stack" "java-fast local-init ui images semgrep" "$(files pull_request deploy/local/init.sh)"
   same "two paths are added together" "java-fast ui docproc images semgrep" "$(files pull_request ui/TEST.ts docproc/TEST.py)"
   same "the job filter tests everything" "$everything" "$(files pull_request ci/changes.paths)"
   same "the gate tests everything" "$everything" "$(files pull_request ci/gate.sh)"

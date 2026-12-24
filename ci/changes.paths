@@ -65,6 +65,7 @@ extra deploy/postgres/             java-services local-init
 extra deploy/keycloak/             java-services
 extra deploy/images.lock           java-services local-init ui cluster
 extra deploy/local/                local-init
+extra deploy/local/init.sh         ui
 extra deploy/helm/                 cluster
 
 # Pipeline

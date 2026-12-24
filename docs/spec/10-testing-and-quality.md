@@ -102,6 +102,7 @@ They read the files of the repository as text, so they see Java, SQL, YAML, Dock
 | T-ARC-33 | No boolean parameter in a public Java method. One that is only a value and switches no mode gets an exception with a reason |
 | T-ARC-34 | Other modules use `fake-ai` only as `testImplementation`, and no file of the product images or of the deployment names it |
 | T-ARC-35 | `pack-api` and each pack are pure (README, section 16): no input or output, clock, log, network, database, thread or random number. The rule has a list of permitted packages and a list of forbidden names inside of them |
+| T-ARC-36 | Each entry of `e2e/quarantine.yaml` has the form of part 11, section 7.7, names an existing test, and ends in max 7 days (T). No entry names a file with the tag `@no-repeat`, and a browser test of isolation, keys, lock or consent has this tag |
 
 ---
 
