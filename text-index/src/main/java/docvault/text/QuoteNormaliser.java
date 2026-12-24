@@ -15,7 +15,8 @@ public final class QuoteNormaliser {
 
     /**
      * The result leads each place back to the given text. It is empty for a text of only spaces and
-     * signs without shape. Each page contains an empty text, so the caller must refuse such a quote.
+     * signs without shape. Each page contains an empty text, so the caller must refuse such a
+     * quote.
      */
     public static MappedText normalise(String text) {
         MappedText visible = withoutShapeless(text);
