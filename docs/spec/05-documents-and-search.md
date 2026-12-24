@@ -478,7 +478,7 @@ The set also holds `packId`, `packVersion`, the version of the extraction instru
 
 | `ValueType` | Form of `text` | Read from paper |
 |---|---|---|
-| `MONEY` | Decimal text with `.`, no group sign; currency separate | `'`, `’`, thin space and space as group sign; `.` or `,` as decimal sign; `.--` and `.-` as `.00`; minus before or after |
+| `MONEY` | Decimal text with `.`, no group sign; currency separate | all kinds of apostrophe (15.1), thin space and space as group sign; `.` or `,` as decimal sign; `.--` and `.-` as `.00`; minus before or after |
 | `NUMBER` | Decimal text | as above |
 | `PERCENT` | Number without `%` | as above |
 | `DATE` | `1970-01-01` | `01.01.1970`, `1.1.70`, name of the month in German or English |
@@ -487,7 +487,7 @@ The set also holds `packId`, `packVersion`, the version of the extraction instru
 | `IDENTIFIER` | Upper case, without spaces and dots | - |
 | `YES_NO` | `true` or `false` | - |
 
-A number that can be read in two ways (`1.234`: thousands or decimals) is `UNCLEAR`. A date with two digits for the year: the century that gives a year not later than next year. Missing currency: the currency of the pack. The state is then `UNCLEAR` only if the page also shows another currency.
+A number that can be read in two ways (`1.234`: thousands or decimals) is `UNCLEAR`. A number with more digits after a leading zero (`007`) is not read. A date with two digits for the year: the century that gives a year not later than next year. Missing currency: the currency of the pack. The state is then `UNCLEAR` only if the page also shows another currency.
 
 ### 9.3 Versions
 
@@ -821,6 +821,8 @@ The fold is a fixed table. It looks at one character at a time and never at its 
 | 3 | Other marks removed: `é` to `e`, `à` to `a` |
 | 4 | All kinds of apostrophe to `'`, all kinds of hyphen to `-` |
 
+A character is a letter or sign together with its own marks, so `u` with a separate mark of two dots is `ü`. A soft hyphen is removed, as in the page text (6.4).
+
 Each step keeps a map from the new to the old position, so that a hit can be shown in the original text.
 
 ### 15.2 Words
@@ -837,7 +839,7 @@ Each step keeps a map from the new to the old position, so that a hit can be sho
 | `word` | join line ends, cut words, fold |
 | `stem` | join line ends, cut words, lower case, `GermanNormalizationFilter`, `GermanLightStemFilter` |
 | `part` | join line ends, cut words, fold, pieces of exactly 3 characters. The next piece has position + 1; a new word has position + 2 |
-| `number` | Words that 9.2 can read as a number |
+| `number` | join line ends, connect digit groups, cut words. Only words that 9.2 can read as a number, in the normal form. Groups with an apostrophe or a thin space are one number. Groups with another space (`1 111`, also `CHF1 111`) can also be two numbers, so they give no entry |
 
 Because of the gap between words in `part`, a row of pieces matches only inside one word.
 
