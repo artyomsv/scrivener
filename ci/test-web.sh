@@ -131,6 +131,7 @@ test_planted_faults() {
   plant "index.html" 's/default "no-store"/default ""/' all_cases
   plant "another host name" '/return 421;/d' all_cases
   plant "/internal/TEST" 's/\(internal\|/(/' all_cases
+  plant "/api" 's|location = /api \{|location = /TEST {|' all_cases
   plant "the log holds no path, query, cookie or address" 's/"method":"\$request_method"/"method":"$request_uri"/' all_cases
 }
 

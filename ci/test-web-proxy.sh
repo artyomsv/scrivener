@@ -20,7 +20,7 @@ services=()
 # After a stop in the middle, the finished cases show the place.
 clean_up() {
   local code=$?
-  if [[ $code -ne 0 && -e $work/log ]]; then cat "$work/log" >&2; fi
+  if [[ $code -ne 0 && -e $work/log ]]; then tail -n 3 "$work/log" >&2; fi
   docker rm --force "$container" "${services[@]}" >/dev/null 2>&1 || true
   docker network rm "$network" >/dev/null 2>&1 || true
   rm -rf "$work"
@@ -66,7 +66,7 @@ start_service() { # name of the container
   docker run --detach --name "$1" --network "$network" --network-alias vault-service.localhost --read-only \
     --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges --volume "$work/service:/service:ro" \
     "$(awk '$1 == "temurin-jre" { print $3 }' deploy/images.lock)" \
-    java -cp /service TestService TEST-word /service/own-headers 8443=/service/right.p12 \
+    java -Dsun.net.httpserver.nodelay=true -cp /service TestService TEST-word /service/own-headers 8443=/service/right.p12 \
     8444=/service/other-name.p12 8445=/service/other-ca.p12 >/dev/null
 }
 
@@ -246,9 +246,15 @@ test_stream() {
     find / /dev/shm \( -path /proc -o -path /sys -o -path /dev \) -prune -o -type f -exec grep -lF CANARY- {} + 2>/dev/null')"
 }
 
-run() { # function
-  "$1" >"$work/log"
-  no_red "$work/log"
+# Runs all functions, so one log shows each fault.
+run() { # function...
+  local cases red=0
+  for cases in "$@"; do
+    "$cases" >"$work/log"
+    cat "$work/log"
+    if grep -q '^FAIL' "$work/log"; then red=1; fi
+  done
+  [[ $red -eq 0 ]] || fail "a case above is red"
 }
 
 test_planted_faults() {
@@ -279,9 +285,6 @@ docker network create "$network" >/dev/null
 make_certificates
 read_specification
 make_service
-run test_new_address
-run all_cases
-run test_certificate
-run test_stream
+run test_new_address all_cases test_certificate test_stream
 test_planted_faults
 echo "All planted faults were found"

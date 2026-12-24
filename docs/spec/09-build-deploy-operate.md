@@ -483,7 +483,8 @@ http {
     set $docvault_upstream ${DOCVAULT_UPSTREAM};
     error_page 413 429 502 504 @no_body;
 
-    location ~ ^/(api$|(internal|job|q|ai)(/|$)) { return 404; }
+    location ~ ^/(internal|job|q|ai)(/|$) { return 404; }
+    location = /api { return 404; }       # without it: 301 to /api/
     location ~ ^/api/(public-config|me)$ {
       if ($docvault_plain_path = "") { return 404; }
       limit_req zone=open_paths burst=100 nodelay;
