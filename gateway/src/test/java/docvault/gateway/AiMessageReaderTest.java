@@ -20,6 +20,9 @@ import org.junit.jupiter.params.provider.ValueSource;
 @Covers("NFR-27")
 class AiMessageReaderTest {
 
+    private static final String IMAGE_FIELD =
+            "\"image_url\": {\"url\": \"" + AiSample.IMAGE + "\"}";
+
     static Stream<String> wrongMessages() {
         return Stream.of(
                 "",
@@ -35,6 +38,8 @@ class AiMessageReaderTest {
                 "{\"role\": \"user\", \"content\": [{\"text\": \"a\"}]}",
                 "{\"role\": \"user\", \"content\": [{\"type\": \"file\"}]}",
                 "{\"role\": \"user\", \"content\": [{\"type\": \"image_url\"}]}",
+                part("text", "\"text\": \"a\", " + IMAGE_FIELD),
+                part("image_url", "\"text\": \"a\", " + IMAGE_FIELD),
                 "{\"role\": \"user\", \"content\": \"a\", \"tool_call_id\": \"a\"}",
                 "{\"role\": \"tool\", \"content\": \"a\"}",
                 "{\"role\": \"assistant\"}",
@@ -50,6 +55,10 @@ class AiMessageReaderTest {
                 "{\"role\": \"assistant\", \"tool_calls\": ["
                         + call("a").replace("\"type\": \"function\", ", "")
                         + "]}");
+    }
+
+    private static String part(String type, String fields) {
+        return "{\"role\": \"user\", \"content\": [{\"type\": \"" + type + "\", " + fields + "}]}";
     }
 
     @ParameterizedTest
