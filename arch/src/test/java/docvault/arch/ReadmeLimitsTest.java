@@ -7,7 +7,6 @@ import docvault.arch.LimitList.Limit;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -38,16 +37,7 @@ class ReadmeLimitsTest extends ArchitectureTest {
     private static final Pattern CONSTANT =
             Pattern.compile("[ \\t]*" + JavaConstants.DECLARATION + "[ \\t]*\\n");
 
-    private static final Pattern PROPERTY =
-            Pattern.compile(
-                    "@ConfigProperty\\s*\\(\\s*name\\s*=\\s*\"([^\"]+)\"\\s*,"
-                            + "\\s*defaultValue\\s*=\\s*\"([^\"]*)\"");
-
-    private static final Pattern MAPPING =
-            Pattern.compile("@ConfigMapping\\s*\\(\\s*prefix\\s*=\\s*\"([^\"]+)\"");
-
-    private static final Pattern MAPPED =
-            Pattern.compile("@WithDefault\\(\"([^\"]*)\"\\)\\s*[\\w.<>]+\\s+(\\w+)\\s*\\(\\s*\\)");
+    private static final String NO_KEY = " is no key of README, sections 13.2 and 14";
 
     private static final Pattern FROM_OUTSIDE = Pattern.compile("\\$\\{[^:}]+(?::(.*))?}");
 
@@ -133,7 +123,22 @@ class ReadmeLimitsTest extends ArchitectureTest {
                 """,
                 "    // L41\n    static final int A = 4_000_000;\n",
                 "    // L41\n    static final int A = Other.SIZE + 1;\n",
-                "    // L70\n    // L98\n    static final int A = 0;\n"
+                "    // L70\n    // L98\n    static final int A = 0;\n",
+                "@ConfigProperty(defaultValue = \"16m\", name = \"docvault.jobs.lease\") int a;\n",
+                "    @ConfigProperty(name = \"docvault.test-key\") String a;\n",
+                """
+                    @ConfigMapping(prefix = "docvault.session") interface B {
+                        @WithDefault("16m")
+                        @WithName("idle")
+                        Duration a();
+                    }
+                """,
+                """
+                    @ConfigMapping(prefix = "docvault.test") interface B {
+                        @WithDefault("0")
+                        int a();
+                    }
+                """
             })
     void anotherDefaultInJavaIsOneFinding(String body) {
         assertEquals(1, in(java(body)).size(), body);
@@ -234,24 +239,17 @@ class ReadmeLimitsTest extends ArchitectureTest {
         return -1;
     }
 
-    /** Only the direct methods of a mapping are read, not those of an interface inside of it. */
     private static List<Finding> annotations(String path, String code, LimitList limits) {
         List<Finding> findings = new ArrayList<>();
-        Matcher property = PROPERTY.matcher(code);
-        while (property.find()) {
-            limits.wrongDefault(property.group(1), property.group(2))
-                    .map(fault -> Finding.at(path, code, property.start(), fault))
-                    .ifPresent(findings::add);
-        }
-        Matcher mapping = MAPPING.matcher(code);
-        if (mapping.find()) {
-            Matcher mapped = MAPPED.matcher(code);
-            while (mapped.find()) {
-                String name = mapped.group(2).replaceAll("([A-Z])", "-$1").toLowerCase(Locale.ROOT);
-                limits.wrongDefault(mapping.group(1) + "." + name, mapped.group(1))
-                        .map(fault -> Finding.at(path, code, mapped.start(), fault))
-                        .ifPresent(findings::add);
+        for (ConfigAnnotations.Entry entry : ConfigAnnotations.read(code)) {
+            String key = entry.key();
+            if (key.startsWith(LimitList.PREFIX) && !limits.knows(key)) {
+                findings.add(Finding.at(path, code, entry.place(), key + NO_KEY));
             }
+            entry.value()
+                    .flatMap(value -> limits.wrongDefault(key, value))
+                    .map(fault -> Finding.at(path, code, entry.place(), fault))
+                    .ifPresent(findings::add);
         }
         return findings;
     }
@@ -265,8 +263,7 @@ class ReadmeLimitsTest extends ArchitectureTest {
                 continue;
             }
             if (!limits.knows(key)) {
-                String fault = key + " is no key of README, sections 13.2 and 14";
-                findings.add(new Finding(path, entry.line(), fault));
+                findings.add(new Finding(path, entry.line(), key + NO_KEY));
             } else if (!entry.key().startsWith("%test.")) {
                 Matcher outside = FROM_OUTSIDE.matcher(entry.value());
                 String value = outside.matches() ? outside.group(1) : entry.value();

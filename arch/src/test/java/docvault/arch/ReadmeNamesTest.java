@@ -13,8 +13,9 @@ import java.util.regex.Pattern;
 import org.junit.jupiter.api.Test;
 
 /**
- * T-ARC-14: tables, states, job types, failure codes, error codes and access log actions in Java
- * and SQL are names of the README. A name of the README that no code uses yet is no fault.
+ * T-ARC-14: tables, states, job types, failure codes, error codes and access log actions in code
+ * are names of the README. A name of the README that no code uses yet is no fault. SQL is read for
+ * tables and states only: the database checks only the form of a code and of an action.
  */
 class ReadmeNamesTest extends ArchitectureTest {
 
