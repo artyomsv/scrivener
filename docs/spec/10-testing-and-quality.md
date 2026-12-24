@@ -106,9 +106,9 @@ They read the files of the repository as text, so they see Java, SQL, YAML, Dock
 |---|---|---|
 | T-CRY-01 | HPKE: test values of RFC 9180 for suite 1, including `DeriveKeyPair` | 1 |
 | T-CRY-02 | HKDF, AES-256-GCM and HMAC: published test values | 1 |
-| T-CRY-03 | Java seals and locks, Python opens; Python locks, Java opens. For the packet, a stream of 0 bytes, 1 byte, 1 MiB - 1, 1 MiB, 1 MiB + 1 and 50 MB | 2 |
+| T-CRY-03 | Java seals and locks, Python opens; Python locks, Java opens. For the packet, a stream of 0 bytes, 1 byte, one full part (1,048,520 readable bytes), one full part + 1 byte, 1 MiB - 1, 1 MiB, 1 MiB + 1 and 50 MB | 2 |
 | T-CRY-04 | One changed field in the check data (each of them, one after the other) stops the opening. The list of fields comes from the code, so a new field needs no new test | 1 |
-| T-CRY-05 | A stream that is cut, extended, or has two exchanged parts does not open. No bytes of a wrong part come out | 1 |
+| T-CRY-05 | A stream that is cut, extended, or has two exchanged parts does not open, also if bytes are added after a full last part. No bytes of a wrong part come out. A source that fails in the middle never leaves a stream that opens. In Java and in Python | 1 |
 | T-CRY-06 | The reader opens the stored sample of **each** format version. The writer writes only the newest | 1 |
 | T-CRY-07 | The same unlock secret gives the same key pair in the browser, Java and after a restart. The same 20 bytes give another unlock key for each kind and each vault. Vault code and recovery key: form, own check group of each kind, letters that are read as digits (`O`, `I`, `L`), lower case, spaces | 1 |
 | T-CRY-08 | Each lock uses a new random value: 100,000 locks have no equal nonce. Key arrays are zero after `close()` | 1 |
@@ -195,7 +195,7 @@ Limit of the test: it shows that these keys do not open the data. It does not pr
 
 The forms of the markers are those of 7.2, step 3. File names of the user and `sub` are searched in technical logs too.
 
-**T-CAN-02, sandbox.** One file with a marker goes through `SCAN`, `OCR`, `EXTRACT` and `QUESTION`. Search while the job runs, and again after the end:
+**T-CAN-02, sandbox.** One file with a marker goes through `SCAN`, `OCR`, `EXTRACT` and `QUESTION`. Search while the job runs, again after the end, and after a worker that crashed:
 
 | Docker | Kubernetes |
 |---|---|
@@ -294,7 +294,7 @@ The old test IDs of the passkey (group `PRF`) are not used again.
 | T-UPL-02 | **Nothing on disk.** A 50 MB file with a marker in each 4 KB, sent slowly. During and after: search `web`, `vault-service`, their volumes and layers. The same for a download | 3 |
 | T-UPL-03 | Broken stream, wrong size, two streams at once for one upload, S3 stops in the middle: no half object stays after L18 | 2 |
 | T-UPL-04 | File type by content: a renamed program, a PDF with a ZIP in it, an image with a wrong name, HEIC, PDF with a password | 2, 3 |
-| T-UPL-05 | EICAR text in a PDF: `virus_found`, state `BLOCKED`, only delete is possible | 3 |
+| T-UPL-05 | EICAR text in a PDF: `virus_found`, state `BLOCKED`, only delete is possible. An empty signature folder, and a file that is missing at the scan, never count as clean | 3 |
 | T-DOC-01 | OCR gives text and places; a click on a value marks the right place. German language is set; an empty setting fails the start | 3, 4 |
 | T-DOC-02 | Year rule: paper dated 1970 *for* the year 1969 goes to 1969 | 1, 3 |
 | T-DOC-03 | Split: proposal, changed ranges, reject; the original has the same hash after it | 3, 4 |
@@ -336,7 +336,7 @@ The old test IDs of the passkey (group `PRF`) are not used again.
 | ID | Test |
 |---|---|
 | T-SBX-01 | Start, wait, destroy, find again by label; destroy twice; after it nothing of the unit is left |
-| T-SBX-02 | Settings, checked on the made request without Docker and again on the running unit: no root, no capabilities, read-only root, memory-only folders with a size, swap 0, core 0, process, CPU and memory limits, no volume except the signatures, no API token |
+| T-SBX-02 | Settings, checked on the made request without Docker and again on the running unit: no root, no capabilities, read-only root, memory-only folders with a size, swap 0, core limit 1, process, CPU and memory limits, no volume except the signatures, no API token |
 | T-SBX-03 | **Walls.** From the work container and from the gateway, every forbidden target: internet by name and address, DNS, database, S3, Keycloak, `web`, public port of `vault-service`, Kubernetes API, address of the host, metadata address 169.254.169.254, IPv6, another unit. Each must fail, and the permitted target must answer. What is permitted for which pod: part 04, section 17 (a gateway may use `vault-service` 8444 and DNS, gateway B also the AI route). Sandbox A cannot reach the AI route |
 | T-SBX-04 | Job token: second public key gives `second_key_refused`, stops the job, raises the alarm. The same key again works. Used after 5 min, for another job, for an old attempt: refused |
 | T-SBX-05 | Runner killed in each phase; Docker restarted; node stopped: no unit lives longer than the lease time plus one start of a runner |

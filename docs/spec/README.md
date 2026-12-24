@@ -172,7 +172,7 @@ Foreign images: PostgreSQL, Keycloak, SeaweedFS (local, test, k3s), a daily Clam
 | Gradle | 9.9.3, with `distributionSha256Sum` | Seen |
 | Quarkus | 3.40 LTS, newest patch | Seen; patch: check |
 | Tink Java | 1.24.0 | Seen |
-| Tink Python | newest that has HPKE and streaming AEAD | Check |
+| Tink Python | 1.16.1. Has HPKE and streaming AEAD, works with Tink Java 1.24.0 ([run](https://github.com/artyomsv/scrivener/actions/runs/51494358072)) | Seen |
 | Lucene | 10.6.1 | Seen |
 | LangChain4j (`langchain4j-open-ai`) | 1.24.1. Low-level `ChatModel` only, automatic tool execution off, retries 0 | Seen |
 | AWS SDK for Java, S3 | 2.61.1 | Seen |
@@ -184,7 +184,7 @@ Foreign images: PostgreSQL, Keycloak, SeaweedFS (local, test, k3s), a daily Clam
 | Keycloak | 26.7.0, one version in all stages | Seen |
 | SeaweedFS | 4.58 | Seen; object lock and versioning: not verified |
 | nginx | `nginx-unprivileged` 1.30 | Seen |
-| Python, docling, Tesseract, ClamAV | newest stable; German language data in the image | Check in spike 2 |
+| Python, docling, Tesseract, ClamAV | newest stable; German language data in the image. ClamAV: only 1.4.6 was tested, `freshclam` recommends 1.4.7 | Check in spike 2 |
 | Node | 26 | Seen |
 | React / TypeScript / Vite | 19.3.1 / 7.0.2 / 8.4.2 | Seen |
 | React Router / TanStack Query | 8.5.3 / 5.108.7 | Seen |
@@ -1203,6 +1203,6 @@ Later: `MEMBER_INVITED`, `MEMBER_REMOVED`.
 
 - A second HTTPS server with its own port inside one Quarkus service (13.3).
 - Filling of the vault code by password apps on `app.localhost` (13.3).
-- Tink: import of a key pair made with `DeriveKeyPair`, and equal bytes in Java and Python (17).
+- Tink in the product code: import of a key pair made with `DeriveKeyPair`, and equal bytes in Java and Python (17). A trial with both languages passed (01, section 23).
 - React Aria Components and Lingui with the strict CSP; openapi-typescript with TypeScript 7 (4).
 - All limits with (T) (14).
