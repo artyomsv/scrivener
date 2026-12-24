@@ -1,11 +1,14 @@
 #!/usr/bin/env bash
 # T-OPS-10: the image "web" sends the headers of part 09, section 9, with each static answer and each
 # error page. Also: another host name gets 421, the log holds no path, and a wrong public host stops
-# the start. Then planted faults in web/nginx.conf must turn the named cases red.
+# the start. Then a real browser opens the start page: no CSP report, no line in the console, no request
+# to another origin. Planted faults in web/nginx.conf must turn the named cases red.
 #
-#   ci/test-web.sh
+#   ci/test-web.sh <new folder>
 #
-# Needs the image of ci/build.sh, Linux with Docker, curl, git, jq and openssl. Port 8443 must be free.
+# The new folder keeps the secrets of the page in local/secrets for ci/report-guard.sh. The pictures
+# (part 10, section 14.3) are in e2e/start-page/test-results. Needs the image of ci/build.sh, Linux with
+# Docker, Node, curl, certutil, git, jq and openssl. Port 8443 must be free.
 # /api, 413 and 502 come with E06-02.
 # shellcheck disable=SC2016 # Texts for sed and nginx.
 set -euo pipefail
@@ -17,8 +20,13 @@ page=https://app.localhost:8443
 container=docvault-test-web
 no_store="no-store"
 one_year="max-age=31536000, immutable"
+[[ $# -eq 1 ]] || {
+  echo "usage: $0 <new folder>" >&2
+  exit 2
+}
+stack=$1
+ca=$stack/local/secrets/tls/ca.crt
 work=$(mktemp -d)
-ca=$work/stack/local/secrets/tls/ca.crt
 clean_up() {
   docker rm --force "$container" >/dev/null 2>&1 || true
   rm -rf "$work"
@@ -32,14 +40,14 @@ fail() {
 
 # In an own folder, so the secrets of a stack on this machine stay as they are.
 make_certificates() {
-  mkdir -p "$work/stack/local"
-  cp deploy/images.lock "$work/stack/"
-  cp deploy/local/init.sh "$work/stack/local/"
-  "$work/stack/local/init.sh" >/dev/null
+  mkdir -p "$stack/local"
+  cp deploy/images.lock "$stack/"
+  cp deploy/local/init.sh "$stack/local/"
+  "$stack/local/init.sh" >/dev/null
   # Only for this test: the user of the image is not the user of this machine.
   mkdir -m 755 "$work/tls"
-  install -m 644 "$work/stack/local/secrets/tls/web.crt" "$work/tls/tls.crt"
-  install -m 644 "$work/stack/local/secrets/tls/web.key" "$work/tls/tls.key"
+  install -m 644 "$stack/local/secrets/tls/web.crt" "$work/tls/tls.crt"
+  install -m 644 "$stack/local/secrets/tls/web.key" "$work/tls/tls.key"
 }
 
 # The network of this machine, because the network card of a new container makes Chromium stop a load.
@@ -204,11 +212,15 @@ test_refused_start() {
   echo "ok   a wrong or missing public host stops the start"
 }
 
-plant() { # title of the case that must turn red, sed command
-  sed -E "$2" web/nginx.conf >"$work/nginx.conf"
+start_changed() { # sed command for the configuration
+  sed -E "$1" web/nginx.conf >"$work/nginx.conf"
   chmod 644 "$work/nginx.conf"
-  ! cmp -s web/nginx.conf "$work/nginx.conf" || fail "the sed command changed nothing: $2"
+  ! cmp -s web/nginx.conf "$work/nginx.conf" || fail "the sed command changed nothing: $1"
   start_web app.localhost --volume "$work/nginx.conf:/app/nginx.conf:ro"
+}
+
+plant() { # title of the case that must turn red, sed command
+  start_changed "$2"
   all_cases >"$work/log"
   if ! grep -qxF "FAIL $1" "$work/log"; then
     cat "$work/log"
@@ -227,6 +239,25 @@ test_planted_faults() {
   plant "another host name" '/return 421;/d'
   plant "/api/me" 's/\(api\|internal/(internal/'
   plant "the log holds no path, query, cookie or address" 's/"method":"\$request_method"/"method":"$request_uri"/'
+}
+
+open_in_browser() { # word for Playwright...
+  ci/browser-tests.sh "$ca" --config start-page/playwright.config.ts "$@"
+}
+
+# The planted fault comes first, because each run deletes the pictures of the one before.
+test_browser() {
+  [[ -d e2e/node_modules ]] || (cd e2e && npm ci --ignore-scripts --no-audit --no-fund)
+  start_changed "s/script-src 'self'/script-src 'none'/"
+  if open_in_browser --grep "desktop-light en" >"$work/log" 2>&1 ||
+    ! grep -q 'finding: CSP at / "script-src' "$work/log"; then
+    cat "$work/log"
+    fail "the browser does not report a script that the policy blocks"
+  fi
+  echo "ok   planted fault: the browser reports a script that the policy blocks"
+  start_web app.localhost
+  open_in_browser || fail "the start page has a fault in the browser"
+  echo "ok   the start page opens in both languages without a finding"
 }
 
 policy_of_part_08() {
@@ -248,4 +279,5 @@ no_red "$work/log"
 test_public_host
 test_refused_start
 test_planted_faults
+test_browser
 echo "All planted faults were found"

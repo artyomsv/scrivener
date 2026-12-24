@@ -110,6 +110,23 @@ EOF
   finds "RED  ui: build"
 }
 
+# T-PER-07 of part 10. The sources are good again, so only the size is wrong.
+test_budget() {
+  local code=0
+  git ls-files -z -- ui docs/spec/README.md | xargs -0 cp --parents -t "$tree"
+  (cd "$tree/ui" && npm run build) >"$work/log" 2>&1 || fail "ui: the build without a planted fault is red"
+  finds "ok   files: names, source maps and budgets"
+
+  # Random text, so it stays large when it is compressed.
+  plant ui/src/app/TestLarge.ts <<<"export const planted = \"$(head -c 90000 /dev/urandom | base64 -w 0)\";"
+  echo 'void import("./TestLarge").then(({ planted }) => (document.title = planted));' >>"$tree/ui/src/app/main.tsx"
+  (cd "$tree/ui" && npm run build) >"$work/log" 2>&1 || code=$?
+  [[ $code -ne 0 ]] || fail "ui: a chunk over its budget leaves the build green"
+  grep -qE '^RED  files: assets/TestLarge-.*: [0-9]+ bytes compressed, max 60000$' "$work/log" ||
+    fail "the build does not name the chunk over its budget"
+  echo "ok   ui: a chunk over its budget"
+}
+
 test_e2e() {
   plant e2e/fixtures/TestType.ts <<<'export const planted: number = "TEST";'
   plant e2e/tests/test/TestLint.spec.ts <<'EOF'
@@ -157,6 +174,7 @@ mkdir "$tree"
 git ls-files -z -- ci ui docs/spec/README.md design/brand/tokens.css | xargs -0 cp --parents -t "$tree"
 test_install_scripts
 test_ui
+test_budget
 # The made project had the name e2e. Now comes the real one.
 rm -rf "$tree/e2e"
 git ls-files -z -- ci e2e | xargs -0 cp --parents -t "$tree"

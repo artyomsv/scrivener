@@ -1542,7 +1542,7 @@ All (T). Measured on the production build with a `TEST-` vault. Device class: a 
 | Page cleared after a lock | 1 s |
 | Polling | max 1 request per 3 s, 0 in a hidden tab |
 
-CI fails if a chunk is over its budget. The other numbers are measured in part 10 and reported, not guessed.
+CI fails if a chunk is over its budget: `ui/scripts/checkBudgets.ts` reads each production build (T-PER-07). It counts with the gzip level of `web/nginx.conf`. The start is `theme.js`, the first module, all modules that it imports at once, and the larger of the two languages. The script also refuses a source map and a file without a hash in its name, except `index.html`, `theme.js` and the licence texts. The other numbers are measured in part 10 and reported, not guessed.
 
 ---
 
@@ -1563,7 +1563,7 @@ require-trusted-types-for 'script'
 - The page `index.html` is `no-store`; files with a hash in the name are kept for a year.
 - A part of React Aria adds a `<style>` element at run time, which this policy blocks. The rule goes into our CSS. The policy is not made weaker.
 - `index.html` has the element `<meta id="react-aria-pressable-style">`. If an element with this ID exists, React Aria does not add its style; the same rule is in `ui/src/design/base.css`. The ID is internal to the library, so `ui/src/design/reactAria.test.tsx` checks both at each update.
-- Trusted Types works with React, Lingui and the buttons and links of React Aria: `ci/component-page.sh` finds no report in Chromium. Other components of React Aria: not verified until their samples are on the component page. Only this last directive may be removed, with a note in the pull request.
+- Trusted Types works with React, Lingui and the buttons and links of React Aria: `ci/component-page.sh` and `ci/test-web.sh` find no report in Chromium. Other components of React Aria: not verified until their samples are on the component page. Only this last directive may be removed, with a note in the pull request.
 - No service worker, no analytics, no error service, no CDN, no source maps on the server.
 - Vite in development needs a weaker policy. So browser tests run against the production image.
 
