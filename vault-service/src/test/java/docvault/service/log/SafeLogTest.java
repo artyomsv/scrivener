@@ -2,15 +2,13 @@ package docvault.service.log;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.vertx.core.json.JsonObject;
-import java.io.ByteArrayOutputStream;
-import java.io.PrintStream;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
-import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -37,10 +35,13 @@ class SafeLogTest {
                     "jobState",
                     "attempt",
                     "failureCode",
+                    "commit",
                     "count",
                     "bytes");
 
     private static final UUID ID = new UUID(0, 0);
+
+    private static final CommitId COMMIT = new CommitId("0123456789ab" + "0".repeat(52));
 
     private enum TestCode {
         TEST_CODE,
@@ -117,6 +118,18 @@ class SafeLogTest {
         assertEquals(Set.of("ts", "level", "service", "version", "event"), line.fieldNames());
     }
 
+    @Test
+    void aCommitHasTheFirst12OfItsCharacters() {
+        CommitField field = new CommitField(CommitField.Name.COMMIT, COMMIT);
+
+        assertEquals("0123456789ab", field.value());
+        String shortId = "0".repeat(12);
+        String otherText = "CANARY-".repeat(10).substring(0, 64);
+        for (String wrong : List.of("", shortId, "0".repeat(40), "0".repeat(65), otherText)) {
+            assertThrows(IllegalArgumentException.class, () -> new CommitId(wrong));
+        }
+    }
+
     /** So there is no way to log a user, a vault or a document by its own name. */
     @Test
     void theFieldTypesHaveExactlyTheNamesOfTheSpecification() throws ReflectiveOperationException {
@@ -166,20 +179,15 @@ class SafeLogTest {
         if (type == CodeField.class) {
             return TestCode.TEST_CODE;
         }
+        if (type == CommitField.class) {
+            return COMMIT;
+        }
         return type == NumberField.class ? (Object) 0L : Duration.ZERO;
     }
 
     private static JsonObject onlyLine(Runnable action) {
-        PrintStream original = System.out;
-        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
-        System.setOut(new PrintStream(bytes, true, StandardCharsets.UTF_8));
-        try {
-            action.run();
-        } finally {
-            System.setOut(original);
-        }
-        List<String> lines = bytes.toString(StandardCharsets.UTF_8).lines().toList();
+        List<JsonObject> lines = LogLines.of(action);
         assertEquals(1, lines.size(), lines::toString);
-        return new JsonObject(lines.getFirst());
+        return lines.getFirst();
     }
 }

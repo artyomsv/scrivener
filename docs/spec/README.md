@@ -107,7 +107,7 @@ The product name can change (D13). So no module, package, table, path or configu
 | `docproc` | Python program (no Gradle code) | `docproc` | Sandbox A: virus scan, parsing, OCR, page images. Also the offline command `corpus-text` for the corpus editor (06) | Tink for Python, docling, Tesseract, ClamAV |
 | `ui` | npm project | - | Web app | npm only |
 | `web` | nginx image | - | Serves `ui`, proxies `/api` | output of `ui` |
-| `arch` | Java tests | `docvault.arch` | Architecture tests, read files as text | JUnit only |
+| `arch` | Java tests | `docvault.arch` | Architecture tests, read files as text | JUnit, SnakeYAML for the workflow files |
 | `fake-ai` | Java library for tests | `docvault.fakeai` | Fake AI provider: chat completions over TLS, answers from a script (10, section 13) | JDK |
 | `stack-tests` | Java tests | `docvault.stack` | Black-box tests against a running stack | JUnit, HTTP client, `fake-ai`, no product module except `vault-crypto` for the stolen copy test |
 | `e2e` | npm project | - | Browser tests | Playwright |
@@ -882,7 +882,10 @@ Prefix of all own keys: `docvault.` in YAML, `DOCVAULT_` in the environment (`do
 | `docvault.session.*`, `docvault.checks.*` | Times of sessions and checks. `session.login-max`: longest Keycloak login | 01 |
 | `docvault.key-change.*` | Batch size. `reencrypt-enabled`: "lost or stolen", `false` until the gate step | 01 |
 | `docvault.features.*` | Switches for pages that are not finished. Never for a security rule | 09 |
+| `docvault.release.*` | `version-file`: path of the mounted file with the version. `default-text`: the answer without a file (`local`). `read-every`: 10 s (T) | 11 |
+| `docvault.build.commit` | Full commit ID, set by the build of the image. Only for the start log | 11 |
 | `docvault.db.app.*`, `docvault.db.worker.*` | Two connection pools | 02 |
+| `docvault.db.migrate.*` | Address, CA and password file. Only for the command `migrate`, never for the running service | 02 |
 | `docvault.storage.*` | S3 address, region, buckets, access | 02 |
 | `docvault.retention.*` | Retention times | 02 |
 | `docvault.web.*` | Paging, idempotency, polling | 03 |

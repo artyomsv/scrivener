@@ -4,7 +4,7 @@ set -euo pipefail
 cd "$(dirname "$0")"
 
 red=0
-for test in secret-scan file-guard workflow-lint; do
+for test in secret-scan file-guard semgrep check-exceptions dependency-scan workflow-lint licence-check; do
   echo "== $test"
   if ! ./test-"$test".sh; then
     echo "RED  test-$test.sh"
