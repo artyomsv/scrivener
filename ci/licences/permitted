@@ -1,0 +1,31 @@
+# The permitted licences of foreign libraries, as SPDX names. Read by ci/licence-check.sh.
+#
+#   image  a library with this licence may be in an image, and in a tool that builds or tests
+#   build  only in a tool that builds or tests. Nobody gets this library from us
+#
+# The images are public, so each part in them must permit that we pass it on (NFR-63).
+
+# Everything is permitted when the text of the licence and the names of the authors stay with it.
+image  0BSD
+image  Apache-2.0
+image  BlueOak-1.0.0
+image  BSD-2-Clause
+image  BSD-3-Clause
+image  CC0-1.0
+image  CC-BY-4.0
+image  ISC
+image  MIT
+image  Python-2.0
+image  UPL-1.0
+
+# Weak copyleft: we may pass on the unchanged library beside our own code. A lawyer checks these
+# before the launch. A changed copy of such a library is not covered by this list.
+image  EPL-2.0
+image  GPL-2.0-with-classpath-exception
+image  MPL-2.0
+
+# Only for tools.
+build  CDDL-1.1
+build  LGPL-3.0-or-later
+build  LicenseRef-JDOM
+build  LicenseRef-Public-Domain

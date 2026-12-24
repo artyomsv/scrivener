@@ -131,6 +131,7 @@ docker-java = "3.7.1"
 junit = "6.1.3"
 testcontainers = "2.0.5"
 wiremock = "3.13.2"
+jackson = "2.22.3"
 
 [plugins]
 quarkus = { id = "io.quarkus", version.ref = "quarkus" }
@@ -149,6 +150,8 @@ val forcedVersions: List<Forced> = listOf(
 ```
 
 Each entry has a reason and a date. T-ARC-17 fails when one of them is missing, and when an entry is older than 180 days (T): then a person checks if Quarkus already has a newer version, because an old force later keeps the version *down*.
+
+The list is for the modules. A library that only the plugins of `build-logic` load gets its newer version from a constraint in `build-logic/build.gradle.kts`. A constraint never keeps a version down.
 
 ### 3.3 Convention plugins
 
@@ -253,7 +256,7 @@ The settings on GitHub are in part 11, section 5. A person sets them by hand, an
 | `java-services` | `./gradlew testServices` | Test. Reports are uploaded also after a failure |
 | `dependency-files` | `ci/dependency-files.sh check`, `ci/gradle-base-check.sh dependencies` | A hash or lock file is not the one that the command writes, or a planted wrong hash or missing entry stops nothing |
 | `local-init` | `ci/test-local-init.sh` on Linux and in Git Bash | `deploy/local/init.sh` changes an existing file, prints a secret or makes a wrong certificate |
-| `ui` | `npm ci`, type check, ESLint, Vitest, production build, size check | A file is over its budget in part 08, section 20 |
+| `ui` | `npm ci`, type check, ESLint, Vitest, production build, size check, `ci/test-browser-frame.sh` | A file is over its budget in part 08, section 20, or a listener of the browser tests misses a planted fault |
 | `docproc` | Install from `requirements.lock` with hashes, Ruff, mypy, pytest | Test, or empty OCR language |
 
 **`images.yml`**
@@ -298,11 +301,11 @@ Facts seen in the GitHub documents on 23.12.2026; check again before the change.
 | Secrets | `ci/secret-scan.sh` | gitleaks binary, full history | any finding | `.gitleaks.toml`, by exact value with a reason. No path is excluded, also not Markdown |
 | Private data | same | own gitleaks rules: Swiss AHV number (`756.` form), Swiss IBAN, form of the vault code and of the recovery key (part 01), private key blocks. The form counts: gitleaks cannot calculate a check digit | any finding | Only values that start with `TEST-` or `CANARY-`, and the published examples of part 01, section 7.1 |
 | File types | `ci/file-guard.sh` | shell | document or image outside the permitted folders; file over 5 MB | list in the script |
-| Own code | `ci/semgrep.sh` | Semgrep, image by digest, rule sets `p/default` and `p/secrets`, own rules in `ci/semgrep/`, metrics off | a finding that the change brings in (`--baseline-commit`). The weekly run shows all | comment with rule ID and reason |
-| Dependencies | `ci/dependency-scan.sh` | osv-scanner on Gradle lock files, `package-lock.json`, `requirements.lock` | HIGH or CRITICAL with a fixed version | `ci/exceptions/dependencies.yaml` |
+| Own code | `ci/semgrep.sh` | Semgrep, image by digest, rule sets `p/default` and `p/secrets`, own rules in `ci/semgrep/`, metrics off | a finding that the change brings in (`--baseline-commit`). The weekly run shows all and stays green. In a pull request also a comment without rule ID or reason | comment `nosemgrep: <rule ID> <reason>` |
+| Dependencies | `ci/dependency-scan.sh` | osv-scanner on Gradle lock files, `package-lock.json`, `requirements.lock`. `ci/lock-packages.sh` reads them, also those of the build itself | HIGH or CRITICAL with a fixed version, and malware (`MAL-`), which has neither a number nor a fixed version | `ci/exceptions/dependencies.yaml` |
 | Images | `ci/image-scan.sh` | Trivy, exit code 1 | HIGH or CRITICAL with a fixed version | `ci/exceptions/images.yaml` |
 | Workflows | `ci/workflow-lint.sh` | actionlint, zizmor, own rules in `ci/workflow-rules.jq` | any finding | zizmor: comment with reason beside the line. The own rules have none, and a settings file of a tool is refused |
-| Licences | `ci/licence-check.sh` | list of licences of Java, npm, Python, models | a licence that is not on the permitted list | file with reason; a lawyer checks copyleft parts |
+| Licences | `ci/licence-check.sh` | osv-scanner and deps.dev for Java, npm and Python; later the list of the models | a licence that is not in `ci/licences/permitted`, or a library without a known licence | `ci/exceptions/licences.yaml` |
 | Chart | `render.sh`, Trivy config scan | - | rule of section 14.6 | comment in the chart |
 
 **Exceptions have an end date**, max 90 days (T). Only an exception of the secret scan has none, because the value stays in the history:
@@ -314,7 +317,9 @@ Facts seen in the GitHub documents on 23.12.2026; check again before the change.
   until: 1970-01-01
 ```
 
-An entry after its date, or an entry that no scan uses, fails the check.
+`id` is the ID of the finding, for a library also its CVE. `where` is the folder of the lock file, `.` for the top level. An entry after its date, or an entry that no scan uses, fails the check. All files in `ci/exceptions/` have this form, and `ci/check-exceptions.sh` reads them.
+
+**Licences.** `ci/licences/permitted` has two kinds of rows: `image` for a library that may be in an image, `build` for one that only builds or tests. A lawyer checks the rows for copyleft before the launch. A library is in an image when it is on the `runtimeClasspath` of a module, in `docproc/requirements.lock`, or in `ui/package-lock.json` and not only for development. `arch`, `stack-tests`, `fake-ai` and `build-logic` are in no image. When deps.dev cannot name a licence, a person reads it and adds a row with the address to `ci/licences/known`; a row that nothing needs fails. The script also writes one text for each Java and npm library of the images to `build/licences`, and a library without a text fails. It loads them from Maven Central, or from the mirror of Maven Central at Google when that is busy, and compares each with the hash in Git. Python packages bring their texts in their installed folder.
 
 **Lists for each build:** SBOM (CycloneDX) per image, and `docproc/models.lock` with name, version, source, SHA-256 and licence of each model file (NFR-63).
 
@@ -351,7 +356,7 @@ The base for `gateway` and `agent` (for example a distroless image with glibc): 
 - Quarkus output is copied in four layers, `lib/` first.
 - Base images are pinned by digest. Each build runs the package update of the base system with a build argument that changes for each run, so that the layer is not taken from an old cache.
 - Labels: title, version, full commit ID, licence "All rights reserved". The source label links the package to this repository.
-- `LICENSE`, `NOTICE` and the licence texts of third-party parts are in `/licenses`.
+- `LICENSE`, `NOTICE` and the licence texts of third-party parts are in `/licenses`. Those of the libraries come from `ci/licence-check.sh` (section 6).
 
 ```dockerfile
 # deploy/images/java.Dockerfile (short form)
@@ -415,7 +420,7 @@ All connections use TLS (NFR-07). TLS 1.3 is preferred, 1.2 is the minimum.
 
 Rules:
 
-- No client in our code has a switch that skips the certificate check. Semgrep has an own rule for it.
+- No client in our code has a switch that skips the certificate check. Semgrep has an own rule for it, `ci/semgrep/certificates.yml`.
 - `web` ends the browser connection and makes a new TLS connection to `vault-service`. `web` is our own image and logs no body and no cookie.
 - **No other proxy may open the traffic.** In Kubernetes the ingress passes TLS through by host name (SNI), or `web` and Keycloak have their own load balancer. An ingress that ends TLS is not permitted: it would see the unlock key, and it may write large bodies to disk.
 - The local CA is made by `deploy/local/init.sh` in a container, once per machine. Its private key stays in `deploy/local/secrets/`, is ignored by Git, and may sign only `localhost` names (name constraint). So each service also has such a name in the local container network: `vault-service.localhost`, `postgres.localhost`, `s3.localhost`. A person adds the CA to the browser by hand.
@@ -505,7 +510,7 @@ Headers of all static answers, also of error pages. Headers of `/api` are in par
 | `web` | own | `edge`, `app`, `identity` (name `app.localhost`) | Port 8443 |
 | `keycloak` | Keycloak 26.7.0, normal start mode, not `start-dev` | `edge`, `identity` (name `id.localhost`), `data` | Port 8444, own database `keycloak` |
 | `postgres` | PostgreSQL 18 | `data` (name `postgres.localhost`) | TLS on, a connection without TLS is refused (`deploy/postgres/pg_hba.conf`). Volume. No port on the host |
-| `s3` | SeaweedFS 4.58 | `data` (name `s3.localhost`) | TLS (options not verified). Volume |
+| `s3` | SeaweedFS 4.58 | `data` (name `s3.localhost`) | TLS, a client without a key is refused. Volume. No port on the host. Details below |
 | `db-init` | `ops-tools` | `data` | Runs once: databases, roles, buckets. Safe to repeat |
 | `migrate` | `vault-service`, command `migrate` | `data` | Runs Flyway with the owner role, then ends |
 | `vault-service` | own | `app`, `identity`, `data`, `docvault-jobs` (name `vault-service.localhost`) | Starts after `migrate` |
@@ -523,6 +528,14 @@ All networks except `edge` and `ai-out` are `internal`. So `vault-service` has n
 - An own image must work with any user ID: it writes only to its volumes and to `/tmp`, and a folder for a volume has the mode 1777 in the image.
 - Docker Desktop shows each file of the host as a file of root with the mode 777. PostgreSQL refuses such a private key, so its container makes a copy with the mode 600 in memory. On Windows the folder of the repository protects the files (section 10.2).
 - Docker without root (rootless mode) maps user IDs in another way. It is not supported.
+
+**SeaweedFS.** One process holds the master, the volume, the filer and the S3 part. Only the S3 part asks for a key and has TLS. So the others listen only on 127.0.0.1 inside the container. `ci/test-local-stack.sh` checks this and all points here.
+
+- The image works with any user ID. Its folder `/data` belongs to the user 1000, so the volume is mounted at `/var/tmp`, which has the mode 1777 in the image.
+- Two S3 keys (section 12.2). The container makes the file with the keys in memory at the start. Names of the keys: `app` and `admin`.
+- Port 8333 is S3. Port 18333 opens with it and cannot be switched off. It wants a client certificate, and `init.sh` makes none, so it refuses every client.
+- curl leads each `*.localhost` name to its own machine and does not ask the network. A script in a container needs its option `--connect-to`. The normal name lookup of the image finds `s3.localhost`.
+- The report of anonymous numbers to the makers of SeaweedFS is off.
 
 ```yaml
 name: docvault
@@ -639,7 +652,11 @@ The admin console is not reachable from the internet: in Kubernetes only by port
 - `application.yml` has blocks for `%test` only. There is no `%dev` block that weakens security.
 - Quarkus profile in all images: `prod`.
 
-Feature flags for unfinished work (D19): `docvault.features.<name>`, default `false`. The UI gets the list from `/api/public-config`. A flag hides a function; it never replaces a security check. A flag is removed in the pull request that finishes the feature; Test T-ARC-20 fails for a flag older than 90 days (T).
+Feature flags for unfinished work (D19): `docvault.features.<name>`, default `false`. The UI gets the list from `/api/public-config`. A flag hides a function; it never replaces a security check. A flag is removed in the pull request that finishes the feature; Test T-ARC-20 fails for a flag that is 90 days old (T).
+
+- The only list is `docvault.service.ops.Features`. Each entry has a name, the day on which it was added, and a reason.
+- No file of the product or of the deployment turns a flag on. A stage can do it in its own configuration.
+- A name that is not in the list stops the start with `feature_unknown`. In a file, only the exact name counts: `docvault.features.a.b` is not the flag `a-b`. The environment writes `DOCVAULT_FEATURES_A_B`. So a spelling mistake, or an old flag, is seen at once.
 
 ### 12.2 Secrets
 
@@ -649,7 +666,8 @@ Feature flags for unfinished work (D19): `docvault.features.<name>`, default `fa
 | Passwords `docvault_app`, `docvault_worker` | `vault-service` | yearly, or at once after a leak |
 | Password `docvault_logclean` | clean-up job | yearly |
 | Password `docvault_backup`, backup role of Keycloak | backup job | yearly |
-| S3 key "app": buckets `vault`, `corpus`, `control` | `vault-service` | yearly |
+| S3 key "app": read, write and list in the buckets `vault`, `corpus`, `control`. It cannot make, delete or change a bucket | `vault-service` | yearly |
+| S3 key "admin": makes the buckets. Only in the local stack | `db-init` | with each new host |
 | S3 key "backup": read on the live buckets, write on the backup place | backup job | yearly |
 | Client secrets `docvault-web`, `docvault-accounts` | `vault-service` | yearly |
 | Client secret `docvault-runner` | runner | yearly |
@@ -688,6 +706,9 @@ Class `docvault.service.ops.StartupChecks`. Each check is a pure function with a
 | 11 | Log level is not below INFO | `log_level_refused` |
 | 12 | The delete list is readable. All entries whose target still exists are planned again as deletion tasks, and these tasks are done. Exception: `UNLOCK_METHOD` waits for the next unlock (01, section 6.2) | `delete_list_unreadable` |
 | 13 | Enabled packs are found, and their IDs are valid | `pack_not_valid` |
+| 14 | Each name under `docvault.features` is in the list of flags (section 12.1) | `feature_unknown` |
+
+The log line is `start_refused` with the code in `failureCode`. A command that is not `migrate` also gives it, with the code `command_unknown`.
 
 - Checks 8 to 10 are warnings in the Quarkus test profile and errors in each image.
 - **Check 10 also protects the keys in `vault-service`.** If the core pattern starts with `|`, the kernel gives the dump to a program of the host and ignores the limit 0. In the trial, page content of a crashed Python worker was then on the host disk ([run](https://github.com/artyomsv/scrivener/actions/runs/51500228295)). A dump of `vault-service` would hold keys. The crash of a Java process was not tested. The option `-XX:-CreateCoredumpOnCrash` stays, but it is no proof.
@@ -834,7 +855,8 @@ One JSON object per line to standard output. **Only** these fields:
 | `requestId`, `jobId`, `runnerId` | UUID | |
 | `route` | template, never the real path | `/api/documents/{documentId}` |
 | `method`, `status`, `durationMs` | | |
-| `jobType`, `jobState`, `attempt`, `failureCode` | README 10 | |
+| `jobType`, `jobState`, `attempt`, `failureCode` | README 10. `failureCode` also holds the fixed codes of section 13, of `migrate` (02, section 15) and of the release file (11, section 11.4) | |
+| `commit` | first 12 characters of the commit ID, only in `service_started` of an image | `000000000000` |
 | `errorClass`, `errorAt` | class name; own class and line number | Missing when an error has no cause |
 | `count`, `bytes` | number | |
 
@@ -843,7 +865,7 @@ Not in the log: `sub`, `LogUserId`, vault ID, document ID, address, query, body,
 ### 16.2 `SafeLog`
 
 ```java
-public enum LogEvent { SERVICE_STARTED, REQUEST_ENDED, JOB_CLAIMED, JOB_ENDED, INTAKE_ENDED, SECURITY_ALARM /* ... */ }
+public enum LogEvent { SERVICE_STARTED, START_REFUSED, MIGRATE_ENDED, MIGRATE_FAILED, RELEASE_FILE_REFUSED, REQUEST_ENDED, JOB_CLAIMED, JOB_ENDED, INTAKE_ENDED, SECURITY_ALARM /* ... */ }
 
 public final class SafeLog {
     public static void info(LogEvent event, Field... fields) { ... }
@@ -851,10 +873,10 @@ public final class SafeLog {
     public static void error(LogEvent event, Throwable cause, Field... fields) { ... }  // class names only
 }
 
-public sealed interface Field permits IdField, CodeField, NumberField, TimeField { }
+public sealed interface Field permits IdField, CodeField, NumberField, TimeField, CommitField { }
 ```
 
-There is no method that takes a free text. `CodeField` takes only an enum and writes its `toString()`, so an enum of routes can give the template. `TimeField` is `durationMs`; `ts` comes from `SafeLog`. The name of a field is a constant of its type, so another name cannot be made. `agent` has a small copy (README 3.1, rule 6). `gateway`, `sandbox-runner` and `docproc` use the same fields and the same idea.
+There is no method that takes a free text. `CodeField` takes only an enum and writes its `toString()`, so an enum of routes can give the template. `CommitField` takes only a full commit ID. `TimeField` is `durationMs`; `ts` comes from `SafeLog`. The name of a field is a constant of its type, so another name cannot be made. `agent` has a small copy (README 3.1, rule 6). `gateway`, `sandbox-runner` and `docproc` use the same fields and the same idea.
 
 ### 16.3 Logs of foreign libraries
 
@@ -874,7 +896,7 @@ Libraries write messages that we do not control: a parser can put a part of a do
 | JDBC driver | `logServerErrorDetail=false` |
 | Quarkus HTTP access log | off. Our filter writes `REQUEST_ENDED` with the route template |
 | Keycloak | WARN; login events in its database, 30 days (T) |
-| SeaweedFS | object names are random; lowest level |
+| SeaweedFS | object names are random; lowest level: `-stderrthreshold=ERROR`, only errors |
 | Sandboxes | no container log, or fixed codes only (part 04) |
 | Traces | none in the MVP |
 
@@ -1070,7 +1092,7 @@ Versions of the app, one instance, short stop (about 1 to 2 minutes, T).
 
 ## 23. Release
 
-Version `0.N.P` until the gate step. Tag `vX.Y.Z`. The version is in the image label, in the start log and in `/api/public-config`.
+Version `0.N.P` until the gate step. Tag `vX.Y.Z`. The version is in `/api/public-config`, from a mounted file. An image knows only its commit, which is in its label and in the start log (part 11, sections 9.1 and 11.4).
 
 | Step of `release.yml` | By hand (dry run) | Tag |
 |---|---|---|
@@ -1144,8 +1166,8 @@ Not taken: kustomize and rendered manifests, multi-architecture builds, automati
 |---|---|
 | GitHub Actions, Dependabot, CodeQL and scanners with a SHA-256 repository | Slice B01 |
 | Java option names and `jlink` base image for Java 25 | Slice B06 |
-| `*.localhost` names inside the images of Keycloak and SeaweedFS; browser with a local CA | Spike 1, slice B08 |
-| SeaweedFS: TLS options, object lock, versioning | Slice B08; object lock before the gate |
+| `*.localhost` names inside the image of Keycloak; browser with a local CA | Spike 1, slice B08 |
+| SeaweedFS: TLS, versioning and object lock work (`ci/test-local-stack.sh`). Open: object lock at the final host of the storage | Before the gate |
 | Quarkus: reload of certificates, metric labels for unknown paths | Slices B09, B12 |
 | nginx: no temporary file for bodies up to 50 MB in both directions. Works in the trial with the block of section 9, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51478162346)) | Slice B07, upload marker test |
 | Trusted Types with the UI libraries | Slice B07 |

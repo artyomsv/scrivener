@@ -802,6 +802,16 @@ For development and the own machine only. The Docker socket gives the runner roo
 | Job token, PKCS12, password, AI key | One JSON text on standard input, right after the start. Then standard input is closed | Environment values are stored on the host disk with the container settings |
 | All else | Environment | Not secret |
 
+The JSON text is one object, max 64 KiB, with exactly these texts. Another, a missing or a double name stops the start.
+
+| Name | Value |
+|---|---|
+| `jobToken` | The job token |
+| `keyStore` | The PKCS12 file, base64. It holds one key with its certificate |
+| `keyStorePassword` | Its password |
+
+The name of the AI key comes with the AI route (slice 14).
+
 The sandbox gets exactly two environment values: `DOCVAULT_GATEWAY_URL` (`https://gateway:8443`) and `DOCVAULT_GATEWAY_CERT`. The name `gateway` is a network alias.
 
 Not verified: sending standard input with docker-java 3.7.1 on Linux and Docker Desktop. Fallback for Docker only: environment values.
@@ -823,7 +833,7 @@ All in the sandbox namespace (`docvault.runner.namespace`). Names have job ID an
 | Order | Object | Name | Content |
 |---|---|---|---|
 | 1 | ConfigMap (anchor) | `unit-<jobId>-<attempt>` | Owner of all other objects. Holds the certificate of the gateway |
-| 2 | Secret | `gateway-<jobId>-<attempt>` | Job token, PKCS12, password |
+| 2 | Secret | `gateway-<jobId>-<attempt>` | Job token, PKCS12, password. Mounted in the folder `/run/docvault/unit`, one file per value with the names of 15.3; the PKCS12 file is not base64 |
 | 3 | 2 NetworkPolicies | `sandbox-...`, `gateway-...` | Section 17 |
 | 4 | Pod | `gateway-<jobId>-<attempt>` | Init container `probe`, container `gateway` |
 | 5 | Pod | `sandbox-<jobId>-<attempt>` | Init container `probe`, container `work`. Host alias `gateway` = IP of pod 4 |
@@ -1051,7 +1061,9 @@ A small Java program without a framework: JDK `HttpsServer` in, JDK `HttpClient`
 
 ### 19.1 Routes
 
-A request is compared as raw text before any decoding. Only letters, digits, `-`, `.`, `_`, `~` and `/` are permitted in a path; no `%`, no `..`, no `//`. A query string, another method, an absolute URI, `CONNECT`, `TRACE` or `Upgrade` gives 404 `route_refused`.
+A request is compared as raw text before any decoding. Only letters, digits, `-`, `.`, `_`, `~` and `/` are permitted in a path; no `%`, no `..`, no `//`. A query string, another method, an absolute URI, `CONNECT`, `TRACE` or `Upgrade` gives 404 `route_refused`. The answers of the gateway have the form of README, section 11.1, but no `requestId`.
+
+The JDK server refuses a few requests itself, before our code: a target that is no URI or starts with `//` gets 400, also a request without exactly one `Host`, `*` gets 404, and the connection of a `CONNECT` with host and port is closed. They reach no route and have no log line.
 
 | Method and path | Unit | To | Body in | Body out |
 |---|---|---|---|---|
@@ -1131,12 +1143,21 @@ Only one AI call at a time per gateway; a second one waits. An estimate can be t
 
 ### 19.6 Report and log
 
-One line per request on standard output, and one report line after each AI call. The runner reads the newest report line.
+One line per request on standard output, and one report line after each AI call. The runner reads the newest report line. The first one is written before the line `gw listening`, so a unit without any AI call also has its proof.
 
 ```text
 gw route=ai status=200 ms=0
 gw report calls=0 in=0 out=0 refused=0 complete=true
+gw listening
+gw start_refused value=DOCVAULT_GATEWAY_START
+gw fault
 ```
+
+- `route`: `job_key`, `job_input`, `job_output`, `job_result`, `ai`, or `none` for a refused request. `status=0`: the connection broke before the answer was complete.
+- `gw listening`: the runner waits for this line (15.4).
+- `gw start_refused`: the name of the wrong start value: a variable, a name of 15.3, `standard_input` or `listen_address`.
+- `gw fault`: a fault of the program, without details.
+- Exit codes: 2 = start refused, 3 = own end. Each other code is a fault.
 
 Never in a line: header, body, query, path of the caller, message of an exception.
 
@@ -1144,10 +1165,11 @@ Never in a line: header, body, query, path of the caller, message of an exceptio
 
 | Limit | Value (T) |
 |---|---|
-| Requests at the same time | 4 |
-| Open connections | 16 |
-| Time to receive headers and body | 60 s; outputs and inputs 5 min |
-| Header size | 16 KiB |
+| Requests at the same time | 4. One more gets 503 `service_unavailable` with `Retry-After: 1` |
+| Open connections | 16. One more is closed |
+| Time to receive a request, from its first byte: TLS handshake, headers and body | 60 s; inputs and outputs 5 min. Then the connection is closed |
+| Time to send an answer, after the whole request is there | 5 min. The AI route needs more, because the provider alone may take 5 min: slice 14 |
+| Request line and headers | 16 KiB, with 32 bytes more counted for each header. Then the connection is closed |
 | Job stream | Passed on in pieces of 64 KiB, never held as a whole |
 | Own end | After start limit + run limit + 60 s the gateway ends itself, also if the runner is dead |
 
@@ -1336,7 +1358,16 @@ Start limit (3 min) must be shorter than the life of the job token (5 min). The 
 | `docvault.gateway.job-origin`, `.job-ca` | runner, for the gateway | none |
 | `docvault.gateway.providers.<id>.origin`, `.path`, `.auth`, `.key-file`, `.models`, `.image-tokens` | same | none; no built-in provider (D3) |
 
-The gateway gets its values as environment: `DOCVAULT_GATEWAY_JOB_ORIGIN`, `_JOB_CA`, `_LISTEN_SUBNET`, `_START` (`STDIN` or `FILES`), `_END_AFTER`, and for unit B `_AI_ORIGIN`, `_AI_PATH`, `_AI_AUTH`, `_AI_MODEL`, `_AI_TOOLS`, `_AI_MAX_CALLS`, `_AI_MAX_INPUT`, `_AI_MAX_OUTPUT`, `_AI_MAX_OUTPUT_PER_CALL`, `_AI_IMAGE_TOKENS`. A missing or unknown name stops the start. An error names the variable, never its value.
+The gateway gets its values as environment: `DOCVAULT_GATEWAY_JOB_ORIGIN`, `_JOB_CA`, `_LISTEN_SUBNET`, `_START` (`STDIN` or `FILES`), `_END_AFTER`, and for unit B `_AI_ORIGIN`, `_AI_PATH`, `_AI_AUTH`, `_AI_MODEL`, `_AI_TOOLS`, `_AI_MAX_CALLS`, `_AI_MAX_INPUT`, `_AI_MAX_OUTPUT`, `_AI_MAX_OUTPUT_PER_CALL`, `_AI_IMAGE_TOKENS`. A missing or unknown name stops the start. Unknown is each other name that starts with `DOCVAULT_`. An error names the variable, never its value.
+
+| Name | Form |
+|---|---|
+| `_JOB_ORIGIN` | `https://host` or `https://host:port`, no path |
+| `_JOB_CA` | The certificates as PEM text, not a path |
+| `_LISTEN_SUBNET` | `address/prefix`. The gateway must have exactly one address in it and listens only there |
+| `_END_AFTER` | Whole seconds, max 86,400. The time runs before the secrets are read |
+
+Until slice 14, the `_AI_` names are unknown too. So a gateway without the AI route never starts in a unit B.
 
 **Time check for OCR.** 40 pages in 30 minutes leaves 45 s per page. The target of NFR-52 is 24 s per page. 200 pages are 5 jobs; with 2 units this is 3 rounds of max 16 minutes = 48 minutes by the target. Spike 2 decides if L30 stays.
 

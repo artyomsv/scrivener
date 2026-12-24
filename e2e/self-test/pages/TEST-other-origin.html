@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>TEST not ready</title>
+  </head>
+  <body>
+    <h1>TEST</h1>
+    <!-- The policy of nginx.conf permits this origin, so only the listener can find it. -->
+    <script nonce="TEST">
+      fetch("https://other.localhost:8443/TEST-clean.html", {
+        mode: "no-cors",
+      }).then(() => {
+        document.title = "TEST other-origin";
+      });
+    </script>
+  </body>
+</html>

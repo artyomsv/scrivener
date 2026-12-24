@@ -886,7 +886,7 @@ Part 10 owns the levels. Rules for this pack:
 | Limits | Inputs come from the constants, not from plausible figures: limit - 0.01, limit, limit + 0.01, 0.00, 0.01. So no test looks like a real household |
 | States | For each line: one unchecked value gives never `READY`. Generated for all lines |
 | Missing is not 0 | A year without papers has no line `READY` and no total |
-| Purity | `arch`: no import of `java.io`, `java.net`, `java.nio.file`, `java.time.Clock`, `Random`, threads, logger in `docvault.pack.chzhtax` |
+| Purity | `arch`, T-ARC-35: no import of `java.io`, `java.net`, `java.nio.file`, `java.time.Clock`, `Random`, threads, logger in `docvault.pack.chzhtax` |
 | Determinism | Same facts in another order give the same result |
 | Texts | Each key exists in both languages; each `originalName` is filled |
 | eCH-0196 | Hand-made XML with `TEST-` names and 0.01 amounts, valid by the XSD; broken variants: missing segment, wrong order, zip bomb, DTD, wrong year |

@@ -115,7 +115,7 @@ For comparison, measured in the model project: a normal pull request 9.9 min (p5
 6. **A test that needs a container, a stack or a cluster never comes from the build cache** (`outputs.cacheIf { false }`). Else a new version of the environment shows an old green result.
 7. A test that fails writes its full message into the job log, not only into an artifact.
 8. Each job has a time limit. Each download has three tries with a pause. No test has an automatic repeat, except at night (section 7.7).
-9. Rights start with `permissions: contents: read`. The table below is complete; T-ARC-27 (new) compares it with the files.
+9. Rights start with `permissions: contents: read`. The table below is complete; T-ARC-27 compares it with the files. A right or an environment with "in the job" is for that job only, and a new workflow needs a row first.
 10. No workflow needs a function that only a GitHub-hosted runner has. The runner label is one variable: `vars.CI_RUNNER`, and `ubuntu-24.04` when it is not set.
 11. **Which run counts as a proof.** A name is no proof: a fork can also have a branch `master`, and any workflow can have a job `ci gate`. So each script that reads a result or an artifact (`merge-check.sh`, `find-candidate.sh`, `release.yml`) asks the GitHub API for all of these, and stops if one is wrong: the path of the workflow file; repository **and** head repository are ours; branch `master`; event `push`, `schedule` or `workflow_dispatch`; result `success`. The commit comes from the event, or for a run by hand from the file in the artifact. No workflow ever reads an artifact of a pull request run.
 12. **A commit that a person types in** must be an ancestor of `master`, with 64 characters. This is checked before the checkout. GitHub also serves commits of forks under the address of this repository.
@@ -125,6 +125,7 @@ For comparison, measured in the model project: a normal pull request 9.9 min (p5
 |---|---|---|
 | `ci.yml`, `cluster.yml` | none | none |
 | `security.yml` | none | none |
+| `official-samples.yml`, until `ci.yml` takes over its checks | none | none |
 | `codeql.yml` | `security-events: read` in the job `plan`, `security-events: write` in the job `analyze` | none |
 | `images.yml`, pull request | none. The base images are public | none |
 | `images.yml`, `master` | `packages: write` in the job `build` only; `actions: read` in the job `candidate` | none |
@@ -185,8 +186,8 @@ A normal pull request starts at most 10 jobs: seven in `ci.yml` and one in each 
 | `java-fast` | Build of all modules, `testFast` with `arch`, tests of `build-logic`, equal bytes of two builds, OpenAPI check | All Java modules, `arch/`, `stack-tests/`, `fake-ai/`, `build-logic/`, `gradle/`, the Gradle files at the top level; and what `arch` reads: `docs/`, `*.md`, `ui/`, `e2e/`, `web/`, `docproc/`, `tools/`, `testdata/`, `deploy/`, `ci/`, `.github/`, `.gitignore`, `.dockerignore`, `LICENSE`, `NOTICE` |
 | `java-services` | `testServices` | All Java modules, `arch/`, `stack-tests/`, `fake-ai/`, `build-logic/`, `gradle/`, the Gradle files at the top level, `testdata/`, `deploy/postgres/`, `deploy/keycloak/`, `deploy/images.lock`, `ci/`, `.github/actions/`, `ci.yml` |
 | `dependency-files` | Writes `gradle/verification-metadata.xml` and all Gradle lock files again with an empty Gradle home. Red if one is different; the new files are then an artifact. Planted wrong hashes and missing lock entries | `gradle/`, `build-logic/`, `gradle.properties`, each `build.gradle.kts`, `settings.gradle.kts` and Gradle lock file, `ci/`, `.github/actions/`, `ci.yml` |
-| `local-init` | `ci/test-local-init.sh` on Linux with Docker, and in Git Bash on Windows, where a small program stands for Docker. On Linux also `ci/test-local-stack.sh`: starts `compose.yml` and checks users, rights, networks, TLS and the PostgreSQL log | `deploy/local/`, `deploy/postgres/`, `deploy/images.lock`, `.gitignore`, `.github/actions/`, `ci/test-local-init.sh`, `ci/test-local-stack.sh`, `ci/changes.sh`, `ci/changes.paths`, `ci/gate.sh`, `ci.yml` |
-| `ui` | For each npm project that exists (`ui`, `e2e`), `ci/npm-projects.sh`: `npm ci --ignore-scripts`, then the npm scripts `typecheck`, `lint`, `test` and `build`. `e2e` has nothing to build: there `build` loads the configuration and lists the tests of each project, without a browser. Size check. An install script runs only if `ci/npm-install-scripts.allowed` names its package | `ui/` with the OpenAPI file, `e2e/`, `docs/spec/README.md` (its lists of codes), `ci/`, `.github/actions/`, `ci.yml` |
+| `local-init` | `ci/test-local-init.sh` on Linux with Docker, and in Git Bash on Windows, where a small program stands for Docker. On Linux also `ci/test-local-stack.sh`: starts `compose.yml` and checks users, rights, networks, TLS, the logs, and the keys, versions and locks of the S3 storage | `deploy/local/`, `deploy/postgres/`, `deploy/images.lock`, `.gitignore`, `.github/actions/`, `ci/test-local-init.sh`, `ci/test-local-stack.sh`, `ci/changes.sh`, `ci/changes.paths`, `ci/gate.sh`, `ci.yml` |
+| `ui` | For each npm project that exists (`ui`, `e2e`), `ci/npm-projects.sh`: `npm ci --ignore-scripts`, then the npm scripts `typecheck`, `lint`, `test` and `build`. `e2e` has nothing to build: there `build` loads the configuration and lists the tests of each project, without a browser. Size check. An install script runs only if `ci/npm-install-scripts.allowed` names its package. Then `ci/test-browser-frame.sh` tests the listeners of `e2e` with a real browser (section 7.2) | `ui/` with the OpenAPI file, `e2e/`, `docs/spec/README.md` (its lists of codes), `deploy/images.lock`, `ci/`, `.github/actions/`, `ci.yml` |
 | `docproc` | Ruff, mypy, pytest | `docproc/`, `job-contract/`, `testdata/`, `ci/`, `.github/actions/`, `ci.yml` |
 | `ci gate` | Result of all jobs above | always |
 
@@ -202,7 +203,7 @@ One job, `security gate`. It runs the scripts of 09, section 6, one after the ot
 
 The secret scan also fails when the number of scanned commits is 0.
 
-The step `scan-tests` runs the self-tests of the scans, `ci/test-scans.sh`. It has work when `ci/`, `.gitleaks.toml` or `security.yml` changed, and weekly. The last step gives the results of all steps to `ci/gate.sh`: a step that was skipped without an order is red, like a job in `ci gate`.
+The step `scan-tests` runs the self-tests of the scans, `ci/test-scans.sh`. It has work when `ci/`, `.gitleaks.toml`, `deploy/images.lock` (the image of Semgrep) or `security.yml` changed, and weekly. The last step gives the results of all steps to `ci/gate.sh`: a step that was skipped without an order is red, like a job in `ci gate`.
 
 ### 4.3 `images.yml` on a pull request
 
@@ -314,7 +315,7 @@ The job `plan` runs `ci/codeql-plan.sh`: it asks GitHub for the visibility of th
 | Gradle | Dependencies and build cache. `setup-gradle` with the open cache provider (`basic`), because the other one is only a free preview for private repositories | `master` only | 0.5 GB |
 | npm | Download cache | `master` only | 0.2 GB |
 | Scanner database | **Not cached.** To restore it takes as long as to load it (section 1) | - | - |
-| Test browsers | **Not cached.** Only the headless shell of Chromium is loaded on a pull request | - | - |
+| Test browsers | **Not cached.** Only the headless shell of Chromium is loaded on a pull request. Playwright checks no hash of a browser, so `ci/tools.lock` has one, and `ci/browser-folder.sh` loads the file. A new Playwright version needs a new row there | - | - |
 | Layers of the light images | **Not cached** | - | - |
 | Layers of the base images | Registry cache, only in `bases.yml` | `bases.yml` | - |
 
@@ -423,7 +424,7 @@ e2e/
   fixtures/                listeners, users, vault, documents
   api/                     types generated from the OpenAPI file
   tests/<feature>/         one file per page or flow
-  self-test/               TEST- pages with planted faults
+  self-test/               TEST- pages with planted faults, their own configuration and nginx file
   quarantine.yaml          section 7.7
 ```
 
@@ -431,9 +432,14 @@ Rules, each checked by ESLint or `arch`:
 
 1. Elements are found by role and name (`getByRole`), never by CSS. So a change of the layout breaks no test. A password field has no role, so `getByLabel` is permitted too.
 2. `waitForTimeout` is forbidden.
-3. The listeners for CSP violations, console output and requests to another origin are on for every test.
+3. The listeners for CSP violations, console output and requests to another origin are on for every test. They are in `fixtures/listeners.ts`, and each test takes its `test` from there. ESLint refuses the `test` of Playwright, a browser context that a test makes itself, a listener that is replaced or taken away, and `test.fail`.
+   - Console output is each line, and each error that nobody catches.
+   - Another origin is each one except `E2E_BASE_URL`. The origin of `E2E_LOGIN_URL` is permitted for a navigation, and for requests of the login page itself. A WebSocket counts too. A service worker has no page, so its finding says "no page".
+   - The test becomes red at its end, and its message names each finding with kind and path. The detail (text, blocked address, origin) is there only for the local stack.
 4. The target comes only from `E2E_BASE_URL`, `E2E_LOGIN_URL` and `E2E_USER_SOURCE`. The only default is the local stack. An address needs `https`. `E2E_USER_SOURCE` is `local` (users are made in the Keycloak of the local stack) or `stage` (E33-13 decides how a stage gives its users). An empty variable or another value stops the run before the first test, and the message does not show the value.
 5. Data is prepared through the public API with the generated types, never with SQL. If the API changes, the compiler finds it.
+
+**Self-tests of the listeners:** `ci/test-browser-frame.sh` serves `self-test/pages` with a foreign nginx image from `deploy/images.lock`. Each page has one planted fault, and its test must be red with exactly the named findings. A clean page and the way to the login must be green. Then the script switches listeners off in a copy, and the self-tests must see it. Only this configuration ignores a certificate fault; E33-04 brings the local CA.
 
 ### 7.3 Users, vaults and limits
 
@@ -498,7 +504,16 @@ A Playwright trace holds page content, cookies and every typed text, also a vaul
 | Stage `test` | Off. Only test name and result |
 | Production | Never |
 
-`ci/report-guard.sh` checks the folder before each upload: known file types, max size, no value of the secrets folder of the stack, no address except `*.localhost`. A finding stops the upload, not the test result.
+`ci/report-guard.sh` checks the folder before each upload, and also the content of each ZIP file in it:
+
+| Rule | Value |
+|---|---|
+| File types | Only those that Playwright writes: `trace.zip`, pictures, `error-context.md`, `.last-run.json`, and in a trace its known folders. No link. The HTML report is not permitted: it holds many foreign addresses |
+| Size | Folder max 50 MB (T), unpacked max 200 MB (T) |
+| Secrets | No line of a file in the secrets folder of the stack. A secret with less than 8 characters stops the check |
+| Addresses | Only `*.localhost`, also when the address is written in JSON or in a query. Three fixed texts are permitted, because they are in pages and scripts: `http://www.w3.org` (names of XML languages), `https://react.dev` (error texts of React) and the error page of Chromium |
+
+It prints the name of the file and the rule, never the value. It does not read the text inside a picture. A finding stops the upload, not the test result: the step has `continue-on-error`, and the upload runs only when the check was green. The check is also not green when it could not run.
 
 ---
 
@@ -884,6 +899,9 @@ This is the contract for the chart, the scripts and runbook R10. The other side 
 - **No `helm upgrade --atomic`.** It would start the old version on the new schema.
 - The chart puts a component label on each object, so that a staged apply is possible, and it can take a pull secret by name in the release and the sandbox namespace. Our public images need none; a copy in another registry can.
 - The version is **not** a value of the pod template. It comes from a mounted file that the service reads again. So a release that does not change `vault-service` does not restart it. The time until a running pod sees the new file: not verified.
+- The file holds only the version `X.Y.Z` and at most one line end. Its path is `docvault.release.version-file`. The service reads max 64 bytes, and again when a question comes and the last reading is older than 10 s (T).
+- Without the file the answer is the text `local`. A file with another form, or one that cannot be read, never changes the answer: the last good version stays, and the log gets `release_file_refused` with the code `release_file_not_valid` or `release_file_unreadable`. The smoke test then sees the wrong version.
+- The build of the image sets `DOCVAULT_BUILD_COMMIT` to the full commit ID. The start log shows its first 12 characters.
 
 ### 11.5 Smoke test
 
@@ -919,7 +937,7 @@ Rules for migrations, added to 02, section 15:
 5. If a file fails, PostgreSQL undoes this file, but files before it stay. An index that was built `CONCURRENTLY` can stay broken; R10 has a step for it.
 6. After a restore the delete list is applied before anybody logs in (09, section 21). Else deleted data comes back.
 7. Each full run tests the update from the last release with data and an open session, and then the way back of its class. One more case has two `TEST-` migration files of which the second fails: the service stays down with a clear code, and the way back of the class works from this state.
-8. The older version finds newer Flyway files in the database when it comes back. Its `migrate` must accept them and change nothing (the Flyway default, not verified).
+8. The older version finds newer Flyway files in the database when it comes back. Its `migrate` must accept them and change nothing (the Flyway default; seen in `MigrateTest` with a planted row, not yet with a real older image).
 
 ---
 

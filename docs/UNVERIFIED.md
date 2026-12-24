@@ -57,7 +57,7 @@ Source: [section 18](spec/02-data-model.md#18-not-verified).
 |---|---|
 | All SQL of this file on PostgreSQL 18 | Slices DM1 to DM19 |
 | Index use with a policy function that reads another table | Plan test, slice DM11 |
-| Quarkus: two pools without the JTA integration, and Flyway as an own step | Slice DM2 |
+| Quarkus: two pools without the JTA integration. Flyway works as an own step, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51527325367)) | Slice DM2 |
 | `--no-unlogged-table-data` together with `pg_read_all_data` and row-level security | Restore test, part 09 |
 | `PutObject` with a stream of known length through the adapted client on SeaweedFS | Slice DM9 |
 | Size assumptions of section 17. Only the index is measured: 142.3 MiB of locked files for 25,000 pages, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51478162346)) | Spike 2 |
@@ -168,8 +168,8 @@ Source: [section 26](spec/09-build-deploy-operate.md#26-not-verified-and-open).
 |---|---|
 | GitHub Actions, Dependabot, CodeQL and scanners with a SHA-256 repository | Slice B01 |
 | Java option names and `jlink` base image for Java 25 | Slice B06 |
-| `*.localhost` names inside the images of Keycloak and SeaweedFS; browser with a local CA | Spike 1, slice B08 |
-| SeaweedFS: TLS options, object lock, versioning | Slice B08; object lock before the gate |
+| `*.localhost` names inside the image of Keycloak; browser with a local CA | Spike 1, slice B08 |
+| SeaweedFS 4.58, checked by `ci/test-local-stack.sh`, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51523895153)). **TLS:** works with `-s3.cert.file` and `-s3.key.file`; 1.2 and 1.3 work, 1.1 is refused; the inner parts have no TLS and stay on 127.0.0.1. **Versioning:** works; off by default; a deletion of each version leaves nothing. **Object lock:** works, only for a bucket that was made with it. With `COMPLIANCE` also the key with all rights cannot delete a version or make its time shorter. With `GOVERNANCE` it can. Open: the lock stops S3 clients, not a person who can reach the volume or the inner parts; object lock at the final host of the storage | Before the gate |
 | Quarkus: reload of certificates, metric labels for unknown paths | Slices B09, B12 |
 | nginx: no temporary file for bodies up to 50 MB in both directions. Works in the trial with the block of section 9, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51478162346)). nginx deletes the name of a temporary file at once, so the test must also look at open files, not only search by name | Slice B07, upload marker test |
 | Trusted Types with the UI libraries | Slice B07 |
@@ -224,7 +224,7 @@ Source: [section 16](spec/11-ci-cd-and-release.md#16-not-verified).
 | GitHub rules and prices for a private repository | Before the change |
 | All times and sizes with (T) | First 20 runs, section 14 |
 | The weekly run of `security.yml` runs every scan | First Monday after the merge |
-| An older version accepts newer Flyway files in the database and changes nothing (section 11.6) | T-OPS-06, way back |
+| An older version accepts newer Flyway files in the database and changes nothing (section 11.6). It works with one planted row in the history, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51527325367)). Open: with a real older image | T-OPS-06, way back |
 
 ### Outside the parts
 
