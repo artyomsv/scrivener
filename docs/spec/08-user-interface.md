@@ -418,10 +418,10 @@ Each page sheet names only what is special. If a sheet says "common", this table
 
 ### 6.4 Notices
 
-- A **toast** only confirms something small that the user did ("Saved"). It stays 6 s (T), pauses with pointer or focus, and has role `status`.
+- A **toast** only confirms something small that the user did ("Saved"). It stays 6 s (T) and pauses with pointer or focus. It has a "Close" button, which gives the focus back. The polite region (role `status`, section 19) reads it once.
 - An error, a loss of data or a needed decision is never only a toast.
-- Two dialogs are never open at the same time. A flow with several steps changes the content of one dialog.
-- Create and edit forms open in a `SidePanel` (desktop) or as a full page (phone). They are page parts, not extra fixed dialogs.
+- Two dialogs are never open at the same time. A flow with several steps changes the content of one dialog. A second dialog waits until the first one is closed. The one exception is `D-LOCK-WARNING`, because its time does not wait: it opens above another dialog. The dialog below stays as it is, is `inert`, and gets the focus back. All other dialogs wait, also while the warning is open.
+- Create and edit forms open in a `SidePanel` (desktop) or as a full page (phone). They are page parts, not extra fixed dialogs. The focus works as in a dialog, and the rest of the page is `inert` too. A dialog can open over a `SidePanel`.
 
 ### 6.5 Job and upload states as text
 
@@ -1214,7 +1214,7 @@ States: `DRAFT` without a file: "File is missing" / no earlier version: "First v
 
 ## 14. Dialogs and error screens
 
-All dialogs: name from the heading, focus goes in and back to the button that opened it, Escape means "no change", a click outside does nothing, the background is `inert`. The first focus is on the heading or the first field, never on the dangerous button.
+All dialogs: name from the heading, focus goes in and back to the button that opened it, Escape means "no change", a click outside does nothing, the background is `inert`. The first focus is on the heading or the first field, never on the dangerous button. Each new step in one dialog sets the first focus again.
 
 ### 14.1 `D-LOCK-WARNING` (FR-06)
 
@@ -1231,6 +1231,7 @@ Opens 2 minutes (L03) before the nearer end time, in each visible tab.
 - "Unlock again now" makes a new vault session while the page stays. The server then ends the old one (01, section 10.5). So the user keeps the page and the input. The other tabs get `opened` and stay open too. If it is refused, the old time goes on.
 - Escape closes the dialog and changes no time. The lock state button in the shell then shows the minutes.
 - The time is written as a clock time and as minutes. It is announced at opening and at 1 minute, not every second. Role `alertdialog`.
+- It opens above another dialog too (section 6.4). In the code only this dialog has the property `aboveDialogs` of `AlertDialog`.
 - Another tab that extends the time closes the dialog.
 
 ### 14.2 `D-FRESH-CHECK` (FR-18)
@@ -1298,17 +1299,17 @@ Behaviour from React Aria Components, look from CSS Modules with tokens. No comp
 | `Button` | primary, secondary, quiet, danger; busy; off with reason | "Off with reason" stays focusable (`aria-disabled`) and shows the reason as text |
 | `IconButton` | | Name is required by type |
 | `Link`, `ExternalLink` | | |
-| `TextField`, `TextArea`, `SearchField` | error, hint, counter | Label always visible, never only a placeholder |
+| `TextField`, `TextArea`, `SearchField` | error, hint, counter; only to read, off | Label always visible, never only a placeholder. A text over the limit stays in the field, and the counter shows it |
 | `MoneyField` | CHF and other currencies | Own component on a text field. Decimal text, never a JavaScript number |
 | `DateField`, `YearField` | | Typed input first, calendar second |
-| `Select`, `ComboBox`, `MultiSelect` | | |
-| `Checkbox`, `RadioGroup`, `Switch` | | |
+| `Select`, `ComboBox`, `MultiSelect` | error, hint, off | `ComboBox`: free text with suggestions. `MultiSelect`: a filter, its button shows the label and the number of chosen values. `Select` and `MultiSelect` are buttons, which have no `aria-invalid`: the error is in their description |
+| `Checkbox`, `RadioGroup`, `Switch` | error, hint, off | `Checkbox`: "yes" is orange, "pick" only selects something and is ink. A `Switch` works at once and has no error |
 | `FileDrop` | idle, over, off | Always with a button |
-| `Dialog`, `AlertDialog`, `SidePanel` | | Name is required by type |
-| `Menu`, `Tabs`, `LinkTabs`, `Disclosure`, `Tooltip` | | A tooltip never holds needed information |
-| `Table`, `CardList`, `Pager` | sort, selection, empty, loading | The table becomes a `CardList` on a phone |
+| `Dialog`, `AlertDialog`, `SidePanel` | `AlertDialog`: `aboveDialogs`, only for `D-LOCK-WARNING` | Name is required by type |
+| `Menu`, `Tabs`, `LinkTabs`, `Disclosure`, `Tooltip` | | A tooltip never holds needed information. `IconButton` shows its name in one |
+| `Table`, `CardList`, `Pager` | sort, selection, empty, loading | The table becomes a `CardList` where it has less than 52 rem, so always on a phone. A table with few columns can have a lower limit. `Pager` says "1 of 1". `Table` loads with a `Skeleton`, and its sort is a result for the polite region |
 | `Stepper` | done, now, open | |
-| `Toast`, `NoticeBar`, `ErrorPanel`, `EmptyState`, `Skeleton` | info, success, warning, danger | |
+| `Toast`, `NoticeBar`, `ErrorPanel`, `EmptyState`, `Skeleton` | `NoticeBar`: info, success, warning, danger | `NoticeBar` with danger and `ErrorPanel` speak through the assertive region. `Skeleton` with a title says what runs |
 | `Meter`, `Progress` | | Always with a text value |
 | `SplitPane` | | `role="separator"`, arrows change the size |
 | `Icon` | one set, fixed names | Own SVG files in `design/icons`; the file name is the name. `scripts/icons.ts` makes the shapes for the code, and a test compares both |
@@ -1337,7 +1338,7 @@ An internal page shows each component with all states, in both themes and langua
 
 ### 15.3 Token use
 
-Token names: [README, section 15](README.md#15-ui-pages). Rules: a component uses only these names; both themes set the same names. CI fails if a file in `src` has a colour value outside `tokens.css`, uses a name that does not exist, or sets in one CSS rule a text colour and a ground that `design/pairs.ts` does not list as a pair (`ui/lint/tokenUse.ts`). If the ground comes from another rule, the author adds the pair, and axe (T-A11-01) checks the page. `tokens.css` is a copy of `design/brand/tokens.css`, byte by byte, and a test compares them. The one name of ours that is no token is `--ground`: the colour behind a part of the page. A test calculates the contrast of all text and background pairs that `design/pairs.ts` lists: 4.5:1 for text, 3:1 for large text, icons, borders of inputs and the focus ring, in both themes. A placeholder value has the mark `TEST-ONLY`, and the production build refuses this mark.
+Token names: [README, section 15](README.md#15-ui-pages). Rules: a component uses only these names; both themes set the same names. CI fails if a file in `src` has a colour value outside `tokens.css`, uses a name that does not exist, or sets in one CSS rule a text colour and a ground that `design/pairs.ts` does not list as a pair (`ui/lint/tokenUse.ts`). If the ground comes from another rule, the author adds the pair, and axe (T-A11-01) checks the page. `tokens.css` is a copy of `design/brand/tokens.css`, byte by byte, and a test compares them. The one name of ours that is no token is `--ground`: the colour behind a part of the page. A CSS file can also read two names that React Aria sets: `--trigger-width`, the width of the field above an open list, and `--visual-viewport-height`, the height above the keyboard of a phone. A test calculates the contrast of all text and background pairs that `design/pairs.ts` lists: 4.5:1 for text, 3:1 for large text, icons, borders of inputs and the focus ring, in both themes. A placeholder value has the mark `TEST-ONLY`, and the production build refuses this mark.
 
 ---
 
@@ -1353,7 +1354,7 @@ No form library. A small hook `useRecordForm` does the same for each form:
 6. While saving: `<fieldset disabled>`, button "Saving...". The request has the version and, for a create call, the idempotency key.
 7. Leaving with unsaved input asks: "Leave without saving?" A lock does not ask.
 
-There is no draft in browser storage. Fields that hold vault data, and the fields of the recovery key, have `autocomplete="off"`, so the browser does not offer them later. This is a request to the browser, not a guarantee. The one exception is the vault code (section 5).
+There is no draft in browser storage. Fields that hold vault data, and the fields of the recovery key, have `autocomplete="off"`, so the browser does not offer them later. This is a request to the browser, not a guarantee. The one exception is the vault code (section 5). Each text field, search field, text area and combo box has `spellcheck="false"`, because the spell check of some browsers sends the typed text to the vendor of the browser.
 
 **Money input:** accepts `1234.5`, `1'234.50`, `1’234.50` and `1234,50`. It refuses `1.234,50` with "Write the amount like 1'234.50", because the meaning is not sure. The result is a decimal text with a point.
 
@@ -1364,7 +1365,7 @@ There is no draft in browser storage. Fields that hold vault data, and the field
 - **Library:** Lingui 6, messages compiled at build time. It must pass the CSP without `eval` (not verified; slice 1 proves it). Second choice: i18next.
 - **Files:** `src/i18n/locales/en.po` and `de.po` with fixed keys; pack texts in `src/packs/ch-zh-tax/<lang>.ts`. Pack texts are plain texts without variables or plural forms, because the pack interface delivers `Record<string, string>`.
 - **Choice:** before the login `docvault.lang`, then the browser language, then `de`. After the login the value of the account wins. The switch works without a reload and sets `<html lang>`.
-- **Keys:** `page.<name>.*`, `action.*`, `state.<record>.<state>`, `value.*`, `job.*`, `log.*`, `error.<code>`, `failure.<code>`, `field_error.<code>`, `dialog.<name>.*`, `nav.*`, `unit.*`.
+- **Keys:** `page.<name>.*`, `action.*`, `state.<record>.<state>`, `value.*`, `job.*`, `log.*`, `error.<code>`, `failure.<code>`, `field_error.<code>`, `dialog.<name>.*`, `nav.*`, `list.*` (tables and lists), `unit.*`.
 - **CI fails** if a key is missing in one language, if a code of README 10.3, 11.1, 11.2 or 18 has no text, or if a component has a fixed text.
 - **German:** Swiss spelling without `ß`, polite form "Sie", gender-neutral words where they are short. **English:** British spelling, simple words.
 - German texts are often about one third longer (T for the layout). Buttons grow; they never cut text.
@@ -1509,7 +1510,7 @@ Goal: WCAG 2.1 AA (NFR-65). We do not claim conformance before a person tested i
 5. **Contrast:** section 15.3.
 6. **Zoom and spacing:** 200% text and 320 px width without loss; text spacing of 1.4.12 cuts nothing.
 7. **Touch targets:** min 44 x 44 px (T) for main actions, 24 x 24 px (T) for all others with space between them.
-8. **Live regions:** one polite region for results ("Saved", "0 hits", step changes) and one assertive region for the lock warning and errors that stop work. Poll results are announced only if the user waits for them on this page.
+8. **Live regions** (`LiveRegions`, around the whole app): one polite region for results ("Saved", "0 hits", step changes) and one assertive region for the lock warning and errors that stop work. Poll results are announced only if the user waits for them on this page.
 9. **Page images** have the name "Page 1, image" and the text form beside them. A mark is announced with its value.
 10. **Time limits (2.2.1):** the idle time can be extended with one key. The total time cannot be extended without a key, for safety. "Unlock again now" keeps the page. If this fits the exception of 2.2.1: not verified, an expert should check.
 11. **Motion:** `prefers-reduced-motion` turns off all movement. Tokens `--motion-*` become 0.
@@ -1563,7 +1564,8 @@ require-trusted-types-for 'script'
 - The page `index.html` is `no-store`; files with a hash in the name are kept for a year.
 - A part of React Aria adds a `<style>` element at run time, which this policy blocks. The rule goes into our CSS. The policy is not made weaker.
 - `index.html` has the element `<meta id="react-aria-pressable-style">`. If an element with this ID exists, React Aria does not add its style; the same rule is in `ui/src/design/base.css`. The ID is internal to the library, so `ui/src/design/reactAria.test.tsx` checks both at each update.
-- Trusted Types works with React, Lingui and the buttons and links of React Aria: `ci/component-page.sh` and `ci/test-web.sh` find no report in Chromium. Other components of React Aria: not verified until their samples are on the component page. Only this last directive may be removed, with a note in the pull request.
+- On an iPhone, React Aria adds one more `<style>` element while a dialog, a list or a menu is open. `ui/scripts/scrollStyle.ts` takes it out of the build, and the rule is in `base.css`. If an update of the library changes this place, the build is red.
+- Trusted Types works with React, Lingui and the buttons, links, fields, lists, dialogs, menus, tabs and tooltips of React Aria: `ci/component-page.sh` and `ci/test-web.sh` find no report in Chromium. Other components of React Aria: not verified until their samples are on the component page. Only this last directive may be removed, with a note in the pull request.
 - No service worker, no analytics, no error service, no CDN, no source maps on the server.
 - Vite in development needs a weaker policy. So browser tests run against the production image.
 
@@ -1624,7 +1626,7 @@ Later: FR-07 (invite a member) gets a block in P22 and the purpose `INVITE_MEMBE
 | D6 host names, D13 name | Text key `app.name` |
 | D14: finish an import after the lock | Base rule: "Waits for unlock". If the answer is yes, only the texts of P03, P04, P05 and "Lock everywhere" change. No page and no state is added |
 | Spike 1: filling by other password apps, in Firefox and on Android | Pasting and typing always work. The page names no password app |
-| React Aria and the CSP: dialogs, lists and fields. Buttons, links and Lingui have no report in Chromium | Slice 2 |
+| React Aria and the CSP: lists and dialogs in Safari on an iPhone. Lingui and the components on the component page have no report in Chromium | Slice 2 |
 | QR code: library to draw and to read it. Reading in the browser without a library is not possible everywhere (not verified) | Typing the key always works. Scanning is added in slice 7 only if a small library passes the CSP and the licence check |
 | HEIC photos | Refused with help text |
 | Several photos of one paper become several documents. There is no "join" | The upload panel says: "Scan a letter with several pages to one PDF." |

@@ -309,6 +309,7 @@ The job `plan` runs `ci/codeql-plan.sh`: it asks GitHub for the visibility of th
 
 - One entry per ecosystem, with max 3 open pull requests (T), an own weekday and a waiting time of 7 days. GitHub applies the limit and the waiting time only to new versions, not to repairs of a security fault. So each entry has two groups that take everything, one for each kind, and an ecosystem has one open pull request of each kind.
 - Weekdays: Gradle Monday, GitHub Actions Tuesday, npm Wednesday, pip Thursday, Docker Friday. An entry comes with its first folder. T-ARC-18 checks this list.
+- One thing is left out: `io.quarkus*` from 3.41 on, because Quarkus stays on the long support line (part 09, section 3.2). GitHub applies this also to repairs of a security fault. When a repair exists only in a newer line, no pull request comes; `ci/dependency-scan.sh` finds the fault. T-ARC-18 fails when this entry is missing or wider, or when another ecosystem leaves something out.
 - For Python, Dependabot finds only names that end with `.txt` or `.in` (read in its source, 24.12.2026). So the packages of `docproc` and `tools/test-files` are in `requirements.txt`.
 - No automatic merge and no workflow with more rights for a bot.
 - A bot pull request skips the changelog **gate**, not the validation. The check reads the author of the pull request, not the person who started the run. After the merge, the run on `master` reads the author of the squash commit, which GitHub takes from the pull request.
@@ -1057,6 +1058,7 @@ A warning in two weeks in a row opens one issue. A budget is changed only in thi
 | Limit of jobs at the same time and cache limit for this account. GitHub documents 20 jobs for the Free plan | CD09 |
 | The workflow token can create and link each package without a step by hand | CD17 |
 | Dependabot with "pull requests from collaborators only" | CD08 |
+| Dependabot offers patches of Quarkus 3.40, and nothing from 3.41 on, for the BOM and the plugin | First pull request of Dependabot for Gradle after the merge |
 | The changelog gate skips a real pull request of Dependabot, and the run on `master` after its merge: GitHub names `dependabot[bot]` as the author of the squash commit | First pull request of Dependabot |
 | Gradle compares files from a restored cache with the hashes in Git | CD18 |
 | Why Maven Central sometimes gives no plugin to a CI machine: Gradle does not write the reason in its log | The next red job of this kind |

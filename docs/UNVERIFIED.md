@@ -153,7 +153,8 @@ Source: [section 24](spec/08-user-interface.md#24-open-points).
 
 | Point | Closed by |
 |---|---|
-| React Aria and Trusted Types work with the strict CSP: dialogs, lists and fields. For buttons, links and Lingui, `ci/component-page.sh` finds no report in Chromium | Slice 2 |
+| React Aria and Trusted Types work with the strict CSP. For buttons, links, fields, lists, dialogs, the side panel, menus, tabs, tooltips and Lingui, `ci/component-page.sh` finds no report in Chromium, also when the browser says that it is an iPhone. Open: a list and a dialog in Safari on a real iPhone, also with its keyboard open | Slice 2 |
+| Form fields and their lists keep borders, focus and icons in the high contrast mode of the system (08, section 16). They are drawn with borders for this, but Chromium in CI did not replace the colours, so nobody has seen it | Slice 2 |
 | Filling of the vault code by other password apps, in Firefox and on Android | Spike 1. Pasting and typing always work |
 | QR code: a small library that draws and reads it, passes the CSP and the licence check. Reading without a library in each browser | Slice 7 |
 | The total time limit of a session fits the exception of WCAG 2.2.1 (section 19) | Accessibility expert |
@@ -211,6 +212,7 @@ Source: [section 16](spec/11-ci-cd-and-release.md#16-not-verified).
 | Limit of jobs at the same time and cache limit for this account. GitHub documents 20 jobs for the Free plan | CD09 |
 | The workflow token can create and link each package without a step by hand | CD17 |
 | Dependabot with "pull requests from collaborators only" | CD08 |
+| Dependabot offers patches of Quarkus 3.40, and nothing from 3.41 on, for the BOM and the plugin | First pull request of Dependabot for Gradle after the merge |
 | The changelog gate skips a real pull request of Dependabot, and the run on `master` after its merge: GitHub names `dependabot[bot]` as the author of the squash commit | First pull request of Dependabot |
 | Gradle compares files from a restored cache with the hashes in Git | CD18 |
 | Why Maven Central sometimes gives no plugin to a CI machine: Gradle does not write the reason in its log | The next red job of this kind |

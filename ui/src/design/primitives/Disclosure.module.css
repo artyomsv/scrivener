@@ -1,0 +1,35 @@
+.disclosure {
+  border-bottom: 1px solid var(--color-line);
+}
+
+.disclosure > summary {
+  display: flex;
+  min-height: 3rem;
+  align-items: center;
+  cursor: pointer;
+  font-weight: 600;
+  gap: var(--space-3);
+  list-style: none;
+  padding-block: var(--space-2);
+}
+
+.disclosure > summary::-webkit-details-marker {
+  display: none;
+}
+
+.disclosure > summary > svg {
+  transition: transform var(--motion-base) var(--ease-standard);
+}
+
+.disclosure[open] > summary > svg {
+  transform: rotate(90deg);
+}
+
+.side {
+  margin-left: auto;
+  font-weight: 400;
+}
+
+.content {
+  padding: var(--space-2) 0 var(--space-5);
+}

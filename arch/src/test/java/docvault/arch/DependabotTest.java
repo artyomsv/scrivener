@@ -24,6 +24,10 @@ class DependabotTest extends ArchitectureTest {
                     "pip", "thursday",
                     "docker", "friday");
 
+    /** The updates that part 11, section 4.9 leaves out. All other entries leave out nothing. */
+    private static final Map<String, String> LEFT_OUT =
+            Map.of("gradle", "ignore: - dependency-name: \"io.quarkus*\" versions: [\"[3.41,)\"]");
+
     private static final Pattern ANY_ENTRY = Pattern.compile("package-ecosystem");
 
     private static final String GOOD =
@@ -86,6 +90,27 @@ class DependabotTest extends ArchitectureTest {
     }
 
     @Test
+    void onlyQuarkusFrom341IsLeftOut() {
+        String wrong = "does not leave out exactly what part 11 names";
+        String ignore =
+                """
+                    ignore:
+                      - dependency-name: "io.quarkus*"
+                        versions: ["[3.41,)"]
+                """;
+        String gradle = GOOD.replace("npm", "gradle").replace("wednesday", "monday");
+        String good = gradle.replace("    groups:\n", ignore + "    groups:\n");
+        String second = "  # TEST\n      - dependency-name: \"*\"\n    groups:\n";
+
+        assertEquals(List.of(), gradleFindings(good));
+        assertEquals(List.of(wrong), gradleFindings(gradle));
+        assertEquals(List.of(wrong), gradleFindings(good.replace("3.41", "4.0")));
+        assertEquals(List.of(wrong), gradleFindings(good.replace("io.quarkus*", "*")));
+        assertEquals(List.of(wrong), gradleFindings(good.replace("    groups:\n", second)));
+        assertFinding(wrong, GOOD.replace("    groups:\n", ignore + "    groups:\n"));
+    }
+
+    @Test
     void aSecondEntryIsFoundInEachLayout() {
         String entry = GOOD.substring(GOOD.indexOf("  - package-ecosystem"));
 
@@ -120,6 +145,12 @@ class DependabotTest extends ArchitectureTest {
     private static List<String> findings(String file) {
         Repository repository =
                 Repository.empty().with("TEST-a/package.json", "{}").with(FILE, file);
+        return check(repository).stream().map(Finding::text).toList();
+    }
+
+    private static List<String> gradleFindings(String file) {
+        Repository repository =
+                Repository.empty().with("TEST-a/gradle.lockfile", "empty=\n").with(FILE, file);
         return check(repository).stream().map(Finding::text).toList();
     }
 
@@ -184,6 +215,9 @@ class DependabotTest extends ArchitectureTest {
             }
             if (entry.waitingDays().orElse(0) < 7) {
                 texts.add("less than 7 days of waiting");
+            }
+            if (!entry.leftOut().equals(LEFT_OUT.getOrDefault(entry.ecosystem(), ""))) {
+                texts.add("does not leave out exactly what part 11 names");
             }
             for (String kind : List.of("version-updates", "security-updates")) {
                 if (!entry.hasGroupFor(kind)) {
