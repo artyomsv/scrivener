@@ -5,12 +5,12 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.SecureRandom;
 import java.sql.Connection;
-import java.sql.DriverManager;
 import java.sql.SQLException;
 import java.util.EnumMap;
 import java.util.HexFormat;
 import java.util.Map;
 import java.util.Properties;
+import org.postgresql.Driver;
 import org.testcontainers.containers.Container.ExecResult;
 import org.testcontainers.containers.ExecConfig;
 import org.testcontainers.containers.GenericContainer;
@@ -49,7 +49,8 @@ public final class TestDatabase implements AutoCloseable {
     static final String SOCKET = "/var/run/postgresql";
 
     private static final String NAME = "docvault";
-    private static final String SCRIPT = "/docvault/01-roles.sh";
+    private static final String SCRIPTS = "/docvault/";
+    private static final String SCRIPT = SCRIPTS + "01-roles.sh";
     private static final String CERTIFICATE = "/run/tls/server.crt";
     private static final int PORT = 5432;
 
@@ -84,8 +85,10 @@ public final class TestDatabase implements AutoCloseable {
         container.withEnv("POSTGRES_PASSWORD", superuserPassword);
         container.withCommand("bash", "-c", START);
         container.withExposedPorts(PORT);
-        String script = Files.readString(Path.of("../deploy/postgres/01-roles.sh"));
-        container.withCopyToContainer(Transferable.of(script, 0755), SCRIPT);
+        for (String name : new String[] {"01-roles.sh", "passwords.sh"}) {
+            String script = Files.readString(Path.of("../deploy/postgres", name));
+            container.withCopyToContainer(Transferable.of(script, 0755), SCRIPTS + name);
+        }
         for (Role role : Role.values()) {
             passwords.put(role, newPassword());
             container.withCopyToContainer(Transferable.of(password(role), 0600), role.file());
@@ -141,7 +144,12 @@ public final class TestDatabase implements AutoCloseable {
     }
 
     public Connection connect(Role role) throws SQLException {
-        return DriverManager.getConnection(url(), properties(role));
+        return connect(properties(role));
+    }
+
+    /** DriverManager only finds the driver for the class loader that asks first, maybe Quarkus. */
+    Connection connect(Properties properties) throws SQLException {
+        return new Driver().connect(url(), properties);
     }
 
     String password(Role role) {
@@ -209,7 +217,7 @@ public final class TestDatabase implements AutoCloseable {
     }
 
     /** The image with its digest from deploy/images.lock. */
-    private static String image(String name) throws IOException {
+    public static String image(String name) throws IOException {
         return Files.readAllLines(Path.of("../deploy/images.lock")).stream()
                 .map(line -> line.split(" ", -1))
                 .filter(parts -> parts[0].equals(name))

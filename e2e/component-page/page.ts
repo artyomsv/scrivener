@@ -1,10 +1,11 @@
-import type { Page } from "@playwright/test";
+import path from "node:path";
+import type { Locator, Page } from "@playwright/test";
 import { expect } from "../fixtures/listeners.ts";
 
 // What the tests of the component page share. Each group of components has its own spec file.
 
-/** The internal page with all components. Its build is ui/build/components. */
-const PAGE = "/component-page/components.html";
+/** The internal page with all components. ci/component-page.sh puts it in the place of the start page. */
+export const PAGE = "/";
 export const PICTURES = "component-page/test-results/pictures";
 
 // The sizes of design/reference/index.json
@@ -14,15 +15,24 @@ export const VIEWS = [
   { name: "phone-light", theme: "light", width: 390, height: 844 },
 ] as const;
 
+/** The line of the page that names the theme and the language. Another status is a live region. */
+export function shownChoice(page: Page): Locator {
+  return page.getByRole("main").getByRole("status");
+}
+
 export async function open(page: Page, theme: string, language: string) {
   // Without motion, as in design/reference. Else a picture can show half a change of a colour.
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto(PAGE);
   await page.getByRole("button", { name: `Theme ${theme}` }).click();
   await page.getByRole("button", { name: `Language ${language}` }).click();
-  await expect(page.getByRole("status")).toHaveText(
+  await expect(shownChoice(page)).toHaveText(
     `Theme: ${theme}. Language: ${language}.`,
   );
+  // The loading shapes come after 200 ms. Else a picture or axe can miss them.
+  await expect(
+    page.getByRole("heading", { name: "Reading TEST-Scan.jpg" }),
+  ).toBeVisible();
   // The pointer would leave the last button in its state "hovered".
   await page.mouse.move(0, 0);
   await page.evaluate(() => document.fonts.ready.then(() => null));
@@ -50,8 +60,24 @@ export async function pictureOfPart(page: Page, title: string, name?: string) {
   });
 }
 
+/**
+ * The files of the mock-up come from a folder that ci/component-page.sh makes, and not from the
+ * server: its policy blocks the inline styles of the mock-up. All other answers stay as they are.
+ */
+export async function serveMock(page: Page) {
+  await page.route("**/mock/**", (route) =>
+    route.fulfill({
+      path: path.join(
+        import.meta.dirname,
+        new URL(route.request().url()).pathname,
+      ),
+    }),
+  );
+}
+
 /** The mock-up with the font of the app. */
-async function openMock(page: Page, theme: string) {
+export async function openMock(page: Page, theme: string) {
+  await serveMock(page);
   await page.goto("/mock/demo.html");
   await page.evaluate((value) => {
     document.documentElement.setAttribute("data-theme", value);
@@ -60,7 +86,11 @@ async function openMock(page: Page, theme: string) {
 }
 
 /** T-REF-01: the mock-up on the left, the built component on the right. */
-async function saveComparison(page: Page, name: string, pictures: Buffer[]) {
+export async function saveComparison(
+  page: Page,
+  name: string,
+  pictures: Buffer[],
+) {
   const width = page.viewportSize()?.width ?? 0;
   await page.goto("about:blank");
   await page.setViewportSize({ width: 2 * width, height: 100 });

@@ -36,7 +36,9 @@ test("a table sorts, selects and turns its page with the keyboard only", async (
   await page.keyboard.press("Enter");
   await expect(name).toHaveAttribute("aria-sort", "descending");
   await expect(names.first()).toHaveText("TEST-Paper-8.pdf");
-  await expect(part).toContainText("Sorted by Name, descending");
+  await expect(page.getByRole("status").last()).toContainText(
+    "Sorted by Name, descending",
+  );
   await expect(table.getByRole("button", { name: "Name" })).toBeFocused();
 
   await page.keyboard.press("Tab");
@@ -78,7 +80,9 @@ test("at 320 px a table is a list of cards without sideways scrolling", async ({
   await part.getByRole("button", { name: "Year" }).focus();
   await page.keyboard.press("Enter");
   await expect(cards.first()).toContainText("TEST-Paper-4.pdf");
-  await expect(part).toContainText("Sortiert nach Year, aufsteigend");
+  await expect(page.getByRole("status").last()).toContainText(
+    "Sortiert nach Year, aufsteigend",
+  );
   const box = cards.first().getByRole("checkbox");
   await box.focus();
   await page.keyboard.press("Space");

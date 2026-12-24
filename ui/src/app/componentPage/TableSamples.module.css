@@ -35,10 +35,3 @@
   background: var(--color-surface);
   color: var(--color-unclear);
 }
-
-.empty {
-  display: grid;
-  padding: var(--space-6);
-  gap: var(--space-4);
-  justify-items: start;
-}

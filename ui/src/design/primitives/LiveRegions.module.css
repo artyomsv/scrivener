@@ -1,0 +1,10 @@
+/* Only for a screen reader */
+.regions {
+  position: fixed;
+  top: 0;
+  left: 0;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+}

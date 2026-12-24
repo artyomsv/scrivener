@@ -152,7 +152,9 @@ P04 is in `start`, because it is the first page after each unlock. When a chunk 
 | Route | Error in one page | The shell stays. "This page cannot be shown." Buttons: "Try again", "Home" |
 | Panel | Error in one part: page viewer, values, answer, one home card | The other parts stay. "This part cannot be shown." Button: "Try again" |
 
-`createRoot` gets its own `onCaughtError`, `onUncaughtError` and `onRecoverableError`. They write nothing to the console, because an error message can hold content. They keep only the error class name and the page ID in memory for the screen "Details for support".
+`createRoot` gets its own `onCaughtError`, `onUncaughtError` and `onRecoverableError`. They write nothing to the console, because an error message can hold content. They keep only the error class name and the page ID in memory for the part "Details" of screen X4. A boundary keeps the class name and the request ID, never the error itself.
+
+A page of its own chunk is loaded with `lazyPage` (`app/errors/missingFile.ts`). So a boundary knows a missing file from another error, and shows X5.
 
 ### 2.6 Feature flags
 
@@ -191,7 +193,7 @@ export const keys = {
 };
 ```
 
-The second part is the `kind` of `/api/changes`. So one notice can mark all queries of its kind as old. A test reads the endpoint table: each path with state V or V+F must use a key that starts with `open`.
+The second part is the `kind` of `/api/changes`. So one notice can mark all queries of its kind as old. The table `READS` in `api/queryKeys.ts` has the start of the key for each path that a page reads. A test reads the endpoint table: each path with state V or V+F must use a key that starts with `open`. `/api/vault` needs only S, but its key starts with `open` too, because it holds names while the vault is open.
 
 Defaults: `staleTime` 30 s (T), `gcTime` 5 min (T), no refetch on window focus (polling does this), `retry` only for GET with a network error or 503: 2 times, with the pause of `Retry-After`. Changes are never repeated automatically. Each read passes `signal`.
 
@@ -206,8 +208,12 @@ export interface ApiError {
   fields?: { name: string; code: string }[];
 }
 
+export type ApiPath = `/api/${string}`;      // as in README 8: '/api/documents/{documentId}'
+
 export interface CallOptions {
   method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+  ids?: Record<string, string | number>;               // a value for each name in the path
+  query?: Record<string, string | number | boolean>;   // only the names of part 03, section 1
   json?: unknown;
   raw?: Uint8Array | Blob;
   signal?: AbortSignal;
@@ -215,16 +221,20 @@ export interface CallOptions {
   checkId?: string;        // X-Docvault-Check
   idempotencyKey?: string; // needed for creating POST calls
 }
+
+export function apiFetch(path: ApiPath, options: CallOptions): Promise<unknown>;
 ```
+
+A call names the path as the OpenAPI file writes it, with the IDs apart. So the generated types can later give each call the type of its answer from the path and the method, and no call has to change.
 
 Steps of each call:
 
 1. Take the abort signal of the current open period (section 4) and join it with `signal`.
 2. Set `X-Requested-With: JavaScript`. For POST, PUT, PATCH, DELETE also `X-Docvault-Request: 1`. If `userAction` is true, also `X-Docvault-Activity: user`.
 3. Send with `cache: 'no-store'`, `credentials: 'same-origin'`, `redirect: 'error'`.
-4. If the open period changed while the call ran, throw the answer away.
-5. On an error, read `application/problem+json`. Status 401 or 499, also with an empty body, becomes `login_required`. An answer that is not readable becomes `internal_error`.
-6. Run the central reaction (3.4), then throw `ApiError`.
+4. If the open period changed while the call ran, throw the answer away, also an error. The call ends with an `AbortError`.
+5. On an error, read `application/problem+json`. Status 401 or 499, also with an empty body, becomes `login_required`. An answer that is not readable becomes `internal_error`. An error without a JSON body gets its code from the status (14.7).
+6. Run the central reaction (3.4), then throw `ApiFault`: an `Error` with the fields of `ApiError` and the method. Its message is fixed and holds no text of the server.
 
 An idempotency key is made once per form opening, not per click. So a double click or a repeat after a lost answer makes one record.
 
@@ -242,6 +252,8 @@ Types come from the OpenAPI file with `openapi-typescript` into `api/generated.t
 | `consent_required`, `consent_outdated` | Open `D-AI-CONSENT` |
 | `fresh_check_required`, `check_expired` | Open `D-FRESH-CHECK` again, once per action |
 | all others | The page decides. Texts: section 18 |
+
+`app` and `session` register the handlers at the start (`registerReactions`). A page can register its own while it is there, for example with a comparison for `D-CONFLICT`. The newest one wins.
 
 ### 3.5 Uploads
 
@@ -418,10 +430,10 @@ Each page sheet names only what is special. If a sheet says "common", this table
 
 ### 6.4 Notices
 
-- A **toast** only confirms something small that the user did ("Saved"). It stays 6 s (T), pauses with pointer or focus, and has role `status`.
+- A **toast** only confirms something small that the user did ("Saved"). It stays 6 s (T) and pauses with pointer or focus. It has a "Close" button, which gives the focus back. The polite region (role `status`, section 19) reads it once.
 - An error, a loss of data or a needed decision is never only a toast.
-- Two dialogs are never open at the same time. A flow with several steps changes the content of one dialog.
-- Create and edit forms open in a `SidePanel` (desktop) or as a full page (phone). They are page parts, not extra fixed dialogs.
+- Two dialogs are never open at the same time. A flow with several steps changes the content of one dialog. A second dialog waits until the first one is closed. The one exception is `D-LOCK-WARNING`, because its time does not wait: it opens above another dialog. The dialog below stays as it is, is `inert`, and gets the focus back. All other dialogs wait, also while the warning is open.
+- Create and edit forms open in a `SidePanel` (desktop) or as a full page (phone). They are page parts, not extra fixed dialogs. The focus works as in a dialog, and the rest of the page is `inert` too. A dialog can open over a `SidePanel`.
 
 ### 6.5 Job and upload states as text
 
@@ -909,7 +921,7 @@ Desktop
 
 - The field name is the official German name first, with an explanation in the UI language below.
 - **Calculation** (`CalculationView`): each step on one line: name, numbers, sign, result. Each number is a link to its value or to the constant with its source.
-- **Source:** publisher, title, page, year. Opens P20 at the page.
+- **Source:** publisher, title, year, and the place of the constant in it (`place`, for example a printed page number). Opens P20 at the start of the source (README, section 16, rule 22).
 - **My entry:** amount or text and a note (max 4,000 characters). It is marked "Your entry" and shows the calculated number beside it. `PATCH /api/filings/{filingId}`.
 - **Two columns:** some lines have an amount for state tax and one for federal tax. They stand side by side with the words above them; on a phone one below the other. So the pack brings its own return page (07, section 20).
 - **Questions without a paper** (07, section 4.2), for example the way to work: a block at the top of each section with yes/no, number, money and choice fields. Each question has a help text. A missing answer keeps its lines at `NEEDS_CHECK` with the link "Answer 0 questions". "I have nothing else to declare here" is a checkbox at the end of a part; without it, the total of this part shows `—`.
@@ -935,13 +947,13 @@ If the pack brings a `returnPage`, this page is replaced by it. It must show the
 
 ### P13 Attachments, `/years/:periodId/return/attachments` (FR-82)
 
-**Content:** list of papers that the canton asks for: name, needed or optional, documents as links, state "here" or "missing". Each document: "Download original". Text: "Hand in the original files. The app does not send anything. ZHprivateTax decides which papers it needs." Lists that the form asks for (for example childcare) are shown as a table with date, receiver, amount and document, with "Print" and the note "Working paper". **Call:** `GET /api/filings/{filingId}/attachments`.
+**Content:** list of papers that the canton asks for: name, needed or optional, documents as links, state "here" or "missing". Each document: "Download original". Text: "Hand in the original files. The app does not send anything. ZHprivateTax decides which papers it needs." Lists that the form asks for (for example childcare) are shown as a table with date, receiver, amount and document, the total, "Print" and the note "Working paper". The rows are `rows` of the attachment. A row without a receiver shows the text of its `nameKey` there; what is missing shows `—`. Below the table: "0 amounts in this list are not checked", counted from `needsCheck`. **Call:** `GET /api/filings/{filingId}/attachments`.
 
 States: "No attachment is needed." / missing needed papers at the top with "Upload" / common.
 
 ### P14 Frozen return, `/frozen/:frozenFilingId` (FR-83, FR-10)
 
-**Content:** bar "Frozen copy, filed on 1970-01-01. It never changes."; receipt document; the fields as in P12 but without actions, with the amounts, calculations and sources of that day; version of the pack; if the filed return is a document of the vault: a list of amounts that differ from it; menu "Delete this frozen copy". **Calls:** `GET` and `DELETE /api/frozen-filings/{frozenFilingId}`.
+**Content:** bar "Frozen copy, filed on 1970-01-01. It never changes."; receipt document; the fields as in P12 but without actions, with the amounts, calculations and sources of that day; version of the pack; if the filed return is a document of the vault: a list of amounts that differ from it; menu "Delete this frozen copy". The names of fields, steps, notes and own entries come only from the copy (`originalName`, `texts`, `name`). They are German in both UI languages, and the page never asks the pack for a text. The source of a constant shows its `place` from the copy. **Calls:** `GET` and `DELETE /api/frozen-filings/{frozenFilingId}`.
 
 States: a document that was deleted later shows "The document was deleted. The value stays in this copy." / common.
 
@@ -1214,7 +1226,7 @@ States: `DRAFT` without a file: "File is missing" / no earlier version: "First v
 
 ## 14. Dialogs and error screens
 
-All dialogs: name from the heading, focus goes in and back to the button that opened it, Escape means "no change", a click outside does nothing, the background is `inert`. The first focus is on the heading or the first field, never on the dangerous button.
+All dialogs: name from the heading, focus goes in and back to the button that opened it, Escape means "no change", a click outside does nothing, the background is `inert`. The first focus is on the heading or the first field, never on the dangerous button. Each new step in one dialog sets the first focus again.
 
 ### 14.1 `D-LOCK-WARNING` (FR-06)
 
@@ -1231,6 +1243,7 @@ Opens 2 minutes (L03) before the nearer end time, in each visible tab.
 - "Unlock again now" makes a new vault session while the page stays. The server then ends the old one (01, section 10.5). So the user keeps the page and the input. The other tabs get `opened` and stay open too. If it is refused, the old time goes on.
 - Escape closes the dialog and changes no time. The lock state button in the shell then shows the minutes.
 - The time is written as a clock time and as minutes. It is announced at opening and at 1 minute, not every second. Role `alertdialog`.
+- It opens above another dialog too (section 6.4). In the code only this dialog has the property `aboveDialogs` of `AlertDialog`.
 - Another tab that extends the time closes the dialog.
 
 ### 14.2 `D-FRESH-CHECK` (FR-18)
@@ -1283,7 +1296,9 @@ They have no own path. They replace the page and never show content.
 | X5 | New version, old files are gone | "A new version is available." Load again |
 | X6 | Browser without the needed functions (WebCrypto, `BroadcastChannel`) | List of what is missing in plain words, link to P31 |
 
-`web` answers errors of its own (502, 413) with the same format or an empty body; the UI maps them to X2 or `file_too_large`. Unknown `/api` paths must never answer with `index.html` (see 09).
+`web` answers errors of its own with the same format or without a JSON body. Then the status gives the code: 413 `file_too_large`, 429 `too_many_requests`, 502, 503 and 504 `service_unavailable` (X2), all others `internal_error`.
+
+The pause of X1 is 5, 10, 20, 40 and then 60 seconds (T). X2 waits for the longer one of this pause and `Retry-After`. An error of the program that comes before the first page has no screen: without the texts there is nothing to show. Unknown `/api` paths must never answer with `index.html` (see 09).
 
 ---
 
@@ -1304,11 +1319,11 @@ Behaviour from React Aria Components, look from CSS Modules with tokens. No comp
 | `Select`, `ComboBox`, `MultiSelect` | error, hint, off | `ComboBox`: free text with suggestions. `MultiSelect`: a filter, its button shows the label and the number of chosen values. `Select` and `MultiSelect` are buttons, which have no `aria-invalid`: the error is in their description |
 | `Checkbox`, `RadioGroup`, `Switch` | error, hint, off | `Checkbox`: "yes" is orange, "pick" only selects something and is ink. A `Switch` works at once and has no error |
 | `FileDrop` | idle, over, off | Always with a button |
-| `Dialog`, `AlertDialog`, `SidePanel` | | Name is required by type |
-| `Menu`, `Tabs`, `LinkTabs`, `Disclosure`, `Tooltip` | | A tooltip never holds needed information |
-| `Table`, `CardList`, `Pager` | sort, selection, empty, loading | The table becomes a `CardList` where it has less than 52 rem, so always on a phone. A table with few columns can have a lower limit. `Pager` says "1 of 1" |
+| `Dialog`, `AlertDialog`, `SidePanel` | `AlertDialog`: `aboveDialogs`, only for `D-LOCK-WARNING` | Name is required by type |
+| `Menu`, `Tabs`, `LinkTabs`, `Disclosure`, `Tooltip` | | A tooltip never holds needed information. `IconButton` shows its name in one |
+| `Table`, `CardList`, `Pager` | sort, selection, empty, loading | The table becomes a `CardList` where it has less than 52 rem, so always on a phone. A table with few columns can have a lower limit. `Pager` says "1 of 1". `Table` loads with a `Skeleton`, and its sort is a result for the polite region |
 | `Stepper` | done, now, open | |
-| `Toast`, `NoticeBar`, `ErrorPanel`, `EmptyState`, `Skeleton` | info, success, warning, danger | |
+| `Toast`, `NoticeBar`, `ErrorPanel`, `EmptyState`, `Skeleton` | `NoticeBar`: info, success, warning, danger | `NoticeBar` with danger and `ErrorPanel` speak through the assertive region. `Skeleton` with a title says what runs |
 | `Meter`, `Progress` | | Always with a text value |
 | `SplitPane` | | `role="separator"`, arrows change the size |
 | `Icon` | one set, fixed names | Own SVG files in `design/icons`; the file name is the name. `scripts/icons.ts` makes the shapes for the code, and a test compares both |
@@ -1333,11 +1348,11 @@ Behaviour from React Aria Components, look from CSS Modules with tokens. No comp
 | `DocumentPicker` | Search and choose documents; gets a query function | `D-RUN-APPROVAL`, freeze panel |
 | `MachineMark` | "Made by AI" or "Read by machine" | P06, P07, P17 |
 
-An internal page shows each component with all states, in both themes and languages. Only `vite build --mode components` builds it, into `ui/build/components`. It is not in the production build: `ui/scripts/checkDesign.ts` searches `dist/` for its title, and must find the title in the build of the page. A new component gets its samples in `app/componentPage`. `ci/component-page.sh` opens the page in a real browser with the policy of section 21 and makes the pictures of [part 10, section 14.3](10-testing-and-quality.md#143-comparison-with-the-reference-design).
+An internal page shows each component with all states, in both themes and languages. Only `vite build --mode components` builds it, into `ui/build/components`. It is not in the production build: `ui/scripts/checkDesign.ts` searches `dist/` for its title, and must find the title in the build of the page. A new component gets its samples in `app/componentPage`. `ci/component-page.sh` opens the page in a real browser behind the image `web`, with its server and its headers. Only the folder with the pages is another one. It also makes the pictures of [part 10, section 14.3](10-testing-and-quality.md#143-comparison-with-the-reference-design).
 
 ### 15.3 Token use
 
-Token names: [README, section 15](README.md#15-ui-pages). Rules: a component uses only these names; both themes set the same names. CI fails if a file in `src` has a colour value outside `tokens.css`, uses a name that does not exist, or sets in one CSS rule a text colour and a ground that `design/pairs.ts` does not list as a pair (`ui/lint/tokenUse.ts`). If the ground comes from another rule, the author adds the pair, and axe (T-A11-01) checks the page. `tokens.css` is a copy of `design/brand/tokens.css`, byte by byte, and a test compares them. The one name of ours that is no token is `--ground`: the colour behind a part of the page. A CSS file can also read `--trigger-width`, which React Aria sets on a list that opens below a field. A test calculates the contrast of all text and background pairs that `design/pairs.ts` lists: 4.5:1 for text, 3:1 for large text, icons, borders of inputs and the focus ring, in both themes. A placeholder value has the mark `TEST-ONLY`, and the production build refuses this mark.
+Token names: [README, section 15](README.md#15-ui-pages). Rules: a component uses only these names; both themes set the same names. CI fails if a file in `src` has a colour value outside `tokens.css`, uses a name that does not exist, or sets in one CSS rule a text colour and a ground that `design/pairs.ts` does not list as a pair (`ui/lint/tokenUse.ts`). If the ground comes from another rule, the author adds the pair, and axe (T-A11-01) checks the page. `tokens.css` is a copy of `design/brand/tokens.css`, byte by byte, and a test compares them. The one name of ours that is no token is `--ground`: the colour behind a part of the page. A CSS file can also read two names that React Aria sets: `--trigger-width`, the width of the field above an open list, and `--visual-viewport-height`, the height above the keyboard of a phone. A test calculates the contrast of all text and background pairs that `design/pairs.ts` lists: 4.5:1 for text, 3:1 for large text, icons, borders of inputs and the focus ring, in both themes. A placeholder value has the mark `TEST-ONLY`, and the production build refuses this mark.
 
 ---
 
@@ -1509,7 +1524,7 @@ Goal: WCAG 2.1 AA (NFR-65). We do not claim conformance before a person tested i
 5. **Contrast:** section 15.3.
 6. **Zoom and spacing:** 200% text and 320 px width without loss; text spacing of 1.4.12 cuts nothing.
 7. **Touch targets:** min 44 x 44 px (T) for main actions, 24 x 24 px (T) for all others with space between them.
-8. **Live regions:** one polite region for results ("Saved", "0 hits", step changes) and one assertive region for the lock warning and errors that stop work. Poll results are announced only if the user waits for them on this page.
+8. **Live regions** (`LiveRegions`, around the whole app): one polite region for results ("Saved", "0 hits", step changes) and one assertive region for the lock warning and errors that stop work. Poll results are announced only if the user waits for them on this page.
 9. **Page images** have the name "Page 1, image" and the text form beside them. A mark is announced with its value.
 10. **Time limits (2.2.1):** the idle time can be extended with one key. The total time cannot be extended without a key, for safety. "Unlock again now" keeps the page. If this fits the exception of 2.2.1: not verified, an expert should check.
 11. **Motion:** `prefers-reduced-motion` turns off all movement. Tokens `--motion-*` become 0.
@@ -1542,7 +1557,7 @@ All (T). Measured on the production build with a `TEST-` vault. Device class: a 
 | Page cleared after a lock | 1 s |
 | Polling | max 1 request per 3 s, 0 in a hidden tab |
 
-CI fails if a chunk is over its budget. The other numbers are measured in part 10 and reported, not guessed.
+CI fails if a chunk is over its budget: `ui/scripts/checkBudgets.ts` reads each production build (T-PER-07). It counts with the gzip level of `web/nginx.conf`. The start is `theme.js`, the first module, all modules that it imports at once, and the larger of the two languages. The script also refuses a source map and a file without a hash in its name, except `index.html`, `theme.js` and the licence texts. The other numbers are measured in part 10 and reported, not guessed.
 
 ---
 
@@ -1557,13 +1572,14 @@ form-action 'self'; frame-ancestors 'none'; object-src 'none';
 require-trusted-types-for 'script'
 ```
 
-- `Permissions-Policy`: `camera=(self)` only for the QR scan, everything else off.
+- `Permissions-Policy`: `camera=(self)` only for the QR scan and `clipboard-write=(self)` only for the "Copy" buttons, everything else off.
 - `Referrer-Policy: no-referrer`, `X-Content-Type-Options: nosniff`, `Cross-Origin-Opener-Policy: same-origin`.
 - If the login needs a `form-action` or a redirect to the Keycloak host: it is a page load of `/api/auth/login`, not a form. So no exception is planned (not verified in all browsers).
 - The page `index.html` is `no-store`; files with a hash in the name are kept for a year.
 - A part of React Aria adds a `<style>` element at run time, which this policy blocks. The rule goes into our CSS. The policy is not made weaker.
 - `index.html` has the element `<meta id="react-aria-pressable-style">`. If an element with this ID exists, React Aria does not add its style; the same rule is in `ui/src/design/base.css`. The ID is internal to the library, so `ui/src/design/reactAria.test.tsx` checks both at each update.
-- Trusted Types works with React, Lingui and the buttons, links, fields and lists of React Aria: `ci/component-page.sh` finds no report in Chromium. Other components of React Aria: not verified until their samples are on the component page. Only this last directive may be removed, with a note in the pull request.
+- On an iPhone, React Aria adds one more `<style>` element while a dialog, a list or a menu is open. `ui/scripts/scrollStyle.ts` takes it out of the build, and the rule is in `base.css`. If an update of the library changes this place, the build is red.
+- Trusted Types works with React, Lingui and the buttons, links, fields, lists, dialogs, menus, tabs and tooltips of React Aria: `ci/component-page.sh` and `ci/test-web.sh` find no report in Chromium. Other components of React Aria: not verified until their samples are on the component page. Only this last directive may be removed, with a note in the pull request.
 - No service worker, no analytics, no error service, no CDN, no source maps on the server.
 - Vite in development needs a weaker policy. So browser tests run against the production image.
 
@@ -1624,7 +1640,7 @@ Later: FR-07 (invite a member) gets a block in P22 and the purpose `INVITE_MEMBE
 | D6 host names, D13 name | Text key `app.name` |
 | D14: finish an import after the lock | Base rule: "Waits for unlock". If the answer is yes, only the texts of P03, P04, P05 and "Lock everywhere" change. No page and no state is added |
 | Spike 1: filling by other password apps, in Firefox and on Android | Pasting and typing always work. The page names no password app |
-| React Aria and the CSP: dialogs, lists and fields. Buttons, links and Lingui have no report in Chromium | Slice 2 |
+| React Aria and the CSP: lists and dialogs in Safari on an iPhone. Lingui and the components on the component page have no report in Chromium | Slice 2 |
 | QR code: library to draw and to read it. Reading in the browser without a library is not possible everywhere (not verified) | Typing the key always works. Scanning is added in slice 7 only if a small library passes the CSP and the licence check |
 | HEIC photos | Refused with help text |
 | Several photos of one paper become several documents. There is no "join" | The upload panel says: "Scan a letter with several pages to one PDF." |
@@ -1658,6 +1674,6 @@ Each pull request brings its texts in both languages, light and dark, phone and 
 | 17 | P07 and the duplicate bar | 16 | 3f | A cut can be set and removed with the keyboard. The sent ranges cover all pages once |
 | 18 | P19, P20, then P28, P29 | 4 | 4a | Without the role, the admin paths show P32. "Approve" is off until all four points are set. P20 opens at a page and marks a quote |
 | 19 | P16 with `D-RUN-APPROVAL`, then P17, then P18 | 16, 18 | 4b, 4d | No run starts without the approval dialog. An answer with HTML, an image or a link in its text shows plain text. A withdrawn source shows the warning |
-| 20 | P09, P10, P11 with the pack registry and pack texts, then P12, P13, P14; P15 last (S) | 16, 18 | 4c, 5a to 5c | A field with an unchecked value has no Copy button and is not "ready". Unchecked values are not in a total. A test finds no tax word in the core folders |
+| 20 | P09, P10, P11 with the pack registry and pack texts, then P12, P13, P14; P15 last (S) | 16, 18 | 4c, 5a to 5c | A field with an unchecked value has no Copy button and is not "ready". Unchecked values are not in a total of P10; a list of P13 counts them below its total. A test finds no tax word in the core folders |
 
 Slices 9, 10, 18, 19 and 20 are made of several pull requests, one per page, in the order of the table. Each one has the acceptance check for its page.

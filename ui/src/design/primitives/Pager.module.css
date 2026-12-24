@@ -14,7 +14,7 @@
 .loading {
   display: inline-flex;
   align-items: center;
-  animation: appear 1ms 200ms both;
+  animation: appear 1ms 200ms backwards;
   gap: var(--space-2);
 }
 
