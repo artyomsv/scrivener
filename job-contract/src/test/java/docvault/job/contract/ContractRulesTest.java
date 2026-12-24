@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 
 import com.networknt.schema.Schema;
+import docvault.arch.Covers;
 import java.io.IOException;
 import java.util.List;
 import java.util.Set;
@@ -16,6 +17,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.ObjectNode;
 
 /** T-JOB-10: the rules that the samples do not show, and the names of part 04. */
+@Covers("NFR-24")
 class ContractRulesTest {
 
     private static final String KEY = "TEST-" + "A".repeat(38);

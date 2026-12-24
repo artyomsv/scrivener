@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
+import docvault.arch.Covers;
 import docvault.service.export.CsvTable.Column;
 import docvault.service.export.CsvTable.Kind;
 import java.math.BigDecimal;
@@ -17,6 +18,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 /** T-DOC-15: the tables in an export. */
+@Covers("FR-09")
 class CsvTableTest {
 
     private static final CsvTable TABLE =

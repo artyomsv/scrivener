@@ -3,6 +3,7 @@ package docvault.service.export;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
+import docvault.arch.Covers;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -12,6 +13,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 /** T-DOC-15: the names of the files in an export. */
+@Covers("FR-09")
 class ExportFileNameTest {
 
     @ParameterizedTest

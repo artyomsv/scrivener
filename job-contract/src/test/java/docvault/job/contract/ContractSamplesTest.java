@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.networknt.schema.Schema;
+import docvault.arch.Covers;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
@@ -19,6 +20,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.ObjectNode;
 
 /** T-JOB-10: the samples of packets, results and a page set against the schemas. */
+@Covers({"FR-22", "NFR-24"})
 class ContractSamplesTest {
 
     private static final String SAMPLES = "/samples/samples.csv";

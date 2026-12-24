@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 
 import com.networknt.schema.Schema;
+import docvault.arch.Covers;
 import java.io.IOException;
 import java.util.List;
 import java.util.Set;
@@ -16,6 +17,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.ObjectNode;
 
 /** T-JOB-10: the content of a page set, as part 05, section 6.4 describes it. */
+@Covers({"FR-22", "NFR-24"})
 class PageSetTest {
 
     private static final String SPEC = "05-documents-and-search.md";
