@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://docvault.invalid/contract/v1/scan-work.schema.json",
+  "title": "Work of a SCAN job",
+  "description": "Part 04, section 10.3.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["maxPages", "maxSignatureAgeDays"],
+  "properties": {
+    "maxPages": { "$ref": "values.schema.json#/$defs/positive" },
+    "maxSignatureAgeDays": { "$ref": "values.schema.json#/$defs/positive" }
+  }
+}
