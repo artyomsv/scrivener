@@ -59,6 +59,19 @@ final class SearchText {
         return BETWEEN_WORDS.splitAsStream(text).filter(word -> !word.isEmpty()).toList();
     }
 
+    /** A thin space between two digits, as in {@link #BETWEEN_WORDS}. */
+    static boolean isGroupSign(String text, int place) {
+        return (text.charAt(place) == '\u2009' || text.charAt(place) == '\u202F')
+                && place > 0
+                && place + 1 < text.length()
+                && isDigit(text.charAt(place - 1))
+                && isDigit(text.charAt(place + 1));
+    }
+
+    private static boolean isDigit(char sign) {
+        return sign >= '0' && sign <= '9';
+    }
+
     private static void addWords(String text, List<Part> parts) {
         for (String word : words(text)) {
             parts.add(new Part(word, false));
