@@ -96,7 +96,7 @@ export function gate(root, base, head, author) {
   const lossy = lossyMigrations(root, head, changes, isCounted);
   if (lossy.length > 0 && !added.some(namesRestore)) {
     lines.push(
-      'A new fragment with "upgrade: migration" must say in its body that the way back is a restore, because of:',
+      "After these files the way back is a restore. The body of the fragment for the migration must say it:",
       ...shown(lossy),
     );
   }

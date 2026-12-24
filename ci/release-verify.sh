@@ -159,7 +159,7 @@ check_signature() { # file with the public key
 
 check_files() {
   local rows sha256 name path actual
-  local -A wanted=([release.json]=- [release.json.sig]=-)
+  local -A wanted=(["release.json"]=- ["release.json.sig"]=-)
   rows=$(jq --raw-output '.files[] | "\(.sha256) \(.name)"' "$release")
   while read -r sha256 name; do wanted[$name]=$sha256; done <<<"$rows"
   for path in "$folder"/*; do

@@ -36,7 +36,8 @@ class OlderBuildTest {
     private static final String HISTORY =
             """
             INSERT INTO ops.flyway_schema_history
-            SELECT %1$d, '%1$d', 'TEST', type, 'V%1$d__TEST.sql', 0, installed_by, now(), 0, true
+            SELECT NUMBER, 'NUMBER', 'TEST', type, 'VNUMBER__TEST.sql', 0, installed_by, now(), 0,
+                   true
               FROM ops.flyway_schema_history WHERE version = '1'
             """;
 
@@ -94,7 +95,7 @@ class OlderBuildTest {
     /** What the command "migrate" of a newer version leaves in the database. */
     private static void runNewerFile(int number, String sql) throws Exception {
         database.asSuperuser(sql);
-        database.asSuperuser(HISTORY.formatted(number));
+        database.asSuperuser(HISTORY.replace("NUMBER", Integer.toString(number)));
     }
 
     private static int migrate() throws IOException, InterruptedException {

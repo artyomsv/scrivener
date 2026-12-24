@@ -49,26 +49,31 @@ test("a Flyway file needs migration", () => {
 });
 
 test("a Flyway file that breaks older versions needs the word restore in the body", () => {
-  const gateWith = (sql, upgrade, body) => {
+  const gateWith = (sql, body, other = "TEST") => {
     const { root, start } = makeRepository();
-    const text = `---\nupgrade: ${upgrade}\n---\n- ${body}\n`;
-    const files = { [MIGRATION]: sql, "changelog.d/internal-TEST.md": text };
+    const text = (upgrade, line) =>
+      `---\nupgrade: ${upgrade}\n---\n- ${line}\n`;
+    const files = {
+      [MIGRATION]: sql,
+      "changelog.d/internal-TEST.md": text("migration", body),
+      "changelog.d/internal-TEST-2.md": text("config", other),
+    };
     const head = commit(root, files);
     return runTool(root, ["gate", "--base", start, "--head", head]);
   };
   const drop = "DROP TABLE test;\n";
-  const wrong = gateWith(drop, "migration", "TEST");
+  const wrong = gateWith(drop, "TEST");
   assert.equal(wrong.code, 1, wrong.out);
   assert.match(wrong.out, /the way back is a restore/);
   assert.ok(wrong.out.includes(`  - ${MIGRATION}\n`), wrong.out);
-  assert.equal(gateWith(drop, "config", "A restore.").code, 1);
-  assert.equal(gateWith(drop, "migration", "Way back: restore.").code, 0);
-  assert.equal(gateWith(ADDITION, "migration", "TEST").code, 0);
+  assert.equal(gateWith(drop, "TEST", "A restore.").code, 1);
+  assert.equal(gateWith(drop, "Way back: restore.").code, 0);
+  assert.equal(gateWith(ADDITION, "TEST").code, 0);
 });
 
 test("a none fragment does not replace migration", () => {
   const { root, start } = makeRepository();
-  const files = { [MIGRATION]: "TEST\n", "changelog.d/none-TEST.md": "TEST\n" };
+  const files = { [MIGRATION]: ADDITION, "changelog.d/none-TEST.md": "TEST\n" };
   const head = commit(root, files);
   const { code, out } = runTool(root, [
     "gate",
