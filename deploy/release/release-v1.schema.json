@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://docvault.invalid/release/release-v1.schema.json",
   "title": "Release",
-  "description": "Part 11, section 11.2. tools/release/release-json.mjs writes such a file. Every text has a pattern, so no secret and no address of a running system fits.",
+  "description": "Part 11, section 11.2. tools/release/release-json.mjs writes such a file. Every text has a pattern. Names come only from names in our sources, never from a value.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -151,7 +151,11 @@
         "required": ["id", "version"],
         "properties": {
           "id": { "$ref": "#/$defs/name" },
-          "version": { "$ref": "#/$defs/version" }
+          "version": {
+            "description": "A pack has its own form, for example year and number.",
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]*)(\\.(0|[1-9][0-9]*)){1,2}$"
+          }
         }
       }
     },

@@ -24,6 +24,8 @@ const REGISTRY = "ghcr.io/artyomsv/docvault";
 const ID = /^[0-9a-f]{64}$/;
 // Plainly made up. Nothing has this hash.
 const NO_HASH = "0".repeat(64);
+// Part 11, section 4.4. One that is missing was not run.
+const CHECKS = ["scan", "imageRules", "stack", "browser"];
 // From weak to strict (part 11, section 11.6).
 const CLASSES = ["previous-images", "restore", "forward-only"];
 
@@ -91,8 +93,9 @@ function readCandidate(root, file, names, commit) {
   if (!Number.isSafeInteger(id) || id < 1) {
     throw new Refused("the candidate has no run");
   }
-  const checks = Object.values(rest.checks ?? {});
-  if (checks.length === 0 || checks.some((result) => result !== "passed")) {
+  const checks = rest.checks ?? {};
+  const all = [...CHECKS, ...Object.keys(checks)];
+  if (all.some((name) => checks[name] !== "passed")) {
     throw new Refused("a check of the candidate has not passed");
   }
   const images = Array.isArray(rest.images) ? rest.images : [];

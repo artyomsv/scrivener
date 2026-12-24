@@ -156,15 +156,19 @@ export function readForeignImages(root, commit) {
       .filter((found) => STACKS.some((place) => found.path.startsWith(place)))
       .map((found) => found.text),
   );
-  const images = readText(root, commit, LOCK)
+  const rows = readText(root, commit, LOCK)
     .split("\n")
     .filter((line) => line.trim() !== "" && !line.startsWith("#"))
     .map((line) => {
       const [name, , image = ""] = line.trim().split(/\s+/);
       const [repository, digest] = image.split("@");
       return { name, repository, digest };
-    })
-    .filter(({ digest }) => used.has(digest));
+    });
+  const images = rows.filter(({ digest }) => used.has(digest));
+  const known = new Set(images.map(({ digest }) => digest));
+  if ([...used].some((digest) => !known.has(digest))) {
+    throw new Refused(`${LOCK}: a stack uses an image that has no row`);
+  }
   if (images.length === 0) throw new Refused(`${LOCK}: no stack uses an image`);
   return images;
 }

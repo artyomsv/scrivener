@@ -99,6 +99,14 @@ export function makeFolder(files) {
   return folder;
 }
 
+/** The checks of a good candidate (part 11, section 4.4). */
+export const PASSED = {
+  scan: "passed",
+  imageRules: "passed",
+  stack: "passed",
+  browser: "passed",
+};
+
 export function makeCandidate(commitId, changes = {}) {
   const image = (name, sign) => ({
     name,
@@ -112,7 +120,7 @@ export function makeCandidate(commitId, changes = {}) {
     attempt: 1,
     images: [image("test-b", "b"), image("test-a", "a")],
     bases: [],
-    checks: { scan: "passed", stack: "passed" },
+    checks: PASSED,
     ...changes,
   };
 }

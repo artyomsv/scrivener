@@ -17,6 +17,7 @@ import {
   makeProduct,
   makeRealProduct,
   MIGRATIONS,
+  PASSED,
   realOptions,
   release,
   releaseFiles,
@@ -282,9 +283,9 @@ test("formats: a source without a number is refused", () => {
 
 test("packs: ID and version come from the PackInfo of each pack", () => {
   const api = "pack-api/src/main/java/TEST.java";
-  const files = { [PACK]: packInfo("test-pack", "0.0.1"), [api]: "TEST\n" };
+  const files = { [PACK]: packInfo("test-pack", "1970.0"), [api]: "TEST\n" };
   const { packs } = second(files);
-  assert.deepEqual(packs, [{ id: "test-pack", version: "0.0.1" }]);
+  assert.deepEqual(packs, [{ id: "test-pack", version: "1970.0" }]);
   isRefused(first({ [PACK]: "class TestPack {}\n" }), /not one PackInfo/);
   isRefused(first({ [PACK]: packInfo("test-pack", "CANARY") }), /packs\[0\]/);
 });
@@ -343,6 +344,11 @@ test("images: a source without an image is refused", () => {
   isRefused(first(bake), /no group "default"/);
   const stack = { "deploy/local/compose.yml": "services: {}\n" };
   isRefused(first(stack), /no stack uses an image/);
+  const image = `docker.io/test/test-other@${digest("3")}`;
+  const other = {
+    "deploy/local/TEST-compose.yml": `services:\n  test:\n    image: ${image}\n`,
+  };
+  isRefused(first(other), /a stack uses an image that has no row/);
   const row = `test-db 0 docker.io/library/test-db:0@${digest("1")}\n`;
   const tag = { "deploy/images.lock": row };
   isRefused(first(tag), /foreignImages\[0\]\.repository: breaks the rule pat/);
@@ -356,7 +362,9 @@ test("a wrong candidate is refused", () => {
     [{ commit: "a".repeat(40) }, /no full commit ID/],
     [{ commit: "a".repeat(64) }, /is not in this release/],
     [{ run: 0 }, /has no run/],
-    [{ checks: { scan: "CANARY" } }, /has not passed/],
+    [{ checks: { ...PASSED, scan: "CANARY" } }, /has not passed/],
+    [{ checks: { ...PASSED, other: "CANARY" } }, /has not passed/],
+    [{ checks: { ...PASSED, browser: undefined } }, /has not passed/],
     [{ checks: {} }, /has not passed/],
     [{ images: [b] }, /not exactly the images/],
     [{ images: [b, b] }, /not exactly the images/],
