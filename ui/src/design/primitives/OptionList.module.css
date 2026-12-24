@@ -8,6 +8,8 @@
   background: var(--color-surface-raised);
   box-shadow: var(--shadow-2);
   color: var(--color-ink);
+  /* The high contrast mode of the system removes the shadow and gives this line a colour. */
+  outline: 1px solid transparent;
 }
 
 .multiple {

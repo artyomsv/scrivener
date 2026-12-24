@@ -105,6 +105,10 @@
   pointer-events: none;
 }
 
+.icon:has(+ :disabled) {
+  color: var(--color-ink-muted);
+}
+
 .withIcon {
   padding-left: 3rem;
 }

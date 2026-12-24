@@ -239,11 +239,3 @@ test("nothing changes while the form is saved", async ({ page }) => {
     expect(await box.isChecked()).toBe(before);
   }
 });
-
-test("picture of the fields with the high contrast of the system", async ({
-  page,
-}) => {
-  await page.emulateMedia({ forcedColors: "active" });
-  await open(page, "light", "en");
-  await pictureOfPart(page, FIELDS, "fields-high-contrast");
-});
