@@ -10,6 +10,7 @@ import org.apache.lucene.analysis.tokenattributes.OffsetAttribute;
 import org.apache.lucene.analysis.tokenattributes.PositionIncrementAttribute;
 
 /** One entry of a chain: the term, its position in the row and its place in the text. */
+// holds content
 record SearchToken(String term, int position, int start, int end) {
 
     /** Runs the same chain as the index. */
@@ -42,6 +43,6 @@ record SearchToken(String term, int position, int start, int end) {
     /** Never the term: it is content of a paper or of a question. */
     @Override
     public String toString() {
-        return "SearchToken[position=" + position + "]";
+        return "SearchToken[" + term.length() + " characters]";
     }
 }

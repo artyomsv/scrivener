@@ -24,7 +24,15 @@ final class SearchText {
                             + "|(?<![0-9])[\u2009\u202F]|[\u2009\u202F](?![0-9]))++");
 
     /** One word, or the text between two quotes. */
-    record Part(String text, boolean phrase) {}
+    // holds content
+    record Part(String text, boolean phrase) {
+
+        /** Never the text: it is the question of a person. */
+        @Override
+        public String toString() {
+            return "Part[" + text.length() + " characters]";
+        }
+    }
 
     private SearchText() {}
 

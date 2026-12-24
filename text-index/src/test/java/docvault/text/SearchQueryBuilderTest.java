@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import docvault.text.SearchTextRefused.Reason;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 import java.util.stream.Collectors;
 import org.apache.lucene.search.BooleanClause;
@@ -109,6 +110,15 @@ class SearchQueryBuilderTest {
         SearchTextRefused refusal = refusal("CANARY-1 ".repeat(11));
 
         assertFalse(refusal.toString().contains("CANARY"));
+    }
+
+    @Test
+    void thePartsOfASearchDoNotShowTheText() {
+        String parts = SearchText.cut("CANARY-1 \"CANARY-2\"").toString();
+        String tokens = SearchToken.read(analyzer, IndexField.WORD, "CANARY-1").toString();
+
+        assertEquals("[Part[8 characters], Part[8 characters]]", parts);
+        assertFalse(tokens.toLowerCase(Locale.ROOT).contains("canary"), tokens);
     }
 
     private SearchTextRefused refusal(String text) {
