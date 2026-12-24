@@ -21,18 +21,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # Remove this step when artyomsv/scrivener#91 is in master.
-      - name: Borrow the private data rules while master does not have them
-        env:
-          RULES: 507b88dbe3ad0977d37abc149bb267e8822d7adcf06a9dfc8894c490bb1bdc9b
-        run: |
-          if [[ -e ci/secret-scan.sh ]]; then
-            echo "The rules are in this branch"
-          else
-            git fetch --depth 1 origin "$RULES"
-            git checkout "$RULES" -- ci/secret-scan.sh .gitleaks.toml
-            echo "::warning::The private data rules come from another branch"
-          fi
       - name: Test the changelog tool, also with planted faults
         run: |
           node --version
