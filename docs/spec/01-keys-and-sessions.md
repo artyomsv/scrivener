@@ -438,7 +438,7 @@ The server does these steps in this order:
 | 7 | The check value of the method list is right (6.2). Only the first `ENROL_METHOD` in `SETUP` has none yet | Check `FAILED`, `method_list_damaged` |
 | 8 | If the vault is open in this browser: the opened vault key is equal to the one in memory, compared in constant time | Check `FAILED`, `method_list_damaged` |
 
-After step 3, a `TEST_METHOD` that would end a replacement while another key change runs gives `key_change_running`, and the check stays `STARTED`.
+After step 3, a check whose purpose needs an open vault (section 14) gives `vault_locked` if the vault is not open in this browser. The same holds at the start of the check. The check stays `STARTED`. Also after step 3, a `TEST_METHOD` that would end a replacement while another key change runs gives `key_change_running`, and the check stays `STARTED`.
 
 The log gets only the step number. For the right state in step 5: `ENROL_METHOD` needs `UNTESTED`, `TEST_METHOD` needs `ENROLLED`, all others need `ACTIVE`.
 
