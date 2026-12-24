@@ -68,7 +68,7 @@ permitted+='|^chrome-error://chromewebdata$|^http://www\.w3\.org$|^https://react
 is_known_type() { # place, path in the folder or in the ZIP file
   case "$1 $2" in
     "report "*.zip | "report "*.png | "report "*.md | "report .last-run.json") ;;
-    "zip "*.trace | "zip "*.network | "zip "*.stacks | "zip src/"*.ts) ;;
+    "zip "*.trace | "zip "*.network | "zip "*.stacks | "zip src/"*.ts | "zip screencast/"*.jpeg) ;;
     "zip resources/"*.html | "zip resources/"*.css | "zip resources/"*.js | "zip resources/"*.json) ;;
     "zip resources/"*.txt | "zip resources/"*.bin | "zip resources/"*.dat) ;;
     "zip resources/"*.png | "zip resources/"*.jpg | "zip resources/"*.jpeg | "zip resources/"*.webp) ;;

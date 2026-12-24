@@ -63,7 +63,7 @@ finds() { # line of the last log
 
 plant() { # sed command for the listeners in a new copy of the project
   rm -rf "$work/e2e"
-  cp -r e2e "$work/e2e"
+  cp -R e2e "$work/e2e"
   sed -i "$1" "$work/e2e/fixtures/listeners.ts"
   ! cmp -s e2e/fixtures/listeners.ts "$work/e2e/fixtures/listeners.ts" || fail "the sed command changed nothing"
 }

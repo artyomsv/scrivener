@@ -46,6 +46,7 @@ fresh() { # a good report folder, and the files of one trace in $work/trace
   put "$work/trace/resources/$hash.html" '<svg xmlns="http://www.w3.org/2000/svg"></svg>'
   put "$work/trace/src/$hash.ts" 'const test = `https://${name}`;'
   put "$work/trace/attachments/$hash" TEST
+  put "$work/trace/screencast/page@TEST.jpeg" TEST
 }
 
 pack() { # packs $work/trace into the report
@@ -179,7 +180,7 @@ $key_line
 -----END TEST-----"
 fresh
 pack
-check "a good report" 0 "report-guard: 9 files checked, 0 findings"
+check "a good report" 0 "report-guard: 11 files checked, 0 findings"
 test_secrets
 test_addresses
 test_files
