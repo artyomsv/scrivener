@@ -85,6 +85,10 @@ EOF
   sed -i '/^msgid "nav.home"$/,/^$/d' "$tree/ui/src/i18n/locales/de.po"
   sed -i '/^msgid "nav.more"$/,/^$/s/^msgstr .*/msgstr "TEST zero knowledge"/' "$tree/ui/src/i18n/locales/en.po"
 
+  # A component with an own colour and a token that nobody has.
+  plant ui/src/design/TestColour.module.css <<<'.test { color: #000000; background: var(--color-test); }'
+  plant ui/src/design/TestColour.tsx <<<'export const planted = <path fill="#000000" />;'
+
   # A code without a text in any language.
   sed -i "/^| 400 | .malformed_request. |/i | 400 | \`test_code\` | TEST |" "$tree/docs/spec/README.md"
 
@@ -99,6 +103,9 @@ EOF
   finds "en.po says: zero knowledge"
   finds "en: error.test_code has no text"
   finds "de: error.test_code has no text"
+  finds "design/TestColour.module.css: .test: #000000 is a colour value"
+  finds "design/TestColour.module.css: .test: --color-test is no token"
+  finds "design/TestColour.tsx: #000000 is a colour value"
   finds "RED  ui: test"
   finds "RED  ui: build"
 }
@@ -147,7 +154,7 @@ EOF
 }
 
 mkdir "$tree"
-git ls-files -z -- ci ui docs/spec/README.md | xargs -0 cp --parents -t "$tree"
+git ls-files -z -- ci ui docs/spec/README.md design/brand/tokens.css | xargs -0 cp --parents -t "$tree"
 test_install_scripts
 test_ui
 # The made project had the name e2e. Now comes the real one.

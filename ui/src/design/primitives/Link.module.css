@@ -1,0 +1,24 @@
+.link {
+  display: inline-flex;
+  align-items: center;
+  color: inherit;
+  font-weight: 600;
+  gap: var(--space-1);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+}
+
+.link[data-hovered] {
+  text-decoration-thickness: 3px;
+}
+
+/* Only for a screen reader */
+.hint {
+  position: absolute;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
