@@ -100,6 +100,7 @@ They read the files of the repository as text, so they see Java, SQL, YAML, Dock
 | T-ARC-31 | Java has no `var` and no Lombok |
 | T-ARC-32 | A Java class has max 300 lines, a method max 40 (T), counted from the line of its name to its last bracket |
 | T-ARC-33 | No boolean parameter in a public Java method. One that is only a value and switches no mode gets an exception with a reason |
+| T-ARC-34 | Other modules use `fake-ai` only as `testImplementation`, and no file of the product images or of the deployment names it |
 
 ---
 
@@ -366,6 +367,12 @@ The old test IDs of the passkey (group `PRF`) are not used again.
 ## 13. Analyst, corpus, pack
 
 The AI in tiers 1 to 4 is a fake server with fixed answers. It proves our code, not the model.
+
+The server is the module `fake-ai`. A script file gives one answer per request, and the class `Script` describes its form. An answer is one of: `TEXT`, `TOOL_CALL`, `CUT`, `BROKEN_BODY`, `NO_USAGE`, `UNAUTHORIZED`, `RATE_LIMITED`, `SERVER_ERROR`, `REDIRECT`, `LATE`, `REPEATS_KEY`.
+
+- It accepts only a key that starts with `TEST-`. When the script has no answer left, it gives 501.
+- It keeps each request with its headers and counts requests and tokens.
+- A text of the script without `TEST-` or `CANARY-`, or with an amount other than 0.00 and 0.01, stops the start.
 
 | ID | Test | Tier |
 |---|---|---|

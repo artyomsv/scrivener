@@ -180,6 +180,7 @@ jobs:
         run: ci/gradle-base-check.sh dependencies
 
   # deploy/local/init.sh is for the computers of people, so it is tested on Linux and in Git Bash.
+  # deploy/local/compose.yml is tested on Linux.
   local-init:
     needs: changes
     if: needs.changes.outputs.local-init == 'true'
@@ -197,6 +198,10 @@ jobs:
           persist-credentials: false
       - name: init.sh works and its test finds planted faults
         run: ci/test-local-init.sh
+      # The machine with Windows starts no Linux container.
+      - name: The local stack keeps its rules and its test finds planted faults
+        if: ${{ !cancelled() && runner.os == 'Linux' }}
+        run: ci/test-local-stack.sh
 
   ui:
     needs: changes

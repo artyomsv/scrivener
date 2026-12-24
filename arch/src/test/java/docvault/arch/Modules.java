@@ -56,7 +56,8 @@ final class Modules {
                             Set.of(VAULT_CRYPTO, "job-contract", "text-index"),
                             List.of("dev.langchain4j:")),
                     module("arch", Set.of(), NONE),
-                    module("stack-tests", Set.of(VAULT_CRYPTO), NONE));
+                    module("fake-ai", Set.of(), NONE),
+                    module("stack-tests", Set.of(VAULT_CRYPTO, "fake-ai"), NONE));
 
     private Modules() {}
 

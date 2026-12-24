@@ -1,0 +1,2 @@
+- The local stack starts PostgreSQL 18 with TLS. Its log holds no statement and no value.
+- The containers of the local stack run as the user who ran `init.sh`. Delete an older `.env` and run `init.sh` again.

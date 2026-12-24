@@ -108,7 +108,8 @@ The product name can change (D13). So no module, package, table, path or configu
 | `ui` | npm project | - | Web app | npm only |
 | `web` | nginx image | - | Serves `ui`, proxies `/api` | output of `ui` |
 | `arch` | Java tests | `docvault.arch` | Architecture tests, read files as text | JUnit only |
-| `stack-tests` | Java tests | `docvault.stack` | Black-box tests against a running stack | JUnit, HTTP client, no product module except `vault-crypto` for the stolen copy test |
+| `fake-ai` | Java library for tests | `docvault.fakeai` | Fake AI provider: chat completions over TLS, answers from a script (10, section 13) | JDK |
+| `stack-tests` | Java tests | `docvault.stack` | Black-box tests against a running stack | JUnit, HTTP client, `fake-ai`, no product module except `vault-crypto` for the stolen copy test |
 | `e2e` | npm project | - | Browser tests | Playwright |
 | `build-logic` | included Gradle build | - | Convention plugins | - |
 
@@ -120,6 +121,7 @@ Hard rules, each with a test in `arch`:
 4. Tink and `javax.crypto` only in `vault-crypto`. Exception: TLS classes (`javax.net.ssl`).
 5. SQL and `java.sql` only in packages named `dao` and in `docvault.service.db`.
 6. `vault-service` and `agent` write logs only through their own small class `SafeLog` (`docvault.service.log.SafeLog`, `docvault.agent.SafeLog`). It accepts only codes, IDs, numbers and times.
+7. `fake-ai` is test code. Other modules use it only as `testImplementation`, and no image holds it.
 
 ### 3.2 Packages of `vault-service`
 

@@ -1,0 +1,87 @@
+# The local stack (docs/spec/09-build-deploy-operate.md, section 10). Run init.sh first.
+name: docvault
+
+x-hard: &hard
+  # The secret files have the mode 600 and belong to the person who ran init.sh. So each container
+  # runs as this person, and no other user can read them.
+  user: "${DOCVAULT_UID:?delete .env and run init.sh}:${DOCVAULT_GID:?delete .env and run init.sh}"
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  ulimits: { core: 0 }
+  restart: unless-stopped
+  logging: { driver: json-file, options: { max-size: "10m", max-file: "3" } }
+
+services:
+  postgres:
+    <<: *hard
+    # The same as in deploy/images.lock. ci/test-local-stack.sh compares them.
+    image: docker.io/library/postgres@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579
+    # PostgreSQL refuses a key that others can read. Docker Desktop shows each file of the host with
+    # the mode 777, so the server gets a copy in memory.
+    entrypoint:
+      - bash
+      - -euc
+      - |
+        install -m 600 /run/secrets/tls_postgres_key /run/postgresql/server.key
+        exec docker-entrypoint.sh "$$@"
+      - postgres
+    command:
+      - postgres
+      - -chba_file=/etc/postgresql/pg_hba.conf
+      - -cssl=on
+      - -cssl_cert_file=/run/secrets/tls_postgres_crt
+      - -cssl_key_file=/run/postgresql/server.key
+      # Part 09, section 16.4: no statement, no parameter and no value reaches the log.
+      - -clog_statement=none
+      - -clog_min_duration_statement=-1
+      - -clog_parameter_max_length=0
+      - -clog_parameter_max_length_on_error=0
+      - -clog_min_error_statement=panic
+      - -clog_error_verbosity=terse
+      - -clog_min_messages=log
+    environment:
+      POSTGRES_PASSWORD_FILE: /run/secrets/db_superuser
+    secrets: [db_superuser, tls_ca, tls_postgres_crt, tls_postgres_key]
+    volumes:
+      - postgres-data:/var/lib/postgresql
+      - ../postgres/pg_hba.conf:/etc/postgresql/pg_hba.conf:ro
+    tmpfs:
+      - /tmp:size=64m,mode=1777,noexec,nosuid
+      - /run/postgresql:size=1m,mode=1777,noexec,nosuid
+    networks:
+      data: { aliases: [postgres.localhost] }
+    # Also checks the certificate. It needs no password.
+    healthcheck:
+      test:
+        - CMD
+        - pg_isready
+        - -d
+        - host=postgres.localhost hostaddr=127.0.0.1 user=postgres dbname=postgres
+          sslmode=verify-full sslrootcert=/run/secrets/tls_ca
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+      start_interval: 1s
+
+volumes:
+  postgres-data: {}
+
+networks:
+  edge: {}
+  app: { internal: true }
+  identity: { internal: true }
+  data: { internal: true }
+  jobs: # part 04, section 15.1
+    name: docvault-jobs
+    internal: true
+    driver_opts: { com.docker.network.bridge.gateway_mode_ipv4: isolated }
+    labels: { docvault.role: jobs-network }
+  ai-out: { name: docvault-ai-out }
+
+secrets:
+  db_superuser: { file: ./secrets/db_superuser }
+  tls_ca: { file: ./secrets/tls/ca.crt }
+  tls_postgres_crt: { file: ./secrets/tls/postgres.crt }
+  tls_postgres_key: { file: ./secrets/tls/postgres.key }
