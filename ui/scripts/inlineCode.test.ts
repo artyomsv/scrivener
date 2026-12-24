@@ -4,10 +4,13 @@ import path from "node:path";
 import { expect, it } from "vitest";
 import { inlineCode } from "./inlineCode.ts";
 
-it("index.html holds no inline script and no inline style", () => {
-  const file = path.resolve(import.meta.dirname, "../index.html");
-  expect(inlineCode(readFileSync(file, "utf8"))).toEqual([]);
-});
+it.each(["index.html", "components.html"])(
+  "%s holds no inline code",
+  (name) => {
+    const file = path.resolve(import.meta.dirname, "..", name);
+    expect(inlineCode(readFileSync(file, "utf8"))).toEqual([]);
+  },
+);
 
 it.each([
   ["<script>1</script>", "a script without src"],

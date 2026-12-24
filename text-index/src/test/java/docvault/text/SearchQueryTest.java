@@ -3,6 +3,7 @@ package docvault.text;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import docvault.arch.Covers;
 import java.io.IOException;
 import org.apache.lucene.document.Document;
 import org.apache.lucene.document.Field;
@@ -21,6 +22,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
 /** T-SRC-01: asks a real index. The texts are made up. */
+@Covers({"FR-40", "FR-42"})
 class SearchQueryTest {
 
     private final TextAnalyzer analyzer = new TextAnalyzer();

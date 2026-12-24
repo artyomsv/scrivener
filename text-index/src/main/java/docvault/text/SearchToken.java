@@ -40,6 +40,18 @@ record SearchToken(String term, int position, int start, int end) {
         return Math.min(term.codePointCount(0, term.length()), text.codePointCount(start, end));
     }
 
+    TextSpan place() {
+        return new TextSpan(start, end - start);
+    }
+
+    SearchToken withPlace(TextSpan place) {
+        return new SearchToken(term, position, place.start(), place.end());
+    }
+
+    boolean isAt(int wantedPosition, String wantedTerm) {
+        return position == wantedPosition && term.equals(wantedTerm);
+    }
+
     /** Never the term: it is content of a paper or of a question. */
     @Override
     public String toString() {

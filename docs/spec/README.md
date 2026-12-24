@@ -107,7 +107,7 @@ The product name can change (D13). So no module, package, table, path or configu
 | `docproc` | Python program (no Gradle code) | `docproc` | Sandbox A: virus scan, parsing, OCR, page images. Also the offline command `corpus-text` for the corpus editor (06) | Tink for Python, docling, Tesseract, ClamAV |
 | `ui` | npm project | - | Web app | npm only |
 | `web` | nginx image | - | Serves `ui`, proxies `/api` | output of `ui` |
-| `arch` | Java tests | `docvault.arch` | Architecture tests, read files as text | JUnit, SnakeYAML for the workflow files |
+| `arch` | Java tests | `docvault.arch` | Architecture tests, read files as text. The annotation `@Covers` for the tests of all modules; the plugin `docvault.test-tier` adds it (10, section 1) | JUnit, SnakeYAML for the workflow files |
 | `fake-ai` | Java library for tests | `docvault.fakeai` | Fake AI provider: chat completions over TLS, answers from a script (10, section 13) | JDK |
 | `stack-tests` | Java tests | `docvault.stack` | Black-box tests against a running stack | JUnit, HTTP client, `fake-ai`, no product module except `vault-crypto` for the stolen copy test |
 | `e2e` | npm project | - | Browser tests | Playwright |
@@ -167,7 +167,7 @@ Foreign images: PostgreSQL, Keycloak, SeaweedFS (local, test, k3s), a daily Clam
 
 ## 4. Stack and versions
 
-"Seen" = the version was seen in release notes, a package index or in the code of code-spire on 23.12.2026. "Check" = check the newest stable version when the build starts, then pin it. All versions live in `gradle/libs.versions.toml`, `ui/package.json`, `e2e/package.json`, `docproc/requirements.lock`, `deploy/images.lock` (digests) and `ci/tools.lock` (programs of the checks, and the JDK and Node of CI).
+"Seen" = the version was seen in release notes, a package index or in the code of code-spire on 23.12.2026. "Check" = check the newest stable version when the build starts, then pin it. All versions live in `gradle/libs.versions.toml`, `ui/package.json`, `e2e/package.json`, `docproc/requirements.txt`, `tools/test-files/requirements.txt`, `deploy/images.lock` (digests) and `ci/tools.lock` (programs of the checks, and the JDK, Node and Python of CI).
 
 | Item | Version | Status |
 |---|---|---|
@@ -1040,6 +1040,7 @@ Token names that the brand book must deliver (light and dark). No part names a c
 
 - Colour: `--color-bg`, `--color-surface`, `--color-surface-raised`, `--color-sunken`, `--color-ink`, `--color-ink-muted`, `--color-line`, `--color-line-strong`, `--color-primary`, `--color-primary-soft`, `--color-on-primary`, `--color-accent`, `--color-on-accent`, `--color-focus`, `--color-info`, `--color-success`, `--color-warning`, `--color-danger` (each of the last four also with `-soft`), `--color-citation`, `--color-locked`, `--color-open`.
 - Value states: `--color-machine`, `--color-calculated`, `--color-checked`, `--color-unclear`. Always with an icon and a word.
+- Brand additions: the names `--brand-*`, listed in [the brand rules, section 3](../../design/brand/BRAND.md#3-colour).
 - Other: `--space-1` to `--space-12`, `--radius-sm`, `--radius-md`, `--radius-lg`, `--radius-full`, `--shadow-1` to `--shadow-3`, `--font-body`, `--font-display`, `--font-mono`, `--text-xs`, `--text-sm`, `--text-base`, `--text-lg`, `--text-xl`, `--text-2xl`, `--text-3xl`, `--text-4xl`, `--leading-body`, `--leading-tight`, `--motion-fast`, `--motion-base`, `--motion-slow`, `--ease-standard`, `--z-base`, `--z-sticky`, `--z-overlay`, `--z-dialog`, `--z-toast`.
 
 ---

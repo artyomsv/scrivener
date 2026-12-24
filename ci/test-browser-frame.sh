@@ -1,19 +1,27 @@
 #!/usr/bin/env bash
-# Tests the listeners of the browser tests (part 11, section 7.2) with a real browser: each page in
-# e2e/self-test/pages has a planted fault, and its test must become red. Then the listeners are
-# switched off in a copy, and the self-tests must see it. At the end ci/report-guard.sh checks the
-# traces of the run. Needs Docker, openssl, jq and the packages of e2e (ci/npm-projects.sh).
+# Tests the frame of the browser tests (part 11, section 7) with a real browser and the local CA:
+#
+# - Each page in e2e/self-test/pages has a planted fault, and its test must become red. Then the
+#   listeners are switched off in a copy, and the self-tests must see it.
+# - A browser without the local CA must refuse each page.
+# - ci/repeat-browser-tests.sh must find a planted test that fails once in 10 runs.
+# - ci/report-guard.sh checks the traces of the run.
 #
 #   ci/test-browser-frame.sh [folder]
 #
-# The new folder keeps the key of the pages, so that ci/report-guard.sh can look for it afterwards.
-# The reports stay in e2e/test-results.
+# The new folder keeps the secrets of the pages in local/secrets, so that ci/report-guard.sh can look
+# for them afterwards. The reports stay in e2e/test-results. Needs Docker, openssl, certutil, jq and
+# the packages of e2e (ci/npm-projects.sh).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 export NO_COLOR=1
 work=$(mktemp -d)
-secrets=${1:-$work/tls}
+stack=${1:-$work/stack}
+secrets=$stack/local/secrets
+ca=$secrets/tls/ca.crt
+copy=$work/copy
+page=https://app.localhost:8443/TEST-clean.html
 container=docvault-test-pages
 clean_up() {
   docker rm --force "$container" >/dev/null 2>&1 || true
@@ -26,35 +34,43 @@ fail() {
   exit 1
 }
 
+# In an own folder, so the secrets of a stack on this machine stay as they are.
+make_certificates() {
+  mkdir -p "$stack/local"
+  cp deploy/images.lock "$stack/"
+  cp deploy/local/init.sh "$stack/local/"
+  "$stack/local/init.sh"
+}
+
 start_pages() {
-  local image name=app.localhost
+  local image
   image=$(awk '$1 == "nginx-unprivileged" { print $3 }' deploy/images.lock)
-  mkdir "$secrets"
-  openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -noenc -days 2 \
-    -subj "/CN=TEST" -addext "subjectAltName=DNS:$name,DNS:id.localhost,DNS:other.localhost" \
-    -keyout "$secrets/server.key" -out "$secrets/server.crt" 2>/dev/null
-  # The own user, because the key belongs to it. The network of this machine, because the network card
+  # The own user, because the keys belong to it. The network of this machine, because the network card
   # of a new container makes Chromium stop a load with ERR_NETWORK_CHANGED.
   docker run --detach --name "$container" --user "$(id -u):$(id -g)" --read-only --tmpfs /tmp \
     --cap-drop ALL --security-opt no-new-privileges \
     --network host \
-    --volume "$secrets:/tls:ro" --volume "$PWD/e2e/self-test/pages:/pages:ro" \
+    --volume "$secrets/tls:/tls:ro" --volume "$PWD/e2e/self-test/pages:/pages:ro" \
     --volume "$PWD/e2e/self-test/nginx.conf:/etc/nginx/conf.d/default.conf:ro" \
     "$image" >/dev/null
-  if ! curl --silent --show-error --fail --output /dev/null --cacert "$secrets/server.crt" \
-    --retry 20 --retry-delay 1 --retry-all-errors --max-time 5 "https://$name:8443/TEST-clean.html"; then
+  if ! curl --silent --show-error --fail --output /dev/null --cacert "$ca" \
+    --retry 20 --retry-delay 1 --retry-all-errors --max-time 5 "$page"; then
     docker logs "$container"
-    fail "nginx does not show the pages"
+    fail "nginx does not show the pages, or their certificate is not from the local CA"
   fi
 }
 
-expect() { # title, exit code, folder of the project
-  local code=0
-  (cd "$3" && node node_modules/@playwright/test/cli.js test --config self-test/playwright.config.ts) \
-    >"$work/log" 2>&1 || code=$?
+expect() { # title, exit code, command...
+  local title=$1 wanted=$2 code=0
+  shift 2
+  "$@" >"$work/log" 2>&1 || code=$?
   sed 's/^/  | /' "$work/log"
-  [[ $code -eq $2 ]] || fail "$1: exit code $code and not $2"
-  echo "ok   $1"
+  [[ $code -eq $wanted ]] || fail "$title: exit code $code and not $wanted"
+  echo "ok   $title"
+}
+
+self_tests() { # folder with ci and e2e, CA
+  "$1/ci/browser-tests.sh" "$2" --config self-test/playwright.config.ts
 }
 
 finds() { # line of the last log
@@ -62,38 +78,73 @@ finds() { # line of the last log
   echo "ok   found: $1"
 }
 
-plant() { # sed command for the listeners in a new copy of the project
-  rm -rf "$work/e2e"
-  cp -R e2e "$work/e2e"
-  sed -i "$1" "$work/e2e/fixtures/listeners.ts"
-  ! cmp -s e2e/fixtures/listeners.ts "$work/e2e/fixtures/listeners.ts" || fail "the sed command changed nothing"
+names() { # text in the last log
+  grep -qF -- "$1" "$work/log" || fail "the log does not name '$1'"
+  echo "ok   found: $1"
+}
+
+make_copy() {
+  rm -rf "$copy"
+  mkdir "$copy"
+  cp -R ci e2e "$copy/"
+}
+
+change() { # file in the copy, sed command
+  cp "$copy/$1" "$work/before"
+  sed -i "$2" "$copy/$1"
+  ! cmp -s "$work/before" "$copy/$1" || fail "the sed command changed nothing in $1"
 }
 
 test_switched_off() {
-  local name
-  plant 's/"securitypolicyviolation"/"TEST"/'
-  expect "without the listener for CSP" 1 "$work/e2e"
+  local name listeners=e2e/fixtures/listeners.ts
+  make_copy
+  change "$listeners" 's/"securitypolicyviolation"/"TEST"/'
+  expect "without the listener for CSP" 1 self_tests "$copy" "$ca"
   finds "WRONG  planted fault inline-script: failed"
   finds "8 self-tests are right, 1 are wrong"
 
-  plant 's/on("websocket"/on("crash"/; s/on("weberror"/on("serviceworker"/'
-  expect "without the listeners for sockets and errors" 1 "$work/e2e"
+  make_copy
+  change "$listeners" 's/on("websocket"/on("crash"/; s/on("weberror"/on("serviceworker"/'
+  expect "without the listeners for sockets and errors" 1 self_tests "$copy" "$ca"
   finds "WRONG  planted fault other-socket: failed"
   finds "WRONG  planted fault page-error: passed"
   finds "7 self-tests are right, 2 are wrong"
 
-  plant 's/if (origin !== LOGIN) return false;/return origin === LOGIN;/'
-  expect "with each request to the login permitted" 1 "$work/e2e"
+  make_copy
+  change "$listeners" 's/if (origin !== LOGIN) return false;/return origin === LOGIN;/'
+  expect "with each request to the login permitted" 1 self_tests "$copy" "$ca"
   finds "WRONG  planted fault login-request: passed"
   finds "8 self-tests are right, 1 are wrong"
 
-  plant 's/auto: true/auto: false/'
-  expect "without any listener" 1 "$work/e2e"
+  make_copy
+  change "$listeners" 's/auto: true/auto: false/'
+  expect "without any listener" 1 self_tests "$copy" "$ca"
   for name in inline-script console-line page-error other-origin other-socket login-request; do
     finds "WRONG  planted fault $name: passed"
   done
   finds "WRONG  planted fault in a second tab: passed"
   finds "2 self-tests are right, 7 are wrong"
+}
+
+status_for_node() { # reads NODE_EXTRA_CA_CERTS
+  node --eval 'fetch(process.argv[1]).then(
+    (answer) => console.log(answer.status),
+    (fault) => { console.log(fault.cause?.code); process.exitCode = 1; },
+  );' "$page"
+}
+
+# The fixtures of the tests talk to the stack with Node, and the pages with the browser.
+test_local_ca() {
+  openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -noenc -days 2 -subj "/CN=TEST" \
+    -keyout "$work/other.key" -out "$work/other.crt" 2>/dev/null
+  make_copy
+  expect "a browser with another CA" 1 self_tests "$copy" "$work/other.crt"
+  names "net::ERR_CERT_AUTHORITY_INVALID"
+  finds "0 self-tests are right, 9 are wrong"
+  NODE_EXTRA_CA_CERTS=$ca expect "Node finds *.localhost and accepts the local CA" 0 status_for_node
+  finds "200"
+  NODE_EXTRA_CA_CERTS=$work/other.crt expect "Node with another CA" 1 status_for_node
+  finds "UNABLE_TO_VERIFY_LEAF_SIGNATURE"
 }
 
 # The made reports of ci/test-report-guard.sh could differ from what Playwright writes.
@@ -112,11 +163,78 @@ test_reports() {
   echo "ok   report-guard.sh finds a text of a page in a real trace and does not show it"
 }
 
+commit_copy() {
+  git -C "$copy" add --all
+  git -C "$copy" -c user.name=TEST -c user.email=TEST@invalid commit -q -m TEST
+}
+
+plant_test() { # name of the file, tags as JSON, last line of the test
+  cat >"$copy/e2e/tests/$1.spec.ts" <<TS
+import { expect, test } from "../fixtures/listeners.ts";
+test("$1", { tag: $2 }, async ({ page }, testInfo) => {
+  await page.goto("/TEST-clean.html");
+  await expect(page).toHaveTitle("TEST clean");
+  $3
+});
+TS
+  commit_copy
+}
+
+repeat() { # commit in the copy, CA
+  "$copy/ci/repeat-browser-tests.sh" "$1" HEAD "$2"
+}
+
+test_repeat() {
+  local good='expect(testInfo.repeatEachIndex).toBeLessThan(10);'
+  make_copy
+  printf 'node_modules/\ntest-results/\n' >"$copy/.gitignore"
+  git -C "$copy" init -q
+  commit_copy
+  expect "repeat: no test" 0 repeat HEAD "$ca"
+  finds "No new or changed browser test"
+
+  plant_test TEST-good '[]' "$good"
+  expect "repeat: a new test without a stack" 2 repeat HEAD~1 "$work/none.crt"
+  names "need a running stack"
+  expect "repeat: a good new test" 0 repeat HEAD~1 "$ca"
+  names "10 passed"
+  plant_test TEST-serial '["@serial"]' "$good"
+  expect "repeat: only the changed file, also with the tag @serial" 0 repeat HEAD~1 "$ca"
+  names "[repeat-serial]"
+  names "10 passed"
+
+  plant_test TEST-unstable '["@pr"]' 'expect(testInfo.repeatEachIndex).not.toBe(6);'
+  expect "repeat: a test that fails once in 10 runs" 1 repeat HEAD~1 "$ca"
+  names "1 failed"
+  names "9 passed"
+
+  cat >"$copy/e2e/quarantine.yaml" <<'YAML'
+- file: tests/TEST-unstable.spec.ts
+  title: TEST-unstable
+  issue: owner/repo#1
+  reason: TEST-reason
+  until: 1970-01-01
+YAML
+  expect "repeat: a test in quarantine does not run" 0 repeat HEAD~1 "$ca"
+  ! grep -qE '[0-9]+ (passed|failed)' "$work/log" || fail "the test in quarantine ran"
+  git -C "$copy" checkout -q -- e2e/quarantine.yaml
+
+  change e2e/playwright.repeat.config.ts 's/repeatEach: 10/repeatEach: 1/'
+  expect "repeat: one run alone does not find it" 0 repeat HEAD~1 "$ca"
+  git -C "$copy" checkout -q -- e2e/playwright.repeat.config.ts
+
+  plant_test TEST-slow '[]' 'await expect(page).toHaveTitle("TEST never", { timeout: 25_000 });'
+  change ci/repeat-browser-tests.sh 's/^max_seconds=180$/max_seconds=5/'
+  expect "repeat: tests over the time limit" 2 repeat HEAD~1 "$ca"
+  names "Timed out waiting 5s"
+}
+
 [[ -d e2e/node_modules ]] || fail "run ci/npm-projects.sh first"
-PLAYWRIGHT_BROWSERS_PATH=$(ci/browser-folder.sh)
-export PLAYWRIGHT_BROWSERS_PATH
+make_certificates
 start_pages
-expect "each planted fault is found, and a good page has no finding" 0 e2e
+expect "each planted fault is found, and a good page has no finding" 0 self_tests . "$ca"
 test_reports
+test_local_ca
 test_switched_off
+test_repeat
 echo "All planted faults were found"

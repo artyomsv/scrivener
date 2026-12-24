@@ -3,6 +3,7 @@ package docvault.gateway;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import docvault.arch.Covers;
 import java.io.ByteArrayOutputStream;
 import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
@@ -11,6 +12,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import org.junit.jupiter.api.Test;
 
 /** T-GTW-08: the lines of part 04, section 19.6. Nothing of a request is in them. */
+@Covers("NFR-23")
 class GatewayLogTest {
 
     @Test

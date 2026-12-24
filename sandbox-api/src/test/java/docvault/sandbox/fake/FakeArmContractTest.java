@@ -3,6 +3,7 @@ package docvault.sandbox.fake;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import docvault.arch.Covers;
 import docvault.sandbox.contract.SandboxContract;
 import java.util.List;
 import java.util.Map;
@@ -17,6 +18,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 
 /** T-SBX-01 on the fake arm, and the proof that the contract test finds a broken arm. */
+@Covers("NFR-20")
 class FakeArmContractTest {
 
     /** Which check must find which broken promise. */

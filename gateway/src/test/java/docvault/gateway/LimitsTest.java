@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import docvault.arch.Covers;
 import java.io.IOException;
 import java.net.Socket;
 import java.net.SocketTimeoutException;
@@ -25,10 +26,13 @@ import org.junit.jupiter.api.Test;
  * T-GTW-07: the limits of part 04, section 19.7. Here a request has 1 second, and the JDK server
  * closes a file after 5 seconds (build.gradle.kts).
  */
+@Covers("NFR-22")
 class LimitsTest {
 
     private static final int REQUESTS = 4;
     private static final int CONNECTIONS = 16;
+    private static final Limits LIMITS =
+            new Limits(REQUESTS, Duration.ofSeconds(1), Duration.ofMinutes(1));
 
     /** Longer than the 1 second of a request, and shorter than the 5 seconds of a file. */
     private static final int SOON = 3_500;
@@ -49,7 +53,7 @@ class LimitsTest {
                             }
                             exchange.sendResponseHeaders(204, -1);
                         },
-                        new Limits(REQUESTS, Duration.ofSeconds(1)));
+                        LIMITS);
     }
 
     @AfterEach
@@ -60,7 +64,8 @@ class LimitsTest {
 
     @Test
     void theNumbersAreThoseOfTheSpecification() {
-        assertEquals(new Limits(4, Duration.ofSeconds(60)), Limits.PRODUCTION);
+        assertEquals(
+                new Limits(4, Duration.ofSeconds(60), Duration.ofMinutes(10)), Limits.PRODUCTION);
         assertEquals(
                 Map.of(
                         "sun.net.httpserver.maxReqTime", "300",
@@ -176,8 +181,24 @@ class LimitsTest {
                             sleep(Duration.ofSeconds(2));
                             exchange.sendResponseHeaders(204, -1);
                         },
-                        new Limits(REQUESTS, Duration.ofSeconds(1)))) {
+                        LIMITS)) {
             assertNoContent(slow.send("POST /job/v1/key", "Content-Length: 0"));
+        }
+    }
+
+    /** Else a service that never answers holds a place until the end of the gateway. */
+    @Test
+    void aCallThatNeverEndsIsClosed() throws Exception {
+        try (TestGateway stuck =
+                new TestGateway(
+                        (route, exchange, body) -> {
+                            body.readAllBytes();
+                            sleep(Duration.ofMinutes(1));
+                            throw new IOException("the call was ended");
+                        },
+                        new Limits(REQUESTS, Duration.ofSeconds(1), Duration.ofSeconds(2)))) {
+            assertEquals("", stuck.send("PUT /job/v1/outputs/1", "Content-Length: 0"));
+            assertEquals("gw route=job_output status=0", withoutTime(stuck.lines(1).getFirst()));
         }
     }
 

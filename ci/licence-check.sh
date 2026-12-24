@@ -34,8 +34,8 @@ shipped() {
     jq --raw-output '.packages | to_entries[] | select(.key != "" and (.value.dev | not))
       | "npm \(.value.name // (.key | sub(".*node_modules/"; ""))) \(.value.version)"' ui/package-lock.json
   fi
-  if [[ -f docproc/requirements.lock ]]; then
-    sed -nE 's/^([A-Za-z0-9._-]+)(\[[^]]*\])?==([^ ;\\]+).*/PyPI \1 \3/p' docproc/requirements.lock
+  if [[ -f docproc/requirements.txt ]]; then
+    sed -nE 's/^([A-Za-z0-9._-]+)(\[[^]]*\])?==([^ ;\\]+).*/PyPI \1 \3/p' docproc/requirements.txt
   fi
 }
 

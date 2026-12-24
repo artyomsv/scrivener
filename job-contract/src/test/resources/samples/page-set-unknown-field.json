@@ -1,0 +1,56 @@
+{
+  "format": 1,
+  "firstPage": 1,
+  "lastPage": 2,
+  "engine": {
+    "name": "TEST-engine",
+    "version": "0",
+    "languages": ["deu", "eng"]
+  },
+  "pages": [
+    {
+      "page": 1,
+      "source": "OCR",
+      "turned": 90,
+      "text": "TEST Müller\tCHF 0.01\nTEST",
+      "image": {
+        "output": 2,
+        "type": "image/png",
+        "width": 1,
+        "height": 1,
+        "bytes": 1,
+        "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "words": [
+        [0, 4, 0.1, 0.1, 0.2, 0.12, 99],
+        [5, 6, 0.25, 0.1, 0.4, 0.12, 0],
+        [12, 3, 0.5, 0.1, 0.6, 0.12, 100]
+      ],
+      "blocks": [
+        {
+          "kind": "TABLE",
+          "start": 0,
+          "length": 25,
+          "box": [0, 0.1, 1, 0.12]
+        }
+      ]
+    },
+    {
+      "page": 2,
+      "source": "NONE",
+      "turned": 0,
+      "text": "",
+      "image": {
+        "output": 3,
+        "type": "image/jpeg",
+        "width": 1,
+        "height": 1,
+        "bytes": 1,
+        "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "words": [],
+      "blocks": []
+    }
+  ],
+  "unknown": "TEST-"
+}
