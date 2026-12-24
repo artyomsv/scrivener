@@ -235,6 +235,7 @@ CREATE SCHEMA session;
 CREATE SCHEMA corpus;
 CREATE SCHEMA audit;
 -- schema ops is made by Flyway for its own history table (section 15)
+-- V1 also gives USAGE on the schemas to the three roles of section 7
 
 CREATE TABLE vault.app_user (
   sub                 TEXT PRIMARY KEY,
@@ -1573,7 +1574,23 @@ Backup: `pg_dump` with the role `docvault_backup` and `--no-unlogged-table-data`
 | History table | `ops.flyway_schema_history` (default schema `ops`) |
 | Files | `vault-service/src/main/resources/db/migration/V<number>__<feature>_<what>.sql` |
 | Line ends | `*.sql text eol=lf` in `.gitattributes`. Another line end changes the checksum |
-| Off | `clean`, baseline, out of order |
+| Off | `clean`, baseline, out of order, placeholders (`${...}` in a file is plain text) |
+
+**The command `migrate`.** `java -jar quarkus-run.jar migrate` starts only Flyway, not the service: no port, no TLS key, no other configuration. It reads three variables of the environment:
+
+| Variable | Value |
+|---|---|
+| `DOCVAULT_DB_MIGRATE_URL` | `jdbc:postgresql://<host>:<port>/<name>`. A parameter after the name is refused, because it could turn off TLS |
+| `DOCVAULT_DB_MIGRATE_CA` | File with the CA of the server. The connection always has `sslmode=verify-full` |
+| `DOCVAULT_DB_MIGRATE_PASSWORD_FILE` | File with the password of `docvault_migrate`. Only this command gets it |
+
+It writes one line to the log and ends. Exit code 0: `migrate_ended` with the number of new migrations in `count`. Exit code 1: `migrate_failed` with one of these codes in `failureCode`. The messages of Flyway are dropped, because they name the server and hold the text of a failed statement.
+
+| Code | Meaning |
+|---|---|
+| `migrate_url_not_valid`, `migrate_ca_missing`, `migrate_password_missing` | This variable is missing or wrong |
+| `database_refused` | No connection: address, certificate, name or password |
+| `migration_failed` | A file failed, or a merged file has other bytes than the one that ran |
 
 Rules:
 
