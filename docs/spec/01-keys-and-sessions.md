@@ -80,7 +80,7 @@ Suite ID: `1`. All parts use SHA-256.
 | Derive | HKDF-SHA-256 | Salt empty, output 32 bytes | Java 25 `javax.crypto.KDF`, `HKDF-SHA256` ([JEP 510](https://openjdk.org/jeps/510)); browser: WebCrypto `HKDF` |
 | Check value | HMAC-SHA-256 | 32 bytes, compared in constant time | `javax.crypto.Mac` |
 
-Facts that were read in the source of Tink on 23.12.2026: `HpkePrivateKey.create` takes raw private key bytes and compares them with the public key; the last argument of `HybridEncrypt.encrypt` becomes the HPKE `info`, and the HPKE check data is empty; AES-GCM-HKDF streaming uses the check data as HKDF info. That it all works together: not verified (spike 1).
+Facts that were read in the source of Tink on 23.12.2026: `HpkePrivateKey.create` takes raw private key bytes and compares them with the public key; the last argument of `HybridEncrypt.encrypt` becomes the HPKE `info`, and the HPKE check data is empty; AES-GCM-HKDF streaming uses the check data as HKDF info. That it all works together was shown in a trial with Tink 1.24.0 for Java and 1.16.1 for Python ([run](https://github.com/artyomsv/scrivener/actions/runs/51494358072)).
 
 Rules:
 
@@ -190,14 +190,26 @@ Every locked or sealed value starts with two bytes. They are also in the check d
 | `seal` | encapsulated key (32) + ciphertext + tag (16) | 50 bytes | `sealed_vault_key`: 82 bytes |
 | `stream` | Tink stream: header length `0x28` (1) + salt (32) + nonce prefix (7), then parts of ciphertext + tag (16) | 42 bytes + 16 bytes per part | File in S3 |
 
-Stream details: the ciphertext parts have 1,048,576 bytes, the last one can be shorter, and the first one is shorter by the 40 header bytes. The two envelope bytes are **before** the Tink stream and are not counted in the parts.
+Stream details: the ciphertext parts have 1,048,576 bytes, the last one can be shorter, and the first one is shorter by the 40 header bytes. The two envelope bytes are **before** the Tink stream and are not counted in the parts. So the first full part holds 1,048,520 readable bytes (1,048,576 - 40 - 16), and each other full part 1,048,560.
 
 Rules for reading:
 
 1. Unknown format version or suite: stop with the internal reason `UNKNOWN_FORMAT`. Never try another one.
 2. Too short, wrong tag, wrong check data: all give the same internal reason `NOT_OPENED`. The API answers `internal_error`, except in the unlock step (section 8.4).
-3. A stream is complete only after its last part was checked. A reader that stores or indexes a file waits for this. The HTTP answer of a file is cut without a normal end if a part is wrong, so the browser sees an error and not a short file.
+3. A stream is complete only after its last part was checked. A reader that stores or indexes a file waits for this. The HTTP answer of a file is cut without a normal end if a part is wrong, so the browser sees an error and not a short file. Good parts come out before a bad part is found: in the trial 2,031,616 bytes of 3 parts, in both languages.
 4. Padding is inside the encrypted content. Part 02 owns its form.
+5. **The reader compares the size of a stream.** It reads the source to its end. The number of readable bytes gives exactly one size of the envelope; with another size the reader refuses with `NOT_OPENED`. Reason: Tink for Python accepts bytes that were added after a full last part. Tink for Java refuses them.
+
+Rule for writing, in Java and in Python:
+
+- **A source that fails must never end in a normally closed stream.** At the closing, Tink writes a valid last part. So after a fault in the middle, the short stream opens as if it was complete. `try` in Java and `with` in Python close the stream also after a fault. So the writer first stops the output, then closes the Tink stream, reports the fault, and the caller throws the target away. Test: T8.
+
+Rules for the helper `docproc/crypto.py`:
+
+- Tink for Python reads only key sets. The helper puts a raw key into a key set with one key and the prefix `RAW`, and takes the raw public key out of the public key set.
+- Tink for Python imports a public key that does not belong to the private key. Tink for Java refuses it. So the helper checks each imported pair: it seals an empty message to the public key and opens it with the private key. If this fails, it refuses the pair.
+
+These differences were measured in the trial of spike 2 ([run](https://github.com/artyomsv/scrivener/actions/runs/51494358072)).
 
 Java interface of `vault-crypto` (shape, not final code):
 
@@ -217,7 +229,7 @@ public final class Suite1 {
 }
 ```
 
-`LockContext` and `SealContext` are sealed interfaces with one record per row of 4.2 and 4.3. So a caller cannot forget or swap a field without a compile error. `KeyBytes` is described in section 19.
+`LockContext` and `SealContext` are sealed interfaces with one record per row of 4.2 and 4.3. So a caller cannot forget or swap a field without a compile error. `lockStream` also needs a way to stop without a valid end (rule for writing above). Slice K04 decides its form. `KeyBytes` is described in section 19.
 
 ---
 
@@ -983,7 +995,7 @@ Start options of `vault-service` and `agent` (part 09 builds them into the image
 -XX:ErrorFile=/tmp/java_error.log
 ```
 
-`/tmp` is a small memory volume. Also: no debug port, no flight recording, core size limit 0, no swap on the node, read-only root file system.
+`/tmp` is a small memory volume. Also: no debug port, no flight recording, core dump limit 1 (not 0: part 09, section 13, check 10), no swap on the node, read-only root file system.
 
 Browser: opened data only in memory. After a lock, the page drops the query cache and all object URLs, and loads the unlock page (part 08).
 
@@ -1033,10 +1045,11 @@ These limits do not touch the goal of the owner, which is protection against the
 | T1 HPKE | [Test vectors of RFC 9180](https://github.com/cfrg/draft-irtf-cfrg-hpke/blob/5f503c564da00b0687b3de75f1dfbdfc4079ad31/test-vectors.json): mode 0, KEM 32, KDF 1, AEAD 2. The text of the RFC has no example with X25519 and AES-256-GCM, so use this file. Tink takes no check data, so test the key pair, `enc` and the shared steps, and use T3 for a full opening | Java |
 | T2 HKDF, AES-GCM, HMAC | RFC 5869, NIST, RFC 4231 | Java, TypeScript (HKDF), Python (AES-GCM) |
 | T3 Own vectors | File `vault-crypto/src/test/vectors/suite-1.json`, one entry per label of section 4. Values of 21.2 | Java, TypeScript (V1, V2, V10, V12), Python (job packet, stream, result) |
-| T4 Cross tests | Java seals and Python opens; Python locks a result and Java opens it; both with streams of 0 bytes, 1 byte, 1 part, 1 part + 1 byte, 3 parts | CI job with both languages |
-| T5 Negative | For each label: change each field, one after the other. Opening must fail. Also: cut the last stream part, swap two parts, change byte 0 or 1, use the key of another record | Java |
+| T4 Cross tests | Java seals and Python opens; Python locks a result and Java opens it; both with streams of 0 bytes, 1 byte, 1 part, 1 part + 1 byte, 3 parts. "1 part" is 1,048,520 readable bytes (section 5) | CI job with both languages |
+| T5 Negative | For each label: change each field, one after the other. Opening must fail. Also: cut the last stream part, add bytes after the last part (also after a full one), swap two parts, change byte 0 or 1, use the key of another record. Import a public key of another pair | Java, Python (job packet, stream, result, import) |
 | T6 Old formats | One `TEST-` value of each format version and suite, stored in the repository, never made again | Java |
 | T7 Entered text | Each rule of 7.2, right and wrong: small letters, spaces, `O`, `I`, `L`, `U`, missing check group, one changed character, two swapped groups, check group of the other kind | TypeScript |
+| T8 Failed source | The source of a stream fails after 1,000 bytes, and at the border of a part. The fault is reported, and what was written does not open | Java, Python |
 
 The samples of T6 are described in part 02, section 10.
 
@@ -1044,7 +1057,7 @@ Tests that need a fixed nonce or a fixed random key only **open** values. The pr
 
 ### 21.2 First values
 
-A small script made these values on 23.12.2026 with `node:crypto`. The same script gave the right result for T1. After the change to the vault code (D21), V1 to V4 and V7 were calculated again, and V12 is new. The second script first gave the right result for T1 and for the old V1 to V10. V11 did not change and was not calculated again. Tink has **not** confirmed them yet. All secrets are counting bytes and must never be used.
+A small script made these values on 23.12.2026 with `node:crypto`. The same script gave the right result for T1. After the change to the vault code (D21), V1 to V4 and V7 were calculated again, and V12 is new. The second script first gave the right result for T1 and for the old V1 to V10. V11 did not change and was not calculated again. Tink confirmed V4, V5, V6, V9 and V11 in Java and in Python on 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51494358072)). For the other values, this trial gives no proof. All secrets are counting bytes and must never be used.
 
 Inputs: vault ID `00000000-0000-4000-8000-000000000001`, method ID `...0002`, record ID `...0003`, job ID `...0004`; epoch, version and attempt 1; format version 1.
 
@@ -1097,8 +1110,8 @@ New work: everything on the vault code, unlock, vault session, CSRF, fresh check
 
 | Point | How to close it | Before |
 |---|---|---|
-| Tink opens a value sealed to a key pair from `DeriveKeyPair` | Slice K03 | K10 |
-| Tink for Python: import of raw keys for AES-GCM, streaming and HPKE; export of the raw public key. The Python interface works with key sets, so a small helper may be needed | Spike 2 | Step 3a |
+| Tink opens a value sealed to a key pair from `DeriveKeyPair`. V4 opened in the trial in Java and Python, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51494358072)). Open: the product code | Slice K03 | K10 |
+| Tink for Python: import of raw keys for AES-GCM, streaming and HPKE; export of the raw public key. Works in the trial with 1.16.1 and a small helper, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51494358072)). Open: the product code `docproc/crypto.py` | Slice K18 | Step 3a |
 | Vault code form of 8.1 with other password apps, in Firefox and on Android; the user name text; what each app does when a new code is saved for the same user name (section 15) | Spike 1, with D15 | K10 |
 | Derivation of 8.5 on the real devices | Spike 1 | K12 |
 | Quarkus 3.40: `sid` in the back-channel event, `prompt` through `forward-params`, a filter before the logout path | Slices K06, K15 | K06, K15 |
@@ -1120,7 +1133,7 @@ Each slice is one pull request on a short branch. CI runs the checks. Slices K01
 | K01 | `vault-crypto`: `enc`, `KeyBytes`, HKDF, label list | Gradle skeleton (09) | V1, V2, V8, V9 match. Two different field lists never give the same bytes (random test). `KeyBytes` is zero after `close()` |
 | K02 | `lock` and `open` with envelope and contexts | K01 | V5, V6 open. T5 for `lock` passes. Unknown suite gives `UNKNOWN_FORMAT` |
 | K03 | `DeriveKeyPair`, `seal` and `unseal` | K02 | T1, V3, V4 pass with Tink |
-| K04 | Streaming | K02 | V11 opens. The sizes of T4 pass in Java. Cut and swapped parts are refused |
+| K04 | Streaming | K02 | V11 opens. The sizes of T4 pass in Java. Cut and swapped parts and added bytes are refused. T8 passes in Java |
 | K05 | Check value of the method list | K02 | V7 matches. A change of any field gives another value |
 | K06 | Keycloak login, `CurrentUser` with `sub` and `sid`, `/api/me`, logout, start checks. Same work as AP3 (03) | Keycloak realm (09, B10) | A script request without login gets 499. A token without `sid` counts as not logged in. A bad proxy range stops the start |
 | K07 | CSRF filter. Same work as the filter in AP4 (03) | K06, error format (03, AP1) | Each case of section 13: header, `Origin`, `Sec-Fetch-Site`. Each POST, PUT, PATCH and DELETE of the endpoint list is refused without the header |
@@ -1134,7 +1147,7 @@ Each slice is one pull request on a short branch. CI runs the checks. Slices K01
 | K15 | Fresh login and back-channel logout | K11 | Logout in Keycloak ends the vault session without a request of the browser. An old `auth_time` gives `fresh_login_required` |
 | K16 | Key change `RELOCK`: step 1 and memory change, replace the vault code | K14; 02: DM12 | The removed method gets `unlock_failed`. All others open. Other sessions are gone. Stops C1 to C3 pass |
 | K17 | `KeyChangeRun`, step 3, replace the recovery key, start a replacement again | K16 | Stops C4 to C9 pass. A write with the old epoch is refused by the database. The old printed key opens nothing |
-| K18 | Job packet and result: Java side, Python side, cross tests | K04, job tables (04) | T4 passes in both directions. A second public key, a wrong attempt and a missing output are refused |
+| K18 | Job packet and result: Java side, Python side, cross tests | K04, job tables (04) | T4 passes in both directions. T5 and T8 pass in Python. A second public key, a wrong attempt and a missing output are refused |
 | K19 | `REENCRYPT` behind its switch | K17, storage (05) | An old data key opens no current object. A stop at each point of 16.3 loses no record. Old objects go after L74 |
 
 Until step 2f is done and D6 is decided, the app holds only `TEST-` data.
