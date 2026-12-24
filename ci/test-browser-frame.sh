@@ -33,10 +33,11 @@ start_pages() {
   openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -noenc -days 2 \
     -subj "/CN=TEST" -addext "subjectAltName=DNS:$name,DNS:id.localhost,DNS:other.localhost" \
     -keyout "$secrets/server.key" -out "$secrets/server.crt" 2>/dev/null
-  # The own user, because the key belongs to it.
+  # The own user, because the key belongs to it. The network of this machine, because the network card
+  # of a new container makes Chromium stop a load with ERR_NETWORK_CHANGED.
   docker run --detach --name "$container" --user "$(id -u):$(id -g)" --read-only --tmpfs /tmp \
     --cap-drop ALL --security-opt no-new-privileges \
-    --publish 127.0.0.1:8443:8443 --publish 127.0.0.1:8444:8444 \
+    --network host \
     --volume "$secrets:/tls:ro" --volume "$PWD/e2e/self-test/pages:/pages:ro" \
     --volume "$PWD/e2e/self-test/nginx.conf:/etc/nginx/conf.d/default.conf:ro" \
     "$image" >/dev/null
