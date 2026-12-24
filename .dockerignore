@@ -11,3 +11,5 @@
 !vault-service/build/quarkus-app/lib/**/*.jar
 !vault-service/build/quarkus-app/quarkus/*.jar
 !vault-service/build/quarkus-app/quarkus/*.dat
+!web/nginx.conf
+!web/start.sh

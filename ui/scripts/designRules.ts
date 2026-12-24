@@ -1,5 +1,4 @@
-/** Paths with "/" and their content. */
-export type Files = ReadonlyMap<string, Buffer>;
+import type { Files } from "./files.ts";
 
 // Part 08, section 20.
 const MAX_FONTS = 3;
