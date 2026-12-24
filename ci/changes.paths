@@ -63,7 +63,8 @@ place testdata/                    java-fast java-services docproc images
 place deploy/                      java-fast images semgrep
 extra deploy/postgres/             java-services local-init
 extra deploy/keycloak/             java-services
-extra deploy/images.lock           java-services local-init cluster
+# It also names the image of Semgrep, and its self-test shows that a new one still finds each fault.
+extra deploy/images.lock           java-services local-init cluster scan-tests
 extra deploy/local/                local-init
 extra deploy/helm/                 cluster
 
@@ -93,6 +94,7 @@ extra **/settings-gradle.lockfile  dependency-files
 # Lock files and lists of parts
 extra **/gradle.lockfile           dependency-scan licence-check
 extra **/buildscript-gradle.lockfile  dependency-scan licence-check
+extra **/settings-gradle.lockfile  dependency-scan licence-check
 extra **/package-lock.json         dependency-scan licence-check
 extra **/requirements.lock         dependency-scan licence-check
 extra **/models.lock               licence-check

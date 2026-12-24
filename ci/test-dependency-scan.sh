@@ -115,6 +115,11 @@ answer "$file" 9.8 "" 0.0.2
 scan "9.8 without a word" 1 "RED  TEST-a: test:a 0.0.1"
 answer "$file" 9.8 CRITICAL ""
 scan "CRITICAL, and only another library has a fixed version" 0 "note TEST-a:" "no fixed version"
+answer "$file" 9.8 CRITICAL 0.0.2
+jq '.results[0].packages[0] |= (.package = {name: "TEST_a.b", version: "0.0.1", ecosystem: "PyPI"}
+  | .vulnerabilities[0].affected[0].package.name = "test-a-b")' "$work/answer.json" >"$work/python.json"
+mv "$work/python.json" "$work/answer.json"
+scan "a Python library with another form of its name" 1 "RED  TEST-a: TEST_a.b 0.0.1" "fixed in 0.0.2"
 answer "$file" "" "" "" MAL-TEST-0000
 scan "malware without a number and without a fixed version" 1 "RED  TEST-a:" "malware"
 

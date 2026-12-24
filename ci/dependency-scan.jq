@@ -4,13 +4,17 @@
 
 def severe_words: ["HIGH", "CRITICAL"];
 
+# PyPI reads "a_b", "a.b" and "A-B" as one name, and a lock file can hold another form than osv.dev.
+def plain($ecosystem):
+  ascii_downcase | if $ecosystem == "PyPI" then gsub("[-_.]+"; "-") else . end;
+
 [ .[] as $library
   | $library.groups[] as $group
   | [$library.vulnerabilities[] | select(.id | IN($group.ids[]))] as $advisories
   | ($group.max_severity // "" | tonumber? // 0) as $score
   | [$advisories[].database_specific?.severity? | strings | ascii_upcase] as $words
   | [ $advisories[].affected[]?
-      | select(.package.name // "" | ascii_downcase == ($library.name | ascii_downcase))
+      | select(.package.name // "" | plain($library.ecosystem) == ($library.name | plain($library.ecosystem)))
       | .ranges[]? | select(.type != "GIT") | .events[]?.fixed // empty ] as $fixed
   | ($group.ids + ($group.aliases // []) | unique) as $ids
   | any($ids[]; startswith("MAL-")) as $malware

@@ -203,7 +203,7 @@ One job, `security gate`. It runs the scripts of 09, section 6, one after the ot
 
 The secret scan also fails when the number of scanned commits is 0.
 
-The step `scan-tests` runs the self-tests of the scans, `ci/test-scans.sh`. It has work when `ci/`, `.gitleaks.toml` or `security.yml` changed, and weekly. The last step gives the results of all steps to `ci/gate.sh`: a step that was skipped without an order is red, like a job in `ci gate`.
+The step `scan-tests` runs the self-tests of the scans, `ci/test-scans.sh`. It has work when `ci/`, `.gitleaks.toml`, `deploy/images.lock` (the image of Semgrep) or `security.yml` changed, and weekly. The last step gives the results of all steps to `ci/gate.sh`: a step that was skipped without an order is red, like a job in `ci gate`.
 
 ### 4.3 `images.yml` on a pull request
 
