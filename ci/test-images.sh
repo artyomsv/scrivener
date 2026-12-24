@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
-# Tests the images that ci/build.sh built from the commit HEAD: what goes into the build, users,
-# rights and labels, and that vault-service starts with a read-only root. It gets a database, because
-# its start checks want one (part 09, section 13). ci/test-web.sh starts web. Needs Docker with buildx,
-# curl, jq and openssl. The rules for each image are in ci/image-rules.sh later (E05-14).
+# Tests the images that ci/build.sh built from the commit HEAD: what goes into the build, the
+# rights of the files, and that vault-service and its command migrate start with a read-only root.
+# vault-service gets a database, because its start checks want one (part 09, section 13).
+# ci/test-web.sh starts web, and ci/image-rules.sh has the rules of each image. Needs Docker with
+# buildx, curl, jq and openssl.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -39,10 +40,12 @@ context_files() { # folder
 
 test_context() {
   local app=vault-service/build/quarkus-app file folder=$work/context
-  local good=(LICENSE NOTICE "build/licences/Maven~TEST~1.txt" ui/dist/index.html ui/dist/assets/TEST.js
-    "$app/app/TEST.jar" "$app/lib/boot/TEST.jar" "$app/lib/main/TEST.jar" "$app/quarkus-run.jar"
-    "$app/quarkus/TEST.jar" "$app/quarkus/quarkus-application.dat" web/nginx.conf web/start.sh)
-  local private=(.env TEST-private.txt docs/TEST.md deploy/local/secrets/TEST-key ui/.env ui/TEST.pdf
+  local good=(LICENSE NOTICE deploy/images/java.options "build/licences/Maven~TEST~1.txt"
+    ui/dist/index.html ui/dist/assets/TEST.js "$app/app/TEST.jar" "$app/lib/boot/TEST.jar"
+    "$app/lib/main/TEST.jar" "$app/quarkus-run.jar" "$app/quarkus/TEST.jar" "$app/quarkus/quarkus-application.dat"
+    web/nginx.conf web/start.sh)
+  local private=(.env TEST-private.txt docs/TEST.md deploy/images/TEST-private.txt
+    deploy/local/secrets/TEST-key ui/.env ui/TEST.pdf
     vault-service/.env vault-service/build/TEST-private "$app/.env" "$app/TEST-private.txt" "$app/app/.env"
     "$app/lib/main/TEST-key.pem" "$app/quarkus/TEST-private.txt" build/licences/TEST-key.pem build/state/ui
     web/TEST-private.txt)
@@ -58,18 +61,11 @@ test_context() {
   echo "ok   a planted hole in .dockerignore is found"
 }
 
-test_settings() {
-  local name user
-  while read -r name user; do
-    same "$name: user" "$user" "$(docker image inspect -f '{{.Config.User}}' "$name:local")"
-    same "$name: only the labels title, commit and licence" \
-      "$(jq -ncS --arg title "$name" --arg commit "$(git rev-parse HEAD)" '{
-        "org.opencontainers.image.title": $title,
-        "org.opencontainers.image.revision": $commit,
-        "org.opencontainers.image.licenses": "All rights reserved"}')" \
-      "$(docker image inspect -f '{{json .Config.Labels}}' "$name:local" | jq -cS .)"
+test_platform() {
+  local name
+  for name in vault-service web; do
     same "$name: linux/amd64" linux/amd64 "$(docker image inspect -f '{{.Os}}/{{.Architecture}}' "$name:local")"
-  done <<<$'vault-service 10010:10010\nweb 101'
+  done
 }
 
 in_image() { # image, program, word...
@@ -81,11 +77,12 @@ in_image() { # image, program, word...
 # The hash and the name of each file below the folder "."
 hashes='find . -type f -exec sha256sum {} + | LC_ALL=C sort -k 2'
 
-# The user of the image must open each folder and read each file. The list of the libraries is no part of the image.
+# The user of the image must open each folder and read each file. The list of the libraries is no part of the
+# image, and java.options does not come from Gradle.
 test_content() {
   same "vault-service: its user can read each file that Gradle made" \
     "$(cd vault-service/build/quarkus-app && bash -c "$hashes" | grep -v ' \./quarkus-app-dependencies\.txt$')" \
-    "$(in_image vault-service sh -c "cd /app && $hashes")"
+    "$(in_image vault-service sh -c "cd /app && $hashes" | grep -v ' \./java\.options$')"
   same "web: its user can read each file that npm made" "$(cd ui/dist && bash -c "$hashes")" \
     "$(in_image web sh -c "cd /srv/ui && $hashes")"
 }
@@ -97,6 +94,8 @@ test_files() {
     "$(in_image web stat -c '%a %u:%g' /srv/ui /srv/ui/index.html /app/start.sh /app/nginx.conf /licenses/LICENSE)"
   same "vault-service: the process cannot change a file" "touch: cannot touch '/app/quarkus-run.jar': Permission denied" \
     "$(in_image vault-service touch /app/quarkus-run.jar)"
+  same "web: nginx is the one of deploy/images.lock" \
+    "nginx version: nginx/$(awk '$1 == "nginx" { sub(/-.*/, "", $2); print $2 }' deploy/images.lock)" "$(in_image web nginx -v)"
   same "web: the foreign server block is gone" "" "$(in_image web ls /etc/nginx/conf.d)"
   [[ $(in_image vault-service ls /licenses/libraries) == *Maven~io.quarkus* ]] || fail "no licence of a Java library"
   [[ $(in_image web ls /licenses/libraries) == *npm~react~* ]] || fail "no licence of an npm library"
@@ -190,10 +189,19 @@ test_start() {
   same "vault-service answers on its health path" UP "$(load /q/health/live | jq -r .status)"
   same "vault-service writes the commit into its first line" "$(git rev-parse HEAD | cut -c 1-12)" \
     "$(docker logs "$container" | jq -r 'select(.event == "service_started") | .commit')"
+  same "vault-service runs with the options of its file" \
+    "java $(paste -sd ' ' deploy/images/java.options) -jar /app/quarkus-run.jar" \
+    "$(docker exec "$container" cat /proc/1/cmdline | tr '\0' ' ' | sed 's/ $//')"
   same "vault-service runs as its user" "10010:10010" \
     "$(docker exec "$container" stat -c '%u:%g' /proc/1)"
   same "the root of vault-service is read-only" "touch: cannot touch '/TEST': Read-only file system" \
     "$(docker exec --user 0 "$container" touch /TEST 2>&1 || true)"
+
+  # Without the address of a database it says what is missing and ends.
+  same "the command migrate names the missing address" "migrate_failed migrate_url_not_valid" \
+    "$({ docker run --rm --network none --read-only --tmpfs /tmp:size=64m,mode=1777,noexec,nosuid \
+      --cap-drop ALL --security-opt no-new-privileges vault-service:local migrate || true; } |
+      jq -r '"\(.event) \(.failureCode)"')"
 }
 
 # Rights, owner and name of each of our files and folders
@@ -258,7 +266,7 @@ show_times() {
 }
 
 test_context
-test_settings
+test_platform
 test_files
 test_content
 test_start
