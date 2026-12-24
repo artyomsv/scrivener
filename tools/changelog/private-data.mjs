@@ -5,45 +5,23 @@
 // an empty repository in a temporary folder, with one planted value. If the scan does not find
 // that value, it did not work, and nothing is called clean.
 
-import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { CannotCheck, FOLDER } from "./fragments.mjs";
+import { git, run } from "./programs.mjs";
 
 const PLANTED = "planted.md";
 // Joined at run time, or the scan of this repository would find this line.
 const PLANTED_VALUE = ["756", "0000", "0000", "00"].join(".");
 const FOUND = /^FOUND (\S+) "([^"]*)" line ([0-9]+)/;
-
-function run(folder, command, args) {
-  // A Git hook sets GIT_DIR and GIT_INDEX_FILE, which point to the real repository.
-  const env = Object.fromEntries(
-    Object.entries(process.env).filter(([name]) => !name.startsWith("GIT_")),
-  );
-  env.GIT_CONFIG_NOSYSTEM = "1";
-  env.GIT_CONFIG_GLOBAL = "/dev/null";
-  const result = spawnSync(command, args, {
-    cwd: folder,
-    env,
-    encoding: "utf8",
-    timeout: 120_000,
-  });
-  if (result.error) {
-    throw new CannotCheck(`${command} did not run: ${result.error.message}`);
-  }
-  return result;
-}
-
-function git(folder, ...args) {
-  const result = run(folder, "git", args);
-  if (result.status !== 0) {
-    throw new CannotCheck(`git ${args[0]} failed: ${result.stderr.trim()}`);
-  }
-}
+// Without the settings of this computer.
+const CLEAN = {
+  env: { GIT_CONFIG_NOSYSTEM: "1", GIT_CONFIG_GLOBAL: "/dev/null" },
+};
 
 function scan(folder, script) {
-  const result = run(folder, "bash", [script, "--staged"]);
+  const result = run(folder, "bash", [script, "--staged"], CLEAN);
   // The planted value is always there, so 0 is a fault too.
   if (result.status !== 1) {
     throw new CannotCheck(
@@ -83,8 +61,8 @@ export function findPrivateData(fragments, script) {
       fs.writeFileSync(path.join(work, FOLDER, file), bytes);
     }
     fs.writeFileSync(path.join(work, FOLDER, PLANTED), `${PLANTED_VALUE}\n`);
-    git(work, "init", "--quiet");
-    git(work, "add", "--force", "--", FOLDER);
+    git(work, ["init", "--quiet"], CLEAN);
+    git(work, ["add", "--force", "--", FOLDER], CLEAN);
     return scan(work, script);
   } finally {
     fs.rmSync(work, { recursive: true, force: true });
