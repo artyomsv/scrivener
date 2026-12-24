@@ -121,7 +121,7 @@ final class PackCase {
         }
     }
 
-    /** This module cannot see the messages of the UI, so it does not compare the texts with them. */
+    /** The messages of the UI are out of reach here, so nothing compares the texts with them. */
     void labelsExist() {
         Stream<String> keys = answers().stream().flatMap(YearAnswers::labelKeys);
         assertNone(keys.filter(key -> !hasGermanText(key)));
