@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# Runs the secret scan and the file guard on the staged files. Both always run, so one finding does
+# not hide the other. Switch it on with: git config core.hooksPath ci/hooks
+# CI stays the real gate, because a hook can be skipped.
+set -euo pipefail
+
+ci=$(cd "$(dirname "$0")/.." && pwd)
+code=0
+"$ci/secret-scan.sh" --staged || code=1
+"$ci/file-guard.sh" --staged || code=1
+[[ $code -eq 0 ]] || echo "pre-commit: the commit is stopped" >&2
+exit "$code"

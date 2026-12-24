@@ -2,6 +2,7 @@
 # Tests deploy/local/init.sh in a copy of the committed files. Needs bash, git, openssl and, on
 # Linux, Docker and curl. On Windows no Linux container runs in CI, so a small program stands for
 # Docker there. Then each planted fault in init.sh must turn the named case red.
+# shellcheck disable=SC2016 # The sed commands of the planted faults hold the text "$name".
 set -euo pipefail
 
 self=$(cd "$(dirname "$0")" && pwd)/$(basename "$0")
