@@ -48,7 +48,7 @@ class SearchQueryTest {
         "Ärzte, Aerzte, true",
         "Beitrag, Beiträge, true",
         "strasse, Straße, true",
-        "teuer, Steuer, true",
+        "trieb, Betrieb, true",
         "Betreuung, 'Kinderbetreu-\nungskosten', true",
         "0.01, '0,01', true",
         "100, 100.00, true",
@@ -57,7 +57,7 @@ class SearchQueryTest {
         "ab, aber, false",
         "Betreuung, Betreu ung, false",
         "Beitrag, Betrag, false",
-        "teuer, treu, false",
+        "trieb, Treib, false",
         "0.01, 0.02, false",
         "100, 101.00, false"
     })

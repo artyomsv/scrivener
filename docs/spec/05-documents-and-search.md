@@ -882,7 +882,7 @@ Because of the gap between words in `part`, a row of pieces matches only inside 
 | `Ärzte` | `Aerzte` | `word` |
 | `Beitrag` | `Beiträge` | `stem` |
 | `strasse` | `Straße` | `word` |
-| `teuer` | `Steuer` | `part` |
+| `trieb` | `Betrieb` | `part` |
 | `Betreuung` | `Kinderbetreu-` line end `ungskosten` | `part` |
 | `0.01` | `0,01` | `number` |
 | `100` | `100.00` and `100.--` | `number` |
