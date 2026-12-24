@@ -25,6 +25,7 @@ class JobLimitsTest {
                 // L53 has more sentences after its value.
                 .forEach(row -> expected.put(row.getFirst(), row.get(2).split("\\. ", -1)[0]));
         Map<String, String> actual = new TreeMap<>(limitsOfTheRunner());
+        actual.putAll(limitsOfTheContainers());
         actual.putAll(limitsOfTheData());
 
         assertEquals(expected, actual);
@@ -48,6 +49,22 @@ class JobLimitsTest {
                                 + " min"),
                 Map.entry("L36", JobLimits.UNITS_PER_RUNNER + " / " + JobLimits.UNITS_PER_VAULT),
                 Map.entry(
+                        "L40",
+                        "max "
+                                + number(JobLimits.MAX_SIGNATURE_AGE.toMillis() / 86_400_000.0)
+                                + " days"),
+                Map.entry("L42", minutes(JobLimits.START_TIMEOUT) + " min"),
+                Map.entry(
+                        "L49",
+                        JobLimits.PROBE_ROUNDS
+                                + " rounds, max "
+                                + seconds(JobLimits.PROBE_DEADLINE)
+                                + " s"));
+    }
+
+    private static Map<String, String> limitsOfTheContainers() {
+        return Map.ofEntries(
+                Map.entry(
                         "L38",
                         cpus(JobLimits.DOCPROC_NANO_CPUS)
                                 + ", "
@@ -63,19 +80,7 @@ class JobLimitsTest {
                                 + " / "
                                 + cpus(JobLimits.GATEWAY_NANO_CPUS)
                                 + ", "
-                                + mib(JobLimits.GATEWAY_MEMORY_BYTES)),
-                Map.entry(
-                        "L40",
-                        "max "
-                                + number(JobLimits.MAX_SIGNATURE_AGE.toMillis() / 86_400_000.0)
-                                + " days"),
-                Map.entry("L42", minutes(JobLimits.START_TIMEOUT) + " min"),
-                Map.entry(
-                        "L49",
-                        JobLimits.PROBE_ROUNDS
-                                + " rounds, max "
-                                + seconds(JobLimits.PROBE_DEADLINE)
-                                + " s"));
+                                + mib(JobLimits.GATEWAY_MEMORY_BYTES)));
     }
 
     private static Map<String, String> limitsOfTheData() {
