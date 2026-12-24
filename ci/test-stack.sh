@@ -43,8 +43,9 @@ copy_files() {
 
 # Each name of .env.example, once missing and once without a value
 test_missing_values() {
-  local name line stops
-  for name in $(sed -nE 's/^([A-Z_]+)=.*/\1/p' "$local/.env.example"); do
+  local name line stops names
+  mapfile -t names < <(sed -nE 's/^([A-Z_]+)=.*/\1/p' "$local/.env.example")
+  for name in "${names[@]}"; do
     stops=""
     for line in "" "$name="; do
       { grep -v "^$name=" "$local/.env" && echo "$line"; } >"$work/env"

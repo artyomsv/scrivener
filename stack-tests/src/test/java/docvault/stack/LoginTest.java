@@ -132,12 +132,18 @@ class LoginTest {
             throws IOException, InterruptedException, GeneralSecurityException {
         Map<String, String> fields =
                 Map.of(
-                        "grant_type", "authorization_code",
-                        "client_id", "docvault-web",
-                        "client_secret", Stack.file("secrets/oidc_web").strip(),
-                        "redirect_uri", CALLBACK,
-                        "code_verifier", VERIFIER,
-                        "code", code);
+                        "grant_type",
+                        "authorization_code",
+                        "client_id",
+                        "docvault-web",
+                        "client_secret",
+                        Stack.file("secrets/oidc_web").strip(),
+                        "redirect_uri",
+                        CALLBACK,
+                        "code_verifier",
+                        VERIFIER,
+                        "code",
+                        code);
         HttpRequest request =
                 HttpRequest.newBuilder(URI.create(Stack.REALM + "/protocol/openid-connect/token"))
                         .timeout(Stack.LIMIT)
