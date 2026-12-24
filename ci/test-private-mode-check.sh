@@ -29,7 +29,8 @@ write() { # path, text
 start() {
   rm -rf "$tree"
   git init -q "$tree"
-  # On Windows a file has no right to start, so Git gets it by name.
+  # The right to start is only in Git, so the test works on each system.
+  git -C "$tree" config core.fileMode false
   for name in gate TEST-a TEST-b; do write "ci/$name.sh" "#!/usr/bin/env bash"; done
   write ci/required-checks "ci gate | ci.yml | master | ci/gate.sh"
   write .github/workflows/ci.yml "$ci"
@@ -73,7 +74,6 @@ write .github/workflows/ci.yml "${ci/ci\/TEST-a.sh/ci/TEST-new.sh}"
 check "a script that does not exist" 1 "RED  ci gate: the job TEST-a starts ci/TEST-new.sh, which is no program in Git"
 write .github/workflows/ci.yml "$ci"
 git -C "$tree" update-index --chmod=-x ci/TEST-a.sh
-git -C "$tree" config core.fileMode false
 check "a script that cannot start" 1 "the job TEST-a starts ci/TEST-a.sh, which is no program in Git"
 
 start
