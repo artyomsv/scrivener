@@ -123,7 +123,8 @@ rule_secrets() {
     (cd "$folder/layer" && find . -type f | sed 's|^\./||') >"$folder/in-layer"
     { grep -xiE "$secret_files" "$folder/in-layer" || true; } >"$folder/named"
     each_broken "layer $count has a file for secrets, /" <"$folder/named"
-    (cd "$folder/layer" && { grep -rlI -e '-----BEGIN [A-Z0-9 ]*PRIVATE KEY' . || true; }) |
+    # Code 1 is "no key". A file that grep cannot read must not look like that.
+    (cd "$folder/layer" && { grep -rlI -e '-----BEGIN [A-Z0-9 ]*PRIVATE KEY' . || [[ $? -eq 1 ]]; }) |
       sed 's|^\./||' >"$folder/keys"
     each_broken "layer $count has a private key in /" <"$folder/keys"
     rm -rf "$folder/layer"
