@@ -11,6 +11,7 @@ work=$(mktemp -d)
 local=$work/deploy/local
 export COMPOSE_PROJECT_NAME=docvault-test
 export COMPOSE_FILE=$local/compose.yml:$work/networks.yml
+versioning='<VersioningConfiguration xmlns="http://s3.amazonaws.com/doc/2006-03-01/"><Status>Enabled</Status></VersioningConfiguration>'
 cases=0
 red=0
 
@@ -253,6 +254,10 @@ test_s3_keys() {
   same "s3: the key app cannot write into another bucket" 403 "$(status app -X PUT --data-binary TEST-object test-other/TEST-1)"
   same "s3: the key app cannot make a bucket" 403 "$(status app -X PUT test-new)"
   same "s3: the key app cannot delete its bucket" 403 "$(status app -X DELETE corpus)"
+  same "s3: the key app cannot change its bucket" "403 403 403" \
+    "$(for bucket in 'corpus?versioning=' 'corpus?policy=' 'corpus?object-lock='; do status app -X PUT --data-binary "$versioning" "$bucket"; done | xargs)"
+  same "s3: the key app cannot copy from another bucket" "200 403" \
+    "$(status admin -X PUT --data-binary TEST-object test-other/TEST-2) $(status app -X PUT -H 'x-amz-copy-source: /test-other/TEST-2' corpus/TEST-2)"
   same "s3: a client without a key is refused" "403 403" \
     "$(client https://s3.localhost:8333/vault/TEST-kept | tail -c 3) $(client -X PUT --data-binary TEST-object https://s3.localhost:8333/vault/TEST-1 | tail -c 3)"
   same "s3: a client with a wrong secret is refused" 403 \
@@ -308,7 +313,7 @@ test_s3_versions() {
   put vault/TEST-twice TEST-new >/dev/null
   same "s3: a bucket keeps no old version by default" 1 "$(s3 admin 'vault?versions=&prefix=TEST-twice' | grep -o '<Version>' | wc -l | tr -d ' ')"
   same "s3: a bucket can keep versions" "200 200" \
-    "$(status admin -X PUT test-versions) $(status admin -X PUT --data-binary '<VersioningConfiguration xmlns="http://s3.amazonaws.com/doc/2006-03-01/"><Status>Enabled</Status></VersioningConfiguration>' 'test-versions?versioning=')"
+    "$(status admin -X PUT test-versions) $(status admin -X PUT --data-binary "$versioning" 'test-versions?versioning=')"
   first=$(put test-versions/TEST-1 TEST-old)
   second=$(put test-versions/TEST-1 TEST-new)
   same "s3: each write makes a version" yes "$([[ -n $first && -n $second && $first != "$second" ]] && echo yes || echo no)"
@@ -414,7 +419,7 @@ if [[ -z ${FAULT:-} && $red -eq 0 ]]; then
     s/-ip.bind=127.0.0.1/-ip.bind=0.0.0.0/
     /WEED_GRPC_S3_/d
     /target: \/data/d
-    s/"Write:vault"/"Write"/
+    s/"Write:vault"/"Write", "Read", "PutBucketVersioning"/
     s/^        umask 077/&; set -x/
     s/stderrthreshold=ERROR/stderrthreshold=INFO/
     s/^  app: { internal: true }/  app: {}/
@@ -439,6 +444,8 @@ if [[ -z ${FAULT:-} && $red -eq 0 ]]; then
     "s3: only two ports are open for other containers" \
     "s3: the inner port refuses a client without TLS" \
     "s3: the key app cannot write into another bucket" \
+    "s3: the key app cannot change its bucket" \
+    "s3: the key app cannot copy from another bucket" \
     "s3: the log holds only errors" \
     "s3: the log holds no secret" \
     "the network app: internal or not" \
