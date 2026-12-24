@@ -1,0 +1,8 @@
+# Known faults of libraries that stay for some time (part 09, section 6). Read by
+# ci/dependency-scan.sh. An entry lasts max 90 days, and an entry that the scan does not need fails.
+#
+# - id: TEST-ADVISORY-0000          the ID of the advisory, also a CVE
+#   where: vault-service            the folder of the lock file, "." for the top level
+#   reason: not reachable, the class is not on the path
+#   until: 1970-01-01
+[]

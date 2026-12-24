@@ -150,6 +150,8 @@ val forcedVersions: List<Forced> = listOf(
 
 Each entry has a reason and a date. T-ARC-17 fails when one of them is missing, and when an entry is older than 180 days (T): then a person checks if Quarkus already has a newer version, because an old force later keeps the version *down*.
 
+The list is for the modules. A library that only the plugins of `build-logic` load gets its newer version from a constraint in `build-logic/build.gradle.kts`. A constraint never keeps a version down.
+
 ### 3.3 Convention plugins
 
 | Plugin | Used by | Content |
@@ -299,7 +301,7 @@ Facts seen in the GitHub documents on 23.12.2026; check again before the change.
 | Private data | same | own gitleaks rules: Swiss AHV number (`756.` form), Swiss IBAN, form of the vault code and of the recovery key (part 01), private key blocks. The form counts: gitleaks cannot calculate a check digit | any finding | Only values that start with `TEST-` or `CANARY-`, and the published examples of part 01, section 7.1 |
 | File types | `ci/file-guard.sh` | shell | document or image outside the permitted folders; file over 5 MB | list in the script |
 | Own code | `ci/semgrep.sh` | Semgrep, image by digest, rule sets `p/default` and `p/secrets`, own rules in `ci/semgrep/`, metrics off | a finding that the change brings in (`--baseline-commit`). The weekly run shows all | comment with rule ID and reason |
-| Dependencies | `ci/dependency-scan.sh` | osv-scanner on Gradle lock files, `package-lock.json`, `requirements.lock` | HIGH or CRITICAL with a fixed version | `ci/exceptions/dependencies.yaml` |
+| Dependencies | `ci/dependency-scan.sh` | osv-scanner on Gradle lock files, `package-lock.json`, `requirements.lock`. `ci/lock-packages.sh` reads them, also those of the build itself | HIGH or CRITICAL with a fixed version, and malware (`MAL-`), which has neither a number nor a fixed version | `ci/exceptions/dependencies.yaml` |
 | Images | `ci/image-scan.sh` | Trivy, exit code 1 | HIGH or CRITICAL with a fixed version | `ci/exceptions/images.yaml` |
 | Workflows | `ci/workflow-lint.sh` | actionlint, zizmor, own rules in `ci/workflow-rules.jq` | any finding | zizmor: comment with reason beside the line. The own rules have none, and a settings file of a tool is refused |
 | Licences | `ci/licence-check.sh` | list of licences of Java, npm, Python, models | a licence that is not on the permitted list | file with reason; a lawyer checks copyleft parts |
@@ -314,7 +316,7 @@ Facts seen in the GitHub documents on 23.12.2026; check again before the change.
   until: 1970-01-01
 ```
 
-An entry after its date, or an entry that no scan uses, fails the check.
+`id` is the ID of the finding, for a library also its CVE. `where` is the folder of the lock file, `.` for the top level. An entry after its date, or an entry that no scan uses, fails the check. All files in `ci/exceptions/` have this form, and `ci/check-exceptions.sh` reads them.
 
 **Lists for each build:** SBOM (CycloneDX) per image, and `docproc/models.lock` with name, version, source, SHA-256 and licence of each model file (NFR-63).
 

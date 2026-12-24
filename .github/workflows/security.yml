@@ -53,6 +53,10 @@ jobs:
         id: file-guard
         if: ${{ !cancelled() }}
         run: ci/file-guard.sh
+      - name: Known faults of the libraries
+        id: dependency-scan
+        if: ${{ !cancelled() && steps.changes.outputs.dependency-scan != 'false' }}
+        run: ci/dependency-scan.sh
       - name: Workflows and actions
         id: workflow-lint
         if: ${{ !cancelled() }}
