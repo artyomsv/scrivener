@@ -516,7 +516,7 @@ x-hard: &hard
   read_only: true
   cap_drop: [ALL]
   security_opt: ["no-new-privileges:true"]
-  ulimits: { core: 0 }
+  ulimits: { core: 1 }           # not 0, see part 04, 15.2
   restart: unless-stopped
   logging: { driver: json-file, options: { max-size: "10m", max-file: "3" } }
 
@@ -668,12 +668,14 @@ Class `docvault.service.ops.StartupChecks`. Each check is a pure function with a
 | 7 | Real Java options: no debug port, agent, heap dump, flight recording | `java_option_refused` |
 | 8 | `/tmp` is a memory file system; the root file system is not writable | `disk_writable` |
 | 9 | No swap for this process: cgroup swap limit is 0 or the host has none | `swap_active` |
-| 10 | No core dump: limit 0, or the core pattern of the host drops it | `core_dump_active` |
+| 10 | No core dump: the limit is 1, or the core pattern of the host drops dumps. The limit 0 is enough only if the core pattern does not start with `\|` | `core_dump_active` |
 | 11 | Log level is not below INFO | `log_level_refused` |
 | 12 | The delete list is readable. All entries whose target still exists are planned again as deletion tasks, and these tasks are done. Exception: `UNLOCK_METHOD` waits for the next unlock (01, section 6.2) | `delete_list_unreadable` |
 | 13 | Enabled packs are found, and their IDs are valid | `pack_not_valid` |
 
 - Checks 8 to 10 are warnings in the Quarkus test profile and errors in each image.
+- **Check 10 also protects the keys in `vault-service`.** If the core pattern starts with `|`, the kernel gives the dump to a program of the host and ignores the limit 0. In the trial, page content of a crashed Python worker was then on the host disk ([run](https://github.com/artyomsv/scrivener/actions/runs/51500228295)). A dump of `vault-service` would hold keys. The crash of a Java process was not tested. The option `-XX:-CreateCoredumpOnCrash` stays, but it is no proof.
+- Locally, Compose sets the limit 1. A pod has no field for it: the first process of the container sets it (part 04, section 16.2; not verified, E02-13).
 - Check 12 runs at **every** start, not only after a restore. So nobody can forget it. Most starts have nothing to do, because the targets are gone. Until it ends, the service is not ready. The actions per target type are in part 02, section 14.3.
 - **Instance lock:** `vault-service` takes a PostgreSQL advisory lock on one own connection and keeps it (TD3 and README 3.3: one instance). If this connection breaks, the service is "not ready", drops all open vaults, and tries again. Two pods can exist for a short time when a node fails; only one of them works.
 - `sandbox-runner` has own checks: Docker Engine is 28 or newer, network rules are enforced, the runtime class exists, no forbidden rights (part 04).
@@ -741,7 +743,12 @@ Probes on port 9000 with HTTPS. Each other path of this port answers 404 (`Manag
 
 The sandbox needs signatures that are max 7 days old (L40) and has no internet.
 
-1. `signature-update` runs daily, loads the files with `freshclam`, checks them, writes them into a new folder on the volume `clam-signatures`, and then moves the link `current`. It keeps two versions. A reader uses the path with a slash at the end, `current/` (part 04, section 20.4).
+1. `signature-update` runs daily, loads the files with `freshclam`, checks them, writes them into a new folder on the volume `clam-signatures`, writes the date file, and then moves the link `current`. It keeps two versions. If a check fails, the link does not move. A reader uses the path with a slash at the end, `current/` (part 04, section 20.4).
+   - `freshclam` has the setting `ScriptedUpdates no`. Then it loads whole `.cvd` files, and `sigtool` can check each of them.
+   - The download folder of `freshclam` stays between the runs, so only new files are loaded. In the second run of the trial nothing was loaded again ([run](https://github.com/artyomsv/scrivener/actions/runs/51495349840)).
+   - The check is `sigtool --info` for each file, with the answer "Verification OK". It refused a changed bit, also with a corrected MD5, and a changed date.
+   - The date file holds the date of `daily.cvd`, not of the youngest file (part 04, section 20.4).
+   - Only ClamAV 1.4.6 was tested. `freshclam` recommends 1.4.7.
 2. Each unit A mounts the volume read-only.
 3. The volume is `ReadWriteOnce` on a cluster with one node. With several nodes it needs a class that many nodes can read, or one volume per node. Decide this before D10.
 4. The job has its own role `signatures` with its own network rule (DNS and public 443) and its own form in the admission policy (part 04, sections 17 and 18). Besides it, only gateways of unit B reach the internet.
@@ -1128,6 +1135,8 @@ Not taken: kustomize and rendered manifests, multi-architecture builds, automati
 | Trusted Types with the UI libraries | Slice B07 |
 | Smallest Keycloak right that can delete a user | Slice B10 |
 | Swap and core dump checks inside a container on Docker Desktop | Slice B09 |
+| Core dump limit 1 in a pod, and no dump on the host after the crash of a Java process (section 13) | E02-13, slice B09 |
+| Signature job with `freshclam` and `sigtool` (section 14.4). Loading and checking work in the trial with ClamAV 1.4.6, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51490953600)). Open: ClamAV 1.4.7, the answer 429 of the servers | Slice B17 |
 | `age` and `rclone` as a stream without a disk file | Slice B15 |
 | GitHub rules and prices for a private repository | Before the change |
 | Admission tool for signed images; signature volume on several nodes; passing TLS through the ingress of the chosen host | Before D10 |
