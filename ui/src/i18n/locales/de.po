@@ -147,3 +147,303 @@ msgstr "kein Wert"
 #. js-lingui-explicit-id
 msgid "value.cost_below_rappen"
 msgstr "weniger als CHF 0.01"
+
+#. js-lingui-explicit-id
+msgid "value.request"
+msgstr "Anfrage {id}"
+
+#. js-lingui-explicit-id
+msgid "error.network"
+msgstr "Der Server ist nicht erreichbar. Prüfen Sie Ihre Verbindung."
+
+#. js-lingui-explicit-id
+msgid "error.malformed_request"
+msgstr "Etwas ist schiefgegangen. Versuchen Sie es erneut. Wenn es wieder passiert, geben Sie dem Betreiber die Nummer unter «Details»."
+
+#. js-lingui-explicit-id
+msgid "error.invalid_field"
+msgstr "Prüfen Sie die markierten Felder."
+
+#. js-lingui-explicit-id
+msgid "error.login_required"
+msgstr "Ihre Anmeldung ist abgelaufen. Melden Sie sich erneut an."
+
+#. js-lingui-explicit-id
+msgid "error.role_missing"
+msgstr "Diese Seite gibt es nicht."
+
+#. js-lingui-explicit-id
+msgid "error.origin_refused"
+msgstr "Die Anfrage wurde aus Sicherheitsgründen abgelehnt. Laden Sie die Seite neu."
+
+#. js-lingui-explicit-id
+msgid "error.fresh_check_required"
+msgstr "Bestätigen Sie erneut mit Ihrem Schlüssel."
+
+#. js-lingui-explicit-id
+msgid "error.fresh_login_required"
+msgstr "Melden Sie sich erneut an, um zu bestätigen, dass Sie es sind."
+
+#. js-lingui-explicit-id
+msgid "error.consent_required"
+msgstr "Dafür braucht es Ihre Einwilligung für den KI-Anbieter."
+
+#. js-lingui-explicit-id
+msgid "error.not_found"
+msgstr "Das gibt es nicht, oder es wurde gelöscht."
+
+#. js-lingui-explicit-id
+msgid "error.method_not_allowed"
+msgstr "Etwas ist schiefgegangen. Versuchen Sie es erneut. Wenn es wieder passiert, geben Sie dem Betreiber die Nummer unter «Details»."
+
+#. js-lingui-explicit-id
+msgid "error.version_conflict"
+msgstr "Das wurde in einem anderen Fenster oder auf einem anderen Gerät geändert."
+
+#. js-lingui-explicit-id
+msgid "error.state_conflict"
+msgstr "Das ist nicht mehr möglich. Die Seite wurde neu geladen."
+
+#. js-lingui-explicit-id
+msgid "error.idempotency_conflict"
+msgstr "Das wurde schon mit anderem Inhalt gesendet. Öffnen Sie das Formular erneut."
+
+#. js-lingui-explicit-id
+msgid "error.vault_exists"
+msgstr "Sie haben schon einen Tresor."
+
+#. js-lingui-explicit-id
+msgid "error.vault_setup_incomplete"
+msgstr "Schliessen Sie zuerst die Einrichtung Ihres Tresors ab."
+
+#. js-lingui-explicit-id
+msgid "error.method_list_damaged"
+msgstr "Die Liste Ihrer Schlüssel wurde auf falsche Weise geändert. Es wurde nichts ausgeführt. Wenden Sie sich an den Betreiber."
+
+#. js-lingui-explicit-id
+msgid "error.key_change_running"
+msgstr "Neue Schlüssel werden gerade gesetzt. Versuchen Sie es in ein paar Minuten erneut."
+
+#. js-lingui-explicit-id
+msgid "error.used_in_frozen_return"
+msgstr "Eine eingefrorene Steuererklärung verwendet das."
+
+#. js-lingui-explicit-id
+msgid "error.values_not_checked"
+msgstr "Prüfen Sie zuerst diese Werte."
+
+#. js-lingui-explicit-id
+msgid "error.consent_outdated"
+msgstr "Der Anbieter hat sich geändert. Stimmen Sie erneut zu."
+
+#. js-lingui-explicit-id
+msgid "error.account_closing"
+msgstr "Ihr Konto wird gelöscht."
+
+#. js-lingui-explicit-id
+msgid "error.check_expired"
+msgstr "Bestätigen Sie erneut mit Ihrem Schlüssel."
+
+#. js-lingui-explicit-id
+msgid "error.file_too_large"
+msgstr "Diese Datei ist grösser als 50 MB."
+
+#. js-lingui-explicit-id
+msgid "error.media_type_refused"
+msgstr "Die Datei wurde nicht vollständig gesendet. Senden Sie sie erneut."
+
+#. js-lingui-explicit-id
+msgid "error.unlock_failed"
+msgstr "Dieser Schlüssel öffnet Ihren Tresor nicht."
+
+#. js-lingui-explicit-id
+msgid "error.method_test_failed"
+msgstr "Der neue Schlüssel hat den Test nicht bestanden. Er wird nicht verwendet."
+
+#. js-lingui-explicit-id
+msgid "error.file_type_refused"
+msgstr "Nur PDF, JPEG und PNG sind möglich."
+
+#. js-lingui-explicit-id
+msgid "error.size_mismatch"
+msgstr "Die Datei wurde nicht vollständig gesendet. Senden Sie sie erneut."
+
+#. js-lingui-explicit-id
+msgid "error.too_many_files"
+msgstr "Höchstens 100 Dateien auf einmal."
+
+#. js-lingui-explicit-id
+msgid "error.vault_full"
+msgstr "Ihr Tresor ist voll. Löschen Sie Dokumente, oder exportieren und löschen Sie alte Jahre."
+
+#. js-lingui-explicit-id
+msgid "error.too_many_documents"
+msgstr "Wählen Sie höchstens 50 Dokumente."
+
+#. js-lingui-explicit-id
+msgid "error.year_not_supported"
+msgstr "Die App kann für dieses Jahr keine Steuererklärung vorbereiten."
+
+#. js-lingui-explicit-id
+msgid "error.vault_locked"
+msgstr "Ihr Tresor ist gesperrt."
+
+#. js-lingui-explicit-id
+msgid "error.too_many_requests"
+msgstr "Zu viele Versuche. {minutes, plural, =0 {Warten Sie einige Minuten.} one {Warten Sie # Minute.} other {Warten Sie # Minuten.}}"
+
+#. js-lingui-explicit-id
+msgid "error.ai_limit_reached"
+msgstr "Das monatliche KI-Limit ist erreicht."
+
+#. js-lingui-explicit-id
+msgid "error.internal_error"
+msgstr "Etwas ist schiefgegangen. Versuchen Sie es erneut. Wenn es wieder passiert, geben Sie dem Betreiber die Nummer unter «Details»."
+
+#. js-lingui-explicit-id
+msgid "error.vault_capacity_reached"
+msgstr "Im Moment sind zu viele Tresore offen. Versuchen Sie es in ein paar Minuten erneut."
+
+#. js-lingui-explicit-id
+msgid "error.service_unavailable"
+msgstr "Der Dienst ist nicht bereit. Ihre Daten sind nicht verloren."
+
+#. js-lingui-explicit-id
+msgid "error.login_service_unavailable"
+msgstr "Der Anmeldedienst antwortet nicht."
+
+#. js-lingui-explicit-id
+msgid "failure.virus_found"
+msgstr "Es wurde ein Virus gefunden. Die Datei kann nur gelöscht werden."
+
+#. js-lingui-explicit-id
+msgid "failure.signatures_too_old"
+msgstr "Die Virenprüfung ist nicht bereit. Die App versucht es von selbst erneut."
+
+#. js-lingui-explicit-id
+msgid "failure.file_type_refused"
+msgstr "Der Inhalt ist weder PDF noch JPEG noch PNG."
+
+#. js-lingui-explicit-id
+msgid "failure.file_has_password"
+msgstr "Das PDF hat ein Passwort. Speichern Sie es ohne Passwort und senden Sie es erneut."
+
+#. js-lingui-explicit-id
+msgid "failure.file_damaged"
+msgstr "Die Datei kann nicht gelesen werden. Versuchen Sie, sie auf Ihrem Computer zu öffnen."
+
+#. js-lingui-explicit-id
+msgid "failure.too_many_pages"
+msgstr "Die Datei hat mehr als 200 Seiten. Teilen Sie sie in kleinere Dateien auf."
+
+#. js-lingui-explicit-id
+msgid "failure.page_too_large"
+msgstr "Eine Seite ist zu gross. Scannen Sie sie in einer kleineren Grösse."
+
+#. js-lingui-explicit-id
+msgid "failure.vault_full"
+msgstr "Ihr Tresor hat zu viele Seiten. Das Original ist sicher. Löschen Sie Dokumente, oder exportieren und löschen Sie alte Jahre."
+
+#. js-lingui-explicit-id
+msgid "failure.ocr_failed"
+msgstr "Der Text konnte nicht gelesen werden. Das Original ist sicher."
+
+#. js-lingui-explicit-id
+msgid "failure.statement_invalid"
+msgstr "Die Daten des Bankauszugs sind nicht vollständig. Die App hat stattdessen den Text gelesen."
+
+#. js-lingui-explicit-id
+msgid "failure.consent_missing"
+msgstr "Es gibt keine Einwilligung für den KI-Anbieter."
+
+#. js-lingui-explicit-id
+msgid "failure.ai_limit_reached"
+msgstr "Das monatliche KI-Limit ist erreicht."
+
+#. js-lingui-explicit-id
+msgid "failure.job_budget_reached"
+msgstr "Die Arbeit war grösser als ihr Budget. Wählen Sie weniger Dokumente."
+
+#. js-lingui-explicit-id
+msgid "failure.ai_provider_unavailable"
+msgstr "Der KI-Anbieter antwortet nicht."
+
+#. js-lingui-explicit-id
+msgid "failure.ai_request_refused"
+msgstr "Der KI-Anbieter hat die Anfrage abgelehnt."
+
+#. js-lingui-explicit-id
+msgid "failure.answer_invalid"
+msgstr "Die Antwort der KI war nicht brauchbar."
+
+#. js-lingui-explicit-id
+msgid "failure.answer_truncated"
+msgstr "Die Antwort der KI war nicht brauchbar."
+
+#. js-lingui-explicit-id
+msgid "failure.agent_step_limit"
+msgstr "Die Frage braucht zu viele Schritte. Stellen Sie eine kleinere Frage."
+
+#. js-lingui-explicit-id
+msgid "failure.sandbox_start_failed"
+msgstr "Ein technischer Fehler. Das Original ist sicher."
+
+#. js-lingui-explicit-id
+msgid "failure.sandbox_lost"
+msgstr "Ein technischer Fehler. Das Original ist sicher."
+
+#. js-lingui-explicit-id
+msgid "failure.sandbox_memory"
+msgstr "Ein technischer Fehler. Das Original ist sicher."
+
+#. js-lingui-explicit-id
+msgid "failure.job_timeout"
+msgstr "Die Arbeit dauerte länger als 30 Minuten."
+
+#. js-lingui-explicit-id
+msgid "failure.isolation_not_proven"
+msgstr "Die App hat die Arbeit aus Sicherheitsgründen gestoppt. Der Betreiber ist informiert."
+
+#. js-lingui-explicit-id
+msgid "failure.second_key_refused"
+msgstr "Die App hat die Arbeit aus Sicherheitsgründen gestoppt. Der Betreiber ist informiert."
+
+#. js-lingui-explicit-id
+msgid "failure.packet_invalid"
+msgstr "Ein technischer Fehler. Das Original ist sicher."
+
+#. js-lingui-explicit-id
+msgid "failure.result_invalid"
+msgstr "Ein technischer Fehler. Das Original ist sicher."
+
+#. js-lingui-explicit-id
+msgid "failure.internal_error"
+msgstr "Ein technischer Fehler. Das Original ist sicher."
+
+#. js-lingui-explicit-id
+msgid "field_error.required"
+msgstr "Füllen Sie dieses Feld aus."
+
+#. js-lingui-explicit-id
+msgid "field_error.too_long"
+msgstr "Dieser Text ist zu lang."
+
+#. js-lingui-explicit-id
+msgid "field_error.too_large"
+msgstr "Dieser Wert ist zu gross."
+
+#. js-lingui-explicit-id
+msgid "field_error.too_small"
+msgstr "Dieser Wert ist zu klein."
+
+#. js-lingui-explicit-id
+msgid "field_error.wrong_format"
+msgstr "Diese Eingabe hat eine falsche Form."
+
+#. js-lingui-explicit-id
+msgid "field_error.not_allowed"
+msgstr "Diese Eingabe ist hier nicht möglich."
+
+#. js-lingui-explicit-id
+msgid "value.unknown_name"
+msgstr "Name nicht bekannt"

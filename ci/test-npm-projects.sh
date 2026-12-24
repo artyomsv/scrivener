@@ -85,6 +85,9 @@ EOF
   sed -i '/^msgid "nav.home"$/,/^$/d' "$tree/ui/src/i18n/locales/de.po"
   sed -i '/^msgid "nav.more"$/,/^$/s/^msgstr .*/msgstr "TEST zero knowledge"/' "$tree/ui/src/i18n/locales/en.po"
 
+  # A code without a text in any language.
+  sed -i "/^| 400 | .malformed_request. |/i | 400 | \`test_code\` | TEST |" "$tree/docs/spec/README.md"
+
   expect "ui: planted faults" 1 ui
   finds "TestType.ts"
   finds "RED  ui: typecheck"
@@ -94,6 +97,8 @@ EOF
   finds "TEST planted fault"
   finds "de: nav.home has no text"
   finds "en.po says: zero knowledge"
+  finds "en: error.test_code has no text"
+  finds "de: error.test_code has no text"
   finds "RED  ui: test"
   finds "RED  ui: build"
 }
@@ -142,7 +147,7 @@ EOF
 }
 
 mkdir "$tree"
-git ls-files -z -- ci ui | xargs -0 cp --parents -t "$tree"
+git ls-files -z -- ci ui docs/spec/README.md | xargs -0 cp --parents -t "$tree"
 test_install_scripts
 test_ui
 # The made project had the name e2e. Now comes the real one.

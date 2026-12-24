@@ -125,6 +125,12 @@ const FAULTS: Sample[] = [
     "Only session handles the unlock secret and the unlock key",
   ],
   [
+    "a feature imports the code that reads the unlock secret",
+    "features/setup/TestA.ts",
+    'import "../../session/unlockSecret";',
+    "Only session handles the unlock secret and the unlock key",
+  ],
+  [
     "a feature holds the unlock secret",
     "features/setup/TestA.ts",
     "export const unlockSecret = 1;",
@@ -324,6 +330,11 @@ const PERMITTED: [title: string, file: string, code: string][] = [
     "the registry loads a pack",
     "packs/registry.ts",
     'export const load = () => import("./test-pack/de");',
+  ],
+  [
+    "the test of the registry",
+    "packs/registry.test.ts",
+    'import "../test/TestB";\nimport "./registry";',
   ],
   [
     "a test uses the test helpers",

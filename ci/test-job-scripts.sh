@@ -68,6 +68,7 @@ test_paths() {
   same "a Markdown file in an unknown folder is unknown" "$everything" "$(files pull_request TEST-new/a.md)"
   same "an empty list switches on everything" "$everything" "$(files pull_request "")"
   same "documents" "java-fast" "$(files pull_request docs/spec/TEST-a.md README.md)"
+  same "the lists of codes also test the UI" "java-fast ui" "$(files pull_request docs/spec/README.md)"
   same "design and changelog give no work" "" "$(files pull_request design/a.svg changelog.d/none-TEST.md releases.json)"
   same "a Java module" "java-fast java-services images semgrep" "$(files pull_request vault-service/src/TEST.java)"
   same "a Markdown file inside a module is an image input" "java-fast java-services images semgrep" "$(files pull_request agent/TEST.md)"
