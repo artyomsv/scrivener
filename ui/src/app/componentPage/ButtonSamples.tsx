@@ -1,0 +1,74 @@
+import type { ReactElement } from "react";
+import { Button, type ButtonKind } from "../../design/primitives/Button";
+import { ExternalLink } from "../../design/primitives/ExternalLink";
+import { IconButton } from "../../design/primitives/IconButton";
+import { Link } from "../../design/primitives/Link";
+import { useText } from "../../i18n/useText";
+import styles from "./ComponentPage.module.css";
+import { Sample } from "./Sample";
+
+const KINDS: readonly ButtonKind[] = [
+  "primary",
+  "secondary",
+  "quiet",
+  "danger",
+];
+
+/** The first part has the order of the mock-up, design/mocks/kit/demo.html. */
+export function ButtonSamples(): ReactElement {
+  const text = useText();
+  const reason = text("error.key_change_running");
+  return (
+    <>
+      <Sample title="Buttons and links">
+        <div className={styles["row"]}>
+          <Button kind="primary">{text("action.check")}</Button>
+          <Button>{text("action.copy")}</Button>
+          <Button kind="quiet">{text("action.cancel")}</Button>
+          <Button kind="danger">{text("action.delete")}</Button>
+          <Button kind="primary" busy>
+            {text("action.saving")}
+          </Button>
+          <Button size="small" icon="add">
+            {text("nav.documents")}
+          </Button>
+          <IconButton icon="more" label={text("nav.more")} />
+        </div>
+        <div>
+          <Button offReason={reason}>{text("action.save")}</Button>
+        </div>
+        <p>
+          <Link href="#TEST-link">{text("nav.sources")}</Link>{" "}
+          <ExternalLink href="https://example.invalid/" publisher="TEST Office">
+            TEST Source
+          </ExternalLink>
+        </p>
+      </Sample>
+      <Sample title="All states of a button">
+        {KINDS.map((kind) => (
+          <div key={kind} className={styles["row"]}>
+            <Button kind={kind}>{text("action.save")}</Button>
+            <Button kind={kind} icon="tick" iconAfter="down">
+              {text("action.check")}
+            </Button>
+            <Button kind={kind} size="small">
+              {text("action.save")}
+            </Button>
+            <Button kind={kind} busy>
+              {text("action.saving")}
+            </Button>
+            <Button kind={kind} offReason={reason}>
+              {text("action.save")}
+            </Button>
+          </div>
+        ))}
+        <Button block>{text("action.lock_everywhere")}</Button>
+        <p>
+          <Link href="#TEST-link" icon="document">
+            {text("nav.documents")}
+          </Link>
+        </p>
+      </Sample>
+    </>
+  );
+}

@@ -3,6 +3,8 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <!-- Without "type", so it runs before the first paint. -->
+    <script src="/theme.js"></script>
     <!-- React Aria adds a style element at run time, which the CSP blocks, unless an element with
          this ID exists. The rule is in src/design/base.css. Guard: src/design/reactAria.test.tsx -->
     <meta id="react-aria-pressable-style" />
