@@ -5,6 +5,9 @@ plugins {
 
 testTier { fast() }
 
+// This module only holds the schemas. Its tests read them with a validator.
+dependencies { testImplementation(libs.json.schema.validator) }
+
 tasks.named<Test>("testFast") {
   // The tests compare the lists of this module with the lists of the specification.
   inputs

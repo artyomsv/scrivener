@@ -12,6 +12,7 @@ import org.junit.jupiter.api.Test;
  * T-ARC-27: only four triggers are permitted, and a pull request starts each of its checks (part
  * 11, section 3, rules 1 and 5).
  */
+@Covers("NFR-63")
 class WorkflowTriggersTest extends ArchitectureTest {
 
     private static final String CI = ".github/workflows/ci.yml";
