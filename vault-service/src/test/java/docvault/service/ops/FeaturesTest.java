@@ -13,6 +13,7 @@ import io.smallrye.config.SmallRyeConfigBuilder;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import org.eclipse.microprofile.config.spi.ConfigSource;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -45,6 +46,34 @@ class FeaturesTest {
         assertThrows(IllegalStateException.class, () -> features.check(new StartupEvent()));
     }
 
+    /** isOn reads only the exact name in a file, so another spelling would have no effect. */
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "docvault.features.test.flag",
+                "docvault.features.test_flag",
+                "docvault.features.Test-Flag",
+                "DOCVAULT_FEATURES_TEST_FLAG"
+            })
+    void anotherSpellingInAFileStopsTheStart(String name) {
+        Features features = inFile(Map.of(name, "true"));
+
+        assertFalse(features.isOn(FLAG));
+        assertEquals(Set.of(name), features.unknownNames());
+        assertThrows(IllegalStateException.class, () -> features.check(new StartupEvent()));
+    }
+
+    @Test
+    void theEnvironmentDoesNotHideAnotherSpellingInAFile() {
+        String name = "docvault.features.test.flag";
+        Features features =
+                from(
+                        file(Map.of(name, "true")),
+                        environment(Map.of("DOCVAULT_FEATURES_TEST_FLAG", "true")));
+
+        assertTrue(features.unknownNames().contains(name));
+    }
+
     @Test
     void anUnknownNameInTheEnvironmentStopsTheStart() {
         Features features = inEnvironment(Map.of("DOCVAULT_FEATURES_TEST_FLAGS", "false"));
@@ -63,12 +92,23 @@ class FeaturesTest {
     }
 
     private static Features inFile(Map<String, String> values) {
-        PropertiesConfigSource source = new PropertiesConfigSource(values, "TEST-file", 100);
-        return new Features(new SmallRyeConfigBuilder().withSources(source).build(), List.of(FLAG));
+        return from(file(values));
     }
 
     private static Features inEnvironment(Map<String, String> values) {
-        EnvConfigSource source = new EnvConfigSource(values, 300);
-        return new Features(new SmallRyeConfigBuilder().withSources(source).build(), List.of(FLAG));
+        return from(environment(values));
+    }
+
+    private static Features from(ConfigSource... sources) {
+        return new Features(
+                new SmallRyeConfigBuilder().withSources(sources).build(), List.of(FLAG));
+    }
+
+    private static ConfigSource file(Map<String, String> values) {
+        return new PropertiesConfigSource(values, "TEST-file", 100);
+    }
+
+    private static ConfigSource environment(Map<String, String> values) {
+        return new EnvConfigSource(values, 300);
     }
 }
