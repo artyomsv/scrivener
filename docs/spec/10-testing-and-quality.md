@@ -71,8 +71,8 @@ They read the files of the repository as text, so they see Java, SQL, YAML, Dock
 | ID | Rule |
 |---|---|
 | T-ARC-01 | Module dependencies are only those of README 3.1. Nobody depends on `vault-service` or `sandbox-runner`; the pack is `runtimeOnly` |
-| T-ARC-02 | `sandbox-*` and `gateway` have no path to `vault-crypto` or Tink |
-| T-ARC-03 | The core does not name the pack, and has no text "tax", "zurich", "steuer", "ech-0" in code, tables or paths. `docproc` and `agent` too |
+| T-ARC-02 | `sandbox-*` and `gateway` have no path to `vault-crypto` or Tink, also not over another module or a lock file |
+| T-ARC-03 | The core does not name the pack, and has no text "tax", "zurich", "steuer", "ech-0" in code, tables or paths. `docproc` and `agent` too. "Syntax" and comments are permitted |
 | T-ARC-04 | Tink and `javax.crypto` only in `vault-crypto`, with the exceptions of README 3.1, rule 4 |
 | T-ARC-05 | SQL text, `java.sql` and `javax.sql` only in `dao` packages and `docvault.service.db`. No SQL text is joined with a value |
 | T-ARC-06 | Loggers and `System.out` only in `SafeLog`. No `getMessage()` of an exception goes into a log or an answer |
