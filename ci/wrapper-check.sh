@@ -4,7 +4,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-# Published at https://services.gradle.org/distributions/gradle-9.9.3-wrapper.jar.sha256
+# Published at https://services.gradle.org/distributions/gradle-9.9.4-wrapper.jar.sha256
 jar_sha256=621008afc4f5d59357fcf06ffa644dd5aade5e091bdc363742710445f73cdaf8
 
 sha256sum --check <<<"$jar_sha256  gradle/wrapper/gradle-wrapper.jar"

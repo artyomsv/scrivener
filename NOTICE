@@ -13,10 +13,15 @@ The licence texts are in ui/public/licences, so each installation has them too:
   Archivo, Copyright 2020 The Archivo Project Authors (https://github.com/Omnibus-Type/Archivo)
   Martian Mono, Copyright 2020 The Martian Mono Project Authors (https://github.com/evilmartians/mono)
 
+The web app contains react-aria, Copyright Adobe, under the Apache License 2.0. Its file
+usePreventScroll.mjs is changed: ui/scripts/scrollStyle.ts takes out one style rule.
+
 Copied files, one line per file with source path and commit:
 
   tools/changelog/fragments.mjs, from artyomsv/code-spire tools/changelog/changelog.mjs, commit 22b0dfa77e39fe1c65f00084e720c78c9e7f0bab, changed
   tools/changelog/gate.mjs, from artyomsv/code-spire tools/changelog/changelog.mjs, commit 22b0dfa77e39fe1c65f00084e720c78c9e7f0bab, changed
+  tools/changelog/record.mjs, from artyomsv/code-spire tools/changelog/changelog.mjs, commit 22b0dfa77e39fe1c65f00084e720c78c9e7f0bab, changed
+  tools/changelog/release.mjs, from artyomsv/code-spire tools/changelog/changelog.mjs, commit 22b0dfa77e39fe1c65f00084e720c78c9e7f0bab, changed
   tools/changelog/versions.mjs, from artyomsv/code-spire tools/changelog/changelog.mjs, commit 22b0dfa77e39fe1c65f00084e720c78c9e7f0bab, changed
   tools/changelog/test/fragments.test.mjs, from artyomsv/code-spire tools/changelog/test/validate.test.mjs, commit 22b0dfa77e39fe1c65f00084e720c78c9e7f0bab, changed
   changelog.d/README.md, from artyomsv/code-spire changelog.d/README.md, commit 22b0dfa77e39fe1c65f00084e720c78c9e7f0bab, changed

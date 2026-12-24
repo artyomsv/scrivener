@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import docvault.service.db.PoolSettings;
 import io.quarkus.runtime.configuration.ConfigUtils;
 import io.quarkus.test.common.WithTestResource;
 import io.quarkus.test.junit.QuarkusTest;
@@ -29,6 +30,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 @QuarkusTest
 @WithTestResource(TestCertificate.class)
+@WithTestResource(PoolSettings.class)
 class HealthPathsTest {
 
     private static final String HEALTH = "https://localhost:9000";

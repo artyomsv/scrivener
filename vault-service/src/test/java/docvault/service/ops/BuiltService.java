@@ -4,7 +4,9 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
@@ -22,6 +24,26 @@ public final class BuiltService implements AutoCloseable {
         this.process = process;
         this.output = output;
         this.errors = errors;
+    }
+
+    /**
+     * All that a start needs. The parameters come from the test resources. The port 0 is any free
+     * port.
+     */
+    public static Map<String, String> environment(
+            Map<String, String> certificate, Map<String, String> pools) {
+        Map<String, String> environment = new HashMap<>();
+        environment.put("DOCVAULT_BRAND_NAME", "CANARY-brand");
+        environment.put("DOCVAULT_PUBLIC_ORIGIN", "https://canary-origin.localhost:8443");
+        environment.put("QUARKUS_HTTP_PROXY_TRUSTED_PROXIES", "127.0.0.1");
+        environment.put("QUARKUS_MANAGEMENT_PORT", "0");
+        environment.put("QUARKUS_HTTP_SSL_PORT", "0");
+        for (Map<String, String> settings : List.of(certificate, pools)) {
+            settings.forEach((name, value) ->
+                    environment.put(
+                            name.toUpperCase(Locale.ROOT).replaceAll("[^A-Z0-9]", "_"), value));
+        }
+        return environment;
     }
 
     /** The words after the name of the program are the command, for example "migrate". */

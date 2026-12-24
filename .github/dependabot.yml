@@ -17,6 +17,11 @@ updates:
     open-pull-requests-limit: 3
     cooldown:
       default-days: 7
+    # Quarkus stays on the long support line 3.40 (part 09, section 3.2). Its patches still come.
+    # The name covers the BOM and the plugin.
+    ignore:
+      - dependency-name: "io.quarkus*"
+        versions: ["[3.41,)"]
     groups:
       gradle:
         applies-to: version-updates
