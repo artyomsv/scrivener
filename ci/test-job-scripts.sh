@@ -75,6 +75,7 @@ test_paths() {
   same "the build file of a module" "java-fast java-services dependency-files images semgrep" "$(files pull_request vault-service/build.gradle.kts)"
   same "a Java lock file" "java-fast java-services dependency-files images semgrep dependency-scan licence-check" "$(files pull_request agent/gradle.lockfile)"
   same "the hashes of the Java libraries" "java-fast java-services dependency-files images semgrep dependency-scan licence-check" "$(files pull_request gradle/verification-metadata.xml)"
+  same "the lock file of the plugins in the settings" "java-fast java-services dependency-files images semgrep dependency-scan licence-check" "$(files pull_request settings-gradle.lockfile)"
   same "the job contract also tests docproc" "java-fast java-services docproc images semgrep" "$(files pull_request job-contract/TEST.json)"
   same "a sandbox module needs the cluster" "java-fast java-services images cluster semgrep" "$(files pull_request sandbox-k8s/TEST.java)"
   same "the UI" "java-fast ui images semgrep" "$(files pull_request ui/src/TEST.ts)"
@@ -82,7 +83,7 @@ test_paths() {
   same "a lock file adds two scans" "java-fast ui images semgrep dependency-scan licence-check" "$(files pull_request ui/package-lock.json)"
   same "the chart" "java-fast images cluster semgrep" "$(files pull_request deploy/helm/docvault/values.yaml)"
   same "the gateway needs the cluster" "java-fast java-services images cluster semgrep" "$(files pull_request gateway/src/TEST.java)"
-  same "the list of foreign images" "java-fast java-services local-init ui images cluster semgrep" "$(files pull_request deploy/images.lock)"
+  same "the list of foreign images" "java-fast java-services local-init ui images cluster semgrep scan-tests" "$(files pull_request deploy/images.lock)"
   same "the database roles" "java-fast java-services local-init images semgrep" "$(files pull_request deploy/postgres/TEST.sh)"
   same "the first start of the local stack" "java-fast local-init ui images semgrep" "$(files pull_request deploy/local/init.sh)"
   same "two paths are added together" "java-fast ui docproc images semgrep" "$(files pull_request ui/TEST.ts docproc/TEST.py)"
@@ -226,6 +227,7 @@ if [[ -z ${SCRIPTS:-} ]]; then
   plant "the rules of the secret scan start the tests of the scans" changes.paths '/^place .gitleaks.toml/s/ scan-tests//'
   plant "a sandbox module needs the cluster" changes.paths '/^place sandbox-k8s/s/ cluster//'
   plant "the gateway needs the cluster" changes.paths '/^place gateway/d'
+  plant "the lock file of the plugins in the settings" changes.paths '/^extra .*settings-gradle.lockfile  dependency-scan/d'
   plant "the list of foreign images" changes.paths '/^extra deploy\/images.lock/d'
   plant "the database roles" changes.paths '/^extra deploy\/postgres/d'
   plant "the first start of the local stack" changes.paths '/^extra deploy\/local/d'
