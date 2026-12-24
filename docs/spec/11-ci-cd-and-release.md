@@ -115,7 +115,7 @@ For comparison, measured in the model project: a normal pull request 9.9 min (p5
 6. **A test that needs a container, a stack or a cluster never comes from the build cache** (`outputs.cacheIf { false }`). Else a new version of the environment shows an old green result.
 7. A test that fails writes its full message into the job log, not only into an artifact.
 8. Each job has a time limit. Each download has three tries with a pause. No test has an automatic repeat, except at night (section 7.7).
-9. Rights start with `permissions: contents: read`. The table below is complete; T-ARC-27 (new) compares it with the files.
+9. Rights start with `permissions: contents: read`. The table below is complete; T-ARC-27 compares it with the files. A right or an environment with "in the job" is for that job only, and a new workflow needs a row first.
 10. No workflow needs a function that only a GitHub-hosted runner has. The runner label is one variable: `vars.CI_RUNNER`, and `ubuntu-24.04` when it is not set.
 11. **Which run counts as a proof.** A name is no proof: a fork can also have a branch `master`, and any workflow can have a job `ci gate`. So each script that reads a result or an artifact (`merge-check.sh`, `find-candidate.sh`, `release.yml`) asks the GitHub API for all of these, and stops if one is wrong: the path of the workflow file; repository **and** head repository are ours; branch `master`; event `push`, `schedule` or `workflow_dispatch`; result `success`. The commit comes from the event, or for a run by hand from the file in the artifact. No workflow ever reads an artifact of a pull request run.
 12. **A commit that a person types in** must be an ancestor of `master`, with 64 characters. This is checked before the checkout. GitHub also serves commits of forks under the address of this repository.
@@ -125,6 +125,7 @@ For comparison, measured in the model project: a normal pull request 9.9 min (p5
 |---|---|---|
 | `ci.yml`, `cluster.yml` | none | none |
 | `security.yml` | none | none |
+| `official-samples.yml`, until `ci.yml` takes over its checks | none | none |
 | `codeql.yml` | `security-events: read` in the job `plan`, `security-events: write` in the job `analyze` | none |
 | `images.yml`, pull request | none. The base images are public | none |
 | `images.yml`, `master` | `packages: write` in the job `build` only; `actions: read` in the job `candidate` | none |
@@ -202,7 +203,7 @@ One job, `security gate`. It runs the scripts of 09, section 6, one after the ot
 
 The secret scan also fails when the number of scanned commits is 0.
 
-The step `scan-tests` runs the self-tests of the scans, `ci/test-scans.sh`. It has work when `ci/`, `.gitleaks.toml` or `security.yml` changed, and weekly. The last step gives the results of all steps to `ci/gate.sh`: a step that was skipped without an order is red, like a job in `ci gate`.
+The step `scan-tests` runs the self-tests of the scans, `ci/test-scans.sh`. It has work when `ci/`, `.gitleaks.toml`, `deploy/images.lock` (the image of Semgrep) or `security.yml` changed, and weekly. The last step gives the results of all steps to `ci/gate.sh`: a step that was skipped without an order is red, like a job in `ci gate`.
 
 ### 4.3 `images.yml` on a pull request
 
