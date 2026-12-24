@@ -47,7 +47,7 @@ Contents: 1 Rules. 2 Repository. 3 Gradle. 4 Code style. 5 CI. 6 Security scans.
 │   ├── formats/                  one locked TEST- sample per format version (NFR-56)
 │   └── official/                 official samples with SOURCES.md (source, date, licence, hash)
 ├── ci/                           one script per check
-├── tools/                        small programs, for example the changelog tool
+├── tools/                        small programs: the changelog tool, the script of the made test files
 ├── deploy/
 │   ├── images/                   Dockerfiles, docker-bake.hcl
 │   ├── images.lock               digests of all foreign images
@@ -108,8 +108,10 @@ org.gradle.parallel=true
 org.gradle.caching=true
 org.gradle.configuration-cache=true
 org.gradle.jvmargs=-Xmx2g -XX:MaxMetaspaceSize=1g
+systemProp.org.gradle.internal.repository.max.tentatives=6
 ```
 
+- The last line gives each download six tries. `ci/gradle-base-check.sh retries` checks that Gradle still knows it.
 - The configuration cache works with Quarkus 3.40, for `quarkusBuild` and for tests. `ci/gradle-base-check.sh quarkus-cache` checks it.
 - The plugins `net.ltgt.errorprone`, `io.quarkus` and `kotlin-dsl` are not on Maven Central. The settings open the Gradle plugin portal only for their groups, and in the group `io.quarkus` only for the two modules `io.quarkus.gradle.plugin` and `gradle-application-plugin`. All other Quarkus parts are on Maven Central. All libraries of the modules come from Maven Central.
 - `gradle-wrapper.properties` has `distributionSha256Sum`. `ci/wrapper-check.sh` compares the hash of `gradle-wrapper.jar` with a fixed value.
@@ -161,7 +163,7 @@ The list is for the modules. A library that only the plugins of `build-logic` lo
 | `docvault.java-library` | `vault-crypto`, `job-contract`, `pack-api`, `pack-ch-zh-tax`, `text-index`, `sandbox-api`, `sandbox-docker`, `sandbox-k8s`, `fake-ai` | `java-library`, `api` and `implementation` kept apart |
 | `docvault.java-program` | `gateway`, `agent`, `sandbox-probe` | `application`, `installDist`, fixed start options |
 | `docvault.quarkus-service` | `vault-service`, `sandbox-runner` | Quarkus BOM, Quarkus plugin, no Dev Services for Keycloak, test profile |
-| `docvault.test-tier` | all modules with tests | Tier of the module, JUnit, report path, `failOnNoDiscoveredTests` |
+| `docvault.test-tier` | all modules with tests | Tier of the module, JUnit, the annotation `@Covers` of `arch`, report path, `failOnNoDiscoveredTests` |
 
 A module file then holds only its name, its tier and its dependencies:
 
@@ -302,7 +304,7 @@ Facts seen in the GitHub documents on 23.12.2026; check again before the change.
 | Private data | same | own gitleaks rules: Swiss AHV number (`756.` form), Swiss IBAN, form of the vault code and of the recovery key (part 01), private key blocks. The form counts: gitleaks cannot calculate a check digit | any finding | Only values that start with `TEST-` or `CANARY-`, and the published examples of part 01, section 7.1 |
 | File types | `ci/file-guard.sh` | shell | document or image outside the permitted folders; file over 5 MB | list in the script |
 | Own code | `ci/semgrep.sh` | Semgrep, image by digest, rule sets `p/default` and `p/secrets`, own rules in `ci/semgrep/`, metrics off | a finding that the change brings in (`--baseline-commit`). The weekly run shows all and stays green. In a pull request also a comment without rule ID or reason | comment `nosemgrep: <rule ID> <reason>` |
-| Dependencies | `ci/dependency-scan.sh` | osv-scanner on Gradle lock files, `package-lock.json`, `requirements.lock`. `ci/lock-packages.sh` reads them, also those of the build itself | HIGH or CRITICAL with a fixed version, and malware (`MAL-`), which has neither a number nor a fixed version | `ci/exceptions/dependencies.yaml` |
+| Dependencies | `ci/dependency-scan.sh` | osv-scanner on Gradle lock files, `package-lock.json`, `requirements.lock`, `requirements.txt`. `ci/lock-packages.sh` reads them, also those of the build itself | HIGH or CRITICAL with a fixed version, and malware (`MAL-`), which has neither a number nor a fixed version | `ci/exceptions/dependencies.yaml` |
 | Images | `ci/image-scan.sh` | Trivy, exit code 1 | HIGH or CRITICAL with a fixed version | `ci/exceptions/images.yaml` |
 | Workflows | `ci/workflow-lint.sh` | actionlint, zizmor, own rules in `ci/workflow-rules.jq` | any finding | zizmor: comment with reason beside the line. The own rules have none, and a settings file of a tool is refused |
 | Licences | `ci/licence-check.sh` | osv-scanner and deps.dev for Java, npm and Python; later the list of the models | a licence that is not in `ci/licences/permitted`, or a library without a known licence | `ci/exceptions/licences.yaml` |
@@ -510,7 +512,7 @@ Headers of all static answers, also of error pages. Headers of `/api` are in par
 | `web` | own | `edge`, `app`, `identity` (name `app.localhost`) | Port 8443 |
 | `keycloak` | Keycloak 26.7.0, normal start mode, not `start-dev` | `edge`, `identity` (name `id.localhost`), `data` | Port 8444, own database `keycloak` |
 | `postgres` | PostgreSQL 18 | `data` (name `postgres.localhost`) | TLS on, a connection without TLS is refused (`deploy/postgres/pg_hba.conf`). Volume. No port on the host |
-| `s3` | SeaweedFS 4.58 | `data` (name `s3.localhost`) | TLS (options not verified). Volume |
+| `s3` | SeaweedFS 4.58 | `data` (name `s3.localhost`) | TLS, a client without a key is refused. Volume. No port on the host. Details below |
 | `db-init` | `ops-tools` | `data` | Runs once: databases, roles, buckets. Safe to repeat |
 | `migrate` | `vault-service`, command `migrate` | `data` | Runs Flyway with the owner role, then ends |
 | `vault-service` | own | `app`, `identity`, `data`, `docvault-jobs` (name `vault-service.localhost`) | Starts after `migrate` |
@@ -528,6 +530,14 @@ All networks except `edge` and `ai-out` are `internal`. So `vault-service` has n
 - An own image must work with any user ID: it writes only to its volumes and to `/tmp`, and a folder for a volume has the mode 1777 in the image.
 - Docker Desktop shows each file of the host as a file of root with the mode 777. PostgreSQL refuses such a private key, so its container makes a copy with the mode 600 in memory. On Windows the folder of the repository protects the files (section 10.2).
 - Docker without root (rootless mode) maps user IDs in another way. It is not supported.
+
+**SeaweedFS.** One process holds the master, the volume, the filer and the S3 part. Only the S3 part asks for a key and has TLS. So the others listen only on 127.0.0.1 inside the container. `ci/test-local-stack.sh` checks this and all points here.
+
+- The image works with any user ID. Its folder `/data` belongs to the user 1000, so the volume is mounted at `/var/tmp`, which has the mode 1777 in the image.
+- Two S3 keys (section 12.2). The container makes the file with the keys in memory at the start. Names of the keys: `app` and `admin`.
+- Port 8333 is S3. Port 18333 opens with it and cannot be switched off. It wants a client certificate, and `init.sh` makes none, so it refuses every client.
+- curl leads each `*.localhost` name to its own machine and does not ask the network. A script in a container needs its option `--connect-to`. The normal name lookup of the image finds `s3.localhost`.
+- The report of anonymous numbers to the makers of SeaweedFS is off.
 
 ```yaml
 name: docvault
@@ -658,7 +668,8 @@ Feature flags for unfinished work (D19): `docvault.features.<name>`, default `fa
 | Passwords `docvault_app`, `docvault_worker` | `vault-service` | yearly, or at once after a leak |
 | Password `docvault_logclean` | clean-up job | yearly |
 | Password `docvault_backup`, backup role of Keycloak | backup job | yearly |
-| S3 key "app": buckets `vault`, `corpus`, `control` | `vault-service` | yearly |
+| S3 key "app": read, write and list in the buckets `vault`, `corpus`, `control`. It cannot make, delete or change a bucket | `vault-service` | yearly |
+| S3 key "admin": makes the buckets. Only in the local stack | `db-init` | with each new host |
 | S3 key "backup": read on the live buckets, write on the backup place | backup job | yearly |
 | Client secrets `docvault-web`, `docvault-accounts` | `vault-service` | yearly |
 | Client secret `docvault-runner` | runner | yearly |
@@ -698,6 +709,7 @@ Class `docvault.service.ops.StartupChecks`. Each check is a pure function with a
 | 12 | The delete list is readable. All entries whose target still exists are planned again as deletion tasks, and these tasks are done. Exception: `UNLOCK_METHOD` waits for the next unlock (01, section 6.2) | `delete_list_unreadable` |
 | 13 | Enabled packs are found, and their IDs are valid | `pack_not_valid` |
 | 14 | Each name under `docvault.features` is in the list of flags (section 12.1) | `feature_unknown` |
+| 15 | The access log of Quarkus is off. It can write real paths into a file, past the log handler (section 16.3) | `access_log_refused` |
 
 The log line is `start_refused` with the code in `failureCode`. A command that is not `migrate` also gives it, with the code `command_unknown`.
 
@@ -848,6 +860,7 @@ One JSON object per line to standard output. **Only** these fields:
 | `method`, `status`, `durationMs` | | |
 | `jobType`, `jobState`, `attempt`, `failureCode` | README 10. `failureCode` also holds the fixed codes of section 13, of `migrate` (02, section 15) and of the release file (11, section 11.4) | |
 | `commit` | first 12 characters of the commit ID, only in `service_started` of an image | `000000000000` |
+| `logger` | name of the logger, only with the event `library`. `other` if it does not have the form of a class name | `io.quarkus` |
 | `errorClass`, `errorAt` | class name; own class and line number | Missing when an error has no cause |
 | `count`, `bytes` | number | |
 
@@ -856,7 +869,7 @@ Not in the log: `sub`, `LogUserId`, vault ID, document ID, address, query, body,
 ### 16.2 `SafeLog`
 
 ```java
-public enum LogEvent { SERVICE_STARTED, START_REFUSED, MIGRATE_ENDED, MIGRATE_FAILED, RELEASE_FILE_REFUSED, REQUEST_ENDED, JOB_CLAIMED, JOB_ENDED, INTAKE_ENDED, SECURITY_ALARM /* ... */ }
+public enum LogEvent { SERVICE_STARTED, START_REFUSED, MIGRATE_ENDED, MIGRATE_FAILED, RELEASE_FILE_REFUSED, REQUEST_ENDED, JOB_CLAIMED, JOB_ENDED, INTAKE_ENDED, SECURITY_ALARM, LIBRARY /* ... */ }
 
 public final class SafeLog {
     public static void info(LogEvent event, Field... fields) { ... }
@@ -873,8 +886,12 @@ There is no method that takes a free text. `CodeField` takes only an enum and wr
 
 Libraries write messages that we do not control: a parser can put a part of a document into an exception. So the log handler has a second wall:
 
-- **After start-up:** a record that does not come from `SafeLog` is written without its message: `event: "library"`, logger name, level, `errorClass`, `errorAt`. The message is dropped.
-- **During start-up**, before the ready state and before any vault can open: the full message is written, because configuration faults need it.
+- **After start-up:** a record that does not come from `SafeLog` is written without its message: `event: "library"`, logger name, level, `errorClass`, `errorAt`. The message is dropped. Below INFO the whole record is dropped. The class of a cause of the cause is not written.
+- **During start-up**, before the ready state and before any vault can open: the full message is written, because configuration faults need it. This is the plain form of Quarkus, not JSON.
+- **The start ends** when all ports are open, or with the first request to the public port if that is earlier. So a port in use is readable. No vault can open before a request.
+- Then `LibraryLog` replaces every handler, also one that the configuration added for a file, a server or one category. So no key brings a message back.
+- A fault that ends a thread is also a `library` record. Without this, Java prints its message.
+- What a library prints to standard output or standard error itself does not pass the handler. T-CAN-01 searches the whole output of the container.
 - This is the same in all stages. A looser mode for developers would make the canary test useless.
 - Root level is WARN, own packages INFO.
 
@@ -885,9 +902,9 @@ Libraries write messages that we do not control: a parser can put a part of a do
 | `web` | Section 9 |
 | PostgreSQL | `log_statement=none`, `log_min_duration_statement=-1`, `log_parameter_max_length=0`, `log_parameter_max_length_on_error=0`, `log_min_error_statement=panic`, `log_error_verbosity=terse`, `log_min_messages=log`. The last one keeps errors of statements out of the log, because the message itself can hold a value: `invalid input syntax for type integer: "..."`. The service logs the SQLSTATE code instead. Start, stop, crash and refused logins stay in the log |
 | JDBC driver | `logServerErrorDetail=false` |
-| Quarkus HTTP access log | off. Our filter writes `REQUEST_ENDED` with the route template |
+| Quarkus HTTP access log | off, and start check 15 refuses it. Our filter writes `REQUEST_ENDED` for each request to the public port, also for a refused one. `route` is a constant of the list `Route`: the template, or `none`. A method outside the list is `OTHER`. The health port writes no line |
 | Keycloak | WARN; login events in its database, 30 days (T) |
-| SeaweedFS | object names are random; lowest level |
+| SeaweedFS | object names are random; lowest level: `-stderrthreshold=ERROR`, only errors |
 | Sandboxes | no container log, or fixed codes only (part 04) |
 | Traces | none in the MVP |
 
@@ -1157,8 +1174,8 @@ Not taken: kustomize and rendered manifests, multi-architecture builds, automati
 |---|---|
 | GitHub Actions, Dependabot, CodeQL and scanners with a SHA-256 repository | Slice B01 |
 | Java option names and `jlink` base image for Java 25 | Slice B06 |
-| `*.localhost` names inside the images of Keycloak and SeaweedFS; browser with a local CA | Spike 1, slice B08 |
-| SeaweedFS: TLS options, object lock, versioning | Slice B08; object lock before the gate |
+| `*.localhost` names inside the image of Keycloak; browser with a local CA | Spike 1, slice B08 |
+| SeaweedFS: TLS, versioning and object lock work (`ci/test-local-stack.sh`). Open: object lock at the final host of the storage | Before the gate |
 | Quarkus: reload of certificates, metric labels for unknown paths | Slices B09, B12 |
 | nginx: no temporary file for bodies up to 50 MB in both directions. Works in the trial with the block of section 9, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51478162346)) | Slice B07, upload marker test |
 | Trusted Types with the UI libraries | Slice B07 |
