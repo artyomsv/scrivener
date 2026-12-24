@@ -101,10 +101,24 @@ upgrade: none
 Only the spelling of a comment changed.
 ```
 
-## Check
+## Commands
+
+Run them from any folder of the repository. They need Node and Git.
 
 ```bash
+node tools/changelog/changelog.mjs new added waiting-mark "The page shows when a file waits"
+node tools/changelog/changelog.mjs new none spelling "Only the spelling of a comment changed."
 node tools/changelog/changelog.mjs validate
+node tools/changelog/changelog.mjs next
 ```
 
-It checks every file in this folder and names every wrong one. The private data rules are the ones of `ci/secret-scan.sh`, so the first run downloads its program. They find forms of numbers, not every private fact: the second reader still reads each fragment.
+- `new` writes the file with your text and `upgrade: none`. Does an operator have to do something? Then change `upgrade` and write the body.
+- `next` prints the smallest permitted version of the next release. The middle number grows with `added`, `changed`, `deprecated`, `removed`, or an `upgrade` that is not `none`. The last one grows in all other cases.
+
+CI also runs `gate`. It is red when a product file changed and the pull request has no new fragment, or when the value of `upgrade` does not fit the change: `migration` for a file in `db/migration/`, `config` for a new required value or secret, `format` for a new sample in `testdata/formats/`. No label and no commit text switches it off. The list of files that need no fragment is in [part 11, section 8.4](../docs/spec/11-ci-cd-and-release.md#84-gate-and-exceptions).
+
+```bash
+node tools/changelog/changelog.mjs gate --base "$(git rev-parse origin/master)" --head "$(git rev-parse HEAD)"
+```
+
+`validate` checks every file in this folder and names every wrong one. The private data rules are the ones of `ci/secret-scan.sh`, so the first run downloads its program. They find forms of numbers, not every private fact: the second reader still reads each fragment.

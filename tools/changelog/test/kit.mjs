@@ -53,3 +53,42 @@ export function runNode(root, args, extra = {}) {
 export function runTool(root, args = ["validate"], extra = {}) {
   return runNode(root, ["changelog/changelog.mjs", ...args], extra);
 }
+
+const TEST_GIT = {
+  GIT_CONFIG_NOSYSTEM: "1",
+  GIT_CONFIG_GLOBAL: "/dev/null",
+  GIT_AUTHOR_NAME: "TEST",
+  GIT_AUTHOR_EMAIL: "TEST@invalid",
+  GIT_COMMITTER_NAME: "TEST",
+  GIT_COMMITTER_EMAIL: "TEST@invalid",
+};
+
+export function runGit(root, ...args) {
+  const result = spawnSync("git", args, {
+    cwd: root,
+    env: { ...process.env, ...TEST_GIT },
+    encoding: "utf8",
+  });
+  if (result.status !== 0) throw new Error(`git ${args[0]}: ${result.stderr}`);
+  return result.stdout.trim();
+}
+
+/** Writes these files, or deletes one with null as its text. Returns the ID of the new commit. */
+export function commit(root, files) {
+  for (const [file, text] of Object.entries(files)) {
+    const full = path.join(root, file);
+    fs.mkdirSync(path.dirname(full), { recursive: true });
+    if (text === null) fs.rmSync(full);
+    else fs.writeFileSync(full, text);
+  }
+  runGit(root, "add", "--all", "--force");
+  runGit(root, "commit", "--quiet", "--allow-empty", "--message=TEST");
+  return runGit(root, "rev-parse", "HEAD");
+}
+
+/** A kit in a SHA-256 repository with one commit, which also holds these files. */
+export function makeRepository(files = {}) {
+  const root = makeKit();
+  runGit(root, "init", "--quiet", "--object-format=sha256");
+  return { root, start: commit(root, files) };
+}
