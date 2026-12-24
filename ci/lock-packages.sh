@@ -29,7 +29,7 @@ format_of() { # path
   case ${1##*/} in
     *gradle.lockfile) echo gradle.lockfile ;;
     package-lock.json) echo package-lock.json ;;
-    requirements.lock) echo requirements.txt ;;
+    requirements.lock | requirements.txt) echo requirements.txt ;;
   esac
 }
 
@@ -37,12 +37,13 @@ has_entry() { # path
   case ${1##*/} in
     *gradle.lockfile) grep -qE '^[^#=]+:[^#=]+:[^=]+=' "$1" ;;
     package-lock.json) jq --exit-status '.packages | any(keys[]; . != "")' "$1" >/dev/null ;;
-    requirements.lock) grep -qE '^[A-Za-z0-9]' "$1" ;;
+    requirements.lock | requirements.txt) grep -qE '^[A-Za-z0-9]' "$1" ;;
   esac
 }
 
 osv=$(ci/load-tool.sh osv-scanner) || fail "no osv-scanner"
-list=$(git ls-files -- ':(glob)**/*gradle.lockfile' ':(glob)**/package-lock.json' ':(glob)**/requirements.lock')
+list=$(git ls-files -- ':(glob)**/*gradle.lockfile' ':(glob)**/package-lock.json' \
+  ':(glob)**/requirements.lock' ':(glob)**/requirements.txt')
 [[ -n $list ]] || fail "there is no lock file"
 files=()
 while IFS= read -r file; do

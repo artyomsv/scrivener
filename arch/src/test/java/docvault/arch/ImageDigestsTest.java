@@ -13,6 +13,7 @@ import java.util.regex.Pattern;
 import org.junit.jupiter.api.Test;
 
 /** T-ARC-17: a foreign image has a digest, because the same tag can be another image tomorrow. */
+@Covers({"NFR-43", "NFR-63"})
 class ImageDigestsTest extends ArchitectureTest {
 
     private static final String LIST = "deploy/images.lock";
