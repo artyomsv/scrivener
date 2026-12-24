@@ -1,0 +1,11 @@
+# Paths that no image needs (part 11, section 9.3). ci/build.sh deletes them in CI before it builds,
+# so a hidden use stops the build. A commit that changes only these paths needs no new image.
+#
+# Only names at the top level: "docs/" is a folder with all its content, "*.md" is each file with
+# this end. A Markdown file inside a module is an image input, because it can go into a JAR file.
+docs/
+design/
+changelog.d/
+CHANGELOG.md
+releases.json
+*.md

@@ -1,7 +1,7 @@
 # Part 11, section 4.9. T-ARC-18 compares the folders and the settings with the repository.
 #
 # A new folder is a new line under "directories" of its ecosystem. The first folder of an ecosystem
-# brings the entry. Its weekday is reserved: pip thursday, docker friday.
+# brings the entry.
 # Dependabot stops with an error when a folder does not exist, so no entry comes before its folder.
 #
 # The waiting time and the limit count only for new versions. A repair of a security fault does not
@@ -44,6 +44,23 @@ updates:
         applies-to: security-updates
         patterns: ["*"]
 
+  - package-ecosystem: pip
+    directories:
+      - /tools/test-files
+    schedule:
+      interval: weekly
+      day: thursday
+    open-pull-requests-limit: 3
+    cooldown:
+      default-days: 7
+    groups:
+      pip:
+        applies-to: version-updates
+        patterns: ["*"]
+      pip-security:
+        applies-to: security-updates
+        patterns: ["*"]
+
   - package-ecosystem: npm
     directories:
       - /ui
@@ -59,5 +76,23 @@ updates:
         applies-to: version-updates
         patterns: ["*"]
       npm-security:
+        applies-to: security-updates
+        patterns: ["*"]
+
+  # The Dockerfiles take each foreign image from deploy/images.lock, which only ci/image-updates.sh
+  # reads. So this entry finds only an image that somebody writes into a Dockerfile.
+  - package-ecosystem: docker
+    directory: /deploy/images
+    schedule:
+      interval: weekly
+      day: friday
+    open-pull-requests-limit: 3
+    cooldown:
+      default-days: 7
+    groups:
+      docker:
+        applies-to: version-updates
+        patterns: ["*"]
+      docker-security:
         applies-to: security-updates
         patterns: ["*"]

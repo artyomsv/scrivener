@@ -5,11 +5,18 @@ import java.util.Locale;
 /** All events that this service can write. The log holds the name in lower case. */
 public enum LogEvent {
     SERVICE_STARTED,
+    START_REFUSED,
+    MIGRATE_ENDED,
+    MIGRATE_FAILED,
+    RELEASE_FILE_REFUSED,
     REQUEST_ENDED,
     JOB_CLAIMED,
     JOB_ENDED,
     INTAKE_ENDED,
-    SECURITY_ALARM;
+    SECURITY_ALARM,
+
+    /** A record of a library. Only LibraryLog writes it. */
+    LIBRARY;
 
     String code() {
         return name().toLowerCase(Locale.ROOT);

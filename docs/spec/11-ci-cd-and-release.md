@@ -114,7 +114,7 @@ For comparison, measured in the model project: a normal pull request 9.9 min (p5
 5. **A required check always starts.** No path filter on a `pull_request` trigger. A job without work ends green in seconds.
 6. **A test that needs a container, a stack or a cluster never comes from the build cache** (`outputs.cacheIf { false }`). Else a new version of the environment shows an old green result.
 7. A test that fails writes its full message into the job log, not only into an artifact.
-8. Each job has a time limit. Each download has three tries with a pause. No test has an automatic repeat, except at night (section 7.7).
+8. Each job has a time limit. Each download has three tries with a pause; Gradle has six (`gradle.properties`), because a CI machine sometimes gets no answer from Maven Central for some seconds. No test has an automatic repeat, except at night (section 7.7).
 9. Rights start with `permissions: contents: read`. The table below is complete; T-ARC-27 compares it with the files. A right or an environment with "in the job" is for that job only, and a new workflow needs a row first.
 10. No workflow needs a function that only a GitHub-hosted runner has. The runner label is one variable: `vars.CI_RUNNER`, and `ubuntu-24.04` when it is not set.
 11. **Which run counts as a proof.** A name is no proof: a fork can also have a branch `master`, and any workflow can have a job `ci gate`. So each script that reads a result or an artifact (`merge-check.sh`, `find-candidate.sh`, `release.yml`) asks the GitHub API for all of these, and stops if one is wrong: the path of the workflow file; repository **and** head repository are ours; branch `master`; event `push`, `schedule` or `workflow_dispatch`; result `success`. The commit comes from the event, or for a run by hand from the file in the artifact. No workflow ever reads an artifact of a pull request run.
@@ -173,7 +173,7 @@ For each environment the option "Allow administrators to bypass" is off (GitHub 
 | `ai-quality.yml` | By hand | one group | no | 120 min | - |
 | `release.yml` | Tag `v*`; by hand (always a dry run) | Tags: one group, `queue: max`. Dry runs: an own group | no | 25 min | 3 min plus approval |
 
-A normal pull request starts at most 10 jobs: seven in `ci.yml` and one in each of the other three. A merge starts at most 12: seven, one, and four in `images.yml`. Two jobs come on top, and most changes give them no work: `dependency-files` when a build file, a lock file or the pipeline changed, and `local-init` (two machines) when the local stack changed. All repositories of the account share one limit (20 jobs on the Free plan, by the GitHub documents). **So two pull requests at the same time already fill it**, and the wait is then longer than the work.
+A normal pull request starts at most 10 jobs: seven in `ci.yml` and one in each of the other three. A merge starts at most 12: seven, one, and four in `images.yml`. Until `images.yml` exists, its work is one more job in `ci.yml`. Three jobs come on top, and most changes give them no work: `dependency-files` when a build file, a lock file or the pipeline changed, `local-init` (two machines) when the local stack changed, and `made-files` when the made test files changed. All repositories of the account share one limit (20 jobs on the Free plan, by the GitHub documents). **So two pull requests at the same time already fill it**, and the wait is then longer than the work.
 
 **Why `queue: max`:** without it GitHub keeps only the newest waiting run of a group and cancels the others. A release that waits for its approval holds its group for up to 30 days; a second tag would wait, and a third one, or a dry run, would cancel the second without a message.
 
@@ -186,8 +186,10 @@ A normal pull request starts at most 10 jobs: seven in `ci.yml` and one in each 
 | `java-fast` | Build of all modules, `testFast` with `arch`, tests of `build-logic`, equal bytes of two builds, OpenAPI check | All Java modules, `arch/`, `stack-tests/`, `fake-ai/`, `build-logic/`, `gradle/`, the Gradle files at the top level; and what `arch` reads: `docs/`, `*.md`, `ui/`, `e2e/`, `web/`, `docproc/`, `tools/`, `testdata/`, `deploy/`, `ci/`, `.github/`, `.gitignore`, `.dockerignore`, `LICENSE`, `NOTICE` |
 | `java-services` | `testServices` | All Java modules, `arch/`, `stack-tests/`, `fake-ai/`, `build-logic/`, `gradle/`, the Gradle files at the top level, `testdata/`, `deploy/postgres/`, `deploy/keycloak/`, `deploy/images.lock`, `ci/`, `.github/actions/`, `ci.yml` |
 | `dependency-files` | Writes `gradle/verification-metadata.xml` and all Gradle lock files again with an empty Gradle home. Red if one is different; the new files are then an artifact. Planted wrong hashes and missing lock entries | `gradle/`, `build-logic/`, `gradle.properties`, each `build.gradle.kts`, `settings.gradle.kts` and Gradle lock file, `ci/`, `.github/actions/`, `ci.yml` |
-| `local-init` | `ci/test-local-init.sh` on Linux with Docker, and in Git Bash on Windows, where a small program stands for Docker. On Linux also `ci/test-local-stack.sh`: starts `compose.yml` and checks users, rights, networks, TLS and the PostgreSQL log | `deploy/local/`, `deploy/postgres/`, `deploy/images.lock`, `.gitignore`, `.github/actions/`, `ci/test-local-init.sh`, `ci/test-local-stack.sh`, `ci/changes.sh`, `ci/changes.paths`, `ci/gate.sh`, `ci.yml` |
-| `ui` | For each npm project that exists (`ui`, `e2e`), `ci/npm-projects.sh`: `npm ci --ignore-scripts`, then the npm scripts `typecheck`, `lint`, `test` and `build`. `e2e` has nothing to build: there `build` loads the configuration and lists the tests of each project, without a browser. Size check. An install script runs only if `ci/npm-install-scripts.allowed` names its package. Then `ci/test-browser-frame.sh` tests the listeners of `e2e` with a real browser (section 7.2) | `ui/` with the OpenAPI file, `e2e/`, `docs/spec/README.md` (its lists of codes), `deploy/images.lock`, `ci/`, `.github/actions/`, `ci.yml` |
+| `local-init` | `ci/test-local-init.sh` on Linux with Docker, and in Git Bash on Windows, where a small program stands for Docker. On Linux also `ci/test-local-stack.sh`: starts `compose.yml` and checks users, rights, networks, TLS, the logs, and the keys, versions and locks of the S3 storage | `deploy/local/`, `deploy/postgres/`, `deploy/images.lock`, `.gitignore`, `.github/actions/`, `ci/test-local-init.sh`, `ci/test-local-stack.sh`, `ci/changes.sh`, `ci/changes.paths`, `ci/gate.sh`, `ci.yml` |
+| `ui` | For each npm project that exists (`ui`, `e2e`), `ci/npm-projects.sh`: `npm ci --ignore-scripts`, then the npm scripts `typecheck`, `lint`, `test` and `build`. `e2e` has nothing to build: there `build` loads the configuration and lists the tests of each project, without a browser. Size check. An install script runs only if `ci/npm-install-scripts.allowed` names its package. Then `ci/test-browser-frame.sh` tests the frame of `e2e` with a real browser and the local CA (sections 7.1, 7.2 and 7.7), and on a pull request `ci/repeat-browser-tests.sh` looks for new and changed browser tests (section 7.7) | `ui/` with the OpenAPI file, `e2e/`, `docs/spec/README.md` (its lists of codes), `deploy/images.lock`, `deploy/local/init.sh`, `ci/`, `.github/actions/`, `ci.yml` |
+| `made-files` | `ci/made-files.sh`: `tools/test-files` writes the files of `testdata/made/` again, byte by byte. Red if one is different; the new files are then an artifact. Ruff and the self-test of the script | `testdata/made/`, `tools/test-files/`, `ci/made-files.sh`, `ci/tools.lock`, `ci/changes.sh`, `ci/changes.paths`, `ci/gate.sh`, `.github/actions/`, `ci.yml` |
+| `images`, until `images.yml` exists | `ci/build.sh` builds all outputs and images and pushes nothing. `ci/test-images.sh` looks at the images and starts them. `ci/test-build.sh` plants a use of a document | Each image input (section 9.3) |
 | `docproc` | Ruff, mypy, pytest | `docproc/`, `job-contract/`, `testdata/`, `ci/`, `.github/actions/`, `ci.yml` |
 | `ci gate` | Result of all jobs above | always |
 
@@ -305,6 +307,7 @@ The job `plan` runs `ci/codeql-plan.sh`: it asks GitHub for the visibility of th
 
 - One entry per ecosystem, with max 3 open pull requests (T), an own weekday and a waiting time of 7 days. GitHub applies the limit and the waiting time only to new versions, not to repairs of a security fault. So each entry has two groups that take everything, one for each kind, and an ecosystem has one open pull request of each kind.
 - Weekdays: Gradle Monday, GitHub Actions Tuesday, npm Wednesday, pip Thursday, Docker Friday. An entry comes with its first folder. T-ARC-18 checks this list.
+- For Python, Dependabot finds only names that end with `.txt` or `.in` (read in its source, 24.12.2026). So the packages of `tools/test-files` are in `requirements.txt`.
 - No automatic merge and no workflow with more rights for a bot.
 - A bot pull request skips the changelog **gate**, not the validation. The check reads the author of the pull request, not the person who started the run. After the merge, the run on `master` reads the author of the squash commit, which GitHub takes from the pull request.
 
@@ -312,7 +315,7 @@ The job `plan` runs `ci/codeql-plan.sh`: it asks GitHub for the visibility of th
 
 | Cache | Content | Written by | Size (T) |
 |---|---|---|---|
-| Gradle | Dependencies and build cache. `setup-gradle` with the open cache provider (`basic`), because the other one is only a free preview for private repositories | `master` only | 0.5 GB |
+| Gradle | Dependencies and build cache. `setup-gradle` with the open cache provider (`basic`), because the other one is only a free preview for private repositories. It takes only a cache with the same build files. Without one, a job that writes no cache takes the newest cache of `master`, and Gradle loads only what is missing. The job that writes starts empty | `master` only | 0.5 GB |
 | npm | Download cache | `master` only | 0.2 GB |
 | Scanner database | **Not cached.** To restore it takes as long as to load it (section 1) | - | - |
 | Test browsers | **Not cached.** Only the headless shell of Chromium is loaded on a pull request. Playwright checks no hash of a browser, so `ci/tools.lock` has one, and `ci/browser-folder.sh` loads the file. A new Playwright version needs a new row there | - | - |
@@ -412,20 +415,21 @@ The cases are in part 10. This section fixes how they run.
 - The production images. No switch for tests in the product.
 - `docker compose up --wait`, then the tests. No fixed waiting time.
 - On a CI machine the stack is not stopped at the end. The machine is thrown away.
-- The stack uses the local CA. First way: Chromium gets this CA. If the headless shell reads it: not verified. Second way: the browser ignores the certificate, and one separate check with `curl --cacert` proves the chain.
+- The stack uses the local CA, and no test ignores a certificate fault. `ci/browser-tests.sh <ca.crt> ...` starts Playwright and gives the CA to the headless shell of Chromium (a certificate store in an own home folder, made with `certutil`) and to Node (`NODE_EXTRA_CA_CERTS`). `ci/test-browser-frame.sh` proves both, and that another CA is refused. The full Chromium, Firefox and WebKit: not verified.
 
 ### 7.2 Project `e2e`
 
 ```text
 e2e/
   playwright.config.ts     projects: pr, serial, full-chromium, full-firefox, full-webkit, stage
+  playwright.repeat.config.ts  10 runs of new and changed tests, section 7.7
   target.ts                the only file with an address or a variable of the environment
   lint/                    own ESLint rules and their planted faults
   fixtures/                listeners, users, vault, documents
   api/                     types generated from the OpenAPI file
   tests/<feature>/         one file per page or flow
   self-test/               TEST- pages with planted faults, their own configuration and nginx file
-  quarantine.yaml          section 7.7
+  quarantine.yaml          section 7.7, read by quarantine.ts
 ```
 
 Rules, each checked by ESLint or `arch`:
@@ -439,7 +443,7 @@ Rules, each checked by ESLint or `arch`:
 4. The target comes only from `E2E_BASE_URL`, `E2E_LOGIN_URL` and `E2E_USER_SOURCE`. The only default is the local stack. An address needs `https`. `E2E_USER_SOURCE` is `local` (users are made in the Keycloak of the local stack) or `stage` (E33-13 decides how a stage gives its users). An empty variable or another value stops the run before the first test, and the message does not show the value.
 5. Data is prepared through the public API with the generated types, never with SQL. If the API changes, the compiler finds it.
 
-**Self-tests of the listeners:** `ci/test-browser-frame.sh` serves `self-test/pages` with a foreign nginx image from `deploy/images.lock`. Each page has one planted fault, and its test must be red with exactly the named findings. A clean page and the way to the login must be green. Then the script switches listeners off in a copy, and the self-tests must see it. Only this configuration ignores a certificate fault; E33-04 brings the local CA.
+**Self-tests of the listeners:** `ci/test-browser-frame.sh` serves `self-test/pages` with a foreign nginx image from `deploy/images.lock`. Each page has one planted fault, and its test must be red with exactly the named findings. A clean page and the way to the login must be green. Then the script switches listeners off in a copy, and the self-tests must see it. The certificates come from `deploy/local/init.sh`, so the pages have names of the local stack.
 
 ### 7.3 Users, vaults and limits
 
@@ -477,7 +481,7 @@ Test data follows 10, section 3. Added here:
 | Each stage, after an update | Smoke test (11.5), no login, no data | curl | the update is reported as failed | 30 s |
 
 - Shards come only when the browser set needs more than 4 minutes on a pull request. Each shard needs its own stack, about 4 to 6 minutes of fixed cost.
-- Tags choose the set: `@pr`, `@serial`, `@stage`. A test with `@serial` runs only in the project `serial`, and this project is started alone. The full run has all other tests.
+- Tags choose the set: `@pr`, `@serial`, `@stage`. `@no-repeat` belongs to section 7.7. A test with `@serial` runs only in the project `serial`, and this project is started alone. The full run has all other tests.
 - A test with `@stage` uses no Docker, no SQL, no restart and no clock. The set refuses to start on a wrong version. Before step 2f, clean-up means a new namespace.
 - The address and the results of a stage never appear in this repository.
 - Accessibility runs inside the normal tests, with one helper. `bypassCSP` is forbidden, because T-UIX-02 would then prove nothing.
@@ -487,9 +491,19 @@ Test data follows 10, section 3. Added here:
 
 1. Pull request and `master`: no automatic repeat. Full run: one repeat. A test that passes only the second time is reported as unstable, and the full run is still green. **Exception: tests of isolation, keys, lock and consent have no repeat anywhere**, because the full run is the proof for the release.
 2. One issue per unstable test. It is repaired or removed within 7 days (T).
-3. `quarantine.yaml` takes a test out for a time. An entry needs an issue (`owner/repo#N`), a reason and an end date, max 7 days (T). After this date `java-fast` is red.
-4. **Tests of isolation, keys, lock and consent are never in quarantine.** An unstable one can be a real race in the product.
-5. A new or changed browser test runs 10 times in its pull request, max 3 minutes.
+3. `quarantine.yaml` takes a test out for a time. An entry needs an issue (`owner/repo#N`), a reason and an end date, max 7 days (T) from now. After this date `java-fast` is red.
+
+   ```yaml
+   - file: tests/documents/TestSample.spec.ts
+     title: the page shows the list
+     issue: owner/repo#N
+     reason: the list is sometimes empty
+     until: 1970-01-01
+   ```
+
+   All five keys in this order; a file without an entry holds `[]`. `title` is the full title of one test, as it stands in the file, and stands there only once. T-ARC-36 checks each value. `quarantine.ts` takes the tests out of each project. In a test file `skip`, `fixme` and `retries` are forbidden by ESLint, so there is no second way without an end date.
+4. **Tests of isolation, keys, lock and consent are never in quarantine.** An unstable one can be a real race in the product. They have the tag `@no-repeat`. T-ARC-36 reads whole files: a file with this tag has no entry in the quarantine, and a file that names a test of T-ISO, T-KEY, T-VCO, T-SES, T-UIX-03 or T-JOB-07 needs the tag. So keep these tests in own files. The full run starts tests with this tag without a repeat.
+5. A new or changed browser test runs 10 times in its pull request, max 3 minutes (T). `ci/repeat-browser-tests.sh` takes each new or changed file in `e2e/tests`, with all its tests. One red run, or a run over the time, is red. It needs the running stack. The job `ui` has none, so there a new test is red until its pull request moves this step to the job with the stack. A changed fixture starts no such runs.
 6. A red full run blocks the release of this commit (section 10.2). It does not block merges.
 7. "Run again" on GitHub is also a repeat. The scripts read the number of the attempt; the report of section 14 counts it.
 8. Why this is strict: 40 browser tests that each fail once in 200 runs give a red job in 18 of 100 runs (calculated). Then nobody believes a red job.
@@ -650,7 +664,7 @@ The only exceptions are a `none-<slug>.md` file, which a reviewer sees, and Depe
 | Labels | Title, full commit ID, licence. **No version** | The version is not known when the commit is built. It comes from `release.json` and the chart |
 | Provenance and SBOM inside the build | Off. The scan job makes the SBOM | The digest holds no time |
 
-`ci/build.sh` runs the same steps on a developer machine: outputs first, then bake.
+`ci/build.sh` runs the same steps on a developer machine: outputs first, then bake. It stops when the JDK or Node is not the one of `ci/tools.lock`, and a second run without a change compiles nothing.
 
 ### 9.2 Base images
 
@@ -675,7 +689,7 @@ The only exceptions are a `none-<slug>.md` file, which a reviewer sees, and Depe
 If a file of this list still gets into an image, a release would ship an image without its last change. So there are two guards:
 
 - `.dockerignore` starts with `*` and permits names (09, section 7.2). It now permits the finished outputs and no path of the list above. T-ARC-29 (new) compares the lists.
-- `.dockerignore` does not see what Gradle and npm read, because they now run outside Docker. So in CI, `ci/build.sh` **deletes the paths of the list before it compiles**. A hidden use then breaks the build at once.
+- `.dockerignore` does not see what Gradle and npm read, because they now run outside Docker. So in CI, `ci/build.sh` **deletes the paths of the list before it compiles**. A hidden use then breaks the build at once. The list is the file `ci/no-image-input`. Without the variable `CI` the script deletes nothing, and with uncommitted files it stops.
 
 **This makes the release fast:** a release commit changes no image input. So the digests of the commit before it stay valid, and nothing is built or tested again.
 
@@ -899,6 +913,9 @@ This is the contract for the chart, the scripts and runbook R10. The other side 
 - **No `helm upgrade --atomic`.** It would start the old version on the new schema.
 - The chart puts a component label on each object, so that a staged apply is possible, and it can take a pull secret by name in the release and the sandbox namespace. Our public images need none; a copy in another registry can.
 - The version is **not** a value of the pod template. It comes from a mounted file that the service reads again. So a release that does not change `vault-service` does not restart it. The time until a running pod sees the new file: not verified.
+- The file holds only the version `X.Y.Z` and at most one line end. Its path is `docvault.release.version-file`. The service reads max 64 bytes, and again when a question comes and the last reading is older than 10 s (T).
+- Without the file the answer is the text `local`. A file with another form, or one that cannot be read, never changes the answer: the last good version stays, and the log gets `release_file_refused` with the code `release_file_not_valid` or `release_file_unreadable`. The smoke test then sees the wrong version.
+- The build of the image sets `DOCVAULT_BUILD_COMMIT` to the full commit ID. The start log shows its first 12 characters.
 
 ### 11.5 Smoke test
 
@@ -934,7 +951,7 @@ Rules for migrations, added to 02, section 15:
 5. If a file fails, PostgreSQL undoes this file, but files before it stay. An index that was built `CONCURRENTLY` can stay broken; R10 has a step for it.
 6. After a restore the delete list is applied before anybody logs in (09, section 21). Else deleted data comes back.
 7. Each full run tests the update from the last release with data and an open session, and then the way back of its class. One more case has two `TEST-` migration files of which the second fails: the service stays down with a clear code, and the way back of the class works from this state.
-8. The older version finds newer Flyway files in the database when it comes back. Its `migrate` must accept them and change nothing (the Flyway default, not verified).
+8. The older version finds newer Flyway files in the database when it comes back. Its `migrate` must accept them and change nothing (the Flyway default; seen in `MigrateTest` with a planted row, not yet with a real older image).
 
 ---
 
@@ -1033,15 +1050,17 @@ A warning in two weeks in a row opens one issue. A budget is changed only in thi
 | All tools of section 13 in this repository | CD01 |
 | Limit of jobs at the same time and cache limit for this account. GitHub documents 20 jobs for the Free plan | CD09 |
 | The workflow token can create and link each package without a step by hand | CD17 |
+| Dependabot finds `docproc/requirements.lock`. Its source knows only `.txt` and `.in`, read on 24.12.2026 | Another name for the file, with E17-12 |
 | Dependabot with "pull requests from collaborators only" | CD08 |
 | The changelog gate skips a real pull request of Dependabot, and the run on `master` after its merge: GitHub names `dependabot[bot]` as the author of the squash commit | First pull request of Dependabot |
 | Gradle compares files from a restored cache with the hashes in Git | CD18 |
+| Why Maven Central sometimes gives no plugin to a CI machine: Gradle does not write the reason in its log | The next red job of this kind |
 | Scan of a parts list finds the same as the scan of the image | CD22 |
 | Signature with a hardware key on the machine of the owner | CD23 |
 | cosign with an own key and without a public log entry | CD23 |
-| Local CA in the headless shell; `*.localhost` for Node on a CI machine | CD11, CD14 |
+| Local CA in the full Chromium, Firefox and WebKit. The headless shell and Node are tested (section 7.1) | CD15, CD25 |
 | One-time code only once, and making a second factor through the admin API of Keycloak | CD24 |
-| `COPY --link` with a numeric owner on a new base | CD13 |
+| `COPY --link` on a new base keeps our layers. With the builder of the Docker daemon it does not: each layer got a new ID, also with equal files, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51578566869)). Open: another builder, and fixed times in the layers | CD18 |
 | Time until a mounted file with the version is visible in a running pod | CD27 |
 | ClamAV with a very small signature file. An own signature works without the age option, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51482966641)). Open: a signature for the EICAR text, and the age check without a dated file | Step 3a |
 | Size of `docproc`, and time to load it. The trial image with three OCR engines has 2,730,924,562 bytes, not compressed, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51482966641)). Open: the compressed size and the time | Spike 2 |
