@@ -1048,7 +1048,7 @@ Token names that the brand book must deliver (light and dark). No part names a c
 
 ## 16. Core and pack
 
-A pack is a pure library. It has no input or output, no clock, no log, no network, no database, no thread and no random number. The core gives it opened data and gets data back. The core finds packs with `java.util.ServiceLoader<Pack>` and uses only those in `docvault.packs.enabled`.
+A pack is a pure library. It has no input or output, no clock, no log, no network, no database, no thread and no random number. The core gives it opened data and gets data back. The core finds packs with `java.util.ServiceLoader<Pack>` and uses only those in `docvault.packs.enabled`. Each pack passes the contract test T-PAC-01 (`PackContract`). It is a test fixture of `pack-api`, so other modules use it only in tests.
 
 ```java
 package docvault.pack.api;

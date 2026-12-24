@@ -398,7 +398,7 @@ The server is the module `fake-ai`. A script file gives one answer per request, 
 | T-COR-01 | Upload, compare, approve, withdraw; each step is logged; only `corpus-editor`. An unapproved version is never in a packet | 2 |
 | T-COR-02 | A changed file, tax year or canton in the database breaks the signature: the release is refused in service and sandbox, alarm | 2 |
 | T-COR-03 | Withdrawal: earlier answers with this source show the warning | 2, 4 |
-| T-PAC-01 | Contract test for each pack: IDs start with the pack ID, all texts in both languages, all fields known, no own entry twice or with the ID of a field, no clock, file or network, same input gives same output | 1 |
+| T-PAC-01 | Contract test for each pack: IDs and text keys start with the pack ID, all texts in both languages, all fields known, no own entry twice or with the ID of a field, no clock, file or network, same input gives same output. A year without a return has no own entry | 1 |
 | T-PAC-02 | Checklist and overview: with, without and with half of an earlier year. Unchecked values are marked and not in the totals | 1 |
 | T-PAC-03 | Guide: a field is never `READY` with an unchecked value; the core refuses a pack that says so. Every field has value, steps and source | 1, 2 |
 | T-PAC-04 | Calculations: table of `TEST-` cases per rule, with the source and page of the rule. Each constant has a `SourceNeed` | 1 |
@@ -675,7 +675,7 @@ Tests that are not in the tables (for example T-ARC-14 or T-SES-08) guard a cont
 | FR-30 | M | 07 | T-PAC-02 |
 | FR-31 | C | 05 | later |
 | FR-32 | M | 04, 05, 08 | T-DOC-10, T-UPL-03, T-UPL-05, T-JOB-01, T-JOB-03, T-JOB-05 |
-| FR-33 | M | 05, 07 | T-DOC-08 |
+| FR-33 | M | 05, 07 | T-DOC-08, T-PAC-01 |
 | FR-34 | M | 04, 08 | T-DOC-09, T-JOB-02 |
 | FR-35 | M | 05, 03 | T-DOC-07 |
 | FR-40 | M | 05 | T-SRC-01 |

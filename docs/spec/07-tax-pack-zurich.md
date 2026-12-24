@@ -32,6 +32,8 @@ Requirements: FR-23, FR-24, FR-29, FR-30, FR-33, FR-52, FR-66, FR-68, FR-80 to F
 
 The pack is a pure function of its input. The package `docvault.service.period` does all work around it.
 
+`PackInfo`: ID `ch-zh-tax`, version as in 3.3, name `ch-zh-tax.name`, currency `CHF`, document language `de`, jurisdictions `CH` and `CH-ZH`. The class is `ZurichTaxPack`. It writes ID and version as plain texts into `new PackInfo(`, because the release command reads them there.
+
 | Step | Who | What |
 |---|---|---|
 | 1 | `period` | Checks the session row and opens the documents and value sets of the year in memory |
@@ -77,7 +79,7 @@ If a paper covers two years, the reading gives no year. The user decides.
 | Year | Answer | Effect |
 |---|---|---|
 | 2026 | `FULL` | Guide, calculations, checklist, overview |
-| 2000 to 2025, and later years without a rule set (T) | `ARCHIVE_ONLY` | Papers, values, overview, comparison. Creating a return gives `year_not_supported` |
+| 2000 to 2025, and later years to 2100 without a rule set (T) | `ARCHIVE_ONLY` | Papers, values, overview, comparison. Creating a return gives `year_not_supported` |
 | Other | `NOT_SUPPORTED` | The year cannot be created. Answer: 422 `year_not_supported` |
 
 ### 3.3 Rule set
@@ -96,7 +98,7 @@ Rules:
 
 1. A constant without `sourceNeedId`, `sourcePlace` and `readOn` does not pass the pack test.
 2. `PRELIMINARY` = the source is official, but not the final document of this year. Calculations with it give at most `NEEDS_CHECK`.
-3. The pack version is `<tax year of the newest rule set>.<number>`, for example `2026.1`. Each change of a constant or a formula raises the number.
+3. The pack version is `<tax year of the newest rule set>.<number>`, for example `2026.1`. Each change of a constant or a formula raises the number. `2026.0` = no constant and no formula yet.
 4. An old rule set stays in the code as long as a return of its year can be a draft. A frozen return does not need it (section 15).
 
 **Why a class per year is needed.** Real changes from 2026 to 2027, read on 23.12.2026:
@@ -837,7 +839,7 @@ Not corpus, but tools: [Kursliste of the ESTV](https://www.ictax.admin.ch/extern
 
 ## 20. Texts and page
 
-Text keys: `ch-zh-tax.type.<id>`, `.field.<id>`, `.own.<id>`, `.own.<id>.help`, `.check.<id>`, `.ov.<id>`, `.find.<id>`, `.sec.<id>`, `.line.<code>`, `.att.<id>`, `.note.<id>`, `.step.<operation>`. Files: `ui/src/packs/ch-zh-tax/de.*` and `en.*`. German names of papers and lines are `originalName` and stay German in the English UI.
+Text keys: `ch-zh-tax.name`, `.guide.<form>`, `.type.<id>`, `.field.<id>`, `.own.<id>`, `.own.<id>.help`, `.check.<id>`, `.ov.<id>`, `.find.<id>`, `.sec.<id>`, `.line.<code>`, `.att.<id>`, `.note.<id>`, `.step.<operation>`. Files: `ui/src/packs/ch-zh-tax/de.*` and `en.*`. German names of papers and lines are `originalName` and stay German in the English UI.
 
 Tax words. The English text always shows the German word at the first use on a page:
 
