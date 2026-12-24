@@ -252,6 +252,7 @@ test("a late fragment is named and is in the section", () => {
 test("only a none fragment that is late adds nothing to the section", () => {
   const root = repository(FIXED, "0.0.1");
   const before = green(runTool(root, ["section", "0.0.1"]));
+  assert.doesNotMatch(before, /Also in this release/);
   commit(root, { "changelog.d/none-late.md": "TEST\n" });
   assert.equal(green(runTool(root, ["section", "0.0.1"])), before);
 });
