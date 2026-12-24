@@ -184,7 +184,7 @@ Foreign images: PostgreSQL, Keycloak, SeaweedFS (local, test, k3s), a daily Clam
 | Spotless, Error Prone | newest | Check |
 | PostgreSQL | 18 (18.4 seen) | Seen |
 | Keycloak | 26.7.0, one version in all stages | Seen |
-| SeaweedFS | 4.58 | Seen; object lock and versioning: not verified |
+| SeaweedFS | 4.58 | Seen; TLS, versioning and object lock work |
 | nginx | `nginx-unprivileged` 1.30 | Seen |
 | Node | 26 (26.15.0) | Seen |
 | React / TypeScript / Vite | 19.3.1 / 7.0.2 / 8.4.4. TypeScript 7 checks the types. ESLint needs the program interface of TypeScript 6, so 6.0.3 is there only for ESLint | Seen |

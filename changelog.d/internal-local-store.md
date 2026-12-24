@@ -1,0 +1,1 @@
+- The local stack starts SeaweedFS 4.58 as its S3 storage, with TLS. Run `init.sh` again: it makes the new secret `s3_admin`.
