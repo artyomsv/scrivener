@@ -3,8 +3,9 @@
 #   shfmt, shellcheck, hadolint, actionlint, zizmor, yq  the page of the release on GitHub
 #   jdk        the file .sha256.txt beside the archive
 #   node       the file SHASUMS256.txt beside the archive
-#   chromium-headless-shell  nowhere. Two servers gave this file on 2026-12-24: the one of
-#              Playwright and storage.googleapis.com. ci/browser-folder.sh compares the version
+#   chromium-headless-shell  nowhere. The hash is of the file seen on 2026-12-24. The address of
+#              Playwright leads to storage.googleapis.com, so this is one source, not two.
+#              ci/browser-folder.sh compares the version
 #   prettier   npm publishes only SHA-512. This hash is of the file that has it
 #
 # name  SHA-256  program in the archive, "-" for a file that is the program  address
