@@ -912,7 +912,7 @@ There is no query language. All signs except double quotes are normal text. Firs
 | `part` row of pieces of the word | 1 | word has at least 3 characters |
 | `part` row of pieces of the stem | 0.5 | stem has at least 5 characters |
 
-A word with 1 or 2 characters is searched only as it is: on `word`, and on `number` if it is a number. If the standard rules of Lucene cut a word again (`Nord-See`), its pieces are one row in each field, and each piece must have the length of the table. The best alternative of a group gives its score.
+A word with 1 or 2 characters is searched only as it is: on `word`, and on `number` if it is a number. If the standard rules of Lucene cut a word again (`Nord-See`), the words from this cut are one row in each field. For `part`, each of them must have the length of the table. The best alternative of a group gives its score.
 
 4. A document entry matches in the same way on name and issuer, with double weight.
 5. The filters of section 13 work for the search too.
