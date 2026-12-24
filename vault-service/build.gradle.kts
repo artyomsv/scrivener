@@ -6,6 +6,7 @@ plugins {
 testTier { services() }
 
 dependencies {
+  implementation(project(":vault-crypto"))
   implementation(libs.agroal.pool)
   implementation(libs.flyway.database.postgresql)
   implementation(libs.postgresql)
@@ -29,6 +30,10 @@ tasks.withType<Test>().configureEach {
 
 // One test starts the built service as its own process, as an image does.
 tasks.named<Test>("testServices") {
+  inputs
+    .dir(layout.settingsDirectory.dir("testdata/formats"))
+    .withPropertyName("formatSamples")
+    .withPathSensitivity(PathSensitivity.RELATIVE)
   dependsOn(tasks.named("quarkusBuild"))
   val jar = layout.buildDirectory.file("quarkus-app/quarkus-run.jar")
   systemProperty("docvault.service.jar", jar.get().asFile.path)
