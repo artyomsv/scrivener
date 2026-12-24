@@ -97,7 +97,7 @@ They read the files of the repository as text, so they see Java, SQL, YAML, Dock
 | T-ARC-23 | UI (as ESLint rules with own tests): only `api` calls `fetch`; only `session` touches the unlock secret; a feature does not import another feature; no raw HTML; no `localStorage` except theme and language; no text outside the translation files |
 | T-ARC-24 | Both languages have the same text keys. Each error code and failure code has a text in both |
 | T-ARC-25 | Each requirement ID of both requirement files is in section 21. Each test ID there exists in code or in section 18. IDs without a test need the word "later" or "document". A test that nobody has written yet stands in `arch/src/test/resources/open-tests.txt`. This list only gets shorter: an entry whose test exists fails. A mark of rule 9 in section 1 names a requirement of section 21, and its row names a test of the same file |
-| T-ARC-26 | No document or text in the UI says one of the forbidden promises of architecture.md 4.2 and README 2, except in the lists that forbid them |
+| T-ARC-26 | No document or text in the UI says one of the forbidden promises of architecture.md 4.2 and README 2, except in the lists that forbid them. It reads Markdown, HTML, the translation files, message files and the code of the UI, for English and German words. An exception is one line of a file, never a whole file |
 | T-ARC-27 | The workflow files keep the rules of part 11, section 3: each job is in the `needs` of the gate, the gate always runs and its name is unique; rights, environments and secrets as in the table there; permitted triggers, no path filter on a pull request; cancel, queue and time limits; scheduled jobs and jobs with a secret only in this repository |
 | T-ARC-30 | No Gradle file reads Git: no `ratchetFrom`, no line endings from Git, no JGit, no Git plugin (part 11, section 13) |
 | T-ARC-31 | Java has no `var` and no Lombok |
@@ -398,7 +398,7 @@ The server is the module `fake-ai`. A script file gives one answer per request, 
 | T-COR-01 | Upload, compare, approve, withdraw; each step is logged; only `corpus-editor`. An unapproved version is never in a packet | 2 |
 | T-COR-02 | A changed file, tax year or canton in the database breaks the signature: the release is refused in service and sandbox, alarm | 2 |
 | T-COR-03 | Withdrawal: earlier answers with this source show the warning | 2, 4 |
-| T-PAC-01 | Contract test for each pack: IDs start with the pack ID, all texts in both languages, all fields known, no clock, file or network, same input gives same output | 1 |
+| T-PAC-01 | Contract test for each pack: IDs start with the pack ID, all texts in both languages, all fields known, no own entry twice or with the ID of a field, no clock, file or network, same input gives same output | 1 |
 | T-PAC-02 | Checklist and overview: with, without and with half of an earlier year. Unchecked values are marked and not in the totals | 1 |
 | T-PAC-03 | Guide: a field is never `READY` with an unchecked value; the core refuses a pack that says so. Every field has value, steps and source | 1, 2 |
 | T-PAC-04 | Calculations: table of `TEST-` cases per rule, with the source and page of the rule. Each constant has a `SourceNeed` | 1 |
@@ -745,14 +745,14 @@ Tests that are not in the tables (for example T-ARC-14 or T-SES-08) guard a cont
 | NFR-26 | 04 | T-SBX-04, T-SBX-09, T-ISO-09 |
 | NFR-27 | 04 | T-GTW-01, T-GTW-02, T-GTW-04, T-GTW-05 |
 | NFR-30 | - | document |
-| NFR-31 | 08, 06 | T-UIX-08 |
+| NFR-31 | 08, 06 | T-UIX-08, T-ARC-26 |
 | NFR-32 | 08, 06 | T-UIX-08, T-AGT-05 |
 | NFR-33 | 06 | document |
 | NFR-34 | 09 | T-MAN-04, document |
 | NFR-35 | 06 | document |
 | NFR-36 | - | document (note only) |
 | NFR-37 | - | document (questions for the lawyer) |
-| NFR-38 | 09 | document |
+| NFR-38 | 09 | T-ARC-26 (no false claim), document |
 | NFR-39 | 09 | document |
 | NFR-40 | 10 | Section 3, T-ARC-21, `ci/file-guard.sh`, document (consent) |
 | NFR-41 | 06, 10 | T-QUA-01 |

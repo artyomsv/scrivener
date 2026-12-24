@@ -18,7 +18,16 @@
 
 .checked {
   background: var(--brand-slab-open);
-  color: var(--brand-on-slab-open);
+}
+
+/* The tick of the mock-up. The icon has a thinner line. */
+.checked::after {
+  width: 0.62rem;
+  height: 0.32rem;
+  border: solid var(--brand-on-slab-open);
+  border-width: 0 0 2px 2px;
+  content: "";
+  transform: translateY(-0.08rem) rotate(-45deg);
 }
 
 .unclear {

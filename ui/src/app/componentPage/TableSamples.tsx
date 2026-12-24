@@ -4,7 +4,6 @@ import { MoneyText } from "../../design/domain/MoneyText";
 import { YearText } from "../../design/domain/YearText";
 import { Button } from "../../design/primitives/Button";
 import { EmptyState } from "../../design/primitives/EmptyState";
-import { Icon } from "../../design/primitives/Icon";
 import { IconButton } from "../../design/primitives/IconButton";
 import { Link } from "../../design/primitives/Link";
 import { Pager } from "../../design/primitives/Pager";
@@ -99,7 +98,7 @@ function State({ isChecked }: { isChecked: boolean }): ReactElement {
         )}
         aria-hidden="true"
       >
-        {isChecked ? <Icon name="tick" size="small" /> : "?"}
+        {!isChecked && "?"}
       </span>
       {isChecked ? "Checked" : "3 to check"}
     </span>
