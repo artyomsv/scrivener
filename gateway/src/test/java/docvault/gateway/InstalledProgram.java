@@ -30,6 +30,8 @@ final class InstalledProgram implements AutoCloseable {
 
     InstalledProgram(Path folder) throws Exception {
         this.folder = folder;
+        // nosemgrep: command-injection-process-builder a test starts our own program without a
+        // shell
         builder = new ProcessBuilder(System.getProperty("docvault.gateway.program"));
         builder.redirectOutput(folder.resolve("output").toFile());
         builder.redirectError(folder.resolve("errors").toFile());

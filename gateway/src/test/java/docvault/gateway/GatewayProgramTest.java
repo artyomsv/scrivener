@@ -51,6 +51,7 @@ class GatewayProgramTest {
         for (InetAddress address : addressesOutsideTheUnit()) {
             assertThrows(
                     ConnectException.class,
+                    // nosemgrep: unencrypted-socket nobody may answer here, so no data goes over it
                     () -> new Socket(address, Gateway.PORT).close(),
                     address::toString);
         }
