@@ -289,14 +289,15 @@ It takes the newest candidate, or the commit that a person names, and pulls its 
 
 A workflow that never starts cannot report that it is broken. So a second one looks at it, daily:
 
-1. Each scheduled workflow was started by its schedule in the last 48 hours (weekly ones: 8 days), and is not switched off. GitHub can delay, drop or switch off a schedule. The list comes from the files. Only daily and weekly schedules are permitted; with another one the check stops.
+1. Each scheduled workflow was started by its schedule in the last 48 hours (weekly ones: 8 days), and is not switched off. A new or changed schedule has the same time for its first start, from the day on which it reached `master`. GitHub can delay, drop or switch off a schedule. The list comes from the files. Only daily and weekly schedules are permitted; with another one the check stops.
 2. No workflow failed at its start three times in a row on `master`. Such a run has the result `startup_failure`, or it is red and has no job.
 3. The cache of the repository is below 7 GB (T); the GitHub limit is 10 GB.
 4. No quarantine entry (7.7) or exception of 09, section 6 ends in the next 3 days. Without this warning, the day after the end date stops **every** pull request, also an urgent repair.
+5. The last scheduled run of each workflow is green. Each other end is a fault, also a cancelled run. A run by a push or by hand does not count, and a run without an end does not hide a red one. After a repair the fault ends when the red run is started again and is green, or with the next scheduled run.
 
 An issue text holds only names of our workflows, numbers, days and our own commit IDs, and for check 4 the file, ID and place of the entry from our own files. Never a branch name, a title or a user name: strangers can choose these texts.
 
-`ci/watch.sh` runs the checks, and `ci/watch-issue.sh` opens or updates one issue, "Pipeline watch". Each day it writes the new state there, with a comment when the faults changed. An issue of a stranger with the same title is not used. When no fault is left, the issue says so, and a person closes it. The run stays green after a fault, and is red when a check could not run.
+`ci/watch.sh` runs the checks, and `ci/watch-issue.sh` opens or updates one issue, "Pipeline watch". Each day it writes the new state there, with a comment when the faults changed. When a red workflow is green again, the comment says so. An issue of a stranger with the same title is not used. When no fault is left, the issue says so, and a person closes it. The run stays green after a fault, and is red when a check could not run.
 
 Weekly it also writes the report of section 14.
 
@@ -342,7 +343,7 @@ A pull request from a fork can read caches of `master` (GitHub rule). So no secr
 - A wrong hash is red in each run that loads the row. A server without an answer is red too, with its own words: "no answer from the server" and not "different SHA-256". One fault does not hide the others: each row is loaded and named.
 - No row can be left out by hand, and there is no list of exceptions.
 - **What a pull request does not see:** an office changed a file, and its row stayed the same. Only the weekly run finds this, up to 7 days later.
-- `watch.yml` opens an issue when the weekly run did not start. It does not look at the result of a run (section 4.7), so a red weekly run opens no issue. A person must look at it.
+- `watch.yml` opens or updates its issue when the weekly run did not start or is red (section 4.7), up to a day later.
 
 ---
 
@@ -1090,7 +1091,7 @@ A warning in two weeks in a row opens one issue. A budget is changed only in thi
 | `watch.yml` on GitHub: the token may read the runs and the cache, and `github-actions[bot]` opens and updates the issue. The self-tests use a small program instead of GitHub | First day after the merge, and the first fault |
 | The local hook needs less than 2 s for a good fragment on Windows. A commit on a CI machine took 0.7 to 0.8 s, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51568652261)). On one Windows computer the secret scan alone took 3.1 s and the check of the fragments 0.7 s | A faster start of the secret scan |
 | The weekly run of `security.yml` runs every scan | First Monday after the merge |
-| The weekly run of `official-samples.yml` starts and loads all files. The server of Bern gave no answer to machines of GitHub from 24.12.2026, 13:47 UTC, on; if it does later: not known. A red weekly run opens no issue (section 4.11) | First Tuesday after the merge |
+| The weekly run of `official-samples.yml` starts and loads all files. The server of Bern gave no answer to machines of GitHub from 24.12.2026, 13:47 UTC, on; if it does later: not known | First Tuesday after the merge |
 | All times and sizes with (T) | First 20 runs, section 14 |
 
 ---

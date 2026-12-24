@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
 # Writes the faults that ci/watch.sh found into one issue (part 11, section 4.7).
 #
-#   ci/watch-issue.sh <file with one fault per line>
+#   ci/watch-issue.sh <file with one fault per line> [<file with one green workflow per line>]
+#
+# A fault `<name>` is red in ... of the issue and a line `<name>` is green in ... of the second file give
+# the comment "Green again".
 #
 # The first fault opens the issue. Each later day writes the new state and the day into the same
 # issue, and a comment when the faults changed. Without a fault the issue says so, and a person closes
@@ -19,12 +22,14 @@ fail() {
   exit 2
 }
 
-[[ $# -eq 1 && -f $1 ]] || fail "usage: $0 <file with one fault per line>"
+green=${2:-/dev/null}
+[[ ($# -eq 1 || $# -eq 2 && -f $2) && -f $1 ]] ||
+  fail "usage: $0 <file with one fault per line> [<file with one green workflow per line>]"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
 # A second wall behind ci/watch.sh: a line with any other character never reaches an issue.
-if grep -qvE '^[A-Za-z0-9 .,:()_/~@`-]{1,500}$' "$1"; then fail "a line holds a character that is not permitted"; fi
+if grep -qvE '^[A-Za-z0-9 .,:()_/~@`-]{1,500}$' "$1" "$green"; then fail "a line holds a character that is not permitted"; fi
 sed 's/^/- /' "$1" >"$work/points"
 
 send() { # method, address, name of the value and value...
@@ -72,6 +77,11 @@ fi
 # GitHub sends a mail for a comment, but not for a changed text. The text comes last: when it is not
 # written, the next day sees the same difference again.
 if [[ $points != "$before" ]]; then
+  again=""
+  while IFS= read -r line; do
+    if grep -qF -- "- ${line%% is green in *} is red in " <<<"$before"; then again+=$'\n'"- $line"; fi
+  done <"$green"
+  if [[ -n $again ]]; then state+=$'\n\nGreen again:\n'$again; fi
   send POST "issues/$number/comments" --arg body "$state"
 fi
 send PATCH "issues/$number" --arg body "$text"
