@@ -15,6 +15,7 @@ import org.junit.jupiter.api.Test;
  * the record marks it. An annotation would need a module that all others may use, and there is
  * none.
  */
+@Covers("NFR-62")
 class ContentRecordsTest extends ArchitectureTest {
 
     private static final Pattern MARKER = Pattern.compile("(?m)^\\s*// holds content$");

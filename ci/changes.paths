@@ -68,6 +68,7 @@ extra deploy/keycloak/             java-services
 # It also names the image of Semgrep, and its self-test shows that a new one still finds each fault.
 extra deploy/images.lock           java-services local-init ui cluster scan-tests
 extra deploy/local/                local-init
+extra deploy/local/init.sh         ui
 extra deploy/helm/                 cluster
 
 # Pipeline

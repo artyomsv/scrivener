@@ -85,7 +85,7 @@ test_paths() {
   same "the gateway needs the cluster" "java-fast java-services images cluster semgrep" "$(files pull_request gateway/src/TEST.java)"
   same "the list of foreign images" "java-fast java-services local-init ui images cluster semgrep scan-tests" "$(files pull_request deploy/images.lock)"
   same "the database roles" "java-fast java-services local-init images semgrep" "$(files pull_request deploy/postgres/TEST.sh)"
-  same "the first start of the local stack" "java-fast local-init images semgrep" "$(files pull_request deploy/local/init.sh)"
+  same "the first start of the local stack" "java-fast local-init ui images semgrep" "$(files pull_request deploy/local/init.sh)"
   same "a made file" "java-fast java-services docproc made-files images" "$(files pull_request testdata/made/TEST-a.pdf)"
   same "an official sample is no made file" "java-fast java-services docproc images" "$(files pull_request testdata/official/SOURCES.md)"
   same "the script of the made files" "java-fast made-files images semgrep" "$(files pull_request tools/test-files/make.py)"

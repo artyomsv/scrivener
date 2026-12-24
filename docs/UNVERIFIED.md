@@ -168,8 +168,8 @@ Source: [section 26](spec/09-build-deploy-operate.md#26-not-verified-and-open).
 |---|---|
 | GitHub Actions, Dependabot, CodeQL and scanners with a SHA-256 repository | Slice B01 |
 | Java option names and `jlink` base image for Java 25 | Slice B06 |
-| `*.localhost` names inside the images of Keycloak and SeaweedFS; browser with a local CA | Spike 1, slice B08 |
-| SeaweedFS: TLS options, object lock, versioning | Slice B08; object lock before the gate |
+| `*.localhost` names inside the image of Keycloak; browser with a local CA | Spike 1, slice B08 |
+| SeaweedFS 4.58, checked by `ci/test-local-stack.sh`, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51523895153)). **TLS:** works with `-s3.cert.file` and `-s3.key.file`; 1.2 and 1.3 work, 1.1 is refused; the inner parts have no TLS and stay on 127.0.0.1. **Versioning:** works; off by default; a deletion of each version leaves nothing. **Object lock:** works, only for a bucket that was made with it. With `COMPLIANCE` also the key with all rights cannot delete a version or make its time shorter. With `GOVERNANCE` it can. Open: the lock stops S3 clients, not a person who can reach the volume or the inner parts; object lock at the final host of the storage | Before the gate |
 | Quarkus: reload of certificates, metric labels for unknown paths | Slices B09, B12 |
 | nginx: no temporary file for bodies up to 50 MB in both directions. Works in the trial with the block of section 9, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51478162346)). nginx deletes the name of a temporary file at once, so the test must also look at open files, not only search by name | Slice B07, upload marker test |
 | Trusted Types with the UI libraries | Slice B07 |
@@ -213,10 +213,11 @@ Source: [section 16](spec/11-ci-cd-and-release.md#16-not-verified).
 | Dependabot with "pull requests from collaborators only" | CD08 |
 | The changelog gate skips a real pull request of Dependabot, and the run on `master` after its merge: GitHub names `dependabot[bot]` as the author of the squash commit | First pull request of Dependabot |
 | Gradle compares files from a restored cache with the hashes in Git | CD18 |
+| Why Maven Central sometimes gives no plugin to a CI machine: Gradle does not write the reason in its log | The next red job of this kind |
 | Scan of a parts list finds the same as the scan of the image | CD22 |
 | Signature with a hardware key on the machine of the owner | CD23 |
 | cosign with an own key and without a public log entry | CD23 |
-| Local CA in the headless shell; `*.localhost` for Node on a CI machine | CD11, CD14 |
+| Local CA in the test browsers. Works in the headless shell of Chromium on a CI machine with a certificate store in the home folder, and another CA is refused, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51560346827)). Node finds `*.localhost` there and accepts the CA with `NODE_EXTRA_CA_CERTS`. `ci/test-browser-frame.sh` tests both in each run of the job `ui`. Open: the full Chromium, Firefox and WebKit | CD15, CD25 |
 | One-time code only once, and making a second factor through the admin API of Keycloak | CD24 |
 | `COPY --link` with a numeric owner on a new base | CD13 |
 | Time until a mounted file with the version is visible in a running pod | CD27 |

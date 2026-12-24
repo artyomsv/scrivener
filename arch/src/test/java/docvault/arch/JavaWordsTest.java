@@ -8,6 +8,7 @@ import java.util.regex.Pattern;
 import org.junit.jupiter.api.Test;
 
 /** T-ARC-31: Java code names each type, so it has no "var" and no Lombok. */
+@Covers("NFR-62")
 class JavaWordsTest extends ArchitectureTest {
 
     private static final Pattern VAR_OR_LOMBOK = Pattern.compile("\\bvar\\s+\\w|\\blombok\\b");

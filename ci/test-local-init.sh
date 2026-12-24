@@ -97,7 +97,7 @@ expected_files() {
   {
     echo .env
     printf 'secrets/%s\n' db_superuser db_migrate db_app db_worker db_logclean db_backup \
-      db_keycloak s3_app keycloak_admin oidc_web oidc_runner oidc_accounts
+      db_keycloak s3_admin s3_app keycloak_admin oidc_web oidc_runner oidc_accounts
     for entry in ca $services; do printf 'secrets/tls/%s\n' "${entry%=*}.crt" "${entry%=*}.key"; done
   } | LC_ALL=C sort
 }

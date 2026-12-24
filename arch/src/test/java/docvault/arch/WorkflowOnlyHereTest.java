@@ -12,6 +12,7 @@ import org.junit.jupiter.api.Test;
  * T-ARC-27: a scheduled job and a job with a secret run only in this repository and not in a fork
  * (part 11, section 3, rule 13).
  */
+@Covers("NFR-63")
 class WorkflowOnlyHereTest extends ArchitectureTest {
 
     private static final String SECURITY = ".github/workflows/security.yml";

@@ -18,7 +18,8 @@ Contents: 1 Rules. 2 Tiers. 3 Test data. 4 Architecture tests. 5 Crypto. 6 Isola
 6. No test needs a secret of a real system.
 7. Time is not waited for. Services take the time from the database; service tests set times in the row. Only the stack tests use short configured limits, for example an idle time of 5 seconds.
 8. A test that fails sometimes is a fault. It is repaired or removed within 7 days (T), with an issue. Automatic repeats are off, except one repeat in the nightly browser tests, which is reported.
-9. Each test carries the IDs of its requirements: `@Covers({"NFR-14"})` in Java, a tag in Playwright and pytest. T-ARC-25 compares them with section 21.
+9. Each test carries the IDs of its requirements: `@Covers({"NFR-14"})` in Java (`docvault.arch.Covers`), the tag `@NFR-14` in Playwright, `@pytest.mark.covers("NFR-14")` in pytest. T-ARC-25 compares them with section 21.
+   A test also names its own ID, if it has one: at the start of its comment (`/** T-GTW-05: ...`), or at the start of its title in TypeScript and JavaScript. An ID in the middle of a sentence does not count.
 10. No percentage target for coverage. The rule is the trace in section 21. The report of covered lines is shown for `vault-crypto`, all `dao` packages and the checker; a new uncovered branch there needs a reason in the review.
 
 Test IDs have the form `T-<area>-<number>`. An ID is never used again for another test.
@@ -71,7 +72,7 @@ They read the files of the repository as text, so they see Java, SQL, YAML, Dock
 
 | ID | Rule |
 |---|---|
-| T-ARC-01 | Module dependencies are only those of README 3.1. Nobody depends on `vault-service` or `sandbox-runner`; the pack is `runtimeOnly` |
+| T-ARC-01 | Module dependencies are only those of README 3.1. Nobody depends on `vault-service` or `sandbox-runner`; the pack is `runtimeOnly`; test fixtures are only for tests |
 | T-ARC-02 | `sandbox-*` and `gateway` have no path to `vault-crypto` or Tink, also not over another module or a lock file |
 | T-ARC-03 | The core does not name the pack, and has no text "tax", "zurich", "steuer", "ech-0" in code, tables or paths. `docproc` and `agent` too. "Syntax" is permitted, and comments in Java, SQL, YAML and shell files |
 | T-ARC-04 | Tink and `javax.crypto` only in `vault-crypto`, with the exceptions of README 3.1, rule 4 |
@@ -84,7 +85,7 @@ They read the files of the repository as text, so they see Java, SQL, YAML, Dock
 | T-ARC-11 | The list in architecture.md 4.9 and the readable columns of the migrated database are equal. Runs in tier 2 against a real database. The file `columns.csv` of part 02, section 16.1, joins column and list entry; a column without an entry fails |
 | T-ARC-12 | `vault-service` has no multipart, `@RestForm`, `FileUpload`, `createTempFile`, `FileOutputStream` or `Files.write` |
 | T-ARC-13 | Records with content have their own `toString()` with only IDs and sizes. The line `// holds content` before the record marks it. The rule cannot find a record without this line, so the second reader looks for it |
-| T-ARC-14 | Names in code are the names in README: tables, states, job types, failure codes, error codes, access log actions, limits and their defaults. The product name is only in `app.name` and `docvault.brand.name` |
+| T-ARC-14 | Names in code are the names in README: tables, states, job types, failure codes, error codes, access log actions, limits and their defaults. The product name is only in `app.name` and `docvault.brand.name`. An enum of states has a name that ends in `State`; the other enums are `JobType`, `FailureCode`, `NormalEnd`, `ErrorCode` and `AccessAction`. The constant of a limit stands below a comment that starts with its number (`// L31`). A key of `application.yml`, `@ConfigProperty` or `@ConfigMapping` is in README 13.2 or 14; the profile `%test` may use other values. A name that no code uses yet is no fault |
 | T-ARC-15 | The bake file, the image list and the chart name the same images |
 | T-ARC-16 | Each module with tests has one tier |
 | T-ARC-17 | Versions are fixed numbers. Foreign images have a digest. Forced versions have a reason and are not older than 180 days (T) |
@@ -95,7 +96,7 @@ They read the files of the repository as text, so they see Java, SQL, YAML, Dock
 | T-ARC-22 | Compose: all ports bind to `127.0.0.1`; only `sandbox-runner` has the Docker socket and it is in a profile; no secret has a default |
 | T-ARC-23 | UI (as ESLint rules with own tests): only `api` calls `fetch`; only `session` touches the unlock secret; a feature does not import another feature; no raw HTML; no `localStorage` except theme and language; no text outside the translation files |
 | T-ARC-24 | Both languages have the same text keys. Each error code and failure code has a text in both |
-| T-ARC-25 | Each requirement ID of both requirement files is in section 21. Each test ID there exists in code or in section 18. IDs without a test need the word "later" or "document" |
+| T-ARC-25 | Each requirement ID of both requirement files is in section 21. Each test ID there exists in code or in section 18. IDs without a test need the word "later" or "document". A test that nobody has written yet stands in `arch/src/test/resources/open-tests.txt`. This list only gets shorter: an entry whose test exists fails. A mark of rule 9 in section 1 names a requirement of section 21, and its row names a test of the same file |
 | T-ARC-26 | No document or text in the UI says one of the forbidden promises of architecture.md 4.2 and README 2, except in the lists that forbid them |
 | T-ARC-27 | The workflow files keep the rules of part 11, section 3: each job is in the `needs` of the gate, the gate always runs and its name is unique; rights, environments and secrets as in the table there; permitted triggers, no path filter on a pull request; cancel, queue and time limits; scheduled jobs and jobs with a secret only in this repository |
 | T-ARC-30 | No Gradle file reads Git: no `ratchetFrom`, no line endings from Git, no JGit, no Git plugin (part 11, section 13) |
@@ -104,6 +105,7 @@ They read the files of the repository as text, so they see Java, SQL, YAML, Dock
 | T-ARC-33 | No boolean parameter in a public Java method. One that is only a value and switches no mode gets an exception with a reason |
 | T-ARC-34 | Other modules use `fake-ai` only as `testImplementation`, and no file of the product images or of the deployment names it |
 | T-ARC-35 | `pack-api` and each pack are pure (README, section 16): no input or output, clock, log, network, database, thread or random number. The rule has a list of permitted packages and a list of forbidden names inside of them |
+| T-ARC-36 | Each entry of `e2e/quarantine.yaml` has the form of part 11, section 7.7, names exactly one existing test, and ends in max 7 days (T). Each test file in `e2e/tests` ends with `.spec.ts` or `.test.ts`. No entry names a file with the tag `@no-repeat`, and a browser test of isolation, keys, lock or consent has this tag |
 
 ---
 
@@ -337,12 +339,13 @@ The old test IDs of the passkey (group `PRF`) are not used again.
 | T-JOB-07 | Consent missing, taken back before the claim, during the run, and `OUTDATED`: no new request reaches the fake AI server later than one heartbeat (L33) plus one running call after the withdrawal (MVP check 6) | 2, 3 |
 | T-JOB-08 | 200 pages become 5 OCR jobs; the split runs after the last one; pages with a text layer skip OCR | 2, 3 |
 | T-JOB-09 | Two runners ask at the same time: no job is given twice, with a control case that other jobs are not blocked | 2 |
+| T-JOB-10 | Schemas of packet and result: the good samples pass. An unknown field in any object, a missing field and a wrong type are refused. The field names are those of part 04 | 1 |
 
 ### 12.2 Sandbox: one contract test for Docker and Kubernetes
 
 | ID | Test |
 |---|---|
-| T-SBX-01 | Start, wait, destroy, find again by label; destroy twice; after it nothing of the unit is left |
+| T-SBX-01 | Start, wait, destroy, find again by label; destroy twice; after it nothing of the unit is left. A fake arm that breaks one promise after the other proves that the test sees each of them (tier 1) |
 | T-SBX-02 | Settings, checked on the made request without Docker and again on the running unit: no root, no capabilities, read-only root, memory-only folders with a size, swap 0, core limit 1, process, CPU and memory limits, no volume except the signatures, no API token |
 | T-SBX-03 | **Walls.** From the work container and from the gateway, every forbidden target: internet by name and address, DNS, database, S3, Keycloak, `web`, public port of `vault-service`, Kubernetes API, address of the host, metadata address 169.254.169.254, IPv6, another unit. Each must fail, and the permitted target must answer. What is permitted for which pod: part 04, section 17 (a gateway may use `vault-service` 8444 and DNS, gateway B also the AI route). Sandbox A cannot reach the AI route |
 | T-SBX-04 | Job token: second public key gives `second_key_refused`, stops the job, raises the alarm. The same key again works. Used after 5 min, for another job, for an old attempt: refused |
@@ -524,6 +527,8 @@ Rules:
 | T-MAN-04 | Incident exercise with runbook R06 | Each year |
 | T-MAN-05 | Check of documents: impact assessment, privacy text, contracts, lawyer answers, external crypto review, external security test | Gate step |
 | T-MAN-06 | Fill guide beside ZHprivateTax: names and order of the fields are right for this year | Each tax year |
+| T-A11-07 | Screen reader, see section 14.2 | Before a release that changes these pages |
+| T-QUA-03 | A person compares statement and source, see section 16 | After each run of the AI quality test |
 
 The result of a manual test is a short file: date, version, device, pass or fail, issue. No personal data and no screenshot of a real paper.
 
@@ -732,7 +737,7 @@ Tests that are not in the tables (for example T-ARC-14 or T-SES-08) guard a cont
 | NFR-21 | 04 | T-SBX-02, T-SBX-06, T-CAN-02 |
 | NFR-22 | 04 | T-SBX-03, T-GTW-05, T-GTW-07, T-SBX-08 |
 | NFR-23 | 04 | T-GTW-03, T-GTW-08, T-ARC-02, T-SBX-02 |
-| NFR-24 | 05, 04 | T-UPL-01, T-UPL-04, T-UPL-05, T-SBX-07 |
+| NFR-24 | 05, 04 | T-UPL-01, T-UPL-04, T-UPL-05, T-SBX-07, T-JOB-10 |
 | NFR-25 | 04, 09 | T-SBX-10, T-SBX-08 |
 | NFR-26 | 04 | T-SBX-04, T-SBX-09, T-ISO-09 |
 | NFR-27 | 04 | T-GTW-01, T-GTW-02, T-GTW-04, T-GTW-05 |

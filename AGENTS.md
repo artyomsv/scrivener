@@ -75,6 +75,16 @@ This repository is public.
 - Our commit IDs have 64 characters (SHA-256). A tool with JGit cannot read this repository.
 - There is no mode without login, without TLS or without row-level security, also not in a test.
 
+## Unstable browser tests
+
+Part 11, section 7.7. A test that is sometimes red is a fault.
+
+- One issue per unstable test. It is repaired or removed within 7 days.
+- Until then an entry in `e2e/quarantine.yaml` can take it out, max 7 days: with issue, reason and end date. No `skip`, no `fixme`, no `retries`.
+- Tests of isolation, keys, lock and consent have the tag `@no-repeat` and own files. They are never in quarantine and never repeat: an unstable one can be a real race.
+- A new or changed browser test runs 10 times in its pull request, and each run must be green.
+- "Run again" on GitHub is a repeat too. Read the log first.
+
 ## Definition of done
 
 One pull request (part 10, section 20):

@@ -1,0 +1,2 @@
+- The schemas of the packet and the result of a `SCAN` job exist. The service and the sandbox will read the same files.
+- The new module `sandbox-api` holds the interface of a sandbox runtime, its contract test and a fake runtime for tests.
