@@ -47,6 +47,7 @@ updates:
   - package-ecosystem: npm
     directories:
       - /ui
+      - /e2e
     schedule:
       interval: weekly
       day: wednesday
