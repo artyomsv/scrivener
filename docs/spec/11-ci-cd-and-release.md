@@ -819,7 +819,7 @@ T-ARC-28 (new) reads `release.yml` and fails on `gradlew`, `npm`, `docker build`
 
 ### 11.2 `release.json`, version 1
 
-All values are placeholders. The JSON schema is `deploy/release/release-v1.schema.json`.
+All values are placeholders. The JSON schema is `deploy/release/release-v1.schema.json`. `tools/release/release-json.mjs` writes the file from the commit in the folder, `candidate.json` and the folder with the release files; nobody writes a value by hand.
 
 ```json
 {
@@ -871,16 +871,22 @@ All values are placeholders. The JSON schema is `deploy/release/release-v1.schem
 | `manifestVersion` | A reader refuses a number that it does not know |
 | `commit`, `imageCommit` | Full IDs. `imageCommit` is an ancestor of `commit` or equal |
 | `images` | Exactly the list of README 3.3 that exists in this version |
-| `foreignImages` | From `deploy/images.lock`: tested together with this version |
+| `images[].repository`, `foreignImages[].repository` | Only a public registry that the schema names (`docker.io`, `ghcr.io`, `quay.io`), so the address of a running system does not fit |
+| `foreignImages` | The rows of `deploy/images.lock` that the local stack or the chart starts: tested together with this version. Not the bases and the tools of the checks |
 | `files` | Name and SHA-256 of every release file, except `release.json` and its signature |
-| `database` | Calculated from the Flyway files of this and the last release. Nobody writes it by hand. `emptyDatabaseOnly` is `true` when an old migration was rewritten (permitted until the first real document, README 5) |
-| `formats`, `packs` | Read from the code. `writes` and `reads` are the newest version that this release writes and can read |
+| `database` | Calculated from the Flyway files of this and the last release. Nobody writes it by hand. `emptyDatabaseOnly` is `true` when an old migration was rewritten (permitted until the first real document, README 5). `oldestAppSchema` is equal to `schemaAfter` until `ops.oldest_app_schema()` exists (11.6, rule 3) |
+| `formats` | Read from the code. `writes` and `reads` are the newest version that this release writes and can read; 0: there is no such format yet |
+| `formats.lockedRecord` | The highest number of the samples `testdata/formats/<record type>/v<n>.bin`. The number counts per record type (02, section 10), so a new sample of any type also gives the class `restore` |
+| `formats.backup` | The line `backup_format=<n>` in the script `deploy/ops/backup*` |
+| `formats.jobContract` | The highest folder `contract/v<n>` of `job-contract` |
+| `packs` | Read from the code: ID and version in the `PackInfo` of each module `pack-*` |
 | `upgrade.from` | Oldest version from which a direct update is tested |
 | `upgrade.kinds` | From the entry in `releases.json`, joined with `upgrade` of the late fragments (10.1): their changes are in the images too |
-| `upgrade.wayBack` | Section 11.6. **It is only true for an update from the release directly before.** For an older running version, `release-verify.sh` calculates it again |
-| `newRequiredValues`, `newRequiredSecrets` | Names only, from the values schema of the chart |
+| `upgrade.wayBack` | Section 11.6. Until `ci/migration-check` exists, each new Flyway file gives `restore`. **It is only true for an update from the release directly before.** For an older running version, `release-verify.sh` calculates it again |
+| `newRequiredValues`, `newRequiredSecrets` | Names only, from the values schema of the chart: what it requires now and did not require in the last release. The values under `secrets` are names of secrets |
+| `proof` | Numbers of the two runs. **0 is only in the output of a dry run**, where an input is missing; then its digests and hashes are zeros too |
 
-`ci/release-verify.sh <folder> <public key>` refuses: a wrong key, a changed byte in any file, an unknown manifest version, a tag instead of a digest, a commit ID that has not 64 characters, and a version that is not greater than the one in `--running <release.json of the running version>`, without `--way-back`. The last rule stops somebody from offering an old, signed, weak version.
+`ci/release-verify.sh <folder> <public key>` refuses: a wrong key, a changed byte in any file, an unknown manifest version, a tag instead of a digest, a commit ID that has not 64 characters, a run 0 in `proof`, and a version that is not greater than the one in `--running <release.json of the running version>`, without `--way-back`. The last rule stops somebody from offering an old, signed, weak version.
 
 With `--running` it also prints the class of the way back for **this** update. It is `previous-images` only if the running `schemaAfter` is not below the new `oldestAppSchema`, **and** the running version can read each format that the new one writes. Else it is `restore`. Example: a stage jumps over one release. The new release alone changes nothing important, but the one between removed a column. Without this rule the stage would believe that it can go back without a restore.
 
