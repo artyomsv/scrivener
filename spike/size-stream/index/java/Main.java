@@ -49,7 +49,7 @@ public final class Main {
             case "curve" -> result("curve s=%s%s", args[2],
                     Pages.curve(Path.of(args[1]), Double.parseDouble(args[2])));
             case "build" -> build(Path.of(args[1]), Integer.parseInt(args[2]), VaultIndex.Form.valueOf(args[3]),
-                    Double.parseDouble(args[4]), Path.of(args[5]));
+                    Double.parseDouble(args[4]), Path.of(args[5]), args[6].equals("small-blocks"));
             case "open" -> open(Path.of(args[1]), VaultIndex.Form.valueOf(args[2]), args[3].equals("small-blocks"));
             case "fits" -> {
                 try (VaultIndex index = openOnce(Path.of(args[1]), VaultIndex.Form.valueOf(args[2]),
@@ -62,8 +62,8 @@ public final class Main {
         }
     }
 
-    private static void build(Path words, int count, VaultIndex.Form form, double exponent, Path folder)
-            throws Exception {
+    private static void build(Path words, int count, VaultIndex.Form form, double exponent, Path folder,
+            boolean smallBlocks) throws Exception {
         Pages pages = new Pages(words, exponent, 1970);
         SplittableRandom random = new SplittableRandom(1970);
         Memory.watch();
@@ -73,7 +73,7 @@ public final class Main {
         long characters = 0;
         AtomicBoolean stop = new AtomicBoolean();
         AtomicLong highest = new AtomicLong();
-        VaultIndex index = new VaultIndex(memory(false), form);
+        VaultIndex index = new VaultIndex(memory(smallBlocks), form);
         Thread watcher = Thread.ofPlatform().start(() -> watchSize(index, highest, stop));
         List<Catalogue.Entry> entries = new ArrayList<>();
         for (int i = 0; i < count / PAGES_PER_DOCUMENT; i++) {
@@ -101,7 +101,8 @@ public final class Main {
         long after = Memory.afterCollection();
         stop.set(true);
         watcher.join();
-        String id = "pages=" + count + " form=" + form + " s=" + exponent;
+        String id = "pages=" + count + " form=" + form + " s=" + exponent + " blocks=" + (smallBlocks ? "small" : "default");
+        result("before-build %s heap_of_the_page_maker_mib=%.1f", id, before / MIB);
         result("text %s ranked_words=%d characters_per_page=%d %s", id, pages.rankedWords(), characters / count,
                 index.describe());
         result("build %s seconds=%.1f index_mib=%.1f index_peak_mib=%.1f heap_after_gc_mib=%.1f "

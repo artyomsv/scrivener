@@ -15,12 +15,12 @@ run() { timeout "${limit:-600}" java "${heap:--Xmx4g}" "${gc:--XX:+UseG1GC}" -cp
   java -version 2>&1 | sed 's/^/MACHINE /'
   for s in "$broad" "$like_book"; do run curve "$words" "$s"; done
 
-  run build "$words" 2500 FULL "$broad" out/2500-full
-  run build "$words" 25000 FULL "$broad" out/25000-full
-  run build "$words" 2500 WORDS "$broad" out/2500-words
-  run build "$words" 25000 WORDS "$broad" out/25000-words
-  run build "$words" 25000 NONE "$broad" out/25000-none
-  run build "$words" 25000 FULL "$like_book" out/25000-full-book
+  run build "$words" 2500 FULL "$broad" out/2500-full default
+  run build "$words" 25000 FULL "$broad" out/25000-full default
+  run build "$words" 2500 WORDS "$broad" out/2500-words default
+  run build "$words" 25000 WORDS "$broad" out/25000-words default
+  run build "$words" 25000 NONE "$broad" out/25000-none default
+  run build "$words" 25000 FULL "$like_book" out/25000-full-book default
 
   for row in 2500-full:FULL 25000-full:FULL 2500-words:WORDS 25000-words:WORDS 25000-none:NONE 25000-full-book:FULL; do
     run open "out/${row%:*}" "${row#*:}" default
@@ -48,6 +48,25 @@ run() { timeout "${limit:-600}" java "${heap:--Xmx4g}" "${gc:--XX:+UseG1GC}" -cp
         echo "RESULT smallest-heap folder=${row%:*} gc=$collector blocks=$blocks mib=$smallest"
       done
     done
+  done
+
+  # The same for a complete rebuild. This heap also holds the word lists of the page maker.
+  for row in G1:default G1:small-blocks Serial:default; do
+    smallest=none
+    for size in 768 640 512 448 384 352 320 288 256 224; do
+      code=0
+      limit=240 heap="-Xmx${size}m" gc="-XX:+Use${row%:*}GC" \
+        run build "$words" 25000 FULL "$broad" out/rebuild "${row#*:}" >out/fits.log 2>&1 || code=$?
+      if [ "$code" = 0 ] && grep -q 'RESULT saved' out/fits.log; then
+        smallest=$size
+        maker=$(sed -n 's/.*heap_of_the_page_maker_mib=//p' out/fits.log)
+        seconds=$(sed -n 's/.* seconds=\([0-9.]*\).*/\1/p' out/fits.log)
+      else
+        grep -q OutOfMemoryError out/fits.log || [ "$code" = 124 ] || { cat out/fits.log; exit 1; }
+        break
+      fi
+    done
+    echo "RESULT smallest-heap-rebuild gc=${row%:*} blocks=${row#*:} mib=$smallest page_maker_mib=$maker seconds=$seconds"
   done
 } | tee out/result.txt
 

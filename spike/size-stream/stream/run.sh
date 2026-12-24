@@ -144,10 +144,11 @@ measure() { # $1: label, rest: command. Memory of the service around one command
   say "MEMORY $label after: $after"
 }
 
-parallel() { # $1: upload or download, 4 at the same time
-  local jobs=() one
-  for one in 1 2 3 4; do "$1" "many-$one" & jobs+=($!); done
-  for one in "${jobs[@]}"; do wait "$one" || fail "$1 in parallel"; done
+parallel() { # $1: how many at the same time, $2: upload or download, rest: options of curl
+  local jobs=() one count=$1 command=$2
+  shift 2
+  for one in $(seq "$count"); do "$command" "many-$one" "$@" & jobs+=($!); done
+  for one in "${jobs[@]}"; do wait "$one" || fail "$command in parallel"; done
 }
 
 say "MACHINE $(nproc) CPU, $(free -m | awk '/^Mem:/ {print $2}') MiB, $(lscpu | sed -n 's/^Model name: *//p'), $(. /etc/os-release && echo "$PRETTY_NAME"), kernel $(uname -r), Docker $(docker version -f '{{.Server.Version}}'), $(curl --version | head -1 | cut -d' ' -f1-2)"
@@ -172,7 +173,10 @@ docker exec web nginx -T 2>/dev/null | grep -E '^ *(proxy_request_buffering|prox
 
 say '== 1. The search finds planted files, with and without a name'
 scan_clean before
+trace_start planted
 watched planted plant_files
+trace_stop planted
+grep -q '/tmp/planted-by-java' out/writes-planted.txt || fail "the trace did not see the file of Java"
 [ "$code" = 3 ] || fail "no planted file was found"
 for file in 'web: /tmp/planted-with-name' 'web: /tmp/planted-without-name (deleted)' 'vault-service: /tmp/planted-by-java'; do
   grep -qF "FOUND watch $file" out/watch-planted.txt || fail "not found: $file"
@@ -223,11 +227,25 @@ for run in 1 2 3; do
   measure "download with a slow client $run" download memory --limit-rate 10M
 done
 
-say '== 7. A heap that is smaller than one body, with 4 transfers at the same time'
-start_service -Xmx40m
+say '== 7. A heap that is smaller than one body, with several transfers at the same time'
+start_service '-Xmx40m -XX:MaxDirectMemorySize=512m'
 both warm
-measure "4 uploads, heap 40 MiB" parallel upload
-measure "4 downloads, heap 40 MiB" parallel download
+for count in 1 4 8; do
+  measure "$count uploads at once, heap 40 MiB" parallel "$count" upload
+  measure "$count downloads at once, heap 40 MiB" parallel "$count" download
+done
+measure "8 downloads at once with slow clients, heap 40 MiB" parallel 8 download --limit-rate 10M
 if docker logs vault-service 2>&1 | grep -q OutOfMemoryError; then fail "no memory left"; fi
 scan_clean end
+
+say '== 8. The same without an own limit for buffers outside the heap. Java then permits as much as the heap: 40 MiB'
+start_service -Xmx40m
+both warm
+jobs=()
+for one in 1 2 3 4; do
+  (web --fail -m 90 "$site/api/uploads/many-$one/content" 2>/dev/null | sha256sum | grep -q "$hash") & jobs+=($!)
+done
+complete=0
+for one in "${jobs[@]}"; do if wait "$one"; then complete=$((complete + 1)); fi; done
+say "RESULT 4 downloads, heap 40 MiB, buffers 40 MiB: complete=$complete, OutOfMemoryError in the log: $(docker logs vault-service 2>&1 | grep -c 'Caused by: java.lang.OutOfMemoryError' || true)"
 say 'OK: all steps passed'
