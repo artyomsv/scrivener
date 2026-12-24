@@ -119,13 +119,13 @@ For comparison, measured in the model project: a normal pull request 9.9 min (p5
 10. No workflow needs a function that only a GitHub-hosted runner has. The runner label is one variable: `vars.CI_RUNNER`, and `ubuntu-24.04` when it is not set.
 11. **Which run counts as a proof.** A name is no proof: a fork can also have a branch `master`, and any workflow can have a job `ci gate`. So each script that reads a result or an artifact (`merge-check.sh`, `find-candidate.sh`, `release.yml`) asks the GitHub API for all of these, and stops if one is wrong: the path of the workflow file; repository **and** head repository are ours; branch `master`; event `push`, `schedule` or `workflow_dispatch`; result `success`. The commit comes from the event, or for a run by hand from the file in the artifact. No workflow ever reads an artifact of a pull request run.
 12. **A commit that a person types in** must be an ancestor of `master`, with 64 characters. This is checked before the checkout. GitHub also serves commits of forks under the address of this repository.
-13. A job with a secret, and each scheduled job, runs only in this repository, not in a fork.
+13. A job with a secret, and each scheduled job, runs only in this repository, not in a fork. Exception: `security gate`. It is a gate, so rule 4 permits it no `if`, and it has no secret and no right to write.
 
 | Workflow | More rights | Environment with secrets |
 |---|---|---|
 | `ci.yml`, `cluster.yml` | none | none |
 | `security.yml` | none | none |
-| `codeql.yml` | `security-events: write` | none |
+| `codeql.yml` | `security-events: read` in the job `plan`, `security-events: write` in the job `analyze` | none |
 | `images.yml`, pull request | none. The base images are public | none |
 | `images.yml`, `master` | `packages: write` in the job `build` only; `actions: read` in the job `candidate` | none |
 | `bases.yml` | `packages: write` | none |
@@ -181,12 +181,12 @@ A normal pull request starts at most 10 jobs: seven in `ci.yml` and one in each 
 | Job | Runs | When |
 |---|---|---|
 | `changes` | `ci/changes.sh`: prints which jobs have work. An unknown path switches on **all** jobs | always |
-| `static` | Format, lint, wrapper check, self-tests of the scripts in `ci/`, `changelog` (section 8.4), consistency of the documents | always |
+| `static` | Format, lint, wrapper check, self-tests of the scripts in `ci/` (those of the scans are in `security.yml`), `changelog` (section 8.4), consistency of the documents | always |
 | `java-fast` | Build of all modules, `testFast` with `arch`, tests of `build-logic`, equal bytes of two builds, OpenAPI check | All Java modules, `arch/`, `stack-tests/`, `fake-ai/`, `build-logic/`, `gradle/`, the Gradle files at the top level; and what `arch` reads: `docs/`, `*.md`, `ui/`, `e2e/`, `web/`, `docproc/`, `tools/`, `testdata/`, `deploy/`, `ci/`, `.github/`, `.gitignore`, `.dockerignore`, `LICENSE`, `NOTICE` |
 | `java-services` | `testServices` | All Java modules, `arch/`, `stack-tests/`, `fake-ai/`, `build-logic/`, `gradle/`, the Gradle files at the top level, `testdata/`, `deploy/postgres/`, `deploy/keycloak/`, `deploy/images.lock`, `ci/`, `.github/actions/`, `ci.yml` |
 | `dependency-files` | Writes `gradle/verification-metadata.xml` and all Gradle lock files again with an empty Gradle home. Red if one is different; the new files are then an artifact. Planted wrong hashes and missing lock entries | `gradle/`, `build-logic/`, `gradle.properties`, each `build.gradle.kts`, `settings.gradle.kts` and Gradle lock file, `ci/`, `.github/actions/`, `ci.yml` |
 | `local-init` | `ci/test-local-init.sh` on Linux with Docker, and in Git Bash on Windows, where a small program stands for Docker | `deploy/local/`, `deploy/images.lock`, `.gitignore`, `.github/actions/`, `ci/test-local-init.sh`, `ci/changes.sh`, `ci/changes.paths`, `ci/gate.sh`, `ci.yml` |
-| `ui` | Type check, ESLint, Vitest, production build, size check | `ui/` with the OpenAPI file, `e2e/`, `ci/`, `.github/actions/`, `ci.yml` |
+| `ui` | For each npm project that exists (`ui`, `e2e`), `ci/npm-projects.sh`: `npm ci --ignore-scripts`, then the npm scripts `typecheck`, `lint`, `test` and `build`. Size check. An install script runs only if `ci/npm-install-scripts.allowed` names its package | `ui/` with the OpenAPI file, `e2e/`, `ci/`, `.github/actions/`, `ci.yml` |
 | `docproc` | Ruff, mypy, pytest | `docproc/`, `job-contract/`, `testdata/`, `ci/`, `.github/actions/`, `ci.yml` |
 | `ci gate` | Result of all jobs above | always |
 
@@ -201,6 +201,8 @@ One job, `security gate`. It runs the scripts of 09, section 6, one after the ot
 `secret-scan`, `file-guard` and `workflow-lint` always run. The other steps run when one of their inputs changed, and always on `master` for a commit with an image input, and weekly. So a pull request with only documents, and a release commit, need about 1 minute (T).
 
 The secret scan also fails when the number of scanned commits is 0.
+
+The step `scan-tests` runs the self-tests of the scans, `ci/test-scans.sh`. It has work when `ci/`, `.gitleaks.toml` or `security.yml` changed, and weekly. The last step gives the results of all steps to `ci/gate.sh`: a step that was skipped without an order is red, like a job in `ci gate`.
 
 ### 4.3 `images.yml` on a pull request
 
@@ -294,11 +296,14 @@ A fault opens or updates one issue. Weekly it also writes the report of section 
 
 ### 4.8 `codeql.yml`
 
-Java, TypeScript and Python, once a night if `master` changed, not on pull requests and not on each merge: the Java job needs 5 to 7 min (measured in the model project), and it would take places from the build of the candidate. It is no gate, because it stops when the repository becomes private. Semgrep, Error Prone, ESLint and Ruff are the gates.
+Java, TypeScript and Python, once a night if `master` changed, not on pull requests and not on each merge: the Java job needs 5 to 7 min (measured in the model project), and it would take places from the build of the candidate. It is no gate and has no gate job, because it stops when the repository becomes private. Semgrep, Error Prone, ESLint and Ruff are the gates.
+
+The job `plan` runs `ci/codeql-plan.sh`: it asks GitHub for the visibility of the repository and for the results of this commit. A language without a result gets a job `analyze`. So an unchanged `master` gives no work, and a night that failed is repeated. TypeScript and Python join when their first file is in Git. Java is compiled without the build cache, because CodeQL sees only what the compiler reads.
 
 ### 4.9 Dependabot
 
-- One group per ecosystem, max 3 open pull requests per ecosystem (T), each ecosystem on another weekday, waiting time 7 days (security updates do not wait).
+- One entry per ecosystem, with max 3 open pull requests (T), an own weekday and a waiting time of 7 days. GitHub applies the limit and the waiting time only to new versions, not to repairs of a security fault. So each entry has two groups that take everything, one for each kind, and an ecosystem has one open pull request of each kind.
+- Weekdays: Gradle Monday, GitHub Actions Tuesday, npm Wednesday, pip Thursday, Docker Friday. An entry comes with its first folder. T-ARC-18 checks this list.
 - No automatic merge and no workflow with more rights for a bot.
 - A bot pull request skips the changelog **gate**, not the validation. The check reads the author of the pull request, not the person who started the run.
 
@@ -335,7 +340,7 @@ A pull request from a fork can read caches of `master` (GitHub rule). So no secr
 
 The proof of the SHA-256 tool chain (CD01) uses a real pull request already in mode A.
 
-Rules on GitHub, set by hand by the owner, and checked by `ci/repo-settings-check.sh`. The owner runs this script on his machine, because reading the settings needs a strong token, and such a token never goes into a workflow:
+Rules on GitHub, set by hand by the owner, and checked by `ci/repo-settings-check.sh A` or `B`, for the mode. The exact values are in `ci/repo-settings.expected`; this table and that file change together. The required checks come from the workflows that run on pull requests. An environment may be missing until its workflow exists. A setting that cannot be read is a fault. The owner runs this script on his machine, because reading the settings needs a strong token, and such a token never goes into a workflow:
 
 | Rule | Mode A | Mode B |
 |---|---|---|
@@ -349,7 +354,7 @@ Rules on GitHub, set by hand by the owner, and checked by `ci/repo-settings-chec
 | Tags `v*` | Only the owner makes them. Nobody moves or deletes them | same |
 | Pull requests | Only from people with access to the repository ("Collaborators only"). This agrees with the rule "no outside contributions". That Dependabot still works then: not verified | same |
 | Runs of outside people | Need an approval, for **all** outside people. The GitHub default asks only for the first one | same |
-| Foreign actions | Only the listed ones, and GitHub refuses one without a full commit ID | same |
+| Foreign actions | Only those of `actions`, `github` and `gradle/actions`, and GitHub refuses one without a full commit ID | same |
 | Default token | read only; it cannot approve a pull request | same |
 | Environments | As in section 3, without a bypass for administrators | same |
 
@@ -452,7 +457,7 @@ Two workers at first, three after a measurement. Tests that change a global sett
 Test data follows 10, section 3. Added here:
 
 - **Fake AI:** one small server with TLS, module `fake-ai` (10, section 13). A word in the `TEST-` paper chooses the answer, for example `TEST-SCENARIO-FALSE-QUOTE`. An unknown word gives an error, not a friendly default. It counts requests. Whether the gateway may trust its certificate is OQ4.
-- **Virus signatures:** a small file that knows only the EICAR text, so that no test needs the internet. The full set runs at night. Not verified. Such a loose file has no date, so `--fail-if-cvd-older-than` must not be used with it (04, section 20.4). How the test keeps the age check is open.
+- **Virus signatures:** a small file that knows only the EICAR text, so that no test needs the internet. The full set runs at night. Not verified. Such a loose file has no date, so `--fail-if-cvd-older-than` must not be used with it (04, section 20.4). It also has no `daily.cvd` with a date for the check of the program. How the test keeps the age check is open.
 
 ### 7.6 Which set runs when
 
@@ -1017,6 +1022,7 @@ A warning in two weeks in a row opens one issue. A budget is changed only in thi
 | ClamAV with a very small signature file. An own signature works without the age option, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51482966641)). Open: a signature for the EICAR text, and the age check without a dated file | Step 3a |
 | Size of `docproc`, and time to load it. The trial image with three OCR engines has 2,730,924,562 bytes, not compressed, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51482966641)). Open: the compressed size and the time | Spike 2 |
 | GitHub rules and prices for a private repository | Before the change |
+| The weekly run of `security.yml` runs every scan | First Monday after the merge |
 | All times and sizes with (T) | First 20 runs, section 14 |
 
 ---

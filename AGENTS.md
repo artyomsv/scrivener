@@ -45,7 +45,7 @@ The full list is in [README, section 5](docs/spec/README.md#5-naming-rules).
 
 - The code name is `docvault`. The product name can change, so it is only in `app.name` and `docvault.brand.name`.
 - A name, state, path, code or limit changes in the specification first, in the same pull request. A used code is never used again for something else.
-- Java: 4 spaces, explicit types and no `var`, records for data. Everything else: 2 spaces. TypeScript: `interface` for object shapes.
+- Java: 4 spaces, explicit types and no `var`, records for data. A record with content has the line `// holds content` before it and its own `toString()`. Everything else: 2 spaces. TypeScript: `interface` for object shapes.
 - Tables and columns: singular, snake case. States: `UPPER_SNAKE`. Codes: `lower_snake`. REST paths: plural, kebab case, only opaque IDs. JSON: camelCase.
 - Migrations: `V<number>__<feature>_<what>.sql`. They may be rewritten until the first real document is stored. This has not happened yet.
 - A class has max 300 lines, a method max 40. Comments say why, in simple English.
@@ -69,6 +69,8 @@ This repository is public.
 - Workflows: `contents: read`, foreign actions pinned to a full commit ID with the version in a comment, a time limit per job, no secret in a pull request, no `pull_request_target`.
 - Versions are fixed numbers in their one home: `gradle/libs.versions.toml`, `ui/package.json`, `docproc/requirements.lock`, `deploy/images.lock`, `ci/tools.lock`. Each download is checked with SHA-256.
 - After a change of a Java library or plugin, the hashes (`gradle/verification-metadata.xml`) and all `*gradle.lockfile` are written again by one command: `ci/dependency-files.sh write`. CI runs it: push the change, take the artifact with `gh run download <run> -n dependency-files`, look at each changed line, commit. Never write a hash by hand.
+- Dependabot changes only versions, and nothing merges by itself. For Java, a person or build agent adds the hashes and lock files of the line above to the branch of the bot. For a new Gradle, the hash in `ci/wrapper-check.sh` comes from the published page. A new folder with versions needs a line in `.github/dependabot.yml` (T-ARC-18).
+- `ci/image-updates.sh` prints newer foreign images. A person changes the row in `deploy/images.lock`.
 - Our commit IDs have 64 characters (SHA-256). A tool with JGit cannot read this repository.
 - There is no mode without login, without TLS or without row-level security, also not in a test.
 

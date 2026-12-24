@@ -25,7 +25,10 @@ Contents: 1 Rules. 2 Repository. 3 Gradle. 4 Code style. 5 CI. 6 Security scans.
 .
 ├── AGENTS.md                     rules for people and build agents, max 150 lines
 ├── CONTRIBUTING.md  LICENSE  NOTICE  README.md
-├── settings.gradle.kts  build.gradle.kts  gradle.properties
+├── CHANGELOG.md  releases.json    made at a release (part 11, section 8)
+├── changelog.d/                  one file per change, joined at the release
+├── settings.gradle.kts  build.gradle.kts  gradle.properties  gradlew  gradlew.bat
+├── settings-gradle.lockfile  buildscript-gradle.lockfile
 ├── gradle/
 │   ├── libs.versions.toml        the only place with Java versions
 │   ├── verification-metadata.xml SHA-256 of every dependency
@@ -44,6 +47,7 @@ Contents: 1 Rules. 2 Repository. 3 Gradle. 4 Code style. 5 CI. 6 Security scans.
 │   ├── formats/                  one locked TEST- sample per format version (NFR-56)
 │   └── official/                 official samples with SOURCES.md (source, date, licence, hash)
 ├── ci/                           one script per check
+├── tools/                        small programs, for example the changelog tool
 ├── deploy/
 │   ├── images/                   Dockerfiles, docker-bake.hcl
 │   ├── images.lock               digests of all foreign images
@@ -58,11 +62,12 @@ Contents: 1 Rules. 2 Repository. 3 Gradle. 4 Code style. 5 CI. 6 Security scans.
 │   ├── policies/                 short security policies (compliance.md 6.5)
 │   ├── runbooks/                 section 24
 │   └── UNVERIFIED.md             claims that no test proves yet
+├── .gitattributes  .gitignore  .gitleaks.toml  .dockerignore
 └── .github/                      workflows, composite actions, dependabot.yml, CODEOWNERS
 ```
 
 - Modules are flat, with the names of README 3.1. Modules appear when a step needs them, not all on the first day.
-- `arch` has a list of permitted top-level names. A new name fails until a person adds it. This stops test output and private files from getting into Git by accident.
+- `arch` has this list of permitted top-level names (T-ARC-21). A new name fails until a person adds it here and there. This stops test output and private files from getting into Git by accident.
 - Files `*.pdf`, `*.jpg`, `*.jpeg`, `*.png`, `*.heic`, `*.xml` with tax content are permitted only under `testdata/`. Pictures of the design are in `design/`. `ci/file-guard.sh` checks this and holds the list of permitted places.
 - `CODEOWNERS` names the owner for `vault-crypto/`, `**/dao/`, `**/db/migration/`, `deploy/`, `.github/` and `ci/`.
 
@@ -105,8 +110,8 @@ org.gradle.configuration-cache=true
 org.gradle.jvmargs=-Xmx2g -XX:MaxMetaspaceSize=1g
 ```
 
-- Configuration cache with Quarkus 3.40: works for `quarkusBuild`, see [UNVERIFIED.md](../UNVERIFIED.md#gradle).
-- The plugins `net.ltgt.errorprone`, `io.quarkus` and `kotlin-dsl` are not on Maven Central. `pluginManagement` opens the Gradle plugin portal only for their groups. All libraries of the modules come from Maven Central.
+- The configuration cache works with Quarkus 3.40, for `quarkusBuild` and for tests. `ci/gradle-base-check.sh quarkus-cache` checks it.
+- The plugins `net.ltgt.errorprone`, `io.quarkus` and `kotlin-dsl` are not on Maven Central. The settings open the Gradle plugin portal only for their groups, and in the group `io.quarkus` only for the two modules `io.quarkus.gradle.plugin` and `gradle-application-plugin`. All other Quarkus parts are on Maven Central. All libraries of the modules come from Maven Central.
 - `gradle-wrapper.properties` has `distributionSha256Sum`. `ci/wrapper-check.sh` compares the hash of `gradle-wrapper.jar` with a fixed value.
 - Dependency verification: `gradle/verification-metadata.xml` with SHA-256. An unknown or changed file stops the build. Gradle reads only the file of the root build, so `build-logic` refuses to run alone: `./gradlew :build-logic:check`.
 - Dependency locking in strict mode: every module and `build-logic` write `gradle.lockfile`, and the plugins of a build are in `buildscript-gradle.lockfile`. The dependency scan reads them (section 6). The formatters that Spotless loads are in no lock file; their version is in the catalogue and their hashes are in the verification file.
@@ -133,17 +138,17 @@ spotless = { id = "com.diffplug.spotless", version = "check" }
 errorprone = { id = "net.ltgt.errorprone", version = "check" }
 ```
 
-`check` is not a value for the real file. Test T-ARC-17 refuses a version that is not a fixed number.
+`check` is not a value for the real file. Test T-ARC-17 refuses a version that is not a fixed number, and a version in a Gradle file. It also looks at the npm and Python lock files, at `deploy/images.lock`, and at the foreign images in Dockerfiles and YAML files.
 
-**Forced versions.** When Quarkus brings a library with a known security fault, `build-logic` forces a newer one:
+**Forced versions.** When Quarkus brings a library with a known security fault, `build-logic` forces a newer one. The list is in `docvault/gradle/Forced.kt`, and there is no other way to force a version:
 
 ```kotlin
-val forced = listOf(
+val forcedVersions: List<Forced> = listOf(
     Forced("group:artifact", "0.0.0", reason = "advisory ID", since = "1970-01-01"),
 )
 ```
 
-Each entry has a reason and a date. A test fails when an entry is older than 180 days (T): then a person checks if Quarkus already has a newer version, because an old force later keeps the version *down*.
+Each entry has a reason and a date. T-ARC-17 fails when one of them is missing, and when an entry is older than 180 days (T): then a person checks if Quarkus already has a newer version, because an old force later keeps the version *down*.
 
 ### 3.3 Convention plugins
 
@@ -177,7 +182,7 @@ If `-Werror` stops because of a warning in generated code or in a foreign annota
 | `testKubernetes` | The test gets a cluster | kind |
 | `testStack` | The test gets a running stack | compose stack |
 
-A module names its tier. Test T-ARC-16 fails if a module has none. Tests that create containers themselves share one Gradle build service with `maxParallelUsages = 1`, so that they do not disturb each other.
+A module names its tier. Test T-ARC-16 fails if a module with tests has none. `build-logic` makes the tiers and cannot use them; `:build-logic:check` runs its tests. Tests that create containers themselves share one Gradle build service with `maxParallelUsages = 1`, so that they do not disturb each other.
 
 ---
 
@@ -197,9 +202,9 @@ Two things are not checked by Prettier: `design/`, which is a reference, and Mar
 
 Rules that a tool or `arch` checks:
 
-- No `var` in Java. No Lombok. Explicit types.
-- A class has max 300 lines, a method max 40 lines (T). An exception is a line in a list with a reason. An exception that is not used any more fails.
-- No boolean parameter that switches a mode in public methods.
+- No `var` in Java. No Lombok. Explicit types (T-ARC-31).
+- A class has max 300 lines, a method max 40 lines (T), counted from the line of its name to its last bracket (T-ARC-32). An exception is a line in a list with a reason. An exception that is not used any more fails.
+- No boolean parameter that switches a mode in public methods (T-ARC-33). The rule reports each boolean parameter; one that is only a value gets an exception.
 - Text comments say *why*, in simple English.
 - Every guard has a test that fails without the guard.
 
@@ -222,15 +227,17 @@ Local hook: `ci/hooks/pre-commit`, switched on with `git config core.hooksPath c
 9. Setup steps are in two composite actions: `.github/actions/setup-java` and `.github/actions/setup-node`.
 10. An uploaded artifact holds test reports, screenshots with `TEST-` data and logs of a `TEST-` stack. Kept 7 days (T). Never an image, a database dump or a key.
 
-Settings on GitHub (a person does this by hand; not verified): approval for all runs of outside contributors, required checks, no force push on `master`, read-only default token, only pinned actions.
+`ci/workflow-lint.sh` (section 6) checks rules 1 and 3 to 5. A runner is `vars.CI_RUNNER` or a machine of GitHub with a fixed version. An action of this repository is named with `$/`, not `./`: so it comes from the commit and not from the folder, which an earlier step can change. No `${{ }}` stands inside `run`, also not a harmless one. The rules about gates, rights and groups are in T-ARC-27.
+
+The settings on GitHub are in part 11, section 5. A person sets them by hand, and `ci/repo-settings-check.sh` compares them.
 
 ### 5.2 Workflows one by one
 
 | Workflow | Trigger | Jobs | Time limit (T) |
 |---|---|---|---|
 | `ci.yml` | pull request, push to `master` | `static`, `java-fast`, `java-services`, `dependency-files`, `local-init`, `ui`, `docproc`, `gate` | 20 min |
-| `security.yml` | pull request, push, weekly | `secrets`, `files`, `semgrep`, `dependencies`, `workflows`, `licences`, `gate` | 15 min |
-| `codeql.yml` | pull request, push, weekly; only while the repository is public | `java`, `typescript`, `python` | 30 min |
+| `security.yml` | pull request, push to `master`, weekly | one job, `security gate`, with one step per scan (part 11, section 4.2) | 10 min |
+| `codeql.yml` | at night, if `master` changed; only while the repository is public (part 11, section 4.8) | `plan`, `analyze` for each language | 30 min |
 | `images.yml` | pull request, push | `build`, `scan`, `stack`, `browser-short`, `gate` | 40 min |
 | `cluster.yml` | pull request (filter: chart, runner, sandbox modules), nightly | `chart`, `kind-calico`; nightly also `kind-cilium`, `kind-open` | 45 min |
 | `nightly.yml` | nightly, by hand | `browser-full`, `crash`, `stolen-copy`, `canary`, `restore`, `image-rescan`, `size-and-speed` | 120 min |
@@ -241,7 +248,7 @@ Settings on GitHub (a person does this by hand; not verified): approval for all 
 
 | Job | Runs | Fails when |
 |---|---|---|
-| `static` | `ci/format.sh`, `ci/lint.sh`, `ci/wrapper-check.sh`, the self-tests `ci/test-*.sh`, `ci/openapi-check.sh` | Format, lint, changed wrapper, a planted fault that is not found, OpenAPI file is not the one that the code makes |
+| `static` | `ci/format.sh`, `ci/lint.sh`, `ci/wrapper-check.sh`, the self-tests `ci/test-*.sh` (those of the scans are in `security.yml`), `ci/openapi-check.sh` | Format, lint, changed wrapper, a planted fault that is not found, OpenAPI file is not the one that the code makes |
 | `java-fast` | `./gradlew build`, which runs `testFast` with `arch`; the tests of `build-logic`; `ci/gradle-base-check.sh` | Test, compiler warning, other bytes in a second build, a fast test that needs Docker |
 | `java-services` | `./gradlew testServices` | Test. Reports are uploaded also after a failure |
 | `dependency-files` | `ci/dependency-files.sh check`, `ci/gradle-base-check.sh dependencies` | A hash or lock file is not the one that the command writes, or a planted wrong hash or missing entry stops nothing |
@@ -294,7 +301,7 @@ Facts seen in the GitHub documents on 23.12.2026; check again before the change.
 | Own code | `ci/semgrep.sh` | Semgrep, image by digest, rule sets `p/default` and `p/secrets`, own rules in `ci/semgrep/`, metrics off | a finding that the change brings in (`--baseline-commit`). The weekly run shows all | comment with rule ID and reason |
 | Dependencies | `ci/dependency-scan.sh` | osv-scanner on Gradle lock files, `package-lock.json`, `requirements.lock` | HIGH or CRITICAL with a fixed version | `ci/exceptions/dependencies.yaml` |
 | Images | `ci/image-scan.sh` | Trivy, exit code 1 | HIGH or CRITICAL with a fixed version | `ci/exceptions/images.yaml` |
-| Workflows | `ci/workflow-lint.sh` | actionlint, zizmor | any finding | comment with reason |
+| Workflows | `ci/workflow-lint.sh` | actionlint, zizmor, own rules in `ci/workflow-rules.jq` | any finding | zizmor: comment with reason beside the line. The own rules have none, and a settings file of a tool is refused |
 | Licences | `ci/licence-check.sh` | list of licences of Java, npm, Python, models | a licence that is not on the permitted list | file with reason; a lawyer checks copyleft parts |
 | Chart | `render.sh`, Trivy config scan | - | rule of section 14.6 | comment in the chart |
 
@@ -311,7 +318,7 @@ An entry after its date, or an entry that no scan uses, fails the check.
 
 **Lists for each build:** SBOM (CycloneDX) per image, and `docproc/models.lock` with name, version, source, SHA-256 and licence of each model file (NFR-63).
 
-**Dependabot:** Gradle, npm (`ui`, `e2e`), pip (`docproc`), GitHub Actions, and Docker for **each** folder with a Dockerfile. Waiting time 7 days; security updates do not wait. Test T-ARC-18 compares the folder list with the Dockerfiles. No automatic merge. `deploy/images.lock` is checked weekly by `ci/image-updates.sh`, which prints newer digests.
+**Dependabot:** Gradle, npm (`ui`, `e2e`), pip (`docproc`), GitHub Actions, and Docker for **each** folder with a Dockerfile. Waiting time 7 days; security updates do not wait. Test T-ARC-18 compares the folder list with the repository. No automatic merge. `deploy/images.lock` is checked weekly by `ci/image-updates.sh`, which prints newer digests: of the same version when it was built again, and of the newest version with the same first number. It changes no file.
 
 ---
 
@@ -413,6 +420,7 @@ Rules:
 - **No other proxy may open the traffic.** In Kubernetes the ingress passes TLS through by host name (SNI), or `web` and Keycloak have their own load balancer. An ingress that ends TLS is not permitted: it would see the unlock key, and it may write large bodies to disk.
 - The local CA is made by `deploy/local/init.sh` in a container, once per machine. Its private key stays in `deploy/local/secrets/`, is ignored by Git, and may sign only `localhost` names (name constraint). So each service also has such a name in the local container network: `vault-service.localhost`, `postgres.localhost`, `s3.localhost`. A person adds the CA to the browser by hand.
 - A password app can refuse to fill in the vault code on a page with a certificate warning: not verified. A user must also never learn to click such a warning away, because a false website can take a pasted code. The runbook says to install the CA first.
+- `vault-service` reads its certificate and private key as PEM files from `docvault.tls.certificate` and `docvault.tls.key`. They have no default. Port 9000 uses them too.
 - Lifetimes: local 1 year, cluster 90 days with automatic renewal. Services read a new certificate without a restart (Quarkus TLS registry reload: not verified). If this does not work, `vault-service` restarts at night, and users unlock again only if their session is over (state `DORMANT`).
 
 ---
@@ -515,7 +523,7 @@ x-hard: &hard
   read_only: true
   cap_drop: [ALL]
   security_opt: ["no-new-privileges:true"]
-  ulimits: { core: 0 }
+  ulimits: { core: 1 }           # not 0, see part 04, 15.2
   restart: unless-stopped
   logging: { driver: json-file, options: { max-size: "10m", max-file: "3" } }
 
@@ -667,12 +675,14 @@ Class `docvault.service.ops.StartupChecks`. Each check is a pure function with a
 | 7 | Real Java options: no debug port, agent, heap dump, flight recording | `java_option_refused` |
 | 8 | `/tmp` is a memory file system; the root file system is not writable | `disk_writable` |
 | 9 | No swap for this process: cgroup swap limit is 0 or the host has none | `swap_active` |
-| 10 | No core dump: limit 0, or the core pattern of the host drops it | `core_dump_active` |
+| 10 | No core dump: the limit is 1, or the core pattern of the host drops dumps. The limit 0 is enough only if the core pattern does not start with `\|` | `core_dump_active` |
 | 11 | Log level is not below INFO | `log_level_refused` |
 | 12 | The delete list is readable. All entries whose target still exists are planned again as deletion tasks, and these tasks are done. Exception: `UNLOCK_METHOD` waits for the next unlock (01, section 6.2) | `delete_list_unreadable` |
 | 13 | Enabled packs are found, and their IDs are valid | `pack_not_valid` |
 
 - Checks 8 to 10 are warnings in the Quarkus test profile and errors in each image.
+- **Check 10 also protects the keys in `vault-service`.** If the core pattern starts with `|`, the kernel gives the dump to a program of the host and ignores the limit 0. In the trial, page content of a crashed Python worker was then on the host disk ([run](https://github.com/artyomsv/scrivener/actions/runs/51500228295)). A dump of `vault-service` would hold keys. The crash of a Java process was not tested. The option `-XX:-CreateCoredumpOnCrash` stays, but it is no proof.
+- Locally, Compose sets the limit 1. A pod has no field for it: the first process of the container sets it (part 04, section 16.2; not verified, E02-13).
 - Check 12 runs at **every** start, not only after a restore. So nobody can forget it. Most starts have nothing to do, because the targets are gone. Until it ends, the service is not ready. The actions per target type are in part 02, section 14.3.
 - **Instance lock:** `vault-service` takes a PostgreSQL advisory lock on one own connection and keeps it (TD3 and README 3.3: one instance). If this connection breaks, the service is "not ready", drops all open vaults, and tries again. Two pods can exist for a short time when a node fails; only one of them works.
 - `sandbox-runner` has own checks: Docker Engine is 28 or newer, network rules are enforced, the runtime class exists, no forbidden rights (part 04).
@@ -728,7 +738,7 @@ volumes:
   - { name: tmp, emptyDir: { medium: Memory, sizeLimit: 64Mi } }
 ```
 
-Probes on port 9000 with HTTPS:
+Probes on port 9000 with HTTPS. Each other path of this port answers 404 (`ManagementPaths` in `vault-service`):
 
 | Probe | Path | Checks |
 |---|---|---|
@@ -740,7 +750,12 @@ Probes on port 9000 with HTTPS:
 
 The sandbox needs signatures that are max 7 days old (L40) and has no internet.
 
-1. `signature-update` runs daily, loads the files with `freshclam`, checks them, writes them into a new folder on the volume `clam-signatures`, and then moves the link `current`. It keeps two versions. A reader uses the path with a slash at the end, `current/` (part 04, section 20.4).
+1. `signature-update` runs daily, loads the files with `freshclam`, checks them, writes them into a new folder on the volume `clam-signatures`, writes the date file, and then moves the link `current`. It keeps two versions. If a check fails, the link does not move. A reader uses the path with a slash at the end, `current/` (part 04, section 20.4).
+   - `freshclam` has the setting `ScriptedUpdates no`. Then it loads whole `.cvd` files, and `sigtool` can check each of them.
+   - The download folder of `freshclam` stays between the runs, so only new files are loaded. In the second run of the trial nothing was loaded again ([run](https://github.com/artyomsv/scrivener/actions/runs/51495349840)).
+   - The check is `sigtool --info` for each file, with the answer "Verification OK". It refused a changed bit, also with a corrected MD5, and a changed date.
+   - The date file holds the date of `daily.cvd`, not of the youngest file (part 04, section 20.4).
+   - Only ClamAV 1.4.6 was tested. `freshclam` recommends 1.4.7.
 2. Each unit A mounts the volume read-only.
 3. The volume is `ReadWriteOnce` on a cluster with one node. With several nodes it needs a class that many nodes can read, or one volume per node. Decide this before D10.
 4. The job has its own role `signatures` with its own network rule (DNS and public 443) and its own form in the admission policy (part 04, sections 17 and 18). Besides it, only gateways of unit B reach the internet.
@@ -811,7 +826,7 @@ One JSON object per line to standard output. **Only** these fields:
 | `route` | template, never the real path | `/api/documents/{documentId}` |
 | `method`, `status`, `durationMs` | | |
 | `jobType`, `jobState`, `attempt`, `failureCode` | README 10 | |
-| `errorClass`, `errorAt` | class name; own class and line number | |
+| `errorClass`, `errorAt` | class name; own class and line number | Missing when an error has no cause |
 | `count`, `bytes` | number | |
 
 Not in the log: `sub`, `LogUserId`, vault ID, document ID, address, query, body, cookie, header, file name, message of an exception, SQL, AI text. A request ID connects a user report with the log. A job ID is random and tells nothing without the database.
@@ -830,7 +845,7 @@ public final class SafeLog {
 public sealed interface Field permits IdField, CodeField, NumberField, TimeField { }
 ```
 
-There is no method that takes a free text. `CodeField` takes only an enum. `agent` has a small copy (README 3.1, rule 6). `gateway`, `sandbox-runner` and `docproc` use the same fields and the same idea.
+There is no method that takes a free text. `CodeField` takes only an enum and writes its `toString()`, so an enum of routes can give the template. `TimeField` is `durationMs`; `ts` comes from `SafeLog`. The name of a field is a constant of its type, so another name cannot be made. `agent` has a small copy (README 3.1, rule 6). `gateway`, `sandbox-runner` and `docproc` use the same fields and the same idea.
 
 ### 16.3 Logs of foreign libraries
 
@@ -1122,11 +1137,13 @@ Not taken: kustomize and rendered manifests, multi-architecture builds, automati
 | Java option names and `jlink` base image for Java 25 | Slice B06 |
 | `*.localhost` names inside the images of Keycloak and SeaweedFS; browser with a local CA | Spike 1, slice B08 |
 | SeaweedFS: TLS options, object lock, versioning | Slice B08; object lock before the gate |
-| Quarkus: configuration cache, reload of certificates, metric labels for unknown paths | Slices B02, B09, B12 |
+| Quarkus: reload of certificates, metric labels for unknown paths | Slices B09, B12 |
 | nginx: no temporary file for bodies up to 50 MB in both directions. Works in the trial with the block of section 9, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51478162346)) | Slice B07, upload marker test |
 | Trusted Types with the UI libraries | Slice B07 |
 | Smallest Keycloak right that can delete a user | Slice B10 |
 | Swap and core dump checks inside a container on Docker Desktop | Slice B09 |
+| Core dump limit 1 in a pod, and no dump on the host after the crash of a Java process (section 13) | E02-13, slice B09 |
+| Signature job with `freshclam` and `sigtool` (section 14.4). Loading and checking work in the trial with ClamAV 1.4.6, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51490953600)). Open: ClamAV 1.4.7, the answer 429 of the servers | Slice B17 |
 | `age` and `rclone` as a stream without a disk file | Slice B15 |
 | GitHub rules and prices for a private repository | Before the change |
 | Admission tool for signed images; signature volume on several nodes; passing TLS through the ingress of the chosen host | Before D10 |

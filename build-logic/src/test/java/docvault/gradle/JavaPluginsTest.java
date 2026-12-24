@@ -5,6 +5,7 @@ import static docvault.gradle.TestBuild.outcome;
 import static org.gradle.testkit.runner.TaskOutcome.FAILED;
 import static org.gradle.testkit.runner.TaskOutcome.SUCCESS;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -23,6 +24,22 @@ import org.junit.jupiter.api.io.TempDir;
 class JavaPluginsTest {
 
     private static final String SAMPLE_FILE = "src/main/java/docvault/sample/Sample.java";
+
+    private static final String PRINTS_ITS_OPTIONS =
+            """
+            package docvault.sample;
+
+            import java.lang.management.ManagementFactory;
+
+            final class Main {
+                private Main() {}
+
+                public static void main(String[] arguments) {
+                    System.out.println(
+                            ManagementFactory.getRuntimeMXBean().getInputArguments());
+                }
+            }
+            """;
 
     @TempDir Path folder;
 
@@ -77,6 +94,46 @@ class JavaPluginsTest {
         assertTrue(result.getOutput().contains("[DeadException]"), result.getOutput());
     }
 
+    /**
+     * An enforced platform asks for version 0.0.0, as Quarkus does with its versions. This version
+     * does not exist, so the build works only when the forced version replaces it.
+     */
+    @Test
+    void aForcedVersionReplacesTheOneOfAnEnforcedPlatform() {
+        TestBuild build = new TestBuild(folder);
+        String settings = build.read("settings.gradle.kts") + "include(\"platform\")\n";
+        build.write("settings.gradle.kts", settings)
+                .write(
+                        "platform/build.gradle.kts",
+                        """
+                        plugins { `java-platform` }
+                        dependencies { constraints { api("com.google.crypto.tink:tink:0.0.0") } }
+                        """)
+                .write(
+                        "build.gradle.kts",
+                        """
+                        import docvault.gradle.Forced
+                        import docvault.gradle.forceVersions
+
+                        plugins { id("docvault.java-library") }
+                        val tink = libs.versions.tink.get()
+                        forceVersions(
+                          listOf(Forced("com.google.crypto.tink:tink", tink, "TEST-", "1970-01-01"))
+                        )
+                        dependencies {
+                          api(enforcedPlatform(project(":platform")))
+                          api("com.google.crypto.tink:tink")
+                        }
+                        """)
+                .write(SAMPLE_FILE, SAMPLE);
+
+        assertEquals(SUCCESS, outcome(build.run("compileJava"), ":compileJava"));
+
+        String locks = build.read("gradle.lockfile");
+        assertTrue(locks.contains("com.google.crypto.tink:tink:"), locks);
+        assertFalse(locks.contains("com.google.crypto.tink:tink:0.0.0"), locks);
+    }
+
     @Test
     void twoBuildsGiveTheSameJarBytes(@TempDir Path otherFolder) throws IOException {
         Path first = jarWithFilesOf(folder, Instant.EPOCH);
@@ -99,22 +156,7 @@ class JavaPluginsTest {
                                 plugins { id("docvault.java-program") }
                                 application { mainClass = "docvault.sample.Main" }
                                 """)
-                        .write(
-                                "src/main/java/docvault/sample/Main.java",
-                                """
-                                package docvault.sample;
-
-                                import java.lang.management.ManagementFactory;
-
-                                final class Main {
-                                    private Main() {}
-
-                                    public static void main(String[] arguments) {
-                                        System.out.println(
-                                                ManagementFactory.getRuntimeMXBean().getInputArguments());
-                                    }
-                                }
-                                """);
+                        .write("src/main/java/docvault/sample/Main.java", PRINTS_ITS_OPTIONS);
         build.run("installDist");
 
         Process program =
