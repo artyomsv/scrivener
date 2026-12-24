@@ -23,3 +23,4 @@ dependencyResolutionManagement {
 rootProject.name = "docvault"
 
 include("vault-crypto", "job-contract", "text-index", "vault-service", "fake-ai", "arch")
+// TEST- another name of the cache, removed again in the next commit.
