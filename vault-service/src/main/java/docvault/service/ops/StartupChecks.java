@@ -6,6 +6,7 @@ import docvault.service.db.StartState;
 import docvault.service.log.CodeField;
 import docvault.service.log.LogEvent;
 import docvault.service.log.SafeLog;
+import docvault.service.pack.Packs;
 import io.quarkus.runtime.StartupEvent;
 import jakarta.annotation.Priority;
 import jakarta.enterprise.event.Observes;
@@ -24,22 +25,31 @@ import org.eclipse.microprofile.config.Config;
 class StartupChecks {
 
     private final StartConfig config;
+    private final Packs packs;
     private final Pools pools;
     private final StartState database;
+    private final InstanceGuard instance;
 
     /** The start goes on when "good" gives true. */
     record Check(StartFault fault, BooleanSupplier good) {}
 
     @Inject
-    StartupChecks(Config config, Pools pools, StartState database) {
+    StartupChecks(
+            Config config, Packs packs, Pools pools, StartState database, InstanceGuard instance) {
         this.config = new StartConfig(config);
+        this.packs = packs;
         this.pools = pools;
         this.database = database;
+        this.instance = instance;
     }
 
-    /** Runs before other observers and before a port is open. */
+    /**
+     * Runs before other observers and before a port is open. The instance lock comes last, because
+     * it does not stop the start: a second instance waits and is not ready.
+     */
     void run(@Observes @Priority(1) StartupEvent event) {
         run(checks());
+        instance.start();
     }
 
     /**
@@ -60,6 +70,7 @@ class StartupChecks {
                 new Check(
                         StartFault.LOG_LEVEL_REFUSED,
                         () -> StartRules.areLogLevelsPermitted(config.logLevels())),
+                new Check(StartFault.PACK_NOT_VALID, packs::open),
                 new Check(StartFault.DATABASE_CONFIG_NOT_VALID, pools::open),
                 new Check(
                         StartFault.ROLE_TOO_STRONG,
