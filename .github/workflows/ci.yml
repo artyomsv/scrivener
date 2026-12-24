@@ -246,6 +246,7 @@ jobs:
         with:
           fetch-depth: 0 # the step for new and changed browser tests compares two commits
           persist-credentials: false
+      # nosemgrep: yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag an own action of this commit
       - uses: $/.github/actions/setup-node
       - name: Types, lint, tests and build of each npm project
         run: ci/npm-projects.sh

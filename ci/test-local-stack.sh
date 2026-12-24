@@ -71,8 +71,10 @@ YML
 
 # True if both storages have a green health check, both jobs ended well and the clients run.
 all_healthy() {
-  [[ $(docker compose ps --all --format '{{.Service}} {{.State}} {{.Health}} {{.ExitCode}}' | LC_ALL=C sort) == \
-    $'db-init exited  0\nmigrate exited  0\npostgres running healthy 0\ns3 running healthy 0\ntest-client running  0\ntest-networks running  0' ]]
+  local states
+  states=$(docker compose ps --all --format '{{.Service}} {{.State}} {{.Health}} {{.ExitCode}}' | LC_ALL=C sort)
+  [[ $states == "$(printf '%s\n' "db-init exited  0" "migrate exited  0" "postgres running healthy 0" \
+    "s3 running healthy 0" "test-client running  0" "test-networks running  0")" ]]
 }
 
 # "up --wait" can end with 0 when its time is over, so the states are read too. Its own time limit
