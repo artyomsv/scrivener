@@ -1,0 +1,27 @@
+name: Set up Node
+description: The Node of ci/tools.lock and the download cache of npm
+
+runs:
+  using: composite
+  steps:
+    - name: Load Node
+      shell: bash
+      run: |
+        node=$(ci/load-tool.sh node)
+        folder=${node%/node}
+        echo "$folder" >>"$GITHUB_PATH"
+        export PATH="$folder:$PATH"
+        echo "Node $(node --version), npm $(npm --version)"
+    # Only master writes the cache. npm compares each file in it with the hash in package-lock.json.
+    - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+      with:
+        path: ~/.npm
+        key: npm-${{ runner.os }}-${{ hashFiles('ui/package-lock.json', 'e2e/package-lock.json') }}
+        restore-keys: npm-${{ runner.os }}-
+    - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      if: github.event_name != 'push' || github.ref != 'refs/heads/master'
+      with:
+        path: ~/.npm
+        key: npm-${{ runner.os }}-${{ hashFiles('ui/package-lock.json', 'e2e/package-lock.json') }}
+        restore-keys: npm-${{ runner.os }}-

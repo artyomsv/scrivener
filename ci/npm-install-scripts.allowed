@@ -1,0 +1,5 @@
+# npm packages whose own install script may run. Read by ci/npm-projects.sh. All others stay off,
+# because such a script is foreign code that runs before any check (part 11, section 3.1).
+# A row for a package that is not installed is a fault.
+#
+# project  package  reason
