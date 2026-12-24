@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# Tests ci/changes.sh and ci/gate.sh without GitHub. Needs bash, git and jq.
-# First the scripts must pass all cases. Then each planted fault in a copy of the scripts must
+# Tests ci/changes.sh, ci/gate.sh, ci/gate-needs.sh and ci/review-list.sh without GitHub. Needs bash,
+# git and jq. First the scripts must pass all cases. Then each planted fault in a copy of the scripts must
 # turn the named case red, so a case that tests nothing is found.
+# shellcheck disable=SC2016 # The sed commands of the planted faults hold the text "$name".
 set -euo pipefail
 
 self=$(cd "$(dirname "$0")" && pwd)/$(basename "$0")
@@ -36,13 +37,25 @@ files() { # event, path...
   shift
   printf '%s\n' "$@" | on files "$event"
 }
+row() { # a row that is added to a copy of the table
+  local copy=$work/table code=0
+  rm -rf "$copy"
+  mkdir "$copy"
+  cp "$scripts/changes.sh" "$scripts/changes.paths" "$copy"
+  echo "$1" >>"$copy/changes.paths"
+  "$copy/changes.sh" all >/dev/null 2>&1 || code=$?
+  echo "exit $code"
+}
+review() { # event, base, head. The names of the files, or the one sentence
+  "$scripts/review-list.sh" "$@" | tail -n +3 | paste -sd ' ' -
+}
 gate() { # JSON
   local code=0
   "$scripts/gate.sh" <<<"$1" >/dev/null 2>&1 || code=$?
   echo "exit $code"
 }
 
-everything="java-fast java-services ui docproc images cluster semgrep dependency-scan licence-check private-mode-check"
+everything="java-fast java-services dependency-files ui docproc images cluster semgrep dependency-scan licence-check private-mode-check"
 
 test_paths() {
   same "each name is printed once" "$(wc -w <<<"$everything" | tr -d ' ')" \
@@ -58,22 +71,33 @@ test_paths() {
   same "design and changelog give no work" "" "$(files pull_request design/a.svg changelog.d/none-TEST.md releases.json)"
   same "a Java module" "java-fast java-services images semgrep" "$(files pull_request vault-service/src/TEST.java)"
   same "a Markdown file inside a module is an image input" "java-fast java-services images semgrep" "$(files pull_request agent/TEST.md)"
+  same "the build file of a module" "java-fast java-services dependency-files images semgrep" "$(files pull_request vault-service/build.gradle.kts)"
+  same "a Java lock file" "java-fast java-services dependency-files images semgrep dependency-scan licence-check" "$(files pull_request agent/gradle.lockfile)"
+  same "the hashes of the Java libraries" "java-fast java-services dependency-files images semgrep dependency-scan licence-check" "$(files pull_request gradle/verification-metadata.xml)"
   same "the job contract also tests docproc" "java-fast java-services docproc images semgrep" "$(files pull_request job-contract/TEST.json)"
   same "a sandbox module needs the cluster" "java-fast java-services images cluster semgrep" "$(files pull_request sandbox-k8s/TEST.java)"
   same "the UI" "java-fast ui images semgrep" "$(files pull_request ui/src/TEST.ts)"
   same "a lock file adds two scans" "java-fast ui images semgrep dependency-scan licence-check" "$(files pull_request ui/package-lock.json)"
   same "the chart" "java-fast images cluster semgrep" "$(files pull_request deploy/helm/docvault/values.yaml)"
+  same "the gateway needs the cluster" "java-fast java-services images cluster semgrep" "$(files pull_request gateway/src/TEST.java)"
+  same "the list of foreign images" "java-fast java-services images cluster semgrep" "$(files pull_request deploy/images.lock)"
+  same "the database roles" "java-fast java-services images semgrep" "$(files pull_request deploy/postgres/TEST.sh)"
   same "two paths are added together" "java-fast ui docproc images semgrep" "$(files pull_request ui/TEST.ts docproc/TEST.py)"
   same "the job filter tests everything" "$everything" "$(files pull_request ci/changes.paths)"
+  same "the gate tests everything" "$everything" "$(files pull_request ci/gate.sh)"
   same "a push with an image input runs every scan" "java-fast ui images semgrep dependency-scan licence-check private-mode-check" "$(files push ui/src/TEST.ts)"
   same "a push with only documents runs no scan" "java-fast" "$(files push docs/TEST.md)"
   same "an unknown event is refused" "exit 2" "$(files TEST-event docs/a.md)"
   same "no arguments are refused" "exit 2" "$(on)"
+  same "a complete row is accepted" "exit 0" "$(row "place TEST-new/ java-fast")"
+  same "a row without names is refused" "exit 2" "$(row "place TEST-new/")"
+  same "a row without a path is refused" "exit 2" "$(row "extra")"
+  same "a list of names without a name is refused" "exit 2" "$(row "names")"
 }
 
 test_commits() {
   local zero=0000000000000000000000000000000000000000000000000000000000000000
-  local start main branch moved
+  local start main branch moved checks
   export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
   export GIT_AUTHOR_NAME=TEST GIT_AUTHOR_EMAIL=TEST@invalid GIT_COMMITTER_NAME=TEST GIT_COMMITTER_EMAIL=TEST@invalid
   git init -q --object-format=sha256 "$work/repo"
@@ -103,6 +127,14 @@ test_commits() {
   git commit -q -m TEST
   moved=$(git rev-parse HEAD)
   same "a moved file counts at its old place" "java-fast ui images semgrep" "$(on pull_request "$main" "$moved")"
+
+  save ci/TEST.sh >/dev/null
+  save ui/quarantine.yaml >/dev/null
+  checks=$(save docs/b.md)
+  same "review: files that decide about the checks" '- `ci/TEST.sh` - `ui/quarantine.yaml`' "$(review push "$moved" "$checks")"
+  same "review: no such file" "None." "$(review pull_request "$start" "$branch")"
+  same "review: no commit before" \
+    "There is no commit to compare with. Read all of .github, ci, arch and quarantine.yaml." "$(review push "$zero" "$checks")"
   popd >/dev/null
 }
 
@@ -126,11 +158,31 @@ test_gate() {
   same "gate: broken input" "exit 2" "$(gate '{"TEST-a":')"
 }
 
+needs() { # the lines of the jobs
+  local code=0
+  printf 'on:\n  push:\njobs:\n%s\n' "$1" >"$work/workflow.yml"
+  "$scripts/gate-needs.sh" "$work/workflow.yml" >/dev/null 2>&1 || code=$?
+  echo "exit $code"
+}
+
+test_gate_needs() {
+  local jobs=$'  TEST-a:\n    needs: TEST-b\n    steps:\n      - run: TEST\n  TEST-b:\n    steps: []\n  gate:\n    name: TEST'
+  same "needs: every job is in the list" "exit 0" "$(needs "$jobs"$'\n    needs:\n      - TEST-a\n      - TEST-b # TEST\n    if: always()')"
+  same "needs: a list in one line" "exit 0" "$(needs "$jobs"$'\n    needs: [TEST-a, TEST-b]\n    steps: []')"
+  same "needs: a job is not in the list" "exit 1" "$(needs "$jobs"$'\n    needs:\n      - TEST-a\n    if: always()')"
+  same "needs: a job is only in a comment of the list" "exit 1" "$(needs "$jobs"$'\n    needs:\n      - TEST-a\n      # - TEST-b\n    if: always()')"
+  same "needs: a job after the gate is not in the list" "exit 1" "$(needs "$jobs"$'\n    needs: [TEST-a, TEST-b]\n  TEST-d:\n    steps: []')"
+  same "needs: a comment is not a job" "exit 0" "$(needs $'  # TEST-c:\n'"$jobs"$'\n    needs: [TEST-a, TEST-b]')"
+  same "needs: a gate without a list" "exit 2" "$(needs "$jobs")"
+  same "needs: no jobs" "exit 2" "$(needs "")"
+}
+
 plant() { # title of the case that must turn red, script, sed command
   local copy=$work/fault out code=0
   rm -rf "$copy"
   mkdir "$copy"
-  cp "$scripts/changes.sh" "$scripts/changes.paths" "$scripts/gate.sh" "$copy"
+  cp "$scripts/changes.sh" "$scripts/changes.paths" "$scripts/gate.sh" "$scripts/gate-needs.sh" \
+    "$scripts/review-list.sh" "$copy"
   sed "$3" "$copy/$2" >"$copy/new"
   if cmp -s "$copy/new" "$copy/$2"; then
     same "planted fault: $1" "a changed $2" "the sed command changed nothing"
@@ -148,6 +200,7 @@ plant() { # title of the case that must turn red, script, sed command
 test_paths
 test_commits
 test_gate
+test_gate_needs
 if [[ -z ${SCRIPTS:-} ]]; then
   plant "an unknown path switches on everything" changes.sh 's/everything "unknown path.*/true/'
   plant "a lock file in an unknown folder is unknown" changes.sh 's/\[\[ .* == extra \]\] || known=yes/known=yes/'
@@ -155,6 +208,16 @@ if [[ -z ${SCRIPTS:-} ]]; then
   plant "a moved file counts at its old place" changes.sh 's/ --no-renames//'
   plant "a pull request ignores later work on master" changes.sh 's/\$base\.\.\.\$head/$base..$head/'
   plant "a sandbox module needs the cluster" changes.paths '/^place sandbox-k8s/s/ cluster//'
+  plant "the gateway needs the cluster" changes.paths '/^place gateway/d'
+  plant "the list of foreign images" changes.paths '/^extra deploy\/images.lock/d'
+  plant "the database roles" changes.paths '/^extra deploy\/postgres/d'
+  plant "the gate tests everything" changes.paths '/^extra ci\/gate.sh/d'
+  plant "a row without names is refused" changes.sh '/-n $rest/d'
+  plant "a list of names without a name is refused" changes.sh '/-n $first/d'
+  plant "review: files that decide about the checks" review-list.sh "s/ ':(top)ci'//"
+  plant "the build file of a module" changes.paths '/^extra \*\*\/build.gradle.kts/d'
+  plant "needs: a job is not in the list" gate-needs.sh 's/^  exit 1$/  exit 0/'
+  plant "needs: a job is only in a comment of the list" gate-needs.sh '/sub(.*#/d'
   plant "gate: a red job" gate.sh 's/then exit 1; fi/then exit 0; fi/'
   plant "gate: a cancelled job" gate.sh 's/if $result == "success"/if ($result == "success" or $result == "cancelled")/'
   plant "gate: a skipped job that has work" gate.sh 's/ and $switch\[.key\] == "false"//'

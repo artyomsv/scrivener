@@ -121,8 +121,7 @@ class JavaPluginsTest {
                 new ProcessBuilder(build.file("build/install/TEST-build/bin/TEST-build").toString())
                         .redirectErrorStream(true)
                         .start();
-        String output =
-                new String(program.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+        String output = new String(program.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
 
         assertEquals(0, program.waitFor(), output);
         for (String option :
