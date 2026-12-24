@@ -56,6 +56,27 @@ record YamlNode(Object value) {
         return exists() && !isMap() ? List.of(text()) : List.of();
     }
 
+    /** The items of a list, so a rule can look into each of them. Empty for all other nodes. */
+    List<YamlNode> parts() {
+        return value instanceof List<?> list
+                ? list.stream().map(YamlNode::new).toList()
+                : List.of();
+    }
+
+    /** The single value, or those of a list. A part with own keys is left out. */
+    List<String> texts() {
+        List<YamlNode> parts = value instanceof List<?> ? parts() : List.of(this);
+        return parts.stream()
+                .filter(part -> part.exists() && !part.isMap())
+                .map(YamlNode::text)
+                .toList();
+    }
+
+    /** True when the entry has exactly this value. */
+    boolean has(String key, String text) {
+        return at(key).exists() && at(key).text().equals(text);
+    }
+
     /** The value as text, or an empty text. */
     String text() {
         return exists() ? String.valueOf(value) : "";
