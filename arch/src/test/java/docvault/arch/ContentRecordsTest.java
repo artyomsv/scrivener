@@ -119,7 +119,7 @@ class ContentRecordsTest extends ArchitectureTest {
             }
         }
         if (marked != markers) {
-            findings.add(new Finding(path, 1, "a marker \"holds content\" with a wrong form or place"));
+            findings.add(new Finding(path, 1, "a \"holds content\" line in a wrong form or place"));
         }
         return List.copyOf(findings);
     }
