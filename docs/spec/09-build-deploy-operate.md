@@ -1215,7 +1215,7 @@ Not taken: kustomize and rendered manifests, multi-architecture builds, automati
 | Swap and core dump checks inside a container on Docker Desktop | Slice B09 |
 | Core dump limit 1 in a pod, and no dump on the host after the crash of a Java process (section 13) | E02-13, slice B09 |
 | Signature job with `freshclam` and `sigtool` (section 14.4). Loading and checking work in the trial with ClamAV 1.4.6, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51490953600)). Open: ClamAV 1.4.7, the answer 429 of the servers | Slice B17 |
-| `age` and `rclone` as a stream without a disk file | Slice B15 |
+| `age` and `rclone` as a stream without a disk file: works (`ci/dump-stream-cases.sh`). Open: the dump of `keycloak`, the real backup place | Slice B15 |
 | GitHub rules and prices for a private repository | Before the change |
 | Admission tool for signed images; signature volume on several nodes; passing TLS through the ingress of the chosen host | Before D10 |
 
