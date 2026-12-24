@@ -1202,7 +1202,7 @@ Never in a line: header, body, query, path of the caller, message of an exceptio
 | Job stream | Passed on in pieces of max 64 KiB, never held as a whole |
 | Own end | After start limit + run limit + 60 s the gateway ends itself, also if the runner is dead |
 
-Memory check: one AI request of 8 MiB is held up to three times (bytes, object, new bytes). With one call at a time this fits into 192 MiB. T-GTW-02 checks it with the installed program, also with a text that Java keeps with 2 bytes per letter. One call at a time comes with the budget (slice 15).
+Memory check: one AI request of 8 MiB is held up to three times (bytes, object, new bytes). With one call at a time this fits into 192 MiB. T-GTW-02 checks it with the installed program and the default heap of Java for a small container (half of the limit), also with a text that Java keeps with 2 bytes per letter. One call at a time comes with the budget (slice 15).
 
 ---
 
