@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import docvault.arch.Covers;
 import docvault.service.db.RoleRights;
 import docvault.service.db.RowSecurity;
 import java.util.ArrayList;
@@ -14,6 +15,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 /** T-OPS-01: a good case and faults for the rule of each start check. */
+@Covers({"NFR-12", "NFR-17", "NFR-62"})
 class StartRulesTest {
 
     private static final RoleRights APP = role("docvault_app", 0);

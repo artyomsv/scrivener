@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.params.provider.Arguments.arguments;
 
+import docvault.arch.Covers;
 import docvault.service.db.TestDatabase.Role;
 import docvault.service.ops.BuiltService;
 import docvault.service.ops.TestCertificate;
@@ -30,6 +31,7 @@ import org.junit.jupiter.params.provider.MethodSource;
  * T-OPS-01: each planted fault stops the built service with its code. The good case with the same
  * environment is in BuiltServiceTest.
  */
+@Covers({"NFR-07", "NFR-12", "NFR-17", "NFR-62"})
 class StartFaultsTest {
 
     private static final String HISTORY = "ops.flyway_schema_history";
