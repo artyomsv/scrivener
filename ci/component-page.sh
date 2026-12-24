@@ -1,14 +1,13 @@
 #!/usr/bin/env bash
-# Opens the start page and the internal component page of ui in a real browser, with the CSP of part
-# 08, section 21: no CSP report, no request to another origin, the theme before the first paint. It
-# also makes pictures for a person, with the mock-up beside the built components (part 10, section
+# Opens the internal component page of ui in a real browser, with the CSP of part 08, section 21: no CSP
+# report, no request to another origin. ci/test-web.sh does the same with the start page. It also makes
+# pictures for a person, with the mock-up beside the built components (part 10, section
 # 14.3). Needs Docker, openssl, certutil, jq and the result of ci/npm-projects.sh.
 #
 #   ci/component-page.sh <new folder>
 #
 # The new folder keeps the secrets of the pages in local/secrets for ci/report-guard.sh. The pictures are in
-# e2e/component-page/test-results. E07-06 brings the web image. Until then a foreign nginx stands
-# for it.
+# e2e/component-page/test-results. The page is not in the image "web", so a foreign nginx serves it.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
