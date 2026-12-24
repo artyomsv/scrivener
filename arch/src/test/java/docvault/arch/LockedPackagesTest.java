@@ -11,6 +11,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 /** T-ARC-17: npm and Python packages have a fixed version and a hash. */
+@Covers({"NFR-43", "NFR-63"})
 class LockedPackagesTest extends ArchitectureTest {
 
     private static final Pattern NPM_GROUP =

@@ -18,7 +18,8 @@ Contents: 1 Rules. 2 Tiers. 3 Test data. 4 Architecture tests. 5 Crypto. 6 Isola
 6. No test needs a secret of a real system.
 7. Time is not waited for. Services take the time from the database; service tests set times in the row. Only the stack tests use short configured limits, for example an idle time of 5 seconds.
 8. A test that fails sometimes is a fault. It is repaired or removed within 7 days (T), with an issue. Automatic repeats are off, except one repeat in the nightly browser tests, which is reported.
-9. Each test carries the IDs of its requirements: `@Covers({"NFR-14"})` in Java, a tag in Playwright and pytest. T-ARC-25 compares them with section 21.
+9. Each test carries the IDs of its requirements: `@Covers({"NFR-14"})` in Java (`docvault.arch.Covers`), the tag `@NFR-14` in Playwright, `@pytest.mark.covers("NFR-14")` in pytest. T-ARC-25 compares them with section 21.
+   A test also names its own ID, if it has one: at the start of its comment (`/** T-GTW-05: ...`), or at the start of its title in TypeScript and JavaScript. An ID in the middle of a sentence does not count.
 10. No percentage target for coverage. The rule is the trace in section 21. The report of covered lines is shown for `vault-crypto`, all `dao` packages and the checker; a new uncovered branch there needs a reason in the review.
 
 Test IDs have the form `T-<area>-<number>`. An ID is never used again for another test.
@@ -83,7 +84,7 @@ They read the files of the repository as text, so they see Java, SQL, YAML, Dock
 | T-ARC-11 | The list in architecture.md 4.9 and the readable columns of the migrated database are equal. Runs in tier 2 against a real database. The file `columns.csv` of part 02, section 16.1, joins column and list entry; a column without an entry fails |
 | T-ARC-12 | `vault-service` has no multipart, `@RestForm`, `FileUpload`, `createTempFile`, `FileOutputStream` or `Files.write` |
 | T-ARC-13 | Records with content have their own `toString()` with only IDs and sizes. The line `// holds content` before the record marks it. The rule cannot find a record without this line, so the second reader looks for it |
-| T-ARC-14 | Names in code are the names in README: tables, states, job types, failure codes, error codes, access log actions, limits and their defaults. The product name is only in `app.name` and `docvault.brand.name` |
+| T-ARC-14 | Names in code are the names in README: tables, states, job types, failure codes, error codes, access log actions, limits and their defaults. The product name is only in `app.name` and `docvault.brand.name`. An enum of states has a name that ends in `State`; the other enums are `JobType`, `FailureCode`, `NormalEnd`, `ErrorCode` and `AccessAction`. The constant of a limit stands below a comment that starts with its number (`// L31`). A key of `application.yml`, `@ConfigProperty` or `@ConfigMapping` is in README 13.2 or 14; the profile `%test` may use other values. A name that no code uses yet is no fault |
 | T-ARC-15 | The bake file, the image list and the chart name the same images |
 | T-ARC-16 | Each module with tests has one tier |
 | T-ARC-17 | Versions are fixed numbers. Foreign images have a digest. Forced versions have a reason and are not older than 180 days (T) |
@@ -94,7 +95,7 @@ They read the files of the repository as text, so they see Java, SQL, YAML, Dock
 | T-ARC-22 | Compose: all ports bind to `127.0.0.1`; only `sandbox-runner` has the Docker socket and it is in a profile; no secret has a default |
 | T-ARC-23 | UI (as ESLint rules with own tests): only `api` calls `fetch`; only `session` touches the unlock secret; a feature does not import another feature; no raw HTML; no `localStorage` except theme and language; no text outside the translation files |
 | T-ARC-24 | Both languages have the same text keys. Each error code and failure code has a text in both |
-| T-ARC-25 | Each requirement ID of both requirement files is in section 21. Each test ID there exists in code or in section 18. IDs without a test need the word "later" or "document" |
+| T-ARC-25 | Each requirement ID of both requirement files is in section 21. Each test ID there exists in code or in section 18. IDs without a test need the word "later" or "document". A test that nobody has written yet stands in `arch/src/test/resources/open-tests.txt`. This list only gets shorter: an entry whose test exists fails. A mark of rule 9 in section 1 names a requirement of section 21, and its row names a test of the same file |
 | T-ARC-26 | No document or text in the UI says one of the forbidden promises of architecture.md 4.2 and README 2, except in the lists that forbid them |
 | T-ARC-27 | The workflow files keep the rules of part 11, section 3: each job is in the `needs` of the gate, the gate always runs and its name is unique; rights, environments and secrets as in the table there; permitted triggers, no path filter on a pull request; cancel, queue and time limits; scheduled jobs and jobs with a secret only in this repository |
 | T-ARC-30 | No Gradle file reads Git: no `ratchetFrom`, no line endings from Git, no JGit, no Git plugin (part 11, section 13) |
@@ -524,6 +525,8 @@ Rules:
 | T-MAN-04 | Incident exercise with runbook R06 | Each year |
 | T-MAN-05 | Check of documents: impact assessment, privacy text, contracts, lawyer answers, external crypto review, external security test | Gate step |
 | T-MAN-06 | Fill guide beside ZHprivateTax: names and order of the fields are right for this year | Each tax year |
+| T-A11-07 | Screen reader, see section 14.2 | Before a release that changes these pages |
+| T-QUA-03 | A person compares statement and source, see section 16 | After each run of the AI quality test |
 
 The result of a manual test is a short file: date, version, device, pass or fail, issue. No personal data and no screenshot of a real paper.
 

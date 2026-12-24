@@ -11,6 +11,7 @@ import org.junit.jupiter.api.Test;
  * network, no database, no thread and no random number. So the same year always gives the same
  * answer, and a pack cannot send away what it sees.
  */
+@Covers("FR-86")
 class PurePackTest extends ArchitectureTest {
 
     /** The interface and each pack, also a later one. Their tests may read files. */

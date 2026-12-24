@@ -8,6 +8,7 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 /** T-ARC-32: a class has max 300 lines and a method max 40 lines. Both limits are targets (T). */
+@Covers("NFR-62")
 class JavaSizeTest extends ArchitectureTest {
 
     private static final int MAX_CLASS = 300;

@@ -12,6 +12,7 @@ import org.junit.jupiter.api.Test;
  * T-ARC-21: only known names exist at the top level of the repository, and AGENTS.md stays short.
  * So test output and private files do not get into Git by accident.
  */
+@Covers("NFR-40")
 class TopLevelNamesTest extends ArchitectureTest {
 
     private static final int MAX_LINES = 150;
