@@ -83,6 +83,10 @@ class RealmTemplateTest extends ArchitectureTest {
                             "\"name\": \"TEST\", \"composites\": { \"realm\": [\"operator\"] }",
                             "a role that gives more roles: composites"),
                     new Fault(
+                            "\"name\": \"default-roles-docvault\"",
+                            "\"name\": \"operator\"",
+                            "the default role of each user is another one"),
+                    new Fault(
                             "\"name\": \"uma_authorization\"",
                             "\"name\": \"TEST\"",
                             "the realm has other roles"),

@@ -139,8 +139,8 @@ record RealmTemplate(YamlNode root) {
         if (!own || root.at("roles").at("client").exists()) {
             problems.add("the realm has other roles");
         }
-        if (!root.at("defaultRole").at("name").exists()) {
-            problems.add("Keycloak makes its own default role");
+        if (!root.at("defaultRole").has("name", "default-roles-docvault")) {
+            problems.add("the default role of each user is another one");
         }
     }
 
