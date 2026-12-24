@@ -5,12 +5,15 @@ import { createRoot } from "react-dom/client";
 import { i18n } from "../i18n/i18n";
 import { chooseLanguage } from "../i18n/language";
 import { switchLanguage } from "../i18n/switchLanguage";
-import { readLanguage } from "./preferences";
+import { readPreference } from "./preferences";
 import { StartPage } from "./StartPage";
 
 async function start(container: HTMLElement): Promise<void> {
   await switchLanguage(
-    chooseLanguage({ stored: readLanguage(), browser: navigator.languages }),
+    chooseLanguage({
+      stored: readPreference("lang"),
+      browser: navigator.languages,
+    }),
   );
   createRoot(container).render(
     <StrictMode>
