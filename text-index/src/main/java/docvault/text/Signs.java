@@ -32,6 +32,13 @@ final class Signs {
                 || codePoint == 0x034F;
     }
 
+    /** The text can be cut here. The end of the text is such a place too. */
+    static boolean startsCharacter(String text, int place) {
+        return place == text.length()
+                || (!Character.isLowSurrogate(text.charAt(place))
+                        && !isMark(text.codePointAt(place)));
+    }
+
     /** A mark that belongs to the character before it, for example the two dots of an umlaut. */
     static boolean isMark(int codePoint) {
         int type = Character.getType(codePoint);

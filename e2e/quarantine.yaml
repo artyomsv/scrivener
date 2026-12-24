@@ -1,0 +1,11 @@
+# Unstable browser tests that do not run for some days (part 11, section 7.7). T-ARC-36 checks this
+# file in java-fast. After the end date java-fast is red: repair the test or remove it.
+#
+# - file: tests/TEST-feature/TestSample.spec.ts   a file without the tag @no-repeat
+#   title: the page shows the list                the full title of one test
+#   issue: owner/repo#N                           one issue for each test
+#   reason: the list is sometimes empty
+#   until: 1970-01-01                             max 7 days from now
+#
+# Write all five keys in this order and no comment behind a value.
+[]

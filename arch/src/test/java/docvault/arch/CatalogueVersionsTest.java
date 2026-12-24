@@ -6,6 +6,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /** T-ARC-17: gradle/libs.versions.toml is the only place with Java versions, all fixed numbers. */
+@Covers({"NFR-43", "NFR-63"})
 class CatalogueVersionsTest extends ArchitectureTest {
 
     private static final String CATALOGUE = "gradle/libs.versions.toml";

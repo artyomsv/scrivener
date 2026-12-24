@@ -97,7 +97,7 @@ The product name can change (D13). So no module, package, table, path or configu
 | `pack-ch-zh-tax` | Java library, no framework | `docvault.pack.chzhtax` | Pack "Swiss tax, Zurich" | `pack-api` |
 | `text-index` | Java library, no framework | `docvault.text` | Lucene analyser rules, index and query building, `QuoteNormaliser`, `PassageSplitter` | JDK, Lucene |
 | `vault-service` | Quarkus service | `docvault.service` | See 3.2 | `vault-crypto`, `job-contract`, `pack-api`, `text-index`. The pack only as `runtimeOnly` |
-| `sandbox-api` | Java library, no framework | `docvault.sandbox` | `SandboxRuntime`, records, contract test for all arms | `job-contract` |
+| `sandbox-api` | Java library, no framework | `docvault.sandbox` | `SandboxRuntime`, records, contract test for all arms, fake arm for tests | `job-contract` |
 | `sandbox-docker` | Java library | `docvault.sandbox.docker` | Docker arm | `sandbox-api`, docker-java |
 | `sandbox-k8s` | Java library | `docvault.sandbox.k8s` | Kubernetes arm and cluster check | `sandbox-api`, fabric8 client |
 | `sandbox-runner` | Quarkus service | `docvault.runner` | Asks for jobs, runs units, reports | `sandbox-api`, `sandbox-docker`, `sandbox-k8s`, `job-contract` |
@@ -107,7 +107,7 @@ The product name can change (D13). So no module, package, table, path or configu
 | `docproc` | Python program (no Gradle code) | `docproc` | Sandbox A: virus scan, parsing, OCR, page images. Also the offline command `corpus-text` for the corpus editor (06) | Tink for Python, docling, Tesseract, ClamAV |
 | `ui` | npm project | - | Web app | npm only |
 | `web` | nginx image | - | Serves `ui`, proxies `/api` | output of `ui` |
-| `arch` | Java tests | `docvault.arch` | Architecture tests, read files as text | JUnit, SnakeYAML for the workflow files |
+| `arch` | Java tests | `docvault.arch` | Architecture tests, read files as text. The annotation `@Covers` for the tests of all modules; the plugin `docvault.test-tier` adds it (10, section 1) | JUnit, SnakeYAML for the workflow files |
 | `fake-ai` | Java library for tests | `docvault.fakeai` | Fake AI provider: chat completions over TLS, answers from a script (10, section 13) | JDK |
 | `stack-tests` | Java tests | `docvault.stack` | Black-box tests against a running stack | JUnit, HTTP client, `fake-ai`, no product module except `vault-crypto` for the stolen copy test |
 | `e2e` | npm project | - | Browser tests | Playwright |
@@ -167,7 +167,7 @@ Foreign images: PostgreSQL, Keycloak, SeaweedFS (local, test, k3s), a daily Clam
 
 ## 4. Stack and versions
 
-"Seen" = the version was seen in release notes, a package index or in the code of code-spire on 23.12.2026. "Check" = check the newest stable version when the build starts, then pin it. All versions live in `gradle/libs.versions.toml`, `ui/package.json`, `e2e/package.json`, `docproc/requirements.lock`, `deploy/images.lock` (digests) and `ci/tools.lock` (programs of the checks, and the JDK and Node of CI).
+"Seen" = the version was seen in release notes, a package index or in the code of code-spire on 23.12.2026. "Check" = check the newest stable version when the build starts, then pin it. All versions live in `gradle/libs.versions.toml`, `ui/package.json`, `e2e/package.json`, `docproc/requirements.lock`, `tools/test-files/requirements.txt`, `deploy/images.lock` (digests) and `ci/tools.lock` (programs of the checks, and the JDK and Node of CI).
 
 | Item | Version | Status |
 |---|---|---|
@@ -185,7 +185,7 @@ Foreign images: PostgreSQL, Keycloak, SeaweedFS (local, test, k3s), a daily Clam
 | Spotless, Error Prone | newest | Check |
 | PostgreSQL | 18 (18.4 seen) | Seen |
 | Keycloak | 26.7.0, one version in all stages | Seen |
-| SeaweedFS | 4.58 | Seen; object lock and versioning: not verified |
+| SeaweedFS | 4.58 | Seen; TLS, versioning and object lock work |
 | nginx | `nginx-unprivileged` 1.30.6 | Seen |
 | Node | 26 (26.15.0) | Seen |
 | React / TypeScript / Vite | 19.3.1 / 7.0.2 / 8.4.4. TypeScript 7 checks the types. ESLint needs the program interface of TypeScript 6, so 6.0.3 is there only for ESLint | Seen |

@@ -10,6 +10,7 @@ import org.junit.jupiter.api.Test;
  * T-ARC-04: only vault-crypto uses Tink and javax.crypto. The classes for TLS are the one
  * exception; Java has them in javax.net.ssl, which the pattern does not name.
  */
+@Covers("NFR-06")
 class CryptoInOneModuleTest extends ArchitectureTest {
 
     private static final Pattern CRYPTO =

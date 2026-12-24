@@ -60,7 +60,12 @@ class CommentsTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"deploy/images/TEST/Dockerfile", "deploy/TEST.lock"})
+    @ValueSource(
+            strings = {
+                "deploy/images/TEST/Dockerfile",
+                "deploy/TEST.lock",
+                "TEST/requirements.txt"
+            })
     void dockerfileAndLockFile(String path) {
         assertOnlyCommentsGo(
                 path,

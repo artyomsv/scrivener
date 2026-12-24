@@ -1,0 +1,2 @@
+- A test in `arch` compares each requirement with its tests, and keeps the list of tests that are not written yet.
+- A test in `arch` compares tables, states, codes and limits in the code with the specification.
