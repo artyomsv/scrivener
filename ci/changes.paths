@@ -97,6 +97,7 @@ extra **/buildscript-gradle.lockfile  dependency-scan licence-check
 extra **/settings-gradle.lockfile  dependency-scan licence-check
 extra **/package-lock.json         dependency-scan licence-check
 extra **/requirements.lock         dependency-scan licence-check
+extra **/requirements.txt          dependency-scan licence-check
 extra **/models.lock               licence-check
 
 # Top level

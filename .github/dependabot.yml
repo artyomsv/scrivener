@@ -44,6 +44,23 @@ updates:
         applies-to: security-updates
         patterns: ["*"]
 
+  - package-ecosystem: pip
+    directories:
+      - /docproc
+    schedule:
+      interval: weekly
+      day: thursday
+    open-pull-requests-limit: 3
+    cooldown:
+      default-days: 7
+    groups:
+      pip:
+        applies-to: version-updates
+        patterns: ["*"]
+      pip-security:
+        applies-to: security-updates
+        patterns: ["*"]
+
   - package-ecosystem: npm
     directories:
       - /ui
@@ -59,22 +76,5 @@ updates:
         applies-to: version-updates
         patterns: ["*"]
       npm-security:
-        applies-to: security-updates
-        patterns: ["*"]
-
-  - package-ecosystem: pip
-    directories:
-      - /docproc
-    schedule:
-      interval: weekly
-      day: thursday
-    open-pull-requests-limit: 3
-    cooldown:
-      default-days: 7
-    groups:
-      pip:
-        applies-to: version-updates
-        patterns: ["*"]
-      pip-security:
         applies-to: security-updates
         patterns: ["*"]
