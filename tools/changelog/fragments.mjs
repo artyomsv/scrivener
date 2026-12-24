@@ -216,12 +216,18 @@ export function parseFragment(file, bytes, workingName) {
   return { file, ...name, bytes, problems };
 }
 
-/** Everything in changelog.d except README.md, sorted by name. Never throws for a wrong file. */
-export function readFolder(root, workingName) {
+/** The path of changelog.d. A link could lead to another place. */
+export function fragmentFolder(root) {
   const folder = path.join(root, FOLDER);
   if (!fs.lstatSync(folder, { throwIfNoEntry: false })?.isDirectory()) {
     throw new CannotCheck(`${FOLDER} is not a folder`);
   }
+  return folder;
+}
+
+/** Everything in changelog.d except README.md, sorted by name. Never throws for a wrong file. */
+export function readFolder(root, workingName) {
+  const folder = fragmentFolder(root);
   const fragments = [];
   for (const file of fs.readdirSync(folder).sort()) {
     const full = path.join(folder, file);

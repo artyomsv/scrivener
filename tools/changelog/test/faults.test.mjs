@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
+import { GATE_FAULTS } from "./gate-faults.mjs";
 import { makeKit, runNode } from "./kit.mjs";
 
 const FAULTS = {
@@ -100,7 +101,7 @@ const FAULTS = {
       "a variable of a Git hook does not change the scan",
       '!name.startsWith("GIT_")',
       "true",
-      "private-data.mjs",
+      "programs.mjs",
     ],
     [
       "a scan that stops is not a clean scan",
@@ -121,6 +122,64 @@ const FAULTS = {
       "private-data.mjs",
     ],
   ],
+  new: [
+    ["a new file of each type is valid", "- ${text}", "${text}"],
+    ["new does not change a file that exists", 'flag: "wx"', 'flag: "w"'],
+    [
+      "new never writes outside changelog.d",
+      "problems.length > 0",
+      "problems.length > 1",
+    ],
+    [
+      "new does not follow a link in the place of changelog.d",
+      "!fs.lstatSync(",
+      "!fs.statSync(",
+      "fragments.mjs",
+    ],
+    [
+      "new refuses a wrong type and a wrong text",
+      "problems.length > 0",
+      "false",
+    ],
+  ],
+  versions: [
+    [
+      "N grows with added, changed, deprecated and removed",
+      ', "removed"]',
+      "]",
+    ],
+    [
+      "P grows with only fixed, security and internal",
+      '["added", ',
+      '["added", "security", ',
+    ],
+    ["N grows with an upgrade that is not none", 'value !== "none"', "false"],
+    [
+      "P grows without a fragment that says something",
+      "fragments.some(",
+      "!fragments.length || fragments.some(",
+    ],
+    ["the first version follows 0.0.0", "[0, 0, 0]", "[0, 1, 0]"],
+    [
+      "the newest version is the greatest number",
+      ".sort(compareVersions)",
+      ".sort()",
+    ],
+    ["a version has three numbers", "(0|[1-9][0-9]*)", "([0-9]+)"],
+    [
+      "next prints only the version",
+      "code: 0, lines: [",
+      'code: 0, lines: ["TEST", ',
+    ],
+    ["next works before the first release", "return [];", "throw 0;"],
+    ["next refuses a wrong fragment", "lines.length > 0", "false"],
+    [
+      "next does not guess when it cannot read releases.json",
+      "!versions.every(",
+      "versions.every(",
+    ],
+  ],
+  ...GATE_FAULTS,
 };
 
 /** The titles of the red tests in a kit. Without a title it runs the whole suite. */
