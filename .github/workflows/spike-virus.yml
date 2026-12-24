@@ -1,0 +1,103 @@
+# Spike 2, throwaway. Virus scan with the official ClamAV signatures (E02-09). No image and no file leaves the runner.
+name: Spike virus scan
+
+on:
+  pull_request:
+    paths:
+      - spike/virus/**
+      - .github/workflows/spike-virus.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: spike-virus-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  virus:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      VOLUME: spike2-signatures
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The generator of the TEST- pages (E02-01) lives in another spike branch.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: 26a68f4f7e4884f9b152e095e1f272ea521c1bc70edfc5727001f0d9bbeb7c25 # branch spike-2-pages
+          sparse-checkout: spike/pages
+          path: pages-track
+          persist-credentials: false
+      - name: Machine
+        run: |
+          date -u +%FT%TZ; lscpu | grep -E "Model name|^CPU\(s\)"; free -m; df -h /; uname -r
+          docker version --format 'Docker {{.Server.Version}}'
+          mkdir -p signature-cache
+      # The files of ClamAV are kept between the runs, so that its servers are asked only for new ones.
+      - name: Get the signatures of the last run
+        id: cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: signature-cache
+          key: clamav-signatures-none
+          restore-keys: clamav-signatures-
+      - name: Load the official signatures with freshclam and check them
+        run: spike/virus/load-signatures.sh signature-cache "$VOLUME"
+      - name: Is there something new for the cache
+        id: new
+        if: ${{ !cancelled() }}
+        env:
+          OLD: ${{ steps.cache.outputs.cache-matched-key }}
+        run: |
+          hash=$(cd signature-cache && find . -type f -print0 | sort -z | xargs -0r sha256sum | sha256sum | cut -c1-32)
+          key="clamav-signatures-$hash"
+          echo "old: ${OLD:-none}, new: $key"
+          if [[ $key != "$OLD" && -n $(ls -A signature-cache) ]]; then echo "key=$key" >>"$GITHUB_OUTPUT"; fi
+      - name: Keep the signatures for the next run
+        if: ${{ !cancelled() && steps.new.outputs.key != '' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: signature-cache
+          key: ${{ steps.new.outputs.key }}
+      - name: Build the trial image
+        run: |
+          docker build --quiet --target runtime --tag spike2-ocr spike/ocr-image
+          docker run --rm spike2-ocr clamscan --version
+      - name: Make the 5 page set of E02-01
+        working-directory: pages-track/spike/pages
+        run: |
+          python=$(ls -d /opt/hostedtoolcache/Python/3.12.*/x64/bin/python | tail -1)
+          "$python" -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --quiet --disable-pip-version-check \
+            --require-hashes --only-binary :all: --no-deps -r requirements.lock
+          "$RUNNER_TEMP/venv/bin/python" make_pages.py --sets 5 --out "$RUNNER_TEMP/made"
+          tar --create --file "$RUNNER_TEMP/pages.tar" --directory "$RUNNER_TEMP/made" \
+            sets/s5-scan.pdf sets/s5-text.pdf truth/p00{1..5}.txt scans/p00{1..5}.jpg
+      - name: The check of the container settings sees planted faults
+        run: spike/ocr-image/run-locked.sh spike2-ocr "$RUNNER_TEMP/pages.tar" self-test
+      - name: Exit codes and messages with the official signatures
+        if: ${{ !cancelled() }}
+        run: spike/virus/run-scan.sh spike2-ocr "$RUNNER_TEMP/pages.tar" "$VOLUME" checks
+      - name: Time and memory, 5 runs per file
+        if: ${{ !cancelled() }}
+        run: |
+          sync
+          echo 3 | sudo tee /proc/sys/vm/drop_caches >/dev/null
+          spike/virus/run-scan.sh spike2-ocr "$RUNNER_TEMP/pages.tar" "$VOLUME" measure
+      - name: Scan and OCR in one container
+        if: ${{ !cancelled() }}
+        run: |
+          status=0
+          for engine in tesseract rapidocr; do
+            for mode in alone after with; do
+              spike/virus/run-scan.sh spike2-ocr "$RUNNER_TEMP/pages.tar" "$VOLUME" "$mode" "$engine" || status=1
+            done
+          done
+          exit "$status"
