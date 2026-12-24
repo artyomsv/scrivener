@@ -95,9 +95,9 @@ class ForbiddenPromisesTest extends ArchitectureTest {
                 Repository.empty()
                         .with(
                                 "docs/TEST.md",
-                                "If our storage is stolen, nobody can read your papers.\n"
-                                        + "End-to-end tests. Ende-zu-Ende-Tests. FINMA.\n"
-                                        + "No certificate exists. Kein Zertifikat.\n"
+                                "If our storage is stolen, nobody can read your papers. "
+                                        + "End-to-end tests. Ende-zu-Ende-Tests. FINMA. "
+                                        + "No certificate exists. Kein Zertifikat. "
                                         + "Nobody reads this. The data is public.\n")
                         .with("ui/src/app/TEST.test.tsx", "zero knowledge\n")
                         .with("ui/src/test/TEST.ts", "zero knowledge\n")
