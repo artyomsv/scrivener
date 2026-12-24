@@ -136,7 +136,7 @@
       }
     ]
   },
-  "attributes": { "createDefaultClientScopes": "true" },
+  "attributes": { "CreateDefaultClientScopes": "true" },
   "clientScopes": [
     {
       "name": "offline_access",

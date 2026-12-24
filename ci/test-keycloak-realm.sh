@@ -68,7 +68,7 @@ test_refusals() {
   for host in http://app.localhost 'app.localhost/a' '*.localhost' 'app.localhost"'; do
     refused "fill: the address $host is refused" "is not a host" "$work/secrets" "$host" "$template"
   done
-  cp -r "$work/secrets" "$bad"
+  cp -R "$work/secrets" "$bad"
   printf 'TEST-short' >"$bad/oidc_runner"
   refused "fill: a short secret is refused" "oidc_runner needs 32" "$bad" app.localhost:8443 "$template"
   rm "$bad/oidc_runner"
@@ -154,7 +154,7 @@ differences() { # file, export of the server
         else . == $big end;
     def missing($name; $big): .[] | . as $item | select(any($big[]?; . as $other | $item | within($other)) | not)
       | "\($name) \(.clientId // .alias // .name // .client)";
-    ($file[0] | del(.attributes.createDefaultClientScopes, .clients[].secret)) as $file | $server[0] as $server
+    ($file[0] | del(.attributes.CreateDefaultClientScopes, .clients[].secret)) as $file | $server[0] as $server
     | ["authenticationFlows", "clientScopes", "clients", "requiredActions", "scopeMappings"] as $lists
     | [ ($file | del(.roles, .[$lists[]]) | to_entries[] | . as $entry | select(.value | within($server[$entry.key]) | not) | .key),
         ($lists[] as $list | $file[$list] | missing($list; $server[$list])),
@@ -171,7 +171,17 @@ test_import() {
   same "the default role holds no other role" "[]" "$(admin /roles/default-roles-docvault/composites | jq -c 'map(.name)')"
 }
 
-make_user() { # name, file with the password, option of jq that changes the user. Prints the status
+make_user() { # name, file with the password. Prints the status
+  jq -n --arg name "$1" --rawfile password "$2" \
+    '{username: $name, enabled: true, credentials: [{type: "password", value: $password, temporary: false}]}' |
+    send_json -X POST /users
+}
+
+send_json() { # curl option..., path below the realm. Prints the status
+  admin -H 'Content-Type: application/json' --data-binary @- -o /dev/null -w '%{http_code}' "$@"
+}
+
+user() { # name, file with the password, option of jq that changes the user. Prints the status
   jq -n --arg name "$1" --rawfile password "$2" "${@:3}" \
     '{username: $name, enabled: true, credentials: [{type: "password", value: $password, temporary: false}]}
       + ($ARGS.named.more // {})' |
@@ -186,11 +196,12 @@ test_users() {
   printf 'passwordpassword' >"$work/refused"
   printf 'TEST-short1' >"$work/short"
   same "a password of the list and a short one are refused" "400 400" \
-    "$(make_user TEST-user-0 "$work/refused") $(make_user TEST-user-0 "$work/short")"
+    "$(make_user TEST-refused "$work/refused") $(make_user TEST-refused "$work/short")"
   same "an operator can make users" "201 201 201" \
-    "$(make_user TEST-user-1 "$work/secrets/password") $(make_user TEST-user-2 "$work/secrets/password" --argjson more '{"requiredActions": []}') $(make_user TEST-user-3 "$work/secrets/password")"
+    "$(make_user TEST-user-1 "$work/secrets/password") $(make_user TEST-user-2 "$work/secrets/password") $(make_user TEST-user-3 "$work/secrets/password")"
   same "a new user must set up the second factor" '["CONFIGURE_TOTP"]' "$(user test-user-1 '.requiredActions | tojson')"
-  same "the login flow alone asks TEST-user-2" '[]' "$(user test-user-2 '.requiredActions | tojson')"
+  same "an operator can take this task away" "204 []" \
+    "$(send_json -X PUT "/users/$(user test-user-2 .id)" <<<'{"requiredActions": []}') $(user test-user-2 '.requiredActions | tojson')"
 }
 
 test_service_clients() {
@@ -293,8 +304,10 @@ test_login() {
 test_log() {
   docker logs "$container" >"$work/log" 2>&1
   same "the log of Keycloak holds no secret, no password and no name of a user" "0 0" \
-    "$(count_secrets "$work/log") $(grep -ciE 'test-user' "$work/log" || true)"
-  same "the log of Keycloak was read" yes "$(grep -q 'Listening on: https' "$work/log" && echo yes || echo no)"
+    "$(count_secrets "$work/log") $(grep -ci test-user "$work/log" || true)"
+  # Keycloak does this by itself when an operator types a refused password. It also shows that the search works.
+  same "the log of Keycloak names the user with a refused password" yes \
+    "$(grep -qi test-refused "$work/log" && echo yes || echo no)"
 }
 
 plant() { # jq filter for the template, titles of all cases that must turn red

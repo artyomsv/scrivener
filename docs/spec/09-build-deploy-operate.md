@@ -663,7 +663,7 @@ A thief of the `docvault-accounts` secret could reset logins. He still cannot op
 | Login session idle / max | 60 min / 10 h (T). The maximum must be equal to `docvault.session.login-max` (part 01). The vault has its own, shorter limits (L01, L02) |
 | Refresh token | used once, then replaced |
 | Realm roles | `operator`, `corpus-editor`, `sandbox-runner`. No default role with rights: the default role of Keycloak holds no other role. The template also names `offline_access` and `uma_authorization`, because Keycloak gives them to each user when they are missing |
-| Login event log | kept 30 days (T). It holds user names and addresses, no vault data. It is only in the database: no login event goes to the log of the container |
+| Login event log | kept 30 days (T). It holds user names and addresses, no vault data. It is only in the database: no login event goes to the log of the container. When an operator types a password that the rule refuses, Keycloak writes the user name into this log |
 | Languages | `de`, `en`. The browser decides, else `de` |
 | Email | not used in the MVP |
 
