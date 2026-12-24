@@ -36,6 +36,9 @@ public interface Pack {
 
     // Return
 
+    /** Each own entry that a return of this year can hold. The core refuses all others. */
+    List<OwnEntryDef> ownEntries(int year);
+
     Guide guide(YearFacts facts, List<OwnEntry> entries);
 
     List<Attachment> attachments(YearFacts facts, Guide guide);
