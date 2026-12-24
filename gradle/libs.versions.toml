@@ -19,6 +19,8 @@ ktfmt = "0.65.1"
 # The first module that needs a library adds its line here.
 [libraries]
 tink = { module = "com.google.crypto.tink:tink", version.ref = "tink" }
+lucene-core = { module = "org.apache.lucene:lucene-core", version.ref = "lucene" }
+lucene-analysis-common = { module = "org.apache.lucene:lucene-analysis-common", version.ref = "lucene" }
 junit-bom = { module = "org.junit:junit-bom", version.ref = "junit" }
 junit-jupiter = { module = "org.junit.jupiter:junit-jupiter" }
 junit-launcher = { module = "org.junit.platform:junit-platform-launcher" }
