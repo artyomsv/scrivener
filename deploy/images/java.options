@@ -1,0 +1,8 @@
+-XX:MaxRAMPercentage=65
+-XX:+ExitOnOutOfMemoryError
+-XX:-HeapDumpOnOutOfMemoryError
+-XX:+DisableAttachMechanism
+-XX:-CreateCoredumpOnCrash
+-XX:-UsePerfData
+-XX:ErrorFile=/tmp/java_error.log
+-Djava.io.tmpdir=/tmp

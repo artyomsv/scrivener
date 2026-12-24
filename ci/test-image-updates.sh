@@ -54,6 +54,7 @@ elif [[ $login == no ]]; then
 fi
 case "$url" in
   https://registry-1.docker.io/v2/test/same/manifests/1.9 | \
+    https://registry-1.docker.io/v2/test/same/manifests/1.9-jre-alpine | \
     https://registry-1.docker.io/v2/test/newer/manifests/1.9)
     reply 200 "Docker-Content-Digest: $TEST_OLD" "" ;;
   https://registry-1.docker.io/v2/test/rebuilt/manifests/1.9 | \
@@ -93,6 +94,8 @@ same "the same version with a new digest" \
 same "a newer version on the second page" \
   "NEW  TEST-a 1.10 instead of 1.9: docker.io/test/newer@$new exit 0" \
   "$(updates "TEST-a 1.9 docker.io/test/newer@$old")"
+same "a version with two words behind the number" "ok   TEST-a 1.9-jre-alpine exit 0" \
+  "$(updates "TEST-a 1.9-jre-alpine docker.io/test/same@$old")"
 same "a newer version of Java" \
   "NEW  TEST-a 1.0.5.1_2-jre instead of 1.0.5_8-jre: docker.io/test/java@$new exit 0" \
   "$(updates "TEST-a 1.0.5_8-jre docker.io/test/java@$old")"
@@ -121,6 +124,7 @@ if [[ -z ${SCRIPT:-} ]]; then
   plant "nothing new" 's/^  newest=.*/  newest=$(sort --version-sort "$work\/tags" | tail -n 1)/'
   plant "the same version with a new digest" 's/if \[\[ $digest != "$known" \]\]/if false/'
   plant "a newer version on the second page" 's/ --version-sort//'
+  plant "a version with two words behind the number" 's/(-\[a-z0-9.\]+)\*/(-[a-z0-9.]+)?/'
   plant "a newer version of Java" 's/ | tr _ "~"//'
   plant "an unknown image is red and hides no other one" 's/ || red=1$/ || exit 1/'
   plant "a file without a row" '/-gt 0 ]] || problem/d'
