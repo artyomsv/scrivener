@@ -114,7 +114,7 @@ For comparison, measured in the model project: a normal pull request 9.9 min (p5
 5. **A required check always starts.** No path filter on a `pull_request` trigger. A job without work ends green in seconds.
 6. **A test that needs a container, a stack or a cluster never comes from the build cache** (`outputs.cacheIf { false }`). Else a new version of the environment shows an old green result.
 7. A test that fails writes its full message into the job log, not only into an artifact.
-8. Each job has a time limit. Each download has three tries with a pause. No test has an automatic repeat, except at night (section 7.7).
+8. Each job has a time limit. Each download has three tries with a pause; Gradle has six (`gradle.properties`), because a CI machine sometimes gets no answer from Maven Central for some seconds. No test has an automatic repeat, except at night (section 7.7).
 9. Rights start with `permissions: contents: read`. The table below is complete; T-ARC-27 compares it with the files. A right or an environment with "in the job" is for that job only, and a new workflow needs a row first.
 10. No workflow needs a function that only a GitHub-hosted runner has. The runner label is one variable: `vars.CI_RUNNER`, and `ubuntu-24.04` when it is not set.
 11. **Which run counts as a proof.** A name is no proof: a fork can also have a branch `master`, and any workflow can have a job `ci gate`. So each script that reads a result or an artifact (`merge-check.sh`, `find-candidate.sh`, `release.yml`) asks the GitHub API for all of these, and stops if one is wrong: the path of the workflow file; repository **and** head repository are ours; branch `master`; event `push`, `schedule` or `workflow_dispatch`; result `success`. The commit comes from the event, or for a run by hand from the file in the artifact. No workflow ever reads an artifact of a pull request run.
@@ -312,7 +312,7 @@ The job `plan` runs `ci/codeql-plan.sh`: it asks GitHub for the visibility of th
 
 | Cache | Content | Written by | Size (T) |
 |---|---|---|---|
-| Gradle | Dependencies and build cache. `setup-gradle` with the open cache provider (`basic`), because the other one is only a free preview for private repositories | `master` only | 0.5 GB |
+| Gradle | Dependencies and build cache. `setup-gradle` with the open cache provider (`basic`), because the other one is only a free preview for private repositories. It takes only a cache with the same build files. Without one, a job that writes no cache takes the newest cache of `master`, and Gradle loads only what is missing. The job that writes starts empty | `master` only | 0.5 GB |
 | npm | Download cache | `master` only | 0.2 GB |
 | Scanner database | **Not cached.** To restore it takes as long as to load it (section 1) | - | - |
 | Test browsers | **Not cached.** Only the headless shell of Chromium is loaded on a pull request. Playwright checks no hash of a browser, so `ci/tools.lock` has one, and `ci/browser-folder.sh` loads the file. A new Playwright version needs a new row there | - | - |
@@ -1039,6 +1039,7 @@ A warning in two weeks in a row opens one issue. A budget is changed only in thi
 | Dependabot with "pull requests from collaborators only" | CD08 |
 | The changelog gate skips a real pull request of Dependabot, and the run on `master` after its merge: GitHub names `dependabot[bot]` as the author of the squash commit | First pull request of Dependabot |
 | Gradle compares files from a restored cache with the hashes in Git | CD18 |
+| Why Maven Central sometimes gives no plugin to a CI machine: Gradle does not write the reason in its log | The next red job of this kind |
 | Scan of a parts list finds the same as the scan of the image | CD22 |
 | Signature with a hardware key on the machine of the owner | CD23 |
 | cosign with an own key and without a public log entry | CD23 |
