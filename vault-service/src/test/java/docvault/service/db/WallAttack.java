@@ -121,6 +121,7 @@ final class WallAttack {
 
     private static String execute(Statement statement, String sql) {
         try {
+            // nosemgrep: java.lang.security.audit.sqli.jdbc-sqli.jdbc-sqli names from the catalog
             if (!statement.execute(sql)) {
                 return String.valueOf(statement.getUpdateCount());
             }
