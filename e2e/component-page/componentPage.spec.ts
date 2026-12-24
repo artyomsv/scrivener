@@ -12,6 +12,8 @@ const VIEWS = [
 ] as const;
 
 async function open(page: Page, theme: string, language: string) {
+  // Without motion, as in design/reference. Else a picture can show half a change of a colour.
+  await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto(PAGE);
   await page.getByRole("button", { name: `Theme ${theme}` }).click();
   await page.getByRole("button", { name: `Language ${language}` }).click();
@@ -23,29 +25,38 @@ async function open(page: Page, theme: string, language: string) {
   await page.evaluate(() => document.fonts.ready.then(() => null));
 }
 
-/** One part of the mock-up with the font of the app. */
-async function pictureOfMock(page: Page, theme: string, title: string) {
+/** The section of a heading, over the full width of the window. So both sides have one scale. */
+async function pictureOfPart(page: Page, title: string) {
+  const heading = page.getByRole("heading", { name: title, exact: true });
+  const { y, height } = await heading.evaluate((element) => {
+    let part: Element | null = element;
+    while (part !== null && part.localName !== "section") {
+      part = part.parentElement;
+    }
+    if (part === null) throw new Error("The heading stands in no section");
+    const box = part.getBoundingClientRect();
+    return { y: box.y + window.scrollY, height: box.height };
+  });
+  return page.screenshot({
+    clip: { x: 0, y, width: page.viewportSize()?.width ?? 0, height },
+    fullPage: true,
+  });
+}
+
+/** The mock-up with the font of the app. */
+async function openMock(page: Page, theme: string) {
   await page.goto("/mock/demo.html");
   await page.evaluate((value) => {
     document.documentElement.setAttribute("data-theme", value);
   }, theme);
   await page.evaluate(() => document.fonts.ready.then(() => null));
-  const heading = page.getByRole("heading", { name: title });
-  const area = await heading.evaluate((element) => {
-    // The heading stands in a frame, and the frame in the section.
-    const box = element.parentElement?.parentElement?.getBoundingClientRect();
-    if (box === undefined) throw new Error("The mock-up has another form");
-    const { x, y, width, height } = box;
-    return { x, y: y + window.scrollY, width, height };
-  });
-  return page.screenshot({ clip: area, fullPage: true });
 }
 
 /** T-REF-01: the mock-up on the left, the built component on the right. */
 async function saveComparison(page: Page, name: string, pictures: Buffer[]) {
-  const { width, height } = page.viewportSize() ?? { width: 0, height: 0 };
+  const width = page.viewportSize()?.width ?? 0;
   await page.goto("about:blank");
-  await page.setViewportSize({ width: 2 * width, height });
+  await page.setViewportSize({ width: 2 * width, height: 100 });
   const images = pictures.map(
     (picture) =>
       `<img alt="" width="50%" src="data:image/png;base64,${picture.toString("base64")}">`,
@@ -75,10 +86,9 @@ for (const { name, theme, width, height } of VIEWS) {
     test(`T-REF-01 ${title} beside the mock-up: ${name}`, async ({ page }) => {
       await page.setViewportSize({ width, height });
       await open(page, theme, "en");
-      const built = await page
-        .getByRole("region", { name: title })
-        .screenshot();
-      const mock = await pictureOfMock(page, theme, mockTitle);
+      const built = await pictureOfPart(page, title);
+      await openMock(page, theme);
+      const mock = await pictureOfPart(page, mockTitle);
       await saveComparison(page, `compare-${id}-${name}`, [mock, built]);
     });
   }
@@ -99,6 +109,8 @@ test("a button that is off gets the focus and says its reason", async ({
   );
   await expect(off).toHaveCSS("outline-width", "3px");
   await expect(off).toHaveCSS("outline-color", "rgb(0, 56, 255)");
+  await part.getByRole("button", { name: "Check" }).hover();
+  await part.screenshot({ path: `${PICTURES}/hover-and-focus.png` });
 });
 
 test("the page keeps only its fixed names in the browser", async ({ page }) => {

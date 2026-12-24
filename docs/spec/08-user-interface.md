@@ -1561,9 +1561,9 @@ require-trusted-types-for 'script'
 - `Referrer-Policy: no-referrer`, `X-Content-Type-Options: nosniff`, `Cross-Origin-Opener-Policy: same-origin`.
 - If the login needs a `form-action` or a redirect to the Keycloak host: it is a page load of `/api/auth/login`, not a form. So no exception is planned (not verified in all browsers).
 - The page `index.html` is `no-store`; files with a hash in the name are kept for a year.
-- A part of React Aria may add a `<style>` element at run time, which this policy blocks (not verified). Slice 2 tests it. If it is blocked, the rule goes into our CSS. The policy is not made weaker.
+- A part of React Aria adds a `<style>` element at run time, which this policy blocks. The rule goes into our CSS. The policy is not made weaker.
 - `index.html` has the element `<meta id="react-aria-pressable-style">`. If an element with this ID exists, React Aria does not add its style; the same rule is in `ui/src/design/base.css`. The ID is internal to the library, so `ui/src/design/reactAria.test.tsx` checks both at each update.
-- If Trusted Types works with React, React Aria and Lingui: not verified. Slices 1 and 2 test it. Only this last directive may be removed, with a note in the pull request.
+- Trusted Types works with React, Lingui and the buttons and links of React Aria: `ci/component-page.sh` finds no report in Chromium. Other components of React Aria: not verified until their samples are on the component page. Only this last directive may be removed, with a note in the pull request.
 - No service worker, no analytics, no error service, no CDN, no source maps on the server.
 - Vite in development needs a weaker policy. So browser tests run against the production image.
 
@@ -1624,7 +1624,7 @@ Later: FR-07 (invite a member) gets a block in P22 and the purpose `INVITE_MEMBE
 | D6 host names, D13 name | Text key `app.name` |
 | D14: finish an import after the lock | Base rule: "Waits for unlock". If the answer is yes, only the texts of P03, P04, P05 and "Lock everywhere" change. No page and no state is added |
 | Spike 1: filling by other password apps, in Firefox and on Android | Pasting and typing always work. The page names no password app |
-| React Aria, Lingui and the CSP | Slices 1 and 2 |
+| React Aria and the CSP: dialogs, lists and fields. Buttons, links and Lingui have no report in Chromium | Slice 2 |
 | QR code: library to draw and to read it. Reading in the browser without a library is not possible everywhere (not verified) | Typing the key always works. Scanning is added in slice 7 only if a small library passes the CSP and the licence check |
 | HEIC photos | Refused with help text |
 | Several photos of one paper become several documents. There is no "join" | The upload panel says: "Scan a letter with several pages to one PDF." |

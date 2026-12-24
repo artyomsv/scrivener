@@ -4,6 +4,10 @@
   margin: 0 auto;
 }
 
+.status {
+  margin-block: var(--space-4);
+}
+
 .sample {
   display: grid;
   padding-block: var(--space-8);

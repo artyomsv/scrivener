@@ -38,7 +38,9 @@ export function ComponentPage(): ReactElement {
     <main className={styles["page"]}>
       <title>TEST component page</title>
       <h1>Components</h1>
-      <p role="status">{`Theme: ${theme}. Language: ${language}.`}</p>
+      <p role="status" className={styles["status"]}>
+        {`Theme: ${theme}. Language: ${language}.`}
+      </p>
       <div className={styles["row"]}>
         {THEMES.map((each) => (
           <Button

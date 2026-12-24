@@ -154,7 +154,7 @@ Source: [section 24](spec/08-user-interface.md#24-open-points).
 
 | Point | Closed by |
 |---|---|
-| React Aria, Lingui and Trusted Types work with the strict CSP. React Aria adds no `<style>` element at run time | Slices 1 and 2 |
+| React Aria and Trusted Types work with the strict CSP: dialogs, lists and fields. For buttons, links and Lingui, `ci/component-page.sh` finds no report in Chromium | Slice 2 |
 | Filling of the vault code by other password apps, in Firefox and on Android | Spike 1. Pasting and typing always work |
 | QR code: a small library that draws and reads it, passes the CSP and the licence check. Reading without a library in each browser | Slice 7 |
 | The total time limit of a session fits the exception of WCAG 2.2.1 (section 19) | Accessibility expert |
