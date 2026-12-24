@@ -44,6 +44,9 @@ class ModuleDependenciesTest extends ArchitectureTest {
                         fault(
                                 "text-index",
                                 "testImplementation(testFixtures(project(\":agent\")))"),
+                        fault(
+                                "sandbox-docker",
+                                "implementation(testFixtures(project(\":sandbox-api\")))"),
                         fault("vault-service", "implementation(project(\":pack-ch-zh-tax\"))"),
                         fault("vault-service", "testRuntimeOnly(project(\":pack-ch-zh-tax\"))"),
                         fault("vault-service", "implementation(projects.packApi)"),
@@ -153,6 +156,10 @@ class ModuleDependenciesTest extends ArchitectureTest {
 
     private static boolean isPermitted(String module, Permitted permitted, Dependency dependency) {
         if (dependency.isUnreadable()) {
+            return false;
+        }
+        // Test fixtures hold fakes. They never go into a product.
+        if (dependency.isFixture() && !dependency.isForTests()) {
             return false;
         }
         String target = dependency.module();
