@@ -5,15 +5,19 @@
 #
 #   ci/image-scan.sh                each image of the bake file as "<name>:local". Also writes the
 #                                   parts list (SBOM, CycloneDX) build/sbom/<name>.cdx.json
+#   ci/image-scan.sh warn           the same for a merge: a finding is only a warning
 #   ci/image-scan.sh sbom <file>... these parts lists instead of images. Give all of a release,
 #                                   because an exception that no list needs is a fault
 #
 # Each run loads the newest database once and keeps nothing.
 # Exit code 0: nothing blocks. 1: a finding or a bad exception. 2: the scan did not run.
+# With "warn" only the findings lose their exit code. A bad exception, a database that does not load, a
+# scan that stops and a missing parts list stay red.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 root=$PWD
+exceptions=ci/exceptions/images.yaml
 lists=$root/build/sbom
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
@@ -58,15 +62,16 @@ scan_image() { # name
     --disable-telemetry --format cyclonedx --output "$lists/$1.cdx.json" "$1:local" ||
     fail "$1: no parts list"
   jq --exit-status '.bomFormat == "CycloneDX" and (.components | length) > 0' \
-    "$lists/$1.cdx.json" >"$work/good" || fail "$1: the parts list is empty"
+    "$lists/$1.cdx.json" >"$work/good" || fail "$1: the parts list is empty or missing"
   echo "image-scan: wrote build/sbom/$1.cdx.json"
 }
 
 trivy=$(ci/load-tool.sh trivy) || fail "no trivy"
 mkdir "$work/empty"
-case "${1:-images}" in
-  images)
-    [[ $# -eq 0 ]] || fail "usage: $0 [sbom <file>...]"
+mode=${1:-images}
+case $mode in
+  images | warn)
+    [[ $# -le 1 ]] || fail "usage: $0 [warn|sbom <file>...]"
     names=$(ci/image-names.sh) || exit 2
     load --download-db-only
     # It names a JAR file that does not say its own name. A parts list has the names already.
@@ -89,13 +94,20 @@ case "${1:-images}" in
       report "$name" sbom "$(realpath "$file")"
     done
     ;;
-  *) fail "usage: $0 [sbom <file>...]" ;;
+  *) fail "usage: $0 [warn|sbom <file>...]" ;;
 esac
 
 cat "$work"/*.findings | jq --slurp 'add' >"$work/all"
 jq 'map(select(.blocks))' "$work/all" >"$work/blocking"
 jq --raw-output '.[] | select(.blocks | not) | "note \(.where): \(.text)"' "$work/all"
 code=0
-ci/check-exceptions.sh ci/exceptions/images.yaml "$work/blocking" || code=$?
-echo "image-scan: $(wc -w <<<"$names") images, $(jq length "$work/blocking") blocking findings"
+ci/check-exceptions.sh "$exceptions" "$work/blocking" >"$work/result" || code=$?
+cat "$work/result"
+summary="$(wc -w <<<"$names") images, $(jq length "$work/blocking") blocking findings"
+echo "image-scan: $summary"
+if [[ $mode == warn && $code -eq 1 ]] && ! grep -qF "RED  $exceptions: " "$work/result"; then
+  # GitHub shows this line on the page of the run.
+  echo "::warning title=Image scan::$summary. They stop a candidate and a release, not this merge"
+  exit 0
+fi
 exit "$code"

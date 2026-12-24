@@ -345,11 +345,11 @@ jobs:
       - name: The rules of the images find planted faults
         if: ${{ !cancelled() }}
         run: ci/test-image-rules.sh
-      # Red stops a candidate and not a merge (part 09, section 6). So here it is only a warning.
+      # A finding stops a candidate and not a merge (part 09, section 6), so here it is only a warning.
+      # Everything else is red: no database, a scan that stops, a missing parts list, a bad exception.
       - name: Scan the images and write their parts lists
         if: ${{ !cancelled() }}
-        continue-on-error: true
-        run: ci/image-scan.sh
+        run: ci/image-scan.sh warn
       - name: The build finds planted faults
         if: ${{ !cancelled() }}
         run: ci/test-build.sh

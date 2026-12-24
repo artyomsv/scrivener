@@ -8,7 +8,7 @@ cd "$(dirname "$0")/.."
 work=$(mktemp -d)
 image=test-old:local
 clean_up() {
-  docker image rm --force "$image" >/dev/null 2>&1 || true
+  docker image rm --force "$image" test-nginx:local >/dev/null 2>&1 || true
   rm -rf "$work"
 }
 trap clean_up EXIT
@@ -123,7 +123,10 @@ holds "the same with an exception past its date" "ended on"
 exception test-a 90
 scan "an exception for another image" 1
 holds "an exception for another image" "RED  test-b:" "the scan does not find this"
+scan "a warning does not hide a bad exception" 1 warn
 echo "[]" >"$exceptions"
+scan "a finding is only a warning for a merge" 0 warn
+holds "a finding is only a warning for a merge" "RED  test-b:" "::warning title=Image scan::2 images, 1 blocking findings"
 
 answer test-b CRITICAL 0.0.2
 scan "CRITICAL with a fixed version" 1
@@ -147,14 +150,21 @@ scan "a wrong word" 2 TEST
 echo '{"Results": null}' >"$work/test-b.answer"
 scan "an image without a known part" 2
 holds "an image without a known part" "test-b: the scanner found no part"
+scan "a warning does not hide an image without a known part" 2 warn
 answer test-b "" ""
 echo '{"bomFormat": "CycloneDX"}' >"$work/list"
 scan "an empty parts list" 2
+rm "$work/list"
+scan "a warning does not hide a missing parts list" 2 warn
+holds "a warning does not hide a missing parts list" "test-a: the parts list is empty or missing"
 echo 1 >"$work/code"
 scan "a scanner that stops" 2
+scan "a warning does not hide a scanner that stops" 2 warn
 echo 1 >"$work/load-code"
 scan "no database" 2
 same "three tries to load it" 3 "$(wc -l <"$work/calls")"
+scan "a warning does not hide a missing database" 2 warn
+holds "a warning does not hide a missing database" "cannot load the database (--download-db-only)"
 bake
 scan "a bake file without an image" 2
 
@@ -184,6 +194,17 @@ cp build/sbom/test-old.cdx.json "$work/test-old.cdx.json"
 scan "the real scanner finds them in the parts list" 1 sbom "$work/test-old.cdx.json"
 same "image and parts list have the same findings" "$from_image" "$(grep -E '^(RED|note)' <<<"$out" || true)"
 echo "$(wc -l <<<"$from_image") findings of the real scanner"
+
+# nginx comes from the packages of nginx.org and not from Alpine. The scanner must know their versions
+# too. The image "web" had this one until 24.12.2026.
+bake test-nginx
+nginx=$work/nginx
+mkdir -p "$nginx/etc" "$nginx/lib/apk/db"
+echo 3.24.4 >"$nginx/etc/alpine-release"
+printf 'P:nginx\nV:1.30.6-r1\nA:x86_64\nL:2-clause BSD-like license\no:nginx\n\n' >"$nginx/lib/apk/db/installed"
+docker buildx build --quiet --load --tag test-nginx:local --file - "$nginx" <<<$'FROM scratch\nCOPY . /' >/dev/null
+scan "the real scanner finds an old nginx of nginx.org" 1
+holds "an old nginx" "RED  test-nginx: nginx 1.30.6-r1: CVE-2026-123007, CRITICAL"
 
 echo "$cases cases, $red red"
 [[ $cases -gt 0 && $red -eq 0 ]]
