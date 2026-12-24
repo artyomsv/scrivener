@@ -21,12 +21,14 @@ if (gradle.parent == null) {
 dependencyResolutionManagement {
   repositoriesMode = RepositoriesMode.FAIL_ON_PROJECT_REPOS
   repositories {
-    // This plugin is not on Maven Central. Nothing else may come from here.
+    // These plugins are not on Maven Central. Nothing else may come from here.
     exclusiveContent {
       forRepository { gradlePluginPortal() }
       filter {
         includeGroup("net.ltgt.errorprone")
         includeGroup("net.ltgt.gradle")
+        includeModule("io.quarkus", "io.quarkus.gradle.plugin")
+        includeModule("io.quarkus", "gradle-application-plugin")
       }
     }
     mavenCentral()

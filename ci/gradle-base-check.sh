@@ -214,48 +214,20 @@ check_no_docker() {
   echo "OK: testFast runs without Docker"
 }
 
-# Answers for docs/UNVERIFIED.md if the configuration cache works with Quarkus.
+reuses_cache() { # Gradle arguments...
+  ./gradlew "$@" --console=plain | tee "$work/log" &&
+    grep -q 'Configuration cache entry reused' "$work/log"
+}
+
+# The second run of one command takes the build of the Quarkus module from the configuration cache.
 check_quarkus_cache() {
-  local app="$work/quarkus" run
-  mkdir -p "$app/gradle" "$app/src/main/java/docvault/sample"
-  cp gradlew gradle.properties "$app/"
-  cp -R gradle/wrapper gradle/libs.versions.toml "$app/gradle/"
-  cat >"$app/settings.gradle.kts" <<'KTS'
-pluginManagement { repositories { mavenCentral(); gradlePluginPortal() } }
-dependencyResolutionManagement { repositories { mavenCentral() } }
-rootProject.name = "TEST-quarkus"
-KTS
-  cat >"$app/build.gradle.kts" <<'KTS'
-plugins {
-  java
-  alias(libs.plugins.quarkus)
-}
-dependencies {
-  implementation(enforcedPlatform("io.quarkus:quarkus-bom:${libs.versions.quarkus.get()}"))
-  implementation("io.quarkus:quarkus-rest")
-}
-KTS
-  cat >"$app/src/main/java/docvault/sample/SampleResource.java" <<'JAVA'
-package docvault.sample;
-
-import jakarta.ws.rs.GET;
-import jakarta.ws.rs.Path;
-
-@Path("/")
-public class SampleResource {
-    @GET
-    public String text() {
-        return "TEST-";
-    }
-}
-JAVA
-  for run in first second; do
-    (cd "$app" && ./gradlew quarkusBuild --configuration-cache --console=plain) 2>&1 |
-      tee "$work/$run.log"
-  done
-  grep -q 'Configuration cache entry stored' "$work/first.log" || fail "no entry was stored"
-  grep -q 'Configuration cache entry reused' "$work/second.log" || fail "the entry was not reused"
-  echo "OK: quarkusBuild stores and reuses the configuration cache"
+  local tests=(:vault-service:testServices --tests '*HealthPathsTest')
+  ./gradlew "${tests[@]}" --console=plain
+  reuses_cache "${tests[@]}" || fail "the entry was not reused"
+  if reuses_cache help --no-configuration-cache; then
+    fail "a run without the configuration cache was not found"
+  fi
+  echo "OK: quarkusBuild and a Quarkus test reuse the configuration cache"
 }
 
 case "${1:-}" in

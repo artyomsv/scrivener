@@ -19,6 +19,10 @@ ktfmt = "0.65.1"
 # The first module that needs a library adds its line here.
 [libraries]
 tink = { module = "com.google.crypto.tink:tink", version.ref = "tink" }
+quarkus-bom = { module = "io.quarkus:quarkus-bom", version.ref = "quarkus" }
+quarkus-config-yaml = { module = "io.quarkus:quarkus-config-yaml" }
+quarkus-smallrye-health = { module = "io.quarkus:quarkus-smallrye-health" }
+quarkus-junit = { module = "io.quarkus:quarkus-junit" }
 lucene-core = { module = "org.apache.lucene:lucene-core", version.ref = "lucene" }
 lucene-analysis-common = { module = "org.apache.lucene:lucene-analysis-common", version.ref = "lucene" }
 junit-bom = { module = "org.junit:junit-bom", version.ref = "junit" }

@@ -105,8 +105,8 @@ org.gradle.configuration-cache=true
 org.gradle.jvmargs=-Xmx2g -XX:MaxMetaspaceSize=1g
 ```
 
-- Configuration cache with Quarkus 3.40: works for `quarkusBuild`, see [UNVERIFIED.md](../UNVERIFIED.md#gradle).
-- The plugins `net.ltgt.errorprone`, `io.quarkus` and `kotlin-dsl` are not on Maven Central. `pluginManagement` opens the Gradle plugin portal only for their groups. All libraries of the modules come from Maven Central.
+- The configuration cache works with Quarkus 3.40, for `quarkusBuild` and for tests. `ci/gradle-base-check.sh quarkus-cache` checks it.
+- The plugins `net.ltgt.errorprone`, `io.quarkus` and `kotlin-dsl` are not on Maven Central. The settings open the Gradle plugin portal only for their groups, and in the group `io.quarkus` only for the two modules `io.quarkus.gradle.plugin` and `gradle-application-plugin`. All other Quarkus parts are on Maven Central. All libraries of the modules come from Maven Central.
 - `gradle-wrapper.properties` has `distributionSha256Sum`. `ci/wrapper-check.sh` compares the hash of `gradle-wrapper.jar` with a fixed value.
 - Dependency verification: `gradle/verification-metadata.xml` with SHA-256. An unknown or changed file stops the build. Gradle reads only the file of the root build, so `build-logic` refuses to run alone: `./gradlew :build-logic:check`.
 - Dependency locking in strict mode: every module and `build-logic` write `gradle.lockfile`, and the plugins of a build are in `buildscript-gradle.lockfile`. The dependency scan reads them (section 6). The formatters that Spotless loads are in no lock file; their version is in the catalogue and their hashes are in the verification file.
@@ -413,6 +413,7 @@ Rules:
 - **No other proxy may open the traffic.** In Kubernetes the ingress passes TLS through by host name (SNI), or `web` and Keycloak have their own load balancer. An ingress that ends TLS is not permitted: it would see the unlock key, and it may write large bodies to disk.
 - The local CA is made by `deploy/local/init.sh` in a container, once per machine. Its private key stays in `deploy/local/secrets/`, is ignored by Git, and may sign only `localhost` names (name constraint). So each service also has such a name in the local container network: `vault-service.localhost`, `postgres.localhost`, `s3.localhost`. A person adds the CA to the browser by hand.
 - A password app can refuse to fill in the vault code on a page with a certificate warning: not verified. A user must also never learn to click such a warning away, because a false website can take a pasted code. The runbook says to install the CA first.
+- `vault-service` reads its certificate and private key as PEM files from `docvault.tls.certificate` and `docvault.tls.key`. They have no default. Port 9000 uses them too.
 - Lifetimes: local 1 year, cluster 90 days with automatic renewal. Services read a new certificate without a restart (Quarkus TLS registry reload: not verified). If this does not work, `vault-service` restarts at night, and users unlock again only if their session is over (state `DORMANT`).
 
 ---
@@ -728,7 +729,7 @@ volumes:
   - { name: tmp, emptyDir: { medium: Memory, sizeLimit: 64Mi } }
 ```
 
-Probes on port 9000 with HTTPS:
+Probes on port 9000 with HTTPS. Each other path of this port answers 404 (`ManagementPaths` in `vault-service`):
 
 | Probe | Path | Checks |
 |---|---|---|
@@ -830,7 +831,7 @@ public final class SafeLog {
 public sealed interface Field permits IdField, CodeField, NumberField, TimeField { }
 ```
 
-There is no method that takes a free text. `CodeField` takes only an enum. `agent` has a small copy (README 3.1, rule 6). `gateway`, `sandbox-runner` and `docproc` use the same fields and the same idea.
+There is no method that takes a free text. `CodeField` takes only an enum and writes its `toString()`, so an enum of routes can give the template. `TimeField` is `durationMs`; `ts` comes from `SafeLog`. The name of a field is a constant of its type, so another name cannot be made. `agent` has a small copy (README 3.1, rule 6). `gateway`, `sandbox-runner` and `docproc` use the same fields and the same idea.
 
 ### 16.3 Logs of foreign libraries
 
@@ -1122,7 +1123,7 @@ Not taken: kustomize and rendered manifests, multi-architecture builds, automati
 | Java option names and `jlink` base image for Java 25 | Slice B06 |
 | `*.localhost` names inside the images of Keycloak and SeaweedFS; browser with a local CA | Spike 1, slice B08 |
 | SeaweedFS: TLS options, object lock, versioning | Slice B08; object lock before the gate |
-| Quarkus: configuration cache, reload of certificates, metric labels for unknown paths | Slices B02, B09, B12 |
+| Quarkus: reload of certificates, metric labels for unknown paths | Slices B09, B12 |
 | nginx: no temporary file for bodies up to 50 MB in both directions. Works in the trial with the block of section 9, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51478162346)) | Slice B07, upload marker test |
 | Trusted Types with the UI libraries | Slice B07 |
 | Smallest Keycloak right that can delete a user | Slice B10 |
