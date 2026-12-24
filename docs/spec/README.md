@@ -107,7 +107,7 @@ The product name can change (D13). So no module, package, table, path or configu
 | `docproc` | Python program (no Gradle code) | `docproc` | Sandbox A: virus scan, parsing, OCR, page images. Also the offline command `corpus-text` for the corpus editor (06) | Tink for Python, docling, Tesseract, ClamAV |
 | `ui` | npm project | - | Web app | npm only |
 | `web` | nginx image | - | Serves `ui`, proxies `/api` | output of `ui` |
-| `arch` | Java tests | `docvault.arch` | Architecture tests, read files as text | JUnit only |
+| `arch` | Java tests | `docvault.arch` | Architecture tests, read files as text | JUnit, SnakeYAML for the workflow files |
 | `fake-ai` | Java library for tests | `docvault.fakeai` | Fake AI provider: chat completions over TLS, answers from a script (10, section 13) | JDK |
 | `stack-tests` | Java tests | `docvault.stack` | Black-box tests against a running stack | JUnit, HTTP client, `fake-ai`, no product module except `vault-crypto` for the stolen copy test |
 | `e2e` | npm project | - | Browser tests | Playwright |
@@ -120,8 +120,9 @@ Hard rules, each with a test in `arch`:
 3. `vault-service` does not import `docvault.pack.chzhtax`. The core has no text "tax", "zurich", "steuer", "ech-0" in code, tables or paths. The core is every Java module but the pack, `arch` and `stack-tests`, and also `docproc`.
 4. Tink and `javax.crypto` only in `vault-crypto`. Exception: TLS classes (`javax.net.ssl`).
 5. SQL and `java.sql` only in packages named `dao` and in `docvault.service.db`.
-6. `vault-service` and `agent` write logs only through their own small class `SafeLog` (`docvault.service.log.SafeLog`, `docvault.agent.SafeLog`). It accepts only codes, IDs, numbers and times.
+6. `vault-service` and `agent` write logs only through their own small class `SafeLog` (`docvault.service.log.SafeLog`, `docvault.agent.SafeLog`). It accepts only codes, IDs, numbers and times. `gateway` has no log but the fixed lines of `docvault.gateway.GatewayLog` (04, section 19.6).
 7. `fake-ai` is test code. Other modules use it only as `testImplementation`, and no image holds it.
+8. A pack and `pack-api` are pure (section 16).
 
 ### 3.2 Packages of `vault-service`
 
@@ -1145,6 +1146,8 @@ Rules:
 11. `ValueFact.personId` is there only if the value belongs to another person than the document. `ValueFact.row` groups values of one line of a paper, for example one account.
 12. A line with two columns (state tax and federal tax) is two guide fields. Their IDs end in `.state` and `.federal`.
 13. If the current corpus release has no approved source for a `sourceNeedId` of a `READY` field, the package `period` lowers the field to `NEEDS_CHECK`.
+14. A pack uses only `java.lang`, `java.math`, `java.text`, `java.time`, `java.util` with `function`, `regex` and `stream`, and `docvault.pack`. T-ARC-35 finds each other package, and also what breaks the first sentence of this section inside of these, for example `now()`, `Random`, `System` or the default language and time zone of the computer.
+15. The records refuse a wrong form with an `IllegalArgumentException`, and its text never holds a value: an empty text, a currency that is not three capital letters, a `YearFacts.year` outside 1900 to 2100, an unknown `Finding.kind` or `PersonFact.role`, an `Operand` against rule 10, `money` in a `ValueFact` that is not `MONEY`, a number of unchecked values below 0, a `SourceNeed` that ends before it starts. They copy each list. The core checks all else (rule 5).
 
 UI side:
 
