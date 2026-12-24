@@ -31,6 +31,7 @@ public final class BuiltService implements AutoCloseable {
         String jar = System.getProperty("docvault.service.jar");
         List<String> command =
                 Stream.concat(Stream.of(java, "-jar", jar), Stream.of(words)).toList();
+        // nosemgrep: command-injection-process-builder a test starts our own jar without a shell
         ProcessBuilder builder = new ProcessBuilder(command);
         builder.environment().putAll(environment);
         Path output = Files.createTempFile("TEST-output", ".txt");
