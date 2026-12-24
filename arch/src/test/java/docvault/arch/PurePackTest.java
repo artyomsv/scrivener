@@ -23,7 +23,7 @@ class PurePackTest extends ArchitectureTest {
 
     /** An import, or a full name in the code. */
     private static final String OTHER_NAME =
-            "(?<![\\w.])(?:import\\s++(?:static\\s++)?+|(?=(?:javax?|jdk|sun)\\.))(?!"
+            "(?<![\\w.])(?:import\\s++(?:static\\s++)?+|(?=(?:javax?|jdk|sun|com|org)\\.))(?!"
                     + PERMITTED
                     + ")\\w";
 
@@ -34,6 +34,8 @@ class PurePackTest extends ArchitectureTest {
                     "IO|Scanner|Formatter|Properties|ResourceBundle|getResource\\w*",
                     "printStackTrace|ServiceLoader|\\w*ClassLoader|forName|native",
                     "Integer\\.getInteger|Long\\.getLong|Boolean\\.getBoolean",
+                    // Language and time zone of the computer
+                    "[gs]etDefault|systemDefault",
                     // Also its clock, its log and its output
                     "System|Runtime|Process\\w*",
                     // Clock
@@ -61,6 +63,8 @@ class PurePackTest extends ArchitectureTest {
                     code("String a = System.getenv(\"TEST\");"),
                     code("Object a = Runtime.getRuntime();"),
                     code("Object a = new ProcessBuilder();"),
+                    code("Object a = Locale.getDefault();"),
+                    code("Object a = ZoneId.systemDefault();"),
                     // Clock
                     fault("import java.time.Clock;"),
                     fault("import static java.time.LocalDate.now;"),
@@ -71,9 +75,11 @@ class PurePackTest extends ArchitectureTest {
                     // Log
                     fault("import java.util.logging.Logger;"),
                     fault("import org.jboss.logging.Logger;"),
+                    code("Object a = org.jboss.logging.Logger.getLogger(b);"),
                     code("static { System.out.println(); }"),
                     // Network and database
                     fault("import java.net.http.HttpClient;"),
+                    code("Object a = com.sun.net.httpserver.HttpServer.create();"),
                     fault("import java.sql.Connection;"),
                     fault("import javax.sql.DataSource;"),
                     // Threads
