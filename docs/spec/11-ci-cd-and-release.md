@@ -186,7 +186,7 @@ A normal pull request starts at most 10 jobs: seven in `ci.yml` and one in each 
 | `java-services` | `testServices` | All Java modules, `arch/`, `stack-tests/`, `fake-ai/`, `build-logic/`, `gradle/`, the Gradle files at the top level, `testdata/`, `deploy/postgres/`, `deploy/keycloak/`, `deploy/images.lock`, `ci/`, `.github/actions/`, `ci.yml` |
 | `dependency-files` | Writes `gradle/verification-metadata.xml` and all Gradle lock files again with an empty Gradle home. Red if one is different; the new files are then an artifact. Planted wrong hashes and missing lock entries | `gradle/`, `build-logic/`, `gradle.properties`, each `build.gradle.kts`, `settings.gradle.kts` and Gradle lock file, `ci/`, `.github/actions/`, `ci.yml` |
 | `local-init` | `ci/test-local-init.sh` on Linux with Docker, and in Git Bash on Windows, where a small program stands for Docker. On Linux also `ci/test-local-stack.sh`: starts `compose.yml` and checks users, rights, networks, TLS and the PostgreSQL log | `deploy/local/`, `deploy/postgres/`, `deploy/images.lock`, `.gitignore`, `.github/actions/`, `ci/test-local-init.sh`, `ci/test-local-stack.sh`, `ci/changes.sh`, `ci/changes.paths`, `ci/gate.sh`, `ci.yml` |
-| `ui` | For each npm project that exists (`ui`, `e2e`), `ci/npm-projects.sh`: `npm ci --ignore-scripts`, then the npm scripts `typecheck`, `lint`, `test` and `build`. Size check. An install script runs only if `ci/npm-install-scripts.allowed` names its package | `ui/` with the OpenAPI file, `e2e/`, `ci/`, `.github/actions/`, `ci.yml` |
+| `ui` | For each npm project that exists (`ui`, `e2e`), `ci/npm-projects.sh`: `npm ci --ignore-scripts`, then the npm scripts `typecheck`, `lint`, `test` and `build`. `e2e` has nothing to build: there `build` loads the configuration and lists the tests of each project, without a browser. Size check. An install script runs only if `ci/npm-install-scripts.allowed` names its package | `ui/` with the OpenAPI file, `e2e/`, `docs/spec/README.md` (its lists of codes), `ci/`, `.github/actions/`, `ci.yml` |
 | `docproc` | Ruff, mypy, pytest | `docproc/`, `job-contract/`, `testdata/`, `ci/`, `.github/actions/`, `ci.yml` |
 | `ci gate` | Result of all jobs above | always |
 
@@ -418,6 +418,8 @@ The cases are in part 10. This section fixes how they run.
 ```text
 e2e/
   playwright.config.ts     projects: pr, serial, full-chromium, full-firefox, full-webkit, stage
+  target.ts                the only file with an address or a variable of the environment
+  lint/                    own ESLint rules and their planted faults
   fixtures/                listeners, users, vault, documents
   api/                     types generated from the OpenAPI file
   tests/<feature>/         one file per page or flow
@@ -427,10 +429,10 @@ e2e/
 
 Rules, each checked by ESLint or `arch`:
 
-1. Elements are found by role and name, never by CSS. So a change of the layout breaks no test.
+1. Elements are found by role and name (`getByRole`), never by CSS. So a change of the layout breaks no test. A password field has no role, so `getByLabel` is permitted too.
 2. `waitForTimeout` is forbidden.
 3. The listeners for CSP violations, console output and requests to another origin are on for every test.
-4. The target comes only from `E2E_BASE_URL`, `E2E_LOGIN_URL` and `E2E_USER_SOURCE`. The only default is the local stack.
+4. The target comes only from `E2E_BASE_URL`, `E2E_LOGIN_URL` and `E2E_USER_SOURCE`. The only default is the local stack. An address needs `https`. `E2E_USER_SOURCE` is `local` (users are made in the Keycloak of the local stack) or `stage` (E33-13 decides how a stage gives its users). An empty variable or another value stops the run before the first test, and the message does not show the value.
 5. Data is prepared through the public API with the generated types, never with SQL. If the API changes, the compiler finds it.
 
 ### 7.3 Users, vaults and limits
@@ -469,6 +471,7 @@ Test data follows 10, section 3. Added here:
 | Each stage, after an update | Smoke test (11.5), no login, no data | curl | the update is reported as failed | 30 s |
 
 - Shards come only when the browser set needs more than 4 minutes on a pull request. Each shard needs its own stack, about 4 to 6 minutes of fixed cost.
+- Tags choose the set: `@pr`, `@serial`, `@stage`. A test with `@serial` runs only in the project `serial`, and this project is started alone. The full run has all other tests.
 - A test with `@stage` uses no Docker, no SQL, no restart and no clock. The set refuses to start on a wrong version. Before step 2f, clean-up means a new namespace.
 - The address and the results of a stage never appear in this repository.
 - Accessibility runs inside the normal tests, with one helper. `bypassCSP` is forbidden, because T-UIX-02 would then prove nothing.

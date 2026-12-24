@@ -41,6 +41,47 @@ export function catalogueProblems(en: string, de: string): string[] {
   return problems;
 }
 
+/** The rows of a table that begin with a code, or with an HTTP status and a code. */
+const CODE_ROW = /^\|(?: [\d or]+ \|)? `([a-z_]+)` \|/gm;
+
+/** The keys of all codes in README 11.2, 10.3 and 11.1, and "network", which the browser sets. */
+export function codeKeys(readme: string): string[] {
+  function codes(prefix: string, start: string, code: RegExp): string[] {
+    const part = readme.split(start)[1]?.split(/\n(?:#|---)/)[0] ?? "";
+    const found = [...part.matchAll(code)].map((match) => match[1] ?? "");
+    if (found.length === 0) throw new Error(`No codes after "${start}"`);
+    return found.map((each) => `${prefix}.${each}`);
+  }
+  const fieldCodes = /Field codes:.*/.exec(readme)?.[0] ?? "";
+  const fields = [...fieldCodes.matchAll(/`([a-z_]+)`/g)];
+  if (fields.length === 0) throw new Error("No field codes");
+  return [
+    "error.network",
+    ...codes("error", "\n### 11.2 ", CODE_ROW),
+    ...codes("failure", "\n### 10.3 ", CODE_ROW),
+    ...fields.map((match) => `field_error.${match[1] ?? ""}`),
+  ];
+}
+
+/** T-ARC-24: each code has a text in both languages, and no text is for a code that is gone. */
+export function codeProblems(readme: string, en: string, de: string): string[] {
+  const keys = codeKeys(readme);
+  return Object.entries({ en, de }).flatMap(([language, po]) => {
+    const written = entriesOf(po)
+      .filter(([, text]) => text.trim() !== "")
+      .map(([key]) => key);
+    return [
+      ...keys
+        .filter((key) => !written.includes(key))
+        .map((key) => `${language}: ${key} has no text`),
+      ...written
+        .filter((key) => /^(error|failure|field_error)\./.test(key))
+        .filter((key) => !keys.includes(key))
+        .map((key) => `${language}: ${key} is no code of the README`),
+    ];
+  });
+}
+
 /** T-ARC-26: the promises that we never make. */
 export function promiseProblems(name: string, text: string): string[] {
   // A long text in a .po file goes over several lines, each in its own quotes.
