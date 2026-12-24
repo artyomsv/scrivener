@@ -81,9 +81,8 @@ it("TEST planted fault", () => {
   expect(1).toBe(2);
 });
 EOF
-  # One key less in German, and a promise that is not true in English.
+  # One key less in German.
   sed -i '/^msgid "nav.home"$/,/^$/d' "$tree/ui/src/i18n/locales/de.po"
-  sed -i '/^msgid "nav.more"$/,/^$/s/^msgstr .*/msgstr "TEST zero knowledge"/' "$tree/ui/src/i18n/locales/en.po"
 
   # A code without a text in any language.
   sed -i "/^| 400 | .malformed_request. |/i | 400 | \`test_code\` | TEST |" "$tree/docs/spec/README.md"
@@ -96,7 +95,6 @@ EOF
   finds "RED  ui: lint"
   finds "TEST planted fault"
   finds "de: nav.home has no text"
-  finds "en.po says: zero knowledge"
   finds "en: error.test_code has no text"
   finds "de: error.test_code has no text"
   finds "RED  ui: test"

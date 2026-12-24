@@ -70,6 +70,7 @@ test_paths() {
   same "documents" "java-fast" "$(files pull_request docs/spec/TEST-a.md README.md)"
   same "the lists of codes also test the UI" "java-fast ui" "$(files pull_request docs/spec/README.md)"
   same "design and changelog give no work" "" "$(files pull_request design/a.svg changelog.d/none-TEST.md releases.json)"
+  same "the brand book is a document" "java-fast" "$(files pull_request design/brand/TEST-a.md)"
   same "a Java module" "java-fast java-services images semgrep" "$(files pull_request vault-service/src/TEST.java)"
   same "a Markdown file inside a module is an image input" "java-fast java-services images semgrep" "$(files pull_request agent/TEST.md)"
   same "the build file of a module" "java-fast java-services dependency-files images semgrep" "$(files pull_request vault-service/build.gradle.kts)"

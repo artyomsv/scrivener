@@ -95,7 +95,7 @@ They read the files of the repository as text, so they see Java, SQL, YAML, Dock
 | T-ARC-23 | UI (as ESLint rules with own tests): only `api` calls `fetch`; only `session` touches the unlock secret; a feature does not import another feature; no raw HTML; no `localStorage` except theme and language; no text outside the translation files |
 | T-ARC-24 | Both languages have the same text keys. Each error code and failure code has a text in both |
 | T-ARC-25 | Each requirement ID of both requirement files is in section 21. Each test ID there exists in code or in section 18. IDs without a test need the word "later" or "document" |
-| T-ARC-26 | No document or text in the UI says one of the forbidden promises of architecture.md 4.2 and README 2, except in the lists that forbid them |
+| T-ARC-26 | No document or text in the UI says one of the forbidden promises of architecture.md 4.2 and README 2, except in the lists that forbid them. It reads Markdown, HTML, the translation files, message files and the code of the UI, for English and German words. An exception is one line of a file, never a whole file |
 | T-ARC-30 | No Gradle file reads Git: no `ratchetFrom`, no line endings from Git, no JGit, no Git plugin (part 11, section 13) |
 | T-ARC-31 | Java has no `var` and no Lombok |
 | T-ARC-32 | A Java class has max 300 lines, a method max 40 (T), counted from the line of its name to its last bracket |
@@ -735,14 +735,14 @@ Tests that are not in the tables (for example T-ARC-14 or T-SES-08) guard a cont
 | NFR-26 | 04 | T-SBX-04, T-SBX-09, T-ISO-09 |
 | NFR-27 | 04 | T-GTW-01, T-GTW-02, T-GTW-04, T-GTW-05 |
 | NFR-30 | - | document |
-| NFR-31 | 08, 06 | T-UIX-08 |
+| NFR-31 | 08, 06 | T-UIX-08, T-ARC-26 |
 | NFR-32 | 08, 06 | T-UIX-08, T-AGT-05 |
 | NFR-33 | 06 | document |
 | NFR-34 | 09 | T-MAN-04, document |
 | NFR-35 | 06 | document |
 | NFR-36 | - | document (note only) |
 | NFR-37 | - | document (questions for the lawyer) |
-| NFR-38 | 09 | document |
+| NFR-38 | 09 | T-ARC-26 (no false claim), document |
 | NFR-39 | 09 | document |
 | NFR-40 | 10 | Section 3, T-ARC-21, `ci/file-guard.sh`, document (consent) |
 | NFR-41 | 06, 10 | T-QUA-01 |
