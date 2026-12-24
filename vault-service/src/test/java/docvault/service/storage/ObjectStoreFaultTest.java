@@ -129,23 +129,29 @@ class ObjectStoreFaultTest {
 
     @Test
     void aListThatDoesNotGoOnEnds() throws IOException, GeneralSecurityException {
-        String page = "<ListBucketResult><IsTruncated>true</IsTruncated>%s</ListBucketResult>";
         String same = "<Contents><Key>o/" + NAME + "</Key></Contents>";
         for (String content : List.of(same, "")) {
             try (StandInStore server =
-                            new StandInStore(StandInStore.text(200, page.formatted(content)));
+                            new StandInStore(StandInStore.text(200, unfinishedList(content)));
                     S3ObjectStore store = server.open()) {
                 assertFault(StoreFault.OTHER, () -> store.list(Optional.empty(), 10));
             }
         }
     }
 
+    private static String unfinishedList(String content) {
+        return "<ListBucketResult><IsTruncated>true</IsTruncated>"
+                + content
+                + "</ListBucketResult>";
+    }
+
     @Test
     void aVersionThatStaysIsNoDeletedFile() throws IOException, GeneralSecurityException {
         String page =
-                "<ListVersionsResult><Version><Key>o/%s</Key><VersionId>null</VersionId></Version>"
-                        + "</ListVersionsResult>";
-        try (StandInStore server = new StandInStore(StandInStore.text(200, page.formatted(NAME)));
+                "<ListVersionsResult><Version><Key>o/"
+                        + NAME
+                        + "</Key><VersionId>null</VersionId></Version></ListVersionsResult>";
+        try (StandInStore server = new StandInStore(StandInStore.text(200, page));
                 S3ObjectStore store = server.open()) {
             assertFault(StoreFault.OTHER, () -> store.deleteAllVersions(NAME));
         }
