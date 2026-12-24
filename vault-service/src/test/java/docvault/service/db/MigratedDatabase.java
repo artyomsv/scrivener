@@ -1,5 +1,6 @@
 package docvault.service.db;
 
+import docvault.service.ops.BuiltService;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
@@ -10,14 +11,15 @@ import java.util.Properties;
 /** The shared database with all migrations of this build. {@link TestSql} asks it. */
 final class MigratedDatabase {
 
-    private static final int EXIT_CODE = migrate();
+    /** Empty when the migrations ended well, else the output of the command. */
+    private static final String FAULT = migrate();
 
     private MigratedDatabase() {}
 
     /** A test class calls it before its first statement. The migrations run only once. */
     static void prepare() {
-        if (EXIT_CODE != 0) {
-            throw new IllegalStateException("The migrations failed. The reason is in the output");
+        if (!FAULT.isEmpty()) {
+            throw new IllegalStateException("The migrations failed: " + FAULT);
         }
     }
 
@@ -32,16 +34,27 @@ final class MigratedDatabase {
                 Migrate.PASSWORD_FILE, passwordFile.toString());
     }
 
-    private static int migrate() {
+    /** As an own process, because Flyway finds no class of ours inside a test of Quarkus. */
+    private static String migrate() {
         try {
             Path passwordFile = Files.createTempFile("TEST-password", "");
             try {
-                return Migrate.run(environment(TestDatabase.shared(), passwordFile));
+                return fault(environment(TestDatabase.shared(), passwordFile));
             } finally {
                 Files.delete(passwordFile);
             }
         } catch (IOException e) {
             throw new UncheckedIOException(e);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("The migrations did not end", e);
+        }
+    }
+
+    private static String fault(Map<String, String> environment)
+            throws IOException, InterruptedException {
+        try (BuiltService service = BuiltService.start(environment, "migrate")) {
+            return service.exitCode() == 0 ? "" : service.allOutput();
         }
     }
 }
