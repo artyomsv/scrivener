@@ -69,7 +69,7 @@ class CatalogueInUseTest extends ArchitectureTest {
     private static Set<String> locked(Repository repository) {
         Set<String> locked = new HashSet<>();
         for (String path : repository.pathsEndingWith("gradle.lockfile")) {
-            for (String line : repository.text(path).split("\n")) {
+            for (String line : repository.text(path).split("\n", -1)) {
                 locked.add(line.split("=", 2)[0]);
             }
         }
