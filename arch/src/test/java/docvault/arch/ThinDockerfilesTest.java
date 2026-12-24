@@ -12,6 +12,7 @@ import org.junit.jupiter.api.Test;
  * T-ARC-15: no Dockerfile runs Gradle or npm. ci/build.sh makes the outputs once, and the images
  * only copy them (part 11, section 9.1).
  */
+@Covers("NFR-60")
 class ThinDockerfilesTest extends ArchitectureTest {
 
     /** With all lines that belong to it, also those of a text after "<<". */

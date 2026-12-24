@@ -13,6 +13,7 @@ import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 
 /** T-ARC-15: the bake file, both lists of our images and the chart name the same images. */
+@Covers("NFR-60")
 class OwnImagesTest extends ArchitectureTest {
 
     private static final String BAKE = "deploy/images/docker-bake.hcl";

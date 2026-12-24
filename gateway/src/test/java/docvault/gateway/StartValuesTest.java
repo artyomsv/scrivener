@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
+import docvault.arch.Covers;
 import docvault.gateway.StartValues.Source;
 import java.net.InetAddress;
 import java.net.URI;
@@ -19,6 +20,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 /** T-GTW-08: a missing, unknown or wrong start value stops the start, and only its name is said. */
+@Covers("NFR-23")
 class StartValuesTest {
 
     private Map<String, String> environment;
