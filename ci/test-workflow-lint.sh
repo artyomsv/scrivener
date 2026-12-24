@@ -132,8 +132,7 @@ test_tools() {
   steps "only actionlint knows: a step that does not exist" '      - run: echo TEST
         if: steps.TEST-missing.outcome == '"'success'" 'is not defined in object type' "ok   own rules" "RED  actionlint"
   steps "only shellcheck knows: a variable without quotes" '      - run: ls $HOME' SC2086 "ok   own rules" "RED  actionlint"
-  workflow push ubuntu-24.04 '      - run: echo TEST' | sed '/^permissions:/,/^  contents/d' |
-    sed 's/^jobs:/permissions: write-all\njobs:/' | plant "$planted"
+  workflow push $'ubuntu-24.04\n    permissions: write-all' '      - run: echo TEST' | plant "$planted"
   expect "only zizmor knows: all rights" 1 excessive-permissions "ok   own rules" "ok   actionlint" "RED  zizmor"
   rm "$tree/$planted"
   plant .github/actionlint.yaml <<<'paths: {}'
