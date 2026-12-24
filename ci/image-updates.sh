@@ -86,7 +86,7 @@ newest_of() { # address of the repository, version
 
 check() { # name, version, image with digest
   local name=$1 version=$2 image=$3 host base digest newest news=""
-  [[ $version =~ ^[0-9]+(\.[0-9]+)+(_[0-9]+)?(-[a-z0-9.]+)?$ && $image =~ ^([a-z0-9.-]+)/([a-z0-9._/-]+)@(sha256:[0-9a-f]{64})$ ]] ||
+  [[ $version =~ ^[0-9]+(\.[0-9]+)+(_[0-9]+)?(-[a-z0-9.]+)*$ && $image =~ ^([a-z0-9.-]+)/([a-z0-9._/-]+)@(sha256:[0-9a-f]{64})$ ]] ||
     problem "no good row for '$name'" || return 1
   host=${BASH_REMATCH[1]}
   image=$host/${BASH_REMATCH[2]}
