@@ -498,13 +498,15 @@ The set also holds `packId`, `packVersion`, the version of the extraction instru
 | `MONEY` | Decimal text with `.`, no group sign; currency separate | all kinds of apostrophe (15.1), thin space and space as group sign; `.` or `,` as decimal sign; `.--` and `.-` as `.00`; minus before or after |
 | `NUMBER` | Decimal text | as above |
 | `PERCENT` | Number without `%` | as above |
-| `DATE` | `1970-01-01` | `01.01.1970`, `1.1.70`, name of the month in German or English |
+| `DATE` | `1970-01-01` | `01.01.1970`, `1.1.70`, the normal form, name of the month in German or English, also its short form. A date with `/` is not read, because day and month can be in both orders |
 | `YEAR` | `1970` | four digits |
 | `TEXT` | NFC, one space between words | - |
 | `IDENTIFIER` | Upper case, without spaces and dots | - |
 | `YES_NO` | `true` or `false` | - |
 
 A number that can be read in two ways (`1.234`: thousands or decimals) is `UNCLEAR`. A number with more digits after a leading zero (`007`) is not read. A point as group sign together with a decimal comma (`1.234,50`) is not read either, because Swiss papers do not use it. A date with two digits for the year: the century that gives a year not later than next year. Missing currency: the currency of the pack. The state is then `UNCLEAR` only if the page also shows another currency.
+
+A currency stands before or after the number: an ISO code of three capital letters, `Fr.` with or without `S`, `Franken`, `francs`, `€` or `Euro`. `CHE`, `CHW` and `DEM` do not count, because `CHE` starts the number of each Swiss company and `DEM` is also a German word. A sign of several currencies, as `$`, is not read, and on the page it counts as another currency.
 
 ### 9.3 Versions
 

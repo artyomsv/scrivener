@@ -4,6 +4,7 @@ import docvault.pack.api.AgentDef;
 import docvault.pack.api.Attachment;
 import docvault.pack.api.CalculatedValue;
 import docvault.pack.api.ChecklistItem;
+import docvault.pack.api.ConstantDef;
 import docvault.pack.api.DocumentTypeDef;
 import docvault.pack.api.ExtractionDef;
 import docvault.pack.api.FieldDef;
@@ -13,7 +14,9 @@ import docvault.pack.api.GuideField;
 import docvault.pack.api.GuideFieldState;
 import docvault.pack.api.GuideSection;
 import docvault.pack.api.ItemState;
+import docvault.pack.api.ListRow;
 import docvault.pack.api.Money;
+import docvault.pack.api.Operand;
 import docvault.pack.api.Overview;
 import docvault.pack.api.OverviewSection;
 import docvault.pack.api.OwnEntry;
@@ -44,6 +47,7 @@ class TestPack implements Pack {
                     "overview",
                     "finding",
                     "entry",
+                    "constant",
                     "section",
                     "line",
                     "need",
@@ -66,7 +70,20 @@ class TestPack implements Pack {
                     "line_step",
                     "line_note",
                     "attachment_name",
+                    "row_name",
                     "source_title");
+
+    /** The keys that a frozen copy needs as a German text. */
+    static final List<String> LABELS =
+            List.of(
+                    "entry_name",
+                    "form_name",
+                    "section_name",
+                    "line_name",
+                    "line_step",
+                    "line_note",
+                    "attachment_name",
+                    "row_name");
 
     private static final Money MONEY = new Money(new BigDecimal("0.01"), "CHF");
 
@@ -133,7 +150,14 @@ class TestPack implements Pack {
     }
 
     private Step step(String place) {
-        return new Step(name(place), "SUM", List.of(), MONEY);
+        Operand constant =
+                new Operand(
+                        Optional.empty(),
+                        Optional.of(name("constant")),
+                        Optional.empty(),
+                        Optional.of(MONEY),
+                        Optional.empty());
+        return new Step(name(place), "SUM", List.of(constant), MONEY);
     }
 
     @Override
@@ -187,6 +211,11 @@ class TestPack implements Pack {
     }
 
     @Override
+    public List<ConstantDef> constants(int year) {
+        return List.of(new ConstantDef(name("constant"), name("source"), "TEST-place"));
+    }
+
+    @Override
     public Guide guide(YearFacts facts, List<OwnEntry> entries) {
         GuideField line =
                 new GuideField(
@@ -212,8 +241,27 @@ class TestPack implements Pack {
 
     @Override
     public List<Attachment> attachments(YearFacts facts, Guide guide) {
+        ListRow row =
+                new ListRow(
+                        Optional.empty(),
+                        Optional.empty(),
+                        Optional.of(name("row_name")),
+                        Optional.of(MONEY),
+                        Optional.empty(),
+                        List.of(),
+                        false);
         return List.of(
-                new Attachment(name("attachment"), name("attachment_name"), List.of(), true));
+                new Attachment(
+                        name("attachment"),
+                        name("attachment_name"),
+                        List.of(),
+                        true,
+                        List.of(row)));
+    }
+
+    @Override
+    public Optional<String> germanText(String key) {
+        return Optional.of("TEST-text of " + key);
     }
 
     @Override

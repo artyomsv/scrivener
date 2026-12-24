@@ -44,10 +44,11 @@ make_certificates() {
 
 start_pages() {
   local image
-  image=$(awk '$1 == "nginx-unprivileged" { print $3 }' deploy/images.lock)
+  image=$(awk '$1 == "nginx" { print $3 }' deploy/images.lock)
   # The own user, because the keys belong to it. The network of this machine, because the network card
   # of a new container makes Chromium stop a load with ERR_NETWORK_CHANGED.
   docker run --detach --name "$container" --user "$(id -u):$(id -g)" --read-only --tmpfs /tmp \
+    --tmpfs /run:mode=1777 --tmpfs /var/cache/nginx:mode=1777 \
     --cap-drop ALL --security-opt no-new-privileges \
     --network host \
     --volume "$secrets/tls:/tls:ro" --volume "$PWD/e2e/self-test/pages:/pages:ro" \

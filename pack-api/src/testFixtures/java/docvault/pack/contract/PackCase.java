@@ -4,14 +4,17 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 
 import docvault.pack.api.CalculatedValue;
+import docvault.pack.api.ConstantDef;
 import docvault.pack.api.DocumentTypeDef;
 import docvault.pack.api.FieldDef;
 import docvault.pack.api.OwnEntryDef;
 import docvault.pack.api.Pack;
+import docvault.pack.api.SourceNeed;
 import docvault.pack.api.YearSupport;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.Supplier;
 import java.util.regex.Pattern;
@@ -94,6 +97,40 @@ final class PackCase {
                         .map(OwnEntryDef::id));
     }
 
+    /** Two constants with one ID would give a frozen copy two values for it. */
+    void constantsAreUnique() {
+        for (YearAnswers answers : answers()) {
+            assertNone(repeated(answers.constants().stream().map(ConstantDef::id).toList()));
+        }
+    }
+
+    void constantsAreKnown() {
+        for (YearAnswers answers : answers()) {
+            List<String> known = answers.constants().stream().map(ConstantDef::id).toList();
+            assertNone(answers.usedConstants().filter(id -> !known.contains(id)));
+        }
+    }
+
+    void sourcesAreKnown() {
+        for (YearAnswers answers : answers()) {
+            List<String> known = answers.sources().stream().map(SourceNeed::id).toList();
+            assertNone(
+                    answers.constants().stream()
+                            .map(ConstantDef::sourceNeedId)
+                            .filter(id -> !known.contains(id)));
+        }
+    }
+
+    /** The messages of the UI are out of reach here, so nothing compares the texts with them. */
+    void labelsExist() {
+        Stream<String> keys = answers().stream().flatMap(YearAnswers::labelKeys);
+        assertNone(keys.filter(key -> !hasGermanText(key)));
+    }
+
+    private boolean hasGermanText(String key) {
+        return pack.germanText(key).filter(text -> !text.isBlank()).isPresent();
+    }
+
     void theSameInputGivesTheSameOutput() {
         Pack other = packs.get();
         List<Object> definitions = definitions(pack);
@@ -104,6 +141,9 @@ final class PackCase {
             YearAnswers answers = YearAnswers.of(pack, year);
             assertEquals(answers, YearAnswers.of(pack, year));
             assertEquals(answers, YearAnswers.of(other, year));
+            List<Optional<String>> labels = labels(pack, answers);
+            assertEquals(labels, labels(pack, answers));
+            assertEquals(labels, labels(other, answers));
         }
     }
 
@@ -117,6 +157,10 @@ final class PackCase {
         pack.documentTypes().forEach(type -> all.add(pack.extraction(type.id())));
         allYears().forEach(year -> all.add(pack.yearSupport(year)));
         return all;
+    }
+
+    private static List<Optional<String>> labels(Pack pack, YearAnswers answers) {
+        return answers.labelKeys().map(pack::germanText).toList();
     }
 
     private List<YearAnswers> answers() {

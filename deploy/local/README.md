@@ -25,12 +25,15 @@ It needs Docker and works in Bash on Linux and in Git Bash on Windows. It makes 
 ## Start
 
 ```bash
-docker compose -f deploy/local/compose.yml up -d --wait
+ci/build.sh
+docker compose -f deploy/local/compose.yml up -d
 ```
 
-At the moment this starts PostgreSQL and the S3 storage (SeaweedFS). They have no port on the host and refuse a connection without TLS. `docker compose -f deploy/local/compose.yml down` stops them and keeps the data; with `--volumes` it deletes the data too.
+`ci/build.sh` makes our images on this computer. It needs the JDK and the Node of `ci/tools.lock`. Run it again after each change of the code.
 
-The password of the superuser is set at the first start. If you delete `secrets/db_superuser`, delete the volume too.
+At the moment `up` starts PostgreSQL and the S3 storage (SeaweedFS). They have no port on the host and refuse a connection without TLS. Then two jobs run and end: `db-init` makes the databases, the roles and the buckets, and `migrate` makes the tables. Both run at each `up`, and a second run changes nothing. `docker compose -f deploy/local/compose.yml ps --all` must show both with `Exited (0)`. If one failed, `docker compose -f deploy/local/compose.yml logs db-init migrate` says why. `docker compose -f deploy/local/compose.yml down` stops them and keeps the data; with `--volumes` it deletes the data too.
+
+The password of the superuser is set at the first start. If you delete `secrets/db_superuser`, delete the volume too. For the password of another database role, delete its file, then run `init.sh` and `up` again: `db-init` sets the new one.
 
 The S3 keys are read at each start. After a change of `secrets/s3_app` or `secrets/s3_admin`, restart the container `s3`. If Compose says that `secrets/s3_admin` is missing, run `init.sh` again.
 

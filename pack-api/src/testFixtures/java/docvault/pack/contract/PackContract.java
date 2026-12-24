@@ -30,6 +30,10 @@ public final class PackContract {
                         packs,
                         "a year without a return has no own entry",
                         PackCase::onlyAReturnHasOwnEntries),
+                test(packs, "no constant is there twice", PackCase::constantsAreUnique),
+                test(packs, "a step names only constants of its year", PackCase::constantsAreKnown),
+                test(packs, "each constant has a source of its year", PackCase::sourcesAreKnown),
+                test(packs, "each label of a frozen copy has a German text", PackCase::labelsExist),
                 test(
                         packs,
                         "the same input gives the same output",
