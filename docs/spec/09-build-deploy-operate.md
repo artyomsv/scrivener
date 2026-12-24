@@ -331,7 +331,7 @@ An entry after its date, or an entry that no scan uses, fails the check.
 | `sandbox-runner` | same | 10011 | yes | `/tmp` in memory, 64 MB (T) |
 | `gateway` | small image with glibc, CA files and an own Java runtime from `jlink`. Also holds `sandbox-probe` | 10002 | **no** | `/tmp` in memory, 16 MiB (T) |
 | `agent` | same base as `gateway` | 10001 | **no** | `/work`, `/tmp` in memory |
-| `docproc` | Python slim; content: part 04, section 20 | 10001 | not used; no curl, wget, git, compiler | `/work`, `/tmp` in memory |
+| `docproc` | Python slim; content: part 04, section 20 | 10001 | not used; no program curl, wget or git, no compiler. The library `libcurl` is there (part 04, 20.1) | `/work`, `/tmp` in memory |
 | `ops-tools` | PostgreSQL 18 client, `rclone`, `age` | 10012 | yes | `/tmp` in memory |
 
 Users and memory folders of the three sandbox images follow part 04, section 15.2.
@@ -449,6 +449,7 @@ server {
   proxy_http_version        1.1;
   large_client_header_buffers 4 32k;      # login cookie
   proxy_buffer_size         16k;
+  proxy_buffers             8 16k;        # without this line nginx does not start
 
   proxy_ssl_verify               on;
   proxy_ssl_trusted_certificate  /run/tls/ca.crt;
@@ -744,7 +745,7 @@ Probes on port 9000 with HTTPS:
 
 The sandbox needs signatures that are max 7 days old (L40) and has no internet.
 
-1. `signature-update` runs daily, loads the files with `freshclam`, checks them, writes them into a new folder on the volume `clam-signatures`, and then moves the link `current`. It keeps two versions.
+1. `signature-update` runs daily, loads the files with `freshclam`, checks them, writes them into a new folder on the volume `clam-signatures`, and then moves the link `current`. It keeps two versions. A reader uses the path with a slash at the end, `current/` (part 04, section 20.4).
 2. Each unit A mounts the volume read-only.
 3. The volume is `ReadWriteOnce` on a cluster with one node. With several nodes it needs a class that many nodes can read, or one volume per node. Decide this before D10.
 4. The job has its own role `signatures` with its own network rule (DNS and public 443) and its own form in the admission policy (part 04, sections 17 and 18). Besides it, only gateways of unit B reach the internet.
@@ -1127,7 +1128,7 @@ Not taken: kustomize and rendered manifests, multi-architecture builds, automati
 | `*.localhost` names inside the images of Keycloak and SeaweedFS; browser with a local CA | Spike 1, slice B08 |
 | SeaweedFS: TLS options, object lock, versioning | Slice B08; object lock before the gate |
 | Quarkus: configuration cache, reload of certificates, metric labels for unknown paths | Slices B02, B09, B12 |
-| nginx: no temporary file for bodies up to 50 MB in both directions | Slice B07, upload marker test |
+| nginx: no temporary file for bodies up to 50 MB in both directions. Works in the trial with the block of section 9, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51478162346)) | Slice B07, upload marker test |
 | Trusted Types with the UI libraries | Slice B07 |
 | Smallest Keycloak right that can delete a user | Slice B10 |
 | Swap and core dump checks inside a container on Docker Desktop | Slice B09 |
