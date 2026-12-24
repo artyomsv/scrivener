@@ -250,7 +250,7 @@ jobs:
         id: component-pictures
         if: ${{ !cancelled() && steps.component-page.outcome != 'skipped' }}
         continue-on-error: true
-        run: ci/report-guard.sh e2e/component-page/test-results "$RUNNER_TEMP/component-page"
+        run: ci/report-guard.sh e2e/component-page/test-results "$RUNNER_TEMP/component-page/local/secrets"
       - name: Keep the pictures of the component page
         if: ${{ !cancelled() && steps.component-pictures.outcome == 'success' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
