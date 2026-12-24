@@ -90,7 +90,7 @@ They read the files of the repository as text, so they see Java, SQL, YAML, Dock
 | T-ARC-17 | Versions are fixed numbers. Foreign images have a digest. Forced versions have a reason and are not older than 180 days (T) |
 | T-ARC-18 | Dependabot covers each folder with a Dockerfile, `package.json`, Gradle or Python lock file, workflow or own action, and names no folder without one. Its settings follow part 11, section 4.9 |
 | T-ARC-19 | The realm template has no user, no secret, no `http://`, no wildcard, no password grant; PKCE is required; the audience is set |
-| T-ARC-20 | Feature flags are `false` by default and younger than 90 days (T) |
+| T-ARC-20 | Feature flags are `false` by default and younger than 90 days (T). No file of the product or under `deploy/` turns one on, and each has a reason |
 | T-ARC-21 | Only known names exist at the top level of the repository. `AGENTS.md` has max 150 lines |
 | T-ARC-22 | Compose: all ports bind to `127.0.0.1`; only `sandbox-runner` has the Docker socket and it is in a profile; no secret has a default |
 | T-ARC-23 | UI (as ESLint rules with own tests): only `api` calls `fetch`; only `session` touches the unlock secret; a feature does not import another feature; no raw HTML; no `localStorage` except theme and language; no text outside the translation files |
