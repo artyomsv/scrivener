@@ -81,7 +81,7 @@ They read the files of the repository as text, so they see Java, SQL, YAML, Dock
 | T-ARC-07 | A feature package does not use the `dao` of another feature. A REST class does not use a `dao`. Exception: `VaultRef` (02, section 5), but not in a REST class. Only `OpenVault` and `DeletionTask` implement `KnownUser` (02, section 4) |
 | T-ARC-08 | Each REST method names its minimum state and role, and has an entry in the isolation list |
 | T-ARC-09 | All GET methods are in a list with "no effect", "access log line" or "logout". No other entry kind exists |
-| T-ARC-10 | Each table with access V or U has ENABLE, FORCE and a policy for reading and writing in the migrations. No migration gives ownership or BYPASSRLS to an application role |
+| T-ARC-10 | Each table with access V or U has ENABLE, FORCE and exactly the policies of part 02, section 7, in the migrated database. No role of the service owns a table, has BYPASSRLS or may TRUNCATE. Runs in tier 2 against the catalog of a real database |
 | T-ARC-11 | The list in architecture.md 4.9 and the readable columns of the migrated database are equal. Runs in tier 2 against a real database. The file `columns.csv` of part 02, section 16.1, joins column and list entry; a column without an entry fails |
 | T-ARC-12 | `vault-service` has no multipart, `@RestForm`, `FileUpload`, `createTempFile`, `FileOutputStream` or `Files.write` |
 | T-ARC-13 | Records with content have their own `toString()` with only IDs and sizes. The line `// holds content` before the record marks it. The rule cannot find a record without this line, so the second reader looks for it |

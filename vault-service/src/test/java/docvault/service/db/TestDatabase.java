@@ -175,7 +175,7 @@ public final class TestDatabase implements AutoCloseable {
         passwords.put(role, password);
     }
 
-    /** For checks of the catalogue and planted faults. No test of a right may use it. */
+    /** For checks of the catalogue, planted faults and clean-up. No test of a right may use it. */
     String asSuperuser(String sql) throws IOException, InterruptedException {
         ExecResult result =
                 container.execInContainer(

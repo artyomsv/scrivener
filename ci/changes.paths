@@ -20,6 +20,10 @@ place docs/                        java-fast
 place *.md                         java-fast
 # The UI tests read the lists of codes.
 extra docs/spec/README.md          ui
+# The service tests compare the database with the lists in these documents.
+extra docs/spec/README.md          java-services
+extra docs/spec/02-data-model.md   java-services
+extra docs/architecture.md         java-services
 # The CSP of the component page
 extra docs/spec/08-user-interface.md  ui
 place design/                      java-fast

@@ -1634,9 +1634,10 @@ vault.upload,locked_content,LOCKED,Upload,Name
 vault.stored_object,delete_after,READABLE,Stored object,times
 ```
 
-1. The columns of the migrated database and the file are the same set.
-2. For each line, the row exists in the table of architecture.md 4.9, and the words stand in its cell "Readable" or "Locked".
+1. The columns of the migrated database and the file are the same set, with the columns of views. Only `ops.flyway_schema_history` is not in the file: Flyway owns it, and it holds nothing of a user.
+2. For each line, the row exists in the table of architecture.md 4.9, and the words stand in its cell "Readable" or "Locked", the one of the class. The words are one complete part between two commas of the cell, without backticks. Only a `sealed_` column can also stand in "Readable", as in the row "Unlock method". A name with a comma stands in quotes in the file.
 3. A `LOCKED` column has type `BYTEA` and the right prefix. A `BYTEA` column without the prefix must be on a short list: hashes, public keys, `lookup_id`, `method_list_check`, `body_check`, `signature`.
+4. Each part of the cell "Readable" has a column, for each row that the file names.
 
 Columns that are easy to forget in the file:
 
@@ -1650,14 +1651,16 @@ Columns that are easy to forget in the file:
 
 ### 16.2 Other tests
 
+The tests of the wall take the tables from the catalog. A new table needs one row in `WallRows` of the test code; without it the test is red.
+
 | Test | Proof |
 |---|---|
-| Policy test, from the catalog | Each table in `vault`, `session` and `audit` has `relrowsecurity` and `relforcerowsecurity`, and exactly the policies of section 7 |
-| Forgotten filter | Raw `SELECT` on each table as `docvault_app`: without a user 0 rows; with user A only rows of A |
+| Policy test, from the catalog (T-ARC-10) | Each table in `vault`, `session` and `audit` has `relrowsecurity` and `relforcerowsecurity`, and exactly the policies of section 7 |
+| Forgotten filter (T-ISO-04) | Raw `SELECT` on each table as `docvault_app`: without a user 0 rows; with user A only rows of A |
 | Pool test | One connection: user A, commit, then a query without a user gives 0 rows |
-| Write test | User A cannot insert a row with the `vault_id` of B (refused by the policy) |
+| Write test (T-ISO-06) | User A cannot insert a row with the `vault_id` of B (refused by the policy) |
 | Foreign key test | A document of vault A cannot name an upload of vault B |
-| Worker test | `SELECT locked_content FROM vault.job` as `docvault_worker` is refused. Same for each `locked_` and `sealed_` column |
+| Worker test (T-ISO-08) | `SELECT locked_content FROM vault.job` as `docvault_worker` is refused. Same for each `locked_` and `sealed_` column. Its rights are exactly the table of section 7.2 |
 | Log test | `UPDATE`, `DELETE` and `TRUNCATE` on the access log are refused for `docvault_app`. `docvault_logclean` deletes only old lines |
 | Epoch test | A second connection writes a data key with the old epoch after a key change: `DV001` |
 | Plan test | `EXPLAIN` of statement 13.3 and of a list by upload uses the primary key or the named index with row-level security on |
@@ -1702,6 +1705,8 @@ What this means:
 | Point | How to close it |
 |---|---|
 | All SQL of this file on PostgreSQL 18 | Slices DM1 to DM19 |
+| The part of T-ISO-08 for the access log: its table does not exist yet | Slice DM8 |
+| The part of T-ISO-06 for the DAO: no DAO writes a row with a `vault_id` yet | Slice DM6 |
 | Index use with a policy function that reads another table | Plan test, slice DM11 |
 | `--no-unlogged-table-data` together with `pg_read_all_data` and row-level security | Restore test, part 09 |
 | `PutObject` with a stream of known length through the adapted client on SeaweedFS | Slice DM9 |
