@@ -15,11 +15,22 @@ It needs Docker and works in Bash on Linux and in Git Bash on Windows. It makes 
 | `secrets/tls/ca.crt`, `ca.key` | The CA of this computer. It can sign only `localhost` names |
 | `secrets/tls/<service>.crt`, `.key` | One certificate per service |
 | `secrets/<name>` | One random password per file |
-| `.env` | Addresses, no secret. `.env.example` lists the names |
+| `.env` | Addresses, and your user and group ID. No secret. `.env.example` lists the names |
 
 - Git ignores all these files. On Linux they have the mode 600. Windows has no such modes: keep the repository in a folder that only you can read.
 - To get a new password, delete its file and run the script again. For a new certificate, delete the `.crt` and the `.key`.
+- Run it as a normal user, not as root: the containers run as you, because only you can read the secrets. If `compose.yml` says that `DOCVAULT_UID` is missing, delete `.env` and run the script again.
 - All certificates end after 1 year. Then delete `secrets/tls`, run the script again, and add the new CA to the browser.
+
+## Start
+
+```bash
+docker compose -f deploy/local/compose.yml up -d --wait
+```
+
+At the moment this starts only PostgreSQL. It has no port on the host and refuses a connection without TLS. `docker compose -f deploy/local/compose.yml down` stops it and keeps the data; with `--volumes` it deletes the data too.
+
+The password of the superuser is set at the first start. If you delete `secrets/db_superuser`, delete the volume too.
 
 ## Add the CA to the browser
 

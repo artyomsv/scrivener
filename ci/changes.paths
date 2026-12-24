@@ -59,7 +59,7 @@ place testdata/                    java-fast java-services docproc images
 
 # Deployment. The service tests use the roles, the realm and the foreign images.
 place deploy/                      java-fast images semgrep
-extra deploy/postgres/             java-services
+extra deploy/postgres/             java-services local-init
 extra deploy/keycloak/             java-services
 extra deploy/images.lock           java-services local-init cluster
 extra deploy/local/                local-init
@@ -71,6 +71,7 @@ extra ci/changes.sh                all
 extra ci/changes.paths             all
 extra ci/gate.sh                   all
 extra ci/test-local-init.sh        local-init
+extra ci/test-local-stack.sh       local-init
 place .github/                     java-fast images semgrep private-mode-check
 extra .github/actions/             all
 extra .github/workflows/ci.yml     java-services dependency-files local-init ui docproc

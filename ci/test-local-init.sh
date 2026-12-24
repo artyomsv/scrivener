@@ -102,6 +102,15 @@ expected_files() {
   } | LC_ALL=C sort
 }
 
+# The containers run as the user who ran the script, so this must not be root.
+test_root() {
+  local code=0
+  # shellcheck disable=SC2024 # The output belongs to the normal user.
+  sudo "$local/init.sh" >"$work/out" 2>&1 || code=$?
+  same "root is refused and no file is made" "exit 1 no" "exit $code $([[ -e $local/secrets || -e $local/.env ]] && echo yes || echo no)"
+  sudo rm -rf "$local/secrets" "$local/.env"
+}
+
 test_first_run() {
   same "the first run works" "exit 0" "$(run)"
   if [[ $red -gt 0 ]]; then cat "$work/out"; fi
@@ -112,6 +121,7 @@ test_first_run() {
   same ".env has the names of .env.example" "$(grep -oE '^[A-Z_]+=' "$local/.env.example")" "$(grep -oE '^[A-Z_]+=' "$local/.env")"
   same ".env.example has no value" "" "$(grep -E '^[^#]*=.' "$local/.env.example" || true)"
   same ".env has no empty value" "" "$(grep -E '=$' "$local/.env" || true)"
+  same ".env names the user who ran the script" "$(id -u) $(id -g)" "$(sed -nE 's/^DOCVAULT_[UG]ID=//p' "$local/.env" | xargs)"
   if [[ $windows == no ]]; then
     same "all files have the mode 600" "600" "$(cd "$local" && files | xargs stat -c %a | sort -u)"
     same "the folders have the mode 700" "700" "$(stat -c %a "$local/secrets" "$local/secrets/tls" | sort -u)"
@@ -278,7 +288,7 @@ plant() { # title of the case that must turn red, sed command for init.sh
 }
 
 copy_repository
-if [[ $windows == yes ]]; then stand_in_for_docker; fi
+if [[ $windows == yes ]]; then stand_in_for_docker; else test_root; fi
 test_first_run
 if [[ $red -eq 0 ]]; then
   test_more_runs
@@ -291,10 +301,12 @@ if [[ -z ${FAULT:-} && $red -eq 0 ]]; then
     plant "the first run works" 's/MSYS_NO_PATHCONV=1 //'
   else
     test_names_in_containers
+    plant "root is refused and no file is made" '/not as root/d'
     plant "all files have the mode 600" 's/^umask 077/umask 022/'
     plant "a client refuses a name outside localhost" 's/^nameConstraints.*//'
     plant "a client refuses an address" 's/, excluded;IP:[^,]*//g'
   fi
+  plant ".env names the user who ran the script" 's/^DOCVAULT_UID=.*/DOCVAULT_UID=999/'
   plant "git status shows no secret" 's/secrets\//keys\//g'
   plant "a second run changes no file" '/if \[ -e "secrets\/$name" \]/d;s/^set -o noclobber.*//'
   plant "a missing secret gets a new value" 's/value=$(od.*/value=$(printf %s "$name" | sha256sum | cut -c1-64)/'
