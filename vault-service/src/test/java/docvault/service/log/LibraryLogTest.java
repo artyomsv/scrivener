@@ -186,7 +186,6 @@ class LibraryLogTest {
         return lines.getFirst();
     }
 
-    /** Its text says the content too, as a careless library does it. */
     private static final class CanaryFault extends RuntimeException {
 
         private static final long serialVersionUID = 1;
@@ -196,11 +195,6 @@ class LibraryLogTest {
             if (cause != null) {
                 initCause(cause);
             }
-        }
-
-        @Override
-        public String toString() {
-            return MESSAGE;
         }
     }
 }

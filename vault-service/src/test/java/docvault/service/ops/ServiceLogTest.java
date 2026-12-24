@@ -112,6 +112,7 @@ class ServiceLogTest {
 
     @Test
     void aFaultOfTheConfigurationIsReadable() throws Exception {
+        // nosemgrep: unencrypted-socket it only holds the port, no data goes over it
         try (ServerSocket used = new ServerSocket(0)) {
             String port = Integer.toString(used.getLocalPort());
             environment.put("QUARKUS_HTTP_SSL_PORT", port);

@@ -99,6 +99,7 @@ class RouteTest {
         }
         List<Class<?>> types = new ArrayList<>();
         for (String name : names) {
+            // nosemgrep: unsafe-reflection the names are the files of our own build
             types.add(Class.forName(name, false, Route.class.getClassLoader()));
         }
         return types;
