@@ -914,7 +914,7 @@ Rules for migrations, added to 02, section 15:
 5. If a file fails, PostgreSQL undoes this file, but files before it stay. An index that was built `CONCURRENTLY` can stay broken; R10 has a step for it.
 6. After a restore the delete list is applied before anybody logs in (09, section 21). Else deleted data comes back.
 7. Each full run tests the update from the last release with data and an open session, and then the way back of its class. One more case has two `TEST-` migration files of which the second fails: the service stays down with a clear code, and the way back of the class works from this state.
-8. The older version finds newer Flyway files in the database when it comes back. Its `migrate` must accept them and change nothing (the Flyway default, not verified).
+8. The older version finds newer Flyway files in the database when it comes back. Its `migrate` must accept them and change nothing (the Flyway default; seen in `MigrateTest` with a planted row, not yet with a real older image).
 
 ---
 
