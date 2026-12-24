@@ -6,7 +6,7 @@ runs:
   steps:
     - name: Load Node
       shell: bash
-      run: |
+      run: | # zizmor: ignore[github-env] a path from ci/tools.lock
         node=$(ci/load-tool.sh node)
         folder=${node%/node}
         echo "$folder" >>"$GITHUB_PATH"
