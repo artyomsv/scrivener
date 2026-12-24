@@ -186,7 +186,7 @@ A normal pull request starts at most 10 jobs: seven in `ci.yml` and one in each 
 | `java-services` | `testServices` | All Java modules, `arch/`, `stack-tests/`, `fake-ai/`, `build-logic/`, `gradle/`, the Gradle files at the top level, `testdata/`, `deploy/postgres/`, `deploy/keycloak/`, `deploy/images.lock`, `ci/`, `.github/actions/`, `ci.yml` |
 | `dependency-files` | Writes `gradle/verification-metadata.xml` and all Gradle lock files again with an empty Gradle home. Red if one is different; the new files are then an artifact. Planted wrong hashes and missing lock entries | `gradle/`, `build-logic/`, `gradle.properties`, each `build.gradle.kts`, `settings.gradle.kts` and Gradle lock file, `ci/`, `.github/actions/`, `ci.yml` |
 | `local-init` | `ci/test-local-init.sh` on Linux with Docker, and in Git Bash on Windows, where a small program stands for Docker. On Linux also `ci/test-local-stack.sh`: starts `compose.yml` and checks users, rights, networks, TLS and the PostgreSQL log | `deploy/local/`, `deploy/postgres/`, `deploy/images.lock`, `.gitignore`, `.github/actions/`, `ci/test-local-init.sh`, `ci/test-local-stack.sh`, `ci/changes.sh`, `ci/changes.paths`, `ci/gate.sh`, `ci.yml` |
-| `ui` | For each npm project that exists (`ui`, `e2e`), `ci/npm-projects.sh`: `npm ci --ignore-scripts`, then the npm scripts `typecheck`, `lint`, `test` and `build`. Size check. An install script runs only if `ci/npm-install-scripts.allowed` names its package | `ui/` with the OpenAPI file, `e2e/`, `ci/`, `.github/actions/`, `ci.yml` |
+| `ui` | For each npm project that exists (`ui`, `e2e`), `ci/npm-projects.sh`: `npm ci --ignore-scripts`, then the npm scripts `typecheck`, `lint`, `test` and `build`. `e2e` has nothing to build: there `build` loads the configuration and lists the tests of each project, without a browser. Size check. An install script runs only if `ci/npm-install-scripts.allowed` names its package | `ui/` with the OpenAPI file, `e2e/`, `docs/spec/README.md` (its lists of codes), `ci/`, `.github/actions/`, `ci.yml` |
 | `docproc` | Ruff, mypy, pytest | `docproc/`, `job-contract/`, `testdata/`, `ci/`, `.github/actions/`, `ci.yml` |
 | `ci gate` | Result of all jobs above | always |
 
@@ -305,7 +305,7 @@ The job `plan` runs `ci/codeql-plan.sh`: it asks GitHub for the visibility of th
 - One entry per ecosystem, with max 3 open pull requests (T), an own weekday and a waiting time of 7 days. GitHub applies the limit and the waiting time only to new versions, not to repairs of a security fault. So each entry has two groups that take everything, one for each kind, and an ecosystem has one open pull request of each kind.
 - Weekdays: Gradle Monday, GitHub Actions Tuesday, npm Wednesday, pip Thursday, Docker Friday. An entry comes with its first folder. T-ARC-18 checks this list.
 - No automatic merge and no workflow with more rights for a bot.
-- A bot pull request skips the changelog **gate**, not the validation. The check reads the author of the pull request, not the person who started the run.
+- A bot pull request skips the changelog **gate**, not the validation. The check reads the author of the pull request, not the person who started the run. After the merge, the run on `master` reads the author of the squash commit, which GitHub takes from the pull request.
 
 ### 4.10 Caches
 
@@ -335,7 +335,7 @@ A pull request from a fork can read caches of `master` (GitHub rule). So no secr
 | Checks | Run **after** the push. They cannot block it | `ci gate`, `security gate`, `images gate`, `cluster gate` must be green |
 | Local hook (09, section 4) | required by agreement: secret scan, file guard, changelog validation | same |
 | Red `master` | The next commit repairs it. Nothing else is pushed before | same; the repair has priority |
-| Changelog gate | Compares the push: `before` to `after`. A `before` of only zeros means "check all files" | Compares base and head |
+| Changelog gate | Compares the push: `before` to `after`. A `before` of only zeros means "check all files" | Compares base and head. After the merge also as in mode A |
 | Release | not possible | possible |
 
 The proof of the SHA-256 tool chain (CD01) uses a real pull request already in mode A.
@@ -418,6 +418,8 @@ The cases are in part 10. This section fixes how they run.
 ```text
 e2e/
   playwright.config.ts     projects: pr, serial, full-chromium, full-firefox, full-webkit, stage
+  target.ts                the only file with an address or a variable of the environment
+  lint/                    own ESLint rules and their planted faults
   fixtures/                listeners, users, vault, documents
   api/                     types generated from the OpenAPI file
   tests/<feature>/         one file per page or flow
@@ -427,10 +429,10 @@ e2e/
 
 Rules, each checked by ESLint or `arch`:
 
-1. Elements are found by role and name, never by CSS. So a change of the layout breaks no test.
+1. Elements are found by role and name (`getByRole`), never by CSS. So a change of the layout breaks no test. A password field has no role, so `getByLabel` is permitted too.
 2. `waitForTimeout` is forbidden.
 3. The listeners for CSP violations, console output and requests to another origin are on for every test.
-4. The target comes only from `E2E_BASE_URL`, `E2E_LOGIN_URL` and `E2E_USER_SOURCE`. The only default is the local stack.
+4. The target comes only from `E2E_BASE_URL`, `E2E_LOGIN_URL` and `E2E_USER_SOURCE`. The only default is the local stack. An address needs `https`. `E2E_USER_SOURCE` is `local` (users are made in the Keycloak of the local stack) or `stage` (E33-13 decides how a stage gives its users). An empty variable or another value stops the run before the first test, and the message does not show the value.
 5. Data is prepared through the public API with the generated types, never with SQL. If the API changes, the compiler finds it.
 
 ### 7.3 Users, vaults and limits
@@ -469,6 +471,7 @@ Test data follows 10, section 3. Added here:
 | Each stage, after an update | Smoke test (11.5), no login, no data | curl | the update is reported as failed | 30 s |
 
 - Shards come only when the browser set needs more than 4 minutes on a pull request. Each shard needs its own stack, about 4 to 6 minutes of fixed cost.
+- Tags choose the set: `@pr`, `@serial`, `@stage`. A test with `@serial` runs only in the project `serial`, and this project is started alone. The full run has all other tests.
 - A test with `@stage` uses no Docker, no SQL, no restart and no clock. The set refuses to start on a wrong version. Before step 2f, clean-up means a new namespace.
 - The address and the results of a stage never appear in this repository.
 - Accessibility runs inside the normal tests, with one helper. `bypassCSP` is forbidden, because T-UIX-02 would then prove nothing.
@@ -558,9 +561,9 @@ refs: owner/repo#0
 
 | Command | Does |
 |---|---|
-| `new <type> <slug>` | Writes a valid file |
+| `new <type> <slug> <text>` | Writes a valid file and never changes one that exists. The text is the headline, the point of an `internal` fragment or the reason of a `none` fragment. It is required, because a sample text would be valid too and could reach a release. `upgrade` is `none` until the author changes it |
 | `validate` | Checks every file in the folder and names every wrong one. Exit code 1: a file is wrong. 2: the check could not run, for example without `ci/secret-scan.sh` |
-| `gate --base <id> --head <id>` | Fails when a counted file changed and no fragment was **added** |
+| `gate --base <id> --head <id>` | Fails when a counted file changed and no fragment was **added**. A renamed fragment is not an added one. Exit code 2: an ID does not have 64 characters, or the commit is missing. `--author <name>` is the author of the pull request, for the exception of 4.9 |
 | `next` | Prints the smallest permitted version |
 | `release <version>` | Checks all, writes `CHANGELOG.md` and `releases.json`, deletes the fragments. `--way-back <class> --reason <text>` stores a stricter class than CI calculates (11.6) |
 | `check-release <version>` | Version, `CHANGELOG.md` and `releases.json` agree |
@@ -589,9 +592,9 @@ The fragments are gone after the release command. So `releases.json` keeps what 
 
 It is a step of the job `static`, so it is part of the required check `ci gate`.
 
-**Not counted:** `docs/`, `design/`, `ci/`, `tools/`, `.github/`, `changelog.d/`, `CHANGELOG.md`, `releases.json`, `*.md` at the top level, `arch/`, `e2e/`, `stack-tests/`, `fake-ai/`, `testdata/`, `**/src/test/`, UI test files. This list is in the tool, once.
+**Not counted:** `docs/`, `design/`, `ci/`, `tools/`, `.github/`, `changelog.d/`, `CHANGELOG.md`, `releases.json`, `*.md` at the top level, `arch/`, `e2e/`, `stack-tests/`, `fake-ai/`, `testdata/`, `**/src/test/`, UI test files (`*.test.ts` and `*.test.tsx` in `ui/`). This list is in the tool, once.
 
-**Counted**, because they change what runs: all product modules, `deploy/`, `gradle/libs.versions.toml`, `deploy/images.lock`, all lock files.
+**Counted**, because they change what runs: all product modules, `deploy/`, `gradle/libs.versions.toml`, `deploy/images.lock`, all lock files. **Everything that is not in the first list counts**, also a new folder and a deleted file.
 
 The gate also compares the fragment with the change:
 
@@ -601,6 +604,10 @@ The gate also compares the fragment with the change:
 | New required value in the values schema of the chart, or a new secret name | `upgrade: config` |
 | New format sample in `testdata/formats/` | `upgrade: format` |
 
+- The values schema is `deploy/helm/docvault/values.schema.json`. A value is required when a list `required` names it.
+- The name of a secret is a name in the top list `secrets` of a compose file in `deploy/`, or the name after `/run/secrets/` in a counted file. It is new when no such place held it before. The secrets of the chart are values of its schema.
+- A format sample is each new file in that folder that is not Markdown.
+
 The only exceptions are a `none-<slug>.md` file, which a reviewer sees, and Dependabot (4.9). No label, no text in a commit message.
 
 ### 8.5 Version rules
@@ -608,6 +615,7 @@ The only exceptions are a `none-<slug>.md` file, which a reviewer sees, and Depe
 - `X.Y.Z`, three numbers. `0.N.P` until the gate step.
 - The next version is greater than the newest one in `releases.json`. It is used once.
 - **N** grows with `added`, `changed`, `deprecated`, `removed`, or any `upgrade` that is not `none`. **P** grows with only `fixed`, `security`, `internal`. `release` refuses a smaller step than `next` prints. A person may choose a larger one.
+- Before the first release the newest version counts as `0.0.0`. Without a fragment **P** grows, because the updates of Dependabot need a release too.
 - There are no release branches. A repair is a normal change on `master` and a new release. Unfinished work is behind a flag (README 13.2).
 
 ---
@@ -1011,6 +1019,7 @@ A warning in two weeks in a row opens one issue. A budget is changed only in thi
 | Limit of jobs at the same time and cache limit for this account. GitHub documents 20 jobs for the Free plan | CD09 |
 | The workflow token can create and link each package without a step by hand | CD17 |
 | Dependabot with "pull requests from collaborators only" | CD08 |
+| The changelog gate skips a real pull request of Dependabot, and the run on `master` after its merge: GitHub names `dependabot[bot]` as the author of the squash commit | First pull request of Dependabot |
 | Gradle compares files from a restored cache with the hashes in Git | CD18 |
 | Scan of a parts list finds the same as the scan of the image | CD22 |
 | Signature with a hardware key on the machine of the owner | CD23 |
