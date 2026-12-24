@@ -1,0 +1,11 @@
+# Only for Linux on x86_64 with Python 3.12, as in CI. The hashes are those that pypi.org shows for each file.
+# ci/made-files.sh installs exactly these files. Dependabot finds only a name with the ending .txt or .in.
+reportlab==5.1.3 \
+  --hash=sha256:1e2f6879aa1c62c329620f2658204a2bf48dd4203d03d2b221b43aa466deb372
+# reportlab needs it at the import
+charset-normalizer==3.5.3 \
+  --hash=sha256:e5e4785d8a0adeadfbdf75f4efc357911842674651cbafd7e97f69b11ec3cbc6
+pillow==13.0.0 \
+  --hash=sha256:42d63be3af4f9b951b199b0a9d23365d37ab14687e6d77b74940432c8515c4ca
+pypdfium2==5.15.2 \
+  --hash=sha256:dc31aea5b0fb9fefc9b537a65f4113980b2c40798445736a7e6565bc85161e37

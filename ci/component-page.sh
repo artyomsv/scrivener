@@ -2,11 +2,11 @@
 # Opens the start page and the internal component page of ui in a real browser, with the CSP of part
 # 08, section 21: no CSP report, no request to another origin, the theme before the first paint. It
 # also makes pictures for a person, with the mock-up beside the built components (part 10, section
-# 14.3). Needs Docker, openssl, jq and the result of ci/npm-projects.sh.
+# 14.3). Needs Docker, openssl, certutil, jq and the result of ci/npm-projects.sh.
 #
 #   ci/component-page.sh <new folder>
 #
-# The new folder keeps the key of the pages for ci/report-guard.sh. The pictures are in
+# The new folder keeps the secrets of the pages in local/secrets for ci/report-guard.sh. The pictures are in
 # e2e/component-page/test-results. E07-06 brings the web image. Until then a foreign nginx stands
 # for it.
 set -euo pipefail
@@ -16,7 +16,9 @@ cd "$(dirname "$0")/.."
   echo "usage: $0 <new folder>" >&2
   exit 2
 }
-secrets=$1
+stack=$1
+secrets=$stack/local/secrets
+ca=$secrets/tls/ca.crt
 work=$(mktemp -d)
 container=docvault-component-page
 clean_up() {
@@ -51,6 +53,14 @@ make_mock() {
 EOF
 }
 
+# The certificates of the local stack, in an own folder.
+make_certificates() {
+  mkdir -p "$stack/local"
+  cp deploy/images.lock "$stack/"
+  cp deploy/local/init.sh "$stack/local/"
+  "$stack/local/init.sh"
+}
+
 start_pages() {
   local image name=app.localhost policy served
   policy=$(read_policy)
@@ -60,16 +70,12 @@ start_pages() {
   cp -R ui/dist ui/build/components "$work/pages/"
   make_mock
   image=$(awk '$1 == "nginx-unprivileged" { print $3 }' deploy/images.lock)
-  mkdir "$secrets"
-  openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -noenc -days 2 \
-    -subj "/CN=TEST" -addext "subjectAltName=DNS:$name" \
-    -keyout "$secrets/server.key" -out "$secrets/server.crt" 2>/dev/null
   docker run --detach --name "$container" --user "$(id -u):$(id -g)" --read-only --tmpfs /tmp \
     --cap-drop ALL --security-opt no-new-privileges --network host \
-    --volume "$secrets:/tls:ro" --volume "$work/pages:/pages:ro" \
+    --volume "$secrets/tls:/tls:ro" --volume "$work/pages:/pages:ro" \
     --volume "$work/nginx.conf:/etc/nginx/conf.d/default.conf:ro" \
     "$image" >/dev/null
-  if ! served=$(curl --silent --show-error --fail --head --cacert "$secrets/server.crt" \
+  if ! served=$(curl --silent --show-error --fail --head --cacert "$ca" \
     --retry 20 --retry-delay 1 --retry-all-errors --max-time 5 \
     "https://$name:8443/component-page/components.html"); then
     docker logs "$container"
@@ -80,9 +86,7 @@ start_pages() {
 }
 
 [[ -d e2e/node_modules && -d ui/dist && -d ui/build/components ]] || fail "run ci/npm-projects.sh first"
-PLAYWRIGHT_BROWSERS_PATH=$(ci/browser-folder.sh)
-export PLAYWRIGHT_BROWSERS_PATH
 mkdir "$work/pages"
+make_certificates
 start_pages
-cd e2e
-node node_modules/@playwright/test/cli.js test --config component-page/playwright.config.ts
+ci/browser-tests.sh "$ca" --config component-page/playwright.config.ts

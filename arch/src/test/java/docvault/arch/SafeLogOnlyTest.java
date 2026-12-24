@@ -8,6 +8,7 @@ import java.util.regex.Pattern;
  * reads the message of an exception, because it can hold content. So no message comes into a log
  * line or an answer.
  */
+@Covers({"NFR-62", "NFR-66"})
 class SafeLogOnlyTest extends ArchitectureTest {
 
     private static final Pattern LOG_OR_MESSAGE =
@@ -46,6 +47,14 @@ class SafeLogOnlyTest extends ArchitectureTest {
                                 "vault-service/src/main/java/docvault/service/log/SafeLog.java",
                                 "System.out",
                                 "The one place that writes the log"),
+                        new Allowed(
+                                "vault-service/src/main/java/docvault/service/log/LibraryLog.java",
+                                "import java.util.logging.",
+                                "It takes the records of the libraries and drops their messages"),
+                        new Allowed(
+                                "vault-service/src/main/java/docvault/service/log/LibraryLog.java",
+                                "import org.jboss.logmanager.",
+                                "It removes each other handler"),
                         new Allowed(
                                 "gateway/src/main/java/docvault/gateway/GatewayLog.java",
                                 "System.out",

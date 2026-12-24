@@ -14,6 +14,8 @@ const NO_BYPASS = "Without the CSP the tests prove nothing";
 const NO_ADDRESS = "Only target.ts holds an address";
 const NO_ENVIRONMENT = "Only target.ts reads the environment";
 const NOT_OFF = "The listeners are on in every test";
+const NO_REPEAT = "A test has no automatic repeat";
+const ONLY_QUARANTINE = "Only quarantine.yaml takes a test out";
 
 type Fault = [title: string, code: string, message: string];
 
@@ -106,6 +108,8 @@ const IN_A_TEST: Fault[] = [
     'test.info().expectedStatus = "failed";',
     NOT_OFF,
   ],
+  ["a test that is switched off", "test.skip();", ONLY_QUARANTINE],
+  ["a test that is switched off for later", "test.fixme();", ONLY_QUARANTINE],
   [
     "the test of Playwright, loaded late",
     'await import("@playwright/test");',
@@ -148,6 +152,18 @@ const IN_A_FILE: [file: string, ...Fault][] = [
     "the browser as a fixture",
     'import { test as base } from "./listeners.ts";\nexport const test = base.extend<{ other: unknown }>({ other: async ({ browser }, use) => use(await browser.newPage()) });',
     NOT_OFF,
+  ],
+  [
+    SAMPLE,
+    "an automatic repeat for a file",
+    'import { test } from "../fixtures/listeners.ts";\ntest.describe.configure({ retries: 1 });',
+    NO_REPEAT,
+  ],
+  [
+    "playwright.config.ts",
+    "an automatic repeat for all tests",
+    'import { defineConfig } from "@playwright/test";\nexport default defineConfig({ "retries": 1 });',
+    NO_REPEAT,
   ],
   [
     SAMPLE,

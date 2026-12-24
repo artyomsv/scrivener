@@ -40,6 +40,21 @@ public final class MappedText {
         return position == text.length() ? originalLength : starts[position];
     }
 
+    /**
+     * The other way of {@link #originalStart}. Only for a change that takes characters away and
+     * makes no new ones.
+     */
+    int position(int originalStart) {
+        if (originalStart == originalLength) {
+            return text.length();
+        }
+        int position = Arrays.binarySearch(starts, originalStart);
+        if (position < 0) {
+            throw new IllegalArgumentException("no character comes from this place");
+        }
+        return position;
+    }
+
     /** The second change of a text. The result leads from its end back to the first original. */
     MappedText then(MappedText next) {
         if (next.originalLength != text.length()) {

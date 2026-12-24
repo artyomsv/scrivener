@@ -68,12 +68,22 @@ This repository is public.
 - **Each guard has a self-test with a planted fault.** A search that finds nothing must first find a planted marker.
 - A new top-level folder or a new job needs a row in `ci/changes.paths`. A path without a row switches on every job.
 - Workflows: `contents: read`, foreign actions pinned to a full commit ID with the version in a comment, a time limit per job, no secret in a pull request, no `pull_request_target`.
-- Versions are fixed numbers in their one home: `gradle/libs.versions.toml`, `ui/package.json`, `e2e/package.json`, `docproc/requirements.lock`, `deploy/images.lock`, `ci/tools.lock`. Each download is checked with SHA-256.
+- Versions are fixed numbers in their one home: `gradle/libs.versions.toml`, `ui/package.json`, `e2e/package.json`, `docproc/requirements.lock`, `tools/test-files/requirements.txt`, `deploy/images.lock`, `ci/tools.lock`. Each download is checked with SHA-256.
 - After a change of a Java library or plugin, the hashes (`gradle/verification-metadata.xml`) and all `*gradle.lockfile` are written again by one command: `ci/dependency-files.sh write`. CI runs it: push the change, take the artifact with `gh run download <run> -n dependency-files`, look at each changed line, commit. Never write a hash by hand.
 - Dependabot changes only versions, and nothing merges by itself. For Java, a person or build agent adds the hashes and lock files of the line above to the branch of the bot. For a new Gradle, the hash in `ci/wrapper-check.sh` comes from the published page. A new folder with versions needs a line in `.github/dependabot.yml` (T-ARC-18).
 - `ci/image-updates.sh` prints newer foreign images. A person changes the row in `deploy/images.lock`.
 - Our commit IDs have 64 characters (SHA-256). A tool with JGit cannot read this repository.
 - There is no mode without login, without TLS or without row-level security, also not in a test.
+
+## Unstable browser tests
+
+Part 11, section 7.7. A test that is sometimes red is a fault.
+
+- One issue per unstable test. It is repaired or removed within 7 days.
+- Until then an entry in `e2e/quarantine.yaml` can take it out, max 7 days: with issue, reason and end date. No `skip`, no `fixme`, no `retries`.
+- Tests of isolation, keys, lock and consent have the tag `@no-repeat` and own files. They are never in quarantine and never repeat: an unstable one can be a real race.
+- A new or changed browser test runs 10 times in its pull request, and each run must be green.
+- "Run again" on GitHub is a repeat too. Read the log first.
 
 ## Definition of done
 
