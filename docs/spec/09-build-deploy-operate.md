@@ -124,7 +124,7 @@ org.gradle.jvmargs=-Xmx2g -XX:MaxMetaspaceSize=1g
 java = "25"
 quarkus = "3.40.x"          # newest patch, check when the build starts
 tink = "1.24.0"
-lucene = "check"
+lucene = "10.6.1"
 langchain4j = "1.24.1"
 aws-sdk = "2.61.1"
 docker-java = "3.7.1"
