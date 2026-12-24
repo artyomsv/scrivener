@@ -55,7 +55,7 @@ gate() { # JSON
   echo "exit $code"
 }
 
-everything="java-fast java-services dependency-files ui docproc images cluster semgrep dependency-scan licence-check private-mode-check"
+everything="java-fast java-services dependency-files ui docproc images cluster semgrep dependency-scan licence-check private-mode-check scan-tests"
 
 test_paths() {
   same "each name is printed once" "$(wc -w <<<"$everything" | tr -d ' ')" \
@@ -87,6 +87,9 @@ test_paths() {
   same "the gate tests everything" "$everything" "$(files pull_request ci/gate.sh)"
   same "a push with an image input runs every scan" "java-fast ui images semgrep dependency-scan licence-check private-mode-check" "$(files push ui/src/TEST.ts)"
   same "a push with only documents runs no scan" "java-fast" "$(files push docs/TEST.md)"
+  same "the rules of the secret scan start the tests of the scans" "java-fast scan-tests" "$(files pull_request .gitleaks.toml)"
+  same "a script in ci starts the tests of the scans" "$(sed "s/ cluster//" <<<"$everything")" "$(files pull_request ci/TEST.sh)"
+  same "a schedule switches on everything" "$everything" "$(on schedule "" TEST)"
   same "an unknown event is refused" "exit 2" "$(files TEST-event docs/a.md)"
   same "no arguments are refused" "exit 2" "$(on)"
   same "a complete row is accepted" "exit 0" "$(row "place TEST-new/ java-fast")"
@@ -153,6 +156,13 @@ test_gate() {
   same "gate: a red job does not hide behind a green one" "exit 1" "$(gate '{"TEST-a":{"result":"failure"},"TEST-b":{"result":"success"}}')"
   same "gate: a job without a result" "exit 1" "$(gate '{"TEST-a":{}}')"
   same "gate: an unknown result" "exit 1" "$(gate '{"TEST-a":{"result":"TEST-new"}}')"
+  same "gate: all steps are green or switched off" "exit 0" \
+    "$(gate '{"changes":{"outcome":"success","outputs":{"TEST-b":"false"}},"TEST-a":{"outcome":"success"},"TEST-b":{"outcome":"skipped"}}')"
+  same "gate: a skipped step that has work" "exit 1" \
+    "$(gate '{"changes":{"outcome":"success","outputs":{"TEST-b":"true"}},"TEST-b":{"outcome":"skipped"}}')"
+  same "gate: a red step that may continue" "exit 1" "$(gate '{"TEST-a":{"outcome":"failure","conclusion":"success"}}')"
+  same "gate: two red steps are both named" "RED  TEST-a: failure RED  TEST-c: failure" \
+    "$("$scripts/gate.sh" <<<'{"TEST-a":{"outcome":"failure"},"TEST-b":{"outcome":"success"},"TEST-c":{"outcome":"failure"}}' | grep '^RED' | paste -sd ' ' -)"
   same "gate: no jobs" "exit 2" "$(gate '{}')"
   same "gate: empty input" "exit 2" "$(gate '')"
   same "gate: broken input" "exit 2" "$(gate '{"TEST-a":')"
@@ -207,6 +217,8 @@ if [[ -z ${SCRIPTS:-} ]]; then
   plant "a push with a zero ID switches on everything" changes.sh 's/everything "there is no commit before"/true/;s/everything "the list of files is empty"/true/'
   plant "a moved file counts at its old place" changes.sh 's/ --no-renames//'
   plant "a pull request ignores later work on master" changes.sh 's/\$base\.\.\.\$head/$base..$head/'
+  plant "a schedule switches on everything" changes.sh 's/everything "a run by the clock"/fail TEST/'
+  plant "the rules of the secret scan start the tests of the scans" changes.paths '/^place .gitleaks.toml/s/ scan-tests//'
   plant "a sandbox module needs the cluster" changes.paths '/^place sandbox-k8s/s/ cluster//'
   plant "the gateway needs the cluster" changes.paths '/^place gateway/d'
   plant "the list of foreign images" changes.paths '/^extra deploy\/images.lock/d'
@@ -219,6 +231,7 @@ if [[ -z ${SCRIPTS:-} ]]; then
   plant "needs: a job is not in the list" gate-needs.sh 's/^  exit 1$/  exit 0/'
   plant "needs: a job is only in a comment of the list" gate-needs.sh '/sub(.*#/d'
   plant "gate: a red job" gate.sh 's/then exit 1; fi/then exit 0; fi/'
+  plant "gate: a red step that may continue" gate.sh 's/.value.outcome/.value.conclusion/'
   plant "gate: a cancelled job" gate.sh 's/if $result == "success"/if ($result == "success" or $result == "cancelled")/'
   plant "gate: a skipped job that has work" gate.sh 's/ and $switch\[.key\] == "false"//'
 fi

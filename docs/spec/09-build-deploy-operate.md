@@ -222,14 +222,16 @@ Local hook: `ci/hooks/pre-commit`, switched on with `git config core.hooksPath c
 9. Setup steps are in two composite actions: `.github/actions/setup-java` and `.github/actions/setup-node`.
 10. An uploaded artifact holds test reports, screenshots with `TEST-` data and logs of a `TEST-` stack. Kept 7 days (T). Never an image, a database dump or a key.
 
-Settings on GitHub (a person does this by hand; not verified): approval for all runs of outside contributors, required checks, no force push on `master`, read-only default token, only pinned actions.
+`ci/workflow-lint.sh` (section 6) checks rules 1 and 3 to 5. A runner is `vars.CI_RUNNER` or a machine of GitHub with a fixed version. No `${{ }}` stands inside `run`, also not a harmless one. The rules about gates, rights and groups are in T-ARC-27.
+
+The settings on GitHub are in part 11, section 5. A person sets them by hand, and `ci/repo-settings-check.sh` compares them.
 
 ### 5.2 Workflows one by one
 
 | Workflow | Trigger | Jobs | Time limit (T) |
 |---|---|---|---|
 | `ci.yml` | pull request, push to `master` | `static`, `java-fast`, `java-services`, `dependency-files`, `ui`, `docproc`, `gate` | 20 min |
-| `security.yml` | pull request, push, weekly | `secrets`, `files`, `semgrep`, `dependencies`, `workflows`, `licences`, `gate` | 15 min |
+| `security.yml` | pull request, push to `master`, weekly | one job, `security gate`, with one step per scan (part 11, section 4.2) | 10 min |
 | `codeql.yml` | pull request, push, weekly; only while the repository is public | `java`, `typescript`, `python` | 30 min |
 | `images.yml` | pull request, push | `build`, `scan`, `stack`, `browser-short`, `gate` | 40 min |
 | `cluster.yml` | pull request (filter: chart, runner, sandbox modules), nightly | `chart`, `kind-calico`; nightly also `kind-cilium`, `kind-open` | 45 min |
@@ -241,7 +243,7 @@ Settings on GitHub (a person does this by hand; not verified): approval for all 
 
 | Job | Runs | Fails when |
 |---|---|---|
-| `static` | `ci/format.sh`, `ci/lint.sh`, `ci/wrapper-check.sh`, the self-tests `ci/test-*.sh`, `ci/openapi-check.sh` | Format, lint, changed wrapper, a planted fault that is not found, OpenAPI file is not the one that the code makes |
+| `static` | `ci/format.sh`, `ci/lint.sh`, `ci/wrapper-check.sh`, the self-tests `ci/test-*.sh` (those of the scans are in `security.yml`), `ci/openapi-check.sh` | Format, lint, changed wrapper, a planted fault that is not found, OpenAPI file is not the one that the code makes |
 | `java-fast` | `./gradlew build`, which runs `testFast` with `arch`; the tests of `build-logic`; `ci/gradle-base-check.sh` | Test, compiler warning, other bytes in a second build, a fast test that needs Docker |
 | `java-services` | `./gradlew testServices` | Test. Reports are uploaded also after a failure |
 | `dependency-files` | `ci/dependency-files.sh check`, `ci/gradle-base-check.sh dependencies` | A hash or lock file is not the one that the command writes, or a planted wrong hash or missing entry stops nothing |
@@ -293,7 +295,7 @@ Facts seen in the GitHub documents on 23.12.2026; check again before the change.
 | Own code | `ci/semgrep.sh` | Semgrep, image by digest, rule sets `p/default` and `p/secrets`, own rules in `ci/semgrep/`, metrics off | a finding that the change brings in (`--baseline-commit`). The weekly run shows all | comment with rule ID and reason |
 | Dependencies | `ci/dependency-scan.sh` | osv-scanner on Gradle lock files, `package-lock.json`, `requirements.lock` | HIGH or CRITICAL with a fixed version | `ci/exceptions/dependencies.yaml` |
 | Images | `ci/image-scan.sh` | Trivy, exit code 1 | HIGH or CRITICAL with a fixed version | `ci/exceptions/images.yaml` |
-| Workflows | `ci/workflow-lint.sh` | actionlint, zizmor | any finding | comment with reason |
+| Workflows | `ci/workflow-lint.sh` | actionlint, zizmor, own rules in `ci/workflow-rules.jq` | any finding | zizmor: comment with reason beside the line. The own rules have none, and a settings file of a tool is refused |
 | Licences | `ci/licence-check.sh` | list of licences of Java, npm, Python, models | a licence that is not on the permitted list | file with reason; a lawyer checks copyleft parts |
 | Chart | `render.sh`, Trivy config scan | - | rule of section 14.6 | comment in the chart |
 
