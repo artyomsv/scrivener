@@ -165,7 +165,7 @@ The list is for the modules. A library that only the plugins of `build-logic` lo
 | `docvault.java-library` | `vault-crypto`, `job-contract`, `pack-api`, `pack-ch-zh-tax`, `text-index`, `sandbox-api`, `sandbox-docker`, `sandbox-k8s`, `fake-ai` | `java-library`, `api` and `implementation` kept apart |
 | `docvault.java-program` | `gateway`, `agent`, `sandbox-probe` | `application`, `installDist`, fixed start options |
 | `docvault.quarkus-service` | `vault-service`, `sandbox-runner` | Quarkus BOM, Quarkus plugin, no Dev Services for Keycloak, test profile |
-| `docvault.test-tier` | all modules with tests | Tier of the module, JUnit, report path, `failOnNoDiscoveredTests` |
+| `docvault.test-tier` | all modules with tests | Tier of the module, JUnit, the annotation `@Covers` of `arch`, report path, `failOnNoDiscoveredTests` |
 
 A module file then holds only its name, its tier and its dependencies:
 
