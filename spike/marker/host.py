@@ -168,9 +168,13 @@ def plant() -> None:
     if form.startswith("base64"):
       data = base64.b64encode(b"x" * int(form[-1]) + text.encode() + b"yz")
     Path(f"/tmp/spike-control-form-{form}").write_bytes(b"before " + data + b" after")
-  Path("/tmp/spike-control-packed").write_bytes(gzip.compress(control("GZIP", "host files") * 3))
-  packed = subprocess.run(["zstd", "-cq"], input=control("ZSTD", "host files") * 3, stdout=subprocess.PIPE, check=True).stdout
-  Path("/tmp/spike-control-zstd").write_bytes(packed)
+  for area, command in (("GZIP", ["gzip", "-c"]), ("ZSTD", ["zstd", "-cq"])):
+    text = control(area, "host files").strip()
+    packed = subprocess.run(command, input=secrets.token_hex(4000).encode() + text + secrets.token_hex(4000).encode(),
+                            stdout=subprocess.PIPE, check=True).stdout
+    if text in packed:
+      raise SystemExit(f"{area}: the marker is readable in the packed file, so this control proves nothing")
+    Path(f"/tmp/spike-control-{area}").write_bytes(packed)
   data = secrets.token_bytes(48)
   needles["CONTROL-BYTES/x"], places_of["CONTROL-BYTES"] = data, {"host files"}
   Path("/tmp/spike-control-bytes").write_bytes(bytes(5000) + data + bytes(5000))
@@ -210,7 +214,8 @@ def unpacked(paths: list[str]) -> list[str]:
   made = []
   for path in paths:
     try:
-      with open(path, "rb") as stream:
+      # Without a buffer, so that zstd gets the file from its first byte.
+      with open(path, "rb", buffering=0) as stream:
         first = stream.read(4)
         stream.seek(0)
         if first[:2] == b"\x1f\x8b":
