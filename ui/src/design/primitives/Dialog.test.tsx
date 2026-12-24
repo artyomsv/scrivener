@@ -180,6 +180,43 @@ it("a side panel closes with its button", async () => {
   expect(screen.queryByRole("complementary")).toBeNull();
 });
 
+it("a dialog over a side panel gets the focus and gives it back", async () => {
+  function Both(): ReactElement {
+    const [isOpen, setOpen] = useState(false);
+    return (
+      <>
+        <SidePanel title="TEST panel" isOpen onClose={() => undefined}>
+          <Button
+            onPress={() => {
+              setOpen(true);
+            }}
+          >
+            TEST open
+          </Button>
+        </SidePanel>
+        <Dialog
+          title="TEST title"
+          isOpen={isOpen}
+          onClose={() => {
+            setOpen(false);
+          }}
+          actions={null}
+        >
+          TEST
+        </Dialog>
+      </>
+    );
+  }
+  await renderWithText(<Both />, "en");
+  const opener = openLayer();
+  expect(document.activeElement).toBe(heading());
+  press("Escape");
+  expect(screen.queryByRole("dialog")).toBeNull();
+  await waitFor(() => {
+    expect(document.activeElement).toBe(opener);
+  });
+});
+
 it("content that scrolls can get the focus", async () => {
   const height = vi.spyOn(Element.prototype, "scrollHeight", "get");
   await renderWithText(<Page Layer={Dialog} />, "en");

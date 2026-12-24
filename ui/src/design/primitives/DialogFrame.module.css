@@ -94,13 +94,17 @@
   }
 
   .actions.even button {
-    flex: 1 1 0;
+    flex-basis: 10rem;
   }
 }
 
-/* The words of a button stay on one line, except on a very narrow phone. */
+/* The words of a button stay on one line. On a narrower phone each button has its own line. */
 @media (min-width: 24rem) and (max-width: 39.99rem) {
   .actions button {
     white-space: nowrap;
+  }
+
+  .actions.even button {
+    flex-basis: 0;
   }
 }

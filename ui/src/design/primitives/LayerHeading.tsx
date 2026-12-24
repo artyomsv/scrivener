@@ -1,4 +1,4 @@
-import { type ReactElement, useLayoutEffect, useRef } from "react";
+import { type ReactElement, useEffect, useRef } from "react";
 import styles from "./LayerHeading.module.css";
 
 const FIELD =
@@ -21,7 +21,9 @@ export function LayerHeading({
   focusField,
 }: LayerHeadingProps): ReactElement {
   const ref = useRef<HTMLHeadingElement>(null);
-  useLayoutEffect(() => {
+  // No layout effect: a side panel below would still take the focus back, because React Aria does not
+  // know the new layer yet.
+  useEffect(() => {
     const heading = ref.current;
     const layer = heading?.closest("section");
     const field = focusField
