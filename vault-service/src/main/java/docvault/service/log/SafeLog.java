@@ -34,16 +34,25 @@ public final class SafeLog {
         write(line(Level.WARN, event, fields));
     }
 
-    /** Writes only the class of the cause and the place in our code, never its message. */
+    /**
+     * Writes only the class of the cause and the place in our code, never its message. The cause
+     * may be null, as {@link Throwable#getCause()} gives it. Then the line has neither of the two.
+     */
     public static void error(LogEvent event, Throwable cause, Field... fields) {
         JsonObject line = line(Level.ERROR, event, fields);
+        if (cause != null) {
+            addCause(line, cause);
+        }
+        write(line);
+    }
+
+    private static void addCause(JsonObject line, Throwable cause) {
         line.put("errorClass", cause.getClass().getName());
         Arrays.stream(cause.getStackTrace())
                 .filter(frame -> frame.getClassName().startsWith("docvault."))
                 .findFirst()
                 .map(frame -> frame.getClassName() + ":" + frame.getLineNumber())
                 .ifPresent(place -> line.put("errorAt", place));
-        write(line);
     }
 
     private static JsonObject line(Level level, LogEvent event, Field... fields) {

@@ -25,7 +25,10 @@ Contents: 1 Rules. 2 Repository. 3 Gradle. 4 Code style. 5 CI. 6 Security scans.
 .
 ├── AGENTS.md                     rules for people and build agents, max 150 lines
 ├── CONTRIBUTING.md  LICENSE  NOTICE  README.md
-├── settings.gradle.kts  build.gradle.kts  gradle.properties
+├── CHANGELOG.md  releases.json    made at a release (part 11, section 8)
+├── changelog.d/                  one file per change, joined at the release
+├── settings.gradle.kts  build.gradle.kts  gradle.properties  gradlew  gradlew.bat
+├── settings-gradle.lockfile  buildscript-gradle.lockfile
 ├── gradle/
 │   ├── libs.versions.toml        the only place with Java versions
 │   ├── verification-metadata.xml SHA-256 of every dependency
@@ -44,6 +47,7 @@ Contents: 1 Rules. 2 Repository. 3 Gradle. 4 Code style. 5 CI. 6 Security scans.
 │   ├── formats/                  one locked TEST- sample per format version (NFR-56)
 │   └── official/                 official samples with SOURCES.md (source, date, licence, hash)
 ├── ci/                           one script per check
+├── tools/                        small programs, for example the changelog tool
 ├── deploy/
 │   ├── images/                   Dockerfiles, docker-bake.hcl
 │   ├── images.lock               digests of all foreign images
@@ -58,11 +62,12 @@ Contents: 1 Rules. 2 Repository. 3 Gradle. 4 Code style. 5 CI. 6 Security scans.
 │   ├── policies/                 short security policies (compliance.md 6.5)
 │   ├── runbooks/                 section 24
 │   └── UNVERIFIED.md             claims that no test proves yet
+├── .gitattributes  .gitignore  .gitleaks.toml  .dockerignore
 └── .github/                      workflows, composite actions, dependabot.yml, CODEOWNERS
 ```
 
 - Modules are flat, with the names of README 3.1. Modules appear when a step needs them, not all on the first day.
-- `arch` has a list of permitted top-level names. A new name fails until a person adds it. This stops test output and private files from getting into Git by accident.
+- `arch` has this list of permitted top-level names (T-ARC-21). A new name fails until a person adds it here and there. This stops test output and private files from getting into Git by accident.
 - Files `*.pdf`, `*.jpg`, `*.jpeg`, `*.png`, `*.heic`, `*.xml` with tax content are permitted only under `testdata/`. Pictures of the design are in `design/`. `ci/file-guard.sh` checks this and holds the list of permitted places.
 - `CODEOWNERS` names the owner for `vault-crypto/`, `**/dao/`, `**/db/migration/`, `deploy/`, `.github/` and `ci/`.
 
@@ -133,17 +138,17 @@ spotless = { id = "com.diffplug.spotless", version = "check" }
 errorprone = { id = "net.ltgt.errorprone", version = "check" }
 ```
 
-`check` is not a value for the real file. Test T-ARC-17 refuses a version that is not a fixed number.
+`check` is not a value for the real file. Test T-ARC-17 refuses a version that is not a fixed number, and a version in a Gradle file. It also looks at the npm and Python lock files, at `deploy/images.lock`, and at the foreign images in Dockerfiles and YAML files.
 
-**Forced versions.** When Quarkus brings a library with a known security fault, `build-logic` forces a newer one:
+**Forced versions.** When Quarkus brings a library with a known security fault, `build-logic` forces a newer one. The list is in `docvault/gradle/Forced.kt`, and there is no other way to force a version:
 
 ```kotlin
-val forced = listOf(
+val forcedVersions: List<Forced> = listOf(
     Forced("group:artifact", "0.0.0", reason = "advisory ID", since = "1970-01-01"),
 )
 ```
 
-Each entry has a reason and a date. A test fails when an entry is older than 180 days (T): then a person checks if Quarkus already has a newer version, because an old force later keeps the version *down*.
+Each entry has a reason and a date. T-ARC-17 fails when one of them is missing, and when an entry is older than 180 days (T): then a person checks if Quarkus already has a newer version, because an old force later keeps the version *down*.
 
 ### 3.3 Convention plugins
 
@@ -177,7 +182,7 @@ If `-Werror` stops because of a warning in generated code or in a foreign annota
 | `testKubernetes` | The test gets a cluster | kind |
 | `testStack` | The test gets a running stack | compose stack |
 
-A module names its tier. Test T-ARC-16 fails if a module has none. Tests that create containers themselves share one Gradle build service with `maxParallelUsages = 1`, so that they do not disturb each other.
+A module names its tier. Test T-ARC-16 fails if a module with tests has none. `build-logic` makes the tiers and cannot use them; `:build-logic:check` runs its tests. Tests that create containers themselves share one Gradle build service with `maxParallelUsages = 1`, so that they do not disturb each other.
 
 ---
 
@@ -197,9 +202,9 @@ Two things are not checked by Prettier: `design/`, which is a reference, and Mar
 
 Rules that a tool or `arch` checks:
 
-- No `var` in Java. No Lombok. Explicit types.
-- A class has max 300 lines, a method max 40 lines (T). An exception is a line in a list with a reason. An exception that is not used any more fails.
-- No boolean parameter that switches a mode in public methods.
+- No `var` in Java. No Lombok. Explicit types (T-ARC-31).
+- A class has max 300 lines, a method max 40 lines (T), counted from the line of its name to its last bracket (T-ARC-32). An exception is a line in a list with a reason. An exception that is not used any more fails.
+- No boolean parameter that switches a mode in public methods (T-ARC-33). The rule reports each boolean parameter; one that is only a value gets an exception.
 - Text comments say *why*, in simple English.
 - Every guard has a test that fails without the guard.
 
@@ -821,7 +826,7 @@ One JSON object per line to standard output. **Only** these fields:
 | `route` | template, never the real path | `/api/documents/{documentId}` |
 | `method`, `status`, `durationMs` | | |
 | `jobType`, `jobState`, `attempt`, `failureCode` | README 10 | |
-| `errorClass`, `errorAt` | class name; own class and line number | |
+| `errorClass`, `errorAt` | class name; own class and line number | Missing when an error has no cause |
 | `count`, `bytes` | number | |
 
 Not in the log: `sub`, `LogUserId`, vault ID, document ID, address, query, body, cookie, header, file name, message of an exception, SQL, AI text. A request ID connects a user report with the log. A job ID is random and tells nothing without the database.

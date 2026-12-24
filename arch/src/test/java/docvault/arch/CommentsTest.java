@@ -59,10 +59,11 @@ class CommentsTest {
                 6);
     }
 
-    @Test
-    void dockerfile() {
+    @ParameterizedTest
+    @ValueSource(strings = {"deploy/images/TEST/Dockerfile", "deploy/TEST.lock"})
+    void dockerfileAndLockFile(String path) {
         assertOnlyCommentsGo(
-                "deploy/images/TEST/Dockerfile",
+                path,
                 """
                 # CANARY-1
                 FROM TEST-1
@@ -89,6 +90,19 @@ class CommentsTest {
         String text = "# TEST-1 // TEST-2\n";
 
         assertEquals(text, Comments.remove("TEST.txt", text));
+    }
+
+    /** The symbol in the sample needs two characters in Java. */
+    @Test
+    void javaWithoutTextsKeepsEachPlace() {
+        String text = "a(\"CANARY-1 \\uD83D\\uDCC4\", 'C', 0); // CANARY-2 \uD83D\uDCC4\nb();";
+
+        String code = Comments.removeWithTexts(text);
+
+        assertFalse(code.contains("C"), code);
+        assertEquals(text.length(), code.length());
+        assertEquals(text.indexOf(", 0);"), code.indexOf(", 0);"));
+        assertEquals(text.indexOf("\nb();"), code.indexOf("\nb();"));
     }
 
     private static void assertOnlyCommentsGo(String path, String text, int kept) {

@@ -4,12 +4,14 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.SortedMap;
 import java.util.TreeMap;
 import java.util.function.Supplier;
+import java.util.function.UnaryOperator;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
@@ -38,11 +40,24 @@ final class Repository {
         return new Repository(files);
     }
 
+    /** The day of the build, an input of the Gradle task. So a result is not older than a day. */
+    static LocalDate today() {
+        return LocalDate.parse(property("docvault.arch.today"));
+    }
+
     /** The same repository with one more file, or with other text in this file. */
     Repository with(String path, String text) {
         SortedMap<String, Supplier<String>> changed = new TreeMap<>(files);
         changed.put(path, () -> text);
         return new Repository(changed);
+    }
+
+    List<String> paths() {
+        return List.copyOf(files.keySet());
+    }
+
+    boolean has(String path) {
+        return files.containsKey(path);
     }
 
     /** All paths with one of these ends, for example ".java" or "/Dockerfile". */
@@ -67,9 +82,19 @@ final class Repository {
 
     /** Each line of code in these files in which the pattern is found. */
     List<Finding> find(Pattern pattern, List<String> paths) {
+        return find(pattern, paths, this::code);
+    }
+
+    /** The same for Java files, but a text in quotes is not code. */
+    List<Finding> findOutsideTexts(Pattern pattern, List<String> paths) {
+        return find(pattern, paths, path -> Comments.removeWithTexts(text(path)));
+    }
+
+    private static List<Finding> find(
+            Pattern pattern, List<String> paths, UnaryOperator<String> reader) {
         List<Finding> findings = new ArrayList<>();
         for (String path : paths) {
-            String[] lines = code(path).split("\n", -1);
+            String[] lines = reader.apply(path).split("\n", -1);
             for (int index = 0; index < lines.length; index++) {
                 if (pattern.matcher(lines[index]).find()) {
                     findings.add(new Finding(path, index + 1, lines[index].strip()));
