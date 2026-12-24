@@ -732,7 +732,7 @@ Tests that are not in the tables (for example T-ARC-14 or T-SES-08) guard a cont
 | NFR-24 | 05, 04 | T-UPL-01, T-UPL-04, T-UPL-05, T-SBX-07 |
 | NFR-25 | 04, 09 | T-SBX-10, T-SBX-08 |
 | NFR-26 | 04 | T-SBX-04, T-SBX-09, T-ISO-09 |
-| NFR-27 | 04 | T-GTW-01, T-GTW-02, T-GTW-04 |
+| NFR-27 | 04 | T-GTW-01, T-GTW-02, T-GTW-04, T-GTW-05 |
 | NFR-30 | - | document |
 | NFR-31 | 08, 06 | T-UIX-08 |
 | NFR-32 | 08, 06 | T-UIX-08, T-AGT-05 |

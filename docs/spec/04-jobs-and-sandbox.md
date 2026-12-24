@@ -1113,7 +1113,7 @@ Only one AI call at a time per gateway; a second one waits. An estimate can be t
 
 ### 19.6 Report and log
 
-One line per request on standard output, and one report line after each AI call. The runner reads the newest report line. The first one is written before the gateway listens, so a unit without any AI call also has its proof.
+One line per request on standard output, and one report line after each AI call. The runner reads the newest report line. The first one is written before the line `gw listening`, so a unit without any AI call also has its proof.
 
 ```text
 gw route=ai status=200 ms=0
@@ -1137,7 +1137,7 @@ Never in a line: header, body, query, path of the caller, message of an exceptio
 |---|---|
 | Requests at the same time | 4. One more gets 503 `service_unavailable` with `Retry-After: 1` |
 | Open connections | 16. One more is closed |
-| Time to receive a request, from its first byte: TLS handshake, headers and body | 60 s; outputs 5 min. Then the connection is closed |
+| Time to receive a request, from its first byte: TLS handshake, headers and body | 60 s; inputs and outputs 5 min. Then the connection is closed |
 | Time to send an answer, after the whole request is there | 5 min. The AI route needs more, because the provider alone may take 5 min: slice 14 |
 | Request line and headers | 16 KiB, with 32 bytes more counted for each header. Then the connection is closed |
 | Job stream | Passed on in pieces of 64 KiB, never held as a whole |
