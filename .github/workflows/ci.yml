@@ -130,7 +130,6 @@ jobs:
       - name: Show the tests that ran
         if: ${{ !cancelled() }}
         run: grep -hoE '<(testsuite|testcase) name="[^"]*"( tests="[0-9]+" skipped="[0-9]+" failures="[0-9]+" errors="[0-9]+")?' */build/test-results/testServices/*.xml
-      # Until the first Quarkus module builds in this job (E04-07).
       - name: The configuration cache works with Quarkus
         run: ci/gradle-base-check.sh quarkus-cache
       - name: Keep the test reports
