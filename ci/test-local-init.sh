@@ -119,7 +119,7 @@ test_first_run() {
   same "each random secret has 64 characters" "" \
     "$(find "$local/secrets" -maxdepth 1 -type f ! -name corpus_signing_key ! -size 64c)"
   same "the corpus key is a key for P-256 with its public key" \
-    "$(openssl pkey -in "$local/secrets/corpus_signing_key" -pubout) 1 1" \
+    "$(openssl pkey -in "$local/secrets/corpus_signing_key" -pubout | tr -d '\r') 1 1" \
     "$(corpus_key_part 'PUBLIC KEY') $(corpus_key_part 'PRIVATE KEY' | grep -c 'BEGIN PRIVATE KEY') $(openssl pkey -in "$local/secrets/corpus_signing_key" -noout -text | grep -c 'NIST CURVE: P-256')"
   same "each secret is different" "" "$(cd "$local/secrets" && find . -maxdepth 1 -type f -exec sha256sum {} + | cut -d' ' -f1 | sort | uniq -d)"
   same ".env has the names of .env.example" "$(grep -oE '^[A-Z_]+=' "$local/.env.example")" "$(grep -oE '^[A-Z_]+=' "$local/.env")"
@@ -133,7 +133,7 @@ test_first_run() {
 }
 
 corpus_key_part() { # type of the block
-  sed -n "/BEGIN $1/,/END $1/p" "$local/secrets/corpus_signing_key"
+  tr -d '\r' <"$local/secrets/corpus_signing_key" | sed -n "/BEGIN $1/,/END $1/p"
 }
 
 test_more_runs() {
