@@ -5,13 +5,26 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.regex.Pattern;
 import org.junit.jupiter.api.Test;
 
 /** T-ARC-18: Dependabot knows each folder with versions, and keeps part 11, section 4.9. */
 class DependabotTest extends ArchitectureTest {
 
     private static final String FILE = ".github/dependabot.yml";
+
+    /** The weekdays of part 11, section 4.9. */
+    private static final Map<String, String> DAYS =
+            Map.of(
+                    "gradle", "monday",
+                    "github-actions", "tuesday",
+                    "npm", "wednesday",
+                    "pip", "thursday",
+                    "docker", "friday");
+
+    private static final Pattern ANY_ENTRY = Pattern.compile("package-ecosystem");
 
     private static final String GOOD =
             """
@@ -22,7 +35,7 @@ class DependabotTest extends ArchitectureTest {
                   - /TEST-a
                 schedule:
                   interval: weekly
-                  day: monday
+                  day: wednesday
                 open-pull-requests-limit: 3
                 cooldown:
                   default-days: 7
@@ -58,8 +71,10 @@ class DependabotTest extends ArchitectureTest {
 
     @Test
     void eachWrongSettingIsFound() {
-        assertFinding("no weekday", GOOD.replace("day: monday", "time: 01:00"));
-        assertFinding("no weekday", GOOD.replace("weekly", "daily"));
+        String wrongDay = "not weekly on wednesday";
+        assertFinding(wrongDay, GOOD.replace("day: wednesday", "time: 01:00"));
+        assertFinding(wrongDay, GOOD.replace("weekly", "daily"));
+        assertFinding(wrongDay, GOOD.replace("wednesday", "monday"));
         assertFinding("not 1 to 3 open pull requests", GOOD.replace("limit: 3", "limit: 4"));
         assertFinding("not 1 to 3 open pull requests", GOOD.replace("limit: 3", "limit: 0"));
         assertFinding("less than 7 days of waiting", GOOD.replace("days: 7", "days: 6"));
@@ -71,15 +86,23 @@ class DependabotTest extends ArchitectureTest {
     }
 
     @Test
-    void twoEntriesNeedTwoEcosystemsAndTwoWeekdays() {
+    void aSecondEntryIsFoundInEachLayout() {
         String entry = GOOD.substring(GOOD.indexOf("  - package-ecosystem"));
 
+        assertFinding("a second entry for npm", GOOD + entry);
+        assertFinding(
+                "an entry does not start with package-ecosystem",
+                GOOD + "  - directory: /TEST-a\n    package-ecosystem: npm\n");
+    }
+
+    @Test
+    void anUnknownEcosystemHasNoWeekday() {
         assertEquals(
-                List.of("a second entry for npm", "monday has another entry"),
-                findings(GOOD + entry));
-        assertEquals(
-                List.of("a second entry for npm"),
-                findings(GOOD + entry.replace("monday", "tuesday")));
+                List.of(
+                        "Dependabot does not know /TEST-a for npm",
+                        "no file for TEST in /TEST-a",
+                        "no weekday in part 11 for TEST"),
+                findings(GOOD.replace("ecosystem: npm", "ecosystem: TEST")));
     }
 
     @Test
@@ -120,6 +143,9 @@ class DependabotTest extends ArchitectureTest {
                 }
             }
         }
+        if (ANY_ENTRY.matcher(repository.code(FILE)).results().count() != entries.size()) {
+            findings.add(new Finding(FILE, 1, "an entry does not start with package-ecosystem"));
+        }
         findings.addAll(wrongSettings(entries));
         return List.copyOf(findings);
     }
@@ -141,16 +167,16 @@ class DependabotTest extends ArchitectureTest {
     private static List<Finding> wrongSettings(List<DependabotEntry> entries) {
         List<Finding> findings = new ArrayList<>();
         Set<String> ecosystems = new HashSet<>();
-        Set<String> days = new HashSet<>();
         for (DependabotEntry entry : entries) {
             List<String> texts = new ArrayList<>();
             if (!ecosystems.add(entry.ecosystem())) {
                 texts.add("a second entry for " + entry.ecosystem());
             }
-            if (entry.day().isEmpty()) {
-                texts.add("no weekday");
-            } else if (!days.add(entry.day())) {
-                texts.add(entry.day() + " has another entry");
+            String day = DAYS.get(entry.ecosystem());
+            if (day == null) {
+                texts.add("no weekday in part 11 for " + entry.ecosystem());
+            } else if (!day.equals(entry.day())) {
+                texts.add("not weekly on " + day);
             }
             int limit = entry.limit().orElse(0);
             if (limit < 1 || limit > 3) {
