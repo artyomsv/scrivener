@@ -880,7 +880,7 @@ Not in the log: `sub`, `LogUserId`, vault ID, document ID, address, query, body,
 ### 16.2 `SafeLog`
 
 ```java
-public enum LogEvent { SERVICE_STARTED, START_REFUSED, MIGRATE_ENDED, MIGRATE_FAILED, RELEASE_FILE_REFUSED, REQUEST_ENDED, JOB_CLAIMED, JOB_ENDED, INTAKE_ENDED, SECURITY_ALARM, LIBRARY /* ... */ }
+public enum LogEvent { SERVICE_STARTED, START_REFUSED, MIGRATE_ENDED, MIGRATE_FAILED, RELEASE_FILE_REFUSED, REQUEST_ENDED, REQUEST_FAILED, JOB_CLAIMED, JOB_ENDED, INTAKE_ENDED, SECURITY_ALARM, LIBRARY /* ... */ }
 
 public final class SafeLog {
     public static void info(LogEvent event, Field... fields) { ... }

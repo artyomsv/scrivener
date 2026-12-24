@@ -10,6 +10,9 @@ public enum LogEvent {
     MIGRATE_FAILED,
     RELEASE_FILE_REFUSED,
     REQUEST_ENDED,
+
+    /** Only for a fault of our own, with the class of its cause. */
+    REQUEST_FAILED,
     JOB_CLAIMED,
     JOB_ENDED,
     INTAKE_ENDED,

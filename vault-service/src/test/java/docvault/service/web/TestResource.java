@@ -1,0 +1,112 @@
+package docvault.service.web;
+
+import jakarta.inject.Inject;
+import jakarta.ws.rs.Consumes;
+import jakarta.ws.rs.GET;
+import jakarta.ws.rs.POST;
+import jakarta.ws.rs.Path;
+import jakarta.ws.rs.PathParam;
+import jakarta.ws.rs.QueryParam;
+import jakarta.ws.rs.core.MediaType;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+/** Paths that exist only in the tests. */
+@Path("/api/test")
+public class TestResource {
+
+    public enum Kind {
+        TEST_A,
+        TEST_B
+    }
+
+    // holds content
+    public record Item(String label) {
+        @Override
+        public String toString() {
+            return "Item";
+        }
+    }
+
+    /** One field of each kind that a request can have. */
+    // holds content
+    public record Body(
+            String name,
+            UUID recordId,
+            Integer number,
+            Boolean active,
+            Kind kind,
+            LocalDate day,
+            Instant at,
+            List<Item> items,
+            Map<String, UUID> byName) {
+        @Override
+        public String toString() {
+            return "Body";
+        }
+    }
+
+    public record Checked(String label) {
+        public Checked {
+            if (label == null) {
+                throw Refusal.ofField("label", FieldCode.REQUIRED);
+            }
+            if (label.equals("TEST-fault")) {
+                throw new IllegalStateException("CANARY-message");
+            }
+        }
+    }
+
+    private final Paging paging;
+
+    @Inject
+    TestResource(Paging paging) {
+        this.paging = paging;
+    }
+
+    @GET
+    @Path("/codes/{code}")
+    public String refuse(@PathParam("code") String code) {
+        throw new Refusal(ErrorCode.valueOf(code));
+    }
+
+    @GET
+    @Path("/waits")
+    public String refuseWithATime() {
+        throw new Refusal(ErrorCode.TOO_MANY_REQUESTS, Duration.ofMinutes(10));
+    }
+
+    @GET
+    @Path("/failures")
+    public String fail() {
+        throw new IllegalStateException(
+                "CANARY-message", new IllegalArgumentException("CANARY-cause"));
+    }
+
+    @GET
+    @Path("/records/{recordId}")
+    public Map<String, UUID> repeat(@PathParam("recordId") UUID recordId) {
+        return Map.of("recordId", recordId);
+    }
+
+    @GET
+    @Path("/pages")
+    public Page<String> page(
+            @QueryParam("offset") String offset, @QueryParam("limit") String limit) {
+        return Page.of(paging.read(offset, limit), List.of("TEST-item"), 1);
+    }
+
+    @POST
+    @Consumes(MediaType.APPLICATION_JSON)
+    @Path("/bodies")
+    public void take(Body body) {}
+
+    @POST
+    @Consumes(MediaType.APPLICATION_JSON)
+    @Path("/checked")
+    public void take(Checked body) {}
+}
