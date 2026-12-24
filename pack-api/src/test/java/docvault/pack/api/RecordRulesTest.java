@@ -9,10 +9,12 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
 
@@ -21,8 +23,11 @@ class RecordRulesTest {
 
     @Test
     void anEmptyTextIsRefused() {
-        refused("id is empty", () -> new Attachment("", MARK, List.of(), false));
-        refused("nameKey is empty", () -> new Attachment(MARK, " ", List.of(), false));
+        refused("id is empty", () -> new Attachment("", MARK, List.of(), false, List.of()));
+        refused("nameKey is empty", () -> new Attachment(MARK, " ", List.of(), false, List.of()));
+        refused("id is empty", () -> new ConstantDef("", MARK, MARK));
+        refused("sourceNeedId is empty", () -> new ConstantDef(MARK, " ", MARK));
+        refused("place is empty", () -> new ConstantDef(MARK, MARK, ""));
         refused("id is empty", () -> new OwnEntryDef("", MARK, true));
         refused("nameKey is empty", () -> new OwnEntryDef(MARK, " ", false));
         refused("fieldId is empty", () -> entry("", Optional.empty()));
@@ -30,7 +35,7 @@ class RecordRulesTest {
         refused("jurisdictions is empty", () -> new AgentDef(MARK, MARK, List.of(MARK, "")));
         refused("fieldMapping is empty", () -> mapping("", MARK));
         refused("fieldMapping is empty", () -> mapping(MARK, " "));
-        refused("id is empty", () -> new Attachment(null, MARK, List.of(), false));
+        refused("id is empty", () -> new Attachment(null, MARK, List.of(), false, List.of()));
         assertDoesNotThrow(() -> entry(MARK, Optional.empty()));
     }
 
@@ -89,6 +94,30 @@ class RecordRulesTest {
     }
 
     @Test
+    void aListRowHasAReceiverOrAName() {
+        Optional<String> text = Optional.of(MARK);
+
+        refused("only one of receiver and nameKey", () -> row(text, text, Optional.empty()));
+        refused(
+                "receiver is empty",
+                () -> row(Optional.of(" "), Optional.empty(), Optional.empty()));
+        refused("nameKey is empty", () -> row(Optional.empty(), Optional.of(""), Optional.empty()));
+        assertDoesNotThrow(() -> row(text, Optional.empty(), Optional.empty()));
+        assertDoesNotThrow(() -> row(Optional.empty(), text, Optional.empty()));
+        assertDoesNotThrow(() -> row(Optional.empty(), Optional.empty(), Optional.empty()));
+    }
+
+    @Test
+    void aListRowNamesOnlyADocumentOfItsAttachment() {
+        ListRow own = row(Optional.empty(), Optional.empty(), Optional.empty());
+        ListRow paper = row(Optional.empty(), Optional.empty(), Optional.of(ID));
+
+        refused("rows name another document", () -> attachment(List.of(), paper));
+        assertDoesNotThrow(() -> attachment(List.of(ID), paper));
+        assertDoesNotThrow(() -> attachment(List.of(), own));
+    }
+
+    @Test
     void numbersThatCannotBeAreRefused() {
         refused("uncheckedValues is below 0", () -> new Overview(List.of(), -1));
         refused("validToYear is before validFromYear", () -> source(1970, 1969));
@@ -120,6 +149,22 @@ class RecordRulesTest {
 
     private static OwnEntry entry(String fieldId, Optional<String> note) {
         return new OwnEntry(fieldId, Optional.empty(), Optional.empty(), note);
+    }
+
+    private static ListRow row(
+            Optional<String> receiver, Optional<String> nameKey, Optional<UUID> documentId) {
+        return new ListRow(
+                Optional.of(LocalDate.EPOCH),
+                receiver,
+                nameKey,
+                Optional.of(MONEY),
+                documentId,
+                List.of(),
+                false);
+    }
+
+    private static Attachment attachment(List<UUID> documentIds, ListRow row) {
+        return new Attachment(MARK, MARK, documentIds, true, List.of(row));
     }
 
     private static StatementImportDef mapping(String from, String to) {

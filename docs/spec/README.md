@@ -1070,8 +1070,10 @@ public interface Pack {
 
     // Return
     List<OwnEntryDef> ownEntries(int year);
+    List<ConstantDef> constants(int year);
     Guide guide(YearFacts facts, List<OwnEntry> entries);
     List<Attachment> attachments(YearFacts facts, Guide guide);
+    Optional<String> germanText(String key);
 
     // Analyst
     AgentDef agent(int year);
@@ -1124,9 +1126,14 @@ public record GuideSection(String id, String nameKey, String originalName, List<
 public record GuideField(String id, String nameKey, String originalName, GuideFieldState state,
                          Optional<Money> amount, Optional<String> text, List<Step> steps,
                          List<UUID> valueIds, List<String> sourceNeedIds, Optional<String> noteKey) { }
+public record ConstantDef(String id, String sourceNeedId, String place) { }
 public record OwnEntryDef(String id, String nameKey, boolean money) { }
 public record OwnEntry(String fieldId, Optional<Money> amount, Optional<String> text, Optional<String> note) { }
-public record Attachment(String id, String nameKey, List<UUID> documentIds, boolean required) { }
+public record Attachment(String id, String nameKey, List<UUID> documentIds, boolean required,
+                         List<ListRow> rows) { }
+public record ListRow(Optional<LocalDate> date, Optional<String> receiver, Optional<String> nameKey,
+                      Optional<Money> amount, Optional<UUID> documentId, List<UUID> valueIds,
+                      boolean needsCheck) { }
 
 public record AgentDef(String instructionsVersion, String instructions, List<String> jurisdictions) { }
 public record SourceNeed(String id, String publisher, String titleKey, String jurisdiction,
@@ -1150,10 +1157,30 @@ Rules:
 12. A line with two columns (state tax and federal tax) is two guide fields. Their IDs end in `.state` and `.federal`.
 13. If the current corpus release has no approved source for a `sourceNeedId` of a `READY` field, the package `period` lowers the field to `NEEDS_CHECK`.
 14. A pack uses only `java.lang`, `java.math`, `java.text`, `java.time`, `java.util` with `function`, `regex` and `stream`, and `docvault.pack`. T-ARC-35 finds each other package, and also what breaks the first sentence of this section inside of these, for example `now()`, `Random`, `System` or the default language and time zone of the computer.
-15. The records refuse a wrong form with an `IllegalArgumentException`, and its text never holds a value: an empty text, a currency that is not three capital letters, a `YearFacts.year` outside 1900 to 2100, an unknown `Finding.kind` or `PersonFact.role`, an `Operand` against rule 10, `money` in a `ValueFact` that is not `MONEY`, a number of unchecked values below 0, a `SourceNeed` that ends before it starts. They copy each list. The core checks all else (rule 5).
+15. The records refuse a wrong form with an `IllegalArgumentException`, and its text never holds a value: an empty text, a currency that is not three capital letters, a `YearFacts.year` outside 1900 to 2100, an unknown `Finding.kind` or `PersonFact.role`, an `Operand` against rule 10, `money` in a `ValueFact` that is not `MONEY`, a number of unchecked values below 0, a `SourceNeed` that ends before it starts, a `ListRow` with a receiver and a `nameKey`, a `ListRow` with a document that its `Attachment` does not name. They copy each list. The core checks all else (rule 5).
 16. `ownEntries(year)` lists each own entry that a return of this year can hold, each by its full ID. The core learns the valid IDs only from this list. It compares two things with it: the entries of `PATCH /api/filings/{filingId}` (03, section 14) and a proposal `OWN_ENTRY` (06, section 14.2). `money` = true: the entry holds an amount and no text. False: a text and no amount. No ID is twice in the list or also in `fields()`. A year without a return gives an empty list.
 17. The core does not know which words or numbers a text of an own entry may hold. The pack treats a text that it cannot read like a missing entry, so the line is `NEEDS_CHECK`.
 18. A new version of a pack can drop an own entry. A stored entry with an ID that is no longer in the list stays in the return, but `guide` does not get it. The return is not `READY` until the user removes it. So no typed amount disappears in silence.
+19. **List rows.** An attachment that the form asks for as a list has `rows`; for all others the list is empty. One `ListRow` is one line of the printed table: date, receiver, amount and document. `receiver` is content from a paper, for example its issuer. A row without a receiver can say with `nameKey` what it is, for example a cost that the user typed. What is not known is an empty `Optional` and is shown as `—`, never as 0 or as a guessed date.
+20. `valueIds` are the values behind the row. `needsCheck` is true if one of them does not count as checked. The core refuses a row that says false and has such a value. The core also adds the amounts to the total of the list; neither the pack nor the browser does.
+21. **German texts.** `germanText(key)` gives the German text of a key. The core asks only for the frozen copy (table below). It must know each key that `guide`, `attachments` and `ownEntries` can give, for each year that is not `NOT_SUPPORTED`; for another key it can be empty. The text is the same as in the German messages of the UI: T-PAC-01 compares the two. A key without a text is a fault of the pack: the freeze gives `internal_error` and makes no copy.
+22. **Constants.** `constants(year)` lists each constant that a step of this year can name with `constantId`. The core refuses a step with another ID. `place` is the place in the source as a short text in the language of the source, for example a printed page number and a line. It is not the page number of the file: that number belongs to the stored source version, and the pack does not know it. So a page shows the text and opens the source at its start. The value of a constant is in the `Operand`. The core finds the source version by `sourceNeedId`, as in rule 13.
+
+**Where each German label of a frozen copy comes from.** The server collects all of them at the freeze. The request holds only the version, the filing date and the receipt (03, section 14), so no text of a browser becomes a part of the copy.
+
+| Label | Source | Place in `FrozenFilingContentV1` (02, section 9) |
+|---|---|---|
+| Section and line, official name | `originalName` of `GuideSection` and `GuideField` | `guide` |
+| Form, section and line, explanation | `germanText` of `formNameKey` and `nameKey` | `texts` |
+| Step of a calculation | `germanText` of `Step.labelKey` | `texts` |
+| Note at a line | `germanText` of `noteKey` | `texts` |
+| Place of a constant | `ConstantDef.place` | `place` in `constants` |
+| Used value | `FieldDef.originalName` | `name` in `values` |
+| Own entry | `germanText` of `OwnEntryDef.nameKey` | `name` in `ownEntries` |
+| Attachment and list | `germanText` of `Attachment.nameKey` | `name` in `attachments` and `lists` |
+| Row of a list without a receiver | `germanText` of `ListRow.nameKey` | `name` in the row |
+
+`texts` holds the text of each key in `guide`. A typed text of an own entry stays as it is, also a code like `YES`. If it is the ID of a person, the page shows the name from `persons`. So the copy needs no pack, and a later version of the pack never changes it.
 
 UI side:
 
