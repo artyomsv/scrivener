@@ -49,7 +49,8 @@ public final class TestDatabase implements AutoCloseable {
     static final String SOCKET = "/var/run/postgresql";
 
     private static final String NAME = "docvault";
-    private static final String SCRIPT = "/docvault/01-roles.sh";
+    private static final String SCRIPTS = "/docvault/";
+    private static final String SCRIPT = SCRIPTS + "01-roles.sh";
     private static final String CERTIFICATE = "/run/tls/server.crt";
     private static final int PORT = 5432;
 
@@ -84,8 +85,10 @@ public final class TestDatabase implements AutoCloseable {
         container.withEnv("POSTGRES_PASSWORD", superuserPassword);
         container.withCommand("bash", "-c", START);
         container.withExposedPorts(PORT);
-        String script = Files.readString(Path.of("../deploy/postgres/01-roles.sh"));
-        container.withCopyToContainer(Transferable.of(script, 0755), SCRIPT);
+        for (String name : new String[] {"01-roles.sh", "passwords.sh"}) {
+            String script = Files.readString(Path.of("../deploy/postgres", name));
+            container.withCopyToContainer(Transferable.of(script, 0755), SCRIPTS + name);
+        }
         for (Role role : Role.values()) {
             passwords.put(role, newPassword());
             container.withCopyToContainer(Transferable.of(password(role), 0600), role.file());
