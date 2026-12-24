@@ -1140,7 +1140,7 @@ A hacked sandbox B can still put any text of its documents into a permitted mess
 
 The gateway reads the whole answer (max 2 MiB, T), then writes a new one from known fields: `id` (replaced by a counter), `choices[0].index`, `.message.role`, `.message.content`, `.message.tool_calls`, `.finish_reason`, `usage.prompt_tokens`, `usage.completion_tokens`. The AI key is masked with `***` if it appears anywhere. An error body of the provider is never passed on.
 
-- The answer is readable when it is one JSON object with a first choice, a message of the role `assistant`, and known fields of the right type. Unknown fields are left out. `content` and `finish_reason` can be missing or `null`; then they are `null`.
+- The answer is readable when it is one JSON object with a first choice, a message of the role `assistant`, and known fields of the right type. Unknown fields are left out. `content` and `finish_reason` can be missing or `null`; then they are `null`. A `finish_reason` has max 64 small letters or `_`; another form is not readable.
 - `usage` goes out only with both numbers. Without them the answer is still good.
 - The name of a tool in `tool_calls` is not checked here. The agent refuses an unknown one.
 
@@ -1583,7 +1583,8 @@ Timers are switched off in tests. The test calls the sweep method itself.
 | `clamscan` with the command of 20.4 on the target host and with gVisor; with 40 pages and real hostile files; ClamAV 1.4.7. With 1.4.6 and the official signatures it works on GitHub machines, 24.12.2026: max 23.4 s for 50 MB ([run](https://github.com/artyomsv/scrivener/actions/runs/51495349840)) | E02-13; slice 10 |
 | The test port of the runner on the first address of each unit network, when the runner is a container | Slice 7 |
 | Tink for Python in the product: HPKE and streaming with the same bytes as Java. Works in the trial with Tink 1.16.1 for Python and 1.24.0 for Java, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51494358072)). Open: the product code, the real packet, other processors than x86-64 | Test T4 of part 01, slice 9 |
-| Memory of the gateway with an 8 MiB request; memory of the agent with 50 documents | Slices 14 and 17 |
+| Memory of the gateway with an 8 MiB request in its real container of 192 MiB (L39). The installed program without a container stays under it (T-GTW-02) | The first gateway image |
+| Memory of the agent with 50 documents | Slice 17 |
 | `usage` numbers, answer format and tool calls of the Swiss provider | Spike 3 |
 | Admission policy on sub-paths of pods, and optional CEL fields on the chosen cluster | Slice 20 |
 | Name lookups in an `internal` Docker network fail. They failed in all 100 rounds of the trial with Docker 28.0.4, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51468600946)). Open: the probe in Java | Slice 7 |
