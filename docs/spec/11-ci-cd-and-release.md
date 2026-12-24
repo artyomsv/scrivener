@@ -721,7 +721,7 @@ Why it matters: a release that changes only the UI then does not restart `vault-
 | Signature | - | - | Only `release.json` is signed. It holds every digest |
 
 - **One signature is enough until the gate step**, because the deployment checks this one file and then uses only its digests. Signatures on the images themselves come with the admission check of the cluster (09, section 23). Then `release.yml` signs all digests in parallel.
-- **Tool: `ssh-keygen -Y sign`** with an own Ed25519 key and the purpose (namespace) `docvault-release`. A signature with the same key for another purpose is refused. Reasons against cosign: it is one more program to load on the side of the deployment, and by default it writes into a public log. `ssh-keygen` is on each server, writes into no log, and can use a key in hardware (OQ10).
+- **Tool: `ssh-keygen -Y sign`** with an own Ed25519 key and the purpose (namespace) `docvault-release`. A signature with the same key for another purpose is refused. Reasons against cosign: it is one more program to load on the side of the deployment, and by default it writes into a public log. `ssh-keygen` comes with OpenSSH, writes into no log, and can use a key in hardware (OQ10).
 - No GitHub attestations: for a public repository they go into a public list for ever.
 
 ### 9.6 Registry and visibility (D16)
