@@ -1,0 +1,1 @@
+- The new module `job-contract` holds the job types, states, failure codes and limits that all parts share.
