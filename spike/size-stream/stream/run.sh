@@ -43,6 +43,7 @@ locked() { # the settings of part 09 for each container: read-only root, no righ
   docker run -d --network spike --read-only --cap-drop ALL --security-opt no-new-privileges "$@" >/dev/null
 }
 
+lost=0
 way=content # the path of a download: content or content-waiting
 
 start_service() { # $1: Java options
@@ -132,7 +133,7 @@ both() { upload "$1" "${@:2}"; download "$1" "${@:2}"; }
 measure() { # $1: label, rest: command. Memory of the service around one command
   local label=$1 before after search
   shift
-  before=$(probe "$direct/test/memory")
+  before=$(probe -m 20 "$direct/test/memory" 2>&1) || true
   rm -f out/stop
   sudo python3 find_files.py memory out/stop vault-service >out/memory.txt &
   search=$!
@@ -140,7 +141,7 @@ measure() { # $1: label, rest: command. Memory of the service around one command
   "$@"
   touch out/stop
   wait "$search"
-  after=$(probe "$direct/test/memory")
+  after=$(probe -m 20 "$direct/test/memory" 2>&1) || true # a service without memory gives no answer
   say "MEMORY $label before: $before"
   say "MEMORY $label during: $(cat out/memory.txt)"
   say "MEMORY $label after: $after"
@@ -155,6 +156,7 @@ parallel() { # $1: how many at the same time, $2: upload or download, rest: opti
   for one in $(seq "$count"); do "$command" "many-$one" -m 80 "$@" >>out/parallel.log 2>&1 & jobs+=($!); done
   for one in "${jobs[@]}"; do if wait "$one"; then complete=$((complete + 1)); fi; done
   kill "$dump" 2>/dev/null || true
+  lost=$((count - complete))
   say "RESULT $count x $command $* way=$way: complete with equal hash=$complete seconds=$((SECONDS - begin))"
 }
 
@@ -244,15 +246,18 @@ for way in content content-waiting; do
   for options in '-Xmx512m -XX:MaxDirectMemorySize=1g' '-Xmx40m'; do
     start_service "$options"
     parallel 1 download
-    for count in 1 4 8; do
-      measure "$count downloads at once, $way, $options" parallel "$count" download
+    for step in '1' '4' '8' '8 --limit-rate 10M'; do
+      # After a lost transfer the service is damaged, so the next steps would say nothing.
+      if [ "$lost" -gt 0 ]; then break; fi
+      set -- $step
+      measure "$1 downloads at once, $way, $options ${*:2}" parallel "$1" download "${@:2}"
     done
-    measure "8 downloads at once, slow clients, $way, $options" parallel 8 download --limit-rate 10M
     say "RESULT $way, $options: lines with OutOfMemoryError in the log: $(docker logs vault-service 2>&1 | grep -c 'java.lang.OutOfMemoryError' || true)"
     docker logs vault-service >"out/service-$way-${options%% *}.log" 2>&1
   done
 done
 scan_clean end
+[ "$lost" = 0 ] || fail 'a download with content-waiting and a heap of 40 MiB was lost'
 say 'OK: all steps passed'
 for log in out/service-content*.log; do
   if grep -q 'Full thread dump' "$log"; then
