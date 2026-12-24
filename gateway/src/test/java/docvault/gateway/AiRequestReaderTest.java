@@ -36,7 +36,7 @@ class AiRequestReaderTest {
     private static final String CAP = "\"max_tokens\": 1";
 
     @Test
-    void eachPermittedFieldIsTakenOver() throws Exception {
+    void eachPermittedPartOfAMessageIsTakenOver() throws Exception {
         AiRequest request = read(AiSample.all());
 
         assertEquals(
@@ -63,6 +63,12 @@ class AiRequestReaderTest {
                                 List.of(),
                                 Optional.of("TEST-1"))),
                 request.messages());
+    }
+
+    @Test
+    void eachPermittedSettingIsTakenOver() throws Exception {
+        AiRequest request = read(AiSample.all());
+
         assertEquals(OutputField.MAX_TOKENS, request.outputField());
         assertEquals(4096, request.maxOutputTokens());
         assertEquals(Optional.of(0.0), request.temperature());
