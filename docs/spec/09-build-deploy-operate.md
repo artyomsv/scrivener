@@ -431,8 +431,10 @@ Rules:
 
 `web` serves the static files and forwards `/api`. Nothing else is forwarded: `/internal`, `/job`, `/q` and `/ai` give 404.
 
+The configuration is `web/nginx.conf`. At the start, `web/start.sh` checks `DOCVAULT_PUBLIC_HOST`, writes it into the configuration in `/tmp` and starts nginx. A wrong or missing host stops the start. The certificate is `/run/tls/tls.crt`, its key `/run/tls/tls.key`. Until E06-02 brings the proxy, `/api` gives 404 too.
+
 ```nginx
-# short form, one server block
+# short form, one server block. The headers and the block for other host names are left out
 limit_req_zone $server_name zone=open_paths:1m rate=50r/s;     # one counter for all clients (03, section 7.3)
 limit_req_status 429;
 log_format safe escape=json
@@ -469,7 +471,8 @@ server {
     set $docvault_route api; proxy_pass https://$docvault_upstream;
   }
   location /api/ { set $docvault_route api; proxy_pass https://$docvault_upstream; }
-  location /     { set $docvault_route static; root /srv/ui; try_files $uri /index.html; }
+  location /assets/ { set $docvault_route static; root /srv/ui; try_files $uri =404; }
+  location /        { set $docvault_route static; root /srv/ui; try_files $uri /index.html; }
 }
 ```
 
@@ -478,19 +481,23 @@ server {
 - A request with another host name gets 421 from a second server block. The host is required, not optional.
 - No `proxy_set_header` inside a `location`: nginx then drops all outer ones.
 - `client_max_body_size` is the exact limit of L11. A larger body gives 413; the UI maps a 413 without a JSON body to `file_too_large`.
-- `/index.html` has `Cache-Control: no-store`. Files with a hash in the name have `max-age=31536000, immutable`.
+- Files with a hash in the name (`/assets/`) have `Cache-Control: max-age=31536000, immutable`. All other answers have `no-store`: `/index.html`, `theme.js` and each error page. A missing file in `/assets/` gives 404 and never the start page.
+- Scripts, styles and HTML are compressed with gzip. Answers of `/api` are not: the size of a compressed answer can show parts of its content.
+- All headers stand on one level, `http`. nginx drops them where a server or a location adds a header of its own. `ci/test-web.sh` (T-OPS-10) compares them with the table below.
 
 Headers of all static answers, also of error pages. Headers of `/api` are in part 03.
 
 | Header | Value |
 |---|---|
 | `Content-Security-Policy` | `default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; font-src 'self'; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; object-src 'none'; require-trusted-types-for 'script'` |
-| `Strict-Transport-Security` | `max-age=31536000`. Local: not set, so that other local projects still work |
+| `Strict-Transport-Security` | `max-age=31536000`. For `localhost` and names below it: not set, so that other local projects still work |
 | `X-Content-Type-Options` | `nosniff` |
 | `Referrer-Policy` | `no-referrer` |
 | `Cross-Origin-Opener-Policy` | `same-origin` |
 | `Cross-Origin-Resource-Policy` | `same-origin` |
-| `Permissions-Policy` | `camera=(self)`, all others off |
+| `Permissions-Policy` | `camera=(self), clipboard-write=(self), accelerometer=(), autoplay=(), bluetooth=(), clipboard-read=(), display-capture=(), encrypted-media=(), fullscreen=(), gamepad=(), geolocation=(), gyroscope=(), hid=(), idle-detection=(), keyboard-map=(), local-fonts=(), magnetometer=(), microphone=(), midi=(), payment=(), picture-in-picture=(), publickey-credentials-create=(), publickey-credentials-get=(), screen-wake-lock=(), serial=(), storage-access=(), sync-xhr=(), usb=(), window-management=(), xr-spatial-tracking=()` |
+
+`camera` is for the QR scan, `clipboard-write` for the "Copy" buttons (part 08). All others are off. The list has only names that Chromium knows, because it writes a line to the console for an unknown one.
 
 `form-action 'self'` can block a redirect to Keycloak after a form; the login uses a normal link, so it is not affected. The form of the vault code never leaves the page: a script stops the sending and takes the code out of the field (part 08). Trusted Types with React Aria and Lingui: not verified. If the last directive breaks a library, it is removed in a pull request with a security note; the other directives stay.
 

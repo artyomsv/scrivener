@@ -1552,7 +1552,7 @@ form-action 'self'; frame-ancestors 'none'; object-src 'none';
 require-trusted-types-for 'script'
 ```
 
-- `Permissions-Policy`: `camera=(self)` only for the QR scan, everything else off.
+- `Permissions-Policy`: `camera=(self)` only for the QR scan and `clipboard-write=(self)` only for the "Copy" buttons, everything else off.
 - `Referrer-Policy: no-referrer`, `X-Content-Type-Options: nosniff`, `Cross-Origin-Opener-Policy: same-origin`.
 - If the login needs a `form-action` or a redirect to the Keycloak host: it is a page load of `/api/auth/login`, not a form. So no exception is planned (not verified in all browsers).
 - The page `index.html` is `no-store`; files with a hash in the name are kept for a year.

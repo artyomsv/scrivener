@@ -283,6 +283,9 @@ jobs:
         run: ci/build.sh
       - name: The images keep their rules and start
         run: ci/test-images.sh
+      - name: The web server sends the right headers and its test finds planted faults
+        if: ${{ !cancelled() }}
+        run: ci/test-web.sh
       - name: The build finds planted faults
         if: ${{ !cancelled() }}
         run: ci/test-build.sh

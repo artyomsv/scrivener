@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Tests the images that ci/build.sh built from the commit HEAD: what goes into the build, users,
-# rights and labels, and that vault-service and web start with a read-only root. Needs Docker with
-# buildx, curl, jq and openssl. The rules for each image are in ci/image-rules.sh later (E05-14).
+# rights and labels, and that vault-service starts with a read-only root. ci/test-web.sh starts web.
+# Needs Docker with buildx, curl, jq and openssl. The rules for each image are in ci/image-rules.sh later
+# (E05-14).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -38,10 +39,11 @@ test_context() {
   local app=vault-service/build/quarkus-app file folder=$work/context
   local good=(LICENSE NOTICE "build/licences/Maven~TEST~1.txt" ui/dist/index.html ui/dist/assets/TEST.js
     "$app/app/TEST.jar" "$app/lib/boot/TEST.jar" "$app/lib/main/TEST.jar" "$app/quarkus-run.jar"
-    "$app/quarkus/TEST.jar" "$app/quarkus/quarkus-application.dat")
+    "$app/quarkus/TEST.jar" "$app/quarkus/quarkus-application.dat" web/nginx.conf web/start.sh)
   local private=(.env TEST-private.txt docs/TEST.md deploy/local/secrets/TEST-key ui/.env ui/TEST.pdf
     vault-service/.env vault-service/build/TEST-private "$app/.env" "$app/TEST-private.txt" "$app/app/.env"
-    "$app/lib/main/TEST-key.pem" "$app/quarkus/TEST-private.txt" build/licences/TEST-key.pem build/state/ui)
+    "$app/lib/main/TEST-key.pem" "$app/quarkus/TEST-private.txt" build/licences/TEST-key.pem build/state/ui
+    web/TEST-private.txt)
   for file in "${good[@]}" "${private[@]}"; do
     mkdir -p "$(dirname "$folder/$file")"
     echo TEST >"$folder/$file"
@@ -89,8 +91,8 @@ test_content() {
 test_files() {
   same "vault-service: the files belong to root" $'755 0:0\n755 0:0\n644 0:0\n644 0:0' \
     "$(in_image vault-service stat -c '%a %u:%g' /app /app/lib /app/quarkus-run.jar /licenses/LICENSE)"
-  same "web: the files belong to root" $'755 0:0\n644 0:0\n644 0:0' \
-    "$(in_image web stat -c '%a %u:%g' /srv/ui /srv/ui/index.html /licenses/LICENSE)"
+  same "web: the files belong to root" $'755 0:0\n644 0:0\n755 0:0\n644 0:0\n644 0:0' \
+    "$(in_image web stat -c '%a %u:%g' /srv/ui /srv/ui/index.html /app/start.sh /app/nginx.conf /licenses/LICENSE)"
   same "vault-service: the process cannot change a file" "touch: cannot touch '/app/quarkus-run.jar': Permission denied" \
     "$(in_image vault-service touch /app/quarkus-run.jar)"
   same "web: the foreign server block is gone" "" "$(in_image web ls /etc/nginx/conf.d)"
@@ -132,21 +134,6 @@ test_start() {
     "$(docker exec "$container" stat -c '%u:%g' /proc/1)"
   same "the root of vault-service is read-only" "touch: cannot touch '/TEST': Read-only file system" \
     "$(docker exec --user 0 "$container" touch /TEST 2>&1 || true)"
-
-  cat >"$work/server.conf" <<'CONF'
-server {
-  listen 8443 ssl;
-  ssl_certificate /tls/server.crt;
-  ssl_certificate_key /tls/server.key;
-  root /srv/ui;
-}
-CONF
-  chmod 644 "$work/server.conf"
-  start 8443 --volume "$work/server.conf:/etc/nginx/conf.d/test.conf:ro" web:local
-  load / >"$work/index.html"
-  cmp "$work/index.html" ui/dist/index.html || fail "web shows another start page"
-  echo "ok   web shows the start page that was built"
-  same "web runs as its user" "101:101" "$(docker exec "$container" stat -c '%u:%g' /proc/1)"
 }
 
 # Rights, owner and name of each of our files and folders
