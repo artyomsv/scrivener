@@ -223,6 +223,7 @@ Source: [section 16](spec/11-ci-cd-and-release.md#16-not-verified).
 | Size of `docproc`, and time to load it. The trial image with three OCR engines has 2,730,924,562 bytes, not compressed, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51482966641)). Open: the compressed size and the time | Spike 2 |
 | GitHub rules and prices for a private repository | Before the change |
 | All times and sizes with (T) | First 20 runs, section 14 |
+| `watch.yml` on GitHub: the token may read the runs and the cache, and `github-actions[bot]` opens and updates the issue. The self-tests use a small program instead of GitHub | First day after the merge, and the first fault |
 | The weekly run of `security.yml` runs every scan | First Monday after the merge |
 | An older version accepts newer Flyway files in the database and changes nothing (section 11.6) | T-OPS-06, way back |
 

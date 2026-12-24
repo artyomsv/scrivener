@@ -244,6 +244,7 @@ The settings on GitHub are in part 11, section 5. A person sets them by hand, an
 | `images.yml` | pull request, push | `build`, `scan`, `stack`, `browser-short`, `gate` | 40 min |
 | `cluster.yml` | pull request (filter: chart, runner, sandbox modules), nightly | `chart`, `kind-calico`; nightly also `kind-cilium`, `kind-open` | 45 min |
 | `nightly.yml` | nightly, by hand | `browser-full`, `crash`, `stolen-copy`, `canary`, `restore`, `image-rescan`, `size-and-speed` | 120 min |
+| `watch.yml` | daily | `watch`: looks at the other workflows (part 11, section 4.7) | 10 min |
 | `ai-quality.yml` | by hand, `master` only | `official-samples` | 120 min |
 | `release.yml` | by hand (always a dry run), tag `v*` | section 23 | 60 min |
 
@@ -290,7 +291,7 @@ Facts seen in the GitHub documents on 23.12.2026; check again before the change.
 | Dependency review action | free | paid | `osv-scanner` on the lock files |
 | Required checks, branch rules | available | depends on the plan, not verified | `ci/merge-check.sh` reads the check results before a merge |
 
-`ci/private-mode-check.sh` runs in `security.yml` today. It fails if a gate exists only as a GitHub function: each required check must have a script in `ci/`.
+`ci/private-mode-check.sh` runs in `security.yml` today. It fails if a gate exists only as a GitHub function: each required check must have a script in `ci/`. The list is `ci/required-checks` (part 11, section 12).
 
 ---
 

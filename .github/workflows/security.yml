@@ -69,6 +69,10 @@ jobs:
         id: licence-check
         if: ${{ !cancelled() && steps.changes.outputs.licence-check != 'false' }}
         run: ci/licence-check.sh
+      - name: No required check is only a function of GitHub
+        id: private-mode-check
+        if: ${{ !cancelled() && steps.changes.outputs.private-mode-check != 'false' }}
+        run: ci/private-mode-check.sh
       - name: The scans find planted faults
         id: scan-tests
         if: ${{ !cancelled() && steps.changes.outputs.scan-tests != 'false' }}

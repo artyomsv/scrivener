@@ -1,0 +1,41 @@
+# Part 11, section 4.7. A workflow that never starts cannot report that it is broken, so this one
+# looks at all others each day. A fault opens or updates one issue; the run itself stays green. The
+# run is red when a check could not run.
+name: Watch
+
+on:
+  schedule:
+    - cron: "11 6 * * *"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: watch
+  cancel-in-progress: false
+
+# With "shell: bash" a red command before a "|" makes the step red.
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  watch:
+    # No scheduled job runs in a fork (part 11, section 3, rule 13).
+    if: github.repository == 'artyomsv/scrivener'
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Look at the schedules, the starts, the cache and the end dates
+        run: ci/watch.sh | tee "$RUNNER_TEMP/faults" || [[ ${PIPESTATUS[0]} -eq 1 ]]
+      - name: Open or update the issue
+        run: ci/watch-issue.sh "$RUNNER_TEMP/faults"
