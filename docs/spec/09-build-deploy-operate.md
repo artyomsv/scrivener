@@ -824,7 +824,7 @@ One JSON object per line to standard output. **Only** these fields:
 | `route` | template, never the real path | `/api/documents/{documentId}` |
 | `method`, `status`, `durationMs` | | |
 | `jobType`, `jobState`, `attempt`, `failureCode` | README 10 | |
-| `errorClass`, `errorAt` | class name; own class and line number | |
+| `errorClass`, `errorAt` | class name; own class and line number | Missing when an error has no cause |
 | `count`, `bytes` | number | |
 
 Not in the log: `sub`, `LogUserId`, vault ID, document ID, address, query, body, cookie, header, file name, message of an exception, SQL, AI text. A request ID connects a user report with the log. A job ID is random and tells nothing without the database.
