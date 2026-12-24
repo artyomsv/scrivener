@@ -1,0 +1,141 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Language: en\n"
+
+#. js-lingui-explicit-id
+msgid "app.name"
+msgstr "Scrivener"
+
+#. js-lingui-explicit-id
+msgid "nav.home"
+msgstr "Home"
+
+#. js-lingui-explicit-id
+msgid "nav.documents"
+msgstr "Documents"
+
+#. js-lingui-explicit-id
+msgid "nav.search"
+msgstr "Search"
+
+#. js-lingui-explicit-id
+msgid "nav.years"
+msgstr "Years"
+
+#. js-lingui-explicit-id
+msgid "nav.analyst"
+msgstr "Analyst"
+
+#. js-lingui-explicit-id
+msgid "nav.questions"
+msgstr "Questions"
+
+#. js-lingui-explicit-id
+msgid "nav.sources"
+msgstr "Sources"
+
+#. js-lingui-explicit-id
+msgid "nav.activity"
+msgstr "Activity"
+
+#. js-lingui-explicit-id
+msgid "nav.settings"
+msgstr "Settings"
+
+#. js-lingui-explicit-id
+msgid "nav.admin"
+msgstr "Admin"
+
+#. js-lingui-explicit-id
+msgid "nav.more"
+msgstr "More"
+
+#. js-lingui-explicit-id
+msgid "nav.skip_to_content"
+msgstr "Skip to content"
+
+#. js-lingui-explicit-id
+msgid "action.cancel"
+msgstr "Cancel"
+
+#. js-lingui-explicit-id
+msgid "action.check"
+msgstr "Check"
+
+#. js-lingui-explicit-id
+msgid "action.copy"
+msgstr "Copy"
+
+#. js-lingui-explicit-id
+msgid "action.load_again"
+msgstr "Load again"
+
+#. js-lingui-explicit-id
+msgid "action.lock_everywhere"
+msgstr "Lock everywhere"
+
+#. js-lingui-explicit-id
+msgid "action.lock_now"
+msgstr "Lock now"
+
+#. js-lingui-explicit-id
+msgid "action.log_in"
+msgstr "Log in"
+
+#. js-lingui-explicit-id
+msgid "action.log_out"
+msgstr "Log out"
+
+#. js-lingui-explicit-id
+msgid "action.save"
+msgstr "Save"
+
+#. js-lingui-explicit-id
+msgid "action.stay_open"
+msgstr "Stay open"
+
+#. js-lingui-explicit-id
+msgid "action.try_again"
+msgstr "Try again"
+
+#. js-lingui-explicit-id
+msgid "action.unlock"
+msgstr "Unlock"
+
+#. js-lingui-explicit-id
+msgid "warning.all_keys_lost"
+msgstr "If you lose all keys, the data is gone. We cannot help."
+
+#. js-lingui-explicit-id
+msgid "promise.copy"
+msgstr "If someone copies our database, file storage or backups, they cannot open your documents, even with our server passwords. They can see technical data, for example how many files you have, about how large they are, and when you used the app."
+
+#. js-lingui-explicit-id
+msgid "promise.no_key"
+msgstr "We store no key that opens your vault. If you lose all your keys, we cannot help."
+
+#. js-lingui-explicit-id
+msgid "promise.session"
+msgstr "Your vault is open only during your session, and for a job that you started."
+
+#. js-lingui-explicit-id
+msgid "promise.ai"
+msgstr "Text that goes to an AI provider follows the storage rules of this provider. We show them before you agree."
+
+#. js-lingui-explicit-id
+msgid "guide.note"
+msgstr "Working paper, not a tax form"
+
+#. js-lingui-explicit-id
+msgid "overview.note"
+msgstr "This is not a tax calculation."
+
+#. js-lingui-explicit-id
+msgid "analyst.unknown"
+msgstr "I do not know."
+
+#. js-lingui-explicit-id
+msgid "analyst.ai_note"
+msgstr "You talk to an AI. It can be wrong."

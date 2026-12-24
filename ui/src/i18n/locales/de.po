@@ -1,0 +1,141 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Language: de\n"
+
+#. js-lingui-explicit-id
+msgid "app.name"
+msgstr "Scrivener"
+
+#. js-lingui-explicit-id
+msgid "nav.home"
+msgstr "Start"
+
+#. js-lingui-explicit-id
+msgid "nav.documents"
+msgstr "Dokumente"
+
+#. js-lingui-explicit-id
+msgid "nav.search"
+msgstr "Suche"
+
+#. js-lingui-explicit-id
+msgid "nav.years"
+msgstr "Jahre"
+
+#. js-lingui-explicit-id
+msgid "nav.analyst"
+msgstr "KI-Analyst"
+
+#. js-lingui-explicit-id
+msgid "nav.questions"
+msgstr "Fragen"
+
+#. js-lingui-explicit-id
+msgid "nav.sources"
+msgstr "Quellen"
+
+#. js-lingui-explicit-id
+msgid "nav.activity"
+msgstr "Aktivität"
+
+#. js-lingui-explicit-id
+msgid "nav.settings"
+msgstr "Einstellungen"
+
+#. js-lingui-explicit-id
+msgid "nav.admin"
+msgstr "Verwaltung"
+
+#. js-lingui-explicit-id
+msgid "nav.more"
+msgstr "Mehr"
+
+#. js-lingui-explicit-id
+msgid "nav.skip_to_content"
+msgstr "Zum Inhalt springen"
+
+#. js-lingui-explicit-id
+msgid "action.cancel"
+msgstr "Abbrechen"
+
+#. js-lingui-explicit-id
+msgid "action.check"
+msgstr "Prüfen"
+
+#. js-lingui-explicit-id
+msgid "action.copy"
+msgstr "Kopieren"
+
+#. js-lingui-explicit-id
+msgid "action.load_again"
+msgstr "Neu laden"
+
+#. js-lingui-explicit-id
+msgid "action.lock_everywhere"
+msgstr "Überall sperren"
+
+#. js-lingui-explicit-id
+msgid "action.lock_now"
+msgstr "Jetzt sperren"
+
+#. js-lingui-explicit-id
+msgid "action.log_in"
+msgstr "Anmelden"
+
+#. js-lingui-explicit-id
+msgid "action.log_out"
+msgstr "Abmelden"
+
+#. js-lingui-explicit-id
+msgid "action.save"
+msgstr "Speichern"
+
+#. js-lingui-explicit-id
+msgid "action.stay_open"
+msgstr "Offen lassen"
+
+#. js-lingui-explicit-id
+msgid "action.try_again"
+msgstr "Erneut versuchen"
+
+#. js-lingui-explicit-id
+msgid "action.unlock"
+msgstr "Entsperren"
+
+#. js-lingui-explicit-id
+msgid "warning.all_keys_lost"
+msgstr "Wenn Sie alle Schlüssel verlieren, sind die Daten weg. Wir können nicht helfen."
+
+#. js-lingui-explicit-id
+msgid "promise.copy"
+msgstr "Wenn jemand unsere Datenbank, unseren Dateispeicher oder unsere Backups kopiert, kann er Ihre Dokumente nicht öffnen, auch nicht mit unseren Server-Passwörtern. Er sieht technische Daten, zum Beispiel wie viele Dateien Sie haben, wie gross sie ungefähr sind und wann Sie die App benutzt haben."
+
+#. js-lingui-explicit-id
+msgid "promise.no_key"
+msgstr "Wir speichern keinen Schlüssel, der Ihren Tresor öffnet. Wenn Sie alle Schlüssel verlieren, können wir nicht helfen."
+
+#. js-lingui-explicit-id
+msgid "promise.session"
+msgstr "Ihr Tresor ist nur während Ihrer Sitzung offen und für einen Auftrag, den Sie gestartet haben."
+
+#. js-lingui-explicit-id
+msgid "promise.ai"
+msgstr "Für Text, der an einen KI-Anbieter geht, gelten die Speicherregeln dieses Anbieters. Wir zeigen sie, bevor Sie zustimmen."
+
+#. js-lingui-explicit-id
+msgid "guide.note"
+msgstr "Arbeitspapier, kein Steuerformular"
+
+#. js-lingui-explicit-id
+msgid "overview.note"
+msgstr "Das ist keine Steuerberechnung."
+
+#. js-lingui-explicit-id
+msgid "analyst.unknown"
+msgstr "Das weiss ich nicht."
+
+#. js-lingui-explicit-id
+msgid "analyst.ai_note"
+msgstr "Sie sprechen mit einer KI. Sie kann sich irren."
