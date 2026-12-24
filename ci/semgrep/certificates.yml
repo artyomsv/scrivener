@@ -1,0 +1,84 @@
+# No client in our code skips the check of a certificate (part 09, section 8). Read by ci/semgrep.sh.
+# The rules look at the text, so they also find a setting that a library reads from a string.
+# ci/test-semgrep.sh plants each form.
+rules:
+  - id: docvault-skipped-certificate-java
+    languages: [regex]
+    severity: ERROR
+    message: This client accepts every certificate or every host name (part 09, section 8).
+    paths:
+      include: ["*.java", "*.kt", "*.kts"]
+    pattern-either:
+      # An empty method of a trust manager
+      - pattern-regex: void\s+checkServerTrusted\s*\([^)]*\)\s*(?:throws\s+[\w.,\s]+)?\{\s*(?:(?://[^\n]*|return\s*;)\s*)*\}
+      # A host name check that always says yes
+      - pattern-regex: (?i:hostnameVerifier)\b[^;]{0,200}?->\s*(?:true\b|\{\s*return\s+true\s*;)
+      - pattern-regex: boolean\s+verify\s*\([^)]*SSLSession[^)]*\)\s*\{\s*return\s+true\s*;
+      - pattern-regex: \b(?:NoopHostnameVerifier|ALLOW_ALL_HOSTNAME_VERIFIER|TrustAllStrategy|TrustAllOptions|InsecureTrustManagerFactory)\b
+      - pattern-regex: (?i:trustAll)\s*\(\s*true\s*\)
+      - pattern-regex: (?i:verifyHost)\s*\(\s*false\s*\)
+      - pattern-regex: setEndpointIdentificationAlgorithm\s*\(\s*(?:null|"")\s*\)
+      - pattern-regex: disableHostnameVerification
+
+  - id: docvault-skipped-certificate-typescript
+    languages: [regex]
+    severity: ERROR
+    message: This client accepts every certificate or every host name (part 09, section 8).
+    paths:
+      include: ["*.ts", "*.tsx", "*.mts", "*.js", "*.jsx", "*.mjs", "*.cjs"]
+    pattern-either:
+      - pattern-regex: rejectUnauthorized["']?\s*[:=]\s*false
+      - pattern-regex: NODE_TLS_REJECT_UNAUTHORIZED["'\]]*\s*[:=]\s*["'`]?0
+      - pattern-regex: ignoreHTTPSErrors["']?\s*[:=]\s*true
+      - pattern-regex: checkServerIdentity["']?\s*[:=]\s*\([^)]*\)\s*=>\s*(?:undefined|null|void 0|\{\s*\})
+      - pattern-regex: --ignore-certificate-errors
+      - pattern-regex: strictSSL["']?\s*[:=]\s*false
+      # The proxy of Vite and its like
+      - pattern-regex: \bsecure["']?\s*:\s*false
+
+  - id: docvault-skipped-certificate-python
+    languages: [regex]
+    severity: ERROR
+    message: This client accepts every certificate or every host name (part 09, section 8).
+    paths:
+      include: ["*.py"]
+    pattern-either:
+      - pattern-regex: \bverify(?:_ssl)?\s*=\s*False
+      - pattern-regex: \bssl\s*=\s*False
+      - pattern-regex: _create_unverified_context
+      - pattern-regex: check_hostname\s*=\s*False
+      - pattern-regex: assert_hostname\s*=\s*False
+      - pattern-regex: \bCERT_NONE\b
+
+  # Scripts, and the commands in workflows, Dockerfiles and compose files
+  - id: docvault-skipped-certificate-shell
+    languages: [regex]
+    severity: ERROR
+    message: This command accepts every certificate or every host name (part 09, section 8).
+    paths:
+      include: ["*.sh", "ci/hooks/*", "*.yml", "*.yaml", "*Dockerfile*", "gradlew"]
+      # This file holds the patterns themselves
+      exclude: ["ci/semgrep/*"]
+    patterns:
+      - pattern-either:
+          - pattern-regex: \bcurl\b(?:\\\n|[^\n|;&])*?\s(?:-[a-zA-Z]*k[a-zA-Z]*|--insecure|--proxy-insecure)(?=[\s"',\])]|$)
+          - pattern-regex: --no-check-certificate
+          - pattern-regex: GIT_SSL_NO_VERIFY["']?\s*[:=]\s*["']?(?:1|true)
+          - pattern-regex: http\.sslVerify["']?\s*[ =]\s*["']?(?:false|0)
+          - pattern-regex: NODE_TLS_REJECT_UNAUTHORIZED["']?\s*[:=]\s*["']?0
+          - pattern-regex: strict-ssl["']?\s*[ =]\s*["']?false
+          - pattern-regex: --insecure-skip-tls-verify(?!=false)
+      # A comment is no command
+      - pattern-not-regex: (?m)^\s*#.*$
+
+  - id: docvault-skipped-certificate-settings
+    languages: [regex]
+    severity: ERROR
+    message: This setting accepts every certificate or every host name (part 09, section 8).
+    paths:
+      include: ["*.yml", "*.yaml", "*.properties", "*.java", "*.env*"]
+      exclude: ["ci/semgrep/*"]
+    pattern-either:
+      - pattern-regex: trust-all["']?\s*[:=]\s*["']?true
+      - pattern-regex: hostname-verification-algorithm["']?\s*[:=]\s*["']?NONE
+      - pattern-regex: tls\.verification["']?\s*[:=]\s*["']?none

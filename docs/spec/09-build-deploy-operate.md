@@ -300,7 +300,7 @@ Facts seen in the GitHub documents on 23.12.2026; check again before the change.
 | Secrets | `ci/secret-scan.sh` | gitleaks binary, full history | any finding | `.gitleaks.toml`, by exact value with a reason. No path is excluded, also not Markdown |
 | Private data | same | own gitleaks rules: Swiss AHV number (`756.` form), Swiss IBAN, form of the vault code and of the recovery key (part 01), private key blocks. The form counts: gitleaks cannot calculate a check digit | any finding | Only values that start with `TEST-` or `CANARY-`, and the published examples of part 01, section 7.1 |
 | File types | `ci/file-guard.sh` | shell | document or image outside the permitted folders; file over 5 MB | list in the script |
-| Own code | `ci/semgrep.sh` | Semgrep, image by digest, rule sets `p/default` and `p/secrets`, own rules in `ci/semgrep/`, metrics off | a finding that the change brings in (`--baseline-commit`). The weekly run shows all | comment with rule ID and reason |
+| Own code | `ci/semgrep.sh` | Semgrep, image by digest, rule sets `p/default` and `p/secrets`, own rules in `ci/semgrep/`, metrics off | a finding that the change brings in (`--baseline-commit`). The weekly run shows all and stays green. In a pull request also a comment without rule ID or reason | comment `nosemgrep: <rule ID> <reason>` |
 | Dependencies | `ci/dependency-scan.sh` | osv-scanner on Gradle lock files, `package-lock.json`, `requirements.lock`. `ci/lock-packages.sh` reads them, also those of the build itself | HIGH or CRITICAL with a fixed version, and malware (`MAL-`), which has neither a number nor a fixed version | `ci/exceptions/dependencies.yaml` |
 | Images | `ci/image-scan.sh` | Trivy, exit code 1 | HIGH or CRITICAL with a fixed version | `ci/exceptions/images.yaml` |
 | Workflows | `ci/workflow-lint.sh` | actionlint, zizmor, own rules in `ci/workflow-rules.jq` | any finding | zizmor: comment with reason beside the line. The own rules have none, and a settings file of a tool is refused |
@@ -417,7 +417,7 @@ All connections use TLS (NFR-07). TLS 1.3 is preferred, 1.2 is the minimum.
 
 Rules:
 
-- No client in our code has a switch that skips the certificate check. Semgrep has an own rule for it.
+- No client in our code has a switch that skips the certificate check. Semgrep has an own rule for it, `ci/semgrep/certificates.yml`.
 - `web` ends the browser connection and makes a new TLS connection to `vault-service`. `web` is our own image and logs no body and no cookie.
 - **No other proxy may open the traffic.** In Kubernetes the ingress passes TLS through by host name (SNI), or `web` and Keycloak have their own load balancer. An ingress that ends TLS is not permitted: it would see the unlock key, and it may write large bodies to disk.
 - The local CA is made by `deploy/local/init.sh` in a container, once per machine. Its private key stays in `deploy/local/secrets/`, is ignored by Git, and may sign only `localhost` names (name constraint). So each service also has such a name in the local container network: `vault-service.localhost`, `postgres.localhost`, `s3.localhost`. A person adds the CA to the browser by hand.
