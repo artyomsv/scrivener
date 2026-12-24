@@ -18,6 +18,8 @@ names semgrep dependency-scan licence-check private-mode-check
 # No image input. The tests in arch read the documents.
 place docs/                        java-fast
 place *.md                         java-fast
+# The UI tests read the lists of codes.
+extra docs/spec/README.md          ui
 place design/                      -
 place changelog.d/                 -
 place releases.json                -

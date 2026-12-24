@@ -147,3 +147,303 @@ msgstr "no value"
 #. js-lingui-explicit-id
 msgid "value.cost_below_rappen"
 msgstr "less than CHF 0.01"
+
+#. js-lingui-explicit-id
+msgid "value.request"
+msgstr "Request {id}"
+
+#. js-lingui-explicit-id
+msgid "error.network"
+msgstr "The server cannot be reached. Check your connection."
+
+#. js-lingui-explicit-id
+msgid "error.malformed_request"
+msgstr "Something went wrong. Try again. If it happens again, give the operator the number under \"Details\"."
+
+#. js-lingui-explicit-id
+msgid "error.invalid_field"
+msgstr "Check the marked fields."
+
+#. js-lingui-explicit-id
+msgid "error.login_required"
+msgstr "Your login ended. Log in again."
+
+#. js-lingui-explicit-id
+msgid "error.role_missing"
+msgstr "This page does not exist."
+
+#. js-lingui-explicit-id
+msgid "error.origin_refused"
+msgstr "The request was refused for safety. Load the page again."
+
+#. js-lingui-explicit-id
+msgid "error.fresh_check_required"
+msgstr "Confirm again with your key."
+
+#. js-lingui-explicit-id
+msgid "error.fresh_login_required"
+msgstr "Log in again to confirm that it is you."
+
+#. js-lingui-explicit-id
+msgid "error.consent_required"
+msgstr "This needs your consent for the AI provider."
+
+#. js-lingui-explicit-id
+msgid "error.not_found"
+msgstr "This does not exist, or it was deleted."
+
+#. js-lingui-explicit-id
+msgid "error.method_not_allowed"
+msgstr "Something went wrong. Try again. If it happens again, give the operator the number under \"Details\"."
+
+#. js-lingui-explicit-id
+msgid "error.version_conflict"
+msgstr "This was changed in another window or on another device."
+
+#. js-lingui-explicit-id
+msgid "error.state_conflict"
+msgstr "This is not possible any more. The page was loaded again."
+
+#. js-lingui-explicit-id
+msgid "error.idempotency_conflict"
+msgstr "This was sent already with other content. Open the form again."
+
+#. js-lingui-explicit-id
+msgid "error.vault_exists"
+msgstr "You already have a vault."
+
+#. js-lingui-explicit-id
+msgid "error.vault_setup_incomplete"
+msgstr "Finish the set-up of your vault first."
+
+#. js-lingui-explicit-id
+msgid "error.method_list_damaged"
+msgstr "The list of your keys was changed in a wrong way. Nothing was done. Contact the operator."
+
+#. js-lingui-explicit-id
+msgid "error.key_change_running"
+msgstr "New keys are being set. Try again in a few minutes."
+
+#. js-lingui-explicit-id
+msgid "error.used_in_frozen_return"
+msgstr "A frozen return uses this."
+
+#. js-lingui-explicit-id
+msgid "error.values_not_checked"
+msgstr "Check these values first."
+
+#. js-lingui-explicit-id
+msgid "error.consent_outdated"
+msgstr "The provider changed. Agree again."
+
+#. js-lingui-explicit-id
+msgid "error.account_closing"
+msgstr "Your account is being deleted."
+
+#. js-lingui-explicit-id
+msgid "error.check_expired"
+msgstr "Confirm again with your key."
+
+#. js-lingui-explicit-id
+msgid "error.file_too_large"
+msgstr "This file is larger than 50 MB."
+
+#. js-lingui-explicit-id
+msgid "error.media_type_refused"
+msgstr "The file was not sent completely. Send it again."
+
+#. js-lingui-explicit-id
+msgid "error.unlock_failed"
+msgstr "This key does not open your vault."
+
+#. js-lingui-explicit-id
+msgid "error.method_test_failed"
+msgstr "The new key did not pass the test. It is not used."
+
+#. js-lingui-explicit-id
+msgid "error.file_type_refused"
+msgstr "Only PDF, JPEG and PNG are possible."
+
+#. js-lingui-explicit-id
+msgid "error.size_mismatch"
+msgstr "The file was not sent completely. Send it again."
+
+#. js-lingui-explicit-id
+msgid "error.too_many_files"
+msgstr "Max 100 files at once."
+
+#. js-lingui-explicit-id
+msgid "error.vault_full"
+msgstr "Your vault is full. Delete documents, or export and delete old years."
+
+#. js-lingui-explicit-id
+msgid "error.too_many_documents"
+msgstr "Choose max 50 documents."
+
+#. js-lingui-explicit-id
+msgid "error.year_not_supported"
+msgstr "The app cannot prepare a return for this year."
+
+#. js-lingui-explicit-id
+msgid "error.vault_locked"
+msgstr "Your vault is locked."
+
+#. js-lingui-explicit-id
+msgid "error.too_many_requests"
+msgstr "Too many tries. {minutes, plural, =0 {Wait some minutes.} one {Wait # minute.} other {Wait # minutes.}}"
+
+#. js-lingui-explicit-id
+msgid "error.ai_limit_reached"
+msgstr "The monthly AI limit is reached."
+
+#. js-lingui-explicit-id
+msgid "error.internal_error"
+msgstr "Something went wrong. Try again. If it happens again, give the operator the number under \"Details\"."
+
+#. js-lingui-explicit-id
+msgid "error.vault_capacity_reached"
+msgstr "Too many vaults are open at the moment. Try again in a few minutes."
+
+#. js-lingui-explicit-id
+msgid "error.service_unavailable"
+msgstr "The service is not ready. Your data is not lost."
+
+#. js-lingui-explicit-id
+msgid "error.login_service_unavailable"
+msgstr "The login service does not answer."
+
+#. js-lingui-explicit-id
+msgid "failure.virus_found"
+msgstr "A virus was found. The file can only be deleted."
+
+#. js-lingui-explicit-id
+msgid "failure.signatures_too_old"
+msgstr "The virus scan is not ready. The app tries again by itself."
+
+#. js-lingui-explicit-id
+msgid "failure.file_type_refused"
+msgstr "The content is not PDF, JPEG or PNG."
+
+#. js-lingui-explicit-id
+msgid "failure.file_has_password"
+msgstr "The PDF has a password. Save it without a password and send it again."
+
+#. js-lingui-explicit-id
+msgid "failure.file_damaged"
+msgstr "The file cannot be read. Try to open it on your computer."
+
+#. js-lingui-explicit-id
+msgid "failure.too_many_pages"
+msgstr "The file has more than 200 pages. Cut it into smaller files."
+
+#. js-lingui-explicit-id
+msgid "failure.page_too_large"
+msgstr "One page is too large. Scan it with a smaller size."
+
+#. js-lingui-explicit-id
+msgid "failure.vault_full"
+msgstr "Your vault has too many pages. The original is safe. Delete documents, or export and delete old years."
+
+#. js-lingui-explicit-id
+msgid "failure.ocr_failed"
+msgstr "The text could not be read. The original is safe."
+
+#. js-lingui-explicit-id
+msgid "failure.statement_invalid"
+msgstr "The data of the bank statement is not complete. The app read the text instead."
+
+#. js-lingui-explicit-id
+msgid "failure.consent_missing"
+msgstr "There is no consent for the AI provider."
+
+#. js-lingui-explicit-id
+msgid "failure.ai_limit_reached"
+msgstr "The monthly AI limit is reached."
+
+#. js-lingui-explicit-id
+msgid "failure.job_budget_reached"
+msgstr "The work was larger than its budget. Choose fewer documents."
+
+#. js-lingui-explicit-id
+msgid "failure.ai_provider_unavailable"
+msgstr "The AI provider does not answer."
+
+#. js-lingui-explicit-id
+msgid "failure.ai_request_refused"
+msgstr "The AI provider refused the request."
+
+#. js-lingui-explicit-id
+msgid "failure.answer_invalid"
+msgstr "The answer of the AI was not usable."
+
+#. js-lingui-explicit-id
+msgid "failure.answer_truncated"
+msgstr "The answer of the AI was not usable."
+
+#. js-lingui-explicit-id
+msgid "failure.agent_step_limit"
+msgstr "The question needs too many steps. Ask a smaller question."
+
+#. js-lingui-explicit-id
+msgid "failure.sandbox_start_failed"
+msgstr "A technical error. The original is safe."
+
+#. js-lingui-explicit-id
+msgid "failure.sandbox_lost"
+msgstr "A technical error. The original is safe."
+
+#. js-lingui-explicit-id
+msgid "failure.sandbox_memory"
+msgstr "A technical error. The original is safe."
+
+#. js-lingui-explicit-id
+msgid "failure.job_timeout"
+msgstr "The work took longer than 30 minutes."
+
+#. js-lingui-explicit-id
+msgid "failure.isolation_not_proven"
+msgstr "The app stopped the work for safety. The operator is informed."
+
+#. js-lingui-explicit-id
+msgid "failure.second_key_refused"
+msgstr "The app stopped the work for safety. The operator is informed."
+
+#. js-lingui-explicit-id
+msgid "failure.packet_invalid"
+msgstr "A technical error. The original is safe."
+
+#. js-lingui-explicit-id
+msgid "failure.result_invalid"
+msgstr "A technical error. The original is safe."
+
+#. js-lingui-explicit-id
+msgid "failure.internal_error"
+msgstr "A technical error. The original is safe."
+
+#. js-lingui-explicit-id
+msgid "field_error.required"
+msgstr "Fill in this field."
+
+#. js-lingui-explicit-id
+msgid "field_error.too_long"
+msgstr "This text is too long."
+
+#. js-lingui-explicit-id
+msgid "field_error.too_large"
+msgstr "This value is too large."
+
+#. js-lingui-explicit-id
+msgid "field_error.too_small"
+msgstr "This value is too small."
+
+#. js-lingui-explicit-id
+msgid "field_error.wrong_format"
+msgstr "This entry has a wrong form."
+
+#. js-lingui-explicit-id
+msgid "field_error.not_allowed"
+msgstr "This entry is not possible here."
+
+#. js-lingui-explicit-id
+msgid "value.unknown_name"
+msgstr "Name not known"

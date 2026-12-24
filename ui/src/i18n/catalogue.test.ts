@@ -4,6 +4,8 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   catalogueProblems,
+  codeKeys,
+  codeProblems,
   promiseProblems,
   unknownKeys,
 } from "../test/catalogueProblems";
@@ -16,6 +18,7 @@ function read(file: string): string {
 
 const en = read("i18n/locales/en.po");
 const de = read("i18n/locales/de.po");
+const readme = read("../../docs/spec/README.md");
 const codeFiles = globSync("**/*.{ts,tsx}", { cwd: SOURCE }).filter(
   (file) => !file.includes(".test.") && !/^test[\\/]/.test(file),
 );
@@ -53,6 +56,58 @@ describe("T-ARC-24 both languages have the same keys", () => {
     ]);
     const text = start + entry("TEST text", "TEST");
     expect(problems(text, text)).toEqual(["TEST text is no good key"]);
+  });
+});
+
+describe("T-ARC-24 each code of the README has a text in both languages", () => {
+  it("in the real files", () => {
+    expect(codeProblems(readme, en, de)).toEqual([]);
+  });
+
+  it("reads the first and the last code of each list", () => {
+    expect(codeKeys(readme)).toEqual(
+      expect.arrayContaining([
+        "error.malformed_request",
+        "error.login_required",
+        "error.login_service_unavailable",
+        "failure.virus_found",
+        "failure.internal_error",
+        "field_error.required",
+        "field_error.not_allowed",
+      ]),
+    );
+  });
+
+  it("finds planted faults", () => {
+    const lists = [
+      "Field codes: `test_field`.",
+      "### 11.2 TEST",
+      "| 400 or 499 | `test_error` | TEST |",
+      "### 10.3 TEST",
+      "| `test_failure` | no | `test_other` |",
+      "## TEST",
+      "| `test_after` | TEST |",
+    ];
+    const planted = `\n${lists.join("\n")}\n`;
+    const keys = [
+      "error.network",
+      "error.test_error",
+      "failure.test_failure",
+      "field_error.test_field",
+    ];
+    const all = keys.map((key) => entry(key, "TEST")).join("");
+    expect(codeKeys(planted)).toEqual(keys);
+    expect(codeProblems(planted, all, all)).toEqual([]);
+    expect(
+      codeProblems(planted, all, all.replace("test_error", "test_old")),
+    ).toEqual([
+      "de: error.test_error has no text",
+      "de: error.test_old is no code of the README",
+    ]);
+    expect(() => codeKeys("TEST")).toThrow(/^No field codes$/);
+    expect(() => codeKeys(planted.replace("11.2", "11.9"))).toThrow(
+      /^No codes after/,
+    );
   });
 });
 
