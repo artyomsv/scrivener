@@ -22,6 +22,7 @@ export const NOT_COUNTED = [
   /^arch\//,
   /^e2e\//,
   /^stack-tests\//,
+  /^fake-ai\//,
   /^testdata\//,
   /(?:^|\/)src\/test\//,
   /^ui\/.*\.test\.tsx?$/,

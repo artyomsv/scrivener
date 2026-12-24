@@ -125,7 +125,7 @@ For comparison, measured in the model project: a normal pull request 9.9 min (p5
 |---|---|---|
 | `ci.yml`, `cluster.yml` | none | none |
 | `security.yml` | none | none |
-| `codeql.yml` | `security-events: write` | none |
+| `codeql.yml` | `security-events: read` in the job `plan`, `security-events: write` in the job `analyze` | none |
 | `images.yml`, pull request | none. The base images are public | none |
 | `images.yml`, `master` | `packages: write` in the job `build` only; `actions: read` in the job `candidate` | none |
 | `bases.yml` | `packages: write` | none |
@@ -182,8 +182,8 @@ A normal pull request starts at most 10 jobs: seven in `ci.yml` and one in each 
 |---|---|---|
 | `changes` | `ci/changes.sh`: prints which jobs have work. An unknown path switches on **all** jobs | always |
 | `static` | Format, lint, wrapper check, self-tests of the scripts in `ci/` (those of the scans are in `security.yml`), `changelog` (section 8.4), consistency of the documents | always |
-| `java-fast` | Build of all modules, `testFast` with `arch`, tests of `build-logic`, equal bytes of two builds, OpenAPI check | All Java modules, `arch/`, `stack-tests/`, `build-logic/`, `gradle/`, the Gradle files at the top level; and what `arch` reads: `docs/`, `*.md`, `ui/`, `e2e/`, `web/`, `docproc/`, `tools/`, `testdata/`, `deploy/`, `ci/`, `.github/`, `.gitignore`, `.dockerignore`, `LICENSE`, `NOTICE` |
-| `java-services` | `testServices` | All Java modules, `arch/`, `stack-tests/`, `build-logic/`, `gradle/`, the Gradle files at the top level, `testdata/`, `deploy/postgres/`, `deploy/keycloak/`, `deploy/images.lock`, `ci/`, `.github/actions/`, `ci.yml` |
+| `java-fast` | Build of all modules, `testFast` with `arch`, tests of `build-logic`, equal bytes of two builds, OpenAPI check | All Java modules, `arch/`, `stack-tests/`, `fake-ai/`, `build-logic/`, `gradle/`, the Gradle files at the top level; and what `arch` reads: `docs/`, `*.md`, `ui/`, `e2e/`, `web/`, `docproc/`, `tools/`, `testdata/`, `deploy/`, `ci/`, `.github/`, `.gitignore`, `.dockerignore`, `LICENSE`, `NOTICE` |
+| `java-services` | `testServices` | All Java modules, `arch/`, `stack-tests/`, `fake-ai/`, `build-logic/`, `gradle/`, the Gradle files at the top level, `testdata/`, `deploy/postgres/`, `deploy/keycloak/`, `deploy/images.lock`, `ci/`, `.github/actions/`, `ci.yml` |
 | `dependency-files` | Writes `gradle/verification-metadata.xml` and all Gradle lock files again with an empty Gradle home. Red if one is different; the new files are then an artifact. Planted wrong hashes and missing lock entries | `gradle/`, `build-logic/`, `gradle.properties`, each `build.gradle.kts`, `settings.gradle.kts` and Gradle lock file, `ci/`, `.github/actions/`, `ci.yml` |
 | `local-init` | `ci/test-local-init.sh` on Linux with Docker, and in Git Bash on Windows, where a small program stands for Docker | `deploy/local/`, `deploy/images.lock`, `.gitignore`, `.github/actions/`, `ci/test-local-init.sh`, `ci/changes.sh`, `ci/changes.paths`, `ci/gate.sh`, `ci.yml` |
 | `ui` | For each npm project that exists (`ui`, `e2e`), `ci/npm-projects.sh`: `npm ci --ignore-scripts`, then the npm scripts `typecheck`, `lint`, `test` and `build`. Size check. An install script runs only if `ci/npm-install-scripts.allowed` names its package | `ui/` with the OpenAPI file, `e2e/`, `ci/`, `.github/actions/`, `ci.yml` |
@@ -296,11 +296,14 @@ A fault opens or updates one issue. Weekly it also writes the report of section 
 
 ### 4.8 `codeql.yml`
 
-Java, TypeScript and Python, once a night if `master` changed, not on pull requests and not on each merge: the Java job needs 5 to 7 min (measured in the model project), and it would take places from the build of the candidate. It is no gate, because it stops when the repository becomes private. Semgrep, Error Prone, ESLint and Ruff are the gates.
+Java, TypeScript and Python, once a night if `master` changed, not on pull requests and not on each merge: the Java job needs 5 to 7 min (measured in the model project), and it would take places from the build of the candidate. It is no gate and has no gate job, because it stops when the repository becomes private. Semgrep, Error Prone, ESLint and Ruff are the gates.
+
+The job `plan` runs `ci/codeql-plan.sh`: it asks GitHub for the visibility of the repository and for the results of this commit. A language without a result gets a job `analyze`. So an unchanged `master` gives no work, and a night that failed is repeated. TypeScript and Python join when their first file is in Git. Java is compiled without the build cache, because CodeQL sees only what the compiler reads.
 
 ### 4.9 Dependabot
 
-- One group per ecosystem, max 3 open pull requests per ecosystem (T), each ecosystem on another weekday, waiting time 7 days (security updates do not wait).
+- One entry per ecosystem, with max 3 open pull requests (T), an own weekday and a waiting time of 7 days. GitHub applies the limit and the waiting time only to new versions, not to repairs of a security fault. So each entry has two groups that take everything, one for each kind, and an ecosystem has one open pull request of each kind.
+- Weekdays: Gradle Monday, GitHub Actions Tuesday, npm Wednesday, pip Thursday, Docker Friday. An entry comes with its first folder. T-ARC-18 checks this list.
 - No automatic merge and no workflow with more rights for a bot.
 - A bot pull request skips the changelog **gate**, not the validation. The check reads the author of the pull request, not the person who started the run. After the merge, the run on `master` reads the author of the squash commit, which GitHub takes from the pull request.
 
@@ -453,7 +456,7 @@ Two workers at first, three after a measurement. Tests that change a global sett
 
 Test data follows 10, section 3. Added here:
 
-- **Fake AI:** one small server with TLS. A word in the `TEST-` paper chooses the answer, for example `TEST-SCENARIO-FALSE-QUOTE`. An unknown word gives an error, not a friendly default. It counts requests. Whether the gateway may trust its certificate is OQ4.
+- **Fake AI:** one small server with TLS, module `fake-ai` (10, section 13). A word in the `TEST-` paper chooses the answer, for example `TEST-SCENARIO-FALSE-QUOTE`. An unknown word gives an error, not a friendly default. It counts requests. Whether the gateway may trust its certificate is OQ4.
 - **Virus signatures:** a small file that knows only the EICAR text, so that no test needs the internet. The full set runs at night. Not verified. Such a loose file has no date, so `--fail-if-cvd-older-than` must not be used with it (04, section 20.4). It also has no `daily.cvd` with a date for the check of the program. How the test keeps the age check is open.
 
 ### 7.6 Which set runs when
@@ -586,7 +589,7 @@ The fragments are gone after the release command. So `releases.json` keeps what 
 
 It is a step of the job `static`, so it is part of the required check `ci gate`.
 
-**Not counted:** `docs/`, `design/`, `ci/`, `tools/`, `.github/`, `changelog.d/`, `CHANGELOG.md`, `releases.json`, `*.md` at the top level, `arch/`, `e2e/`, `stack-tests/`, `testdata/`, `**/src/test/`, UI test files (`*.test.ts` and `*.test.tsx` in `ui/`). This list is in the tool, once.
+**Not counted:** `docs/`, `design/`, `ci/`, `tools/`, `.github/`, `changelog.d/`, `CHANGELOG.md`, `releases.json`, `*.md` at the top level, `arch/`, `e2e/`, `stack-tests/`, `fake-ai/`, `testdata/`, `**/src/test/`, UI test files (`*.test.ts` and `*.test.tsx` in `ui/`). This list is in the tool, once.
 
 **Counted**, because they change what runs: all product modules, `deploy/`, `gradle/libs.versions.toml`, `deploy/images.lock`, all lock files. **Everything that is not in the first list counts**, also a new folder and a deleted file.
 

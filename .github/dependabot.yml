@@ -1,0 +1,62 @@
+# Part 11, section 4.9. T-ARC-18 compares the folders and the settings with the repository.
+#
+# A new folder is a new line under "directories" of its ecosystem. The first folder of an ecosystem
+# brings the entry. Its weekday is reserved: pip thursday, docker friday.
+# Dependabot stops with an error when a folder does not exist, so no entry comes before its folder.
+#
+# The waiting time and the limit count only for new versions. A repair of a security fault does not
+# wait; its own group keeps it in one pull request.
+version: 2
+updates:
+  # The root build includes all modules and build-logic. The versions are in one catalogue.
+  - package-ecosystem: gradle
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 3
+    cooldown:
+      default-days: 7
+    groups:
+      gradle:
+        applies-to: version-updates
+        patterns: ["*"]
+      gradle-security:
+        applies-to: security-updates
+        patterns: ["*"]
+
+  # "/" stands for .github/workflows.
+  - package-ecosystem: github-actions
+    directories:
+      - /
+      - /.github/actions/*
+    schedule:
+      interval: weekly
+      day: tuesday
+    open-pull-requests-limit: 3
+    cooldown:
+      default-days: 7
+    groups:
+      github-actions:
+        applies-to: version-updates
+        patterns: ["*"]
+      github-actions-security:
+        applies-to: security-updates
+        patterns: ["*"]
+
+  - package-ecosystem: npm
+    directories:
+      - /ui
+    schedule:
+      interval: weekly
+      day: wednesday
+    open-pull-requests-limit: 3
+    cooldown:
+      default-days: 7
+    groups:
+      npm:
+        applies-to: version-updates
+        patterns: ["*"]
+      npm-security:
+        applies-to: security-updates
+        patterns: ["*"]

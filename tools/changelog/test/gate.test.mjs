@@ -41,6 +41,7 @@ test("each entry of the list has a file that does not count", () => {
     "arch/build.gradle.kts",
     "e2e/TEST.ts",
     "stack-tests/TEST.java",
+    "fake-ai/TEST.java",
     "testdata/TEST.pdf",
     "vault-service/src/test/java/TEST.java",
     "ui/src/TEST.test.tsx",
