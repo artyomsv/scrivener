@@ -62,8 +62,10 @@ class ForcedVersionsTest extends ArchitectureTest {
     }
 
     private static PlantedFault entry(String version, String reason, String since) {
-        String form = "val a = Forced(\"test:test\", \"%s\", reason = \"%s\", since = \"%s\")\n";
-        return new PlantedFault(LIST, form.formatted(version, reason, since));
+        return new PlantedFault(
+                LIST,
+                "val a = Forced(\"test:test\", \"%s\", reason = \"%s\", since = \"%s\")\n"
+                        .formatted(version, reason, since));
     }
 
     @Test

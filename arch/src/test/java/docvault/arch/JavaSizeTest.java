@@ -62,11 +62,9 @@ class JavaSizeTest extends ArchitectureTest {
             List<Finding> findings, String path, JavaFile file, Part part, String kind, int max) {
         int lines = file.lines(part);
         if (lines > max) {
-            String text = "%s %s has %d lines, the limit is %d";
-            String name = part.head().name();
-            findings.add(
-                    new Finding(
-                            path, file.firstLine(part), text.formatted(kind, name, lines, max)));
+            String name = kind + " " + part.head().name();
+            String text = name + " has " + lines + " lines, the limit is " + max;
+            findings.add(new Finding(path, file.firstLine(part), text));
         }
     }
 }
