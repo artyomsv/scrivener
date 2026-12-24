@@ -362,8 +362,9 @@ The old test IDs of the passkey (group `PRF`) are not used again.
 | T-GTW-04 | Token counting, broken answer, missing numbers. Stop at the budget **before** the call |
 | T-GTW-05 | Only the two routes exist; all others give `route_refused`. In unit A the AI route does not exist |
 | T-GTW-06 | Provider: wrong certificate, slow answer, redirect, 401, 429, 500. The right code, and no redirect is followed |
-| T-GTW-07 | Limits of part 04, section 19.7: one request too many, one connection too many, too large headers; a handshake, headers and a body that never end; a file gets more time |
+| T-GTW-07 | Limits of part 04, section 19.7: one request too many, one connection too many, too large headers; a handshake, headers and a body that never end; a file gets more time; a call that never ends |
 | T-GTW-08 | The installed program: it listens only on its address in the unit network and ends itself after its time, also when it never gets its secrets. A missing, unknown or wrong start value stops the start and only its name is written. No line holds a header, a body, a query or a path |
+| T-GTW-09 | Job route with a fake service: only the fixed headers and no query arrive; another certificate or host name is refused; no redirect is followed; limits L37, L43 and L44; the job token is in no header and no error; a service that never answers. A stream of 60 MB in each direction keeps the program under 192 MiB (L39) |
 
 ---
 
@@ -715,7 +716,7 @@ Tests that are not in the tables (for example T-ARC-14 or T-SES-08) guard a cont
 | NFR-04 | 04 | T-JOB-02, T-JOB-08, T-SBX-05, T-SBX-06 |
 | NFR-05 | 02 | T-ARC-11, T-CPY-04 |
 | NFR-06 | 01 | T-ARC-01, T-ARC-04, T-CRY-01 to T-CRY-05, T-CRY-08 |
-| NFR-07 | 09, 04 | T-OPS-11, T-SBX-11, T-GTW-06 |
+| NFR-07 | 09, 04 | T-OPS-11, T-SBX-11, T-GTW-06, T-GTW-09 |
 | NFR-08 | 01 | document |
 | NFR-09 | 01 | T-KEY-01 to T-KEY-06 |
 | NFR-10 | 02 | T-ARC-05, T-ARC-07, T-ISO-01 |
@@ -728,7 +729,7 @@ Tests that are not in the tables (for example T-ARC-14 or T-SES-08) guard a cont
 | NFR-17 | 01, 03 | T-SES-05, T-SES-06, T-SES-07, T-SES-01 |
 | NFR-20 | 04 | T-SBX-01, T-SBX-05 |
 | NFR-21 | 04 | T-SBX-02, T-SBX-06, T-CAN-02 |
-| NFR-22 | 04 | T-SBX-03, T-GTW-05, T-GTW-07, T-SBX-08 |
+| NFR-22 | 04 | T-SBX-03, T-GTW-05, T-GTW-07, T-GTW-09, T-SBX-08 |
 | NFR-23 | 04 | T-GTW-03, T-GTW-08, T-ARC-02, T-SBX-02 |
 | NFR-24 | 05, 04 | T-UPL-01, T-UPL-04, T-UPL-05, T-SBX-07 |
 | NFR-25 | 04, 09 | T-SBX-10, T-SBX-08 |

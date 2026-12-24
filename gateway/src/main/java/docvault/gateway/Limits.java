@@ -10,8 +10,9 @@ import java.time.Duration;
  *
  * @param requests at the same time; one more gets 503
  * @param requestTime from the first byte of a request to the last one, without files
+ * @param callTime from the first byte of a request to the end of its answer, for each route
  */
-record Limits(int requests, Duration requestTime) {
+record Limits(int requests, Duration requestTime, Duration callTime) {
 
-    static final Limits PRODUCTION = new Limits(4, Duration.ofSeconds(60));
+    static final Limits PRODUCTION = new Limits(4, Duration.ofSeconds(60), Duration.ofMinutes(10));
 }
