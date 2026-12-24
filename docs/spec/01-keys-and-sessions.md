@@ -231,7 +231,7 @@ public final class Suite1 {
 }
 ```
 
-`LockContext` and `SealContext` are sealed interfaces with one record per row of 4.2 and 4.3. So a caller cannot forget or swap a field without a compile error. `lockStream` also needs a way to stop without a valid end (rule for writing above). Slice K04 decides its form. `KeyBytes` is described in section 19.
+`LockContext` and `SealContext` are sealed interfaces with one record per row of 4.2 and 4.3. So a caller cannot forget a field without a compile error. The compiler does not see two swapped fields of the same type, for example two IDs. A review of the caller must see them. `lockStream` also needs a way to stop without a valid end (rule for writing above). Slice K04 decides its form. `KeyBytes` is described in section 19.
 
 ---
 

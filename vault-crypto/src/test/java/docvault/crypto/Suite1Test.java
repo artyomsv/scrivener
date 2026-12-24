@@ -5,6 +5,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
+import java.lang.reflect.Method;
+import java.lang.reflect.Modifier;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.Arrays;
@@ -166,6 +168,19 @@ class Suite1Test {
                         List.of(KeyBytes.class, byte[].class, LockContext.class),
                         List.of(KeyBytes.class, byte[].class, byte[].class)),
                 locks);
+    }
+
+    /** A second way to lock, under another name, could take a nonce. */
+    @Test
+    void theCipherHasNoOtherWayIn() {
+        List<String> names =
+                Arrays.stream(AesGcm.class.getDeclaredMethods())
+                        .filter(method -> !Modifier.isPrivate(method.getModifiers()))
+                        .map(Method::getName)
+                        .sorted()
+                        .toList();
+
+        assertEquals(List.of("lock", "open"), names);
     }
 
     @Test
