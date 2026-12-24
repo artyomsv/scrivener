@@ -1,0 +1,34 @@
+{
+  "contract": 1,
+  "jobId": "00000000-0000-4000-8000-000000000001",
+  "attempt": 1,
+  "type": "OCR",
+  "tool": {
+    "program": {
+      "name": "TEST-program",
+      "version": "0"
+    },
+    "engine": {
+      "name": "TEST-engine",
+      "version": "0"
+    }
+  },
+  "outputs": [
+    {
+      "number": 1,
+      "kind": "PAGE_TEXT",
+      "page": 1,
+      "sizeBytes": 1,
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+    }
+  ],
+  "body": {
+    "firstPage": 1,
+    "lastPage": 2,
+    "engine": {
+      "name": "TEST-engine",
+      "version": "0",
+      "languages": ["deu", "eng"]
+    }
+  }
+}

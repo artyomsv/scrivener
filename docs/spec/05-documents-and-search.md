@@ -317,7 +317,9 @@ These images are the only form in which the browser shows a page. So hostile PDF
 
 ### 6.4 Page set content
 
-One page set holds up to 40 pages. Its content is one JSON text, packed with Deflate, padded and then locked. It is one S3 object of the kind `PAGE_TEXT`; the row holds only its ID and hash (02, section 9). In the result of the sandbox, `image` names the output number. The intake puts in the object ID.
+One page set holds up to 40 pages. Its content is one JSON text, packed with Deflate, padded and then locked. It is one S3 object of the kind `PAGE_TEXT`; the row holds only its ID and hash (02, section 9). The sample shows the stored form. In the result of the sandbox, `image` has `output` with the output number (2 to 41) instead of `objectId`. The intake puts in the object ID.
+
+The schema is `contract/v1/page-set.schema.json` ([04, section 10](04-jobs-and-sandbox.md)). It is the stored form; `#/$defs/fromSandbox` is the form of the sandbox. A result with an `objectId` is refused, because a sandbox may not choose an object.
 
 ```json
 {
@@ -332,7 +334,8 @@ One page set holds up to 40 pages. Its content is one JSON text, packed with Def
       "turned": 0,
       "text": "TEST Betrag CHF 0.01",
       "image": { "objectId": "00000000-0000-4000-8000-000000000001", "type": "image/png",
-                 "width": 1, "height": 1, "bytes": 1, "sha256": "TEST" },
+                 "width": 1, "height": 1, "bytes": 1,
+                 "sha256": "0000000000000000000000000000000000000000000000000000000000000000" },
       "words": [[0, 4, 0.1, 0.1, 0.2, 0.12, 99]],
       "blocks": [{ "kind": "TEXT", "start": 0, "length": 20, "box": [0.1, 0.1, 0.6, 0.12] }]
     }
@@ -346,9 +349,11 @@ One page set holds up to 40 pages. Its content is one JSON text, packed with Def
 | `turned` | 0, 90, 180 or 270: how far the original was turned to make it upright |
 | `text` | Reading order. Lines end with `\n`, blocks with `\n\n`. Cells of one table row are split by a tab |
 | `words` | `[start, length, x0, y0, x1, y1, confidence]`. Places from 0 to 1 with 4 decimals. Confidence 0 to 100; for a text layer it is 100 |
-| `blocks` | `TITLE`, `TEXT`, `TABLE`, `LIST`, `HEADER`, `FOOTER`, `PICTURE` |
+| `blocks` | `TITLE`, `TEXT`, `TABLE`, `LIST`, `HEADER`, `FOOTER`, `PICTURE`. `box` is `[x0, y0, x1, y1]`. `length` is 0 for a picture without text |
 
 **Characters.** The text is Unicode NFC. Control characters except `\n` and tab are removed, and soft hyphens too. Characters above U+FFFF are replaced by U+FFFD. Reason: Python counts code points, Java and JavaScript count UTF-16 units. Without these characters, `start` and `length` are equal in all three.
+
+**What the schema checks:** all fields, their types and lists, the characters, places from 0 to 1, and the two limits of a page below. NFC, the 4 decimals and everything that compares two values are checked by the code.
 
 **Check at the intake.** A result is refused with `result_invalid` if: pages are missing or double; a word leaves the text; words are not in ascending order; a place is outside 0 to 1 or `x0 > x1`; an image is not one of the outputs, has another hash, is not a real PNG or JPEG by its first bytes, or is larger than L19; a page has more than 200,000 characters or 50,000 words (T).
 
@@ -1027,10 +1032,11 @@ all parts
 
 | Topic | Rule |
 |---|---|
-| File names | A number and the cleaned name. Not allowed: path signs, control signs, `:`, `*`, `?`, `"`, `<`, `>`, the vertical bar, a dot or space at the end, reserved Windows names. Max 100 characters |
+| File names | A number and the cleaned name. Not allowed: path signs, control signs, `:`, `*`, `?`, `"`, `<`, `>`, the vertical bar, a dot or space at the end, reserved Windows names. Max 100 characters with the number |
+| How a name is cleaned | A forbidden sign, also one that nobody sees (for example U+202E), becomes `_`. Dots and spaces at the end go. A reserved name gets a `_` in front, for example `00001__CON.pdf`. An empty name becomes `file`. The number has at least 5 digits. A cut name keeps its ending up to 10 characters |
 | ZIP | Names in UTF-8, no password, no ZIP64 needed below 1 GB. Originals and text are written one after the other, max 8 MiB in memory (T) |
-| CSV | UTF-8 with byte order mark, `;`, all text in double quotes, amounts with `.` and without group signs, one column for the currency |
-| CSV cells that a spreadsheet could run | Text that starts with `=`, `+`, `-`, `@`, tab or line end gets a `'` in front. Number columns hold only our own number format. `values.json` has the exact text |
+| CSV | UTF-8 with byte order mark, `;`, all text in double quotes, amounts with `.` and without group signs, one column for the currency. Each line ends with CR LF. A `"` inside of a text is written twice. A missing value is an empty cell without quotes |
+| CSV cells that a spreadsheet could run | Text that starts with `=`, `+`, `-`, `@`, tab or line end gets a `'` in front, also the name of a column. Number columns hold only our own number format. `values.json` has the exact text |
 | Broken stream | The connection is cut. A ZIP without its end cannot be opened, so a half part is never taken for a full one |
 
 Test for MVP point 7: open the parts with a standard ZIP tool, compare all hashes with `SHA256SUMS`, and compare the number of originals with the vault.
