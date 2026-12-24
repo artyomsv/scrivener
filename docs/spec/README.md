@@ -164,7 +164,7 @@ Foreign images: PostgreSQL, Keycloak, SeaweedFS (local, test, k3s), a daily Clam
 
 ## 4. Stack and versions
 
-"Seen" = the version was seen in release notes, a package index or in the code of code-spire on 23.12.2026. "Check" = check the newest stable version when the build starts, then pin it. All versions live in `gradle/libs.versions.toml`, `ui/package.json`, `docproc/requirements.lock`, `deploy/images.lock` (digests) and `ci/tools.lock` (programs of the checks, and the JDK and Node of CI).
+"Seen" = the version was seen in release notes, a package index or in the code of code-spire on 23.12.2026. "Check" = check the newest stable version when the build starts, then pin it. All versions live in `gradle/libs.versions.toml`, `ui/package.json`, `e2e/package.json`, `docproc/requirements.lock`, `deploy/images.lock` (digests) and `ci/tools.lock` (programs of the checks, and the JDK and Node of CI).
 
 | Item | Version | Status |
 |---|---|---|
@@ -192,7 +192,7 @@ Foreign images: PostgreSQL, Keycloak, SeaweedFS (local, test, k3s), a daily Clam
 | Lingui (`@lingui/core`) | 6.13.0. Works with the strict CSP: not verified. Second choice: i18next | Seen |
 | openapi-typescript | 7.13.0. Support for TypeScript 7: not verified | Seen |
 | QR code library for the recovery key: draw a code; reading with the camera is optional | newest small one that works with the strict CSP | Check |
-| Vitest / Playwright / axe for Playwright | 5.1.2 / 1.66.1 / 4.14.1 | Seen |
+| Vitest / Playwright / axe for Playwright | 5.1.2 / 1.66.0 / 4.14.1. Playwright 1.66.1 was younger than 7 days (09, section 6) when `e2e` started | Seen |
 | ESLint / typescript-eslint / Prettier | 10.17.0 / 8.76.0 / 3.10.3 | Seen |
 | Helm, kind, scanners | see part 09 | Check |
 

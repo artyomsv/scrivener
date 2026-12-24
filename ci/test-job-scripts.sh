@@ -77,6 +77,7 @@ test_paths() {
   same "the job contract also tests docproc" "java-fast java-services docproc images semgrep" "$(files pull_request job-contract/TEST.json)"
   same "a sandbox module needs the cluster" "java-fast java-services images cluster semgrep" "$(files pull_request sandbox-k8s/TEST.java)"
   same "the UI" "java-fast ui images semgrep" "$(files pull_request ui/src/TEST.ts)"
+  same "the browser tests" "java-fast ui images semgrep" "$(files pull_request e2e/tests/TEST.spec.ts)"
   same "a lock file adds two scans" "java-fast ui images semgrep dependency-scan licence-check" "$(files pull_request ui/package-lock.json)"
   same "the chart" "java-fast images cluster semgrep" "$(files pull_request deploy/helm/docvault/values.yaml)"
   same "the gateway needs the cluster" "java-fast java-services images cluster semgrep" "$(files pull_request gateway/src/TEST.java)"
