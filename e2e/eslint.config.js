@@ -9,7 +9,28 @@ const BYPASS = "/bypassCSP/i";
 // "\x2f" is "/", which cannot stand in a pattern here.
 const ADDRESS = "/(^|\\w:)\\x2f\\x2f/";
 
+const NOT_OFF =
+  "The listeners are on in every test. Do not switch one off or go around it.";
+
+// Without these properties no test gets a page that the listeners do not see, or hides a finding.
+const RESTRICTED_PROPERTIES = [
+  ...["browser", "playwright", "newContext"],
+  ...["off", "removeListener", "removeAllListeners"],
+  ...["fail", "expectedStatus"],
+].map((property) => ({ property, message: NOT_OFF }));
+
+const ENVIRONMENT_IMPORTS = ["process", "node:process"].map((name) => ({
+  name,
+  message: "Only target.ts reads the environment.",
+}));
+
 const RESTRICTED_CODE = [
+  ...[
+    "Identifier[name='pageListeners']",
+    "Literal[value='pageListeners']",
+    // The rule for imports reads only the imports at the top of a file.
+    "ImportExpression",
+  ].map((selector) => ({ selector, message: NOT_OFF })),
   ...[
     `Identifier[name=${BYPASS}]`,
     `Literal[value=${BYPASS}]`,
@@ -66,13 +87,35 @@ export default defineConfig(
           property: "env",
           message: "Only target.ts reads the environment.",
         },
+        ...RESTRICTED_PROPERTIES,
       ],
-      "no-restricted-imports": [
+      "@typescript-eslint/no-restricted-imports": [
         "error",
-        ...["process", "node:process"].map((name) => ({
-          name,
-          message: "Only target.ts reads the environment.",
-        })),
+        {
+          paths: ENVIRONMENT_IMPORTS,
+          patterns: [
+            {
+              regex: "^(@playwright/|playwright)",
+              allowImportNames: ["defineConfig", "devices", "expect"],
+              allowTypeImports: true,
+              message: `Take "test" from fixtures/listeners.ts. ${NOT_OFF}`,
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    // The one file that builds the listeners.
+    files: ["fixtures/listeners.ts"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        ...RESTRICTED_CODE.filter(({ message }) => message !== NOT_OFF),
+      ],
+      "@typescript-eslint/no-restricted-imports": [
+        "error",
+        { paths: ENVIRONMENT_IMPORTS },
       ],
     },
   },

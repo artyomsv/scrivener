@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>TEST not ready</title>
+  </head>
+  <body>
+    <h1>TEST</h1>
+    <script nonce="TEST">
+      fetch("https://id.localhost:8444/TEST-login.html", {
+        mode: "no-cors",
+      }).then(() => {
+        document.title = "TEST login-request";
+      });
+    </script>
+  </body>
+</html>
