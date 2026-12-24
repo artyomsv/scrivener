@@ -97,11 +97,11 @@ start() { # container port, word for docker run... Sets "container" and "address
 }
 
 load() { # path
-  curl --silent --show-error --fail --cacert "$work/tls/server.crt" --retry 30 --retry-delay 1 \
-    --retry-all-errors --max-time 5 "$address$1" || {
+  if ! curl --silent --show-error --fail --cacert "$work/tls/server.crt" --retry 30 --retry-delay 1 \
+    --retry-all-errors --max-time 5 "$address$1"; then
     docker logs "$container" >&2
     fail "no answer on $1" >&2
-  }
+  fi
 }
 
 test_start() {
@@ -142,11 +142,11 @@ test_new_base() {
   local count jre
   count=$(grep -c '^COPY --link' deploy/images/java.Dockerfile)
   jre=$(awk '$1 == "temurin-jre" { print $3 }' deploy/images.lock)
-  ci/build.sh images vault-service --set "vault-service.contexts.base-jre=docker-image://$jre" \
-    --set vault-service.tags=vault-service:test-base >"$work/log" 2>&1 || {
+  if ! ci/build.sh images vault-service --set "vault-service.contexts.base-jre=docker-image://$jre" \
+    --set vault-service.tags=vault-service:test-base >"$work/log" 2>&1; then
     cat "$work/log"
     fail "no build on another base"
-  }
+  fi
   [[ $(layers vault-service:test-base) != "$(layers vault-service:local)" ]] || fail "the base is not another one"
   same "a new base changes none of our $count layers" "$(layers vault-service:local | tail -n "$count")" \
     "$(layers vault-service:test-base | tail -n "$count")"

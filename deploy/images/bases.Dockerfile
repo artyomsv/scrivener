@@ -19,6 +19,7 @@ USER 101
 # A new start, because the foreign image has labels with its own version, source and licence, and
 # nobody can remove a label. The settings below are those of the foreign image.
 FROM scratch AS base-web
+# hadolint ignore=DL3067
 COPY --from=nginx-system / /
 ENV PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 STOPSIGNAL SIGQUIT
