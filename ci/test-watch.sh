@@ -134,8 +134,9 @@ issue() { # Prints the exit code and what was sent to GitHub
   echo "exit $code$(sed 's/^/, /' "$answers/log" | tr -d '\n')"
 }
 shown() { # Prints if the text is in the issue that our workflow wrote
-  if jq --raw-output '.[] | select(.user.login == "github-actions[bot]") | .title, .body' "$answers/issues" |
-    grep -qF -- "$1"; then echo yes; else echo no; fi
+  local text
+  text=$(jq --raw-output '.[] | select(.user.login == "github-actions[bot]") | .title, .body' "$answers/issues")
+  if grep -qF -- "$1" <<<"$text"; then echo yes; else echo no; fi
 }
 
 never='`daily.yml` never started by its schedule, and it exists for more than 48 hours'
@@ -315,7 +316,7 @@ if [[ -z ${SCRIPTS:-} ]]; then
   plant "a name with other characters is a number" watch.sh 's/ and test("^\[A-Za-z0-9 .*$/;/'
   plant "the next day updates the issue" watch-issue.sh 's/^if \[\[ -z $issue \]\]/if true/'
   plant "one more fault also gives a comment" watch-issue.sh 's/$points != "$before"/-z $points/'
-  plant "the days after it are quiet" watch-issue.sh 's/-z $points && -z $before/-n $before/'
+  plant "the days after it are quiet" watch-issue.sh 's/-z $points && -z $before/-n ""/'
   plant "an issue of a stranger with our title is not used" watch-issue.sh 's/ and .user.login == $author//'
   plant "a line with other characters is refused" watch-issue.sh '/^if grep -qvE/d'
 fi
