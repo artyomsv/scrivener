@@ -398,7 +398,7 @@ if [[ -z ${SCRIPTS:-} ]]; then
   plant "a scheduled run without time left is red" watch.sh 's/$result == success/$result != failure/'
   plant "a run without an end does not hide a red one" watch.sh 's/ && $1 != "waiting"//'
   plant "a red run of a push is no red scheduled run" watch.sh 's/$4 == "schedule" && $1/$1/'
-  plant "a red run opens one issue" watch.sh '/^    found .* is red in /d'
+  plant "a red run opens one issue" watch.sh 's/^    found .* is red in .*/    true/'
   plant "the comment says green again" watch-issue.sh 's/^  if \[\[ -n $again \]\]/  if false/'
   plant "two red runs are not green again" watch.sh 's/^  if \[\[ $result == success \]\]; then/  echo "\\`$1\\` is green in TEST" >>"$green"\n&/'
   plant "a workflow that was not red is not green again" watch-issue.sh 's/if grep -qF -- "- .*; then again/if true; then again/'
