@@ -40,6 +40,19 @@ public final class MappedText {
         return position == text.length() ? originalLength : starts[position];
     }
 
+    /** The second change of a text. The result leads from its end back to the first original. */
+    MappedText then(MappedText next) {
+        if (next.originalLength != text.length()) {
+            throw new IllegalArgumentException("not a change of this text");
+        }
+        Builder both = new Builder(next.text.length());
+        for (int i = 0; i < next.text.length(); i++) {
+            TextSpan place = original(next.starts[i], next.ends[i]);
+            both.append(next.text.charAt(i), place.start(), place.end());
+        }
+        return both.build(originalLength);
+    }
+
     /** Never the text: it is content of a paper. */
     @Override
     public String toString() {
