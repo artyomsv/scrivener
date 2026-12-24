@@ -49,7 +49,7 @@ YML
 }
 
 start() { # prints yes when all services are healthy
-  if docker compose up --detach --wait --wait-timeout 90 >"$work/up" 2>&1; then
+  if docker compose up --detach --wait --wait-timeout "$([[ -n ${FAULT:-} ]] && echo 30 || echo 90)" >"$work/up" 2>&1; then
     echo yes
   else
     echo no
@@ -92,6 +92,8 @@ test_container() {
   local id
   id=$(docker compose ps --quiet postgres)
   same "the image is the one of images.lock" "$(image)" "$(docker inspect -f '{{.Config.Image}}' "$id")"
+  same "PostgreSQL has a health check" healthy \
+    "$(docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}' "$id")"
   same "PostgreSQL has no port on the host" "0 false" \
     "$(docker inspect -f '{{len .HostConfig.PortBindings}} {{.HostConfig.PublishAllPorts}}' "$id")"
   same "the root file system is read-only" true "$(docker inspect -f '{{.HostConfig.ReadonlyRootfs}}' "$id")"
@@ -112,6 +114,8 @@ test_networks() {
   done
   same "the host has no address in the network jobs" isolated \
     "$(docker network inspect -f '{{index .Options "com.docker.network.bridge.gateway_mode_ipv4"}}' docvault-jobs)"
+  same "the network jobs has the label for the runner" jobs-network \
+    "$(docker network inspect -f '{{index .Labels "docvault.role"}}' docvault-jobs)"
   same "PostgreSQL is only in the network data" "${COMPOSE_PROJECT_NAME}_data" \
     "$(docker inspect -f '{{range $name, $net := .NetworkSettings.Networks}}{{$name}} {{end}}' "$(docker compose ps --quiet postgres)" | xargs)"
 }
@@ -208,6 +212,9 @@ fi
 if [[ -z ${FAULT:-} && $red -eq 0 ]]; then
   docker compose down --volumes >/dev/null 2>&1
   plant 's/^  user: .*/  user: "999:999"/' "the stack starts"
+  # A good pair, but for another name: only the health check can see it.
+  plant 's/tls\/postgres\./tls\/web./' "the stack starts"
+  plant '/^    healthcheck:/,/start_interval/d' "PostgreSQL has a health check"
   plant 's/ssl_key_file=.*/ssl_key_file=\/run\/secrets\/tls_postgres_key/
     s/^  read_only: true/  read_only: false/
     s/cap_drop: \[ALL\]/cap_drop: []/
@@ -215,6 +222,8 @@ if [[ -z ${FAULT:-} && $red -eq 0 ]]; then
     s/core: 0/core: 1/
     s/^  postgres:$/&\n    ports: ["127.0.0.1::5432"]/
     s/^  app: { internal: true }/  app: {}/
+    s/gateway_mode_ipv4: isolated/gateway_mode_ipv4: nat/
+    s/docvault.role: jobs-network/docvault.role: TEST/
     s/^hostssl /host /
     s/^local .*/local all all trust/
     s/log_min_messages=log/log_min_messages=warning/
@@ -226,6 +235,8 @@ if [[ -z ${FAULT:-} && $red -eq 0 ]]; then
     "there is no core dump" \
     "PostgreSQL has no port on the host" \
     "the network app: internal or not" \
+    "the host has no address in the network jobs" \
+    "the network jobs has the label for the runner" \
     "a connection without TLS is refused" \
     "the socket needs the password too" \
     "the log settings are those of part 09, section 16.4" \
