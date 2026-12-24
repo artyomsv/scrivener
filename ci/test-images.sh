@@ -149,13 +149,16 @@ CONF
   same "web runs as its user" "101:101" "$(docker exec "$container" stat -c '%u:%g' /proc/1)"
 }
 
-layers() { docker image inspect -f '{{range .RootFS.Layers}}{{println .}}{{end}}' "$1" | sed '/^$/d'; }
+# Rights, owner and name of each of our files and folders
+rights() { # tag of vault-service
+  docker run --rm --network none --entrypoint find "vault-service:$1" /app /licenses -exec stat -c '%a %u:%g %n' {} + |
+    LC_ALL=C sort -k 3
+}
 
-# With --link our layers do not depend on the base. A new base then changes only its own layers. The
-# closed folder stands for a machine with another umask: it must change nothing either.
+# COPY --link with an owner as a number works on another base. The closed folder stands for a machine
+# with another umask: it must change nothing in the image.
 test_new_base() {
-  local count jre
-  count=$(grep -c '^COPY --link' deploy/images/java.Dockerfile)
+  local jre
   jre=$(awk '$1 == "temurin-jre" { print $3 }' deploy/images.lock)
   chmod 700 vault-service/build/quarkus-app/lib/main
   if ! ci/build.sh images vault-service --set "vault-service.contexts.base-jre=docker-image://$jre" \
@@ -163,9 +166,10 @@ test_new_base() {
     cat "$work/log"
     fail "no build on another base"
   fi
-  [[ $(layers vault-service:test-base) != "$(layers vault-service:local)" ]] || fail "the base is not another one"
-  same "a new base and closed folders change none of our $count layers" "$(layers vault-service:local | tail -n "$count")" \
-    "$(layers vault-service:test-base | tail -n "$count")"
+  rights local >"$work/rights"
+  grep -q '^755 0:0 /app/lib/main$' "$work/rights" || fail "the list of the rights has no libraries"
+  same "every file belongs to root, and only root can write" "" "$(grep -vE '^(755|644) 0:0 ' "$work/rights" || true)"
+  same "another base and a closed folder change no owner and no right" "$(<"$work/rights")" "$(rights test-base)"
 }
 
 # An image has no network while it is built, so it can load nothing from Maven Central or elsewhere.

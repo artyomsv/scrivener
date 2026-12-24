@@ -217,7 +217,7 @@ Source: [section 16](spec/11-ci-cd-and-release.md#16-not-verified).
 | cosign with an own key and without a public log entry | CD23 |
 | Local CA in the headless shell; `*.localhost` for Node on a CI machine | CD11, CD14 |
 | One-time code only once, and making a second factor through the admin API of Keycloak | CD24 |
-| `COPY --link` with a numeric owner on a new base | CD13 |
+| `COPY --link` on a new base keeps our layers. With the builder of the Docker daemon it does not: each layer got a new ID, also with equal files, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51578566869)). Open: another builder, and fixed times in the layers | CD18 |
 | Time until a mounted file with the version is visible in a running pod | CD27 |
 | ClamAV with a very small signature file. An own signature works without the age option, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51482966641)). Open: a signature for the EICAR text, and the age check without a dated file | Step 3a |
 | Size of `docproc`, and time to load it. The trial image with three OCR engines has 2,730,924,562 bytes, not compressed, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51482966641)). Open: the compressed size and the time | Spike 2 |
