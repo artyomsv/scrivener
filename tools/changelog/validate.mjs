@@ -17,12 +17,17 @@ export function readWorkingName(root) {
   return match[1];
 }
 
+/** One line for each fault of the fragments. */
+export function problemLines(fragments) {
+  return fragments.flatMap(({ file, problems }) =>
+    problems.map((problem) => `${FOLDER}/${file}: ${problem}`),
+  );
+}
+
 /** Returns the exit code, 0 or 1, and the lines to print. Throws CannotCheck. */
 export function validate(root) {
   const fragments = readFolder(root, readWorkingName(root));
-  const lines = fragments.flatMap(({ file, problems }) =>
-    problems.map((problem) => `${FOLDER}/${file}: ${problem}`),
-  );
+  const lines = problemLines(fragments);
   try {
     const readable = fragments.filter((fragment) => fragment.bytes);
     const script = path.join(root, "ci", "secret-scan.sh");

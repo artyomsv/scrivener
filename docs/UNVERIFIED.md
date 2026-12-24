@@ -205,6 +205,7 @@ Source: [section 16](spec/11-ci-cd-and-release.md#16-not-verified).
 | Limit of jobs at the same time and cache limit for this account. GitHub documents 20 jobs for the Free plan | CD09 |
 | The workflow token can create and link each package without a step by hand | CD17 |
 | Dependabot with "pull requests from collaborators only" | CD08 |
+| The changelog gate skips a real pull request of Dependabot, and the run on `master` after its merge: GitHub names `dependabot[bot]` as the author of the squash commit | First pull request of Dependabot |
 | Gradle compares files from a restored cache with the hashes in Git | CD18 |
 | Scan of a parts list finds the same as the scan of the image | CD22 |
 | Signature with a hardware key on the machine of the owner | CD23 |
