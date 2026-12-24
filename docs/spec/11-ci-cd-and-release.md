@@ -125,7 +125,7 @@ For comparison, measured in the model project: a normal pull request 9.9 min (p5
 |---|---|---|
 | `ci.yml`, `cluster.yml` | none | none |
 | `security.yml` | none | none |
-| `codeql.yml` | `security-events: write` | none |
+| `codeql.yml` | `security-events: read` in the job `plan`, `security-events: write` in the job `analyze` | none |
 | `images.yml`, pull request | none. The base images are public | none |
 | `images.yml`, `master` | `packages: write` in the job `build` only; `actions: read` in the job `candidate` | none |
 | `bases.yml` | `packages: write` | none |
@@ -294,11 +294,14 @@ A fault opens or updates one issue. Weekly it also writes the report of section 
 
 ### 4.8 `codeql.yml`
 
-Java, TypeScript and Python, once a night if `master` changed, not on pull requests and not on each merge: the Java job needs 5 to 7 min (measured in the model project), and it would take places from the build of the candidate. It is no gate, because it stops when the repository becomes private. Semgrep, Error Prone, ESLint and Ruff are the gates.
+Java, TypeScript and Python, once a night if `master` changed, not on pull requests and not on each merge: the Java job needs 5 to 7 min (measured in the model project), and it would take places from the build of the candidate. It is no gate and has no gate job, because it stops when the repository becomes private. Semgrep, Error Prone, ESLint and Ruff are the gates.
+
+The job `plan` runs `ci/codeql-plan.sh`: it asks GitHub for the visibility of the repository and for the results of this commit. A language without a result gets a job `analyze`. So an unchanged `master` gives no work, and a night that failed is repeated. TypeScript and Python join when their first file is in Git. Java is compiled without the build cache, because CodeQL sees only what the compiler reads.
 
 ### 4.9 Dependabot
 
-- One group per ecosystem, max 3 open pull requests per ecosystem (T), each ecosystem on another weekday, waiting time 7 days (security updates do not wait).
+- One entry per ecosystem, with max 3 open pull requests (T), an own weekday and a waiting time of 7 days. GitHub applies the limit and the waiting time only to new versions, not to repairs of a security fault. So each entry has two groups that take everything, one for each kind, and an ecosystem has one open pull request of each kind.
+- Weekdays: Gradle Monday, GitHub Actions Tuesday, npm Wednesday, pip Thursday, Docker Friday. An entry comes with its first folder. T-ARC-18 checks this list.
 - No automatic merge and no workflow with more rights for a bot.
 - A bot pull request skips the changelog **gate**, not the validation. The check reads the author of the pull request, not the person who started the run.
 

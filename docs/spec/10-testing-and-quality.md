@@ -87,7 +87,7 @@ They read the files of the repository as text, so they see Java, SQL, YAML, Dock
 | T-ARC-15 | The bake file, the image list and the chart name the same images |
 | T-ARC-16 | Each module with tests has one tier |
 | T-ARC-17 | Versions are fixed numbers. Foreign images have a digest. Forced versions have a reason and are younger than 180 days (T) |
-| T-ARC-18 | Dependabot covers each folder with a Dockerfile, `package.json`, Gradle or Python lock file |
+| T-ARC-18 | Dependabot covers each folder with a Dockerfile, `package.json`, Gradle or Python lock file, workflow or own action, and names no folder without one. Its settings follow part 11, section 4.9 |
 | T-ARC-19 | The realm template has no user, no secret, no `http://`, no wildcard, no password grant; PKCE is required; the audience is set |
 | T-ARC-20 | Feature flags are `false` by default and younger than 90 days (T) |
 | T-ARC-21 | Only known names exist at the top level of the repository. `AGENTS.md` has max 150 lines |
