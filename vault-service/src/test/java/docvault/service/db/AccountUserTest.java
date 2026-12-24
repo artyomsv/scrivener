@@ -109,9 +109,21 @@ class AccountUserTest {
     void onlyTheWorkerReadsTheVersionOfTheSchema() throws SQLException {
         String version = "SELECT count(version) FROM ops.flyway_schema_history WHERE success";
 
-        assertEquals("2", ask(Role.WORKER, version));
+        assertEquals(
+                Integer.toString(StartState.SCHEMA_OF_THIS_BUILD), ask(Role.WORKER, version));
         assertRefused(Role.APP, version);
         assertRefused(Role.LOGCLEAN, version);
+    }
+
+    /** The role for backups can use each schema, but not each function. */
+    @Test
+    void onlyTheWorkerAsksForTheOldestApp() throws SQLException {
+        String oldest = "SELECT ops.oldest_app_schema() > 0";
+
+        assertEquals("t", ask(Role.WORKER, oldest));
+        assertRefused(Role.APP, oldest);
+        assertRefused(Role.LOGCLEAN, oldest);
+        assertRefused(Role.BACKUP, oldest);
     }
 
     /** How many rows of the other user the statement reaches. */
