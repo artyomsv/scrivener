@@ -126,6 +126,8 @@ test_start() {
   start 9000 --env DOCVAULT_TLS_CERTIFICATE=/tls/server.crt --env DOCVAULT_TLS_KEY=/tls/server.key \
     --env DOCVAULT_BRAND_NAME=TEST-app vault-service:local
   same "vault-service answers on its health path" UP "$(load /q/health/live | jq -r .status)"
+  same "vault-service writes the commit into its first line" "$(git rev-parse HEAD | cut -c 1-12)" \
+    "$(docker logs "$container" | jq -r 'select(.event == "service_started") | .commit')"
   same "vault-service runs as its user" "10010:10010" \
     "$(docker exec "$container" stat -c '%u:%g' /proc/1)"
   same "the root of vault-service is read-only" "touch: cannot touch '/TEST': Read-only file system" \
