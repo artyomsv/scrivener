@@ -854,7 +854,7 @@ All values are placeholders. The JSON schema is `deploy/release/release-v1.schem
     "backup": { "writes": 1, "reads": 1 },
     "jobContract": { "writes": 1, "reads": 1 }
   },
-  "packs": [{ "id": "ch-zh-tax", "version": "0.0.1" }],
+  "packs": [{ "id": "ch-zh-tax", "version": "1970.0" }],
   "upgrade": {
     "from": "0.0.0",
     "kinds": ["none"],
@@ -872,14 +872,14 @@ All values are placeholders. The JSON schema is `deploy/release/release-v1.schem
 | `commit`, `imageCommit` | Full IDs. `imageCommit` is an ancestor of `commit` or equal |
 | `images` | Exactly the list of README 3.3 that exists in this version |
 | `images[].repository`, `foreignImages[].repository` | Only a public registry that the schema names (`docker.io`, `ghcr.io`, `quay.io`), so the address of a running system does not fit |
-| `foreignImages` | The rows of `deploy/images.lock` that the local stack or the chart starts: tested together with this version. Not the bases and the tools of the checks |
+| `foreignImages` | The rows of `deploy/images.lock` that the local stack or the chart starts: tested together with this version. Not the bases and the tools of the checks. An image of a stack without a row is refused |
 | `files` | Name and SHA-256 of every release file, except `release.json` and its signature |
 | `database` | Calculated from the Flyway files of this and the last release. Nobody writes it by hand. `emptyDatabaseOnly` is `true` when an old migration was rewritten (permitted until the first real document, README 5). `oldestAppSchema` is equal to `schemaAfter` until `ops.oldest_app_schema()` exists (11.6, rule 3) |
 | `formats` | Read from the code. `writes` and `reads` are the newest version that this release writes and can read; 0: there is no such format yet |
 | `formats.lockedRecord` | The highest number of the samples `testdata/formats/<record type>/v<n>.bin`. The number counts per record type (02, section 10), so a new sample of any type also gives the class `restore` |
 | `formats.backup` | The line `backup_format=<n>` in the script `deploy/ops/backup*` |
 | `formats.jobContract` | The highest folder `contract/v<n>` of `job-contract` |
-| `packs` | Read from the code: ID and version in the `PackInfo` of each module `pack-*` |
+| `packs` | Read from the code: ID and version in the `PackInfo` of each module `pack-*`. Both are plain texts there. A pack has its own version of two or three numbers (07, section 3.3) |
 | `upgrade.from` | Oldest version from which a direct update is tested |
 | `upgrade.kinds` | From the entry in `releases.json`, joined with `upgrade` of the late fragments (10.1): their changes are in the images too |
 | `upgrade.wayBack` | Section 11.6. Until `ci/migration-check` exists, each new Flyway file gives `restore`. **It is only true for an update from the release directly before.** For an older running version, `release-verify.sh` calculates it again |
