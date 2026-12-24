@@ -243,7 +243,7 @@ done
 for way in content content-waiting; do
   for options in '-Xmx512m -XX:MaxDirectMemorySize=1g' '-Xmx40m'; do
     start_service "$options"
-    download many-1
+    parallel 1 download
     for count in 1 4 8; do
       measure "$count downloads at once, $way, $options" parallel "$count" download
     done
