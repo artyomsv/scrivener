@@ -170,6 +170,7 @@ For each environment the option "Allow administrators to bypass" is off (GitHub 
 | `bases.yml` | Weekly; change of a base file; by hand (also after a scan finding) | one group | no | 45 min | 10 min |
 | `nightly.yml` | Nightly; by hand for one commit | At night one group; by hand the typed commit, so a release never waits for the night of another commit | no | 90 min | 30 min, later 45 min; one job per area |
 | `watch.yml` | Daily; the report weekly | one group | no | 10 min | 2 min |
+| `official-samples.yml` | Pull request that changes the list or its script, weekly, by hand | Pull request number, else the commit | Pull request only | 15 min | 1 min |
 | `ai-quality.yml` | By hand | one group | no | 120 min | - |
 | `release.yml` | Tag `v*`; by hand (always a dry run) | Tags: one group, `queue: max`. Dry runs: an own group | no | 25 min | 3 min plus approval |
 
@@ -328,6 +329,20 @@ The job `plan` runs `ci/codeql-plan.sh`: it asks GitHub for the visibility of th
 A pull request from a fork can read caches of `master` (GitHub rule). So no secret and no private file may be in a cache or a build layer.
 
 **The build of a candidate trusts no compiled cache.** Any job on `master` can write any cache of `master`, also a test job with many foreign libraries. So `build` in `images.yml` on `master`, and `bases.yml`, restore only the downloaded libraries of Gradle and npm. Both tools compare them with the hashes in Git (that Gradle does this also for files from a cache: not verified, CD18 tests it). They do not restore the build cache, transformed files or the Gradle program itself. Cost: up to 60 s (T), already in the budget of 4.4.
+
+### 4.11 `official-samples.yml`
+
+`ci/official-samples.sh load` loads the files of `testdata/official/SOURCES.md` from their offices and compares each SHA-256. The files are not in Git, so the run depends on servers that are not ours. It is no required check.
+
+| Run | Loads |
+|---|---|
+| Pull request | Only the rows that are new or different from the list of the base. It prints the name of each other row. It loads **all** rows when it cannot compare: the base is missing, or the script, the workflow or the columns of the list changed |
+| Weekly, and by hand | All rows |
+
+- A wrong hash is red in each run that loads the row. A server without an answer is red too, with its own words: "no answer from the server" and not "different SHA-256". One fault does not hide the others: each row is loaded and named.
+- No row can be left out by hand, and there is no list of exceptions.
+- **What a pull request does not see:** an office changed a file, and its row stayed the same. Only the weekly run finds this, up to 7 days later.
+- `watch.yml` opens an issue when the weekly run did not start. It does not look at the result of a run (section 4.7), so a red weekly run opens no issue. A person must look at it.
 
 ---
 
@@ -1075,6 +1090,7 @@ A warning in two weeks in a row opens one issue. A budget is changed only in thi
 | `watch.yml` on GitHub: the token may read the runs and the cache, and `github-actions[bot]` opens and updates the issue. The self-tests use a small program instead of GitHub | First day after the merge, and the first fault |
 | The local hook needs less than 2 s for a good fragment on Windows. A commit on a CI machine took 0.7 to 0.8 s, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51568652261)). On one Windows computer the secret scan alone took 3.1 s and the check of the fragments 0.7 s | A faster start of the secret scan |
 | The weekly run of `security.yml` runs every scan | First Monday after the merge |
+| The weekly run of `official-samples.yml` starts and loads all files. The server of Bern gave no answer to machines of GitHub from 24.12.2026, 13:47 UTC, on; if it does later: not known. A red weekly run opens no issue (section 4.11) | First Tuesday after the merge |
 | All times and sizes with (T) | First 20 runs, section 14 |
 
 ---

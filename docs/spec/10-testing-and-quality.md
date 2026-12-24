@@ -54,7 +54,7 @@ Rules for tier 2:
 | Made files | Written by our own script `tools/test-files` from templates: a PDF with a text layer, a scan, a photo, a file with several papers. Names start with `TEST-`, amounts CHF 0.00 or 0.01, dates 1970-01-01, text "TEST PAPER, NOT A REAL DOCUMENT" on each page | `testdata/made/` |
 | Leak markers | `CANARY-<area>-<16 random characters>`, new for each run | only in the running test |
 | Format samples | One locked record per format version, with the `TEST-` key beside it | `testdata/formats/` |
-| Official samples | Unchanged files of an authority, with address, date, hash and the permission to store them. If the permission is not clear, the file is not in Git; a script loads it and checks the hash | `testdata/official/` |
+| Official samples | Unchanged files of an authority, with address, date, hash and the permission to store them. If the permission is not clear, the file is not in Git; a script loads it and checks the hash. A pull request loads only new and changed rows of the list, the weekly run all (part 11, section 4.11) | `testdata/official/` |
 | Hostile files | Made by our script at test time. For the virus test the EICAR test text. No real virus | made at run time |
 | Large vault | 5,000 documents, 25,000 pages. Text = sentences from approved official sources in random order, names `TEST-...` | made at run time |
 | Real papers | Only with written consent, encrypted, on the owner system. Never in Git, CI or the `test` stage (NFR-40) | outside the repository |

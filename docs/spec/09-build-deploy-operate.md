@@ -249,6 +249,7 @@ The settings on GitHub are in part 11, section 5. A person sets them by hand, an
 | `cluster.yml` | pull request (filter: chart, runner, sandbox modules), nightly | `chart`, `kind-calico`; nightly also `kind-cilium`, `kind-open` | 45 min |
 | `nightly.yml` | nightly, by hand | `browser-full`, `crash`, `stolen-copy`, `canary`, `restore`, `image-rescan`, `size-and-speed` | 120 min |
 | `watch.yml` | daily | `watch`: looks at the other workflows (part 11, section 4.7) | 10 min |
+| `official-samples.yml` | pull request that changes the list or its script, weekly, by hand | `test`, `load`: the files of the tax offices (part 11, section 4.11) | 15 min |
 | `ai-quality.yml` | by hand, `master` only | `official-samples` | 120 min |
 | `release.yml` | by hand (always a dry run), tag `v*` | section 23 | 60 min |
 
