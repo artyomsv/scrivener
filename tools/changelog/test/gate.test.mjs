@@ -96,7 +96,7 @@ test("a deleted and a moved file need a fragment", () => {
 });
 
 test("only documents need no fragment", () => {
-  green(gateOf({ "docs/TEST.md": "TEST\n", "README.md": "TEST\n" }));
+  green(gateOf({ "docs/TEST.md": "TEST\n", "AGENTS.md": "TEST\n" }));
 });
 
 test("an old fragment is not a new one", () => {

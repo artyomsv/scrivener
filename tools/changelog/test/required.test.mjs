@@ -10,6 +10,8 @@ const MIGRATION =
 const SCHEMA = "deploy/helm/docvault/values.schema.json";
 const COMPOSE = "deploy/local/compose.yml";
 const FORMAT = "testdata/formats/TEST/v1.bin";
+// Joined at run time: this file is in the first commit, and a name in it would be an old one.
+const MOUNT = ["/run", "secrets"].join("/");
 const compose = (...names) =>
   `services: {}\nsecrets:\n${names.map((name) => `  ${name}: {}\n`).join("")}`;
 const schema = (required, inner = []) =>
@@ -90,7 +92,7 @@ test("a new secret in a compose file needs config", () => {
 });
 
 test("a new mounted secret needs config", () => {
-  const text = "file: /run/secrets/TEST_a\n# See /run/secrets/TEST_b.\n";
+  const text = `file: ${MOUNT}/TEST_a\n# See ${MOUNT}/TEST_b.\n`;
   const files = { "vault-service/src/main/resources/application.yml": text };
   needs("config", "secret TEST_a", files);
   needs("config", "secret TEST_b", files);
@@ -100,9 +102,9 @@ test("a secret with an old name needs nothing", () => {
   const before = { [COMPOSE]: compose("TEST_a", "TEST_b") };
   const files = {
     [COMPOSE]: compose("TEST_b"),
-    "gateway/TEST.yml": "file: /run/secrets/TEST_a\n",
-    "docs/TEST.md": "/run/secrets/TEST_c\n",
-    "agent/src/test/TEST.java": "/run/secrets/TEST_d\n",
+    "gateway/TEST.yml": `file: ${MOUNT}/TEST_a\n`,
+    "docs/TEST.md": `${MOUNT}/TEST_c\n`,
+    "agent/src/test/TEST.java": `${MOUNT}/TEST_d\n`,
   };
   needsNothing(files, before);
 });
