@@ -1213,6 +1213,9 @@ A release never changes. A run keeps the release that was newest when the run wa
 ### 16.6 Passages and search
 
 - `PassageSplitter` cuts each page into passages of max 1,200 characters (T), at headings and paragraphs. A passage never crosses a page. Its version is in the bundle.
+  - Characters are UTF-16 units, as in the page text (05, section 6.4). The passages of a page have no gap and no overlap: together they are the text of the page.
+  - A block is the text between two blank lines. A heading is a block of one line with max 120 characters that has a letter and no tab, starts with a letter, a digit or `§`, and does not end with `. , ; : ! ?` or a hyphen. A heading starts a new passage, except directly after another heading.
+  - Paragraphs fill a passage up to the limit. A longer paragraph is cut at the last good place in the second half of the passage: after a sentence, else after a line, else after a word. In a table only the line and the word count.
 - The search uses the German rules of `text-index`, the same as the vault search (part 05): word stems, `ae` = `ä`, n-grams for parts of compound words. Score: BM25. Words in a heading count double (T).
 - There is no search by meaning in the MVP. The model tries several German words. Metric M11 in section 18 shows if this is enough.
 - Only versions valid by rule V are in the index of a run.
