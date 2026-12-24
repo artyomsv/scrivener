@@ -484,7 +484,21 @@ The pod proof is only as good as the admission policy (section 18). Without the 
 
 ## 10. Job packet
 
-The packet is one JSON text in UTF-8, sealed as a whole, max 4 MiB (T). The schemas are `contract/v1/packet.schema.json` and one file per type, in module `job-contract`. `docproc` reads the same files. Unknown fields are refused on both sides.
+The packet is one JSON text in UTF-8, sealed as a whole, max 4 MiB (T). The schemas are in the folder `contract/v1/` of the resources of module `job-contract` (`job-contract/src/main/resources/`). `docproc` reads the same files. Unknown fields are refused on both sides.
+
+| File | Content |
+|---|---|
+| `packet.schema.json` | Common fields, inputs and limits of the packet |
+| `result.schema.json` | Common fields and outputs of the result (section 11) |
+| `values.schema.json` | Forms of single values, for example an ID or a key |
+| `<type>-work.schema.json` | `work` of one type, for example `scan-work` |
+| `<type>-result.schema.json` | `body` of one type, for example `scan-result`. Both agent types share `agent-result` |
+
+- The first two files permit a type only together with its own file. Now this is `SCAN`.
+- The language is JSON Schema 2020-12. The addresses in `$id` do not exist, and no program loads them.
+- An ID has small letters. A hash is hex with small letters. A time is `1970-01-01T00:00:00Z`, without parts of a second. An `INT` is 1 to 2,147,483,647.
+- A schema checks the form of each value. The code checks what depends on other values: numbers 1 to n without a gap, first and last page in order, each page once, and the numbers of `limits` and section 22.
+- The `TEST-` samples are in `job-contract/src/test/resources/samples/`: good ones, and bad ones with exactly one fault.
 
 ### 10.1 Common fields
 
@@ -511,10 +525,12 @@ Two keys, because a key is never used with two algorithms. Both are made from th
 | `kind` | `UPLOAD`, `PAGE_SET`, `PAGE_IMAGE`, `CORPUS_RELEASE` |
 | `lock` | `STREAM` or `NONE` (`NONE` only for `CORPUS_RELEASE`, which is public) |
 | `dataKey` | 32 bytes, base64url. Missing for `NONE` |
-| `recordType`, `recordId`, `part`, `recordVersion`, `formatVersion` | For the check data (part 01) |
+| `recordType`, `recordId`, `part`, `recordVersion`, `formatVersion` | For the check data (part 01). Missing for `NONE`. Each input is an S3 object, so the values are always `stored_object`, the object ID, `content` and 1 ([02, K2](02-data-model.md)), and the format version of the lock |
 | `sizeBytes` | Real size. The rest is padding and is cut |
 | `sha256` | Hash of the readable bytes. Required for `NONE` |
-| `pages` | First and last page, for `PAGE_SET` and `PAGE_IMAGE` |
+| `pages` | Object with `firstPage` and `lastPage`. Required for `PAGE_SET` and `PAGE_IMAGE`, missing for the others |
+
+A `SCAN` packet has exactly one input, of the kind `UPLOAD`.
 
 Each input is one S3 object with its own data key: the file, the text of one page set (max 40 pages) or one page image. A job gets only the inputs of its work description. `PAGE_SET` can carry pages of a neighbour document if one scan holds two documents. `work.pages` limits the use: the sandbox drops the other pages directly after opening, before any AI call. A test proves it with a `CANARY-` text on a neighbour page.
 
@@ -542,8 +558,8 @@ The result is one JSON text, locked with `resultKey` as one value. Each output p
 | Common field | Meaning |
 |---|---|
 | `contract`, `jobId`, `attempt`, `type` | Must equal the job |
-| `tool` | Name and version of the program, engine and model |
-| `outputs` | List: `number`, `kind` (`PAGE_TEXT`, `PAGE_IMAGE`), `page`, `sizeBytes`, and `sha256` of the readable bytes |
+| `tool` | Object with `program`, and `engine` and `model` if there is one. Each has a `name` and a `version`: 1 to 100 printable ASCII characters |
+| `outputs` | List: `number`, `kind` (`PAGE_TEXT`, `PAGE_IMAGE`), `page` (for a page set its first page), `sizeBytes`, and `sha256` of the readable bytes. Empty for `SCAN` |
 | `body` | By type |
 
 ### 11.2 Body by type
@@ -555,6 +571,8 @@ The result is one JSON text, locked with `resultKey` as one value. Each output p
 | `STATEMENT_IMPORT` | `schemaVersion`, `values` with places |
 | `SPLIT`, `EXTRACT` | [06, section 6](06-ai-analyst.md) |
 | `QUESTION`, `YEAR_ANALYSIS` | `agent-result` ([06, section 11.2](06-ai-analyst.md)) |
+
+In the body of `SCAN`, `pages` has one entry per page: `page`, `textLayer` (usable or not, [05, section 6.1](05-documents-and-search.md)), `width` and `height`. The two sizes are points for a PDF and pixels for a picture, so only their ratio can be compared. `signaturesAt` is the date of `daily.cvd` (20.4).
 
 One bad page does not fail an `OCR` job: it has `source: "NONE"` and its image, and the user sees it. If no page can be read, the job fails with `ocr_failed`.
 
@@ -679,13 +697,15 @@ public interface SandboxRuntime {
     /** Throws HostNotFitException with a fixed code. */
     void checkHost();
 
-    /** Returns when the gateway listens, the walls are proven and the sandbox runs. Destroys the rest on error. */
+    /** Returns when the gateway listens, the walls are proven and the sandbox runs. Destroys the rest on error.
+        Clears the secrets, also on error. */
     UnitRef start(UnitSpec spec, UnitSecrets secrets) throws UnitStartException;
 
-    /** Waits for the end of the sandbox. Returns at the latest at the deadline or when stop is set. */
+    /** Waits for the end of the sandbox. Returns at the latest at the deadline or when stop is set.
+        A unit that is gone gives LOST. An interrupt of the thread counts as stop. */
     UnitEnd await(UnitRef unit, Duration max, StopSignal stop);
 
-    /** Counters of the gateway. Empty if they cannot be read. */
+    /** Counters of the gateway. Empty if they cannot be read, or if the unit is gone. */
     Optional<GatewayReport> gatewayReport(UnitRef unit);
 
     /** Can be repeated. No error if the unit is gone. */
@@ -705,6 +725,8 @@ public enum SandboxKind { A, B }
 
 public record Resources(long memoryBytes, long nanoCpus, int maxProcesses, long workBytes, long tmpBytes) { }
 
+public record ProbeTarget(String address, int port) { }
+
 public record AiRoute(String providerId, String origin, String path, String authKind, String model,
                       ToolSet tools, int maxCalls, long maxInputTokens, long maxOutputTokens,
                       int maxOutputTokensPerCall) { }
@@ -716,9 +738,16 @@ public enum EndKind { EXITED, OUT_OF_MEMORY, TIME_OVER, STOPPED, LOST }
 public record GatewayReport(int calls, long inputTokens, long outputTokens, int refused, boolean complete) { }
 ```
 
-- `UnitSecrets` holds the job token, the PKCS12 file and its password. It is a class, not a record. `toString()` shows only names. It is cleared after `start`.
+- `UnitSecrets` holds the job token, the PKCS12 file and its password. It is a class, not a record. `toString()` shows only names. It is cleared after `start`. It gives out no copies, because a copy would stay in memory.
+- `ToolSet` (`NONE`, `AGENT`) is in `job-contract`, because the service and the gateway use it too.
+- `StopSignal` is a switch that is set once: `set()`, `isSet()`, and `await(max)` for an arm that waits.
+- A `ProbeTarget` has an IP address, never a name (17.3).
+- A `UnitSpec` has an `AiRoute` exactly when its kind is `B`.
+- `exitCode` is there only for `EXITED`. `peakMemoryBytes` is 0 if nobody could read it.
+- `HostNotFitException` has a code: `NOT_REACHABLE`, `ENGINE_TOO_OLD`, `WRONG_RIGHTS`, `CLUSTER_RULES_MISSING`.
 - `UnitStartException` has a code: `IMAGE`, `RESOURCES`, `GATEWAY`, `WALL_OPEN`, `WALL_NOT_PROVEN`, `RUNTIME`. The two `WALL` codes become `isolation_not_proven`.
 - There is no method for logs, exec, copy or pause. An arm that needs one is wrong.
+- The contract test `SandboxContract` and the fake arm are test fixtures of `sandbox-api`, so other modules use them only in tests. An arm gives the contract test a look at its host that does not go through `SandboxRuntime`. So the test also finds what `discover()` hides.
 
 Exit codes of a sandbox: `0` = it sent a result or a failure code. Any other code = crash, `sandbox_lost`. The meaning of a failure never travels in an exit code.
 

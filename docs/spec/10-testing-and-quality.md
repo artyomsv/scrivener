@@ -334,12 +334,13 @@ The old test IDs of the passkey (group `PRF`) are not used again.
 | T-JOB-07 | Consent missing, taken back before the claim, during the run, and `OUTDATED`: no new request reaches the fake AI server later than one heartbeat (L33) plus one running call after the withdrawal (MVP check 6) | 2, 3 |
 | T-JOB-08 | 200 pages become 5 OCR jobs; the split runs after the last one; pages with a text layer skip OCR | 2, 3 |
 | T-JOB-09 | Two runners ask at the same time: no job is given twice, with a control case that other jobs are not blocked | 2 |
+| T-JOB-10 | Schemas of packet and result: the good samples pass. An unknown field in any object, a missing field and a wrong type are refused. The field names are those of part 04 | 1 |
 
 ### 12.2 Sandbox: one contract test for Docker and Kubernetes
 
 | ID | Test |
 |---|---|
-| T-SBX-01 | Start, wait, destroy, find again by label; destroy twice; after it nothing of the unit is left |
+| T-SBX-01 | Start, wait, destroy, find again by label; destroy twice; after it nothing of the unit is left. A fake arm that breaks one promise after the other proves that the test sees each of them (tier 1) |
 | T-SBX-02 | Settings, checked on the made request without Docker and again on the running unit: no root, no capabilities, read-only root, memory-only folders with a size, swap 0, core limit 1, process, CPU and memory limits, no volume except the signatures, no API token |
 | T-SBX-03 | **Walls.** From the work container and from the gateway, every forbidden target: internet by name and address, DNS, database, S3, Keycloak, `web`, public port of `vault-service`, Kubernetes API, address of the host, metadata address 169.254.169.254, IPv6, another unit. Each must fail, and the permitted target must answer. What is permitted for which pod: part 04, section 17 (a gateway may use `vault-service` 8444 and DNS, gateway B also the AI route). Sandbox A cannot reach the AI route |
 | T-SBX-04 | Job token: second public key gives `second_key_refused`, stops the job, raises the alarm. The same key again works. Used after 5 min, for another job, for an old attempt: refused |
@@ -727,7 +728,7 @@ Tests that are not in the tables (for example T-ARC-14 or T-SES-08) guard a cont
 | NFR-21 | 04 | T-SBX-02, T-SBX-06, T-CAN-02 |
 | NFR-22 | 04 | T-SBX-03, T-GTW-05, T-SBX-08 |
 | NFR-23 | 04 | T-GTW-03, T-ARC-02, T-SBX-02 |
-| NFR-24 | 05, 04 | T-UPL-01, T-UPL-04, T-UPL-05, T-SBX-07 |
+| NFR-24 | 05, 04 | T-UPL-01, T-UPL-04, T-UPL-05, T-SBX-07, T-JOB-10 |
 | NFR-25 | 04, 09 | T-SBX-10, T-SBX-08 |
 | NFR-26 | 04 | T-SBX-04, T-SBX-09, T-ISO-09 |
 | NFR-27 | 04 | T-GTW-01, T-GTW-02, T-GTW-04 |

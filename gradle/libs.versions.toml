@@ -12,6 +12,7 @@ junit = "6.1.3"
 testcontainers = "2.0.5"
 postgresql = "42.7.14"
 wiremock = "3.13.2"
+json-schema-validator = "3.0.9"
 errorprone = "2.54.0"
 google-java-format = "2.0.0"
 ktfmt = "0.65.1"
@@ -30,6 +31,7 @@ junit-jupiter = { module = "org.junit.jupiter:junit-jupiter" }
 junit-launcher = { module = "org.junit.platform:junit-platform-launcher" }
 testcontainers = { module = "org.testcontainers:testcontainers", version.ref = "testcontainers" }
 postgresql = { module = "org.postgresql:postgresql", version.ref = "postgresql" }
+json-schema-validator = { module = "com.networknt:json-schema-validator", version.ref = "json-schema-validator" }
 errorprone-core = { module = "com.google.errorprone:error_prone_core", version.ref = "errorprone" }
 
 [plugins]
