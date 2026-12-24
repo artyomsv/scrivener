@@ -1,0 +1,54 @@
+package docvault.pack.api;
+
+import java.util.List;
+import java.util.Optional;
+
+/**
+ * A pack: document types, fields and rules of one subject. The core finds it with ServiceLoader and
+ * checks each answer. The same input always gives the same answer.
+ */
+public interface Pack {
+
+    PackInfo info();
+
+    // Documents and values
+
+    List<DocumentTypeDef> documentTypes();
+
+    List<FieldDef> fields();
+
+    SplitDef split();
+
+    /** Empty for a document type without values to read. */
+    Optional<ExtractionDef> extraction(String documentTypeId);
+
+    List<CalculatedValue> calculatedValues(YearFacts facts);
+
+    // Years
+
+    YearSupport yearSupport(int year);
+
+    List<ChecklistItem> checklist(YearFacts current, Optional<YearFacts> previous);
+
+    Overview overview(YearFacts facts);
+
+    List<Finding> findings(YearFacts current, Optional<YearFacts> previous);
+
+    // Return
+
+    Guide guide(YearFacts facts, List<OwnEntry> entries);
+
+    List<Attachment> attachments(YearFacts facts, Guide guide);
+
+    // Analyst
+
+    AgentDef agent(int year);
+
+    List<SourceNeed> sources(int year);
+
+    // Machine-readable statements
+
+    default Optional<StatementImportDef> statementImport() {
+        return Optional.empty();
+    }
+}

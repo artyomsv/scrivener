@@ -101,6 +101,7 @@ They read the files of the repository as text, so they see Java, SQL, YAML, Dock
 | T-ARC-32 | A Java class has max 300 lines, a method max 40 (T), counted from the line of its name to its last bracket |
 | T-ARC-33 | No boolean parameter in a public Java method. One that is only a value and switches no mode gets an exception with a reason |
 | T-ARC-34 | Other modules use `fake-ai` only as `testImplementation`, and no file of the product images or of the deployment names it |
+| T-ARC-35 | `pack-api` and each pack are pure (README, section 16): no input or output, clock, log, network, database, thread or random number. The rule has a list of permitted packages and a list of forbidden names inside of them |
 
 ---
 
@@ -693,7 +694,7 @@ Tests that are not in the tables (for example T-ARC-14 or T-SES-08) guard a cont
 | FR-83 | M | 07 | T-PAC-05 |
 | FR-84 | C | 07 | later |
 | FR-85 | C | 07 | later |
-| FR-86 | C | 07 | later; T-ARC-03 and T-PAC-01 keep the way open |
+| FR-86 | C | 07 | later; T-ARC-03, T-ARC-35 and T-PAC-01 keep the way open |
 | FR-87 | M | 07, 08 | T-PAC-02 |
 | FR-88 | S | 07 | later |
 | FR-89 | M | 07, 08 | T-PAC-06 |
