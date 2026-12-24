@@ -7,8 +7,9 @@
 import { listFiles, parts, readBytes, search } from "../changelog/changes.mjs";
 import { git } from "../changelog/programs.mjs";
 import { requiredValues } from "../changelog/required.mjs";
+import { readAge } from "../migrations/classes.mjs";
+import { MIGRATIONS, readMigrations } from "../migrations/files.mjs";
 
-const MIGRATIONS = "vault-service/src/main/resources/db/migration/";
 const CONTRACT = "job-contract/src/main/resources/contract/";
 const SAMPLES = "testdata/formats/";
 const BACKUP = "deploy/ops/backup";
@@ -29,42 +30,38 @@ const readText = (root, commit, file) =>
 
 const newest = (numbers) => Math.max(0, ...numbers);
 
-/** The Flyway files: number to name and content ID. */
-function readMigrations(root, commit) {
-  const files = new Map();
-  const args = ["ls-tree", "-r", "-z", commit, "--", MIGRATIONS];
-  for (const entry of parts(git(root, args))) {
-    const [about, file] = entry.split("\t");
-    const name = file.slice(MIGRATIONS.length);
-    const number = Number(/^V([1-9][0-9]*)__[a-z0-9_]+\.sql$/.exec(name)?.[1]);
-    if (!number) throw new Refused(`${file}: the name of a Flyway file`);
-    if (files.has(number)) throw new Refused(`${file}: a number used twice`);
-    files.set(number, `${about.split(" ")[2]} ${name}`);
-  }
-  if (files.size === 0) throw new Refused(`${MIGRATIONS}: no Flyway file`);
+/** The Flyway files of a commit, in the order of their numbers. */
+function readFlyway(root, commit) {
+  const { files, problems } = readMigrations(root, commit);
+  if (problems.length > 0) throw new Refused(...problems);
   return files;
 }
 
 /**
- * The field "database", and whether anything changed since the last release. Until a migration can
- * say more (part 11, section 11.6, rule 3), only an app of the newest schema starts on it.
+ * The field "database", and whether the last release does not work any more after this one. Each
+ * file that breaks it says so in the function ops.oldest_app_schema() (part 11, section 11.6).
  */
 export function readDatabase(root, previous, commit) {
-  const before = previous === null ? new Map() : readMigrations(root, previous);
-  const after = readMigrations(root, commit);
-  const rewritten = [...before].some(([key, file]) => after.get(key) !== file);
-  const added = [...after.keys()].filter((number) => !before.has(number));
-  const schemaBefore = newest(before.keys());
-  const schemaAfter = newest(after.keys());
-  if (!rewritten && added.some((number) => number < schemaBefore)) {
+  const before = previous === null ? [] : readFlyway(root, previous);
+  const after = readFlyway(root, commit);
+  const { oldest, problems } = readAge(after);
+  if (problems.length > 0) throw new Refused(...problems);
+  const same = (a) => (b) => a.name === b.name && a.id === b.id;
+  const rewritten = before.some((file) => !after.some(same(file)));
+  const schemaBefore = newest(before.map(({ number }) => number));
+  const schemaAfter = newest(after.map(({ number }) => number));
+  const late = after.filter(
+    (file) => file.number < schemaBefore && !before.some(same(file)),
+  );
+  if (!rewritten && late.length > 0) {
     throw new Refused(`${MIGRATIONS}: a new file is older than the last one`);
   }
   return {
-    changed: rewritten || added.length > 0,
+    lossy: rewritten || schemaBefore < oldest,
     database: {
       schemaBefore,
       schemaAfter,
-      oldestAppSchema: schemaAfter,
+      oldestAppSchema: oldest,
       emptyDatabaseOnly: rewritten,
     },
   };
@@ -80,22 +77,24 @@ function readJobContract(root, commit) {
   return newest(numbers);
 }
 
-/** The samples of the locked records: "<record type>/v<n>.bin". */
-export function readSamples(root, commit) {
+/**
+ * The newest version of each type of locked record, from its samples "<record type>/v<n>.bin". The
+ * number counts per type (part 02, section 10), so one number for all types could hide a new one.
+ */
+function readLockedRecords(root, commit) {
   const files = listFiles(root, commit, [SAMPLES]);
   if (files.length === 0) throw new Refused(`${SAMPLES}: the folder is gone`);
-  return files.filter((file) => file.endsWith(".bin"));
-}
-
-function readLockedRecord(root, commit) {
-  return newest(
-    readSamples(root, commit).map((file) => {
-      const name = file.slice(SAMPLES.length);
-      const match = /^[a-z][a-z0-9_-]*\/v([1-9][0-9]*)\.bin$/.exec(name);
-      if (!match) throw new Refused(`${file}: the name of a format sample`);
-      return Number(match[1]);
-    }),
-  );
+  const types = new Map();
+  for (const file of files.filter((name) => name.endsWith(".bin"))) {
+    const name = file.slice(SAMPLES.length);
+    const match = /^([a-z][a-z0-9_-]*)\/v([1-9][0-9]*)\.bin$/.exec(name);
+    if (!match) throw new Refused(`${file}: the name of a format sample`);
+    const [, type, number] = match;
+    types.set(type, newest([types.get(type) ?? 0, Number(number)]));
+  }
+  return [...types]
+    .sort(([a], [b]) => (a < b ? -1 : 1))
+    .map(([type, number]) => ({ type, ...formatOf(number) }));
 }
 
 function readBackup(root, commit) {
@@ -114,7 +113,7 @@ function readBackup(root, commit) {
 
 export function readFormats(root, commit) {
   return {
-    lockedRecord: formatOf(readLockedRecord(root, commit)),
+    lockedRecords: readLockedRecords(root, commit),
     backup: formatOf(readBackup(root, commit)),
     jobContract: formatOf(readJobContract(root, commit)),
   };

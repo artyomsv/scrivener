@@ -100,9 +100,15 @@ jobs:
       - name: The changelog tool finds planted faults
         if: ${{ !cancelled() }}
         run: node --test --test-reporter=spec tools/changelog/test/*.test.mjs
-      - name: The writer of release.json finds planted faults
+      - name: The writer and the check of a release find planted faults
         if: ${{ !cancelled() }}
         run: node --test --test-reporter=spec tools/release/test/*.test.mjs
+      - name: The reader of Flyway files finds planted faults
+        if: ${{ !cancelled() }}
+        run: node --test --test-reporter=spec tools/migrations/test/*.test.mjs
+      - name: Each Flyway file says whether older versions still work
+        if: ${{ !cancelled() }}
+        run: ci/migration-check.sh
       - name: The changelog fragments are valid
         if: ${{ !cancelled() }}
         run: node tools/changelog/changelog.mjs validate

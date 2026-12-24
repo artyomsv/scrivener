@@ -117,9 +117,27 @@
     "formats": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["lockedRecord", "backup", "jobContract"],
+      "required": ["lockedRecords", "backup", "jobContract"],
       "properties": {
-        "lockedRecord": { "$ref": "#/$defs/format" },
+        "lockedRecords": {
+          "description": "One entry per type of locked record, because each type has its own number.",
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["type", "writes", "reads"],
+            "properties": {
+              "type": {
+                "type": "string",
+                "maxLength": 100,
+                "pattern": "^[a-z][a-z0-9_-]*$"
+              },
+              "writes": { "$ref": "#/$defs/number" },
+              "reads": { "$ref": "#/$defs/number" }
+            }
+          }
+        },
         "backup": { "$ref": "#/$defs/format" },
         "jobContract": { "$ref": "#/$defs/format" }
       }

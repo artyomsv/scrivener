@@ -16,7 +16,6 @@ import {
   readImageNames,
   readNewSettings,
   readPacks,
-  readSamples,
   Refused,
 } from "./sources.mjs";
 
@@ -151,24 +150,29 @@ function readFiles(folder, names) {
   });
 }
 
+/** The formats as one list. A locked record has the name of its type. */
+const listFormats = ({ lockedRecords, ...others }) => [
+  ...lockedRecords,
+  ...Object.entries(others).map(([type, one]) => ({
+    type: `.${type}`,
+    ...one,
+  })),
+];
+
 /** Whether the last release cannot read something that this one writes (section 11.6). */
-function hasNewFormat(root, previous, commit, formats) {
+function hasNewFormat(root, previous, formats) {
   if (previous === null) return false;
-  // The number of a locked record counts per type, and "formats" has only the highest one.
-  const known = readSamples(root, previous);
-  if (readSamples(root, commit).some((file) => !known.includes(file))) {
-    return true;
-  }
-  const old = readFormats(root, previous);
-  return Object.keys(formats).some(
-    (name) => formats[name].writes > old[name].reads,
+  const old = listFormats(readFormats(root, previous));
+  return listFormats(formats).some(
+    ({ type, writes }) =>
+      writes > (old.find((one) => one.type === type)?.reads ?? 0),
   );
 }
 
-function readUpgrade(root, release, commit, changed, formats) {
+function readUpgrade(root, release, commit, lossy, formats) {
   const { from, kinds, chosen, previous } = release;
-  const lossy = changed || hasNewFormat(root, previous, commit, formats);
-  const calculated = lossy ? "restore" : "previous-images";
+  const restore = lossy || hasNewFormat(root, previous, formats);
+  const calculated = restore ? "restore" : "previous-images";
   const strictest = Math.max(
     ...[calculated, chosen].map((name) => CLASSES.indexOf(name)),
   );
@@ -193,7 +197,7 @@ function toText(root, manifest) {
 export function makeRelease(root, version, inputs, now) {
   const commit = readCommit(root);
   const release = readRelease(root, version);
-  const { changed, database } = readDatabase(root, release.previous, commit);
+  const { lossy, database } = readDatabase(root, release.previous, commit);
   const formats = readFormats(root, commit);
   const { images, imageCommit, candidateRun } = readImages(
     root,
@@ -221,7 +225,7 @@ export function makeRelease(root, version, inputs, now) {
     database,
     formats,
     packs: readPacks(root, commit),
-    upgrade: readUpgrade(root, release, commit, changed, formats),
+    upgrade: readUpgrade(root, release, commit, lossy, formats),
     proof: { candidateRun, fullRun: inputs.fullRun ?? 0 },
   });
 }

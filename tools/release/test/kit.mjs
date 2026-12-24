@@ -16,11 +16,14 @@ import {
 export const MIGRATIONS = "vault-service/src/main/resources/db/migration";
 export const CONTRACT = "job-contract/src/main/resources/contract";
 export const CHART = "deploy/helm/docvault/values.schema.json";
+/** A Flyway file that says: only an app of this schema or a newer one works. */
+export const ageOf = (number) =>
+  `CREATE OR REPLACE FUNCTION ops.oldest_app_schema() RETURNS integer LANGUAGE sql STABLE RETURN ${number};\n`;
 export const digest = (sign) => `sha256:${sign.repeat(64)}`;
 
 /** The sources of release.json in their smallest form. */
 const SOURCES = {
-  [`${MIGRATIONS}/V1__test_a.sql`]: "SELECT 0;\n",
+  [`${MIGRATIONS}/V1__test_a.sql`]: ageOf(1),
   [`${CONTRACT}/v1/TEST.schema.json`]: "{}\n",
   "testdata/formats/README.md": "# TEST\n",
   "deploy/images/docker-bake.hcl":

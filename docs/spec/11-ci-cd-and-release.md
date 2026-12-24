@@ -636,7 +636,7 @@ The gate also compares the fragment with the change:
 
 | Change in the pull request | The added fragments must have |
 |---|---|
-| File in `db/migration/` | `upgrade: migration` |
+| File in `db/migration/` | `upgrade: migration`. If the file breaks older versions (11.6), the body also has the word "restore" |
 | New required value in the values schema of the chart, or a new secret name | `upgrade: config` |
 | New format sample in `testdata/formats/` | `upgrade: format` |
 
@@ -721,7 +721,7 @@ Why it matters: a release that changes only the UI then does not restart `vault-
 | Signature | - | - | Only `release.json` is signed. It holds every digest |
 
 - **One signature is enough until the gate step**, because the deployment checks this one file and then uses only its digests. Signatures on the images themselves come with the admission check of the cluster (09, section 23). Then `release.yml` signs all digests in parallel.
-- Tool: cosign with an own key, `sign-blob`, **without an entry in a public log**. The right switches in the current version: not verified (CD23). Second way: `ssh-keygen -Y sign`.
+- **Tool: `ssh-keygen -Y sign`** with an own Ed25519 key and the purpose (namespace) `docvault-release`. A signature with the same key for another purpose is refused. Reasons against cosign: it is one more program to load on the side of the deployment, and by default it writes into a public log. `ssh-keygen` is on each server, writes into no log, and can use a key in hardware (OQ10).
 - No GitHub attestations: for a public repository they go into a public list for ever.
 
 ### 9.6 Registry and visibility (D16)
@@ -850,7 +850,7 @@ All values are placeholders. The JSON schema is `deploy/release/release-v1.schem
     "emptyDatabaseOnly": false
   },
   "formats": {
-    "lockedRecord": { "writes": 1, "reads": 1 },
+    "lockedRecords": [{ "type": "<record type>", "writes": 1, "reads": 1 }],
     "backup": { "writes": 1, "reads": 1 },
     "jobContract": { "writes": 1, "reads": 1 }
   },
@@ -874,21 +874,40 @@ All values are placeholders. The JSON schema is `deploy/release/release-v1.schem
 | `images[].repository`, `foreignImages[].repository` | Only a public registry that the schema names (`docker.io`, `ghcr.io`, `quay.io`), so the address of a running system does not fit |
 | `foreignImages` | The rows of `deploy/images.lock` that the local stack or the chart starts: tested together with this version. Not the bases and the tools of the checks |
 | `files` | Name and SHA-256 of every release file, except `release.json` and its signature |
-| `database` | Calculated from the Flyway files of this and the last release. Nobody writes it by hand. `emptyDatabaseOnly` is `true` when an old migration was rewritten (permitted until the first real document, README 5). `oldestAppSchema` is equal to `schemaAfter` until `ops.oldest_app_schema()` exists (11.6, rule 3) |
+| `database` | Calculated from the Flyway files of this and the last release. Nobody writes it by hand. `emptyDatabaseOnly` is `true` when an old migration was rewritten (permitted until the first real document, README 5). `oldestAppSchema` is the number that `ops.oldest_app_schema()` returns after the newest file (11.6, rule 3) |
 | `formats` | Read from the code. `writes` and `reads` are the newest version that this release writes and can read; 0: there is no such format yet |
-| `formats.lockedRecord` | The highest number of the samples `testdata/formats/<record type>/v<n>.bin`. The number counts per record type (02, section 10), so a new sample of any type also gives the class `restore` |
+| `formats.lockedRecords` | One entry per record type, with the highest number of its samples `testdata/formats/<record type>/v<n>.bin`. The number counts per type (02, section 10), so one number for all types would hide a new version of one of them |
 | `formats.backup` | The line `backup_format=<n>` in the script `deploy/ops/backup*` |
 | `formats.jobContract` | The highest folder `contract/v<n>` of `job-contract` |
 | `packs` | Read from the code: ID and version in the `PackInfo` of each module `pack-*` |
 | `upgrade.from` | Oldest version from which a direct update is tested |
 | `upgrade.kinds` | From the entry in `releases.json`, joined with `upgrade` of the late fragments (10.1): their changes are in the images too |
-| `upgrade.wayBack` | Section 11.6. Until `ci/migration-check` exists, each new Flyway file gives `restore`. **It is only true for an update from the release directly before.** For an older running version, `release-verify.sh` calculates it again |
+| `upgrade.wayBack` | Section 11.6: `restore` if the last release is older than `oldestAppSchema`, if an old migration was rewritten, or if the last release cannot read a format that this one writes. **It is only true for an update from the release directly before.** For an older running version, `release-verify.sh` calculates it again |
 | `newRequiredValues`, `newRequiredSecrets` | Names only, from the values schema of the chart: what it requires now and did not require in the last release. The values under `secrets` are names of secrets |
 | `proof` | Numbers of the two runs. **0 is only in the output of a dry run**, where an input is missing; then its digests and hashes are zeros too |
 
-`ci/release-verify.sh <folder> <public key>` refuses: a wrong key, a changed byte in any file, an unknown manifest version, a tag instead of a digest, a commit ID that has not 64 characters, a run 0 in `proof`, and a version that is not greater than the one in `--running <release.json of the running version>`, without `--way-back`. The last rule stops somebody from offering an old, signed, weak version.
+**`ci/release-verify.sh <folder> <public key>`** checks the files of one release. The folder holds all of them and nothing else. The public key is a file with one line, `ssh-ed25519 <key>` or `sk-ssh-ed25519@openssh.com <key>`. The script is one file and needs only bash, jq, `ssh-keygen` and the core programs of Linux: no network, no Git, no clone. It holds the rules of the schema itself, and T-OPS-15 compares both.
 
-With `--running` it also prints the class of the way back for **this** update. It is `previous-images` only if the running `schemaAfter` is not below the new `oldestAppSchema`, **and** the running version can read each format that the new one writes. Else it is `restore`. Example: a stage jumps over one release. The new release alone changes nothing important, but the one between removed a column. Without this rule the stage would believe that it can go back without a restore.
+It checks in this order and stops at the first fault: signature, form, files, version. Exit code 0: it prints `version <X.Y.Z>`. 1: it prints `refused <code>` to the error output. 2: wrong use, or a program is missing; that says nothing about the release.
+
+| Code | Refused |
+|---|---|
+| `file_missing` | A file of the release is not there, or it is a link |
+| `signature_not_valid` | A wrong key, another purpose, or a changed byte in `release.json` |
+| `manifest_version_unknown` | `manifestVersion` is not 1 |
+| `commit_not_full` | A commit ID that has not 64 characters |
+| `image_not_by_digest` | An image with a tag, or without a full digest |
+| `run_missing` | A run 0 in `proof`: the output of a dry run |
+| `form_not_valid` | Each other form that the schema refuses, or two parts that do not agree: the chart and its hash in `files`, an SBOM that is not in `files`, a name twice |
+| `file_unknown` | The folder holds a file that `release.json` does not name |
+| `file_changed` | A changed byte in another file |
+| `running_not_valid` | The file after `--running` has a wrong form |
+| `version_not_newer` | The version is not greater than the running one, and `--way-back` is not there. So nobody can offer an old, signed, weak version |
+| `version_not_older` | `--way-back` is there, but the version is not older. So a script that always gives this option does not turn the rule off |
+
+**`--running <release.json of the running version>`** also prints `way_back <class>`: the class of the way back between these two versions. With `--way-back` the running version is the newer one of the two. The older version needs no restore only if its `schemaAfter` is not below the `oldestAppSchema` of the newer one, **and** it can read each format that the newer one writes, for each record type. Else the class is `restore`. It is never weaker than `upgrade.wayBack` of the newer version. Example: a stage jumps over one release. The new release alone changes nothing important, but the one between removed a column. Without this rule the stage would believe that it can go back without a restore.
+
+Limit: a class that a person chose for a release between the two is not in either file. Who jumps over a release reads its text too.
 
 ### 11.3 What our side expects of a deployment
 
@@ -958,8 +977,8 @@ CI calculates `previous-images` or `restore`. A person may only choose a stricte
 Rules for migrations, added to 02, section 15:
 
 1. First add, then use, then remove, in **different releases**.
-2. `ci/migration-check` reads each new file. `DROP`, `RENAME`, a changed column type and `SET NOT NULL` on an old column give the class `restore`, and the body of the fragment must say it. An unknown statement counts as `restore`.
-3. **The schema check accepts a compatible newer schema.** Today check 5 of 09, section 13 wants exactly the schema of the build; then even an added column blocks the older version. New rule: the function `ops.oldest_app_schema()` gives the oldest schema number whose app still works. A migration that breaks older versions replaces this function in the same file. A build starts when its number is equal to the schema, or when the schema is newer and the build is not older than this function says.
+2. **`ci/migration-check.sh`** reads each Flyway file of the commit. It has a list of additions: a new schema, table or function; a new index that is not unique; a new column with a known type that may be empty or has a fixed default; rights; and each rule for a table of the same file. **Everything else gives the class `restore`**, also a statement that it does not know. So `DROP`, `RENAME`, a changed column type, `SET NOT NULL`, a new rule for the rows of an older table, and a reference to an older table without `ON DELETE CASCADE` or `SET NULL`: the older version does not know the new rows and could not delete the old ones. The body of the fragment must say "restore" (8.4).
+3. **The schema check accepts a compatible newer schema.** The function `ops.oldest_app_schema()` gives the oldest schema number whose app still works (02, section 15). A migration that breaks older versions replaces this function in the same file and returns its own number, else `ci/migration-check.sh` is red. A build starts when its number is equal to the schema, or when the schema is newer and the build is not older than this function says. A build from before the function accepts only its own schema.
 4. A migration never touches a locked value. A new locked format is written only one release after the version that can read it.
 5. If a file fails, PostgreSQL undoes this file, but files before it stay. An index that was built `CONCURRENTLY` can stay broken; R10 has a step for it.
 6. After a restore the delete list is applied before anybody logs in (09, section 21). Else deleted data comes back.
@@ -1069,8 +1088,7 @@ A warning in two weeks in a row opens one issue. A budget is changed only in thi
 | Gradle compares files from a restored cache with the hashes in Git | CD18 |
 | Why Maven Central sometimes gives no plugin to a CI machine: Gradle does not write the reason in its log | The next red job of this kind |
 | Scan of the parts lists finds the same as the scan of the real images. For a test image it does (`ci/test-image-scan.sh`) | CD22 |
-| Signature with a hardware key on the machine of the owner | CD23 |
-| cosign with an own key and without a public log entry | CD23 |
+| Signature with a hardware key on the machine of the owner, and that `ci/release-verify.sh` accepts it | CD23 |
 | Local CA in the full Chromium, Firefox and WebKit. The headless shell and Node are tested (section 7.1) | CD15, CD25 |
 | One-time code only once, and making a second factor through the admin API of Keycloak | CD24 |
 | `COPY --link` on a new base keeps our layers. With the builder of the Docker daemon it does not: each layer got a new ID, also with equal files, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51578566869)). Open: another builder, and fixed times in the layers | CD18 |
