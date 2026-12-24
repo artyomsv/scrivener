@@ -9,7 +9,7 @@ import jakarta.enterprise.event.Observes;
 import jakarta.inject.Singleton;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 
-/** Start check 14 of docs/spec/09, section 13. The access log of Quarkus writes real paths. */
+/** Start check 15 of docs/spec/09, section 13. The access log of Quarkus writes real paths. */
 @Singleton
 class AccessLogCheck {
 
