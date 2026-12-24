@@ -41,7 +41,11 @@ fi
 if [[ ! -d $folder/content ]]; then
   rm -rf "$folder/part"
   mkdir "$folder/part"
-  tar -x -f "$file" -C "$folder/part"
+  if [[ $url == *.zip ]]; then
+    unzip -q "$file" -d "$folder/part"
+  else
+    tar -x -f "$file" -C "$folder/part"
+  fi
   mv "$folder/part" "$folder/content"
 fi
 [[ -f $folder/content/$program ]] || fail "no file $program in the archive of $1"

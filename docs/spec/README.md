@@ -120,7 +120,7 @@ Hard rules, each with a test in `arch`:
 3. `vault-service` does not import `docvault.pack.chzhtax`. The core has no text "tax", "zurich", "steuer", "ech-0" in code, tables or paths. The core is every Java module but the pack, `arch` and `stack-tests`, and also `docproc`.
 4. Tink and `javax.crypto` only in `vault-crypto`. Exception: TLS classes (`javax.net.ssl`).
 5. SQL and `java.sql` only in packages named `dao` and in `docvault.service.db`.
-6. `vault-service` and `agent` write logs only through their own small class `SafeLog` (`docvault.service.log.SafeLog`, `docvault.agent.SafeLog`). It accepts only codes, IDs, numbers and times.
+6. `vault-service` and `agent` write logs only through their own small class `SafeLog` (`docvault.service.log.SafeLog`, `docvault.agent.SafeLog`). It accepts only codes, IDs, numbers and times. `gateway` has no log but the fixed lines of `docvault.gateway.GatewayLog` (04, section 19.6).
 7. `fake-ai` is test code. Other modules use it only as `testImplementation`, and no image holds it.
 8. A pack and `pack-api` are pure (section 16).
 
@@ -186,7 +186,7 @@ Foreign images: PostgreSQL, Keycloak, SeaweedFS (local, test, k3s), a daily Clam
 | PostgreSQL | 18 (18.4 seen) | Seen |
 | Keycloak | 26.7.0, one version in all stages | Seen |
 | SeaweedFS | 4.58 | Seen; object lock and versioning: not verified |
-| nginx | `nginx-unprivileged` 1.30 | Seen |
+| nginx | `nginx-unprivileged` 1.30.6 | Seen |
 | Node | 26 (26.15.0) | Seen |
 | React / TypeScript / Vite | 19.3.1 / 7.0.2 / 8.4.4. TypeScript 7 checks the types. ESLint needs the program interface of TypeScript 6, so 6.0.3 is there only for ESLint | Seen |
 | Python, docling, Tesseract, ClamAV | newest stable; German language data in the image. ClamAV: only 1.4.6 was tested, `freshclam` recommends 1.4.7 | Check in spike 2 |
