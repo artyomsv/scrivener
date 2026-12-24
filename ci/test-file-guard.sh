@@ -83,12 +83,12 @@ test_made_files() {
   made=$(dirname "$(dirname "$self")")/testdata/made
   repo made
   mkdir -p testdata docs
-  cp -r "$made" testdata/made
+  cp -R "$made" testdata/made
   git add -A
   git commit -q -m TEST
   guard
   same "the made files pass in testdata" "exit 0" "$result"
-  cp -r "$made" docs/made
+  cp -R "$made" docs/made
   git add -A
   git commit -q -m TEST
   guard

@@ -63,12 +63,7 @@ class ServiceLogTest {
 
             String all = service.allOutput();
             assertFalse(all.contains("CANARY-"), all);
-            List<JsonObject> lines =
-                    service.output()
-                            .lines()
-                            .map(JsonObject::new)
-                            .filter(line -> line.getString("event").equals("request_ended"))
-                            .toList();
+            List<JsonObject> lines = requests(service);
             assertEquals(ids, texts(lines, "requestId"));
             assertEquals(
                     List.of("/api/public-config", "none", "/api/public-config"),
@@ -130,6 +125,14 @@ class ServiceLogTest {
         environment.put("QUARKUS_HTTP_ACCESS_LOG_ENABLED", "true");
 
         BuiltServiceTest.assertDoesNotStart(environment, "\"failureCode\":\"access_log_refused\"");
+    }
+
+    private static List<JsonObject> requests(BuiltService service) throws IOException {
+        return service.output()
+                .lines()
+                .map(JsonObject::new)
+                .filter(line -> line.getString("event").equals("request_ended"))
+                .toList();
     }
 
     private String requestId(HttpClient client, String method, String path)
