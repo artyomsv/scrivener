@@ -45,6 +45,7 @@ class TopLevelNamesTest extends ArchitectureTest {
                     "arch",
                     "docproc",
                     "e2e",
+                    "fake-ai",
                     "gateway",
                     "job-contract",
                     "pack-api",

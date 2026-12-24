@@ -78,6 +78,12 @@ jobs:
       - name: Format, lint and wrapper check find planted faults
         if: ${{ !cancelled() && steps.wrapper.outcome == 'success' }}
         run: ci/test-static-scripts.sh
+      - name: The plan of CodeQL finds planted faults
+        if: ${{ !cancelled() }}
+        run: ci/test-codeql-plan.sh
+      - name: The digest check for images finds planted faults
+        if: ${{ !cancelled() }}
+        run: ci/test-image-updates.sh
 
   java-fast:
     needs: changes
