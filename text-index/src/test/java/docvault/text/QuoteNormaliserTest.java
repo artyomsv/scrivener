@@ -26,8 +26,9 @@ class QuoteNormaliserTest {
                 // Step 1
                 "\uFB01x, fix",
                 "u\u0308ber, über",
-                "10\u00B2, 102",
-                "\uFF11, 1",
+                "\uFF11\uD835\uDFD0, 12",
+                "10\u00B2, 10\u00B2",
+                "\u00B2u\u0308, \u00B2ü",
                 // Step 2
                 "Aus\u00ADgaben, Ausgaben",
                 "a\u200Bb\uFEFFc\u200Dd, abcd",
@@ -72,6 +73,49 @@ class QuoteNormaliserTest {
         for (String other : new String[] {"a'b", "a\"b", "a-b", "ab", "aab", "assb", "a b"}) {
             assertFalse(form.equals(other), text);
         }
+    }
+
+    /** Raised, lowered, circled, with brackets or a point, fractions, square metre, month. */
+    @ParameterizedTest
+    @CsvSource({
+        "10\u00B2, 102",
+        "10\u2070, 100",
+        "10\u2082, 102",
+        "10\u2461, 102",
+        "1\u246B, 112",
+        "10\u2475, 10(2)",
+        "10\u2489, 102.",
+        "1\uD83C\uDD00, 10.",
+        "10\u00BD, 101\u20442",
+        "10\u215F, 101\u2044",
+        "10 \u33A1, 10 m2",
+        "1\u32C0, 11\u6708"
+    })
+    void aDigitOfAnotherFormStaysDifferent(String text, String withNormalDigit) {
+        assertEquals(text, normalForm(text));
+        assertFalse(normalForm(text).contains(normalForm(withNormalDigit)));
+        assertFalse(normalForm(withNormalDigit).contains(normalForm(text)));
+    }
+
+    @Test
+    void onlyANormalDigitGivesANormalDigit() {
+        for (int codePoint = 0; codePoint <= Character.MAX_CODE_POINT; codePoint++) {
+            if (!Character.isDigit(codePoint)) {
+                String form = normalForm("a" + Character.toString(codePoint) + "\u0308");
+                assertFalse(
+                        form.codePoints().anyMatch(Character::isDigit),
+                        Integer.toHexString(codePoint));
+            }
+        }
+    }
+
+    @Test
+    void aKeptDigitLeadsBackToItsPlace() {
+        MappedText page = QuoteNormaliser.normalise("TEST \u00AD10\u00BD\u0308 \uFB01x\u00B2.");
+
+        assertEquals("TEST 10\u00BD\u0308 fix\u00B2.", page.text());
+        assertEquals(new TextSpan(8, 2), page.original(7, 9));
+        assertEquals(new TextSpan(13, 1), page.original(13, 14));
     }
 
     @ParameterizedTest
