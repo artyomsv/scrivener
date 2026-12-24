@@ -186,7 +186,7 @@ A normal pull request starts at most 10 jobs: seven in `ci.yml` and one in each 
 | `java-services` | `testServices` | All Java modules, `arch/`, `stack-tests/`, `fake-ai/`, `build-logic/`, `gradle/`, the Gradle files at the top level, `testdata/`, `deploy/postgres/`, `deploy/keycloak/`, `deploy/images.lock`, `ci/`, `.github/actions/`, `ci.yml` |
 | `dependency-files` | Writes `gradle/verification-metadata.xml` and all Gradle lock files again with an empty Gradle home. Red if one is different; the new files are then an artifact. Planted wrong hashes and missing lock entries | `gradle/`, `build-logic/`, `gradle.properties`, each `build.gradle.kts`, `settings.gradle.kts` and Gradle lock file, `ci/`, `.github/actions/`, `ci.yml` |
 | `local-init` | `ci/test-local-init.sh` on Linux with Docker, and in Git Bash on Windows, where a small program stands for Docker. On Linux also `ci/test-local-stack.sh`: starts `compose.yml` and checks users, rights, networks, TLS and the PostgreSQL log | `deploy/local/`, `deploy/postgres/`, `deploy/images.lock`, `.gitignore`, `.github/actions/`, `ci/test-local-init.sh`, `ci/test-local-stack.sh`, `ci/changes.sh`, `ci/changes.paths`, `ci/gate.sh`, `ci.yml` |
-| `ui` | For each npm project that exists (`ui`, `e2e`), `ci/npm-projects.sh`: `npm ci --ignore-scripts`, then the npm scripts `typecheck`, `lint`, `test` and `build`. `e2e` has nothing to build: there `build` loads the configuration and lists the tests of each project, without a browser. Size check. An install script runs only if `ci/npm-install-scripts.allowed` names its package | `ui/` with the OpenAPI file, `e2e/`, `docs/spec/README.md` (its lists of codes), `ci/`, `.github/actions/`, `ci.yml` |
+| `ui` | For each npm project that exists (`ui`, `e2e`), `ci/npm-projects.sh`: `npm ci --ignore-scripts`, then the npm scripts `typecheck`, `lint`, `test` and `build`. `e2e` has nothing to build: there `build` loads the configuration and lists the tests of each project, without a browser. Size check. An install script runs only if `ci/npm-install-scripts.allowed` names its package. Then `ci/test-browser-frame.sh` tests the listeners of `e2e` with a real browser (section 7.2) | `ui/` with the OpenAPI file, `e2e/`, `docs/spec/README.md` (its lists of codes), `deploy/images.lock`, `ci/`, `.github/actions/`, `ci.yml` |
 | `docproc` | Ruff, mypy, pytest | `docproc/`, `job-contract/`, `testdata/`, `ci/`, `.github/actions/`, `ci.yml` |
 | `ci gate` | Result of all jobs above | always |
 
@@ -314,7 +314,7 @@ The job `plan` runs `ci/codeql-plan.sh`: it asks GitHub for the visibility of th
 | Gradle | Dependencies and build cache. `setup-gradle` with the open cache provider (`basic`), because the other one is only a free preview for private repositories | `master` only | 0.5 GB |
 | npm | Download cache | `master` only | 0.2 GB |
 | Scanner database | **Not cached.** To restore it takes as long as to load it (section 1) | - | - |
-| Test browsers | **Not cached.** Only the headless shell of Chromium is loaded on a pull request | - | - |
+| Test browsers | **Not cached.** Only the headless shell of Chromium is loaded on a pull request. Playwright checks no hash of a browser, so `ci/tools.lock` has one, and `ci/browser-folder.sh` loads the file. A new Playwright version needs a new row there | - | - |
 | Layers of the light images | **Not cached** | - | - |
 | Layers of the base images | Registry cache, only in `bases.yml` | `bases.yml` | - |
 
@@ -423,7 +423,7 @@ e2e/
   fixtures/                listeners, users, vault, documents
   api/                     types generated from the OpenAPI file
   tests/<feature>/         one file per page or flow
-  self-test/               TEST- pages with planted faults
+  self-test/               TEST- pages with planted faults, their own configuration and nginx file
   quarantine.yaml          section 7.7
 ```
 
@@ -431,9 +431,14 @@ Rules, each checked by ESLint or `arch`:
 
 1. Elements are found by role and name (`getByRole`), never by CSS. So a change of the layout breaks no test. A password field has no role, so `getByLabel` is permitted too.
 2. `waitForTimeout` is forbidden.
-3. The listeners for CSP violations, console output and requests to another origin are on for every test.
+3. The listeners for CSP violations, console output and requests to another origin are on for every test. They are in `fixtures/listeners.ts`, and each test takes its `test` from there. ESLint refuses the `test` of Playwright, a browser context that a test makes itself, a listener that is replaced or taken away, and `test.fail`.
+   - Console output is each line, and each error that nobody catches.
+   - Another origin is each one except `E2E_BASE_URL`. The origin of `E2E_LOGIN_URL` is permitted for a navigation, and for requests of the login page itself. A WebSocket counts too. A service worker has no page, so its finding says "no page".
+   - The test becomes red at its end, and its message names each finding with kind and path. The detail (text, blocked address, origin) is there only for the local stack.
 4. The target comes only from `E2E_BASE_URL`, `E2E_LOGIN_URL` and `E2E_USER_SOURCE`. The only default is the local stack. An address needs `https`. `E2E_USER_SOURCE` is `local` (users are made in the Keycloak of the local stack) or `stage` (E33-13 decides how a stage gives its users). An empty variable or another value stops the run before the first test, and the message does not show the value.
 5. Data is prepared through the public API with the generated types, never with SQL. If the API changes, the compiler finds it.
+
+**Self-tests of the listeners:** `ci/test-browser-frame.sh` serves `self-test/pages` with a foreign nginx image from `deploy/images.lock`. Each page has one planted fault, and its test must be red with exactly the named findings. A clean page and the way to the login must be green. Then the script switches listeners off in a copy, and the self-tests must see it. Only this configuration ignores a certificate fault; E33-04 brings the local CA.
 
 ### 7.3 Users, vaults and limits
 
@@ -498,7 +503,16 @@ A Playwright trace holds page content, cookies and every typed text, also a vaul
 | Stage `test` | Off. Only test name and result |
 | Production | Never |
 
-`ci/report-guard.sh` checks the folder before each upload: known file types, max size, no value of the secrets folder of the stack, no address except `*.localhost`. A finding stops the upload, not the test result.
+`ci/report-guard.sh` checks the folder before each upload, and also the content of each ZIP file in it:
+
+| Rule | Value |
+|---|---|
+| File types | Only those that Playwright writes: `trace.zip`, pictures, `error-context.md`, `.last-run.json`, and in a trace its known folders. No link. The HTML report is not permitted: it holds many foreign addresses |
+| Size | Folder max 50 MB (T), unpacked max 200 MB (T) |
+| Secrets | No line of a file in the secrets folder of the stack. A secret with less than 8 characters stops the check |
+| Addresses | Only `*.localhost`, also when the address is written in JSON or in a query. Three fixed texts are permitted, because they are in pages and scripts: `http://www.w3.org` (names of XML languages), `https://react.dev` (error texts of React) and the error page of Chromium |
+
+It prints the name of the file and the rule, never the value. It does not read the text inside a picture. A finding stops the upload, not the test result: the step has `continue-on-error`, and the upload runs only when the check was green. The check is also not green when it could not run.
 
 ---
 

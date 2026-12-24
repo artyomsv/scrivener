@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>TEST not ready</title>
+  </head>
+  <body>
+    <h1>TEST</h1>
+    <!-- Its own origin is no fault. -->
+    <script nonce="TEST">
+      fetch("/TEST-login.html").then(() => {
+        document.title = "TEST clean";
+      });
+    </script>
+  </body>
+</html>
