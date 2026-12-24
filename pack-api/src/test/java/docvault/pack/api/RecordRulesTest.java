@@ -26,6 +26,8 @@ class RecordRulesTest {
         refused("fieldId is empty", () -> entry("", Optional.empty()));
         refused("note is empty", () -> entry(MARK, Optional.of("")));
         refused("jurisdictions is empty", () -> new AgentDef(MARK, MARK, List.of(MARK, "")));
+        refused("fieldMapping is empty", () -> mapping("", MARK));
+        refused("fieldMapping is empty", () -> mapping(MARK, " "));
         refused("id is empty", () -> new Attachment(null, MARK, List.of(), false));
         assertDoesNotThrow(() -> entry(MARK, Optional.empty()));
     }
@@ -43,6 +45,7 @@ class RecordRulesTest {
             refused(
                     "currency is no code of three letters",
                     () -> new Money(new BigDecimal("0.01"), currency));
+            refused("currency is no code of three letters", () -> pack(currency));
         }
     }
 
@@ -115,6 +118,14 @@ class RecordRulesTest {
 
     private static OwnEntry entry(String fieldId, Optional<String> note) {
         return new OwnEntry(fieldId, Optional.empty(), Optional.empty(), note);
+    }
+
+    private static StatementImportDef mapping(String from, String to) {
+        return new StatementImportDef(MARK, List.of(), Map.of(from, to));
+    }
+
+    private static PackInfo pack(String currency) {
+        return new PackInfo(MARK, MARK, MARK, currency, List.of(), List.of());
     }
 
     private static YearFacts year(int year) {

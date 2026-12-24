@@ -11,5 +11,9 @@ public record StatementImportDef(
         Rules.text(schemaName, "schemaName");
         schemaVersions = Rules.texts(schemaVersions, "schemaVersions");
         fieldMapping = Map.copyOf(fieldMapping);
+        fieldMapping.forEach((from, to) -> {
+            Rules.text(from, "fieldMapping");
+            Rules.text(to, "fieldMapping");
+        });
     }
 }

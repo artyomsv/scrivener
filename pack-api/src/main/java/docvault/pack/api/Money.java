@@ -9,8 +9,7 @@ public record Money(BigDecimal amount, String currency) {
 
     public Money {
         Objects.requireNonNull(amount, "amount");
-        Rules.text(currency, "currency");
-        Rules.check(currency.matches("[A-Z]{3}"), "currency is no code of three letters");
+        Rules.currency(currency);
     }
 
     @Override

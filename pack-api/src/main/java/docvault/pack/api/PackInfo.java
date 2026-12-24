@@ -15,7 +15,7 @@ public record PackInfo(
         Rules.text(id, "id");
         Rules.text(version, "version");
         Rules.text(nameKey, "nameKey");
-        Rules.text(currency, "currency");
+        Rules.currency(currency);
         documentLanguages = Rules.texts(documentLanguages, "documentLanguages");
         jurisdictions = Rules.texts(jurisdictions, "jurisdictions");
     }
