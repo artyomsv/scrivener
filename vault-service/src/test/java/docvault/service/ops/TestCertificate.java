@@ -67,7 +67,7 @@ public final class TestCertificate implements QuarkusTestResourceLifecycleManage
     }
 
     /** A client that trusts only this certificate. */
-    static HttpClient clientFor(Path certificate) {
+    public static HttpClient clientFor(Path certificate) {
         try (InputStream file = Files.newInputStream(certificate)) {
             Certificate trusted = CertificateFactory.getInstance("X.509").generateCertificate(file);
             KeyStore store = KeyStore.getInstance("PKCS12");
