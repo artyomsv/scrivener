@@ -910,7 +910,7 @@ Local Docker: app `https://app.localhost:8443`, Keycloak `https://id.localhost:8
 
 ## 14. Limits
 
-All values are defaults, and all are targets (T). The numbers L66 to L69 are free. "Checked by" names the place that refuses; the UI also shows the limit.
+All values are defaults, and all are targets (T), except L66, which was measured on a GitHub machine and not on the target host. The numbers L67 to L69 are free. "Checked by" names the place that refuses; the UI also shows the limit.
 
 | No. | Limit | Value | Key `docvault.` | Checked by |
 |---|---|---|---|---|
@@ -973,12 +973,13 @@ All values are defaults, and all are targets (T). The numbers L66 to L69 are fre
 | L57 | Large change between years | more than 20% and more than CHF 500 | in the pack | pack |
 | L58 | Answer of a run: statements / proposals / characters of a quote | 25 / 20 / 20 to 500 | fixed in the answer schema | `agent`, checker |
 | L59 | AI calls per job: `SPLIT`, `EXTRACT` / agent run | 3 / 30 | `ai.max-calls` | gateway |
-| L60 | Memory of one open index / all open indexes | 256 MiB / 1 GiB | `index.max-vault`, `index.max-total` | `vault-service` |
+| L60 | Memory of one open index at rest / all open indexes | 256 MiB / 1 GiB | `index.max-vault`, `index.max-total` | `vault-service` |
 | L61 | Open vaults at the same time | 8 | `index.max-open-vaults` | `vault-service` |
 | L62 | Search and document list answer | 500 ms | - | test |
 | L63 | Opening a full vault | 5 s | - | test |
 | L64 | Export part | 1 GB | `export.part-bytes` | `vault-service` |
 | L65 | Warning for the operator: a price is older than | 90 days | `ai.price-max-age` | `vault-service` |
+| L66 | Memory of one index during a rebuild or a merge | 320 MiB | `index.max-rebuild` | `vault-service` |
 | L70 | Access log is kept | 12 months | `retention.access-log` | clean-up job |
 | L71 | Finished job rows are kept | 30 days | `retention.jobs` | `vault-service` |
 | L72 | Backups are kept | 35 days | part 09 | backup job |

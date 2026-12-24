@@ -450,8 +450,8 @@ All numbers are targets (T). The reference machine is written down in the result
 | T-PER-02 | Search and document list in less than 500 ms | 1,000 requests from a list of 200 words, one user, 95th percentile at the API. Then 8 open vaults |
 | T-PER-03 | A 5-page scan is ready in less than 2 min | 20 runs, from the end of the upload to `READ`, median and 95th percentile, with fake AI. Share of start, virus scan, OCR, intake |
 | T-PER-04 | 200 scanned pages in less than 60 min, 2 units | 3 runs |
-| T-PER-05 | Memory: one index max 256 MiB, all max 1 GiB; `vault-service` stays under its limit | Full vault, 8 vaults, 3 uploads and 1 export at the same time, 30 min |
-| T-PER-06 | Upload and export use a fixed amount of memory, whatever the size | 50 MB and 1 GB streams; heap grows less than 32 MB per stream |
+| T-PER-05 | Memory: one index at rest max 256 MiB, during a rebuild or a merge max 320 MiB (L66), all max 1 GiB; `vault-service` stays under its limit | Full vault, 8 vaults, 3 uploads and 1 export at the same time, 30 min |
+| T-PER-06 | Upload, download and export use a fixed amount of memory, whatever the size | 50 MB and 1 GB streams; heap grows less than 32 MB per stream |
 | T-PER-07 | Budgets of part 08, section 20 | Build check for file sizes; browser profile for the rest |
 | T-PER-08 | Key change of 100,000 data keys (full vault, part 02, section 17) | Time per batch; other requests stay under 1 s |
 
