@@ -1,13 +1,5 @@
 import { expect, test } from "../fixtures/listeners.ts";
-import {
-  open,
-  openMock,
-  PICTURES,
-  pictureOfPart,
-  saveComparison,
-  shownChoice,
-  VIEWS,
-} from "./pages.ts";
+import { compareWithMock, open, PICTURES, shownChoice, VIEWS } from "./page.ts";
 
 for (const { name, theme, width, height } of VIEWS) {
   for (const language of ["en", "de"]) {
@@ -24,14 +16,14 @@ for (const { name, theme, width, height } of VIEWS) {
   for (const [title, mockTitle, id] of [
     ["Buttons and links", "Buttons and links", "buttons"],
     ["Icons", "Icons and logo", "icons"],
+    ["Tables", "Tabs, table, pager, menu, disclosure", "tables"],
   ] as const) {
     test(`T-REF-01 ${title} beside the mock-up: ${name}`, async ({ page }) => {
       await page.setViewportSize({ width, height });
-      await open(page, theme, "en");
-      const built = await pictureOfPart(page, title);
-      await openMock(page, theme);
-      const mock = await pictureOfPart(page, mockTitle);
-      await saveComparison(page, `compare-${id}-${name}`, [mock, built]);
+      await compareWithMock(page, theme, `compare-${id}-${name}`, {
+        built: title,
+        mock: mockTitle,
+      });
     });
   }
 }

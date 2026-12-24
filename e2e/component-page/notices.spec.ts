@@ -1,19 +1,18 @@
-import { AxeBuilder } from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
+import { axeFaults } from "../fixtures/axe.ts";
 import { expect, test } from "../fixtures/listeners.ts";
 import {
+  compareWithMock,
   open,
   openMock,
   PICTURES,
-  pictureOfPart,
   saveComparison,
   VIEWS,
-} from "./pages.ts";
+} from "./page.ts";
 
 // Notices, loading states, menus and tabs (part 08, sections 6.3, 6.4 and 19).
 
 const MENU = "Actions for TEST.pdf";
-const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"];
 
 const PARTS = [
   [
@@ -65,11 +64,10 @@ for (const { name, theme, width, height } of VIEWS) {
   for (const [id, title, mockTitle] of PARTS) {
     test(`T-REF-01 ${id} beside the mock-up: ${name}`, async ({ page }) => {
       await page.setViewportSize({ width, height });
-      await open(page, theme, "en");
-      const built = await pictureOfPart(page, title);
-      await openMock(page, theme);
-      const mock = await pictureOfPart(page, mockTitle);
-      await saveComparison(page, `compare-${id}-${name}`, [mock, built]);
+      await compareWithMock(page, theme, `compare-${id}-${name}`, {
+        built: title,
+        mock: mockTitle,
+      });
     });
   }
 
@@ -89,16 +87,6 @@ for (const { name, theme, width, height } of VIEWS) {
   }
 }
 
-/** The names of the broken rules and the places. */
-async function faults(page: Page): Promise<string[]> {
-  const { violations } = await new AxeBuilder({ page })
-    .withTags(WCAG)
-    .analyze();
-  return violations.flatMap(({ id, nodes }) =>
-    nodes.map(({ target }) => `${id}: ${target.join(" ")}`),
-  );
-}
-
 for (const theme of ["light", "dark"] as const) {
   for (const language of ["en", "de"] as const) {
     test(
@@ -106,7 +94,7 @@ for (const theme of ["light", "dark"] as const) {
       { tag: "@NFR-65" },
       async ({ page }) => {
         await open(page, theme, language);
-        expect(await faults(page)).toEqual([]);
+        expect(await axeFaults(page)).toEqual([]);
 
         await page.getByRole("button", { name: "Show a toast" }).click();
         await expect(
@@ -115,11 +103,11 @@ for (const theme of ["light", "dark"] as const) {
         await page.getByRole("button", { name: MENU }).focus();
         await page.keyboard.press("Enter");
         await expect(page.getByRole("menu")).toBeVisible();
-        expect(await faults(page)).toEqual([]);
+        expect(await axeFaults(page)).toEqual([]);
 
         await page.keyboard.press("Escape");
         await expect(page.getByRole("tooltip")).toBeVisible();
-        expect(await faults(page)).toEqual([]);
+        expect(await axeFaults(page)).toEqual([]);
       },
     );
   }
@@ -133,7 +121,7 @@ test(
     await page.evaluate(() => {
       document.body.append(document.createElement("img"));
     });
-    expect(await faults(page)).toEqual(["image-alt: img"]);
+    expect(await axeFaults(page)).toEqual(['image-alt: ["img"]']);
   },
 );
 

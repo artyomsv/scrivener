@@ -1,0 +1,4 @@
+/* Only a script gives it the focus. A ring would look like a control. */
+.heading:focus {
+  outline: 0;
+}

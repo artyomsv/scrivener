@@ -1,8 +1,9 @@
 import type { Locator, Page } from "@playwright/test";
 import { expect } from "../fixtures/listeners.ts";
 
-// The component page, the mock-up and the pictures of both, for all tests of this folder.
+// What the tests of the component page share. Each group of components has its own spec file.
 
+/** The internal page with all components. Its build is ui/build/components. */
 const PAGE = "/component-page/components.html";
 export const PICTURES = "component-page/test-results/pictures";
 
@@ -36,8 +37,11 @@ export async function open(page: Page, theme: string, language: string) {
   await page.evaluate(() => document.fonts.ready.then(() => null));
 }
 
-/** The section of a heading, over the full width of the window. So both sides have one scale. */
-export async function pictureOfPart(page: Page, title: string) {
+/**
+ * The section of a heading, over the full width of the window. So both sides have one scale. With a
+ * name, the picture is also kept as a file.
+ */
+export async function pictureOfPart(page: Page, title: string, name?: string) {
   const heading = page.getByRole("heading", { name: title, exact: true });
   const { y, height } = await heading.evaluate((element) => {
     let part: Element | null = element;
@@ -51,6 +55,7 @@ export async function pictureOfPart(page: Page, title: string) {
   return page.screenshot({
     clip: { x: 0, y, width: page.viewportSize()?.width ?? 0, height },
     fullPage: true,
+    ...(name === undefined ? {} : { path: `${PICTURES}/${name}.png` }),
   });
 }
 
@@ -80,4 +85,18 @@ export async function saveComparison(
     `<body style="margin:0;display:flex;align-items:start">${images.join("")}`,
   );
   await page.screenshot({ path: `${PICTURES}/${name}.png`, fullPage: true });
+}
+
+/** T-REF-01 for one part of the page: its title, and the title of the same part of the mock-up. */
+export async function compareWithMock(
+  page: Page,
+  theme: string,
+  picture: string,
+  titles: { built: string; mock: string },
+) {
+  await open(page, theme, "en");
+  const built = await pictureOfPart(page, titles.built);
+  await openMock(page, theme);
+  const mock = await pictureOfPart(page, titles.mock);
+  await saveComparison(page, picture, [mock, built]);
 }

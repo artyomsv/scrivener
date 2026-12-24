@@ -64,6 +64,23 @@ describe("a button that is off", () => {
     expect(screen.getByText(offReason)).toBeDefined();
   });
 
+  it("can point to a visible text with the reason", () => {
+    const onPress = vi.fn();
+    render(
+      <>
+        <p id="TEST-reason">TEST visible reason</p>
+        <Button offReasonId="TEST-reason" onPress={onPress}>
+          TEST button
+        </Button>
+      </>,
+    );
+    const button = screen.getByRole("button");
+    fireEvent.click(button);
+    expect(onPress).not.toHaveBeenCalled();
+    expect(button.getAttribute("aria-disabled")).toBe("true");
+    expect(descriptionOf(button)).toBe("TEST visible reason");
+  });
+
   it("does nothing", () => {
     const onPress = vi.fn();
     const { button } = showButton({ offReason, onPress });

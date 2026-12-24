@@ -18,7 +18,7 @@
     "contract": { "type": "integer", "const": 1 },
     "jobId": { "$ref": "values.schema.json#/$defs/id" },
     "attempt": { "$ref": "values.schema.json#/$defs/positive" },
-    "type": { "enum": ["SCAN"] },
+    "type": { "enum": ["SCAN", "OCR"] },
     "tool": {
       "type": "object",
       "additionalProperties": false,
@@ -39,6 +39,23 @@
         "properties": {
           "outputs": { "maxItems": 0 },
           "body": { "$ref": "scan-result.schema.json" }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "type": { "const": "OCR" } } },
+      "then": {
+        "properties": {
+          "outputs": {
+            "description": "The page set, then one image for each page.",
+            "minItems": 2,
+            "maxItems": 41,
+            "prefixItems": [
+              { "properties": { "kind": { "const": "PAGE_TEXT" } } }
+            ],
+            "items": { "properties": { "kind": { "const": "PAGE_IMAGE" } } }
+          },
+          "body": { "$ref": "ocr-result.schema.json" }
         }
       }
     }

@@ -1,9 +1,8 @@
-import { I18nProvider } from "@lingui/react";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { i18n } from "../../i18n/i18n";
+import { LanguageProvider } from "../../i18n/LanguageProvider";
 import { switchLanguage } from "../../i18n/switchLanguage";
 import { EmptyState } from "./EmptyState";
 import { ErrorPanel } from "./ErrorPanel";
@@ -25,11 +24,11 @@ afterEach(() => {
 
 function inApp(part: ReactNode) {
   return (
-    <I18nProvider i18n={i18n}>
+    <LanguageProvider>
       <LiveRegions>
         <Toasts>{part}</Toasts>
       </LiveRegions>
-    </I18nProvider>
+    </LanguageProvider>
   );
 }
 

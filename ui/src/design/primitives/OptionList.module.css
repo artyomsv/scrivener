@@ -1,0 +1,68 @@
+.popover {
+  --ground: var(--color-surface-raised);
+
+  display: flex;
+  min-width: var(--trigger-width);
+  max-width: calc(100vw - 2rem);
+  flex-direction: column;
+  background: var(--color-surface-raised);
+  box-shadow: var(--shadow-2);
+  color: var(--color-ink);
+  /* The high contrast mode of the system removes the shadow and gives this line a colour. */
+  outline: 1px solid transparent;
+}
+
+.multiple {
+  min-width: 16rem;
+  max-width: min(22rem, calc(100vw - 2rem));
+}
+
+/* At the end of the list, the page behind it does not scroll. */
+.list {
+  overflow: auto;
+  max-height: inherit;
+  padding-block: var(--space-2);
+  overscroll-behavior: contain;
+}
+
+.option {
+  display: flex;
+  min-height: 2.75rem;
+  align-items: center;
+  padding: var(--space-2) var(--space-4);
+  cursor: pointer;
+  gap: var(--space-3);
+  line-height: 1.25;
+}
+
+.option[data-focused],
+.option[data-hovered] {
+  background: var(--color-bg);
+}
+
+/* In a ComboBox the focus stays in the text, so only React Aria knows the option. */
+.list:focus-visible,
+.option:focus-visible,
+.option[data-focus-visible] {
+  outline: 3px solid var(--color-focus);
+  outline-offset: -3px;
+}
+
+.label {
+  min-width: 0;
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+
+.count {
+  color: var(--color-ink-muted);
+}
+
+.tick {
+  display: flex;
+  visibility: hidden;
+}
+
+[data-selected] > .tick {
+  visibility: visible;
+}

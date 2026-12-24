@@ -1,0 +1,9 @@
+.area {
+  min-height: 0;
+  flex: 1 1 auto;
+  overflow: auto;
+}
+
+.area:focus-visible {
+  outline-offset: -3px;
+}

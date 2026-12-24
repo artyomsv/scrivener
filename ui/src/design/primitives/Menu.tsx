@@ -2,13 +2,11 @@ import type { ReactElement } from "react";
 import {
   Menu as AriaMenu,
   Header,
-  I18nProvider,
   MenuItem,
   MenuSection,
   MenuTrigger,
   Popover,
 } from "react-aria-components";
-import { useLanguage } from "../../i18n/useLanguage";
 import { classes } from "../classes";
 import { Button } from "./Button";
 import { Icon, type IconName } from "./Icon";
@@ -69,43 +67,40 @@ export function Menu({
   look = "icon",
   icon = "more",
 }: MenuProps): ReactElement {
-  // The popover has a hidden button "Dismiss" of React Aria, in the language of this provider.
   return (
-    <I18nProvider locale={useLanguage()}>
-      <MenuTrigger>
-        {look === "icon" ? (
-          <IconButton icon={icon} label={label} />
-        ) : (
-          <Button size="small" iconAfter="down">
-            {label}
-          </Button>
-        )}
-        <Popover
-          className={styles["popover"] ?? ""}
-          placement="bottom end"
-          offset={4}
-          // Over a dialog too, because a dialog can have a menu.
-          style={{ zIndex: "var(--z-dialog)" }}
-        >
-          <AriaMenu className={styles["menu"] ?? ""}>
-            {groups.map(({ title, entries }, index) => (
-              <MenuSection
-                // The groups of a menu do not change their order.
-                key={index}
-                id={`group-${String(index)}`}
-                className={styles["group"] ?? ""}
-              >
-                {title !== undefined && (
-                  <Header className={styles["title"]}>{title}</Header>
-                )}
-                {entries.map((entry) => (
-                  <MenuEntryRow key={entry.label} entry={entry} />
-                ))}
-              </MenuSection>
-            ))}
-          </AriaMenu>
-        </Popover>
-      </MenuTrigger>
-    </I18nProvider>
+    <MenuTrigger>
+      {look === "icon" ? (
+        <IconButton icon={icon} label={label} />
+      ) : (
+        <Button size="small" iconAfter="down">
+          {label}
+        </Button>
+      )}
+      <Popover
+        className={styles["popover"] ?? ""}
+        placement="bottom end"
+        offset={4}
+        // Over a dialog too, because a dialog can have a menu.
+        style={{ zIndex: "var(--z-dialog)" }}
+      >
+        <AriaMenu className={styles["menu"] ?? ""}>
+          {groups.map(({ title, entries }, index) => (
+            <MenuSection
+              // The groups of a menu do not change their order.
+              key={index}
+              id={`group-${String(index)}`}
+              className={styles["group"] ?? ""}
+            >
+              {title !== undefined && (
+                <Header className={styles["title"]}>{title}</Header>
+              )}
+              {entries.map((entry) => (
+                <MenuEntryRow key={entry.label} entry={entry} />
+              ))}
+            </MenuSection>
+          ))}
+        </AriaMenu>
+      </Popover>
+    </MenuTrigger>
   );
 }

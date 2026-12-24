@@ -68,7 +68,7 @@ test("everything else counts", () => {
     "ui/package-lock.json",
     "ui/src/TEST.tsx",
     "ui/src/tools/TEST.ts",
-    "docproc/requirements.lock",
+    "docproc/requirements.txt",
     "docs-TEST/TEST.md",
     "TEST-new/TEST.txt",
     "build.gradle.kts",
