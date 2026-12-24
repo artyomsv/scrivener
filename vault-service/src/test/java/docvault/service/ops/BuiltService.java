@@ -1,51 +1,157 @@
 package docvault.service.ops;
 
+import docvault.service.db.TestDatabase;
 import java.io.IOException;
+import java.net.ServerSocket;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.UUID;
 import java.util.concurrent.TimeUnit;
-import java.util.stream.Stream;
 
-/** The built service as its own process with the profile "prod", as an image starts it. */
+/**
+ * The built service as its own process with the profile "prod", as an image starts it. The start
+ * checks 8 to 10 want the walls of a container, so it runs in the foreign image of our Java images.
+ * It uses the network of this computer. ci/test-images.sh tests the finished image.
+ */
 public final class BuiltService implements AutoCloseable {
 
     static final Duration LIMIT = Duration.ofSeconds(60);
 
+    /** The same settings as in deploy/local/compose.yml. */
+    private static final List<String> WALLS =
+            List.of(
+                    "--read-only",
+                    "--tmpfs=/tmp:size=64m,mode=1777,noexec,nosuid",
+                    "--cap-drop=ALL",
+                    "--security-opt=no-new-privileges:true",
+                    "--ulimit=core=1",
+                    "--memory=1g",
+                    "--memory-swap=1g");
+
+    private final String container;
     private final Process process;
     private final Path output;
     private final Path errors;
 
-    private BuiltService(Process process, Path output, Path errors) {
+    private BuiltService(String container, Process process, Path output, Path errors) {
+        this.container = container;
         this.process = process;
         this.output = output;
         this.errors = errors;
     }
 
+    /**
+     * All that a start needs. The parameters come from the test resources. The port 0 is any free
+     * port.
+     */
+    public static Map<String, String> environment(
+            Map<String, String> certificate, Map<String, String> pools) {
+        Map<String, String> environment = new HashMap<>();
+        environment.put("DOCVAULT_BRAND_NAME", "CANARY-brand");
+        environment.put("DOCVAULT_PUBLIC_ORIGIN", "https://canary-origin.localhost:8443");
+        environment.put("QUARKUS_HTTP_PROXY_TRUSTED_PROXIES", "127.0.0.1");
+        environment.put("QUARKUS_MANAGEMENT_PORT", "0");
+        environment.put("QUARKUS_HTTP_SSL_PORT", "0");
+        for (Map<String, String> settings : List.of(certificate, pools)) {
+            settings.forEach((name, value) ->
+                    environment.put(
+                            name.toUpperCase(Locale.ROOT).replaceAll("[^A-Z0-9]", "_"), value));
+        }
+        return environment;
+    }
+
     /** The words after the name of the program are the command, for example "migrate". */
     public static BuiltService start(Map<String, String> environment, String... words)
             throws IOException {
-        String java = Path.of(System.getProperty("java.home"), "bin", "java").toString();
-        String jar = System.getProperty("docvault.service.jar");
-        List<String> command =
-                Stream.concat(Stream.of(java, "-jar", jar), Stream.of(words)).toList();
+        String container = "TEST-service-" + UUID.randomUUID();
+        Path output = Files.createTempFile("TEST-output", ".txt");
+        Path errors = Files.createTempFile("TEST-errors", ".txt");
+        List<String> command = new ArrayList<>(List.of("docker", "run", "--rm", "--quiet"));
+        command.addAll(List.of("--name", container, "--network", "host", "--entrypoint", "java"));
+        command.addAll(WALLS);
+        command.addAll(files(output));
+        // Only the names. Docker takes the values from its own environment.
+        environment.keySet().forEach(name -> command.addAll(List.of("--env", name)));
+        command.addAll(List.of(TestDatabase.image("temurin-jre"), "-jar", jar()));
+        command.addAll(List.of(words));
         // nosemgrep: command-injection-process-builder a test starts our own jar without a shell
         ProcessBuilder builder = new ProcessBuilder(command);
         builder.environment().putAll(environment);
-        Path output = Files.createTempFile("TEST-output", ".txt");
-        Path errors = Files.createTempFile("TEST-errors", ".txt");
         Process process =
                 builder.redirectOutput(output.toFile()).redirectError(errors.toFile()).start();
-        return new BuiltService(process, output, errors);
+        return new BuiltService(container, process, output, errors);
+    }
+
+    /**
+     * The service sees the program and the temporary folder of the tests under the same names. It
+     * runs as the owner of the files, because only the owner can read them. The folder is not /tmp:
+     * build.gradle.kts sets it.
+     */
+    private static List<String> files(Path example) throws IOException {
+        Path program = Path.of(jar()).getParent();
+        Path temporary = example.getParent();
+        return List.of(
+                "--user",
+                Files.getAttribute(example, "unix:uid")
+                        + ":"
+                        + Files.getAttribute(example, "unix:gid"),
+                "--volume",
+                program + ":" + program + ":ro",
+                "--volume",
+                temporary + ":" + temporary);
+    }
+
+    private static String jar() {
+        return System.getProperty("docvault.service.jar");
+    }
+
+    public static int freePort() throws IOException {
+        // nosemgrep: unencrypted-socket it only finds a free port, no data goes over it
+        try (ServerSocket socket = new ServerSocket(0)) {
+            return socket.getLocalPort();
+        }
+    }
+
+    public static HttpResponse<String> get(HttpClient client, String address)
+            throws IOException, InterruptedException {
+        HttpRequest request = HttpRequest.newBuilder(URI.create(address)).build();
+        return client.send(request, HttpResponse.BodyHandlers.ofString());
+    }
+
+    /** Waits until the address answers with this status. */
+    public void waitFor(HttpClient client, String address, int status)
+            throws IOException, InterruptedException {
+        Instant end = Instant.now().plus(LIMIT);
+        while (Instant.now().isBefore(end) && isAlive()) {
+            try {
+                if (get(client, address).statusCode() == status) {
+                    return;
+                }
+            } catch (IOException e) {
+                // The port is not open yet.
+            }
+            Thread.sleep(200);
+        }
+        throw new AssertionError("No answer " + status + " from the service: " + allOutput());
     }
 
     boolean isAlive() {
         return process.isAlive();
     }
 
-    void askToStop() {
+    /** Docker gives the signal to the service. */
+    public void askToStop() {
         process.destroy();
     }
 
@@ -68,8 +174,20 @@ public final class BuiltService implements AutoCloseable {
 
     @Override
     public void close() throws IOException {
+        removeContainer();
         process.destroyForcibly().onExit().join();
         Files.delete(output);
         Files.delete(errors);
+    }
+
+    /** Without it a service that still runs would live on. Docker removed one that ended. */
+    private void removeContainer() throws IOException {
+        // nosemgrep: command-injection-process-builder the name is our own, and there is no shell
+        new ProcessBuilder("docker", "rm", "--force", "--volumes", container)
+                .redirectOutput(ProcessBuilder.Redirect.DISCARD)
+                .redirectError(ProcessBuilder.Redirect.DISCARD)
+                .start()
+                .onExit()
+                .join();
     }
 }

@@ -9,7 +9,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.SQLException;
 import java.util.Map;
-import java.util.regex.Pattern;
 import javax.sql.DataSource;
 import org.flywaydb.core.Flyway;
 import org.postgresql.ds.PGSimpleDataSource;
@@ -24,31 +23,22 @@ public final class Migrate {
     static final String CA = "DOCVAULT_DB_MIGRATE_CA";
     static final String PASSWORD_FILE = "DOCVAULT_DB_MIGRATE_PASSWORD_FILE";
 
-    /** Host, port and name only. A parameter could turn off TLS or the check of the certificate. */
-    private static final Pattern ADDRESS =
-            Pattern.compile("jdbc:postgresql://[A-Za-z0-9.-]+(?::[0-9]{1,5})?/[A-Za-z0-9_-]+");
-
     private Migrate() {}
 
     /** Gives the exit code: 0 when the schema is the one of this build or a newer one. */
     public static int run(Map<String, String> environment) {
         String url = environment.getOrDefault(URL, "");
-        if (!ADDRESS.matcher(url).matches()) {
+        if (!DatabaseAddress.isValid(url)) {
             return failed(MigrateFault.MIGRATE_URL_NOT_VALID, null);
         }
         Path ca = Path.of(environment.getOrDefault(CA, ""));
         if (!Files.isRegularFile(ca)) {
             return failed(MigrateFault.MIGRATE_CA_MISSING, null);
         }
-        PGSimpleDataSource source = new PGSimpleDataSource();
-        source.setUrl(url);
-        source.setUser("docvault_migrate");
-        source.setSslMode("verify-full");
-        source.setSslRootCert(ca.toString());
-        source.setLogServerErrorDetail(false);
+        PGSimpleDataSource source;
         try {
             Path file = Path.of(environment.getOrDefault(PASSWORD_FILE, ""));
-            source.setPassword(Files.readString(file).strip());
+            source = OwnConnection.source(url, "docvault_migrate", ca, file);
         } catch (IOException e) {
             return failed(MigrateFault.MIGRATE_PASSWORD_MISSING, e);
         }

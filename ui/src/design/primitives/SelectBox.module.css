@@ -1,0 +1,43 @@
+/* The area that takes a touch is 44 px. The box in it stands at its left, in line with the text. */
+.area {
+  display: grid;
+  width: 2.75rem;
+  height: 2.75rem;
+  align-items: center;
+  margin-block: calc(-1 * var(--space-1));
+  margin-right: calc(-1 * var(--space-4));
+  cursor: pointer;
+}
+
+.box {
+  display: grid;
+  width: 1.75rem;
+  height: 1.75rem;
+  border: 2px solid var(--color-ink);
+  border-radius: var(--radius-md);
+  margin: 0;
+  appearance: none;
+  background: var(--color-surface);
+  cursor: pointer;
+  place-items: center;
+}
+
+.box:checked {
+  background: var(--color-ink);
+}
+
+.box:checked::after {
+  width: 0.9rem;
+  height: 0.45rem;
+  border: solid var(--color-surface);
+  border-width: 0 0 3px 3px;
+  content: "";
+  transform: translateY(-0.12rem) rotate(-45deg);
+}
+
+.box:indeterminate::after {
+  width: 0.8rem;
+  height: 0;
+  border-top: 3px solid var(--color-ink);
+  content: "";
+}

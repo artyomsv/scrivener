@@ -1,0 +1,141 @@
+/* Checkbox, radio button and switch. The box is drawn with borders and not with a ground, so it is
+   still there in the high contrast mode of the system. */
+
+.control {
+  display: flex;
+  min-height: 2.75rem;
+  align-items: flex-start;
+  cursor: pointer;
+  gap: var(--space-3);
+  line-height: 1.45;
+  padding-block: var(--space-2);
+}
+
+.hint {
+  display: block;
+  color: var(--color-ink-muted);
+  font-size: var(--text-sm);
+}
+
+.box,
+.round,
+.track {
+  display: grid;
+  width: 1.75rem;
+  height: 1.75rem;
+  flex: none;
+  border: 2px solid var(--color-ink);
+  background: var(--color-surface);
+  place-items: center;
+}
+
+.control > .box,
+.control > .round {
+  margin-top: -0.1rem;
+}
+
+[data-selected] > .box::after {
+  width: 0.9rem;
+  height: 0.45rem;
+  border: solid var(--brand-on-slab-open);
+  border-width: 0 0 3px 3px;
+  content: "";
+  transform: translateY(-0.12rem) rotate(-45deg);
+}
+
+/* A tick is a yes of a person. */
+[data-selected] > .yes {
+  background: var(--brand-slab-open);
+}
+
+/* A tick is only a choice. */
+[data-selected] > .pick {
+  background: var(--color-ink);
+}
+
+[data-selected] > .pick::after {
+  border-color: var(--color-surface);
+}
+
+[data-indeterminate] > .box {
+  background: var(--color-surface);
+}
+
+[data-indeterminate] > .box::after {
+  width: 0.8rem;
+  height: 0;
+  border: solid var(--color-ink);
+  border-width: 3px 0 0;
+  content: "";
+  transform: none;
+}
+
+.round {
+  border-radius: var(--radius-full);
+}
+
+[data-selected] > .round::after {
+  border: 0.4rem solid var(--color-ink);
+  border-radius: var(--radius-full);
+  content: "";
+}
+
+.toggle {
+  align-items: center;
+  padding-block: 0;
+}
+
+.track {
+  width: 3.5rem;
+  padding-left: 3px;
+  justify-items: start;
+  transition: background-color var(--motion-base) var(--ease-standard);
+}
+
+.track::after {
+  border: 0.5625rem solid var(--color-ink);
+  content: "";
+  transition: transform var(--motion-base) var(--ease-standard);
+}
+
+[data-selected] > .track {
+  background: var(--color-ink);
+}
+
+[data-selected] > .track::after {
+  border-color: var(--color-surface);
+  transform: translateX(1.75rem);
+}
+
+.control[data-invalid] > .box,
+.control[data-invalid] > .round {
+  border-width: 3px;
+  border-color: var(--color-danger);
+}
+
+/* Not "data-disabled": React Aria does not see a fieldset that is disabled, and a press on the label
+   would still change the box. */
+.control:has(:disabled) {
+  color: var(--color-ink-muted);
+  pointer-events: none;
+}
+
+.control:has(:disabled) > :is(.box, .round, .track) {
+  border-color: var(--color-line-strong);
+  background: var(--color-sunken);
+}
+
+.control:has(:disabled) > :is(.box, .round, .track)::after {
+  border-color: var(--color-ink-muted);
+}
+
+.control[data-focus-visible] > :is(.box, .round, .track) {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 3px;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-5);
+}

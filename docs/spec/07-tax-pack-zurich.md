@@ -322,39 +322,17 @@ Common part for all types:
 6. Set `unsure` to true if a digit is not clear, or if two amounts fit.
 7. Never return an AHV number, a religion, a diagnosis or a full account number.
 
-Answer schema (short form; the field IDs of the type are an `enum`):
+Answer schema: the one of part 06, section 6.3. The field IDs of the type are the `enum` of `fieldId`. The core takes only the portable form (06, section 8.1), so these limits are not in the schema. Code checks them at the intake:
 
-```json
-{
-  "type": "object",
-  "additionalProperties": false,
-  "required": ["documentTypeId", "values"],
-  "properties": {
-    "documentTypeId": { "type": "string" },
-    "year": { "type": "integer" },
-    "personHint": { "type": "string", "maxLength": 200 },
-    "issuer": { "type": "string", "maxLength": 200 },
-    "values": {
-      "type": "array",
-      "maxItems": 200,
-      "items": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": ["fieldId", "page", "quote"],
-        "properties": {
-          "fieldId": { "type": "string", "enum": ["ch-zh-tax.net_salary"] },
-          "amount": { "type": "string", "pattern": "^-?[0-9]{1,12}(\\.[0-9]{1,2})?$" },
-          "currency": { "type": "string", "pattern": "^[A-Z]{3}$" },
-          "text": { "type": "string", "maxLength": 500 },
-          "page": { "type": "integer", "minimum": 1 },
-          "quote": { "type": "string", "minLength": 1, "maxLength": 200 },
-          "unsure": { "type": "boolean" }
-        }
-      }
-    }
-  }
-}
-```
+| Part of the answer | Limit |
+|---|---|
+| `values` | Max 200 |
+| `personHint`, `issuer` | Max 200 characters |
+| `text` | Max 500 characters |
+| `quote` | 1 to 200 characters |
+| `page` | From 1 |
+| `amount` | `^-?[0-9]{1,12}(\.[0-9]{1,2})?$` |
+| `currency` | `^[A-Z]{3}$` |
 
 Checks by code at the intake: known field ID; `amount` equals the number in `quote` (Swiss forms `1'234.50`, `1’234.50`, `1 234.50`, `1234.-`); the quote is on the page; the rules of 7.3. A failed check gives `UNCLEAR`, never a silent correction.
 

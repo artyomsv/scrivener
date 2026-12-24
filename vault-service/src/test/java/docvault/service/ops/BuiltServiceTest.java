@@ -5,17 +5,12 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import docvault.service.db.PoolSettings;
 import io.vertx.core.json.JsonObject;
 import java.io.IOException;
-import java.net.ServerSocket;
-import java.net.URI;
 import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.time.Instant;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -31,18 +26,20 @@ class BuiltServiceTest {
     @TempDir Path folder;
 
     private final TestCertificate certificate = new TestCertificate();
+    private final PoolSettings pools = new PoolSettings();
 
     @AfterEach
-    void deleteCertificate() {
+    void deleteFiles() {
         certificate.stop();
+        pools.stop();
     }
 
     @Test
     void theOutputHoldsNoValueOfTheConfiguration() throws Exception {
-        int healthPort = freePort();
-        int publicPort = freePort();
+        int healthPort = BuiltService.freePort();
+        int publicPort = BuiltService.freePort();
         Path versionFile = Files.writeString(folder.resolve("version"), "0.0.1\n");
-        Map<String, String> environment = environment(certificate);
+        Map<String, String> environment = environment(certificate, pools);
         environment.put("DOCVAULT_BUILD_COMMIT", COMMIT);
         environment.put("DOCVAULT_RELEASE_VERSION_FILE", versionFile.toString());
         environment.put("QUARKUS_MANAGEMENT_PORT", Integer.toString(healthPort));
@@ -52,9 +49,9 @@ class BuiltServiceTest {
         HttpClient client = TestCertificate.clientFor(certificate.certificate());
 
         try (BuiltService service = BuiltService.start(environment)) {
-            waitUntilLive(service, client, health + "live");
-            assertEquals(404, get(client, health + "CANARY-path").statusCode());
-            JsonObject answer = new JsonObject(get(client, config).body());
+            service.waitFor(client, health + "live", 200);
+            assertEquals(404, BuiltService.get(client, health + "CANARY-path").statusCode());
+            JsonObject answer = new JsonObject(BuiltService.get(client, config).body());
             assertEquals("CANARY-brand", answer.getString("appName"));
             assertEquals("0.0.1", answer.getString("version"));
             service.askToStop();
@@ -62,7 +59,7 @@ class BuiltServiceTest {
 
             String all = service.allOutput();
             assertFalse(all.contains("CANARY-"), all);
-            List<JsonObject> lines = service.output().lines().map(JsonObject::new).toList();
+            List<JsonObject> lines = linesOf(service);
             assertEquals(2, lines.size(), all);
             assertEquals("request_ended", lines.getLast().getString("event"));
             assertEquals("service_started", lines.getFirst().getString("event"));
@@ -74,9 +71,18 @@ class BuiltServiceTest {
         }
     }
 
+    /** The service of another test can hold the lock of the shared database. That gives a line. */
+    private static List<JsonObject> linesOf(BuiltService service) throws IOException {
+        return service.output()
+                .lines()
+                .map(JsonObject::new)
+                .filter(line -> !line.getString("event").startsWith("instance_lock_"))
+                .toList();
+    }
+
     @Test
     void theServiceDoesNotStartWithoutACertificate() throws Exception {
-        Map<String, String> environment = environment(certificate);
+        Map<String, String> environment = environment(certificate, pools);
         environment.remove("DOCVAULT_TLS_CERTIFICATE");
         environment.remove("DOCVAULT_TLS_KEY");
 
@@ -85,15 +91,23 @@ class BuiltServiceTest {
 
     @Test
     void theServiceDoesNotStartWithoutTheNameOfTheProduct() throws Exception {
-        Map<String, String> environment = environment(certificate);
+        Map<String, String> environment = environment(certificate, pools);
         environment.remove("DOCVAULT_BRAND_NAME");
 
         assertDoesNotStart(environment, "docvault.brand.name");
     }
 
     @Test
+    void theServiceDoesNotStartWithoutAnAddressOfTheDatabase() throws Exception {
+        Map<String, String> environment = environment(certificate, pools);
+        environment.remove("DOCVAULT_DB_WORKER_URL");
+
+        assertDoesNotStart(environment, "docvault.db.worker.url");
+    }
+
+    @Test
     void anUnknownFlagStopsTheStart() throws Exception {
-        Map<String, String> environment = environment(certificate);
+        Map<String, String> environment = environment(certificate, pools);
         environment.put("DOCVAULT_FEATURES_TEST_UNKNOWN", "false");
 
         assertDoesNotStart(environment, "\"failureCode\":\"feature_unknown\"");
@@ -102,7 +116,9 @@ class BuiltServiceTest {
     @Test
     void anUnknownCommandStopsTheStart() throws Exception {
         assertDoesNotStart(
-                environment(certificate), "\"failureCode\":\"command_unknown\"", "TEST-command");
+                environment(certificate, pools),
+                "\"failureCode\":\"command_unknown\"",
+                "TEST-command");
     }
 
     static void assertDoesNotStart(Map<String, String> environment, String reason, String... words)
@@ -113,43 +129,7 @@ class BuiltServiceTest {
         }
     }
 
-    /** All that a start needs. The port 0 is any free port. */
-    static Map<String, String> environment(TestCertificate certificate) {
-        Map<String, String> tls = certificate.start();
-        return new HashMap<>(
-                Map.of(
-                        "DOCVAULT_TLS_CERTIFICATE", tls.get("docvault.tls.certificate"),
-                        "DOCVAULT_TLS_KEY", tls.get("docvault.tls.key"),
-                        "DOCVAULT_BRAND_NAME", "CANARY-brand",
-                        "QUARKUS_MANAGEMENT_PORT", "0",
-                        "QUARKUS_HTTP_SSL_PORT", "0"));
-    }
-
-    static void waitUntilLive(BuiltService service, HttpClient client, String address)
-            throws IOException, InterruptedException {
-        Instant end = Instant.now().plus(BuiltService.LIMIT);
-        while (Instant.now().isBefore(end) && service.isAlive()) {
-            try {
-                if (get(client, address).statusCode() == 200) {
-                    return;
-                }
-            } catch (IOException e) {
-                // The port is not open yet.
-            }
-            Thread.sleep(200);
-        }
-        throw new AssertionError("The service did not start: " + service.allOutput());
-    }
-
-    static HttpResponse<String> get(HttpClient client, String address)
-            throws IOException, InterruptedException {
-        HttpRequest request = HttpRequest.newBuilder(URI.create(address)).build();
-        return client.send(request, HttpResponse.BodyHandlers.ofString());
-    }
-
-    static int freePort() throws IOException {
-        try (ServerSocket socket = new ServerSocket(0)) {
-            return socket.getLocalPort();
-        }
+    static Map<String, String> environment(TestCertificate certificate, PoolSettings pools) {
+        return BuiltService.environment(certificate.start(), pools.start());
     }
 }

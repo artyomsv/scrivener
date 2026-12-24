@@ -1,0 +1,125 @@
+import {
+  type ApiError,
+  ApiFault,
+  hasMediaType,
+  type Method,
+  NO_CONNECTION,
+  readError,
+  requestIdOf,
+} from "./apiError";
+import { react } from "./reactions";
+import { openPeriod } from "./sessionPort";
+
+/** As the specification writes it, with the names of the IDs: "/api/documents/{documentId}". */
+export type ApiPath = `/api/${string}`;
+
+export interface CallOptions {
+  method?: Method;
+  /** A value for each name in the path. */
+  ids?: Readonly<Record<string, string | number>>;
+  /** Only offset, limit, after, active and confirm (part 03, section 1). Never a text of a user. */
+  query?: Readonly<Record<string, string | number | boolean>>;
+  json?: unknown;
+  raw?: Uint8Array<ArrayBuffer> | Blob;
+  signal?: AbortSignal;
+  /** True only if a click, a key or a drop started the call. No default: the caller must decide. */
+  userAction: boolean;
+  /** The passed fresh check for exactly this call. */
+  checkId?: string;
+  /** Needed for creating POST calls. Made once per form opening, not per click. */
+  idempotencyKey?: string;
+}
+
+interface Outcome {
+  answer?: unknown;
+  error?: ApiError;
+}
+
+function addressOf(path: ApiPath, options: CallOptions): string {
+  const { ids = {}, query = {} } = options;
+  const filled = path.replaceAll(/\{(\w+)\}/g, (_place, name: string) => {
+    const id = ids[name];
+    if (id === undefined) throw new TypeError(`The path needs ${name}`);
+    return encodeURIComponent(id);
+  });
+  const parameters = new URLSearchParams(
+    Object.entries(query).map(([name, value]) => [name, String(value)]),
+  ).toString();
+  return parameters === "" ? filled : `${filled}?${parameters}`;
+}
+
+function headersOf(method: Method, options: CallOptions): Headers {
+  const { json, raw, userAction, checkId, idempotencyKey } = options;
+  // With this header, Quarkus answers 499 and does not send the call to the login.
+  const headers = new Headers({ "X-Requested-With": "JavaScript" });
+  if (method !== "GET") headers.set("X-Docvault-Request", "1");
+  if (userAction) headers.set("X-Docvault-Activity", "user");
+  if (checkId !== undefined) headers.set("X-Docvault-Check", checkId);
+  if (idempotencyKey !== undefined) {
+    headers.set("Idempotency-Key", idempotencyKey);
+  }
+  if (json !== undefined) headers.set("Content-Type", "application/json");
+  if (raw !== undefined) {
+    headers.set("Content-Type", "application/octet-stream");
+  }
+  return headers;
+}
+
+async function readAnswer(response: Response): Promise<Outcome> {
+  if (!response.ok) return { error: await readError(response) };
+  const text = await response.text();
+  if (response.status === 204) return {};
+  try {
+    if (hasMediaType(response, "application/json")) {
+      return { answer: JSON.parse(text) };
+    }
+  } catch {
+    // The error of JSON.parse quotes the text.
+  }
+  const requestId = requestIdOf(response.headers.get("X-Request-Id"));
+  return {
+    error: { status: response.status, code: "internal_error", requestId },
+  };
+}
+
+/**
+ * The only way to the server (part 08, section 3.3). Throws an ApiFault, or an AbortError if the call
+ * was stopped or the vault was locked while it ran.
+ *
+ * The answer has no type yet. The generated types (E07-14) bring one overload that reads it from the
+ * path and the method, and no call has to change for it.
+ */
+export async function apiFetch(
+  path: ApiPath,
+  options: CallOptions,
+): Promise<unknown> {
+  const method = options.method ?? "GET";
+  const period = openPeriod();
+  const signal =
+    options.signal === undefined
+      ? period.signal
+      : AbortSignal.any([period.signal, options.signal]);
+  const body =
+    options.json === undefined ? options.raw : JSON.stringify(options.json);
+  const request: RequestInit = {
+    method,
+    headers: headersOf(method, options),
+    body: body ?? null,
+    signal,
+    cache: "no-store",
+    credentials: "same-origin",
+    redirect: "error",
+  };
+
+  const { answer, error } = await fetch(addressOf(path, options), request)
+    .then(readAnswer)
+    .catch((): Outcome => ({ error: NO_CONNECTION }));
+
+  // Also an error of an old period: it must not lock the vault that is open now.
+  if (signal.aborted || openPeriod().number !== period.number) {
+    throw new DOMException("The call was stopped", "AbortError");
+  }
+  if (error === undefined) return answer;
+  react(error);
+  throw new ApiFault(error, method);
+}
