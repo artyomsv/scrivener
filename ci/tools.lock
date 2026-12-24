@@ -2,6 +2,7 @@
 # The hash is of the file that is loaded. Where it is published:
 #   shfmt, shellcheck, hadolint  the page of the release on GitHub
 #   jdk                          the file .sha256.txt beside the archive
+#   node                         the file SHASUMS256.txt beside the archive
 #   prettier                     npm publishes only SHA-512. This hash is of the file that has it
 #
 # name  SHA-256  program in the archive, "-" for a file that is the program  address
@@ -10,3 +11,4 @@ shellcheck 28827970d4166f58329182a0593f506ea54b40e34f18414ff43392baff9dc754 shel
 hadolint a61d39d96e6567f80066a978f37374116392ebae7024f1e09130eb1c96402244 - https://github.com/hadolint/hadolint/releases/download/v2.16.1/hadolint-linux-x86_64
 prettier ffa3b7561988ecf005bf73684c2a04364470f11c8c12834224bc8915d797467c package/bin/prettier.cjs https://registry.npmjs.org/prettier/-/prettier-3.10.3.tgz
 jdk 760f91b22c3efc9bd1b64ff950598231be82928cc807e30691a0e7a2995a62c0 jdk-25.0.5.1+2/bin/java https://github.com/adoptium/temurin25-binaries/releases/download/jdk-25.0.5.1%2B2/OpenJDK25U-jdk_x64_linux_hotspot_25.0.5.1_2.tar.gz
+node 8cca2e7a67e8e7d21ba7929638b18c5ad1c77a3229c1105b687dd1522b7c3fc6 node-v26.15.0-linux-x64/bin/node https://nodejs.org/dist/v26.15.0/node-v26.15.0-linux-x64.tar.xz
