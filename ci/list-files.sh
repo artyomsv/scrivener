@@ -28,9 +28,10 @@ case "${1:-}" in
   shell) files=$(shell_files) ;;
   data)
     # design/ is a reference that nobody changes for its format, and ui has a copy of its tokens.css.
-    # npm writes package-lock.json.
+    # npm writes package-lock.json, and tools/changelog writes releases.json.
     files=$(git ls-files -- '*.yml' '*.yaml' '*.json' '*.css' '*.ts' '*.tsx' '*.mts' '*.js' '*.mjs' \
-      ':!design/' ':!ui/src/design/tokens.css' ':!:(glob)**/package-lock.json')
+      ':!design/' ':!ui/src/design/tokens.css' ':!:(glob)**/package-lock.json' \
+      ':!releases.json')
     ;;
   docker)
     files=$(git ls-files -- ':(glob)**/Dockerfile' ':(glob)**/Dockerfile.*' '*.Dockerfile' \

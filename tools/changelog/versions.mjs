@@ -8,7 +8,7 @@ import path from "node:path";
 import { CannotCheck, readFolder } from "./fragments.mjs";
 import { problemLines, readWorkingName } from "./validate.mjs";
 
-const RELEASES = "releases.json";
+export const RELEASES = "releases.json";
 const NUMBER = "(0|[1-9][0-9]*)";
 const VERSION = new RegExp(`^${NUMBER}\\.${NUMBER}\\.${NUMBER}$`);
 const NEW_N = ["added", "changed", "deprecated", "removed"];
@@ -41,13 +41,14 @@ export function nextVersion(fragments, used) {
   return growsN ? `${x}.${n + 1}.0` : `${x}.${n}.${p + 1}`;
 }
 
-/** The versions in releases.json. Before the first release there is no such file. */
-export function readVersions(root) {
+/** The list in releases.json. Before the first release there is no such file. */
+export function readReleases(root) {
   const full = path.join(root, RELEASES);
   if (!fs.existsSync(full)) return [];
+  let releases;
   let versions;
   try {
-    const { releases } = JSON.parse(fs.readFileSync(full, "utf8"));
+    ({ releases } = JSON.parse(fs.readFileSync(full, "utf8")));
     versions = releases.map((release) => release.version);
   } catch {
     throw new CannotCheck(`${RELEASES} does not have the form of section 8.3`);
@@ -55,12 +56,13 @@ export function readVersions(root) {
   if (!versions.every((version) => parseVersion(version))) {
     throw new CannotCheck(`${RELEASES} holds a version that is not X.Y.Z`);
   }
-  return versions;
+  return releases;
 }
 
 export function next(root) {
   const fragments = readFolder(root, readWorkingName(root));
   const lines = problemLines(fragments);
   if (lines.length > 0) return { code: 1, lines };
-  return { code: 0, lines: [nextVersion(fragments, readVersions(root))] };
+  const used = readReleases(root).map((release) => release.version);
+  return { code: 0, lines: [nextVersion(fragments, used)] };
 }

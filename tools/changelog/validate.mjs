@@ -24,9 +24,8 @@ export function problemLines(fragments) {
   );
 }
 
-/** Returns the exit code, 0 or 1, and the lines to print. Throws CannotCheck. */
-export function validate(root) {
-  const fragments = readFolder(root, readWorkingName(root));
+/** One line for each fault, also for private data. Throws CannotCheck. */
+export function fragmentProblems(root, fragments) {
   const lines = problemLines(fragments);
   try {
     const readable = fragments.filter((fragment) => fragment.bytes);
@@ -39,6 +38,13 @@ export function validate(root) {
     // The other faults must not get lost.
     throw new CannotCheck([...lines, error.message].join("\n"));
   }
+  return lines;
+}
+
+/** Returns the exit code, 0 or 1, and the lines to print. Throws CannotCheck. */
+export function validate(root) {
+  const fragments = readFolder(root, readWorkingName(root));
+  const lines = fragmentProblems(root, fragments);
   if (lines.length > 0) return { code: 1, lines };
   return { code: 0, lines: [`${fragments.length} fragments are valid`] };
 }
