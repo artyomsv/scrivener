@@ -28,6 +28,12 @@ dependencies {
   implementation(marker(libs.plugins.quarkus))
   errorprone(libs.errorprone.core)
 
+  // The plugin of Quarkus asks for versions with known faults: GHSA-7hhh-6rmp-j9qf,
+  // GHSA-p6pp-m3f8-5c89, GHSA-cxp5-3px4-pw24 and GHSA-wv8q-qhhj-9h54 in Jackson,
+  // GHSA-6fmv-xxpf-w3cw in plexus-utils. ci/dependency-scan.sh finds them.
+  implementation(platform(libs.jackson.bom))
+  constraints { implementation(libs.plexus.utils) }
+
   testImplementation(platform(libs.junit.bom))
   testImplementation(libs.junit.jupiter)
   testRuntimeOnly(libs.junit.launcher)
