@@ -101,6 +101,23 @@ class CheckKeyTest {
     }
 
     @Test
+    void theFaultsOfSteps2And3ComeBeforeTheLockedVault() {
+        Caller caller = caller(VaultAccess.LOCKED);
+        UnlockCheck check = started(CheckPurpose.EXPORT, METHOD);
+        Optional<UnlockCheck> started = Optional.of(check);
+        Optional<UnlockCheck> failed =
+                Optional.of(permitted(check.after(CheckEvent.KEY_WRONG, NOW)));
+        Optional<UnlockMethod> method = Optional.of(METHOD);
+
+        assertRefused(
+                ErrorCode.CHECK_EXPIRED,
+                CheckRules.acceptKey(caller, started, GOOD_BODY, method, END));
+        assertRefused(
+                ErrorCode.STATE_CONFLICT,
+                CheckRules.acceptKey(caller, failed, GOOD_BODY, method, NOW));
+    }
+
+    @Test
     void step4WantsThirtyTwoRawBytes() {
         for (String type : new String[] {null, "", "application/json", "text/plain"}) {
             assertRefused(ErrorCode.MEDIA_TYPE_REFUSED, accept(CHECK, new KeyBody(type, 32), NOW));
