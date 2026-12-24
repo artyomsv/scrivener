@@ -100,14 +100,12 @@ class StartFaultsTest {
                         "DROP TABLE audit.test_new"),
                 arguments(
                         "schema_mismatch",
-                        "INSERT INTO ops.flyway_schema_history SELECT 999, '999', 'TEST', type,"
-                                + " 'V999__TEST.sql', 0, installed_by, now(), 0, true"
-                                + " FROM ops.flyway_schema_history WHERE version = '1'",
-                        "DELETE FROM ops.flyway_schema_history WHERE version = '999'"),
+                        "ALTER FUNCTION ops.oldest_app_schema() RENAME TO test_age",
+                        "ALTER FUNCTION ops.test_age() RENAME TO oldest_app_schema"),
                 arguments(
                         "schema_mismatch",
-                        "UPDATE " + HISTORY + " SET success = false WHERE version = '2'",
-                        "UPDATE " + HISTORY + " SET success = true WHERE version = '2'"),
+                        "UPDATE " + HISTORY + " SET success = false WHERE version = '3'",
+                        "UPDATE " + HISTORY + " SET success = true WHERE version = '3'"),
                 arguments(
                         "schema_mismatch",
                         "ALTER TABLE ops.flyway_schema_history RENAME TO test_history",

@@ -257,7 +257,7 @@ The settings on GitHub are in part 11, section 5. A person sets them by hand, an
 
 | Job | Runs | Fails when |
 |---|---|---|
-| `static` | `ci/format.sh`, `ci/lint.sh`, `ci/wrapper-check.sh`, the self-tests `ci/test-*.sh` (those of the scans are in `security.yml`), `ci/openapi-check.sh` | Format, lint, changed wrapper, a planted fault that is not found, OpenAPI file is not the one that the code makes |
+| `static` | `ci/format.sh`, `ci/lint.sh`, `ci/wrapper-check.sh`, `ci/migration-check.sh`, the self-tests `ci/test-*.sh` (those of the scans are in `security.yml`), `ci/openapi-check.sh` | Format, lint, changed wrapper, a planted fault that is not found, OpenAPI file is not the one that the code makes |
 | `java-fast` | `./gradlew build`, which runs `testFast` with `arch`; the tests of `build-logic`; `ci/gradle-base-check.sh` | Test, compiler warning, other bytes in a second build, a fast test that needs Docker |
 | `java-services` | `./gradlew testServices` | Test. Reports are uploaded also after a failure |
 | `dependency-files` | `ci/dependency-files.sh check`, `ci/gradle-base-check.sh dependencies` | A hash or lock file is not the one that the command writes, or a planted wrong hash or missing entry stops nothing |
@@ -716,7 +716,7 @@ Class `docvault.service.ops.StartupChecks`. Each check is a pure function with a
 | 2 | The login cookie is forced to `Secure`; the list of trusted proxies is set and has no `/0` range | `proxy_not_valid` |
 | 3 | `docvault_app` and `docvault_worker` own no table, are no superuser, have no BYPASSRLS, are no member of `docvault_migrate` | `role_too_strong` |
 | 4 | Every table with access V or U (README 7) has row-level security ENABLED and FORCED | `rls_missing` |
-| 5 | The schema version of Flyway is the one of this build | `schema_mismatch` |
+| 5 | The schema of the database is the one of this build, or a newer one on which this build still works | `schema_mismatch` |
 | 6 | No other instance holds the instance lock (below) | waits, then `second_instance` |
 | 7 | Real Java options: no debug port, agent, heap dump, flight recording | `java_option_refused` |
 | 8 | `/tmp` is a memory file system; the root file system is not writable | `disk_writable` |
@@ -739,7 +739,7 @@ The log line is `start_refused` with the code in `failureCode`. A command that i
 - **Check 1** wants the spelling of a browser: lower case, no slash at the end, no port 443. The header `Origin` is compared with it byte by byte.
 - **Check 2** reads `quarkus.http.proxy.trusted-proxies`: addresses, ranges or host names. As soon as there is a key of `quarkus.oidc`, `quarkus.oidc.authentication.cookie-force-secure` must be `true`.
 - **Checks 3 and 4** ask the catalogue of PostgreSQL, not a list in the code. All tables with access V or U are in the schemas `vault`, `session` and `audit`, and these have no other table. So a new table is checked at once.
-- **Check 5:** the number is in `docvault.service.db.StartState`. A test fails when a new migration does not change it. A database without migrations gives the same code.
+- **Check 5:** the number of the build is in `docvault.service.db.StartState`. A test fails when a new migration does not change it. On a newer schema the build starts only if its number is not below the one of `ops.oldest_app_schema()` (part 02, section 15). An older schema, a database without migrations or without this function, and a number that nobody can read give `schema_mismatch`.
 - **Check 7** refuses each option that starts with `-agentlib:`, `-agentpath:`, `-javaagent:`, `-Xrun`, `-XX:StartFlightRecording`, `-XX:+FlightRecorder`, `-XX:+HeapDump` or `-Dcom.sun.management.`. It reads the arguments of the running process, the variables `JAVA_TOOL_OPTIONS`, `JDK_JAVA_OPTIONS` and `_JAVA_OPTIONS`, and asks the Java machine if a heap dump is on.
 - **Check 11** reads the root level and the level of each category.
 
@@ -1111,7 +1111,7 @@ A restore of **one** user or one document is not offered. The export (FR-09) is 
 Versions of the app, one instance, short stop (about 1 to 2 minutes, T).
 
 1. Read the release notes: migration yes or no, new required values, change of a data format.
-2. `ci/release-verify.sh <version>`: signature and digests (section 23).
+2. `ci/release-verify.sh <folder> <public key> --running <release.json of the running version>`: signature, form, hashes, version and the class of the way back (part 11, section 11.2).
 3. Run the backup job by hand, wait for the good end.
 4. Set the runner to 0. Running units may end; the lease time is the maximum wait. Or skip the wait: jobs go back to the queue.
 5. `helm upgrade --atomic`. `Recreate` stops the old `vault-service`: it saves the index, then ends. The init container migrates. The new one starts.
@@ -1119,7 +1119,7 @@ Versions of the app, one instance, short stop (about 1 to 2 minutes, T).
 
 - Vault sessions stay in the database (state `DORMANT`) and open again with the next request. PostgreSQL itself may restart in a planned way without loss of the unlogged tables; after a crash they are empty, and users unlock again.
 - From the first real document on, each migration works with the running and the next version (part 02, section 15).
-- **Way back:** without a migration, `helm rollback`. After a migration there is no automatic way back: fix forward, or restore. So a migration that removes or renames something comes one release later than the code that stops using it.
+- **Way back:** by the class of part 11, section 11.6. After a migration that only adds something, the older version starts again. After one that removes or changes something: fix forward, or restore. So such a migration comes one release later than the code that stops using the old form.
 - Until the first real document is stored, migrations may be rewritten (README 5). `docs/UNVERIFIED.md` and `AGENTS.md` name the day when this ended.
 - Locked content never changes in a migration (NFR-56).
 - PostgreSQL and Keycloak: minor versions in the normal way. A new main version of PostgreSQL uses dump and restore, which is also a restore test. Keycloak changes its database by itself; make a backup first.
@@ -1145,7 +1145,7 @@ Version `0.N.P` until the gate step. Tag `vX.Y.Z`. The version is in `/api/publi
 | 9. GitHub release with notes, SBOM, `release.json`. **No image file** | no | yes |
 
 - **Local test:** a local stack may use images that were built on the same machine. Two builds of the same commit are not always equal, because system packages change; so digests of CI and of the machine can differ. A stage uses only released digests.
-- **Signature:** cosign with an own key (T). The key-free way of cosign writes the name of the repository into a public list for ever. The private key is in the GitHub environment `release`, which needs the approval of the owner.
+- **Signature:** `ssh-keygen -Y sign` with an own Ed25519 key (part 11, section 9.5). Nothing goes into a public list. The private key is in the GitHub environment `release`, which needs the approval of the owner.
 - **A signature that nobody checks protects nothing.** `ci/release-verify.sh` runs before each deployment. From the gate step, the cluster refuses unsigned images with an admission tool; which tool: not verified.
 - Architecture: `linux/amd64` only, until a target needs another one.
 - Changelog: from the first deployed version. One small file per change in `changelog.d/`, joined at the release. It is also the change record for ISO control 8.32.

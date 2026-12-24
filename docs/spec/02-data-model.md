@@ -1611,6 +1611,12 @@ Rules:
 5. The owner role also sees no rows, because row-level security is forced. A migration that must fill a **readable** column turns `FORCE` off and on again inside its own transaction. The review of such a file is by hand.
 6. No `ALTER DEFAULT PRIVILEGES`. Each right is written out.
 7. An index on a table with real data uses `CREATE INDEX CONCURRENTLY` in an own file without a transaction.
+8. The function `ops.oldest_app_schema()` returns the number of the oldest schema whose version of the app still works. A file that breaks older versions replaces it with `CREATE OR REPLACE FUNCTION` and returns its own number. Only `docvault_worker` may call it: start-up check 5 (09, section 13) asks it. `ci/migration-check.sh` reads each file and is red when such a file does not replace it (11, section 11.6).
+
+```sql
+CREATE FUNCTION ops.oldest_app_schema() RETURNS integer LANGUAGE sql STABLE
+  RETURN 3;
+```
 
 ---
 

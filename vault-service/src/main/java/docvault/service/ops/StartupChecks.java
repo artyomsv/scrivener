@@ -2,6 +2,7 @@ package docvault.service.ops;
 
 import docvault.service.db.DatabaseRefusedException;
 import docvault.service.db.Pools;
+import docvault.service.db.SchemaAge;
 import docvault.service.db.StartState;
 import docvault.service.log.CodeField;
 import docvault.service.log.LogEvent;
@@ -64,14 +65,16 @@ class StartupChecks {
                 new Check(
                         StartFault.ROLE_TOO_STRONG,
                         () -> StartRules.areRolesWeak(database.roles())),
-                new Check(StartFault.SCHEMA_MISMATCH, this::isSchemaOfThisBuild),
+                new Check(StartFault.SCHEMA_MISMATCH, this::doesSchemaFit),
                 new Check(
                         StartFault.RLS_MISSING,
                         () -> StartRules.isRowSecurityOn(database.tables())));
     }
 
-    private boolean isSchemaOfThisBuild() {
-        return database.schemaVersion().equals(Optional.of(StartState.SCHEMA_OF_THIS_BUILD));
+    private boolean doesSchemaFit() {
+        Optional<SchemaAge> schema = database.schema();
+        return schema.isPresent()
+                && StartRules.doesSchemaFit(StartState.SCHEMA_OF_THIS_BUILD, schema.get());
     }
 
     static void run(List<Check> checks) {

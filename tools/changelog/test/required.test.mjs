@@ -7,6 +7,7 @@ import { commit, makeRepository, runTool } from "./kit.mjs";
 
 const MIGRATION =
   "vault-service/src/main/resources/db/migration/V1__TEST_first.sql";
+const ADDITION = "CREATE SCHEMA test;\n";
 const SCHEMA = "deploy/helm/docvault/values.schema.json";
 const COMPOSE = "deploy/local/compose.yml";
 const FORMAT = "testdata/formats/TEST/v1.bin";
@@ -41,10 +42,28 @@ function needsNothing(files, before) {
 }
 
 test("a Flyway file needs migration", () => {
-  needs("migration", MIGRATION, { [MIGRATION]: "TEST\n" });
+  needs("migration", MIGRATION, { [MIGRATION]: ADDITION });
   const before = { [MIGRATION]: "TEST\n" };
-  needs("migration", MIGRATION, { [MIGRATION]: "TEST-2\n" }, before);
+  needs("migration", MIGRATION, { [MIGRATION]: ADDITION }, before);
   needsNothing({ "agent/src/test/resources/db/migration/V1__TEST.sql": "" });
+});
+
+test("a Flyway file that breaks older versions needs the word restore in the body", () => {
+  const gateWith = (sql, upgrade, body) => {
+    const { root, start } = makeRepository();
+    const text = `---\nupgrade: ${upgrade}\n---\n- ${body}\n`;
+    const files = { [MIGRATION]: sql, "changelog.d/internal-TEST.md": text };
+    const head = commit(root, files);
+    return runTool(root, ["gate", "--base", start, "--head", head]);
+  };
+  const drop = "DROP TABLE test;\n";
+  const wrong = gateWith(drop, "migration", "TEST");
+  assert.equal(wrong.code, 1, wrong.out);
+  assert.match(wrong.out, /the way back is a restore/);
+  assert.ok(wrong.out.includes(`  - ${MIGRATION}\n`), wrong.out);
+  assert.equal(gateWith(drop, "config", "A restore.").code, 1);
+  assert.equal(gateWith(drop, "migration", "Way back: restore.").code, 0);
+  assert.equal(gateWith(ADDITION, "migration", "TEST").code, 0);
 });
 
 test("a none fragment does not replace migration", () => {
