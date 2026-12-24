@@ -152,7 +152,7 @@ check_arch() {
   arch_runs_again no "a new file in a build folder"
   for file in vault-crypto/src/main/java/docvault/crypto/package-info.java \
     vault-crypto/src/main/resources/TEST.sql .github/workflows/ci.yml \
-    deploy/images/TEST/Dockerfile docs/decisions.md; do
+    deploy/images/TEST/Dockerfile.dockerignore docs/decisions.md; do
     echo >>"$file"
     arch_runs_again yes "a change in $file"
   done

@@ -3,9 +3,6 @@
 name: CodeQL
 
 on:
-  # TEMPORARY proof, removed before the review.
-  push:
-    branches: [g1-update-bots]
   schedule:
     - cron: "37 1 * * *"
 
@@ -41,9 +38,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: ci/codeql-plan.sh | tee -a "$GITHUB_OUTPUT"
-      - name: TEMPORARY real answer of the registries
-        if: always()
-        run: ci/image-updates.sh && git diff --exit-code
 
   analyze:
     name: codeql ${{ matrix.language }}
