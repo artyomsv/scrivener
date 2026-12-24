@@ -91,7 +91,7 @@ class TextAnalyzerTest {
         assertEquals(
                 List.of(
                         new Entry("0.01", 2, "0,01"),
-                        new Entry("1111.00", 4, "1'111.00"),
+                        new Entry("1111", 4, "1'111.00"),
                         new Entry("7", 5, "7")),
                 entries(IndexField.NUMBER, "TEST CHF 0,01 oder 1'111.00 (7) 01.01.1970 ab"));
     }
@@ -100,6 +100,32 @@ class TextAnalyzerTest {
     void commaAndPointGiveTheSameNumber() throws IOException {
         assertEquals(List.of("0.01"), terms(IndexField.NUMBER, "0,01"));
         assertEquals(List.of("0.01"), terms(IndexField.NUMBER, "0.01"));
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "100, 100",
+        "100.00, 100",
+        "100.0, 100",
+        "100.--, 100",
+        "100.-, 100",
+        "0.00, 0",
+        "1000, 1000",
+        "100.50, 100.50",
+        "100.05, 100.05"
+    })
+    void decimalsThatAreOnlyZerosAreLeftOut(String text, String number) throws IOException {
+        assertEquals(List.of(number), terms(IndexField.NUMBER, text));
+    }
+
+    @Test
+    void nameAndIssuerHaveTheSameChains() throws IOException {
+        try (TextAnalyzer analyzer = new TextAnalyzer()) {
+            assertEquals("[aerzte]", read(analyzer, "name_word", "Ärzte").toString());
+            assertEquals("[arzt]", read(analyzer, "issuer_stem", "Ärzte").toString());
+            assertEquals("[aer, erz, rzt]", read(analyzer, "name_part", "Ärzt").toString());
+            assertEquals("[7]", read(analyzer, "issuer_number", "Ärzte 7").toString());
+        }
     }
 
     @ParameterizedTest
@@ -135,7 +161,7 @@ class TextAnalyzerTest {
                 "1\u2032111.00"
             })
     void digitGroupsAreOneNumber(String text) throws IOException {
-        assertEquals(List.of(new Entry("1111.00", 0, text)), entries(IndexField.NUMBER, text));
+        assertEquals(List.of(new Entry("1111", 0, text)), entries(IndexField.NUMBER, text));
     }
 
     @ParameterizedTest
@@ -187,14 +213,14 @@ class TextAnalyzerTest {
         String text = "Ärzte 1'111.00";
         assertEquals(
                 List.of(
-                        1,
+                        2,
                         10,
                         List.of("aerzte", "1'111.00"),
                         List.of("arzt", "1'111.00"),
                         List.of(
                                 "aer", "erz", "rzt", "zte", "1'1", "'11", "111", "11.", "1.0",
                                 ".00"),
-                        List.of("1111.00")),
+                        List.of("1111")),
                 List.of(
                         TextAnalyzer.INDEX_VERSION,
                         Version.LATEST.major,
