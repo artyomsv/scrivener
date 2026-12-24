@@ -17,6 +17,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
@@ -104,10 +105,25 @@ class ErrorMapperTest {
                                 .header("Accept", "image/png")));
     }
 
-    /** One fault comes from a resource, the other from a handler that no resource knows. */
+    /** Quarkus has an own answer without a body for it. */
+    @Test
+    void aMissingRoleHasOurFormat() throws Exception {
+        TestApi.assertRefused(ErrorCode.ROLE_MISSING, api.get("/api/test/roles"));
+    }
+
+    /**
+     * The first fault comes from a resource, the second from a handler that no resource knows.
+     * Quarkus has own answers for the two faults of JSON.
+     */
     @ParameterizedTest
-    @ValueSource(strings = {"/api/test/failures", TestPaths.FAILS_IN_THE_ROUTER})
-    void ourOwnFaultShowsNoTextInTheAnswerAndInTheLog(String path) {
+    @CsvSource({
+        "/api/test/failures, java.lang.IllegalStateException",
+        TestPaths.FAILS_IN_THE_ROUTER + ", java.lang.IllegalStateException",
+        "/api/test/stored-json, com.fasterxml.jackson.databind.exc.InvalidFormatException",
+        "/api/test/json-definitions,"
+                + " com.fasterxml.jackson.databind.exc.InvalidDefinitionException"
+    })
+    void ourOwnFaultShowsNoTextInTheAnswerAndInTheLog(String path, String errorClass) {
         AtomicReference<HttpResponse<String>> answer = new AtomicReference<>();
 
         List<JsonObject> lines = LogLines.of(() -> answer.set(getOrStop(path)));
@@ -122,7 +138,7 @@ class ErrorMapperTest {
         JsonObject line = failed.getFirst();
         assertEquals(TestApi.header(answer.get(), "X-Request-Id"), line.getString("requestId"));
         assertEquals("none", line.getString("route"));
-        assertEquals("java.lang.IllegalStateException", line.getString("errorClass"));
+        assertEquals(errorClass, line.getString("errorClass"));
     }
 
     private HttpResponse<String> getOrStop(String path) {

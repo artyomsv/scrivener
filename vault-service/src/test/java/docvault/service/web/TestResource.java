@@ -1,5 +1,10 @@
 package docvault.service.web;
 
+import com.fasterxml.jackson.core.JsonParser;
+import com.fasterxml.jackson.databind.exc.InvalidDefinitionException;
+import com.fasterxml.jackson.databind.exc.InvalidFormatException;
+import com.fasterxml.jackson.databind.type.TypeFactory;
+import io.quarkus.security.ForbiddenException;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.GET;
@@ -8,6 +13,7 @@ import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.QueryParam;
 import jakarta.ws.rs.core.MediaType;
+import java.io.IOException;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -85,6 +91,26 @@ public class TestResource {
     public String fail() {
         throw new IllegalStateException(
                 "CANARY-message", new IllegalArgumentException("CANARY-cause"));
+    }
+
+    /** Our own code reads wrong JSON, for example from a store. */
+    @GET
+    @Path("/stored-json")
+    public String readWrongJson() throws IOException {
+        throw InvalidFormatException.from(null, "CANARY-message", "CANARY-value", UUID.class);
+    }
+
+    @GET
+    @Path("/json-definitions")
+    public String readWithoutADefinition() throws IOException {
+        throw InvalidDefinitionException.from(
+                (JsonParser) null, "CANARY-message", TypeFactory.unknownType());
+    }
+
+    @GET
+    @Path("/roles")
+    public String refuseTheRole() {
+        throw new ForbiddenException("CANARY-message");
     }
 
     @GET

@@ -1,9 +1,12 @@
 package docvault.service.web;
 
+import com.fasterxml.jackson.databind.exc.InvalidDefinitionException;
+import com.fasterxml.jackson.databind.exc.MismatchedInputException;
 import docvault.service.log.CodeField;
 import docvault.service.log.IdField;
 import docvault.service.log.LogEvent;
 import docvault.service.log.SafeLog;
+import io.quarkus.security.ForbiddenException;
 import io.quarkus.vertx.http.runtime.CurrentVertxRequest;
 import io.vertx.core.http.HttpHeaders;
 import io.vertx.core.http.HttpMethod;
@@ -19,6 +22,7 @@ import jakarta.ws.rs.WebApplicationException;
 import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.ext.ExceptionMapper;
 import jakarta.ws.rs.ext.Provider;
+import org.jboss.resteasy.reactive.server.ServerExceptionMapper;
 
 /**
  * Makes all error answers of /api (docs/spec/03, section 7.1). An answer holds only codes, the
@@ -41,18 +45,11 @@ public class ErrorMapper implements ExceptionMapper<Throwable> {
     @Override
     public Response toResponse(Throwable failure) {
         RoutingContext context = request.getCurrent();
-        Refusal refusal;
-        if (failure instanceof Refusal own) {
-            refusal = own;
-        } else if (failure instanceof WebApplicationException found) {
-            int status = found.getResponse().getStatus();
-            if (status < 400) {
-                return found.getResponse();
-            }
-            refusal = refusalFor(status);
-        } else {
-            refusal = new Refusal(ErrorCode.INTERNAL_ERROR);
+        if (failure instanceof WebApplicationException found
+                && found.getResponse().getStatus() < 400) {
+            return found.getResponse();
         }
+        Refusal refusal = refusalOf(failure);
         logOwnFault(context, refusal, failure);
         closeWhenTooLarge(context, refusal);
         Response.ResponseBuilder answer =
@@ -61,6 +58,19 @@ public class ErrorMapper implements ExceptionMapper<Throwable> {
                         .entity(body(context, refusal));
         refusal.retryAfter().ifPresent(wait -> answer.header(RETRY_AFTER, wait.toSeconds()));
         return answer.build();
+    }
+
+    /**
+     * Quarkus has own mappers for these classes, and the nearest class wins. They answer without
+     * our format, and the first one gives 400 when our own code reads wrong JSON.
+     */
+    @ServerExceptionMapper({
+        MismatchedInputException.class,
+        InvalidDefinitionException.class,
+        ForbiddenException.class
+    })
+    public Response insteadOfQuarkus(Throwable failure) {
+        return toResponse(failure);
     }
 
     /** A fault before or after a resource. Without this handler, Quarkus writes its own page. */
@@ -95,6 +105,15 @@ public class ErrorMapper implements ExceptionMapper<Throwable> {
         } else {
             response.end(body);
         }
+    }
+
+    private static Refusal refusalOf(Throwable failure) {
+        return switch (failure) {
+            case Refusal own -> own;
+            case WebApplicationException found -> refusalFor(found.getResponse().getStatus());
+            case ForbiddenException _ -> new Refusal(ErrorCode.ROLE_MISSING);
+            default -> new Refusal(ErrorCode.INTERNAL_ERROR);
+        };
     }
 
     /** What Quarkus found. We have no code for each status, for example none for "Accept". */
