@@ -65,6 +65,10 @@ msgid "action.check"
 msgstr "Prüfen"
 
 #. js-lingui-explicit-id
+msgid "action.close"
+msgstr "Schliessen"
+
+#. js-lingui-explicit-id
 msgid "action.copy"
 msgstr "Kopieren"
 

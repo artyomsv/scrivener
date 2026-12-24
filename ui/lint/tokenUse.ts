@@ -3,8 +3,8 @@ import { cssRules } from "./cssRules.ts";
 
 // Part 08, section 15.3: colours only from tokens.css, and only names that exist.
 
-/** Names of ours that are no token: a part of the page sets them for its content. */
-const OWN_NAMES = ["--ground"];
+/** Names that are no token: a part of the page, or React Aria, sets them for its content. */
+const OWN_NAMES = ["--ground", "--visual-viewport-height"];
 
 const COLOUR_VALUE =
   /(?<![\w&/-])(?:#(?:[\da-f]{8}|[\da-f]{6}|[\da-f]{3,4})(?![\w-])|(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color|color-mix|light-dark)\()/gi;

@@ -1,0 +1,106 @@
+.overlay {
+  position: fixed;
+  z-index: var(--z-dialog);
+  display: grid;
+  width: 100%;
+  /* React Aria sets this height. It is smaller while the keyboard of a phone is open. */
+  height: var(--visual-viewport-height);
+  padding: var(--space-4);
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  inset: 0 auto auto 0;
+  place-items: center;
+  transition: opacity var(--motion-base) var(--ease-standard);
+}
+
+.overlay[data-entering] {
+  opacity: 0;
+}
+
+.overlay::before {
+  position: absolute;
+  z-index: -1;
+  background: var(--color-sunken);
+  content: "";
+  inset: 0;
+  opacity: 0.88;
+}
+
+.modal {
+  display: flex;
+  width: min(34rem, 100%);
+  max-height: 100%;
+  flex-direction: column;
+  box-shadow: var(--shadow-3);
+}
+
+.large {
+  width: min(66rem, 100%);
+}
+
+.dialog {
+  --ground: var(--color-surface-raised);
+
+  display: flex;
+  min-height: 0;
+  flex: 1 1 auto;
+  flex-direction: column;
+  background: var(--color-surface-raised);
+  color: var(--color-ink);
+}
+
+.content {
+  padding: var(--space-6);
+}
+
+.text {
+  display: grid;
+  margin-top: var(--space-4);
+  gap: var(--space-4);
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.actions {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  padding: var(--space-4) var(--space-6);
+  border-top: 2px solid var(--color-ink);
+  gap: var(--space-3);
+}
+
+.even button {
+  flex: 1 1 10rem;
+}
+
+@media (max-width: 39.99rem) {
+  .largeOverlay {
+    padding: 0;
+  }
+
+  .large {
+    height: 100%;
+  }
+
+  .content {
+    padding: var(--space-5) var(--space-4);
+  }
+
+  .actions {
+    padding: var(--space-3) var(--space-4);
+  }
+
+  .actions button {
+    flex: 1 1 auto;
+  }
+
+  .actions.even button {
+    flex: 1 1 0;
+  }
+}
+
+/* The words of a button stay on one line, except on a very narrow phone. */
+@media (min-width: 24rem) and (max-width: 39.99rem) {
+  .actions button {
+    white-space: nowrap;
+  }
+}

@@ -420,8 +420,8 @@ Each page sheet names only what is special. If a sheet says "common", this table
 
 - A **toast** only confirms something small that the user did ("Saved"). It stays 6 s (T), pauses with pointer or focus, and has role `status`.
 - An error, a loss of data or a needed decision is never only a toast.
-- Two dialogs are never open at the same time. A flow with several steps changes the content of one dialog.
-- Create and edit forms open in a `SidePanel` (desktop) or as a full page (phone). They are page parts, not extra fixed dialogs.
+- Two dialogs are never open at the same time. A flow with several steps changes the content of one dialog. A second dialog waits until the first one is closed.
+- Create and edit forms open in a `SidePanel` (desktop) or as a full page (phone). They are page parts, not extra fixed dialogs. The focus works as in a dialog, and the rest of the page is `inert` too. A dialog can open over a `SidePanel`.
 
 ### 6.5 Job and upload states as text
 
@@ -1214,7 +1214,7 @@ States: `DRAFT` without a file: "File is missing" / no earlier version: "First v
 
 ## 14. Dialogs and error screens
 
-All dialogs: name from the heading, focus goes in and back to the button that opened it, Escape means "no change", a click outside does nothing, the background is `inert`. The first focus is on the heading or the first field, never on the dangerous button.
+All dialogs: name from the heading, focus goes in and back to the button that opened it, Escape means "no change", a click outside does nothing, the background is `inert`. The first focus is on the heading or the first field, never on the dangerous button. Each new step in one dialog sets the first focus again.
 
 ### 14.1 `D-LOCK-WARNING` (FR-06)
 
@@ -1337,7 +1337,7 @@ An internal page shows each component with all states, in both themes and langua
 
 ### 15.3 Token use
 
-Token names: [README, section 15](README.md#15-ui-pages). Rules: a component uses only these names; both themes set the same names. CI fails if a file in `src` has a colour value outside `tokens.css`, uses a name that does not exist, or sets in one CSS rule a text colour and a ground that `design/pairs.ts` does not list as a pair (`ui/lint/tokenUse.ts`). If the ground comes from another rule, the author adds the pair, and axe (T-A11-01) checks the page. `tokens.css` is a copy of `design/brand/tokens.css`, byte by byte, and a test compares them. The one name of ours that is no token is `--ground`: the colour behind a part of the page. A test calculates the contrast of all text and background pairs that `design/pairs.ts` lists: 4.5:1 for text, 3:1 for large text, icons, borders of inputs and the focus ring, in both themes. A placeholder value has the mark `TEST-ONLY`, and the production build refuses this mark.
+Token names: [README, section 15](README.md#15-ui-pages). Rules: a component uses only these names; both themes set the same names. CI fails if a file in `src` has a colour value outside `tokens.css`, uses a name that does not exist, or sets in one CSS rule a text colour and a ground that `design/pairs.ts` does not list as a pair (`ui/lint/tokenUse.ts`). If the ground comes from another rule, the author adds the pair, and axe (T-A11-01) checks the page. `tokens.css` is a copy of `design/brand/tokens.css`, byte by byte, and a test compares them. The one name of ours that is no token is `--ground`: the colour behind a part of the page. React Aria sets one more, `--visual-viewport-height`: the height above the keyboard of a phone. A test calculates the contrast of all text and background pairs that `design/pairs.ts` lists: 4.5:1 for text, 3:1 for large text, icons, borders of inputs and the focus ring, in both themes. A placeholder value has the mark `TEST-ONLY`, and the production build refuses this mark.
 
 ---
 
@@ -1563,7 +1563,8 @@ require-trusted-types-for 'script'
 - The page `index.html` is `no-store`; files with a hash in the name are kept for a year.
 - A part of React Aria adds a `<style>` element at run time, which this policy blocks. The rule goes into our CSS. The policy is not made weaker.
 - `index.html` has the element `<meta id="react-aria-pressable-style">`. If an element with this ID exists, React Aria does not add its style; the same rule is in `ui/src/design/base.css`. The ID is internal to the library, so `ui/src/design/reactAria.test.tsx` checks both at each update.
-- Trusted Types works with React, Lingui and the buttons and links of React Aria: `ci/component-page.sh` finds no report in Chromium. Other components of React Aria: not verified until their samples are on the component page. Only this last directive may be removed, with a note in the pull request.
+- On an iPhone, React Aria adds one more `<style>` element while a dialog is open. `ui/scripts/scrollStyle.ts` takes it out of the build, and the rule is in `base.css`. If an update of the library changes this place, the build is red.
+- Trusted Types works with React, Lingui and the buttons, links and dialogs of React Aria: `ci/component-page.sh` finds no report in Chromium. Other components of React Aria: not verified until their samples are on the component page. Only this last directive may be removed, with a note in the pull request.
 - No service worker, no analytics, no error service, no CDN, no source maps on the server.
 - Vite in development needs a weaker policy. So browser tests run against the production image.
 
@@ -1624,7 +1625,7 @@ Later: FR-07 (invite a member) gets a block in P22 and the purpose `INVITE_MEMBE
 | D6 host names, D13 name | Text key `app.name` |
 | D14: finish an import after the lock | Base rule: "Waits for unlock". If the answer is yes, only the texts of P03, P04, P05 and "Lock everywhere" change. No page and no state is added |
 | Spike 1: filling by other password apps, in Firefox and on Android | Pasting and typing always work. The page names no password app |
-| React Aria and the CSP: dialogs, lists and fields. Buttons, links and Lingui have no report in Chromium | Slice 2 |
+| React Aria and the CSP: lists and fields. Buttons, links, dialogs and Lingui have no report in Chromium | Slice 2 |
 | QR code: library to draw and to read it. Reading in the browser without a library is not possible everywhere (not verified) | Typing the key always works. Scanning is added in slice 7 only if a small library passes the CSP and the licence check |
 | HEIC photos | Refused with help text |
 | Several photos of one paper become several documents. There is no "join" | The upload panel says: "Scan a letter with several pages to one PDF." |

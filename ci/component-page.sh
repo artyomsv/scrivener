@@ -36,12 +36,14 @@ read_policy() {
     docs/spec/08-user-interface.md | paste -sd ' ' -
 }
 
+# One mock-up in a new folder below pages/.
 make_mock() {
-  mkdir "$work/pages/mock"
-  cp design/mocks/kit/*.{css,js} ui/src/design/fonts/archivo-latin.woff2 "$work/pages/mock/"
+  local page=$1 folder=$work/pages/$2
+  mkdir "$folder"
+  cp "$(dirname "$page")"/*.{css,js} ui/src/design/fonts/archivo-latin.woff2 "$folder/"
   # The mock-up loads its font from another origin. It gets the font of the app.
-  sed '/fonts\.g/d' design/mocks/kit/demo.html >"$work/pages/mock/demo.html"
-  cat >>"$work/pages/mock/tokens.css" <<'EOF'
+  sed '/fonts\.g/d' "$page" >"$folder/$(basename "$page")"
+  cat >>"$folder/tokens.css" <<'EOF'
 @font-face {
   font-family: "Archivo";
   src: url("archivo-latin.woff2") format("woff2");
@@ -58,7 +60,9 @@ start_pages() {
     fail "part 08, section 21 has no policy that this script can read: $policy"
   sed "s|THE_POLICY|$policy|" e2e/component-page/nginx.conf >"$work/nginx.conf"
   cp -R ui/dist ui/build/components "$work/pages/"
-  make_mock
+  make_mock design/mocks/kit/demo.html mock
+  # The chosen version. design/reference is made from it.
+  make_mock design/mocks/v1-desk/index.html mock/desk
   image=$(awk '$1 == "nginx-unprivileged" { print $3 }' deploy/images.lock)
   mkdir "$secrets"
   openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -noenc -days 2 \

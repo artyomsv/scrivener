@@ -63,6 +63,7 @@ describe("in a CSS file", () => {
     "color: currentColor; background: transparent",
     "border-color: CanvasText",
     "--ground: var(--color-surface)",
+    "height: var(--visual-viewport-height)",
     'background: url("./red.svg")',
     "animation: wheat-field 1s",
     "margin: 0 /* red */",
