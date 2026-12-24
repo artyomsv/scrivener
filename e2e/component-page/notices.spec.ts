@@ -102,7 +102,7 @@ async function faults(page: Page): Promise<string[]> {
 for (const theme of ["light", "dark"] as const) {
   for (const language of ["en", "de"] as const) {
     test(
-      `axe finds no fault: ${theme} ${language}`,
+      `T-A11-08 axe finds no fault: ${theme} ${language}`,
       { tag: "@NFR-65" },
       async ({ page }) => {
         await open(page, theme, language);
@@ -122,7 +122,7 @@ for (const theme of ["light", "dark"] as const) {
   }
 }
 
-test("axe finds a planted fault", async ({ page }) => {
+test("T-A11-08 axe finds a planted fault", async ({ page }) => {
   await open(page, "light", "en");
   await page.evaluate(() => {
     document.body.append(document.createElement("img"));
@@ -130,7 +130,7 @@ test("axe finds a planted fault", async ({ page }) => {
   expect(await faults(page)).toEqual(["image-alt: img"]);
 });
 
-test("loading is announced once, and there is one region of each kind", async ({
+test("T-A11-08 loading is announced once, and there is one region of each kind", async ({
   page,
 }) => {
   await open(page, "light", "en");
@@ -140,7 +140,7 @@ test("loading is announced once, and there is one region of each kind", async ({
   await expect(page.getByRole("status").last()).toHaveText("Loading");
 });
 
-test("reduced motion stops all movement, and the text says what runs", async ({
+test("T-A11-08 reduced motion stops all movement, and the text says what runs", async ({
   page,
 }) => {
   const movements = () => page.evaluate(() => document.getAnimations().length);
@@ -179,11 +179,12 @@ test("a menu works with the keyboard and gives the focus back", async ({
 
   await page.keyboard.press("ArrowDown");
   await expect(items.nth(0)).toBeFocused();
+  // The focus stays in the menu until it closes.
   await page.keyboard.press("Tab");
+  await expect(menu).toBeVisible();
+  await page.keyboard.press("Escape");
   await expect(menu).toHaveCount(0);
-  await expect(
-    page.getByRole("button", { name: "TEST actions" }),
-  ).toBeFocused();
+  await expect(button).toBeFocused();
 });
 
 test("a click beside a menu only closes it", async ({ page }) => {

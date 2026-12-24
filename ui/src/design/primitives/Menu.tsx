@@ -1,4 +1,4 @@
-import { type ReactElement, useContext } from "react";
+import type { ReactElement } from "react";
 import {
   Menu as AriaMenu,
   Header,
@@ -6,7 +6,6 @@ import {
   MenuItem,
   MenuSection,
   MenuTrigger,
-  OverlayTriggerStateContext,
   Popover,
 } from "react-aria-components";
 import { useLanguage } from "../../i18n/useLanguage";
@@ -64,20 +63,6 @@ function MenuEntryRow({ entry }: { entry: MenuEntry }): ReactElement {
   );
 }
 
-/** Lies over the page while the menu is open. A press beside the menu only closes it. */
-function MenuGround(): ReactElement {
-  const state = useContext(OverlayTriggerStateContext);
-  return (
-    <div
-      aria-hidden="true"
-      className={styles["ground"]}
-      onClick={() => {
-        state?.close();
-      }}
-    />
-  );
-}
-
 export function Menu({
   label,
   groups,
@@ -95,16 +80,13 @@ export function Menu({
             {label}
           </Button>
         )}
-        {/* A modal popover adds a style element in Safari on a phone, which the CSP blocks. */}
         <Popover
-          isNonModal
           className={styles["popover"] ?? ""}
           placement="bottom end"
           offset={4}
           // Over a dialog too, because a dialog can have a menu.
           style={{ zIndex: "var(--z-dialog)" }}
         >
-          <MenuGround />
           <AriaMenu className={styles["menu"] ?? ""}>
             {groups.map(({ title, entries }, index) => (
               <MenuSection

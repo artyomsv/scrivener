@@ -432,6 +432,7 @@ The server is the module `fake-ai`. A script file gives one answer per request, 
 | T-A11-05 | Text spacing of WCAG 1.4.12, reduced motion, forced colours of the system | Playwright |
 | T-A11-06 | Time limits: warning 2 minutes before the lock, can be extended with one key, is read aloud. The total time cannot be extended; the page says why (security) | Playwright |
 | T-A11-07 | Screen reader by hand: NVDA with Firefox, VoiceOver with Safari. The value review and the marks "read by machine", "unclear", "calculated", "checked" are clear without colour | By hand, before a release that changes these pages |
+| T-A11-08 | The component page (08, section 15.2): axe finds no violation in both themes and languages, also with an open menu, tooltip and toast. There is one polite and one assertive region, and loading is announced once. With reduced motion nothing moves, and the text still says what runs | Playwright, `ci/component-page.sh` |
 
 An automatic tool finds only a part of the faults. T-A11-07 is not optional at the gate.
 
@@ -769,7 +770,7 @@ Tests that are not in the tables (for example T-ARC-14 or T-SES-08) guard a cont
 | NFR-62 | 09 | T-CAN-01, T-ARC-06, T-ARC-13, T-ARC-31 to T-ARC-33 |
 | NFR-63 | 09 | T-OPS-09, T-ARC-17, T-ARC-27, scans of part 09, section 6 |
 | NFR-64 | 09, 08 | T-UIX-02, T-OPS-10, T-ARC-23 |
-| NFR-65 | 08 | T-A11-01 to T-A11-07, T-UIX-05, T-ARC-24 |
+| NFR-65 | 08 | T-A11-01 to T-A11-08, T-UIX-05, T-ARC-24 |
 | NFR-66 | 09 | T-CAN-01, T-ARC-06, T-OPS-05 |
 | NFR-67 | 08 | T-UIX-03, T-UIX-04, T-CAN-03, T-VCO-12 |
 | NFR-68 | 03 | T-UIX-06, T-ARC-24, T-CAN-01 |

@@ -9,13 +9,7 @@
   color: var(--color-ink);
 }
 
-.ground {
-  position: fixed;
-  inset: 0;
-}
-
 .menu {
-  position: relative;
   padding: var(--space-2) 0;
 }
 
