@@ -543,6 +543,41 @@ test("without an answer of GitHub there is no report and no issue", () => {
   }
 });
 
+/** True when the weekly start of watch.yml, and only this one, writes the report. */
+function weeklyStartWorks(text) {
+  const crons = [...text.matchAll(/- cron: "([^"]+)"/g)].map(
+    ([, cron]) => cron,
+  );
+  const [, weekly] = /github\.event\.schedule == '([^']+)'/.exec(text) ?? [];
+  const step =
+    /if: env\.WEEKLY == 'true'\n +run: node ci\/pipeline-report\.mjs /;
+  return (
+    crons.filter((cron) => cron === weekly).length === 1 &&
+    / [0-6]$/.test(weekly) &&
+    step.test(text)
+  );
+}
+
+// With another text in WEEKLY, the report never starts and nothing turns red.
+if (!process.env.TEST_PLANTED) {
+  test("the weekly start of watch.yml writes the report", () => {
+    const file = path.join(CI, "../.github/workflows/watch.yml");
+    const text = fs.readFileSync(file, "utf8");
+    assert.ok(weeklyStartWorks(text));
+    for (const [code, fault] of [
+      ['- cron: "41 6 * * 1"', '- cron: "42 6 * * 1"'],
+      ["schedule == '41 6 * * 1'", "schedule == '11 6 * * *'"],
+      [
+        "WEEKLY == 'true'\n        run: node",
+        "WEEKLY == 'false'\n        run: node",
+      ],
+    ]) {
+      assert.equal(text.split(code).length, 2, `${code} is not there once`);
+      assert.equal(weeklyStartWorks(text.replace(code, () => fault)), false);
+    }
+  });
+}
+
 const NUMBERS = "pipeline-numbers.mjs";
 const REPORT = "pipeline-report.mjs";
 const FAULTS = [
