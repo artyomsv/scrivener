@@ -512,7 +512,7 @@ Headers of all static answers, also of error pages. Headers of `/api` are in par
 | `web` | own | `edge`, `app`, `identity` (name `app.localhost`) | Port 8443 |
 | `keycloak` | Keycloak 26.7.0, normal start mode, not `start-dev` | `edge`, `identity` (name `id.localhost`), `data` | Port 8444, own database `keycloak` |
 | `postgres` | PostgreSQL 18 | `data` (name `postgres.localhost`) | TLS on, a connection without TLS is refused (`deploy/postgres/pg_hba.conf`). Volume. No port on the host |
-| `s3` | SeaweedFS 4.58 | `data` (name `s3.localhost`) | TLS (options not verified). Volume |
+| `s3` | SeaweedFS 4.58 | `data` (name `s3.localhost`) | TLS, a client without a key is refused. Volume. No port on the host. Details below |
 | `db-init` | `ops-tools` | `data` | Runs once: databases, roles, buckets. Safe to repeat |
 | `migrate` | `vault-service`, command `migrate` | `data` | Runs Flyway with the owner role, then ends |
 | `vault-service` | own | `app`, `identity`, `data`, `docvault-jobs` (name `vault-service.localhost`) | Starts after `migrate` |
@@ -530,6 +530,14 @@ All networks except `edge` and `ai-out` are `internal`. So `vault-service` has n
 - An own image must work with any user ID: it writes only to its volumes and to `/tmp`, and a folder for a volume has the mode 1777 in the image.
 - Docker Desktop shows each file of the host as a file of root with the mode 777. PostgreSQL refuses such a private key, so its container makes a copy with the mode 600 in memory. On Windows the folder of the repository protects the files (section 10.2).
 - Docker without root (rootless mode) maps user IDs in another way. It is not supported.
+
+**SeaweedFS.** One process holds the master, the volume, the filer and the S3 part. Only the S3 part asks for a key and has TLS. So the others listen only on 127.0.0.1 inside the container. `ci/test-local-stack.sh` checks this and all points here.
+
+- The image works with any user ID. Its folder `/data` belongs to the user 1000, so the volume is mounted at `/var/tmp`, which has the mode 1777 in the image.
+- Two S3 keys (section 12.2). The container makes the file with the keys in memory at the start. Names of the keys: `app` and `admin`.
+- Port 8333 is S3. Port 18333 opens with it and cannot be switched off. It wants a client certificate, and `init.sh` makes none, so it refuses every client.
+- curl leads each `*.localhost` name to its own machine and does not ask the network. A script in a container needs its option `--connect-to`. The normal name lookup of the image finds `s3.localhost`.
+- The report of anonymous numbers to the makers of SeaweedFS is off.
 
 ```yaml
 name: docvault
@@ -660,7 +668,8 @@ Feature flags for unfinished work (D19): `docvault.features.<name>`, default `fa
 | Passwords `docvault_app`, `docvault_worker` | `vault-service` | yearly, or at once after a leak |
 | Password `docvault_logclean` | clean-up job | yearly |
 | Password `docvault_backup`, backup role of Keycloak | backup job | yearly |
-| S3 key "app": buckets `vault`, `corpus`, `control` | `vault-service` | yearly |
+| S3 key "app": read, write and list in the buckets `vault`, `corpus`, `control`. It cannot make, delete or change a bucket | `vault-service` | yearly |
+| S3 key "admin": makes the buckets. Only in the local stack | `db-init` | with each new host |
 | S3 key "backup": read on the live buckets, write on the backup place | backup job | yearly |
 | Client secrets `docvault-web`, `docvault-accounts` | `vault-service` | yearly |
 | Client secret `docvault-runner` | runner | yearly |
@@ -889,7 +898,7 @@ Libraries write messages that we do not control: a parser can put a part of a do
 | JDBC driver | `logServerErrorDetail=false` |
 | Quarkus HTTP access log | off. Our filter writes `REQUEST_ENDED` with the route template |
 | Keycloak | WARN; login events in its database, 30 days (T) |
-| SeaweedFS | object names are random; lowest level |
+| SeaweedFS | object names are random; lowest level: `-stderrthreshold=ERROR`, only errors |
 | Sandboxes | no container log, or fixed codes only (part 04) |
 | Traces | none in the MVP |
 
@@ -1159,8 +1168,8 @@ Not taken: kustomize and rendered manifests, multi-architecture builds, automati
 |---|---|
 | GitHub Actions, Dependabot, CodeQL and scanners with a SHA-256 repository | Slice B01 |
 | Java option names and `jlink` base image for Java 25 | Slice B06 |
-| `*.localhost` names inside the images of Keycloak and SeaweedFS; browser with a local CA | Spike 1, slice B08 |
-| SeaweedFS: TLS options, object lock, versioning | Slice B08; object lock before the gate |
+| `*.localhost` names inside the image of Keycloak; browser with a local CA | Spike 1, slice B08 |
+| SeaweedFS: TLS, versioning and object lock work (`ci/test-local-stack.sh`). Open: object lock at the final host of the storage | Before the gate |
 | Quarkus: reload of certificates, metric labels for unknown paths | Slices B09, B12 |
 | nginx: no temporary file for bodies up to 50 MB in both directions. Works in the trial with the block of section 9, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51478162346)) | Slice B07, upload marker test |
 | Trusted Types with the UI libraries | Slice B07 |
