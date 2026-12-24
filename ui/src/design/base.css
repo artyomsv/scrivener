@@ -8,7 +8,7 @@
   }
 }
 
-/* On an iPhone, React Aria would add this one while a dialog is open. It writes the "overflow" on
+/* On an iPhone, React Aria would add this one while a dialog, a list or a menu is open. It writes the "overflow" on
    each device. scripts/scrollStyle.ts keeps its style element out of the build. */
 @layer {
   html[style*="overflow: hidden"] * {

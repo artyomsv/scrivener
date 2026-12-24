@@ -273,26 +273,29 @@ test.describe("on an iPhone", () => {
     });
   });
 
-  test("an open list of a field: no blocked style element", async ({
-    page,
-  }) => {
-    await openPage(page, { width: 390, height: 844 });
-    await page
-      .getByRole("region", { name: "Form fields", exact: true })
-      .getByRole("button", { name: "1970 Year of the paper" })
-      .focus();
-    await page.keyboard.press("Enter");
-    await expect(page.getByRole("listbox")).toBeVisible();
-    // The page behind does not scroll, so the code with the style element did run.
-    expect(
-      await page.evaluate(() => [
-        getComputedStyle(document.body).overscrollBehaviorY,
-        [...document.head.children].filter(
-          ({ localName }) => localName === "style",
-        ).length,
-      ]),
-    ).toEqual(["contain", 0]);
-  });
+  for (const [role, part, name] of [
+    ["listbox", "Form fields", "1970 Year of the paper"],
+    ["menu", "Tabs, menu, disclosure, tooltip", "Actions for TEST.pdf"],
+  ] as const) {
+    test(`an open ${role}: no blocked style element`, async ({ page }) => {
+      await openPage(page, { width: 390, height: 844 });
+      await page
+        .getByRole("region", { name: part, exact: true })
+        .getByRole("button", { name })
+        .focus();
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole(role)).toBeVisible();
+      // The page behind does not scroll, so the code with the style element did run.
+      expect(
+        await page.evaluate(() => [
+          getComputedStyle(document.body).overscrollBehaviorY,
+          [...document.head.children].filter(
+            ({ localName }) => localName === "style",
+          ).length,
+        ]),
+      ).toEqual(["contain", 0]);
+    });
+  }
 
   for (const layer of LAYERS) {
     test(`${layer.id}: no blocked style element`, async ({ page }) => {

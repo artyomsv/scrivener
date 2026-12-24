@@ -153,7 +153,7 @@ Source: [section 24](spec/08-user-interface.md#24-open-points).
 
 | Point | Closed by |
 |---|---|
-| React Aria and Trusted Types work with the strict CSP. For buttons, links, fields, lists, dialogs, the side panel and Lingui, `ci/component-page.sh` finds no report in Chromium, also when the browser says that it is an iPhone. Open: a list and a dialog in Safari on a real iPhone, also with its keyboard open | Slice 2 |
+| React Aria and Trusted Types work with the strict CSP. For buttons, links, fields, lists, dialogs, the side panel, menus, tabs, tooltips and Lingui, `ci/component-page.sh` finds no report in Chromium, also when the browser says that it is an iPhone. Open: a list and a dialog in Safari on a real iPhone, also with its keyboard open | Slice 2 |
 | Form fields and their lists keep borders, focus and icons in the high contrast mode of the system (08, section 16). They are drawn with borders for this, but Chromium in CI did not replace the colours, so nobody has seen it | Slice 2 |
 | Filling of the vault code by other password apps, in Firefox and on Android | Spike 1. Pasting and typing always work |
 | QR code: a small library that draws and reads it, passes the CSP and the licence check. Reading without a library in each browser | Slice 7 |

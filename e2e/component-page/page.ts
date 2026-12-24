@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { expect } from "../fixtures/listeners.ts";
 
 // What the tests of the component page share. Each group of components has its own spec file.
@@ -14,15 +14,24 @@ export const VIEWS = [
   { name: "phone-light", theme: "light", width: 390, height: 844 },
 ] as const;
 
+/** The line of the page that names the theme and the language. Another status is a live region. */
+export function shownChoice(page: Page): Locator {
+  return page.getByRole("main").getByRole("status");
+}
+
 export async function open(page: Page, theme: string, language: string) {
   // Without motion, as in design/reference. Else a picture can show half a change of a colour.
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto(PAGE);
   await page.getByRole("button", { name: `Theme ${theme}` }).click();
   await page.getByRole("button", { name: `Language ${language}` }).click();
-  await expect(page.getByRole("status")).toHaveText(
+  await expect(shownChoice(page)).toHaveText(
     `Theme: ${theme}. Language: ${language}.`,
   );
+  // The loading shapes come after 200 ms. Else a picture or axe can miss them.
+  await expect(
+    page.getByRole("heading", { name: "Reading TEST-Scan.jpg" }),
+  ).toBeVisible();
   // The pointer would leave the last button in its state "hovered".
   await page.mouse.move(0, 0);
   await page.evaluate(() => document.fonts.ready.then(() => null));
@@ -51,7 +60,7 @@ export async function pictureOfPart(page: Page, title: string, name?: string) {
 }
 
 /** The mock-up with the font of the app. */
-async function openMock(page: Page, theme: string) {
+export async function openMock(page: Page, theme: string) {
   await page.goto("/mock/demo.html");
   await page.evaluate((value) => {
     document.documentElement.setAttribute("data-theme", value);

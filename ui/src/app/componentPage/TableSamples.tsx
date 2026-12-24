@@ -3,6 +3,7 @@ import { classes } from "../../design/classes";
 import { MoneyText } from "../../design/domain/MoneyText";
 import { YearText } from "../../design/domain/YearText";
 import { Button } from "../../design/primitives/Button";
+import { EmptyState } from "../../design/primitives/EmptyState";
 import { IconButton } from "../../design/primitives/IconButton";
 import { Link } from "../../design/primitives/Link";
 import { Pager } from "../../design/primitives/Pager";
@@ -154,10 +155,11 @@ export function TableSamples(): ReactElement {
   const text = useText();
   const common = { rowKey: nameOf, rowName: nameOf };
   const empty = (
-    <div className={styles["empty"]}>
-      <p>TEST: There are no papers.</p>
-      <Button>{text("nav.documents")}</Button>
-    </div>
+    <EmptyState
+      level={3}
+      title="TEST: There are no papers."
+      action={<Button>{text("nav.documents")}</Button>}
+    />
   );
   return (
     <>

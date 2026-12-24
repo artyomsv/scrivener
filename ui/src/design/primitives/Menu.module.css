@@ -1,0 +1,51 @@
+.popover {
+  --ground: var(--color-surface-raised);
+
+  overflow: auto;
+  min-width: 15rem;
+  max-width: calc(100vw - 2rem);
+  background: var(--color-surface-raised);
+  box-shadow: var(--shadow-2);
+  color: var(--color-ink);
+}
+
+.menu {
+  padding: var(--space-2) 0;
+}
+
+.group + .group {
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--color-line);
+  margin-top: var(--space-2);
+}
+
+.title {
+  padding: var(--space-2) var(--space-4);
+  color: var(--color-ink-muted);
+  font-size: var(--text-sm);
+}
+
+.entry {
+  display: flex;
+  min-height: 2.75rem;
+  align-items: center;
+  padding: var(--space-2) var(--space-4);
+  color: inherit;
+  cursor: pointer;
+  gap: var(--space-3);
+  line-height: 1.25;
+  text-decoration: none;
+}
+
+/* The pointer and the arrow keys move the same mark. */
+.entry[data-focused] {
+  background: var(--color-bg);
+}
+
+.entry:focus-visible {
+  outline-offset: -3px;
+}
+
+.entry.danger {
+  color: var(--color-danger);
+}

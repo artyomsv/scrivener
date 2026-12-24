@@ -1,0 +1,47 @@
+.bar {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.bar p {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  font-size: var(--text-sm);
+  gap: 0 var(--space-4);
+}
+
+.bar strong {
+  font-size: var(--text-base);
+}
+
+.track {
+  display: flex;
+  overflow: hidden;
+  height: 1rem;
+  border: 2px solid var(--color-ink);
+  background: var(--color-surface);
+}
+
+.solid {
+  background: var(--color-ink);
+}
+
+.lines {
+  background: var(--brand-lines);
+}
+
+.checked {
+  background: var(--brand-slab-open);
+}
+
+@media (forced-colors: active) {
+  .track i {
+    border-right: 2px solid CanvasText;
+    background: CanvasText;
+  }
+
+  .track .lines {
+    background: Canvas;
+  }
+}
