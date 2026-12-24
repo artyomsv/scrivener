@@ -17,7 +17,7 @@ Contents: 1 Request rules. 2 Order of checks. 3 CSRF. 4 Paging. 5 Idempotency. 6
 | Known field with a bad value | 400 `invalid_field` with `fields`. A word that is not in its list is `not_allowed`; another form of an ID, a day or a time is `wrong_format` |
 | Missing value | The field is left out. In `PATCH`, a missing field means "no change" and `null` means "remove the value" |
 | Text | Trimmed, Unicode NFC, no control characters except line feed in notes and questions. Empty after the trim = missing |
-| Query parameters | Only `offset`, `limit`, `after`, `active` and `confirm`; for the login path `prompt=login`, and the fields of Keycloak at the callback. An unknown or double one, or a value with an encoded character, is 400 `malformed_request` |
+| Query parameters | Only `offset`, `limit`, `after`, `active` and `confirm`; for the login path `prompt=login`, and the fields of Keycloak at the callback. An unknown or double one, an empty value, or a value with an encoded character, is 400 `malformed_request` |
 | Compression | No compression of answers. A mix of secret and chosen text in one compressed answer can leak by its size |
 | Other origins | No CORS headers. A preflight `OPTIONS` gets 405 |
 | Request rate | Max 20 requests per second per user, short peak 60 (L24). Then 429 with `Retry-After`. Section 7.3 lists the other limits |

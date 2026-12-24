@@ -12,14 +12,15 @@ import java.util.regex.Pattern;
 
 /**
  * Refuses an unknown or double query parameter (docs/spec/03, section 1). All permitted values are
- * numbers, IDs and fixed words, so an encoded character is refused too.
+ * numbers, IDs and fixed words, so an encoded character is refused too, and also a parameter
+ * without a value.
  */
 @Provider
 public class QueryRules implements ContainerRequestFilter {
 
     private static final Set<String> NAMES =
             Set.of("offset", "limit", "after", "active", "confirm");
-    private static final Pattern PARAMETER = Pattern.compile("([a-z]+)=[A-Za-z0-9._~-]*");
+    private static final Pattern PARAMETER = Pattern.compile("([a-z]+)=[A-Za-z0-9._~-]+");
 
     private final CurrentVertxRequest request;
 

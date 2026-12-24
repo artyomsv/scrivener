@@ -49,7 +49,6 @@ class PagingTest {
     @ParameterizedTest
     @CsvSource({
         "limit, abc, wrong_format",
-        "limit, '', wrong_format",
         "limit, 1.5, wrong_format",
         "limit, 0, too_small",
         "limit, -1, too_small",
@@ -92,6 +91,7 @@ class PagingTest {
                 "limit=1&CANARY-name=CANARY-value",
                 "limit=1&limit=2",
                 "limit",
+                "limit=",
                 "limit=%31",
                 "limit=1&",
                 "Limit=1"
