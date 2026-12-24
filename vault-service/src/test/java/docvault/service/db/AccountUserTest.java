@@ -109,8 +109,7 @@ class AccountUserTest {
     void onlyTheWorkerReadsTheVersionOfTheSchema() throws SQLException {
         String version = "SELECT count(version) FROM ops.flyway_schema_history WHERE success";
 
-        assertEquals(
-                Integer.toString(StartState.SCHEMA_OF_THIS_BUILD), ask(Role.WORKER, version));
+        assertEquals(Integer.toString(StartState.SCHEMA_OF_THIS_BUILD), ask(Role.WORKER, version));
         assertRefused(Role.APP, version);
         assertRefused(Role.LOGCLEAN, version);
     }
