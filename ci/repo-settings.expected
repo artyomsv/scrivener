@@ -1,0 +1,37 @@
+# The settings on GitHub that part 11, section 5 wants. Read by ci/repo-settings-check.sh.
+#
+# modes | setting | place on GitHub | document of the API | what is read | wanted value
+#
+# Modes: A is direct commits, B is pull requests. A row with $check counts once for each required check.
+# "What is read" is jq with the functions of ci/repo-settings.jq. It must not hold a "|".
+# The wanted value is JSON without a space after a comma or colon.
+#
+# No row, because nothing can be weaker than what part 11 wants: 0 approvals, and a branch that need
+# not be up to date before the merge.
+
+AB | The default branch is master              | Settings, General         | repository | .default_branch | "master"
+AB | Nobody deletes master                     | Settings, Rules, Rulesets | rulesets   | on_master("deletion") | "on"
+AB | No force push to master                   | Settings, Rules, Rulesets | rulesets   | on_master("non_fast_forward") | "on"
+AB | The history of master is straight         | Settings, Rules, Rulesets | rulesets   | on_master("required_linear_history") | "on"
+B  | Only a pull request changes master        | Settings, Rules, Rulesets | rulesets   | on_master("pull_request") | "on"
+B  | A merge is always a squash                | Settings, Rules, Rulesets | rulesets   | merge_methods | ["squash"]
+B  | All review threads are answered           | Settings, Rules, Rulesets | rulesets   | threads_answered | "on"
+B  | Required check "$check"                   | Settings, Rules, Rulesets | rulesets   | required_check | "on"
+B  | Nobody passes the rules of master         | Settings, Rules, Rulesets | rulesets   | bypass_of_master | []
+AB | Nobody deletes a tag v*                   | Settings, Rules, Rulesets | rulesets   | on_tags("deletion") | "on"
+AB | Nobody moves a tag v*                     | Settings, Rules, Rulesets | rulesets   | on_tags("update") | "on"
+AB | Only administrators make a tag v*         | Settings, Rules, Rulesets | rulesets   | makers_of_tags | ["administrators"]
+AB | Pull requests only from collaborators     | Settings, General, Features | repository | .pull_request_creation_policy | "collaborators_only"
+AB | Approval for the runs of all outside people | Settings, Actions, General | actions/permissions/fork-pr-contributor-approval | .approval_policy | "all_external_contributors"
+AB | Only listed foreign actions               | Settings, Actions, General | actions/permissions | .allowed_actions | "selected"
+AB | An action needs a full commit ID          | Settings, Actions, General | actions/permissions | .sha_pinning_required | true
+AB | No action only because its maker is verified | Settings, Actions, General | actions/permissions/selected-actions | .verified_allowed | false
+AB | No other action in the list               | Settings, Actions, General | actions/permissions/selected-actions | .patterns_allowed - ["gradle/actions/*"] | []
+AB | The default token only reads              | Settings, Actions, General | actions/permissions/workflow | .default_workflow_permissions | "read"
+AB | The default token approves no pull request | Settings, Actions, General | actions/permissions/workflow | .can_approve_pull_request_reviews | false
+AB | No environment that part 11 does not name | Settings, Environments | environments | other_environments(["release", "ai-quality"]) | []
+AB | Administrators cannot pass an environment | Settings, Environments | environments | environments_with_bypass | []
+AB | Environment release: only tags v*         | Settings, Environments | environments | places("release"; "release.yml") | ["tag v*"]
+AB | Environment release: the owner approves   | Settings, Environments | environments | approval("release"; "release.yml") | ["the owner"]
+AB | Environment ai-quality: only master       | Settings, Environments | environments | places("ai-quality"; "ai-quality.yml") | ["branch master"]
+AB | Environment ai-quality: the owner approves | Settings, Environments | environments | approval("ai-quality"; "ai-quality.yml") | ["the owner"]
