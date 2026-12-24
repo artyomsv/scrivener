@@ -1019,7 +1019,9 @@ The editor sets the years. The service helps: if a legal date `validFrom` is lat
 
 The same function runs on the page text and on the quote:
 
-1. Unicode NFKC. 2. Remove soft hyphens and signs without shape (format and control signs, variation selectors), also between a letter and its mark. 3. `’` and `‘` become `'`; `„ “ ” « »` become `"`; `– —` become `-`. 4. A word that was cut at a line end is joined by the rule of part 05, section 15.2: letter, hyphen, line end, small letter, but not before `und`, `oder` and `bzw`. 5. Each run of white space becomes one space. 6. Cut spaces at both ends.
+1. Unicode NFKC, but a character that is not a normal digit and would give one stays as it is. 2. Remove soft hyphens and signs without shape (format and control signs, variation selectors), also between a letter and its mark. 3. `’` and `‘` become `'`; `„ “ ” « »` become `"`; `– —` become `-`. 4. A word that was cut at a line end is joined by the rule of part 05, section 15.2: letter, hyphen, line end, small letter, but not before `und`, `oder` and `bzw`. 5. Each run of white space becomes one space. 6. Cut spaces at both ends.
+
+Step 1 keeps raised, lowered and circled digits, fractions such as `½`, and signs such as `㎡`. NFKC alone makes `102` from `10²` and `101⁄2` from `10½`, so a quote with another number would fit. Digits that differ only in font or width, such as `１`, become normal digits.
 
 Step 4 needs the letter before the hyphen, because a dash can also stand at a line end. Without the exception, `Ein-` line end `und Ausgang` would never fit the quote `Ein- und Ausgang`. The result leads each place back to the original text. A quote that is empty after these steps is never found.
 

@@ -68,7 +68,7 @@ public final class QuoteNormaliser {
 
     private static boolean belongsToCharacter(String text, int start, int next) {
         int codePoint = text.codePointAt(next);
-        if (codePoint < FIRST_MARK) {
+        if (codePoint < FIRST_MARK || isDigitOfAnotherForm(codePoint)) {
             return false;
         }
         String added = compatible(Character.toString(codePoint));
@@ -79,7 +79,27 @@ public final class QuoteNormaliser {
         return !compatible(character + added).equals(compatible(character) + added);
     }
 
-    private static String compatible(String text) {
+    /**
+     * NFKC of one character with its marks. A digit of another form stays as it is: "10" with a
+     * raised 2 is not "102". No mark joins with such a digit, so the marks can stand alone.
+     */
+    private static String compatible(String character) {
+        int first = character.codePointAt(0);
+        if (!isDigitOfAnotherForm(first)) {
+            return nfkc(character);
+        }
+        int length = Character.charCount(first);
+        return character.substring(0, length) + nfkc(character.substring(length));
+    }
+
+    /** Raised, lowered or circled digits, fractions, and signs such as the square metre. */
+    private static boolean isDigitOfAnotherForm(int codePoint) {
+        return codePoint > 0x7F
+                && !Character.isDigit(codePoint)
+                && nfkc(Character.toString(codePoint)).codePoints().anyMatch(Character::isDigit);
+    }
+
+    private static String nfkc(String text) {
         return Normalizer.normalize(text, Normalizer.Form.NFKC);
     }
 
