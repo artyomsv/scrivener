@@ -106,8 +106,8 @@ async function placesOf(page: Page): Promise<string> {
       document.documentElement.outerHTML,
       document.title,
       JSON.stringify(history.state),
-      JSON.stringify({ ...localStorage }),
-      JSON.stringify({ ...sessionStorage }),
+      JSON.stringify(localStorage),
+      JSON.stringify(sessionStorage),
     ].join("\n"),
   );
   return `${page.url()}\n${inside}`;

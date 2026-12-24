@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import type { ReactElement } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { i18n } from "../../i18n/i18n";
 import { LanguageProvider } from "../../i18n/LanguageProvider";
 import { LANGUAGES } from "../../i18n/language";
 import { switchLanguage } from "../../i18n/switchLanguage";
@@ -173,7 +174,9 @@ it.each(LANGUAGES)(
     );
     const heading = screen.getByRole("heading", { level: 1 });
     expect(document.activeElement).toBe(heading);
-    expect(document.title).toBe(`${heading.textContent} - Scrivener`);
+    expect(document.title).toBe(
+      `${heading.textContent} - ${i18n._("app.name")}`,
+    );
     expect(screen.getAllByRole("listitem")).toHaveLength(2);
     expect(text()).not.toMatch(/screen\.|</);
   },

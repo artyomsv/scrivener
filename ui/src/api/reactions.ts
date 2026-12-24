@@ -58,7 +58,7 @@ export function registerReactions(
 
 function handlerOf<Name extends keyof ReactionHandlers>(
   name: Name,
-): Partial<ReactionHandlers>[Name] {
+): Partial<ReactionHandlers>[Name] | undefined {
   return registered.findLast((handlers) => handlers[name] !== undefined)?.[
     name
   ];

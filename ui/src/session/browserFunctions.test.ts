@@ -3,7 +3,7 @@ import { missingFunctions } from "./browserFunctions";
 
 beforeEach(() => {
   vi.stubGlobal("crypto", { subtle: {} });
-  vi.stubGlobal("BroadcastChannel", class {});
+  vi.stubGlobal("BroadcastChannel", vi.fn());
 });
 
 it("finds nothing in a browser that has all", () => {

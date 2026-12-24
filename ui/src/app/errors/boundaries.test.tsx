@@ -77,7 +77,7 @@ function routeOf(part: ReactNode): ReactElement {
 /** Each place of the browser where a text can stay. */
 function traces(): string {
   return [
-    document.documentElement.outerHTML,
+    new XMLSerializer().serializeToString(document),
     document.title,
     window.location.href,
     JSON.stringify(window.history.state),
@@ -114,12 +114,17 @@ describe("NFR-67: a planted error with a CANARY- text", () => {
     expect(lines.flat().map(String).join(" ")).toContain("CANARY-1");
   });
 
-  it("without a boundary leaves nothing in the console too", () => {
+  it("without a boundary leaves nothing in the console too", async () => {
     const lines = watchConsole();
     fault = new Error("CANARY-1");
-    const root = createRoot(document.createElement("div"), ROOT_HANDLERS);
-    act(() => {
-      root.render(<Part />);
+    const onUncaughtError = vi.fn(ROOT_HANDLERS.onUncaughtError);
+    // Not in "act", which throws the error again.
+    createRoot(document.createElement("div"), {
+      ...ROOT_HANDLERS,
+      onUncaughtError,
+    }).render(<Part />);
+    await vi.waitFor(() => {
+      expect(onUncaughtError).toHaveBeenCalledOnce();
     });
     expect(lines).toEqual([]);
   });
