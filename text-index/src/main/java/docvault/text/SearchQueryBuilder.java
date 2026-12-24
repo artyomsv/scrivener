@@ -24,6 +24,9 @@ public final class SearchQueryBuilder {
     /** L25. The words of a phrase count too. */
     public static final int MAX_WORDS = 10;
 
+    /** The scores of all alternatives count in full, not only the best one. */
+    private static final float SUM = 1f;
+
     private final TextAnalyzer analyzer;
 
     public SearchQueryBuilder(TextAnalyzer analyzer) {
@@ -65,7 +68,10 @@ public final class SearchQueryBuilder {
                 .count();
     }
 
-    /** The best alternative gives the score of the group. */
+    /**
+     * The scores are added. A long word has many pieces, so its parts alone can score more than the
+     * same word. In a sum the same word is still before a part, because it also has all pieces.
+     */
     private static Query group(List<Alternative> alternatives) {
         List<Query> queries = new ArrayList<>();
         for (IndexText text : IndexText.values()) {
@@ -74,7 +80,7 @@ public final class SearchQueryBuilder {
                 queries.add(new BoostQuery(row, alternative.weight() * text.weight()));
             }
         }
-        return new DisjunctionMaxQuery(queries, 0f);
+        return new DisjunctionMaxQuery(queries, SUM);
     }
 
     private static Query row(String field, List<SearchToken> tokens) {

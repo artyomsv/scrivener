@@ -190,6 +190,22 @@ class SearchQueryTest {
         assertEquals(0, hits[2].doc);
     }
 
+    /** Both pages have words and pieces of the same number, so only the weights decide. */
+    @Test
+    void theSameLongWordIsBeforeItsParts() throws IOException {
+        addPage("Kinderbetreuungskosten Test");
+        addPage("Kinderbetreuung Testzeichen");
+        for (int i = 0; i < 10; i++) {
+            addPage("Testzeichen Kapitelnamen");
+        }
+
+        ScoreDoc[] hits = search("Kinderbetreuung");
+
+        assertEquals(2, hits.length);
+        assertEquals(1, hits[0].doc);
+        assertTrue(hits[0].score > hits[1].score, "the parts score as much as the word");
+    }
+
     @Test
     void theLargestTextCanBeAsked() throws IOException {
         String text = "a-Kinderbetreuung".repeat(12).substring(0, 190) + " 1 2 3 4 5";
