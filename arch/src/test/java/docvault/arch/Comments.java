@@ -52,7 +52,7 @@ final class Comments {
         if (hasEnd(path, ".yml", ".yaml", ".toml", ".sh")) {
             return eachLine(text, Comments::removeEndOfLine);
         }
-        if (hasEnd(path, "Dockerfile", ".properties", ".lock")) {
+        if (hasEnd(path, "Dockerfile", ".properties", ".lock", "requirements.txt")) {
             return eachLine(text, line -> line.stripLeading().startsWith("#") ? blank(line) : line);
         }
         return text;

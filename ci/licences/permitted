@@ -29,3 +29,4 @@ build  CDDL-1.1
 build  LGPL-3.0-or-later
 build  LicenseRef-JDOM
 build  LicenseRef-Public-Domain
+build  MIT-CMU

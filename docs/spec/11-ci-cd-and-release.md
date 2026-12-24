@@ -173,7 +173,7 @@ For each environment the option "Allow administrators to bypass" is off (GitHub 
 | `ai-quality.yml` | By hand | one group | no | 120 min | - |
 | `release.yml` | Tag `v*`; by hand (always a dry run) | Tags: one group, `queue: max`. Dry runs: an own group | no | 25 min | 3 min plus approval |
 
-A normal pull request starts at most 10 jobs: seven in `ci.yml` and one in each of the other three. A merge starts at most 12: seven, one, and four in `images.yml`. Two jobs come on top, and most changes give them no work: `dependency-files` when a build file, a lock file or the pipeline changed, and `local-init` (two machines) when the local stack changed. All repositories of the account share one limit (20 jobs on the Free plan, by the GitHub documents). **So two pull requests at the same time already fill it**, and the wait is then longer than the work.
+A normal pull request starts at most 10 jobs: seven in `ci.yml` and one in each of the other three. A merge starts at most 12: seven, one, and four in `images.yml`. Three jobs come on top, and most changes give them no work: `dependency-files` when a build file, a lock file or the pipeline changed, `local-init` (two machines) when the local stack changed, and `made-files` when the made test files changed. All repositories of the account share one limit (20 jobs on the Free plan, by the GitHub documents). **So two pull requests at the same time already fill it**, and the wait is then longer than the work.
 
 **Why `queue: max`:** without it GitHub keeps only the newest waiting run of a group and cancels the others. A release that waits for its approval holds its group for up to 30 days; a second tag would wait, and a third one, or a dry run, would cancel the second without a message.
 
@@ -188,6 +188,7 @@ A normal pull request starts at most 10 jobs: seven in `ci.yml` and one in each 
 | `dependency-files` | Writes `gradle/verification-metadata.xml` and all Gradle lock files again with an empty Gradle home. Red if one is different; the new files are then an artifact. Planted wrong hashes and missing lock entries | `gradle/`, `build-logic/`, `gradle.properties`, each `build.gradle.kts`, `settings.gradle.kts` and Gradle lock file, `ci/`, `.github/actions/`, `ci.yml` |
 | `local-init` | `ci/test-local-init.sh` on Linux with Docker, and in Git Bash on Windows, where a small program stands for Docker. On Linux also `ci/test-local-stack.sh`: starts `compose.yml` and checks users, rights, networks, TLS, the logs, and the keys, versions and locks of the S3 storage | `deploy/local/`, `deploy/postgres/`, `deploy/images.lock`, `.gitignore`, `.github/actions/`, `ci/test-local-init.sh`, `ci/test-local-stack.sh`, `ci/changes.sh`, `ci/changes.paths`, `ci/gate.sh`, `ci.yml` |
 | `ui` | For each npm project that exists (`ui`, `e2e`), `ci/npm-projects.sh`: `npm ci --ignore-scripts`, then the npm scripts `typecheck`, `lint`, `test` and `build`. `e2e` has nothing to build: there `build` loads the configuration and lists the tests of each project, without a browser. Size check. An install script runs only if `ci/npm-install-scripts.allowed` names its package. Then `ci/test-browser-frame.sh` tests the frame of `e2e` with a real browser and the local CA (sections 7.1, 7.2 and 7.7), and on a pull request `ci/repeat-browser-tests.sh` looks for new and changed browser tests (section 7.7) | `ui/` with the OpenAPI file, `e2e/`, `docs/spec/README.md` (its lists of codes), `deploy/images.lock`, `deploy/local/init.sh`, `ci/`, `.github/actions/`, `ci.yml` |
+| `made-files` | `ci/made-files.sh`: `tools/test-files` writes the files of `testdata/made/` again, byte by byte. Red if one is different; the new files are then an artifact. Ruff and the self-test of the script | `testdata/made/`, `tools/test-files/`, `ci/made-files.sh`, `ci/tools.lock`, `ci/changes.sh`, `ci/changes.paths`, `ci/gate.sh`, `.github/actions/`, `ci.yml` |
 | `docproc` | Ruff, mypy, pytest | `docproc/`, `job-contract/`, `testdata/`, `ci/`, `.github/actions/`, `ci.yml` |
 | `ci gate` | Result of all jobs above | always |
 
@@ -306,6 +307,7 @@ The job `plan` runs `ci/codeql-plan.sh`: it asks GitHub for the visibility of th
 - One entry per ecosystem, with max 3 open pull requests (T), an own weekday and a waiting time of 7 days. GitHub applies the limit and the waiting time only to new versions, not to repairs of a security fault. So each entry has two groups that take everything, one for each kind, and an ecosystem has one open pull request of each kind.
 - Weekdays: Gradle Monday, GitHub Actions Tuesday, npm Wednesday, pip Thursday, Docker Friday. An entry comes with its first folder. T-ARC-18 checks this list.
 - One thing is left out: `io.quarkus*` from 3.41 on, because Quarkus stays on the long support line (part 09, section 3.2). GitHub applies this also to repairs of a security fault. When a repair exists only in a newer line, no pull request comes; `ci/dependency-scan.sh` finds the fault. T-ARC-18 fails when this entry is missing or wider, or when another ecosystem leaves something out.
+- For Python, Dependabot finds only names that end with `.txt` or `.in` (read in its source, 24.12.2026). So the packages of `tools/test-files` are in `requirements.txt`.
 - No automatic merge and no workflow with more rights for a bot.
 - A bot pull request skips the changelog **gate**, not the validation. The check reads the author of the pull request, not the person who started the run. After the merge, the run on `master` reads the author of the squash commit, which GitHub takes from the pull request.
 
@@ -1048,6 +1050,7 @@ A warning in two weeks in a row opens one issue. A budget is changed only in thi
 | All tools of section 13 in this repository | CD01 |
 | Limit of jobs at the same time and cache limit for this account. GitHub documents 20 jobs for the Free plan | CD09 |
 | The workflow token can create and link each package without a step by hand | CD17 |
+| Dependabot finds `docproc/requirements.lock`. Its source knows only `.txt` and `.in`, read on 24.12.2026 | Another name for the file, with E17-12 |
 | Dependabot with "pull requests from collaborators only" | CD08 |
 | Dependabot offers patches of Quarkus 3.40, and nothing from 3.41 on, for the BOM and the plugin | First pull request of Dependabot for Gradle after the merge |
 | The changelog gate skips a real pull request of Dependabot, and the run on `master` after its merge: GitHub names `dependabot[bot]` as the author of the squash commit | First pull request of Dependabot |

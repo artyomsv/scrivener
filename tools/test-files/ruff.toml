@@ -1,0 +1,13 @@
+indent-width = 2
+line-length = 110
+target-version = "py312"
+
+[lint]
+select = ["A", "ANN", "ARG", "B", "C4", "E", "F", "I", "N", "PL", "RET", "RUF", "S", "SIM", "UP", "W"]
+ignore = [
+  "E402", # make.py sets the date before the first import
+  "PLR0913", # drawing needs a place, a text, a font and a size
+  "PLR0917", # the same
+  "PLR2004", # sizes of a layout
+  "S311", # the noise of a picture needs a fixed seed, no safe random numbers
+]

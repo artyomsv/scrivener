@@ -12,7 +12,7 @@
 # "images" is on for each image input (section 9.3). Steps of security.yml: semgrep to scan-tests.
 # On a push all of them but scan-tests also run for each image input.
 
-names java-fast java-services dependency-files local-init ui docproc images cluster
+names java-fast java-services dependency-files local-init ui docproc made-files images cluster
 names semgrep dependency-scan licence-check private-mode-check scan-tests
 
 # No image input. The tests in arch read the documents.
@@ -58,6 +58,8 @@ place web/                         java-fast images semgrep
 place docproc/                     java-fast docproc images semgrep
 place tools/                       java-fast images semgrep
 place testdata/                    java-fast java-services docproc images
+extra testdata/made/               made-files
+extra tools/test-files/            made-files
 
 # Deployment. The service tests use the roles, the realm and the foreign images.
 place deploy/                      java-fast images semgrep
@@ -76,9 +78,11 @@ extra ci/changes.paths             all
 extra ci/gate.sh                   all
 extra ci/test-local-init.sh        local-init
 extra ci/test-local-stack.sh       local-init
+extra ci/made-files.sh             made-files
+extra ci/tools.lock                made-files
 place .github/                     java-fast images semgrep private-mode-check
 extra .github/actions/             all
-extra .github/workflows/ci.yml     java-services dependency-files local-init ui docproc
+extra .github/workflows/ci.yml     java-services dependency-files local-init ui docproc made-files
 extra .github/workflows/cluster.yml   cluster
 extra .github/workflows/security.yml  dependency-scan licence-check scan-tests
 
@@ -98,6 +102,7 @@ extra **/buildscript-gradle.lockfile  dependency-scan licence-check
 extra **/settings-gradle.lockfile  dependency-scan licence-check
 extra **/package-lock.json         dependency-scan licence-check
 extra **/requirements.lock         dependency-scan licence-check
+extra **/requirements.txt          dependency-scan licence-check
 extra **/models.lock               licence-check
 
 # Top level
