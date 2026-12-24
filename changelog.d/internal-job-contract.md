@@ -1,1 +1,2 @@
 - The new module `job-contract` holds the job types, states, failure codes and limits that all parts share.
+- The new module `fake-ai` is an AI provider for tests. No image holds it.

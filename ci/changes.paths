@@ -38,6 +38,7 @@ place gateway/                     java-fast java-services images semgrep cluste
 place agent/                       java-fast java-services images semgrep
 place arch/                        java-fast java-services images semgrep
 place stack-tests/                 java-fast java-services images semgrep
+place fake-ai/                     java-fast java-services images semgrep
 place build-logic/                 java-fast java-services images semgrep
 place gradle/                      java-fast java-services images semgrep dependency-scan licence-check
 place settings.gradle.kts          java-fast java-services images semgrep

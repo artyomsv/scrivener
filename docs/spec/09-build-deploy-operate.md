@@ -38,7 +38,7 @@ Contents: 1 Rules. 2 Repository. 3 Gradle. 4 Code style. 5 CI. 6 Security scans.
 ├── gateway/  agent/
 ├── docproc/                      Python; requirements.lock, models.lock
 ├── ui/  web/  e2e/               npm project, nginx image, Playwright
-├── arch/  stack-tests/
+├── arch/  stack-tests/  fake-ai/
 ├── testdata/
 │   ├── made/                     TEST- files made by our own script
 │   ├── formats/                  one locked TEST- sample per format version (NFR-56)
@@ -150,7 +150,7 @@ Each entry has a reason and a date. A test fails when an entry is older than 180
 | Plugin | Used by | Content |
 |---|---|---|
 | `docvault.java-base` | all Java modules | Toolchain 25, UTF-8, `-Xlint:all -Werror`, Error Prone, Spotless, locking, repeatable archives (no time stamps, fixed order) |
-| `docvault.java-library` | `vault-crypto`, `job-contract`, `pack-api`, `pack-ch-zh-tax`, `text-index`, `sandbox-api`, `sandbox-docker`, `sandbox-k8s` | `java-library`, `api` and `implementation` kept apart |
+| `docvault.java-library` | `vault-crypto`, `job-contract`, `pack-api`, `pack-ch-zh-tax`, `text-index`, `sandbox-api`, `sandbox-docker`, `sandbox-k8s`, `fake-ai` | `java-library`, `api` and `implementation` kept apart |
 | `docvault.java-program` | `gateway`, `agent`, `sandbox-probe` | `application`, `installDist`, fixed start options |
 | `docvault.quarkus-service` | `vault-service`, `sandbox-runner` | Quarkus BOM, Quarkus plugin, no Dev Services for Keycloak, test profile |
 | `docvault.test-tier` | all modules with tests | Tier of the module, JUnit, report path, `failOnNoDiscoveredTests` |
