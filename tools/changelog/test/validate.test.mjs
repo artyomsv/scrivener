@@ -138,10 +138,19 @@ test("a wrong command is a usage error", () => {
     [],
     ["TEST"],
     ["validate", "TEST"],
+    ["validate", "--staged", "TEST"],
     ["next", "TEST"],
     ["new", "none", "TEST"],
     ["gate", "--base", "TEST"],
     ["gate", "--base", "TEST", "--head", "TEST", "--skip"],
+    ["release"],
+    ["release", "0.0.1", "TEST"],
+    ["release", "0.0.1", "--way-back", "restore"],
+    ["release", "0.0.1", "--reason", "TEST"],
+    ["check-release"],
+    ["check-release", "0.0.1", "TEST"],
+    ["section"],
+    ["section", "0.0.1", "TEST"],
   ];
   for (const args of wrong) {
     const { code, out } = runTool(makeKit(), args);

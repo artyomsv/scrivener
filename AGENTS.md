@@ -16,7 +16,9 @@ Max 150 lines. The specification decides: [docs/spec/README.md](docs/spec/README
 - Name an issue in the full form: `Part of artyomsv/scrivener#N`.
 - One small pull request per task or group of tasks. Never push to `master` when pull requests are required. Never merge your own work without the check of a second reader.
 - Commit: imperative subject, max 72 characters. The body says why. It names no tool, model or company as author.
-- A change of product files adds one new file to `changelog.d/`: `node tools/changelog/changelog.mjs new <type> <slug> <text>`. Rules: [changelog.d/README.md](changelog.d/README.md).
+- **Each change of a product file adds one new file to `changelog.d/`:** `node tools/changelog/changelog.mjs new <type> <slug> <text>`. Changes of only documents, `ci/`, `tools/` or tests need none. Rules: [changelog.d/README.md](changelog.d/README.md).
+  - A user or operator can notice it: `added`, `changed`, `deprecated`, `removed`, `fixed` or `security`. Nobody can: `internal`. Nothing to say: `none`, with the reason.
+  - An operator must do something: set `upgrade` and say it in the body.
 - Unfinished work is behind a feature flag. `master` always works. A flag is one entry in `docvault.service.ops.Features` with its day and reason, off by default, and gone before it is 90 days old (T-ARC-20). It hides a function and never replaces a security check.
 - Copy code only from code-spire and adapt it (TD7). Check the author history of the file first, and add one line to `NOTICE`: source path and commit.
 
@@ -63,7 +65,7 @@ This repository is public.
 
 ## Checks and pipeline
 
-- Once per clone: `git config core.hooksPath ci/hooks`. The hook runs the secret scan and the file guard on the staged files.
+- Once per clone: `git config core.hooksPath ci/hooks`. The hook runs the secret scan and the file guard on the staged files, and checks staged changelog fragments.
 - Each check is a script in `ci/` with an exit code. A workflow only calls it.
 - **Each guard has a self-test with a planted fault.** A search that finds nothing must first find a planted marker.
 - A new top-level folder or a new job needs a row in `ci/changes.paths`. A path without a row switches on every job.
@@ -99,5 +101,6 @@ One pull request (part 10, section 20):
 8. Unfinished work is behind a flag with an end date.
 9. A claim without proof is in [docs/UNVERIFIED.md](docs/UNVERIFIED.md).
 10. Crypto, DAO, session, gateway and CI changes are read by a second pair of eyes, and the owner approves.
+11. A change of a product file has a changelog fragment of the right type.
 
 One build step: all its requirements have passing tests, the nightly run is green three nights in a row, the runbooks are changed, and the owner has used the function on the local stack.

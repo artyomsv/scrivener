@@ -16,7 +16,7 @@ function checkId(name, id) {
 }
 
 /** The parts of a list that Git ends with NUL. Only this form has each name as it is. */
-function parts(output) {
+export function parts(output) {
   return output.split("\0").slice(0, -1);
 }
 
