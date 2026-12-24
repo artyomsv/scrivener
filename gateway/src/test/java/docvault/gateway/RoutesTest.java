@@ -96,7 +96,6 @@ class RoutesTest {
                 "POST /job/v1/%6bey",
                 "POST /job/v1/./key",
                 "POST /job/v1//key",
-                "POST //job/v1/key",
                 "POST /job/v1/key;a=b",
                 "POST /job/v1/key%00",
                 // Absolute addresses
@@ -133,6 +132,7 @@ class RoutesTest {
             strings = {
                 "CONNECT gateway:443",
                 "CONNECT 192.0.2.1:443",
+                "POST //job/v1/key",
                 "POST /job/v1/key%zz",
                 "POST \\job\\v1\\key",
                 "OPTIONS *",

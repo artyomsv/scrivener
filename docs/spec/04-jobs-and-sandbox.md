@@ -1033,7 +1033,7 @@ A small Java program without a framework: JDK `HttpsServer` in, JDK `HttpClient`
 
 A request is compared as raw text before any decoding. Only letters, digits, `-`, `.`, `_`, `~` and `/` are permitted in a path; no `%`, no `..`, no `//`. A query string, another method, an absolute URI, `CONNECT`, `TRACE` or `Upgrade` gives 404 `route_refused`. The answers of the gateway have the form of README, section 11.1, but no `requestId`.
 
-The JDK server refuses a few requests itself, before our code: a target that is no URI gets 400, `*` gets 404, and the connection of a `CONNECT` with host and port is closed. They reach no route and have no log line.
+The JDK server refuses a few requests itself, before our code: a target that is no URI or starts with `//` gets 400, also a request without exactly one `Host`, `*` gets 404, and the connection of a `CONNECT` with host and port is closed. They reach no route and have no log line.
 
 | Method and path | Unit | To | Body in | Body out |
 |---|---|---|---|---|
