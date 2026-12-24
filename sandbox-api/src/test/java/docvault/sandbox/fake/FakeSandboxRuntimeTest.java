@@ -12,13 +12,11 @@ import docvault.sandbox.StopSignal;
 import docvault.sandbox.UnitEnd;
 import docvault.sandbox.UnitRef;
 import docvault.sandbox.UnitStartException;
-
-import org.junit.jupiter.api.Test;
-
 import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import org.junit.jupiter.api.Test;
 
 /** The faults that a test of the runner can plan. */
 class FakeSandboxRuntimeTest {

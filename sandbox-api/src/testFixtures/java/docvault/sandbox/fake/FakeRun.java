@@ -4,7 +4,6 @@ import docvault.sandbox.EndKind;
 import docvault.sandbox.GatewayReport;
 import docvault.sandbox.UnitEnd;
 import docvault.sandbox.UnitStartException;
-
 import java.util.Optional;
 
 /** The plan for one unit. A run without an end works until somebody stops it. */

@@ -1,8 +1,7 @@
 package docvault.sandbox.contract;
 
-import org.junit.jupiter.api.DynamicTest;
-
 import java.util.stream.Stream;
+import org.junit.jupiter.api.DynamicTest;
 
 /** T-SBX-01. A test class of an arm gives these tests back from a method with "TestFactory". */
 public final class SandboxContract {
