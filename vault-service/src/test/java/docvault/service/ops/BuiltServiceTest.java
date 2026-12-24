@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import docvault.service.db.PoolSettings;
 import io.vertx.core.json.JsonObject;
 import java.io.IOException;
 import java.net.ServerSocket;
@@ -15,7 +16,6 @@ import java.net.http.HttpResponse;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -31,10 +31,12 @@ class BuiltServiceTest {
     @TempDir Path folder;
 
     private final TestCertificate certificate = new TestCertificate();
+    private final PoolSettings pools = new PoolSettings();
 
     @AfterEach
-    void deleteCertificate() {
+    void deleteFiles() {
         certificate.stop();
+        pools.stop();
     }
 
     @Test
@@ -42,7 +44,7 @@ class BuiltServiceTest {
         int healthPort = freePort();
         int publicPort = freePort();
         Path versionFile = Files.writeString(folder.resolve("version"), "0.0.1\n");
-        Map<String, String> environment = environment(certificate);
+        Map<String, String> environment = environment(certificate, pools);
         environment.put("DOCVAULT_BUILD_COMMIT", COMMIT);
         environment.put("DOCVAULT_RELEASE_VERSION_FILE", versionFile.toString());
         environment.put("QUARKUS_MANAGEMENT_PORT", Integer.toString(healthPort));
@@ -76,7 +78,7 @@ class BuiltServiceTest {
 
     @Test
     void theServiceDoesNotStartWithoutACertificate() throws Exception {
-        Map<String, String> environment = environment(certificate);
+        Map<String, String> environment = environment(certificate, pools);
         environment.remove("DOCVAULT_TLS_CERTIFICATE");
         environment.remove("DOCVAULT_TLS_KEY");
 
@@ -85,15 +87,23 @@ class BuiltServiceTest {
 
     @Test
     void theServiceDoesNotStartWithoutTheNameOfTheProduct() throws Exception {
-        Map<String, String> environment = environment(certificate);
+        Map<String, String> environment = environment(certificate, pools);
         environment.remove("DOCVAULT_BRAND_NAME");
 
         assertDoesNotStart(environment, "docvault.brand.name");
     }
 
     @Test
+    void theServiceDoesNotStartWithoutAnAddressOfTheDatabase() throws Exception {
+        Map<String, String> environment = environment(certificate, pools);
+        environment.remove("DOCVAULT_DB_WORKER_URL");
+
+        assertDoesNotStart(environment, "docvault.db.worker.url");
+    }
+
+    @Test
     void anUnknownFlagStopsTheStart() throws Exception {
-        Map<String, String> environment = environment(certificate);
+        Map<String, String> environment = environment(certificate, pools);
         environment.put("DOCVAULT_FEATURES_TEST_UNKNOWN", "false");
 
         assertDoesNotStart(environment, "\"failureCode\":\"feature_unknown\"");
@@ -102,7 +112,9 @@ class BuiltServiceTest {
     @Test
     void anUnknownCommandStopsTheStart() throws Exception {
         assertDoesNotStart(
-                environment(certificate), "\"failureCode\":\"command_unknown\"", "TEST-command");
+                environment(certificate, pools),
+                "\"failureCode\":\"command_unknown\"",
+                "TEST-command");
     }
 
     static void assertDoesNotStart(Map<String, String> environment, String reason, String... words)
@@ -113,16 +125,8 @@ class BuiltServiceTest {
         }
     }
 
-    /** All that a start needs. The port 0 is any free port. */
-    static Map<String, String> environment(TestCertificate certificate) {
-        Map<String, String> tls = certificate.start();
-        return new HashMap<>(
-                Map.of(
-                        "DOCVAULT_TLS_CERTIFICATE", tls.get("docvault.tls.certificate"),
-                        "DOCVAULT_TLS_KEY", tls.get("docvault.tls.key"),
-                        "DOCVAULT_BRAND_NAME", "CANARY-brand",
-                        "QUARKUS_MANAGEMENT_PORT", "0",
-                        "QUARKUS_HTTP_SSL_PORT", "0"));
+    static Map<String, String> environment(TestCertificate certificate, PoolSettings pools) {
+        return BuiltService.environment(certificate.start(), pools.start());
     }
 
     static void waitUntilLive(BuiltService service, HttpClient client, String address)
