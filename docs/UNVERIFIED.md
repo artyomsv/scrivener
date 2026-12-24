@@ -23,12 +23,6 @@ Rules: [part 11, section 13](spec/11-ci-cd-and-release.md#13-sha-256-rules-d18).
 
 **Answer: works.** The repository stays with SHA-256. One point is open: Dependabot on GitHub, which E05-12 switches on and checks.
 
-## Gradle
-
-| Claim | Result | Proof |
-|---|---|---|
-| The configuration cache works with Quarkus 3.40 | works for `quarkusBuild` with Quarkus 3.40.2.1 and Gradle 9.9.3, 23.12.2026: the second build reuses the entry. Not tested: `@QuarkusTest` (E04-07) | [run](https://github.com/artyomsv/scrivener/actions/runs/51439531988) |
-
 ## Claims of the specification
 
 One table per part, from its section "Not verified". Parts 06, 07 and 08 have no such section; their rows come from the open points and the text. "Slice" and "spike" are the names that the part uses. A slice belongs to the last section of its part, if no other part is named.
@@ -174,7 +168,7 @@ Source: [section 26](spec/09-build-deploy-operate.md#26-not-verified-and-open).
 | Java option names and `jlink` base image for Java 25 | Slice B06 |
 | `*.localhost` names inside the images of Keycloak and SeaweedFS; browser with a local CA | Spike 1, slice B08 |
 | SeaweedFS: TLS options, object lock, versioning | Slice B08; object lock before the gate |
-| Quarkus: configuration cache, reload of certificates, metric labels for unknown paths | Slices B02, B09, B12 |
+| Quarkus: reload of certificates, metric labels for unknown paths | Slices B09, B12 |
 | nginx: no temporary file for bodies up to 50 MB in both directions. Works in the trial with the block of section 9, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51478162346)). nginx deletes the name of a temporary file at once, so the test must also look at open files, not only search by name | Slice B07, upload marker test |
 | Trusted Types with the UI libraries | Slice B07 |
 | Smallest Keycloak right that can delete a user | Slice B10 |
