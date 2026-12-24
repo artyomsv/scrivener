@@ -6,16 +6,20 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import docvault.service.ops.TestCertificate;
 import docvault.service.web.ErrorCode;
 import docvault.service.web.Refusal;
-import io.quarkus.test.common.QuarkusTestResource;
+
+import io.quarkus.test.common.WithTestResource;
 import io.quarkus.test.junit.QuarkusTest;
+
 import jakarta.inject.Inject;
-import java.util.Optional;
+
 import org.junit.jupiter.api.Test;
+
+import java.util.Optional;
 
 /** The bean as the running service has it, with the pools that the start checks opened. */
 @QuarkusTest
-@QuarkusTestResource(TestCertificate.class)
-@QuarkusTestResource(PoolSettings.class)
+@WithTestResource(TestCertificate.class)
+@WithTestResource(PoolSettings.class)
 class SqlBeanTest {
 
     private static final String ROLE = "SELECT current_user";
