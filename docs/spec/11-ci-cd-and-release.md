@@ -125,7 +125,7 @@ For comparison, measured in the model project: a normal pull request 9.9 min (p5
 |---|---|---|
 | `ci.yml`, `cluster.yml` | none | none |
 | `security.yml` | none | none |
-| `changelog.yml`, `official-samples.yml`, until `ci.yml` takes over their checks | none | none |
+| `official-samples.yml`, until `ci.yml` takes over its checks | none | none |
 | `codeql.yml` | `security-events: read` in the job `plan`, `security-events: write` in the job `analyze` | none |
 | `images.yml`, pull request | none. The base images are public | none |
 | `images.yml`, `master` | `packages: write` in the job `build` only; `actions: read` in the job `candidate` | none |

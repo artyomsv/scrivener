@@ -19,8 +19,6 @@ class WorkflowGateTest extends ArchitectureTest {
 
     private static final String CI = ".github/workflows/ci.yml";
 
-    private static final String TEMPORARY = "Temporary: ci.yml takes over its checks (E34-05)";
-
     /**
      * The required checks of part 11, section 5. Also a workflow that comes later keeps its name.
      */
@@ -57,13 +55,9 @@ class WorkflowGateTest extends ArchitectureTest {
                                 "on: push\njobs:\n  a:\n    name: security gate\n")),
                 List.of(
                         new Allowed(
-                                ".github/workflows/changelog.yml",
-                                "no job has the name 'changelog gate'",
-                                TEMPORARY),
-                        new Allowed(
                                 ".github/workflows/official-samples.yml",
                                 "no job has the name 'official-samples gate'",
-                                TEMPORARY)));
+                                "Temporary: ci.yml takes over its checks (E34-05)")));
     }
 
     @Test
