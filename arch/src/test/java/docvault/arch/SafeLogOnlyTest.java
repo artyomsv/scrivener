@@ -4,8 +4,9 @@ import java.util.List;
 import java.util.regex.Pattern;
 
 /**
- * T-ARC-06: only SafeLog writes to the log or to the output, and no code reads the message of an
- * exception, because it can hold content. So no message comes into a log line or an answer.
+ * T-ARC-06: only SafeLog, and GatewayLog in the gateway, write to the log or to the output. No code
+ * reads the message of an exception, because it can hold content. So no message comes into a log
+ * line or an answer.
  */
 class SafeLogOnlyTest extends ArchitectureTest {
 
@@ -44,7 +45,11 @@ class SafeLogOnlyTest extends ArchitectureTest {
                         new Allowed(
                                 "vault-service/src/main/java/docvault/service/log/SafeLog.java",
                                 "System.out",
-                                "The one place that writes the log")));
+                                "The one place that writes the log"),
+                        new Allowed(
+                                "gateway/src/main/java/docvault/gateway/GatewayLog.java",
+                                "System.out",
+                                "The one place in the gateway that writes a line")));
     }
 
     private static List<Finding> check(Repository repository) {

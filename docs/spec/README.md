@@ -120,7 +120,7 @@ Hard rules, each with a test in `arch`:
 3. `vault-service` does not import `docvault.pack.chzhtax`. The core has no text "tax", "zurich", "steuer", "ech-0" in code, tables or paths. The core is every Java module but the pack, `arch` and `stack-tests`, and also `docproc`.
 4. Tink and `javax.crypto` only in `vault-crypto`. Exception: TLS classes (`javax.net.ssl`).
 5. SQL and `java.sql` only in packages named `dao` and in `docvault.service.db`.
-6. `vault-service` and `agent` write logs only through their own small class `SafeLog` (`docvault.service.log.SafeLog`, `docvault.agent.SafeLog`). It accepts only codes, IDs, numbers and times.
+6. `vault-service` and `agent` write logs only through their own small class `SafeLog` (`docvault.service.log.SafeLog`, `docvault.agent.SafeLog`). It accepts only codes, IDs, numbers and times. `gateway` has no log but the fixed lines of `docvault.gateway.GatewayLog` (04, section 19.6).
 7. `fake-ai` is test code. Other modules use it only as `testImplementation`, and no image holds it.
 
 ### 3.2 Packages of `vault-service`

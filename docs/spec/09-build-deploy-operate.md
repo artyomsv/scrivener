@@ -131,6 +131,7 @@ docker-java = "3.7.1"
 junit = "6.1.3"
 testcontainers = "2.0.5"
 wiremock = "3.13.2"
+jackson = "2.22.3"
 
 [plugins]
 quarkus = { id = "io.quarkus", version.ref = "quarkus" }
