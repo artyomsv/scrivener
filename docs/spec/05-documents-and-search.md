@@ -499,7 +499,7 @@ The set also holds `packId`, `packVersion`, the version of the extraction instru
 | `IDENTIFIER` | Upper case, without spaces and dots | - |
 | `YES_NO` | `true` or `false` | - |
 
-A number that can be read in two ways (`1.234`: thousands or decimals) is `UNCLEAR`. A number with more digits after a leading zero (`007`) is not read. A date with two digits for the year: the century that gives a year not later than next year. Missing currency: the currency of the pack. The state is then `UNCLEAR` only if the page also shows another currency.
+A number that can be read in two ways (`1.234`: thousands or decimals) is `UNCLEAR`. A number with more digits after a leading zero (`007`) is not read. A point as group sign together with a decimal comma (`1.234,50`) is not read either, because Swiss papers do not use it. A date with two digits for the year: the century that gives a year not later than next year. Missing currency: the currency of the pack. The state is then `UNCLEAR` only if the page also shows another currency.
 
 ### 9.3 Versions
 
@@ -730,7 +730,9 @@ Index fields of a text:
 | `word` | Folded words with positions | Exact words, phrases |
 | `stem` | Words with German word endings removed | Other forms of a word |
 | `part` | Pieces of 3 characters | Parts of a word |
-| `number` | Numbers in the normal form of 9.2 | Amounts |
+| `number` | Numbers in the normal form of 9.2, without decimals that are only zeros | Amounts |
+
+The text of a page uses these names. A document entry has the same four fields for its name (`name_word` and so on) and for its issuer (`issuer_word` and so on), so a phrase never matches over both.
 
 Page entries hold no filter data. A search with filters first asks the catalogue for the permitted documents and then limits the pages by their document ID. So a changed year does not need the text again.
 
@@ -866,7 +868,7 @@ Each step keeps a map from the new to the old position, so that a hit can be sho
 | `word` | join line ends, cut words, fold |
 | `stem` | join line ends, cut words, lower case, `GermanNormalizationFilter`, `GermanLightStemFilter` |
 | `part` | join line ends, cut words, fold, pieces of exactly 3 characters. The next piece has position + 1; a new word has position + 2 |
-| `number` | join line ends, connect digit groups, cut words. Only words that 9.2 can read as a number, in the normal form. Groups with an apostrophe or a thin space are one number. Groups with another space (`1 111`, also `CHF1 111`) can also be two numbers, so they give no entry |
+| `number` | join line ends, connect digit groups, cut words. Only words that 9.2 can read as a number, in the normal form. Decimals that are only zeros are left out, so `100`, `100.00` and `100.--` give the same entry; the normal form of a value (9.2) keeps them. Groups with an apostrophe or a thin space are one number. Groups with another space (`1 111`, also `CHF1 111`) can also be two numbers, so they give no entry |
 
 Because of the gap between words in `part`, a row of pieces matches only inside one word.
 
@@ -883,6 +885,7 @@ Because of the gap between words in `part`, a row of pieces matches only inside 
 | `teuer` | `Steuer` | `part` |
 | `Betreuung` | `Kinderbetreu-` line end `ungskosten` | `part` |
 | `0.01` | `0,01` | `number` |
+| `100` | `100.00` and `100.--` | `number` |
 | `ab` | `ab`, and not `aber` | `word` only |
 
 OCR often loses the two dots (`Arzte`). `stem` finds this for full words, not for word parts.
@@ -895,24 +898,26 @@ A German word list for compound words is not used. Its licence must be checked f
 
 ### 16.1 Query
 
-There is no query language. All signs except double quotes are normal text.
+There is no query language. All signs except double quotes are normal text. First the text gets the form of a page text (6.4): Unicode NFC, without soft hyphens. White space at both ends is cut.
 
-1. Max 200 characters and 10 words (L25). Above it: `invalid_field` with `too_long`.
-2. Text in double quotes is one phrase on `word`.
+1. Max 200 characters (UTF-16 units) and 10 words (L25). Above it: `invalid_field` with `too_long`. Words are cut at white space, and the words of a phrase count too. A piece of only signs (`&`) is no word and is ignored. A thin space between two digits is a group sign and does not cut.
+2. Text in double quotes is one phrase on `word`, with weight 8 (T). All kinds of double quotes are equal (`"`, `„ “ ”`, `« »`), because phones write their own. A quote without a partner is ignored.
 3. Each other word becomes one group. All groups must match on the same page (AND).
 
 | Alternative in a group | Weight (T) | When |
 |---|---|---|
 | `word` equal | 8 | always |
 | `number` equal | 8 | if the word can be read as a number |
-| `stem` equal | 4 | word has letters |
+| `stem` equal | 4 | word has letters and at least 3 characters |
 | `part` row of pieces of the word | 1 | word has at least 3 characters |
 | `part` row of pieces of the stem | 0.5 | stem has at least 5 characters |
+
+A word with 1 or 2 characters is searched only as it is: on `word`, and on `number` if it is a number. If the standard rules of Lucene cut a word again (`Nord-See`), its pieces are one row in each field, and each piece must have the length of the table. The best alternative of a group gives its score.
 
 4. A document entry matches in the same way on name and issuer, with double weight.
 5. The filters of section 13 work for the search too.
 
-An empty query is `invalid_field` with `required`. The query is never logged, never in a URL and never in an error answer.
+An empty query, also one of only signs, is `invalid_field` with `required`. The query is never logged, never in a URL and never in an error answer.
 
 ### 16.2 Answer
 

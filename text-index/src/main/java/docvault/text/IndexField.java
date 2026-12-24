@@ -19,10 +19,13 @@ public enum IndexField {
         return fieldName;
     }
 
+    /** The kind of a Lucene field of any {@link IndexText}. */
     static IndexField of(String fieldName) {
-        for (IndexField field : values()) {
-            if (field.fieldName.equals(fieldName)) {
-                return field;
+        for (IndexText text : IndexText.values()) {
+            for (IndexField field : values()) {
+                if (text.fieldName(field).equals(fieldName)) {
+                    return field;
+                }
             }
         }
         throw new IllegalArgumentException("no chain for this field");
