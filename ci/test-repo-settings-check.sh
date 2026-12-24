@@ -285,7 +285,7 @@ if [[ -z ${SCRIPTS:-} ]]; then
   plant "every call only reads" $check 's/^check_gh$/check_gh; gh api --method PATCH TEST || true/' test_calls
   plant "no log shows a token" $check "s/grep -oE 'HTTP .*error\"/cat \"\$work\/error\"/" test_not_read test_calls
   plant "a hidden list of people is a fault" repo-settings.jq 's/^def bypass_of_master:$/def bypass_of_master: []; def unused:/' test_not_read
-  plant "each row has a case with a weaker setting" repo-settings.expected '/^AB | No force push/s/$/\nAB | TEST | TEST | repository | .default_branch | "master"/'
+  plant "each row has a case with a weaker setting" repo-settings.expected '/^AB | No force push/s/$/\nAB | TEST | TEST | repository | "TEST" | "TEST"/'
 fi
 
 echo "$cases cases, $red red"

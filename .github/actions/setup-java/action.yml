@@ -13,7 +13,7 @@ runs:
   steps:
     - name: Load the JDK
       shell: bash
-      run: | # zizmor: ignore[github-env] both values are the path of a program that ci/tools.lock names
+      run: | # zizmor: ignore[github-env] a path from ci/tools.lock
         java=$(ci/load-tool.sh jdk)
         home=${java%/bin/java}
         echo "JAVA_HOME=$home" >>"$GITHUB_ENV"
