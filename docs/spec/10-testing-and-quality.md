@@ -362,12 +362,12 @@ The old test IDs of the passkey (group `PRF`) are not used again.
 
 | ID | Test |
 |---|---|
-| T-GTW-01 | Request schema: one request per permitted field works. Refused: each unknown field on each level, `mcp_servers`, tools that run at the provider, a sixth tool, image by URL, stored conversation, another model, larger output cap, double JSON keys, very deep JSON, 8 MiB + 1, streaming. Of a changed definition of one of our tools only the name is read |
-| T-GTW-02 | The new request holds only known fields and headers. Query string and unknown headers never arrive at the fake provider. A changed definition of one of our tools: the provider gets our own definition |
+| T-GTW-01 | Request schema: one request per permitted field works. Refused: each unknown field on each level, `mcp_servers`, tools that run at the provider, a sixth tool, image by URL, stored conversation, another model, larger output cap, double JSON keys, very deep JSON, half of a surrogate pair, 8 MiB + 1, streaming. Of a changed definition of one of our tools only the name is read |
+| T-GTW-02 | The new request holds only known fields and headers. Query string and unknown headers never arrive at the fake provider. A changed definition of one of our tools: the provider gets our own definition. The new answer holds only the known fields. The installed program as a unit B stays under 192 MiB (L39) with requests of 8 MiB |
 | T-GTW-03 | The AI key is in no answer, error, log or metric, also when the provider sends it back |
 | T-GTW-04 | Token counting, broken answer, missing numbers. Stop at the budget **before** the call |
 | T-GTW-05 | Only the two routes exist; all others give `route_refused`. In unit A the AI route does not exist |
-| T-GTW-06 | Provider: wrong certificate, slow answer, redirect, 401, 429, 500. The right code, and no redirect is followed |
+| T-GTW-06 | Provider: wrong certificate, no connection, slow answer, too large answer, redirect, 401, 429, 500 and each other status. The right code, no redirect is followed, and no call is repeated |
 | T-GTW-07 | Limits of part 04, section 19.7: one request too many, one connection too many, too large headers; a handshake, headers and a body that never end; a file gets more time; a call that never ends |
 | T-GTW-08 | The installed program: it listens only on its address in the unit network and ends itself after its time, also when it never gets its secrets. A missing, unknown or wrong start value stops the start and only its name is written. No line holds a header, a body, a query or a path |
 | T-GTW-09 | Job route with a fake service: only the fixed headers and no query arrive; another certificate or host name is refused; no redirect is followed; limits L37, L43 and L44; the job token is in no header and no error; a service that never answers; a sandbox that never ends its body. A stream of 60 MB in each direction keeps the program under 192 MiB (L39) |

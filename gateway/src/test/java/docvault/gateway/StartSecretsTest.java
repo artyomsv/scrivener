@@ -10,6 +10,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -32,12 +33,39 @@ class StartSecretsTest {
         writeFiles();
 
         assertEquals(TestUnit.TOKEN, read(unit.startText()).jobToken());
-        assertEquals(TestUnit.TOKEN, StartSecrets.fromFiles(folder).jobToken());
+        assertEquals(TestUnit.TOKEN, fromFiles(Optional.empty()).jobToken());
+    }
+
+    @Test
+    void onlyAUnitBHasTheAiKey() throws Exception {
+        writeFiles();
+        Path aiFolder = Files.createDirectory(folder.resolve("ai"));
+        assertEquals(StartSecrets.AI_KEY, refusedFiles(Optional.of(aiFolder)));
+
+        Files.writeString(aiFolder.resolve(StartSecrets.AI_KEY), AiSample.KEY);
+
+        assertEquals(Optional.of(AiSample.KEY), fromFiles(Optional.of(aiFolder)).aiKey());
+        assertEquals(Optional.empty(), fromFiles(Optional.empty()).aiKey());
+        String withKey = unit.startTextWithAiKey();
+        assertEquals(Optional.of(AiSample.KEY), read(withKey, true).aiKey());
+        assertEquals(Optional.empty(), read(unit.startText()).aiKey());
+        assertEquals(StartSecrets.STANDARD_INPUT, refused(withKey));
+        assertEquals(StartSecrets.STANDARD_INPUT, refused(unit.startText(), true));
+    }
+
+    /** A short key would be found and masked in good answers. */
+    @Test
+    void aWrongAiKeyIsRefused() {
+        for (String key : List.of("", "TEST-short-key0", "CANARY-0123456789\\r\\nX-Test: a")) {
+            String text = unit.startTextWithAiKey().replace(AiSample.KEY, key);
+
+            assertEquals(StartSecrets.AI_KEY, refused(text, true), key);
+        }
     }
 
     @Test
     void theTextOfTheObjectHoldsNoSecret() throws Exception {
-        assertFalse(unit.secrets().toString().contains("CANARY-"));
+        assertFalse(read(unit.startTextWithAiKey(), true).toString().contains("CANARY-"));
     }
 
     @Test
@@ -89,9 +117,7 @@ class StartSecretsTest {
             writeFiles();
             Files.delete(folder.resolve(name));
 
-            StartRefusedException refused =
-                    assertThrows(StartRefusedException.class, () -> StartSecrets.fromFiles(folder));
-            assertEquals(name, refused.value());
+            assertEquals(name, refusedFiles(Optional.empty()));
         }
     }
 
@@ -101,12 +127,29 @@ class StartSecretsTest {
         Files.writeString(folder.resolve(StartSecrets.KEY_STORE_PASSWORD), unit.password());
     }
 
+    private StartSecrets fromFiles(Optional<Path> aiFolder) throws StartRefusedException {
+        return StartSecrets.fromFiles(folder, aiFolder);
+    }
+
+    private String refusedFiles(Optional<Path> aiFolder) {
+        return assertThrows(StartRefusedException.class, () -> fromFiles(aiFolder)).value();
+    }
+
+    /** Of a unit A. */
     private static StartSecrets read(String text) throws StartRefusedException {
+        return read(text, false);
+    }
+
+    private static StartSecrets read(String text, boolean withAi) throws StartRefusedException {
         return StartSecrets.fromText(
-                new ByteArrayInputStream(text.getBytes(StandardCharsets.UTF_8)));
+                new ByteArrayInputStream(text.getBytes(StandardCharsets.UTF_8)), withAi);
     }
 
     private static String refused(String text) {
-        return assertThrows(StartRefusedException.class, () -> read(text)).value();
+        return refused(text, false);
+    }
+
+    private static String refused(String text, boolean withAi) {
+        return assertThrows(StartRefusedException.class, () -> read(text, withAi)).value();
     }
 }

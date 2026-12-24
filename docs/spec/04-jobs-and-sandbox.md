@@ -807,15 +807,14 @@ For development and the own machine only. The Docker socket gives the runner roo
 | Job token, PKCS12, password, AI key | One JSON text on standard input, right after the start. Then standard input is closed | Environment values are stored on the host disk with the container settings |
 | All else | Environment | Not secret |
 
-The JSON text is one object, max 64 KiB, with exactly these texts. Another, a missing or a double name stops the start.
+The JSON text is one object, max 64 KiB, with exactly the texts of its unit. Another, a missing or a double name stops the start.
 
 | Name | Value |
 |---|---|
 | `jobToken` | The job token |
 | `keyStore` | The PKCS12 file, base64. It holds one key with its certificate |
 | `keyStorePassword` | Its password |
-
-The name of the AI key comes with the AI route (slice 14).
+| `aiKey` | Only in a unit B, and required there: the AI key. 16 to 4,096 letters, digits or `.`, `_`, `~`, `+`, `/`, `=`, `-`. A shorter key would be found, and masked, in good answers |
 
 The sandbox gets exactly two environment values: `DOCVAULT_GATEWAY_URL` (`https://gateway:8443`) and `DOCVAULT_GATEWAY_CERT`. The name `gateway` is a network alias.
 
@@ -869,7 +868,7 @@ Node rules (part 09): no swap, a core pattern that drops dumps, gVisor overlay `
 
 ### 16.3 AI key
 
-The key is in a fixed Secret `ai-<providerId>` in the sandbox namespace, made at installation. The gateway pod of unit B mounts it. The runner cannot read it.
+The key is in a fixed Secret `ai-<providerId>` in the sandbox namespace, made at installation. The gateway pod of unit B mounts it in the folder `/run/docvault/ai`, with the one file `aiKey`. The runner cannot read it.
 
 ### 16.4 Rights of the runner
 
@@ -1062,7 +1061,7 @@ A second policy refuses `pods/ephemeralcontainers`, `pods/exec`, `pods/attach` a
 
 ## 19. Gateway
 
-A small Java program without a framework: JDK `HttpsServer` in, JDK `HttpClient` out, Jackson core as JSON reader. One per unit. It has no crypto module: job bytes are locked for it. It does see AI requests, as every AI proxy must.
+A small Java program without a framework: JDK `HttpsServer` in, JDK `HttpClient` out, Jackson core to read and write JSON. One per unit. It has no crypto module: job bytes are locked for it. It does see AI requests, as every AI proxy must.
 
 ### 19.1 Routes
 
@@ -1111,7 +1110,7 @@ Redirects are never followed. TLS: job route trusts only the internal CA; AI rou
 
 ### 19.3 AI request schema
 
-The reader walks through the JSON as a stream and fills a typed object. Then the gateway writes a **new** request from this object. A field that is not in this table gives 422 `ai_field_refused`. A double key, a wrong type, an empty list or a depth over 32 gives the same, also a body that is not exactly one JSON object. The size of the body is checked first: over 8 MiB gives 413 `ai_request_too_large`.
+The reader walks through the JSON as a stream and fills a typed object. Then the gateway writes a **new** request from this object. A field that is not in this table gives 422 `ai_field_refused`. A double key, a wrong type, an empty list or a depth over 32 gives the same, also a body that is not exactly one JSON object, and a text with half of a surrogate pair, because it has no form in UTF-8. The size of the body is checked first: over 8 MiB gives 413 `ai_request_too_large`.
 
 | Field | Rule |
 |---|---|
@@ -1139,7 +1138,11 @@ A hacked sandbox B can still put any text of its documents into a permitted mess
 
 ### 19.4 Answer
 
-The gateway reads the whole answer (max 2 MiB, T), then writes a new one from known fields: `id` (replaced by a counter), `choices[0].index`, `.message.role`, `.message.content`, `.message.tool_calls`, `.finish_reason`, `usage.prompt_tokens`, `usage.completion_tokens`. The AI key is masked if it appears anywhere. An error body of the provider is never passed on.
+The gateway reads the whole answer (max 2 MiB, T), then writes a new one from known fields: `id` (replaced by a counter), `choices[0].index`, `.message.role`, `.message.content`, `.message.tool_calls`, `.finish_reason`, `usage.prompt_tokens`, `usage.completion_tokens`. The AI key is masked with `***` if it appears anywhere. An error body of the provider is never passed on.
+
+- The answer is readable when it is one JSON object with a first choice, a message of the role `assistant`, and known fields of the right type. Unknown fields are left out. `content` and `finish_reason` can be missing or `null`; then they are `null`.
+- `usage` goes out only with both numbers. Without them the answer is still good.
+- The name of a tool in `tool_calls` is not checked here. The agent refuses an unknown one.
 
 | Provider | Gateway answer | Job code if it stays so |
 |---|---|---|
@@ -1149,9 +1152,11 @@ The gateway reads the whole answer (max 2 MiB, T), then writes a new one from kn
 | 401, 403 | 502, `providerStatus`. Technical alarm: the key is wrong | `ai_provider_unavailable` |
 | 429 | 502, `providerStatus: 429`, `Retry-After` if present | `ai_provider_unavailable` |
 | 5xx | 502, `providerStatus`, `Retry-After` if present | `ai_provider_unavailable` |
-| No answer in 5 min (T) | 504 `ai_provider_timeout` | `ai_provider_unavailable` |
+| Each other status, also a redirect | 502, `providerStatus` | `ai_provider_unavailable` |
+| No connection, a wrong certificate or a broken connection | 502 without `providerStatus` | `ai_provider_unavailable` |
+| No whole answer in 5 min (L45) | 504 `ai_provider_timeout` | `ai_provider_unavailable` |
 
-`providerStatus` is a number in the problem JSON, only from the gateway. **Status 429 always means our own budget** (`job_budget_reached`). A rate limit of the provider is a 502 with `providerStatus: 429`. The gateway never repeats a call. The agent makes max 2 more tries for 429, 5xx, a broken answer and 504, after 2 s and 10 s, or as told by `Retry-After` up to 30 s ([06, section 2.4](06-ai-analyst.md)). The retries of the AI library are off, because each retry costs the full input again. The agent waits a little longer than the gateway, so it always gets a clear answer.
+`providerStatus` is a number in the problem JSON, only from the gateway. `Retry-After` passes only as a number of seconds. **Status 429 always means our own budget** (`job_budget_reached`). A rate limit of the provider is a 502 with `providerStatus: 429`. The gateway never repeats a call. The agent makes max 2 more tries for 429, 5xx, a broken answer and 504, after 2 s and 10 s, or as told by `Retry-After` up to 30 s ([06, section 2.4](06-ai-analyst.md)). The retries of the AI library are off, because each retry costs the full input again. The agent waits a little longer than the gateway, so it always gets a clear answer.
 
 ### 19.5 Budget
 
@@ -1191,13 +1196,13 @@ Never in a line: header, body, query, path of the caller, message of an exceptio
 | Requests at the same time | 4. One more gets 503 `service_unavailable` with `Retry-After: 1` |
 | Open connections | 16. One more is closed |
 | Time to receive a request, from its first byte: TLS handshake, headers and body | 60 s; inputs and outputs 5 min. Then the connection is closed |
-| Time to send an answer, after the whole request is there | 5 min. The AI route needs more, because the provider alone may take 5 min: slice 14 |
+| Time to send an answer, after the whole request is there | 6 min, because the AI provider alone may take 5 min (L45) |
 | Request line and headers | 16 KiB, with 32 bytes more counted for each header. Then the connection is closed |
 | Whole call, from the first byte of the request to the end of the answer | 10 min. Then the connection is closed, also when `vault-service` does not answer |
 | Job stream | Passed on in pieces of max 64 KiB, never held as a whole |
 | Own end | After start limit + run limit + 60 s the gateway ends itself, also if the runner is dead |
 
-Memory check: one AI request of 8 MiB is held up to three times (bytes, object, new bytes). With one call at a time this fits into 192 MiB (T, not measured).
+Memory check: one AI request of 8 MiB is held up to three times (bytes, object, new bytes). With one call at a time this fits into 192 MiB. T-GTW-02 checks it with the installed program, also with a text that Java keeps with 2 bytes per letter. One call at a time comes with the budget (slice 15).
 
 ---
 
@@ -1390,8 +1395,16 @@ The gateway gets its values as environment: `DOCVAULT_GATEWAY_JOB_ORIGIN`, `_JOB
 | `_JOB_CA` | The certificates as PEM text, not a path |
 | `_LISTEN_SUBNET` | `address/prefix`. The gateway must have exactly one address in it and listens only there |
 | `_END_AFTER` | Whole seconds, max 86,400. The time runs before the secrets are read |
+| `_AI_ORIGIN` | As `_JOB_ORIGIN` |
+| `_AI_PATH` | The path of chat completions, for example `/v1/chat/completions`. Letters, digits, `-`, `.`, `_`, `~`; no part is empty or starts with `.` |
+| `_AI_AUTH` | `BEARER`, the only way so far: the key goes out as `Authorization: Bearer` |
+| `_AI_MODEL` | 1 to 128 letters, digits or `.`, `_`, `:`, `/`, `@`, `+`, `-` |
+| `_AI_TOOLS` | `NONE` or `AGENT` |
+| `_AI_MAX_OUTPUT_PER_CALL` | Whole number, 1 to 999,999 |
 
-Until the gateway can call a provider (slice 14), the `_AI_` names are unknown too. So a gateway without the AI route never starts in a unit B.
+The first `_AI_` name makes this the gateway of a unit B. Then all of them are required, and the AI key too.
+
+Until the gateway counts (slice 15), `_AI_MAX_CALLS`, `_AI_MAX_INPUT`, `_AI_MAX_OUTPUT` and `_AI_IMAGE_TOKENS` are unknown. So a gateway that would ignore the budget of its job does not start.
 
 **Time check for OCR.** 40 pages in 30 minutes leaves 45 s per page. The target of NFR-52 is 24 s per page. 200 pages are 5 jobs; with 2 units this is 3 rounds of max 16 minutes = 48 minutes by the target. Spike 2 decides if L30 stays.
 

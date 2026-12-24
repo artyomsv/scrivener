@@ -19,6 +19,14 @@ final class AiSample {
     static final AiJob AGENT = new AiJob("TEST-model", ToolSet.AGENT, 4096);
     static final AiJob READING = new AiJob("TEST-model", ToolSet.NONE, 4096);
 
+    /** The AI key of the tests. It starts as fake-ai wants it. */
+    static final String KEY = "TEST-CANARY-ai-key";
+
+    /** A good answer of a provider. */
+    static final String ANSWER =
+            "{\"choices\": [{\"message\": {\"role\": \"assistant\","
+                    + " \"content\": \"TEST-answer\"}, \"finish_reason\": \"stop\"}]}";
+
     /** A valid base64 text of 3 bytes. The gateway does not look into an image. */
     static final String IMAGE = "data:image/png;base64,VEVT";
 
