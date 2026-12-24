@@ -210,7 +210,9 @@ test_walls() {
   echo "this machine: core pattern '$(</proc/sys/kernel/core_pattern)', $(grep SwapTotal /proc/meminfo | tr -s ' ')"
   without --read-only
   same "a writable root stops the start" disk_writable "$(refusal_with "${rest[@]}")"
-  same "the profile for tests changes nothing" disk_writable "$(refusal_with "${rest[@]}" --env QUARKUS_PROFILE=test)"
+  # That profile names the pack for tests. No image holds it, so check 13 would stop the start first.
+  same "the profile for tests changes nothing" disk_writable \
+    "$(refusal_with "${rest[@]}" --env QUARKUS_PROFILE=test --env DOCVAULT_PACKS_ENABLED=)"
   without --tmpfs
   same "a /tmp on the disk stops the start" disk_writable "$(refusal_with "${rest[@]}" --volume /tmp)"
   without --ulimit
