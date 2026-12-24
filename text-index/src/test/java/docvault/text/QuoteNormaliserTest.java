@@ -55,8 +55,17 @@ class QuoteNormaliserTest {
     @ParameterizedTest
     @ValueSource(
             strings = {
-                "a\u201Ab", "a`b", "a\u2032b", "a\u2212b", "a\u2010b", "a\u2039b", "a\u2026b",
-                "aAb", "a.b", "a,b", "aßb"
+                "a\u201Ab",
+                "a`b",
+                "a\u2032b",
+                "a\u2212b",
+                "a\u2010b",
+                "a\u2039b",
+                "a\u2026b",
+                "aAb",
+                "a.b",
+                "a,b",
+                "aßb"
             })
     void allOtherSignsStayDifferent(String text) {
         String form = normalForm(text);

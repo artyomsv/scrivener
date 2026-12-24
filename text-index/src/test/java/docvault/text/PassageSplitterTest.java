@@ -125,8 +125,19 @@ class PassageSplitterTest {
     @Test
     void allPassagesTogetherAreThePage() {
         String[] parts = {
-            "Titel\n\n", "\n", "\n\n", " ", "\t", "TEST Satz. ", "0.01\t0.01\n", "a".repeat(1300),
-            "\uD835\uDC00".repeat(700), "\u0301".repeat(1300), " ".repeat(1300), "\r\n\r\n", "ab "
+            "Titel\n\n",
+            "\n",
+            "\n\n",
+            " ",
+            "\t",
+            "TEST Satz. ",
+            "0.01\t0.01\n",
+            "a".repeat(1300),
+            "\uD835\uDC00".repeat(700),
+            "\u0301".repeat(1300),
+            " ".repeat(1300),
+            "\r\n\r\n",
+            "ab "
         };
         Random random = new Random(1);
         for (int round = 0; round < 500; round++) {

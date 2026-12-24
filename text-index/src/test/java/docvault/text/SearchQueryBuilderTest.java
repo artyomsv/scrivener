@@ -65,8 +65,7 @@ class SearchQueryBuilderTest {
 
     @Test
     void aPhraseIsOnlyOnWord() {
-        assertEquals(
-                Set.of("word:\"test beitraege\" 8.0"), pageAlternatives("\"TEST Beiträge\""));
+        assertEquals(Set.of("word:\"test beitraege\" 8.0"), pageAlternatives("\"TEST Beiträge\""));
     }
 
     @Test
