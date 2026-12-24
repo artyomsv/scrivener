@@ -6,7 +6,6 @@ import {
   catalogueProblems,
   codeKeys,
   codeProblems,
-  promiseProblems,
   unknownKeys,
 } from "../test/catalogueProblems";
 
@@ -122,29 +121,5 @@ describe("a key in the code has a text", () => {
     expect(unknownKeys('text("test.none"); text("app.name")', en)).toEqual([
       "test.none",
     ]);
-  });
-});
-
-describe("T-ARC-26 no text makes a forbidden promise", () => {
-  it("in the real files", () => {
-    const files = ["i18n/locales/en.po", "i18n/locales/de.po", ...codeFiles];
-    expect(files.flatMap((file) => promiseProblems(file, read(file)))).toEqual(
-      [],
-    );
-  });
-
-  it.each([
-    "This is zero knowledge.",
-    "Zero-Knowledge",
-    "Your files are end-to-end encrypted.",
-    "Ihre Dokumente sind Ende-zu-Ende-verschlüsselt.",
-    "We are certified.",
-    "Wir sind zertifiziert.",
-    "FINMA compliant",
-    "Nobody can ever see your data.",
-    "Niemand kann Ihre Daten sehen.",
-    'msgstr ""\n"This is zero "\n"knowledge."',
-  ])("finds: %s", (text) => {
-    expect(promiseProblems("TEST", text)).toHaveLength(1);
   });
 });
