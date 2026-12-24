@@ -506,7 +506,7 @@ The set also holds `packId`, `packVersion`, the version of the extraction instru
 
 A number that can be read in two ways (`1.234`: thousands or decimals) is `UNCLEAR`. A number with more digits after a leading zero (`007`) is not read. A point as group sign together with a decimal comma (`1.234,50`) is not read either, because Swiss papers do not use it. A date with two digits for the year: the century that gives a year not later than next year. Missing currency: the currency of the pack. The state is then `UNCLEAR` only if the page also shows another currency.
 
-A currency stands before or after the number: an ISO code of three capital letters, `Fr.` with or without `S`, `Franken`, `francs`, `€` or `Euro`. A sign of several currencies, as `$`, is not read, and on the page it counts as another currency.
+A currency stands before or after the number: an ISO code of three capital letters, `Fr.` with or without `S`, `Franken`, `francs`, `€` or `Euro`. `CHE`, `CHW` and `DEM` do not count, because `CHE` starts the number of each Swiss company and `DEM` is also a German word. A sign of several currencies, as `$`, is not read, and on the page it counts as another currency.
 
 ### 9.3 Versions
 

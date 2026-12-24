@@ -16,11 +16,18 @@ final class Currencies {
 
     private static final Pattern WORDS = Pattern.compile(WORD);
 
+    /**
+     * No currency on a paper: CHE starts the number of each Swiss company, CHE and CHW are units of
+     * account, and DEM is a German word in capital letters.
+     */
+    private static final Set<String> OTHER_WORDS = Set.of("CHE", "CHW", "DEM");
+
     /** Codes for gold, for tests and for "no currency" have no number of decimals. */
     private static final Set<String> CODES =
             Currency.getAvailableCurrencies().stream()
                     .filter(currency -> currency.getDefaultFractionDigits() >= 0)
                     .map(Currency::getCurrencyCode)
+                    .filter(code -> !OTHER_WORDS.contains(code))
                     .collect(Collectors.toUnmodifiableSet());
 
     private Currencies() {}
