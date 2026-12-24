@@ -77,7 +77,7 @@ in_image() { # image, program, word...
 # The hash and the name of each file below the folder "."
 hashes='find . -type f -exec sha256sum {} + | LC_ALL=C sort -k 2'
 
-# The user of the image reads all files. The list of the libraries is no part of the image.
+# The user of the image must open each folder and read each file. The list of the libraries is no part of the image.
 test_content() {
   same "vault-service: its user can read each file that Gradle made" \
     "$(cd vault-service/build/quarkus-app && bash -c "$hashes" | grep -v ' \./quarkus-app-dependencies\.txt$')" \
@@ -149,18 +149,20 @@ CONF
 
 layers() { docker image inspect -f '{{range .RootFS.Layers}}{{println .}}{{end}}' "$1" | sed '/^$/d'; }
 
-# With --link our layers do not depend on the base. A new base then changes only its own layers.
+# With --link our layers do not depend on the base. A new base then changes only its own layers. The
+# closed folder stands for a machine with another umask: it must change nothing either.
 test_new_base() {
   local count jre
   count=$(grep -c '^COPY --link' deploy/images/java.Dockerfile)
   jre=$(awk '$1 == "temurin-jre" { print $3 }' deploy/images.lock)
+  chmod 700 vault-service/build/quarkus-app/lib/main
   if ! ci/build.sh images vault-service --set "vault-service.contexts.base-jre=docker-image://$jre" \
     --set vault-service.tags=vault-service:test-base >"$work/log" 2>&1; then
     cat "$work/log"
     fail "no build on another base"
   fi
   [[ $(layers vault-service:test-base) != "$(layers vault-service:local)" ]] || fail "the base is not another one"
-  same "a new base changes none of our $count layers" "$(layers vault-service:local | tail -n "$count")" \
+  same "a new base and closed folders change none of our $count layers" "$(layers vault-service:local | tail -n "$count")" \
     "$(layers vault-service:test-base | tail -n "$count")"
 }
 

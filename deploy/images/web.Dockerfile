@@ -5,7 +5,7 @@
 
 # hadolint ignore=DL3006
 FROM base-web
-COPY --link --chown=0:0 --chmod=u=rwX,go=rX LICENSE NOTICE /licenses/
-COPY --link --chown=0:0 --chmod=u=rwX,go=rX build/licences/npm~*.txt /licenses/libraries/
-COPY --link --chown=0:0 --chmod=u=rwX,go=rX ui/dist/ /srv/ui/
+COPY --link --chown=0:0 LICENSE NOTICE /licenses/
+COPY --link --chown=0:0 build/licences/npm~*.txt /licenses/libraries/
+COPY --link --chown=0:0 ui/dist/ /srv/ui/
 USER 101

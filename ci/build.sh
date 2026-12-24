@@ -116,6 +116,9 @@ build_images() { # word for bake...
   [[ $COMMIT =~ ^[0-9a-f]{64}$ ]] || fail "the commit ID has not 64 characters"
   FOREIGN_JRE=$(foreign_image temurin-jre)
   FOREIGN_NGINX=$(foreign_image nginx-unprivileged)
+  # COPY keeps the rights, and the umask of this machine must not decide who can read a file in the
+  # image. The option --chmod of COPY takes the right to open them from the folders below.
+  chmod -R u=rwX,go=rX LICENSE NOTICE build/licences ui/dist vault-service/build/quarkus-app
   # An image has no record of its build: its digest would hold the time.
   BUILDX_NO_DEFAULT_ATTESTATIONS=1
   export COMMIT FOREIGN_JRE FOREIGN_NGINX BUILDX_NO_DEFAULT_ATTESTATIONS

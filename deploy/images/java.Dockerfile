@@ -4,12 +4,12 @@
 
 # hadolint ignore=DL3006
 FROM base-jre AS vault-service
-COPY --link --chown=0:0 --chmod=u=rwX,go=rX vault-service/build/quarkus-app/lib/ /app/lib/
-COPY --link --chown=0:0 --chmod=u=rwX,go=rX LICENSE NOTICE /licenses/
-COPY --link --chown=0:0 --chmod=u=rwX,go=rX build/licences/Maven~*.txt /licenses/libraries/
-COPY --link --chown=0:0 --chmod=u=rwX,go=rX vault-service/build/quarkus-app/quarkus-run.jar /app/
-COPY --link --chown=0:0 --chmod=u=rwX,go=rX vault-service/build/quarkus-app/quarkus/ /app/quarkus/
-COPY --link --chown=0:0 --chmod=u=rwX,go=rX vault-service/build/quarkus-app/app/ /app/app/
+COPY --link --chown=0:0 vault-service/build/quarkus-app/lib/ /app/lib/
+COPY --link --chown=0:0 LICENSE NOTICE /licenses/
+COPY --link --chown=0:0 build/licences/Maven~*.txt /licenses/libraries/
+COPY --link --chown=0:0 vault-service/build/quarkus-app/quarkus-run.jar /app/
+COPY --link --chown=0:0 vault-service/build/quarkus-app/quarkus/ /app/quarkus/
+COPY --link --chown=0:0 vault-service/build/quarkus-app/app/ /app/app/
 ARG COMMIT
 ENV DOCVAULT_BUILD_COMMIT=${COMMIT}
 USER 10010:10010
