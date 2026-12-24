@@ -105,6 +105,7 @@ expected_files() {
 # The containers run as the user who ran the script, so this must not be root.
 test_root() {
   local code=0
+  # shellcheck disable=SC2024 # The output belongs to the normal user.
   sudo "$local/init.sh" >"$work/out" 2>&1 || code=$?
   same "root is refused and no file is made" "exit 1 no" "exit $code $([[ -e $local/secrets || -e $local/.env ]] && echo yes || echo no)"
   sudo rm -rf "$local/secrets" "$local/.env"

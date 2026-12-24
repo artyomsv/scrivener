@@ -157,7 +157,7 @@ INSERT INTO test_log (number) VALUES ($1) \bind 'CANARY-parameter' \g
 INSERT INTO test_log (name) VALUES ('CANARY-unique');
 INSERT INTO test_log (name) VALUES ('CANARY-unique');
 INSERT INTO test_log (name) VALUES ('CANARY-check');
-INSERT INTO test_log (name) VALUES ('CANARY-syntax',);
+INSERT INTO test_log (name) VALUES ('TEST') "CANARY-syntax";
 SQL
   )"
   # After a crash the server writes the statement of the dead process as a detail.
