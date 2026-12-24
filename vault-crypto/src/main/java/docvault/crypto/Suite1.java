@@ -3,6 +3,7 @@ package docvault.crypto;
 import java.nio.ByteBuffer;
 import java.security.GeneralSecurityException;
 import java.util.Arrays;
+import java.util.UUID;
 
 /** Suite 1 of part 01, section 3. */
 public final class Suite1 {
@@ -32,6 +33,13 @@ public final class Suite1 {
     /** The key for {@link LockContext.Session}. The caller closes it. */
     public KeyBytes sessionLockKey(KeyBytes sessionSecret) {
         return Derivations.sessionLockKey(sessionSecret);
+    }
+
+    /** The key pair of an unlock method. The same unlock key always gives the same pair. */
+    public SealKeyPair methodKeyPair(KeyBytes unlockKey, UUID vaultId, UUID methodId) {
+        try (KeyBytes input = Derivations.methodKeyPairInput(unlockKey, vaultId, methodId)) {
+            return DeriveKeyPair.of(input);
+        }
     }
 
     /** Locks max 16 MiB with a new random nonce. */
