@@ -452,7 +452,7 @@ Two workers at first, three after a measurement. Tests that change a global sett
 Test data follows 10, section 3. Added here:
 
 - **Fake AI:** one small server with TLS. A word in the `TEST-` paper chooses the answer, for example `TEST-SCENARIO-FALSE-QUOTE`. An unknown word gives an error, not a friendly default. It counts requests. Whether the gateway may trust its certificate is OQ4.
-- **Virus signatures:** a small file that knows only the EICAR text, so that no test needs the internet. The full set runs at night. Not verified. Such a loose file has no date, so `--fail-if-cvd-older-than` must not be used with it (04, section 20.4). How the test keeps the age check is open.
+- **Virus signatures:** a small file that knows only the EICAR text, so that no test needs the internet. The full set runs at night. Not verified. Such a loose file has no date, so `--fail-if-cvd-older-than` must not be used with it (04, section 20.4). It also has no `daily.cvd` with a date for the check of the program. How the test keeps the age check is open.
 
 ### 7.6 Which set runs when
 

@@ -258,8 +258,8 @@ Program `docproc`, sandbox A. The packet holds the data key of the file, its tru
 Order. Each step stops the job on an error:
 
 1. Open the locked file into memory. Cut the padding by the true size.
-2. Age of the virus signatures: older than L40 gives `signatures_too_old`.
-3. ClamAV scans a known marker and then the file. The result counts only if the marker was found (04, section 20.4). A hit in the file gives `virus_found`. The name of the virus is not sent, because it is not in the fixed list of codes.
+2. Age of the virus signatures, by the date of `daily.cvd` (04, section 20.4): older than L40 gives `signatures_too_old`.
+3. ClamAV scans a known marker and the file in one run. The file is clean only if the marker is `FOUND` and the file is `OK` (04, section 20.4). A hit in the file gives `virus_found`. The name of the virus is not sent, because it is not in the fixed list of codes.
 4. Find the real type from the content. It must be PDF, JPEG or PNG: else `file_type_refused`.
 5. PDF: open it. A password that is needed for reading gives `file_has_password`. A structure that cannot be read gives `file_damaged`.
 6. Count the pages: more than L12 gives `too_many_pages`.
