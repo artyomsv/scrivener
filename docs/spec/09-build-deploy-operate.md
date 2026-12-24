@@ -240,7 +240,7 @@ The settings on GitHub are in part 11, section 5. A person sets them by hand, an
 
 | Workflow | Trigger | Jobs | Time limit (T) |
 |---|---|---|---|
-| `ci.yml` | pull request, push to `master` | `static`, `java-fast`, `java-services`, `dependency-files`, `local-init`, `ui`, `docproc`, `gate` | 20 min |
+| `ci.yml` | pull request, push to `master` | `static`, `java-fast`, `java-services`, `dependency-files`, `local-init`, `ui`, `images` until `images.yml` exists, `docproc`, `gate` | 20 min |
 | `security.yml` | pull request, push to `master`, weekly | one job, `security gate`, with one step per scan (part 11, section 4.2) | 10 min |
 | `codeql.yml` | at night, if `master` changed; only while the repository is public (part 11, section 4.8) | `plan`, `analyze` for each language | 30 min |
 | `images.yml` | pull request, push | `build`, `scan`, `stack`, `browser-short`, `gate` | 40 min |
@@ -259,6 +259,7 @@ The settings on GitHub are in part 11, section 5. A person sets them by hand, an
 | `dependency-files` | `ci/dependency-files.sh check`, `ci/gradle-base-check.sh dependencies` | A hash or lock file is not the one that the command writes, or a planted wrong hash or missing entry stops nothing |
 | `local-init` | `ci/test-local-init.sh` on Linux and in Git Bash | `deploy/local/init.sh` changes an existing file, prints a secret or makes a wrong certificate |
 | `ui` | `npm ci`, type check, ESLint, Vitest, production build, size check, `ci/test-browser-frame.sh` | A file is over its budget in part 08, section 20, or a listener of the browser tests misses a planted fault |
+| `images`, until `images.yml` exists | `ci/build.sh`, then `ci/test-images.sh` starts `vault-service` and `web`, then `ci/test-build.sh` | An image does not build or start, has another user, other labels or writable files, or a planted fault is not found |
 | `docproc` | Install from `requirements.lock` with hashes, Ruff, mypy, pytest | Test, or empty OCR language |
 
 **`images.yml`**
@@ -351,36 +352,30 @@ The base for `gateway` and `agent` (for example a distroless image with glibc): 
 
 ### 7.2 Build
 
-- One Dockerfile for the four Java images: `deploy/images/java.Dockerfile`, with one shared build stage and one final stage per image. One for `web` (Node stage, nginx stage), one for `docproc`, one for `ops-tools`.
-- `docker-bake.hcl` lists all targets. Test T-ARC-15 compares it with README 3.3 and section 7.1.
+`ci/build.sh` first makes all outputs on the machine, then the images (part 11, section 9.1). A Dockerfile only copies finished files.
+
+- One Dockerfile for the four Java images: `deploy/images/java.Dockerfile`, with one stage per image. One for `web`, one for `docproc`, one for `ops-tools`. `bases.Dockerfile` holds the base images.
+- `docker-bake.hcl` lists all targets. Test T-ARC-15 compares it with README 3.3 and section 7.1, and finds a Dockerfile that runs Gradle or npm.
 - `.dockerignore` starts with `*` and then permits names. So private files on a developer machine never enter a build.
-- The build stage uses cache mounts for Gradle and npm. There is no list of `COPY` lines per module.
+- An image has no network while it is built. Only a base can load something.
 - Quarkus output is copied in four layers, `lib/` first.
-- Base images are pinned by digest. Each build runs the package update of the base system with a build argument that changes for each run, so that the layer is not taken from an old cache.
-- Labels: title, version, full commit ID, licence "All rights reserved". The source label links the package to this repository.
+- The base images are pinned by digest in `deploy/images.lock`. The package update of the base system is only in `bases.Dockerfile`, and never comes from a cache.
+- Labels: title, full commit ID, licence "All rights reserved". No version (part 11, section 9.1). An image that is pushed also has a source label, which links the package to this repository (part 11, section 9.6). The labels of a foreign image do not get into ours.
 - `LICENSE`, `NOTICE` and the licence texts of third-party parts are in `/licenses`. Those of the libraries come from `ci/licence-check.sh` (section 6).
+- On the own machine the images have the names `vault-service:local` and `web:local`. The compose file uses these names.
 
 ```dockerfile
 # deploy/images/java.Dockerfile (short form)
-FROM eclipse-temurin:25-jdk@sha256:<digest> AS build
-WORKDIR /src
-COPY . .
-ARG DOCVAULT_VERSION=0.0.0-local
-RUN --mount=type=cache,target=/root/.gradle \
-    ./gradlew --no-daemon -PdocvaultVersion="$DOCVAULT_VERSION" \
-      :vault-service:quarkusBuild :sandbox-runner:quarkusBuild \
-      :gateway:installDist :agent:installDist :sandbox-probe:installDist
-
-FROM eclipse-temurin:25-jre-alpine@sha256:<digest> AS vault-service
-ARG PACKAGE_UPDATE=local
-RUN echo "update $PACKAGE_UPDATE" && apk --no-cache upgrade
-COPY --from=build --chown=0:0 /src/vault-service/build/quarkus-app/lib/ /app/lib/
-COPY --from=build --chown=0:0 /src/vault-service/build/quarkus-app/ /app/
+FROM base-jre AS vault-service
+COPY --link --chown=0:0 vault-service/build/quarkus-app/lib/ /app/lib/
+COPY --link --chown=0:0 vault-service/build/quarkus-app/quarkus-run.jar /app/
+COPY --link --chown=0:0 vault-service/build/quarkus-app/quarkus/ /app/quarkus/
+COPY --link --chown=0:0 vault-service/build/quarkus-app/app/ /app/app/
 USER 10010:10010
 ENTRYPOINT ["java", "@/app/java.options", "-jar", "/app/quarkus-run.jar"]
 ```
 
-Files in `/app` belong to root and are not writable for the process.
+The file `java.options` (section 7.3) comes with slice B06. Files in `/app` belong to root and are not writable for the process.
 
 ### 7.3 Java start options
 
