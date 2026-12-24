@@ -13,13 +13,13 @@ cd "$(dirname "$0")/.."
 
 # The number of the user (part 09, section 7.1), then the rules that not every image has.
 declare -A images=(
-  [web]="101"
-  [vault-service]="10010 options"
-  [sandbox-runner]="10011 options"
-  [gateway]="10002 options no_shell"
-  [agent]="10001 options no_shell"
-  [docproc]="10001 no_network_tools"
-  [ops-tools]="10012"
+  ["web"]="101"
+  ["vault-service"]="10010 options"
+  ["sandbox-runner"]="10011 options"
+  ["gateway"]="10002 options no_shell"
+  ["agent"]="10001 options no_shell"
+  ["docproc"]="10001 no_network_tools"
+  ["ops-tools"]="10012"
 )
 
 # The whole file java.options (part 09, section 7.3), so any other option is refused. The memory

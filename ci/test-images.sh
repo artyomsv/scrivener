@@ -71,11 +71,12 @@ in_image() { # image, program, word...
 # The hash and the name of each file below the folder "."
 hashes='find . -type f -exec sha256sum {} + | LC_ALL=C sort -k 2'
 
-# The user of the image must open each folder and read each file. The list of the libraries is no part of the image.
+# The user of the image must open each folder and read each file. The list of the libraries is no part of the
+# image, and java.options does not come from Gradle.
 test_content() {
   same "vault-service: its user can read each file that Gradle made" \
     "$(cd vault-service/build/quarkus-app && bash -c "$hashes" | grep -v ' \./quarkus-app-dependencies\.txt$')" \
-    "$(in_image vault-service sh -c "cd /app && $hashes")"
+    "$(in_image vault-service sh -c "cd /app && $hashes" | grep -v ' \./java\.options$')"
   same "web: its user can read each file that npm made" "$(cd ui/dist && bash -c "$hashes")" \
     "$(in_image web sh -c "cd /srv/ui && $hashes")"
 }

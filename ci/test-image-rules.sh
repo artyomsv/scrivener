@@ -43,7 +43,7 @@ finds() { # title, name with the rules, name of the image, rule, text of a findi
   local title=$1 name=$2 image=$3 rule=$4 text
   shift 4
   rules 1 "$name" "test-rules:$image"
-  if grep '^RED' "$work/log" | grep -qv "^RED  $name: $rule: "; then fail "$title: another rule is red"; fi
+  if grep -v "^RED  $name: $rule: " "$work/log" | grep '^RED' >"$work/other"; then fail "$title: another rule is red"; fi
   for text in "$@"; do
     grep -qF -- "RED  $name: $rule: $text" "$work/log" || fail "$title: no finding '$text'"
   done
