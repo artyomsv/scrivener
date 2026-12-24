@@ -498,7 +498,7 @@ Test data follows 10, section 3. Added here:
      until: 1970-01-01
    ```
 
-   All five keys in this order; a file without an entry holds `[]`. `title` is the full title of one test, as it stands in the file. T-ARC-36 checks each value. `quarantine.ts` takes the tests out of each project. In a test file `skip`, `fixme` and `retries` are forbidden by ESLint, so there is no second way without an end date.
+   All five keys in this order; a file without an entry holds `[]`. `title` is the full title of one test, as it stands in the file, and stands there only once. T-ARC-36 checks each value. `quarantine.ts` takes the tests out of each project. In a test file `skip`, `fixme` and `retries` are forbidden by ESLint, so there is no second way without an end date.
 4. **Tests of isolation, keys, lock and consent are never in quarantine.** An unstable one can be a real race in the product. They have the tag `@no-repeat`. T-ARC-36 reads whole files: a file with this tag has no entry in the quarantine, and a file that names a test of T-ISO, T-KEY, T-VCO, T-SES, T-UIX-03 or T-JOB-07 needs the tag. So keep these tests in own files. The full run starts tests with this tag without a repeat.
 5. A new or changed browser test runs 10 times in its pull request, max 3 minutes (T). `ci/repeat-browser-tests.sh` takes each new or changed file in `e2e/tests`, with all its tests. One red run, or a run over the time, is red. It needs the running stack. The job `ui` has none, so there a new test is red until its pull request moves this step to the job with the stack. A changed fixture starts no such runs.
 6. A red full run blocks the release of this commit (section 10.2). It does not block merges.

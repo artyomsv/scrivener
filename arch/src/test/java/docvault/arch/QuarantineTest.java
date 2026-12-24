@@ -30,6 +30,10 @@ class QuarantineTest extends ArchitectureTest {
 
     private static final Pattern TEST_FILE = Pattern.compile("e2e/tests/.+\\.(?:spec|test)\\.ts");
 
+    /** All names that Playwright takes. ESLint and the 10 runs know only those of TEST_FILE. */
+    private static final Pattern ANY_TEST_FILE =
+            Pattern.compile("e2e/tests/.+\\.(?:spec|test)\\.[cm]?[jt]sx?");
+
     private static final Pattern ISSUE = Pattern.compile("[\\w.-]+/[\\w.-]+#[1-9]\\d*");
 
     private static final String SAMPLE = "e2e/tests/TestSample.spec.ts";
@@ -53,7 +57,8 @@ class QuarantineTest extends ArchitectureTest {
                         new PlantedFault(LIST, entry(today.minusDays(1))),
                         new PlantedFault(LIST, entry(today.plusDays(MAX_DAYS + 1))),
                         new PlantedFault(LIST, entry(today).replace("owner/repo#1", "TEST")),
-                        new PlantedFault(SAMPLE, "test(\"T-ISO-01 TEST\", TEST);\n")),
+                        new PlantedFault(SAMPLE, "test(\"T-ISO-01 TEST\", TEST);\n"),
+                        new PlantedFault(SAMPLE + "x", "test(\"TEST\", TEST);\n")),
                 List.of());
     }
 
@@ -104,6 +109,24 @@ class QuarantineTest extends ArchitectureTest {
     }
 
     @Test
+    void aTitleOfTwoTestsIsFound() {
+        String tests = "test(\"TEST page\", TEST);\n".repeat(2);
+
+        assertEquals(
+                List.of("TEST page: the file has this title more than once"),
+                findings(entry(Repository.today()), tests));
+    }
+
+    @Test
+    void aTestFileWithAnotherEndIsFound() {
+        for (String end : List.of("spec.tsx", "test.js", "spec.mts", "test.cjs")) {
+            Repository repository = Repository.empty().with("e2e/tests/a/Test." + end, "");
+            assertEquals(1, check(repository).size(), end);
+        }
+        assertEquals(List.of(), check(Repository.empty().with("e2e/tests/a/sample.ts", "")));
+    }
+
+    @Test
     void aProtectedTestIsNeverInQuarantine() {
         String entry = entry(Repository.today());
         String refused = "TEST page: the file has the tag @no-repeat";
@@ -144,6 +167,8 @@ class QuarantineTest extends ArchitectureTest {
         for (String path : repository.paths()) {
             if (TEST_FILE.matcher(path).matches()) {
                 findings.addAll(missingTag(path, repository.text(path)));
+            } else if (ANY_TEST_FILE.matcher(path).matches()) {
+                findings.add(new Finding(path, 1, "a test file ends with .spec.ts or .test.ts"));
             }
         }
         if (!repository.has(LIST)) {
@@ -184,8 +209,12 @@ class QuarantineTest extends ArchitectureTest {
         if (tests.contains(TAG)) {
             return "the file has the tag " + TAG;
         }
-        if (!tests.contains("\"" + entry.title() + "\"")) {
+        String title = "\"" + entry.title() + "\"";
+        if (!tests.contains(title)) {
             return "the file has no test with this title";
+        }
+        if (tests.indexOf(title) != tests.lastIndexOf(title)) {
+            return "the file has this title more than once";
         }
         if (tests.contains(" " + entry.title() + "\"")) {
             return "another title in the file ends with these words";
