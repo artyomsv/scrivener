@@ -1,6 +1,8 @@
 package docvault.gateway;
 
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
 import java.net.InetSocketAddress;
 import java.net.Socket;
 import java.net.SocketTimeoutException;
@@ -46,6 +48,27 @@ final class RawCall implements AutoCloseable {
             // The server closed the connection in a hard way. What came before counts.
         }
         return answer.toString();
+    }
+
+    /** For an answer after which the server still waits for the rest of the request. */
+    String answerUntil(String end) throws IOException {
+        StringBuilder answer = new StringBuilder();
+        while (!answer.toString().endsWith(end)) {
+            int next = read();
+            if (next == -1) {
+                throw new AssertionError("The answer is too short: " + answer);
+            }
+            answer.append((char) next);
+        }
+        return answer.toString();
+    }
+
+    OutputStream output() throws IOException {
+        return socket.getOutputStream();
+    }
+
+    InputStream input() throws IOException {
+        return socket.getInputStream();
     }
 
     /** Whether the server closes the connection in this time and sends nothing. */
