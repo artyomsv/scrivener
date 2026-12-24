@@ -39,6 +39,11 @@ quarkus:
       name: TEST-app
     public-origin: https://localhost:8443
   quarkus:
+    # In a test, Quarkus sets this class to DEBUG. Then start check 11 stops the start.
+    log:
+      category:
+        "org.jboss.resteasy.reactive.server.handlers.ParameterHandler":
+          level: INFO
     http:
       test-ssl-port: 8443
       proxy:
