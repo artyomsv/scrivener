@@ -1,7 +1,9 @@
 import { fireEvent, screen, within } from "@testing-library/react";
 import { type ReactElement, useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { Language } from "../../i18n/language";
 import { renderWithText } from "../../test/renderWithText";
+import { LiveRegions } from "./LiveRegions";
 import { Table, type TableProps } from "./Table";
 import { type Column, nextSort, type Sort, toggleKeys } from "./tableTypes";
 
@@ -55,9 +57,18 @@ function LiveTable(): ReactElement {
         sorting={{ sort, onChange: setSort }}
         selection={{ keys, onChange: setKeys }}
       />
-      <output>{[...keys].sort().join(" ")}</output>
+      <p data-testid="keys">{[...keys].sort().join(" ")}</p>
     </>
   );
+}
+
+function renderTable(table: ReactElement, language: Language) {
+  return renderWithText(<LiveRegions>{table}</LiveRegions>, language);
+}
+
+/** What the polite region of the app says. */
+function said() {
+  return within(screen.getByRole("status"));
 }
 
 function setRoom(width: number): void {
@@ -83,7 +94,7 @@ describe("a table", () => {
   });
 
   it("is a real table with a caption, heads and row names", async () => {
-    await renderWithText(<TestTable />, "en");
+    await renderTable(<TestTable />, "en");
     const table = screen.getByRole("table", { name: "TEST rows" });
     const heads = within(table).getAllByRole("columnheader");
     expect(heads.map((head) => head.textContent)).toEqual([
@@ -103,23 +114,22 @@ describe("a table", () => {
   });
 
   it("sorts with the keyboard and says it", async () => {
-    await renderWithText(<LiveTable />, "en");
+    await renderTable(<LiveTable />, "en");
     const button = screen.getByRole("button", { name: "TEST Name" });
     const head = screen.getByRole("columnheader", { name: "TEST Name" });
     expect(head.hasAttribute("aria-sort")).toBe(false);
     button.focus();
     pressEnter(button);
     expect(head.getAttribute("aria-sort")).toBe("ascending");
-    const said = screen.getByText("Sorted by TEST Name, ascending");
-    expect(said.getAttribute("aria-live")).toBe("polite");
+    expect(said().getByText("Sorted by TEST Name, ascending")).toBeDefined();
     pressEnter(button);
     expect(head.getAttribute("aria-sort")).toBe("descending");
-    expect(said.textContent).toBe("Sorted by TEST Name, descending");
+    expect(said().getByText("Sorted by TEST Name, descending")).toBeDefined();
     expect(document.activeElement).toBe(button);
   });
 
   it("says nothing about a sort that nobody asked for", async () => {
-    await renderWithText(
+    await renderTable(
       <TestTable
         sorting={{
           sort: { columnId: "name", direction: "ascending" },
@@ -132,43 +142,41 @@ describe("a table", () => {
   });
 
   it("selects one row and all rows, and keeps the keys of other pages", async () => {
-    await renderWithText(<LiveTable />, "en");
+    await renderTable(<LiveTable />, "en");
     const all = checkbox("Select all");
     expect([all.checked, all.indeterminate]).toEqual([false, false]);
 
     fireEvent.click(checkbox("Select TEST-a"));
-    expect(screen.getByRole("status").textContent).toBe("TEST-a TEST-z");
+    expect(screen.getByTestId("keys").textContent).toBe("TEST-a TEST-z");
     expect([all.checked, all.indeterminate]).toEqual([false, true]);
 
     fireEvent.click(all);
-    expect(screen.getByRole("status").textContent).toBe("TEST-a TEST-b TEST-z");
+    expect(screen.getByTestId("keys").textContent).toBe("TEST-a TEST-b TEST-z");
     expect([all.checked, all.indeterminate]).toEqual([true, false]);
 
     fireEvent.click(all);
-    expect(screen.getByRole("status").textContent).toBe("TEST-z");
+    expect(screen.getByTestId("keys").textContent).toBe("TEST-z");
     expect(checkbox("Select TEST-a").checked).toBe(false);
   });
 
   it("keeps the old rows while new ones load", async () => {
-    await renderWithText(<TestTable isLoading />, "en");
+    await renderTable(<TestTable isLoading />, "en");
     const table = screen.getByRole("table");
     expect(table.parentElement?.getAttribute("aria-busy")).toBe("true");
     expect(screen.getByText("TEST-a")).toBeDefined();
-    // A screen reader can keep quiet about a busy part, so the word is outside.
-    const said = screen.getByText("Loading");
-    expect(table.parentElement?.contains(said)).toBe(false);
+    expect(await said().findByText("Loading")).toBeDefined();
   });
 
   it("without rows shows grey rows while it loads, and then why it is empty", async () => {
-    const { container, unmount } = await renderWithText(
+    const { container, unmount } = await renderTable(
       <TestTable rows={[]} isLoading />,
       "de",
     );
     expect(container.querySelectorAll("i")).toHaveLength(10);
-    expect(screen.getByText("Wird geladen")).toBeDefined();
+    expect(await said().findAllByText("Wird geladen")).toHaveLength(1);
     expect(screen.queryByText("TEST empty")).toBeNull();
     unmount();
-    await renderWithText(<TestTable rows={[]} />, "de");
+    await renderTable(<TestTable rows={[]} />, "de");
     expect(screen.getByText("TEST empty")).toBeDefined();
     expect(screen.queryByRole("table")).toBeNull();
     expect(screen.queryByText("Wird geladen")).toBeNull();
@@ -181,7 +189,7 @@ describe("a table without room", () => {
   });
 
   it("is a list of cards with the same columns", async () => {
-    await renderWithText(<TestTable rows={ROWS.slice(0, 1)} />, "en");
+    await renderTable(<TestTable rows={ROWS.slice(0, 1)} />, "en");
     expect(screen.queryByRole("table")).toBeNull();
     const list = screen.getByRole("list", { name: "TEST rows" });
     const card = within(within(list).getByRole("listitem"));
@@ -192,7 +200,7 @@ describe("a table without room", () => {
   });
 
   it("sorts with the keyboard, and the button says the direction", async () => {
-    await renderWithText(<LiveTable />, "en");
+    await renderTable(<LiveTable />, "en");
     const button = screen.getByRole("button", { name: "TEST Name" });
     pressEnter(button);
     expect(screen.getByRole("button", { name: "TEST Name ascending" })).toBe(
@@ -202,14 +210,14 @@ describe("a table without room", () => {
   });
 
   it("selects a card", async () => {
-    await renderWithText(<LiveTable />, "de");
+    await renderTable(<LiveTable />, "de");
     fireEvent.click(checkbox("TEST-b auswählen"));
-    expect(screen.getByRole("status").textContent).toBe("TEST-b TEST-z");
+    expect(screen.getByTestId("keys").textContent).toBe("TEST-b TEST-z");
     expect(checkbox("Alle auswählen").indeterminate).toBe(true);
   });
 
   it("stays a table if its limit is lower", async () => {
-    await renderWithText(<TestTable cardsBelow={20} />, "en");
+    await renderTable(<TestTable cardsBelow={20} />, "en");
     expect(screen.getByRole("table")).toBeDefined();
   });
 });

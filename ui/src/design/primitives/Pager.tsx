@@ -63,7 +63,7 @@ export function Pager({
       {isLoading && (
         <span className={styles["loading"]}>
           <WorkSquares />
-          {text("list.loading")}
+          {text("notice.loading")}
         </span>
       )}
     </nav>
