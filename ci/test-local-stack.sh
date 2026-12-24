@@ -239,8 +239,10 @@ versions() { # bucket. Their IDs, also those of the marks for a deletion
 
 test_s3_keys() {
   local bucket
-  same "s3: the key admin makes the buckets" "200 200 200 200" \
-    "$(for bucket in vault corpus control test-other; do status admin -X PUT "$bucket"; done | xargs)"
+  # Without its health check the storage can still be on its way up here.
+  same "s3: the key admin makes a bucket" yes "$(wait_for 30 is_status 200 admin -X PUT vault && echo yes || echo no)"
+  same "s3: the key admin makes the other buckets" "200 200 200" \
+    "$(for bucket in corpus control test-other; do status admin -X PUT "$bucket"; done | xargs)"
   same "s3: the key app writes an object" yes \
     "$(wait_for 60 is_status 200 app -X PUT --data-binary TEST-object vault/TEST-kept && echo yes || echo no)"
   same "s3: the key app reads the object" "TEST-object 200" "$(s3 app vault/TEST-kept)"
