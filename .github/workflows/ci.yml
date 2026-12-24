@@ -32,6 +32,7 @@ jobs:
       java-fast: ${{ steps.filter.outputs.java-fast }}
       java-services: ${{ steps.filter.outputs.java-services }}
       dependency-files: ${{ steps.filter.outputs.dependency-files }}
+      local-init: ${{ steps.filter.outputs.local-init }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -124,7 +125,10 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/setup-java
       - name: Tests that start containers
-        run: ./gradlew testServices
+        run: ./gradlew testServices --console=plain
+      - name: Show the tests that ran
+        if: ${{ !cancelled() }}
+        run: grep -hoE '<(testsuite|testcase) name="[^"]*"( tests="[0-9]+" skipped="[0-9]+" failures="[0-9]+" errors="[0-9]+")?' */build/test-results/testServices/*.xml
       # Until the first Quarkus module builds in this job (E04-07).
       - name: The configuration cache works with Quarkus
         run: ci/gradle-base-check.sh quarkus-cache
@@ -166,6 +170,25 @@ jobs:
       - name: A changed hash or a missing lock entry stops the build
         run: ci/gradle-base-check.sh dependencies
 
+  # deploy/local/init.sh is for the computers of people, so it is tested on Linux and in Git Bash.
+  local-init:
+    needs: changes
+    if: needs.changes.outputs.local-init == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        runner:
+          - ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
+          - windows-2025
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: init.sh works and its test finds planted faults
+        run: ci/test-local-init.sh
+
   # The required check. Every other job is in "needs", and there is no other "if".
   # ci/gate-needs.sh checks the list.
   gate:
@@ -176,6 +199,7 @@ jobs:
       - java-fast
       - java-services
       - dependency-files
+      - local-init
     if: always()
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 5

@@ -1,0 +1,6 @@
+# Digests of all foreign images: name, version, image with the digest of all its platforms.
+# The digest decides. The version only tells a person what it is.
+postgres 18.7 docker.io/library/postgres@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579
+alpine 3.24.4 docker.io/library/alpine@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf
+# Testcontainers starts it to remove the containers of a test run.
+ryuk 0.14.0 docker.io/testcontainers/ryuk@sha256:7c1a8a9a47c780ed0f983770a662f80deb115d95cce3e2daa3d12115b8cd28f0
