@@ -3,7 +3,6 @@ package docvault.gateway;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
-import java.util.Random;
 import java.util.zip.CRC32;
 
 /** Large bodies that no test holds as a whole. */
@@ -15,7 +14,9 @@ final class TestBytes {
     private static final byte[] PIECE = new byte[64 * 1024];
 
     static {
-        new Random(0).nextBytes(PIECE);
+        for (int i = 0; i < PIECE.length; i++) {
+            PIECE[i] = (byte) (i ^ (i >> 8));
+        }
     }
 
     private TestBytes() {}
