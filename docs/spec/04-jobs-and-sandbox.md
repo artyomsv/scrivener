@@ -803,7 +803,7 @@ All in the sandbox namespace (`docvault.runner.namespace`). Names have job ID an
 | Order | Object | Name | Content |
 |---|---|---|---|
 | 1 | ConfigMap (anchor) | `unit-<jobId>-<attempt>` | Owner of all other objects. Holds the certificate of the gateway |
-| 2 | Secret | `gateway-<jobId>-<attempt>` | Job token, PKCS12, password. Mounted in the folder `/run/secrets/docvault-unit`, one file per value with the names of 15.3; the PKCS12 file is not base64 |
+| 2 | Secret | `gateway-<jobId>-<attempt>` | Job token, PKCS12, password. Mounted in the folder `/run/docvault/unit`, one file per value with the names of 15.3; the PKCS12 file is not base64 |
 | 3 | 2 NetworkPolicies | `sandbox-...`, `gateway-...` | Section 17 |
 | 4 | Pod | `gateway-<jobId>-<attempt>` | Init container `probe`, container `gateway` |
 | 5 | Pod | `sandbox-<jobId>-<attempt>` | Init container `probe`, container `work`. Host alias `gateway` = IP of pod 4 |

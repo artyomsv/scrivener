@@ -26,7 +26,8 @@ import org.junit.jupiter.api.io.TempDir;
 class GatewayProgramTest {
 
     private static final Duration LIMIT = Duration.ofSeconds(60);
-    private static final InetSocketAddress UNIT = new InetSocketAddress("127.0.0.1", 8443);
+    private static final InetSocketAddress UNIT =
+            new InetSocketAddress(InetAddress.getLoopbackAddress(), Gateway.PORT);
 
     @TempDir Path folder;
 

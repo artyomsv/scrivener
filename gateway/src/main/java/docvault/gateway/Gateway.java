@@ -20,7 +20,7 @@ public final class Gateway {
 
     static final int TIME_OVER = 3;
 
-    private static final Path START_FILES = Path.of("/run/secrets/docvault-unit");
+    private static final Path START_FILES = Path.of("/run/docvault/unit");
 
     private Gateway() {}
 
