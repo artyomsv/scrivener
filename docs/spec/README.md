@@ -97,7 +97,7 @@ The product name can change (D13). So no module, package, table, path or configu
 | `pack-ch-zh-tax` | Java library, no framework | `docvault.pack.chzhtax` | Pack "Swiss tax, Zurich" | `pack-api` |
 | `text-index` | Java library, no framework | `docvault.text` | Lucene analyser rules, index and query building, `QuoteNormaliser`, `PassageSplitter` | JDK, Lucene |
 | `vault-service` | Quarkus service | `docvault.service` | See 3.2 | `vault-crypto`, `job-contract`, `pack-api`, `text-index`. The pack only as `runtimeOnly` |
-| `sandbox-api` | Java library, no framework | `docvault.sandbox` | `SandboxRuntime`, records, contract test for all arms | `job-contract` |
+| `sandbox-api` | Java library, no framework | `docvault.sandbox` | `SandboxRuntime`, records, contract test for all arms, fake arm for tests | `job-contract` |
 | `sandbox-docker` | Java library | `docvault.sandbox.docker` | Docker arm | `sandbox-api`, docker-java |
 | `sandbox-k8s` | Java library | `docvault.sandbox.k8s` | Kubernetes arm and cluster check | `sandbox-api`, fabric8 client |
 | `sandbox-runner` | Quarkus service | `docvault.runner` | Asks for jobs, runs units, reports | `sandbox-api`, `sandbox-docker`, `sandbox-k8s`, `job-contract` |

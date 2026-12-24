@@ -1,0 +1,38 @@
+{
+  "contract": 1,
+  "jobId": "00000000-0000-4000-8000-000000000001",
+  "attempt": 1,
+  "type": "SCAN",
+  "tool": {
+    "program": {
+      "name": "TEST-program",
+      "version": "0"
+    },
+    "engine": {
+      "name": "TEST-engine",
+      "version": "0"
+    }
+  },
+  "outputs": [],
+  "body": {
+    "mediaType": "application/pdf",
+    "pageCount": 2,
+    "pages": [
+      {
+        "page": 1,
+        "textLayer": true,
+        "width": 1,
+        "height": 1.5
+      },
+      {
+        "page": 2,
+        "textLayer": false,
+        "width": 1,
+        "height": 1.5,
+        "unknown": "TEST-"
+      }
+    ],
+    "statementFound": false,
+    "signaturesAt": "1970-01-01T00:00:00Z"
+  }
+}
