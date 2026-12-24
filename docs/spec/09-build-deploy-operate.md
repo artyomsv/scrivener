@@ -25,7 +25,10 @@ Contents: 1 Rules. 2 Repository. 3 Gradle. 4 Code style. 5 CI. 6 Security scans.
 .
 ├── AGENTS.md                     rules for people and build agents, max 150 lines
 ├── CONTRIBUTING.md  LICENSE  NOTICE  README.md
-├── settings.gradle.kts  build.gradle.kts  gradle.properties
+├── CHANGELOG.md  releases.json    made at a release (part 11, section 8)
+├── changelog.d/                  one file per change, joined at the release
+├── settings.gradle.kts  build.gradle.kts  gradle.properties  gradlew  gradlew.bat
+├── settings-gradle.lockfile  buildscript-gradle.lockfile
 ├── gradle/
 │   ├── libs.versions.toml        the only place with Java versions
 │   ├── verification-metadata.xml SHA-256 of every dependency
@@ -44,6 +47,7 @@ Contents: 1 Rules. 2 Repository. 3 Gradle. 4 Code style. 5 CI. 6 Security scans.
 │   ├── formats/                  one locked TEST- sample per format version (NFR-56)
 │   └── official/                 official samples with SOURCES.md (source, date, licence, hash)
 ├── ci/                           one script per check
+├── tools/                        small programs, for example the changelog tool
 ├── deploy/
 │   ├── images/                   Dockerfiles, docker-bake.hcl
 │   ├── images.lock               digests of all foreign images
@@ -58,11 +62,12 @@ Contents: 1 Rules. 2 Repository. 3 Gradle. 4 Code style. 5 CI. 6 Security scans.
 │   ├── policies/                 short security policies (compliance.md 6.5)
 │   ├── runbooks/                 section 24
 │   └── UNVERIFIED.md             claims that no test proves yet
+├── .gitattributes  .gitignore  .gitleaks.toml  .dockerignore
 └── .github/                      workflows, composite actions, dependabot.yml, CODEOWNERS
 ```
 
 - Modules are flat, with the names of README 3.1. Modules appear when a step needs them, not all on the first day.
-- `arch` has a list of permitted top-level names. A new name fails until a person adds it. This stops test output and private files from getting into Git by accident.
+- `arch` has this list of permitted top-level names (T-ARC-21). A new name fails until a person adds it here and there. This stops test output and private files from getting into Git by accident.
 - Files `*.pdf`, `*.jpg`, `*.jpeg`, `*.png`, `*.heic`, `*.xml` with tax content are permitted only under `testdata/`. Pictures of the design are in `design/`. `ci/file-guard.sh` checks this and holds the list of permitted places.
 - `CODEOWNERS` names the owner for `vault-crypto/`, `**/dao/`, `**/db/migration/`, `deploy/`, `.github/` and `ci/`.
 
@@ -177,7 +182,7 @@ If `-Werror` stops because of a warning in generated code or in a foreign annota
 | `testKubernetes` | The test gets a cluster | kind |
 | `testStack` | The test gets a running stack | compose stack |
 
-A module names its tier. Test T-ARC-16 fails if a module has none. Tests that create containers themselves share one Gradle build service with `maxParallelUsages = 1`, so that they do not disturb each other.
+A module names its tier. Test T-ARC-16 fails if a module with tests has none. `build-logic` makes the tiers and cannot use them; `:build-logic:check` runs its tests. Tests that create containers themselves share one Gradle build service with `maxParallelUsages = 1`, so that they do not disturb each other.
 
 ---
 

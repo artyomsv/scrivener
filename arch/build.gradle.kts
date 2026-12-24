@@ -1,3 +1,6 @@
+import java.time.LocalDate
+import java.time.ZoneOffset
+
 plugins {
   id("docvault.java-base")
   id("docvault.test-tier")
@@ -24,12 +27,21 @@ class ScannedFiles(
   @get:Internal val root: File,
   @get:Internal val list: Provider<RegularFile>,
 ) : CommandLineArgumentProvider {
+  // Some rules ask how old an entry is. So a result of the tests is good for one day only.
+  @get:Input
+  val today: String
+    get() = LocalDate.now(ZoneOffset.UTC).toString()
+
   override fun asArguments(): Iterable<String> {
     val target = list.get().asFile
     val paths = files.files.map { it.relativeTo(root).invariantSeparatorsPath }.sorted()
     target.parentFile.mkdirs()
     target.writeText(paths.joinToString("\n"))
-    return listOf("-Ddocvault.arch.root=$root", "-Ddocvault.arch.files=$target")
+    return listOf(
+      "-Ddocvault.arch.root=$root",
+      "-Ddocvault.arch.files=$target",
+      "-Ddocvault.arch.today=$today",
+    )
   }
 }
 
