@@ -1,0 +1,14 @@
+# TEST: a planted fault that the next commit removes. It has no trigger that starts it here.
+name: TEST planted
+
+on: workflow_dispatch
+
+permissions:
+  contents: read
+
+jobs:
+  TEST-planted:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 1
+    steps:
+      - run: echo "${{ github.event.pull_request.title }}"
