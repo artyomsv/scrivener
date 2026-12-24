@@ -8,7 +8,8 @@ x-hard: &hard
   read_only: true
   cap_drop: [ALL]
   security_opt: ["no-new-privileges:true"]
-  ulimits: { core: 0 }
+  # Not 0: with 0 the kernel can still give a dump to a program of the host (part 04, 15.2).
+  ulimits: { core: 1 }
   restart: unless-stopped
   logging: { driver: json-file, options: { max-size: "10m", max-file: "3" } }
 

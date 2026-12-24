@@ -129,7 +129,7 @@ test_container() { # service
     "$(docker inspect -f '{{range .Mounts}}{{if eq .Type "volume"}}{{.Name}} {{end}}{{end}}' "$id" | xargs)"
   same "$1: no process can get a capability" "CapBnd: 0000000000000000" "$(within "$1" grep CapBnd /proc/1/status | tr -s '\t ' ' ')"
   same "$1: no process can get new rights" "NoNewPrivs: 1" "$(within "$1" grep NoNewPrivs /proc/1/status | tr -s '\t ' ' ')"
-  same "$1: there is no core dump" "0 0" "$(within "$1" grep 'Max core file size' /proc/1/limits | awk '{ print $5, $6 }')"
+  same "$1: there is no core dump" "1 1" "$(within "$1" grep 'Max core file size' /proc/1/limits | awk '{ print $5, $6 }')"
   same "$1: it is only in the network data" "${COMPOSE_PROJECT_NAME}_data" \
     "$(docker inspect -f '{{range $name, $net := .NetworkSettings.Networks}}{{$name}} {{end}}' "$id" | xargs)"
 }
@@ -408,7 +408,7 @@ if [[ -z ${FAULT:-} && $red -eq 0 ]]; then
     s/^  read_only: true/  read_only: false/
     s/cap_drop: \[ALL\]/cap_drop: []/
     s/no-new-privileges:true/no-new-privileges:false/
-    s/core: 0/core: 1/
+    s/core: 1/core: 0/
     s/^  postgres:$/&\n    ports: ["127.0.0.1::5432"]/
     s/^  s3:$/&\n    ports: ["127.0.0.1::8333"]/
     s/-ip.bind=127.0.0.1/-ip.bind=0.0.0.0/
