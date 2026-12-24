@@ -37,7 +37,7 @@ public final class SafeLog {
     /** Writes only the class of the cause and the place in our code, never its message. */
     public static void error(LogEvent event, Throwable cause, Field... fields) {
         JsonObject line = line(Level.ERROR, event, fields);
-        line.put("errorClass", cause.toString());
+        line.put("errorClass", cause.getClass().getName());
         Arrays.stream(cause.getStackTrace())
                 .filter(frame -> frame.getClassName().startsWith("docvault."))
                 .findFirst()

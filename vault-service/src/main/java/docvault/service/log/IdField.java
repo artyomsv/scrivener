@@ -9,8 +9,7 @@ public record IdField(Name name, UUID id) implements Field {
     public enum Name {
         REQUEST_ID("requestId"),
         JOB_ID("jobId"),
-        RUNNER_ID("runnerId"),
-        VAULT_ID("vaultId");
+        RUNNER_ID("runnerId");
 
         private final String key;
 

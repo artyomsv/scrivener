@@ -2,6 +2,8 @@
 quarkus:
   banner:
     enabled: false
+  log:
+    level: WARN
 
   # One certificate for all ports. Without these two files the service does not start.
   tls:
@@ -15,6 +17,7 @@ quarkus:
   # The port for "web".
   http:
     ssl-port: 8443
+    insecure-requests: disabled
     tls-configuration-name: service
 
   # Health, never public. ManagementPaths holds the list of paths.
@@ -22,11 +25,6 @@ quarkus:
     enabled: true
     port: 9000
     tls-configuration-name: service
-
-"%dev":
-  quarkus:
-    http:
-      port: 8080
 
 # The tests use the real ports.
 "%test":
