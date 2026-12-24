@@ -568,7 +568,7 @@ refs: owner/repo#0
 - An `internal` fragment needs a body; its head is optional and holds only `upgrade` and `refs`. A `none` fragment has no head and holds one short reason: one line, max 100 bytes.
 - Refused in head and body: a closing keyword before a reference (also with a colon or marks of Markdown between them), a bare `#N`, the working name of the product (D13), a value that the private data rules of 09, section 6 find. The tool reads the working name from the sentence in `README.md` that calls it so, because code must not hold it (T-ARC-14). A reference may hold it. When the final name is there, this rule goes away.
 - Refused in the folder: a link, a sub-folder, an empty file, a file that is not UTF-8 or holds a control character, any other file.
-- The tool never prints the text of a fragment, only its file, line and rule: the log is public.
+- A message of the tool never holds the text of a fragment, only its file, line and rule: the log is public. Only `section` prints text, after the check.
 - English only. If the app later shows release news to users, the format first gets a German headline, because all UI texts exist in both languages. This window is not part of the MVP plan.
 
 ### 8.3 Commands
@@ -576,12 +576,12 @@ refs: owner/repo#0
 | Command | Does |
 |---|---|
 | `new <type> <slug> <text>` | Writes a valid file and never changes one that exists. The text is the headline, the point of an `internal` fragment or the reason of a `none` fragment. It is required, because a sample text would be valid too and could reach a release. `upgrade` is `none` until the author changes it |
-| `validate` | Checks every file in the folder and names every wrong one. Exit code 1: a file is wrong. 2: the check could not run, for example without `ci/secret-scan.sh` |
+| `validate` | Checks every file in the folder and names every wrong one. Exit code 1: a file is wrong. 2: the check could not run, for example without `ci/secret-scan.sh`. `--staged` is for the local hook: it checks the staged files and not the folder, and leaves the private data rules to the secret scan of the hook |
 | `gate --base <id> --head <id>` | Fails when a counted file changed and no fragment was **added**. A renamed fragment is not an added one. Exit code 2: an ID does not have 64 characters, or the commit is missing. `--author <name>` is the author of the pull request, for the exception of 4.9 |
 | `next` | Prints the smallest permitted version |
-| `release <version>` | Checks all, writes `CHANGELOG.md` and `releases.json`, deletes the fragments. `--way-back <class> --reason <text>` stores a stricter class than CI calculates (11.6) |
-| `check-release <version>` | Version, `CHANGELOG.md` and `releases.json` agree |
-| `section <version>` | Prints the text for the GitHub release |
+| `release <version>` | Checks all, writes `CHANGELOG.md` and `releases.json`, deletes the fragments. If anything is wrong, it changes nothing. `--way-back <class> --reason <text>` stores a stricter class than CI calculates (11.6): `restore` or `forward-only`. The reason has the rules of a `none` fragment |
+| `check-release <version>` | The version is the newest one, and `CHANGELOG.md` and `releases.json` agree: versions, dates, `upgrade`, way back, headlines and references. Names each late fragment with its `upgrade` (10.1); that is no fault |
+| `section <version>` | Prints the text for the GitHub release. For the newest version the late fragments follow, under a heading of their own and with their `upgrade` |
 
 Gate and release use the same code, so they can never disagree.
 
@@ -600,7 +600,9 @@ The fragments are gone after the release command. So `releases.json` keeps what 
 }
 ```
 
-`upgrade` joins the values of **all** fragments, also of `internal` ones. `wayBack` and `wayBackReason` are there only if a person chose a class.
+`upgrade` joins the values of **all** fragments, also of `internal` ones. `wayBack` and `wayBackReason` are there only if a person chose a class. `date` is the day of the release command in UTC.
+
+`CHANGELOG.md` has one section per version, newest first: `## <version> - <date>`, then `upgrade`, then the fragments by type. The text of `none` fragments is in neither file. CI does not check the format of `releases.json`, because only the tool writes it.
 
 ### 8.4 Gate and exceptions
 
