@@ -2,8 +2,9 @@
 # Tests the images that ci/build.sh built from the commit HEAD: what goes into the build, the
 # rights of the files, and that vault-service, its command migrate and the tools of ops-tools start
 # with a read-only root. vault-service gets a database, because its start checks want one (part 09,
-# section 13). ci/test-web.sh starts web, and ci/image-rules.sh has the rules of each image. Needs
-# Docker with buildx, curl, jq and openssl.
+# section 13). It runs with the common block of deploy/local/compose.yml, and without one of these walls
+# it does not start (T-OPS-01). ci/test-web.sh starts web, and ci/image-rules.sh has the rules of each
+# image. Needs Docker with buildx and Compose, curl, jq and openssl. The machine needs swap.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -102,11 +103,29 @@ test_files() {
   echo "ok   the licences of the libraries are in the images"
 }
 
+# The common block of deploy/local/compose.yml as words for docker run. The service "migrate" has it and
+# starts the same image. The user stays the one of the image. The memory is the one of part 09, section
+# 10.1. Sets "walls".
+read_walls() {
+  DOCVAULT_UID=1 DOCVAULT_GID=1 docker compose --file deploy/local/compose.yml config --format json >"$work/compose.json"
+  jq --raw-output '.services.migrate
+    | (if .read_only then "--read-only" else empty end),
+      (.tmpfs[] | "--tmpfs=\(.)"),
+      (.cap_drop[] | "--cap-drop=\(.)"),
+      (.security_opt[] | "--security-opt=\(.)"),
+      (.ulimits | to_entries[] | "--ulimit=\(.key)=\(.value | if type == "object" then "\(.soft):\(.hard)" else . end)")' \
+    "$work/compose.json" >"$work/walls"
+  mapfile -t walls <"$work/walls"
+  walls+=(--memory=4g --memory-swap=4g)
+  same "the common block of Compose has all walls" \
+    "--read-only --tmpfs=/tmp --cap-drop=ALL --security-opt=no-new-privileges:true --ulimit=core=1" \
+    "$(sed 's/^\(--tmpfs=[^:]*\):.*/\1/; s/=1:1$/=1/' "$work/walls" | xargs)"
+}
+
 start() { # container port, word for docker run... Sets "container" and "address"
   local port=$1
   shift
-  container=$(docker run --detach --read-only --tmpfs /tmp:size=64m,mode=1777,noexec,nosuid --cap-drop ALL \
-    --security-opt no-new-privileges --volume "$work/tls:/tls:ro" --publish "127.0.0.1::$port" "$@")
+  container=$(docker run --detach "${walls[@]}" --volume "$work/tls:/tls:ro" --publish "127.0.0.1::$port" "$@")
   containers+=("$container")
   address=https://localhost:$(docker port "$container" "$port/tcp" | sed 's/.*://')
 }
@@ -169,8 +188,46 @@ test_migrate() {
   echo "ok   vault-service migrates an empty database"
 }
 
+# The code with which vault-service refuses to start. Nothing when it starts: then it is stopped.
+refusal_with() { # word for docker run...
+  timeout 60 docker run --rm "$@" --volume "$work/tls:/tls:ro" "${service[@]}" >"$work/refusal" 2>&1 || true
+  jq --raw-input --raw-output 'fromjson? | objects | select(.event == "start_refused") | .failureCode' \
+    "$work/refusal" >"$work/code"
+  [[ -s $work/code ]] || tail -n 20 "$work/refusal" >&2
+  cat "$work/code"
+}
+
+without() { # start of a word. The walls without the words that begin with it, in "rest"
+  local word
+  rest=()
+  for word in "${walls[@]}"; do [[ $word == "$1"* ]] || rest+=("$word"); done
+  [[ ${#rest[@]} -lt ${#walls[@]} ]] || fail "there is no wall $1"
+}
+
+# One wall is missing in each start. test_start shows the good case with the same words.
+test_walls() {
+  local -a rest
+  echo "this machine: core pattern '$(</proc/sys/kernel/core_pattern)', $(grep SwapTotal /proc/meminfo | tr -s ' ')"
+  without --read-only
+  same "a writable root stops the start" disk_writable "$(refusal_with "${rest[@]}")"
+  same "the profile for tests changes nothing" disk_writable "$(refusal_with "${rest[@]}" --env QUARKUS_PROFILE=test)"
+  without --tmpfs
+  same "a /tmp on the disk stops the start" disk_writable "$(refusal_with "${rest[@]}" --volume /tmp)"
+  without --ulimit
+  same "a core dump limit above 1 stops the start" core_dump_active "$(refusal_with "${rest[@]}" --ulimit core=-1)"
+  if [[ $(</proc/sys/kernel/core_pattern) == '|'* ]]; then
+    same "the limit 0 is refused, because a program of this machine gets the dumps" core_dump_active \
+      "$(refusal_with "${rest[@]}" --ulimit core=0)"
+  fi
+  if grep -qE '^SwapTotal: +0 kB$' /proc/meminfo; then fail "this machine has no swap, so the next fault cannot be planted"; fi
+  without --memory
+  same "a start without a limit for swap is refused" swap_active "$(refusal_with "${rest[@]}")"
+  same "a start with a part of the swap is refused" swap_active "$(refusal_with "${rest[@]}" --memory=1g --memory-swap=2g)"
+}
+
 test_start() {
-  local -a login app
+  local -a login app service
+  read_walls
   mkdir -m 755 "$work/tls"
   openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -noenc -days 2 -subj "/CN=TEST" \
     -addext "subjectAltName=DNS:localhost,DNS:test-database" -keyout "$work/tls/server.key" -out "$work/tls/server.crt" 2>/dev/null
@@ -186,11 +243,12 @@ test_start() {
   login_of app
   app=("${login[@]}")
   login_of worker
-  start 9000 --network "$network" "${app[@]}" "${login[@]}" --env DOCVAULT_TLS_CERTIFICATE=/tls/server.crt \
-    --env DOCVAULT_TLS_KEY=/tls/server.key --env DOCVAULT_CORPUS_SIGNING_KEY=/tls/corpus.key \
-    --env DOCVAULT_BRAND_NAME=TEST-app \
-    --env DOCVAULT_PUBLIC_ORIGIN=https://localhost:8443 --env QUARKUS_HTTP_PROXY_TRUSTED_PROXIES=127.0.0.1 \
-    vault-service:local
+  service=(--network "$network" "${app[@]}" "${login[@]}" --env DOCVAULT_TLS_CERTIFICATE=/tls/server.crt
+    --env DOCVAULT_TLS_KEY=/tls/server.key --env DOCVAULT_CORPUS_SIGNING_KEY=/tls/corpus.key
+    --env DOCVAULT_BRAND_NAME=TEST-app
+    --env DOCVAULT_PUBLIC_ORIGIN=https://localhost:8443 --env QUARKUS_HTTP_PROXY_TRUSTED_PROXIES=127.0.0.1
+    vault-service:local)
+  start 9000 "${service[@]}"
   same "vault-service answers on its health path" UP "$(load /q/health/live | jq -r .status)"
   same "vault-service writes the commit into its first line" "$(git rev-parse HEAD | cut -c 1-12)" \
     "$(docker logs "$container" | jq -r 'select(.event == "service_started") | .commit')"
@@ -201,6 +259,7 @@ test_start() {
     "$(docker exec "$container" stat -c '%u:%g' /proc/1)"
   same "the root of vault-service is read-only" "touch: cannot touch '/TEST': Read-only file system" \
     "$(docker exec --user 0 "$container" touch /TEST 2>&1 || true)"
+  test_walls
 
   # Without the address of a database it says what is missing and ends.
   same "the command migrate names the missing address" "migrate_failed migrate_url_not_valid" \

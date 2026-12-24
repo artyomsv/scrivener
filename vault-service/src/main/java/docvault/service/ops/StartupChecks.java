@@ -7,11 +7,13 @@ import docvault.service.db.StartState;
 import docvault.service.log.CodeField;
 import docvault.service.log.LogEvent;
 import docvault.service.log.SafeLog;
+import io.quarkus.runtime.LaunchMode;
 import io.quarkus.runtime.StartupEvent;
 import jakarta.annotation.Priority;
 import jakarta.enterprise.event.Observes;
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
+import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.BooleanSupplier;
@@ -19,7 +21,8 @@ import org.eclipse.microprofile.config.Config;
 
 /**
  * The start checks (docs/spec/09, section 13). The first fault stops the service with its code. No
- * key of the configuration switches a check off. The rules are in {@link StartRules}.
+ * key of the configuration switches a check off. The rules are in {@link StartRules} and {@link
+ * HostRules}.
  */
 @Singleton
 class StartupChecks {
@@ -40,16 +43,17 @@ class StartupChecks {
         this.database = database;
     }
 
-    /** Runs before other observers and before a port is open. */
+    /**
+     * Runs before other observers and before a port is open. No connection is made before the
+     * process itself is good.
+     */
     void run(@Observes @Priority(1) StartupEvent event) {
-        run(checks());
+        run(checksOfTheProcess());
+        runOnHost(checksOfTheHost(HostState.below(Path.of("/"))), LaunchMode.current());
+        run(checksOfTheDatabase());
     }
 
-    /**
-     * No connection is made before the process itself is good. The version comes before the tables,
-     * because a database without our schema has no table to look at.
-     */
-    private List<Check> checks() {
+    private List<Check> checksOfTheProcess() {
         return List.of(
                 new Check(StartFault.ORIGIN_NOT_VALID, () -> StartRules.isOrigin(config.origin())),
                 new Check(
@@ -63,7 +67,22 @@ class StartupChecks {
                 new Check(
                         StartFault.LOG_LEVEL_REFUSED,
                         () -> StartRules.areLogLevelsPermitted(config.logLevels())),
-                new Check(StartFault.CORPUS_KEY_NOT_VALID, corpusKeys::load),
+                new Check(StartFault.CORPUS_KEY_NOT_VALID, corpusKeys::load));
+    }
+
+    static List<Check> checksOfTheHost(HostState host) {
+        return List.of(
+                new Check(StartFault.DISK_WRITABLE, () -> HostRules.isDiskClosed(host)),
+                new Check(StartFault.SWAP_ACTIVE, () -> HostRules.isSwapOff(host)),
+                new Check(StartFault.CORE_DUMP_ACTIVE, () -> HostRules.isCoreDumpOff(host)));
+    }
+
+    /**
+     * The version comes before the tables, because a database without our schema has no table to
+     * look at.
+     */
+    private List<Check> checksOfTheDatabase() {
+        return List.of(
                 new Check(StartFault.DATABASE_CONFIG_NOT_VALID, pools::open),
                 new Check(
                         StartFault.ROLE_TOO_STRONG,
@@ -76,6 +95,24 @@ class StartupChecks {
 
     private boolean isSchemaOfThisBuild() {
         return database.schemaVersion().equals(Optional.of(StartState.SCHEMA_OF_THIS_BUILD));
+    }
+
+    /**
+     * A test of Quarkus runs on a computer and not in an image, so there a fault is only a warning.
+     * The build fixes the mode of the finished program. The profile "test" does not change it.
+     */
+    static void runOnHost(List<Check> checks, LaunchMode mode) {
+        if (mode != LaunchMode.TEST) {
+            run(checks);
+            return;
+        }
+        for (Check check : checks) {
+            if (!check.good().getAsBoolean()) {
+                SafeLog.warn(
+                        LogEvent.START_WARNED,
+                        new CodeField(CodeField.Name.FAILURE_CODE, check.fault()));
+            }
+        }
     }
 
     static void run(List<Check> checks) {
