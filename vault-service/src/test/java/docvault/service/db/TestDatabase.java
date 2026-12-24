@@ -209,7 +209,7 @@ public final class TestDatabase implements AutoCloseable {
     }
 
     /** The image with its digest from deploy/images.lock. */
-    private static String image(String name) throws IOException {
+    public static String image(String name) throws IOException {
         return Files.readAllLines(Path.of("../deploy/images.lock")).stream()
                 .map(line -> line.split(" ", -1))
                 .filter(parts -> parts[0].equals(name))
