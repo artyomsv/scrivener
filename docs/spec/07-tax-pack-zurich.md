@@ -136,6 +136,8 @@ The form has "Person 1" and "Person 2". The form text says: Person 1 is the sing
 
 Own entries are facts that no paper has. They are stored in the return (`PATCH /api/filings/{filingId}`). An own entry is typed by a person, so it counts as checked. IDs start with `ch-zh-tax.own.`. `OwnEntry` holds only money and text, so numbers, dates and codes are text.
 
+The rule set of the year gives this list to the core with `ownEntries(year)` (README 16, rule 16). `money` is true for the form "Money" and for `line_<form code>`. Each `line_` entry is in the list with its full ID, one for each line that is `NOT_SUPPORTED` (10.2). A year that is `ARCHIVE_ONLY` has an empty list. The core refuses each other ID: `invalid_field` in the API, `proposal_field_unknown` for a proposal.
+
 | ID (short) | Form | Used for |
 |---|---|---|
 | `person1` | Person ID | Order of the lines |
@@ -897,7 +899,7 @@ Part 10 owns the levels. Rules for this pack:
 
 ## 22. Interface gaps
 
-G1 to G4 are settled: README, sections 9.9 and 16, has the change. G5 and G6 need no change. G7 stays open until FR-68 is built.
+G1 to G4 and G8 are settled: README, sections 9.9 and 16, has the change. G5 and G6 need no change. G7 stays open until FR-68 is built.
 
 | No. | Gap | Change | Rule in this pack |
 |---|---|---|---|
@@ -908,6 +910,7 @@ G1 to G4 are settled: README, sections 9.9 and 16, has the change. G5 and G6 nee
 | G5 | Birth year only. The age limit of childcare is a birthday | Keep it (less data). No change | `NEEDS_CHECK` in the 14th year |
 | G6 | `GuideField` has one amount and no form code | No change. Two fields per line, code in `originalName` | - |
 | G7 | Decision comparison (S) has no method and no path | `List<ComparedLine> compareDecision(...)` and `GET /api/frozen-filings/{id}/comparison`, when FR-68 is built | Not built |
+| G8 | The core cannot know which own entries are valid | `List<OwnEntryDef> ownEntries(int year)` in `Pack` | See 4.2 |
 
 ---
 
