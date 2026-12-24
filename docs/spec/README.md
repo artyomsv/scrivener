@@ -107,7 +107,7 @@ The product name can change (D13). So no module, package, table, path or configu
 | `docproc` | Python program (no Gradle code) | `docproc` | Sandbox A: virus scan, parsing, OCR, page images. Also the offline command `corpus-text` for the corpus editor (06) | Tink for Python, docling, Tesseract, ClamAV |
 | `ui` | npm project | - | Web app | npm only |
 | `web` | nginx image | - | Serves `ui`, proxies `/api` | output of `ui` |
-| `arch` | Java tests | `docvault.arch` | Architecture tests, read files as text. The annotation `@Covers` for the tests of all modules; the plugin `docvault.test-tier` adds it (10, section 1) | JUnit only |
+| `arch` | Java tests | `docvault.arch` | Architecture tests, read files as text. The annotation `@Covers` for the tests of all modules; the plugin `docvault.test-tier` adds it (10, section 1) | JUnit, SnakeYAML for the workflow files |
 | `fake-ai` | Java library for tests | `docvault.fakeai` | Fake AI provider: chat completions over TLS, answers from a script (10, section 13) | JDK |
 | `stack-tests` | Java tests | `docvault.stack` | Black-box tests against a running stack | JUnit, HTTP client, `fake-ai`, no product module except `vault-crypto` for the stolen copy test |
 | `e2e` | npm project | - | Browser tests | Playwright |

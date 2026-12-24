@@ -36,5 +36,5 @@ org.junit:junit-bom:6.1.3=testCompileClasspath,testRuntimeClasspath
 org.opentest4j:opentest4j:1.3.0=testCompileClasspath,testRuntimeClasspath
 org.pcollections:pcollections:5.0.0=annotationProcessor,testAnnotationProcessor
 org.safere:safere:1.1.0=annotationProcessor,testAnnotationProcessor
-org.yaml:snakeyaml:2.7=annotationProcessor,testAnnotationProcessor
+org.yaml:snakeyaml:2.7=annotationProcessor,testAnnotationProcessor,testCompileClasspath,testRuntimeClasspath
 empty=compileClasspath,runtimeClasspath
