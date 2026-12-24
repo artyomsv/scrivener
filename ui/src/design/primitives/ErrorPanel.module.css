@@ -8,6 +8,12 @@
   place-items: center;
 }
 
+/* Larger than each size of Icon, as in the mock-up */
+.plate > svg {
+  width: 3rem;
+  height: 3rem;
+}
+
 .action {
   margin-top: var(--space-3);
 }

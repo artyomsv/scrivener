@@ -9,6 +9,7 @@ export interface TooltipProps {
   children: ReactElement;
 }
 
+/** React Aria closes it when the page scrolls. So a name or a reason also stands in the control. */
 export function Tooltip({ text, children }: TooltipProps): ReactElement {
   return (
     <TooltipTrigger delay={300}>

@@ -98,7 +98,7 @@ function MoreStates(): ReactElement {
 function Bars(): ReactElement {
   return (
     <Sample title="Progress and cost">
-      <div className={styles["grid"]}>
+      <div className={classes(styles["grid"], styles["wide"])}>
         <Meter
           label="75% of CHF 0.04 used this month"
           text="used CHF 0.01, reserved CHF 0.02"

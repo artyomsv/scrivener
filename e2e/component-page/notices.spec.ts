@@ -45,8 +45,8 @@ const LAYERS = {
   },
   tooltip: {
     built: async (page: Page) => {
-      await page.getByRole("button", { name: "TEST actions" }).focus();
-      await pressTab(page, 1);
+      await page.getByRole("button", { name: "Reserved" }).hover();
+      await expect(page.getByRole("tooltip")).toBeVisible();
     },
     mock: async (page: Page) => {
       await page.getByRole("link", { name: "Fill guide", exact: true }).focus();
@@ -66,6 +66,10 @@ for (const { name, theme, width, height } of VIEWS) {
     test(`T-REF-01 ${id} beside the mock-up: ${name}`, async ({ page }) => {
       await page.setViewportSize({ width, height });
       await open(page, theme, "en");
+      // The loading shapes come after 200 ms.
+      await expect(
+        page.getByRole("heading", { name: "Reading TEST-Scan.jpg" }),
+      ).toBeVisible();
       const built = await pictureOfPart(page, title);
       await openMock(page, theme);
       const mock = await pictureOfPart(page, mockTitle);
@@ -168,6 +172,10 @@ test("a menu works with the keyboard and gives the focus back", async ({
   await button.focus();
   await page.keyboard.press("Enter");
   await expect(items.nth(0)).toBeFocused();
+  // The page behind the menu is hidden from a screen reader.
+  await expect(
+    page.getByRole("button", { name: MENU, includeHidden: true }),
+  ).toHaveCSS("border-top-color", "rgb(0, 0, 0)");
   await page.keyboard.press("ArrowDown");
   await expect(items.nth(1)).toBeFocused();
   await expect(items.nth(1)).toHaveCSS("outline-width", "3px");
