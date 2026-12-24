@@ -411,7 +411,7 @@ The cases are in part 10. This section fixes how they run.
 - The production images. No switch for tests in the product.
 - `docker compose up --wait`, then the tests. No fixed waiting time.
 - On a CI machine the stack is not stopped at the end. The machine is thrown away.
-- The stack uses the local CA, and no test ignores a certificate fault. `ci/browser-tests.sh <ca.crt> ...` starts Playwright and gives the CA to the headless shell of Chromium (a certificate store in an own home folder, made with `certutil`) and to Node (`NODE_EXTRA_CA_CERTS`). `ci/test-browser-frame.sh` proves both, and that another CA is refused. Firefox and WebKit: not verified.
+- The stack uses the local CA, and no test ignores a certificate fault. `ci/browser-tests.sh <ca.crt> ...` starts Playwright and gives the CA to the headless shell of Chromium (a certificate store in an own home folder, made with `certutil`) and to Node (`NODE_EXTRA_CA_CERTS`). `ci/test-browser-frame.sh` proves both, and that another CA is refused. The full Chromium, Firefox and WebKit: not verified.
 
 ### 7.2 Project `e2e`
 
@@ -1049,7 +1049,7 @@ A warning in two weeks in a row opens one issue. A budget is changed only in thi
 | Scan of a parts list finds the same as the scan of the image | CD22 |
 | Signature with a hardware key on the machine of the owner | CD23 |
 | cosign with an own key and without a public log entry | CD23 |
-| Local CA in the headless shell; `*.localhost` for Node on a CI machine | CD11, CD14 |
+| Local CA in the full Chromium, Firefox and WebKit. The headless shell and Node are tested (section 7.1) | CD15, CD25 |
 | One-time code only once, and making a second factor through the admin API of Keycloak | CD24 |
 | `COPY --link` with a numeric owner on a new base | CD13 |
 | Time until a mounted file with the version is visible in a running pod | CD27 |

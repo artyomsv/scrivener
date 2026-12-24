@@ -32,15 +32,15 @@ class QuarantineTest extends ArchitectureTest {
 
     private static final Pattern ISSUE = Pattern.compile("[\\w.-]+/[\\w.-]+#[1-9]\\d*");
 
-    private static final String SAMPLE = "tests/TestSample.spec.ts";
+    private static final String SAMPLE = "e2e/tests/TestSample.spec.ts";
 
-    private static final String FORM =
+    private static final String ENTRY =
             """
-            - file: %s
+            - file: tests/TestSample.spec.ts
               title: TEST page
               issue: owner/repo#1
               reason: TEST-reason
-              until: %s
+              until: TEST-date
             """;
 
     @Override
@@ -53,12 +53,12 @@ class QuarantineTest extends ArchitectureTest {
                         new PlantedFault(LIST, entry(today.minusDays(1))),
                         new PlantedFault(LIST, entry(today.plusDays(MAX_DAYS + 1))),
                         new PlantedFault(LIST, entry(today).replace("owner/repo#1", "TEST")),
-                        new PlantedFault("e2e/" + SAMPLE, "test(\"T-ISO-01 TEST\", TEST);\n")),
+                        new PlantedFault(SAMPLE, "test(\"T-ISO-01 TEST\", TEST);\n")),
                 List.of());
     }
 
     private static String entry(LocalDate until) {
-        return FORM.formatted(SAMPLE, until);
+        return ENTRY.replace("TEST-date", until.toString());
     }
 
     @Test
@@ -135,7 +135,7 @@ class QuarantineTest extends ArchitectureTest {
     }
 
     private static List<String> findings(String list, String tests) {
-        Repository repository = Repository.empty().with(LIST, list).with("e2e/" + SAMPLE, tests);
+        Repository repository = Repository.empty().with(LIST, list).with(SAMPLE, tests);
         return check(repository).stream().map(Finding::text).toList();
     }
 
