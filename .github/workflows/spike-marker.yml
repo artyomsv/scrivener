@@ -1,0 +1,63 @@
+# Spike 2, throwaway. Searches the host for a marker after OCR runs in a locked container. No image is pushed.
+name: Spike marker
+
+on:
+  pull_request:
+    paths:
+      - spike/marker/**
+      - .github/workflows/spike-marker.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: spike-marker-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  marker:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The generator of the TEST- pages (E02-01) lives in another spike branch.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: 26a68f4f7e4884f9b152e095e1f272ea521c1bc70edfc5727001f0d9bbeb7c25 # branch spike-2-pages
+          sparse-checkout: spike/pages
+          path: pages-track
+          persist-credentials: false
+      - name: Machine
+        run: |
+          date -u +%F; lscpu | grep -E "Model name|^CPU\(s\)"; free -m; df -hT; uname -r; swapon --show
+          docker version --format 'Docker {{.Server.Version}}'
+          docker info --format 'cgroup {{.CgroupVersion}}, {{.Driver}}, {{.DefaultRuntime}}, {{.DockerRootDir}}'
+          cat /etc/docker/daemon.json || true
+          cat /proc/sys/kernel/core_pattern /sys/module/zswap/parameters/enabled
+      # apt checks the signature of the package list.
+      - name: strace
+        run: command -v strace || { sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends strace; }
+      - name: Own disk for Docker, own swap file, memory folder
+        run: |
+          gcc -O3 -march=native -Wall -Wextra -pthread -o "$RUNNER_TEMP/search" spike/marker/search.c
+          sudo python3 spike/marker/host.py prepare
+      - name: Build the trial image
+        run: |
+          docker build --quiet --target runtime --tag spike2-ocr spike/ocr-image
+          docker builder prune --all --force | tail -1
+          docker run --rm -i --network none --user 0:0 --env HOME=/tmp --env TMPDIR=/tmp \
+            --mount type=volume,source=spike2-signatures,target=/signatures spike2-ocr \
+            python - <spike/ocr-image/make_signatures.py
+      - name: Tools for the pages
+        run: |
+          python=$(ls -d /opt/hostedtoolcache/Python/3.12.*/x64/bin/python | tail -1)
+          "$python" -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --quiet --disable-pip-version-check \
+            --require-hashes --only-binary :all: --no-deps -r pages-track/spike/pages/requirements.lock
+      # The marker is made in this step and is never in a command line of sudo, because sudo writes a log.
+      - name: Runs and searches
+        run: |
+          sudo python3 -u spike/marker/host.py all "$RUNNER_TEMP/search" "$RUNNER_TEMP/venv/bin/python" \
+            "$PWD/pages-track/spike/pages/make_pages.py"
