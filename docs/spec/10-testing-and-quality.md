@@ -70,7 +70,7 @@ They read the files of the repository as text, so they see Java, SQL, YAML, Dock
 
 | ID | Rule |
 |---|---|
-| T-ARC-01 | Module dependencies are only those of README 3.1. Nobody depends on `vault-service` or `sandbox-runner`; the pack is `runtimeOnly` |
+| T-ARC-01 | Module dependencies are only those of README 3.1. Nobody depends on `vault-service` or `sandbox-runner`; the pack is `runtimeOnly`; test fixtures are only for tests |
 | T-ARC-02 | `sandbox-*` and `gateway` have no path to `vault-crypto` or Tink, also not over another module or a lock file |
 | T-ARC-03 | The core does not name the pack, and has no text "tax", "zurich", "steuer", "ech-0" in code, tables or paths. `docproc` and `agent` too. "Syntax" is permitted, and comments in Java, SQL, YAML and shell files |
 | T-ARC-04 | Tink and `javax.crypto` only in `vault-crypto`, with the exceptions of README 3.1, rule 4 |

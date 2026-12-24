@@ -14,7 +14,12 @@ final class ModuleFile {
      * The module or the library is empty when the entry names the other one. Both are empty when
      * the entry has a form that this class cannot read.
      */
-    record Dependency(String configuration, String module, String library, Finding finding) {
+    record Dependency(
+            String configuration,
+            String module,
+            String library,
+            boolean isFixture,
+            Finding finding) {
 
         boolean isUnreadable() {
             return module.isEmpty() && library.isEmpty();
@@ -68,11 +73,12 @@ final class ModuleFile {
             String library = name.isEmpty() ? library(code, entry.end(), libraries) : "";
             modules += name.isEmpty() ? 0 : 1;
             Finding finding = Finding.at(path, code, entry.start(), lineAt(code, entry.start()));
-            found.add(new Dependency(entry.group(1), name, library, finding));
+            boolean isFixture = entry.group().contains("testFixtures");
+            found.add(new Dependency(entry.group(1), name, library, isFixture, finding));
         }
         if (ANY_MODULE.matcher(code).results().count() != modules) {
             Finding finding = new Finding(path, 1, "names a module in a form that is not known");
-            found.add(new Dependency("", "", "", finding));
+            found.add(new Dependency("", "", "", false, finding));
         }
         return List.copyOf(found);
     }
