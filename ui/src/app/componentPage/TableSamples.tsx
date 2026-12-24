@@ -87,15 +87,19 @@ function nameOf({ name }: Paper): string {
   return name;
 }
 
+/** Drawn as in the mock-up. The real mark comes with ValueState. */
 function State({ isChecked }: { isChecked: boolean }): ReactElement {
   return (
-    <span
-      className={classes(
-        styles["state"],
-        isChecked ? styles["checked"] : styles["unclear"],
-      )}
-    >
-      <Icon name={isChecked ? "checked" : "unclear"} size="small" />
+    <span className={styles["state"]}>
+      <span
+        className={classes(
+          styles["mark"],
+          isChecked ? styles["checked"] : styles["unclear"],
+        )}
+        aria-hidden="true"
+      >
+        {isChecked ? <Icon name="tick" size="small" /> : "?"}
+      </span>
       {isChecked ? "Checked" : "3 to check"}
     </span>
   );

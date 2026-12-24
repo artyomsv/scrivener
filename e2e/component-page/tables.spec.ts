@@ -1,27 +1,28 @@
-import { AxeBuilder } from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
+import { axeFaults } from "../fixtures/axe.ts";
 import { expect, test } from "../fixtures/listeners.ts";
+import { open, PICTURES } from "./page.ts";
 
-const PICTURES = "component-page/test-results/pictures";
 const WIDTHS = [
   { name: "desktop", width: 1280 },
   { name: "phone", width: 320 },
 ] as const;
 
-async function open(page: Page, width: number, theme = "light", lang = "en") {
+async function openTables(
+  page: Page,
+  width: number,
+  theme = "light",
+  language = "en",
+) {
   await page.setViewportSize({ width, height: 900 });
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.goto("/component-page/components.html");
-  await page.getByRole("button", { name: `Theme ${theme}` }).click();
-  await page.getByRole("button", { name: `Language ${lang}` }).click();
-  await page.mouse.move(0, 0);
+  await open(page, theme, language);
   return page.getByRole("region", { name: "Tables", exact: true });
 }
 
 test("a table sorts, selects and turns its page with the keyboard only", async ({
   page,
 }) => {
-  const part = await open(page, 1280);
+  const part = await openTables(page, 1280);
   const table = part.getByRole("table", { name: "TEST papers" });
   const names = table.getByRole("rowheader");
   const all = table.getByRole("checkbox", { name: "Select all" });
@@ -64,7 +65,7 @@ test("a table sorts, selects and turns its page with the keyboard only", async (
 test("at 320 px a table is a list of cards without sideways scrolling", async ({
   page,
 }) => {
-  const part = await open(page, 320, "light", "de");
+  const part = await openTables(page, 320, "light", "de");
   const cards = part
     .getByRole("list", { name: "TEST papers" })
     .getByRole("listitem");
@@ -97,18 +98,9 @@ for (const { name, width } of WIDTHS) {
   for (const theme of ["light", "dark"]) {
     for (const lang of ["en", "de"]) {
       test(`axe finds nothing: ${name} ${theme} ${lang}`, async ({ page }) => {
-        const part = await open(page, width, theme, lang);
+        const part = await openTables(page, width, theme, lang);
         await expect(part).toBeVisible();
-        const { passes, violations } = await new AxeBuilder({ page })
-          .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
-          .analyze();
-        expect(passes.map(({ id }) => id)).toContain("color-contrast");
-        expect(
-          violations.map(({ id, nodes }) => [
-            id,
-            ...nodes.map(({ target }) => String(target)),
-          ]),
-        ).toEqual([]);
+        expect(await axeFaults(page)).toEqual([]);
       });
     }
   }

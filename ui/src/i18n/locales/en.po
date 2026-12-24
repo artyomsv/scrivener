@@ -201,6 +201,22 @@ msgid "analyst.ai_note"
 msgstr "You talk to an AI. It can be wrong."
 
 #. js-lingui-explicit-id
+msgid "field.choose"
+msgstr "Choose"
+
+#. js-lingui-explicit-id
+msgid "field.counter"
+msgstr "{count} of {max}"
+
+#. js-lingui-explicit-id
+msgid "field.clear_search"
+msgstr "Clear the search"
+
+#. js-lingui-explicit-id
+msgid "field.suggestions"
+msgstr "Show suggestions"
+
+#. js-lingui-explicit-id
 msgid "value.missing"
 msgstr "no value"
 
