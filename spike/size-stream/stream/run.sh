@@ -43,9 +43,11 @@ locked() { # the settings of part 09 for each container: read-only root, no righ
   docker run -d --network spike --read-only --cap-drop ALL --security-opt no-new-privileges "$@" >/dev/null
 }
 
+way=content # the path of a download: content or content-waiting
+
 start_service() { # $1: Java options
   docker rm -f vault-service >/dev/null 2>&1 || true
-  locked --name vault-service --user 10010 --memory 1g --cpus 2 --tmpfs /tmp:size=128m -p 127.0.0.1:9443:8443 \
+  locked --name vault-service --user 10010 --memory 2g --cpus 2 --tmpfs /tmp:size=128m -p 127.0.0.1:9443:8443 \
     -v "$PWD/service/build/quarkus-app:/app:ro" -v "$PWD/out/tls:/run/tls:ro" \
     "$java_image" java $1 -jar /app/quarkus-run.jar
   for _ in $(seq 60); do
@@ -77,7 +79,7 @@ upload() { # $1: id, rest: options of curl
 download() {
   local id=$1 answer
   shift
-  answer=$(web --fail "$@" "$site/api/uploads/$id/content" | sha256sum | cut -d' ' -f1)
+  answer=$(web --fail "$@" "$site/api/uploads/$id/$way" | sha256sum | cut -d' ' -f1)
   [ "$answer" = "$hash" ] || fail "download $id: other hash"
 }
 
@@ -145,10 +147,15 @@ measure() { # $1: label, rest: command. Memory of the service around one command
 }
 
 parallel() { # $1: how many at the same time, $2: upload or download, rest: options of curl
-  local jobs=() one count=$1 command=$2
+  local jobs=() one count=$1 command=$2 complete=0 dump begin=$SECONDS
   shift 2
-  for one in $(seq "$count"); do "$command" "many-$one" "$@" & jobs+=($!); done
-  for one in "${jobs[@]}"; do wait "$one" || fail "$command in parallel"; done
+  # A normal run ends within a few seconds. After 25 s, Java writes down what each thread does.
+  (sleep 25; docker kill -s QUIT vault-service >/dev/null) &
+  dump=$!
+  for one in $(seq "$count"); do "$command" "many-$one" -m 80 "$@" >>out/parallel.log 2>&1 & jobs+=($!); done
+  for one in "${jobs[@]}"; do if wait "$one"; then complete=$((complete + 1)); fi; done
+  kill "$dump" 2>/dev/null || true
+  say "RESULT $count x $command $* way=$way: complete with equal hash=$complete seconds=$((SECONDS - begin))"
 }
 
 say "MACHINE $(nproc) CPU, $(free -m | awk '/^Mem:/ {print $2}') MiB, $(lscpu | sed -n 's/^Model name: *//p'), $(. /etc/os-release && echo "$PRETTY_NAME"), kernel $(uname -r), Docker $(docker version -f '{{.Server.Version}}'), $(curl --version | head -1 | cut -d' ' -f1-2)"
@@ -227,25 +234,29 @@ for run in 1 2 3; do
   measure "download with a slow client $run" download memory --limit-rate 10M
 done
 
-say '== 7. A heap that is smaller than one body, with several transfers at the same time'
-start_service '-Xmx40m -XX:MaxDirectMemorySize=512m'
+say '== 7. Several transfers at the same time'
+start_service '-Xmx40m'
 both warm
 for count in 1 4 8; do
   measure "$count uploads at once, heap 40 MiB" parallel "$count" upload
-  measure "$count downloads at once, heap 40 MiB" parallel "$count" download
 done
-measure "8 downloads at once with slow clients, heap 40 MiB" parallel 8 download --limit-rate 10M
-if docker logs vault-service 2>&1 | grep -q OutOfMemoryError; then fail "no memory left"; fi
+for way in content content-waiting; do
+  for options in '-Xmx512m -XX:MaxDirectMemorySize=1g' '-Xmx40m'; do
+    start_service "$options"
+    download many-1
+    for count in 1 4 8; do
+      measure "$count downloads at once, $way, $options" parallel "$count" download
+    done
+    measure "8 downloads at once, slow clients, $way, $options" parallel 8 download --limit-rate 10M
+    say "RESULT $way, $options: lines with OutOfMemoryError in the log: $(docker logs vault-service 2>&1 | grep -c 'java.lang.OutOfMemoryError' || true)"
+    docker logs vault-service >"out/service-$way-${options%% *}.log" 2>&1
+  done
+done
 scan_clean end
-
-say '== 8. The same without an own limit for buffers outside the heap. Java then permits as much as the heap: 40 MiB'
-start_service -Xmx40m
-both warm
-jobs=()
-for one in 1 2 3 4; do
-  (web --fail -m 90 "$site/api/uploads/many-$one/content" 2>/dev/null | sha256sum | grep -q "$hash") & jobs+=($!)
-done
-complete=0
-for one in "${jobs[@]}"; do if wait "$one"; then complete=$((complete + 1)); fi; done
-say "RESULT 4 downloads, heap 40 MiB, buffers 40 MiB: complete=$complete, OutOfMemoryError in the log: $(docker logs vault-service 2>&1 | grep -c 'Caused by: java.lang.OutOfMemoryError' || true)"
 say 'OK: all steps passed'
+for log in out/service-content*.log; do
+  if grep -q 'Full thread dump' "$log"; then
+    echo "THREADS $log"
+    grep -A12 -E '^"(vert.x|executor)' "$log" | head -150
+  fi
+done

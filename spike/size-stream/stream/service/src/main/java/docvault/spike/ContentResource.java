@@ -54,7 +54,7 @@ public class ContentResource {
         return Response.ok(content).header("Content-Length", store.getContentLengthLong()).build();
     }
 
-    private static HttpURLConnection store(String uploadId) throws IOException {
+    static HttpURLConnection store(String uploadId) throws IOException {
         return (HttpURLConnection) URI.create("http://store:8080/" + uploadId).toURL().openConnection();
     }
 }
