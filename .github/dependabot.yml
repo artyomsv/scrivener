@@ -46,6 +46,7 @@ updates:
 
   - package-ecosystem: pip
     directories:
+      - /docproc
       - /tools/test-files
     schedule:
       interval: weekly
