@@ -1,0 +1,43 @@
+# Temporary: ci.yml replaces the job "test". The job "load" stays by hand for the quality set.
+name: Official samples
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - ci/official-samples.sh
+      - ci/test-official-samples.sh
+      - testdata/official/**
+      - .github/workflows/official-samples.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: official-samples-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Test the loader, also with planted faults
+        run: ci/test-official-samples.sh
+      - name: Check the list, and that Git holds no file without permission
+        run: ci/official-samples.sh check
+
+  load:
+    needs: test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The files stay on this machine. No step stores them.
+      - name: Load each file from its office and compare the hash
+        run: ci/official-samples.sh load "$RUNNER_TEMP/official-samples"

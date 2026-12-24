@@ -164,7 +164,7 @@ Foreign images: PostgreSQL, Keycloak, SeaweedFS (local, test, k3s), a daily Clam
 
 ## 4. Stack and versions
 
-"Seen" = the version was seen in release notes, a package index or in the code of code-spire on 23.12.2026. "Check" = check the newest stable version when the build starts, then pin it. All versions live in `gradle/libs.versions.toml`, `ui/package.json`, `docproc/requirements.lock` and `deploy/images.lock` (digests).
+"Seen" = the version was seen in release notes, a package index or in the code of code-spire on 23.12.2026. "Check" = check the newest stable version when the build starts, then pin it. All versions live in `gradle/libs.versions.toml`, `ui/package.json`, `docproc/requirements.lock`, `deploy/images.lock` (digests) and `ci/tools.lock` (programs of the checks, and the JDK of CI).
 
 | Item | Version | Status |
 |---|---|---|
@@ -173,7 +173,7 @@ Foreign images: PostgreSQL, Keycloak, SeaweedFS (local, test, k3s), a daily Clam
 | Quarkus | 3.40 LTS, newest patch | Seen; patch: check |
 | Tink Java | 1.24.0 | Seen |
 | Tink Python | newest that has HPKE and streaming AEAD | Check |
-| Lucene | newest 10.x or later for Java 25 | Check |
+| Lucene | 10.6.1 | Seen |
 | LangChain4j (`langchain4j-open-ai`) | 1.24.1. Low-level `ChatModel` only, automatic tool execution off, retries 0 | Seen |
 | AWS SDK for Java, S3 | 2.61.1 | Seen |
 | docker-java | 3.7.1 | Seen |
