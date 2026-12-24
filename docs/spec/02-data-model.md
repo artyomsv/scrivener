@@ -1698,7 +1698,6 @@ What this means:
 |---|---|
 | All SQL of this file on PostgreSQL 18 | Slices DM1 to DM19 |
 | Index use with a policy function that reads another table | Plan test, slice DM11 |
-| Quarkus: two pools without the JTA integration, and Flyway as an own step | Slice DM2 |
 | `--no-unlogged-table-data` together with `pg_read_all_data` and row-level security | Restore test, part 09 |
 | `PutObject` with a stream of known length through the adapted client on SeaweedFS | Slice DM9 |
 | Size assumptions of section 17. Only the index is measured: 142.3 MiB of locked files for 25,000 pages, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51478162346)) | Spike 2 |

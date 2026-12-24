@@ -201,7 +201,7 @@ class StartFaultsTest {
                             database.password(Role.APP),
                             database.password(Role.WORKER),
                             address,
-                            "localhost:1/",
+                            "localhost:1",
                             "SELECT",
                             "CANARY-",
                             "canary-")) {
