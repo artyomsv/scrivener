@@ -123,7 +123,8 @@ test_start() {
   same "vault-service answers on its health path" UP "$(load /q/health/live | jq -r .status)"
   same "vault-service writes the commit into its first line" "$(git rev-parse HEAD | cut -c 1-12)" \
     "$(docker logs "$container" | jq -r 'select(.event == "service_started") | .commit')"
-  same "vault-service runs with the options of its file" "java @/app/java.options -jar /app/quarkus-run.jar" \
+  same "vault-service runs with the options of its file" \
+    "java $(paste -sd ' ' deploy/images/java.options) -jar /app/quarkus-run.jar" \
     "$(docker exec "$container" cat /proc/1/cmdline | tr '\0' ' ' | sed 's/ $//')"
   same "vault-service runs as its user" "10010:10010" \
     "$(docker exec "$container" stat -c '%u:%g' /proc/1)"
