@@ -12,7 +12,8 @@ import java.util.concurrent.TimeUnit;
  * first byte, so it also covers the TLS handshake and the headers, which come before our handler.
  * The JDK server has only one time for all routes, and files need a longer one.
  *
- * <p>The end is an interrupt: Java then closes the connection on which the thread waits.
+ * <p>The end is an interrupt: Java then closes the connection on which the thread waits. If it
+ * waits for the client of the job route, the client gives up, and the server closes the connection.
  */
 final class RequestClock {
 

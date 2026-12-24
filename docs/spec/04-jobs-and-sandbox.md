@@ -1047,7 +1047,7 @@ The job route refuses these calls itself, and nothing of them reaches `vault-ser
 
 | Call | Answer |
 |---|---|
-| No exact length of the body (`Transfer-Encoding`), or a header of 19.2 with a wrong value or sent twice | 400 `malformed_request` |
+| No exact length of the body (`Transfer-Encoding`), or an `X-Docvault-` header that goes out on this route (19.2) with a wrong value or sent twice | 400 `malformed_request` |
 | Announced length over the limit of the table; an output number that is not 1 to 41 (L43); outputs of the job over L37 together | 413 `file_too_large` |
 
 A repeated output counts once, with its largest size. The gateway never reads more bytes than announced.

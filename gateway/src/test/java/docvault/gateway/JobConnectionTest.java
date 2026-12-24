@@ -77,6 +77,23 @@ class JobConnectionTest {
         }
     }
 
+    /** The client reads the body in another thread than the one that the clock interrupts. */
+    @Test
+    void aSandboxThatNeverEndsItsBodyHoldsNoPlace() throws Exception {
+        Limits limits = new Limits(1, Duration.ofSeconds(1), Duration.ofMinutes(1));
+        TestUnit certificate = TestUnit.service();
+        try (FakeService service = new FakeService(certificate);
+                TestGateway gateway = TestGateway.to(service.origin(), certificate, limits)) {
+            String head = TestGateway.head("POST /job/v1/key", "Content-Length: 5");
+            try (RawCall call = gateway.open().write(head + "\r\nT")) {
+                assertTrue(call.closesWithin(10_000));
+            }
+            assertTrue(gateway.lines(1).getFirst().startsWith("gw route=job_key status=0 "));
+
+            assertStatus(204, send(gateway));
+        }
+    }
+
     private static void assertNothingArrives(TestUnit ofService, TestUnit trusted)
             throws Exception {
         try (FakeService service = new FakeService(ofService);
