@@ -1,0 +1,89 @@
+import type { Page } from "@playwright/test";
+import { expect } from "../fixtures/listeners.ts";
+
+// What the tests of the component page share. Each group of components has its own spec file.
+
+/** The internal page with all components. Its build is ui/build/components. */
+const PAGE = "/component-page/components.html";
+export const PICTURES = "component-page/test-results/pictures";
+
+// The sizes of design/reference/index.json
+export const VIEWS = [
+  { name: "desktop-light", theme: "light", width: 1280, height: 900 },
+  { name: "desktop-dark", theme: "dark", width: 1280, height: 900 },
+  { name: "phone-light", theme: "light", width: 390, height: 844 },
+] as const;
+
+export async function open(page: Page, theme: string, language: string) {
+  // Without motion, as in design/reference. Else a picture can show half a change of a colour.
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto(PAGE);
+  await page.getByRole("button", { name: `Theme ${theme}` }).click();
+  await page.getByRole("button", { name: `Language ${language}` }).click();
+  await expect(page.getByRole("status")).toHaveText(
+    `Theme: ${theme}. Language: ${language}.`,
+  );
+  // The pointer would leave the last button in its state "hovered".
+  await page.mouse.move(0, 0);
+  await page.evaluate(() => document.fonts.ready.then(() => null));
+}
+
+/**
+ * The section of a heading, over the full width of the window. So both sides have one scale. With a
+ * name, the picture is also kept as a file.
+ */
+export async function pictureOfPart(page: Page, title: string, name?: string) {
+  const heading = page.getByRole("heading", { name: title, exact: true });
+  const { y, height } = await heading.evaluate((element) => {
+    let part: Element | null = element;
+    while (part !== null && part.localName !== "section") {
+      part = part.parentElement;
+    }
+    if (part === null) throw new Error("The heading stands in no section");
+    const box = part.getBoundingClientRect();
+    return { y: box.y + window.scrollY, height: box.height };
+  });
+  return page.screenshot({
+    clip: { x: 0, y, width: page.viewportSize()?.width ?? 0, height },
+    fullPage: true,
+    ...(name === undefined ? {} : { path: `${PICTURES}/${name}.png` }),
+  });
+}
+
+/** The mock-up with the font of the app. */
+async function openMock(page: Page, theme: string) {
+  await page.goto("/mock/demo.html");
+  await page.evaluate((value) => {
+    document.documentElement.setAttribute("data-theme", value);
+  }, theme);
+  await page.evaluate(() => document.fonts.ready.then(() => null));
+}
+
+/** T-REF-01: the mock-up on the left, the built component on the right. */
+async function saveComparison(page: Page, name: string, pictures: Buffer[]) {
+  const width = page.viewportSize()?.width ?? 0;
+  await page.goto("about:blank");
+  await page.setViewportSize({ width: 2 * width, height: 100 });
+  const images = pictures.map(
+    (picture) =>
+      `<img alt="" width="50%" src="data:image/png;base64,${picture.toString("base64")}">`,
+  );
+  await page.setContent(
+    `<body style="margin:0;display:flex;align-items:start">${images.join("")}`,
+  );
+  await page.screenshot({ path: `${PICTURES}/${name}.png`, fullPage: true });
+}
+
+/** T-REF-01 for one part of the page: its title, and the title of the same part of the mock-up. */
+export async function compareWithMock(
+  page: Page,
+  theme: string,
+  picture: string,
+  titles: { built: string; mock: string },
+) {
+  await open(page, theme, "en");
+  const built = await pictureOfPart(page, titles.built);
+  await openMock(page, theme);
+  const mock = await pictureOfPart(page, titles.mock);
+  await saveComparison(page, picture, [mock, built]);
+}
