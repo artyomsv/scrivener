@@ -120,8 +120,10 @@ class ReadmeNamesTest extends ArchitectureTest {
                         "TEST_CODE is not in the README list for ErrorCode"),
                 in(
                         java(
-                                "enum UploadState { STORED, TEST_STATE, READ }\n"
-                                        + "enum ErrorCode { NOT_FOUND, TEST_CODE }\n")));
+                                """
+                                enum UploadState { STORED, TEST_STATE, READ }
+                                enum ErrorCode { NOT_FOUND, TEST_CODE }
+                                """)));
     }
 
     private static List<String> in(PlantedFault file) {
