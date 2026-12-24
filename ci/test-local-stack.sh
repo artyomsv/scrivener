@@ -302,12 +302,19 @@ test_migrate() {
     "$(migrations <"$work/migrate") $(tail -n 1 "$work/migrate")"
 }
 
+# curl in a container. Docker sends the answer and the messages of curl on two ways, so one can pass the
+# other. The messages come first here, and the status is always the end of the output.
+curl_in() { # service, curl option..., address
+  docker compose exec -T "$1" curl -sS --max-time 20 --cacert /run/secrets/tls_ca -w ' %{http_code}' \
+    "${@:2}" >"$work/answer" 2>"$work/messages" || true
+  cat "$work/messages" "$work/answer"
+}
+
 # An HTTPS client in another container. curl leads each name under localhost to its own machine, so
 # the option --connect-to leads it to the service. Prints the answer, a space and the status. The
 # status is 000 when there is no answer.
 client() { # curl option..., address
-  within test-client curl -sS --max-time 20 --cacert /run/secrets/tls_ca --connect-to ::s3: \
-    -w ' %{http_code}' "$@" || true
+  curl_in test-client --connect-to ::s3: "$@"
 }
 
 # A signed request, as the S3 client of the app sends it.
@@ -368,8 +375,7 @@ open_ports() {
 
 # A client that shows the certificate of a service.
 service_client() { # address
-  within s3 curl -sS --max-time 20 --cacert /run/secrets/tls_ca --cert /run/secrets/tls_s3_crt \
-    --key /run/secrets/tls_s3_key -w ' %{http_code}' "$1" || true
+  curl_in s3 --cert /run/secrets/tls_s3_crt --key /run/secrets/tls_s3_key "$1"
 }
 
 openssl_client() { # option
