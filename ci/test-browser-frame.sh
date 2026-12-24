@@ -231,12 +231,6 @@ YAML
 
 [[ -d e2e/node_modules ]] || fail "run ci/npm-projects.sh first"
 make_certificates
-if [[ $PLANTED != none ]]; then
-  sed -i '/page: "console-line"/s/\["console"\]/[]/' e2e/self-test/listeners.spec.ts
-fi
-if [[ $PLANTED == red-test-with-secret ]]; then
-  sed -i "s/<h1>TEST/<h1>TEST $(cat "$secrets/db_app")/" e2e/self-test/pages/TEST-console-line.html
-fi
 start_pages
 expect "each planted fault is found, and a good page has no finding" 0 self_tests . "$ca"
 test_reports

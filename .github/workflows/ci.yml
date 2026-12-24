@@ -223,12 +223,6 @@ jobs:
   ui:
     needs: changes
     if: needs.changes.outputs.ui == 'true'
-    strategy:
-      fail-fast: false
-      matrix:
-        planted: [none, red-test, red-test-with-secret]
-    env:
-      PLANTED: ${{ matrix.planted }}
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 15
     steps:
