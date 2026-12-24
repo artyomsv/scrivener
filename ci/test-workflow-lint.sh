@@ -105,6 +105,11 @@ test_triggers_and_runners() {
     $'    strategy:\n      matrix:\n        TEST-os: [ubuntu-24.04, self-hosted]'
   runner "a self-hosted runner that a matrix adds" '${{ matrix.TEST-os }}' \
     $'    strategy:\n      matrix:\n        TEST-os: [ubuntu-24.04]\n        include:\n          - TEST-os: self-hosted'
+  runner "a runner that an expression adds to a matrix" '${{ matrix.TEST-os }}' \
+    $'    strategy:\n      matrix:\n        TEST-os: [ubuntu-24.04]\n        include: ${{ fromJSON(vars.TEST) }}'
+  runner "a matrix from an expression beside a known runner" '${{ matrix.TEST-os }}' \
+    $'    strategy:\n      matrix:\n        TEST-os: ${{ fromJSON(vars.TEST) }}\n        include:\n          - TEST-os: ubuntu-24.04'
+  runner "an empty list of labels" '[]'
   runner "a runner that an expression decides" '${{ github.ref_name }}'
 }
 

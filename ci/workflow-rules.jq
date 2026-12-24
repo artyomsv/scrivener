@@ -15,9 +15,12 @@ def labels:
   | .["runs-on"]
   | if type == "string" and test("^\\$\\{\\{ *matrix\\.[A-Za-z0-9_-]+ *\\}\\}$") then
       capture("matrix\\.(?<key>[A-Za-z0-9_-]+)").key as $key
-      | [($matrix[$key]? | arrays | .[]), ($matrix.include? | arrays | .[] | objects | select(has($key)) | .[$key])]
-      | if . == [] then null else .[] end
-    elif type == "array" then .[]
+      | if ($matrix | type) != "object" then null
+        # An expression instead of a list can hold any label.
+        elif any($matrix[$key], $matrix.include; . != null and type != "array") then null
+        else [($matrix[$key] // [])[], (($matrix.include // [])[] | if type == "object" then select(has($key)) | .[$key] else null end)]
+        | if . == [] then null else .[] end end
+    elif type == "array" and . != [] then .[]
     else . end;
 
 ( .on? | names
