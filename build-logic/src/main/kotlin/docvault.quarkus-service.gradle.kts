@@ -13,6 +13,9 @@ dependencies {
   testImplementation(libs.findLibrary("quarkus-junit").get())
 }
 
+// The classes of Vert.x name annotations of a library that only its own build has.
+tasks.withType<JavaCompile>().configureEach { options.compilerArgs.add("-Xlint:-classfile") }
+
 // A test never starts a Keycloak that is not ours, and no variable of a computer changes the
 // profile.
 tasks.withType<Test>().configureEach {
