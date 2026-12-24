@@ -1155,6 +1155,8 @@ export interface UiPack {
 
 If `returnPage` is missing, the core draws the guide from the data of `/api/filings/{filingId}/guide`. The messages are plain texts without HTML. The `returnPage` of a pack brings the kinds and help texts of its own entries.
 
+`packs/registry.ts` holds the list of packs. It loads the texts of a pack in one language when a page first needs them. A key without a text, or a pack that the app does not know, shows `value.unknown_name`, never the key and never an error screen.
+
 ---
 
 ## 17. Shared crypto names

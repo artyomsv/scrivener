@@ -65,6 +65,7 @@ ui/
 
 - The rules are in `ui/eslint.config.js` and `ui/lint/`. `ui/lint/rules.test.ts` holds one planted fault per rule; the fault for the rule that needs types is in `ci/test-npm-projects.sh`. Code in `src` is only `.ts` and `.tsx`, because the rules read no other file. A comment cannot switch a rule off.
 - Only test files import `test`.
+- No tax word (README 3, rule 3) in the code, the paths and the text keys of `src`, except in `packs`. The texts of the translation files may use one, for example "Working paper, not a tax form". `ui/lint/coreWords.test.ts` checks this.
 - Only `api` calls `fetch` or `XMLHttpRequest`.
 - Only `session` handles the unlock secret and the unlock key. The components that show or read the recovery key are therefore in `session`, not in `features`.
 - A component that two features need goes to `design/domain`. It gets data through props.
@@ -1359,7 +1360,7 @@ There is no draft in browser storage. Fields that hold vault data, and the field
 - **Files:** `src/i18n/locales/en.po` and `de.po` with fixed keys; pack texts in `src/packs/ch-zh-tax/<lang>.ts`. Pack texts are plain texts without variables or plural forms, because the pack interface delivers `Record<string, string>`.
 - **Choice:** before the login `docvault.lang`, then the browser language, then `de`. After the login the value of the account wins. The switch works without a reload and sets `<html lang>`.
 - **Keys:** `page.<name>.*`, `action.*`, `state.<record>.<state>`, `value.*`, `job.*`, `log.*`, `error.<code>`, `failure.<code>`, `field_error.<code>`, `dialog.<name>.*`, `nav.*`, `unit.*`.
-- **CI fails** if a key is missing in one language, if a code of README 10.3, 11.2 or 18 has no text, or if a component has a fixed text.
+- **CI fails** if a key is missing in one language, if a code of README 10.3, 11.1, 11.2 or 18 has no text, or if a component has a fixed text.
 - **German:** Swiss spelling without `ß`, polite form "Sie", gender-neutral words where they are short. **English:** British spelling, simple words.
 - German texts are often about one third longer (T for the layout). Buttons grow; they never cut text.
 - Text from a document, a quote or an official field name has `lang="de"`, so a screen reader speaks it correctly.
@@ -1402,6 +1403,8 @@ There is no draft in browser storage. Fields that hold vault data, and the field
 | `overview.note` | This is not a tax calculation. | Das ist keine Steuerberechnung. |
 | `analyst.unknown` | I do not know. | Das weiss ich nicht. |
 | `analyst.ai_note` | You talk to an AI. It can be wrong. | Sie sprechen mit einer KI. Sie kann sich irren. |
+| `value.unknown_name` | Name not known | Name nicht bekannt |
+| `value.request` | Request (request ID) | Anfrage (request ID) |
 
 ---
 
@@ -1417,7 +1420,7 @@ The server sends a code, the UI has the sentence. A sentence says what happened,
 | `malformed_request`, `internal_error`, unknown code | Something went wrong. Try again. If it happens again, give the operator the number under "Details". | Part |
 | `invalid_field` | Check the marked fields. | Form |
 | `login_required` | Your login ended. Log in again. | P01 |
-| `role_missing` | (page not found) | P32 |
+| `role_missing` | This page does not exist. | P32 |
 | `origin_refused` | The request was refused for safety. Load the page again. | Part |
 | `fresh_check_required`, `check_expired` | Confirm again with your key. | `D-FRESH-CHECK` |
 | `fresh_login_required` | Log in again to confirm that it is you. | P27 |
@@ -1444,7 +1447,7 @@ The server sends a code, the UI has the sentence. A sentence says what happened,
 | `too_many_documents` | Choose max 50 documents. | `D-RUN-APPROVAL` |
 | `year_not_supported` | The app cannot prepare a return for this year. | P09, P12 |
 | `vault_locked` | Your vault is locked. | P03 |
-| `too_many_requests` | Too many tries. Wait 0 minutes. | Part |
+| `too_many_requests` | Too many tries. Wait 0 minutes. Without `Retry-After`: Too many tries. Wait some minutes. | Part |
 | `ai_limit_reached` | The monthly AI limit is reached. | P16, P25 |
 | `vault_capacity_reached` | Too many vaults are open at the moment. Try again in a few minutes. | P03 |
 | `service_unavailable` | The service is not ready. Your data is not lost. | Part, X2 |
@@ -1474,6 +1477,19 @@ The server sends a code, the UI has the sentence. A sentence says what happened,
 | `job_timeout` | The work took longer than 30 minutes. | Try again |
 | `isolation_not_proven`, `second_key_refused` | The app stopped the work for safety. The operator is informed. | - |
 | all others | A technical error. The original is safe. | Try again |
+
+### 18.3 Field codes
+
+The text is below the field. An unknown code shows the text of `invalid_field`.
+
+| Code | Text (en) |
+|---|---|
+| `required` | Fill in this field. |
+| `too_long` | This text is too long. |
+| `too_large` | This value is too large. |
+| `too_small` | This value is too small. |
+| `wrong_format` | This entry has a wrong form. |
+| `not_allowed` | This entry is not possible here. |
 
 ---
 
