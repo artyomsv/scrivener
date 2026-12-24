@@ -119,7 +119,7 @@ For comparison, measured in the model project: a normal pull request 9.9 min (p5
 10. No workflow needs a function that only a GitHub-hosted runner has. The runner label is one variable: `vars.CI_RUNNER`, and `ubuntu-24.04` when it is not set.
 11. **Which run counts as a proof.** A name is no proof: a fork can also have a branch `master`, and any workflow can have a job `ci gate`. So each script that reads a result or an artifact (`merge-check.sh`, `find-candidate.sh`, `release.yml`) asks the GitHub API for all of these, and stops if one is wrong: the path of the workflow file; repository **and** head repository are ours; branch `master`; event `push`, `schedule` or `workflow_dispatch`; result `success`. The commit comes from the event, or for a run by hand from the file in the artifact. No workflow ever reads an artifact of a pull request run.
 12. **A commit that a person types in** must be an ancestor of `master`, with 64 characters. This is checked before the checkout. GitHub also serves commits of forks under the address of this repository.
-13. A job with a secret, and each scheduled job, runs only in this repository, not in a fork.
+13. A job with a secret, and each scheduled job, runs only in this repository, not in a fork. Exception: `security gate`. It is a gate, so rule 4 permits it no `if`, and it has no secret and no right to write.
 
 | Workflow | More rights | Environment with secrets |
 |---|---|---|
@@ -181,7 +181,7 @@ A normal pull request starts at most 10 jobs: seven in `ci.yml` and one in each 
 | Job | Runs | When |
 |---|---|---|
 | `changes` | `ci/changes.sh`: prints which jobs have work. An unknown path switches on **all** jobs | always |
-| `static` | Format, lint, wrapper check, self-tests of the scripts in `ci/`, `changelog` (section 8.4), consistency of the documents | always |
+| `static` | Format, lint, wrapper check, self-tests of the scripts in `ci/` (those of the scans are in `security.yml`), `changelog` (section 8.4), consistency of the documents | always |
 | `java-fast` | Build of all modules, `testFast` with `arch`, tests of `build-logic`, equal bytes of two builds, OpenAPI check | All Java modules, `arch/`, `stack-tests/`, `build-logic/`, `gradle/`, the Gradle files at the top level; and what `arch` reads: `docs/`, `*.md`, `ui/`, `e2e/`, `web/`, `docproc/`, `tools/`, `testdata/`, `deploy/`, `ci/`, `.github/`, `.gitignore`, `.dockerignore`, `LICENSE`, `NOTICE` |
 | `java-services` | `testServices` | All Java modules, `arch/`, `stack-tests/`, `build-logic/`, `gradle/`, the Gradle files at the top level, `testdata/`, `deploy/postgres/`, `deploy/keycloak/`, `deploy/images.lock`, `ci/`, `.github/actions/`, `ci.yml` |
 | `dependency-files` | Writes `gradle/verification-metadata.xml` and all Gradle lock files again with an empty Gradle home. Red if one is different; the new files are then an artifact. Planted wrong hashes and missing lock entries | `gradle/`, `build-logic/`, `gradle.properties`, each `build.gradle.kts`, `settings.gradle.kts` and Gradle lock file, `ci/`, `.github/actions/`, `ci.yml` |
@@ -201,6 +201,8 @@ One job, `security gate`. It runs the scripts of 09, section 6, one after the ot
 `secret-scan`, `file-guard` and `workflow-lint` always run. The other steps run when one of their inputs changed, and always on `master` for a commit with an image input, and weekly. So a pull request with only documents, and a release commit, need about 1 minute (T).
 
 The secret scan also fails when the number of scanned commits is 0.
+
+The step `scan-tests` runs the self-tests of the scans, `ci/test-scans.sh`. It has work when `ci/`, `.gitleaks.toml` or `security.yml` changed, and weekly. The last step gives the results of all steps to `ci/gate.sh`: a step that was skipped without an order is red, like a job in `ci gate`.
 
 ### 4.3 `images.yml` on a pull request
 
@@ -335,7 +337,7 @@ A pull request from a fork can read caches of `master` (GitHub rule). So no secr
 
 The proof of the SHA-256 tool chain (CD01) uses a real pull request already in mode A.
 
-Rules on GitHub, set by hand by the owner, and checked by `ci/repo-settings-check.sh`. The owner runs this script on his machine, because reading the settings needs a strong token, and such a token never goes into a workflow:
+Rules on GitHub, set by hand by the owner, and checked by `ci/repo-settings-check.sh A` or `B`, for the mode. The exact values are in `ci/repo-settings.expected`; this table and that file change together. The required checks come from the workflows that run on pull requests. An environment may be missing until its workflow exists. A setting that cannot be read is a fault. The owner runs this script on his machine, because reading the settings needs a strong token, and such a token never goes into a workflow:
 
 | Rule | Mode A | Mode B |
 |---|---|---|
@@ -349,7 +351,7 @@ Rules on GitHub, set by hand by the owner, and checked by `ci/repo-settings-chec
 | Tags `v*` | Only the owner makes them. Nobody moves or deletes them | same |
 | Pull requests | Only from people with access to the repository ("Collaborators only"). This agrees with the rule "no outside contributions". That Dependabot still works then: not verified | same |
 | Runs of outside people | Need an approval, for **all** outside people. The GitHub default asks only for the first one | same |
-| Foreign actions | Only the listed ones, and GitHub refuses one without a full commit ID | same |
+| Foreign actions | Only those of `actions`, `github` and `gradle/actions`, and GitHub refuses one without a full commit ID | same |
 | Default token | read only; it cannot approve a pull request | same |
 | Environments | As in section 3, without a bypass for administrators | same |
 
@@ -1017,6 +1019,7 @@ A warning in two weeks in a row opens one issue. A budget is changed only in thi
 | ClamAV with a very small signature file. An own signature works without the age option, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51482966641)). Open: a signature for the EICAR text, and the age check without a dated file | Step 3a |
 | Size of `docproc`, and time to load it. The trial image with three OCR engines has 2,730,924,562 bytes, not compressed, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51482966641)). Open: the compressed size and the time | Spike 2 |
 | GitHub rules and prices for a private repository | Before the change |
+| The weekly run of `security.yml` runs every scan | First Monday after the merge |
 | All times and sizes with (T) | First 20 runs, section 14 |
 
 ---

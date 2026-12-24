@@ -54,7 +54,7 @@ jobs:
       - name: Gradle wrapper
         id: wrapper
         run: ci/wrapper-check.sh
-      - uses: ./.github/actions/setup-java
+      - uses: $/.github/actions/setup-java
       # Each check also runs after a red one, so one fault does not hide another. Only the steps that
       # start Gradle need a good wrapper.
       - name: Format
@@ -72,6 +72,9 @@ jobs:
       - name: The gate needs every job
         if: ${{ !cancelled() }}
         run: ci/gate-needs.sh
+      - name: The check of the GitHub settings finds planted faults
+        if: ${{ !cancelled() }}
+        run: ci/test-repo-settings-check.sh
       - name: Format, lint and wrapper check find planted faults
         if: ${{ !cancelled() && steps.wrapper.outcome == 'success' }}
         run: ci/test-static-scripts.sh
@@ -85,7 +88,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: ./.github/actions/setup-java
+      - uses: $/.github/actions/setup-java
         with:
           write-cache: "true"
       - name: Gradle starts on a clean clone
@@ -124,12 +127,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: ./.github/actions/setup-java
+      - uses: $/.github/actions/setup-java
       - name: Tests that start containers
         run: ./gradlew testServices --console=plain
       - name: Show the tests that ran
         if: ${{ !cancelled() }}
-        run: grep -hoE '<(testsuite|testcase) name="[^"]*"( tests="[0-9]+" skipped="[0-9]+" failures="[0-9]+" errors="[0-9]+")?' */build/test-results/testServices/*.xml
+        run: grep -hoE '<(testsuite|testcase) name="[^"]*"( tests="[0-9]+" skipped="[0-9]+" failures="[0-9]+" errors="[0-9]+")?' ./*/build/test-results/testServices/*.xml
       - name: The configuration cache works with Quarkus
         run: ci/gradle-base-check.sh quarkus-cache
       - name: Keep the test reports
@@ -153,7 +156,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: ./.github/actions/setup-java
+      - uses: $/.github/actions/setup-java
       - name: The hashes and lock files are complete and current
         id: files
         run: ci/dependency-files.sh check
@@ -198,7 +201,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: ./.github/actions/setup-node
+      - uses: $/.github/actions/setup-node
       - name: Types, lint, tests and build of each npm project
         run: ci/npm-projects.sh
       - name: The npm checks find planted faults
