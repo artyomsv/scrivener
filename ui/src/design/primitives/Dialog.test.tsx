@@ -229,7 +229,7 @@ it("content that scrolls can get the focus", async () => {
   expect(area.tabIndex).toBe(0);
 });
 
-it("without a name it does not compile", () => {
+it("without a name, or as a second dialog above, it does not compile", () => {
   const common = { isOpen: true, onClose: vi.fn(), children: "", actions: "" };
   const planted: ReactElement[] = [
     // @ts-expect-error A dialog needs its name.
@@ -238,11 +238,22 @@ it("without a name it does not compile", () => {
     <AlertDialog key="b" {...common} />,
     // @ts-expect-error A side panel needs its name.
     <SidePanel key="c" {...common} />,
+    <Dialog
+      key="d"
+      title="TEST"
+      isOpen
+      onClose={vi.fn()}
+      actions=""
+      // @ts-expect-error Only an alert dialog opens above another dialog.
+      aboveDialogs
+    >
+      TEST
+    </Dialog>,
   ];
-  expect(planted).toHaveLength(3);
+  expect(planted).toHaveLength(4);
 });
 
-/** The test opens and closes A and B from outside, as a timer does. */
+/** The test opens and closes A, B and the warning W from outside, as a timer does. */
 function TwoDialogs({ open }: { open: string }): ReactElement {
   return (
     <I18nProvider i18n={i18n}>
@@ -258,6 +269,15 @@ function TwoDialogs({ open }: { open: string }): ReactElement {
           TEST
         </Dialog>
       ))}
+      <AlertDialog
+        title="TEST W"
+        isOpen={open.includes("W")}
+        onClose={() => undefined}
+        actions={<Button>TEST stay</Button>}
+        aboveDialogs
+      >
+        TEST
+      </AlertDialog>
     </I18nProvider>
   );
 }
@@ -276,9 +296,10 @@ describe("two dialogs", () => {
   }
 
   function openNames(): (string | null)[] {
-    return screen
-      .queryAllByRole("dialog")
-      .map((each) => each.querySelector("h2")?.textContent ?? null);
+    // One below another is hidden, and "getByRole" would not find it.
+    return [
+      ...document.querySelectorAll("[role=dialog], [role=alertdialog]"),
+    ].map((each) => each.querySelector("h2")?.textContent ?? null);
   }
 
   it("are never open at the same time: the second one waits", async () => {
@@ -300,6 +321,51 @@ describe("two dialogs", () => {
     const { opener, show } = showTwo();
     show("A");
     screen.getByRole("button", { name: "TEST button" }).focus();
+    show("B");
+    expect(openNames()).toEqual(["TEST B"]);
+    show("");
+    await waitFor(() => {
+      expect(document.activeElement).toBe(opener);
+    });
+  });
+
+  it("only a warning opens above, and gives the focus back to the one below", async () => {
+    const { opener, show } = showTwo();
+    show("A");
+    const below = screen.getByRole("button", { name: "TEST button" });
+    below.focus();
+    show("AW");
+    expect(openNames()).toEqual(["TEST A", "TEST W"]);
+    expect(document.activeElement?.textContent).toBe("TEST W");
+    expect(below.closest("[inert], [aria-hidden=true]")).not.toBeNull();
+    show("ABW");
+    expect(openNames()).toEqual(["TEST A", "TEST W"]);
+    show("AB");
+    expect(openNames()).toEqual(["TEST A"]);
+    await waitFor(() => {
+      expect(document.activeElement).toBe(below);
+    });
+    expect(below.closest("[inert], [aria-hidden=true]")).toBeNull();
+    show("B");
+    expect(openNames()).toEqual(["TEST B"]);
+    show("");
+    await waitFor(() => {
+      expect(document.activeElement).toBe(opener);
+    });
+  });
+
+  it("wait for the warning, also when the one below it closes", async () => {
+    const { opener, show } = showTwo();
+    show("A");
+    show("AW");
+    show("ABW");
+    show("BW");
+    expect(openNames()).toEqual(["TEST W"]);
+    // The closed dialog must not take the focus out of the warning.
+    await new Promise((done) => {
+      setTimeout(done, 50);
+    });
+    expect(document.activeElement?.textContent).toBe("TEST W");
     show("B");
     expect(openNames()).toEqual(["TEST B"]);
     show("");

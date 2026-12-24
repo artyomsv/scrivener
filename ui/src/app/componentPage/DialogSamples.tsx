@@ -85,6 +85,7 @@ function Warning({ isOpen, onClose }: LayerProps): ReactElement {
       title="Your vault locks soon"
       isOpen={isOpen}
       onClose={onClose}
+      aboveDialogs
       actions={
         <>
           <Button kind="primary" onPress={onClose}>
@@ -160,6 +161,7 @@ type Layer = (typeof LAYERS)[number];
 export function DialogSamples(): ReactElement {
   const [layer, setLayer] = useState<Layer>();
   const [isAsking, setAsking] = useState(false);
+  const [isWarned, setWarned] = useState(false);
   const [deleted, setDeleted] = useState(0);
 
   function close(): void {
@@ -180,6 +182,18 @@ export function DialogSamples(): ReactElement {
             {`Open the ${each}`}
           </Button>
         ))}
+        <Button
+          size="small"
+          onPress={() => {
+            setLayer("question");
+            // The real warning comes from a timer too.
+            setTimeout(() => {
+              setWarned(true);
+            }, 500);
+          }}
+        >
+          A warning over a question
+        </Button>
       </div>
       <p>{`Deleted: ${String(deleted)}`}</p>
       <DeleteQuestion
@@ -192,7 +206,13 @@ export function DialogSamples(): ReactElement {
           setDeleted(deleted + 1);
         }}
       />
-      <Warning isOpen={layer === "warning"} onClose={close} />
+      <Warning
+        isOpen={layer === "warning" || isWarned}
+        onClose={() => {
+          if (isWarned) setWarned(false);
+          else close();
+        }}
+      />
       <LongDialog isOpen={layer === "long dialog"} onClose={close} />
       <Panel
         isOpen={layer === "side panel"}

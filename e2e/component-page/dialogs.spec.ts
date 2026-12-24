@@ -1,17 +1,9 @@
-import { AxeBuilder } from "@axe-core/playwright";
 import type { Locator, Page } from "@playwright/test";
+import { axeFaults } from "../fixtures/axe.ts";
 import { expect, test } from "../fixtures/listeners.ts";
+import { open, PICTURES, saveComparison, VIEWS } from "./page.ts";
 
 // The listeners of "test" make each of these tests red if there is a CSP report.
-
-const PICTURES = "component-page/test-results/pictures";
-
-// The sizes of design/reference/index.json
-const VIEWS = [
-  { name: "desktop-light", theme: "light", width: 1280, height: 900 },
-  { name: "desktop-dark", theme: "dark", width: 1280, height: 900 },
-  { name: "phone-light", theme: "light", width: 390, height: 844 },
-] as const;
 
 /** Each sample, and how the mock-up shows the same one. */
 const LAYERS = [
@@ -47,12 +39,7 @@ async function openPage(
   { width = 1280, height = 900, theme = "light", language = "en" } = {},
 ) {
   await page.setViewportSize({ width, height });
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.goto("/component-page/components.html");
-  await page.getByRole("button", { name: `Theme ${theme}` }).click();
-  await page.getByRole("button", { name: `Language ${language}` }).click();
-  await page.mouse.move(0, 0);
-  await page.evaluate(() => document.fonts.ready.then(() => null));
+  await open(page, theme, language);
 }
 
 function buttonOf(page: Page, { id }: Pick<Layer, "id">): Locator {
@@ -96,19 +83,8 @@ for (const { name, theme, width, height } of VIEWS) {
       await openLayer(page, layer);
       const built = await page.screenshot();
       await openMock(page, theme, layer.mock);
-      const pictures = [await page.screenshot(), built];
-      await page.goto("about:blank");
-      await page.setViewportSize({ width: 2 * width, height });
-      const images = pictures.map(
-        (picture) =>
-          `<img alt="" width="50%" src="data:image/png;base64,${picture.toString("base64")}">`,
-      );
-      await page.setContent(
-        `<body style="margin:0;display:flex">${images.join("")}`,
-      );
-      await page.screenshot({
-        path: `${PICTURES}/compare-${id}-${name}.png`,
-      });
+      const mock = await page.screenshot();
+      await saveComparison(page, `compare-${id}-${name}`, [mock, built]);
     });
   }
 }
@@ -157,16 +133,7 @@ for (const layer of LAYERS) {
       }) => {
         await openPage(page, { width, theme, language: "de" });
         const shown = await openLayer(page, layer);
-        const { passes, violations } = await new AxeBuilder({ page })
-          .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
-          .analyze();
-        expect(passes.map(({ id }) => id)).toContain("color-contrast");
-        expect(
-          violations.map(({ id, nodes }) => [
-            id,
-            ...nodes.map(({ target }) => String(target)),
-          ]),
-        ).toEqual([]);
+        expect(await axeFaults(page)).toEqual([]);
         // Nothing is wider than the window.
         const right = await shown.evaluate((element) => {
           const parts = document.createTreeWalker(
@@ -230,6 +197,36 @@ test("a dialog over the side panel gives the focus back to the panel", async ({
   await expect(buttonOf(page, LAYERS[3])).toBeFocused();
 });
 
+test("the lock warning opens above a dialog and gives the focus back to it", async ({
+  page,
+}) => {
+  await openPage(page);
+  const button = page.getByRole("button", {
+    name: "A warning over a question",
+  });
+  await button.focus();
+  await page.keyboard.press("Enter");
+  const warning = page.getByRole("alertdialog", { name: LAYERS[1].title });
+  await expect(warning.getByRole("heading")).toBeFocused();
+  const question = page.getByRole("dialog", {
+    name: LAYERS[0].title,
+    includeHidden: true,
+  });
+  await expect(question).toBeVisible();
+  await page.keyboard.press("Shift+Tab");
+  expect(await hasFocus(warning)).toBe(true);
+  expect(await axeFaults(page)).toEqual([]);
+  await page.screenshot({ path: `${PICTURES}/warning-over-dialog.png` });
+
+  // A click needs that nothing lies over the button.
+  await warning.getByRole("button", { name: "Stay open" }).click();
+  await expect(warning).toHaveCount(0);
+  await expect(question.getByRole("heading")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(question).toHaveCount(0);
+  await expect(button).toBeFocused();
+});
+
 test("on a phone the side panel is a full page", async ({ page }) => {
   await openPage(page, { width: 390, height: 844 });
   const panel = await openLayer(page, LAYERS[3]);
@@ -266,15 +263,37 @@ test.describe("on an iPhone", () => {
       "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1",
   });
 
+  test.beforeEach(async ({ page }) => {
+    await page.addInitScript(() => {
+      // React Aria asks these two for the platform.
+      Object.defineProperties(Navigator.prototype, {
+        platform: { get: () => "iPhone" },
+        userAgentData: { get: () => undefined },
+      });
+    });
+  });
+
+  test("an open list of a field: no blocked style element", async ({
+    page,
+  }) => {
+    await openPage(page, { width: 390, height: 844 });
+    await page
+      .getByRole("region", { name: "Form fields", exact: true })
+      .getByRole("button", { name: "1970 Year of the paper" })
+      .focus();
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("listbox")).toBeVisible();
+    // The page behind does not scroll, so the code with the style element did run.
+    expect(
+      await page.evaluate(() => [
+        getComputedStyle(document.body).overscrollBehaviorY,
+        document.head.getElementsByTagName("style").length,
+      ]),
+    ).toEqual(["contain", 0]);
+  });
+
   for (const layer of LAYERS) {
     test(`${layer.id}: no blocked style element`, async ({ page }) => {
-      await page.addInitScript(() => {
-        // React Aria asks these two for the platform.
-        Object.defineProperties(Navigator.prototype, {
-          platform: { get: () => "iPhone" },
-          userAgentData: { get: () => undefined },
-        });
-      });
       await openPage(page, { width: 390, height: 844 });
       const usual = await page.evaluateHandle(
         () => Reflect.get(HTMLElement.prototype, "focus") as unknown,

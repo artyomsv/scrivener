@@ -1,0 +1,38 @@
+{
+  "contract": 1,
+  "jobId": "00000000-0000-4000-8000-000000000001",
+  "vaultId": "00000000-0000-4000-8000-000000000002",
+  "attempt": 1,
+  "type": "OCR",
+  "deadlineSeconds": 1800,
+  "resultKey": "TEST-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+  "outputKey": "TEST-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+  "inputs": [
+    {
+      "number": 1,
+      "kind": "UPLOAD",
+      "lock": "STREAM",
+      "dataKey": "TEST-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "recordType": "stored_object",
+      "recordId": "00000000-0000-4000-8000-000000000003",
+      "part": "content",
+      "recordVersion": 1,
+      "formatVersion": 1,
+      "sizeBytes": 1,
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+    }
+  ],
+  "limits": {
+    "maxOutputs": 41,
+    "maxOutputBytes": 200000000,
+    "maxResultBytes": 16777216,
+    "pageTimeoutSeconds": 120,
+    "maxPagePixels": 100000000,
+    "imageSide": 2000
+  },
+  "work": {
+    "firstPage": 1,
+    "lastPage": 2,
+    "ocrPages": [2]
+  }
+}

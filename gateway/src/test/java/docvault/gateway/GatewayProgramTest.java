@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import docvault.arch.Covers;
 import java.io.IOException;
+import java.io.OutputStream;
 import java.net.ConnectException;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
@@ -28,6 +29,7 @@ import org.junit.jupiter.api.io.TempDir;
 class GatewayProgramTest {
 
     private static final Duration LIMIT = Duration.ofSeconds(60);
+    private static final long LARGE = 60_000_000;
     private static final InetSocketAddress UNIT =
             new InetSocketAddress(InetAddress.getLoopbackAddress(), Gateway.PORT);
 
@@ -66,7 +68,7 @@ class GatewayProgramTest {
         waitForLine("gw listening");
 
         assertTrue(send("POST /ai/v1/chat/completions").startsWith("HTTP/1.1 404 "));
-        // The way to the service is another task, so nothing gets through.
+        // The host of the service does not exist.
         assertTrue(send("POST /job/v1/key").startsWith("HTTP/1.1 503 "));
         for (InetAddress address : addressesOutsideTheUnit()) {
             assertThrows(
@@ -83,6 +85,68 @@ class GatewayProgramTest {
         assertTrue(lines.get(2).startsWith("gw route=none status=404 ms="), this::output);
         assertTrue(lines.get(3).startsWith("gw route=job_key status=503 ms="), this::output);
         assertEquals("", errors());
+    }
+
+    /** Part 04, section 19.7. The memory settings are the ones that Java takes in the container. */
+    @Test
+    void largeStreamsStayUnderTheMemoryLimit() throws Exception {
+        TestUnit certificate = TestUnit.service();
+        builder.environment().put("JAVA_OPTS", "-XX:MaxRAM=192m -XX:+UseSerialGC");
+        builder.environment().put(StartValues.JOB_CA, certificate.certificatePem());
+        builder.environment().put(StartValues.END_AFTER, "60");
+        try (FakeService service = new FakeService(certificate)) {
+            builder.environment().put(StartValues.JOB_ORIGIN, service.origin().toString());
+            service.answerWith(exchange -> {
+                exchange.sendResponseHeaders(200, LARGE);
+                TestBytes.write(exchange.getResponseBody(), LARGE);
+            });
+            start();
+            program.getOutputStream().write(unit.startText().getBytes(StandardCharsets.UTF_8));
+            program.getOutputStream().close();
+            waitForLine("gw listening");
+
+            TestBytes.Seen expected = TestBytes.write(OutputStream.nullOutputStream(), LARGE);
+            assertEquals(expected, receiveInput());
+
+            service.answerWith(exchange -> exchange.sendResponseHeaders(204, -1));
+            assertEquals(expected, sendOutput());
+            assertEquals(expected, service.calls().getLast().body());
+        }
+
+        long peak = peakMemoryKib();
+        // Less than this is not Java, so the test looked at the wrong process.
+        assertTrue(peak > 32L * 1024, () -> "KiB: " + peak);
+        assertTrue(peak < 192L * 1024, () -> "KiB: " + peak);
+    }
+
+    private TestBytes.Seen receiveInput() throws Exception {
+        try (RawCall call = RawCall.open(unit.sandboxTls(), UNIT)) {
+            call.write(TestGateway.head("GET /job/v1/inputs/1") + "\r\n");
+            String head = call.answerUntil("\r\n\r\n");
+            assertTrue(head.startsWith("HTTP/1.1 200 "), head);
+            return TestBytes.read(call.input());
+        }
+    }
+
+    private TestBytes.Seen sendOutput() throws Exception {
+        try (RawCall call = RawCall.open(unit.sandboxTls(), UNIT)) {
+            String length = "Content-Length: " + LARGE;
+            call.write(TestGateway.head("PUT /job/v1/outputs/1", length) + "\r\n");
+            TestBytes.Seen sent = TestBytes.write(call.output(), LARGE);
+            String answer = call.answer();
+            assertTrue(answer.startsWith("HTTP/1.1 204 "), answer);
+            return sent;
+        }
+    }
+
+    /** The largest memory of the process so far. Linux counts it. */
+    private long peakMemoryKib() throws IOException {
+        return Files.readAllLines(Path.of("/proc", String.valueOf(program.pid()), "status"))
+                .stream()
+                .filter(line -> line.startsWith("VmHWM:"))
+                .mapToLong(line -> Long.parseLong(line.replaceAll("[^0-9]", "")))
+                .findFirst()
+                .orElseThrow();
     }
 
     /** The runner died before it sent the secrets, so standard input stays open. */

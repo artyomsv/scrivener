@@ -86,7 +86,7 @@ They read the files of the repository as text, so they see Java, SQL, YAML, Dock
 | T-ARC-12 | `vault-service` has no multipart, `@RestForm`, `FileUpload`, `createTempFile`, `FileOutputStream` or `Files.write` |
 | T-ARC-13 | Records with content have their own `toString()` with only IDs and sizes. The line `// holds content` before the record marks it. The rule cannot find a record without this line, so the second reader looks for it |
 | T-ARC-14 | Names in code are the names in README: tables, states, job types, failure codes, error codes, access log actions, limits and their defaults. The product name is only in `app.name` and `docvault.brand.name`. An enum of states has a name that ends in `State`; the other enums are `JobType`, `FailureCode`, `NormalEnd`, `ErrorCode` and `AccessAction`. The constant of a limit stands below a comment that starts with its number (`// L31`). A key of `application.yml`, `@ConfigProperty` or `@ConfigMapping` is in README 13.2 or 14; the profile `%test` may use other values. A name that no code uses yet is no fault |
-| T-ARC-15 | The bake file, the image list and the chart name the same images |
+| T-ARC-15 | The bake file, the image list and the chart name the same images. No Dockerfile runs Gradle or npm |
 | T-ARC-16 | Each module with tests has one tier |
 | T-ARC-17 | Versions are fixed numbers. Foreign images have a digest. Forced versions have a reason and are not older than 180 days (T) |
 | T-ARC-18 | Dependabot covers each folder with a Dockerfile, `package.json`, Gradle or Python lock file, workflow or own action, and names no folder without one. Its settings follow part 11, section 4.9 |
@@ -318,6 +318,7 @@ The old test IDs of the passkey (group `PRF`) are not used again.
 | T-DOC-12 | Delete a document, a year, a split part; `used_in_frozen_return`; keys are gone first; the search does not find it | 2 |
 | T-DOC-13 | Account deletion at once and after 7 days, cancel, break after each step. At the end no row, object, old version, key or Keycloak user; access log without a link to the person (MVP check 8) | 2, 3 |
 | T-DOC-14 | Statement import: barcode parts missing, too large when unpacked, wrong schema, then OCR (S) | 1, 3 |
+| T-DOC-15 | Names and tables of the export: each forbidden sign and each reserved name, a name with 300 characters, a text that a spreadsheet could run, numbers and quotes | 2 |
 | T-SRC-01 | "Betreuung" finds "Kinderbetreuungskosten"; `ae` finds `ä`; `ss` finds `ß`; hit is marked on the page. Word list of cases in the module `text-index` | 1, 4 |
 | T-SRC-02 | Index file changed, missing, or from an old version: refused, built again, same results | 2 |
 | T-SRC-03 | Filters by year, type, person, issuer, amount. The search text is in the body, never in a path | 2 |
@@ -339,7 +340,7 @@ The old test IDs of the passkey (group `PRF`) are not used again.
 | T-JOB-07 | Consent missing, taken back before the claim, during the run, and `OUTDATED`: no new request reaches the fake AI server later than one heartbeat (L33) plus one running call after the withdrawal (MVP check 6) | 2, 3 |
 | T-JOB-08 | 200 pages become 5 OCR jobs; the split runs after the last one; pages with a text layer skip OCR | 2, 3 |
 | T-JOB-09 | Two runners ask at the same time: no job is given twice, with a control case that other jobs are not blocked | 2 |
-| T-JOB-10 | Schemas of packet and result: the good samples pass. An unknown field in any object, a missing field and a wrong type are refused. The field names are those of part 04 | 1 |
+| T-JOB-10 | Schemas of packet and result: the good samples pass. An unknown field in any object, a missing field and a wrong type are refused. The field names are those of parts 04 and 05. Java and Python read one list of samples and give the same answer for each | 1 |
 
 ### 12.2 Sandbox: one contract test for Docker and Kubernetes
 
@@ -367,8 +368,9 @@ The old test IDs of the passkey (group `PRF`) are not used again.
 | T-GTW-04 | Token counting, broken answer, missing numbers. Stop at the budget **before** the call |
 | T-GTW-05 | Only the two routes exist; all others give `route_refused`. In unit A the AI route does not exist |
 | T-GTW-06 | Provider: wrong certificate, slow answer, redirect, 401, 429, 500. The right code, and no redirect is followed |
-| T-GTW-07 | Limits of part 04, section 19.7: one request too many, one connection too many, too large headers; a handshake, headers and a body that never end; a file gets more time |
+| T-GTW-07 | Limits of part 04, section 19.7: one request too many, one connection too many, too large headers; a handshake, headers and a body that never end; a file gets more time; a call that never ends |
 | T-GTW-08 | The installed program: it listens only on its address in the unit network and ends itself after its time, also when it never gets its secrets. A missing, unknown or wrong start value stops the start and only its name is written. No line holds a header, a body, a query or a path |
+| T-GTW-09 | Job route with a fake service: only the fixed headers and no query arrive; another certificate or host name is refused; no redirect is followed; limits L37, L43 and L44; the job token is in no header and no error; a service that never answers; a sandbox that never ends its body. A stream of 60 MB in each direction keeps the program under 192 MiB (L39) |
 
 ---
 
@@ -649,7 +651,7 @@ Tests that are not in the tables (for example T-ARC-14 or T-SES-08) guard a cont
 | FR-06 | M | 01, 08 | T-SES-01, T-SES-02, T-SES-03 |
 | FR-07 | S | 01, 02 | later |
 | FR-08 | C | 01 | later |
-| FR-09 | M | 05 | T-DOC-11, T-VCO-09 |
+| FR-09 | M | 05 | T-DOC-11, T-DOC-15, T-VCO-09 |
 | FR-10 | M | 05, 02 | T-DOC-12, T-DOC-13 |
 | FR-11 | M | 01, 08 | T-VCO-01 |
 | FR-12 | M | 09 | T-ARC-19, T-SES-11 |
@@ -661,7 +663,7 @@ Tests that are not in the tables (for example T-ARC-14 or T-SES-08) guard a cont
 | FR-18 | M | 01 | T-VCO-09 |
 | FR-20 | M | 05, 08 | T-UPL-01, T-UIX-01 |
 | FR-21 | M | 05, 09 | T-UPL-02, T-ARC-12 |
-| FR-22 | M | 05 | T-DOC-01 |
+| FR-22 | M | 05 | T-DOC-01, T-JOB-10 |
 | FR-23 | M | 05, 06, 07 | T-QUA-01, T-QUA-06, T-UIX-01 |
 | FR-24 | M | 06, 07 | T-DOC-02, T-QUA-06 |
 | FR-25 | M | 05, 06 | T-DOC-03, T-QUA-06 |
@@ -722,7 +724,7 @@ Tests that are not in the tables (for example T-ARC-14 or T-SES-08) guard a cont
 | NFR-04 | 04 | T-JOB-02, T-JOB-08, T-SBX-05, T-SBX-06 |
 | NFR-05 | 02 | T-ARC-11, T-CPY-04 |
 | NFR-06 | 01 | T-ARC-01, T-ARC-04, T-CRY-01 to T-CRY-05, T-CRY-08 |
-| NFR-07 | 09, 04 | T-OPS-11, T-SBX-11, T-GTW-06 |
+| NFR-07 | 09, 04 | T-OPS-11, T-SBX-11, T-GTW-06, T-GTW-09 |
 | NFR-08 | 01 | document |
 | NFR-09 | 01 | T-KEY-01 to T-KEY-06 |
 | NFR-10 | 02 | T-ARC-05, T-ARC-07, T-ISO-01 |
@@ -735,7 +737,7 @@ Tests that are not in the tables (for example T-ARC-14 or T-SES-08) guard a cont
 | NFR-17 | 01, 03 | T-SES-05, T-SES-06, T-SES-07, T-SES-01 |
 | NFR-20 | 04 | T-SBX-01, T-SBX-05 |
 | NFR-21 | 04 | T-SBX-02, T-SBX-06, T-CAN-02 |
-| NFR-22 | 04 | T-SBX-03, T-GTW-05, T-GTW-07, T-SBX-08 |
+| NFR-22 | 04 | T-SBX-03, T-GTW-05, T-GTW-07, T-GTW-09, T-SBX-08 |
 | NFR-23 | 04 | T-GTW-03, T-GTW-08, T-ARC-02, T-SBX-02 |
 | NFR-24 | 05, 04 | T-UPL-01, T-UPL-04, T-UPL-05, T-SBX-07, T-JOB-10 |
 | NFR-25 | 04, 09 | T-SBX-10, T-SBX-08 |
@@ -764,7 +766,7 @@ Tests that are not in the tables (for example T-ARC-14 or T-SES-08) guard a cont
 | NFR-56 | 01, 02 | T-CRY-06, T-SRC-02 |
 | NFR-57 | 05 | T-UPL-01, T-UPL-04 |
 | NFR-58 | 02, 09 | T-OPS-08, T-OPS-02 |
-| NFR-60 | 09 | T-OPS-13, T-OPS-06 |
+| NFR-60 | 09 | T-OPS-13, T-OPS-06, T-ARC-15 |
 | NFR-61 | 09 | T-OPS-04 |
 | NFR-62 | 09 | T-CAN-01, T-ARC-06, T-ARC-13, T-ARC-31 to T-ARC-33 |
 | NFR-63 | 09 | T-OPS-09, T-ARC-17, T-ARC-27, scans of part 09, section 6 |

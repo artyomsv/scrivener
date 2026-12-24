@@ -7,7 +7,7 @@ import {
 import { classes } from "../classes";
 import styles from "./DialogFrame.module.css";
 import { LayerHeading } from "./LayerHeading";
-import { openerOfDialog, useOnlyDialog } from "./onlyDialog";
+import { useOnlyDialog } from "./onlyDialog";
 import { ScrollArea } from "./ScrollArea";
 
 export interface DialogFrameProps {
@@ -29,6 +29,8 @@ export interface DialogFrameProps {
   size?: "normal" | "large";
   /** All buttons have the same size. */
   evenActions?: boolean;
+  /** Opens above another dialog and does not wait. */
+  aboveDialogs?: boolean;
 }
 
 /** The frame that Dialog and AlertDialog share (part 08, section 14). */
@@ -43,10 +45,11 @@ export function DialogFrame({
   focusField = false,
   size = "normal",
   evenActions = false,
+  aboveDialogs = false,
 }: DialogFrameProps): ReactElement {
   const titleId = useId();
   const contentId = useId();
-  const isShown = useOnlyDialog(isOpen);
+  const { isShown, opener } = useOnlyDialog(isOpen, aboveDialogs);
   const isLarge = size === "large";
   return (
     <ModalOverlay
@@ -54,7 +57,7 @@ export function DialogFrame({
       onOpenChange={(next) => {
         if (!next) onClose();
       }}
-      restoreFocus={openerOfDialog}
+      restoreFocus={opener}
       className={classes(styles["overlay"], isLarge && styles["largeOverlay"])}
     >
       <div className={styles["scrim"]} />

@@ -3,8 +3,14 @@ import { cssRules } from "./cssRules.ts";
 
 // Part 08, section 15.3: colours only from tokens.css, and only names that exist.
 
-/** Names that are no token: a part of the page, or React Aria, sets them for its content. */
-const OWN_NAMES = ["--ground", "--visual-viewport-height"];
+/** Names of ours that are no token: a part of the page sets them for its content. */
+const OWN_NAMES = ["--ground"];
+
+/**
+ * React Aria sets them, and a CSS file only reads them: the width of the field above a list, and the
+ * height above the keyboard of a phone.
+ */
+const LIBRARY_NAMES = ["--trigger-width", "--visual-viewport-height"];
 
 const COLOUR_VALUE =
   /(?<![\w&/-])(?:#(?:[\da-f]{8}|[\da-f]{6}|[\da-f]{3,4})(?![\w-])|(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color|color-mix|light-dark)\()/gi;
@@ -19,7 +25,12 @@ export interface Allowed {
 function unknownNames(text: string, tokens: ReadonlySet<string>): string[] {
   return [...text.matchAll(USED_NAME)]
     .map((match) => match[1] ?? "")
-    .filter((name) => !tokens.has(name) && !OWN_NAMES.includes(name))
+    .filter(
+      (name) =>
+        !tokens.has(name) &&
+        !OWN_NAMES.includes(name) &&
+        !LIBRARY_NAMES.includes(name),
+    )
     .map((name) => `${name} is no token`);
 }
 

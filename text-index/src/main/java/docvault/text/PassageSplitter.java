@@ -87,7 +87,7 @@ public final class PassageSplitter {
             place = lastPlace(this::startsWord);
         }
         if (place == NO_PLACE) {
-            place = lastPlace(this::startsCharacter);
+            place = lastPlace(cut -> Signs.startsCharacter(text, cut));
         }
         return place == NO_PLACE ? start + MAX_LENGTH : place;
     }
@@ -119,11 +119,6 @@ public final class PassageSplitter {
     private boolean startsWord(int place) {
         return Character.isWhitespace(text.charAt(place - 1))
                 && !Character.isWhitespace(text.charAt(place));
-    }
-
-    private boolean startsCharacter(int place) {
-        return !Character.isLowSurrogate(text.charAt(place))
-                && !Signs.isMark(text.codePointAt(place));
     }
 
     private int startOfSpace(int place) {

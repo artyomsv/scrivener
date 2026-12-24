@@ -13,9 +13,6 @@ export default defineConfig({
   use: {
     ...devices["Desktop Chrome"],
     baseURL: target.baseUrl,
-    // The certificate of these pages is made for one run. E33-04 brings the local CA.
-    // nosemgrep: docvault-skipped-certificate-typescript only made pages on this machine
-    ignoreHTTPSErrors: true,
     // A trace holds the scripts of the page, and ci/report-guard.sh refuses their addresses.
     trace: "off",
     screenshot: "only-on-failure",

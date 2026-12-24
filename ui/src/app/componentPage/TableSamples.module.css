@@ -1,0 +1,35 @@
+.state {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  vertical-align: middle;
+}
+
+.mark {
+  display: inline-grid;
+  width: 1.25rem;
+  height: 1.25rem;
+  flex: none;
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1;
+  place-items: center;
+}
+
+.checked {
+  background: var(--brand-slab-open);
+  color: var(--brand-on-slab-open);
+}
+
+.unclear {
+  border: 2px dashed var(--color-unclear);
+  background: var(--color-surface);
+  color: var(--color-unclear);
+}
+
+.empty {
+  display: grid;
+  padding: var(--space-6);
+  gap: var(--space-4);
+  justify-items: start;
+}
