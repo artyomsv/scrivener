@@ -857,7 +857,7 @@ All values are placeholders. The JSON schema is `deploy/release/release-v1.schem
 | `database` | Calculated from the Flyway files of this and the last release. Nobody writes it by hand. `emptyDatabaseOnly` is `true` when an old migration was rewritten (permitted until the first real document, README 5) |
 | `formats`, `packs` | Read from the code. `writes` and `reads` are the newest version that this release writes and can read |
 | `upgrade.from` | Oldest version from which a direct update is tested |
-| `upgrade.kinds` | From the entry in `releases.json` |
+| `upgrade.kinds` | From the entry in `releases.json`, joined with `upgrade` of the late fragments (10.1): their changes are in the images too |
 | `upgrade.wayBack` | Section 11.6. **It is only true for an update from the release directly before.** For an older running version, `release-verify.sh` calculates it again |
 | `newRequiredValues`, `newRequiredSecrets` | Names only, from the values schema of the chart |
 
@@ -1051,6 +1051,7 @@ A warning in two weeks in a row opens one issue. A budget is changed only in thi
 | ClamAV with a very small signature file. An own signature works without the age option, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51482966641)). Open: a signature for the EICAR text, and the age check without a dated file | Step 3a |
 | Size of `docproc`, and time to load it. The trial image with three OCR engines has 2,730,924,562 bytes, not compressed, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51482966641)). Open: the compressed size and the time | Spike 2 |
 | GitHub rules and prices for a private repository | Before the change |
+| The local hook needs less than 2 s for a good fragment on Windows. A commit on a CI machine took 0.7 to 0.8 s, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51568652261)). On one Windows computer the secret scan alone took 3.1 s and the check of the fragments 0.7 s | A faster start of the secret scan |
 | The weekly run of `security.yml` runs every scan | First Monday after the merge |
 | All times and sizes with (T) | First 20 runs, section 14 |
 
