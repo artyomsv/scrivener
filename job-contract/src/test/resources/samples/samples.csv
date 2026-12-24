@@ -1,0 +1,37 @@
+schema,sample,fault
+packet.schema.json,packet-scan-good.json,""
+packet.schema.json,packet-scan-unknown-field.json,"additionalProperties "
+packet.schema.json,packet-scan-unknown-field-inside.json,additionalProperties /work
+packet.schema.json,packet-scan-wrong-type.json,type /attempt
+packet.schema.json,packet-scan-no-job-id.json,"required "
+packet.schema.json,packet-scan-short-key.json,pattern /inputs/0/dataKey
+packet.schema.json,packet-scan-two-files.json,maxItems /inputs
+packet.schema.json,packet-ocr-good.json,""
+packet.schema.json,packet-ocr-unknown-field-inside.json,additionalProperties /work
+packet.schema.json,packet-ocr-no-languages.json,required /work
+packet.schema.json,packet-ocr-empty-languages.json,minItems /work/languages
+packet.schema.json,packet-ocr-english-first.json,const /work/languages/0
+result.schema.json,result-scan-good.json,""
+result.schema.json,result-scan-unknown-field.json,"additionalProperties "
+result.schema.json,result-scan-unknown-field-inside.json,additionalProperties /body/pages/1
+result.schema.json,result-scan-wrong-type.json,type /body/pageCount
+result.schema.json,result-scan-no-job-id.json,"required "
+result.schema.json,result-scan-unknown-media-type.json,enum /body/mediaType
+result.schema.json,result-scan-with-output.json,maxItems /outputs
+result.schema.json,result-ocr-good.json,""
+result.schema.json,result-ocr-unknown-field-inside.json,additionalProperties /body
+result.schema.json,result-ocr-empty-languages.json,minItems /body/engine/languages
+result.schema.json,result-ocr-no-page-text.json,const /outputs/0/kind
+result.schema.json,result-ocr-no-image.json,minItems /outputs
+page-set.schema.json#/$defs/fromSandbox,page-set-good.json,""
+page-set.schema.json#/$defs/fromSandbox,page-set-unknown-field.json,"additionalProperties "
+page-set.schema.json#/$defs/fromSandbox,page-set-unknown-field-inside.json,additionalProperties /pages/0/image
+page-set.schema.json#/$defs/fromSandbox,page-set-unknown-source.json,enum /pages/0/source
+page-set.schema.json#/$defs/fromSandbox,page-set-empty-languages.json,minItems /engine/languages
+page-set.schema.json#/$defs/fromSandbox,page-set-with-object-id.json,not /pages/0/image
+page-set.schema.json#/$defs/fromSandbox,page-set-without-output.json,required /pages/0/image
+page-set.schema.json#/$defs/fromSandbox,page-set-wrong-turn.json,enum /pages/0/turned
+page-set.schema.json#/$defs/fromSandbox,page-set-short-word.json,minItems /pages/0/words/1
+page-set.schema.json#/$defs/fromSandbox,page-set-place-outside.json,maximum /pages/0/words/1/4
+page-set.schema.json#/$defs/fromSandbox,page-set-control-character.json,not /pages/0/text
+page-set.schema.json#/$defs/fromSandbox,page-set-high-character.json,not /pages/0/text

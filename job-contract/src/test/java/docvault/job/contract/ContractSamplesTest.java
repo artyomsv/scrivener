@@ -13,14 +13,18 @@ import java.util.Map;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvFileSource;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.ObjectNode;
 
-/** T-JOB-10: the samples of a packet and a result against the schemas. */
-@Covers("NFR-24")
+/** T-JOB-10: the samples of packets, results and a page set against the schemas. */
+@Covers({"FR-22", "NFR-24"})
 class ContractSamplesTest {
+
+    private static final String SAMPLES = "/samples/samples.csv";
+    private static final String FROM_SANDBOX = "page-set.schema.json#/$defs/fromSandbox";
 
     /** Fields of the good samples that may be missing. */
     private static final Set<Place> OPTIONAL =
@@ -29,38 +33,21 @@ class ContractSamplesTest {
     /** One field of a sample, with the path of the object that holds it. */
     private record Place(String object, String field) {}
 
+    /**
+     * Each bad sample has exactly one fault, so it is refused for the right reason. The tests of
+     * docproc read the same list.
+     */
     @ParameterizedTest
-    @ValueSource(strings = {"packet", "result"})
-    void theGoodSamplePasses(String kind) throws IOException {
-        assertEquals(Set.of(), ContractFiles.faults(schema(kind), good(kind)));
-    }
-
-    /** Each bad sample has exactly one fault, so it is refused for the right reason. */
-    @ParameterizedTest
-    @CsvSource({
-        "packet, unknown-field, additionalProperties, ''",
-        "packet, unknown-field-inside, additionalProperties, /work",
-        "packet, wrong-type, type, /attempt",
-        "packet, no-job-id, required, ''",
-        "packet, short-key, pattern, /inputs/0/dataKey",
-        "packet, two-files, maxItems, /inputs",
-        "result, unknown-field, additionalProperties, ''",
-        "result, unknown-field-inside, additionalProperties, /body/pages/1",
-        "result, wrong-type, type, /body/pageCount",
-        "result, no-job-id, required, ''",
-        "result, unknown-media-type, enum, /body/mediaType",
-        "result, with-output, maxItems, /outputs",
-    })
-    void aBadSampleIsRefused(String kind, String name, String keyword, String place)
+    @CsvFileSource(resources = SAMPLES, numLinesToSkip = 1)
+    void eachSampleGetsTheAnswerOfTheList(String schema, String sample, String fault)
             throws IOException {
-        JsonNode sample = ContractFiles.sample(kind + "-scan-" + name + ".json");
-
         assertEquals(
-                Set.of(keyword + " " + place), ContractFiles.faults(schema(kind), sample), name);
+                fault.isEmpty() ? Set.of() : Set.of(fault),
+                ContractFiles.faults(ContractFiles.schema(schema), ContractFiles.sample(sample)));
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"packet", "result"})
+    @ValueSource(strings = {"packet-scan", "packet-ocr", "result-scan", "result-ocr", "page-set"})
     void anUnknownFieldIsRefusedInEachObject(String kind) throws IOException {
         for (Place place : places(kind)) {
             JsonNode changed = good(kind).deepCopy();
@@ -73,7 +60,7 @@ class ContractSamplesTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"packet", "result"})
+    @ValueSource(strings = {"packet-scan", "packet-ocr", "result-scan", "result-ocr", "page-set"})
     void eachFieldHasOneType(String kind) throws IOException {
         for (Place place : places(kind)) {
             JsonNode changed = good(kind).deepCopy();
@@ -86,7 +73,7 @@ class ContractSamplesTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"packet", "result"})
+    @ValueSource(strings = {"packet-scan", "packet-ocr", "result-scan", "result-ocr", "page-set"})
     void eachFieldIsRequired(String kind) throws IOException {
         for (Place place : places(kind)) {
             JsonNode changed = good(kind).deepCopy();
@@ -108,12 +95,12 @@ class ContractSamplesTest {
         assertFalse(types.isEmpty());
         for (JsonNode type : types) {
             assertTrue(isJobType(type.stringValue()), type.stringValue());
-            ObjectNode changed = (ObjectNode) good(kind).deepCopy();
+            ObjectNode changed = (ObjectNode) good(kind + "-scan").deepCopy();
             changed.set("type", type);
             changed.set(content, ContractFiles.json("{\"unknown\": 1}"));
 
             assertTrue(
-                    ContractFiles.faults(schema(kind), changed)
+                    ContractFiles.faults(schema(kind + "-scan"), changed)
                             .contains("additionalProperties /" + content));
         }
     }
@@ -121,8 +108,9 @@ class ContractSamplesTest {
     /** The control: the walk through a sample goes into objects and lists. */
     @Test
     void theWalkFindsInnerFields() throws IOException {
-        assertTrue(places("packet").contains(new Place("/inputs/0", "dataKey")));
-        assertTrue(places("result").contains(new Place("/body/pages/1", "textLayer")));
+        assertTrue(places("packet-scan").contains(new Place("/inputs/0", "dataKey")));
+        assertTrue(places("result-scan").contains(new Place("/body/pages/1", "textLayer")));
+        assertTrue(places("page-set").contains(new Place("/pages/1/image", "output")));
     }
 
     private static boolean isJobType(String name) {
@@ -130,11 +118,14 @@ class ContractSamplesTest {
     }
 
     private static Schema schema(String kind) {
-        return ContractFiles.schema(kind + ".schema.json");
+        return ContractFiles.schema(
+                kind.equals("page-set")
+                        ? FROM_SANDBOX
+                        : kind.substring(0, kind.indexOf('-')) + ".schema.json");
     }
 
     private static JsonNode good(String kind) throws IOException {
-        return ContractFiles.sample(kind + "-scan-good.json");
+        return ContractFiles.sample(kind + "-good.json");
     }
 
     private static ObjectNode objectAt(JsonNode sample, Place place) {

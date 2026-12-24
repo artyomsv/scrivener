@@ -69,6 +69,10 @@ newest_of() { # address of the repository, version
   number=${2%%[!0-9.]*}
   dots=${number//[!.]/}
   pattern="^${number%%.*}(\\.[0-9]+){${#dots}}${2#"$number"}\$"
+  if [[ $2 =~ ^[0-9.]+_[0-9]+(.*)$ ]]; then
+    # Java counts 25.0.5_8, 25.0.5.1_2, 25.0.6_9: a number more is possible, and "_" is before ".".
+    pattern="^${number%%.*}(\\.[0-9]+)+_[0-9]+${BASH_REMATCH[1]}\$"
+  fi
   echo "$2" >"$work/tags"
   while [[ -n $next ]]; do
     ask "$next" || return 1
@@ -77,12 +81,12 @@ newest_of() { # address of the repository, version
     # The address of the next page can be without the host.
     if [[ $next == /* ]]; then next=${1%%/v2/*}$next; fi
   done
-  newest=$(grep -E "$pattern" "$work/tags" | sort --version-sort | tail -n 1)
+  newest=$(grep -E "$pattern" "$work/tags" | tr _ "~" | sort --version-sort | tail -n 1 | tr "~" _)
 }
 
 check() { # name, version, image with digest
   local name=$1 version=$2 image=$3 host base digest newest news=""
-  [[ $version =~ ^[0-9]+(\.[0-9]+)+(-[a-z0-9.]+)?$ && $image =~ ^([a-z0-9.-]+)/([a-z0-9._/-]+)@(sha256:[0-9a-f]{64})$ ]] ||
+  [[ $version =~ ^[0-9]+(\.[0-9]+)+(_[0-9]+)?(-[a-z0-9.]+)?$ && $image =~ ^([a-z0-9.-]+)/([a-z0-9._/-]+)@(sha256:[0-9a-f]{64})$ ]] ||
     problem "no good row for '$name'" || return 1
   host=${BASH_REMATCH[1]}
   image=$host/${BASH_REMATCH[2]}

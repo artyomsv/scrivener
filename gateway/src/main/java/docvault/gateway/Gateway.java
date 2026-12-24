@@ -50,8 +50,7 @@ public final class Gateway {
                     new GatewayServer.Settings(
                             new InetSocketAddress(address, PORT),
                             secrets.serverTls(),
-                            // The way to the service does not exist yet, so no call gets through.
-                            (route, exchange, body) -> Replies.unavailable(exchange),
+                            new JobTarget(values.jobOrigin(), values.jobCa(), secrets.jobToken()),
                             Limits.PRODUCTION,
                             log));
         } catch (IOException e) {

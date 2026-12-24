@@ -1,0 +1,2 @@
+- The forms of the OCR work, its result and the page set are fixed. Java and Python read the same files and the same samples.
+- `docproc` starts with the code that reads these forms, and has its own job in the pipeline.
