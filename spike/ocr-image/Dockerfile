@@ -50,11 +50,3 @@ ENV PATH=/opt/venv/bin:/usr/local/bin:/usr/bin:/bin \
     PYTHONDONTWRITEBYTECODE=1
 USER 10001:10001
 WORKDIR /work
-
-# Only for the test: draws the TEST- pages. Not a part of the trial image.
-FROM runtime AS pages
-USER 0:0
-RUN apt-get update && apt-get install -y --no-install-recommends fonts-dejavu-core=2.37-8
-COPY make_pages.py /pages/
-ENV TMPDIR=/tmp HOME=/tmp
-CMD ["python", "/pages/make_pages.py"]

@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Start the trial image with the settings of part 04, section 15.2, read them back, and run trial.py in it.
 #   run-locked.sh <image> <tar with pages> locked      the exact settings
-#   run-locked.sh <image> <tar with pages> open-root   the same, but the root is writable: "docker diff"
-#                                                      then lists each path that a tool wants to write
+#   run-locked.sh <image> <tar with pages> open-root   writable root, and user 0 without capabilities. User 10001
+#                                                      may not write to the root in any case, so only the owner
+#                                                      of the files shows with "docker diff" what a tool writes
 #   run-locked.sh <image> <tar with pages> self-test   the check of the settings must see 6 planted faults
 set -euo pipefail
 
@@ -56,11 +57,21 @@ if [ "$mode" = locked ]; then
   make_container "$name" --env TRIAL_LOCKED=yes
   python3 "$here/check_settings.py" "$name"
 else
-  make_container "$name" --env TRIAL_LOCKED=no --read-only=false
+  make_container "$name" --env TRIAL_LOCKED=no --read-only=false --user 0:0 \
+    --tmpfs /work:rw,nosuid,nodev,noexec,size=1536m,mode=0700 \
+    --tmpfs /tmp:rw,nosuid,nodev,noexec,size=256m,mode=0700
 fi
 docker start --attach --interactive "$name" <"$input" || status=$?
 echo "exit code $status, killed for memory: $(docker inspect --format '{{.State.OOMKilled}}' "$name")"
 echo "paths changed outside of the memory folders (docker diff):"
-docker diff "$name" | sed 's/^/  /' | head -60
+changed=$(docker diff "$name")
+sed 's/^/  /' <<< "$changed" | head -60
 docker rm "$name" >/dev/null
+# trial.py plants one file in the root. Without it in the list, an empty list would prove nothing.
+if [ "$mode" = open-root ] && ! grep -qx "A /opt/venv/TEST-planted-write" <<< "$changed"; then
+  echo "docker diff did not show the planted file"; exit 1
+fi
+if [ "$mode" = locked ] && grep -q "TEST-planted-write" <<< "$changed"; then
+  echo "the locked root was writable"; exit 1
+fi
 exit "$status"

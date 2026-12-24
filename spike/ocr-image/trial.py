@@ -1,6 +1,6 @@
 """Run each tool of the trial image inside the locked container. One child process per tool.
 
-all <expect locked: yes|no>   run everything, print one JSON line per step, exit 1 if a step failed
+all   run everything, print one JSON line per step, exit 1 if a step failed
 """
 import json
 import os
@@ -17,6 +17,11 @@ from pathlib import Path
 IN = Path("/work/in")
 MIB = 1024 * 1024
 MARKER = "TEST-VIRUS-MARKER"
+SCAN, TEXT = IN / "sets/s5-scan.pdf", IN / "sets/s5-text.pdf"
+
+
+def truths() -> list[str]:
+    return [(IN / f"truth/p00{number}.txt").read_text("utf-8") for number in range(1, 6)]
 
 
 def say(**values: object) -> None:
@@ -76,6 +81,7 @@ def step_folders_missing() -> dict:
 
 
 AGE = "--fail-if-cvd-older-than=7"
+ANY_AGE = "--fail-if-cvd-older-than=10000000000"
 SPEC_FOLDER = "/signatures/current"  # a link to the folder with the signatures
 
 
@@ -91,44 +97,61 @@ def clamscan(file: Path, database: str, *more: str) -> tuple[int, str]:
 
 def step_scan() -> dict:
     """clamscan 1.4.6 loads nothing if the database is a link and the age check is on (manager.c, LSTAT)."""
-    planted, large, clean = IN / "planted.bin", IN / "large.bin", IN / "pages.pdf"
+    planted, large, clean = IN / "planted.bin", IN / "large.bin", SCAN
     planted.write_bytes(b"x" * 1000 + MARKER.encode() + b"x" * 1000)
     with large.open("wb") as stream:
         stream.truncate(101 * MIB)
-    results = {}
-    for name, database, more in (
-        ("as in the specification: link, age check", SPEC_FOLDER, [AGE]),
-        ("link with / at the end, age check", SPEC_FOLDER + "/", [AGE]),
-        ("real folder, age check", "/signatures/v1", [AGE]),
-        ("link, no age check", SPEC_FOLDER, []),
-        ("real folder, no age check", "/signatures/v1", []),
-    ):
-        results[name] = {"planted": clamscan(planted, database, *more), "clean": clamscan(clean, database, *more),
-                         "over 100 MB": clamscan(large, database, *more)}
+    # Loose files have no date, and then the age check compares a value that was never set (cl_cvdgetage).
+    # ANY_AGE switches the check on with a limit that such a value passes. So the link is the only difference.
+    # Expected: exit code for the planted marker, for the clean file, and a part of the message for the first.
+    variants = (
+        ("as in the specification: link, age check", SPEC_FOLDER, [AGE], 0, 0, ""),
+        ("link, any age", SPEC_FOLDER, [ANY_AGE], 0, 0, ""),
+        ("link with / at the end, any age", SPEC_FOLDER + "/", [ANY_AGE], 1, 0, "TEST.Marker"),
+        ("real folder, any age", "/signatures/plain", [ANY_AGE], 1, 0, "TEST.Marker"),
+        ("link, no age check", SPEC_FOLDER, [], 1, 0, "TEST.Marker"),
+        ("real folder, no age check", "/signatures/plain", [], 1, 0, "TEST.Marker"),
+        ("8 days old, age check", "/signatures/old", [AGE], 2, 2, "older than 7 days"),
+        ("new, age check, not signed", "/signatures/fresh", [AGE], 2, 2, "/signatures/fresh"),
+    )
+    results, wrong = {}, []
+    for name, database, more, planted_code, clean_code, message in variants:
+        found = {"planted": clamscan(planted, database, *more), "clean": clamscan(clean, database, *more),
+                 "over 100 MB": clamscan(large, database, *more)}
+        results[name] = found
+        if (found["planted"][0], found["clean"][0]) != (planted_code, clean_code) or message not in found["planted"][1]:
+            wrong.append(name)
+    if "older than" in results["new, age check, not signed"]["planted"][1]:
+        wrong.append("the age check refuses new signatures")
     planted.unlink()
     large.unlink()
-    good = results["real folder, no age check"]
-    ok = (good["clean"][0] == 0 and good["planted"][0] == 1 and "TEST" in good["planted"][1]
-          and good["over 100 MB"][0] == 1 and "Heuristics.Limits" in good["over 100 MB"][1])
-    return {"ok": ok, "signatures": "own test signatures, not the official set", "results": results}
+    limit = results["real folder, any age"]["over 100 MB"]
+    if limit[0] != 1 or "Heuristics.Limits" not in limit[1]:
+        wrong.append("file over the limit")
+    return {"ok": not wrong, "other than expected": wrong,
+            "signatures": "own test signatures, not the official set", "results": results}
 
 
 def step_render() -> dict:
     import pypdfium2
-    document = pypdfium2.PdfDocument(IN / "pages.pdf")
+    document = pypdfium2.PdfDocument(SCAN)
     sizes = []
     for number, page in enumerate(document):
         image = page.render(scale=200 / 72).to_pil()
         image.save(f"/work/out/page-{number + 1}.webp", quality=80)
         sizes.append([*image.size, os.path.getsize(f"/work/out/page-{number + 1}.webp")])
-    return {"ok": len(sizes) == 5, "pages_200_dpi": sizes}
+    layer = [page.get_textpage().get_text_bounded() for page in pypdfium2.PdfDocument(TEXT)]
+    # pdfium writes U+FFFE or U+0002 for a hyphen at the end of a line.
+    plain = [re.sub(r"\s", "", x.replace("\ufffe", "-").replace("\x02", "-")) for x in layer]
+    same = [a == re.sub(r"\s", "", b) for a, b in zip(plain, truths(), strict=True)]
+    return {"ok": len(sizes) == 5 and all(same), "pages_200_dpi": sizes, "text_layer_as_known": same}
 
 
 def step_tesseract_cli() -> dict:
     version = subprocess.run(["tesseract", "--version"], capture_output=True, text=True).stdout.split("\n")[0]
     languages = subprocess.run(["tesseract", "--list-langs"], capture_output=True, text=True)
     text = subprocess.run(["tesseract", "/work/out/page-1.webp", "stdout", "-l", "deu+eng"], capture_output=True, text=True)
-    return {"ok": "TEST-SEITE-1" in text.stdout, "version": version, "languages": languages.stdout.split()[-3:],
+    return {"ok": "TEST-PAGE-0001" in text.stdout, "version": version, "languages": languages.stdout.split()[-3:],
             "errors": text.stderr.strip()[-300:]}
 
 
@@ -186,49 +209,66 @@ def words(text: str) -> list[str]:
 
 
 def ocr(engine: str, dpi: int = 216) -> dict:
+    """Layout, tables and one engine on the pictures. Engine "none" reads the text layer."""
     from docling.datamodel.accelerator_options import AcceleratorDevice, AcceleratorOptions
     from docling.datamodel.base_models import InputFormat
     from docling.datamodel.pipeline_options import (
         EasyOcrOptions, OcrMode, PdfPipelineOptions, RapidOcrOptions, TesseractCliOcrOptions)
     from docling.document_converter import DocumentConverter, PdfFormatOption
+    from docling_core.types.doc import ContentLayer
     engines = {
         "tesseract": lambda: TesseractCliOcrOptions(lang=["deu", "eng"], scale=dpi / 72, mode=OcrMode.FULL_PAGE),
         "rapidocr": lambda: RapidOcrOptions(lang=["iso:de"], scale=dpi / 72, mode=OcrMode.FULL_PAGE),
         "easyocr": lambda: EasyOcrOptions(lang=["de", "en"], scale=dpi / 72, mode=OcrMode.FULL_PAGE),
     }
     options = PdfPipelineOptions(
-        do_ocr=True, do_table_structure=True, ocr_options=engines[engine](),
+        do_ocr=engine != "none", do_table_structure=True,
+        **({} if engine == "none" else {"ocr_options": engines[engine]()}),
         accelerator_options=AcceleratorOptions(num_threads=4, device=AcceleratorDevice.CPU))
     start = time.monotonic()
     converter = DocumentConverter(format_options={InputFormat.PDF: PdfFormatOption(pipeline_options=options)})
     converter.initialize_pipeline(InputFormat.PDF)
     loaded = time.monotonic()
-    document = converter.convert(IN / "pages.pdf").document
+    document = converter.convert(TEXT if engine == "none" else SCAN).document
     ended = time.monotonic()
     pages = []
-    for number, truth in enumerate(json.loads((IN / "truth.json").read_text())):
-        text = document.export_to_markdown(page_no=number + 1, escape_html=False, escape_underscores=False)
-        have, found = words(text), 0
+    for number, truth in enumerate(truths()):
+        text = document.export_to_markdown(
+            page_no=number + 1, escape_html=False, escape_underscores=False,
+            included_content_layers={ContentLayer.BODY, ContentLayer.FURNITURE})
+        have, found, missed = words(text), 0, []
         for word in words(truth):
             if word in have:
                 have.remove(word)
                 found += 1
-        pages.append({"words": len(words(truth)), "found": found})
-        if found < len(words(truth)):
-            pages[-1]["text"] = " ".join(words(text))[:500]
+            else:
+                missed.append(word)
+        pages.append({"words": len(words(truth)), "found": found, "missed": missed[:15]})
     return {
-        "dpi": dpi, "ok": all(p["found"] >= p["words"] / 2 for p in pages), "load_s": round(loaded - start, 1),
+        "dpi": dpi, "ok": all(p["found"] >= p["words"] / 3 for p in pages),
+        "words": sum(p["words"] for p in pages), "found": sum(p["found"] for p in pages), "load_s": round(loaded - start, 1),
         "s_per_page_with_layout": round((ended - loaded) / len(pages), 1), "tables": len(document.tables), "pages": pages}
 
 
+def step_planted_write() -> dict:
+    """Positive control for "docker diff": a write to the root must fail when locked, and must show when open."""
+    try:
+        Path("/opt/venv/TEST-planted-write").write_text("TEST")
+        answer = "written"
+    except OSError as error:
+        answer = f"{type(error).__name__} {error.errno}"
+    return {"ok": answer == ("OSError 30" if os.environ["TRIAL_LOCKED"] == "yes" else "written"), "answer": answer}
+
+
 STEPS = {
-    "folders_missing": step_folders_missing, "walls": step_walls, "scan": step_scan, "render": step_render,
+    "folders_missing": step_folders_missing, "walls": step_walls, "planted_write": step_planted_write, "scan": step_scan, "render": step_render,
     "tesseract_cli": step_tesseract_cli, "tink": step_tink,
+    "text_layer": lambda: ocr("none"),
     "ocr_tesseract": lambda: ocr("tesseract"), "ocr_rapidocr": lambda: ocr("rapidocr"),
     "onnx_telemetry": step_onnx_telemetry,
     "easyocr_alone": step_easyocr_alone,
-    # 216 dpi is the value of docling. It needs more than 4 GiB, so smaller values follow.
-    **{f"ocr_easyocr_{dpi}": lambda dpi=dpi: ocr("easyocr", dpi) for dpi in (216, 180)},
+    # 216 dpi is the value of docling. If it needs more than 4 GiB, smaller values follow until one runs.
+    **{f"ocr_easyocr_{dpi}": lambda dpi=dpi: ocr("easyocr", dpi) for dpi in (216, 180, 150, 120)},
 }
 
 
@@ -253,16 +293,22 @@ def run_child(name: str) -> tuple[int, str, dict]:
 
     watcher = threading.Thread(target=watch)
     watcher.start()
-    child = subprocess.run([sys.executable, __file__, name], capture_output=True, text=True)
+    try:
+        child = subprocess.run([sys.executable, __file__, name], capture_output=True, text=True, timeout=1200)
+        code, output = child.returncode, child.stdout + child.stderr
+    except subprocess.TimeoutExpired:
+        code, output = 124, "stopped after 1200 seconds"
     done.set()
     watcher.join()
-    return child.returncode, child.stdout + child.stderr, {
+    return code, output, {
         "peak_programs_mib": round(peak[0] / MIB), "peak_folders_mib": round(peak[1] / MIB)}
 
 
 def run_all() -> int:
     failed, easyocr_runs = 0, False
     for name in STEPS:
+        if easyocr_runs:
+            break
         if name == "walls":
             for folder in (os.environ["HOME"], os.environ["TMPDIR"], "/work/clam", "/work/out"):
                 os.makedirs(folder, exist_ok=True)

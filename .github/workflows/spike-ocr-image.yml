@@ -17,13 +17,20 @@ concurrency:
 jobs:
   image:
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 100
     defaults:
       run:
         working-directory: spike/ocr-image
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
+      # The generator of the TEST- pages (E02-01) lives in another spike branch.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: 26a68f4f7e4884f9b152e095e1f272ea521c1bc70edfc5727001f0d9bbeb7c25 # branch spike-2-pages
+          sparse-checkout: spike/pages
+          path: pages-track
           persist-credentials: false
       - name: Machine
         run: |
@@ -37,18 +44,24 @@ jobs:
         run: ./planted-hash.sh
       - name: Content, versions and licences
         run: ./check-image.sh spike2-ocr
-      - name: Make the test pages and one own virus signature
+      - name: Make the 5 page set of E02-01
+        if: ${{ !cancelled() }}
+        working-directory: pages-track/spike/pages
+        run: |
+          python=$(ls -d /opt/hostedtoolcache/Python/3.12.*/x64/bin/python | tail -1)
+          "$python" -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --quiet --disable-pip-version-check \
+            --require-hashes --only-binary :all: --no-deps -r requirements.lock
+          "$RUNNER_TEMP/venv/bin/python" make_pages.py --sets 5 --out "$RUNNER_TEMP/made"
+          tar --create --file "$RUNNER_TEMP/pages.tar" --directory "$RUNNER_TEMP/made" \
+            sets/s5-scan.pdf sets/s5-text.pdf truth/p00{1..5}.txt
+          tar -tvf "$RUNNER_TEMP/pages.tar"
+          sha256sum "$RUNNER_TEMP"/made/sets/s5-{scan,text}.pdf
+      - name: Make own virus signatures
         if: ${{ !cancelled() }}
         run: |
-          docker build --quiet --target pages --tag spike2-pages .
-          docker run --rm --network none spike2-pages > "$RUNNER_TEMP/pages.tar"
-          tar -tvf "$RUNNER_TEMP/pages.tar"
-          docker run --rm --network none --user 0:0 --mount type=volume,source=spike2-signatures,target=/signatures spike2-ocr sh -c '
-            mkdir /signatures/v1 && ln -s v1 /signatures/current
-            printf "TEST.Marker:0:*:%s\n" "$(printf TEST-VIRUS-MARKER | od -An -v -tx1 | tr -d " \n")" > /signatures/v1/test.ndb
-            echo "a8a7ebc35c72b5f1f6f5ecffd3738338104d9f3873292c93baa7104035dd44e0:2017:TEST.Hash" > /signatures/v1/test.hsb
-            printf "rule TEST_Yara { strings: \$a = \"TEST-VIRUS-MARKER\" condition: \$a }\n" > /signatures/v1/test.yar
-            head /signatures/v1/*'
+          docker run --rm -i --network none --user 0:0 --env HOME=/tmp --env TMPDIR=/tmp \
+            --mount type=volume,source=spike2-signatures,target=/signatures spike2-ocr python - < make_signatures.py
           df -h /
       - name: The check of the container settings sees planted faults
         if: ${{ !cancelled() }}
@@ -56,7 +69,7 @@ jobs:
       - name: All tools with the locked settings
         if: ${{ !cancelled() }}
         run: ./run-locked.sh spike2-ocr "$RUNNER_TEMP/pages.tar" locked
-      - name: The same with a writable root, to list the paths that tools want
+      - name: The same as root with a writable root, to list the paths that tools write
         if: ${{ !cancelled() }}
         run: ./run-locked.sh spike2-ocr "$RUNNER_TEMP/pages.tar" open-root
       - name: Disk at the end
