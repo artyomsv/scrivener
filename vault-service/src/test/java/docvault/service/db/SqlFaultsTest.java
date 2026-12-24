@@ -7,21 +7,18 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import docvault.service.log.LogLines;
 import docvault.service.web.ErrorCode;
 import docvault.service.web.Refusal;
-
 import io.vertx.core.json.JsonObject;
-
+import java.sql.PreparedStatement;
+import java.sql.SQLException;
+import java.util.List;
+import java.util.Set;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.postgresql.util.PSQLException;
 import org.postgresql.util.ServerErrorMessage;
-
-import java.sql.PreparedStatement;
-import java.sql.SQLException;
-import java.util.List;
-import java.util.Set;
-import java.util.UUID;
 
 /** The table of part 02, section 4, and what a fault of the database leaves in the log. */
 class SqlFaultsTest {

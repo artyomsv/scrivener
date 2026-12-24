@@ -2,11 +2,10 @@ package docvault.arch;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-import org.junit.jupiter.api.Test;
-
 import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Pattern;
+import org.junit.jupiter.api.Test;
 
 /**
  * T-ARC-05: only a "dao" package and docvault.service.db have SQL and the classes of JDBC. SQL is a

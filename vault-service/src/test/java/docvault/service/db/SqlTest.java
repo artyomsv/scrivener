@@ -2,7 +2,6 @@ package docvault.service.db;
 
 import static docvault.service.db.TestSql.actAs;
 import static docvault.service.db.TestSql.run;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
@@ -10,18 +9,16 @@ import docvault.arch.Covers;
 import docvault.service.db.TestDatabase.Role;
 import docvault.service.web.ErrorCode;
 import docvault.service.web.Refusal;
-
-import org.junit.jupiter.api.AfterAll;
-import org.junit.jupiter.api.BeforeAll;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.CsvSource;
-
 import java.sql.SQLException;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Supplier;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 /** T-ISO-05: one connection for all users. What one of them did or left is not seen by the next. */
 @Covers("NFR-12")
@@ -214,8 +211,9 @@ class SqlTest {
 
     /** The server ends the block with this SQLSTATE. */
     private static String raise(Tx tx, String state) {
-        String sql = "DO $$ BEGIN RAISE EXCEPTION 'TEST' USING ERRCODE = '%s'; END $$";
-        tx.update(sql.formatted(state), Binder.NONE);
+        tx.update(
+                "DO $$ BEGIN RAISE EXCEPTION 'TEST' USING ERRCODE = '" + state + "'; END $$",
+                Binder.NONE);
         return state;
     }
 

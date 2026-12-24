@@ -2,13 +2,12 @@ package docvault.arch;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-import org.junit.jupiter.api.Test;
-
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import org.junit.jupiter.api.Test;
 
 /**
  * T-ARC-07: a feature uses only its own "dao", and a REST class uses none. Each DAO may take the
@@ -78,20 +77,23 @@ class DaoOfOneFeatureTest extends ArchitectureTest {
 
     @Test
     void theOwnDaoAndTheProofOfAVaultAreNoFault() {
+        String service =
+                """
+                import docvault.service.test.dao.TestDao;
+                class A { void a() { sql.asKnownUser(vault, b); } }
+                """;
+        String dao =
+                """
+                package docvault.service.test.dao;
+                import docvault.service.vault.dao.VaultRef;
+                """;
+        String user = "record OpenVault(String sub) implements KnownUser {}\n";
         Repository repository =
                 Repository.empty()
-                        .with(
-                                SERVICE + "test/A.java",
-                                "import docvault.service.test.dao.TestDao;\n"
-                                        + "class A { void a() { sql.asKnownUser(vault, b); } }\n")
-                        .with(
-                                SERVICE + "test/dao/TestDao.java",
-                                "package docvault.service.test.dao;\n"
-                                        + "import docvault.service.vault.dao.VaultRef;\n")
+                        .with(SERVICE + "test/A.java", service)
+                        .with(SERVICE + "test/dao/TestDao.java", dao)
                         .with(SERVICE + "test/B.java", "/** docvault.service.other.dao */\n@Path\n")
-                        .with(
-                                SERVICE + "session/OpenVault.java",
-                                "record OpenVault(String sub) implements KnownUser {}\n");
+                        .with(SERVICE + "session/OpenVault.java", user);
 
         assertEquals(List.of(), check(repository));
     }
@@ -120,7 +122,7 @@ class DaoOfOneFeatureTest extends ArchitectureTest {
         Matcher dao = DAO.matcher(code);
         while (dao.find()) {
             boolean proof = dao.group(1).equals("vault") && "VaultRef".equals(dao.group(2));
-            if (rest || !proof && !dao.group(1).equals(own)) {
+            if (rest || (!proof && !dao.group(1).equals(own))) {
                 findings.add(Finding.at(path, code, dao.start(), dao.group()));
             }
         }

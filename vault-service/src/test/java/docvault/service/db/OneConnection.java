@@ -1,7 +1,6 @@
 package docvault.service.db;
 
 import io.agroal.api.AgroalDataSource;
-
 import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.ResultSet;

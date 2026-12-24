@@ -6,15 +6,13 @@ import docvault.service.log.SqlField;
 import docvault.service.log.SqlName;
 import docvault.service.web.ErrorCode;
 import docvault.service.web.Refusal;
-
-import org.postgresql.util.PSQLException;
-import org.postgresql.util.ServerErrorMessage;
-
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import org.postgresql.util.PSQLException;
+import org.postgresql.util.ServerErrorMessage;
 
 /** What a fault of the database means for the request (docs/spec/02, section 4). */
 final class SqlFaults {

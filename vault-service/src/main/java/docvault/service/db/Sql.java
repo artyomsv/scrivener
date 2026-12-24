@@ -2,16 +2,13 @@ package docvault.service.db;
 
 import docvault.service.web.ErrorCode;
 import docvault.service.web.Refusal;
-
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
-
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.util.function.Supplier;
-
 import javax.sql.DataSource;
 
 /**

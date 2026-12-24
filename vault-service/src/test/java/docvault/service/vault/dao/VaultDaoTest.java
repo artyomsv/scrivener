@@ -7,14 +7,12 @@ import docvault.service.db.OneConnection;
 import docvault.service.db.Tx;
 import docvault.service.vault.VaultId;
 import docvault.service.web.Refusal;
-
-import org.junit.jupiter.api.AfterAll;
-import org.junit.jupiter.api.BeforeAll;
-import org.junit.jupiter.api.Test;
-
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
 
 class VaultDaoTest {
 

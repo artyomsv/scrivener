@@ -6,15 +6,11 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import docvault.service.ops.TestCertificate;
 import docvault.service.web.ErrorCode;
 import docvault.service.web.Refusal;
-
 import io.quarkus.test.common.WithTestResource;
 import io.quarkus.test.junit.QuarkusTest;
-
 import jakarta.inject.Inject;
-
-import org.junit.jupiter.api.Test;
-
 import java.util.Optional;
+import org.junit.jupiter.api.Test;
 
 /** The bean as the running service has it, with the pools that the start checks opened. */
 @QuarkusTest

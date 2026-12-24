@@ -3,9 +3,7 @@ package docvault.service.vault.dao;
 import docvault.service.db.Binder;
 import docvault.service.db.Tx;
 import docvault.service.vault.VaultId;
-
 import jakarta.inject.Singleton;
-
 import java.util.Optional;
 import java.util.UUID;
 

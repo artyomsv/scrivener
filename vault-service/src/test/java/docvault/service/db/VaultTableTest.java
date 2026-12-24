@@ -4,20 +4,17 @@ import static docvault.service.db.TestSql.actAs;
 import static docvault.service.db.TestSql.ask;
 import static docvault.service.db.TestSql.assertRefused;
 import static docvault.service.db.TestSql.run;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import docvault.service.db.TestDatabase.Role;
-
+import java.sql.SQLException;
+import java.util.List;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
-
-import java.sql.SQLException;
-import java.util.List;
 
 /**
  * The rights on vault.vault with raw SQL, so without the filter of the DAO (part 02, section 7).
@@ -152,10 +149,11 @@ class VaultTableTest {
 
     /** How many rows of A the statement reaches. */
     private static String countOf(String change) {
-        String sql =
-                "WITH changed AS (%s WHERE owner_sub = '%s' RETURNING 1)"
-                        + " SELECT count(*) FROM changed";
-        return sql.formatted(change, A);
+        return "WITH changed AS ("
+                + change
+                + " WHERE owner_sub = '"
+                + A
+                + "' RETURNING 1) SELECT count(*) FROM changed";
     }
 
     private static String insert(String id, String owner) {
