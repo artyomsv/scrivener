@@ -4,6 +4,7 @@
 #
 # Modes: A is direct commits, B is pull requests. A row with $check counts once for each required check.
 # "What is read" is jq with the functions of ci/repo-settings.jq. It must not hold a "|".
+# The wanted value is JSON without a space after a comma or colon.
 #
 # No row, because nothing can be weaker than what part 11 wants: 0 approvals, and a branch that need
 # not be up to date before the merge.

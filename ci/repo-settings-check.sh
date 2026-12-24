@@ -8,6 +8,7 @@
 # Only the owner runs it, on the own machine with the own login of gh: reading the settings needs a
 # strong token, and such a token never goes into a workflow. It only reads. Needs gh, jq and bash.
 # Exit code 0: all as wanted. 1: a setting is weaker. 2: a setting could not be read.
+# shellcheck disable=SC2016 # The programs for jq hold the names of variables.
 set -euo pipefail
 
 repository=artyomsv/scrivener
@@ -109,7 +110,7 @@ gate_of() { # workflow file
 red=0
 unread=0
 row() { # setting, place, document, what is read, wanted value
-  local value wanted
+  local value
   document "$3"
   if [[ ! -f $answer ]] || ! value=$(json --compact-output --arg check "$check" --arg owner "${repository%/*}" \
     --argjson files "$files" "$functions $4" "$answer" 2>"$work/error") || [[ -z $value || $value == null ]]; then
@@ -117,19 +118,20 @@ row() { # setting, place, document, what is read, wanted value
     echo "FAULT  $1: cannot be read$(sed 's/^/, /' "$answer"*.reason 2>/dev/null | head -n 1). Place: $2"
     return
   fi
-  wanted=$(json --null-input --compact-output "$5") || fail "the wanted value of '$1' is no JSON"
-  if [[ $value == "$wanted" ]]; then
+  if [[ $value == "$5" ]]; then
     echo "ok     $1"
   elif [[ $value == '"later"' ]]; then
     echo "later  $1: no workflow needs it yet"
   else
     red=$((red + 1))
-    echo "WEAKER $1: it is $value, wanted is $wanted. Place: $2"
+    echo "WEAKER $1: it is $value, wanted is $5. Place: $2"
   fi
 }
 
-trimmed() { # text
-  sed -E 's/^ +| +$//g' <<<"$1"
+trim() { # name of a variable
+  local -n text=$1
+  text=${text#"${text%%[! ]*}"}
+  text=${text%"${text##*[! ]}"}
 }
 
 mode=${1:-}
@@ -159,11 +161,11 @@ while IFS='|' read -r modes setting place source reads wanted; do
   [[ -n $wanted ]] || fail "a row is not complete: $setting"
   [[ $modes == *"$mode"* ]] || continue
   rows=$((rows + 1))
-  setting=$(trimmed "$setting")
+  trim setting && trim place && trim source && trim wanted
   list=("")
   [[ $setting != *"\$check"* ]] || list=("${checks[@]}")
   for check in "${list[@]}"; do
-    row "${setting/\$check/$check}" "$(trimmed "$place")" "$(trimmed "$source")" "$reads" "$wanted"
+    row "${setting/\$check/$check}" "$place" "$source" "$reads" "$wanted"
   done
 done <"$here/repo-settings.expected"
 [[ $rows -gt 0 ]] || fail "no setting was compared"

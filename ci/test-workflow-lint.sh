@@ -83,6 +83,8 @@ test_actions() {
   steps "a tag in the short form of YAML" \
     '      - { uses: actions/checkout@v7.0.1, with: { persist-credentials: false } }' "$planted: action has no full commit ID: "
   steps "a container image as an action" '      - uses: docker://debian:13' "$planted: action has no full commit ID: "
+  steps "an action from the folder, which an earlier step can change" "      - uses: ./.github/actions/setup-java" \
+    "$planted: action has no full commit ID: " "self-repository"
   steps "a commit ID without its version" "      - uses: actions/checkout@$id$with" "$planted: action has no version in a comment: "
   steps "a checkout that keeps the token" "      - uses: $checkout" "$planted: checkout without persist-credentials: false: "
   steps "a checkout that asks to keep the token" "      - uses: $checkout${with/false/true}" \

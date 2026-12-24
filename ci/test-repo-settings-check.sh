@@ -108,7 +108,7 @@ run() { # mode. Sets $code and writes the log
 }
 fresh() {
   rm -rf "$work/now"
-  cp -r "$work/good" "$work/now"
+  cp -R "$work/good" "$work/now"
 }
 edit() { # path after the repository, jq filter
   local path=$base$1 file
@@ -173,7 +173,7 @@ test_other_settings() {
   weaker "No other action in the list" $rights/selected-actions '.patterns_allowed += ["TEST/*"]'
   weaker "The default token only reads" $rights/workflow '.default_workflow_permissions = "write"'
   weaker "The default token approves no pull request" $rights/workflow '.can_approve_pull_request_reviews = true'
-  weaker "No environment that part 11 does not name" "$list" '.environments[1].name = "TEST"'
+  weaker "No environment that part 11 does not name" "$list" '.environments += [{"name": "TEST", "can_admins_bypass": false}]'
   weaker "Administrators cannot pass an environment" "$list" '.environments[0].can_admins_bypass = true'
   weaker "Environment release: only tags v*" "/environments/release/deployment-branch-policies?per_page=100" \
     '.branch_policies += [{"name": "master", "type": "branch"}]'
@@ -232,7 +232,7 @@ test_workflows() {
   printf 'on:\n  pull_request:\njobs:\n  TEST-a:\n    steps: []\n  TEST-b:\n    steps: []\n' >"$folder/TEST-bad.yml"
   run B
   same "a workflow with several jobs and no gate" "WEAKER 1" "$(result TEST-bad.yml)"
-  rm "$folder"/*
+  rm "${folder:?}"/*
   run B
   same "no workflow with a check is a fault" 2 "$code"
   cp "$(dirname "$self")"/../.github/workflows/{ci,security}.yml "$folder"
@@ -245,7 +245,7 @@ test_calls() {
   same "no log shows a token" 0 "$(grep -c TEST-token "$work/all-logs")"
 }
 
-plant() { # title of the case that must turn red, file, sed command
+plant() { # title of the case that must turn red, file, sed command, more tests that the copy runs
   local copy=$work/fault out code=0
   rm -rf "$copy"
   mkdir -p "$copy"
@@ -256,7 +256,7 @@ plant() { # title of the case that must turn red, file, sed command
     return
   fi
   cat "$work/new" >"$copy/$2" # keeps the file mode
-  out=$(SCRIPTS=$copy "$self" 2>&1) || code=$?
+  out=$(SCRIPTS=$copy "$self" "${@:4}" 2>&1) || code=$?
   # The second case shows that the copy still works: a fault that only breaks the script proves nothing.
   if [[ $code -eq 1 ]] && grep -qxF "FAIL $1" <<<"$out" && grep -qxF "ok   mode A asks for no pull request" <<<"$out"; then
     same "planted fault: $1" found found
@@ -269,18 +269,22 @@ make_gh
 make_answers
 make_workflows
 test_good
-test_rulesets
-test_other_settings
-test_every_row
-test_not_read
-test_workflows
-test_calls
+if [[ $# -gt 0 ]]; then
+  for test in "$@"; do "$test"; done
+else
+  test_rulesets
+  test_other_settings
+  test_every_row
+  test_not_read
+  test_workflows
+  test_calls
+fi
 if [[ -z ${SCRIPTS:-} ]]; then
   check=repo-settings-check.sh
-  plant "a refused document is a fault" $check 's/ || exit 2$/ || true/'
-  plant "every call only reads" $check 's/^check_gh$/check_gh; gh api --method PATCH TEST || true/'
-  plant "no log shows a token" $check "s/grep -oE 'HTTP .*error\"/cat \"\$work\/error\"/"
-  plant "a hidden list of people is a fault" repo-settings.jq 's/^def bypass_of_master:$/def bypass_of_master: []; def unused:/'
+  plant "a refused document is a fault" $check 's/ || exit 2$/ || true/' test_not_read
+  plant "every call only reads" $check 's/^check_gh$/check_gh; gh api --method PATCH TEST || true/' test_calls
+  plant "no log shows a token" $check "s/grep -oE 'HTTP .*error\"/cat \"\$work\/error\"/" test_not_read test_calls
+  plant "a hidden list of people is a fault" repo-settings.jq 's/^def bypass_of_master:$/def bypass_of_master: []; def unused:/' test_not_read
   plant "each row has a case with a weaker setting" repo-settings.expected '/^AB | No force push/s/$/\nAB | TEST | TEST | repository | .default_branch | "master"/'
 fi
 

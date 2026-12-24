@@ -30,7 +30,7 @@ def labels:
   | labels | select(hosted | not)
   | "runner is not one of GitHub: \(tojson) in job \($job)" ),
 
-( .. | objects | .uses? | strings | select(startswith("./") | not)
+( .. | objects | .uses? | strings | select(startswith("$/") | not)
   | select(test("^[A-Za-z0-9_.-]+/[A-Za-z0-9_./-]+@([0-9a-f]{40}|[0-9a-f]{64})$") | not)
   | "action has no full commit ID: \(tojson)" ),
 

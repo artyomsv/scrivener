@@ -4,6 +4,7 @@
 #
 # An exception for zizmor is a comment with its reason: "# zizmor: ignore[<audit>] <reason>".
 # Exit code 0: nothing found. 1: a finding. 2: the check did not run.
+# shellcheck disable=SC2329 # "check" calls the functions.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -73,7 +74,9 @@ no_settings_files() {
 
 check "own rules" own_rules
 check "no settings file of a tool" no_settings_files
-check "actionlint" "$actionlint" -no-color -shellcheck "$shellcheck" -pyflakes "" "${workflows[@]}"
+# actionlint does not know "$/", the form of July 2026 for an action of the same repository.
+own_action='specifying action "\$/\.github/actions/[a-z-]+" in invalid format because ref is missing'
+check "actionlint" "$actionlint" -no-color -shellcheck "$shellcheck" -pyflakes "" -ignore "$own_action" "${workflows[@]}"
 # --offline: the result depends only on the files. The folder also holds dependabot.yml.
 check "zizmor" "$zizmor" --offline --no-config --no-progress --color never --strict-collection .
 echo "workflow-lint: ${#files[@]} files checked"
