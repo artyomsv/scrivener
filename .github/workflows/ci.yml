@@ -85,6 +85,12 @@ jobs:
       - name: The plan of CodeQL finds planted faults
         if: ${{ !cancelled() }}
         run: ci/test-codeql-plan.sh
+      - name: The check of trusted runs and gates finds planted faults
+        if: ${{ !cancelled() }}
+        run: ci/test-merge-check.sh
+      - name: The daily look at the workflows finds planted faults
+        if: ${{ !cancelled() }}
+        run: ci/test-watch.sh
       - name: The digest check for images finds planted faults
         if: ${{ !cancelled() }}
         run: ci/test-image-updates.sh
