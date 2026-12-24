@@ -98,9 +98,20 @@ class AccountUserTest {
         for (String schema : new String[] {"vault", "session", "corpus", "audit", "ops"}) {
             assertRefused(role, "CREATE TABLE " + schema + ".more (id INT)");
         }
-        assertRefused(role, "SELECT count(*) FROM ops.flyway_schema_history");
+        assertRefused(role, "SELECT script FROM ops.flyway_schema_history");
+        assertRefused(role, "UPDATE ops.flyway_schema_history SET version = '1'");
         assertRefused(role, "DELETE FROM ops.flyway_schema_history");
         assertRefused(role, "ALTER TABLE vault.app_user DISABLE ROW LEVEL SECURITY");
+    }
+
+    /** The start check reads the version as the worker. */
+    @Test
+    void onlyTheWorkerReadsTheVersionOfTheSchema() throws SQLException {
+        String version = "SELECT count(version) FROM ops.flyway_schema_history WHERE success";
+
+        assertEquals("2", ask(Role.WORKER, version));
+        assertRefused(Role.APP, version);
+        assertRefused(Role.LOGCLEAN, version);
     }
 
     /** How many rows of the other user the statement reaches. */
