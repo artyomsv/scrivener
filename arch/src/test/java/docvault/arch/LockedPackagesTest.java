@@ -52,7 +52,8 @@ class LockedPackagesTest extends ArchitectureTest {
                         python("test" + HASH),
                         python("test==1.0"),
                         python("test==1.0 --hash=sha256:0"),
-                        python("test @ git+https://test" + HASH)),
+                        python("test @ git+https://test" + HASH),
+                        new PlantedFault("tools/TEST/requirements.txt", "test==1.0")),
                 List.of());
     }
 
@@ -129,8 +130,10 @@ class LockedPackagesTest extends ArchitectureTest {
         for (String path : repository.pathsEndingWith("package-lock.json")) {
             findings.addAll(checkNpmLock(path, repository.text(path)));
         }
-        for (String path : repository.pathsEndingWith("requirements.lock")) {
-            findings.addAll(checkPython(path, repository.code(path)));
+        for (String name : List.of("requirements.lock", "requirements.txt")) {
+            for (String path : repository.pathsEndingWith(name)) {
+                findings.addAll(checkPython(path, repository.code(path)));
+            }
         }
         return findings;
     }

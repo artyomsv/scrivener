@@ -50,7 +50,7 @@ Rules for tier 2:
 
 | Kind | Rule | Place |
 |---|---|---|
-| Made files | Written by our own script from templates. Names start with `TEST-`, amounts CHF 0.00 or 0.01, dates 1970-01-01, text "TEST PAPER, NOT A REAL DOCUMENT" on each page | `testdata/made/` |
+| Made files | Written by our own script `tools/test-files` from templates: a PDF with a text layer, a scan, a photo, a file with several papers. Names start with `TEST-`, amounts CHF 0.00 or 0.01, dates 1970-01-01, text "TEST PAPER, NOT A REAL DOCUMENT" on each page | `testdata/made/` |
 | Leak markers | `CANARY-<area>-<16 random characters>`, new for each run | only in the running test |
 | Format samples | One locked record per format version, with the `TEST-` key beside it | `testdata/formats/` |
 | Official samples | Unchanged files of an authority, with address, date, hash and the permission to store them. If the permission is not clear, the file is not in Git; a script loads it and checks the hash | `testdata/official/` |
@@ -60,6 +60,7 @@ Rules for tier 2:
 
 - `TEST-` rows in the `owner` stage are not permitted. The smoke test after an update uses an own `TEST-` user with an own vault, and deletes its document.
 - The words "salary", "tax" and similar in a made file are fine. A made file must never look like a paper of a real company, bank or office: no real logo, name or number.
+- `ci/made-files.sh` writes the made files again and compares each byte with `testdata/made/`. It looks for the TEST line on each page, also on a scan and a photo, and refuses each other number. The rules for a new file are in [testdata/README.md](../../testdata/README.md).
 - Clean-up of a shared test system: `docker compose down --volumes`, or delete the namespace.
 
 ---
