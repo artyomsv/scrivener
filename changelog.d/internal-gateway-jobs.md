@@ -1,0 +1,1 @@
+- The gateway passes the four job calls to the service with new requests, fixed headers and size limits.
