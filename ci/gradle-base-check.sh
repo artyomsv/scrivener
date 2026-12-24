@@ -230,6 +230,61 @@ check_quarkus_cache() {
   echo "OK: quarkusBuild and a Quarkus test reuse the configuration cache"
 }
 
+# Asks a server that always answers "503" for a plugin, and prints how often Gradle tried.
+tries_of_gradle() { # folder with gradle.properties
+  local server stopped=yes
+  node -e '
+    const fs = require("node:fs");
+    const [requests, port] = process.argv.slice(1);
+    fs.writeFileSync(requests, "");
+    const server = require("node:http").createServer((request, response) => {
+      fs.appendFileSync(requests, request.url + "\n");
+      response.writeHead(503).end();
+    });
+    server.listen(0, "127.0.0.1", () => {
+      fs.writeFileSync(port + ".new", String(server.address().port));
+      fs.renameSync(port + ".new", port);
+    });
+  ' "$1/requests" "$1/port" >&2 &
+  server=$!
+  # shellcheck disable=SC2016 # the inner shell reads "$0"
+  timeout 20 bash -c 'until [ -s "$0" ]; do sleep 0.1; done' "$1/port" || fail "no test server"
+  cat >"$1/settings.gradle.kts" <<EOF
+pluginManagement {
+  repositories {
+    maven {
+      url = uri("http://127.0.0.1:$(<"$1/port")")
+      isAllowInsecureProtocol = true
+    }
+  }
+}
+EOF
+  echo 'plugins { id("test.planted") version "1.0" }' >"$1/build.gradle.kts"
+  if ./gradlew -p "$1" help --no-configuration-cache --console=plain \
+    -Dorg.gradle.internal.repository.initial.backoff=10 >"$1/log" 2>&1; then
+    stopped=no
+  fi
+  kill "$server"
+  if [ "$stopped" = no ] || ! grep -qF "could not resolve plugin artifact 'test.planted:" "$1/log"; then
+    cat "$1/log" >&2
+    fail "the build did not stop because of the missing plugin"
+  fi
+  grep -c '\.pom$' "$1/requests" || true
+}
+
+# Gradle knows the setting for its tries, and it has an effect.
+check_retries() {
+  local setting=systemProp.org.gradle.internal.repository.max.tentatives with without
+  mkdir "$work/with" "$work/without"
+  cp gradle.properties "$work/with/"
+  sed "/^$setting=/d" gradle.properties >"$work/without/gradle.properties"
+  with=$(tries_of_gradle "$work/with")
+  without=$(tries_of_gradle "$work/without")
+  [ "$with" = 6 ] || fail "Gradle tried $with times, not 6"
+  [ "$without" = 3 ] || fail "without the setting Gradle tried $without times, not 3"
+  echo "OK: Gradle tries a download $with times, and $without times without the setting"
+}
+
 case "${1:-}" in
   catalogue) check_catalogue ;;
   jars) check_jars ;;
@@ -238,5 +293,6 @@ case "${1:-}" in
   build-logic) check_build_logic ;;
   arch) check_arch ;;
   quarkus-cache) check_quarkus_cache ;;
-  *) fail "usage: $0 catalogue|jars|no-docker|dependencies|build-logic|arch|quarkus-cache" ;;
+  retries) check_retries ;;
+  *) fail "usage: $0 catalogue|jars|no-docker|dependencies|build-logic|arch|quarkus-cache|retries" ;;
 esac

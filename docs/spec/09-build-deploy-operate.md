@@ -108,8 +108,10 @@ org.gradle.parallel=true
 org.gradle.caching=true
 org.gradle.configuration-cache=true
 org.gradle.jvmargs=-Xmx2g -XX:MaxMetaspaceSize=1g
+systemProp.org.gradle.internal.repository.max.tentatives=6
 ```
 
+- The last line gives each download six tries. `ci/gradle-base-check.sh retries` checks that Gradle still knows it.
 - The configuration cache works with Quarkus 3.40, for `quarkusBuild` and for tests. `ci/gradle-base-check.sh quarkus-cache` checks it.
 - The plugins `net.ltgt.errorprone`, `io.quarkus` and `kotlin-dsl` are not on Maven Central. The settings open the Gradle plugin portal only for their groups, and in the group `io.quarkus` only for the two modules `io.quarkus.gradle.plugin` and `gradle-application-plugin`. All other Quarkus parts are on Maven Central. All libraries of the modules come from Maven Central.
 - `gradle-wrapper.properties` has `distributionSha256Sum`. `ci/wrapper-check.sh` compares the hash of `gradle-wrapper.jar` with a fixed value.
