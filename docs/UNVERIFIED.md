@@ -171,6 +171,7 @@ Source: [section 26](spec/09-build-deploy-operate.md#26-not-verified-and-open).
 | Quarkus: configuration cache, reload of certificates, metric labels for unknown paths | Slices B02, B09, B12 |
 | nginx: no temporary file for bodies up to 50 MB in both directions | Slice B07, upload marker test |
 | Trusted Types with the UI libraries | Slice B07 |
+| The local stack on Docker Desktop: files of the host, names, start. CI has only Linux, and imitates the file modes (`ci/test-local-stack.sh`) | Start by hand on Windows |
 | Smallest Keycloak right that can delete a user | Slice B10 |
 | Swap and core dump checks inside a container on Docker Desktop | Slice B09 |
 | `age` and `rclone` as a stream without a disk file | Slice B15 |
