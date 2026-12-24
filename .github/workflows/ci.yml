@@ -70,6 +70,9 @@ jobs:
       - name: The gate needs every job
         if: ${{ !cancelled() }}
         run: ci/gate-needs.sh
+      - name: The check of the GitHub settings finds planted faults
+        if: ${{ !cancelled() }}
+        run: ci/test-repo-settings-check.sh
       - name: Format, lint and wrapper check find planted faults
         if: ${{ !cancelled() && steps.wrapper.outcome == 'success' }}
         run: ci/test-static-scripts.sh
