@@ -9,6 +9,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
 
@@ -78,8 +79,7 @@ final class InstalledProgram implements AutoCloseable {
     /** The largest memory of the process so far. Linux counts it. */
     long peakMemoryKib() throws IOException {
         long peak =
-                Files.readAllLines(Path.of("/proc", String.valueOf(program.pid()), "status"))
-                        .stream()
+                memory().stream()
                         .filter(line -> line.startsWith("VmHWM:"))
                         .mapToLong(line -> Long.parseLong(line.replaceAll("[^0-9]", "")))
                         .findFirst()
@@ -87,6 +87,14 @@ final class InstalledProgram implements AutoCloseable {
         // Less than this is not Java, so the test looked at the wrong process.
         assertTrue(peak > 32L * 1024, () -> "KiB: " + peak);
         return peak;
+    }
+
+    /** The memory lines of Linux: the peak, and what the parts of it are now. */
+    List<String> memory() throws IOException {
+        Path status = Path.of("/proc", String.valueOf(program.pid()), "status");
+        return Files.readAllLines(status).stream()
+                .filter(line -> line.startsWith("VmHWM:") || line.startsWith("Rss"))
+                .toList();
     }
 
     String output() {

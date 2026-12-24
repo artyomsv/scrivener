@@ -51,6 +51,15 @@ final class TestGateway implements AutoCloseable {
                 new JobTarget(service, List.of(trusted.certificate()), TestUnit.TOKEN), limits);
     }
 
+    /**
+     * The JDK server reads its limits once in a process. A gateway must be the first server, else
+     * the tests of its limits meet those of a fake one.
+     */
+    static void setServerLimits()
+            throws IOException, GeneralSecurityException, StartRefusedException {
+        new TestGateway((route, exchange, body) -> exchange.close(), Limits.PRODUCTION).close();
+    }
+
     /** A unit B with the real AI route, for the job {@link AiSample#AGENT}. */
     static TestGateway withProvider(URI address, SSLContext trust, Duration answerTime)
             throws IOException, GeneralSecurityException, StartRefusedException {

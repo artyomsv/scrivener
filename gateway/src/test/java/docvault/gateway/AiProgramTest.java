@@ -88,8 +88,8 @@ class AiProgramTest {
             assertEquals("POST /TEST-path/v1/chat/completions", call.line());
             assertTrue(call.body().count() > JobLimits.MAX_AI_REQUEST_BYTES - 100, call::toString);
         }
-        long peak = program.peakMemoryKib();
-        assertTrue(peak < 192L * 1024, () -> "KiB: " + peak);
+        String memory = program.memory().toString();
+        assertTrue(program.peakMemoryKib() < 192L * 1024, memory);
         assertFalse((program.output() + program.errors()).contains(AiSample.KEY));
     }
 

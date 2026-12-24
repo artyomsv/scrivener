@@ -7,6 +7,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import docvault.arch.Covers;
 import docvault.gateway.AiRefusedException.Reason;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -71,7 +73,9 @@ class AiTextTest {
         AiRefusedException refused =
                 assertThrows(
                         AiRefusedException.class,
-                        () -> AiRequestReader.read(request, AiSample.AGENT));
+                        () ->
+                                AiRequestReader.read(
+                                        new ByteArrayInputStream(request), AiSample.AGENT));
 
         assertEquals(Reason.FIELD, refused.reason());
     }
@@ -81,11 +85,13 @@ class AiTextTest {
     void aWholeSignGoesOutWithItsFourBytes() throws Exception {
         String message = "{\"role\": \"user\", \"content\": \"" + SIGN.repeat(10_000) + "\"}";
 
-        byte[] written =
-                AiRequestWriter.write(
-                        AiSample.read(AiSample.messages(message)),
-                        "TEST-model",
-                        AiToolDefinitions.load());
+        ByteArrayOutputStream target = new ByteArrayOutputStream();
+        AiRequestWriter.write(
+                AiSample.read(AiSample.messages(message)),
+                "TEST-model",
+                AiToolDefinitions.load(),
+                target);
+        byte[] written = target.toByteArray();
 
         String text = new String(written, StandardCharsets.UTF_8);
         assertTrue(text.contains('"' + SIGN.repeat(10_000) + '"'), "the signs changed");

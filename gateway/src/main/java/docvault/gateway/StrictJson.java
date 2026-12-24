@@ -9,6 +9,7 @@ import com.fasterxml.jackson.core.StreamReadFeature;
 import com.fasterxml.jackson.core.json.JsonWriteFeature;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.OutputStream;
 import java.math.BigInteger;
 import java.nio.charset.StandardCharsets;
@@ -49,6 +50,12 @@ final class StrictJson implements AutoCloseable {
 
     StrictJson(byte[] text) throws IOException {
         json = JSON.createParser(text);
+    }
+
+    /** The stream stays open. The one who opened it reads what is left. */
+    StrictJson(InputStream text) throws IOException {
+        json = JSON.createParser(text);
+        json.disable(JsonParser.Feature.AUTO_CLOSE_SOURCE);
     }
 
     /** For the new texts of the gateway. */

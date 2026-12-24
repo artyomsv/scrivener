@@ -9,8 +9,8 @@ import docvault.gateway.AiRequest.AnswerFormat;
 import docvault.gateway.AiRequest.Schema;
 import docvault.gateway.AiRequest.ToolChoice;
 import docvault.gateway.AiRequest.ToolRule;
-import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.OutputStream;
 import java.util.Optional;
 import java.util.Set;
 
@@ -28,13 +28,12 @@ final class AiRequestWriter {
         this.definitions = definitions;
     }
 
-    static byte[] write(AiRequest request, String model, AiToolDefinitions definitions)
+    static void write(
+            AiRequest request, String model, AiToolDefinitions definitions, OutputStream target)
             throws IOException {
-        ByteArrayOutputStream text = new ByteArrayOutputStream();
-        try (JsonGenerator out = StrictJson.writer(text)) {
+        try (JsonGenerator out = StrictJson.writer(target)) {
             new AiRequestWriter(out, definitions).request(request, model);
         }
-        return text.toByteArray();
     }
 
     private void request(AiRequest request, String model) throws IOException {

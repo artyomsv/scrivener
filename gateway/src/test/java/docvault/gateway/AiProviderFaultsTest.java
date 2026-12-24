@@ -6,7 +6,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import docvault.arch.Covers;
 import docvault.fakeai.FakeAi;
-import docvault.fakeai.Script;
 import docvault.job.contract.JobLimits;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
@@ -34,8 +33,7 @@ class AiProviderFaultsTest {
                 "307 | kind: REDIRECT; location: /TEST-CANARY",
             })
     void aFaultGivesTheStatusOfTheProvider(int status, String script) throws Exception {
-        try (FakeAi provider =
-                        FakeAi.start(Script.parse(script.replace("; ", "\n")), AiSample.KEY);
+        try (FakeAi provider = AiSample.provider(script.replace("; ", "\n"));
                 TestGateway gateway =
                         TestGateway.withProvider(
                                 provider.uri(), provider.clientContext(), JobLimits.AI_TIMEOUT)) {
@@ -141,7 +139,7 @@ class AiProviderFaultsTest {
     void theFakeProviderCanBeLateToo() throws Exception {
         String script =
                 "kind: LATE\ntext: TEST-\ninputTokens: 7\noutputTokens: 3\ndelayMillis: 60000";
-        try (FakeAi provider = FakeAi.start(Script.parse(script), AiSample.KEY);
+        try (FakeAi provider = AiSample.provider(script);
                 TestGateway gateway =
                         TestGateway.withProvider(
                                 provider.uri(), provider.clientContext(), Duration.ofMillis(500))) {
@@ -152,8 +150,7 @@ class AiProviderFaultsTest {
 
     @Test
     void anotherCertificateIsRefused() throws Exception {
-        try (FakeAi provider =
-                FakeAi.start(Script.parse("kind: NO_USAGE\ntext: TEST-"), AiSample.KEY)) {
+        try (FakeAi provider = AiSample.provider("kind: NO_USAGE\ntext: TEST-")) {
             assertNoProvider(provider.uri(), TestUnit.service().sandboxTls());
             // The CAs of the Java runtime do not know it either.
             assertNoProvider(provider.uri(), SSLContext.getDefault());

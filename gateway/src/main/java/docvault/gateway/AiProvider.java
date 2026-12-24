@@ -6,7 +6,6 @@ import java.io.IOException;
 import java.io.InterruptedIOException;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
-import java.net.http.HttpRequest.BodyPublishers;
 import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.util.Optional;
@@ -68,13 +67,14 @@ final class AiProvider implements AiRoute.Provider {
     }
 
     private HttpRequest requestFor(AiRequest request) throws IOException {
-        byte[] body = AiRequestWriter.write(request, start.job().model(), definitions);
+        BytePieces body = new BytePieces();
+        AiRequestWriter.write(request, start.job().model(), definitions, body);
         return HttpRequest.newBuilder(start.address())
                 .setHeader("Authorization", "Bearer " + key)
                 .setHeader("Content-Type", JobAnswer.JSON)
                 .setHeader("Accept", JobAnswer.JSON)
                 .setHeader("Accept-Encoding", "identity")
-                .POST(BodyPublishers.ofByteArray(body))
+                .POST(body.publisher())
                 .build();
     }
 

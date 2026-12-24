@@ -6,7 +6,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import docvault.arch.Covers;
 import docvault.fakeai.FakeAi;
-import docvault.fakeai.Script;
 import docvault.job.contract.JobLimits;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
@@ -60,7 +59,7 @@ class AiKeyTest {
     }
 
     private static String ask(int status, String script) throws Exception {
-        try (FakeAi provider = FakeAi.start(Script.parse(script), KEY);
+        try (FakeAi provider = AiSample.provider(script);
                 TestGateway gateway =
                         TestGateway.withProvider(
                                 provider.uri(), provider.clientContext(), JobLimits.AI_TIMEOUT)) {

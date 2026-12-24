@@ -3,8 +3,11 @@ package docvault.gateway;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
+import docvault.fakeai.FakeAi;
+import docvault.fakeai.Script;
 import docvault.gateway.AiRefusedException.Reason;
 import docvault.job.contract.ToolSet;
+import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
@@ -162,6 +165,12 @@ final class AiSample {
         return List.copyOf(names);
     }
 
+    /** A fake provider with this script, as docvault.fakeai.Script describes it. */
+    static FakeAi provider(String script) throws Exception {
+        TestGateway.setServerLimits();
+        return FakeAi.start(Script.parse(script), KEY);
+    }
+
     /** A small request with these further fields. */
     static String request(String fields) {
         return requestWith("{\"role\": \"user\", \"content\": \"TEST-question\"}", fields);
@@ -188,7 +197,8 @@ final class AiSample {
     }
 
     static AiRequest read(String request, AiJob job) throws AiRefusedException {
-        return AiRequestReader.read(request.getBytes(StandardCharsets.UTF_8), job);
+        return AiRequestReader.read(
+                new ByteArrayInputStream(request.getBytes(StandardCharsets.UTF_8)), job);
     }
 
     static void assertRefused(String request) {

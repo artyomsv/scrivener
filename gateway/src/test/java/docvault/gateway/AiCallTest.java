@@ -6,7 +6,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import docvault.arch.Covers;
 import docvault.fakeai.FakeAi;
-import docvault.fakeai.Script;
 import docvault.fakeai.SeenRequest;
 import docvault.job.contract.JobLimits;
 import docvault.job.contract.ToolSet;
@@ -55,7 +54,7 @@ class AiCallTest {
 
     @BeforeEach
     void start() throws Exception {
-        provider = FakeAi.start(Script.parse(SCRIPT), AiSample.KEY);
+        provider = AiSample.provider(SCRIPT);
         gateway =
                 TestGateway.withProvider(
                         provider.uri(), provider.clientContext(), JobLimits.AI_TIMEOUT);
