@@ -203,7 +203,7 @@ plant() { # sed commands, titles of all cases that must turn red
       same "planted fault: $title" found found
     else
       same "planted fault: $title" found "not found, exit $code"
-      sed 's/^/  | /' <<<"$out"
+      printf '  | %s\n' "${out//$'\n'/$'\n  | '}"
     fi
   done
 }
