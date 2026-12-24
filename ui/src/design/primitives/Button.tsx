@@ -23,6 +23,8 @@ export interface ButtonProps {
   busy?: boolean;
   /** Why a press does nothing now. The button keeps the focus, and the reason stands beside it. */
   offReason?: string | undefined;
+  /** The same, if a visible text already gives the reason: the ID of this text. */
+  offReasonId?: string | undefined;
   onPress?: () => void;
 }
 
@@ -36,14 +38,16 @@ export function Button({
   type = "button",
   busy = false,
   offReason,
+  offReasonId,
   onPress,
 }: ButtonProps): ReactElement {
-  const reasonId = useId();
-  const isOff = offReason !== undefined;
+  const ownId = useId();
+  const hasReason = offReason !== undefined;
+  const isOff = hasReason || offReasonId !== undefined;
   const isBusy = busy && !isOff;
   // The same elements in each state, so a button that turns off does not lose the focus.
   return (
-    <span className={isOff ? styles["withReason"] : styles["alone"]}>
+    <span className={hasReason ? styles["withReason"] : styles["alone"]}>
       <AriaButton
         className={classes(
           styles["button"],
@@ -55,7 +59,7 @@ export function Button({
         type={isOff ? "button" : type}
         isPending={isBusy}
         {...(isOff
-          ? { "aria-disabled": true, "aria-describedby": reasonId }
+          ? { "aria-disabled": true, "aria-describedby": offReasonId ?? ownId }
           : {})}
         {...(isOff || onPress === undefined ? {} : { onPress })}
       >
@@ -64,8 +68,8 @@ export function Button({
         {children}
         {iconAfter !== undefined && <Icon name={iconAfter} />}
       </AriaButton>
-      {isOff && (
-        <span id={reasonId} className={styles["reason"]}>
+      {hasReason && (
+        <span id={ownId} className={styles["reason"]}>
           {offReason}
         </span>
       )}

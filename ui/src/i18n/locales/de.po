@@ -117,6 +117,54 @@ msgid "link.opens_site"
 msgstr "öffnet die Website von {publisher} in einem neuen Tab"
 
 #. js-lingui-explicit-id
+msgid "list.select_all"
+msgstr "Alle auswählen"
+
+#. js-lingui-explicit-id
+msgid "list.select"
+msgstr "{name} auswählen"
+
+#. js-lingui-explicit-id
+msgid "list.sort_by"
+msgstr "Sortieren nach"
+
+#. js-lingui-explicit-id
+msgid "list.ascending"
+msgstr "aufsteigend"
+
+#. js-lingui-explicit-id
+msgid "list.descending"
+msgstr "absteigend"
+
+#. js-lingui-explicit-id
+msgid "list.sorted_ascending"
+msgstr "Sortiert nach {column}, aufsteigend"
+
+#. js-lingui-explicit-id
+msgid "list.sorted_descending"
+msgstr "Sortiert nach {column}, absteigend"
+
+#. js-lingui-explicit-id
+msgid "list.loading"
+msgstr "Wird geladen"
+
+#. js-lingui-explicit-id
+msgid "list.pages"
+msgstr "Seiten"
+
+#. js-lingui-explicit-id
+msgid "list.previous"
+msgstr "Vorherige"
+
+#. js-lingui-explicit-id
+msgid "list.next"
+msgstr "Nächste"
+
+#. js-lingui-explicit-id
+msgid "list.page_of"
+msgstr "{page} von {pages}"
+
+#. js-lingui-explicit-id
 msgid "warning.all_keys_lost"
 msgstr "Wenn Sie alle Schlüssel verlieren, sind die Daten weg. Wir können nicht helfen."
 
