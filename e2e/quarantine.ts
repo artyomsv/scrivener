@@ -13,6 +13,7 @@ function escaped(text: string): string {
 function patternOf(file: string, title: string): RegExp {
   // Windows has "\" in a path.
   const path = file.split("/").map(escaped).join("[\\\\/]");
+  // nosemgrep: javascript.lang.security.audit.detect-non-literal-regexp.detect-non-literal-regexp escaped text of our own file
   return new RegExp(`(^| )${path} (.* )?${escaped(title)}( @\\S+)*$`);
 }
 
