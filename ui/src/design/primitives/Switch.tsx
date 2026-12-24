@@ -1,8 +1,9 @@
 import type { ReactElement } from "react";
-import { Switch as AriaSwitch } from "react-aria-components";
+import { SwitchButton, SwitchField } from "react-aria-components";
 import { classes } from "../classes";
 import styles from "./Choice.module.css";
 import { ChoiceText } from "./ChoiceText";
+import frame from "./Field.module.css";
 import { useChoiceNames } from "./useChoiceNames";
 import type { FieldProps } from "./useField";
 
@@ -25,15 +26,22 @@ export function Switch({
 }: SwitchProps): ReactElement {
   const names = useChoiceNames(hint);
   return (
-    <AriaSwitch
+    <SwitchField
       {...names.aria}
-      className={classes(styles["control"], styles["toggle"])}
+      className={classes(frame["field"])}
       isDisabled={disabled}
       isSelected={on}
       onChange={onChange}
     >
-      <span className={styles["track"]} />
-      <ChoiceText {...names} label={label} labelLang={labelLang} hint={hint} />
-    </AriaSwitch>
+      <SwitchButton className={classes(styles["control"], styles["toggle"])}>
+        <span className={styles["track"]} />
+        <ChoiceText
+          {...names}
+          label={label}
+          labelLang={labelLang}
+          hint={hint}
+        />
+      </SwitchButton>
+    </SwitchField>
   );
 }

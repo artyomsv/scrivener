@@ -6,7 +6,7 @@ import { TextInput, type TextInputProps } from "./TextInput";
 
 /** One line of text. */
 export function TextField({
-  placeholder,
+  placeholder = "",
   ...props
 }: TextInputProps): ReactElement {
   return (

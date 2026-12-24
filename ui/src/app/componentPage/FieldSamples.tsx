@@ -44,7 +44,7 @@ function TextSamples(): ReactElement {
         onChange={setCosts}
       />
       <Select
-        label="Tax year"
+        label="Year of the paper"
         hint="The year that the paper is for, not the date of the scan."
         options={asOptions(YEARS)}
         value={year}

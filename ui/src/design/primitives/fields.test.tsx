@@ -164,7 +164,9 @@ describe("fields with text", () => {
       "en",
     );
     const hidden = container.querySelectorAll("select");
-    expect([...hidden].map((each) => each.autocomplete)).toEqual(["off"]);
+    expect(
+      [...hidden].map((each) => each.getAttribute("autocomplete")),
+    ).toEqual(["off"]);
   });
 
   it("give the typed text and the end of the input", async () => {

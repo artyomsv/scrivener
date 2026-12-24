@@ -1,8 +1,9 @@
 import type { ReactElement } from "react";
-import { Checkbox as AriaCheckbox } from "react-aria-components";
+import { CheckboxButton, CheckboxField } from "react-aria-components";
 import { classes } from "../classes";
 import styles from "./Choice.module.css";
 import { ChoiceText } from "./ChoiceText";
+import frame from "./Field.module.css";
 import { useChoiceNames } from "./useChoiceNames";
 import { type FieldProps, useField } from "./useField";
 
@@ -29,15 +30,15 @@ export function Checkbox({
   const { aria, help } = useField(field);
   const names = useChoiceNames(hint, aria["aria-describedby"]);
   return (
-    <div>
-      <AriaCheckbox
-        {...aria}
-        {...names.aria}
-        className={classes(styles["control"])}
-        isIndeterminate={indeterminate}
-        isSelected={checked}
-        onChange={onChange}
-      >
+    <CheckboxField
+      {...aria}
+      {...names.aria}
+      className={classes(frame["field"])}
+      isIndeterminate={indeterminate}
+      isSelected={checked}
+      onChange={onChange}
+    >
+      <CheckboxButton className={classes(styles["control"])}>
         <span className={classes(styles["box"], styles[kind])} />
         <ChoiceText
           {...names}
@@ -45,8 +46,8 @@ export function Checkbox({
           labelLang={labelLang}
           hint={hint}
         />
-      </AriaCheckbox>
+      </CheckboxButton>
       {help}
-    </div>
+    </CheckboxField>
   );
 }

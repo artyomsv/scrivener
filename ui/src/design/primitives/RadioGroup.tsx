@@ -1,5 +1,9 @@
 import type { ReactElement } from "react";
-import { RadioGroup as AriaRadioGroup, Radio } from "react-aria-components";
+import {
+  RadioGroup as AriaRadioGroup,
+  RadioButton,
+  RadioField,
+} from "react-aria-components";
 import { classes } from "../classes";
 import styles from "./Choice.module.css";
 import { ChoiceText } from "./ChoiceText";
@@ -32,15 +36,17 @@ function RadioItem({
 }: RadioOption): ReactElement {
   const names = useChoiceNames(hint);
   return (
-    <Radio
+    <RadioField
       {...names.aria}
-      className={classes(styles["control"])}
+      className={classes(frame["field"])}
       isDisabled={disabled}
       value={value}
     >
-      <span className={styles["round"]} />
-      <ChoiceText {...names} label={label} hint={hint} />
-    </Radio>
+      <RadioButton className={classes(styles["control"])}>
+        <span className={styles["round"]} />
+        <ChoiceText {...names} label={label} hint={hint} />
+      </RadioButton>
+    </RadioField>
   );
 }
 

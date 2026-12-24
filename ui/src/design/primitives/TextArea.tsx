@@ -6,7 +6,7 @@ import { TextInput, type TextInputProps } from "./TextInput";
 
 /** Some lines of text. A person can make it higher. */
 export function TextArea({
-  placeholder,
+  placeholder = "",
   ...props
 }: TextInputProps): ReactElement {
   return (

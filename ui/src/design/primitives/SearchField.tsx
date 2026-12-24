@@ -23,7 +23,7 @@ export function SearchField({
   labelLang,
   value,
   onChange,
-  placeholder,
+  placeholder = "",
   onSubmit,
   ...field
 }: SearchFieldProps): ReactElement {

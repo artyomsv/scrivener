@@ -24,7 +24,7 @@ export function ComboBox({
   suggestions,
   value,
   onChange,
-  placeholder,
+  placeholder = "",
   ...field
 }: ComboBoxProps): ReactElement {
   const text = useText();

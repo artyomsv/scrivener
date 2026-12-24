@@ -35,11 +35,24 @@ for (const { name, theme, width, height } of VIEWS) {
     await open(page, theme, "de");
     await pictureOfPart(page, STATES, `fields-states-${name}`);
     for (const [picture, list] of [
-      ["select", "1970 Tax year"],
+      ["select", "1970 Year of the paper"],
       ["filter", "Year (1)"],
       ["suggestions", "Vorschläge zeigen Issuer, with suggestions"],
     ] as const) {
-      await part(page).getByRole("button", { name: list, exact: true }).click();
+      const button = part(page).getByRole("button", {
+        name: list,
+        exact: true,
+      });
+      // The suggestions close when the page scrolls. So it scrolls before the press, and the event of
+      // it comes with the next frame.
+      await button.scrollIntoViewIfNeeded();
+      await page.evaluate(
+        () =>
+          new Promise((done) => {
+            requestAnimationFrame(() => requestAnimationFrame(done));
+          }),
+      );
+      await button.click();
       await expect(page.getByRole("listbox")).toBeVisible();
       await page.screenshot({
         path: `${PICTURES}/fields-${picture}-${name}.png`,
@@ -60,7 +73,7 @@ for (const theme of ["light", "dark"] as const) {
 
   test(`axe finds no fault in an open list: ${theme}`, async ({ page }) => {
     await open(page, theme, "en");
-    for (const name of ["1970 Tax year", "Year (1)"]) {
+    for (const name of ["1970 Year of the paper", "Year (1)"]) {
       await part(page).getByRole("button", { name, exact: true }).click();
       await expect(page.getByRole("listbox")).toBeVisible();
       expect(await axeFaults(page)).toEqual([]);
@@ -115,7 +128,7 @@ test("a Select works with the keyboard only", async ({ page }) => {
   await open(page, "light", "en");
   await part(page).getByRole("textbox", { name: "Kinder" }).focus();
   await page.keyboard.press("Tab");
-  const select = part(page).getByRole("button", { name: /Tax year$/ });
+  const select = part(page).getByRole("button", { name: /Year of the paper$/ });
   await expect(select).toBeFocused();
   await expect(select).toHaveCSS("outline-width", "3px");
 
@@ -125,14 +138,14 @@ test("a Select works with the keyboard only", async ({ page }) => {
   await expect(page.getByRole("option", { name: "1969" })).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("listbox")).toHaveCount(0);
-  await expect(select).toHaveAccessibleName("1969 Tax year");
+  await expect(select).toHaveAccessibleName("1969 Year of the paper");
   await expect(select).toBeFocused();
 
   await page.keyboard.press("Enter");
   await page.keyboard.press("ArrowUp");
   await page.keyboard.press("Escape");
   await expect(page.getByRole("listbox")).toHaveCount(0);
-  await expect(select).toHaveAccessibleName("1969 Tax year");
+  await expect(select).toHaveAccessibleName("1969 Year of the paper");
   await expect(select).toBeFocused();
 });
 
