@@ -891,6 +891,7 @@ Prefix of all own keys: `docvault.` in YAML, `DOCVAULT_` in the environment (`do
 | `docvault.corpus.*` | Signing key | 06 |
 | `docvault.packs.enabled` | List of pack IDs. MVP: `ch-zh-tax` | 07 |
 | `docvault.log.*`, `docvault.metrics.*` | Logs and metrics | 09 |
+| `docvault.tls.*` | Paths of the PEM files `certificate` and `key` of the service. No default | 09 |
 
 ### 13.3 Ports and local names
 

@@ -1,0 +1,140 @@
+package docvault.service.ops;
+
+import io.quarkus.test.common.QuarkusTestResourceLifecycleManager;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.UncheckedIOException;
+import java.net.http.HttpClient;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.security.GeneralSecurityException;
+import java.security.KeyStore;
+import java.security.cert.Certificate;
+import java.security.cert.CertificateFactory;
+import java.util.Base64;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.stream.Stream;
+import javax.net.ssl.SSLContext;
+import javax.net.ssl.TrustManagerFactory;
+
+/**
+ * Makes a new certificate for "localhost" and its key in a temporary folder. The service has no
+ * mode without TLS, also not in a test.
+ */
+public final class TestCertificate implements QuarkusTestResourceLifecycleManager {
+
+    private static final String ALIAS = "test";
+
+    private Path folder;
+
+    @Override
+    public Map<String, String> start() {
+        try {
+            folder = Files.createTempDirectory("CANARY-tls-");
+            char[] password = UUID.randomUUID().toString().toCharArray();
+            KeyStore store = makeKeyPair(password);
+            Files.writeString(
+                    certificate(), pem("CERTIFICATE", store.getCertificate(ALIAS).getEncoded()));
+            Files.writeString(
+                    key(), pem("PRIVATE KEY", store.getKey(ALIAS, password).getEncoded()));
+        } catch (IOException | GeneralSecurityException e) {
+            throw new IllegalStateException("No test certificate", e);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("No test certificate", e);
+        }
+        return Map.of(
+                "docvault.tls.certificate", certificate().toString(),
+                "docvault.tls.key", key().toString());
+    }
+
+    @Override
+    public void stop() {
+        if (folder == null) {
+            return;
+        }
+        try (Stream<Path> files = Files.walk(folder)) {
+            for (Path file : files.sorted(Comparator.reverseOrder()).toList()) {
+                Files.delete(file);
+            }
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    /** A client that trusts only this certificate. */
+    static HttpClient clientFor(Path certificate) {
+        try (InputStream file = Files.newInputStream(certificate)) {
+            Certificate trusted = CertificateFactory.getInstance("X.509").generateCertificate(file);
+            KeyStore store = KeyStore.getInstance("PKCS12");
+            store.load(null, null);
+            store.setCertificateEntry(ALIAS, trusted);
+            TrustManagerFactory trust =
+                    TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm());
+            trust.init(store);
+            SSLContext context = SSLContext.getInstance("TLS");
+            context.init(null, trust.getTrustManagers(), null);
+            return HttpClient.newBuilder().sslContext(context).build();
+        } catch (IOException | GeneralSecurityException e) {
+            throw new IllegalStateException("No client for the test certificate", e);
+        }
+    }
+
+    Path certificate() {
+        return folder.resolve("tls.crt");
+    }
+
+    Path key() {
+        return folder.resolve("tls.key");
+    }
+
+    /** The JDK has no public class that makes a certificate, but it has this program. */
+    private KeyStore makeKeyPair(char[] password)
+            throws IOException, InterruptedException, GeneralSecurityException {
+        Path file = folder.resolve("tls.p12");
+        ProcessBuilder keytool =
+                new ProcessBuilder(
+                        List.of(
+                                Path.of(System.getProperty("java.home"), "bin", "keytool")
+                                        .toString(),
+                                "-genkeypair",
+                                "-alias",
+                                ALIAS,
+                                "-keyalg",
+                                "EC",
+                                "-groupname",
+                                "secp256r1",
+                                "-dname",
+                                "CN=TEST-localhost",
+                                "-ext",
+                                "san=dns:localhost",
+                                "-validity",
+                                "1",
+                                "-storetype",
+                                "PKCS12",
+                                "-keystore",
+                                file.toString(),
+                                "-storepass:env",
+                                "TEST_PASSWORD"));
+        keytool.environment().put("TEST_PASSWORD", new String(password));
+        Process process = keytool.redirectErrorStream(true).start();
+        String output = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+        if (process.waitFor() != 0) {
+            throw new IllegalStateException(output);
+        }
+        KeyStore store = KeyStore.getInstance("PKCS12");
+        try (InputStream content = Files.newInputStream(file)) {
+            store.load(content, password);
+        }
+        return store;
+    }
+
+    private static String pem(String type, byte[] content) {
+        String text = Base64.getMimeEncoder(64, new byte[] {'\n'}).encodeToString(content);
+        return "-----BEGIN " + type + "-----\n" + text + "\n-----END " + type + "-----\n";
+    }
+}

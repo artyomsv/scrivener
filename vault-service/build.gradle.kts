@@ -1,12 +1,14 @@
-// Only the tests of the database exist yet. E04-07 adds the service.
 plugins {
-  id("docvault.java-base")
+  id("docvault.quarkus-service")
   id("docvault.test-tier")
 }
 
 testTier { services() }
 
 dependencies {
+  implementation(libs.quarkus.config.yaml)
+  implementation(libs.quarkus.smallrye.health)
+
   testImplementation(libs.testcontainers)
   testRuntimeOnly(libs.postgresql)
 }
@@ -20,4 +22,11 @@ val ryuk =
 
 tasks.withType<Test>().configureEach {
   environment("TESTCONTAINERS_RYUK_CONTAINER_IMAGE", ryuk.get())
+}
+
+// One test starts the built service as its own process, as an image does.
+tasks.named<Test>("testServices") {
+  dependsOn(tasks.named("quarkusBuild"))
+  val jar = layout.buildDirectory.file("quarkus-app/quarkus-run.jar")
+  systemProperty("docvault.service.jar", jar.get().asFile.path)
 }
