@@ -14,7 +14,7 @@ class SafeLogOnlyTest extends ArchitectureTest {
                     "System\\s*\\.\\s*(out|err|console|getLogger|Logger|\\*)|printStackTrace"
                             + "|java\\.util\\.logging|org\\.jboss\\.log|org\\.slf4j"
                             + "|org\\.apache\\.(logging|commons\\.logging|log4j)"
-                            + "|io\\.quarkus\\.logging|FileDescriptor"
+                            + "|io\\.quarkus\\.logging|io\\.vertx\\.[a-z.]*logging|FileDescriptor"
                             + "|get(Localized)?Message\\b");
 
     @Override
@@ -27,6 +27,7 @@ class SafeLogOnlyTest extends ArchitectureTest {
                         fault("import java.util.logging.Logger;"),
                         fault("import org.slf4j.LoggerFactory;"),
                         fault("import io.quarkus.logging.Log;"),
+                        fault("import io.vertx.core.impl.logging.Logger;"),
                         fault("import static java.lang.System.*;"),
                         fault("class A { void a() { System.out.println(0); } }"),
                         fault("class A { void a() { System.err.println(0); } }"),

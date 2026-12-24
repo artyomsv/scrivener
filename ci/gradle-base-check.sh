@@ -215,8 +215,8 @@ check_no_docker() {
 }
 
 reuses_cache() { # Gradle arguments...
-  ./gradlew "$@" --console=plain | tee "$work/log"
-  grep -q 'Configuration cache entry reused' "$work/log"
+  ./gradlew "$@" --console=plain | tee "$work/log" &&
+    grep -q 'Configuration cache entry reused' "$work/log"
 }
 
 # The second run of one command takes the build of the Quarkus module from the configuration cache.
