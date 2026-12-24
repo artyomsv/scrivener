@@ -19,6 +19,6 @@ tasks.withType<JavaCompile>().configureEach { options.compilerArgs.add("-Xlint:-
 // A test never starts a Keycloak that is not ours, and no variable of a computer changes the
 // profile.
 tasks.withType<Test>().configureEach {
-  systemProperty("quarkus.profile", "test")
+  systemProperty("quarkus.test.profile", "test")
   systemProperty("quarkus.keycloak.devservices.enabled", "false")
 }

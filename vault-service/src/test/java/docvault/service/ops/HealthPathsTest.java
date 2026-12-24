@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import io.quarkus.runtime.configuration.ConfigUtils;
 import io.quarkus.test.common.WithTestResource;
 import io.quarkus.test.junit.QuarkusTest;
 import java.io.IOException;
@@ -14,6 +15,7 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.regex.MatchResult;
@@ -133,7 +135,8 @@ class HealthPathsTest {
 
     @Test
     void thePluginSetsTheTestProfileAndStartsNoKeycloak() {
-        assertEquals("test", System.getProperty("quarkus.profile"));
+        assertEquals("test", System.getProperty("quarkus.test.profile"));
+        assertEquals(List.of("test"), ConfigUtils.getProfiles());
         assertEquals("false", System.getProperty("quarkus.keycloak.devservices.enabled"));
     }
 
