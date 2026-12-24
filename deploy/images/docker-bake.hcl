@@ -32,13 +32,18 @@ target "_common" {
   platforms = ["linux/amd64"]
 }
 
-# The newest packages of the system, so never from a cache.
+# The newest packages of the system, so never from a cache. Docker wants the values of all FROM lines
+# of the file, also for one target.
 target "_base" {
   inherits   = ["_common"]
   dockerfile = "deploy/images/bases.Dockerfile"
   pull       = true
   no-cache   = true
   output     = ["type=cacheonly"]
+  args = {
+    FOREIGN_JRE   = FOREIGN_JRE
+    FOREIGN_NGINX = FOREIGN_NGINX
+  }
 }
 
 # An image only copies finished files, so its build has no network.
@@ -51,13 +56,11 @@ target "_image" {
 target "base-jre" {
   inherits = ["_base"]
   target   = "base-jre"
-  args     = { FOREIGN_JRE = FOREIGN_JRE }
 }
 
 target "base-web" {
   inherits = ["_base"]
   target   = "base-web"
-  args     = { FOREIGN_NGINX = FOREIGN_NGINX }
 }
 
 target "vault-service" {

@@ -77,7 +77,7 @@ test_uncommitted() {
 # A task that did its work, or took it from the build cache, has another line in the log.
 unchanged() { grep -qxF "> Task $1 UP-TO-DATE" "$work/log"; }
 
-test_two_runs() {
+test_runs() {
   local task
   expect "a developer machine builds all outputs" 0
   there docs/decisions.md design README.md changelog.d vault-service/TEST.md
@@ -86,10 +86,14 @@ test_two_runs() {
   ! unchanged :vault-service:compileJava || fail "the first run compiled nothing"
   echo "ok   it deleted nothing"
 
-  expect "CI: a second run" 0 CI=true
+  expect "CI: a run" 0 CI=true
   gone docs design README.md AGENTS.md changelog.d
   there vault-service/TEST.md LICENSE vault-service/build/quarkus-app/quarkus-run.jar
   echo "ok   CI: the paths that no image needs are gone, and a text in a module stays"
+
+  # With the variable CI, Quarkus has another setting for its cache. So only two runs with it are equal.
+  expect "CI: the same run again" 0 CI=true GRADLE_OPTS=-Dorg.gradle.logging.level=info
+  grep -A 4 'not up-to-date because' "$work/log" || true
   for task in :vault-service:compileJava :vault-service:quarkusBuild :gateway:compileJava :gateway:installDist; do
     unchanged "$task" || fail "$task did its work again"
   done
@@ -98,7 +102,7 @@ test_two_runs() {
   echo "ok   the second run compiled nothing"
 
   rm "$tree/ui/dist/index.html"
-  expect "CI: a third run, with an output that lost a file" 0 CI=true
+  expect "CI: a run with an output that lost a file" 0 CI=true
   there ui/dist/index.html
   finds "build: licences: nothing changed"
 }
@@ -126,6 +130,6 @@ echo TEST >"$tree/vault-service/TEST.md"
 commit
 test_tools
 test_uncommitted
-test_two_runs
+test_runs
 test_planted_use
 echo "All planted faults were found"
