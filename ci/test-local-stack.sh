@@ -48,8 +48,18 @@ services:
 YML
 }
 
+# True if each service runs and none has a health check that is not green.
+all_healthy() {
+  local states
+  states=$(docker compose ps --all --format '{{.State}}/{{.Health}}')
+  [[ -n $states ]] && ! grep -qvxE 'running/(healthy)?' <<<"$states"
+}
+
+# "up --wait" can end with 0 when its time is over, so the states are read too.
 start() { # prints yes when all services are healthy
-  if docker compose up --detach --wait --wait-timeout "$([[ -n ${FAULT:-} ]] && echo 30 || echo 90)" >"$work/up" 2>&1; then
+  local seconds=90
+  if [[ -n ${FAULT:-} ]]; then seconds=30; fi
+  if docker compose up --detach --wait --wait-timeout "$seconds" >"$work/up" 2>&1 && all_healthy; then
     echo yes
   else
     echo no
@@ -193,6 +203,7 @@ plant() { # sed commands, titles of all cases that must turn red
       same "planted fault: $title" found found
     else
       same "planted fault: $title" found "not found, exit $code"
+      sed 's/^/  | /' <<<"$out"
     fi
   done
 }
