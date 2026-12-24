@@ -495,9 +495,9 @@ Headers of all static answers, also of error pages. Headers of `/api` are in par
 | `Referrer-Policy` | `no-referrer` |
 | `Cross-Origin-Opener-Policy` | `same-origin` |
 | `Cross-Origin-Resource-Policy` | `same-origin` |
-| `Permissions-Policy` | `camera=(self), clipboard-write=(self), accelerometer=(), autoplay=(), bluetooth=(), clipboard-read=(), display-capture=(), encrypted-media=(), fullscreen=(), gamepad=(), geolocation=(), gyroscope=(), hid=(), idle-detection=(), keyboard-map=(), local-fonts=(), magnetometer=(), microphone=(), midi=(), payment=(), picture-in-picture=(), publickey-credentials-create=(), publickey-credentials-get=(), screen-wake-lock=(), serial=(), storage-access=(), sync-xhr=(), usb=(), window-management=(), xr-spatial-tracking=()` |
+| `Permissions-Policy` | `camera=(self), clipboard-write=(self), accelerometer=(), autoplay=(), clipboard-read=(), display-capture=(), encrypted-media=(), fullscreen=(), gamepad=(), geolocation=(), gyroscope=(), hid=(), idle-detection=(), keyboard-map=(), local-fonts=(), magnetometer=(), microphone=(), midi=(), payment=(), picture-in-picture=(), publickey-credentials-create=(), publickey-credentials-get=(), screen-wake-lock=(), serial=(), storage-access=(), sync-xhr=(), usb=(), window-management=(), xr-spatial-tracking=()` |
 
-`camera` is for the QR scan, `clipboard-write` for the "Copy" buttons (part 08). All others are off. The list has only names that Chromium knows, because it writes a line to the console for an unknown one.
+`camera` is for the QR scan, `clipboard-write` for the "Copy" buttons (part 08). All others are off. The list has only names that Chromium knows, because it writes a line to the console for an unknown one, for example for `bluetooth`. The app uses no such function.
 
 `form-action 'self'` can block a redirect to Keycloak after a form; the login uses a normal link, so it is not affected. The form of the vault code never leaves the page: a script stops the sending and takes the code out of the field (part 08). Trusted Types works on the start page (`ci/test-web.sh`); for the parts of React Aria see part 08, section 21. If the last directive breaks a library, it is removed in a pull request with a security note; the other directives stay.
 
