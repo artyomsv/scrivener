@@ -1,0 +1,103 @@
+.frame {
+  --ground: var(--color-surface);
+
+  /* The hidden texts stay in this box, so they never make the page wider. */
+  position: relative;
+  background: var(--color-surface);
+}
+
+/* Only for a screen reader */
+.hidden {
+  position: absolute;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.table caption {
+  height: 0;
+  padding: 0;
+}
+
+.table th,
+.table td {
+  padding: var(--space-3);
+  border-bottom: 1px solid var(--color-line);
+  line-height: 1.35;
+  text-align: left;
+  vertical-align: middle;
+}
+
+.table thead th,
+.table thead td {
+  border-bottom: 2px solid var(--color-ink);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.table tbody th {
+  font-weight: inherit;
+  overflow-wrap: anywhere;
+}
+
+.table .amount {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.table .menu,
+.table .narrow {
+  width: 1%;
+  white-space: nowrap;
+}
+
+.table tbody tr:hover,
+.table .selected {
+  --ground: var(--color-bg);
+
+  background: var(--color-bg);
+}
+
+/* They come after 200 ms, so a fast answer shows no flash. */
+.greyRows {
+  display: grid;
+  padding: var(--space-4);
+  animation: appear 1ms 200ms both;
+  gap: var(--space-2);
+}
+
+.greyRows i {
+  height: 2.5rem;
+  border: 2px solid var(--color-line);
+  background: var(--brand-raster);
+}
+
+.greyRows i:nth-child(4n + 2) {
+  width: 88%;
+}
+
+.greyRows i:nth-child(4n + 3) {
+  width: 94%;
+}
+
+.greyRows i:nth-child(4n) {
+  width: 76%;
+}
+
+@keyframes appear {
+  from {
+    visibility: hidden;
+  }
+
+  to {
+    visibility: visible;
+  }
+}
