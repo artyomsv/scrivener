@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import docvault.service.db.PoolSettings;
 import io.vertx.core.json.JsonObject;
+import java.io.IOException;
 import java.net.http.HttpClient;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -58,13 +59,7 @@ class BuiltServiceTest {
 
             String all = service.allOutput();
             assertFalse(all.contains("CANARY-"), all);
-            // The service of another test can hold the lock of the shared database.
-            List<JsonObject> lines =
-                    service.output()
-                            .lines()
-                            .map(JsonObject::new)
-                            .filter(line -> !line.getString("event").startsWith("instance_lock_"))
-                            .toList();
+            List<JsonObject> lines = linesOf(service);
             assertEquals(2, lines.size(), all);
             assertEquals("request_ended", lines.getLast().getString("event"));
             assertEquals("service_started", lines.getFirst().getString("event"));
@@ -74,6 +69,15 @@ class BuiltServiceTest {
                     Set.of("ts", "level", "service", "version", "event", "commit"),
                     lines.getFirst().fieldNames());
         }
+    }
+
+    /** The service of another test can hold the lock of the shared database. That gives a line. */
+    private static List<JsonObject> linesOf(BuiltService service) throws IOException {
+        return service.output()
+                .lines()
+                .map(JsonObject::new)
+                .filter(line -> !line.getString("event").startsWith("instance_lock_"))
+                .toList();
     }
 
     @Test
