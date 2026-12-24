@@ -65,7 +65,7 @@ Source: [section 18](spec/02-data-model.md#18-not-verified).
 | Quarkus: two pools without the JTA integration, and Flyway as an own step | Slice DM2 |
 | `--no-unlogged-table-data` together with `pg_read_all_data` and row-level security | Restore test, part 09 |
 | `PutObject` with a stream of known length through the adapted client on SeaweedFS | Slice DM9 |
-| Size assumptions of section 17 | Spike 2 |
+| Size assumptions of section 17. Only the index is measured: 142.3 MiB of locked files for 25,000 pages, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51478162346)) | Spike 2 |
 
 ### Part 03: API
 
@@ -73,7 +73,7 @@ Source: [section 19](spec/03-api.md#19-not-verified).
 
 | Point | Closed by |
 |---|---|
-| Quarkus gives a raw body as a stream and writes nothing to disk | Test in slice AP9 |
+| Quarkus gives a raw body as a stream and writes nothing to disk. Works in the trial with 50 MB, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51478162346)) | Test in slice AP9 |
 | Order of the Quarkus login check before our filters, and 499 for script requests, with 3.40 | Slice AP3 |
 | Two ports with different paths in one service | Part 04 |
 | `quarkus-smallrye-openapi` keeps our `x-` fields; the file is the same in each build | Slice AP2 |
@@ -89,12 +89,15 @@ Source: [section 29](spec/04-jobs-and-sandbox.md#29-not-verified).
 | Second Vert.x HTTPS server inside Quarkus 3.40 with own router and virtual threads | Slice 4 |
 | Standard input with docker-java on Docker Desktop | Slice 6 |
 | `keytool` as a child process in the runner image | Slice 6 |
-| docling, Tesseract and ClamAV with read-only root, `noexec` and no temporary files on disk | Spike 2 |
+| docling, Tesseract and ClamAV with read-only root, `noexec` and no temporary files on disk. Works on Docker with 5 clean pages and own signatures, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51482966641)). Open: 40 pages, hostile files | Spike 2 |
+| `clamscan` with the full command of section 20.4, the official signatures and the self-test: result, time and memory | Spike 2, E02-09 |
+| The test port of the runner on the first address of each unit network, when the runner is a container (section 17.3) | Slice 7 |
 | Tink for Python: HPKE and streaming with the same bytes as Java | Spike 2 |
 | Memory of the gateway with an 8 MiB request; memory of the agent with 50 documents | Slices 14 and 17 |
 | `usage` numbers, answer format and tool calls of the Swiss provider | Spike 3 |
 | Admission policy on sub-paths of pods, and optional CEL fields on the chosen cluster | Slice 20 |
-| Name lookups in an `internal` Docker network fail | Slice 7 |
+| Name lookups in an `internal` Docker network fail. They failed in all 100 rounds of the trial with Docker 28.0.4, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51468600946)). Open: the probe in Java | Slice 7 |
+| The probe sees a wall that opens late or not at all. Works on Docker in 20 of 20 starts per case, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51468600946)). Open: k3s and gVisor | Spike 2, E02-13 |
 | gVisor with memory volumes: speed and memory accounting | Spike 2 |
 | Signature claim that many nodes can read on the chosen cluster | Part 09 |
 | Field names of the pod name and pod UID in the answer of the Kubernetes token check (section 9) | Slice 20 |
@@ -105,10 +108,13 @@ Source: [section 22](spec/05-documents-and-search.md#22-not-verified).
 
 | Point | Closed by |
 |---|---|
-| Speed, memory and quality of the OCR engines; temporary files of ClamAV, docling and Tesseract | Spike 2 |
-| Size of the index and time to open it with 25,000 pages; if L60 and L63 fit | Spike 2 |
+| Speed, memory and quality of the OCR engines on scanned papers. First numbers with 5 clean pages, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51482966641)). ClamAV, docling and Tesseract wrote no file outside of the memory folders there | Spike 2 |
+| Memory and opening time of a full index on the target host; L63 with S3, the queries of the catch-up and the check of the vault code. On GitHub machines, 24.12.2026: with blocks of max 256 KiB an index at rest has max 181.1 MiB, so L60 fits; with default blocks it has 314.5 MiB after changes. Opening from the disk took max 2.60 s for the measured part ([run](https://github.com/artyomsv/scrivener/actions/runs/51482848129)) | Slices 13 and 14; T-PER-01 and T-PER-05 |
+| L66 (320 MiB) for a rebuild and for merges. Measured on GitHub machines, 24.12.2026: rebuild 320 MiB ([run](https://github.com/artyomsv/scrivener/actions/runs/51478162346)), largest sample during merges 303.5 MiB ([run](https://github.com/artyomsv/scrivener/actions/runs/51482848129)). Open: the target host; many changes in one go, where the whole process needed 640 MiB; what happens when a merge, or a rebuild that is found only after the opening, has no room in the sum of all indexes | Slice 14 |
+| Document list with 5,000 entries in less than 50 ms (section 13). Not reached: median 71 ms ([run](https://github.com/artyomsv/scrivener/actions/runs/51478162346)) and 138.5 ms on another machine ([run](https://github.com/artyomsv/scrivener/actions/runs/51482848129)), code not tuned. L62 passes | Slice 15 |
+| L12 with scans: a clean grey page with 300 dpi has about 556 KB ([run](https://github.com/artyomsv/scrivener/actions/runs/51467829995)), so such a scan reaches the 50 MB of L11 at about 90 pages and never the 200 pages of L12 | Decision about L11 and L12; real scans |
 | Lucene writes no temporary file with `ByteBuffersDirectory` | Test in slice 12 |
-| Upload stream through nginx and Quarkus without a file on disk | Test in slice 2 |
+| Upload stream through nginx and Quarkus without a file on disk. Works in the trial with 50 MB in both directions, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51478162346)) | Test in slice 2 |
 | S3 PUT of a stream with a known length, without a repeat, on SeaweedFS and on the final host | Test in slice 1 |
 | Values of 6.1 (text layer) and the confidence limit of 80 | Spike 2 with official samples |
 | Phone browsers and HEIC | Test with real phones |
@@ -169,7 +175,7 @@ Source: [section 26](spec/09-build-deploy-operate.md#26-not-verified-and-open).
 | `*.localhost` names inside the images of Keycloak and SeaweedFS; browser with a local CA | Spike 1, slice B08 |
 | SeaweedFS: TLS options, object lock, versioning | Slice B08; object lock before the gate |
 | Quarkus: configuration cache, reload of certificates, metric labels for unknown paths | Slices B02, B09, B12 |
-| nginx: no temporary file for bodies up to 50 MB in both directions | Slice B07, upload marker test |
+| nginx: no temporary file for bodies up to 50 MB in both directions. Works in the trial with the block of section 9, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51478162346)). nginx deletes the name of a temporary file at once, so the test must also look at open files, not only search by name | Slice B07, upload marker test |
 | Trusted Types with the UI libraries | Slice B07 |
 | The local stack on Docker Desktop: files of the host, names, start. CI has only Linux, and imitates the file modes (`ci/test-local-stack.sh`) | Start by hand on Windows |
 | Smallest Keycloak right that can delete a user | Slice B10 |
@@ -214,8 +220,8 @@ Source: [section 16](spec/11-ci-cd-and-release.md#16-not-verified).
 | One-time code only once, and making a second factor through the admin API of Keycloak | CD24 |
 | `COPY --link` with a numeric owner on a new base | CD13 |
 | Time until a mounted file with the version is visible in a running pod | CD27 |
-| ClamAV with a very small signature file | Step 3a |
-| Size of `docproc`, and time to load it | Spike 2 |
+| ClamAV with a very small signature file. An own signature works without the age option, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51482966641)). Open: a signature for the EICAR text, and the age check without a dated file | Step 3a |
+| Size of `docproc`, and time to load it. The trial image with three OCR engines has 2,730,924,562 bytes, not compressed, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51482966641)). Open: the compressed size and the time | Spike 2 |
 | GitHub rules and prices for a private repository | Before the change |
 | All times and sizes with (T) | First 20 runs, section 14 |
 | An older version accepts newer Flyway files in the database and changes nothing (section 11.6) | T-OPS-06, way back |
