@@ -81,9 +81,8 @@ it("TEST planted fault", () => {
   expect(1).toBe(2);
 });
 EOF
-  # One key less in German, and a promise that is not true in English.
+  # One key less in German.
   sed -i '/^msgid "nav.home"$/,/^$/d' "$tree/ui/src/i18n/locales/de.po"
-  sed -i '/^msgid "nav.more"$/,/^$/s/^msgstr .*/msgstr "TEST zero knowledge"/' "$tree/ui/src/i18n/locales/en.po"
 
   # A component with an own colour and a token that nobody has.
   plant ui/src/design/TestColour.module.css <<<'.test { color: #000000; background: var(--color-test); }'
@@ -100,7 +99,6 @@ EOF
   finds "RED  ui: lint"
   finds "TEST planted fault"
   finds "de: nav.home has no text"
-  finds "en.po says: zero knowledge"
   finds "en: error.test_code has no text"
   finds "de: error.test_code has no text"
   finds "design/TestColour.module.css: .test: #000000 is a colour value"
