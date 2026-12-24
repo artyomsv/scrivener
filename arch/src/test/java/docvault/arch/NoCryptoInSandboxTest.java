@@ -16,6 +16,7 @@ import org.junit.jupiter.api.Test;
  * T-ARC-02: sandbox-* and gateway have no path to vault-crypto or Tink, also not over another
  * module. They must not be able to open anything.
  */
+@Covers("NFR-23")
 class NoCryptoInSandboxTest extends ArchitectureTest {
 
     private static final Pattern FILE =

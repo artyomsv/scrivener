@@ -34,6 +34,7 @@ jobs:
       dependency-files: ${{ steps.filter.outputs.dependency-files }}
       local-init: ${{ steps.filter.outputs.local-init }}
       ui: ${{ steps.filter.outputs.ui }}
+      made-files: ${{ steps.filter.outputs.made-files }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -195,6 +196,9 @@ jobs:
           retention-days: 3
       - name: A changed hash or a missing lock entry stops the build
         run: ci/gradle-base-check.sh dependencies
+      - name: Gradle repeats a failed download
+        if: ${{ !cancelled() }}
+        run: ci/gradle-base-check.sh retries
 
   # deploy/local/init.sh is for the computers of people, so it is tested on Linux and in Git Bash.
   # deploy/local/compose.yml is tested on Linux.
@@ -228,6 +232,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 0 # the step for new and changed browser tests compares two commits
           persist-credentials: false
       - uses: $/.github/actions/setup-node
       - name: Types, lint, tests and build of each npm project
@@ -253,7 +258,7 @@ jobs:
           path: e2e/component-page/test-results/
           retention-days: 7
           if-no-files-found: error
-      - name: The listeners of the browser tests find planted faults
+      - name: The frame of the browser tests finds planted faults
         id: browser-frame
         if: ${{ !cancelled() }}
         run: ci/test-browser-frame.sh "$RUNNER_TEMP/browser-frame"
@@ -262,7 +267,7 @@ jobs:
         id: browser-reports
         if: ${{ !cancelled() && steps.browser-frame.outcome == 'failure' }}
         continue-on-error: true
-        run: ci/report-guard.sh e2e/test-results "$RUNNER_TEMP/browser-frame"
+        run: ci/report-guard.sh e2e/test-results "$RUNNER_TEMP/browser-frame/local/secrets"
       - name: Keep the browser reports
         if: ${{ !cancelled() && steps.browser-reports.outcome == 'success' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -271,6 +276,33 @@ jobs:
           path: e2e/test-results/
           retention-days: 7
           if-no-files-found: error
+      # This job has no stack, so a new test is red here until its pull request moves this step to the
+      # job with the stack.
+      - name: New and changed browser tests pass 10 times
+        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+        run: ci/repeat-browser-tests.sh "$BASE" "$HEAD"
+
+  # Part 10, section 3. The packages come from pypi.org, so this is no step of a job that always runs.
+  made-files:
+    needs: changes
+    if: needs.changes.outputs.made-files == 'true'
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: The script writes the files of testdata/made again
+        id: files
+        run: ci/made-files.sh "$RUNNER_TEMP/made-files"
+      - name: Offer the new files
+        if: failure() && steps.files.outcome == 'failure'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: made-files
+          path: ${{ runner.temp }}/made-files
+          if-no-files-found: ignore
+          retention-days: 3
 
   # The required check. Every other job is in "needs", and there is no other "if".
   # ci/gate-needs.sh checks the list.
@@ -284,6 +316,7 @@ jobs:
       - dependency-files
       - local-init
       - ui
+      - made-files
     if: always()
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 5

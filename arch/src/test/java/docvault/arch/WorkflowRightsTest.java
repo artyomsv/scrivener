@@ -12,6 +12,7 @@ import org.junit.jupiter.api.Test;
  * T-ARC-27: a workflow has only the rights, environments and secrets of its row in the table of
  * part 11, section 3 (rule 9).
  */
+@Covers("NFR-63")
 class WorkflowRightsTest extends ArchitectureTest {
 
     private static final String CI = ".github/workflows/ci.yml";

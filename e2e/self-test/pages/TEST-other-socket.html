@@ -7,7 +7,7 @@
   <body>
     <h1>TEST</h1>
     <script nonce="TEST">
-      const socket = new WebSocket("wss://other.localhost:8443/");
+      const socket = new WebSocket("wss://s3.localhost:8443/");
       socket.addEventListener("error", () => {
         document.title = "TEST other-socket";
       });
