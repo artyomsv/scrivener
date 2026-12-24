@@ -132,12 +132,13 @@ final class AiAnswerReader {
 
     /** A number in another form counts as missing. The answer itself is still good. */
     private Object tokens() throws IOException, AiRefusedException {
-        if (!json.isWholeNumber()) {
-            return json.skip();
+        if (json.isWholeNumber()) {
+            BigInteger number = json.wholeNumber();
+            if (number.signum() >= 0 && number.bitLength() < Long.SIZE) {
+                return number.longValueExact();
+            }
         }
-        BigInteger number = json.wholeNumber();
-        boolean fits = number.signum() >= 0 && number.bitLength() < Long.SIZE;
-        return fits ? number.longValueExact() : Boolean.FALSE;
+        return json.skip();
     }
 
     private static Optional<Use> use(JsonFields usage) {
