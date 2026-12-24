@@ -485,7 +485,7 @@ http {
 
     location ~ ^/(internal|job|q|ai)(/|$) { return 404; }
     location = /api { return 404; }       # without it: 301 to /api/
-    location ~ ^/api/(public-config|me)$ {
+    location ~ ^/api/(public-config|me)/?$ {
       if ($docvault_plain_path = "") { return 404; }
       limit_req zone=open_paths burst=100 nodelay;
       proxy_pass https://$docvault_upstream;

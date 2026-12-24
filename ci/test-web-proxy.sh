@@ -132,17 +132,20 @@ test_limits() {
   if [[ ! -e $work/too-large ]]; then head -c "$((max_bytes + 1))" /dev/zero >"$work/too-large"; fi
   answer "one byte over the limit" 413 "$no_store" "" "$upload" app.localhost --upload-file "$work/too-large"
   no_body "one byte over the limit"
+  # Without a length, web sees the last byte only after it sent the others to the service.
+  answer "one byte over the limit without a length" 413 "$no_store" "" "$upload" app.localhost \
+    --header "Transfer-Encoding: chunked" --upload-file "$work/too-large"
   # The service gives it back, so the test also sees that curl sent all of it.
   ask /api/TEST app.localhost --header "Cookie: TEST=$(printf '%020000d' 0)"
   same "a login cookie of 20,000 characters" "200 20000" "$status $(sed -n 's/^Cookie: TEST=//p' "$work/body" | tr -d '\n' | wc -c)"
 }
 
-# The limit is 50 per second and 100 at once, for both paths together. So the number of good answers
-# depends on the time. With two counters it would be two times as large.
+# The limit is 50 per second and 100 at once, for both paths together, also with a slash at the end. So
+# the number of good answers depends on the time. With two counters it would be two times as large.
 test_open_paths() {
   local start=${EPOCHREALTIME/./} passed most together
   curl --silent --cacert "$ca" --max-time 15 --parallel --parallel-max 20 --output /dev/null --write-out '%{http_code}\n' \
-    "$page/api/{me,public-config}?[1-300]" >"$work/codes"
+    "$page/api/{me,public-config,me/}?[1-300]" >"$work/codes"
   most=$((103 + (${EPOCHREALTIME/./} - start) / 20000))
   # Each 20 ms one request is good again, and this can be the last one of a round.
   for _ in 1 2 3 4 5; do
@@ -268,6 +271,7 @@ test_planted_faults() {
   plant "a service with another name: no body" '/error_page 413/d' test_certificate
   plant "web finds the new address of the service" 's/ valid=10s//' test_new_address
   plant "one byte over the limit" 's/client_max_body_size 50000000/client_max_body_size 50000001/' all_cases
+  plant "one byte over the limit without a length" 's/client_max_body_size 50000000/client_max_body_size 50000001/' all_cases
   plant "a login cookie of 20,000 characters" '/large_client_header_buffers/d' all_cases
   plant "the service keeps its own headers" 's/(X-Content-Type-Options) \S+/\1 nosniff/' all_cases
   plant "an answer without own headers" 's/"" "same-origin";/"" "";/' all_cases
@@ -278,6 +282,7 @@ test_planted_faults() {
   plant "/internal/TEST" 's/\(internal\|job/(job/' all_cases
   plant "/internal/..%2fapi/TEST" '/docvault_plain_path \{/,/\}/ s/default "";/default yes;/' all_cases
   plant "the open paths have one limit together" 's/limit_req_zone \$server_name/limit_req_zone $uri/' all_cases
+  plant "the open paths have one limit together" 's|me\)/\?\$ \{|me)$ {|' all_cases
   plant "too many requests to the open paths" '/limit_req zone/d' all_cases
   plant "the log holds no path, query, cookie or address" 's/"method":"\$request_method"/"method":"$request_uri"/' all_cases
 }
