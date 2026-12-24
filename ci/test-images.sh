@@ -1,14 +1,18 @@
 #!/usr/bin/env bash
-# Tests the images that ci/build.sh built from the commit HEAD: what goes into the build, users,
-# rights and labels, and that vault-service and web start with a read-only root. Needs Docker with
-# buildx, curl, jq and openssl. The rules for each image are in ci/image-rules.sh later (E05-14).
+# Tests the images that ci/build.sh built from the commit HEAD: what goes into the build, the
+# rights of the files, and that vault-service, its command migrate and the tools of ops-tools start
+# with a read-only root. vault-service gets a database, because its start checks want one (part 09,
+# section 13). ci/test-web.sh starts web, and ci/image-rules.sh has the rules of each image. Needs
+# Docker with buildx, curl, jq and openssl.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 work=$(mktemp -d)
 containers=()
+network=
 clean_up() {
-  if [[ ${#containers[@]} -gt 0 ]]; then docker rm --force "${containers[@]}" >/dev/null 2>&1 || true; fi
+  if [[ ${#containers[@]} -gt 0 ]]; then docker rm --force --volumes "${containers[@]}" >/dev/null 2>&1 || true; fi
+  if [[ -n $network ]]; then docker network rm "$network" >/dev/null 2>&1 || true; fi
   rm -rf "$work"
 }
 trap clean_up EXIT
@@ -36,12 +40,15 @@ context_files() { # folder
 
 test_context() {
   local app=vault-service/build/quarkus-app file folder=$work/context
-  local good=(LICENSE NOTICE "build/licences/Maven~TEST~1.txt" ui/dist/index.html ui/dist/assets/TEST.js
-    "$app/app/TEST.jar" "$app/lib/boot/TEST.jar" "$app/lib/main/TEST.jar" "$app/quarkus-run.jar"
-    "$app/quarkus/TEST.jar" "$app/quarkus/quarkus-application.dat")
-  local private=(.env TEST-private.txt docs/TEST.md deploy/local/secrets/TEST-key ui/.env ui/TEST.pdf
+  local good=(LICENSE NOTICE deploy/images/java.options "build/licences/Maven~TEST~1.txt"
+    ui/dist/index.html ui/dist/assets/TEST.js "$app/app/TEST.jar" "$app/lib/boot/TEST.jar"
+    "$app/lib/main/TEST.jar" "$app/quarkus-run.jar" "$app/quarkus/TEST.jar" "$app/quarkus/quarkus-application.dat"
+    deploy/ops/TEST.sh deploy/postgres/TEST.sh web/nginx.conf web/start.sh)
+  local private=(.env TEST-private.txt docs/TEST.md deploy/images/TEST-private.txt
+    deploy/local/secrets/TEST-key deploy/ops/TEST-private.txt deploy/postgres/TEST-private.txt ui/.env ui/TEST.pdf
     vault-service/.env vault-service/build/TEST-private "$app/.env" "$app/TEST-private.txt" "$app/app/.env"
-    "$app/lib/main/TEST-key.pem" "$app/quarkus/TEST-private.txt" build/licences/TEST-key.pem build/state/ui)
+    "$app/lib/main/TEST-key.pem" "$app/quarkus/TEST-private.txt" build/licences/TEST-key.pem build/state/ui
+    web/TEST-private.txt)
   for file in "${good[@]}" "${private[@]}"; do
     mkdir -p "$(dirname "$folder/$file")"
     echo TEST >"$folder/$file"
@@ -54,18 +61,11 @@ test_context() {
   echo "ok   a planted hole in .dockerignore is found"
 }
 
-test_settings() {
-  local name user
-  while read -r name user; do
-    same "$name: user" "$user" "$(docker image inspect -f '{{.Config.User}}' "$name:local")"
-    same "$name: only the labels title, commit and licence" \
-      "$(jq -ncS --arg title "$name" --arg commit "$(git rev-parse HEAD)" '{
-        "org.opencontainers.image.title": $title,
-        "org.opencontainers.image.revision": $commit,
-        "org.opencontainers.image.licenses": "All rights reserved"}')" \
-      "$(docker image inspect -f '{{json .Config.Labels}}' "$name:local" | jq -cS .)"
+test_platform() {
+  local name
+  for name in vault-service web ops-tools; do
     same "$name: linux/amd64" linux/amd64 "$(docker image inspect -f '{{.Os}}/{{.Architecture}}' "$name:local")"
-  done <<<$'vault-service 10010:10010\nweb 101'
+  done
 }
 
 in_image() { # image, program, word...
@@ -77,11 +77,12 @@ in_image() { # image, program, word...
 # The hash and the name of each file below the folder "."
 hashes='find . -type f -exec sha256sum {} + | LC_ALL=C sort -k 2'
 
-# The user of the image must open each folder and read each file. The list of the libraries is no part of the image.
+# The user of the image must open each folder and read each file. The list of the libraries is no part of the
+# image, and java.options does not come from Gradle.
 test_content() {
   same "vault-service: its user can read each file that Gradle made" \
     "$(cd vault-service/build/quarkus-app && bash -c "$hashes" | grep -v ' \./quarkus-app-dependencies\.txt$')" \
-    "$(in_image vault-service sh -c "cd /app && $hashes")"
+    "$(in_image vault-service sh -c "cd /app && $hashes" | grep -v ' \./java\.options$')"
   same "web: its user can read each file that npm made" "$(cd ui/dist && bash -c "$hashes")" \
     "$(in_image web sh -c "cd /srv/ui && $hashes")"
 }
@@ -89,10 +90,12 @@ test_content() {
 test_files() {
   same "vault-service: the files belong to root" $'755 0:0\n755 0:0\n644 0:0\n644 0:0' \
     "$(in_image vault-service stat -c '%a %u:%g' /app /app/lib /app/quarkus-run.jar /licenses/LICENSE)"
-  same "web: the files belong to root" $'755 0:0\n644 0:0\n644 0:0' \
-    "$(in_image web stat -c '%a %u:%g' /srv/ui /srv/ui/index.html /licenses/LICENSE)"
+  same "web: the files belong to root" $'755 0:0\n644 0:0\n755 0:0\n644 0:0\n644 0:0' \
+    "$(in_image web stat -c '%a %u:%g' /srv/ui /srv/ui/index.html /app/start.sh /app/nginx.conf /licenses/LICENSE)"
   same "vault-service: the process cannot change a file" "touch: cannot touch '/app/quarkus-run.jar': Permission denied" \
     "$(in_image vault-service touch /app/quarkus-run.jar)"
+  same "web: nginx is the one of deploy/images.lock" \
+    "nginx version: nginx/$(awk '$1 == "nginx" { sub(/-.*/, "", $2); print $2 }' deploy/images.lock)" "$(in_image web nginx -v)"
   same "web: the foreign server block is gone" "" "$(in_image web ls /etc/nginx/conf.d)"
   [[ $(in_image vault-service ls /licenses/libraries) == *Maven~io.quarkus* ]] || fail "no licence of a Java library"
   [[ $(in_image web ls /licenses/libraries) == *npm~react~* ]] || fail "no licence of an npm library"
@@ -116,37 +119,102 @@ load() { # path
   fi
 }
 
+# PostgreSQL with TLS and the roles of deploy/postgres. Its name is not "localhost", because the
+# original image asks for no password there. Sets "network".
+start_database() {
+  local role image database try
+  image=$(awk '$1 == "postgres" { print $3 }' deploy/images.lock)
+  mkdir -m 755 "$work/secrets"
+  for role in superuser migrate app worker logclean backup; do
+    echo "TEST-$(openssl rand -hex 32)" >"$work/secrets/db_$role"
+  done
+  chmod 644 "$work/secrets/"*
+  network=$(docker network create "test-images-$$")
+  database=$(docker run --detach --network "$network" --network-alias test-database \
+    --volume "$work/tls:/tls:ro" --volume "$work/secrets:/run/secrets:ro" --volume "$PWD/deploy/postgres:/roles:ro" \
+    --env POSTGRES_DB=docvault --env POSTGRES_PASSWORD_FILE=/run/secrets/db_superuser \
+    --entrypoint bash "$image" -euc '
+      install -o postgres -m 600 /tls/server.key /server.key
+      exec docker-entrypoint.sh postgres -c ssl=on -c ssl_cert_file=/tls/server.crt -c ssl_key_file=/server.key')
+  containers+=("$database")
+  for ((try = 0; try < 60; try++)); do
+    if docker exec "$database" pg_isready --quiet --host test-database; then break; fi
+    sleep 1
+  done
+  # shellcheck disable=SC2016 # The shell in the container reads the password.
+  if ! docker exec --env PGHOST=test-database --env PGUSER=postgres --env PGDATABASE=docvault \
+    --env PGSSLMODE=verify-full --env PGSSLROOTCERT=/tls/server.crt "$database" \
+    bash -euc 'PGPASSWORD=$(cat /run/secrets/db_superuser) exec bash /roles/01-roles.sh' >"$work/log" 2>&1; then
+    cat "$work/log"
+    docker logs "$database"
+    fail "the database has no roles"
+  fi
+}
+
+# The words of docker run for one group of docvault.db. The container gets no other password. Sets "login".
+login_of() { # role
+  local group=DOCVAULT_DB_${1^^}
+  login=(--env "${group}_URL=jdbc:postgresql://test-database:5432/docvault" --env "${group}_CA=/tls/server.crt"
+    --env "${group}_PASSWORD_FILE=/run/secrets/db_$1" --volume "$work/secrets/db_$1:/run/secrets/db_$1:ro")
+}
+
+test_migrate() {
+  login_of migrate
+  if ! docker run --rm --read-only --tmpfs /tmp:size=64m,mode=1777,noexec,nosuid --cap-drop ALL \
+    --security-opt no-new-privileges --network "$network" --volume "$work/tls/server.crt:/tls/server.crt:ro" \
+    "${login[@]}" vault-service:local migrate >"$work/log" 2>&1; then
+    cat "$work/log"
+    fail "vault-service cannot migrate an empty database"
+  fi
+  echo "ok   vault-service migrates an empty database"
+}
+
 test_start() {
+  local -a login app
   mkdir -m 755 "$work/tls"
   openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -noenc -days 2 -subj "/CN=TEST" \
-    -addext "subjectAltName=DNS:localhost" -keyout "$work/tls/server.key" -out "$work/tls/server.crt" 2>/dev/null
+    -addext "subjectAltName=DNS:localhost,DNS:test-database" -keyout "$work/tls/server.key" -out "$work/tls/server.crt" 2>/dev/null
   # Only for this test: the user of the image is not the user of this machine.
   chmod 644 "$work/tls/server.key" "$work/tls/server.crt"
 
-  start 9000 --env DOCVAULT_TLS_CERTIFICATE=/tls/server.crt --env DOCVAULT_TLS_KEY=/tls/server.key \
-    --env DOCVAULT_BRAND_NAME=TEST-app vault-service:local
+  start_database
+  test_migrate
+  login_of app
+  app=("${login[@]}")
+  login_of worker
+  start 9000 --network "$network" "${app[@]}" "${login[@]}" --env DOCVAULT_TLS_CERTIFICATE=/tls/server.crt \
+    --env DOCVAULT_TLS_KEY=/tls/server.key --env DOCVAULT_BRAND_NAME=TEST-app \
+    --env DOCVAULT_PUBLIC_ORIGIN=https://localhost:8443 --env QUARKUS_HTTP_PROXY_TRUSTED_PROXIES=127.0.0.1 \
+    vault-service:local
   same "vault-service answers on its health path" UP "$(load /q/health/live | jq -r .status)"
   same "vault-service writes the commit into its first line" "$(git rev-parse HEAD | cut -c 1-12)" \
     "$(docker logs "$container" | jq -r 'select(.event == "service_started") | .commit')"
+  same "vault-service runs with the options of its file" \
+    "java $(paste -sd ' ' deploy/images/java.options) -jar /app/quarkus-run.jar" \
+    "$(docker exec "$container" cat /proc/1/cmdline | tr '\0' ' ' | sed 's/ $//')"
   same "vault-service runs as its user" "10010:10010" \
     "$(docker exec "$container" stat -c '%u:%g' /proc/1)"
   same "the root of vault-service is read-only" "touch: cannot touch '/TEST': Read-only file system" \
     "$(docker exec --user 0 "$container" touch /TEST 2>&1 || true)"
 
-  cat >"$work/server.conf" <<'CONF'
-server {
-  listen 8443 ssl;
-  ssl_certificate /tls/server.crt;
-  ssl_certificate_key /tls/server.key;
-  root /srv/ui;
+  # Without the address of a database it says what is missing and ends.
+  same "the command migrate names the missing address" "migrate_failed migrate_url_not_valid" \
+    "$({ docker run --rm --network none --read-only --tmpfs /tmp:size=64m,mode=1777,noexec,nosuid \
+      --cap-drop ALL --security-opt no-new-privileges vault-service:local migrate || true; } |
+      jq -r '"\(.event) \(.failureCode)"')"
 }
-CONF
-  chmod 644 "$work/server.conf"
-  start 8443 --volume "$work/server.conf:/etc/nginx/conf.d/test.conf:ro" web:local
-  load / >"$work/index.html"
-  cmp "$work/index.html" ui/dist/index.html || fail "web shows another start page"
-  echo "ok   web shows the start page that was built"
-  same "web runs as its user" "101:101" "$(docker exec "$container" stat -c '%u:%g' /proc/1)"
+
+# The age key is only for this test. Without a network, psql and rclone can only show their version.
+test_ops_tools() {
+  same "ops-tools: root owns the scripts" "755 0:0 /ops/01-roles.sh 755 0:0 /ops/db-init.sh" \
+    "$(in_image ops-tools stat -c '%a %u:%g %n' /ops/01-roles.sh /ops/db-init.sh | xargs)"
+  same "ops-tools: with a read-only root and any user, its tools work" "PostgreSQL) 18 PostgreSQL) 18 rclone v1 TEST-text" \
+    "$(docker run --rm --network none --read-only --tmpfs /tmp:size=16m,mode=1777,noexec,nosuid --cap-drop ALL \
+      --security-opt no-new-privileges --user 12345:12345 ops-tools:local bash -euc '
+        for tool in psql pg_dump; do $tool --version | grep -o "PostgreSQL) 18"; done
+        rclone version | grep -o "^rclone v1"
+        age-keygen -o /tmp/TEST-key 2>/dev/null
+        echo TEST-text | age -e -i /tmp/TEST-key | age -d -i /tmp/TEST-key' 2>&1 | xargs)"
 }
 
 # Rights, owner and name of each of our files and folders
@@ -211,10 +279,11 @@ show_times() {
 }
 
 test_context
-test_settings
+test_platform
 test_files
 test_content
 test_start
+test_ops_tools
 test_new_base
 test_no_network
 show_times

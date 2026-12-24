@@ -5,9 +5,14 @@
 !LICENSE
 !NOTICE
 !build/licences/*.txt
+!deploy/images/java.options
+!deploy/ops/*.sh
+!deploy/postgres/*.sh
 !ui/dist/
 !vault-service/build/quarkus-app/quarkus-run.jar
 !vault-service/build/quarkus-app/app/*.jar
 !vault-service/build/quarkus-app/lib/**/*.jar
 !vault-service/build/quarkus-app/quarkus/*.jar
 !vault-service/build/quarkus-app/quarkus/*.dat
+!web/nginx.conf
+!web/start.sh

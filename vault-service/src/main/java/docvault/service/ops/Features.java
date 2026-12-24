@@ -96,7 +96,7 @@ public class Features {
         return false;
     }
 
-    private static String environmentForm(String name) {
+    static String environmentForm(String name) {
         return name.toUpperCase(Locale.ROOT).replaceAll("[^A-Z0-9]", "_");
     }
 }

@@ -1,14 +1,13 @@
 #!/usr/bin/env bash
-# Opens the start page and the internal component page of ui in a real browser, with the CSP of part
-# 08, section 21: no CSP report, no request to another origin, the theme before the first paint. It
-# also makes pictures for a person, with the mock-up beside the built components (part 10, section
+# Opens the internal component page of ui in a real browser, with the CSP of part 08, section 21: no CSP
+# report, no request to another origin. ci/test-web.sh does the same with the start page. It also makes
+# pictures for a person, with the mock-up beside the built components (part 10, section
 # 14.3). Needs Docker, openssl, certutil, jq and the result of ci/npm-projects.sh.
 #
 #   ci/component-page.sh <new folder>
 #
 # The new folder keeps the secrets of the pages in local/secrets for ci/report-guard.sh. The pictures are in
-# e2e/component-page/test-results. E07-06 brings the web image. Until then a foreign nginx stands
-# for it.
+# e2e/component-page/test-results. The page is not in the image "web", so a foreign nginx serves it.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -38,12 +37,14 @@ read_policy() {
     docs/spec/08-user-interface.md | paste -sd ' ' -
 }
 
+# One mock-up in a new folder below pages/.
 make_mock() {
-  mkdir "$work/pages/mock"
-  cp design/mocks/kit/*.{css,js} ui/src/design/fonts/archivo-latin.woff2 "$work/pages/mock/"
+  local page=$1 folder=$work/pages/$2
+  mkdir "$folder"
+  cp "$(dirname "$page")"/*.{css,js} ui/src/design/fonts/archivo-latin.woff2 "$folder/"
   # The mock-up loads its font from another origin. It gets the font of the app.
-  sed '/fonts\.g/d' design/mocks/kit/demo.html >"$work/pages/mock/demo.html"
-  cat >>"$work/pages/mock/tokens.css" <<'EOF'
+  sed '/fonts\.g/d' "$page" >"$folder/$(basename "$page")"
+  cat >>"$folder/tokens.css" <<'EOF'
 @font-face {
   font-family: "Archivo";
   src: url("archivo-latin.woff2") format("woff2");
@@ -68,9 +69,12 @@ start_pages() {
     fail "part 08, section 21 has no policy that this script can read: $policy"
   sed "s|THE_POLICY|$policy|" e2e/component-page/nginx.conf >"$work/nginx.conf"
   cp -R ui/dist ui/build/components "$work/pages/"
-  make_mock
-  image=$(awk '$1 == "nginx-unprivileged" { print $3 }' deploy/images.lock)
+  make_mock design/mocks/kit/demo.html mock
+  # The chosen version. design/reference is made from it.
+  make_mock design/mocks/v1-desk/index.html mock/desk
+  image=$(awk '$1 == "nginx" { print $3 }' deploy/images.lock)
   docker run --detach --name "$container" --user "$(id -u):$(id -g)" --read-only --tmpfs /tmp \
+    --tmpfs /run:mode=1777 --tmpfs /var/cache/nginx:mode=1777 \
     --cap-drop ALL --security-opt no-new-privileges --network host \
     --volume "$secrets/tls:/tls:ro" --volume "$work/pages:/pages:ro" \
     --volume "$work/nginx.conf:/etc/nginx/conf.d/default.conf:ro" \
