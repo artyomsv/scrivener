@@ -110,10 +110,16 @@ node tools/changelog/changelog.mjs new added waiting-mark "The page shows when a
 node tools/changelog/changelog.mjs new none spelling "Only the spelling of a comment changed."
 node tools/changelog/changelog.mjs validate
 node tools/changelog/changelog.mjs next
+node tools/changelog/changelog.mjs release 0.0.1
+node tools/changelog/changelog.mjs check-release 0.0.1
+node tools/changelog/changelog.mjs section 0.0.1
 ```
 
 - `new` writes the file with your text and `upgrade: none`. Does an operator have to do something? Then change `upgrade` and write the body.
 - `next` prints the smallest permitted version of the next release. The middle number grows with `added`, `changed`, `deprecated`, `removed`, or an `upgrade` that is not `none`. The last one grows in all other cases.
+- `release` writes `CHANGELOG.md` and `releases.json` and deletes the fragments. It refuses a used version, a step that is smaller than `next` prints, and any wrong fragment; then it changes nothing. `--way-back restore --reason "<text>"` (or `forward-only`) chooses a stricter way back than CI calculates.
+- `check-release` says if both files agree and hold this version as the newest one. It names each fragment that came too late.
+- `section` prints the text for the GitHub release, with the late fragments.
 
 CI also runs `gate`. It is red when a product file changed and the pull request has no new fragment, or when the value of `upgrade` does not fit the change: `migration` for a file in `db/migration/`, `config` for a new required value or secret, `format` for a new sample in `testdata/formats/`. No label and no commit text switches it off. The list of files that need no fragment is in [part 11, section 8.4](../docs/spec/11-ci-cd-and-release.md#84-gate-and-exceptions).
 
@@ -121,4 +127,4 @@ CI also runs `gate`. It is red when a product file changed and the pull request 
 node tools/changelog/changelog.mjs gate --base "$(git rev-parse origin/master)" --head "$(git rev-parse HEAD)"
 ```
 
-`validate` checks every file in this folder and names every wrong one. The private data rules are the ones of `ci/secret-scan.sh`, so the first run downloads its program. They find forms of numbers, not every private fact: the second reader still reads each fragment.
+`validate` checks every file in this folder and names every wrong one. The local hook runs it with `--staged` for the staged files. The private data rules are the ones of `ci/secret-scan.sh`, so the first run downloads its program. They find forms of numbers, not every private fact: the second reader still reads each fragment.

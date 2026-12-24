@@ -613,6 +613,7 @@ One page per spike in `docs/spikes/`: question; answer (yes, no, yes if); machin
 8. Unfinished work is behind a flag. The flag has an end date.
 9. A claim without proof is in `docs/UNVERIFIED.md`.
 10. Crypto, DAO, session, gateway and CI changes are read by a second pair of eyes (person or review agent), and the owner approves.
+11. A change of a product file has a changelog fragment, and its type and `upgrade` fit the change (part 11, section 8).
 
 **One build step (architecture.md 4.12):** all its requirements have passing tests; the nightly run is green three nights in a row; runbooks are changed; the owner has used the function on the local stack.
 
