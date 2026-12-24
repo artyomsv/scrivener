@@ -196,6 +196,9 @@ jobs:
           retention-days: 3
       - name: A changed hash or a missing lock entry stops the build
         run: ci/gradle-base-check.sh dependencies
+      - name: Gradle repeats a failed download
+        if: ${{ !cancelled() }}
+        run: ci/gradle-base-check.sh retries
 
   # deploy/local/init.sh is for the computers of people, so it is tested on Linux and in Git Bash.
   # deploy/local/compose.yml is tested on Linux.
