@@ -202,9 +202,9 @@ Two things are not checked by Prettier: `design/`, which is a reference, and Mar
 
 Rules that a tool or `arch` checks:
 
-- No `var` in Java. No Lombok. Explicit types.
-- A class has max 300 lines, a method max 40 lines (T). An exception is a line in a list with a reason. An exception that is not used any more fails.
-- No boolean parameter that switches a mode in public methods.
+- No `var` in Java. No Lombok. Explicit types (T-ARC-31).
+- A class has max 300 lines, a method max 40 lines (T), counted from the line of its name to its last bracket (T-ARC-32). An exception is a line in a list with a reason. An exception that is not used any more fails.
+- No boolean parameter that switches a mode in public methods (T-ARC-33). The rule reports each boolean parameter; one that is only a value gets an exception.
 - Text comments say *why*, in simple English.
 - Every guard has a test that fails without the guard.
 

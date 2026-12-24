@@ -25,6 +25,22 @@ class JavaPluginsTest {
 
     private static final String SAMPLE_FILE = "src/main/java/docvault/sample/Sample.java";
 
+    private static final String PRINTS_ITS_OPTIONS =
+            """
+            package docvault.sample;
+
+            import java.lang.management.ManagementFactory;
+
+            final class Main {
+                private Main() {}
+
+                public static void main(String[] arguments) {
+                    System.out.println(
+                            ManagementFactory.getRuntimeMXBean().getInputArguments());
+                }
+            }
+            """;
+
     @TempDir Path folder;
 
     @Test
@@ -129,22 +145,7 @@ class JavaPluginsTest {
                                 plugins { id("docvault.java-program") }
                                 application { mainClass = "docvault.sample.Main" }
                                 """)
-                        .write(
-                                "src/main/java/docvault/sample/Main.java",
-                                """
-                                package docvault.sample;
-
-                                import java.lang.management.ManagementFactory;
-
-                                final class Main {
-                                    private Main() {}
-
-                                    public static void main(String[] arguments) {
-                                        System.out.println(
-                                                ManagementFactory.getRuntimeMXBean().getInputArguments());
-                                    }
-                                }
-                                """);
+                        .write("src/main/java/docvault/sample/Main.java", PRINTS_ITS_OPTIONS);
         build.run("installDist");
 
         Process program =

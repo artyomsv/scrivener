@@ -82,7 +82,7 @@ They read the files of the repository as text, so they see Java, SQL, YAML, Dock
 | T-ARC-10 | Each table with access V or U has ENABLE, FORCE and a policy for reading and writing in the migrations. No migration gives ownership or BYPASSRLS to an application role |
 | T-ARC-11 | The list in architecture.md 4.9 and the readable columns of the migrated database are equal. Runs in tier 2 against a real database. The file `columns.csv` of part 02, section 16.1, joins column and list entry; a column without an entry fails |
 | T-ARC-12 | `vault-service` has no multipart, `@RestForm`, `FileUpload`, `createTempFile`, `FileOutputStream` or `Files.write` |
-| T-ARC-13 | Records with content have their own `toString()` with only IDs and sizes |
+| T-ARC-13 | Records with content have their own `toString()` with only IDs and sizes. The line `// holds content` before the record marks it. The rule cannot find a record without this line, so the second reader looks for it |
 | T-ARC-14 | Names in code are the names in README: tables, states, job types, failure codes, error codes, access log actions, limits and their defaults. The product name is only in `app.name` and `docvault.brand.name` |
 | T-ARC-15 | The bake file, the image list and the chart name the same images |
 | T-ARC-16 | Each module with tests has one tier |
@@ -97,6 +97,9 @@ They read the files of the repository as text, so they see Java, SQL, YAML, Dock
 | T-ARC-25 | Each requirement ID of both requirement files is in section 21. Each test ID there exists in code or in section 18. IDs without a test need the word "later" or "document" |
 | T-ARC-26 | No document or text in the UI says one of the forbidden promises of architecture.md 4.2 and README 2, except in the lists that forbid them |
 | T-ARC-30 | No Gradle file reads Git: no `ratchetFrom`, no line endings from Git, no JGit, no Git plugin (part 11, section 13) |
+| T-ARC-31 | Java has no `var` and no Lombok |
+| T-ARC-32 | A Java class has max 300 lines, a method max 40 (T), counted from the line of its name to its last bracket |
+| T-ARC-33 | No boolean parameter in a public Java method. One that is only a value and switches no mode gets an exception with a reason |
 
 ---
 
@@ -701,7 +704,7 @@ Tests that are not in the tables (for example T-ARC-14 or T-SES-08) guard a cont
 | NFR-03 | 01, 02 | T-CPY-01, T-CPY-02, T-CPY-05 |
 | NFR-04 | 04 | T-JOB-02, T-JOB-08, T-SBX-05, T-SBX-06 |
 | NFR-05 | 02 | T-ARC-11, T-CPY-04 |
-| NFR-06 | 01 | T-ARC-04, T-CRY-01 to T-CRY-05, T-CRY-08 |
+| NFR-06 | 01 | T-ARC-01, T-ARC-04, T-CRY-01 to T-CRY-05, T-CRY-08 |
 | NFR-07 | 09, 04 | T-OPS-11, T-SBX-11, T-GTW-06 |
 | NFR-08 | 01 | document |
 | NFR-09 | 01 | T-KEY-01 to T-KEY-06 |
@@ -731,7 +734,7 @@ Tests that are not in the tables (for example T-ARC-14 or T-SES-08) guard a cont
 | NFR-37 | - | document (questions for the lawyer) |
 | NFR-38 | 09 | document |
 | NFR-39 | 09 | document |
-| NFR-40 | 10 | Section 3, `ci/file-guard.sh`, document (consent) |
+| NFR-40 | 10 | Section 3, T-ARC-21, `ci/file-guard.sh`, document (consent) |
 | NFR-41 | 06, 10 | T-QUA-01 |
 | NFR-42 | 06 | T-AGT-02, T-QUA-02 |
 | NFR-43 | 06, 10 | T-QUA-01 to T-QUA-07, T-ARC-17 |

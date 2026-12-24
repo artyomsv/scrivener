@@ -206,7 +206,7 @@ Not used: Kafka, event store, Spring, JPA or Hibernate ORM, Lombok, Tailwind, a 
 
 | Thing | Rule | Example |
 |---|---|---|
-| Java | 4 spaces, explicit types instead of `var`, records for data. Content records override `toString()` and show only IDs and sizes | `DocumentId`, `UploadService` |
+| Java | 4 spaces, explicit types instead of `var`, records for data. A record with content has the line `// holds content` before it, overrides `toString()` and shows only IDs and sizes (T-ARC-13) | `DocumentId`, `UploadService` |
 | TypeScript | 2 spaces, `interface` for object shapes | `interface JobView` |
 | DAO classes | `<Record>Dao` in package `dao` | `UploadDao` |
 | Tables, columns | singular, snake case. Times end in `_at` (`TIMESTAMPTZ`, UTC, from the database clock). Sizes end in `_bytes` | `created_at`, `padded_bytes` |
