@@ -1,6 +1,7 @@
 package docvault.service.web;
 
 import java.time.Duration;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Optional;
 
@@ -31,7 +32,11 @@ public final class Refusal extends RuntimeException {
     private Refusal(ErrorCode code, Duration retryAfter, List<FieldFault> fields) {
         super(code.toString());
         this.code = code;
-        this.retryAfter = retryAfter;
+        // The header has whole seconds. A part of a second must not become 0.
+        this.retryAfter =
+                retryAfter == null
+                        ? null
+                        : retryAfter.plusNanos(999_999_999).truncatedTo(ChronoUnit.SECONDS);
         this.fields = List.copyOf(fields);
     }
 

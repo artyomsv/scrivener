@@ -169,7 +169,7 @@ EOF
 }
 
 mkdir "$tree"
-git ls-files -z -- ci ui docs/spec/README.md design/brand/tokens.css | xargs -0 cp --parents -t "$tree"
+git ls-files -z -- ci ui docs/spec/README.md design/brand/tokens.css vault-crypto/src/test/vectors/suite-1.json | xargs -0 cp --parents -t "$tree"
 test_install_scripts
 test_ui
 test_budget

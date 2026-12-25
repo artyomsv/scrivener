@@ -169,6 +169,15 @@ class StartFaultsTest {
                 "database_refused", with("DOCVAULT_DB_WORKER_PASSWORD_FILE", file.toString()));
     }
 
+    /** The built service holds a pack, so an update without the new key must not start. */
+    @Test
+    void aForgottenChoiceOfThePacksStopsTheStart() throws Exception {
+        Map<String, String> environment = new HashMap<>(good);
+        environment.remove("DOCVAULT_PACKS_ENABLED");
+
+        assertRefused("pack_not_valid", environment);
+    }
+
     /** The pack for tests is only in the test code, so no image can have it. */
     @Test
     void theBuiltServiceDoesNotHoldThePackForTests() throws Exception {

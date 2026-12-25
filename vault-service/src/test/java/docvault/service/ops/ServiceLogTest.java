@@ -75,7 +75,7 @@ class ServiceLogTest {
                     List.of("/api/public-config", "none", "/api/public-config"),
                     texts(lines, "route"));
             assertEquals(List.of("GET", "GET", "OTHER"), texts(lines, "method"));
-            assertEquals(List.of("200", "404", "405"), texts(lines, "status"));
+            assertEquals(List.of("400", "404", "405"), texts(lines, "status"));
             assertEquals(
                     Set.of(
                             "ts",

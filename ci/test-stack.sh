@@ -1,0 +1,272 @@
+#!/usr/bin/env bash
+# Starts the whole local stack as a person does (part 09, section 10.2), from a copy of the committed
+# files. It looks at web, vault-service and Keycloak, makes a login with create-user.sh and runs the
+# tests of the module stack-tests. Then planted faults must turn the named cases red.
+# ci/test-local-stack.sh has the cases of the storages and the jobs. Needs Linux with Docker, bash, curl,
+# git, jq, the JDK and the images of ci/build.sh. Not as root. It prints no password.
+# shellcheck disable=SC2016 # Texts for the shell in the container.
+set -euo pipefail
+
+self=$(cd "$(dirname "$0")" && pwd)/$(basename "$0")
+root=$(dirname "$(dirname "$self")")
+work=$(mktemp -d)
+local=$work/deploy/local
+ca=$local/secrets/tls/ca.crt
+login=https://id.localhost:8444
+export COMPOSE_PROJECT_NAME=docvault-stack
+export COMPOSE_FILE=$local/compose.yml
+cases=0
+red=0
+
+clean_up() {
+  if [[ -f $local/.env ]]; then docker compose down --volumes >/dev/null 2>&1 || true; fi
+  rm -rf "$work"
+}
+trap clean_up EXIT
+
+same() { # title, expected, actual
+  cases=$((cases + 1))
+  if [[ $2 == "$3" ]]; then
+    echo "ok   $1"
+  else
+    red=$((red + 1))
+    printf 'FAIL %s\n  expected: %s\n  actual:   %s\n' "$1" "$2" "$3"
+  fi
+}
+
+copy_files() {
+  git -C "$root" archive HEAD deploy | tar -x -C "$work"
+  if [[ -n ${FAULT:-} ]]; then
+    sed -i "$FAULT" "$local/compose.yml" "$local/create-user.sh" "$work"/deploy/keycloak/{start.sh,realm-docvault.json}
+  fi
+}
+
+# Each name of .env.example, once missing and once without a value
+test_missing_values() {
+  local name line stops names
+  mapfile -t names < <(sed -nE 's/^([A-Z_]+)=.*/\1/p' "$local/.env.example")
+  for name in "${names[@]}"; do
+    stops=""
+    for line in "" "$name="; do
+      { grep -v "^$name=" "$local/.env" && echo "$line"; } >"$work/env"
+      if docker compose --env-file "$work/env" config --quiet 2>"$work/refusal"; then
+        stops+=" none"
+      else
+        stops+=" $(grep -oE 'required variable [A-Z_]+ ' "$work/refusal" | sort -u | cut -d ' ' -f 3 | xargs)"
+      fi
+    done
+    same "without $name nothing starts, and the message has this name" " $name $name" "$stops"
+  done
+}
+
+start() { # prints yes when all services work
+  local good
+  good=$(printf '%s\n' "db-init exited  0" "keycloak running healthy 0" "migrate exited  0" \
+    "postgres running healthy 0" "s3 running healthy 0" "vault-service running healthy 0" "web running  0")
+  if timeout --kill-after 10 420 docker compose up --detach >"$work/up" 2>&1 && [[ $(states) == "$good" ]]; then
+    echo yes
+  else
+    echo no
+    states >&2
+    tail -n 20 "$work/up" >&2
+    docker compose logs --no-color --tail 60 db-init migrate keycloak vault-service web >&2
+  fi
+}
+
+states() { docker compose ps --all --format '{{.Service}} {{.State}} {{.Health}} {{.ExitCode}}' | LC_ALL=C sort; }
+
+within() { docker compose exec -T "$@" 2>&1; } # service, command
+
+inspect() { # service, template
+  docker inspect -f "$2" "$(docker compose ps --all --quiet "$1")"
+}
+
+test_service() { # name, image, networks, files with a secret or a certificate
+  local limits
+  same "$1: the image is the right one" "$2" "$(inspect "$1" '{{.Config.Image}}')"
+  same "$1: it is only in its networks" "$3" \
+    "$(inspect "$1" '{{range $name, $net := .NetworkSettings.Networks}}{{println $name}}{{end}}' | sed "s/^${COMPOSE_PROJECT_NAME}_//" | LC_ALL=C sort | xargs)"
+  same "$1: it gets only its secrets" "$4" \
+    "$(inspect "$1" '{{range .Mounts}}{{println .Destination}}{{end}}' | sed -nE 's,^/run/(secrets|tls)/,,p' | LC_ALL=C sort | xargs)"
+  same "$1: the root file system is read-only" true "$(inspect "$1" '{{.HostConfig.ReadonlyRootfs}}')"
+  same "$1: it has no volume" 0 "$(inspect "$1" '{{range .Mounts}}{{println .Type}}{{end}}' | grep -c volume || true)"
+  limits=$(inspect "$1" '{{.HostConfig.Memory}} {{.HostConfig.MemorySwap}}')
+  same "$1: the memory has a limit, and there is no swap" yes \
+    "$([[ $limits =~ ^([1-9][0-9]+)\ ([0-9]+)$ && ${BASH_REMATCH[1]} == "${BASH_REMATCH[2]}" ]] && echo yes || echo "$limits")"
+  same "$1: it runs as the user of init.sh" "$(id -u):$(id -g)" "$(within "$1" sh -c 'echo "$(id -u):$(id -g)"')"
+  same "$1: no process can get a capability or new rights" "CapBnd: 0000000000000000 NoNewPrivs: 1" \
+    "$(within "$1" grep -E '^(CapBnd|NoNewPrivs):' /proc/1/status | xargs)"
+  same "$1: there is no core dump" "1 1" "$(within "$1" grep 'Max core file size' /proc/1/limits | awk '{ print $5, $6 }')"
+}
+
+port() { # address, port
+  if timeout 5 bash -c 'exec 3<>"/dev/tcp/$1/$2"' bash "$1" "$2" 2>/dev/null; then echo open; else echo closed; fi
+}
+
+test_ports() {
+  local other
+  other=$(hostname -I | cut -d ' ' -f 1)
+  same "only web and Keycloak have a port, and only on 127.0.0.1" "127.0.0.1:8443 127.0.0.1:8444" \
+    "$(docker compose ps --all --quiet | xargs docker inspect |
+      jq -r '.[].HostConfig.PortBindings // {} | .[][]? | "\(.HostIp):\(.HostPort)"' | LC_ALL=C sort | xargs)"
+  same "this computer reaches the app and the login" "open open" "$(port 127.0.0.1 8443) $(port 127.0.0.1 8444)"
+  same "another address of this computer has no app and no admin console" "closed closed" \
+    "$(port "$other" 8443) $(port "$other" 8444)"
+}
+
+ends() { "$@" >/dev/null 2>&1 && echo "0" || echo "not 0"; } # command
+
+# The health checks must also find a certificate that is wrong.
+test_health_checks() {
+  local check client=(java -Xmx128m /docvault/keycloak/LocalClient.java health)
+  check=$(docker compose config --format json | jq -r '.services["vault-service"].healthcheck.test[-1]')
+  same "vault-service: the health check wants the right name and our CA" "0 not 0 not 0" \
+    "$(ends within vault-service sh -c "$check") $(ends within vault-service sh -c "${check//vault-service.localhost/web.localhost}") $(ends within vault-service sh -c "${check//tls_ca/tls_vault_service_crt}")"
+  same "keycloak: the health check wants the right name" "0 not 0" \
+    "$(ends within keycloak "${client[@]}") $(ends within -e KC_HOSTNAME=https://keycloak:8444 keycloak "${client[@]}")"
+}
+
+test_issuer() {
+  local path=/realms/docvault/.well-known/openid-configuration issuer='"issuer":"[^"]+"' expected="\"issuer\":\"$login/realms/docvault\""
+  same "a browser sees the right issuer" "$expected" "$(curl -sS --max-time 20 --cacert "$ca" "$login$path" | grep -oE "$issuer")"
+  same "vault-service sees the same issuer" "$expected" "$(within vault-service sh -c "
+    printf 'GET $path HTTP/1.0\r\nHost: id.localhost:8444\r\n\r\n' |
+      openssl s_client -quiet -connect id.localhost:8444 -servername id.localhost -verify_hostname id.localhost \
+        -verify_return_error -CAfile /run/secrets/tls_ca 2>/dev/null" | grep -oE "$issuer")"
+}
+
+# People in all realms. The accounts of the clients do not count.
+people() {
+  within postgres bash -c 'PGPASSWORD=$(cat /run/secrets/db_superuser) exec psql -X -q -w -At -d "$1" -c "$2"' psql \
+    "host=postgres.localhost user=postgres dbname=keycloak sslmode=verify-full sslrootcert=/run/secrets/tls_ca" \
+    "SELECT count(*) FROM user_entity WHERE service_account_client_link IS NULL"
+}
+
+create_user() { # name. Prints the exit code and the status of Keycloak. The output is in a file
+  local code=0
+  "$local/create-user.sh" "$1" >"$work/output" 2>&1 || code=$?
+  echo "$code $(grep -oE 'Keycloak answers [0-9]+|give one name' "$work/output" || true)"
+}
+
+password() { sed -n 's/^Password: //p' "$1"; } # output of create-user.sh
+
+test_create_user() {
+  local name first
+  same "nobody has an account at the start, also not in the realm of the operator" 0 "$(people)"
+  for name in "" ab "TEST user" 'TEST"user' -TEST; do
+    same "create-user.sh refuses the name '$name'" "1 give one name" "$(create_user "$name")"
+  done
+  same "create-user.sh makes a login" "0 " "$(create_user TEST-user-1)"
+  cp "$work/output" "$local/login"
+  first=$(password "$local/login")
+  same "it shows the random password once" "1 32" "$(grep -cE '[0-9a-f]{32}' "$local/login") ${#first}"
+  same "a second login with this name is refused" "1 Keycloak answers 409" "$(create_user TEST-user-1)"
+  same "a failed run shows no password" 0 "$(grep -cE '[0-9a-f]{32}|^Password' "$work/output" || true)"
+  same "another login gets another password" "0 yes" \
+    "$(create_user TEST-user-2)$([[ $(password "$work/output") =~ ^[0-9a-f]{32}$ && $(password "$work/output") != "$first" ]] && echo yes || echo no)"
+  same "both have an account" 2 "$(people)"
+  rm "$work/output"
+  same "no file holds the password" "" "$(grep -rlF -e "${first:-none}" --exclude login "$work" || true)"
+}
+
+# The Java tests. A class that did not run has no result.
+test_with_java() {
+  local class results=$root/stack-tests/build/test-results/testStack
+  rm -rf "$results"
+  (cd "$root" && ./gradlew :stack-tests:testStack "-PstackFolder=$local" --console=plain) >"$work/gradle" 2>&1 || true
+  for class in AppTest LoginTest; do
+    same "stack-tests: $class" passed \
+      "$(grep -qE '<testsuite .*tests="[1-9][0-9]*" skipped="0" failures="0" errors="0"' "$results/TEST-docvault.stack.$class.xml" 2>/dev/null && echo passed || echo failed)"
+  done
+  if [[ -z ${FAULT:-} ]]; then tail -n 60 "$work/gradle"; fi
+}
+
+log_lines() { # word. How many lines of all logs have it
+  docker compose logs --no-color >"$work/log" 2>&1
+  grep -ciF -e "$1" "$work/log" || true
+}
+
+secret_lines() {
+  local file
+  for file in "$local"/secrets/*_*; do cat "$file" && echo; done
+  password "$local/login"
+}
+
+test_logs() {
+  same "Keycloak refuses a password of the list" "Keycloak answers 400" \
+    "$(within keycloak java -Xmx128m /docvault/keycloak/LocalClient.java create-user \
+      <<<'{"username": "CANARY-refused", "credentials": [{"type": "password", "value": "passwordpassword"}]}' | tail -n 1)"
+  same "a person gets no token in the realm of the operator" invalid_grant \
+    "$(curl -sS --max-time 20 --cacert "$ca" -d client_id=admin-cli -d grant_type=password \
+      -d username=CANARY-master -d password=CANARY-word "$login/realms/master/protocol/openid-connect/token" | jq -r .error)"
+  same "no log names a user after a refused password" 0 "$(log_lines CANARY-refused)"
+  same "no log names a user after a failed login in the realm of the operator" 0 "$(log_lines CANARY-master)"
+  same "no log holds a typed password" 0 "$(log_lines CANARY-word)"
+  same "no log names a user after the logins" 0 "$(log_lines TEST-user)"
+  same "no log holds a secret" 0 "$(docker compose logs --no-color 2>&1 | grep -cF -f <(secret_lines) || true)"
+  same "the search looks at the logs" yes "$([[ $(log_lines db-init.sh:) -gt 0 ]] && echo yes || echo no)"
+}
+
+plant() { # sed commands, titles of all cases that must turn red
+  local out code=0 title
+  out=$(FAULT=$1 "$self" 2>&1) || code=$?
+  shift
+  for title in "$@"; do
+    if [[ $code -eq 1 ]] && grep -qxF "FAIL $title" <<<"$out"; then
+      same "planted fault: $title" found found
+    else
+      same "planted fault: $title" found "not found, exit $code"
+      printf '  | %s\n' "${out//$'\n'/$'\n  | '}"
+    fi
+  done
+}
+
+copy_files
+"$local/init.sh" >/dev/null
+test_missing_values
+started=$(start)
+same "the stack starts without a profile" yes "$started"
+if [[ $started == yes ]]; then
+  test_service web web:local "app edge identity" "ca.crt tls.crt tls.key"
+  test_service vault-service vault-service:local "app data docvault-jobs identity" \
+    "db_app db_worker tls_ca tls_vault_service_crt tls_vault_service_key"
+  test_service keycloak "$(awk '$1 == "keycloak" { print $3 }' "$work/deploy/images.lock")" "data edge identity" \
+    "db_keycloak keycloak_admin oidc_accounts oidc_runner oidc_web tls_ca tls_keycloak_crt tls_keycloak_key"
+  test_ports
+  test_health_checks
+  test_issuer
+  test_create_user
+  test_with_java
+  test_logs
+fi
+if [[ -z ${FAULT:-} && $red -eq 0 ]]; then
+  docker compose down --volumes >/dev/null 2>&1
+  plant 's/:?delete .env and run init.sh}/:-}/
+    s/"127.0.0.1:844\([34]\):/"844\1:/
+    s/^  web:$/&\n    read_only: false/
+    s/^    memswap_limit: 1536m/    memswap_limit: 2g/
+    s/^      - db_worker$/&\n      - oidc_web/
+    s/^      app: { aliases: \[vault-service.localhost\] }/&\n      edge: {}/
+    s/DOCVAULT_UPSTREAM: .*/DOCVAULT_UPSTREAM: vault-service.localhost:9000/
+    s/-verify_return_error//
+    s/^log-level=.*/log-level=WARN/
+    /^spi-events-listener/d
+    s/^echo "Name:/echo "$password" >>TEST-file; &/
+    s/"pkce.code.challenge.method"/"TEST"/' \
+    "without KC_HOSTNAME nothing starts, and the message has this name" \
+    "only web and Keycloak have a port, and only on 127.0.0.1" \
+    "another address of this computer has no app and no admin console" \
+    "web: the root file system is read-only" \
+    "keycloak: the memory has a limit, and there is no swap" \
+    "vault-service: it gets only its secrets" \
+    "vault-service: it is only in its networks" \
+    "vault-service: the health check wants the right name and our CA" \
+    "no file holds the password" \
+    "stack-tests: AppTest" \
+    "stack-tests: LoginTest" \
+    "no log names a user after a refused password" \
+    "no log names a user after a failed login in the realm of the operator"
+fi
+
+echo "$cases cases, $red red"
+[[ $cases -gt 0 && $red -eq 0 ]]

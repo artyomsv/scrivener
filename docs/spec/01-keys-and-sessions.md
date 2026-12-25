@@ -84,7 +84,7 @@ Facts that were read in the source of Tink on 23.12.2026: `HpkePrivateKey.create
 
 Rules:
 
-1. All of this code is in `vault-crypto`. No other module sees a Tink type. The interface takes and returns `byte[]`, streams and own records.
+1. All of this code is in `vault-crypto`. No other module sees a Tink type (T-ARC-38). The interface takes and returns `byte[]`, streams and own records.
 2. `DeriveKeyPair` input is used for nothing else. RFC 9180, 9.2.3 forbids another use. So the method key pair has its own HKDF label, and the unlock key is never the direct input.
 3. The vault code and the recovery key have 160 random bits each. RFC 9180, 7.1.3 says that the input *should* have 256 bits of entropy. We accept 160: nobody can guess it, and X25519 itself gives about 128 bits. The external review confirms this (NFR-08).
 4. The vault key is used as an AES key and as HKDF input for the check value of the method list. The two uses have different inputs. This is a point for the external review.
@@ -219,19 +219,26 @@ package docvault.crypto;
 public final class Suite1 {
     public byte[] lock(KeyBytes key, byte[] content, LockContext context);
     public byte[] open(KeyBytes key, byte[] envelope, LockContext context) throws NotOpened;
-    public OutputStream lockStream(KeyBytes key, OutputStream target, LockContext context);
-    public InputStream openStream(KeyBytes key, InputStream source, LockContext context) throws NotOpened;
+    public LockingOutput lockStream(KeyBytes key, OutputStream target, LockContext context) throws IOException;
+    public OpeningInput openStream(KeyBytes key, InputStream source, LockContext context) throws NotOpened, IOException;
+    public long lockedStreamSize(long contentSize);                        // known before the first byte
     public byte[] seal(byte[] publicKey, byte[] content, SealContext context);
     public byte[] unseal(SealKeyPair pair, byte[] envelope, SealContext context) throws NotOpened;
     public SealKeyPair methodKeyPair(KeyBytes unlockKey, UUID vaultId, UUID methodId);
     public SealKeyPair newJobKeyPair();                                    // in the sandbox
     public byte[] methodListCheck(KeyBytes vaultKey, MethodList list);
+    public boolean isMethodListCheck(KeyBytes vaultKey, MethodList list, byte[] check);  // constant time
     public byte[] sessionLookupId(KeyBytes sessionSecret);
     public KeyBytes sessionLockKey(KeyBytes sessionSecret);
 }
 ```
 
-`LockContext` and `SealContext` are sealed interfaces with one record per row of 4.2 and 4.3. So a caller cannot forget a field without a compile error. The compiler does not see two swapped fields of the same type, for example two IDs. A review of the caller must see them. `lockStream` also needs a way to stop without a valid end (rule for writing above). Slice K04 decides its form. `KeyBytes` is described in section 19.
+`LockContext` and `SealContext` are sealed interfaces with one record per row of 4.2 and 4.3. So a caller cannot forget a field without a compile error. The compiler does not see two swapped fields of the same type, for example two IDs. A review of the caller must see them. `KeyBytes` is described in section 19.
+
+The two streams of Java:
+
+- `LockingOutput` is an `OutputStream`. `finish()` writes the last part. `close()` without `finish()` writes nothing more, closes the target and throws. So `try` after a fault of the source leaves a stream that does not open, and a forgotten end is a fault too. In this case Java never closes the Tink stream.
+- `OpeningInput` is an `InputStream`. A wrong part gives `StreamNotOpened`, an `IOException` with the reason `NOT_OPENED`; a fault of the source stays its own `IOException`. After any fault it gives nothing more. `isComplete()` is true only after the last part was checked, the size was compared and a read gave the end.
 
 ---
 
@@ -440,7 +447,7 @@ The server does these steps in this order:
 | 7 | The check value of the method list is right (6.2). Only the first `ENROL_METHOD` in `SETUP` has none yet | Check `FAILED`, `method_list_damaged` |
 | 8 | If the vault is open in this browser: the opened vault key is equal to the one in memory, compared in constant time | Check `FAILED`, `method_list_damaged` |
 
-After step 3, a `TEST_METHOD` that would end a replacement while another key change runs gives `key_change_running`, and the check stays `STARTED`.
+After step 3, a check whose purpose needs an open vault (section 14) gives `vault_locked` if the vault is not open in this browser. The same holds at the start of the check. The check stays `STARTED`. Also after step 3, a `TEST_METHOD` that would end a replacement while another key change runs gives `key_change_running`, and the check stays `STARTED`.
 
 The log gets only the step number. For the right state in step 5: `ENROL_METHOD` needs `UNTESTED`, `TEST_METHOD` needs `ENROLLED`, all others need `ACTIVE`.
 
@@ -466,8 +473,8 @@ interface UnlockKeyInput {
 }
 
 async function deriveUnlockKey(secret: Uint8Array<ArrayBuffer>, input: UnlockKeyInput): Promise<Uint8Array<ArrayBuffer>> {
-  const info = encodeFields('docvault/v1/unlock-key', input.vaultId, utf8(input.kind));
   try {
+    const info = encodeFields('docvault/v1/unlock-key', input.vaultId, utf8(input.kind));
     const key = await crypto.subtle.importKey('raw', secret, 'HKDF', false, ['deriveBits']);
     const params = { name: 'HKDF', hash: 'SHA-256', salt: new Uint8Array(0), info };
     return new Uint8Array(await crypto.subtle.deriveBits(params, key, 256));
@@ -983,7 +990,7 @@ HPKE base mode does not prove who sealed a packet. A false packet can make a san
 
 | Rule | Check |
 |---|---|
-| Keys are `byte[]` in `KeyBytes`, never `String`, never in a record with a normal `toString()` | Architecture test |
+| Keys are `byte[]` in `KeyBytes`, never `String`, never in a record with a normal `toString()` | Architecture test T-ARC-37 |
 | A key lives in a `try` block, except in `OpenVault` | Code review |
 | No key, unlock key, session secret, cookie, vault code, recovery key or packet in a log, trace, metric or error text | `SafeLog`, canary test (part 10) |
 | The unlock key arrives as a raw body, not as JSON | API test |
@@ -1112,8 +1119,7 @@ New work: everything on the vault code, unlock, vault session, CSRF, fresh check
 
 | Point | How to close it | Before |
 |---|---|---|
-| Tink opens a value sealed to a key pair from `DeriveKeyPair`. V4 opened in the trial in Java and Python, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51494358072)). Open: the product code | Slice K03 | K10 |
-| Tink for Python: import of raw keys for AES-GCM, streaming and HPKE; export of the raw public key. Works in the trial with 1.16.1 and a small helper, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51494358072)). Open: the product code `docproc/crypto.py` | Slice K18 | Step 3a |
+| Tink for Python: import of raw keys for AES-GCM, streaming and HPKE; export of the raw public key. Works in the trial with 1.16.1 and a small helper, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51494358072)). Open: the product code `docproc/crypto.py`, and with it the Python half of T-CRY-05. The Java half passes in CI, so the list of open tests no longer names T-CRY-05 | Slice K18 | Step 3a |
 | Vault code form of 8.1 with other password apps, in Firefox and on Android; the user name text; what each app does when a new code is saved for the same user name (section 15) | Spike 1, with D15 | K10 |
 | Derivation of 8.5 on the real devices | Spike 1 | K12 |
 | Quarkus 3.40: `sid` in the back-channel event, `prompt` through `forward-params`, a filter before the logout path | Slices K06, K15 | K06, K15 |
