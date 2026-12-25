@@ -633,7 +633,7 @@ Codes in the order of the form, read on 25.12.2026. "One" and "Two" = columns (1
 - 1.1 (main job) is 100 for person 1 and 101 for person 2. 1.2 (side job) is 102 and 103.
 - `persons` has text only: pension fund yes or no, children, supported persons. Page 1 of the form has no codes.
 - `job_costs`: person 2 has the code of person 1 + 20, except 2861.
-- `securities`: one more line per statement or bank paper comes with the rules C04 and C05.
+- **Entries of a list.** The forms 340 and 355 and line 30.3 list each paper. So the guide has one more line for each amount of a paper, before the totals: `securities.tax_value`, `securities.income_a`, `securities.income_b`, `debts.debt` and `assets.insurance`. The ID ends with the document ID, with `_` for each `-`, and with the row if the paper has several accounts or debts. `text` holds the issuer. These lines have no own entry. A column without an amount, for example B of a taxed account, has no line.
 - Not lines, but inputs beside a line: 960 to 967 (amount and percent of the pensions 134 to 137), 1641 (months of 164), 2561 (annuities paid, for 256), and the boxes of line 7 of form 360, which `travel_reason` covers: 2041 to 2044 on the page of person 1, 2241 to 2244 on the page of person 2.
 
 **Lines of a topic (T).** A paper `unsupported_tax_paper` opens these lines by its `topic`. We chose them by the names in form 300. A paper without a known topic opens the lines of all topics, so it is never silent. If it is not clear whose paper it is, it opens the lines of both persons. The own entry `children_outside_household` above 0 opens line 372. T-PAC-03 compares the table with the pack.
@@ -674,9 +674,11 @@ The return is `READY` (README 9.8) when every line that is not `EMPTY` is `READY
 
 ### 10.5 Rounding
 
-The forms ask for "CHF ohne Rappen". Which rounding the canton expects: **not verified**. Rule here (T): calculate with exact decimals; round each form line half up to whole francs; add rounded lines for the totals, as on paper. The step list shows the exact amount and the rounded one. Exception: line 540 (withholding tax) keeps its Rappen, because form 340 has two digits after the point there.
+The forms ask for "CHF ohne Rappen". [Form 340 for 2026, page 4](https://www.zh.ch/content/dam/zhweb/bilder-dokumente/themen/steuern-finanzen/steuern/natuerlichepersonen/2026/est-formulare-uj/340%20WV%20ZH%202026.pdf), and the [guide 2026, page 34](https://www.zh.ch/content/dam/zhweb/bilder-dokumente/themen/steuern-finanzen/steuern/natuerlichepersonen/2026/est-wegleitungen-uj/305%20Wegleitung%20ZH%202026%20UJ%20bf.pdf), both read on 25.12.2026, say for the tax values and the incomes: round half up to whole francs (100.45 = 100, 100.50 = 101). For line 540 they say: with Rappen, rounded half up to 5 Rappen (30.224 = 30.20, 30.875 = 30.90). For the lines of the other forms we use the same rule for whole francs: **not verified**.
 
-"Copy" gives digits only, without `'` and without `CHF`: `0`, or `0.01` for line 540 (T). Which form ZHprivateTax accepts: not verified.
+Rule here: calculate with exact decimals; round each form line and each entry of a list; add rounded amounts for the totals, as on paper. The step list shows the exact amount and the rounded one. An own entry stays as the user typed it, and a total rounds it before it adds. So line 540 shows `0.01` only as an own entry.
+
+"Copy" gives digits only, without `'` and without `CHF`: `0`, or `0.35` for line 540 (T). Which form ZHprivateTax accepts: not verified.
 
 ---
 
@@ -691,8 +693,8 @@ Names: `min`, `max`, `clamp(x, low, high)`. `S` = state column, `F` = federal co
 | C01 | 100, 101 | Per person: sum of `net_salary` of the certificates with `side_job` = no. More than one certificate: `NEEDS_CHECK` with the note "add a list". Two net salaries of one person on one certificate: `NEEDS_CHECK` |
 | C02 | 102, 103 | Sum of `net_salary` with `side_job` = yes, per person. Two net salaries of one person on one certificate, or a `source_tax` that is not 0: `NEEDS_CHECK`. The code cannot see if the source tax is that of the law against undeclared work; such income is not for the return ([guide 2026](https://www.zh.ch/content/dam/zhweb/bilder-dokumente/themen/steuern-finanzen/steuern/natuerlichepersonen/2026/est-wegleitungen-uj/305%20Wegleitung%20ZH%202026%20UJ%20bf.pdf), number 1.2, read on 25.12.2026) |
 | C03 | 140 to 143 | Daily and family allowances with `paid_directly` = yes. `UNEMPLOYMENT` goes to 140/141, the rest to 142/143. A family allowance belongs to the person of its paper, also if the value names a `CHILD`: the form has a line for each parent and none for a child. If the paper itself is of a child, the user gives it to the parent who gets the money |
-| C04 | 539, 542, 150 | Column A = sum of `income_a`. Column B = sum of `income_b`. 150 = A + B |
-| C05 | 540 | 35% of column A. Compare with the sum of the claims on the papers |
+| C04 | 539, 542, 150 | Column A = sum of `income_a`. Column B = sum of `income_b`. 150 = A + B. The interest of an account goes to A or B by 6.3 |
+| C05 | 540 | 35% of line 539, rounded by 10.5. Compare with the claims on the papers, see below |
 | C06 | 199 | Sum of income lines |
 | C07 | Travel (201/202/204/205) | `PUBLIC`: ticket cost (201). `BICYCLE`: flat amount (202). `CAR`, `MOTORCYCLE`: days x km per day x rate (204), only with a `travel_reason`. 205 = `min(201 + 202 + 204, travel limit S or F)`. More than 240 days: `NEEDS_CHECK`. Box F crossed: 0, with a note, in the line of the `travel_kind` and in 205 |
 | C08 | Meals (206/208) | `min(meal days x day rate, year limit)`. Box G crossed: reduced rate and limit (206). Else full rate and limit (208) |
@@ -720,14 +722,17 @@ Names: `min`, `max`, `clamp(x, low, high)`. `S` = state column, `F` = federal co
 | C30 | 370 | Children that count x amount. Counts: not yet `child_age` at the end of the year (born in 2009 or later for the tax year 2026), or in `adult_children_in_education` |
 | C31 | 365 | Federal only: fixed amount with a `PARTNER` |
 | C32 | 390 | 350 - 370 - 365, not below 0 |
-| C33 | 400 | Sum of `tax_value_total` and `tax_value` |
-| C34 | 470 | Sum of `debt` and `debt_total` |
-| C35 | 460, 490 | Sum of assets; assets - debts |
+| C33 | 400, 406 | 400: sum of `tax_value_total` and of `tax_value` of the interest statements. 406: `tax_value` of the life insurances, which is not in 400. 404, 412 and 416 are the own entries of 4.2, rounded |
+| C34 | 3200, 470 | Sum of `debt` and `debt_total` |
+| C35 | 460, 490 | Sum of assets; assets - debts. Both need `complete_assets`, also if there are only debts. If the debts are higher: `NEEDS_CHECK` |
 
 Notes on hard cases:
 
-- **Two papers, one amount:** two papers of one type, one issuer and one person can show the same money, for example a certificate of the year and a bill of one month. The line then shows the sum and is `NEEDS_CHECK` with `ch-zh-tax.note.paper_twice`. A missing issuer or person counts as the same one. Two papers are different if a checked field says so: `invoice_number` (C20), `invoice_number` or `valid_from` (C07), `period_from` (C02), `kind` (C03). C01 asks for each second certificate.
+- **Two papers, one amount:** two papers of one type (C04 and C34: also two types), one issuer and one person can show the same money, for example a certificate of the year and a bill of one month. The line then shows the sum and is `NEEDS_CHECK` with `ch-zh-tax.note.paper_twice`. A missing issuer or person counts as the same one. Two papers are different if a checked field says so: `invoice_number` (C20), `invoice_number` or `valid_from` (C07), `period_from` (C02), `kind` (C03), `client_last4`, `account_last4`, `start_year` or `end_year` (C04, C33, C34). C01 asks for each second certificate. The tax statement of a bank holds its accounts and debts too, so a `bank_interest_statement` or a `debt_statement` of the same bank is such a paper.
 - **C01 to C03, C20, amounts:** an amount below 0, in another currency or without a number is not counted. The line is `NEEDS_CHECK` without an amount.
+- **C04, C05, C33, C34, entries:** an entry has no amount and is `NEEDS_CHECK` if its value is missing on the paper, is not in CHF or is negative, if a total stands twice on one statement, or if several interests without a row are not all taxed or all untaxed. Its total then has no amount too. A statement with neither `debt_total` nor `debt_interest` has no debts.
+- **C04, C33, C34, owner:** the parents declare the assets of a child born in 2009 or later (tax year 2026). An older child has an own return ([guide 2026, page 24](https://www.zh.ch/content/dam/zhweb/bilder-dokumente/themen/steuern-finanzen/steuern/natuerlichepersonen/2026/est-wegleitungen-uj/305%20Wegleitung%20ZH%202026%20UJ%20bf.pdf), read on 25.12.2026). So a paper of an older child or of a supported person is `NEEDS_CHECK`. A paper that names nobody counts, because a couple can have one account together.
+- **C05, comparison:** each paper alone: 35% of its exact column A against its claim, with the differences of 7.3 (statement CHF 1.00, account CHF 0.05). Then line 540 against the sum of the claims; for each paper, half a franc of rounding x 35% may be added. A larger difference, or a missing claim for an income above 0, gives `NEEDS_CHECK`.
 - **C07 to C09, only the main job:** the flat amount of the side job covers all its costs, also travel and meals (guide 2026, p. 13, number 5). So the boxes F and G of a certificate with `side_job` = yes do not count.
 - **C07 to C09, boxes F and G:** the AI model returns a box only if it has a cross (7.3). So a missing value can be a cross that nobody saw: the line is `NEEDS_CHECK` until a person checked "yes" or "no". The same holds without a certificate of the main job, and if only some of the certificates have the cross. The note is `ch-zh-tax.note.certificate_unclear`.
 - **C07, ticket:** the sum of the papers `transport_pass`, or `travel_ticket_cost`. If both exist, the own entry counts; if they differ, the line is `NEEDS_CHECK`. A paper without `amount` and without the own entry gives `NEEDS_CHECK` without an amount. A ticket beside another `travel_kind` is `NEEDS_CHECK` too: form 360 takes both, but the pack knows one kind for each person.
@@ -888,23 +893,31 @@ The numbers n are the cost types that the canton [lists as deductible actual cos
 
 ## 14. Attachments
 
-`attachments(facts, guide)` gives the list of papers for the canton (FR-82). ZHprivateTax marks each upload field as mandatory or voluntary, and a return cannot be sent without the mandatory ones ([canton, "Pflichtbelege"](https://www.zh.ch/de/steuern-finanzen/steuern/steuern-natuerliche-personen/steuererklaerung-natuerliche-personen.html)). Our `required` follows the list "Beilagen" in the guide 2026, p. 31. ZHprivateTax decides in the end.
+`attachments(facts, guide)` gives the list of papers for the canton (FR-82). ZHprivateTax marks each upload field as mandatory or voluntary, and a return cannot be sent without the mandatory ones ([canton, "Pflichtbelege"](https://www.zh.ch/de/steuern-finanzen/steuern/steuern-natuerliche-personen/steuererklaerung-natuerliche-personen.html)). Our "Required" follows the list "Beilagen zur Steuererklärung" in the [guide 2026](https://www.zh.ch/content/dam/zhweb/bilder-dokumente/themen/steuern-finanzen/steuern/natuerlichepersonen/2026/est-wegleitungen-uj/305%20Wegleitung%20ZH%202026%20UJ%20bf.pdf), p. 31 and 32, read on 25.12.2026. ZHprivateTax decides in the end. The text `ch-zh-tax.note.attachments` says so, and that the list can be incomplete. Page P13 shows it.
 
-| Attachment `ch-zh-tax.att.` | Documents | `required` if |
-|---|---|---|
-| `salary` | `salary_certificate` | Line 1.1 or 1.2 used |
-| `allowances` | `daily_allowance`, `family_allowance` | Line 140 to 143 used |
-| `pillar3a` | `pillar3a_certificate` | Line 260, 261 or 264 used |
-| `pension_fund` | `pension_fund_purchase` | Line 280 used |
-| `bank` | `bank_tax_statement` with `e_statement` = yes | Always: it is the import file |
-| `bank_other` | Other bank papers | `false`; the form decides |
-| `childcare_list` | `childcare_statement` | Line 376 used. ZStB 34.1, no. 46 asks for a list with the receivers |
-| `health_list` | `health_costs_overview`, `medical_bill` | Line 320 used |
-| `education` | `education_cost` | Line 292 used |
-| `donations_list` | `donation_receipt` | Line 324 used |
-| `job_costs_list` | - (own list) | Actual costs in 213 or 217 |
-| `debts` | `debt_statement` | Line 470 used |
-| `life_insurance` | `life_insurance_value` | Line 406 used |
+Lines are section and code as in 10.2. T-PAC-11 compares the table with the pack.
+
+| Attachment `ch-zh-tax.att.` | Documents | Lines | Required |
+|---|---|---|---|
+| `salary` | `salary_certificate` | `income.100`, `income.101`, `income.102`, `income.103` | If used |
+| `allowances` | `daily_allowance`, `family_allowance` | `income.140`, `income.141`, `income.142`, `income.143` | If used |
+| `pillar3a` | `pillar3a_certificate` | `deductions.260`, `deductions.261`, `deductions.264` | If used |
+| `pension_fund` | `pension_fund_purchase` | `deductions.280` | If used |
+| `bank` | `bank_tax_statement` with `e_statement` = yes: the import file | - | Always, if there is one |
+| `bank_other` | `bank_tax_statement` with `e_statement` = no, `bank_interest_statement` | - | No |
+| `childcare_list` | `childcare_statement` | `deductions.376` | If used |
+| `health_list` | `health_costs_overview`, `medical_bill` | `income_total.320` | If used |
+| `education` | `education_cost` | `deductions.292` | No |
+| `donations_list` | `donation_receipt` | `income_total.324` | If used |
+| `job_costs_list` | - (own list) | `job_costs.213`, `job_costs.217`, `job_costs.233`, `job_costs.237` | If used |
+| `debts` | `debt_statement` | `assets.470` | No |
+| `life_insurance` | `life_insurance_value` | `assets.406` | If used |
+
+- **In the list** is an attachment with a document or with a used line. So a line that the user typed without a paper can show "missing". A year without papers and own amounts has an empty list.
+- **Used** is a line that is not `EMPTY` and has a value of one of these documents or an own entry in its calculation, or that uses another line for which this is true. The state alone does not say it: if `full_year_zurich` = `NO`, each line is `NOT_SUPPORTED`. A line with the amount 0 is used (T). A value of another paper does not count, also when it gives the line an amount: a debt in the tax statement of a bank asks for no paper in `debts`, and number 10.2 of a salary certificate is an input of line 280, but the canton asks for a certificate of the pension fund only "soweit nicht im Lohnausweis enthalten".
+- **Not checked:** a bank statement whose `e_statement` nobody checked, or that has none, stands in `bank` and in `bank_other`.
+- **`education` and `debts` are not required:** p. 31 names forms 367 and 355, and p. 32 says that the papers behind a form or list go in only if this is asked for expressly. Neither form asks. Form 370 asks for the papers ("Die Belege sind geordnet beizulegen"), so `health_list` is required with them. In `childcare_list` and `donations_list` the list is what the canton asks for ([ZStB 34.1](https://www.zh.ch/de/steuern-finanzen/steuern/treuhaender/steuerbuch/steuerbuch-definition/zstb-34-1.html), no. 46, and guide p. 18); it asks for the receipts later, if it wants them.
+- **Not in our list, but in the guide:** papers of the topics without support (10.2), certificates about shares of the employer, payments to the AHV that are not in a salary certificate, support of other persons, and the confirmation of the employer or doctor for a car (p. 12). Form 300 also prints "Aufstellung" at line 284 (gifts to parties). See section 23.
 
 `childcare_list`, `health_list`, `donations_list` and `job_costs_list` are lists that the form asks for. The page shows them as a table that the user can print: date, receiver, amount, document. No PDF is made on the server in the MVP. The print page carries "Working paper".
 
@@ -916,9 +929,11 @@ The pack gives the table as `rows` of the attachment (README, section 16, rules 
 | `health_list` | `own_share_total` and `not_covered` of a `health_costs_overview` | - | Issuer | The value |
 | | `medical_bill` with `in_insurer_overview` = no | `invoice_date` | Issuer | `amount_total` - `amount_reimbursed` |
 | `donations_list` | `donation_receipt` with `receiver_kind` = `CHARITY` | `date` | Issuer | `amount` |
-| `job_costs_list` | Person and kind of job with actual costs in 213 or 217 | - | None. `nameKey` names the kind of cost and the person | The own entry, from the step in the guide that names it with `refId` |
+| `job_costs_list` | Person and kind of job with actual costs in 213, 217, 233 or 237 | - | None. `nameKey` names the kind of cost and the person | The own entry, from the step in the guide that names it with `refId` |
 
-A date comes only from a date field of the paper, never from the year or the day of the upload. So "-" in the table above is `—` on the page. `health_list` never holds `cost_group` or another word about the illness. If the canton wants exactly these amounts in the lists: **not verified** (section 23).
+A paper without an amount still has one row, without an amount and with `needsCheck`. An amount in another currency than CHF is left out in the same way, because the pack changes no currency. A bill with a result below 0 has `needsCheck`. A row of `job_costs_list` has it as long as its line is not `READY`. The rows stand in the order of their dates, those without a date at the end.
+
+If a paper has more than one date, a row takes the date with the same `row` as its amount, else none. A date comes only from a date field of the paper, never from the year or the day of the upload. So "-" in the table above is `—` on the page. `health_list` never holds `cost_group` or another word about the illness. If the canton wants exactly these amounts in the lists: **not verified** (section 23).
 
 The user downloads one paper after the other. Accepted file types and sizes of ZHprivateTax: not verified.
 
@@ -1115,7 +1130,7 @@ Not corpus, but tools: [Kursliste of the ESTV](https://www.ictax.admin.ch/extern
 
 ## 20. Texts and page
 
-Text keys: `ch-zh-tax.name`, `.guide.<form>`, `.type.<id>`, `.field.<id>`, `.own.<id>`, `.own.<id>.help`, `.check.<id>`, `.ov.<id>`, `.find.<id>`, `.sec.<id>`, `.line.<section>.<code>` (also for an own entry `line_<code>`), `.att.<id>`, `.src.<id>`, `.note.<id>`, `.step.<operation>`. Files: `ui/src/packs/ch-zh-tax/de.*` and `en.*`. German names of papers and lines are `originalName` and stay German in the English UI.
+Text keys: `ch-zh-tax.name`, `.guide.<form>`, `.type.<id>`, `.field.<id>`, `.own.<id>`, `.own.<id>.help`, `.check.<id>`, `.ov.<id>`, `.find.<id>`, `.sec.<id>`, `.line.<section>.<code>` (for an entry of a list: without the document ID; also for an own entry `line_<code>`), `.att.<id>`, `.src.<id>`, `.note.<id>`, `.step.<operation>`. Files: `ui/src/packs/ch-zh-tax/de.*` and `en.*`. German names of papers and lines are `originalName` and stay German in the English UI.
 
 The German text of a type or field is its `originalName` without the number or letter of the form, for example "Nettolohn" for "11 Nettolohn". So sections 5 and 6 say where each German word comes from, and what is not verified there is not verified here. T-PAC-08 compares them.
 
@@ -1185,8 +1200,12 @@ G1 to G4 and G8 to G11 are settled: README, sections 9.9 and 16, has the change.
 | D7: are these cases the right ones? | Owner, before slice 5 |
 | Full-year guide and forms 2026 | Look at the forms page of the canton in January 2027 |
 | Year of a medical bill: bill date or payment date | Corpus: ZStB 32.1, federal circular 11; else tax office |
-| Rounding of form lines | Demo of ZHprivateTax; else tax office |
+| Rounding of the lines of the forms 300, 355, 360, 365, 367 and 370. Form 340 says it (10.5) | Demo of ZHprivateTax; else tax office |
+| Line 490 with more debts than assets (C35): 0 or an amount below 0 | Demo of ZHprivateTax; else tax office |
+| A paper of an older child or a supported person keeps the totals open (C33). Leave it out instead? | Owner, before the page of the guide is built |
 | Amounts in the lists for childcare and health costs (section 14) | ZStB 34.1, no. 46, and ZStB 32.1; else tax office |
+| Papers of the guide that have no attachment (section 14): a list for line 284, and the confirmation of the employer or doctor for a car | Owner: more attachments, or a text on the page |
+| Which upload fields are mandatory in ZHprivateTax, above all for `education` and `debts` (section 14) | Demo, when the 2026 version is online |
 | Federal part of a flat childcare bill that is not deductible (section 12) | A federal paper in the corpus; else tax office |
 | Flat childcare bill with a contribution of others: does the 20% count before or after the contribution (C23) | Tax office or tax expert |
 | Part-time and part-year rule for flat job costs | Text of the order behind ZStB 26.1 |

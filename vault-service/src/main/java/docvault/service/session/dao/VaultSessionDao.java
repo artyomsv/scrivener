@@ -39,6 +39,16 @@ public class VaultSessionDao {
                AND now() < least(idle_ends_at, total_ends_at)
             """;
 
+    /** Rounded up, so after this time the last session has really ended. */
+    private static final String TIME_LEFT =
+            """
+            SELECT ceil(extract(epoch FROM max(idle_ends_at) - now()) * 1000)::bigint
+              FROM session.vault_session
+             WHERE vault_id = ? AND epoch = ? AND sub = current_setting('docvault.sub')
+               AND now() < least(idle_ends_at, total_ends_at)
+            HAVING count(*) > 0
+            """;
+
     /** Skips a gain of up to 15 seconds, to save writes. */
     private static final String KEEP_OPEN =
             """
@@ -80,6 +90,17 @@ public class VaultSessionDao {
                     statement.setString(2, sid);
                 },
                 VaultSessionDao::read);
+    }
+
+    /** The time until the last session of this vault ends. Empty when all have ended. */
+    public Optional<Duration> timeLeft(Tx tx, VaultRef vault) {
+        return tx.one(
+                TIME_LEFT,
+                statement -> {
+                    statement.setObject(1, vault.id().value());
+                    statement.setInt(2, vault.epoch());
+                },
+                row -> Duration.ofMillis(row.getLong(1)));
     }
 
     /**

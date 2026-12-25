@@ -3,6 +3,7 @@
 # knows about them (part 10, section 8). First it sends markers to the app and to the login. Then it
 # stops the stack, so nothing runs in it at the end. A helper container holds the control markers
 # (T-CAN-04). The same run tests the search program with each form of a planted marker.
+# Before that, while the stack still runs, it makes a backup and searches the copy (T-CPY-05).
 #
 #   ci/search-stack.sh <folder of ci/browser-set.sh>
 #

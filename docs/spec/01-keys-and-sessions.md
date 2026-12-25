@@ -539,7 +539,7 @@ Set-Cookie: __Host-docvault=<43 characters>; Path=/; Secure; HttpOnly; SameSite=
 - Value: 32 random bytes, base64url without padding. No `Domain`, no `Max-Age`: the browser drops it at its end.
 - The server reads the cookie as text. This text stays in the heap until the memory is used again. This is accepted (section 19).
 - `SameSite=Strict`: after the return from Keycloak, the first page load has no vault cookie. This is no problem, because the page is static and all `/api` calls come from the page itself.
-- A lock answers with the same cookie, empty, and `Max-Age=0`.
+- A lock answers with the same cookie, empty, and `Max-Age=0`. So does each logout, also without a login or without Keycloak (12.1).
 
 ### 10.2 Row
 
@@ -634,7 +634,7 @@ What is still running at the lock:
 | `epoch`, `vaultKey` | Current key |
 | `oldVaultKey`, `oldEpoch` | Only while a key change runs |
 | `index` | Owned by part 05. Also the data keys that part 05, section 14.4 prepares for the save at the lock |
-| `endsAt` | Largest end of all valid sessions, for the timer |
+| `endsAt` | Largest end of all valid sessions. Only the timer holds it |
 | Lock | One read-write lock: uses take the read side; key change and drop take the write side |
 
 Only `OpenVault` holds a vault key. Other code gets the object for one piece of work and asks for actions. No method gives the vault key out:
@@ -642,30 +642,45 @@ Only `OpenVault` holds a vault key. Other code gets the object for one piece of 
 ```java
 public final class OpenVaults {
     public Set<VaultId> openNow();
-    public <T> T withVault(VaultId id, Function<OpenVault, T> work) throws Refusal;   // rules of 11.2
+    public <T> T withVault(VaultId id, VaultWork<T> work) throws Refusal;                        // background work
+    public <T> T withVault(VaultId id, SessionName session, VaultWork<T> work) throws Refusal;   // a request
+}
+
+public interface VaultWork<T> {
+    T in(Tx tx, VaultRef ref, OpenVault vault);
 }
 
 public final class OpenVault {
-    public KeyBytes openDataKey(DataKeyRow row);
-    public LockedKey lockDataKey(DataKeyRef ref, KeyBytes dataKey);        // current epoch
+    public KeyBytes openDataKey(LockedDataKey row);
+    public byte[] lockDataKey(DataKeyName name, KeyBytes dataKey);         // current epoch
     public LockedKey lockResultSecret(JobId job, KeyBytes secret);
     public JobKeys jobKeys(JobId job, int attempt, LockedKey resultSecret);   // result key, output key
 }
 ```
 
-An architecture test refuses a field of type `OpenVault` outside the package `session`. The events `VaultOpened` and `VaultClosed` tell the job engine and the search (parts 04, 05).
+An architecture test (T-ARC-39) refuses a field of type `OpenVault` outside the package `session`. The object also refuses a thread that is in no use of it. The last two methods come with the job tables. The events `VaultOpened` and `VaultClosed` tell the job engine and the search (parts 04, 05).
+
+Rules for the 8 places:
+
+- A vault that opens or closes still has its place, because its key is in memory. So a ninth vault gets `vault_capacity_reached` also while another one is dropped.
+- The place is taken before the session row is written. When the vault is open already, only the row is written.
+- An unlock of the same vault during its drop waits for the end of the drop, max 5 s (L04), then `service_unavailable`.
+- `VaultClosed` comes after the key is overwritten, and the place is free after its observers. So the two events of one vault never change their order. An observer of `VaultOpened` that fails drops the vault again.
+- When the vault is in the list, its sessions are read once more. So a lock that comes during an unlock leaves no key in memory: it finds the vault in the list, or this second look finds no session and drops the vault.
 
 ### 11.2 Rule for each use
 
-Each use runs in a transaction that sets the user (`docvault.sub`, part 02), and does this:
+Each use runs in one transaction that sets the user (`docvault.sub`, part 02). It does this:
 
-1. Take the read side of the lock.
+1. Take the read side of the lock, before the transaction starts. So a use that waits holds no connection.
 2. Read in one statement: is there a valid session row for this vault and this `sub`? For a request: the row of this cookie. For background work: any row.
-3. No: start the drop, and answer `vault_locked`.
+3. No: answer `vault_locked`. If the vault has no valid row at all, also start the drop. A request without its row does not close the vault for the other sessions of the user.
 4. Read `vault.epoch`. If it is not the epoch in memory: drop the vault from memory and answer `vault_locked`. The next request opens it again with the right key.
 5. Do the work. Data keys are locked at the **end** of a write, in the same transaction as the record, never before a long stream. So a new data key always has the current epoch.
 
-A timer per open vault drops it when its last session ends. `SessionSweep` (every 30 s) is the second line: it deletes ended rows and drops vaults without a valid row.
+The order of steps 2 and 4 does not matter, because a key change holds the write side. A use that has passed the check may end its transaction, also when the session ends in the meantime. The key is overwritten after it.
+
+A timer per open vault drops it when its last session ends. It measures the time left by the clock of the database and asks again at the end, because a session can last longer by then. Without an answer of the database it drops the vault: the rows stay, and the next request opens it again (11.3). `SessionSweep` (every 30 s) is the second line: it deletes ended rows and drops vaults without a valid row.
 
 ### 11.3 After a restart
 
@@ -710,7 +725,7 @@ Setup: Quarkus OIDC, code flow, one confidential client. Values taken from code-
 
 The address of the realm, the CA of Keycloak and the file with the secret of the client are in `docvault.login.*` and have no default. The secret has at least 32 characters, because Quarkus makes the key of the cookie from it; else the service does not start. If Keycloak does not answer at the start, the service starts and tries again at the next login. If it does not answer later, a login works until its token ends. Then each request that needs the login gets 503 `login_service_unavailable`. The login cookie stays, so the person is still logged in when Keycloak is back. Only a refusal of Keycloak ends the login.
 
-The login and its callback do not show this 503 as JSON to a person. Before the service sends a browser to Keycloak, it asks Keycloak with a limit of 2 seconds. All who come while this question is open share it. If GET `/api/auth/login` or GET `/api/auth/callback` gets no answer of Keycloak, the browser goes to `/welcome`. A script (`X-Requested-With: JavaScript`) still gets the 503. The address holds no reason, because a foreign link could set one. The service remembers the fault for all people: `GET /api/me` without a login then answers 503 `login_service_unavailable`, for 5 seconds without a question and after that until Keycloak answers again. So the welcome page (P01) shows the reason, and "Try again" is true.
+The login, its callback and the logout do not show this 503 as JSON to a person. Before the service sends a browser to Keycloak, it asks Keycloak with a limit of 2 seconds. All who come while this question is open share it. If GET `/api/auth/login` or GET `/api/auth/callback` gets no answer of Keycloak, the browser goes to `/welcome`. A script (`X-Requested-With: JavaScript`) still gets the 503. The address holds no reason, because a foreign link could set one. The service remembers the fault for all people: `GET /api/me` without a login then answers 503 `login_service_unavailable`, for 5 seconds without a question and after that until Keycloak answers again. So the welcome page (P01) shows the reason, and "Try again" is true.
 
 The runner uses a separate bearer login on the internal port (part 04). Tokens stay in the encrypted login cookie of Quarkus. No table holds them.
 
@@ -720,7 +735,7 @@ The runner uses a separate bearer login on the internal port (part 04). Tokens s
 
 - GET `/api/auth/login` needs a login, so Quarkus sends the browser to Keycloak and back. Then it answers with a redirect to `/`. It takes no target address from the request: the query is empty or `prompt=login`, else 400.
 - GET `/api/auth/callback`: Quarkus changes the code into tokens and opens the same path again without a query. Then our code redirects to `/`. An old callback, or a code that Keycloak refuses, also ends with a redirect to `/`, without a login. If Keycloak does not answer: `/welcome` (section 12).
-- GET `/api/auth/logout`: before Quarkus acts, a filter refuses `Sec-Fetch-Site: cross-site` with `origin_refused`. Then: end all vault sessions with this `sub` and `sid`, log `LOGOUT`, end the Keycloak session. Quarkus does the last step, so our code observes its event: class `Logout` in the package `account` tells it as `LoginEnded`. Without a login: redirect to `/`.
+- GET `/api/auth/logout`: before Quarkus acts, a filter refuses `Sec-Fetch-Site: cross-site` with `origin_refused`. Then: delete the vault cookie, end all vault sessions with this `sub` and `sid`, log `LOGOUT`, end the Keycloak session. Quarkus does the last step, so our code observes its event: class `Logout` in the package `account` tells it as `LoginEnded`. Without a login: redirect to `/`. If Keycloak does not answer, all this happens on our side too, and the browser goes to `/welcome` (section 12). The login at Keycloak can then stay open, and P01 says so. If the service has not reached Keycloak since its start, it cannot check the login cookie: it deletes the cookie, but knows no person, so it ends no vault session and writes no `LOGOUT`. A row of `session.vault_session` survives a restart, so it stays `DORMANT` (11.3) until its idle end. Nobody can open it: its cookie is deleted, and the key is no longer in memory.
 - POST `/api/auth/backchannel-logout`: Quarkus checks the signature. Our observer of the event `OIDC_BACKCHANNEL_LOGOUT_INITIATED` ends the vault sessions. Quarkus itself clears the login cookie only at the next request of the browser, so we must not wait for the event `..._COMPLETED`. If the first event gives no `sid` (not verified), we end all vault sessions of the `sub`.
 - `GET /api/me` has no side effect on any session.
 
