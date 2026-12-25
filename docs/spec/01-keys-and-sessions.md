@@ -91,6 +91,7 @@ Rules:
 5. One vault key locks less than 2^32 values with random nonces. A vault has far fewer (L16). `vault-crypto` does not count.
 6. `lock` takes max 16 MiB. Larger data uses `stream`. This is a fixed bound of the format, not a setting. `seal` takes max 4 MiB, also as a fixed bound: the largest sealed value is a job packet (L41). `open` and `unseal` refuse a larger envelope with `NOT_OPENED` before they work on it.
 7. A new suite gets a new number. A reader accepts the suites that real data uses; a writer uses only the newest (NFR-56).
+8. The check value of a create request (02, section 6.8) is the one HMAC without a key of the vault. Its key is the idempotency key of the browser. It protects no vault content.
 
 **Which one is used where**
 
@@ -397,15 +398,15 @@ A password app must be able to save the code and to fill it in. So the page uses
 | User name field | `autocomplete="username"`, read-only, visible. One fixed text: the product name (`appName` of the public settings) + ` vault`, not translated. The same at the first save, at each unlock and in a replacement. No vault ID and no user data | Password apps save a pair. The name that the user gave the vault is locked, so the unlock page cannot show it. Limit: two users of the app with the same password app get two entries with the same text, and must tell them apart by an own note |
 | Code field, first save and replacement | `type="password"`, `autocomplete="new-password"` | The password app offers to save |
 | Code field, unlock, test and fresh check | `type="password"`, `autocomplete="current-password"` | The password app offers to fill |
-| Other attributes of the code field | `spellcheck="false"`, `autocapitalize="characters"`, no `maxlength` | No text goes to a spelling service. The code may have `-` or not |
+| Other attributes of the code field | `spellcheck="false"`, `autocapitalize="characters"`, no `maxlength`, no `name` | No text goes to a spelling service. The code may have `-` or not. A password app can send a form without any script (`form.submit()`), and the browser then leaves out a field without a name |
 | "Show" button | Changes the type to `text` and back. It changes back before the submit | For typing from paper |
 | Paste | Permitted | Not each password app can fill |
 
 - The page says once, beside the field: "Let your password app fill in the code. If it does not offer the code, check the address of this page first." A password app fills only on the host that it knows. This is the best wall against a false website, and pasting by hand goes around it.
 - The code is saved for the exact host of `docvault.public-origin`. No other page of ours uses this host.
-- After the submit, the script reads the field, clears it, and derives the key (8.5).
+- After the submit, the script reads the field once, clears it, checks the text (7.2) and derives the key (8.5). It clears the field also when the text has a mistake.
 
-Proven on 23.12.2026: a password app filled in a code of this form on a computer and on a phone, and pasting by hand worked on the phone. Not verified: other password apps, Firefox, Android, the real key derivation, and this user name text.
+Proven on 23.12.2026: a password app filled in a code of this form on a computer and on a phone, and pasting by hand worked on the phone. The code field of that page had a `name`. Java and three browser engines make the same keys (spike 1, [record](../spikes/spike-1-vault-code.md)). Not verified: other password apps, Firefox, Android, a code field without a `name`, the key derivation on a real phone, and this user name text.
 
 ### 8.2 Sequence
 
@@ -461,7 +462,7 @@ The log gets only the step number. For the right state in step 5: `ENROL_METHOD`
 | Length | Exactly 32 bytes. Else `malformed_request` |
 | Method | Fixed when the check starts: the `ACTIVE` method of the named kind, or the method named in the check for `ENROL_METHOD` and `TEST_METHOD` |
 | Wrong key | Check `FAILED`, `unlock_failed`, +1 for L08. For the purpose `UNLOCK` also `VAULT_UNLOCK_FAILED` in the access log. A new try needs a new check |
-| L08 | Number of rows `FAILED` in `unlock_check` for this `sub` in the last 10 minutes. At 10: `too_many_requests` with `Retry-After`, already at the start of a new check. The sweep keeps ended checks long enough (part 02). This is no protection against guessing, because 160 random bits cannot be guessed. It stops noise, and the alarm of NFR-66 sees it |
+| L08 | Number of rows `FAILED` in `unlock_check` for this `sub` whose `ended_at` is in the last 10 minutes. At 10: `too_many_requests` with `Retry-After`, already at the start of a new check. The sweep keeps ended checks long enough (part 02). This is no protection against guessing, because 160 random bits cannot be guessed. It stops noise, and the alarm of NFR-66 sees it |
 | No memory left (L60, L61) | `vault_capacity_reached`, before a session row is written. The check becomes `USED` |
 
 ### 8.5 Derivation in the browser
@@ -538,7 +539,7 @@ Set-Cookie: __Host-docvault=<43 characters>; Path=/; Secure; HttpOnly; SameSite=
 - Value: 32 random bytes, base64url without padding. No `Domain`, no `Max-Age`: the browser drops it at its end.
 - The server reads the cookie as text. This text stays in the heap until the memory is used again. This is accepted (section 19).
 - `SameSite=Strict`: after the return from Keycloak, the first page load has no vault cookie. This is no problem, because the page is static and all `/api` calls come from the page itself.
-- A lock answers with the same cookie, empty, and `Max-Age=0`.
+- A lock answers with the same cookie, empty, and `Max-Age=0`. So does each logout, also without a login or without Keycloak (12.1).
 
 ### 10.2 Row
 
@@ -700,13 +701,16 @@ Setup: Quarkus OIDC, code flow, one confidential client. Values taken from code-
 | `authentication.forward-params` | `prompt` | For the fresh login of 12.2 |
 | `authentication.session-age-extension` | `60M` (T) | The login cookie lives as long as the idle time of Keycloak. Else it ends with the ID token, and nothing can be renewed |
 | `roles.source` | `accesstoken` | Else the login has no roles |
-| `token.refresh-expired`, `token.refresh-token-time-skew` | `true`, `60S` | Else the page loads again every few minutes |
+| `token.refresh-expired` | `true` | Else the page loads again every few minutes |
+| `token.refresh-token-time-skew` | not set | With `roles.source` = `accesstoken`, Quarkus has no identity in this time before the end of a token: a logout fails with 500, and a login does not work without Keycloak (T-SES-11) |
 | `token.refresh-token-cache-time-to-live` | `10S` (T) | Keycloak takes a refresh token once. Requests that come at the same time share the answer |
 | `logout.path`, `logout.post-logout-path` | `/api/auth/logout`, `/` | |
 | `logout.backchannel.path` | `/api/auth/backchannel-logout` | |
 | `logout.backchannel.token-cache-size` | 1,000 (T) | Default is 10. Too small if many logouts come at once |
 
-The address of the realm, the CA of Keycloak and the file with the secret of the client are in `docvault.login.*` and have no default. The secret has at least 32 characters, because Quarkus makes the key of the cookie from it; else the service does not start. If Keycloak does not answer at the start, the service starts and tries again at the next login.
+The address of the realm, the CA of Keycloak and the file with the secret of the client are in `docvault.login.*` and have no default. The secret has at least 32 characters, because Quarkus makes the key of the cookie from it; else the service does not start. If Keycloak does not answer at the start, the service starts and tries again at the next login. If it does not answer later, a login works until its token ends. Then each request that needs the login gets 503 `login_service_unavailable`. The login cookie stays, so the person is still logged in when Keycloak is back. Only a refusal of Keycloak ends the login.
+
+The login, its callback and the logout do not show this 503 as JSON to a person. Before the service sends a browser to Keycloak, it asks Keycloak with a limit of 2 seconds. All who come while this question is open share it. If GET `/api/auth/login` or GET `/api/auth/callback` gets no answer of Keycloak, the browser goes to `/welcome`. A script (`X-Requested-With: JavaScript`) still gets the 503. The address holds no reason, because a foreign link could set one. The service remembers the fault for all people: `GET /api/me` without a login then answers 503 `login_service_unavailable`, for 5 seconds without a question and after that until Keycloak answers again. So the welcome page (P01) shows the reason, and "Try again" is true.
 
 The runner uses a separate bearer login on the internal port (part 04). Tokens stay in the encrypted login cookie of Quarkus. No table holds them.
 
@@ -715,8 +719,8 @@ The runner uses a separate bearer login on the internal port (part 04). Tokens s
 ### 12.1 Login and logout
 
 - GET `/api/auth/login` needs a login, so Quarkus sends the browser to Keycloak and back. Then it answers with a redirect to `/`. It takes no target address from the request: the query is empty or `prompt=login`, else 400.
-- GET `/api/auth/callback`: Quarkus changes the code into tokens and opens the same path again without a query. Then our code redirects to `/`. An old callback, or a code that Keycloak refuses, also ends with a redirect to `/`, without a login.
-- GET `/api/auth/logout`: before Quarkus acts, a filter refuses `Sec-Fetch-Site: cross-site` with `origin_refused`. Then: end all vault sessions with this `sub` and `sid`, log `LOGOUT`, end the Keycloak session. Quarkus does the last step, so our code observes its event: class `Logout` in the package `account` tells it as `LoginEnded`. Without a login: redirect to `/`.
+- GET `/api/auth/callback`: Quarkus changes the code into tokens and opens the same path again without a query. Then our code redirects to `/`. An old callback, or a code that Keycloak refuses, also ends with a redirect to `/`, without a login. If Keycloak does not answer: `/welcome` (section 12).
+- GET `/api/auth/logout`: before Quarkus acts, a filter refuses `Sec-Fetch-Site: cross-site` with `origin_refused`. Then: delete the vault cookie, end all vault sessions with this `sub` and `sid`, log `LOGOUT`, end the Keycloak session. Quarkus does the last step, so our code observes its event: class `Logout` in the package `account` tells it as `LoginEnded`. Without a login: redirect to `/`. If Keycloak does not answer, all this happens on our side too, and the browser goes to `/welcome` (section 12). The login at Keycloak can then stay open, and P01 says so. If the service has not reached Keycloak since its start, it cannot check the login cookie: it deletes the cookie, but knows no person, so it ends no vault session and writes no `LOGOUT`. A row of `session.vault_session` survives a restart, so it stays `DORMANT` (11.3) until its idle end. Nobody can open it: its cookie is deleted, and the key is no longer in memory.
 - POST `/api/auth/backchannel-logout`: Quarkus checks the signature. Our observer of the event `OIDC_BACKCHANNEL_LOGOUT_INITIATED` ends the vault sessions. Quarkus itself clears the login cookie only at the next request of the browser, so we must not wait for the event `..._COMPLETED`. If the first event gives no `sid` (not verified), we end all vault sessions of the `sub`.
 - `GET /api/me` has no side effect on any session.
 
@@ -724,7 +728,7 @@ The runner uses a separate bearer login on the internal port (part 04). Tokens s
 
 Only for account deletion without an unlock (FR-16, L06). The rule: `now - auth_time <= 5 min`. Else `fresh_login_required`.
 
-The UI then opens GET `/api/auth/login?prompt=login`. If `auth_time` is older than L06, the service ends the local login with `OidcSession.logout()` and redirects to the same path. Now there is no login, so Quarkus sends the browser to Keycloak and passes `prompt=login`. After the return, `auth_time` is fresh and the service redirects to `/`. That Keycloak 26.7 sets a new `auth_time` and keeps the `sid`: not verified. If the `sid` changes, the vault session ends with `LOGIN_CHANGED`, which is safe.
+The UI then opens GET `/api/auth/login?prompt=login`. If `auth_time` is older than L06, the service ends the local login with `OidcSession.logout()` and redirects to the same path. Now there is no login, so Quarkus sends the browser to Keycloak and passes `prompt=login`. After the return, `auth_time` is fresh and the service redirects to `/`. Keycloak 26.7 sets a new `auth_time` and keeps the `sid` (T-SES-11). If the `sid` changes, the vault session ends with `LOGIN_CHANGED`, which is safe.
 
 ---
 
@@ -783,7 +787,7 @@ Rules:
 
 ```sql
 UPDATE session.unlock_check
-   SET state = 'USED'
+   SET state = 'USED', ended_at = now()
  WHERE id = :checkId AND sub = :sub AND sid = :sid
    AND purpose = :purpose AND state = 'PASSED' AND now() < expires_at;
 ```
@@ -1132,11 +1136,9 @@ New work: everything on the vault code, unlock, vault session, CSRF, fresh check
 | Point | How to close it | Before |
 |---|---|---|
 | Tink for Python: import of raw keys for AES-GCM, streaming and HPKE; export of the raw public key. Works in the trial with 1.16.1 and a small helper, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51494358072)). Open: the product code `docproc/crypto.py`, and with it the Python half of T-CRY-05. The Java half passes in CI, so the list of open tests no longer names T-CRY-05 | Slice K18 | Step 3a |
-| Vault code form of 8.1 with other password apps, in Firefox and on Android; the user name text; what each app does when a new code is saved for the same user name (section 15) | Spike 1, with D15 | K10 |
-| Derivation of 8.5 on the real devices | Spike 1 | K12 |
+| Vault code form of 8.1 with other password apps, in Firefox and on Android; the same code on a second device; the user name text; what each app does when a new code is saved for the same user name (section 15). No result yet: tests by hand are open ([record](../spikes/spike-1-vault-code.md)) | Spike 1, with D15 | K10 |
+| Derivation of 8.5 on the real devices. Chromium, Firefox and WebKit on Linux make the same keys as Java, 23.12.2026 ([record](../spikes/spike-1-vault-code.md)). Open: Safari on a phone | Spike 1 | K12 |
 | Quarkus 3.40: `sid` in the back-channel event | Slice K15 | K15 |
-| Keycloak 26.7: new `auth_time` after `prompt=login` | Slices K06, K15 | K06, K15 |
-| Renewal of the login after 5 minutes at the real Keycloak, also with two requests at the same time; a logout after the ID token has ended; `sub` and `sid` in `LoginEnded` | Slice K15 | K15 |
 | If the web server writes small raw bodies to disk | Test in K10: search the file system for the unlock key | K10 |
 
 Questions for the external review (NFR-08): hybrid or post-quantum KEM; 160 bits as input for `DeriveKeyPair`; the vault key as AES key and HKDF input; false vault key by a database writer (20.1); signed list of versions; own `DeriveKeyPair` code; an unlock key that is the same at each unlock (8.5).

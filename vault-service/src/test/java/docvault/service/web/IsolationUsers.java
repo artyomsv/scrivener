@@ -1,0 +1,163 @@
+package docvault.service.web;
+
+import docvault.service.account.Role;
+import docvault.service.account.TestBrowser;
+import docvault.service.account.TestUsers;
+import java.io.IOException;
+import java.net.http.HttpResponse;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeMap;
+import java.util.stream.Collectors;
+
+/**
+ * The users of T-ISO-01 and T-ISO-03 (docs/spec/10, section 6.1). A owns the records and has all
+ * roles. B is the attacker, with an own vault and no role. The other attackers are a user without a
+ * vault, and one user for each role. Each has a real "sub", and with a vault also one record of
+ * each kind. No vault is open, because no vault session exists yet.
+ */
+final class IsolationUsers implements AutoCloseable {
+
+    /** The records of the users. A new kind of record is one more kind here. */
+    interface Records {
+        /** The names that isolation.yaml can use in "{name}". */
+        Set<String> kinds();
+
+        /** Makes a new record of this user and gives its ID. */
+        String add(String kind, String sub);
+
+        /** All that is stored for this user. */
+        String rowsOf(String sub);
+    }
+
+    /**
+     * A user.
+     *
+     * @param name for example "B" or "operator", for the texts of the problems
+     * @param marks texts that no other user may see
+     * @param ids the records of this user
+     */
+    record Person(
+            String name,
+            Set<Role> roles,
+            boolean hasAVault,
+            String sub,
+            TestBrowser browser,
+            List<String> marks,
+            List<String> ids) {
+
+        boolean isSeenIn(HttpResponse<String> answer) {
+            return isNamedIn(answer) || hasARecordIn(answer);
+        }
+
+        boolean isNamedIn(HttpResponse<String> answer) {
+            return marks.stream().anyMatch(withoutRequestId(answer)::contains);
+        }
+
+        boolean hasARecordIn(HttpResponse<String> answer) {
+            return ids.stream().anyMatch(withoutRequestId(answer)::contains);
+        }
+    }
+
+    private static final Set<Role> ALL_ROLES = Set.of(Role.values());
+
+    private final TestUsers users = new TestUsers();
+    private final Records records;
+    private final Person a;
+    private final Person b;
+    private final List<Person> attackers = new ArrayList<>();
+    private final List<TestBrowser> withoutSub;
+
+    IsolationUsers(Records records) throws IOException, InterruptedException {
+        this.records = records;
+        this.a = person("A", ALL_ROLES, true);
+        this.b = person("B", Set.of(), true);
+        attackers.add(b);
+        attackers.add(person("no-vault", Set.of(), false));
+        for (Role role : Role.values()) {
+            attackers.add(person(role.keycloakName(), Set.of(role), true));
+        }
+        String onlyAName = "\"sid\": \"TEST-sid\", \"preferred_username\": \"CANARY-A\"";
+        this.withoutSub =
+                List.of(
+                        TestBrowser.open(),
+                        TestBrowser.open().logIn(onlyAName, inJson(ALL_ROLES)),
+                        TestBrowser.withToken(a.sub(), "\"sandbox-runner\""));
+    }
+
+    private Person person(String name, Set<Role> roles, boolean hasAVault)
+            throws IOException, InterruptedException {
+        String sub = users.add();
+        String shown = "CANARY-" + name;
+        String email = shown + "@example.invalid";
+        String claims =
+                TestBrowser.person(sub, "TEST-sid")
+                        + ", \"name\": \"%s\", \"email\": \"%s\"".formatted(shown, email);
+        TestBrowser browser = TestBrowser.open().logIn(claims, inJson(roles));
+        browser.me();
+        List<String> marks = List.of(sub, shown, email);
+        Person person = new Person(name, roles, hasAVault, sub, browser, marks, new ArrayList<>());
+        if (hasAVault) {
+            users.addVault(sub, "ACTIVE");
+            addOneOfEachKind(person);
+        }
+        return person;
+    }
+
+    private static String inJson(Set<Role> roles) {
+        return roles.stream()
+                .map(role -> "\"" + role.keycloakName() + "\"")
+                .collect(Collectors.joining(", "));
+    }
+
+    Person a() {
+        return a;
+    }
+
+    Person b() {
+        return b;
+    }
+
+    /** All who may see nothing of A. B is the first. */
+    List<Person> attackers() {
+        return attackers;
+    }
+
+    /**
+     * Nobody, a login that has a name and all roles but no "sub", and the token of a runner that
+     * names A.
+     */
+    List<TestBrowser> withoutSub() {
+        return withoutSub;
+    }
+
+    String addRecord(Person person, String kind) {
+        String id = records.add(kind, person.sub());
+        person.ids().add(id);
+        return id;
+    }
+
+    void addOneOfEachKind(Person person) {
+        records.kinds().forEach(kind -> addRecord(person, kind));
+    }
+
+    String rowsOf(Person person) {
+        return records.rowsOf(person.sub());
+    }
+
+    /** Status, headers and body. Only the request ID may differ (docs/spec/10, section 6.2). */
+    static String withoutRequestId(HttpResponse<String> answer) {
+        Map<String, List<String>> headers = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+        headers.putAll(answer.headers().map());
+        List<String> id = headers.remove(ResponseHeaders.REQUEST_ID);
+        String body = id == null ? answer.body() : answer.body().replace(id.getFirst(), "");
+        return answer.statusCode() + " " + headers + " " + body;
+    }
+
+    @Override
+    public void close() {
+        users.close();
+    }
+}

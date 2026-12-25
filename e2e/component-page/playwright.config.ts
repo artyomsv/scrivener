@@ -9,7 +9,8 @@ export default defineConfig({
   forbidOnly: true,
   // This page keeps nothing, so also the tests of one file can run at the same time.
   fullyParallel: true,
-  workers: 3,
+  // One for each core of the machine in CI. With 6 it was not faster.
+  workers: 4,
   retries: 0,
   reporter: "list",
   use: {

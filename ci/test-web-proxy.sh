@@ -40,8 +40,33 @@ max_bytes=50000000 # L11
 
 # The headers that the service sets itself. They are read from the commit, as those of part 09.
 in_part_03() {
-  git show "HEAD:$part_03" |
-    awk '/^\*\*Headers on every `\/api` answer/ { on = 1 } on && /^```/ { n++; next } on && n == 1 { print } n == 2 { exit }'
+  first_block "$part_03" '**Headers on every `/api` answer'
+}
+
+# The file has 200 KB more after its text. A pipe holds only 64 KB, so git always meets a reader that ends
+# early, on a fast and on a busy computer.
+read_long_file() (
+  # shellcheck disable=SC2329 # first_block calls it.
+  git() { command git "$@" | { cat && printf '%200000s\n' ""; }; }
+  in_part_03 || echo "exit code $?"
+)
+
+# make_service read the wanted block, before a fault is planted. Here a planted fault could stop the script.
+test_long_file() {
+  same "a long file gives the same block" "$(<"$work/service/own-headers")" "$(read_long_file)"
+}
+
+plant_early_end() {
+  local title="a long file gives the same block"
+  (
+    eval "$(declare -f first_block | sed 's/n == 1 { print }/& n == 2 { exit }/')"
+    test_long_file
+  ) >"$work/log"
+  if ! grep -qxF "FAIL $title" "$work/log"; then
+    cat "$work/log"
+    fail "a planted fault was not found: $title"
+  fi
+  echo "ok   planted fault: $title"
 }
 
 key_file() { # name, certificate, key
@@ -303,6 +328,7 @@ run() { # function...
 }
 
 test_planted_faults() {
+  plant_early_end
   plant "50 MB to the service: no file while it runs" 's/proxy_request_buffering off/proxy_request_buffering on/' test_stream
   plant "50 MB from the service: no file while it runs" \
     's/proxy_buffering off/proxy_buffering on/; /proxy_max_temp_file_size/d' test_stream
@@ -332,6 +358,6 @@ docker network create "$network" >/dev/null
 make_certificates
 read_specification
 make_service
-run test_new_address all_cases test_certificate test_stream
+run test_long_file test_new_address all_cases test_certificate test_stream
 test_planted_faults
 echo "All planted faults were found"

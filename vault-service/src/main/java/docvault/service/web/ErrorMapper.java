@@ -93,7 +93,11 @@ public class ErrorMapper implements ExceptionMapper<Throwable> {
                         ? refusalOf(failure)
                         : refusalFor(context.statusCode());
         logOwnFault(context, refusal, failure);
-        answer(context, refusal);
+        if (refusal.code() == ErrorCode.LOGIN_SERVICE_UNAVAILABLE && LoginPaths.isPage(context)) {
+            LoginPaths.leadToTheWelcomePage(context.response());
+        } else {
+            answer(context, refusal);
+        }
     }
 
     /** For a filter that runs before the resources. */

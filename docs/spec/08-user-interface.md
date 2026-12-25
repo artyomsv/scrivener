@@ -128,6 +128,7 @@ flowchart TD
 - A user with a role but no vault can use the admin pages. P02 shows a link to them.
 - A missing role shows "Page not found", not "Forbidden".
 - **Return path.** Before a jump to `/welcome` or `/unlock`, `session/returnPath.ts` stores the wanted path in `sessionStorage` (key `docvault.return`). It is read once and deleted. It is used only if it matches a known route pattern with UUIDs. Anything else is ignored. The home page is not stored. After the login the service always opens `/`; there the app takes the return path, and the guard decides again for this page.
+- **Reason for the welcome page.** The same file stores why the user comes to P01, because a logout is a page load by way of Keycloak: `LOGIN_ENDED`, `LOGGED_OUT` or `ACCOUNT_DELETED` (key `docvault.reason`). P01 reads it once and deletes it. Any other text is ignored. The reason is never in the address: else a foreign link could say "Your account is deleted."
 
 ### 2.4 Code splitting
 
@@ -182,7 +183,7 @@ The list of flags `docvault.features.<name>` comes from `GET /api/public-config`
 | Form input | Component state | yes, the page is removed |
 | Theme, language, width of split panes | `localStorage`, keys `docvault.theme`, `docvault.lang`, `docvault.layout` | no |
 | Files that wait to be sent | `session/pendingFiles.ts`: `File` objects of the device of the user, no vault data | no, but only their number is shown |
-| Return path | `sessionStorage` | no |
+| Return path, reason for the welcome page | `sessionStorage` | no |
 
 There is no global state library. `session` uses `useSyncExternalStore`.
 
@@ -324,12 +325,13 @@ Formats, labels and server checks: [01](01-keys-and-sessions.md). This section f
 |---|---|
 | `unlockSecret.ts` | For both kinds: 160 bits from `crypto.getRandomValues`, text form, check group per kind, reading of entered text (01, section 7) |
 | `unlockKey.ts` | HKDF-SHA-256 with WebCrypto, sends the 32 bytes as raw body, overwrites the arrays |
+| `vaultCode.ts` | The three uses of the form (save, test, unlock) with their `autocomplete` and texts. Makes a new code. Goes from the entered text to the unlock key |
 | `VaultCodeForm.tsx`, `VaultCodeSheet.tsx`, `RecoveryKeySheet.tsx`, `RecoveryKeyInput.tsx`, `QrScanner.tsx` | The only components that see a secret |
 
 Rules:
 
 1. The secret lives in a `Uint8Array` inside one function. It is overwritten in `finally`. The secret and its text are never in React state, a query, a store, an error, a URL, a log or a request body. Only the unlock key travels.
-2. The fields for the vault code and the recovery key are uncontrolled. The code reads them at submit and then empties them. An entered text is a JavaScript string and cannot be overwritten; this limit is known.
+2. The fields for the vault code and the recovery key are uncontrolled. The code reads them once at submit and then empties them, also after a mistake or a fault. They have no `value` for React: React would keep it, and write it into the attribute of the element. An entered text is a JavaScript string and cannot be overwritten; this limit is known.
 3. The browser finds mistakes before a request: a wrong character, a wrong length, a wrong check group, and in a test the other kind of key. A test with a known code searches all request bodies for its text and its bytes.
 4. The browser makes a secret only after the user pressed "Show my vault code" or "Show my recovery key". The text that is shown is written to the page through a DOM reference, not through state.
 5. The QR code of the recovery key holds only the key text, never a web address. Else a phone camera app would open the address and send the key to a server. The vault code has no QR code.
@@ -340,10 +342,11 @@ Rules:
 | Part | Rule |
 |---|---|
 | User name | Read-only and visible. One fixed text: `appName` of `GET /api/public-config` + ` vault`, not translated. It is the same at the first save, at each unlock and in a replacement. No vault ID and no user data. The name that the user gave the vault is locked, so the unlock page does not know it |
-| Vault code | `type="password"`. `autocomplete="new-password"` where a new code is saved, else `current-password`. No `maxlength`: the code may have hyphens or not |
+| Vault code | `type="password"`. `autocomplete="new-password"` where a new code is saved, else `current-password`. No `maxlength`: the code may have hyphens or not. No `name`. A new code is only to read: nobody can choose an own code. A password app can still write into such a field, for example the old code. So the form compares the field with the code that the page put there, and stops if it is another one |
 | "Show" | Changes the type to `text` and back. It changes back before the submit |
 | Pasting | Permitted |
-| Help text, once per page | "Let your password app fill in the code. If it does not offer the code, check the address of this page first." |
+| Help text where a new code is saved | "Your password app can offer to save it when you go on. If it does not, copy the code there yourself." |
+| Help text in the other forms, once per page | "Let your password app fill in the code. If it does not offer the code, check the address of this page first." |
 
 **Texts for mistakes in the field**
 
@@ -353,7 +356,7 @@ Rules:
 | Wrong character | "Group 3 has a wrong character." |
 | 32 characters | "The check group is missing: the last 4 characters." |
 | Another length | "0 characters are missing. The code has 36 characters." or "0 characters too many. The code has 36 characters." |
-| Wrong check group | "There is a mistake in the code. Compare it with the one that you saved." |
+| Wrong check group, or another text in the field of a new code | "There is a mistake in the code. Compare it with the one that you saved." |
 | The other kind, at an unlock or a fresh check | No text. The browser goes on with this kind (01, section 7.2) |
 | The other kind, in the test of a new code or key (P02, P23) | "This is your recovery key, not your vault code." or "This is your vault code, not your recovery key." The page stops |
 
@@ -420,7 +423,7 @@ Phone
 
 | Page or state | Around the page |
 |---|---|
-| P01 | Only the name of the app. The footer belongs to the page |
+| P01 | Only the name of the app. Its footer stands after `main` |
 | P02, P31, X1 to X4, X6 | Name of the app, link to P31, language |
 | Any other page as long as nobody knows the user | The same |
 | Any other page with `OPEN` | The whole navigation |
@@ -485,9 +488,9 @@ Each page sheet names only what is special. If a sheet says "common", this table
 **Content, from top to bottom**
 
 1. Name of the app and one sentence: "Keep your documents locked with your own key, find them, and prepare your tax return."
-2. Message area, only if there is a reason: "Your login ended.", "You are logged out.", "Your account is deleted.", or the login service is down.
+2. Message area, only if there is a reason: "Your login ended.", "You are logged out.", "Your account is deleted.", or the login service is down. The first three come from the list of section 2.3. "You are logged out." and "Your account is deleted." are shown only when `GET /api/me` answers `ANONYMOUS`.
 3. Primary button "Log in".
-4. Three short points with the true sentences of architecture.md 4.2: copied data stays closed; we store no key that opens your vault; your vault is open only during your session and for jobs that you started.
+4. Three points with the true sentences of architecture.md 4.2, word by word: `promise.copy`, `promise.no_key`, `promise.session`. Their headings only name the topic and promise nothing.
 5. "You need an account. Accounts are made by the operator." (FR-12)
 6. Footer: language switch, theme switch, Privacy, version.
 
@@ -496,8 +499,10 @@ Each page sheet names only what is special. If a sheet says "common", this table
 | State | Display |
 |---|---|
 | Loading | The page is static. The button works at once |
-| Already logged in | Goes to the return path or to `/` |
+| Already logged in | Goes to the return path or to `/`. Not with the message "Your login ended.": if the service says both, the user would go around in a circle |
+| `GET /api/me` or `GET /api/public-config` fails with another code | The page stays as it is. Without a version, no version is shown |
 | `login_service_unavailable` | "The login service does not answer. Your documents are not affected." Button "Try again" |
+| `login_service_unavailable` after a logout (reason `LOGGED_OUT`) | "You are logged out of this app. The login service did not answer, so your login there may still be open. Then the next login in this browser needs no password. To end it too, log in and log out again when the service is back." (de: "Sie sind von dieser App abgemeldet. Der Anmeldedienst hat nicht geantwortet. Ihre Anmeldung dort ist vielleicht noch offen. Dann braucht die nächste Anmeldung in diesem Browser kein Passwort. Um auch sie zu beenden, melden Sie sich an und wieder ab, sobald der Dienst antwortet.") Button "Try again". The text stays until the user leaves the page, also when the service is back |
 | Unsupported browser | Screen X6 |
 | Locked, waiting, partial, empty | Do not exist here |
 
@@ -750,7 +755,7 @@ The line between the panes can be moved with pointer and keys. Its place is save
 | `CALCULATED` | calculated | berechnet | `sum` |
 | `CHECKED` | checked by a person | von einer Person geprüft | `check` |
 
-**Order:** as in [05](05-documents-and-search.md), section 10: `UNCLEAR`, open differences, machine values that are key amounts, other machine values, calculated, checked. The filter "To check" is on when there is something to check. After "Check", the focus goes to the next value to check. The item stays in its place until the page is loaded again, so the list does not jump.
+**Order:** as in [05](05-documents-and-search.md), section 10: `UNCLEAR`, fields without a value, open differences, machine values that are key amounts, other machine values, calculated, checked. The filter "To check" is on when there is something to check. After "Check", the focus goes to the next value to check. The item stays in its place until the page is loaded again, so the list does not jump.
 
 **Check:** the button is active only when the place of the value is on the screen, or when the item says that there is no place.
 
@@ -1237,6 +1242,8 @@ States: `DRAFT` without a file: "File is missing" / no earlier version: "First v
 
 **Content:** what the app stores and where (countries); the true sentences of architecture.md 4.2, word by word, also "They can see technical data ..."; what the running server and an AI provider can read; how long data is kept; your rights and the contact of the operator; what the log holds. A lawyer checks the text before the first invited household. It is a static text in both languages with a version and a date. It works without login and in every app state.
 
+**True today and planned:** a sentence about a function that does not work yet has the mark "Planned". The change that finishes the function also changes the mark in `app/privacy/content.ts`, the version and the date of the text. Until a lawyer has read it, a bar above the text says that it is a draft. Without a value from the operator, the countries and the contact are not invented: the page says that they are missing.
+
 ### P32 Not found, `*`
 
 "This page does not exist." Buttons "Home" and "Documents". Same page for a wrong ID in a path and for a missing role. The unknown path is not sent to the server and not shown on the page.
@@ -1333,9 +1340,11 @@ Behaviour from React Aria Components, look from CSS Modules with tokens. No comp
 | `IconButton` | | Name is required by type |
 | `Link`, `ExternalLink` | | |
 | `TextField`, `TextArea`, `SearchField` | error, hint, counter; only to read, off | Label always visible, never only a placeholder. A text over the limit stays in the field, and the counter shows it |
+| `SecretField` | shown, hidden; error, hint, off, only to read | For the vault code. Uncontrolled: its owner reads and empties it. Has the button "Show" |
 | `MoneyField` | CHF and other currencies | Own component on a text field. Decimal text, never a JavaScript number |
 | `DateField`, `YearField` | | Typed input first, calendar second |
 | `Select`, `ComboBox`, `MultiSelect` | error, hint, off | `ComboBox`: free text with suggestions. `MultiSelect`: a filter, its button shows the label and the number of chosen values. `Select` and `MultiSelect` are buttons, which have no `aria-invalid`: the error is in their description |
+| `SegmentedButtons` | | Two to four short choices in one row, buttons with `aria-pressed`. Works at once |
 | `Checkbox`, `RadioGroup`, `Switch` | error, hint, off | `Checkbox`: "yes" is orange, "pick" only selects something and is ink. A `Switch` works at once and has no error |
 | `FileDrop` | idle, over, off | Always with a button |
 | `Dialog`, `AlertDialog`, `SidePanel` | `AlertDialog`: `aboveDialogs`, only for `D-LOCK-WARNING` | Name is required by type |
@@ -1395,7 +1404,7 @@ There is no draft in browser storage. Fields that hold vault data, and the field
 
 ## 17. Languages and formats
 
-- **Library:** Lingui 6, messages compiled at build time. It must pass the CSP without `eval` (not verified; slice 1 proves it). Second choice: i18next.
+- **Library:** Lingui 6, messages compiled at build time. It passes the CSP without `eval` (spike 1 and `ci/component-page.sh`). Second choice: i18next.
 - **Files:** `src/i18n/locales/en.po` and `de.po` with fixed keys; pack texts in `src/packs/ch-zh-tax/<lang>.ts`. Pack texts are plain texts without variables or plural forms, because the pack interface delivers `Record<string, string>`.
 - **Choice:** before the login `docvault.lang`, then the browser language, then `de`. After the login the value of the account wins. The switch works without a reload and sets `<html lang>`.
 - **Keys:** `page.<name>.*`, `action.*`, `state.<record>.<state>`, `value.*`, `job.*`, `log.*`, `error.<code>`, `failure.<code>`, `field_error.<code>`, `dialog.<name>.*`, `nav.*`, `list.*` (tables and lists), `unit.*`.
@@ -1658,9 +1667,9 @@ Later: FR-07 (invite a member) gets a block in P22 and the purpose `INVITE_MEMBE
 |---|---|
 | D6 host names, D13 name | Text key `app.name` |
 | D14: finish an import after the lock | Base rule: "Waits for unlock". If the answer is yes, only the texts of P03, P04, P05 and "Lock everywhere" change. No page and no state is added |
-| Spike 1: filling by other password apps, in Firefox and on Android | Pasting and typing always work. The page names no password app |
+| Spike 1: filling by other password apps, in Firefox and on Android. No result yet ([record](../spikes/spike-1-vault-code.md)) | Pasting and typing always work. The page names no password app |
 | React Aria and the CSP: lists and dialogs in Safari on an iPhone. Lingui and the components on the component page have no report in Chromium | Slice 2 |
-| QR code: library to draw and to read it. Reading in the browser without a library is not possible everywhere (not verified) | Typing the key always works. Scanning is added in slice 7 only if a small library passes the CSP and the licence check |
+| QR code: uqr 0.1.3 draws it and passes the CSP (spike 1, [record](../spikes/spike-1-vault-code.md)). Open: the library that reads it, and the test with paper and a real camera. No browser in CI reads a code without a library | Typing the key always works. Scanning is added in slice 7 only if a small library passes the CSP and the licence check |
 | HEIC photos | Refused with help text |
 | Several photos of one paper become several documents. There is no "join" | The upload panel says: "Scan a letter with several pages to one PDF." |
 | The vault can lock while the user types in ZHprivateTax, because this is no activity for the app | Warning, and return to the same field |

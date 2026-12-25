@@ -9,6 +9,8 @@
 #   kubeconform  the file CHECKSUMS of the release
 #   kind       the file .sha256sum beside the program, and the page of the release on GitHub
 #   kubectl    the file .sha256 beside the program. Its version is the one of kind-node in deploy/images.lock
+#   chromium   nowhere. The hash is of the file seen on 2026-12-25. Its MD5 is the one that the storage
+#              of the publisher names. Only the full run loads it
 #   chromium-headless-shell  nowhere. The hash is of the file seen on 2026-12-24. The address of
 #              Playwright leads to storage.googleapis.com, so this is one source, not two.
 #              ci/browser-folder.sh compares the version
@@ -28,6 +30,7 @@ yq 6e92be74575f4a03255b0aff9f7fcba37071a26c955387d4f62ca21ed4e190e9 - https://gi
 node 8cca2e7a67e8e7d21ba7929638b18c5ad1c77a3229c1105b687dd1522b7c3fc6 node-v26.15.0-linux-x64/bin/node https://nodejs.org/dist/v26.15.0/node-v26.15.0-linux-x64.tar.xz
 osv-scanner 57f5f728d1d2e5fe74c38e9e900d3ce707316b206360cfc3a798eb997d183b1f - https://github.com/google/osv-scanner/releases/download/v2.8.1/osv-scanner_linux_amd64
 trivy c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6 trivy https://github.com/aquasecurity/trivy/releases/download/v0.77.0/trivy_0.77.0_Linux-64bit.tar.gz
+chromium ba295919382ff9695960754ef033405f1143183b7e2801aeafa73371850e7e88 chrome-linux64/chrome https://cdn.playwright.dev/builds/cft/160.0.8195.19/linux64/chrome-linux64.zip
 chromium-headless-shell 0809928b7d89fff5fbb0f135afd93b950be8d4260631eda83f9ab7bda23e5e2b chrome-headless-shell-linux64/chrome-headless-shell https://cdn.playwright.dev/builds/cft/160.0.8195.19/linux64/chrome-headless-shell-linux64.zip
 python f047c0214cc4e037b2189b0d48be9e499bb51d8342fe981d4584b2e1414f9740 python/bin/python3.13 https://github.com/astral-sh/python-build-standalone/releases/download/20261215/cpython-3.13.18%2B20261215-x86_64-unknown-linux-gnu-install_only.tar.gz
 helm 6cdf79e68da335e67f615c89c9ff090ff4733dbfef5ee8fd5f93ffbdd7460656 linux-amd64/helm https://get.helm.sh/helm-v4.3.3-linux-amd64.tar.gz

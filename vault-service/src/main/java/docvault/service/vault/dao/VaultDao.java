@@ -5,6 +5,8 @@ import docvault.service.db.Tx;
 import docvault.service.vault.VaultId;
 import docvault.service.vault.VaultState;
 import jakarta.inject.Singleton;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -25,18 +27,53 @@ public class VaultDao {
              WHERE owner_sub = current_setting('docvault.sub')
             """;
 
+    private static final String MY_ROW =
+            """
+            SELECT id, epoch, state, version FROM vault.vault
+             WHERE owner_sub = current_setting('docvault.sub')
+            """;
+
+    /**
+     * Two requests can come at the same time. The second one waits for the first transaction. Then
+     * it adds nothing, or it makes the vault when the first one failed. The state SETUP and the
+     * epoch 1 are the defaults of the table.
+     */
+    private static final String CREATE =
+            """
+            INSERT INTO vault.vault (id, owner_sub)
+            SELECT ?, sub FROM vault.app_user
+             WHERE sub = current_setting('docvault.sub')
+            ON CONFLICT (owner_sub) DO NOTHING
+            """;
+
+    /** Makes the vault. False when this user has one, and also when there is no user row. */
+    public boolean create(Tx tx, VaultId id) {
+        return tx.update(CREATE, statement -> statement.setObject(1, id.value())) == 1;
+    }
+
     /** The vault of the user of this transaction. Empty when this user has none. */
     public Optional<VaultRef> mine(Tx tx) {
+        return tx.one(MINE, Binder.NONE, VaultDao::ref);
+    }
+
+    /** The same vault with what it can show while it is closed. */
+    public Optional<VaultRow> myRow(Tx tx) {
         return tx.one(
-                MINE,
+                MY_ROW,
                 Binder.NONE,
                 row ->
-                        new VaultRef(
-                                new VaultId(row.getObject("id", UUID.class)), row.getInt("epoch")));
+                        new VaultRow(
+                                ref(row),
+                                VaultState.valueOf(row.getString("state")),
+                                row.getInt("version")));
     }
 
     /** The state of the same vault. */
     public Optional<VaultState> myState(Tx tx) {
         return tx.one(MY_STATE, Binder.NONE, row -> VaultState.valueOf(row.getString("state")));
+    }
+
+    private static VaultRef ref(ResultSet row) throws SQLException {
+        return new VaultRef(new VaultId(row.getObject("id", UUID.class)), row.getInt("epoch"));
     }
 }

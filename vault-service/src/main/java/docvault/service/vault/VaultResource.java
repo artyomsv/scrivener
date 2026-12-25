@@ -1,0 +1,58 @@
+package docvault.service.vault;
+
+import docvault.service.web.ErrorCode;
+import docvault.service.web.FieldCode;
+import docvault.service.web.Idempotent;
+import docvault.service.web.Needs;
+import docvault.service.web.Refusal;
+import docvault.service.web.SpecialErrors;
+import docvault.service.web.State;
+import jakarta.inject.Inject;
+import jakarta.ws.rs.Consumes;
+import jakarta.ws.rs.GET;
+import jakarta.ws.rs.POST;
+import jakarta.ws.rs.Path;
+import jakarta.ws.rs.Produces;
+import jakarta.ws.rs.core.MediaType;
+import jakarta.ws.rs.core.Response;
+import org.eclipse.microprofile.openapi.annotations.Operation;
+import org.eclipse.microprofile.openapi.annotations.media.Content;
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
+import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
+
+/** POST and GET /api/vault. */
+@Path("/api/vault")
+@Produces(MediaType.APPLICATION_JSON)
+public class VaultResource {
+
+    private final MyVault vault;
+
+    @Inject
+    VaultResource(MyVault vault) {
+        this.vault = vault;
+    }
+
+    @POST
+    @Needs(State.L)
+    @Idempotent
+    @SpecialErrors(ErrorCode.VAULT_EXISTS)
+    @Consumes(MediaType.APPLICATION_JSON)
+    @Operation(operationId = "vaultCreate")
+    @APIResponse(
+            responseCode = "201",
+            description = "Created",
+            content = @Content(schema = @Schema(implementation = VaultView.class)))
+    public Response create(NewVault wanted) {
+        if (Boolean.FALSE.equals(wanted.restart())) {
+            throw Refusal.ofField("restart", FieldCode.NOT_ALLOWED);
+        }
+        return Response.status(Response.Status.CREATED).entity(vault.create()).build();
+    }
+
+    @GET
+    @Needs(State.S)
+    @Operation(operationId = "vaultGet")
+    public VaultView read() {
+        return vault.read();
+    }
+}
