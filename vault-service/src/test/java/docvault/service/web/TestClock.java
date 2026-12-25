@@ -17,6 +17,11 @@ public class TestClock extends SteadyClock {
         return stopped == null ? System.nanoTime() + ahead : stopped;
     }
 
+    /** Only for a running clock. */
+    public synchronized void skip(Duration time) {
+        ahead += time.toNanos();
+    }
+
     public synchronized void stop() {
         stopped = nanoTime();
     }
