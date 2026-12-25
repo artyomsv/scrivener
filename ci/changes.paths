@@ -120,6 +120,8 @@ extra ci/tools.lock                made-files cluster
 extra ci/test-chart.sh             cluster
 extra ci/chart-data-cases.sh       cluster
 extra ci/chart-job-cases.sh        cluster
+extra ci/chart-release-cases.sh    cluster
+extra ci/chart-release.json        cluster chart-install
 extra ci/chart-rule-cases.sh       cluster
 extra ci/chart-paths.txt           cluster chart-install
 place .github/                     java-fast images semgrep private-mode-check

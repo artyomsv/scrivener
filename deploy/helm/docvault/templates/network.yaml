@@ -112,8 +112,9 @@ metadata:
   name: {{ index . 1 }}
   namespace: {{ index . 2 }}
   labels:
-    app.kubernetes.io/name: docvault
-    app.kubernetes.io/instance: {{ (index . 0).Release.Name }}
+    {{- include "docvault.labels" (list (index . 0) (index . 3)) | nindent 4 }}
+  annotations:
+    {{- include "docvault.commit" (index . 0) | nindent 4 }}
 spec:
   podSelector:
     matchLabels:
