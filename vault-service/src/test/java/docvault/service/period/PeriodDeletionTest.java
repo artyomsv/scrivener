@@ -4,7 +4,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import docvault.arch.Covers;
 import docvault.crypto.ContentPart;
 import docvault.service.db.Binder;
 import docvault.service.db.Tx;
@@ -22,7 +21,6 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 /** A deleted period leaves no row and no data key of its own. */
-@Covers("NFR-14")
 class PeriodDeletionTest {
 
     private static final PeriodDao PERIODS = new PeriodDao();

@@ -37,7 +37,7 @@ public final class PaddedJson {
                     .build();
 
     /** An amount is a decimal text and never a number (README, section 6). */
-    private interface MoneyForm {
+    interface MoneyForm {
 
         @JsonSerialize(using = DecimalText.class)
         BigDecimal amount();

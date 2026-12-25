@@ -42,7 +42,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 /** T-ISO-06 for a DAO: no return of another user. Also the versions of a return with their keys. */
-@Covers({"FR-80", "NFR-12"})
+@Covers("NFR-12")
 class FilingDaoTest {
 
     private static final FilingDao DAO = new FilingDao();
