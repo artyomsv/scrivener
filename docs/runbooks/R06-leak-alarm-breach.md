@@ -49,7 +49,7 @@ One alarm with a proven harmless reason ends here, with a line in the notes. "Pr
 
 ## 3. Which secret, what a thief can do, how to change it
 
-**No secret of this table opens a vault.** The design says so; the proof (T-CPY-01 to T-CPY-05) is not there yet. A thief can still read the [readable fields](../architecture.md#49-data): who uses the app, when, and how much.
+**No secret of this table opens a vault.** The design says so; the proof (T-CPY-01 to T-CPY-04) is not there yet. For the backup it is: no secret of the server opens a dump (T-CPY-05). A thief can still read the [readable fields](../architecture.md#49-data): who uses the app, when, and how much.
 
 A secret in a Git commit, a log or a chat has leaked, also when you deleted it a minute later. Change it.
 

@@ -29,6 +29,9 @@ public enum LogEvent {
     AI_PROVIDER_WARNED,
     IDEMPOTENCY_PURGE_FAILED,
 
+    /** The key is overwritten, but somebody who should know it had a fault. */
+    VAULT_CLOSE_FAILED,
+
     /** A record of a library. Only LibraryLog writes it. */
     LIBRARY;
 

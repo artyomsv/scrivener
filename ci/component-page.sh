@@ -5,8 +5,10 @@
 # planted fault in web/nginx.conf must be reported. It also makes pictures for a person, with the
 # mock-up beside the built components (part 10, section 14.3).
 #
-#   ci/component-page.sh <new folder>
+#   ci/component-page.sh <new folder> [firefox] [webkit]
 #
+# With the name of a browser, a new vault code is entered in this one, and nothing else is tested. The full
+# run does this (part 11, section 7.6).
 # The new folder keeps the secrets of the pages in local/secrets for ci/report-guard.sh. The pictures are in
 # e2e/component-page/test-results. ci/test-web.sh compares the headers with the specification. Needs the
 # image and the outputs of ci/build.sh, Linux with Docker, Node, curl, certutil, git, jq and openssl.
@@ -14,11 +16,12 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-[[ $# -eq 1 ]] || {
-  echo "usage: $0 <new folder>" >&2
+[[ $# -ge 1 ]] || {
+  echo "usage: $0 <new folder> [firefox] [webkit]" >&2
   exit 2
 }
 stack=$1
+shift
 ca=$stack/local/secrets/tls/ca.crt
 mock=e2e/component-page/mock
 container=docvault-component-page
@@ -98,7 +101,23 @@ start_web() { # word for docker run...
 }
 
 open_in_browser() { # word for Playwright...
-  ci/browser-tests.sh "$ca" --config component-page/playwright.config.ts "$@"
+  ci/browser-tests.sh "$ca" --config component-page/playwright.config.ts --project=chromium "$@"
+}
+
+in_other_browser() { # browser, CA
+  E2E_BROWSER=$1 ci/browser-tests.sh "$2" --config component-page/playwright.config.ts "--project=$1"
+}
+
+# The browser must trust our CA, and not each one.
+test_other_browser() { # browser
+  local code=0
+  in_other_browser "$1" "$work/other.crt" >"$work/log" 2>&1 || code=$?
+  if [[ $code -ne 1 ]] || ! grep -qiE 'page\.goto: .*(certificate|SEC_ERROR_UNKNOWN_ISSUER)' "$work/log"; then
+    cat "$work/log"
+    fail "$1 with another CA: exit code $code, or another reason"
+  fi
+  echo "ok   $1 refuses the page with another CA"
+  in_other_browser "$1" "$ca" || fail "$1 has a fault with the vault code"
 }
 
 # It comes first, because each run deletes the pictures of the one before.
@@ -162,8 +181,8 @@ test("TEST trace", async ({ page, vaultCode }) => {
   expect(1).toBe(2);
 });
 TS
-  "$copy/ci/browser-tests.sh" "$ca" --config component-page/playwright.config.ts component-page/Test \
-    >"$work/log" 2>&1 || code=$?
+  "$copy/ci/browser-tests.sh" "$ca" --config component-page/playwright.config.ts --project=chromium \
+    component-page/Test >"$work/log" 2>&1 || code=$?
   if grep -qE '[0-9A-HJKMNP-TV-Z]{4}(-?[0-9A-HJKMNP-TV-Z]{4}){8}' "$work/log"; then
     fail "the log of a red test holds a vault code"
   fi
@@ -199,6 +218,14 @@ docker image inspect web:local >/dev/null 2>&1 || fail "run ci/build.sh first: t
 make_mocks
 make_pages
 make_certificates
+if [[ $# -gt 0 ]]; then
+  start_web
+  openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -noenc -days 2 -subj "/CN=TEST" \
+    -keyout "$work/other.key" -out "$work/other.crt" 2>/dev/null
+  for browser in "$@"; do test_other_browser "$browser"; done
+  echo "ok   a new vault code works in: $*"
+  exit
+fi
 test_planted_fault
 start_web
 test_code_reports

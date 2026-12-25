@@ -204,6 +204,11 @@ final class ChildYear {
         }
 
         @Override
+        public List<AttachmentRule> attachments() {
+            return REAL.attachments();
+        }
+
+        @Override
         public OpenRules open() {
             return REAL.open();
         }

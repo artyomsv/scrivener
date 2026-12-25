@@ -232,7 +232,7 @@ Three jobs: `image-checks` and `component-page` at the same time, then `images g
 | Browser set | `ci/browser-set.sh` starts the whole stack and runs the browser tests `@pr` (section 7.1); their reports and pictures are a file of the run | 80 s |
 | Smoke test | `ci/test-smoke.sh` runs `deploy/smoke.sh` against the stack of the browser set, and plants a fault for each of its exit codes (section 11.5) | 30 s |
 | Repeat, only on a pull request | `ci/repeat-browser-tests.sh` runs new and changed browser tests 10 times (section 7.7) | 60 s, max 180 s |
-| Marker search | `ci/search-stack.sh` sends markers to the stack, stops it and searches its logs and disks (part 10, section 8). It also tests the search program. Measured: 17 s | 30 s |
+| Marker search | `ci/search-stack.sh` sends markers to the stack, runs the backup job two times and searches the copy (part 10, section 7.2). Then it stops the stack and searches its logs and disks (part 10, section 8). It also tests the search program. Measured: 18 s, of these 7 s for the backup | 30 s |
 
 - `ci/timed.sh` writes the time of each step and check into the summary, and a warning when all took more than 9 minutes. The aim is 7 minutes for half of the runs. Measured on 25.12.2026 without a cache of Gradle: 9:46 and 10:06, with 151 and 158 s for the build. The job before it did one check after the other and needed 11:44 to 12:10 with a cache.
 - **A new check without a browser** is one more line in the workflow. It needs own ports, folders and names of containers, because all of them run at the same time. They also slow each other down. So a case waits for a sign, for example a line in a log, and never for a fixed time. Its longest wait is far above the normal time.
@@ -291,7 +291,7 @@ It takes the newest candidate, or the commit that a person names, and pulls its 
 | Job | Content | From step |
 |---|---|---|
 | `commit` | `ci/full-run-commit.sh`: the commit of the run. A typed one is refused before its checkout if it is not a full ID on `master` | 2a |
-| `browser-full` | First `ci/browser-set.sh` as on a pull request, then all browser tests with `ci/full-browser-set.sh`, section 7.6. Until E33-11 only in the full Chromium | 2a |
+| `browser-full` | First `ci/browser-set.sh` as on a pull request, then all browser tests with `ci/full-browser-set.sh`, section 7.6. Until E33-11 only in the full Chromium. Before the stack starts, `ci/component-page.sh <new folder> firefox webkit` enters a new vault code in the other two (7.4) | 2a |
 | `stack-full` | Full `testStack` set, `crash`, `canary`, `stolen-copy` | 2a, grows |
 | `restore` | Restore test T-OPS-03 | 2f |
 | `cluster` | Update from the last release and way back (T-OPS-06); from step 3a Cilium and the open cluster | 2f |
@@ -359,7 +359,7 @@ The job `plan` runs `ci/codeql-plan.sh`: it asks GitHub for the visibility of th
 | Gradle | Dependencies and build cache. `actions/cache` in `.github/actions/setup-java`. The cache of `setup-gradle` is off: it saves after a red job too, and its faster one is only a free preview for private repositories. The job that writes takes only a cache with the same build files, else it starts empty. Each other job takes the newest one of `master` then, and Gradle loads only what is missing. **Only a green `java-fast` saves:** the cache of a red one had 135 MB and not 591 MB, and all later jobs took it because it was the newest | `master` only | 0.5 GB |
 | npm | Download cache | `master` only | 0.2 GB |
 | Scanner database | **Not cached.** To restore it takes as long as to load it (section 1) | - | - |
-| Test browsers | **Not cached.** Only the headless shell of Chromium is loaded on a pull request, and for the self-tests of the job `ui` also the full Chromium. Playwright checks no hash of a browser, so `ci/tools.lock` has one, and `ci/browser-folder.sh` loads the file. A new Playwright version needs a new row there | - | - |
+| Test browsers | **Not cached.** Only the headless shell of Chromium is loaded on a pull request, and for the self-tests of the job `ui` also the full Chromium. Only the full run loads Firefox and WebKit, and their packages of Ubuntu. Playwright checks no hash of a browser, so `ci/tools.lock` has one, and `ci/browser-folder.sh` loads the file. A new Playwright version needs a new row there | - | - |
 | Layers of the light images | **Not cached** | - | - |
 | Layers of the base images | Registry cache, only in `bases.yml` | `bases.yml` | - |
 
@@ -471,7 +471,7 @@ The cases are in part 10. This section fixes how they run.
 - The production images. No switch for tests in the product.
 - `docker compose up --wait`, then the tests. No fixed waiting time. After a start, the script waits until each network card has its address, because Chromium stops a load when an address changes.
 - On a CI machine the stack is not stopped at the end. The machine is thrown away.
-- The stack uses the local CA, and no test ignores a certificate fault. `ci/browser-tests.sh <ca.crt> ...` starts Playwright and gives the CA to the headless shell of Chromium (a certificate store in an own home folder, made with `certutil`) and to Node (`NODE_EXTRA_CA_CERTS`). `ci/test-browser-frame.sh` proves both, and that another CA is refused. With `E2E_BROWSER=chromium` it starts the full Chromium of `ci/tools.lock` in the same way, and the same script proves this too. Firefox and WebKit: not verified.
+- The stack uses the local CA, and no test ignores a certificate fault. `ci/browser-tests.sh <ca.crt> ...` starts Playwright and gives the CA to the headless shell of Chromium (a certificate store in an own home folder, made with `certutil`) and to Node (`NODE_EXTRA_CA_CERTS`). `ci/test-browser-frame.sh` proves both, and that another CA is refused. With `E2E_BROWSER=chromium` it starts the full Chromium of `ci/tools.lock` in the same way, and the same script proves this too. Firefox gets the CA from a file with rules (`PLAYWRIGHT_FIREFOX_POLICIES_JSON`). WebKit reads only the list of the system, so its processes see a longer list in this place (`unshare --mount`, needs `sudo`), and the computer keeps its own. `ci/component-page.sh` proves in the full run that both accept our CA and refuse another one.
 
 ### 7.2 Project `e2e`
 
@@ -520,7 +520,7 @@ Two workers at first, three after a measurement. Tests that change a global sett
 
 - The vault fixture reads the code from the page of the first run and types it into the form at each unlock. This is the same in Chromium, Firefox and WebKit.
 - The code is made new in each run. It is never a fixed value in the repository, an environment variable or a file.
-- A test with a code takes its `test` from `fixtures/vaultCode.ts`. It enters the code in one of three ways: at once like a password app, by paste, or by typing. Until P02 exists, the code comes from the form on the component page.
+- A test with a code takes its `test` from `fixtures/vaultCode.ts`. It enters the code in one of three ways: at once like a password app, by paste, or by typing. Until P02 exists, the code comes from the form on the component page. A pull request does this in Chromium, and the full run also in Firefox and WebKit.
 - The fixture gives the code to no test, so a test cannot print it. After each test it searches requests, address, title, history, storage, cookies, databases, cache, fields and global objects (`fixtures/codeSearch.ts`). A code that stayed makes the test red. The message names only the places. The search must first find the code in the field that shows it.
 - A password app is not part of any run. The set checks the form (T-VCO-07); a person checks the filling (T-MAN-01).
 - The test browser can ignore a certificate fault (section 7.1). A password app possibly does not. So this is a check by hand (spike 1, step 4).
@@ -1206,7 +1206,7 @@ A warning in two weeks in a row opens or updates one issue, "Pipeline warning". 
 | `ci gate` is red when `images gate` of the same commit is red. The self-test uses a small program instead of GitHub | First red `images gate` |
 | Scan of the parts lists finds the same as the scan of the real images. For a test image it does (`ci/test-image-scan.sh`) | CD22 |
 | Signature with a hardware key on the machine of the owner, and that `ci/release-verify.sh` accepts it | CD23 |
-| Local CA in Firefox and WebKit. Chromium and Node are tested (section 7.1) | CD25 |
+| The step with Firefox and WebKit inside `nightly.yml`. On a push it works (section 7.1) | First full run |
 | One-time code only once, and making a second factor through the admin API of Keycloak | CD24 |
 | `COPY --link` on a new base keeps our layers. With the builder of the Docker daemon it does not: each layer got a new ID, also with equal files, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51578566869)). Open: another builder, and fixed times in the layers | CD18 |
 | Time until a mounted file with the version is visible in a running pod. On kind it was 82 s, measured once, 25.12.2026 ([job](https://github.com/artyomsv/scrivener/actions/runs/51789771146/job/160111874478)). `ci/test-cluster.sh` prints it in each run. Open: k3s | E36-10 |

@@ -193,7 +193,7 @@ UPDATE vault.job SET lease_until = now() + :lease
 | Call | Use |
 |---|---|
 | `Set<VaultId> openNow()` | Filter of the claim |
-| `withVault(VaultId, Function<OpenVault, T>)` | Opens data keys, locks the result secret, makes the keys of an attempt. Reads the session row at each use. Throws `Refusal(vault_locked)` |
+| `withVault(VaultId, VaultWork<T>)` | Opens data keys, locks the result secret, makes the keys of an attempt. Reads the session row at each use. Throws `Refusal(vault_locked)` |
 | Events `VaultOpened`, `VaultClosed` | Section 5.4 |
 
 ---
@@ -1412,7 +1412,7 @@ The first `_AI_` name makes this the gateway of a unit B. Then all of them are r
 
 Until the gateway counts (slice 15), `_AI_MAX_CALLS`, `_AI_MAX_INPUT`, `_AI_MAX_OUTPUT` and `_AI_IMAGE_TOKENS` are unknown. So a gateway that would ignore the budget of its job does not start.
 
-**Time check for OCR.** 40 pages in 30 minutes leaves 45 s per page. The target of NFR-52 is 24 s per page. 200 pages are 5 jobs; with 2 units this is 3 rounds of max 16 minutes = 48 minutes by the target. Spike 2 measured RapidOCR with 4 CPU and 40 pages ([record](../spikes/spike-2-ocr.md)): 12.23 s per page with its turning step on and little other load, and 18.7 and 20.8 s with the step off on a busy machine. So 40 pages take 8 to 14 minutes. L30, L31 and L38 stay.
+**Time check for OCR.** 40 pages in 30 minutes leaves 45 s per page. The target of NFR-52 is 24 s per page. 200 pages are 5 jobs; with 2 units this is 3 rounds of max 16 minutes = 48 minutes by the target. Spike 2 measured RapidOCR with 4 CPU and 40 pages ([record](../spikes/spike-2-ocr.md)): 7.21 s per page on an empty machine with made pictures, and 18.7 and 20.8 s with scans on a busy machine. So 40 pages take 5 to 14 minutes. L30, L31 and L38 stay.
 
 ---
 
