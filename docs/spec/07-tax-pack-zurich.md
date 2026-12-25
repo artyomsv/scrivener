@@ -1232,6 +1232,7 @@ G1 to G4 and G8 to G11 are settled: README, sections 9.9 and 16, has the change.
 | Line 292 has the amount of one person and no note as long as the amount of the other person is missing. The state is right: `NEEDS_CHECK` | Clean-up after the last tax branch |
 | Line 205 with a crossed box F and a missing answer says that an answer is missing, and not that the travel is free. The state is right: `NEEDS_CHECK` | Clean-up after the last tax branch |
 | How the user says that a sum with a doubt is right: several main certificates (C01), a source tax on a side job (C02), two papers that can show one amount. Until then the line stays `NEEDS_CHECK`, also with an own entry | Owner, before the state of the return is built |
+| Monthly papers of one issuer without a checked number (C07, C16, C20, C23) always need a check. How does the user confirm that all months are there and none twice? It belongs to the point above | Owner, before the state of the return is built. Until then `NEEDS_CHECK` |
 | Interest on a bank paper without `savings_interest` (C16): the user types line 604 for each such return. Is `interest_gross` of an account always an interest of savings? | Tax office or tax expert. Until then `NEEDS_CHECK` |
 | Premiums of an adult child without a child deduction, and of a supported person without the deduction (C16) | Tax office or tax expert. Until then `NEEDS_CHECK` |
 | Review of rules C01 to C35 by a tax expert | Owner decides (see D8). Until then the owner checks them |
