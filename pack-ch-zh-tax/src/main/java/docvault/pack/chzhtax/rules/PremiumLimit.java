@@ -3,6 +3,7 @@ package docvault.pack.chzhtax.rules;
 import docvault.pack.api.Money;
 import docvault.pack.api.OwnEntry;
 import docvault.pack.api.ValueFact;
+import docvault.pack.api.ValueState;
 import docvault.pack.api.YearFacts;
 import java.util.List;
 import java.util.Map;
@@ -70,8 +71,8 @@ record PremiumLimit(String lineId, boolean couple, Limits limits) implements For
                                 data.values(Who.ANY, "pillar3a_certificate", "paid_ordinary"),
                                 data.values(Who.ANY, "pillar3a_certificate", "paid_purchase"))
                         .flatMap(List::stream);
-        return values.anyMatch(
-                        value -> value.fieldId().isEmpty() || ReturnFacts.isMoreThanZero(value))
+        return values.anyMatch(value ->
+                value.state() != ValueState.CHECKED || ReturnFacts.isMoreThanZero(value))
                 || data.answers()
                         .amount("line_280")
                         .filter(own -> own.amount().signum() != 0)
