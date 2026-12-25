@@ -3,8 +3,11 @@ package docvault.gateway;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
+import docvault.fakeai.FakeAi;
+import docvault.fakeai.Script;
 import docvault.gateway.AiRefusedException.Reason;
 import docvault.job.contract.ToolSet;
+import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
@@ -18,6 +21,14 @@ final class AiSample {
 
     static final AiJob AGENT = new AiJob("TEST-model", ToolSet.AGENT, 4096);
     static final AiJob READING = new AiJob("TEST-model", ToolSet.NONE, 4096);
+
+    /** The AI key of the tests. It starts as fake-ai wants it. */
+    static final String KEY = "TEST-CANARY-ai-key";
+
+    /** A good answer of a provider. */
+    static final String ANSWER =
+            "{\"choices\": [{\"message\": {\"role\": \"assistant\","
+                    + " \"content\": \"TEST-answer\"}, \"finish_reason\": \"stop\"}]}";
 
     /** A valid base64 text of 3 bytes. The gateway does not look into an image. */
     static final String IMAGE = "data:image/png;base64,VEVT";
@@ -154,6 +165,12 @@ final class AiSample {
         return List.copyOf(names);
     }
 
+    /** A fake provider with this script, as docvault.fakeai.Script describes it. */
+    static FakeAi provider(String script) throws Exception {
+        TestGateway.setServerLimits();
+        return FakeAi.start(Script.parse(script), KEY);
+    }
+
     /** A small request with these further fields. */
     static String request(String fields) {
         return requestWith("{\"role\": \"user\", \"content\": \"TEST-question\"}", fields);
@@ -180,7 +197,8 @@ final class AiSample {
     }
 
     static AiRequest read(String request, AiJob job) throws AiRefusedException {
-        return AiRequestReader.read(request.getBytes(StandardCharsets.UTF_8), job);
+        return AiRequestReader.read(
+                new ByteArrayInputStream(request.getBytes(StandardCharsets.UTF_8)), job);
     }
 
     static void assertRefused(String request) {

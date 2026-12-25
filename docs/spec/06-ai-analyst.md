@@ -137,9 +137,10 @@ Part 04, section "Answer", owns the table of gateway answers. In short:
 
 | Gateway answer | Action in the sandbox |
 |---|---|
-| 502 with `providerStatus` 429 or 5xx, 502 for an answer that cannot be read, 504 | Max 2 more tries, after 2 s and 10 s, or as told by `Retry-After` up to 30 s (T). Then `ai_provider_unavailable` |
+| 502 with `providerStatus` 429 or 5xx, 502 with 200 (an answer that cannot be read) or without `providerStatus` (no connection), 504 | Max 2 more tries, after 2 s and 10 s, or as told by `Retry-After` up to 30 s (T). Then `ai_provider_unavailable` |
 | 502 with `providerStatus` 400, 404, 413 or 422 | No repeat. `ai_request_refused` |
 | 502 with `providerStatus` 401 or 403 | No repeat. `ai_provider_unavailable`. The key is wrong |
+| 502 with each other `providerStatus` | No repeat. `ai_provider_unavailable` |
 | 429 `job_budget_reached` | No repeat. See 7.4 |
 | 413, 422 of the gateway itself | No repeat. `ai_request_refused`. This is a fault in our code: alarm for the operator |
 
@@ -571,7 +572,7 @@ The names stay valid. The last two tool results are never removed. The full text
 
 ### 8.1 Common rules
 
-- The names are fixed: `list_documents`, `read_document`, `search_corpus`, `calculate`, `propose`. The definitions are in `contract/v1/tools.json` of `job-contract`. The gateway writes the same file into each request, so a hacked sandbox cannot change them (04). They hold no user data and no text of a pack.
+- The names are fixed: `list_documents`, `read_document`, `search_corpus`, `calculate`, `propose`. The definitions are in `contract/v1/tools.json` of `job-contract`, as one list in this order. The gateway writes the same file into each request, so a hacked sandbox cannot change them (04). They hold no user data and no text of a pack.
 - **Short names.** The model never sees a UUID. The sandbox gives short names: `d1` document, `v12` value, `s4` passage of a source, `c3` calculation, `q1` proposal, `h1` person. This saves tokens, and an invented name is found at once. The result holds only real IDs.
 - **Portable schemas.** All schemas use only `type`, `enum`, `properties`, `required`, `items`, `additionalProperties: false` and `description`. Every property is required; "not given" is `null`, and an `enum` of such a property also lists `null`. No `oneOf`, no number limits, no list limits: at least one provider refuses them ([rules](https://platform.claude.com/docs/en/build-with-claude/structured-outputs/schema-rules)). Limits are checked in Java.
 - Arguments are always checked in Java, also if the provider promises valid ones. An unknown field is an error.

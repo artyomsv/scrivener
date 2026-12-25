@@ -102,7 +102,7 @@ The product name can change (D13). So no module, package, table, path or configu
 | `sandbox-k8s` | Java library | `docvault.sandbox.k8s` | Kubernetes arm and cluster check | `sandbox-api`, fabric8 client |
 | `sandbox-runner` | Quarkus service | `docvault.runner` | Asks for jobs, runs units, reports | `sandbox-api`, `sandbox-docker`, `sandbox-k8s`, `job-contract` |
 | `sandbox-probe` | Java program, JDK only | `docvault.probe` | Proves the network walls before the work starts | JDK |
-| `gateway` | Java program, no framework | `docvault.gateway` | AI route and job route | JDK, `job-contract`, Jackson core (JSON reader only) |
+| `gateway` | Java program, no framework | `docvault.gateway` | AI route and job route | JDK, `job-contract`, Jackson core (JSON reader and writer only). For tests: `fake-ai` |
 | `agent` | Java program | `docvault.agent` | Sandbox B: value reading, split proposal, agent loop, five tools | `vault-crypto`, `job-contract`, `text-index`, LangChain4j |
 | `docproc` | Python program (no Gradle code) | `docproc` | Sandbox A: virus scan, parsing, OCR, page images. Also the offline command `corpus-text` for the corpus editor (06) | Tink for Python, docling, Tesseract, ClamAV |
 | `ui` | npm project | - | Web app | npm only |

@@ -401,7 +401,7 @@ The file is `deploy/images/java.options` (section 7.3). Files in `/app` belong t
 
 Not permitted in any image or stage: `-agentlib:jdwp`, `-javaagent`, `-XX:StartFlightRecording`, `-XX:+HeapDumpOnOutOfMemoryError`, `com.sun.management.jmxremote`. The variables `JAVA_TOOL_OPTIONS` and `JDK_JAVA_OPTIONS` can add options from outside. So the start-up check reads the real options of the running process (section 13), not only the file.
 
-`agent` and `gateway` use the same list with other memory values (L39).
+`agent` and `gateway` use the same list with other memory values (L39). `gateway` has `-Xmx72m` in place of the first line: below about 250 MiB, Java ignores `MaxRAMPercentage` and takes half of the memory, and with 96 MiB of heap the program can need more than its 192 MiB.
 
 ---
 
