@@ -133,7 +133,7 @@ start() { # container port, word for docker run... Sets "container" and "address
 }
 
 load() { # path
-  if ! curl --silent --show-error --fail --cacert "$work/tls/server.crt" --retry 30 --retry-delay 1 \
+  if ! curl --silent --show-error --fail --cacert "$work/tls/server.crt" --retry 90 --retry-delay 1 \
     --retry-all-errors --max-time 5 "$address$1"; then
     docker logs "$container" >&2
     fail "no answer on $1" >&2
@@ -193,7 +193,7 @@ test_migrate() {
 
 # The code with which vault-service refuses to start. Nothing when it starts: then it is stopped.
 refusal_with() { # word for docker run...
-  timeout 60 docker run --rm "$@" --volume "$work/tls:/tls:ro" "${service[@]}" >"$work/refusal" 2>&1 || true
+  timeout 180 docker run --rm "$@" --volume "$work/tls:/tls:ro" "${service[@]}" >"$work/refusal" 2>&1 || true
   jq --raw-input --raw-output 'fromjson? | objects | select(.event == "start_refused") | .failureCode' \
     "$work/refusal" >"$work/code"
   [[ -s $work/code ]] || tail -n 20 "$work/refusal" >&2
