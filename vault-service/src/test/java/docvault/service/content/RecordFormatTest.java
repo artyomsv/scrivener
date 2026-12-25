@@ -220,15 +220,7 @@ class RecordFormatTest {
                         new UnlockMethodContentV1("CANARY", Optional.of(1970)),
                         mark,
                         new PeriodContentV1(1970, "CANARY", List.of(mark)),
-                        new FilingContentV1(
-                                "CANARY",
-                                List.of(
-                                        new OwnEntry(
-                                                "CANARY",
-                                                Optional.empty(),
-                                                Optional.of("CANARY"),
-                                                Optional.of("CANARY"))),
-                                Optional.of("CANARY")),
+                        filing(),
                         new UploadContentV1(
                                 "CANARY",
                                 MediaType.PDF,
@@ -247,6 +239,12 @@ class RecordFormatTest {
             String text = content.toString();
             assertFalse(text.contains("CANARY") || text.contains("1970"), text);
         }
+    }
+
+    private static FilingContentV1 filing() {
+        Optional<String> text = Optional.of("CANARY");
+        OwnEntry entry = new OwnEntry("CANARY", Optional.empty(), text, text);
+        return new FilingContentV1("CANARY", List.of(entry), text);
     }
 
     /** The change is the old text, a line, and the new text. */
