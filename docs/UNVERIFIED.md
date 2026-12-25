@@ -56,7 +56,7 @@ Source: [section 18](spec/02-data-model.md#18-not-verified).
 | All SQL of this file on PostgreSQL 18 | Slices DM1 to DM19 |
 | Index use with a policy function that reads another table | Plan test, slice DM11 |
 | `--no-unlogged-table-data` together with `pg_read_all_data` and row-level security | Restore test, part 09 |
-| Size assumptions of section 17. Only the index is measured: 142.3 MiB of locked files for 25,000 pages, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51478162346)) | Spike 2 |
+| Size assumptions of section 17. Page images and text are measured with 40 scanned pages ([record](spikes/spike-2-ocr.md)), and the index: 142.3 MiB of locked files for 25,000 pages, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51478162346)) | Spike 2 |
 
 ### Part 03: API
 
@@ -77,7 +77,7 @@ Source: [section 29](spec/04-jobs-and-sandbox.md#29-not-verified).
 | The part of T-ISO-09 for good tokens: a user token on `/internal`, a runner token on `/api`, a job token with the inputs of another job. Today the internal port refuses each token | Slices 4 and 9 |
 | Standard input with docker-java on Docker Desktop | Slice 6 |
 | `keytool` as a child process in the runner image | Slice 6 |
-| docling, Tesseract and ClamAV with read-only root, `noexec` and no temporary files on disk. Works on Docker with 5 clean pages, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51482966641)). A search for a marker found nothing on the host after a normal run, a killed run and, with core limit 1, a crashed worker ([run](https://github.com/artyomsv/scrivener/actions/runs/51500228295)). Open: 40 pages, hostile files, Kubernetes, gVisor, Docker Desktop | Spike 2 |
+| docling, RapidOCR and ClamAV with read-only root, `noexec` and no temporary files on disk. Works on Docker with 5 clean pages, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51482966641)). A search for a marker found nothing on the host after a normal run, a killed run and, with core limit 1, a crashed worker ([run](https://github.com/artyomsv/scrivener/actions/runs/51500228295)). Open: 40 pages, hostile files, Kubernetes, gVisor, Docker Desktop | Spike 2 |
 | Core dump limit 1: no page content on the host disk after a crash. Works on Docker, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51500228295)). Open: a pod, where the first process sets the limit; how a Java program in an image without a shell sets it; the crash of a Java process | E02-13; slices 6 and 18 |
 | `clamscan` with the command of section 20.4 on the target host and with gVisor; with 40 pages and real hostile files; ClamAV 1.4.7. With 1.4.6 and the official signatures it works on GitHub machines, 24.12.2026: max 23.4 s for 50 MB ([run](https://github.com/artyomsv/scrivener/actions/runs/51495349840)) | E02-13; slice 10 |
 | The test port of the runner on the first address of each unit network, when the runner is a container (section 17.3) | Slice 7 |
@@ -88,7 +88,7 @@ Source: [section 29](spec/04-jobs-and-sandbox.md#29-not-verified).
 | Admission policy on sub-paths of pods, and optional CEL fields on the chosen cluster | Slice 20 |
 | Name lookups in an `internal` Docker network fail. They failed in all 100 rounds of the trial with Docker 28.0.4, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51468600946)). Open: the probe in Java | Slice 7 |
 | The probe sees a wall that opens late or not at all. Works on Docker in 20 of 20 starts per case, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51468600946)). Open: k3s and gVisor | Spike 2, E02-13 |
-| gVisor with memory volumes: speed and memory accounting | Spike 2 |
+| gVisor with memory volumes: speed and memory accounting, also for RapidOCR with 40 pages. Without gVisor: [record](spikes/spike-2-ocr.md) | Spike 2 |
 | Signature claim that many nodes can read on the chosen cluster | Part 09 |
 | Field names of the pod name and pod UID in the answer of the Kubernetes token check (section 9) | Slice 20 |
 
@@ -98,7 +98,10 @@ Source: [section 22](spec/05-documents-and-search.md#22-not-verified).
 
 | Point | Closed by |
 |---|---|
-| Speed, memory and quality of the OCR engines on scanned papers. First numbers with 5 clean pages, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51482966641)). ClamAV, docling and Tesseract wrote no file outside of the memory folders there | Spike 2 |
+| RapidOCR on other scans. Measured with 40 made pages, scanned with a phone at about 220 to 245 dpi ([record](spikes/spike-2-ocr.md)). Open: a flat scanner at 300 and 400 dpi, a plain photo, real papers with other fonts, stamps or handwriting | The owner scans the pages again; official samples |
+| Time of RapidOCR with the chosen setting (`use_cls` off) on a quiet machine, 5 runs. On a busy machine 2 runs took 18.7 and 20.8 s per page, but one page took 153.5 s, more than L46 ([record](spikes/spike-2-ocr.md)). Likely cause: the load | Spike 2, before slice 9 |
+| Two `OCR` units at the same time, and the target host | T-PER-03 |
+| A whole page that is turned. RapidOCR runs without its step for turned lines, so another step must make the page upright first (section 6.2) | Slice 9, with a `TEST-` page turned by 90, 180 and 270 degrees |
 | Memory and opening time of a full index on the target host; L63 with S3, the queries of the catch-up and the check of the vault code. On GitHub machines, 24.12.2026: with blocks of max 256 KiB an index at rest has max 181.1 MiB, so L60 fits; with default blocks it has 314.5 MiB after changes. Opening from the disk took max 2.60 s for the measured part ([run](https://github.com/artyomsv/scrivener/actions/runs/51482848129)) | Slices 13 and 14; T-PER-01 and T-PER-05 |
 | L66 (320 MiB) for a rebuild and for merges. Measured on GitHub machines, 24.12.2026: rebuild 320 MiB ([run](https://github.com/artyomsv/scrivener/actions/runs/51478162346)), largest sample during merges 303.5 MiB ([run](https://github.com/artyomsv/scrivener/actions/runs/51482848129)). Open: the target host; many changes in one go, where the whole process needed 640 MiB; what happens when a merge, or a rebuild that is found only after the opening, has no room in the sum of all indexes | Slice 14 |
 | Document list with 5,000 entries in less than 50 ms (section 13). Not reached: median 71 ms ([run](https://github.com/artyomsv/scrivener/actions/runs/51478162346)) and 138.5 ms on another machine ([run](https://github.com/artyomsv/scrivener/actions/runs/51482848129)), code not tuned. L62 passes | Slice 15 |
@@ -106,10 +109,11 @@ Source: [section 22](spec/05-documents-and-search.md#22-not-verified).
 | Lucene writes no temporary file with `ByteBuffersDirectory` | Test in slice 12 |
 | Upload stream through nginx and Quarkus without a file on disk. Works in the trial with 50 MB in both directions, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51478162346)) | Test in slice 2 |
 | S3 PUT of a stream with a known length, without a repeat, on the final host. Works on SeaweedFS 4.58 with 50 MB and a heap of 64 MB, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51674540667)) | The tests of slice 1 against the final host |
-| Values of 6.1 (text layer) and the confidence limit of 80 | Spike 2 with official samples |
+| The limit of 95 for amounts (L28). Preliminary: spike 2 had only six wrong amounts with the first setting and two with the chosen one | More scans, T-QUA-01 |
+| Text layers of real programs with faults. Spike 2 used planted faults, 12 pages of official forms and made pages (section 6.1) | Official samples |
+| A second OCR of the amounts against a PDF that shows one number and holds another (section 6.1). The time is known: 0.57 s per page. Open: the decision, and a test with such a PDF | Owner; slice 9 |
 | Phone browsers and HEIC | Test with real phones |
 | Number of value set versions in real use | Count on the owner system |
-| Time for a second OCR of the key amounts, against a PDF that shows one number and holds another (section 6) | Spike 2 |
 
 ### Part 06: AI analyst
 
