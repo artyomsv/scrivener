@@ -213,6 +213,7 @@ public record LockedRecord(UUID id, int version, byte[] lockedContent, byte[] lo
 - "Not found" and "belongs to another user" give the same empty answer.
 - A DAO never opens a lock. It moves bytes. The service opens them with the open vault.
 - `create` of a U table writes the `sub` of the transaction, not an argument.
+- `AccessLogDao.add` finds the `LogUserId` of the transaction itself. If the user has no row, it fails: no action ends without its line.
 
 | DAO | Tables | Pool |
 |---|---|---|
@@ -238,7 +239,7 @@ public record LockedRecord(UUID id, int version, byte[] lockedContent, byte[] lo
 
 ## 6. Schema
 
-The blocks below are the full content of the migrations, in order; only `V5` stands later, in section 6.12. Grants and policies are in section 7; in the real files they stand directly after the tables of the same migration.
+The blocks below are the full content of the migrations, in the order of the plan. Two files came first and have an earlier number: `V5` (section 6.12) and `V6` (section 6.5). Grants and policies are in section 7; in the real files they stand directly after the tables of the same migration.
 
 ### 6.1 `V1__db_schemas.sql`, `V2__account_user.sql`
 
@@ -403,7 +404,7 @@ CREATE TRIGGER unlock_method_epoch_tr BEFORE INSERT OR UPDATE OF epoch ON vault.
 
 `FOR SHARE` lets normal writers work side by side. The first transaction of a key change updates the vault row, so it waits for running writers, and later writers wait for it and then see the new epoch.
 
-### 6.4 `V6__session_tables.sql`
+### 6.4 `V7__session_tables.sql`
 
 ```sql
 CREATE UNLOGGED TABLE session.vault_session (
@@ -453,7 +454,7 @@ CREATE INDEX unlock_check_sub_ix ON session.unlock_check (sub, expires_at);
 - After a database crash both tables are empty. The user unlocks again. Backups hold the empty tables only (section 14.4).
 - Failed unlocks for L08 are counted from rows with `state = 'FAILED'`. The sweep deletes a check 20 minutes (T) after `expires_at`, so the window of 10 minutes is always there.
 
-### 6.5 `V7__accesslog_table.sql`
+### 6.5 `V6__accesslog_table.sql`
 
 ```sql
 CREATE TABLE audit.access_log (
@@ -1721,7 +1722,6 @@ What this means:
 | Point | How to close it |
 |---|---|
 | All SQL of this file on PostgreSQL 18 | Slices DM1 to DM19 |
-| The part of T-ISO-08 for the access log: its table does not exist yet | Slice DM8 |
 | The part of T-ISO-06 for the DAO: no DAO writes a row with a `vault_id` yet | Slice DM6 |
 | Index use with a policy function that reads another table | Plan test, slice DM11 |
 | `--no-unlogged-table-data` together with `pg_read_all_data` and row-level security | Restore test, part 09 |
@@ -1731,7 +1731,7 @@ What this means:
 
 ## 19. Build slices
 
-Each slice is one small pull request. "Needs" names slices of this file, or a part. The file numbers show the final order. A slice can come before a lower number (`V10` in DM8; the corpus of DM18 came first and has `V5`), so until the first real document the files are renumbered and test databases are made new (section 15, rule 2).
+Each slice is one small pull request. "Needs" names slices of this file, or a part. The file numbers show the final order. A slice can come before a lower number (`V10` in DM8; the corpus of DM18 and the access log came first and have `V5` and `V6`), so until the first real document the files are renumbered and test databases are made new (section 15, rule 2).
 
 | No. | Slice | Needs | Done when |
 |---|---|---|---|
@@ -1741,8 +1741,8 @@ Each slice is one small pull request. "Needs" names slices of this file, or a pa
 | DM4 | `V3` table `vault`, `may_access`, first policies, `VaultDao`, `VaultRef` | DM3 | Two `TEST-` users: each sees only its vault, also with raw SQL |
 | DM5 | Column list test and policy test | DM4 | A new column without a line in the file makes the test red |
 | DM6 | Rest of `V3`: methods, data keys, key change, epoch trigger | DM4 | Epoch test with two connections passes |
-| DM7 | `V6` session tables and `SessionSweep` SQL | DM6 | An ended session gives 0 rows; the sweep deletes it with the worker role |
-| DM8 | `V7` access log, `AccessLogDao`, clean-up role; `V10` idempotency keys | DM4 | Log test passes; the same key twice for one `sub` gives one row |
+| DM7 | `V7` session tables and `SessionSweep` SQL | DM6 | An ended session gives 0 rows; the sweep deletes it with the worker role |
+| DM8 | `V6` access log, `AccessLogDao`, clean-up role; `V10` idempotency keys | DM4 | Log test passes; the same key twice for one `sub` gives one row |
 | DM9 | `V8` stored objects, S3 client, write in three steps | DM6, 01: stream format | A stop between the steps leaves no row in `STORED` without an object |
 | DM10 | Padding frame and `RecordFormat` with one type (`upload`) | DM6 | Padding test passes; the `TEST-` sample `v1.bin` opens |
 | DM11 | `V9` upload and document, their DAOs | DM9, DM10 | Foreign key test passes; statement 13.3 gives a conflict for an old version |

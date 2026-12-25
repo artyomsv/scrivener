@@ -18,6 +18,22 @@ final class RowRules {
     private static final String MAY_ACCESS = "vault.may_access(vault_id)";
     private static final String IS_USER = " = current_setting('docvault.sub'::text, true))";
 
+    /** The access of audit.access_log: its owner is a random ID, and nobody changes a line. */
+    private static final String LOG_ACCESS = "U by `LogUserId`, insert only";
+
+    private static final String IS_LOG_USER =
+            "(log_user_id = ( SELECT u.log_user_id FROM vault.app_user u WHERE (u.sub"
+                    + IS_USER
+                    + "))";
+
+    /** Part 02, section 7.3: the clean-up role reaches only lines older than L70. */
+    private static final List<String> LOG_POLICIES =
+            List.of(
+                    "user_read PERMISSIVE SELECT {docvault_app} USING " + IS_LOG_USER + " CHECK -",
+                    "user_add PERMISSIVE INSERT {docvault_app} USING - CHECK " + IS_LOG_USER,
+                    "old_rows PERMISSIVE ALL {docvault_logclean}"
+                            + " USING (at < (now() - '1 year'::interval)) CHECK -");
+
     private RowRules() {}
 
     /**
@@ -35,7 +51,7 @@ final class RowRules {
             String code = access.get(name);
             if (code == null) {
                 faults.add(name + " is not in README, section 7");
-            } else if (!KNOWN_ACCESS.matcher(code).matches()) {
+            } else if (!KNOWN_ACCESS.matcher(code).matches() && !code.equals(LOG_ACCESS)) {
                 faults.add(name + " has an access that this test does not know: " + code);
             } else if (code.startsWith("V") || code.startsWith("U")) {
                 compare(table, code, vaultOnInsert.contains(name), faults);
@@ -68,6 +84,9 @@ final class RowRules {
     }
 
     private static List<String> policies(String table, String code, boolean vaultOnInsert) {
+        if (code.equals(LOG_ACCESS)) {
+            return LOG_POLICIES;
+        }
         String rule = code.startsWith("V") ? MAY_ACCESS : "(sub" + IS_USER;
         if (table.equals("vault.vault")) {
             rule = "(owner_sub" + IS_USER;
