@@ -484,7 +484,7 @@ The pod proof is only as good as the admission policy (section 18). Without the 
 
 ## 10. Job packet
 
-The packet is one JSON text in UTF-8, sealed as a whole, max 4 MiB (T). The schemas are in the folder `contract/v1/` of the resources of module `job-contract` (`job-contract/src/main/resources/`). `docproc` reads the same files. Unknown fields are refused on both sides.
+The packet is one JSON text in UTF-8, sealed as a whole, max 4 MiB (T). This is also the fixed bound of `seal` ([01, section 3](01-keys-and-sessions.md)), so a setting can only make it smaller. The schemas are in the folder `contract/v1/` of the resources of module `job-contract` (`job-contract/src/main/resources/`). `docproc` reads the same files. Unknown fields are refused on both sides.
 
 | File | Content |
 |---|---|

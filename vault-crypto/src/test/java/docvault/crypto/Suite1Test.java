@@ -27,7 +27,6 @@ class Suite1Test {
 
     private static final int MAX_CONTENT = 16 * 1024 * 1024;
 
-    private static final UUID JOB = UUID.fromString("00000000-0000-4000-8000-000000000004");
     private static final UUID SESSION = UUID.fromString("00000000-0000-4000-8000-000000000005");
 
     private static final LockContext.Content CONTENT =
@@ -45,7 +44,11 @@ class Suite1Test {
                 Arguments.of("V6", CONTENT),
                 Arguments.of("V5", DATA_KEY),
                 Arguments.of("E2", new LockContext.OldVaultKey(Vectors.VAULT, 1, 2)),
-                Arguments.of("E3", new LockContext.ResultSecret(Vectors.VAULT, JOB, 1)),
+                Arguments.of("E3", new LockContext.ResultSecret(Vectors.VAULT, Vectors.JOB, 1)),
+                Arguments.of(
+                        "E5", new LockContext.Result(Vectors.VAULT, Vectors.JOB, 1, "SCAN", 0)),
+                Arguments.of(
+                        "V15", new LockContext.Result(Vectors.VAULT, Vectors.JOB, 1, "OCR", 1)),
                 Arguments.of(
                         "E4",
                         new LockContext.Session(
