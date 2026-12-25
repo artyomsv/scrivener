@@ -39,7 +39,7 @@ with_tries() { # command...
 # old files go away first, and the Gradle home is empty.
 run_gradle() {
   local file
-  rm -rf "$work/home"
+  rm -rf "${work:?}/home"
   dependency_files | while IFS= read -r file; do rm -f -- "$file"; done
   GRADLE_USER_HOME="$work/home" ./gradlew --no-daemon --no-configuration-cache --rerun-tasks \
     --init-script ci/resolve-dependencies.init.gradle.kts \

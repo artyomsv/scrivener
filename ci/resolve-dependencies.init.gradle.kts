@@ -9,12 +9,15 @@ val devMode = "quarkusDevRuntimeClasspathConfigurationDeployment"
 fun isRange(version: String) = version.any { it in "[]()," } || version.endsWith("+") || version.startsWith("latest.")
 
 allprojects {
+  // With "--write-verification-metadata" Gradle resolves each configuration by itself, also one that the
+  // task below leaves out.
+  afterEvaluate { configurations.findByName(devMode)?.isCanBeResolved = false }
   tasks.register("resolveDependencies") {
     notCompatibleWithConfigurationCache("It reads the configurations of its project")
     doLast {
       val ranges = sortedSetOf<String>()
       project.configurations
-        .filter { it.isCanBeResolved && it.name != devMode }
+        .filter { it.isCanBeResolved }
         .forEach { configuration ->
           configuration.resolve()
           configuration.incoming.resolutionResult.allDependencies {
