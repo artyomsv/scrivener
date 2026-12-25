@@ -106,6 +106,12 @@ final class PremiumCase {
         return this;
     }
 
+    /** For a paper that has a field twice. */
+    PremiumCase paper(TestPaper paper) {
+        documents.add(paper.build());
+        return this;
+    }
+
     private static ValueFact value(String paper, String field, String text) {
         boolean money = text.matches("[A-Z]{3} .*");
         ValueType word =

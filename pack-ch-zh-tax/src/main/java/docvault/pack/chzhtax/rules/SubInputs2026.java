@@ -40,6 +40,7 @@ final class SubInputs2026 {
                 line(PREMIUMS, 604)
                         .paper("bank_tax_statement", "savings_interest")
                         .always("bank_tax_statement", "bank_interest_statement")
+                        .entries(SavingsInterest.OWN_INCOME.toArray(String[]::new))
                         .build(),
                 line(PREMIUMS, 607).lines(PREMIUMS, 601, 602, 603, 604).build(),
                 line(PREMIUMS, 605)

@@ -128,6 +128,20 @@ class PremiumDoubtsTest {
         }
     }
 
+    /** The user typed the income of a bank paper that is not in the vault. */
+    @ParameterizedTest
+    @ValueSource(strings = {"line_150", "line_539", "line_542"})
+    void anOwnIncomeCanHoldAnInterestToo(String entry) {
+        PremiumCase known = single().health("1").own(entry, "0.01");
+        assertOpen(known, PremiumTexts.INTEREST, "premiums.604");
+
+        known.own(entry, "0.00").assertEmpty("premiums.604");
+        known.assertReady("1", "premiums.606");
+        single().own(entry, "0.01")
+                .paper("bank_tax_statement", Map.of("savings_interest", "CHF 1"))
+                .assertReady("1", "premiums.604");
+    }
+
     @Test
     void anUncheckedSavingsInterestNeedsACheck() {
         PremiumCase known =

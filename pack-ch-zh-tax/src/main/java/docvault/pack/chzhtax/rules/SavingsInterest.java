@@ -18,6 +18,9 @@ import java.util.stream.Stream;
  */
 record SavingsInterest(String lineId) implements Formula {
 
+    /** Own amounts for the income of bank papers. Such an income can hold an interest too. */
+    static final List<String> OWN_INCOME = List.of("line_150", "line_539", "line_542");
+
     @Override
     public Result result(YearFacts facts, List<OwnEntry> entries, Map<String, Money> otherLines) {
         List<DocumentFact> papers = new ArrayList<>();
@@ -36,7 +39,19 @@ record SavingsInterest(String lineId) implements Formula {
             papers.add(paper);
             interest.addAll(known);
         }
-        return PremiumPapers.sum(interest, SamePaper.isAmong(papers, "client_last4"));
+        if (interest.isEmpty() && hasOwnIncome(entries)) {
+            return new Result(List.of(), Optional.of(PremiumTexts.INTEREST));
+        }
+        boolean twice =
+                papers.stream().anyMatch(paper -> SamePaper.isTwiceOn(paper, "savings_interest"));
+        return PremiumPapers.sum(interest, twice || SamePaper.isAmong(papers, "client_last4"));
+    }
+
+    private static boolean hasOwnIncome(List<OwnEntry> entries) {
+        OwnAnswers answers = new OwnAnswers(entries, List.of());
+        return OWN_INCOME.stream()
+                .flatMap(entry -> answers.amount(entry).stream())
+                .anyMatch(income -> income.amount().signum() != 0);
     }
 
     private static boolean isOfABank(DocumentFact paper) {

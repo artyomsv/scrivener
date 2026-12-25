@@ -35,6 +35,12 @@ class Inputs2026Test {
                     .map(FormLine::place)
                     .collect(Collectors.toUnmodifiableSet());
 
+    /** The questions, and the own amounts for the lines. */
+    private static final Set<String> OWN_ENTRIES =
+            OwnForms.definitions(Form2026.SECTIONS).stream()
+                    .map(definition -> definition.id().substring(OwnForms.PREFIX.length()))
+                    .collect(Collectors.toUnmodifiableSet());
+
     @Test
     void eachSupportedLineIsDescribedOnce() {
         assertEquals(
@@ -60,7 +66,7 @@ class Inputs2026Test {
                         .paper("test_type", "amount")
                         .paper("debt_statement", "test_field", Choice.yes("test_choice"))
                         .answers("test_answer")
-                        .entries("test_entry")
+                        .entries("test_entry", "line_999")
                         .lines("test", 2)
                         .compared("test", 3)
                         .always("test_type")
@@ -69,6 +75,7 @@ class Inputs2026Test {
         assertEquals(
                 List.of(
                         "test.1: amount of test_type",
+                        "test.1: line_999",
                         "test.1: test.2",
                         "test.1: test.3",
                         "test.1: test_answer",
@@ -164,7 +171,7 @@ class Inputs2026Test {
                     .filter(type -> !TYPES.containsKey("ch-zh-tax." + type))
                     .forEach(unknown::add);
             Stream.concat(inputs.answers().stream(), inputs.entries().stream())
-                    .filter(entry -> !OwnForms.QUESTIONS.containsKey(entry))
+                    .filter(entry -> !OWN_ENTRIES.contains(entry))
                     .forEach(unknown::add);
             Stream.concat(inputs.lines().stream(), inputs.compared().stream())
                     .filter(line -> !PLACES.contains(line))
