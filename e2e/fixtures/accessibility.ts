@@ -148,7 +148,10 @@ function motionFaults(page: Page): Promise<string[]> {
   });
 }
 
-/** Forced colours take away grounds and shadows. The focus must still be visible, and no word is cut. */
+/**
+ * Forced colours take away grounds and shadows, so the focus needs an outline. The Chromium of CI knows
+ * the setting but does not replace the colours: a person must look at them (docs/UNVERIFIED.md).
+ */
 async function forcedColourFaults(page: Page): Promise<string[]> {
   await page.emulateMedia({ forcedColors: "active" });
   await settle(page);
