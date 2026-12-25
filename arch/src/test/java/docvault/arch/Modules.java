@@ -47,7 +47,7 @@ final class Modules {
                     module("sandbox-probe", Set.of(), NONE),
                     module(
                             "gateway",
-                            Set.of("job-contract"),
+                            Set.of("job-contract", "fake-ai"),
                             List.of(
                                     "com.fasterxml.jackson.core:jackson-core",
                                     "tools.jackson.core:jackson-core")),

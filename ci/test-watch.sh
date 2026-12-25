@@ -91,7 +91,7 @@ list() { # file, run...
 }
 workflows() { # change
   jq --null-input '{workflows: (["daily", "weekly", "push"] | map({path: ".github/workflows/\(.).yml",
-    state: "active", name: "TEST-stranger", created_at: "1970-01-01T00:00:00.000+01:00"}))} | '"${1:-.}" >"$answers/workflows"
+    state: "active", name: "TEST-stranger"}))} | '"${1:-.}" >"$answers/workflows"
 }
 write() { # path, text
   mkdir -p "$(dirname "$tree/$1")"
@@ -120,18 +120,29 @@ start() { # Nothing is wrong
   echo '[]' >"$answers/issues"
 }
 
-watch() { # Prints the exit code and the faults, and keeps the faults in a file
-  local code=0
+hours_old() { # hours. For "since", the form of Git
+  echo "@$(date --utc --date "$1 hours ago" +%s) +0000"
+}
+save() { # Commits the files with the time "since", or 1970-01-01
   git -C "$tree" add -A 2>/dev/null
-  PATH="$work/bin:$PATH" TEST_ANSWERS=$answers DOCVAULT_ROOT=$tree "$scripts/watch.sh" \
+  GIT_AUTHOR_DATE="${since:-@0 +0000}" GIT_COMMITTER_DATE="${since:-@0 +0000}" git -C "$tree" \
+    -c user.name=TEST -c user.email=test@test.invalid -c commit.gpgsign=false commit -q --allow-empty -m TEST
+}
+watch() { # Prints the exit code and the faults, and keeps the faults and the green workflows in files
+  local code=0
+  save
+  PATH="$work/bin:$PATH" TEST_ANSWERS=$answers DOCVAULT_ROOT=$tree "$scripts/watch.sh" "$work/green" \
     >"$work/faults" 2>/dev/null || code=$?
   echo "exit $code$(sed 's/^/, /' "$work/faults" | tr -d '\n')"
 }
 issue() { # Prints the exit code and what was sent to GitHub
   local code=0
   : >"$answers/log"
-  PATH="$work/bin:$PATH" TEST_ANSWERS=$answers "$scripts/watch-issue.sh" "$work/faults" >/dev/null 2>&1 || code=$?
+  PATH="$work/bin:$PATH" TEST_ANSWERS=$answers "$scripts/watch-issue.sh" "$work/faults" "$work/green" >/dev/null 2>&1 || code=$?
   echo "exit $code$(sed 's/^/, /' "$answers/log" | tr -d '\n')"
+}
+comment() { # Prints if the text is in the last comment
+  if grep -qF -- "$1" "$answers/comment"; then echo yes; else echo no; fi
 }
 shown() { # Prints if the text is in the issue that our workflow wrote
   local text
@@ -139,7 +150,10 @@ shown() { # Prints if the text is in the issue that our workflow wrote
   if grep -qF -- "$1" <<<"$text"; then echo yes; else echo no; fi
 }
 
-never='`daily.yml` never started by its schedule, and it exists for more than 48 hours'
+never='`daily.yml` never started by its schedule, and its schedule exists for more than 48 hours'
+red_run() { # number, hours ago; the text of the fault
+  echo "\`daily.yml\` is red in its last scheduled run $1 of $(ago "$2" | cut -c1-10), commit \`$commit\`"
+}
 
 test_schedules() {
   start
@@ -151,15 +165,19 @@ test_schedules() {
   same "a start by a push does not count" "exit 1" "$(watch | cut -d, -f1)"
   list daily.yml.schedule "$(run 1 daily.yml 1 '.head_repository.full_name = "TEST/scrivener"')"
   same "a run in a fork does not count" "exit 1, $never" "$(watch)"
-  list daily.yml.schedule "$(run 1 daily.yml 1 '.conclusion = "failure"')"
-  same "a red run is a start" "exit 0" "$(watch)"
   list daily.yml.schedule
   same "a schedule that never started" "exit 1, $never" "$(watch)"
-  workflows ".workflows[0].created_at = \"$(ago 40 | cut -c1-19).000+00:00\""
-  same "a new workflow has time for its first start" "exit 0" "$(watch)"
   start
   list weekly.yml.schedule "$(run 2 weekly.yml 193)"
   same "a weekly workflow that did not start for 8 days" "exit 1" "$(watch | cut -d, -f1)"
+  start
+  local mixed='exit 1, `daily.yml` has a daily and a weekly schedule. Nobody can see which one started a run: use two files'
+  write .github/workflows/daily.yml $'on:\n  schedule:\n    - cron: "1 2 * * *"\n    - cron: "3 4 * * 1"'
+  same "a daily and a weekly schedule in one file are refused" "$mixed" "$(watch)"
+  write .github/workflows/daily.yml $'on:\n  schedule:\n    - cron: "3 4 * * 1"\n    - cron: "1 2 * * *"\n    - cron: "5 6 * * *"'
+  same "a weekly and two daily schedules in one file are refused" "$mixed" "$(watch)"
+  write .github/workflows/daily.yml $'on:\n  schedule:\n    - cron: "1 2 * * *"\n    - cron: "3 14 * * *"'
+  same "two daily schedules in one file are permitted" "exit 0" "$(watch)"
   start
   write .github/workflows/TEST-new.yml $'on:\n  schedule:\n    - cron: "1 2 * * *"'
   same "a name of a workflow that is not permitted" "exit 2" "$(watch)"
@@ -177,6 +195,52 @@ test_schedules() {
   start
   rm "$answers/daily.yml.schedule"
   same "GitHub does not answer" "exit 2" "$(watch)"
+}
+
+# The time of a schedule starts when it reaches master.
+test_new_schedules() {
+  local daily=$'on:\n  schedule:\n    - cron: "3 4 * * *"'
+  start
+  list daily.yml.schedule
+  write .github/workflows/daily.yml 'on: push'
+  save
+  write .github/workflows/daily.yml "$daily"
+  same "a new schedule in an old workflow has time for its first start" "exit 0" "$(since=$(hours_old 47) watch)"
+  start
+  list daily.yml.schedule
+  save
+  write .github/workflows/daily.yml "$daily"
+  same "a new schedule without a start in its time" "exit 1, $never" "$(since=$(hours_old 49) watch)"
+  start
+  list daily.yml.schedule
+  save
+  write .github/workflows/daily.yml "$(<"$tree/.github/workflows/daily.yml")"$'\n# TEST'
+  same "a change beside the schedule gives no new time" "exit 1, $never" "$(since=$(hours_old 1) watch)"
+  start
+  list daily.yml.schedule "$(run 1 daily.yml 49)"
+  save
+  write .github/workflows/daily.yml "$daily"
+  same "a changed schedule has time for its next start" "exit 0" "$(since=$(hours_old 47) watch)"
+  start
+  save
+  git -C "$tree" rev-parse HEAD >"$tree/.git/shallow"
+  same "a history that is not complete" "exit 2" "$(watch)"
+}
+
+test_results() {
+  start
+  list daily.yml.schedule "$(run 5 daily.yml 1 '.conclusion = "failure"')" "$(run 1 daily.yml 25)"
+  same "a red scheduled run" "exit 1, $(red_run 5 1)" "$(watch)"
+  same "only the other workflow is green" '`weekly.yml`' "$(cut -d' ' -f1 "$work/green")"
+  list daily.yml.schedule "$(run 5 daily.yml 1 '.conclusion = "timed_out"')"
+  same "a scheduled run without time left is red" "exit 1, $(red_run 5 1)" "$(watch)"
+  list daily.yml.schedule "$(run 6 daily.yml 0 '.status = "in_progress" | .conclusion = null')" \
+    "$(run 5 daily.yml 1 '.conclusion = "failure"')"
+  same "a run without an end does not hide a red one" "exit 1, $(red_run 5 1)" "$(watch)"
+  list daily.yml.schedule "$(run 6 daily.yml 1 '.event = "push" | .conclusion = "failure"')" "$(run 5 daily.yml 2)"
+  same "a red run of a push is no red scheduled run" "exit 0" "$(watch)"
+  list daily.yml.schedule "$(run 6 daily.yml 1)" "$(run 5 daily.yml 25 '.conclusion = "failure"')"
+  same "a green run after a red one" "exit 0" "$(watch)"
 }
 
 test_starts() {
@@ -256,17 +320,42 @@ test_issue() {
   same "the issue names no old fault" no "$(shown "$never")"
 }
 
+# Red, red again, green
+test_red_issue() {
+  start
+  list daily.yml.schedule "$(run 5 daily.yml 30 '.conclusion = "failure"')"
+  watch >/dev/null
+  same "a red run opens one issue" "exit 0, POST issues" "$(issue)"
+  same "the issue names the red run" yes "$(shown "- $(red_run 5 30)")"
+  list daily.yml.schedule "$(run 6 daily.yml 6 '.conclusion = "failure"')"
+  write ci/exceptions/TEST.yaml "$(entry 2)"
+  watch >/dev/null
+  same "a second red run updates the issue" "exit 0, POST issues/7/comments, PATCH issues/7" "$(issue)"
+  same "two red runs are not green again" no "$(comment "Green again:")"
+  list daily.yml.schedule "$(run 8 daily.yml 1)"
+  watch >/dev/null
+  same "a green run updates the issue" "exit 0, POST issues/7/comments, PATCH issues/7" "$(issue)"
+  same "the comment says green again" "yes yes" \
+    "$(comment "Green again:") $(comment "- \`daily.yml\` is green in its last scheduled run 8 of $(ago 1 | cut -c1-10)")"
+  same "a workflow that was not red is not green again" no "$(comment weekly.yml)"
+  same "the other fault is still in the comment" yes "$(comment "ends on $(day 2)")"
+  same "green again does not close the issue" null "$(jq '.[0].state' "$answers/issues" | tr -d '\r')"
+  echo '`weekly.yml` <img src=TEST>' >"$work/green"
+  same "a green line with other characters is refused" "exit 2" "$(issue)"
+}
+
 test_strangers() {
   start
   # All faults that come from an answer of GitHub, with texts of a stranger in each answer.
-  list daily.yml.schedule "$(run 1 daily.yml 1 '.head_branch = "TEST-stranger"')" "$(run 1 daily.yml 49)"
+  list daily.yml.schedule "$(run 1 daily.yml 1 '.head_branch = "TEST-stranger"')" \
+    "$(run 1 daily.yml 49 '.conclusion = "failure"')"
   local bad='.event = "push" | .conclusion = "startup_failure"'
   list push.yml.master "$(run 14 push.yml 0 "$bad | .head_sha = \"TEST-stranger\"")" "$(run 11 push.yml 1 "$bad")" \
     "$(run 12 push.yml 2 "$bad")" "$(run 13 push.yml 3 "$bad")"
   workflows '.workflows[1].state = "TEST-stranger"'
   jq --null-input '[{number: 3, title: "Pipeline watch", user: {login: "TEST-stranger"}, body: "TEST-stranger"},
     {number: 4, title: "Pipeline watch", user: {login: "github-actions[bot]"}, pull_request: {}}]' >"$answers/issues"
-  same "three faults from the answers" 3 "$(watch >/dev/null && wc -l <"$work/faults" | tr -d ' ')"
+  same "four faults from the answers" 4 "$(watch >/dev/null && wc -l <"$work/faults" | tr -d ' ')"
   same "an issue of a stranger with our title is not used" "exit 0, POST issues" "$(issue)"
   same "a text of a stranger is not in the issue" "yes no" "$(shown "$commit") $(shown TEST-stranger)"
   echo '`daily.yml` <img src=TEST>' >"$work/faults"
@@ -297,15 +386,35 @@ plant() { # title of the case that must turn red, script, sed command
 }
 
 test_schedules
+test_new_schedules
+test_results
 test_starts
 test_cache_and_entries
 test_issue
+test_red_issue
 test_strangers
 if [[ -z ${SCRIPTS:-} ]]; then
   plant "a daily workflow that did not start for 49 hours" watch.sh 's/^daily_hours=.*/daily_hours=50/'
   plant "a weekly workflow that did not start for 8 days" watch.sh 's/^weekly_hours=.*/weekly_hours=194/'
+  plant "a daily and a weekly schedule in one file are refused" watch.sh 's/; then now=mixed; fi/; then true; fi/'
+  plant "a weekly and two daily schedules in one file are refused" watch.sh 's/^    hours=$now/    hours=${hours:-$now}/'
+  plant "two daily schedules in one file are permitted" watch.sh 's/${hours:-$now} != "$now"/-n $hours/'
   plant "a start by a push does not count" watch.sh 's/$4 == "schedule" && //'
-  plant "a new workflow has time for its first start" watch.sh 's/${last:-$known}/${last:-1970-01-01}/'
+  plant "a new schedule in an old workflow has time for its first start" watch.sh 's/$since -gt $started/-n ""/'
+  plant "a new schedule without a start in its time" watch.sh 's/^  echo "$since"/  date +%s/'
+  plant "a change beside the schedule gives no new time" watch.sh "s/ -G'cron:'//"
+  plant "a changed schedule has time for its next start" watch.sh 's/$since -gt $started/-z $last/'
+  plant "a history that is not complete" watch.sh '/--is-shallow-repository/d'
+  plant "a red scheduled run" watch.sh '/^      check_result /d'
+  plant "a scheduled run without time left is red" watch.sh 's/$result == success/$result != failure/'
+  plant "a run without an end does not hide a red one" watch.sh 's/ && $1 != "waiting"//'
+  plant "a red run of a push is no red scheduled run" watch.sh 's/$4 == "schedule" && $1/$1/'
+  plant "a red run opens one issue" watch.sh 's/^    found .* is red in .*/    true/'
+  plant "the comment says green again" watch-issue.sh 's/^  if \[\[ -n $again \]\]/  if false/'
+  plant "two red runs are not green again" watch.sh 's/^  if \[\[ $result == success \]\]; then/  echo "\\`$1\\` is green in TEST" >>"$green"\n&/'
+  plant "a workflow that was not red is not green again" watch-issue.sh 's/if grep -qF -- "- .*; then again/if true; then again/'
+  plant "green again does not close the issue" watch-issue.sh 's/^send PATCH .*/& --arg state closed/'
+  plant "a green line with other characters is refused" watch-issue.sh 's/ "$1" "$green"; then fail/ "$1"; then fail/'
   plant "a workflow that is switched off" watch.sh 's/if .state == "active"/if true/'
   plant "two faults at the start" watch.sh 's/$count -eq 3/$count -eq 2/'
   plant "a red run with a job is no fault at the start" watch.sh 's/$jobs -eq 0/$jobs -ge 0/'

@@ -22,6 +22,9 @@ import java.util.Arrays;
  */
 final class Hpke {
 
+    /** The encapsulated key and the tag. */
+    static final int OVERHEAD = KeyBytes.SIZE + AesGcm.TAG_SIZE;
+
     private static final HpkeParameters PARAMETERS = parameters();
 
     private Hpke() {}

@@ -6,6 +6,8 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import docvault.service.ops.TestCertificate;
+import io.agroal.api.AgroalDataSource;
+import io.agroal.api.transaction.TransactionIntegration;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.Connection;
@@ -15,7 +17,6 @@ import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import javax.sql.DataSource;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -55,6 +56,20 @@ class PoolsTest {
     void eachPoolHasItsRoleItsSizeAndTls() throws SQLException {
         assertPool("docvault_app", 16, pools.app());
         assertPool("docvault_worker", 4, pools.worker());
+    }
+
+    /** So no transaction can span both roles. */
+    @Test
+    void noPoolTakesPartInATransactionOfAnother() throws SQLException {
+        for (DataSource pool : List.of(pools.app(), pools.worker())) {
+            TransactionIntegration integration =
+                    pool.unwrap(AgroalDataSource.class)
+                            .getConfiguration()
+                            .connectionPoolConfiguration()
+                            .transactionIntegration();
+
+            assertEquals(TransactionIntegration.none().getClass(), integration.getClass());
+        }
     }
 
     /** Else the text of the error could hold the values of a row. */
@@ -102,9 +117,11 @@ class PoolsTest {
     /** A new file in db/migration without the new number in StartState makes this test red. */
     @Test
     void theNumberOfThisBuildIsTheOneOfTheNewestMigration() {
-        assertEquals(
-                Optional.of(StartState.SCHEMA_OF_THIS_BUILD),
-                new StartState(pools).schemaVersion());
+        SchemaAge schema = new StartState(pools).schema().orElseThrow();
+
+        assertEquals(Integer.toString(StartState.SCHEMA_OF_THIS_BUILD), schema.version());
+        assertTrue(schema.oldestApp() > 0, schema::toString);
+        assertTrue(schema.oldestApp() <= StartState.SCHEMA_OF_THIS_BUILD, schema::toString);
     }
 
     @Test

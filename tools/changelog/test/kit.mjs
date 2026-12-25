@@ -21,7 +21,8 @@ process.on("exit", () => {
 export function makeKit(fragments = {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "changelog-test-"));
   folders.push(root);
-  const parts = ["tools/changelog", "changelog.d/README.md"];
+  const parts = ["tools/changelog", "tools/migrations"];
+  parts.push("changelog.d/README.md");
   parts.push("ci/secret-scan.sh", ".gitleaks.toml");
   parts.push("ci/file-guard.sh", "ci/hooks");
   for (const part of parts) {

@@ -5,6 +5,8 @@
 #   trivy      the file trivy_<version>_checksums.txt of the release
 #   jdk        the file .sha256.txt beside the archive
 #   node       the file SHASUMS256.txt beside the archive
+#   helm       the file .sha256sum beside the archive, and the page of the release on GitHub
+#   kubeconform  the file CHECKSUMS of the release
 #   chromium-headless-shell  nowhere. The hash is of the file seen on 2026-12-24. The address of
 #              Playwright leads to storage.googleapis.com, so this is one source, not two.
 #              ci/browser-folder.sh compares the version
@@ -26,3 +28,5 @@ osv-scanner 57f5f728d1d2e5fe74c38e9e900d3ce707316b206360cfc3a798eb997d183b1f - h
 trivy c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6 trivy https://github.com/aquasecurity/trivy/releases/download/v0.77.0/trivy_0.77.0_Linux-64bit.tar.gz
 chromium-headless-shell 0809928b7d89fff5fbb0f135afd93b950be8d4260631eda83f9ab7bda23e5e2b chrome-headless-shell-linux64/chrome-headless-shell https://cdn.playwright.dev/builds/cft/160.0.8195.19/linux64/chrome-headless-shell-linux64.zip
 python f047c0214cc4e037b2189b0d48be9e499bb51d8342fe981d4584b2e1414f9740 python/bin/python3.13 https://github.com/astral-sh/python-build-standalone/releases/download/20261215/cpython-3.13.18%2B20261215-x86_64-unknown-linux-gnu-install_only.tar.gz
+helm 6cdf79e68da335e67f615c89c9ff090ff4733dbfef5ee8fd5f93ffbdd7460656 linux-amd64/helm https://get.helm.sh/helm-v4.3.3-linux-amd64.tar.gz
+kubeconform 9bc2bffbf71f261128533edaf912153948b7ff238f9a531ae6d34466ec287883 kubeconform https://github.com/yannh/kubeconform/releases/download/v0.8.0/kubeconform-linux-amd64.tar.gz
