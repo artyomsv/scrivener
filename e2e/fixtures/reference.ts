@@ -98,11 +98,14 @@ async function saveSheet(page: Page, html: string, width: number, to: string) {
  * Shows the open page or dialog in each size and theme that the reference has for this state, and
  * makes one picture for each. The state of a dialog is "dialog". Gives the names of the files in
  * e2e/test-results/pictures. The page keeps the last size and theme.
+ *
+ * A state that the reference does not have stands beside the nearest one. "shown" is then its name.
  */
 export async function compareWithReference(
   page: Page,
   id: string,
   state: string,
+  shown = state,
 ): Promise<string[]> {
   const names: string[] = [];
   for (const picture of referencePictures(id, state)) {
@@ -115,11 +118,11 @@ export async function compareWithReference(
       scale: "css",
     });
     const reference = readFileSync(path.join(ROOT, REFERENCE, file));
-    const name = `reference-${id}-${state}-${device}-${theme}.png`;
+    const name = `reference-${id}-${shown}-${device}-${theme}.png`;
     await saveSheet(
       page,
       sheetOf(
-        `${id}, ${state}, ${device}, ${theme}`,
+        `${id}, ${shown}, ${device}, ${theme}`,
         dataAddress("jpeg", reference),
         dataAddress("png", built),
       ),
