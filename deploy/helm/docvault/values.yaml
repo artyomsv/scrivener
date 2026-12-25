@@ -4,6 +4,11 @@
 brand:
   name: Scrivener
 
+# release has no default: it is the content of release.json, with the digest of each of our images.
+
+# Only for copies of the images in another registry: "address" and the name of a "pullSecret".
+registry: {}
+
 # The port that the browser sees. publicHost has no default.
 publicPort: 443
 
@@ -50,9 +55,6 @@ bundled:
 
 # Names of Secrets that exist already. There is no field for a value of a secret.
 secrets: {}
-
-# The image of the jobs has no default.
-opsTools: {}
 
 vaultService:
   # Always 1: open vaults are only in the memory of this one process.
