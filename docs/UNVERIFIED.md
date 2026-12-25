@@ -140,7 +140,8 @@ Source: [section 23](spec/07-tax-pack-zurich.md#23-open-points).
 |---|---|
 | Full-year guide and forms for 2026 | Forms page of the canton in January 2027 |
 | Year of a medical bill: bill date or payment date | Corpus: ZStB 32.1, federal circular 11; else tax office |
-| Rounding of form lines | Demo of ZHprivateTax; else tax office |
+| Rounding of the lines of the forms 300, 355, 360, 365, 367 and 370. Form 340 says it (part 07, 10.5) | Demo of ZHprivateTax; else tax office |
+| Line 490 with more debts than assets: 0 or an amount below 0 | Demo of ZHprivateTax; else tax office |
 | German names of papers and fields with `-` in "Named in" (07, sections 5 and 6): no official paper names them. Also open: how banks, insurers and day nurseries really name them | Samples of real papers that the owner sees; reading instructions |
 | The instructions of the pack for split, reading and analyst (07, sections 7 and 19) give right answers. No AI provider has read them. Also open: headings of private papers (7.1), and that a form 11 of an unemployment fund is a `daily_allowance` | Spike 3; reading test with official samples; T-QUA-01 to T-QUA-06 |
 | English names of papers and fields are our own translations (07, section 20): no office has confirmed them | The owner reads them on the pages; official papers in English where they exist |
@@ -149,6 +150,7 @@ Source: [section 23](spec/07-tax-pack-zurich.md#23-open-points).
 | Which lines of form 300 a paper without support opens, by its topic (07, section 10.2). Chosen by the names of the lines | Tax office or tax expert |
 | Pairs of a guide line with eCH-0278 and eCH-0119 (07, section 17) were compared by name only. Also open: the element for the lines 284, 390, 404, 406, 412, 416, 460 and 540 | Text of both standards, before the export is built |
 | Part-time and part-year rule for flat job costs | Text of the order behind ZStB 26.1 |
+| Meals and shift work share one limit of the year, and no day counts twice (07, section 11, C09). Until then the pack asks | Tax office or tax expert |
 | A 3a purchase and the two-earner deduction (C24) | Tax office or tax expert |
 | Names and order of the fields in ZHprivateTax 2026, accepted file types and sizes, accepted number format for "Copy" | Demo, when the 2026 version is online |
 | Rules C01 to C35 are correct | Tax expert, if the owner decides so (D8). Until then the owner checks them |

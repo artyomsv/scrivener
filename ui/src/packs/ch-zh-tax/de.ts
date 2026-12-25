@@ -330,9 +330,15 @@ export const de: Record<string, string> = {
     "Zwischentotal Bruttoerträge B, Werte ohne Verrechnungssteuerabzug",
   "ch-zh-tax.line.securities.150": "Total Bruttoertrag A+B",
   "ch-zh-tax.line.securities.540": "Ihr Verrechnungssteueranspruch",
+  "ch-zh-tax.line.securities.tax_value": "Steuerwert",
+  "ch-zh-tax.line.securities.income_a":
+    "Bruttoertrag A, Werte mit Verrechnungssteuerabzug",
+  "ch-zh-tax.line.securities.income_b":
+    "Bruttoertrag B, Werte ohne Verrechnungssteuerabzug",
   "ch-zh-tax.sec.debts": "Formular 355 Schuldenverzeichnis",
   "ch-zh-tax.line.debts.3200": "Total Privatschulden",
   "ch-zh-tax.line.debts.3201": "Total private Schuldzinsen",
+  "ch-zh-tax.line.debts.debt": "Schuld am 31. Dezember",
   "ch-zh-tax.sec.health":
     "Formular 370 Aufstellung über Krankheits- und Unfallkosten",
   "ch-zh-tax.line.health.300":
@@ -420,6 +426,7 @@ export const de: Record<string, string> = {
   "ch-zh-tax.line.assets.400": "Wertschriften und Guthaben",
   "ch-zh-tax.line.assets.404": "Bargeld, Gold und andere Edelmetalle",
   "ch-zh-tax.line.assets.406": "Lebens- und Rentenversicherungen",
+  "ch-zh-tax.line.assets.insurance": "Steuerwert der Versicherung",
   "ch-zh-tax.line.assets.412": "Motorfahrzeuge",
   "ch-zh-tax.line.assets.416": "Übrige Vermögenswerte",
   "ch-zh-tax.line.assets.460": "Total der Vermögenswerte",
@@ -440,6 +447,22 @@ export const de: Record<string, string> = {
     "Schenkungen, Erbvorbezug, Erbschaften, Beteiligung an Erbengemeinschaften, erhalten",
   "ch-zh-tax.line.assets.519":
     "Schenkungen, Erbvorbezug, Erbschaften, Beteiligung an Erbengemeinschaften, ausgerichtet",
+  "ch-zh-tax.att.salary": "Lohnausweise",
+  "ch-zh-tax.att.allowances":
+    "Bescheinigungen über Taggelder und Familienzulagen",
+  "ch-zh-tax.att.pillar3a": "Bescheinigungen über Beiträge an die Säule 3a",
+  "ch-zh-tax.att.pension_fund": "Bescheinigungen über Beiträge an die 2. Säule",
+  "ch-zh-tax.att.bank": "eSteuerauszug der Bank für den Import",
+  "ch-zh-tax.att.bank_other": "Weitere Bankbelege",
+  "ch-zh-tax.att.childcare_list": "Aufstellung der Kinderbetreuungskosten",
+  "ch-zh-tax.att.health_list": "Aufstellung der Krankheits- und Unfallkosten",
+  "ch-zh-tax.att.education": "Belege zu Aus- und Weiterbildungskosten",
+  "ch-zh-tax.att.donations_list": "Aufstellung der Zuwendungen",
+  "ch-zh-tax.att.job_costs_list": "Aufstellung der effektiven Berufskosten",
+  "ch-zh-tax.att.debts": "Belege zu den Schulden",
+  "ch-zh-tax.att.life_insurance": "Bescheinigungen über Lebensversicherungen",
+  "ch-zh-tax.note.attachments":
+    "Diese Liste kann unvollständig sein. ZHprivateTax entscheidet, welche Belege nötig sind.",
   "ch-zh-tax.own.person1": "Person 1 der Steuererklärung",
   "ch-zh-tax.own.full_year_zurich":
     "Das ganze Jahr im Kanton Zürich steuerpflichtig",
@@ -490,20 +513,109 @@ export const de: Record<string, string> = {
   "ch-zh-tax.own.adult_children_in_education":
     "Volljährige Kinder in Erstausbildung",
   "ch-zh-tax.own.children_outside_household": "Kinder ausserhalb des Haushalts",
-  "ch-zh-tax.own.shared_custody": "Geteilte Obhut für ein Kind",
+  "ch-zh-tax.own.shared_custody":
+    "Geteilte Obhut mit einem Elternteil ausserhalb dieser Steuererklärung",
+  "ch-zh-tax.own.childcare_allowed":
+    "Kinderbetreuung nur wegen Arbeit, Ausbildung oder Erwerbsunfähigkeit",
   "ch-zh-tax.own.cash_and_metals": "Wert von Bargeld, Gold und Edelmetallen",
   "ch-zh-tax.own.vehicle_value": "Wert der Motorfahrzeuge",
   "ch-zh-tax.own.other_assets": "Wert der übrigen Vermögenswerte",
   "ch-zh-tax.own.complete_income": "Keine weiteren Einkünfte",
   "ch-zh-tax.own.complete_deductions": "Keine weiteren Abzüge",
   "ch-zh-tax.own.complete_assets": "Keine weiteren Vermögenswerte",
+  "ch-zh-tax.note.certificate_unclear":
+    "Der Lohnausweis des Haupterwerbs fehlt oder ist nicht klar. Bitte Person, Nebenerwerb und die Felder F und G prüfen.",
+  "ch-zh-tax.note.travel_free":
+    "Feld F des Lohnausweises ist angekreuzt: kein Abzug für Fahrkosten.",
+  "ch-zh-tax.note.travel_ticket":
+    "Bitte die Kosten des Abonnements prüfen: Beleg und Eingaben passen nicht zusammen, oder der Betrag ist nicht brauchbar.",
+  "ch-zh-tax.note.travel_days":
+    "Mehr Arbeitstage als üblich. Bitte die Zahl der Tage prüfen.",
+  "ch-zh-tax.note.meal_and_shift":
+    "Ein Tag zählt nur einmal: für Verpflegung oder für Schichtarbeit. Bitte die Tage prüfen.",
+  "ch-zh-tax.step.travel_ticket": "Kosten des Abonnements nach den Belegen",
+  "ch-zh-tax.step.travel_ticket_own":
+    "Kosten des Abonnements nach Ihrer Eingabe",
+  "ch-zh-tax.step.travel_bicycle": "Pauschale für Fahrrad oder Kleinmotorrad",
+  "ch-zh-tax.step.travel_by_km":
+    "Arbeitstage x Kilometer pro Tag x Ansatz, mit der üblichen Zahl der Tage zum Vergleich",
+  "ch-zh-tax.step.travel_free": "Feld F des Lohnausweises: keine Fahrkosten",
+  "ch-zh-tax.step.travel_sum": "Summe der Fahrkosten",
+  "ch-zh-tax.step.meal_days":
+    "Tage mit auswärtiger Verpflegung x Ansatz pro Tag",
+  "ch-zh-tax.step.shift_days":
+    "Tage mit Schicht- oder Nachtarbeit x Ansatz pro Tag",
+  "ch-zh-tax.step.meal_and_shift":
+    "Verpflegung und Schichtarbeit zusammen, zum Vergleich mit den Arbeitstagen und der Jahresgrenze",
+  "ch-zh-tax.step.year_limit": "Höchstens der Abzug für ein Jahr",
+  "ch-zh-tax.step.round_francs": "Auf ganze Franken gerundet",
+  "ch-zh-tax.note.childcare_child":
+    "Prüfen: Der Beleg sagt nicht, für welches Kind ein Betrag ist.",
+  "ch-zh-tax.note.childcare_values":
+    "Prüfen: Im Betreuungsbeleg fehlt eine Angabe, oder zwei Angaben passen nicht zusammen.",
+  "ch-zh-tax.note.childcare_age":
+    "Prüfen: Ein Kind erreicht in diesem Jahr die Altersgrenze. Nur die Kosten vor dem Geburtstag zählen.",
+  "ch-zh-tax.note.childcare_flat":
+    "Prüfen: Der Beleg nennt nur eine Pauschale. Für diesen Fall gibt es hier keine Regel.",
+  "ch-zh-tax.note.child_birth_year":
+    "Prüfen: Das Geburtsjahr eines Kindes fehlt oder passt nicht zum Steuerjahr.",
+  "ch-zh-tax.note.adult_children":
+    "Prüfen: Es sind mehr volljährige Kinder in Erstausbildung angegeben als erfasst.",
+  "ch-zh-tax.step.childcare_cost":
+    "Betreuungskosten eines Belegs ohne Verpflegung und Beiträge Dritter",
+  "ch-zh-tax.step.childcare_cost_flat":
+    "Pauschale Betreuungskosten eines Belegs ohne Lebenshaltungskosten",
+  "ch-zh-tax.step.childcare_child":
+    "Betreuungskosten eines Kindes, begrenzt auf den Höchstbetrag",
+  "ch-zh-tax.step.childcare_sum": "Summe der Betreuungskosten aller Kinder",
+  "ch-zh-tax.step.childcare_rounded":
+    "Betreuungskosten, auf ganze Franken gerundet",
+  "ch-zh-tax.step.child_deduction": "Zahl der Kinder mal Kinderabzug",
+  "ch-zh-tax.step.couple_deduction": "Fester Abzug für Ehegatten",
   "ch-zh-tax.note.own_entry_used":
     "Ihre Eingabe gilt. Die Berechnung steht in den Schritten.",
   "ch-zh-tax.note.own_entry_only": "Ihre Eingabe, ohne Berechnung.",
   "ch-zh-tax.note.answer_missing": "Für diese Zeile fehlt eine Antwort.",
   "ch-zh-tax.note.part_year":
     "Nicht unterstützt: Steuerpflicht nur für einen Teil des Jahres in Zürich.",
+  "ch-zh-tax.note.list_value_missing":
+    "Auf einem Papier fehlt ein Betrag, den diese Zeile braucht.",
+  "ch-zh-tax.note.list_not_francs":
+    "Ein Betrag ist nicht in Franken angegeben. Bitte prüfen.",
+  "ch-zh-tax.note.list_negative":
+    "Ein Betrag ist negativ. Bitte prüfen, ob er hierher gehört.",
+  "ch-zh-tax.note.list_total_twice":
+    "Das gleiche Total steht mehrmals auf dem Papier. Bitte prüfen.",
+  "ch-zh-tax.note.list_tax_unclear":
+    "Nicht klar ist, von welchem Zins die Verrechnungssteuer abgezogen wurde.",
+  "ch-zh-tax.note.list_other_owner":
+    "Dieses Papier gehört vielleicht nicht in diese Steuererklärung. Bitte prüfen, wem es gehört.",
+  "ch-zh-tax.note.list_open":
+    "Ein Eintrag der Liste hat noch keinen klaren Betrag.",
+  "ch-zh-tax.note.claim_differs":
+    "Die Verrechnungssteuer auf den Papieren passt nicht zum Bruttoertrag A. Bitte prüfen.",
+  "ch-zh-tax.note.debts_above_assets":
+    "Die Schulden sind höher als die Vermögenswerte. Bitte prüfen, was das Formular hier verlangt.",
+  "ch-zh-tax.step.add_amounts": "Summe",
+  "ch-zh-tax.step.round_to_francs": "Auf ganze Franken gerundet",
+  "ch-zh-tax.step.round_to_five_rappen": "Auf 5 Rappen gerundet",
+  "ch-zh-tax.step.share_of_income_a": "Anteil vom Bruttoertrag A",
+  "ch-zh-tax.step.assets_less_debts": "Vermögenswerte abzüglich Schulden",
+  "ch-zh-tax.note.income_amount_unusable":
+    "Ein Betrag ist negativ, nicht lesbar oder nicht in Franken.",
+  "ch-zh-tax.note.salary_add_list":
+    "Mehr als ein Lohnausweis im Haupterwerb: Summe prüfen und eine Liste beilegen.",
+  "ch-zh-tax.note.salary_twice_on_paper":
+    "Ein Lohnausweis hat mehr als einen Nettolohn.",
+  "ch-zh-tax.note.side_job_source_tax":
+    "Der Lohnausweis zeigt eine Quellensteuer. Prüfen: Einkommen mit einer Quellensteuer gemäss dem Bundesgesetz gegen die Schwarzarbeit gehört nicht in diese Zeile.",
+  "ch-zh-tax.note.education_paid_by_others":
+    "Der Beitrag anderer ist höher als die Kosten.",
   "ch-zh-tax.step.own_entry": "Ihre Eingabe",
+  "ch-zh-tax.step.sum": "Summe",
+  "ch-zh-tax.step.subtract": "Differenz",
+  "ch-zh-tax.step.min": "Der kleinste dieser Beträge",
+  "ch-zh-tax.step.round": "Auf ganze Franken gerundet",
   "ch-zh-tax.note.pension_amount_unusable":
     "Ein Betrag fehlt, ist negativ oder nicht in Franken.",
   "ch-zh-tax.note.pillar3a_fund_contradicts":
@@ -520,10 +632,24 @@ export const de: Record<string, string> = {
     "Möglicherweise doppelt: Auch der Lohnausweis zeigt einen Einkauf (Ziffer 10.2).",
   "ch-zh-tax.note.pension_purchase_withdrawal":
     "Nicht geprüft: Ein Kapitalbezug innerhalb von drei Jahren schliesst den Abzug aus.",
-  "ch-zh-tax.step.sum": "Summe",
   "ch-zh-tax.step.percent": "Anteil in Prozent",
-  "ch-zh-tax.step.min": "Der kleinste dieser Beträge",
-  "ch-zh-tax.step.round": "Auf ganze Franken gerundet",
   "ch-zh-tax.step.pillar3a_full":
     "Ordentlicher Beitrag an die Säule 3a, verglichen mit dem Grenzbetrag",
+  "ch-zh-tax.note.premium_reduction":
+    "Die Prämienverbilligung ist nicht klar: Ihr Betrag fehlt, oder der Beleg sagt nicht, ob sie schon berücksichtigt ist.",
+  "ch-zh-tax.note.premium_reduction_high":
+    "Die Prämienverbilligung ist höher als die bezahlten Prämien.",
+  "ch-zh-tax.note.premium_fund_contradicts":
+    "Prüfen: Ein Beleg zeigt Beiträge an die 2. Säule oder die Säule 3a, Ihre Antwort ist Nein.",
+  "ch-zh-tax.note.premium_children":
+    "Der Kinderabzug passt zu keiner Zahl von Kindern. Davon hängt der maximale Abzug ab.",
+  "ch-zh-tax.note.premium_supported":
+    "Nicht klar, für wie viele Personen der Abzug für unterstützte Personen gilt. Davon hängt der maximale Abzug ab.",
+  "ch-zh-tax.step.transfer": "Übertrag aus dem Formular",
+  "ch-zh-tax.step.premium_base":
+    "Maximaler Abzug ohne Kinder und unterstützte Personen",
+  "ch-zh-tax.step.premium_child":
+    "Zusätzlicher Abzug im Verhältnis zum Kinderabzug",
+  "ch-zh-tax.step.premium_supported":
+    "Zusätzlicher Abzug für eine unterstützte Person",
 };

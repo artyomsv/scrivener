@@ -12,7 +12,6 @@ final class Inputs2026 {
 
     private static final String SALARY = "salary_certificate";
     private static final String BANK = "bank_tax_statement";
-    private static final String INTEREST = "bank_interest_statement";
 
     static final Choice MAIN_JOB = Choice.no("side_job");
     static final Choice SIDE_JOB = Choice.yes("side_job");
@@ -33,14 +32,14 @@ final class Inputs2026 {
             Stream.of(
                             persons(),
                             income(),
-                            Who.each(Inputs2026::jobCosts),
+                            Who.each(JobInputs2026::jobCosts),
                             SubInputs2026.premiums(),
                             SubInputs2026.education(),
-                            securitiesAndDebts(),
+                            AssetInputs2026.securitiesAndDebts(),
                             SubInputs2026.health(),
                             deductions(),
                             incomeTotal(),
-                            assets())
+                            AssetInputs2026.assets())
                     .flatMap(List::stream)
                     .toList();
 
@@ -83,6 +82,7 @@ final class Inputs2026 {
                 line("income", who.code(102, 1))
                         .person(who)
                         .paper(SALARY, "net_salary", SIDE_JOB)
+                        .paper(SALARY, "source_tax", SIDE_JOB)
                         .build(),
                 line("income", who.code(140, 1))
                         .person(who)
@@ -92,81 +92,6 @@ final class Inputs2026 {
                         .person(who)
                         .paper("daily_allowance", "amount", OTHER_ALLOWANCE, PAID_DIRECTLY)
                         .paper("family_allowance", "amount", PAID_DIRECTLY)
-                        .build());
-    }
-
-    private static List<LineInputs> jobCosts(Who who) {
-        int base = who.code(200, 20);
-        return List.of(
-                job(who, 1)
-                        .paper("transport_pass", "amount")
-                        .asks(who.own("travel_kind"))
-                        .entries(who.own("travel_ticket_cost"))
-                        .build(),
-                job(who, 2).asks(who.own("travel_kind")).build(),
-                job(who, 4)
-                        .asks(who.own("travel_kind"))
-                        .entries(
-                                who.own("travel_days"),
-                                who.own("travel_km_per_day"),
-                                who.own("travel_reason"))
-                        .build(),
-                job(who, 5)
-                        .paper(SALARY, "free_transport")
-                        .answers(who.own("travel_kind"))
-                        .lines("job_costs", base + 1, base + 2, base + 4)
-                        .build(),
-                job(who, 6).paper(SALARY, "canteen").asks(who.own("meal_days")).build(),
-                job(who, 8).paper(SALARY, "canteen").asks(who.own("meal_days")).build(),
-                job(who, 10).asks(who.own("shift_days")).build(),
-                job(who, 12).paper(SALARY, "net_salary", MAIN_JOB).build(),
-                job(who, 13).entries(who.own("job_costs_actual")).build(),
-                job(who, 16).paper(SALARY, "net_salary", SIDE_JOB).build(),
-                job(who, 17).entries(who.own("side_job_costs_actual")).build(),
-                jobTotal(who));
-    }
-
-    private static LineInputs jobTotal(Who who) {
-        int base = who.code(200, 20);
-        return job(who, 20)
-                .lines("job_costs", base + 5, base + 6, base + 8, base + 10, base + 12, base + 13)
-                .lines("job_costs", who.code(2860, 1), base + 16, base + 17)
-                .build();
-    }
-
-    private static LineInputs.Builder job(Who who, int line) {
-        return line("job_costs", who.code(200, 20) + line).person(who);
-    }
-
-    private static List<LineInputs> securitiesAndDebts() {
-        return List.of(
-                line("securities", 400)
-                        .paper(BANK, "tax_value_total")
-                        .paper(INTEREST, "tax_value")
-                        .build(),
-                line("securities", 539)
-                        .paper(BANK, "income_a")
-                        .paper(INTEREST, "interest_gross")
-                        .paper(INTEREST, "withholding_tax")
-                        .build(),
-                line("securities", 542)
-                        .paper(BANK, "income_b")
-                        .paper(INTEREST, "interest_gross")
-                        .paper(INTEREST, "withholding_tax")
-                        .build(),
-                line("securities", 150).lines("securities", 539, 542).build(),
-                line("securities", 540)
-                        .paper(BANK, "withholding_claim")
-                        .paper(INTEREST, "withholding_tax")
-                        .lines("securities", 539)
-                        .build(),
-                line("debts", 3200)
-                        .paper(BANK, "debt_total")
-                        .paper("debt_statement", "debt")
-                        .build(),
-                line("debts", 3201)
-                        .paper(BANK, "debt_interest")
-                        .paper("debt_statement", "interest")
                         .build());
     }
 
@@ -241,7 +166,7 @@ final class Inputs2026 {
     private static LineInputs childcare() {
         String paper = "childcare_statement";
         return line("deductions", 376)
-                .answers("shared_custody")
+                .answers("shared_custody", "childcare_allowed")
                 .paper(paper, "costs_total")
                 .paper(paper, "costs_flat")
                 .paper(paper, "meals_part")
@@ -270,24 +195,8 @@ final class Inputs2026 {
                 line(section, 390).lines(section, 350, 370, 372, 374, 365).build());
     }
 
-    private static List<LineInputs> assets() {
-        String section = "assets";
-        return List.of(
-                line(section, 400).lines("securities", 400).build(),
-                line(section, 404).entries("cash_and_metals").build(),
-                line(section, 406).paper("life_insurance_value", "tax_value").build(),
-                line(section, 412).entries("vehicle_value").build(),
-                line(section, 416).entries("other_assets").build(),
-                line(section, 460)
-                        .answers("complete_assets", "full_year_zurich")
-                        .lines(linesBefore(section, "460"))
-                        .build(),
-                line(section, 470).lines("debts", 3200).build(),
-                line(section, 490).lines(section, 460, 470).build());
-    }
-
     /** Also the lines without a rule: an open one keeps the total from READY. */
-    private static List<FormLine> linesBefore(String shortId, String total) {
+    static List<FormLine> linesBefore(String shortId, String total) {
         return Form2026.SECTIONS.stream()
                 .filter(section -> section.shortId().equals(shortId))
                 .flatMap(section -> section.all().stream())

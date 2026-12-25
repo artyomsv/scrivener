@@ -3,8 +3,8 @@ package docvault.pack.chzhtax.rules;
 import static docvault.pack.chzhtax.rules.PensionAsserts.assertDoubt;
 import static docvault.pack.chzhtax.rules.PensionAsserts.assertReady;
 import static docvault.pack.chzhtax.rules.PensionAsserts.bought;
+import static docvault.pack.chzhtax.rules.PensionAsserts.contribution;
 import static docvault.pack.chzhtax.rules.PensionAsserts.paid;
-import static docvault.pack.chzhtax.rules.PensionAsserts.salary;
 import static docvault.pack.chzhtax.rules.PensionAsserts.withoutFund;
 import static docvault.pack.chzhtax.rules.PensionCase.CENT;
 import static docvault.pack.chzhtax.rules.PensionCase.INCOME;
@@ -142,10 +142,9 @@ class Pillar3aTest {
     @Test
     void anAnswerAgainstTheSalaryCertificateIsFound() {
         PensionCase no = withoutFund(SMALL, INCOME);
-        assertReady(SMALL, salary(no, "pension_fund_ordinary", ZERO).line("deductions.260.state"));
+        assertReady(SMALL, contribution(no, ZERO).line("deductions.260.state"));
 
-        PensionCase contradiction =
-                salary(withoutFund(SMALL, INCOME), "pension_fund_ordinary", CENT);
+        PensionCase contradiction = contribution(withoutFund(SMALL, INCOME), CENT);
         assertDoubt(PensionTexts.FUND_CONTRADICTS, contradiction.line("deductions.260.state"));
     }
 
@@ -199,8 +198,9 @@ class Pillar3aTest {
     /** A wrong reading of line 10.1 could hide a contradiction. */
     @Test
     void anUncheckedContributionToThePensionFundIsEnough() {
-        PensionCase no = salary(withoutFund(SMALL, INCOME), "pension_fund_ordinary", ZERO);
-        ValueFact contribution =
+        PensionCase no = contribution(withoutFund(SMALL, INCOME), ZERO);
+        assertReady(SMALL, no.line("deductions.260.state"));
+        ValueFact unread =
                 no.values().stream()
                         .filter(value -> value.fieldId().endsWith("pension_fund_ordinary"))
                         .findFirst()
@@ -208,7 +208,7 @@ class Pillar3aTest {
 
         assertEquals(
                 GuideFieldState.NEEDS_CHECK,
-                no.lineWithout("deductions.260.state", contribution).state());
+                no.lineWithout("deductions.260.state", unread).state());
     }
 
     @ParameterizedTest

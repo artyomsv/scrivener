@@ -38,6 +38,7 @@ final class GuideBuilder {
     private final Map<String, Formula> formulas;
     private final Map<String, List<FormLine>> linesByPlace;
     private final Map<String, List<ValueFact>> openLines;
+    private final List<ListEntry> listEntries;
 
     /** A line needs other lines, and some of them stand below it on the form. */
     private final Map<String, GuideField> done = new HashMap<>();
@@ -57,6 +58,8 @@ final class GuideBuilder {
                         .flatMap(section -> section.all().stream())
                         .collect(Collectors.groupingBy(FormLine::place));
         this.openLines = OpenTopic.lines(rules.open().topics(), facts, household);
+        this.listEntries = rules.listEntries(facts);
+        listEntries.forEach(entry -> done.put(entry.field().id(), entry.field()));
     }
 
     private static <T> Map<String, T> byKey(List<T> all, Function<T, String> key) {
@@ -72,13 +75,20 @@ final class GuideBuilder {
                                 section.id(),
                                 section.originalName(),
                                 section.all().stream()
-                                        .filter(this::isShown)
-                                        .map(line ->
-                                                partYear
-                                                        ? FieldWriter.partYear(line, field(line))
-                                                        : field(line))
+                                        .flatMap(line -> shown(line, partYear))
                                         .toList()))
                 .toList();
+    }
+
+    /** A list of the form stands before its total. */
+    private Stream<GuideField> shown(FormLine line, boolean partYear) {
+        Stream<GuideField> all =
+                Stream.concat(
+                        listEntries.stream()
+                                .filter(entry -> entry.column().standsBefore(line))
+                                .map(ListEntry::field),
+                        Stream.of(line).filter(this::isShown).map(this::field));
+        return partYear ? all.map(field -> FieldWriter.partYear(line, field)) : all;
     }
 
     /** A line without a rule is only there if something points to it. */
@@ -141,7 +151,7 @@ final class GuideBuilder {
         LineInputs input = inputs.get(line.place());
         PaperValues papers = PaperValues.of(input, facts, household);
         Optional<Money> own = answers.amount(OwnForms.lineEntry(line));
-        List<GuideField> sources = fields(input.lines(), line.column());
+        List<GuideField> sources = sources(line, input);
         Set<Reason> reasons = EnumSet.noneOf(Reason.class);
         Optional<Result> result = Optional.empty();
         Content content = Content.NOTHING;
@@ -156,7 +166,11 @@ final class GuideBuilder {
             if (useful) {
                 result =
                         Optional.ofNullable(formulas.get(line.id()))
-                                .map(formula -> formula.result(facts, entries, amounts(others)));
+                                .map(formula ->
+                                        missingPart(formula, others)
+                                                .orElseGet(() ->
+                                                        formula.result(
+                                                                facts, entries, amounts(others))));
                 content = content(input, result);
                 result.ifPresent(found -> reasons.addAll(stepCheck.reasons(found, done)));
             }
@@ -173,6 +187,24 @@ final class GuideBuilder {
                 input.text().flatMap(answers::text));
     }
 
+    private List<GuideField> sources(FormLine line, LineInputs input) {
+        Stream<GuideField> list =
+                listEntries.stream()
+                        .filter(entry -> entry.column().goesTo(line))
+                        .map(ListEntry::field);
+        return Stream.concat(list, fields(input.lines(), line.column()).stream()).toList();
+    }
+
+    /** Without a result. The note of the other line says why. */
+    private Optional<Result> missingPart(Formula formula, List<GuideField> others) {
+        Set<String> parts = formula.parts(facts);
+        return others.stream()
+                .filter(field -> parts.contains(field.id()))
+                .filter(field -> field.amount().isEmpty() && !SETTLED.contains(field.state()))
+                .findFirst()
+                .map(field -> new Result(List.of(), Optional.empty(), field.noteKey()));
+    }
+
     private boolean isUseful(LineInputs input, PaperValues papers, List<GuideField> sources) {
         if (input.entries().stream().anyMatch(answers::isGiven)) {
             return true;
@@ -186,6 +218,7 @@ final class GuideBuilder {
         return hasRole
                 && (onlyRole
                         || !papers.values().isEmpty()
+                        || papers.open()
                         || sources.stream()
                                 .anyMatch(field -> field.state() != GuideFieldState.EMPTY));
     }
