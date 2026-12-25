@@ -12,7 +12,8 @@ enum OwnKind {
     DECIMAL("\\d{1,9}(?:\\.\\d{1,9})?"),
     TRAVEL_KIND("NONE|PUBLIC|BICYCLE|CAR|MOTORCYCLE"),
     TRAVEL_REASON("NO_PUBLIC_TRANSPORT|SAVES_ONE_HOUR|EMPLOYER_NEEDS_IT|HEALTH"),
-    ASSET_COST_KIND("FLAT|ACTUAL");
+    ASSET_COST_KIND("FLAT|ACTUAL"),
+    CHILD_UPKEEP("[0-9a-f-]{36}=(?:YES|NO)(?:,[0-9a-f-]{36}=(?:YES|NO))*");
 
     private final Pattern form;
 

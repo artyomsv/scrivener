@@ -494,6 +494,10 @@ export const de: Record<string, string> = {
     "Tage mit Schicht- oder Nachtarbeit (Person 1)",
   "ch-zh-tax.own.shift_days_p2":
     "Tage mit Schicht- oder Nachtarbeit (Person 2)",
+  "ch-zh-tax.own.part_time_p1":
+    "Haben Sie im Haupterwerb Teilzeit gearbeitet? (Person 1)",
+  "ch-zh-tax.own.part_time_p2":
+    "Haben Sie im Haupterwerb Teilzeit gearbeitet? (Person 2)",
   "ch-zh-tax.own.job_costs_actual_p1":
     "Effektive übrige Berufskosten (Person 1)",
   "ch-zh-tax.own.job_costs_actual_p2":
@@ -512,6 +516,8 @@ export const de: Record<string, string> = {
     "Bedingungen für den Abzug der Weiterbildung erfüllt (Person 2)",
   "ch-zh-tax.own.adult_children_in_education":
     "Volljährige Kinder in Erstausbildung",
+  "ch-zh-tax.own.child_upkeep":
+    "Eigenes oder adoptiertes Kind: Zahlen Sie seinen Unterhalt zur Hauptsache? Unter 18 Jahren genügt die elterliche Sorge oder Obhut.",
   "ch-zh-tax.own.children_outside_household": "Kinder ausserhalb des Haushalts",
   "ch-zh-tax.own.shared_custody":
     "Geteilte Obhut mit einem Elternteil ausserhalb dieser Steuererklärung",
@@ -552,7 +558,7 @@ export const de: Record<string, string> = {
   "ch-zh-tax.note.job_costs_above_salary":
     "Pauschale oder Kosten sind höher als der Lohn dieser Tätigkeit, oder der Lohn fehlt. Bitte prüfen.",
   "ch-zh-tax.note.job_costs_part_time":
-    "Die Pauschale ist ungekürzt. Bei Teilzeitarbeit oder Arbeit nur in einem Teil des Jahres ist sie bei der Bundessteuer angemessen zu kürzen, beim Kanton ist es offen. Bitte Lohnperiode und Pensum prüfen.",
+    "Die Pauschale ist ungekürzt. Bei Teilzeitarbeit oder Arbeit nur in einem Teil des Jahres ist sie bei der Bundessteuer angemessen zu kürzen, beim Kanton ist es offen. Bitte die Frage zur Teilzeitarbeit beantworten und die Lohnperiode prüfen.",
   "ch-zh-tax.note.job_costs_proof":
     "Effektive Kosten: Sie müssen alle Kosten nachweisen und eine Aufstellung beilegen. Die Schritte zeigen auch die Pauschale.",
   "ch-zh-tax.note.job_costs_zero":
@@ -588,6 +594,10 @@ export const de: Record<string, string> = {
     "Prüfen: Das Geburtsjahr eines Kindes fehlt oder passt nicht zum Steuerjahr.",
   "ch-zh-tax.note.adult_children":
     "Prüfen: Es sind mehr volljährige Kinder in Erstausbildung angegeben als erfasst.",
+  "ch-zh-tax.note.child_which_adult":
+    "Prüfen: Nicht alle volljährigen Kinder sind in Erstausbildung, und Sie zahlen nicht für alle. Es ist offen, für welches Kind der Abzug gilt.",
+  "ch-zh-tax.note.child_adult_means":
+    "Kein Abzug für ein volljähriges Kind, das selbst für sich sorgen kann. Der Kanton nimmt das an ab CHF 25'000 steuerbarem Einkommen oder CHF 100'000 liquidem Vermögen.",
   "ch-zh-tax.step.childcare_cost":
     "Betreuungskosten eines Belegs ohne Verpflegung und Beiträge Dritter",
   "ch-zh-tax.step.childcare_cost_flat":

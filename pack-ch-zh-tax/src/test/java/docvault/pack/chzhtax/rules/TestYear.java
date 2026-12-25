@@ -165,10 +165,14 @@ final class TestYear {
                 case TRAVEL_KIND -> says(shortId, "CAR");
                 case TRAVEL_REASON -> says(shortId, "HEALTH");
                 case ASSET_COST_KIND -> says(shortId, "FLAT");
+                case CHILD_UPKEEP -> says(shortId, CHILD + "=YES");
                 case YES, YES_NO -> says(shortId, "YES");
             }
         });
-        return says("shared_custody", "NO").says("children_outside_household", "0");
+        return says("part_time_p1", "NO")
+                .says("part_time_p2", "NO")
+                .says("shared_custody", "NO")
+                .says("children_outside_household", "0");
     }
 
     List<ValueFact> values() {

@@ -37,6 +37,7 @@ public final class RuleSets {
                                             JobTexts.GERMAN,
                                             OtherCostTexts.GERMAN,
                                             DeductionTexts.GERMAN,
+                                            UpkeepTexts.GERMAN,
                                             AssetTexts.GERMAN,
                                             PremiumTexts.GERMAN,
                                             AttachmentTexts.GERMAN)

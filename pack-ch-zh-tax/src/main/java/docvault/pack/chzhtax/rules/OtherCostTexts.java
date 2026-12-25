@@ -19,8 +19,8 @@ final class OtherCostTexts {
                     PART_TIME,
                     "Die Pauschale ist ungekürzt. Bei Teilzeitarbeit oder Arbeit nur"
                             + " in einem Teil des Jahres ist sie bei der Bundessteuer angemessen"
-                            + " zu kürzen, beim Kanton ist es offen. Bitte Lohnperiode und"
-                            + " Pensum prüfen.",
+                            + " zu kürzen, beim Kanton ist es offen. Bitte die Frage zur"
+                            + " Teilzeitarbeit beantworten und die Lohnperiode prüfen.",
                     PROOF,
                     "Effektive Kosten: Sie müssen alle Kosten nachweisen und eine"
                             + " Aufstellung beilegen. Die Schritte zeigen auch die Pauschale.",
@@ -30,6 +30,10 @@ final class OtherCostTexts {
                     FLAT_AND_ACTUAL,
                     "Pauschale und effektive Kosten stehen beide im Formular. Nur"
                             + " eines von beiden zählt.",
+                    "ch-zh-tax.own.part_time_p1",
+                    "Haben Sie im Haupterwerb Teilzeit gearbeitet? (Person 1)",
+                    "ch-zh-tax.own.part_time_p2",
+                    "Haben Sie im Haupterwerb Teilzeit gearbeitet? (Person 2)",
                     "ch-zh-tax.step.job_costs_share",
                     "Prozentsatz vom Lohn dieser Tätigkeit",
                     "ch-zh-tax.step.job_costs_flat",
