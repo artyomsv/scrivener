@@ -136,6 +136,8 @@ They read the files of the repository as text, so they see Java, SQL, YAML, Dock
 
 Two users with vaults: **A** (the owner of all data) and **B** (the attacker). A has at least one record of each type of README 6, made through the API. Then B, with an own open vault, attacks. More attackers: B with a locked vault, a user without a vault, a user with role `operator`, one with `corpus-editor`, and the runner token.
 
+Only B gets an open vault, when vault sessions exist. The users with a role have an own vault too, so a request with two IDs reaches the check of each.
+
 ### 6.2 The endpoint test (T-ISO-01)
 
 The test is in tier 2, in the tests of `vault-service`. A test of the running stack sees only addresses: it cannot ask the framework for its routes, read the rows of A, or have a route with a planted fault.
@@ -153,8 +155,8 @@ The test is in tier 2, in the tests of `vault-service`. A test of the running st
 | `PUBLIC` | Anonymous or public data | No user data in the answer |
 
 3. A route without an entry fails. An entry without a route fails. An entry with the wrong class fails: by its state, its path, its body and its answer in the OpenAPI file, or by the answers of the service.
-4. For `ID` and `BODY_ID`, the same request is sent with a random UUID. Status, headers and body must be equal, except `requestId`. So an answer does not tell if an ID exists. A and B must each get an answer for their own IDs, or 404 would prove nothing. A request with more than one ID is sent once for each of them.
-5. After all attacks, the rows and S3 objects of A have the same hashes as before, and A can still open them. The access log of A has no line of B.
+4. For `ID` and `BODY_ID`, the same request is sent with a random UUID. Status, headers and body must be equal, except `requestId`. So an answer does not tell if an ID exists. A and B must each get an answer for their own IDs, or 404 would prove nothing. A request with more than one ID is sent once for each of them. The attacker without a vault has no own IDs and sends only IDs of A.
+5. After all attacks, the rows and S3 objects of A have the same hashes as before, and A can still open them. The access log of A has no line of B. The test compares the rows of A around each request of another user, and the rows of the attacker around refused requests.
 6. For `V+F` routes, B sends a passed check of B; then a check of A.
 
 If B has a locked vault, a `V` route may answer 423 `vault_locked`; it must be the same answer for an ID of A and a random ID.
@@ -544,7 +546,7 @@ Rules:
 | T-OPS-15 | `ci/release-verify.sh` (part 11, section 11.2): each refusal gives its code, also for each wrong form that the schema refuses; a jump over a release with a removed column or a new format gives `restore`. It runs with only the programs that it names | 1 |
 | T-OPS-16 | Way back (part 11, section 11.6): each kind of statement in a Flyway file gives its class; a breaking file that does not replace `ops.oldest_app_schema()` is red; the older build starts after an added column and refuses after a removed one | 1, 2 |
 | T-OPS-17 | Smoke test (part 11, section 11.5): green against the running stack with only bash and curl, under 30 s; each planted fault gives its exit code; no part of an answer is in the output, and no request goes to a foreign address | 3 |
-| T-OPS-18 | AI providers of the configuration (06, section 3.4): each reason to stay off has its code; an empty list is valid; an old price is only a warning; no other provider takes the place of the default; the log has no key and no address | 1, 2 |
+| T-OPS-18 | AI providers of the configuration (06, section 3.4): each reason to stay off has its code; an empty list is valid; an old price is only a warning; no other provider takes the place of the default; the log has no key and no address; `GET /api/ai/providers` gives only the providers that are on, without price and address | 1, 2 |
 
 ---
 
@@ -590,7 +592,7 @@ Systems (without naming a device or a password app of a person): Windows 10 and 
 
 ### 19.2 Spike 2: OCR in a locked sandbox
 
-Questions S2-1 to S2-10, pass marks, set-up, steps and the stop sign are in [04-jobs-and-sandbox.md](04-jobs-and-sandbox.md), section 27. Added here:
+Questions S2-1 to S2-10, pass marks, set-up, steps and the stop sign are in [04-jobs-and-sandbox.md](04-jobs-and-sandbox.md), section 27. **Results so far:** the [record](../spikes/spike-2-ocr.md) answers S2-3, S2-4 for `OCR`, and S2-5. Added here:
 
 | Point | Rule |
 |---|---|
@@ -767,7 +769,7 @@ Tests that are not in the tables (for example T-ARC-14 or T-SES-08) guard a cont
 | NFR-26 | 04 | T-SBX-04, T-SBX-09, T-ISO-09 |
 | NFR-27 | 04 | T-GTW-01, T-GTW-02, T-GTW-04, T-GTW-05, T-JOB-10 |
 | NFR-30 | - | document |
-| NFR-31 | 08, 06 | T-UIX-08, T-ARC-26 |
+| NFR-31 | 08, 06 | T-UIX-08, T-ARC-26, T-OPS-18 |
 | NFR-32 | 08, 06 | T-UIX-08, T-AGT-05 |
 | NFR-33 | 06 | T-OPS-18, document |
 | NFR-34 | 09 | T-MAN-04, document |

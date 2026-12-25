@@ -5,12 +5,12 @@ import io.vertx.core.json.JsonObject;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.TreeSet;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
@@ -72,10 +72,26 @@ record ApiOperation(String id, String method, String path, JsonObject content, J
         return NAME_OF_AN_ID.matcher(name).matches();
     }
 
-    /** A field of the body holds an ID, also deep inside. */
-    boolean takesAnId() {
-        return schemasOf(content.getJsonObject("requestBody", new JsonObject()))
-                .anyMatch(schema -> holdsAnId(schema, new HashSet<>()));
+    /** The fields of the body that need an ID and have none in this one. */
+    Set<String> openIds(Map<String, Object> body) {
+        Set<String> open = new TreeSet<>();
+        schemasOf(content.getJsonObject("requestBody", new JsonObject()))
+                .forEach(schema -> open.addAll(new BodyIds(schemas).open(schema, "", body)));
+        return open;
+    }
+
+    /** The query parameters that are an ID. A good operation has none (docs/spec/03, section 1). */
+    List<String> idsInTheQuery() {
+        return content.getJsonArray("parameters", new JsonArray()).stream()
+                .map(JsonObject.class::cast)
+                .filter(parameter -> "query".equals(parameter.getString("in")))
+                .filter(parameter -> {
+                    JsonObject schema = parameter.getJsonObject("schema", new JsonObject());
+                    String name = parameter.getString("name");
+                    return !new BodyIds(schemas).open(schema, name, null).isEmpty();
+                })
+                .map(parameter -> parameter.getString("name"))
+                .toList();
     }
 
     /** A good answer is a list, or it has the field "items" of a page. */
@@ -84,8 +100,9 @@ record ApiOperation(String id, String method, String path, JsonObject content, J
         return answers.fieldNames().stream()
                 .filter(status -> status.startsWith("2"))
                 .flatMap(status -> schemasOf(answers.getJsonObject(status)))
-                .map(this::resolved)
-                .anyMatch(schema -> isAList(schema) || isAList(fields(schema).get("items")));
+                .map(new BodyIds(schemas)::resolved)
+                .anyMatch(
+                        schema -> isAList(schema) || isAList(BodyIds.fields(schema).get("items")));
     }
 
     private static Stream<JsonObject> schemasOf(JsonObject message) {
@@ -94,47 +111,7 @@ record ApiOperation(String id, String method, String path, JsonObject content, J
                 .map(type -> types.getJsonObject(type).getJsonObject("schema", new JsonObject()));
     }
 
-    private boolean holdsAnId(JsonObject given, Set<String> seen) {
-        String name = given.getString("$ref", "");
-        if (!name.isEmpty() && !seen.add(name)) {
-            return false;
-        }
-        JsonObject schema = resolved(given);
-        if ("uuid".equals(schema.getString("format"))) {
-            return true;
-        }
-        Map<String, JsonObject> fields = fields(schema);
-        return fields.keySet().stream().anyMatch(ApiOperation::isNameOfAnId)
-                || Stream.concat(fields.values().stream(), inner(schema))
-                        .anyMatch(field -> holdsAnId(field, seen));
-    }
-
-    /** The items of a list, the values of a map, and the parts of a joined schema. */
-    private static Stream<JsonObject> inner(JsonObject schema) {
-        Stream<Object> joined =
-                Stream.of("allOf", "anyOf", "oneOf")
-                        .flatMap(name -> schema.getJsonArray(name, new JsonArray()).stream());
-        Stream<Object> single = Stream.of("items", "additionalProperties").map(schema::getValue);
-        return Stream.concat(single, joined)
-                .filter(JsonObject.class::isInstance)
-                .map(JsonObject.class::cast);
-    }
-
-    private static Map<String, JsonObject> fields(JsonObject schema) {
-        JsonObject properties = schema.getJsonObject("properties", new JsonObject());
-        Map<String, JsonObject> fields = new TreeMap<>();
-        properties.fieldNames().forEach(name -> fields.put(name, properties.getJsonObject(name)));
-        return fields;
-    }
-
     private static boolean isAList(JsonObject schema) {
         return schema != null && "array".equals(schema.getValue("type"));
-    }
-
-    private JsonObject resolved(JsonObject schema) {
-        String name = schema.getString("$ref");
-        return name == null
-                ? schema
-                : schemas.getJsonObject(name.substring(name.lastIndexOf('/') + 1));
     }
 }

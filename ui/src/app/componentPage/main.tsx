@@ -1,17 +1,20 @@
 import "../../design/base.css";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
+import { connectSession } from "../../api/sessionPort";
 import { LiveRegions } from "../../design/primitives/LiveRegions";
 import { Toasts } from "../../design/primitives/Toasts";
 import { chooseLanguage } from "../../i18n/language";
 import { LanguageProvider } from "../../i18n/LanguageProvider";
 import { switchLanguage } from "../../i18n/switchLanguage";
+import { openPeriod } from "../../session/openPeriod";
 import { ROOT_HANDLERS } from "../errors/supportFacts";
 import { readPreference } from "../preferences";
 import { ComponentPage } from "./ComponentPage";
 import { screenSample } from "./ScreenSamples";
 import { shellSample } from "./ShellSamples";
 
+connectSession({ openPeriod });
 await switchLanguage(
   chooseLanguage({
     stored: readPreference("lang"),

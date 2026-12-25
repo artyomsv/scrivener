@@ -112,9 +112,17 @@ final class IsolationList {
         if (!operation.variables().containsAll(entry.path().keySet())) {
             problems.add("the path does not have each of " + entry.path().keySet());
         }
-        if (operation.takesAnId() && given != AttackClass.BODY_ID && given != AttackClass.ROLE) {
-            problems.add("the body has an ID, so it is BODY_ID");
+        if (given != AttackClass.ROLE) {
+            operation
+                    .openIds(entry.body())
+                    .forEach(name -> problems.add("the body has no ID in its field " + name));
+            if (given != AttackClass.BODY_ID && holdsAPlace(entry.bodyText())) {
+                problems.add("the body has an ID, so it is BODY_ID");
+            }
         }
+        operation
+                .idsInTheQuery()
+                .forEach(name -> problems.add("the query has the ID " + name + ", and none may"));
         if (operation.givesAList() && given == AttackClass.SELF) {
             problems.add("the answer is a list, so it is LIST");
         }
@@ -159,7 +167,7 @@ final class IsolationList {
                 .toList();
     }
 
-    private static boolean holdsAPlace(String text) {
+    static boolean holdsAPlace(String text) {
         return PLACE.matcher(text).find();
     }
 }
