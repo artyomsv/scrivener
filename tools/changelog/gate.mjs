@@ -6,7 +6,7 @@
 
 import { FOLDER, parseFragment } from "./fragments.mjs";
 import { addedFragments, readBytes, readChanges, startOf } from "./changes.mjs";
-import { neededUpgrades } from "./required.mjs";
+import { lossyMigrations, neededUpgrades } from "./required.mjs";
 import { problemLines, readWorkingName } from "./validate.mjs";
 
 /** Files that need no fragment. Everything else needs one, also a new folder. The only list. */
@@ -55,6 +55,11 @@ function readAdded(root, start, head) {
   );
 }
 
+/** Part 11, section 11.6: an operator must know that the way back needs the backup. */
+function namesRestore({ upgrade, body }) {
+  return upgrade?.includes("migration") && /\brestore\b/i.test(body);
+}
+
 /**
  * Compares two commits. Returns the exit code, 0 or 1, and the lines to print. Throws CannotCheck.
  *
@@ -86,6 +91,13 @@ export function gate(root, base, head, author) {
     lines.push(
       `A new fragment must have "upgrade: ${value}" because of:`,
       ...shown(names),
+    );
+  }
+  const lossy = lossyMigrations(root, head, changes, isCounted);
+  if (lossy.length > 0 && !added.some(namesRestore)) {
+    lines.push(
+      "After these files the way back is a restore. The body of the fragment for the migration must say it:",
+      ...shown(lossy),
     );
   }
   if (lines.length > 0) return { code: 1, lines };

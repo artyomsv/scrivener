@@ -2,6 +2,7 @@
 # Starts the whole local stack as a person does (part 09, section 10.2), from a copy of the committed
 # files. It looks at web, vault-service and Keycloak, makes a login with create-user.sh and runs the
 # tests of the module stack-tests. Then planted faults must turn the named cases red.
+# ci/tls-cases.sh has the cases of the certificates inside the stack.
 # ci/test-local-stack.sh has the cases of the storages and the jobs. Needs Linux with Docker, bash, curl,
 # git, jq, the JDK and the images of ci/build.sh. Not as root. It prints no password.
 # shellcheck disable=SC2016 # Texts for the shell in the container.
@@ -13,16 +14,21 @@ work=$(mktemp -d)
 local=$work/deploy/local
 ca=$local/secrets/tls/ca.crt
 login=https://id.localhost:8444
+refused_word=00000000000000000000000000000000
 export COMPOSE_PROJECT_NAME=docvault-stack
 export COMPOSE_FILE=$local/compose.yml
 cases=0
 red=0
 
 clean_up() {
+  remove_tls_containers
   if [[ -f $local/.env ]]; then docker compose down --volumes >/dev/null 2>&1 || true; fi
   rm -rf "$work"
 }
 trap clean_up EXIT
+
+# shellcheck source=ci/tls-cases.sh
+. "$root/ci/tls-cases.sh"
 
 same() { # title, expected, actual
   cases=$((cases + 1))
@@ -37,8 +43,10 @@ same() { # title, expected, actual
 copy_files() {
   git -C "$root" archive HEAD deploy | tar -x -C "$work"
   if [[ -n ${FAULT:-} ]]; then
-    sed -i "$FAULT" "$local/compose.yml" "$local/create-user.sh" "$work"/deploy/keycloak/{start.sh,realm-docvault.json}
+    sed -i "$FAULT" "$local/compose.yml" "$local/create-user.sh" "$work"/deploy/keycloak/{start.sh,realm-docvault.json,LocalClient.java}
   fi
+  # A word that looks like a random password, for test_bad_luck
+  echo "$refused_word" >>"$work/deploy/keycloak/refused-passwords.txt"
 }
 
 # Each name of .env.example, once missing and once without a value
@@ -150,6 +158,26 @@ create_user() { # name. Prints the exit code and the status of Keycloak. The out
 
 password() { sed -n 's/^Password: //p' "$1"; } # output of create-user.sh
 
+# Commands in front of the real ones: random numbers that are in the list of refused passwords, and an
+# input that is cut on its way into the container.
+test_bad_luck() {
+  local tools=$work/tools
+  mkdir "$tools"
+  printf '#!/usr/bin/env bash\necho try >>"%s/tries"\n[[ $(wc -l <"%s/tries") -gt 1 ]] && exec "%s" "$@"\necho %s\n' \
+    "$tools" "$tools" "$(command -v od)" "$refused_word" >"$tools/od"
+  chmod +x "$tools/od"
+  same "after a refused random password, create-user.sh takes another one" "0  2 yes" \
+    "$(PATH=$tools:$PATH create_user TEST-user-3) $(wc -l <"$tools/tries") $([[ $(password "$work/output") =~ ^[0-9a-f]{32}$ && $(password "$work/output") != "$refused_word" ]] && echo yes || echo no)"
+  printf '#!/usr/bin/env bash\necho %s\n' "$refused_word" >"$tools/od"
+  same "it does not try for ever" "1 Keycloak answers 400" "$(PATH=$tools:$PATH create_user TEST-user-4)"
+  rm "$tools/od"
+  printf '#!/usr/bin/env bash\nhead -c 20 | "%s" "$@"\n' "$(command -v docker)" >"$tools/docker"
+  chmod +x "$tools/docker"
+  same "a cut input makes no login, and the message says so" "1  1 1" \
+    "$(PATH=$tools:$PATH create_user TEST-user-5) $(grep -cE '^Only 20 of [0-9]+ bytes of the user arrived$' "$work/output") $(grep -cF 'no login was made' "$work/output")"
+  same "only the good try made an account" 3 "$(people)"
+}
+
 test_create_user() {
   local name first
   same "nobody has an account at the start, also not in the realm of the operator" 0 "$(people)"
@@ -165,6 +193,7 @@ test_create_user() {
   same "another login gets another password" "0 yes" \
     "$(create_user TEST-user-2)$([[ $(password "$work/output") =~ ^[0-9a-f]{32}$ && $(password "$work/output") != "$first" ]] && echo yes || echo no)"
   same "both have an account" 2 "$(people)"
+  test_bad_luck
   rm "$work/output"
   same "no file holds the password" "" "$(grep -rlF -e "${first:-none}" --exclude login "$work" || true)"
 }
@@ -174,7 +203,7 @@ test_with_java() {
   local class results=$root/stack-tests/build/test-results/testStack
   rm -rf "$results"
   (cd "$root" && ./gradlew :stack-tests:testStack "-PstackFolder=$local" --console=plain) >"$work/gradle" 2>&1 || true
-  for class in AppTest LoginTest; do
+  for class in AppTest LoginTest TlsTest; do
     same "stack-tests: $class" passed \
       "$(grep -qE '<testsuite .*tests="[1-9][0-9]*" skipped="0" failures="0" errors="0"' "$results/TEST-docvault.stack.$class.xml" 2>/dev/null && echo passed || echo failed)"
   done
@@ -186,16 +215,18 @@ log_lines() { # word. How many lines of all logs have it
   grep -ciF -e "$1" "$work/log" || true
 }
 
+# An empty line would be found in every log.
 secret_lines() {
   local file
-  for file in "$local"/secrets/*_*; do cat "$file" && echo; done
+  for file in "$local"/secrets/*_*; do cat "$file" && echo; done | grep .
   password "$local/login"
 }
 
 test_logs() {
-  same "Keycloak refuses a password of the list" "Keycloak answers 400" \
-    "$(within keycloak java -Xmx128m /docvault/keycloak/LocalClient.java create-user \
-      <<<'{"username": "CANARY-refused", "credentials": [{"type": "password", "value": "passwordpassword"}]}' | tail -n 1)"
+  local refused='{"username": "CANARY-refused", "credentials": [{"type": "password", "value": "passwordpassword"}]}'
+  same "Keycloak refuses a password of the list" "Keycloak answers 400 invalidPasswordBlacklistedMessage" \
+    "$(printf '%s' "$refused" | within keycloak java -Xmx128m /docvault/keycloak/LocalClient.java create-user "${#refused}" |
+      grep -oE 'Keycloak answers .*')"
   same "a person gets no token in the realm of the operator" invalid_grant \
     "$(curl -sS --max-time 20 --cacert "$ca" -d client_id=admin-cli -d grant_type=password \
       -d username=CANARY-master -d password=CANARY-word "$login/realms/master/protocol/openid-connect/token" | jq -r .error)"
@@ -229,12 +260,14 @@ same "the stack starts without a profile" yes "$started"
 if [[ $started == yes ]]; then
   test_service web web:local "app edge identity" "ca.crt tls.crt tls.key"
   test_service vault-service vault-service:local "app data docvault-jobs identity" \
-    "db_app db_worker tls_ca tls_vault_service_crt tls_vault_service_key"
+    "corpus_signing_key db_app db_worker tls_ca tls_vault_service_crt tls_vault_service_key"
   test_service keycloak "$(awk '$1 == "keycloak" { print $3 }' "$work/deploy/images.lock")" "data edge identity" \
     "db_keycloak keycloak_admin oidc_accounts oidc_runner oidc_web tls_ca tls_keycloak_crt tls_keycloak_key"
   test_ports
   test_health_checks
   test_issuer
+  # Its faults are planted in its own cases, not in compose.yml.
+  if [[ -z ${FAULT:-} ]]; then test_tls; fi
   test_create_user
   test_with_java
   test_logs
@@ -251,8 +284,12 @@ if [[ -z ${FAULT:-} && $red -eq 0 ]]; then
     s/-verify_return_error//
     s/^log-level=.*/log-level=WARN/
     /^spi-events-listener/d
-    s/^echo "Name:/echo "$password" >>TEST-file; &/
+    s/^ *echo "Name:/echo "$password" >>TEST-file; &/
+    s/^for _ in 1 2 3; do/for _ in 1; do/
+    s/user.length != expected/false/
     s/"pkce.code.challenge.method"/"TEST"/' \
+    "after a refused random password, create-user.sh takes another one" \
+    "a cut input makes no login, and the message says so" \
     "without KC_HOSTNAME nothing starts, and the message has this name" \
     "only web and Keycloak have a port, and only on 127.0.0.1" \
     "another address of this computer has no app and no admin console" \
