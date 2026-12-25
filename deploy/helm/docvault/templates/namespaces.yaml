@@ -1,4 +1,7 @@
-{{- /* Part 09, section 14.1. An uninstall keeps them, because one of them can hold the data. */}}
+{{- /*
+Part 09, section 14.1. An uninstall keeps them, because one of them can hold the data. The component "base"
+comes first in a staged apply: the Secrets need the namespaces.
+*/}}
 {{- range $end := list "" "-data" "-sandbox" }}
 ---
 apiVersion: v1
@@ -6,21 +9,17 @@ kind: Namespace
 metadata:
   name: {{ $.Release.Name }}{{ $end }}
   labels:
-    app.kubernetes.io/name: docvault
-    app.kubernetes.io/instance: {{ $.Release.Name }}
+    {{- include "docvault.labels" (list $ "base") | nindent 4 }}
     pod-security.kubernetes.io/enforce: restricted
   annotations:
+    {{- include "docvault.commit" $ | nindent 4 }}
     helm.sh/resource-policy: keep
 ---
 # Part 09, section 15: nothing goes in or out. Another policy opens each permitted path.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
-  name: default-deny
-  namespace: {{ $.Release.Name }}{{ $end }}
-  labels:
-    app.kubernetes.io/name: docvault
-    app.kubernetes.io/instance: {{ $.Release.Name }}
+  {{- include "docvault.metadata" (list $ "base" "default-deny" $end) | nindent 2 }}
 spec:
   podSelector: {}
   policyTypes: [Ingress, Egress]
