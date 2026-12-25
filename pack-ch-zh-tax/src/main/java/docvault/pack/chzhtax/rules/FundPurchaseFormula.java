@@ -50,6 +50,6 @@ record FundPurchaseFormula(String lineId) implements Formula {
                         data.values(Who.ANY, salary, PURCHASE).stream()
                                 .filter(ReturnFacts::isMoreThanZero)
                                 .anyMatch(other ->
-                                        !data.canBeOfOnePerson(paper, value, salary, other)));
+                                        data.canBeOfOnePerson(paper, value, salary, other)));
     }
 }

@@ -130,6 +130,17 @@ final class PensionCase {
         return year.values();
     }
 
+    /** The conditions of C15 for person 1, as if this were the return of a later year. */
+    Optional<String> checkIn(int taxYear) {
+        YearFacts known = year.facts();
+        ReturnFacts later =
+                new ReturnFacts(
+                        new YearFacts(taxYear, known.persons(), known.documents()), entries());
+        Map<String, Money> income = Map.of("ch-zh-tax.line.income.100", new Money(INCOME, "CHF"));
+        return new Pillar3aPurchase(Who.ONE, later, income, PensionConstants.of(Constants2026.ALL))
+                .check(new Steps());
+    }
+
     GuideField line(String id) {
         return line(id, year.facts());
     }

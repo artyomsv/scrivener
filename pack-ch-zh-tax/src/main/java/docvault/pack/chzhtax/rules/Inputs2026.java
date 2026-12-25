@@ -223,6 +223,7 @@ final class Inputs2026 {
                 .person(who)
                 .answers(who.own("pension_fund"))
                 .lines("deductions", who.code(262, 1))
+                .compared("persons." + who.own("pension_fund"))
                 .compared("income", who.code(100, 1), who.code(102, 1))
                 .compared("income", who.code(120, 1), who.code(122, 1))
                 .compared("income", who.code(140, 1), who.code(142, 1))

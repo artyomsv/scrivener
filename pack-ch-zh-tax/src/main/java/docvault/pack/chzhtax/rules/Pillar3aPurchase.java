@@ -59,7 +59,7 @@ final class Pillar3aPurchase {
         if (limit.doubt().isPresent()) {
             return limit.doubt();
         }
-        if (!limit.isReachedBy(paid.add(BigDecimal.ONE))) {
+        if (!limit.isReachedBy(paid)) {
             return Optional.of(PensionTexts.NOT_FULLY_PAID);
         }
         if (!areYearsGood()) {
@@ -97,13 +97,13 @@ final class Pillar3aPurchase {
                     data.values(who, paper, "purchase_for_year").stream()
                             .map(ValueFact::text)
                             .toList();
-            if (purchase && years.isEmpty()) {
+            if (purchase == years.isEmpty()) {
                 return false;
             }
             all.addAll(years);
         }
         return !all.isEmpty()
-                && new HashSet<>(all).size() <= all.size()
+                && new HashSet<>(all).size() == all.size()
                 && all.stream().allMatch(this::isYearOfAGap);
     }
 
@@ -112,6 +112,6 @@ final class Pillar3aPurchase {
             return false;
         }
         int gap = Integer.parseInt(text);
-        return gap >= Math.max(FIRST_GAP, data.year() - MOST_YEARS_BACK) && gap <= data.year();
+        return gap >= Math.max(FIRST_GAP, data.year() - MOST_YEARS_BACK) && gap < data.year();
     }
 }

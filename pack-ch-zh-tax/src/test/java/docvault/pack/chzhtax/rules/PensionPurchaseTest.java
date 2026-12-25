@@ -107,15 +107,23 @@ class PensionPurchaseTest {
                                 TestYear.PRIMARY,
                                 Map.of("paid_purchase", money(ONE))));
         assertRefused(PensionTexts.PURCHASE_YEAR, bought(ONE).purchase(ONE, "2025"));
-        // Another paper has a year, but nobody read its amount.
-        assertRefused(
-                PensionTexts.PURCHASE_YEAR,
+        assertRefused(PensionTexts.PURCHASE_YEAR, paid(SMALL).own("line_276", ONE));
+    }
+
+    /** For 2026 there is only one year with a gap. So these guards need a later year. */
+    @Test
+    void inALaterYearEachGapStillNeedsItsAmountAndItsLimitOfTenYears() {
+        assertEquals(Optional.empty(), bought(ONE).purchase(ONE, "2026").checkIn(2027));
+        assertEquals(
+                Optional.of(PensionTexts.PURCHASE_YEAR),
                 bought(ONE)
                         .paper(
                                 "pillar3a_certificate",
                                 TestYear.PRIMARY,
-                                Map.of("purchase_for_year", "2025")));
-        assertRefused(PensionTexts.PURCHASE_YEAR, paid(SMALL).own("line_276", ONE));
+                                Map.of("purchase_for_year", "2026"))
+                        .checkIn(2027));
+        assertEquals(Optional.empty(), bought(ONE).checkIn(2035));
+        assertEquals(Optional.of(PensionTexts.PURCHASE_YEAR), bought(ONE).checkIn(2036));
     }
 
     /** Line 14.3 has one deduction for two persons. */

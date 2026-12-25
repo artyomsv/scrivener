@@ -58,10 +58,10 @@ record Pillar3aLimit(List<Step> steps, List<Operand> operands, Optional<String> 
         }
         BigDecimal share = steps.percent(earned, constants.rate());
         Optional<String> doubt = Optional.empty();
-        if (hasFundOnPaper(who, data) && steps.all().isEmpty()) {
+        if (hasFundOnPaper(who, data)) {
             doubt = Optional.of(PensionTexts.FUND_CONTRADICTS);
         } else if (share.compareTo(constants.large().value()) < 0
-                && paid.compareTo(share) > 0
+                && paid.compareTo(share) >= 0
                 && hasOtherIncome(who, data, lines)) {
             doubt = Optional.of(PensionTexts.INCOME_UNCLEAR);
         }
