@@ -36,7 +36,7 @@ test_bundled() {
   local objects=bundled fixed='token=false links=false root=true seccomp=RuntimeDefault grow=false read-only=true drop=["ALL"] tmp=Memory'
   local name expected=""
   # Both containers of Keycloak share its larger folder.
-  for name in db-init files:128 files keycloak:128 migrate postgres s3 vault-service web; do
+  for name in backup backup-request db-init files:128 files keycloak:128 log-clean migrate postgres s3 vault-service web; do
     expected+=" ${name%:128} $fixed/$([[ $name == *:128 ]] && echo 128Mi || echo 64Mi)"
   done
   same "bundled: the fixed settings of every container" "${expected# }" "$(settings)"
@@ -44,15 +44,15 @@ test_bundled() {
     "allowPrivilegeEscalation capabilities drop readOnlyRootFilesystem" "$(security_names)"
   same "bundled: nothing of the node is in a pod" "" "$(node_parts)"
   same "bundled: each pod runs as the user of its image" \
-    "db-init=10012/10012/10012 keycloak=1000/1000/1000 postgres=999/999/999 s3=1000/1000/1000 vault-service=10010/10010/10010 web=101/101/101" \
+    "backup=10012/10012/10012 backup=10012/10012/10012 db-init=10012/10012/10012 keycloak=1000/1000/1000 log-clean=10012/10012/10012 postgres=999/999/999 s3=1000/1000/1000 vault-service=10010/10010/10010 web=101/101/101" \
     "$(ask '[.[] | .spec.template? | select(. != null) | .spec.securityContext as $set
       | "\(.metadata.labels["app.kubernetes.io/component"])=\($set.runAsUser)/\($set.runAsGroup)/\($set.fsGroup)"] | sort[]')"
   same "bundled: memory: request = limit" \
-    "db-init=128Mi/128Mi files=64Mi/64Mi files=64Mi/64Mi keycloak=1536Mi/1536Mi migrate=4Gi/4Gi postgres=1Gi/1Gi s3=1Gi/1Gi vault-service=4Gi/4Gi web=128Mi/128Mi" \
+    "backup-request=512Mi/512Mi backup=512Mi/512Mi db-init=128Mi/128Mi files=64Mi/64Mi files=64Mi/64Mi keycloak=1536Mi/1536Mi log-clean=128Mi/128Mi migrate=4Gi/4Gi postgres=1Gi/1Gi s3=1Gi/1Gi vault-service=4Gi/4Gi web=128Mi/128Mi" \
     "$(memory)"
   same "bundled: the data services are only in their namespace" "db-init-1 keycloak postgres s3" \
     "$(ask '[.[] | select(.metadata.namespace == "test-data" and (.kind | IN("StatefulSet", "Deployment", "Job"))) | .metadata.name] | sort[]')"
-  same "bundled: the chart makes no Secret and no Ingress" "Deployment Job Namespace NetworkPolicy Service StatefulSet" \
+  same "bundled: the chart makes no Secret and no Ingress" "CronJob Deployment Job Namespace NetworkPolicy Service StatefulSet" \
     "$(ask '[.[].kind] | unique[]')"
   same "bundled: a Service has only the port of its program, inside the cluster" \
     "keycloak=8444 postgres=5432 s3=8333 vault-service=8443 web-proxy=8443 web=8443" "$(services)"
@@ -90,24 +90,27 @@ test_network() {
   same "the network rules are the permitted paths" \
     "$(both_ends <"$root/ci/chart-paths.txt")" "$(rules bundled)"
   same "with services outside the cluster, only their addresses are open" "$(both_ends <<<'ingress/* > test/web:8443
+test/backup > kube-system/kube-dns:53
+test/log-clean > kube-system/kube-dns:53
 test/vault-service > kube-system/kube-dns:53
 test/web > kube-system/kube-dns:53
-test/web > test/vault-service:8443' | cat - <(printf 'out test/vault-service > %s\n' 192.0.2.10/32:5432 192.0.2.20/32:443) | LC_ALL=C sort)" \
+test/web > test/vault-service:8443' | cat - <(printf 'out test/%s\n' 'vault-service > 192.0.2.10/32:5432' \
+  'vault-service > 192.0.2.20/32:443' 'backup > 192.0.2.10/32:5432' 'backup > 192.0.2.30/32:443' 'backup > 192.0.2.40/32:443' \
+  'log-clean > 192.0.2.10/32:5432') | LC_ALL=C sort)" \
     "$(rules production)"
   "$yq" '.login.url = "https://id.invalid:8444/realms/docvault"' "$work/values.yaml" >"$work/login-values.yaml"
   render_objects "$work/login-values.yaml" login
   same "the rule for a Keycloak outside has the port of its address" "out test/vault-service > 192.0.2.20/32:8444" \
     "$(rules login | grep ' > 192.0.2.20/')"
-  for name in database login; do
+  for name in database login storage backup; do
     for range in 0.0.0.0/0 0.0.0.0/1 ::/0 192.0.2.10; do
       same "$name: '$range' is no small range" refused "$(refused "/$name/addressRanges/0" ".$name.addressRanges = [\"$range\"]")"
     done
     same "$name: without its addresses" refused "$(refused "'addressRanges'" "del(.$name.addressRanges)")"
   done
   same "nobody forgets who may reach web" refused "$(refused /ingress '.ingress = {}')"
-  same "the bundled services need the image with their files" refused "$(refused "'opsTools'" '.bundled.enabled = true | .secrets.bundled = "test"')"
   same "the bundled services need their Secret" refused \
-    "$(refused "'bundled'" ".bundled.enabled = true | .opsTools.image = \"test.example/ops-tools@$digest\"")"
+    "$(refused "'bundled'" '.bundled.enabled = true')"
   "$yq" '.ingress = {"addressRanges": ["0.0.0.0/0", "::/0"]}' "$work/values.yaml" >"$work/public-values.yaml"
   render_objects "$work/public-values.yaml" public
   same "a load balancer can keep the address of the browser" "in 0.0.0.0/0 > test/web:8443 in ::/0 > test/web:8443" \
@@ -128,6 +131,7 @@ plant_data_faults() {
   plant "bundled: each data service gets only its secrets" templates/bundled-keycloak.yaml 's/"db_keycloak"/"db_superuser"/'
   title="the network rules are the permitted paths"
   plant "$title" "$network" '/"web" $first "vault-service"/s/8443/9000/'
+  plant "$title" "$network" '/"log-clean" $data "postgres"/s/"postgres" 5432/"s3" 8333/'
   plant "$title" "$network" '/"db-init" $data "s3"/s/"db-init"/"web"/'
   plant "$title" "$network" '0,/^          protocol: TCP$/s//&\n    - {}/'
   plant "with services outside the cluster, only their addresses are open" "$network" 's/cidr: {{ . | quote }}/cidr: 0.0.0.0\/0/'
