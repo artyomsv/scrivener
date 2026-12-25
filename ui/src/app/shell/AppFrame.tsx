@@ -1,0 +1,103 @@
+import type { ReactElement, ReactNode } from "react";
+import type {
+  VaultActions,
+  VaultTimes,
+  VaultView,
+} from "../../design/domain/LockState";
+import { NoticeBar } from "../../design/primitives/NoticeBar";
+import { Frame } from "./Frame";
+import styles from "./Frame.module.css";
+import type { FrameKind } from "./frameOf";
+import { navigationFor, type NavigationFacts, UNLOCK_PATH } from "./navigation";
+import { PublicHeader, WelcomeHeader } from "./PublicHeader";
+import { mostImportant, type ShellNotice } from "./shellNotice";
+import { type NavNotes, SideNavigation } from "./SideNavigation";
+import { TabBar } from "./TabBar";
+
+/** What the shell shows around a page. Without a value from the service, a number is not there. */
+export interface ShellFacts extends NavigationFacts {
+  actions: VaultActions;
+  times?: VaultTimes | undefined;
+  notes?: NavNotes | undefined;
+  notices?: readonly ShellNotice[] | undefined;
+}
+
+export interface AppFrameProps {
+  kind: FrameKind;
+  /** Undefined as long as nobody knows the user. */
+  shell?: ShellFacts | undefined;
+  /** Below a page without navigation. */
+  footer?: ReactNode;
+  children: ReactNode;
+}
+
+function vaultOf({ page, user, times }: ShellFacts): VaultView | undefined {
+  switch (user.appState) {
+    case "OPEN":
+      return { state: "open", times };
+    case "LOCKED":
+      // The unlock page has its own button.
+      return {
+        state: "locked",
+        unlockPath: page.path === UNLOCK_PATH ? undefined : UNLOCK_PATH,
+      };
+    case "CLOSING":
+      return { state: "locked" };
+    default:
+      return undefined;
+  }
+}
+
+function ShellNoticeBar({
+  notices,
+}: {
+  notices: readonly ShellNotice[];
+}): ReactElement | null {
+  const notice = mostImportant(notices);
+  if (notice === undefined) return null;
+  const { kind, tone, title, help = "", actions } = notice;
+  return (
+    <div className={styles["notice"]}>
+      <NoticeBar key={kind} slim tone={tone} title={title} actions={actions}>
+        {help}
+      </NoticeBar>
+    </div>
+  );
+}
+
+/** The frame of the open page. See frameOf. */
+export function AppFrame({
+  kind,
+  shell,
+  footer,
+  children,
+}: AppFrameProps): ReactElement {
+  if (kind === "welcome" || kind === "public" || shell === undefined) {
+    return (
+      <Frame
+        header={kind === "welcome" ? <WelcomeHeader /> : <PublicHeader />}
+        after={footer}
+      >
+        {children}
+      </Frame>
+    );
+  }
+  const navigation = navigationFor(shell);
+  return (
+    <Frame
+      look="side"
+      header={
+        <SideNavigation
+          navigation={navigation}
+          notes={shell.notes ?? {}}
+          vault={vaultOf(shell)}
+          actions={shell.actions}
+        />
+      }
+      notice={<ShellNoticeBar notices={shell.notices ?? []} />}
+      after={<TabBar navigation={navigation} />}
+    >
+      {children}
+    </Frame>
+  );
+}

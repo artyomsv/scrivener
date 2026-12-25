@@ -43,6 +43,7 @@ public final class TestService {
             String[] parts = port.split("=", 2);
             service.listen(Integer.parseInt(parts[0]), context(Path.of(parts[1]), args[0]));
         }
+        System.out.println("ready");
     }
 
     private static SSLContext context(Path file, String word)

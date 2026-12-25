@@ -1,4 +1,5 @@
 import { expect, test } from "../../fixtures/listeners.ts";
+import { SENTENCE } from "./welcome.ts";
 
 // The listeners of "test" make each of these tests red if there is a CSP report, a line in the
 // console or a request to another origin.
@@ -12,11 +13,18 @@ const VIEWS = [
   { name: "phone-light", theme: "light", width: 390, height: 844 },
 ] as const;
 
+// Nobody is logged in, so the home page leads to the welcome page.
+const TITLE = { en: "Welcome", de: "Willkommen" };
+
+const LOCALES = [
+  ["en-GB", "en"],
+  ["de-CH", "de"],
+] as const;
+
 const GROUND = { light: "rgb(212, 237, 247)", dark: "rgb(7, 33, 49)" };
 
 for (const { name, theme, width, height } of VIEWS) {
-  for (const locale of ["en-GB", "de-CH"]) {
-    const language = locale.slice(0, 2);
+  for (const [locale, language] of LOCALES) {
     test.describe(() => {
       test.use({ locale, viewport: { width, height }, colorScheme: theme });
 
@@ -26,10 +34,13 @@ for (const { name, theme, width, height } of VIEWS) {
         async ({ page }) => {
           await page.goto("/");
           const heading = page.getByRole("heading", { level: 1 });
-          await expect(heading).toHaveText(/./);
-          // Without its text, the page would show the key.
-          await expect(heading).not.toHaveText("app.name");
-          await expect(page).toHaveTitle((await heading.textContent()) ?? "");
+          await expect(heading).toHaveText(SENTENCE[language]);
+          await expect(page).toHaveTitle(
+            new RegExp(`^${TITLE[language]} - \\S+$`),
+          );
+          // Without its text, the title would have the key.
+          await expect(page).not.toHaveTitle(/app\.name/);
+          await expect(page).toHaveURL(/\/welcome$/);
           const shown = await page.evaluate(
             () => document.documentElement.lang,
           );
@@ -103,7 +114,7 @@ for (const theme of ["light", "dark"] as const) {
       await expect(page.getByRole("heading")).toHaveCount(0);
 
       app.resolve(undefined);
-      await expect(page.getByRole("heading")).toBeVisible();
+      await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     },
   );
 }
@@ -113,7 +124,7 @@ test(
   TAGS,
   async ({ page }) => {
     await page.goto("/");
-    await expect(page.getByRole("heading")).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     const ground = () =>
       page.evaluate(() => getComputedStyle(document.body).backgroundColor);
     await page.emulateMedia({ colorScheme: "dark" });
@@ -125,7 +136,7 @@ test(
 
 test("the page shows its own font", TAGS, async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByRole("heading")).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   const loaded = await page.evaluate(async () => {
     const fonts = await document.fonts.ready;
     return [...fonts]

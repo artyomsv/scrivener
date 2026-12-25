@@ -1,0 +1,84 @@
+// The only file in src that uses sessionStorage (part 08, section 2.2). It keeps the path that the user
+// wanted before the login or the unlock. A person can write anything into the storage or into a link,
+// so a path is used only if it is one of our own. It also keeps why the user is on the welcome page.
+
+const KEY = "docvault.return";
+
+const LOWER_CASE_UUID = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/;
+
+/** The whole path must fit. The pattern "/documents/:documentId" takes only a lower-case UUID as the ID. */
+export function isPathOf(pattern: string, path: string): boolean {
+  const given = path.split("/");
+  const wanted = pattern.split("/");
+  return (
+    wanted.length === given.length &&
+    wanted.every((part, index) => {
+      const text = given[index] ?? "";
+      return part.startsWith(":") ? LOWER_CASE_UUID.test(text) : text === part;
+    })
+  );
+}
+
+function isOneOf(patterns: readonly string[], path: string): boolean {
+  return patterns.some((pattern) => isPathOf(pattern, path));
+}
+
+/** Keeps nothing for another path, and then the older one stays. */
+export function keepReturnPath(
+  path: string,
+  patterns: readonly string[],
+): void {
+  if (!isOneOf(patterns, path)) return;
+  try {
+    sessionStorage.setItem(KEY, path);
+  } catch {
+    // Then the user starts at the home page.
+  }
+}
+
+/** Gives the path once: it is deleted before anybody looks at it. */
+export function takeReturnPath(patterns: readonly string[]): string | null {
+  try {
+    const path = sessionStorage.getItem(KEY);
+    sessionStorage.removeItem(KEY);
+    return path !== null && isOneOf(patterns, path) ? path : null;
+  } catch {
+    return null;
+  }
+}
+
+const REASON_KEY = "docvault.reason";
+
+const START_REASONS = ["LOGIN_ENDED", "LOGGED_OUT", "ACCOUNT_DELETED"] as const;
+
+export type StartReason = (typeof START_REASONS)[number];
+
+/**
+ * For the next welcome page. The logout is a page load by way of Keycloak, so the memory of the app is
+ * empty after it. Not in the address: else a foreign link could say "Your account is deleted."
+ */
+export function keepStartReason(reason: StartReason): void {
+  try {
+    sessionStorage.setItem(REASON_KEY, reason);
+  } catch {
+    // Then the welcome page gives no reason.
+  }
+}
+
+/** Null for a text that is not in the list. It stays until dropStartReason. */
+export function readStartReason(): StartReason | null {
+  try {
+    const stored = sessionStorage.getItem(REASON_KEY);
+    return START_REASONS.find((reason) => reason === stored) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+export function dropStartReason(): void {
+  try {
+    sessionStorage.removeItem(REASON_KEY);
+  } catch {
+    // Nothing was stored.
+  }
+}
