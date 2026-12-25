@@ -7,9 +7,10 @@ const SECRET_CHARACTERS = 32;
 
 /** The 20 bytes of a code. It does not look at the check group. */
 export function secretOf(code: string): Buffer {
-  const bits = [...code.replaceAll("-", "").slice(0, SECRET_CHARACTERS)]
-    .map((each) => ALPHABET.indexOf(each).toString(2).padStart(5, "0"))
-    .join("");
+  const characters = code.replaceAll("-", "").slice(0, SECRET_CHARACTERS);
+  const bits = Array.from(characters, (each) =>
+    ALPHABET.indexOf(each).toString(2).padStart(5, "0"),
+  ).join("");
   return Buffer.from(
     (bits.match(/.{8}/g) ?? []).map((byte) => Number.parseInt(byte, 2)),
   );
