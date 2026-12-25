@@ -50,20 +50,27 @@ final class UsedLines {
 
     /**
      * Not the state alone: in a year that is only in part in Zurich, each line is NOT_SUPPORTED,
-     * also an empty one. And a value of another paper does not ask for the paper of this
-     * attachment: the salary certificate can hold the payment to the pension fund already.
+     * also an empty one. Not the amount alone: it can come from another paper, and that does not
+     * ask for the paper of this attachment. The salary certificate can hold the payment to the
+     * pension fund already.
      */
     private boolean isUsed(GuideField field, String place, Set<UUID> values) {
         if (field.state() == GuideFieldState.EMPTY) {
             return false;
         }
-        if (field.amount().isPresent() || field.valueIds().stream().anyMatch(values::contains)) {
+        if (field.valueIds().stream().anyMatch(values::contains) || hasOwnEntry(field)) {
             return true;
         }
         List<String> others = sources.getOrDefault(place, List.of());
         if (field.valueIds().isEmpty() && others.isEmpty()) {
-            return field.state() != GuideFieldState.NOT_SUPPORTED;
+            return field.amount().isPresent() || field.state() != GuideFieldState.NOT_SUPPORTED;
         }
         return others.stream().anyMatch(other -> isUsed(other, values));
+    }
+
+    private static boolean hasOwnEntry(GuideField field) {
+        return field.steps().stream()
+                .flatMap(step -> step.operands().stream())
+                .anyMatch(OwnCostRow::isOwn);
     }
 }

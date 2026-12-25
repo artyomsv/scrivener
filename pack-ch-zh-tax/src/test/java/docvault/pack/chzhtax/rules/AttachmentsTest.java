@@ -26,6 +26,10 @@ class AttachmentsTest {
     /** As long as a line has no formula, it has no amount. */
     private static final TestRules NO_FORMULA = new TestRules(Status.CONFIRMED, line -> null);
 
+    /** An amount that comes from another paper must not change the list. */
+    private static final List<RuleSet> WITH_AND_WITHOUT_FORMULA =
+            List.of(NO_FORMULA, TestRules.confirmed());
+
     private static final List<String> ALL =
             Attachments2026.ALL.stream().map(AttachmentRule::shortId).toList();
 
@@ -56,12 +60,14 @@ class AttachmentsTest {
     void eachUsedLineNamesItsPapers(String type, String field, String word, String expected) {
         for (UUID person : List.of(TestYear.PRIMARY, TestYear.PARTNER)) {
             TestYear year = TestYear.couple().paper(type, person, Map.of(field, word));
-            Map<String, Attachment> found = byId(NO_FORMULA, year);
+            for (RuleSet rules : WITH_AND_WITHOUT_FORMULA) {
+                Map<String, Attachment> found = byId(rules, year);
 
-            assertEquals(Set.of(expected), found.keySet());
-            Attachment attachment = found.get(expected);
-            assertEquals(ids(year.facts()), attachment.documentIds());
-            assertEquals(!NEVER_NEEDED.contains(expected), attachment.required());
+                assertEquals(Set.of(expected), found.keySet());
+                Attachment attachment = found.get(expected);
+                assertEquals(ids(year.facts()), attachment.documentIds());
+                assertEquals(!NEVER_NEEDED.contains(expected), attachment.required());
+            }
         }
     }
 
@@ -69,7 +75,7 @@ class AttachmentsTest {
     void theFullYearHasEachAttachmentInTheOrderOfTheSpecification() {
         TestYear year = TestYear.complete();
 
-        for (RuleSet rules : List.of(NO_FORMULA, TestRules.confirmed())) {
+        for (RuleSet rules : WITH_AND_WITHOUT_FORMULA) {
             List<Attachment> all = attachments(rules, year.facts(), year);
             assertEquals(ALL, all.stream().map(AttachmentsTest::shortId).toList());
             assertEquals(
@@ -117,9 +123,13 @@ class AttachmentsTest {
                 TestYear.single()
                         .paper("salary_certificate", TestYear.PRIMARY, Map.of("side_job", "false"));
 
-        assertEquals(Set.of("salary"), byId(NO_FORMULA, year).keySet());
+        for (RuleSet rules : WITH_AND_WITHOUT_FORMULA) {
+            assertEquals(Set.of("salary"), byId(rules, year).keySet());
+        }
         year.paper("pension_fund_purchase", TestYear.PRIMARY, Map.of());
-        assertTrue(byId(NO_FORMULA, year).get("pension_fund").required());
+        for (RuleSet rules : WITH_AND_WITHOUT_FORMULA) {
+            assertTrue(byId(rules, year).get("pension_fund").required());
+        }
     }
 
     /** A line that the user typed without a paper: the page can say "missing". */

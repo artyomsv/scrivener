@@ -31,7 +31,7 @@ record OwnCostRow(String line, String entry) implements RowSource {
                 .toList();
     }
 
-    private static boolean isOwn(Operand operand) {
+    static boolean isOwn(Operand operand) {
         return operand.refId().filter(id -> id.startsWith(OwnForms.PREFIX)).isPresent();
     }
 
