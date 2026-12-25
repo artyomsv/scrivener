@@ -223,7 +223,7 @@ class SecuritiesRulesTest {
                         .map(field -> field.id().replace("ch-zh-tax.line.securities.", ""))
                         .toList());
         GuideField first = section.getFirst();
-        assertEquals(Optional.of("TEST-issuer"), first.text());
+        assertEquals(Optional.of("TEST-paper-0-issuer"), first.text());
         assertEquals("Steuerwert", first.originalName());
         assertEquals(List.of(TestYear.id("TEST-paper-0-0")), first.valueIds());
     }

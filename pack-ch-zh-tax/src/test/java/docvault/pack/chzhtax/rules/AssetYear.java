@@ -29,6 +29,7 @@ final class AssetYear {
     private static final Pattern VALUE =
             Pattern.compile("(\\w+)(?:@(\\d+))?=(-?[\\d.]+)(?: ([A-Z]{3}))?(\\?)?");
 
+    private Optional<String> issuer = Optional.empty();
     private final List<PersonFact> persons = new ArrayList<>();
     private final List<DocumentFact> documents = new ArrayList<>();
     private final Map<String, OwnEntry> entries = new LinkedHashMap<>();
@@ -67,6 +68,12 @@ final class AssetYear {
         return this;
     }
 
+    /** For all papers that follow. Without it, each paper has its own issuer. */
+    AssetYear issuer(String name) {
+        issuer = Optional.of(name);
+        return this;
+    }
+
     AssetYear paper(String type, String... values) {
         return paperOf(Optional.of(TestYear.PRIMARY), type, values);
     }
@@ -82,7 +89,7 @@ final class AssetYear {
                         TestYear.id(name),
                         "ch-zh-tax." + type,
                         person,
-                        Optional.of("TEST-issuer"),
+                        Optional.of(issuer.orElse(name + "-issuer")),
                         facts));
         return this;
     }
@@ -92,13 +99,16 @@ final class AssetYear {
         if (!parts.matches()) {
             throw new IllegalArgumentException(written);
         }
+        boolean word = parts.group(1).endsWith("_last4") || parts.group(1).endsWith("_year");
         String currency = Optional.ofNullable(parts.group(4)).orElse("CHF");
         return new ValueFact(
                 TestYear.id(name),
                 "ch-zh-tax." + parts.group(1),
-                ValueType.MONEY,
+                word ? ValueType.IDENTIFIER : ValueType.MONEY,
                 parts.group(3),
-                Optional.of(new Money(new BigDecimal(parts.group(3)), currency)),
+                word
+                        ? Optional.empty()
+                        : Optional.of(new Money(new BigDecimal(parts.group(3)), currency)),
                 parts.group(5) == null ? ValueState.CHECKED : ValueState.MACHINE,
                 Optional.empty(),
                 Optional.ofNullable(parts.group(2)).map(Integer::valueOf));
