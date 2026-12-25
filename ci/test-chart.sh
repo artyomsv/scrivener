@@ -289,7 +289,9 @@ test_plant() {
     # shellcheck disable=SC2329 # plant calls it.
     run_fault() { exit 1; }
     plant "$title" "$name" 's/^apiVersion/# TEST\n&/'
-    planted_faults 2>/dev/null | sed -n 's/^  actual:   //p' | paste -sd '|' -
+    # Not in a pipe: there, "wait" does not know the runs.
+    planted_faults >"$faults/out" 2>/dev/null
+    sed -n 's/^  actual:   //p' "$faults/out" | paste -sd '|' -
   )
   same "a fault that nobody finds, one that changes nothing, and a run that dies are red" \
     "not found, exit 0|the sed command changed nothing in $name|the run ended without a result" "$found"
