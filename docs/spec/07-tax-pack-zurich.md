@@ -658,6 +658,7 @@ Codes in the order of the form, read on 25.12.2026. "One" and "Two" = columns (1
 
 - The class `LineInputs` says for each line which values, own entries and other lines it uses, by the rules of section 11. The state comes from there and from the operands of the steps. So a formula cannot forget a value that nobody checked.
 - An answer that is missing, or a text that the pack cannot read, gives the note `ch-zh-tax.note.answer_missing`. The same note stands at a line if a paper does not say what the pack must know: whose it is (`person1`, person of the paper), or one of the fields `side_job`, `paid_directly`, `in_insurer_overview` or of 6.6 that choose the line. Such a paper stands at each line that it can belong to.
+- Each paper of these types must have these values: `net_salary` of a salary certificate, `amount` of an allowance. If one is missing, its line is `NEEDS_CHECK` with the note of a missing answer and without an amount. Else the line would leave out the paper in silence.
 - A field that chooses the line does so only if it is checked. Else a wrong reading "not paid directly" would hide an amount.
 - A `CALCULATED` value counts as not checked: the pack does not see its inputs in `ValueFact`. This changes with the first calculated value of the pack.
 - `children` and `supported` in `persons` are `NEEDS_CHECK` if the household has such a person. No own entry says that a person looked at them (section 23).
@@ -678,15 +679,15 @@ The forms ask for "CHF ohne Rappen". Which rounding the canton expects: **not ve
 
 ## 11. Calculations
 
-All in `BigDecimal`. A division gives 10 decimal places, `HALF_UP`. The AI model never calculates here. Each result has its `Step` list: operation, operands with value ID or constant ID, result.
+All in `BigDecimal`. A division gives 10 decimal places, `HALF_UP`. The AI model never calculates here. Each result has its `Step` list: operation, operands with value ID or constant ID, result. An operand can also be another line, or the result of the step before: then it has only the amount.
 
 Names: `min`, `max`, `clamp(x, low, high)`. `S` = state column, `F` = federal column. Constants are in section 12. The order matters: a line uses only lines above it.
 
 | No. | Line | Rule |
 |---|---|---|
-| C01 | 100, 101 | Per person: sum of `net_salary` of the certificates with `side_job` = no. More than one certificate: `NEEDS_CHECK` with the note "add a list" |
-| C02 | 102, 103 | `net_salary` with `side_job` = yes, per person |
-| C03 | 140 to 143 | Daily and family allowances with `paid_directly` = yes. `UNEMPLOYMENT` goes to 140/141, the rest to 142/143 |
+| C01 | 100, 101 | Per person: sum of `net_salary` of the certificates with `side_job` = no. More than one certificate: `NEEDS_CHECK` with the note "add a list". Two net salaries of one person on one certificate: `NEEDS_CHECK` |
+| C02 | 102, 103 | Sum of `net_salary` with `side_job` = yes, per person. Two net salaries of one person on one certificate, or a `source_tax` that is not 0: `NEEDS_CHECK`. The code cannot see if the source tax is that of the law against undeclared work; such income is not for the return ([guide 2026](https://www.zh.ch/content/dam/zhweb/bilder-dokumente/themen/steuern-finanzen/steuern/natuerlichepersonen/2026/est-wegleitungen-uj/305%20Wegleitung%20ZH%202026%20UJ%20bf.pdf), number 1.2, read on 25.12.2026) |
+| C03 | 140 to 143 | Daily and family allowances with `paid_directly` = yes. `UNEMPLOYMENT` goes to 140/141, the rest to 142/143. A family allowance belongs to the person of its paper, also if the value names a `CHILD`: the form has a line for each parent and none for a child. If the paper itself is of a child, the user gives it to the parent who gets the money |
 | C04 | 539, 542, 150 | Column A = sum of `income_a`. Column B = sum of `income_b`. 150 = A + B |
 | C05 | 540 | 35% of column A. Compare with the sum of the claims on the papers |
 | C06 | 199 | Sum of income lines |
@@ -722,6 +723,7 @@ Names: `min`, `max`, `clamp(x, low, high)`. `S` = state column, `F` = federal co
 
 Notes on hard cases:
 
+- **C01 to C03, amounts:** an amount below 0, in another currency or without a number is not counted. The line is `NEEDS_CHECK` without an amount.
 - **C10 and C11, small salary:** if the flat minimum is larger than the salary itself, the line is `NEEDS_CHECK`. The rule for part-time and part-year work comes from the order [ZStB 26.1](https://www.zh.ch/de/steuern-finanzen/steuern/treuhaender/steuerbuch/steuerbuch-definition/zstb-26-1.html): to be taken from the corpus.
 - **C21:** if a statement is imported in the form, ZHprivateTax also imports its costs (13.4). The guide warns against typing them again.
 - **C24:** the guide names "contributions to pillar 3a". If a 3a **purchase** also lowers the rest income: not verified. If the line would change by it, it is `NEEDS_CHECK`.
@@ -1174,6 +1176,7 @@ G1 to G4 and G8 to G11 are settled: README, sections 9.9 and 16, has the change.
 | One own entry `line_<code>` for both columns (4.2): is it enough for lines where state and federal tax differ? | Owner, before the page of the guide is built |
 | Lines of a topic without support (10.2) | Tax office or tax expert |
 | Names and order in ZHprivateTax 2026, accepted file types | Demo, when the 2026 version is online |
+| How the user says that a sum with a doubt is right: several main certificates (C01), a source tax on a side job (C02). Until then the line stays `NEEDS_CHECK`, also with an own entry | Owner, before the state of the return is built |
 | Review of rules C01 to C35 by a tax expert | Owner decides (see D8). Until then the owner checks them |
 | Liability for a wrong guide | Lawyer (NFR-37) |
 

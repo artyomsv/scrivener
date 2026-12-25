@@ -71,7 +71,9 @@ final class GuideTexts {
                             "note.part_year",
                             "Nicht unterstützt: Steuerpflicht nur für einen Teil des Jahres in"
                                     + " Zürich."),
-                    text("step.own_entry", "Ihre Eingabe"));
+                    text("step.own_entry", "Ihre Eingabe"),
+                    text("step.sum", "Summe"),
+                    text("step.round", "Auf ganze Franken gerundet"));
 
     private GuideTexts() {}
 

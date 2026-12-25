@@ -501,5 +501,15 @@ export const de: Record<string, string> = {
   "ch-zh-tax.note.answer_missing": "Für diese Zeile fehlt eine Antwort.",
   "ch-zh-tax.note.part_year":
     "Nicht unterstützt: Steuerpflicht nur für einen Teil des Jahres in Zürich.",
+  "ch-zh-tax.note.income_amount_unusable":
+    "Ein Betrag ist negativ, nicht lesbar oder nicht in Franken.",
+  "ch-zh-tax.note.salary_add_list":
+    "Mehr als ein Lohnausweis im Haupterwerb: Summe prüfen und eine Liste beilegen.",
+  "ch-zh-tax.note.salary_twice_on_paper":
+    "Ein Lohnausweis hat mehr als einen Nettolohn.",
+  "ch-zh-tax.note.side_job_source_tax":
+    "Der Lohnausweis zeigt eine Quellensteuer. Prüfen: Einkommen mit einer Quellensteuer gemäss dem Bundesgesetz gegen die Schwarzarbeit gehört nicht in diese Zeile.",
   "ch-zh-tax.step.own_entry": "Ihre Eingabe",
+  "ch-zh-tax.step.sum": "Summe",
+  "ch-zh-tax.step.round": "Auf ganze Franken gerundet",
 };

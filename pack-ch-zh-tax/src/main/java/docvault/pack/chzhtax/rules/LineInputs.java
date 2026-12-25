@@ -30,6 +30,11 @@ record LineInputs(
         Optional<String> role,
         Optional<String> text) {
 
+    /** What the line with this section and code is made from. */
+    static LineInputs of(List<LineInputs> all, String line) {
+        return all.stream().filter(inputs -> inputs.line().equals(line)).findFirst().orElseThrow();
+    }
+
     static Builder line(String section, int code) {
         return new Builder(section + "." + code);
     }

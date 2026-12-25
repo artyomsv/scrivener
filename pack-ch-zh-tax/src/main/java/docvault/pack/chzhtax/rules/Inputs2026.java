@@ -83,6 +83,7 @@ final class Inputs2026 {
                 line("income", who.code(102, 1))
                         .person(who)
                         .paper(SALARY, "net_salary", SIDE_JOB)
+                        .paper(SALARY, "source_tax", SIDE_JOB)
                         .build(),
                 line("income", who.code(140, 1))
                         .person(who)

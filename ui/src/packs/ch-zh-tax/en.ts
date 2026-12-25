@@ -479,5 +479,15 @@ export const en: Record<string, string> = {
   "ch-zh-tax.note.answer_missing": "An answer is missing for this line.",
   "ch-zh-tax.note.part_year":
     "Not supported: tax liability in Zurich for only a part of the year.",
+  "ch-zh-tax.note.income_amount_unusable":
+    "An amount is below zero, not readable or not in Swiss francs.",
+  "ch-zh-tax.note.salary_add_list":
+    "More than one salary certificate for the main job: check the sum and add a list.",
+  "ch-zh-tax.note.salary_twice_on_paper":
+    "A salary certificate has more than one net salary.",
+  "ch-zh-tax.note.side_job_source_tax":
+    "The salary certificate shows a tax at source (Quellensteuer). Check: income with a tax at source by the federal law against undeclared work does not belong in this line.",
   "ch-zh-tax.step.own_entry": "Your entry",
+  "ch-zh-tax.step.sum": "Sum",
+  "ch-zh-tax.step.round": "Rounded to whole francs",
 };
