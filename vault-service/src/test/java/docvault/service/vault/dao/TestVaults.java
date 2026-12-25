@@ -9,10 +9,10 @@ import java.util.List;
 import java.util.UUID;
 
 /** Made-up users, each with a vault, for the tests of the DAOs. */
-final class TestVaults implements AutoCloseable {
+public final class TestVaults implements AutoCloseable {
 
     /** Work with the vault of the user of the transaction. */
-    interface VaultWork<T> {
+    public interface VaultWork<T> {
         T in(Tx tx, VaultRef vault);
     }
 
@@ -27,7 +27,7 @@ final class TestVaults implements AutoCloseable {
     private final List<String> subs = new ArrayList<>();
 
     /** The "sub" of a new user with a vault of epoch 1. */
-    String add() {
+    public String add() {
         String sub = "TEST-" + UUID.randomUUID();
         connection.asUser(
                 sub,
@@ -47,11 +47,16 @@ final class TestVaults implements AutoCloseable {
         return sub;
     }
 
-    <T> T asUser(String sub, Work<T> work) {
+    public <T> T asUser(String sub, Work<T> work) {
         return connection.asUser(sub, work);
     }
 
-    <T> T with(String sub, VaultWork<T> work) {
+    /** With the worker role, which has no user. */
+    public <T> T asWorker(Work<T> work) {
+        return connection.of(() -> "").asWorker(work);
+    }
+
+    public <T> T with(String sub, VaultWork<T> work) {
         return connection.asUser(sub, tx -> work.in(tx, mine(tx)));
     }
 
@@ -65,16 +70,16 @@ final class TestVaults implements AutoCloseable {
     }
 
     /** The vault as it is now. */
-    VaultRef load(String sub) {
+    public VaultRef load(String sub) {
         return connection.asUser(sub, TestVaults::mine);
     }
 
-    static VaultRef mine(Tx tx) {
+    public static VaultRef mine(Tx tx) {
         return DAO.mine(tx).orElseThrow();
     }
 
     /** What the first transaction of a key change does to the vault. */
-    static VaultRef raiseEpoch(Tx tx) {
+    public static VaultRef raiseEpoch(Tx tx) {
         tx.update("UPDATE vault.vault SET epoch = epoch + 1", Binder.NONE);
         return mine(tx);
     }

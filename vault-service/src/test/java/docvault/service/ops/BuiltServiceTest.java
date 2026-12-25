@@ -136,9 +136,11 @@ class BuiltServiceTest {
             service.waitFor(client, api + "public-config", 200);
             HttpResponse<String> answer = BuiltService.get(client, api + "auth/login");
 
-            assertEquals(503, answer.statusCode());
-            assertEquals(
-                    "login_service_unavailable", new JsonObject(answer.body()).getString("code"));
+            assertEquals(302, answer.statusCode());
+            assertEquals("/welcome", answer.headers().firstValue("Location").orElse(""));
+            HttpResponse<String> me = BuiltService.get(client, api + "me");
+            assertEquals(503, me.statusCode());
+            assertEquals("login_service_unavailable", new JsonObject(me.body()).getString("code"));
         }
     }
 

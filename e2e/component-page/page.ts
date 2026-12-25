@@ -20,12 +20,29 @@ export function shownChoice(page: Page): Locator {
   return page.getByRole("main").getByRole("status");
 }
 
+/** The choice is there before the page starts. Two clicks on this large page need more time than its start. */
+async function choose(page: Page, theme: string, language: string) {
+  await page.addInitScript(
+    ([chosenTheme, chosenLanguage]) => {
+      if (location.protocol !== "https:") return; // about:blank has no storage
+      localStorage.setItem("docvault.theme", chosenTheme);
+      localStorage.setItem("docvault.lang", chosenLanguage);
+    },
+    [theme, language] as const,
+  );
+}
+
+/** Clicks on the buttons of the page for the theme and the language. */
+export async function clickChoice(page: Page, theme: string, language: string) {
+  await page.getByRole("button", { name: `Theme ${theme}` }).click();
+  await page.getByRole("button", { name: `Language ${language}` }).click();
+}
+
 export async function open(page: Page, theme: string, language: string) {
   // Without motion, as in design/reference. Else a picture can show half a change of a colour.
   await page.emulateMedia({ reducedMotion: "reduce" });
+  await choose(page, theme, language);
   await page.goto(PAGE);
-  await page.getByRole("button", { name: `Theme ${theme}` }).click();
-  await page.getByRole("button", { name: `Language ${language}` }).click();
   await expect(shownChoice(page)).toHaveText(
     `Theme: ${theme}. Language: ${language}.`,
   );
@@ -33,7 +50,7 @@ export async function open(page: Page, theme: string, language: string) {
   await expect(
     page.getByRole("heading", { name: "Reading TEST-Scan.jpg" }),
   ).toBeVisible();
-  // The pointer would leave the last button in its state "hovered".
+  // A component under the pointer would be in its state "hovered".
   await page.mouse.move(0, 0);
   await page.evaluate(() => document.fonts.ready.then(() => null));
 }
@@ -125,15 +142,8 @@ export async function openScreen(
   { theme = "light", language = "en" } = {},
 ) {
   await page.emulateMedia({ reducedMotion: "reduce" });
+  await choose(page, theme, language);
   await page.goto(`${PAGE}#${id}`);
-  await page.evaluate(
-    ([chosenTheme, chosenLanguage]) => {
-      localStorage.setItem("docvault.theme", chosenTheme);
-      localStorage.setItem("docvault.lang", chosenLanguage);
-    },
-    [theme, language] as const,
-  );
-  await page.reload();
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   await page.evaluate(() => document.fonts.ready.then(() => null));
 }

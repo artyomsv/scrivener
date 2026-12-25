@@ -38,6 +38,8 @@ jobs:
       made-files: ${{ steps.filter.outputs.made-files }}
       cluster: ${{ steps.filter.outputs.cluster }}
       chart-install: ${{ steps.filter.outputs.chart-install }}
+      # The same paths as the images, because it tests how their files are built.
+      build-test: ${{ steps.filter.outputs.images }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -76,7 +78,9 @@ jobs:
         run: ci/test-job-scripts.sh
       - name: The gate needs every job
         if: ${{ !cancelled() }}
-        run: ci/gate-needs.sh
+        run: |
+          ci/gate-needs.sh
+          ci/gate-needs.sh .github/workflows/images.yml
       - name: The check of the parts of local-init finds planted faults
         if: ${{ !cancelled() }}
         run: ci/test-local-parts.sh
@@ -92,12 +96,18 @@ jobs:
       - name: The plan of CodeQL finds planted faults
         if: ${{ !cancelled() }}
         run: ci/test-codeql-plan.sh
+      - name: The commit and the result of the full run find planted faults
+        if: ${{ !cancelled() }}
+        run: ci/test-full-run.sh
       - name: The script for checks at the same time finds planted faults
         if: ${{ !cancelled() }}
         run: ci/test-timed.sh
       - name: The check of trusted runs and gates finds planted faults
         if: ${{ !cancelled() }}
         run: ci/test-merge-check.sh
+      - name: The search for a candidate finds planted faults
+        if: ${{ !cancelled() }}
+        run: ci/test-find-candidate.sh
       - name: The daily look at the workflows finds planted faults
         if: ${{ !cancelled() }}
         run: ci/test-watch.sh
@@ -381,6 +391,21 @@ jobs:
           if-no-files-found: ignore
           retention-days: 3
 
+  # Next to "images gate" and not in it: it needs no image, but much of the machine for minutes.
+  build-test:
+    needs: changes
+    if: needs.changes.outputs.build-test == 'true'
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: $/.github/actions/setup-java
+      - uses: $/.github/actions/setup-node
+      - name: The build finds planted faults
+        run: ci/test-build.sh
+
   # Until cluster.yml takes over (E36-10). It looks at the text of the chart and starts no cluster.
   cluster:
     needs: changes
@@ -429,6 +454,7 @@ jobs:
       - made-files
       - cluster
       - chart-install
+      - build-test
     if: always()
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 30

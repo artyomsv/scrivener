@@ -13,8 +13,10 @@ import java.util.TreeMap;
 import java.util.stream.Collectors;
 
 /**
- * The two users of T-ISO-01 (docs/spec/10, section 6.1). A owns the records and has all roles. B is
- * the attacker, with an own vault and no role. Both have a real "sub" and one record of each kind.
+ * The users of T-ISO-01 and T-ISO-03 (docs/spec/10, section 6.1). A owns the records and has all
+ * roles. B is the attacker, with an own vault and no role. The other attackers are a user without a
+ * vault, and one user for each role. Each has a real "sub", and with a vault also one record of
+ * each kind. No vault is open, because no vault session exists yet.
  */
 final class IsolationUsers implements AutoCloseable {
 
@@ -33,10 +35,18 @@ final class IsolationUsers implements AutoCloseable {
     /**
      * A user.
      *
+     * @param name for example "B" or "operator", for the texts of the problems
      * @param marks texts that no other user may see
      * @param ids the records of this user
      */
-    record Person(String sub, TestBrowser browser, List<String> marks, List<String> ids) {
+    record Person(
+            String name,
+            Set<Role> roles,
+            boolean hasAVault,
+            String sub,
+            TestBrowser browser,
+            List<String> marks,
+            List<String> ids) {
 
         boolean isSeenIn(HttpResponse<String> answer) {
             return isNamedIn(answer) || hasARecordIn(answer);
@@ -57,28 +67,42 @@ final class IsolationUsers implements AutoCloseable {
     private final Records records;
     private final Person a;
     private final Person b;
+    private final List<Person> attackers = new ArrayList<>();
     private final List<TestBrowser> withoutSub;
 
     IsolationUsers(Records records) throws IOException, InterruptedException {
         this.records = records;
-        this.a = person("CANARY-a", ALL_ROLES);
-        this.b = person("CANARY-b", Set.of());
-        String onlyAName = "\"sid\": \"TEST-sid\", \"preferred_username\": \"CANARY-a\"";
+        this.a = person("A", ALL_ROLES, true);
+        this.b = person("B", Set.of(), true);
+        attackers.add(b);
+        attackers.add(person("no-vault", Set.of(), false));
+        for (Role role : Role.values()) {
+            attackers.add(person(role.keycloakName(), Set.of(role), true));
+        }
+        String onlyAName = "\"sid\": \"TEST-sid\", \"preferred_username\": \"CANARY-A\"";
         this.withoutSub =
-                List.of(TestBrowser.open(), TestBrowser.open().logIn(onlyAName, inJson(ALL_ROLES)));
+                List.of(
+                        TestBrowser.open(),
+                        TestBrowser.open().logIn(onlyAName, inJson(ALL_ROLES)),
+                        TestBrowser.withToken(a.sub(), "\"sandbox-runner\""));
     }
 
-    private Person person(String name, Set<Role> roles) throws IOException, InterruptedException {
+    private Person person(String name, Set<Role> roles, boolean hasAVault)
+            throws IOException, InterruptedException {
         String sub = users.add();
-        String email = name + "@example.invalid";
+        String shown = "CANARY-" + name;
+        String email = shown + "@example.invalid";
         String claims =
                 TestBrowser.person(sub, "TEST-sid")
-                        + ", \"name\": \"%s\", \"email\": \"%s\"".formatted(name, email);
+                        + ", \"name\": \"%s\", \"email\": \"%s\"".formatted(shown, email);
         TestBrowser browser = TestBrowser.open().logIn(claims, inJson(roles));
         browser.me();
-        users.addVault(sub, "ACTIVE");
-        Person person = new Person(sub, browser, List.of(sub, name, email), new ArrayList<>());
-        addOneOfEachKind(person);
+        List<String> marks = List.of(sub, shown, email);
+        Person person = new Person(name, roles, hasAVault, sub, browser, marks, new ArrayList<>());
+        if (hasAVault) {
+            users.addVault(sub, "ACTIVE");
+            addOneOfEachKind(person);
+        }
         return person;
     }
 
@@ -96,17 +120,17 @@ final class IsolationUsers implements AutoCloseable {
         return b;
     }
 
-    /** Nobody, and a login that has a name and all roles but no "sub". */
-    List<TestBrowser> withoutSub() {
-        return withoutSub;
+    /** All who may see nothing of A. B is the first. */
+    List<Person> attackers() {
+        return attackers;
     }
 
-    /** A new person with all roles but this one. */
-    TestBrowser withoutTheRole(Role role) throws IOException, InterruptedException {
-        Set<Role> others =
-                ALL_ROLES.stream().filter(other -> other != role).collect(Collectors.toSet());
-        return TestBrowser.open()
-                .logIn(TestBrowser.person(users.add(), "TEST-sid"), inJson(others));
+    /**
+     * Nobody, a login that has a name and all roles but no "sub", and the token of a runner that
+     * names A.
+     */
+    List<TestBrowser> withoutSub() {
+        return withoutSub;
     }
 
     String addRecord(Person person, String kind) {
