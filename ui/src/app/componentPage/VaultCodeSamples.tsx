@@ -12,8 +12,8 @@ import { makeVaultCode } from "../../session/vaultCode";
 import { Sample } from "./Sample";
 import styles from "./FieldSamples.module.css";
 
-// P02 uses the form to save, and no page has the other two yet (E10-19, E11-10). The check starts here without a server, and the unlock key
-// goes the real way, so the browser test sees each request.
+// P02 uses the form to save, and no page has the other two uses yet (E10-19, E11-10). The check starts
+// here without a server, and the unlock key goes the real way, so the browser test sees each request.
 
 const APP_NAME = "TEST app";
 const NO_WORK = (): void => undefined;

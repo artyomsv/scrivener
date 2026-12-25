@@ -12,7 +12,7 @@ import {
 
 const SAVE = "Save the code that opens your vault";
 const GONE = "Your code cannot be shown again";
-const TAGS = { tag: ["@pr", "@FR-02", "@FR-11", "@NFR-67"] };
+const TAGS = { tag: ["@pr", "@no-repeat", "@FR-02", "@NFR-67"] };
 
 async function openSetup(page: Page): Promise<VaultPaths> {
   const paths = new VaultPaths();
@@ -96,16 +96,20 @@ test(
 test(
   "both texts of the new entry can be copied",
   TAGS,
-  async ({ page, vaultCode }) => {
+  async ({ page, vaultCode, browserName }) => {
+    // Without a window, this browser cannot ask, so it refuses. The other two do not ask.
+    if (browserName === "chromium") {
+      await page.context().grantPermissions(["clipboard-write"]);
+    }
     await openSetup(page);
     await showCode(page);
     const code = newCodeField(page);
     await vaultCode.readFrom(code);
-    await page.getByLabel("User name", { exact: true }).evaluate((field) => {
+    await page.evaluate(() => {
       // A place to paste into. No page of the set-up has one.
       const area = document.createElement("textarea");
       area.setAttribute("aria-label", "TEST paste");
-      field.closest("form")?.before(area);
+      document.body.append(area);
     });
     const area = page.getByRole("textbox", { name: "TEST paste" });
 

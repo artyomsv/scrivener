@@ -10,6 +10,7 @@ const WORDS = {
   en: {
     read: "I have read this",
     show: "Show my vault code",
+    field: "New vault code",
     start: "What happens with your papers",
     save: "Save the code that opens your vault",
     gone: "Your code cannot be shown again",
@@ -17,6 +18,7 @@ const WORDS = {
   de: {
     read: "Ich habe das gelesen",
     show: "Meinen Tresorcode anzeigen",
+    field: "Neuer Tresorcode",
     start: "Was mit Ihren Unterlagen geschieht",
     save: "Speichern Sie den Code, der Ihren Tresor öffnet",
     gone: "Ihr Code kann nicht noch einmal gezeigt werden",
@@ -24,9 +26,13 @@ const WORDS = {
 };
 type Words = (typeof WORDS)["en"];
 
-async function toCode(page: Page, { read, show }: Words) {
+async function toCode(page: Page, { read, show, field }: Words) {
   await page.getByRole("button", { name: read }).click();
   await page.getByRole("button", { name: show }).click();
+  await expect(page.getByLabel(field, { exact: true })).toBeVisible();
+  // The component library speaks a busy button in an element of its own, and empties it after 7 seconds.
+  // Until then it names a button that is not on the page any more.
+  await page.clock.fastForward("10");
 }
 
 /** The step before the code has the parts of the other three. CI repeats each test 10 times. */
@@ -52,6 +58,7 @@ for (const language of ["en", "de"] as const) {
           await new VaultPaths().start(page);
           await turnOnSetup(page);
           await useTestCode(page);
+          await page.clock.install();
           await page.goto("/setup");
           await STATES[state](page, words);
           await expect(

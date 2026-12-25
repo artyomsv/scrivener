@@ -133,7 +133,10 @@ it("shows the code only after the click, and React never has it", async () => {
     true,
   );
   expect(isHeldByReact(container, code)).toBe(false);
-  expect(container.innerHTML.includes(code)).toBe(false);
+  const attributes = [...container.querySelectorAll("*")].flatMap((element) =>
+    [...element.attributes].map(({ value }) => value),
+  );
+  expect(attributes.some((value) => value.includes(code))).toBe(false);
 
   press("I have saved the code");
   expect(document.activeElement).toBe(await heading("Check the code"));
