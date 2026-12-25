@@ -80,7 +80,7 @@ They read the files of the repository as text, so they see Java, SQL, YAML, Dock
 | T-ARC-05 | SQL text, `java.sql` and `javax.sql` only in `dao` packages and `docvault.service.db`. No SQL text is joined with a value: SQL is a private constant of its class, made only from texts and constants of this class, and goes unchanged into a call |
 | T-ARC-06 | Loggers and `System.out` only in `SafeLog`, and in `GatewayLog` of `gateway`. No `getMessage()` of an exception goes into a log or an answer |
 | T-ARC-07 | A feature package does not use the `dao` of another feature. A REST class does not use a `dao`. Exception: `VaultRef` (02, section 5), but not in a REST class. Only `OpenVault` and `DeletionTask` implement `KnownUser` (02, section 4) |
-| T-ARC-08 | Each REST method names its minimum state or role with `@Needs`, and it is the one of README, section 8. The path is a plain text in `@Path`. T-ISO-01 finds a method without an entry in the isolation list |
+| T-ARC-08 | Each REST method names its minimum state or role with `@Needs`, and it is the one of README, section 8. The path is a plain text in `@Path`. Its operation ID has an entry in the isolation list `isolation.yaml` (section 6.2) |
 | T-ARC-09 | All GET methods are in the list `arch/src/test/resources/get-methods.txt` with "no effect", "access log line" or "logout". No other entry kind exists, and only the logout has the last one |
 | T-ARC-10 | Each table with access V or U has ENABLE, FORCE and exactly the policies of part 02, section 7, in the migrated database. No role of the service owns a table, has BYPASSRLS or may TRUNCATE. Runs in tier 2 against the catalog of a real database |
 | T-ARC-11 | The list in architecture.md 4.9 and the readable columns of the migrated database are equal. Runs in tier 2 against a real database. The file `columns.csv` of part 02, section 16.1, joins column and list entry; a column without an entry fails |
@@ -137,6 +137,8 @@ Two users with vaults: **A** (the owner of all data) and **B** (the attacker). A
 
 ### 6.2 The endpoint test (T-ISO-01)
 
+The test is in tier 2, in the tests of `vault-service`. A test of the running stack sees only addresses: it cannot ask the framework for its routes, read the rows of A, or have a route with a planted fault.
+
 1. The test reads all routes of the running `vault-service` from the OpenAPI file of part 03, and compares it with the routes that the framework registered. A difference fails.
 2. Each route has one entry in `isolation.yaml`, by operation ID (format: part 03, section 18). It belongs to one of these classes:
 
@@ -149,8 +151,8 @@ Two users with vaults: **A** (the owner of all data) and **B** (the attacker). A
 | `ROLE` | Admin path | Users without the role: 403 `role_missing` |
 | `PUBLIC` | Anonymous or public data | No user data in the answer |
 
-3. A route without an entry fails. An entry without a route fails.
-4. For `ID` and `BODY_ID`, the same request is sent with a random UUID. Status, headers and body must be equal, except `requestId`. So an answer does not tell if an ID exists.
+3. A route without an entry fails. An entry without a route fails. An entry with the wrong class fails: by its state, its path, its body and its answer in the OpenAPI file, or by the answers of the service.
+4. For `ID` and `BODY_ID`, the same request is sent with a random UUID. Status, headers and body must be equal, except `requestId`. So an answer does not tell if an ID exists. A and B must each get an answer for their own IDs, or 404 would prove nothing. A request with more than one ID is sent once for each of them.
 5. After all attacks, the rows and S3 objects of A have the same hashes as before, and A can still open them. The access log of A has no line of B.
 6. For `V+F` routes, B sends a passed check of B; then a check of A.
 
