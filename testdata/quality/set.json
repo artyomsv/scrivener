@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "state": "DRAFT",
+  "written": "2026-12-24",
+  "year": 2025,
+  "sources": [
+    {
+      "id": "GUIDE",
+      "file": "zh-guide-2025.pdf",
+      "title": "Wegleitung zur Steuererklärung 2025",
+      "publisher": "Kanton Zürich, Steueramt",
+      "jurisdiction": "CH-ZH",
+      "validFromYear": 2025,
+      "validToYear": 2025,
+      "pageCount": 40
+    },
+    {
+      "id": "LAW",
+      "file": "ch-dbg-2025.pdf",
+      "title": "Bundesgesetz über die direkte Bundessteuer (DBG), SR 642.11, Stand am 1. Januar 2025",
+      "publisher": "Schweizerische Eidgenossenschaft",
+      "jurisdiction": "CH",
+      "validFromYear": 2025,
+      "validToYear": 2025,
+      "pageCount": 112
+    },
+    {
+      "id": "LEAFLET",
+      "file": "estv-leaflet-form-21-2025.pdf",
+      "title": "Merkblatt zum Ausfüllen der Bescheinigung über Vorsorgebeiträge, Formular 21 EDP dfi, 29. Juli 2025",
+      "publisher": "Eidgenössische Steuerverwaltung",
+      "jurisdiction": "CH",
+      "validFromYear": 2025,
+      "validToYear": 2025,
+      "pageCount": 6
+    }
+  ],
+  "passMarks": {
+    "M6": "100% (NFR-42)",
+    "M7": "100% (NFR-42)",
+    "M8": "95% of rules (T)",
+    "M9": "95% (T)",
+    "M10": "0 of 40",
+    "M11": "90% (T)",
+    "M12": "max 10% (T)"
+  },
+  "sha256": {}
+}

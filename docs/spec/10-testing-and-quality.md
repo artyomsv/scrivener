@@ -55,9 +55,10 @@ Rules for tier 2:
 | Leak markers | `CANARY-<area>-<16 random characters>`, new for each run | only in the running test |
 | Format samples | One locked record per format version, with the `TEST-` key beside it | `testdata/formats/` |
 | Official samples | Unchanged files of an authority, with address, date, hash and the permission to store them. If the permission is not clear, the file is not in Git; a script loads it and checks the hash. A pull request loads only new and changed rows of the list, the weekly run all (part 11, section 4.11) | `testdata/official/` |
+| Question sets | Sets E3 to E5 of part 06, section 18.1, with a version. Facts only from an official source, with file and page. `tools/quality` checks the form and the frozen state | `testdata/quality/` |
 | Hostile files | Made by our script at test time. For the virus test the EICAR test text. No real virus | made at run time |
 | Large vault | 5,000 documents, 25,000 pages. Text = sentences from approved official sources in random order, names `TEST-...` | made at run time |
-| Real papers | Only with written consent, encrypted, on the owner system. Never in Git, CI or the `test` stage (NFR-40) | outside the repository |
+| Real papers | None for now (decision of 24.12.2026, part 06, section 18.1). Else only with written consent, encrypted, on the owner system. Never in Git, CI or the `test` stage (NFR-40) | outside the repository |
 
 - `TEST-` rows in the `owner` stage are not permitted. The smoke test after an update uses an own `TEST-` user with an own vault, and deletes its document.
 - The words "salary", "tax" and similar in a made file are fine. A made file must never look like a paper of a real company, bank or office: no real logo, name or number.
@@ -342,7 +343,7 @@ The old test IDs of the passkey (group `PRF`) are not used again.
 | T-JOB-07 | Consent missing, taken back before the claim, during the run, and `OUTDATED`: no new request reaches the fake AI server later than one heartbeat (L33) plus one running call after the withdrawal (MVP check 6) | 2, 3 |
 | T-JOB-08 | 200 pages become 5 OCR jobs; the split runs after the last one; pages with a text layer skip OCR | 2, 3 |
 | T-JOB-09 | Two runners ask at the same time: no job is given twice, with a control case that other jobs are not blocked | 2 |
-| T-JOB-10 | Schemas of packet and result: the good samples pass. An unknown field in any object, a missing field and a wrong type are refused. The field names are those of parts 04 and 05. Java and Python read one list of samples and give the same answer for each | 1 |
+| T-JOB-10 | Schemas of packet and result: the good samples pass. An unknown field in any object, a missing field and a wrong type are refused. The field names are those of parts 04, 05 and 06. Java and Python read one list of samples and give the same answer for each. The schemas that go to an AI provider have only the portable keywords, and each property is required | 1 |
 
 ### 12.2 Sandbox: one contract test for Docker and Kubernetes
 
@@ -406,7 +407,9 @@ The server is the module `fake-ai`. A script file gives one answer per request, 
 | T-PAC-04 | Calculations: table of `TEST-` cases per rule, with the source and page of the rule. Each constant has a `SourceNeed` | 1 |
 | T-PAC-05 | Freeze: the copy never changes after new values; attachments; lists; receipt; each key in the guide has its German text in the copy | 2 |
 | T-PAC-06 | eSteuerauszug: "Import this PDF", the download has the same hash as the upload, totals are shown | 2, 4 |
+| T-PAC-07 | Definitions of the tax pack: document types, fields and official sources are those of part 07, sections 5, 6 and 18.1. No field of 07, section 6.5. A source that ended is not needed for a later year. The title of each source has a text in both languages | 1 |
 | T-PAC-08 | Texts of each pack in the UI: each key of the pack has a text in both languages, and `germanText` is equal to the German messages | 1 |
+| T-PAC-09 | Constants of the tax pack: each one has a source, a place in it, a read date, a value and a unit. No ID is there twice, and each ID fits its year and column. The year is the year of the class of the rule set. A year has a return only with a rule set | 1 |
 
 ---
 
@@ -596,7 +599,7 @@ Steps S1 to S8 and the reading of the result are in [06-ai-analyst.md](06-ai-ana
 | Two people | One writes the expected values without seeing answers of a model, the other checks them |
 | Record per run | Model name as sent, date, settings, prompt version, set version, metrics M1 to M15, tokens, cost |
 | Compare | Only runs with the same set and prompt version stand in one table |
-| Data | Official samples for each provider. Real papers only by the rules of part 06 |
+| Data | Official samples for each provider, no real papers (decision in part 06, section 18.1) |
 | Decision | The numbers go to the owner for D3. This specification does not choose |
 
 ### 19.4 Form of the record
@@ -672,10 +675,10 @@ Tests that are not in the tables (for example T-ARC-14 or T-SES-08) guard a cont
 | FR-20 | M | 05, 08 | T-UPL-01, T-UIX-01 |
 | FR-21 | M | 05, 09 | T-UPL-02, T-ARC-12 |
 | FR-22 | M | 05 | T-DOC-01, T-JOB-10 |
-| FR-23 | M | 05, 06, 07 | T-QUA-01, T-QUA-06, T-UIX-01 |
+| FR-23 | M | 05, 06, 07 | T-QUA-01, T-QUA-06, T-UIX-01, T-PAC-07 |
 | FR-24 | M | 06, 07 | T-DOC-02, T-QUA-06 |
 | FR-25 | M | 05, 06 | T-DOC-03, T-QUA-06 |
-| FR-26 | M | 05 | T-DOC-04 |
+| FR-26 | M | 05, 07 | T-DOC-04, T-PAC-07 |
 | FR-27 | M | 05, 08 | T-DOC-05, T-A11-07 |
 | FR-28 | M | 05, 08 | T-DOC-01 |
 | FR-29 | S | 05, 07 | T-DOC-14 |
@@ -689,13 +692,13 @@ Tests that are not in the tables (for example T-ARC-14 or T-SES-08) guard a cont
 | FR-41 | M | 05 | T-SRC-03 |
 | FR-42 | M | 05 | T-SRC-01 |
 | FR-43 | S | 05 | later |
-| FR-50 | M | 06, 07 | T-COR-01 |
+| FR-50 | M | 06, 07 | T-COR-01, T-PAC-07 |
 | FR-51 | M | 06 | T-COR-01, T-COR-02 |
-| FR-52 | M | 06, 07 | T-AGT-02, T-PAC-04 |
+| FR-52 | M | 06, 07 | T-AGT-02, T-PAC-04, T-PAC-09 |
 | FR-53 | M | 06 | T-COR-01 |
 | FR-54 | S | 06 | later |
 | FR-55 | M | 06, 08 | T-COR-01, T-COR-03 |
-| FR-60 | M | 06 | T-UIX-01, T-AGT-01 |
+| FR-60 | M | 06 | T-UIX-01, T-AGT-01, T-JOB-10 |
 | FR-61 | M | 06 | T-AGT-02, T-QUA-02 |
 | FR-62 | M | 06 | T-AGT-03, T-QUA-04 |
 | FR-63 | M | 06 | T-AGT-02, T-AGT-09 |
@@ -707,7 +710,7 @@ Tests that are not in the tables (for example T-ARC-14 or T-SES-08) guard a cont
 | FR-69 | C | 06 | later |
 | FR-70 | M | 06, 04 | T-AGT-04, T-QUA-05 |
 | FR-71 | M | 06 | T-JOB-07, T-VCO-09 |
-| FR-80 | M | 07, 08 | T-PAC-03, T-MAN-06, T-MAN-02 |
+| FR-80 | M | 07, 08 | T-PAC-03, T-PAC-09, T-MAN-06, T-MAN-02 |
 | FR-81 | M | 07 | T-PAC-03 |
 | FR-82 | M | 07 | T-PAC-05 |
 | FR-83 | M | 07 | T-PAC-05, T-PAC-08 |
@@ -750,7 +753,7 @@ Tests that are not in the tables (for example T-ARC-14 or T-SES-08) guard a cont
 | NFR-24 | 05, 04 | T-UPL-01, T-UPL-04, T-UPL-05, T-SBX-07, T-JOB-10 |
 | NFR-25 | 04, 09 | T-SBX-10, T-SBX-08 |
 | NFR-26 | 04 | T-SBX-04, T-SBX-09, T-ISO-09 |
-| NFR-27 | 04 | T-GTW-01, T-GTW-02, T-GTW-04, T-GTW-05 |
+| NFR-27 | 04 | T-GTW-01, T-GTW-02, T-GTW-04, T-GTW-05, T-JOB-10 |
 | NFR-30 | - | document |
 | NFR-31 | 08, 06 | T-UIX-08, T-ARC-26 |
 | NFR-32 | 08, 06 | T-UIX-08, T-AGT-05 |
