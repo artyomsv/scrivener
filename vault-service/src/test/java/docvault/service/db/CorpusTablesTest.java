@@ -46,17 +46,6 @@ class CorpusTablesTest {
             """
                     .formatted(SOURCE, OTHER_SOURCE);
 
-    /** A version with all fields. Its texts are the source, the number, the state and the year. */
-    private static final String VERSION =
-            """
-            INSERT INTO corpus.source_version (id, source_id, number, state, valid_from_year,
-                   downloaded_on, media_type, file_bytes, file_sha256, text_sha256, page_count,
-                   file_object, text_object, signature, approved_at)
-            VALUES (gen_random_uuid(), '%s', %d, '%s', %d, '1970-01-01', 'application/pdf', 1,
-                    sha256('TEST-file'), sha256('TEST-text'), 1, gen_random_uuid(),
-                    gen_random_uuid(), decode(repeat('00', 64), 'hex'), now());
-            """;
-
     private static final String RELEASE =
             """
             BEGIN;
@@ -230,8 +219,17 @@ class CorpusTablesTest {
                 .toList();
     }
 
+    /** A version with all fields. */
     private static String version(String source, int number, String state, int year) {
-        return VERSION.formatted(source, number, state, year);
+        return """
+        INSERT INTO corpus.source_version (id, source_id, number, state, valid_from_year,
+               downloaded_on, media_type, file_bytes, file_sha256, text_sha256, page_count,
+               file_object, text_object, signature, approved_at)
+        VALUES (gen_random_uuid(), '%s', %d, '%s', %d, '1970-01-01', 'application/pdf', 1,
+                sha256('TEST-file'), sha256('TEST-text'), 1, gen_random_uuid(),
+                gen_random_uuid(), decode(repeat('00', 64), 'hex'), now());
+        """
+                .formatted(source, number, state, year);
     }
 
     private static String event(String action) {
