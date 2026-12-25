@@ -14,10 +14,17 @@ database:
   # The certificate of the server must have this name. The database, its roles and their passwords
   # exist before the first start (part 02, section 2).
   host: postgres.invalid
+  # Its addresses. vault-service reaches no others outside the cluster.
+  addressRanges: [192.0.2.10/32]
 
 login:
   # The realm in Keycloak, with the address that the browser uses (part 01, section 12)
   url: https://id.invalid/realms/docvault
+  addressRanges: [192.0.2.20/32]
+
+# The namespace of the ingress controller, which passes TLS through
+ingress:
+  namespaces: [ingress]
 
 secrets:
   # Key "password". Only the init container gets the first one.

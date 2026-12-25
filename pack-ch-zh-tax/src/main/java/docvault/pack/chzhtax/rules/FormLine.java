@@ -8,7 +8,15 @@ package docvault.pack.chzhtax.rules;
  * @param column BOTH if the form has only one column there
  * @param number the number of the line, or an empty text if the form prints none
  */
-record FormLine(String section, String code, Column column, String number, String name) {
+record FormLine(String section, String code, Column column, String number, String name, Kind kind) {
+
+    enum Kind {
+        NORMAL,
+        /** docs/spec/07, 10.4. */
+        TOTAL,
+        /** The pack knows the line and has no rule for it. */
+        OPEN
+    }
 
     String id() {
         return switch (column) {
@@ -19,12 +27,20 @@ record FormLine(String section, String code, Column column, String number, Strin
     }
 
     /** With the section, because the form has the same code in two places, for example 220. */
+    String place() {
+        return section + "." + code;
+    }
+
     String nameKey() {
-        return "ch-zh-tax.line." + section + "." + code;
+        return "ch-zh-tax.line." + place();
+    }
+
+    boolean hasCode() {
+        return code.matches("\\d+");
     }
 
     String originalName() {
         String start = number.isEmpty() ? name : number + " " + name;
-        return code.matches("\\d+") ? start + " (" + code + ")" : start;
+        return hasCode() ? start + " (" + code + ")" : start;
     }
 }

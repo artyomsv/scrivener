@@ -35,9 +35,9 @@ jobs:
       local-init: ${{ steps.filter.outputs.local-init }}
       ui: ${{ steps.filter.outputs.ui }}
       docproc: ${{ steps.filter.outputs.docproc }}
-      images: ${{ steps.filter.outputs.images }}
       made-files: ${{ steps.filter.outputs.made-files }}
       cluster: ${{ steps.filter.outputs.cluster }}
+      chart-install: ${{ steps.filter.outputs.chart-install }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -92,6 +92,9 @@ jobs:
       - name: The plan of CodeQL finds planted faults
         if: ${{ !cancelled() }}
         run: ci/test-codeql-plan.sh
+      - name: The script for checks at the same time finds planted faults
+        if: ${{ !cancelled() }}
+        run: ci/test-timed.sh
       - name: The check of trusted runs and gates finds planted faults
         if: ${{ !cancelled() }}
         run: ci/test-merge-check.sh
@@ -171,18 +174,20 @@ jobs:
       - name: The fast tests run without Docker
         run: ci/gradle-base-check.sh no-docker
       # Only after green steps: a cache without most libraries makes all later jobs load them again.
-      # GitHub keeps the first cache of a key, so a second save changes nothing.
+      # GitHub keeps the first cache of a key, so a second save changes nothing. The daily
+      # ci/watch.sh sees when master has no cache at all.
       - name: Stop Gradle before its files are saved
         if: steps.java.outputs.save-key != ''
         # The command ends before the programs do. They still wrote when tar read their files, and
         # then nothing was saved.
         run: |
           ./gradlew --stop
-          for _ in {1..60}; do
-            if ! pgrep -f GradleDaemon >/dev/null; then break; fi
+          for second in {1..60}; do
+            if ! pgrep -x java >/dev/null; then break; fi
+            if [[ $second -eq 30 ]]; then pkill -x java || true; fi
             sleep 1
           done
-          pkill -x java || true
+          if pgrep -x java; then echo "::warning::Java still runs. The cache may not be saved"; fi
       - name: Save the cache of Gradle
         if: steps.java.outputs.save-key != ''
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -348,87 +353,6 @@ jobs:
       - name: The packages have their hashes and the tests are green
         run: ci/docproc.sh
 
-  # Until images.yml takes over (E35-03). Builds the images and pushes nothing.
-  images:
-    needs: changes
-    if: needs.changes.outputs.images == 'true'
-    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0 # the step for new and changed browser tests compares two commits
-          persist-credentials: false
-      # nosemgrep: yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag an own action of this commit
-      - uses: $/.github/actions/setup-java
-      # nosemgrep: yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag an own action of this commit
-      - uses: $/.github/actions/setup-node
-      # Deletes docs/ and other paths of this folder, see ci/no-image-input.
-      - name: Build the outputs and the images
-        run: ci/build.sh
-      - name: The images keep their rules
-        run: ci/image-rules.sh
-      - name: The images hold only the outputs and start
-        if: ${{ !cancelled() }}
-        run: ci/test-images.sh
-      - name: The web server sends the right headers
-        if: ${{ !cancelled() }}
-        run: ci/test-web.sh
-      - name: The web server forwards /api and writes no body to a file
-        if: ${{ !cancelled() }}
-        run: ci/test-web-proxy.sh
-      - name: The component page works in a browser behind the real web server
-        id: component-page
-        if: ${{ !cancelled() }}
-        run: ci/component-page.sh "$RUNNER_TEMP/component-page"
-      # Part 10, section 14.3: a person compares the pictures with the reference.
-      - name: Check the pictures of the component page before the upload
-        id: component-pictures
-        if: ${{ !cancelled() && steps.component-page.outcome != 'skipped' }}
-        continue-on-error: true
-        run: ci/report-guard.sh e2e/component-page/test-results "$RUNNER_TEMP/component-page/local/secrets"
-      - name: Keep the pictures of the component page
-        if: ${{ !cancelled() && steps.component-pictures.outcome == 'success' }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: component-pictures
-          path: e2e/component-page/test-results/
-          retention-days: 7
-          if-no-files-found: error
-      - name: The rules of the images find planted faults
-        if: ${{ !cancelled() }}
-        run: ci/test-image-rules.sh
-      # A finding stops a candidate and not a merge (part 09, section 6), so here it is only a warning.
-      # Everything else is red: no database, a scan that stops, a missing parts list, a bad exception.
-      - name: Scan the images and write their parts lists
-        if: ${{ !cancelled() }}
-        run: ci/image-scan.sh warn
-      - name: The build finds planted faults
-        if: ${{ !cancelled() }}
-        run: ci/test-build.sh
-      # The last steps, because the stack still runs after them and needs the ports of the steps above.
-      - name: The browser tests are green in the real stack and find planted faults
-        id: browser-set
-        if: ${{ !cancelled() }}
-        run: ci/browser-set.sh "$RUNNER_TEMP/browser-set"
-      # Part 11, section 7.8. Also the pictures of the start page (part 10, section 14.3).
-      - name: Check the reports of the browser tests before the upload
-        id: browser-set-reports
-        if: ${{ !cancelled() && steps.browser-set.outcome != 'skipped' }}
-        continue-on-error: true
-        run: ci/report-guard.sh e2e/test-results "$RUNNER_TEMP/browser-set/deploy/local/secrets"
-      - name: Keep the reports of the browser tests
-        if: ${{ !cancelled() && steps.browser-set-reports.outcome == 'success' }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: browser-set-reports
-          path: e2e/test-results/
-          retention-days: 7
-          if-no-files-found: error
-      - name: New and changed browser tests pass 10 times
-        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
-        run: ci/repeat-browser-tests.sh "$BASE" "$HEAD" "$RUNNER_TEMP/browser-set/deploy/local/secrets/tls/ca.crt"
-
   # Part 10, section 3. The packages come from pypi.org, so this is no step of a job that always runs.
   made-files:
     needs: changes
@@ -464,6 +388,25 @@ jobs:
       - name: The chart keeps its rules and its test finds planted faults
         run: ci/test-chart.sh
 
+  # Also until cluster.yml takes over. It builds our images and pushes nothing.
+  chart-install:
+    needs: changes
+    if: needs.changes.outputs.chart-install == 'true'
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # nosemgrep: yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag an own action of this commit
+      - uses: $/.github/actions/setup-java
+      # nosemgrep: yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag an own action of this commit
+      - uses: $/.github/actions/setup-node
+      - name: Build the images of the chart
+        run: ci/build.sh
+      - name: The chart starts on a cluster, and only the permitted network paths are open
+        run: ci/test-cluster.sh
+
   # The required check. Every other job is in "needs", and there is no other "if".
   # ci/gate-needs.sh checks the list.
   gate:
@@ -477,12 +420,15 @@ jobs:
       - local-init
       - ui
       - docproc
-      - images
       - made-files
       - cluster
+      - chart-install
     if: always()
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
-    timeout-minutes: 5
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: read # the result of images.yml
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -497,3 +443,15 @@ jobs:
         run: |
           printf '\n### Jobs\n\n' >>"$GITHUB_STEP_SUMMARY"
           ci/gate.sh <<<"$NEEDS" | sed 's/^/    /' | tee -a "$GITHUB_STEP_SUMMARY"
+      # GitHub asks only for the checks in its settings, and the owner adds "images gate" there by hand.
+      # Until then, this step stops the merge. It is in the last job, so it waits only for the rest, and
+      # it does not start when a job above is red.
+      - name: The gate of images.yml is green for the same commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          place=()
+          if [[ $EVENT == pull_request ]]; then place=(--pull-request); fi
+          printf '\n### Images\n\n' >>"$GITHUB_STEP_SUMMARY"
+          ci/merge-check.sh --wait 25 --only "images gate" "${place[@]}" "$HEAD" |
+            sed 's/^/    /' | tee -a "$GITHUB_STEP_SUMMARY"
