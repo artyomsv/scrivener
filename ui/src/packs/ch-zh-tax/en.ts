@@ -603,7 +603,7 @@ export const en: Record<string, string> = {
   "ch-zh-tax.note.pension_amount_unusable":
     "An amount is missing, below zero or not in Swiss francs.",
   "ch-zh-tax.note.pillar3a_fund_contradicts":
-    "Contradiction: the salary certificate shows contributions to the pension fund (2nd pillar), your answer is no.",
+    "Contradiction: a paper or your own entry shows contributions to the pension fund (2nd pillar), your answer is no.",
   "ch-zh-tax.note.pillar3a_income_unclear":
     "The earned income is not clear. The deduction for pillar 3a depends on it.",
   "ch-zh-tax.note.pillar3a_not_fully_paid":

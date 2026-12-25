@@ -623,7 +623,7 @@ export const de: Record<string, string> = {
   "ch-zh-tax.note.pension_amount_unusable":
     "Ein Betrag fehlt, ist negativ oder nicht in Franken.",
   "ch-zh-tax.note.pillar3a_fund_contradicts":
-    "Widerspruch: Der Lohnausweis zeigt Beiträge an die 2. Säule, Ihre Antwort ist Nein.",
+    "Widerspruch: Ein Beleg oder Ihre Eingabe zeigt Beiträge an die 2. Säule, Ihre Antwort ist Nein.",
   "ch-zh-tax.note.pillar3a_income_unclear":
     "Das Erwerbseinkommen ist nicht klar. Davon hängt der Abzug für die Säule 3a ab.",
   "ch-zh-tax.note.pillar3a_not_fully_paid":
