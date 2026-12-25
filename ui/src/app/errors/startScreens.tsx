@@ -166,7 +166,18 @@ export function OldBrowserScreen({
   );
 }
 
-/** For the first call of the app. Null: another code, and the guard decides. */
+const START_CODES = [
+  "network",
+  "service_unavailable",
+  "login_service_unavailable",
+];
+
+/** False: another code, for which StartErrorScreen shows nothing. */
+export function hasStartScreen({ code }: ApiError): boolean {
+  return START_CODES.includes(code);
+}
+
+/** For the first call of the app. Null: another code, and then screen X4 comes. */
 export function StartErrorScreen({
   error,
   onTryAgain,
