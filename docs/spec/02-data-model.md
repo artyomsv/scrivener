@@ -1246,12 +1246,19 @@ interface FrozenFilingContentV1 {
   corpusReleaseId?: string; sourceVersionIds: string[];
   filedOn: string; receiptDocumentId?: string;
   persons: { personId: string; name: string; role: string }[];
-  guide: unknown;                              // full Guide of README, section 16, with its German label texts
-  values: { valueId: string; valueSetVersion: number; documentId: string; documentName: string;
+  guide: Guide;                                // full Guide of README, section 16
+  texts: Record<string, string>;               // German text of each key in guide
+  values: { valueId: string; valueSetVersion: number; name: string; documentId: string; documentName: string;
             place?: Place; text: string; money?: Money }[];
-  constants: { id: string; value: string; sourceVersionId?: string; page?: number }[];
-  ownEntries: { fieldId: string; amount?: Money; text?: string; note?: string }[];
-  attachments: { id: string; name: string; documentId: string; firstPage: number; lastPage: number; sha256: string }[];
+  constants: { id: string; value: string; sourceVersionId?: string; place: string }[];  // README, section 16, rule 22
+  ownEntries: { fieldId: string; name: string; amount?: Money; text?: string; note?: string }[];
+  attachments: { id: string; name: string; documentId: string; documentName: string;
+                 firstPage: number; lastPage: number; sha256: string }[];
+  lists: { id: string; name: string; total?: Money; rows: FrozenListRow[] }[];    // attachments with rows
+}
+interface FrozenListRow {
+  date?: string; receiver?: string; name?: string; amount?: Money;
+  documentId?: string; documentName?: string; valueIds: string[];
 }
 ```
 
@@ -1261,6 +1268,7 @@ Notes:
 - The text of a page set is one S3 object, not part of the row. So the database stays small, and a job gets it like a file.
 - `recordVersions` in the index snapshot shows a stale index at unlock: the service calculates the same hash over the readable IDs and versions of `upload`, `document`, `page_set` and `value_set`. A difference means: index only the changed records, or build all again (part [05](05-documents-and-search.md)).
 - A failed or cancelled run gets its `outcome` at the next unlock (`IntakeRun`). If the job row was purged before that, the run shows `FAILED` without a code.
+- Each `name` in a frozen copy, but not the one of a person, is a German label. README, section 16, says where it comes from.
 - A frozen copy holds its own texts, so it stays complete when a used document is deleted later. The file itself is then gone.
 
 ---
