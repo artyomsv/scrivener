@@ -11,13 +11,17 @@ export const REASONS = {
   ACCOUNT_DELETED: "Your account is deleted.",
 };
 
-/** Opens the welcome page as the app itself does after a logout: the reason is in the tab. */
+/**
+ * Opens the welcome page as after a logout: the reason is in the tab before the app starts. The name of
+ * the window stays in the tab, so a reload does not set the reason again.
+ */
 export async function openWithReason(page: Page, reason: string) {
-  await page.goto("/welcome");
-  await page.evaluate((text) => {
+  await page.addInitScript((text) => {
+    if (window.name === "TEST-set") return;
+    window.name = "TEST-set";
     sessionStorage.setItem("docvault.reason", text);
   }, reason);
-  await page.reload();
+  await page.goto("/welcome");
 }
 
 /**
