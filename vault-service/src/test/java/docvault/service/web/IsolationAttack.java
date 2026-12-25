@@ -130,7 +130,9 @@ final class IsolationAttack {
         HttpResponse<String> answer = attack(attacker, foreign);
         // Only B will have an open vault, when there are vault sessions.
         boolean isLocked =
-                needs == State.V && attacker != b && isRefused(answer, ErrorCode.VAULT_LOCKED);
+                needs == State.V
+                        && !attacker.equals(b)
+                        && isRefused(answer, ErrorCode.VAULT_LOCKED);
         expect(
                 isLocked || isRefused(answer, ErrorCode.NOT_FOUND),
                 attacker.name() + " sends the ID of A and gets " + answer.statusCode());
@@ -214,7 +216,8 @@ final class IsolationAttack {
 
     private HttpResponse<String> mustAnswer(Person person, List<String> ids)
             throws IOException, InterruptedException {
-        HttpResponse<String> answer = person == a ? send(a.browser(), ids) : attack(person, ids);
+        HttpResponse<String> answer =
+                person.equals(a) ? send(a.browser(), ids) : attack(person, ids);
         int status = answer.statusCode();
         expect(status < 400, "the own request of a user gets " + status);
         return answer;
