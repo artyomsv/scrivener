@@ -184,7 +184,7 @@ The endpoint tables name only the **special** codes. These are always possible:
 | Path | Limit | Answer |
 |---|---|---|
 | All, with login | L24: 20 per second per user | 429 |
-| `/api/public-config`, `/api/me` | 50 per second for all clients together (T), in `web`. Not per address: behind the ingress all clients can have the same address (part 09, section 9) | 429 without body |
+| `/api/public-config`, `/api/me` | 50 per second for all clients together (T), in `web`. Not per address: behind the ingress all clients can have the same address (part 09, section 9) | 429 without body, `Retry-After: 1` |
 | `PUT .../unlock-key` | L08: 10 failed in 10 min | 429, `Retry-After: 600` |
 | `PUT /api/uploads/{uploadId}/content` | L14: 3 at the same time | 429, `Retry-After: 5` |
 | `POST /api/uploads` | L13: 100 announced and not finished | 422 `too_many_files` |
