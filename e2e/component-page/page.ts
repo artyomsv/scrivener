@@ -5,7 +5,7 @@ import { expect } from "../fixtures/listeners.ts";
 // What the tests of the component page share. Each group of components has its own spec file.
 
 /** The internal page with all components. ci/component-page.sh puts it in the place of the start page. */
-const PAGE = "/";
+export const PAGE = "/";
 export const PICTURES = "component-page/test-results/pictures";
 
 // The sizes of design/reference/index.json
