@@ -161,8 +161,9 @@ class IsolationFrameTest {
     }
 
     private static ApiOperation withBody(String schema) {
-        String body = "{'requestBody': {'content': {'application/json': {'schema': %s}}}}";
-        JsonObject content = new JsonObject(body.formatted(schema).replace('\'', '"'));
+        JsonObject json = new JsonObject(schema.replace('\'', '"'));
+        JsonObject types = JsonObject.of("application/json", JsonObject.of("schema", json));
+        JsonObject content = JsonObject.of("requestBody", JsonObject.of("content", types));
         return new ApiOperation("testBody", "POST", "/api/test", content, new JsonObject());
     }
 
