@@ -1,7 +1,6 @@
 package docvault.service.web;
 
 import docvault.service.account.Login;
-import docvault.service.account.LoginRenewal;
 import io.quarkus.oidc.JavaScriptRequestChecker;
 import io.quarkus.security.identity.SecurityIdentity;
 import io.quarkus.security.runtime.QuarkusSecurityIdentity;
@@ -33,10 +32,7 @@ class LoginCheck implements HttpSecurityPolicy, JavaScriptRequestChecker {
         this.open = open;
     }
 
-    /**
-     * An open path does not ask who it is, so a broken login cookie cannot close it. When Keycloak
-     * does not answer, the person is not logged out: the cookie stays for the next request.
-     */
+    /** An open path does not ask who it is, so a broken login cookie cannot close it. */
     @Override
     public Uni<CheckResult> checkPermission(
             RoutingContext context,
@@ -45,9 +41,7 @@ class LoginCheck implements HttpSecurityPolicy, JavaScriptRequestChecker {
         if (open.holds(context.request().path())) {
             return CheckResult.permit();
         }
-        return identity.onFailure(LoginRenewal::gotNoAnswer)
-                .transform(failure -> new Refusal(ErrorCode.LOGIN_SERVICE_UNAVAILABLE))
-                .map(user -> Login.of(user).isEmpty() ? NO_LOGIN : CheckResult.PERMIT);
+        return identity.map(user -> Login.of(user).isEmpty() ? NO_LOGIN : CheckResult.PERMIT);
     }
 
     /** Quarkus asks this before it sends somebody to Keycloak. */

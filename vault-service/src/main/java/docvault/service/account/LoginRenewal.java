@@ -9,7 +9,7 @@ import io.quarkus.security.AuthenticationFailedException;
  * Why Quarkus could not renew a login whose token has ended (docs/spec/01, section 12). Quarkus
  * reports each cause in the same way, as a person without a login.
  */
-public final class LoginRenewal {
+final class LoginRenewal {
 
     /** Quarkus adds the old token under this name when it tried to renew the login. */
     private static final String OLD_TOKEN = "id_token";
@@ -17,7 +17,7 @@ public final class LoginRenewal {
     private LoginRenewal() {}
 
     /** Keycloak has not said no. LoginAnswers finds the answers that are not from Keycloak. */
-    public static boolean gotNoAnswer(Throwable failure) {
+    static boolean gotNoAnswer(Throwable failure) {
         if (!(failure instanceof AuthenticationFailedException failed)
                 || !failed.getAttributes().containsKey(OLD_TOKEN)) {
             return false;
