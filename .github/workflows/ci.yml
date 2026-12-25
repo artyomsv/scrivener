@@ -247,7 +247,8 @@ jobs:
     needs: changes
     if: needs.changes.outputs.dependency-files == 'true'
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
-    timeout-minutes: 15
+    # Two new tries after "429", with pauses of 1 and 3 minutes
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

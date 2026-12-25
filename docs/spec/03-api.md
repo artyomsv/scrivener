@@ -124,11 +124,15 @@ Not needed: `vault/checks` and `exports` (they live only for minutes and give no
 
 How it works:
 
-1. The key row is written in the same transaction as the record: hash of the key, route, `body_check`, record ID, end time (L22).
+1. The key row is written in the same transaction as the record, and before it: hash of the key, route, `body_check`, record ID, end time (L22).
 2. The same key again, same route, same body: the service reads the record **as it is now** and answers with the first status (201 or 202). No answer body is stored, because it would be readable. If the record is deleted since then: 404 `not_found`.
 3. The same key with another route or body: 409 `idempotency_conflict`.
-4. Two requests at the same time: the second waits for the first transaction, then follows rule 2.
+4. Two requests at the same time: the second waits for the first transaction, then follows rule 2. If the first one failed, the second makes the record. If it waits longer than the lock limit (02, section 2): 503 `service_unavailable`.
 5. A failed request writes no key row, so the client may send the same key again.
+6. No key, two keys or a key that is no UUID: 400 `malformed_request`.
+7. The key belongs to one `sub`. Two users with the same key do not see each other.
+
+`IdempotencyFilter` reads the header of each method with `@Idempotent`. The service makes the record with `Idempotency.once`, inside its transaction.
 
 `body_check` is made over the bytes of the body as received, plus the path. The browser therefore repeats a request with the same bytes. The value of the header `X-Docvault-Check` is not part of it: in a replay, the used check is accepted, because nothing new happens.
 
@@ -160,7 +164,7 @@ Format: README, section 11. One class `ErrorMapper` in `docvault.service.web` ma
 | Unknown path, bad UUID in the path | 404 `not_found` |
 | Another fault that Quarkus finds | 401 `login_required`, 403 `role_missing`, 405 `method_not_allowed`, 413 `file_too_large`, 415 `media_type_refused`, 503 `service_unavailable`. All others from 400 to 499, for example a wrong `Accept`: 400 `malformed_request` |
 | SQL and S3 faults | Table in [02, section 4](02-data-model.md); S3 not reachable: 503 `service_unavailable` |
-| Keycloak not reachable | 503 `login_service_unavailable` |
+| Keycloak not reachable, also when it must renew a login | 503 `login_service_unavailable` |
 | Everything else | 500 `internal_error`. The log gets `REQUEST_FAILED` with request ID, class name and route name, no message text |
 
 - `Retry-After` is in whole seconds, rounded up, and is on each 429 and on 503 `service_unavailable`. Without a value in section 7.3 it is 1 for `too_many_requests`, 3600 for `ai_limit_reached` and 5 for `service_unavailable` (T).
