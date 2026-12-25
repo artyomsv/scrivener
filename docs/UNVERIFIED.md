@@ -229,8 +229,9 @@ Source: [section 16](spec/11-ci-cd-and-release.md#16-not-verified).
 | All times and sizes with (T) | First 20 runs, section 14 |
 | `watch.yml` on GitHub: the token may read the runs and the cache, and `github-actions[bot]` opens and updates the issue. The self-tests use a small program instead of GitHub | First day after the merge, and the first fault |
 | The local hook needs less than 2 s for a good fragment on Windows. A commit on a CI machine took 0.7 to 0.8 s, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51568652261)). On one Windows computer the secret scan alone took 3.1 s and the check of the fragments 0.7 s | A faster start of the secret scan |
+| Known gap: `watch.yml` has a daily and a weekly start, and GitHub does not say which line started a run. So a missing Monday start is not seen. A red Monday run is in the issue, but the next daily run makes it "Green again", also when the numbers were not written | An own workflow file for the numbers, the next pull request |
 | The weekly run of `security.yml` runs every scan | First Monday after the merge |
-| The weekly run of `official-samples.yml` starts and loads all files. The server of Bern gave no answer to machines of GitHub from 24.12.2026, 13:47 UTC, on ([run](https://github.com/artyomsv/scrivener/actions/runs/51670253063)); if it does later: not known. A red weekly run opens no issue (part 11, section 4.11) | First Tuesday after the merge |
+| The weekly run of `official-samples.yml` starts and loads all files. The server of Bern gave no answer to machines of GitHub from 24.12.2026, 13:47 UTC, on ([run](https://github.com/artyomsv/scrivener/actions/runs/51670253063)); if it does later: not known | First Tuesday after the merge |
 | An older version accepts newer Flyway files in the database and changes nothing (section 11.6). It works with one planted row in the history, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51527325367)). Open: with a real older image | T-OPS-06, way back |
 
 ### Outside the parts
