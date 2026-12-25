@@ -41,6 +41,16 @@ class OlderBuildTest {
               FROM ops.flyway_schema_history WHERE version = '1'
             """;
 
+    /** The history of Flyway and the columns of the changed table. */
+    private static final String STATE =
+            """
+            SELECT (SELECT string_agg(h::text, ' ' ORDER BY installed_rank)
+                      FROM ops.flyway_schema_history h),
+                   (SELECT string_agg(attname, ' ' ORDER BY attnum)
+                      FROM pg_attribute
+                     WHERE attrelid = 'vault.app_user'::regclass AND attnum > 0)
+            """;
+
     @TempDir static Path folder;
 
     private static final TestCertificate CERTIFICATE = new TestCertificate();
@@ -78,7 +88,7 @@ class OlderBuildTest {
     void itStartsAfterAnAddedColumn() throws Exception {
         runNewerFile(998, "ALTER TABLE vault.app_user ADD COLUMN test_new TEXT");
 
-        assertEquals(0, migrate());
+        assertMigrateChangesNothing();
         assertTrue(start().contains("\"service_started\""));
     }
 
@@ -87,7 +97,7 @@ class OlderBuildTest {
         runNewerFile(998, "ALTER TABLE vault.app_user ADD COLUMN test_new TEXT");
         runNewerFile(999, "ALTER TABLE vault.app_user DROP COLUMN test_new; " + AGE + 999);
 
-        assertEquals(0, migrate());
+        assertMigrateChangesNothing();
         String output = start();
         assertTrue(output.contains("\"schema_mismatch\""), output);
     }
@@ -96,6 +106,12 @@ class OlderBuildTest {
     private static void runNewerFile(int number, String sql) throws Exception {
         database.asSuperuser(sql);
         database.asSuperuser(HISTORY.replace("NUMBER", Integer.toString(number)));
+    }
+
+    private static void assertMigrateChangesNothing() throws Exception {
+        String before = database.asSuperuser(STATE);
+        assertEquals(0, migrate());
+        assertEquals(before, database.asSuperuser(STATE));
     }
 
     private static int migrate() throws IOException, InterruptedException {
