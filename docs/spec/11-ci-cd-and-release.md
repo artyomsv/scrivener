@@ -254,7 +254,7 @@ One job, `images gate`. No push, no artifact with an image, no secret. It has wo
 
 - **One group for `master`.** GitHub keeps one waiting run and drops an older waiting one. A dropped commit has no candidate; the next one has. A person can start the build of one commit again by hand, only from `master` (rule 12 of section 3).
 - **A red `stack` without a change in the code:** a person may repeat it once. `candidate.json` holds the number of the attempt; an attempt above 1 counts as an unstable test (7.7). A second red run is a fault, not bad luck.
-- The `push` trigger ignores the paths of section 9.3 "no image input". So a commit with only documents, or a release commit, never replaces a waiting build. This is the only path filter on a trigger; it is no required check.
+- The `push` trigger ignores the paths of section 9.3 "no image input". So a commit with only documents, or a release commit, never replaces a waiting build. This is the only path filter on a trigger; it is no required check. The filter comes with E35-06. Until then the trigger has none, each commit starts the job, and T-ARC-29 compares only the other places.
 
 `candidate.json` is a workflow artifact (90 days, T):
 
@@ -724,7 +724,7 @@ The only exceptions are a `none-<slug>.md` file, which a reviewer sees, and Depe
 
 If a file of this list still gets into an image, a release would ship an image without its last change. So there are two guards:
 
-- `.dockerignore` starts with `*` and permits names (09, section 7.2). It now permits the finished outputs and no path of the list above. T-ARC-29 (new) compares the lists.
+- `.dockerignore` starts with `*` and permits names (09, section 7.2). It now permits the finished outputs and no path of the list above. T-ARC-29 compares this section, `ci/no-image-input`, `ci/build.sh`, `.dockerignore` and the `push` trigger of `images.yml`.
 - `.dockerignore` does not see what Gradle and npm read, because they now run outside Docker. So in CI, `ci/build.sh` **deletes the paths of the list before it compiles**. A hidden use then breaks the build at once. The list is the file `ci/no-image-input`. Without the variable `CI` the script deletes nothing, and with uncommitted files it stops.
 
 **This makes the release fast:** a release commit changes no image input. So the digests of the commit before it stay valid, and nothing is built or tested again.
