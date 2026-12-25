@@ -498,6 +498,32 @@ export const de: Record<string, string> = {
   "ch-zh-tax.own.complete_income": "Keine weiteren Einkünfte",
   "ch-zh-tax.own.complete_deductions": "Keine weiteren Abzüge",
   "ch-zh-tax.own.complete_assets": "Keine weiteren Vermögenswerte",
+  "ch-zh-tax.note.certificate_unclear":
+    "Der Lohnausweis des Haupterwerbs fehlt oder ist nicht klar. Bitte Person, Nebenerwerb und die Felder F und G prüfen.",
+  "ch-zh-tax.note.travel_free":
+    "Feld F des Lohnausweises ist angekreuzt: kein Abzug für Fahrkosten.",
+  "ch-zh-tax.note.travel_ticket":
+    "Bitte die Kosten des Abonnements prüfen: Beleg und Eingaben passen nicht zusammen, oder der Betrag ist nicht brauchbar.",
+  "ch-zh-tax.note.travel_days":
+    "Mehr Arbeitstage als üblich. Bitte die Zahl der Tage prüfen.",
+  "ch-zh-tax.note.meal_and_shift":
+    "Ein Tag zählt nur einmal: für Verpflegung oder für Schichtarbeit. Bitte die Tage prüfen.",
+  "ch-zh-tax.step.travel_ticket": "Kosten des Abonnements nach den Belegen",
+  "ch-zh-tax.step.travel_ticket_own":
+    "Kosten des Abonnements nach Ihrer Eingabe",
+  "ch-zh-tax.step.travel_bicycle": "Pauschale für Fahrrad oder Kleinmotorrad",
+  "ch-zh-tax.step.travel_by_km":
+    "Arbeitstage x Kilometer pro Tag x Ansatz, mit der üblichen Zahl der Tage zum Vergleich",
+  "ch-zh-tax.step.travel_free": "Feld F des Lohnausweises: keine Fahrkosten",
+  "ch-zh-tax.step.travel_sum": "Summe der Fahrkosten",
+  "ch-zh-tax.step.meal_days":
+    "Tage mit auswärtiger Verpflegung x Ansatz pro Tag",
+  "ch-zh-tax.step.shift_days":
+    "Tage mit Schicht- oder Nachtarbeit x Ansatz pro Tag",
+  "ch-zh-tax.step.meal_and_shift":
+    "Verpflegung und Schichtarbeit zusammen, zum Vergleich mit den Arbeitstagen und der Jahresgrenze",
+  "ch-zh-tax.step.year_limit": "Höchstens der Abzug für ein Jahr",
+  "ch-zh-tax.step.round_francs": "Auf ganze Franken gerundet",
   "ch-zh-tax.note.childcare_child":
     "Prüfen: Der Beleg sagt nicht, für welches Kind ein Betrag ist.",
   "ch-zh-tax.note.childcare_values":
@@ -525,9 +551,25 @@ export const de: Record<string, string> = {
     "Ihre Eingabe gilt. Die Berechnung steht in den Schritten.",
   "ch-zh-tax.note.own_entry_only": "Ihre Eingabe, ohne Berechnung.",
   "ch-zh-tax.note.answer_missing": "Für diese Zeile fehlt eine Antwort.",
+  "ch-zh-tax.note.paper_twice":
+    "Prüfen: Zwei Belege desselben Ausstellers können denselben Betrag zeigen, zum Beispiel für das Jahr und für einen Monat. Er wäre dann doppelt gezählt.",
   "ch-zh-tax.note.part_year":
     "Nicht unterstützt: Steuerpflicht nur für einen Teil des Jahres in Zürich.",
+  "ch-zh-tax.note.income_amount_unusable":
+    "Ein Betrag ist negativ, nicht lesbar oder nicht in Franken.",
+  "ch-zh-tax.note.salary_add_list":
+    "Mehr als ein Lohnausweis im Haupterwerb: Summe prüfen und eine Liste beilegen.",
+  "ch-zh-tax.note.salary_twice_on_paper":
+    "Ein Lohnausweis hat mehr als einen Nettolohn.",
+  "ch-zh-tax.note.side_job_source_tax":
+    "Der Lohnausweis zeigt eine Quellensteuer. Prüfen: Einkommen mit einer Quellensteuer gemäss dem Bundesgesetz gegen die Schwarzarbeit gehört nicht in diese Zeile.",
+  "ch-zh-tax.note.education_paid_by_others":
+    "Der Beitrag anderer ist höher als die Kosten.",
   "ch-zh-tax.step.own_entry": "Ihre Eingabe",
+  "ch-zh-tax.step.sum": "Summe",
+  "ch-zh-tax.step.subtract": "Differenz",
+  "ch-zh-tax.step.min": "Der kleinste dieser Beträge",
+  "ch-zh-tax.step.round": "Auf ganze Franken gerundet",
   "ch-zh-tax.note.pension_amount_unusable":
     "Ein Betrag fehlt, ist negativ oder nicht in Franken.",
   "ch-zh-tax.note.pillar3a_fund_contradicts":
@@ -544,10 +586,7 @@ export const de: Record<string, string> = {
     "Möglicherweise doppelt: Auch der Lohnausweis zeigt einen Einkauf (Ziffer 10.2).",
   "ch-zh-tax.note.pension_purchase_withdrawal":
     "Nicht geprüft: Ein Kapitalbezug innerhalb von drei Jahren schliesst den Abzug aus.",
-  "ch-zh-tax.step.sum": "Summe",
   "ch-zh-tax.step.percent": "Anteil in Prozent",
-  "ch-zh-tax.step.min": "Der kleinste dieser Beträge",
-  "ch-zh-tax.step.round": "Auf ganze Franken gerundet",
   "ch-zh-tax.step.pillar3a_full":
     "Ordentlicher Beitrag an die Säule 3a, verglichen mit dem Grenzbetrag",
 };

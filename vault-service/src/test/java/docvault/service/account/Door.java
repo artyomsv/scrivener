@@ -87,7 +87,7 @@ final class Door implements AutoCloseable {
         }
     }
 
-    private static void end(Closeable part) {
+    static void end(Closeable part) {
         try {
             part.close();
         } catch (IOException e) {
