@@ -103,7 +103,8 @@ interface Formula {
     Result result(YearFacts facts, List<OwnEntry> entries, Map<String, Money> otherLines);
     // The last step holds the result. No step = no result, which is not 0.
     // doubt = key of a note, if a person must look, for example because two values contradict
-    // note = key of a note that changes no state: what the pack cannot check
+    // note = key of a note that changes no state: what the pack cannot check. It never hides a
+    // doubt, and it is only for what no rule of section 11 sends to a check
     record Result(List<Step> steps, Optional<String> doubt, Optional<String> note) { }
 }
 record RuleConstant(String id, int year, Column column, BigDecimal value, Unit unit,

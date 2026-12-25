@@ -75,11 +75,7 @@ final class GuideTexts {
                     text("step.sum", "Summe"),
                     text("step.percent", "Anteil in Prozent"),
                     text("step.min", "Der kleinste dieser Beträge"),
-                    text("step.round", "Auf ganze Franken gerundet"),
-                    text(
-                            "step.pillar3a_full",
-                            "Ordentlicher Beitrag an die Säule 3a, verglichen mit dem"
-                                    + " Grenzbetrag"));
+                    text("step.round", "Auf ganze Franken gerundet"));
 
     private GuideTexts() {}
 

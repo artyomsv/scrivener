@@ -2,7 +2,7 @@ package docvault.pack.chzhtax.rules;
 
 import java.util.Map;
 
-/** The notes of the rules C14, C15 and C19, and their German texts. */
+/** The notes of the rules C14, C15 and C19, and the German texts of these rules. */
 final class PensionTexts {
 
     /**
@@ -42,7 +42,9 @@ final class PensionTexts {
                             + " 10.2).",
                     WITHDRAWAL,
                     "Nicht geprüft: Ein Kapitalbezug innerhalb von drei Jahren schliesst den Abzug"
-                            + " aus.");
+                            + " aus.",
+                    "ch-zh-tax.step.pillar3a_full",
+                    "Ordentlicher Beitrag an die Säule 3a, verglichen mit dem Grenzbetrag");
 
     private PensionTexts() {}
 }
