@@ -17,7 +17,7 @@ public final class TestVaults implements AutoCloseable {
     }
 
     /** The same with a yes or no as its answer. */
-    interface VaultQuestion {
+    public interface VaultQuestion {
         boolean ask(Tx tx, VaultRef vault);
     }
 
@@ -60,12 +60,12 @@ public final class TestVaults implements AutoCloseable {
         return connection.asUser(sub, tx -> work.in(tx, mine(tx)));
     }
 
-    boolean holds(String sub, VaultQuestion question) {
+    public boolean holds(String sub, VaultQuestion question) {
         return with(sub, question::ask);
     }
 
     /** With the proof of any vault, also of another user. No code of the service can do this. */
-    boolean holds(String sub, VaultRef vault, VaultQuestion question) {
+    public boolean holds(String sub, VaultRef vault, VaultQuestion question) {
         return connection.asUser(sub, tx -> question.ask(tx, vault));
     }
 

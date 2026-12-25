@@ -328,9 +328,15 @@ export const de: Record<string, string> = {
     "Zwischentotal Bruttoerträge B, Werte ohne Verrechnungssteuerabzug",
   "ch-zh-tax.line.securities.150": "Total Bruttoertrag A+B",
   "ch-zh-tax.line.securities.540": "Ihr Verrechnungssteueranspruch",
+  "ch-zh-tax.line.securities.tax_value": "Steuerwert",
+  "ch-zh-tax.line.securities.income_a":
+    "Bruttoertrag A, Werte mit Verrechnungssteuerabzug",
+  "ch-zh-tax.line.securities.income_b":
+    "Bruttoertrag B, Werte ohne Verrechnungssteuerabzug",
   "ch-zh-tax.sec.debts": "Formular 355 Schuldenverzeichnis",
   "ch-zh-tax.line.debts.3200": "Total Privatschulden",
   "ch-zh-tax.line.debts.3201": "Total private Schuldzinsen",
+  "ch-zh-tax.line.debts.debt": "Schuld am 31. Dezember",
   "ch-zh-tax.sec.health":
     "Formular 370 Aufstellung über Krankheits- und Unfallkosten",
   "ch-zh-tax.line.health.300":
@@ -418,6 +424,7 @@ export const de: Record<string, string> = {
   "ch-zh-tax.line.assets.400": "Wertschriften und Guthaben",
   "ch-zh-tax.line.assets.404": "Bargeld, Gold und andere Edelmetalle",
   "ch-zh-tax.line.assets.406": "Lebens- und Rentenversicherungen",
+  "ch-zh-tax.line.assets.insurance": "Steuerwert der Versicherung",
   "ch-zh-tax.line.assets.412": "Motorfahrzeuge",
   "ch-zh-tax.line.assets.416": "Übrige Vermögenswerte",
   "ch-zh-tax.line.assets.460": "Total der Vermögenswerte",
@@ -438,6 +445,22 @@ export const de: Record<string, string> = {
     "Schenkungen, Erbvorbezug, Erbschaften, Beteiligung an Erbengemeinschaften, erhalten",
   "ch-zh-tax.line.assets.519":
     "Schenkungen, Erbvorbezug, Erbschaften, Beteiligung an Erbengemeinschaften, ausgerichtet",
+  "ch-zh-tax.att.salary": "Lohnausweise",
+  "ch-zh-tax.att.allowances":
+    "Bescheinigungen über Taggelder und Familienzulagen",
+  "ch-zh-tax.att.pillar3a": "Bescheinigungen über Beiträge an die Säule 3a",
+  "ch-zh-tax.att.pension_fund": "Bescheinigungen über Beiträge an die 2. Säule",
+  "ch-zh-tax.att.bank": "eSteuerauszug der Bank für den Import",
+  "ch-zh-tax.att.bank_other": "Weitere Bankbelege",
+  "ch-zh-tax.att.childcare_list": "Aufstellung der Kinderbetreuungskosten",
+  "ch-zh-tax.att.health_list": "Aufstellung der Krankheits- und Unfallkosten",
+  "ch-zh-tax.att.education": "Belege zu Aus- und Weiterbildungskosten",
+  "ch-zh-tax.att.donations_list": "Aufstellung der Zuwendungen",
+  "ch-zh-tax.att.job_costs_list": "Aufstellung der effektiven Berufskosten",
+  "ch-zh-tax.att.debts": "Belege zu den Schulden",
+  "ch-zh-tax.att.life_insurance": "Bescheinigungen über Lebensversicherungen",
+  "ch-zh-tax.note.attachments":
+    "Diese Liste kann unvollständig sein. ZHprivateTax entscheidet, welche Belege nötig sind.",
   "ch-zh-tax.own.person1": "Person 1 der Steuererklärung",
   "ch-zh-tax.own.full_year_zurich":
     "Das ganze Jahr im Kanton Zürich steuerpflichtig",
@@ -555,6 +578,29 @@ export const de: Record<string, string> = {
     "Prüfen: Zwei Belege desselben Ausstellers können denselben Betrag zeigen, zum Beispiel für das Jahr und für einen Monat. Er wäre dann doppelt gezählt.",
   "ch-zh-tax.note.part_year":
     "Nicht unterstützt: Steuerpflicht nur für einen Teil des Jahres in Zürich.",
+  "ch-zh-tax.note.list_value_missing":
+    "Auf einem Papier fehlt ein Betrag, den diese Zeile braucht.",
+  "ch-zh-tax.note.list_not_francs":
+    "Ein Betrag ist nicht in Franken angegeben. Bitte prüfen.",
+  "ch-zh-tax.note.list_negative":
+    "Ein Betrag ist negativ. Bitte prüfen, ob er hierher gehört.",
+  "ch-zh-tax.note.list_total_twice":
+    "Das gleiche Total steht mehrmals auf dem Papier. Bitte prüfen.",
+  "ch-zh-tax.note.list_tax_unclear":
+    "Nicht klar ist, von welchem Zins die Verrechnungssteuer abgezogen wurde.",
+  "ch-zh-tax.note.list_other_owner":
+    "Dieses Papier gehört vielleicht nicht in diese Steuererklärung. Bitte prüfen, wem es gehört.",
+  "ch-zh-tax.note.list_open":
+    "Ein Eintrag der Liste hat noch keinen klaren Betrag.",
+  "ch-zh-tax.note.claim_differs":
+    "Die Verrechnungssteuer auf den Papieren passt nicht zum Bruttoertrag A. Bitte prüfen.",
+  "ch-zh-tax.note.debts_above_assets":
+    "Die Schulden sind höher als die Vermögenswerte. Bitte prüfen, was das Formular hier verlangt.",
+  "ch-zh-tax.step.add_amounts": "Summe",
+  "ch-zh-tax.step.round_to_francs": "Auf ganze Franken gerundet",
+  "ch-zh-tax.step.round_to_five_rappen": "Auf 5 Rappen gerundet",
+  "ch-zh-tax.step.share_of_income_a": "Anteil vom Bruttoertrag A",
+  "ch-zh-tax.step.assets_less_debts": "Vermögenswerte abzüglich Schulden",
   "ch-zh-tax.note.income_amount_unusable":
     "Ein Betrag ist negativ, nicht lesbar oder nicht in Franken.",
   "ch-zh-tax.note.salary_add_list":

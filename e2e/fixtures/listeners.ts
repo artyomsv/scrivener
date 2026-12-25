@@ -5,6 +5,7 @@ import {
   type Request,
 } from "@playwright/test";
 import { target } from "../target.ts";
+import { hideCodes } from "./codeText.ts";
 
 // T-UIX-02: no CSP violation, no console output and no request to another origin, in every test.
 // e2e/self-test holds one page with a planted fault for each listener.
@@ -102,7 +103,8 @@ export const test = base.extend<{ pageListeners: undefined }>({
       const findings: string[] = [];
       const report: Report = (kind, page, detail) => {
         // The detail can hold an address or a text of the page, so a stage does not show it.
-        const shown = target.userSource === "local" ? detail.slice(0, 300) : "";
+        const shown =
+          target.userSource === "local" ? hideCodes(detail).slice(0, 300) : "";
         findings.push(`${kind} at ${placeOf(page)} ${JSON.stringify(shown)}`);
       };
       listenForConsole(context, report);

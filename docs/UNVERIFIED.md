@@ -99,7 +99,7 @@ Source: [section 22](spec/05-documents-and-search.md#22-not-verified).
 | Point | Closed by |
 |---|---|
 | RapidOCR on other scans. Measured with 40 made pages, scanned with a phone at about 220 to 245 dpi ([record](spikes/spike-2-ocr.md)). Open: a flat scanner at 300 and 400 dpi, a plain photo, real papers with other fonts, stamps or handwriting | The owner scans the pages again; official samples |
-| Time of RapidOCR with the chosen setting (`use_cls` off) on a quiet machine, 5 runs. On a busy machine 2 runs took 18.7 and 20.8 s per page, but one page took 153.5 s, more than L46 ([record](spikes/spike-2-ocr.md)). Likely cause: the load | Spike 2, before slice 9 |
+| L46 (120 s per page) on a host with much other work. On an empty GitHub machine RapidOCR needs 7.21 s per page and max 11.11 s for one page, with made pictures ([run](https://github.com/artyomsv/scrivener/actions/runs/51848870998)). On a busy local machine one page took 153.5 s ([record](spikes/spike-2-ocr.md)). Likely cause: the load | Slice 9; T-PER-03 on the target host |
 | Two `OCR` units at the same time, and the target host | T-PER-03 |
 | A whole page that is turned. RapidOCR runs without its step for turned lines, so another step must make the page upright first (section 6.2) | Slice 9, with a `TEST-` page turned by 90, 180 and 270 degrees |
 | Memory and opening time of a full index on the target host; L63 with S3, the queries of the catch-up and the check of the vault code. On GitHub machines, 24.12.2026: with blocks of max 256 KiB an index at rest has max 181.1 MiB, so L60 fits; with default blocks it has 314.5 MiB after changes. Opening from the disk took max 2.60 s for the measured part ([run](https://github.com/artyomsv/scrivener/actions/runs/51482848129)) | Slices 13 and 14; T-PER-01 and T-PER-05 |
@@ -138,7 +138,8 @@ Source: [section 23](spec/07-tax-pack-zurich.md#23-open-points).
 |---|---|
 | Full-year guide and forms for 2026 | Forms page of the canton in January 2027 |
 | Year of a medical bill: bill date or payment date | Corpus: ZStB 32.1, federal circular 11; else tax office |
-| Rounding of form lines | Demo of ZHprivateTax; else tax office |
+| Rounding of the lines of the forms 300, 355, 360, 365, 367 and 370. Form 340 says it (part 07, 10.5) | Demo of ZHprivateTax; else tax office |
+| Line 490 with more debts than assets: 0 or an amount below 0 | Demo of ZHprivateTax; else tax office |
 | German names of papers and fields with `-` in "Named in" (07, sections 5 and 6): no official paper names them. Also open: how banks, insurers and day nurseries really name them | Samples of real papers that the owner sees; reading instructions |
 | The instructions of the pack for split, reading and analyst (07, sections 7 and 19) give right answers. No AI provider has read them. Also open: headings of private papers (7.1), and that a form 11 of an unemployment fund is a `daily_allowance` | Spike 3; reading test with official samples; T-QUA-01 to T-QUA-06 |
 | English names of papers and fields are our own translations (07, section 20): no office has confirmed them | The owner reads them on the pages; official papers in English where they exist |

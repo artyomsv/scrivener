@@ -22,14 +22,3 @@ export function valueOf(id: string): { input: Buffer; output: Buffer } {
     output: Buffer.from(found.output, "hex"),
   };
 }
-
-/** The forms in which a secret could be in an address, a body, a header or a storage. */
-export function formsOf(bytes: Buffer): string[] {
-  return [
-    bytes.toString("latin1"),
-    bytes.toString("hex"),
-    bytes.toString("base64").replace(/=+$/, ""),
-    bytes.toString("base64url"),
-    bytes.join(),
-  ];
-}
