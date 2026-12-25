@@ -9,7 +9,7 @@ test.use({ trace: "off" });
 
 const TAGS = { tag: ["@pr", "@NFR-65"] };
 
-/** Each state of the page with the words of its main button. */
+/** How each state of the page is opened. */
 const STATES = {
   "no message": (page: Page) => page.goto("/"),
   LOGIN_ENDED: (page: Page) => openWithReason(page, "LOGIN_ENDED"),
