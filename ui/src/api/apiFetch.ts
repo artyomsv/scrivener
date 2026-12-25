@@ -1,3 +1,4 @@
+import type { Answer } from "./answer";
 import {
   type ApiError,
   ApiFault,
@@ -13,8 +14,8 @@ import { openPeriod } from "./sessionPort";
 /** As the specification writes it, with the names of the IDs: "/api/documents/{documentId}". */
 export type ApiPath = `/api/${string}`;
 
-export interface CallOptions {
-  method?: Method;
+export interface CallOptions<Name extends Method = Method> {
+  method?: Name;
   /** A value for each name in the path. */
   ids?: Readonly<Record<string, string | number>>;
   /** Only offset, limit, after, active and confirm (part 03, section 1). Never a text of a user. */
@@ -86,14 +87,14 @@ async function readAnswer(response: Response): Promise<Outcome> {
  * The only way to the server (part 08, section 3.3). Throws an ApiFault, or an AbortError if the call
  * was stopped or the vault was locked while it ran.
  *
- * The answer has no type yet. The generated types (E07-14) bring one overload that reads it from the
- * path and the method, and no call has to change for it.
+ * The answer has the type of the OpenAPI file for this path and this method, and nobody checks its
+ * body: the UI and the service always come from the same build (part 03, section 16).
  */
-export async function apiFetch(
-  path: ApiPath,
-  options: CallOptions,
-): Promise<unknown> {
-  const method = options.method ?? "GET";
+export async function apiFetch<
+  Path extends ApiPath,
+  Name extends Method = "GET",
+>(path: Path, options: CallOptions<Name>): Promise<Answer<Path, Name>> {
+  const method: Method = options.method ?? "GET";
   const period = openPeriod();
   const signal =
     options.signal === undefined
@@ -119,7 +120,7 @@ export async function apiFetch(
   if (signal.aborted || openPeriod().number !== period.number) {
     throw new DOMException("The call was stopped", "AbortError");
   }
-  if (error === undefined) return answer;
+  if (error === undefined) return answer as Answer<Path, Name>;
   react(error);
   throw new ApiFault(error, method);
 }

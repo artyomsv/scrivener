@@ -107,6 +107,7 @@ extra ci/test-local-stack.sh       local-init
 extra ci/backup-cases.sh           local-init
 extra ci/backup-object-cases.sh    local-init
 extra ci/backup-keep-cases.sh      local-init
+extra ci/log-clean-cases.sh        local-init
 extra ci/test-keycloak-realm.sh    local-init
 extra ci/accounts-right-cases.sh   local-init
 extra ci/test-stack.sh             local-init
@@ -118,6 +119,8 @@ extra ci/made-files.sh             made-files
 extra ci/tools.lock                made-files cluster
 extra ci/test-chart.sh             cluster
 extra ci/chart-data-cases.sh       cluster
+extra ci/chart-job-cases.sh        cluster
+extra ci/chart-rule-cases.sh       cluster
 extra ci/chart-paths.txt           cluster chart-install
 place .github/                     java-fast images semgrep private-mode-check
 extra .github/actions/             all

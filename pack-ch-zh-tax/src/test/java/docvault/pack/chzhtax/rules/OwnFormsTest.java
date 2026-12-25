@@ -39,7 +39,7 @@ class OwnFormsTest {
         }
 
         assertEquals(true, written.remove("line_<form code>"));
-        assertEquals(35, written.size());
+        assertEquals(36, written.size());
         assertEquals(
                 written,
                 OwnForms.QUESTIONS.keySet().stream()

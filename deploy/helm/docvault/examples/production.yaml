@@ -1,9 +1,10 @@
 # Example for a stage. It holds no real name: the real file stays outside this repository.
 #
-# The two images are not here. They come from release.json (part 11, section 11.3), always with a
+# The three images are not here. They come from release.json (part 11, section 11.3), always with a
 # digest and without a tag:
 #   vaultService.image  <repository>@sha256:<digest>
 #   web.image           <repository>@sha256:<digest>
+#   opsTools.image      <repository>@sha256:<digest>
 #
 # The name of the release is the name of the first namespace. The chart makes its three namespaces,
 # so they must not exist before, and "helm --namespace" needs another one for the record of Helm.
@@ -22,6 +23,23 @@ login:
   url: https://id.invalid/realms/docvault
   addressRanges: [192.0.2.20/32]
 
+# The live S3 storage. The IDs of the two keys are not secret (part 09, section 12.2).
+storage:
+  endpoint: https://s3.invalid
+  provider: Other
+  backupReadKeyId: backup_read
+  backupStatusKeyId: backup_status
+  addressRanges: [192.0.2.30/32]
+
+# The backup place: another account and another building
+backup:
+  endpoint: https://backup.invalid
+  provider: Other
+  keyId: backup
+  bucket: backup
+  controlBucket: backup-control
+  addressRanges: [192.0.2.40/32]
+
 # The namespace of the ingress controller, which passes TLS through
 ingress:
   namespaces: [ingress]
@@ -31,6 +49,16 @@ secrets:
   databaseMigrate: docvault-db-migrate
   databaseApp: docvault-db-app
   databaseWorker: docvault-db-worker
+  # Key "password": the roles of the two backup dumps and of the clean-up of the access log
+  databaseBackup: docvault-db-backup
+  databaseKeycloakBackup: docvault-db-keycloak-backup
+  databaseLogClean: docvault-db-logclean
+  # Key "secret": the secrets of the S3 keys (part 09, section 12.2). Only the backup jobs get them.
+  storageBackupRead: docvault-s3-backup-read
+  storageBackupStatus: docvault-s3-backup-status
+  backupPlace: docvault-s3-backup
+  # Key "recipient": the public key of age. The private one is never on the server.
+  backupRecipient: docvault-backup-recipient
   # Key "key.pem": the private and the public key that sign the official sources (part 09, section 12.2)
   corpusSigningKey: docvault-corpus-signing-key
   # Key "secret": the secret of the client "docvault-web", 32 or more characters
@@ -39,6 +67,8 @@ secrets:
   databaseCa: docvault-db-ca
   loginCa: docvault-login-ca
   serviceCa: docvault-service-ca
+  # Only if the storage or the backup place has no public certificate: key "ca.crt" with the CAs of both.
+  # storageCa: docvault-storage-ca
   # Keys "tls.crt" and "tls.key". The first certificate has the name
   # vault-service.<release>.svc.<clusterDomain>, the second one the name of publicHost.
   vaultServiceTls: docvault-vault-service-tls
