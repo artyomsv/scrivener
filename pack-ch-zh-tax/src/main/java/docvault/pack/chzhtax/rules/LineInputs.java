@@ -95,6 +95,12 @@ record LineInputs(
             return this;
         }
 
+        /** A line without a code. */
+        Builder compared(String place) {
+            compared.add(place);
+            return this;
+        }
+
         Builder role(String word) {
             role = Optional.of(word);
             return this;

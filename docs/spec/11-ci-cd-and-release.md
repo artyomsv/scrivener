@@ -111,7 +111,7 @@ For comparison, measured in the model project: a normal pull request 9.9 min (p5
 2. **Cancel:** an older run is cancelled only on pull requests. On `master` a running run always ends.
 3. **Names of the required checks are unique.** GitHub compares only the name of the job. So the jobs are called `ci gate`, `security gate`, `images gate`, `cluster gate`, not four times `gate`.
 4. **Every job of a workflow is in the `needs` list of its gate job.** The gate runs with `if: always()`. It accepts `skipped` only for a job that the job `changes` switched off by name. `ci/gate-needs.sh` compares the list of `ci.yml` with its jobs. A workflow with one job uses this job as the gate. The gate has no other `if`, because GitHub counts a skipped required check as passed.
-5. **A required check always starts.** No path filter on a `pull_request` trigger. A job without work ends green in seconds.
+5. **A required check always starts.** No path filter on a `pull_request` trigger. Exception: `official-samples.yml`, which is no required check (section 4.11). A job without work ends green in seconds.
 6. **A test that needs a container, a stack or a cluster never comes from the build cache** (`outputs.cacheIf { false }`). Else a new version of the environment shows an old green result.
 7. A test that fails writes its full message into the job log, not only into an artifact.
 8. Each job has a time limit. Each download has three tries with a pause; Gradle has six (`gradle.properties`). Maven Central also refuses some CI machines for longer than six tries, with "429 Too Many Requests" (read in the logs of 24 and 25.12.2026). So in CI, `.github/actions/setup-java` sets `MAVEN_CENTRAL_COPY`, and Gradle asks a copy of Maven Central at Google first, then Maven Central. The copy is never asked for a group that starts with `docvault`. If it does not answer at the start of a job, the job uses only Maven Central and shows a warning. If it stops to answer later, the job is red after six tries. Gradle compares each file with the hash in Git as before, and a file that nobody has stops the build. `ci/gradle-base-check.sh mirror` checks all of this except the question at the start. A new hash must be confirmed by Maven Central or the plugin portal itself: `ci/dependency-files.sh` loads the file from there and compares. No test has an automatic repeat, except at night (section 7.7).
@@ -123,7 +123,8 @@ For comparison, measured in the model project: a normal pull request 9.9 min (p5
 
 | Workflow | More rights | Environment with secrets |
 |---|---|---|
-| `ci.yml`, `cluster.yml` | none | none |
+| `ci.yml` | `actions: read` in the job `gate` only, until `images gate` is a required check on GitHub (section 4.3) | none |
+| `cluster.yml` | none | none |
 | `security.yml` | none | none |
 | `official-samples.yml`, until `ci.yml` takes over its checks | none | none |
 | `codeql.yml` | `security-events: read` in the job `plan`, `security-events: write` in the job `analyze` | none |
@@ -162,9 +163,9 @@ For each environment the option "Allow administrators to bypass" is off (GitHub 
 
 | Workflow | Trigger | Group (`concurrency`) | Cancel older | Job limit (T) | Budget (T) |
 |---|---|---|---|---|---|
-| `ci.yml` | Pull request, push to `master` | Pull request number; on `master` the commit | Pull request only | 15 min, `local-init` 20 min, `images` 20 min until `images.yml` exists, `chart-install` 25 min | 10 min; on `master` 9 min |
+| `ci.yml` | Pull request, push to `master` | Pull request number; on `master` the commit | Pull request only | 15 min, `local-init` 20 min, `chart-install` 25 min, `ci gate` 30 min because it waits for `images gate` (section 4.3) | 10 min; on `master` 9 min |
 | `security.yml` | Pull request, push to `master`, weekly | same | Pull request only | 10 min | 4 min |
-| `images.yml` | Pull request; push to `master` that changes an image input | Pull request number; on `master` one group | Pull request only | 20 min | Pull request 7 min; `master` 10 min |
+| `images.yml` | Pull request; push to `master`. Until E35-06 each push starts it, and it ends in seconds without an image input | Pull request number; on `master` one group, until E35-06 the commit | Pull request only | 20 min | Pull request 7 min; `master` 10 min |
 | `cluster.yml` | Pull request | Pull request number | yes | 45 min | 1 min without work, else 25 min |
 | `codeql.yml` | At night, if `master` changed; only while public | `master` | no | 30 min | - |
 | `bases.yml` | Weekly; change of a base file; by hand (also after a scan finding) | one group | no | 45 min | 10 min |
@@ -175,7 +176,7 @@ For each environment the option "Allow administrators to bypass" is off (GitHub 
 | `ai-quality.yml` | By hand | one group | no | 120 min | - |
 | `release.yml` | Tag `v*`; by hand (always a dry run) | Tags: one group, `queue: max`. Dry runs: an own group | no | 25 min | 3 min plus approval |
 
-A normal pull request starts at most 10 jobs: seven in `ci.yml` and one in each of the other three. A merge starts at most 12: seven, one, and four in `images.yml`. Until `images.yml` exists, its work is one more job in `ci.yml`. Five jobs come on top, and most changes give them no work: `dependency-files` when a build file, a lock file or the pipeline changed, `local-init` (three machines) when the local stack changed, `made-files` when the made test files changed, and until `cluster.yml` exists `cluster` when the chart, a sandbox module or the gateway changed, and `chart-install` when the chart changed. All repositories of the account share one limit (20 jobs on the Free plan, by the GitHub documents; measured: max 19). **So two pull requests at the same time already fill it**, and the wait is then longer than the work.
+A normal pull request starts at most 10 jobs: seven in `ci.yml` and one in each of the other three. A merge starts at most 12: seven, one, and four in `images.yml`. Until E35-06, `images.yml` has one job on `master` too. Five jobs come on top, and most changes give them no work: `dependency-files` when a build file, a lock file or the pipeline changed, `local-init` (four machines) when the local stack changed, `made-files` when the made test files changed, and until `cluster.yml` exists `cluster` when the chart, a sandbox module or the gateway changed, and `chart-install` when the chart changed. All repositories of the account share one limit (20 jobs on the Free plan, by the GitHub documents; measured: max 19). **So two pull requests at the same time already fill it**, and the wait is then longer than the work.
 
 **Why `queue: max`:** without it GitHub keeps only the newest waiting run of a group and cancels the others. A release that waits for its approval holds its group for up to 30 days; a second tag would wait, and a third one, or a dry run, would cancel the second without a message.
 
@@ -188,14 +189,13 @@ A normal pull request starts at most 10 jobs: seven in `ci.yml` and one in each 
 | `java-fast` | Build of all modules, `testFast` with `arch`, tests of `build-logic`, equal bytes of two builds, OpenAPI check | All Java modules, `arch/`, `stack-tests/`, `fake-ai/`, `build-logic/`, `gradle/`, the Gradle files at the top level; and what `arch` reads: `docs/`, `design/`, `changelog.d/`, `*.md`, `ui/`, `e2e/`, `web/`, `docproc/`, `tools/`, `testdata/`, `deploy/`, `ci/`, `.github/`, `.gitignore`, `.dockerignore`, `LICENSE`, `NOTICE` |
 | `java-services` | `testServices` | All Java modules, `arch/`, `stack-tests/`, `fake-ai/`, `build-logic/`, `gradle/`, the Gradle files at the top level, `testdata/`, `deploy/postgres/`, `deploy/keycloak/`, `deploy/images.lock`, `docs/architecture.md`, `docs/spec/README.md` and `docs/spec/02-data-model.md` (their lists of tables, columns and rights), `ci/`, `.github/actions/`, `ci.yml` |
 | `dependency-files` | Writes `gradle/verification-metadata.xml` and all Gradle lock files again with an empty Gradle home. Red if one is different; the new files are then an artifact. Planted wrong hashes and missing lock entries | `gradle/`, `build-logic/`, `gradle.properties`, each `build.gradle.kts`, `settings.gradle.kts` and Gradle lock file, `ci/`, `.github/actions/`, `ci.yml` |
-| `local-init`, in three parts at the same time: `rules`, `runs`, `windows` | `ci/test-local-init.sh` on Linux with Docker (`runs`), and in Git Bash on Windows, where a small program stands for Docker (`windows`). The two parts on Linux build our images with `ci/build.sh`. `ci/test-local-stack.sh` starts `compose.yml` and checks users, rights, secrets, networks, TLS, the logs, a second run of `db-init` and `migrate`, the keys, versions and locks of the S3 storage (`rules`), and with `ci/dump-stream-cases.sh` and `ci/backup-cases.sh` that the dumps of both databases go locked to S3 without a file, with `ci/backup-object-cases.sh` that new objects and the delete list are copied, and with `ci/backup-keep-cases.sh` that old backups go only after the new dump was read back, and with `ci/log-clean-cases.sh` that the clean-up of the access log deletes only old lines (`runs`). `ci/test-keycloak-realm.sh` (`rules`) fills the realm template, loads it into Keycloak, tries the login and, with `ci/accounts-right-cases.sh`, what `docvault-accounts` can and cannot do. `ci/test-stack.sh` (`runs`) starts all services, leads the clients of `web` and `vault-service` to wrong certificates with `ci/tls-cases.sh`, makes a user, runs `testStack` and looks for names and passwords in the logs | `deploy/local/`, `deploy/images/`, `deploy/ops/`, `stack-tests/`, `vault-service/src/main/resources/db/migration/`, `deploy/postgres/`, `deploy/keycloak/`, `deploy/images.lock`, `.gitignore`, `.github/actions/`, `ci/local-parts.sh`, `ci/local-parts.list`, `ci/test-local-init.sh`, `ci/test-local-stack.sh`, `ci/dump-stream-cases.sh`, `ci/backup-cases.sh`, `ci/backup-object-cases.sh`, `ci/backup-keep-cases.sh`, `ci/log-clean-cases.sh`, `ci/tls-cases.sh`, `ci/tls/`, `ci/test-keycloak-realm.sh`, `ci/accounts-right-cases.sh`, `ci/test-stack.sh`, `ci/build.sh`, `ci/changes.sh`, `ci/changes.paths`, `ci/gate.sh`, `ci.yml` |
+| `local-init`, in four parts at the same time: `rules`, `runs`, `stack`, `windows` | `ci/test-local-init.sh` on Linux with Docker (`runs`), and in Git Bash on Windows, where a small program stands for Docker (`windows`). The three parts on Linux build our images with `ci/build.sh`. `ci/test-local-stack.sh` starts `compose.yml` and checks users, rights, secrets, networks, TLS, the logs, a second run of `db-init` and `migrate`, the keys, versions and locks of the S3 storage (`rules`), and with `ci/dump-stream-cases.sh` and `ci/backup-cases.sh` that the dumps of both databases go locked to S3 without a file, with `ci/backup-object-cases.sh` that new objects and the delete list are copied, and with `ci/backup-keep-cases.sh` that old backups go only after the new dump was read back, and with `ci/log-clean-cases.sh` that the clean-up of the access log deletes only old lines (`runs`). `ci/test-keycloak-realm.sh` (`stack`) fills the realm template, loads it into Keycloak, tries the login and, with `ci/accounts-right-cases.sh`, what `docvault-accounts` can and cannot do. `ci/test-stack.sh` (`stack`) starts all services, leads the clients of `web` and `vault-service` to wrong certificates with `ci/tls-cases.sh`, makes a user, runs `testStack` and looks for names and passwords in the logs | `deploy/local/`, `deploy/images/`, `deploy/ops/`, `stack-tests/`, `vault-service/src/main/resources/db/migration/`, `deploy/postgres/`, `deploy/keycloak/`, `deploy/images.lock`, `.gitignore`, `.github/actions/`, `ci/local-parts.sh`, `ci/local-parts.list`, `ci/test-local-init.sh`, `ci/test-local-stack.sh`, `ci/dump-stream-cases.sh`, `ci/backup-cases.sh`, `ci/backup-object-cases.sh`, `ci/backup-keep-cases.sh`, `ci/log-clean-cases.sh`, `ci/tls-cases.sh`, `ci/tls/`, `ci/test-keycloak-realm.sh`, `ci/accounts-right-cases.sh`, `ci/test-stack.sh`, `ci/build.sh`, `ci/changes.sh`, `ci/changes.paths`, `ci/gate.sh`, `ci.yml` |
 | `ui` | For each npm project that exists (`ui`, `e2e`), `ci/npm-projects.sh`: `npm ci --ignore-scripts`, then the npm scripts `typecheck`, `lint`, `test` and `build`. `e2e` has nothing to build: there `build` loads the configuration and lists the tests of each project, without a browser. Size check. An install script runs only if `ci/npm-install-scripts.allowed` names its package. Then `ci/test-browser-frame.sh` tests the frame of `e2e` with a real browser and the local CA (sections 7.1, 7.2 and 7.7) | `ui/` with the OpenAPI file, `e2e/`, `docs/spec/README.md` (its lists of codes), `vault-crypto/src/test/vectors/suite-1.json` (its test values), `design/brand/tokens.css`, `design/reference/index.json`, `deploy/images.lock`, `deploy/local/init.sh`, `ci/`, `.github/actions/`, `ci.yml` |
 | `made-files` | `ci/made-files.sh`: `tools/test-files` writes the files of `testdata/made/` again, byte by byte. Red if one is different; the new files are then an artifact. Ruff and the self-test of the script | `testdata/made/`, `tools/test-files/`, `ci/made-files.sh`, `ci/tools.lock`, `ci/changes.sh`, `ci/changes.paths`, `ci/gate.sh`, `.github/actions/`, `ci.yml` |
-| `images`, until `images.yml` exists | `ci/build.sh` builds all outputs and images and pushes nothing. `ci/image-rules.sh` checks the rules of each image, and `ci/test-image-rules.sh` plants a fault for each. `ci/test-images.sh` starts `vault-service` with a database and the tools of `ops-tools`. `ci/test-web.sh` tests the headers of `web`. `ci/test-web-proxy.sh` tests how `web` forwards `/api` to a small test service, and that no body reaches a file. `ci/component-page.sh` puts the component page into `web` in the place of the start page, opens it in the browser, and keeps the pictures as the artifact `component-pictures` (08, section 15.2). It also makes the unlock key there (01, section 8.5). `ci/image-scan.sh` scans the images and writes the parts lists. Its finding is only a warning, because the merge does not wait for it; a scan that did not run is red. `ci/test-build.sh` plants a use of a document. At the end `ci/browser-set.sh` starts the whole stack and runs the browser tests `@pr` (section 7.1); their reports and pictures are a file of the run. On a pull request `ci/repeat-browser-tests.sh` then runs new and changed browser tests 10 times (section 7.7) | Each image input (section 9.3), `docs/spec/08-user-interface.md` (the CSP), `design/mocks/`, `design/reference/index.json` |
 | `docproc` | `ci/docproc.sh`: installs `docproc/requirements.txt` with hashes and runs the tests with `unittest`. Ruff, mypy and pytest come with the `docproc` image | `docproc/`, `job-contract/`, `testdata/`, `ci/`, `.github/actions/`, `ci.yml` |
-| `cluster`, until `cluster.yml` exists | `ci/test-chart.sh`: `helm lint`, kubeconform with schemas from the repository, the rendered text of the chart, and planted faults. It starts no cluster | `deploy/helm/`, `sandbox-*/`, `gateway/`, `deploy/images.lock`, `ci/test-chart.sh`, `ci/chart-data-cases.sh`, `ci/chart-paths.txt`, `ci/tools.lock`, `ci/changes.sh`, `ci/changes.paths`, `ci/gate.sh`, `.github/actions/`, `ci.yml` |
+| `cluster`, until `cluster.yml` exists | `ci/test-chart.sh`: `helm lint`, kubeconform with schemas from the repository, the rendered text of the chart, and planted faults. It starts no cluster | `deploy/helm/`, `sandbox-*/`, `gateway/`, `deploy/images.lock`, `ci/test-chart.sh`, `ci/chart-data-cases.sh`, `ci/chart-rule-cases.sh`, `ci/chart-paths.txt`, `ci/tools.lock`, `ci/changes.sh`, `ci/changes.paths`, `ci/gate.sh`, `.github/actions/`, `ci.yml` |
 | `chart-install`, until `cluster.yml` exists | Builds our images, starts a cluster of kind with two nodes, tries each network path of part 09, section 15, before and after the rules, and installs the chart with its bundled services (`ci/test-cluster.sh`). It pushes nothing. The network is the one of kind; Calico comes with `cluster.yml` | `deploy/helm/docvault/`, `deploy/images.lock`, `ci/test-cluster.sh`, `ci/chart-paths.txt`, `ci/changes.sh`, `ci/changes.paths`, `ci/gate.sh`, `.github/actions/`. Not `ci.yml`, `ci/tools.lock` or our images with their scripts: it is slow, so a fault that comes from there is seen with the next change of the chart |
-| `ci gate` | Result of all jobs above | always |
+| `ci gate` | Result of all jobs above. Until `images gate` is a required check on GitHub, it also waits for `images gate` of the same commit (section 4.3) | always |
 
 The exact list is `ci/changes.paths`. This table and that file change together.
 
@@ -220,24 +220,25 @@ The step `scan-tests` runs the self-tests of the scans, `ci/test-scans.sh`. It h
 
 ### 4.3 `images.yml` on a pull request
 
-One job, `images gate`. No push, no artifact with an image, no secret.
+One job, `images gate`. No push, no artifact with an image, no secret. It has work for each image input (section 9.3), `docs/spec/08-user-interface.md` (the CSP), `design/mocks/` and `design/reference/index.json`. For all other changes it ends in seconds.
 
-| Step | Budget (T) | Basis |
+| Step | Work | Budget (T) |
 |---|---|---|
-| Machine, checkout, JDK, Node, Gradle cache | 45 s | measured parts of 3 to 11 s each; Node and JDK estimated |
-| In parallel: `gradlew` for all Java outputs; `npm ci` and UI build; pull of the foreign images; browser install | 75 s | measured: 28 to 49 s for 37 modules with all dependencies in the cache; browser install not measured |
-| `docker buildx bake` of all images, load into Docker | 60 s | measured: 8 to 17 s per thin image |
-| Image rules (09, section 5.2) | 10 s | estimate |
-| Stack up and ready | 65 s | measured: 45 to 64 s for a similar stack |
-| Short `testStack` set, then the browser set `@pr` | 150 s | estimate; 15 s measured for a small curl set |
-| Check and upload of the reports | 15 s | estimate |
-| **Sum with a filled cache** | **7 min** | |
-| **Sum without a cache** | **9 to 10 min** | measured: 45 to 66 s more for the dependencies; more compiling |
+| Machine, checkout, JDK, Node, Gradle cache | | 30 s |
+| Build | `ci/build.sh` builds all outputs and images and pushes nothing | 75 s |
+| Checks without a browser, all at the same time | `ci/image-rules.sh` checks the rules of each image, and `ci/test-image-rules.sh` plants a fault for each. `ci/test-images.sh` starts `vault-service` with a database and the tools of `ops-tools`. `ci/test-web.sh` tests the headers of `web`. `ci/test-web-proxy.sh` tests how `web` forwards `/api` to a small test service, and that no body reaches a file. `ci/image-scan.sh` scans the images and writes the parts lists. Its finding is only a warning, because the merge does not wait for it; a scan that did not run is red. `ci/test-build.sh` plants a use of a document | 200 s |
+| Component page | `ci/component-page.sh` puts the component page into `web` in the place of the start page, opens it in the browser, and keeps the pictures as the artifact `component-pictures` (08, section 15.2). It also makes the unlock key there (01, section 8.5) | 120 s |
+| Browser set | `ci/browser-set.sh` starts the whole stack and runs the browser tests `@pr` (section 7.1); their reports and pictures are a file of the run | 80 s |
+| Repeat, only on a pull request | `ci/repeat-browser-tests.sh` runs new and changed browser tests 10 times (section 7.7) | 60 s, max 180 s |
 
-- The job writes the time of each step into its summary, and a warning above 9 minutes.
+- `ci/timed.sh` writes the time of each step and check into the summary, and a warning when all took more than 9 minutes. The aim is 7 minutes for half of the runs. Measured on 25.12.2026 without a cache of Gradle: 9:46 and 10:06, with 151 and 158 s for the build. The job before it did one check after the other and needed 11:44 to 12:10 with a cache.
+- **A new check without a browser** is one more line in the workflow. It needs own ports, folders and names of containers, because all of them run at the same time.
+- **The browser steps run alone.** A new container gives the machine a new network card, and Chromium stops its loads then. The stack of the browser set is the last one, because it keeps running for the repeat.
+- **`testStack` is not here.** It runs with its own stack in `local-init` (4.1), also for changes that touch no image.
 - **From step 3b this budget needs the ready base images.** They are public, so each pull request can pull them. Without them it would build `docproc-base` again: 5 to 10 min more (T).
-- The job does nothing when the pull request changes no image input and no test of the stack.
-- The image scan is not here. Dependencies are scanned in `security.yml`, and the base images were scanned in `bases.yml`. The whole image is scanned on `master`, before it becomes a candidate.
+- The scan stays here until the job `scan` on `master` exists (4.4).
+- **Until the owner makes `images gate` a required check on GitHub**, `ci gate` waits for it with `ci/merge-check.sh --only "images gate"` and is red when it is red. This needs the right `actions: read`. After the change of the settings, this step and its right go away. When only `images gate` runs again, `ci gate` must run again too.
+- Until E35-06 the same job also runs for each commit on `master`, as the job `images` of `ci.yml` did before. It pushes nothing there either.
 
 ### 4.4 `images.yml` on `master`
 
@@ -304,6 +305,7 @@ A workflow that never starts cannot report that it is broken. So a second one lo
 3. The cache of the repository is below 7 GB (T); the GitHub limit is 10 GB.
 4. No quarantine entry (7.7) or exception of 09, section 6 ends in the next 3 days. Without this warning, the day after the end date stops **every** pull request, also an urgent repair.
 5. The last scheduled run of each workflow is green. Each other end is a fault, also a cancelled run. A run by a push or by hand does not count, and a run without an end does not hide a red one. After a repair the fault ends when the red run is started again and is green, or with the next scheduled run.
+6. `master` has a cache of Gradle (4.10). `java-fast` stays green when it cannot save one, because a fault of the cache service must not stop `master`. Without the cache each job with Java needs 1 to 4 minutes more.
 
 An issue text holds only names of our workflows, numbers, days and our own commit IDs, and for check 4 the file, ID and place of the entry from our own files. Never a branch name, a title or a user name: strangers can choose these texts.
 
@@ -373,7 +375,7 @@ A pull request from a fork can read caches of `master` (GitHub rule). So no secr
 
 The proof of the SHA-256 tool chain (CD01) uses a real pull request already in mode A.
 
-Rules on GitHub, set by hand by the owner, and checked by `ci/repo-settings-check.sh A` or `B`, for the mode. The exact values are in `ci/repo-settings.expected`; this table and that file change together. The required checks come from the workflows that run on pull requests. An environment may be missing until its workflow exists. A setting that cannot be read is a fault. The owner runs this script on his machine, because reading the settings needs a strong token, and such a token never goes into a workflow:
+Rules on GitHub, set by hand by the owner, and checked by `ci/repo-settings-check.sh A` or `B`, for the mode. The exact values are in `ci/repo-settings.expected`; this table and that file change together. The required checks come from the workflows that run on pull requests. A workflow with a path filter on `pull_request` gives none, because a required check that does not start blocks each other pull request. The script prints it with the word `skip`. Today this is only `official-samples.yml` (section 4.11); T-ARC-27 refuses a path filter in each other workflow. An environment may be missing until its workflow exists. A setting that cannot be read is a fault. The owner runs this script on his machine, because reading the settings needs a strong token, and such a token never goes into a workflow:
 
 | Rule | Mode A | Mode B |
 |---|---|---|
@@ -385,7 +387,7 @@ Rules on GitHub, set by hand by the owner, and checked by `ci/repo-settings-chec
 | Branch must be up to date before the merge | - | no. `master` tests each merge; this saves one more run per pull request |
 | Bypass | - | nobody. In an emergency the owner changes the rule by hand; GitHub keeps a record |
 | Tags `v*` | Only the owner makes them. Nobody moves or deletes them | same |
-| Pull requests | Only from people with access to the repository ("Collaborators only"). This agrees with the rule "no outside contributions". That Dependabot still works then: not verified | same |
+| Pull requests | Only from people with access to the repository ("Collaborators only"). This agrees with the rule "no outside contributions". Dependabot still opens pull requests then (seen on 24.12.2026) | same |
 | Runs of outside people | Need an approval, for **all** outside people. The GitHub default asks only for the first one | same |
 | Foreign actions | Only those of `actions`, `github` and `gradle/actions`, and GitHub refuses one without a full commit ID | same |
 | Default token | read only; it cannot approve a pull request | same |
@@ -534,7 +536,7 @@ Test data follows 10, section 3. Added here:
 
    All five keys in this order; a file without an entry holds `[]`. `title` is the full title of one test, as it stands in the file, and stands there only once. T-ARC-36 checks each value. `quarantine.ts` takes the tests out of each project. In a test file `skip`, `fixme` and `retries` are forbidden by ESLint, so there is no second way without an end date.
 4. **Tests of isolation, keys, lock and consent are never in quarantine.** An unstable one can be a real race in the product. They have the tag `@no-repeat`. T-ARC-36 reads whole files: a file with this tag has no entry in the quarantine, and a file that names a test of T-ISO, T-KEY, T-VCO, T-SES, T-UIX-03 or T-JOB-07 needs the tag. So keep these tests in own files. The full run starts tests with this tag without a repeat.
-5. A new or changed browser test runs 10 times in its pull request, max 3 minutes (T). `ci/repeat-browser-tests.sh` takes each new or changed file in `e2e/tests`, with all its tests. One red run, or a run over the time, is red. It needs the running stack, so it runs in the job `images`, after `ci/browser-set.sh`. A changed fixture starts no such runs.
+5. A new or changed browser test runs 10 times in its pull request, max 3 minutes (T). `ci/repeat-browser-tests.sh` takes each new or changed file in `e2e/tests`, with all its tests. One red run, or a run over the time, is red. It needs the running stack, so it runs in `images gate`, after `ci/browser-set.sh`. A changed fixture starts no such runs.
 6. A red full run blocks the release of this commit (section 10.2). It does not block merges.
 7. "Run again" on GitHub is also a repeat. The scripts read the number of the attempt; the report of section 14 counts it.
 8. Why this is strict: 40 browser tests that each fail once in 200 runs give a red job in 18 of 100 runs (calculated). Then nobody believes a red job.
@@ -558,7 +560,7 @@ A Playwright trace holds page content, cookies and every typed text, also a vaul
 | Secrets | No line of a file in the secrets folder of the stack. A secret with less than 8 characters stops the check |
 | Addresses | Only `*.localhost`, also when the address is written in JSON or in a query. Three fixed texts are permitted, because they are in pages and scripts: `http://www.w3.org` (names of XML languages), `https://react.dev` (error texts of React) and the error page of Chromium |
 
-It prints the name of the file and the rule, never the value. It does not read the text inside a picture. A finding stops the upload, not the test result: the step has `continue-on-error`, and the upload runs only when the check was green. The check is also not green when it could not run.
+It prints the name of the file and the rule, never the value. It does not read the text inside a picture. A finding stops the upload, not the test result: the step then shows a warning, and the upload runs only when the check was green. The check is also not green when it could not run.
 
 ---
 
@@ -1069,7 +1071,7 @@ GitHub offers SHA-256 repositories as a public preview since 03.12.2026, and it 
 - **Wait** of a job: from the moment when the jobs before it are done until it has a runner. **Work:** the longest way through the `needs` of the workflow without any wait. For a commit, the slowest gate counts.
 - The time to the last check comes from the first attempt. Before a repeat, a person thinks.
 - **Red without a change:** a red run that a repeat of the same commit made green. The reason stands only in the log.
-- **A number without data is a dash, never 0.** Without `images.yml`, `release.yml` and `nightly.yml` these rows are a dash: merge to candidate, commits without a candidate, release, steps of `images gate`, full runs, image sizes. The first two start with `images.yml`. The pull request that brings the data of another one also adds its calculation.
+- **A number without data is a dash, never 0.** Without `images.yml`, `release.yml` and `nightly.yml` these rows are a dash: merge to candidate, commits without a candidate, release, steps of `images gate`, full runs, image sizes. The first two start with the job `candidate` in `images.yml` (E35-06). The pull request that brings the data of another one also adds its calculation.
 
 | Number | Warning when (T) |
 |---|---|
@@ -1116,11 +1118,13 @@ A warning in two weeks in a row opens or updates one issue, "Pipeline warning". 
 | Limit of jobs at the same time and cache limit for this account. GitHub documents 20 jobs for the Free plan. Measured on 24.12.2026, 15:38 to 17:40 UTC, from the times of 571 jobs of 114 runs: max 19 at the same time ([run](https://github.com/artyomsv/scrivener/actions/runs/51622098730)). Up to 43 jobs waited, and at that moment only 7 ran. So the limit is at least 19, and a job can also wait below it. The cache had 8.4 GB. Open: the exact numbers and the reason for this wait, because other repositories of the account share the limit and were not measured | A week with more runs, section 14 |
 | The weekly report of `pipeline-numbers.yml` on GitHub: the token may read the runs, 300 calls fit into the time limit, and `github-actions[bot]` writes both issues. The self-test uses a small program instead of GitHub | First Monday after the merge, and the first warning in two weeks in a row |
 | The workflow token can create and link each package without a step by hand | CD17 |
-| Dependabot with "pull requests from collaborators only" | CD08 |
-| Dependabot offers patches of Quarkus 3.40, and nothing from 3.41 on, for the BOM and the plugin | First pull request of Dependabot for Gradle after the merge |
-| The changelog gate skips a real pull request of Dependabot, and the run on `master` after its merge: GitHub names `dependabot[bot]` as the author of the squash commit | First pull request of Dependabot |
+| Dependabot updates npm: its run of 24.12.2026 stopped at the time limit of 55 minutes. The last command, `npm install typescript@7.0.2 --force`, wrote nothing more after some seconds. The cause is not known ([run](https://github.com/artyomsv/scrivener/actions/runs/51644916537)) | Next run on a Wednesday |
+| Dependabot offers patches of Quarkus 3.40. That it leaves out 4.0.2 for the BOM and the plugin was seen on 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51644914552)) | First patch of 3.40 after this day |
+| The changelog gate skips the run on `master` after the merge of a pull request of Dependabot: GitHub names `dependabot[bot]` as the author of the squash commit. For the pull request itself this was seen on 24.12.2026 ([job](https://github.com/artyomsv/scrivener/actions/runs/51642725101/job/159629112037)) | First merge of a pull request of Dependabot |
 | Gradle compares files from a restored cache with the hashes in Git | CD18 |
-| A green `java-fast` on `master` saves the cache of Gradle, and a job of a pull request takes it (section 4.10) | First run on `master` after the merge |
+| `images gate` needs less than 7 minutes in half of the runs (section 4.3). Two runs without a cache of Gradle needed 10:06 and 9:46, 25.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51765621842), [run](https://github.com/artyomsv/scrivener/actions/runs/51767441755)). Open: 10 runs with a full cache | First 10 pull requests with an image input after the merge |
+| A pull request with only documents ends `images gate` in less than 1 minute | First such pull request after the merge |
+| `ci gate` is red when `images gate` of the same commit is red. The self-test uses a small program instead of GitHub | First red `images gate` |
 | Scan of the parts lists finds the same as the scan of the real images. For a test image it does (`ci/test-image-scan.sh`) | CD22 |
 | Signature with a hardware key on the machine of the owner, and that `ci/release-verify.sh` accepts it | CD23 |
 | Local CA in the full Chromium, Firefox and WebKit. The headless shell and Node are tested (section 7.1) | CD15, CD25 |
