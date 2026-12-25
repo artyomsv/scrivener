@@ -34,7 +34,7 @@ record BodyIds(JsonObject schemas) {
     private Set<String> open(JsonObject given, String name, Object value, Set<String> above) {
         String reference = given.getString("$ref", "");
         if (value == null && above.contains(reference)) {
-            return Set.of();
+            return new TreeSet<>();
         }
         Set<String> seen = new HashSet<>(above);
         if (!reference.isEmpty()) {
