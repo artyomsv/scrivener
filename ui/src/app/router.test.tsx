@@ -1,0 +1,271 @@
+import { QueryClientProvider } from "@tanstack/react-query";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
+import { StrictMode } from "react";
+import { createMemoryRouter } from "react-router";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { makeQueryClient } from "../api/queryClient";
+import { connectSession } from "../api/sessionPort";
+import { LANGUAGES } from "../i18n/language";
+import { renderWithText } from "../test/renderWithText";
+import { watchConsole } from "../test/watchConsole";
+import { RootBoundary } from "./errors/boundaries";
+import type { Flags } from "./flags";
+import { AppPages, jumpWith, makeRoutes } from "./router";
+
+const ID = "00000000-0000-4000-8000-00000000000a";
+const KEY = "docvault.return";
+
+/** What GET of each path answers. A missing path is a server without a connection. */
+let answers: Record<string, object>;
+let calls: string[];
+let lines: unknown[][];
+const scrollTo = vi.fn();
+
+function user(appState: string, ...roles: string[]): void {
+  answers["/api/me"] = { appState, roles, version: "TEST-0.0.1" };
+}
+
+beforeEach(() => {
+  sessionStorage.clear();
+  answers = {};
+  calls = [];
+  lines = watchConsole();
+  scrollTo.mockReset();
+  vi.stubGlobal("scrollTo", scrollTo);
+  const { signal } = new AbortController();
+  connectSession({ openPeriod: () => ({ number: 1, signal }) });
+  vi.stubGlobal("fetch", (path: string) => {
+    calls.push(path);
+    const body = answers[path];
+    return body === undefined
+      ? Promise.reject(new TypeError("TEST"))
+      : Promise.resolve(Response.json(body));
+  });
+});
+
+async function open(path: string, flags: Flags = {}) {
+  const router = createMemoryRouter(makeRoutes(flags), {
+    initialEntries: [path],
+  });
+  await renderWithText(
+    <StrictMode>
+      <RootBoundary onLoadAgain={vi.fn()} onLock={() => Promise.resolve()}>
+        <QueryClientProvider client={makeQueryClient()}>
+          <AppPages router={router} />
+        </QueryClientProvider>
+      </RootBoundary>
+    </StrictMode>,
+    "en",
+  );
+  return router;
+}
+
+function heading(name: string): Promise<HTMLElement> {
+  return screen.findByRole("heading", { level: 1, name });
+}
+
+const NOT_FOUND = "This page does not exist.";
+
+describe("the guard", () => {
+  it.each([
+    ["ANONYMOUS", "/documents", "/welcome", "Scrivener"],
+    ["NO_VAULT", "/documents", "/setup", "Set up your vault"],
+    ["LOCKED", "/documents", "/unlock", "Unlock"],
+    ["OPEN", "/documents", "/documents", "Documents"],
+    ["CLOSING", "/documents", "/settings/account", "Account"],
+  ])("in %s, %s shows %s", async (state, path, shown, name) => {
+    user(state);
+    const router = await open(path);
+    await heading(name);
+    expect(router.state.location.pathname).toBe(shown);
+    // "Back" does not come to the page that sent the user away.
+    expect(router.state.historyAction).toBe(shown === path ? "POP" : "REPLACE");
+    expect(lines).toEqual([]);
+  });
+
+  it("shows no page before the first answer", async () => {
+    vi.stubGlobal("fetch", () => new Promise(() => undefined));
+    await open("/documents");
+    await act(() => Promise.resolve());
+    expect(screen.queryByRole("heading")).toBeNull();
+    expect(screen.getByRole("main").textContent).toBe("");
+  });
+
+  it("an unknown state opens no page", async () => {
+    user("TEST_UNKNOWN");
+    await open("/documents");
+    await heading("Something went wrong in this page.");
+    expect(screen.queryByText("Documents")).toBeNull();
+  });
+
+  it("a page for everybody asks nothing", async () => {
+    await open("/welcome");
+    await heading("Scrivener");
+    expect(document.title).toBe("Welcome - Scrivener");
+    expect(calls).toEqual([]);
+  });
+
+  it("a missing role looks like an unknown path", async () => {
+    user("OPEN", "operator");
+    await open("/admin/corpus");
+    await heading(NOT_FOUND);
+    expect(document.title).toBe("Page not found - Scrivener");
+    expect(document.querySelectorAll("title")).toHaveLength(1);
+  });
+
+  it("without a connection, the app says it and tries again", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true, advanceTimeDelta: 100 });
+    try {
+      await open("/documents");
+      await act(() => vi.advanceTimersByTimeAsync(4000));
+      await heading("The app cannot reach the server.");
+      user("OPEN");
+      fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+      await heading("Documents");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+describe("page not found", () => {
+  it.each([
+    "/CANARY-path",
+    "/documents/CANARY-name",
+    `/documents/${ID.toUpperCase()}`,
+    "/documents/",
+    "/Documents",
+    "/%64ocuments",
+    `/years/${ID}/CANARY-path`,
+  ])("%s asks nothing and does not show the path", async (path) => {
+    await open(path);
+    await heading(NOT_FOUND);
+    expect(document.documentElement.innerHTML).not.toContain("CANARY");
+    expect(document.title).toBe("Page not found - Scrivener");
+    expect(calls).toEqual([]);
+    expect(lines).toEqual([]);
+    const links = screen.getAllByRole("link");
+    expect(links.map((link) => link.getAttribute("href"))).toEqual([
+      "/",
+      "/documents",
+    ]);
+  });
+
+  it("a page that is off", async () => {
+    user("OPEN");
+    answers["/api/public-config"] = { features: [] };
+    await open("/search", { "TEST-flag": ["P08"] });
+    await heading(NOT_FOUND);
+  });
+
+  it("the same page with its flag", async () => {
+    user("OPEN");
+    answers["/api/public-config"] = { features: ["TEST-flag"] };
+    await open("/search", { "TEST-flag": ["P08"] });
+    await heading("Search");
+  });
+});
+
+describe("the return path", () => {
+  it("keeps only the path before the login", async () => {
+    user("ANONYMOUS");
+    await open(`/documents/${ID}?text=CANARY-query#CANARY-fragment`);
+    await heading("Scrivener");
+    expect(sessionStorage.getItem(KEY)).toBe(`/documents/${ID}`);
+  });
+
+  it("is used once at the home page", async () => {
+    user("OPEN");
+    sessionStorage.setItem(KEY, `/documents/${ID}`);
+    const router = await open("/");
+    await heading("Document");
+    expect(sessionStorage).toHaveLength(0);
+    await act(() => router.navigate("/"));
+    await heading("Home");
+  });
+
+  it("waits for the unlock", async () => {
+    user("LOCKED");
+    sessionStorage.setItem(KEY, `/documents/${ID}`);
+    const router = await open("/");
+    await heading("Unlock");
+    expect(router.state.location.pathname).toBe("/unlock");
+    expect(sessionStorage.getItem(KEY)).toBe(`/documents/${ID}`);
+  });
+
+  it("ignores a foreign address", async () => {
+    user("OPEN");
+    sessionStorage.setItem(KEY, "//evil.test/documents");
+    await open("/");
+    await heading("Home");
+    expect(sessionStorage).toHaveLength(0);
+  });
+
+  it("is kept when the service locks the vault", async () => {
+    user("OPEN");
+    const router = await open(`/documents/${ID}`);
+    await heading("Document");
+    act(() => {
+      jumpWith(router)("/unlock");
+    });
+    await heading("Unlock");
+    expect(sessionStorage.getItem(KEY)).toBe(`/documents/${ID}`);
+  });
+});
+
+describe("a change of the page", () => {
+  it("moves the focus to the heading and starts at the top", async () => {
+    user("OPEN");
+    const router = await open("/documents");
+    const first = await heading("Documents");
+    expect(document.activeElement).not.toBe(first);
+    expect(scrollTo).not.toHaveBeenCalled();
+    expect(document.title).toBe("Documents - Scrivener");
+
+    vi.stubGlobal("scrollY", 300);
+    fireEvent.scroll(window);
+    await act(() => router.navigate("/years"));
+    const second = await heading("Years");
+    expect(document.activeElement).toBe(second);
+    expect(second.tabIndex).toBe(-1);
+    expect(scrollTo).toHaveBeenLastCalledWith(0, 0);
+    expect(document.title).toBe("Years - Scrivener");
+    expect(router.state.location.state).toBeNull();
+
+    await act(() => router.navigate(-1));
+    const back = await heading("Documents");
+    await waitFor(() => {
+      expect(document.activeElement).toBe(back);
+    });
+    expect(scrollTo).toHaveBeenLastCalledWith(0, 300);
+  });
+
+  it("a link does not load the app again", async () => {
+    user("OPEN");
+    const router = await open("/TEST-unknown");
+    fireEvent.click(await screen.findByRole("link", { name: "Documents" }));
+    await heading("Documents");
+    expect(router.state.location.pathname).toBe("/documents");
+    expect(router.state.location.state).toBeNull();
+  });
+});
+
+it.each(LANGUAGES)(
+  "no page has a text without a key in %s",
+  async (language) => {
+    user("OPEN", "corpus-editor", "operator");
+    const router = createMemoryRouter(makeRoutes(), { initialEntries: ["/"] });
+    await renderWithText(
+      <QueryClientProvider client={makeQueryClient()}>
+        <AppPages router={router} />
+      </QueryClientProvider>,
+      language,
+    );
+    for (const path of ["/", "/years/compare", "/admin/operations", "/TEST"]) {
+      await act(() => router.navigate(path));
+      const { textContent } = await screen.findByRole("heading", { level: 1 });
+      expect(textContent).not.toMatch(/^(page|screen|error)\./);
+      expect(document.title).not.toMatch(/(page|screen|error)\./);
+    }
+  },
+);

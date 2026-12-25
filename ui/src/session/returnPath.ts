@@ -1,0 +1,41 @@
+// The only file in src that uses sessionStorage (part 08, section 2.2). It keeps the path that the user
+// wanted before the login or the unlock. A person can write anything into the storage or into a link,
+// so a path is used only if it is one of our own.
+
+const KEY = "docvault.return";
+
+const LOWER_CASE_UUID = "[\\da-f]{8}(?:-[\\da-f]{4}){3}-[\\da-f]{12}";
+
+/** The whole path must fit. The pattern "/documents/:documentId" takes only a lower-case UUID as the ID. */
+export function isPathOf(pattern: string, path: string): boolean {
+  const expression = pattern.replaceAll(/:\w+/g, LOWER_CASE_UUID);
+  return new RegExp(`^${expression}$`).test(path);
+}
+
+function isOneOf(patterns: readonly string[], path: string): boolean {
+  return patterns.some((pattern) => isPathOf(pattern, path));
+}
+
+/** Keeps nothing for another path, and then the older one stays. */
+export function keepReturnPath(
+  path: string,
+  patterns: readonly string[],
+): void {
+  if (!isOneOf(patterns, path)) return;
+  try {
+    sessionStorage.setItem(KEY, path);
+  } catch {
+    // Then the user starts at the home page.
+  }
+}
+
+/** Gives the path once: it is deleted before anybody looks at it. */
+export function takeReturnPath(patterns: readonly string[]): string | null {
+  try {
+    const path = sessionStorage.getItem(KEY);
+    sessionStorage.removeItem(KEY);
+    return path !== null && isOneOf(patterns, path) ? path : null;
+  } catch {
+    return null;
+  }
+}
