@@ -28,9 +28,7 @@ enum Packing {
             return end <= header.length ? end : MORE;
         }
 
-        /**
-         * Flags, compression level and system have only a few values, so chance makes no header.
-         */
+        // Flags, compression level and system have only a few values, so chance makes no header.
         @Override
         boolean isCertain(byte[] header) {
             int system = header.length < 10 ? -1 : header[9] & 0xff;
