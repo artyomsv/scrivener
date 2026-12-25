@@ -1,7 +1,9 @@
 import type { ReactElement } from "react";
+import { createMemoryRouter, RouterProvider } from "react-router";
 import type { VaultTimes } from "../../design/domain/LockState";
 import { NotFoundPage } from "../NotFoundPage";
 import { NOT_FOUND, PAGES } from "../pages";
+import PrivacyPage from "../privacy/PrivacyPage";
 import { AppFrame, type ShellFacts } from "../shell/AppFrame";
 import { frameOf } from "../shell/frameOf";
 import type { ShellNotice } from "../shell/shellNotice";
@@ -52,6 +54,18 @@ function sample(
   );
 }
 
+/** The page asks the router for the way back. */
+const PRIVACY = createMemoryRouter([
+  {
+    path: "*",
+    element: (
+      <AppFrame kind="public">
+        <PrivacyPage />
+      </AppFrame>
+    ),
+  },
+]);
+
 const SHELLS: ReadonlyMap<string, () => ReactElement> = new Map([
   [
     "#shell-open",
@@ -66,10 +80,11 @@ const SHELLS: ReadonlyMap<string, () => ReactElement> = new Map([
     () => sample("P22", "OPEN", { times: timesWith(1), notices: [KEY_CHANGE] }),
   ],
   ["#shell-locked", () => sample("P21", "LOCKED")],
+  ["#privacy", () => <RouterProvider router={PRIVACY} />],
   ["#shell-setup", () => sample("P22", "NO_VAULT")],
 ]);
 
-/** Undefined: the address names no shell. */
+/** Undefined: the address names no sample of this file. */
 export function shellSample(hash: string): ReactElement | undefined {
   return SHELLS.get(hash)?.();
 }

@@ -1,0 +1,161 @@
+/* .b-priv of design/reference/css/pages-b.css */
+.page {
+  max-width: 75rem;
+  padding: var(--space-5) var(--space-4) var(--space-9);
+}
+
+.page > a {
+  min-height: 2.75rem;
+  font-size: var(--text-sm);
+  font-weight: 400;
+}
+
+.page h1 {
+  margin: var(--space-3) 0 var(--space-4);
+  font-size: var(--text-4xl);
+  letter-spacing: -0.045em;
+  line-height: 0.95;
+}
+
+.version {
+  margin-bottom: var(--space-4);
+  color: var(--color-ink-muted);
+  font-size: var(--text-sm);
+}
+
+.body {
+  display: grid;
+  margin-top: var(--space-6);
+  gap: var(--space-6);
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.contents ul {
+  border-top: 2px solid var(--color-ink);
+}
+
+.contents a {
+  display: flex;
+  min-height: 2.75rem;
+  border-bottom: 1px solid var(--color-line);
+  font-weight: 400;
+  line-height: 1.3;
+  text-decoration: none;
+}
+
+.contents a[data-hovered] {
+  text-decoration: underline;
+}
+
+.parts {
+  display: grid;
+  gap: var(--space-8);
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.parts > section {
+  display: grid;
+  gap: var(--space-4);
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* A link of the contents moves the focus here. A ring would look like a control. */
+.parts h2 {
+  scroll-margin-top: var(--space-5);
+}
+
+.parts h2:focus {
+  outline: 0;
+}
+
+.parts p,
+.facts,
+.rights {
+  max-width: 42rem;
+}
+
+.promises {
+  --ground: var(--color-surface);
+
+  padding: var(--space-5);
+  border: 2px solid var(--color-ink);
+  background: var(--color-surface);
+}
+
+.parts .first {
+  max-width: 34rem;
+  font-size: var(--text-2xl);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+  text-wrap: balance;
+}
+
+.planned {
+  display: inline-block;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--color-line-strong);
+  color: var(--color-ink);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.answer {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+
+.facts {
+  margin: 0;
+  line-height: 1.4;
+}
+
+.facts > div {
+  display: grid;
+  align-items: center;
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--color-line);
+  gap: var(--space-1) var(--space-4);
+  grid-template-columns: minmax(6rem, 34%) minmax(0, 1fr);
+}
+
+.facts dt {
+  color: var(--color-ink-muted);
+}
+
+.facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.rights {
+  border-top: 2px solid var(--color-ink);
+}
+
+.rights li {
+  padding: var(--space-3) 0;
+  border-bottom: 1px solid var(--color-line);
+}
+
+@media (min-width: 64rem) {
+  .page {
+    padding: var(--space-6) var(--space-5) var(--space-11);
+  }
+
+  .body {
+    gap: var(--space-8);
+    grid-template-columns: 15rem minmax(0, 1fr);
+  }
+
+  .contents {
+    position: sticky;
+    top: var(--space-5);
+    align-self: start;
+  }
+
+  .promises {
+    padding: var(--space-6);
+  }
+}
