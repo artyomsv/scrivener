@@ -55,57 +55,13 @@ final class GuideTexts {
                             "Bedingungen für den Abzug der Weiterbildung erfüllt (Person 2)"),
                     text("own.adult_children_in_education", "Volljährige Kinder in Erstausbildung"),
                     text("own.children_outside_household", "Kinder ausserhalb des Haushalts"),
-                    text(
-                            "own.shared_custody",
-                            "Geteilte Obhut mit einem Elternteil ausserhalb dieser"
-                                    + " Steuererklärung"),
-                    text(
-                            "own.childcare_allowed",
-                            "Kinderbetreuung nur wegen Arbeit, Ausbildung oder"
-                                    + " Erwerbsunfähigkeit"),
+                    text("own.shared_custody", "Geteilte Obhut für ein Kind"),
                     text("own.cash_and_metals", "Wert von Bargeld, Gold und Edelmetallen"),
                     text("own.vehicle_value", "Wert der Motorfahrzeuge"),
                     text("own.other_assets", "Wert der übrigen Vermögenswerte"),
                     text("own.complete_income", "Keine weiteren Einkünfte"),
                     text("own.complete_deductions", "Keine weiteren Abzüge"),
                     text("own.complete_assets", "Keine weiteren Vermögenswerte"),
-                    text(
-                            "note.childcare_child",
-                            "Prüfen: Der Beleg sagt nicht, für welches Kind ein Betrag ist."),
-                    text(
-                            "note.childcare_values",
-                            "Prüfen: Im Betreuungsbeleg fehlt eine Angabe, oder zwei Angaben"
-                                    + " passen nicht zusammen."),
-                    text(
-                            "note.childcare_age",
-                            "Prüfen: Ein Kind erreicht in diesem Jahr die Altersgrenze. Nur die"
-                                    + " Kosten vor dem Geburtstag zählen."),
-                    text(
-                            "note.childcare_flat",
-                            "Prüfen: Der Beleg nennt nur eine Pauschale. Für diesen Fall gibt"
-                                    + " es hier keine Regel."),
-                    text(
-                            "note.child_birth_year",
-                            "Prüfen: Das Geburtsjahr eines Kindes fehlt oder passt nicht zum"
-                                    + " Steuerjahr."),
-                    text(
-                            "note.adult_children",
-                            "Prüfen: Es sind mehr volljährige Kinder in Erstausbildung"
-                                    + " angegeben als erfasst."),
-                    text(
-                            "step.childcare_cost",
-                            "Betreuungskosten eines Belegs ohne Verpflegung und Beiträge"
-                                    + " Dritter"),
-                    text(
-                            "step.childcare_cost_flat",
-                            "Pauschale Betreuungskosten eines Belegs ohne Lebenshaltungskosten"),
-                    text(
-                            "step.childcare_child",
-                            "Betreuungskosten eines Kindes, begrenzt auf den Höchstbetrag"),
-                    text("step.childcare_sum", "Summe der Betreuungskosten aller Kinder"),
-                    text("step.childcare_rounded", "Betreuungskosten, auf ganze Franken gerundet"),
-                    text("step.child_deduction", "Zahl der Kinder mal Kinderabzug"),
-                    text("step.couple_deduction", "Fester Abzug für Ehegatten"),
                     text(
                             "note.own_entry_used",
                             "Ihre Eingabe gilt. Die Berechnung steht in den Schritten."),

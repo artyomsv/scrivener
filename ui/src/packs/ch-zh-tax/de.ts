@@ -488,39 +488,13 @@ export const de: Record<string, string> = {
   "ch-zh-tax.own.adult_children_in_education":
     "Volljährige Kinder in Erstausbildung",
   "ch-zh-tax.own.children_outside_household": "Kinder ausserhalb des Haushalts",
-  "ch-zh-tax.own.shared_custody":
-    "Geteilte Obhut mit einem Elternteil ausserhalb dieser Steuererklärung",
-  "ch-zh-tax.own.childcare_allowed":
-    "Kinderbetreuung nur wegen Arbeit, Ausbildung oder Erwerbsunfähigkeit",
+  "ch-zh-tax.own.shared_custody": "Geteilte Obhut für ein Kind",
   "ch-zh-tax.own.cash_and_metals": "Wert von Bargeld, Gold und Edelmetallen",
   "ch-zh-tax.own.vehicle_value": "Wert der Motorfahrzeuge",
   "ch-zh-tax.own.other_assets": "Wert der übrigen Vermögenswerte",
   "ch-zh-tax.own.complete_income": "Keine weiteren Einkünfte",
   "ch-zh-tax.own.complete_deductions": "Keine weiteren Abzüge",
   "ch-zh-tax.own.complete_assets": "Keine weiteren Vermögenswerte",
-  "ch-zh-tax.note.childcare_child":
-    "Prüfen: Der Beleg sagt nicht, für welches Kind ein Betrag ist.",
-  "ch-zh-tax.note.childcare_values":
-    "Prüfen: Im Betreuungsbeleg fehlt eine Angabe, oder zwei Angaben passen nicht zusammen.",
-  "ch-zh-tax.note.childcare_age":
-    "Prüfen: Ein Kind erreicht in diesem Jahr die Altersgrenze. Nur die Kosten vor dem Geburtstag zählen.",
-  "ch-zh-tax.note.childcare_flat":
-    "Prüfen: Der Beleg nennt nur eine Pauschale. Für diesen Fall gibt es hier keine Regel.",
-  "ch-zh-tax.note.child_birth_year":
-    "Prüfen: Das Geburtsjahr eines Kindes fehlt oder passt nicht zum Steuerjahr.",
-  "ch-zh-tax.note.adult_children":
-    "Prüfen: Es sind mehr volljährige Kinder in Erstausbildung angegeben als erfasst.",
-  "ch-zh-tax.step.childcare_cost":
-    "Betreuungskosten eines Belegs ohne Verpflegung und Beiträge Dritter",
-  "ch-zh-tax.step.childcare_cost_flat":
-    "Pauschale Betreuungskosten eines Belegs ohne Lebenshaltungskosten",
-  "ch-zh-tax.step.childcare_child":
-    "Betreuungskosten eines Kindes, begrenzt auf den Höchstbetrag",
-  "ch-zh-tax.step.childcare_sum": "Summe der Betreuungskosten aller Kinder",
-  "ch-zh-tax.step.childcare_rounded":
-    "Betreuungskosten, auf ganze Franken gerundet",
-  "ch-zh-tax.step.child_deduction": "Zahl der Kinder mal Kinderabzug",
-  "ch-zh-tax.step.couple_deduction": "Fester Abzug für Ehegatten",
   "ch-zh-tax.note.own_entry_used":
     "Ihre Eingabe gilt. Die Berechnung steht in den Schritten.",
   "ch-zh-tax.note.own_entry_only": "Ihre Eingabe, ohne Berechnung.",

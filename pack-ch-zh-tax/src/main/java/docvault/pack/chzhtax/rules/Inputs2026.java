@@ -241,7 +241,7 @@ final class Inputs2026 {
     private static LineInputs childcare() {
         String paper = "childcare_statement";
         return line("deductions", 376)
-                .answers("shared_custody", "childcare_allowed")
+                .answers("shared_custody")
                 .paper(paper, "costs_total")
                 .paper(paper, "costs_flat")
                 .paper(paper, "meals_part")
