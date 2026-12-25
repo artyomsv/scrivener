@@ -1,0 +1,50 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["statements"],
+  "properties": {
+    "statements": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["type", "text", "citations", "amounts"],
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": ["RULE", "AMOUNT", "EXPLANATION", "UNKNOWN"]
+          },
+          "text": { "type": "string" },
+          "citations": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["passage", "quote"],
+              "properties": {
+                "passage": { "type": "string" },
+                "quote": { "type": "string" }
+              }
+            }
+          },
+          "amounts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["slot", "ref", "amount"],
+              "properties": {
+                "slot": { "type": "string", "description": "a1, a2, ..." },
+                "ref": { "type": "string", "description": "v1 or c1" },
+                "amount": {
+                  "type": "string",
+                  "description": "The figure that you expect, for a check"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

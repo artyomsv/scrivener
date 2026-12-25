@@ -343,7 +343,7 @@ The old test IDs of the passkey (group `PRF`) are not used again.
 | T-JOB-07 | Consent missing, taken back before the claim, during the run, and `OUTDATED`: no new request reaches the fake AI server later than one heartbeat (L33) plus one running call after the withdrawal (MVP check 6) | 2, 3 |
 | T-JOB-08 | 200 pages become 5 OCR jobs; the split runs after the last one; pages with a text layer skip OCR | 2, 3 |
 | T-JOB-09 | Two runners ask at the same time: no job is given twice, with a control case that other jobs are not blocked | 2 |
-| T-JOB-10 | Schemas of packet and result: the good samples pass. An unknown field in any object, a missing field and a wrong type are refused. The field names are those of parts 04 and 05. Java and Python read one list of samples and give the same answer for each | 1 |
+| T-JOB-10 | Schemas of packet and result: the good samples pass. An unknown field in any object, a missing field and a wrong type are refused. The field names are those of parts 04, 05 and 06. Java and Python read one list of samples and give the same answer for each. The schemas that go to an AI provider have only the portable keywords, and each property is required | 1 |
 
 ### 12.2 Sandbox: one contract test for Docker and Kubernetes
 
@@ -696,7 +696,7 @@ Tests that are not in the tables (for example T-ARC-14 or T-SES-08) guard a cont
 | FR-53 | M | 06 | T-COR-01 |
 | FR-54 | S | 06 | later |
 | FR-55 | M | 06, 08 | T-COR-01, T-COR-03 |
-| FR-60 | M | 06 | T-UIX-01, T-AGT-01 |
+| FR-60 | M | 06 | T-UIX-01, T-AGT-01, T-JOB-10 |
 | FR-61 | M | 06 | T-AGT-02, T-QUA-02 |
 | FR-62 | M | 06 | T-AGT-03, T-QUA-04 |
 | FR-63 | M | 06 | T-AGT-02, T-AGT-09 |
@@ -751,7 +751,7 @@ Tests that are not in the tables (for example T-ARC-14 or T-SES-08) guard a cont
 | NFR-24 | 05, 04 | T-UPL-01, T-UPL-04, T-UPL-05, T-SBX-07, T-JOB-10 |
 | NFR-25 | 04, 09 | T-SBX-10, T-SBX-08 |
 | NFR-26 | 04 | T-SBX-04, T-SBX-09, T-ISO-09 |
-| NFR-27 | 04 | T-GTW-01, T-GTW-02, T-GTW-04, T-GTW-05 |
+| NFR-27 | 04 | T-GTW-01, T-GTW-02, T-GTW-04, T-GTW-05, T-JOB-10 |
 | NFR-30 | - | document |
 | NFR-31 | 08, 06 | T-UIX-08, T-ARC-26 |
 | NFR-32 | 08, 06 | T-UIX-08, T-AGT-05 |
