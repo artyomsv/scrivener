@@ -44,7 +44,8 @@ test_context() {
   local good=(LICENSE NOTICE deploy/images/java.options "build/licences/Maven~TEST~1.txt"
     ui/dist/index.html ui/dist/assets/TEST.js "$app/app/TEST.jar" "$app/lib/boot/TEST.jar"
     "$app/lib/main/TEST.jar" "$app/quarkus-run.jar" "$app/quarkus/TEST.jar" "$app/quarkus/quarkus-application.dat"
-    deploy/keycloak/realm-docvault.json deploy/ops/TEST.sh deploy/postgres/TEST.sh web/nginx.conf web/start.sh)
+    deploy/keycloak/realm-docvault.json deploy/keycloak/refused-passwords.txt deploy/keycloak/start.sh
+    deploy/ops/TEST.sh deploy/postgres/TEST.sh deploy/postgres/pg_hba.conf web/nginx.conf web/start.sh)
   local private=(.env TEST-private.txt docs/TEST.md deploy/images/TEST-private.txt
     deploy/keycloak/TEST-private.json deploy/local/secrets/TEST-key deploy/ops/TEST-private.txt
     deploy/postgres/TEST-private.txt ui/.env ui/TEST.pdf vault-service/.env vault-service/build/TEST-private "$app/.env" "$app/TEST-private.txt" "$app/app/.env"
