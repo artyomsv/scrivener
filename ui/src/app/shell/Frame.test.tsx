@@ -2,6 +2,7 @@ import { fireEvent, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { i18n } from "../../i18n/i18n";
 import { renderWithText } from "../../test/renderWithText";
+import { readPreference, storePreference } from "../preferences";
 import { AppFrame } from "./AppFrame";
 
 /** All that Tab reaches, in this order. */
@@ -52,6 +53,6 @@ it("the public header has the start, the privacy page and the language", async (
   fireEvent.click(german);
   await screen.findByRole("group", { name: "Sprache" });
   expect(german.getAttribute("aria-pressed")).toBe("true");
-  expect(localStorage.getItem("docvault.lang")).toBe("de");
-  localStorage.clear();
+  expect(readPreference("lang")).toBe("de");
+  storePreference("lang", "en");
 });

@@ -34,7 +34,7 @@ it.each(PAGES.map(({ pageId }) => pageId))(
   (pageId) => {
     const row = SPECIAL[pageId] ?? OTHERS;
     expect(STATES.map((state) => frameOf({ pageId }, state))).toEqual(
-      [...row].map((letter) => LETTERS[letter]),
+      Array.from(row, (letter) => LETTERS[letter]),
     );
   },
 );

@@ -21,7 +21,12 @@ export function NavLink({ item, className, note }: NavLinkProps): ReactElement {
     >
       <Icon name={item.icon} />
       <span>{text(item.textKey)}</span>
-      {note !== undefined && <small>{note}</small>}
+      {note !== undefined && (
+        <>
+          {" "}
+          <small>{note}</small>
+        </>
+      )}
     </AriaLink>
   );
 }

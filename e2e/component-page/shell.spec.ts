@@ -59,20 +59,19 @@ for (const width of [320, 768, 1280]) {
   }
 }
 
-/** The names of the elements that are wider than their place. The skip link is not in the page. */
-function tooWide(page: Page): Promise<string[]> {
-  return page.evaluate(() => {
+/** The page, and each link and button with words that are wider than their place. */
+async function tooWide(page: Page): Promise<string[]> {
+  const isTooWide = await page.evaluate(() => {
     const { scrollWidth, clientWidth } = document.documentElement;
-    const cut = [
-      ...document.querySelectorAll(
-        "header a, header button, nav a, nav button",
-      ),
-    ].filter((element) => element.scrollWidth > element.clientWidth + 1);
-    return [
-      ...(scrollWidth > clientWidth ? ["the page"] : []),
-      ...cut.map((element) => element.textContent),
-    ];
+    return scrollWidth > clientWidth;
   });
+  const controls = page.getByRole("link").or(page.getByRole("button"));
+  const cut = await controls.evaluateAll((elements) =>
+    elements
+      .filter((element) => element.scrollWidth > element.clientWidth + 1)
+      .map((element) => element.textContent),
+  );
+  return [...(isTooWide ? ["the page"] : []), ...cut];
 }
 
 for (const width of [320, 390, 640, 768, 1024]) {

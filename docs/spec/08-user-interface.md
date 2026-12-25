@@ -402,7 +402,7 @@ Phone
 | content                        |
 |                                |
 +--------------------------------+
-|Home Documents Years Analyst More|
+| Home Docs Years Analyst More   |
 +--------------------------------+
 ```
 
