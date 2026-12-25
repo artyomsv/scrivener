@@ -97,12 +97,12 @@ class UnlockCheckDaoTest {
         assertTrue(vaults.asUser(a, tx -> DAO.mine(tx, id, other)).isEmpty());
         assertFalse(pass(b, id, LIFE));
         assertFalse(fail(b, id));
-        assertFalse(vaults.asUser(a, tx -> DAO.pass(tx, id, other, LIFE)));
-        assertFalse(vaults.asUser(a, tx -> DAO.fail(tx, id, other)));
+        assertFalse(vaults.holds(a, (tx, vault) -> DAO.pass(tx, id, other, LIFE)));
+        assertFalse(vaults.holds(a, (tx, vault) -> DAO.fail(tx, id, other)));
 
         assertTrue(pass(a, id, LIFE));
         assertFalse(use(b, id, CheckPurpose.EXPORT));
-        assertFalse(vaults.asUser(a, tx -> DAO.use(tx, id, other, CheckPurpose.EXPORT)));
+        assertFalse(vaults.holds(a, (tx, vault) -> DAO.use(tx, id, other, CheckPurpose.EXPORT)));
         assertTrue(use(a, id, CheckPurpose.EXPORT));
     }
 
@@ -154,12 +154,12 @@ class UnlockCheckDaoTest {
         add(a, KEPT.plusMinutes(1).negated());
         add(b, KEPT.plusMinutes(1).negated());
 
-        assertTrue(vaults.asWorker(tx -> SWEEP.deleteOldChecks(tx, KEPT)) >= 2);
+        assertTrue(sweep() >= 2);
 
         assertEquals(1, rowsOf(a));
         assertEquals(0, rowsOf(b));
         assertEquals(CheckState.STARTED, check(a, kept).state());
-        assertEquals(0, vaults.asWorker(tx -> SWEEP.deleteOldChecks(tx, KEPT)));
+        assertEquals(0, sweep());
     }
 
     private static CheckId add(String user, Duration life) {
@@ -190,6 +190,10 @@ class UnlockCheckDaoTest {
 
     private static List<Instant> failedAt(String user) {
         return vaults.asUser(user, tx -> DAO.failedAt(tx, WINDOW));
+    }
+
+    private static int sweep() {
+        return vaults.asWorker(tx -> SWEEP.deleteOldChecks(tx, KEPT));
     }
 
     private static int rowsOf(String user) {

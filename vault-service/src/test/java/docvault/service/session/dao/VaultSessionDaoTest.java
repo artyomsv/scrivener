@@ -132,12 +132,12 @@ class VaultSessionDaoTest {
         assertTrue(inUse.contains(vaultOf(a)));
         assertFalse(inUse.contains(vaultOf(b)));
 
-        assertTrue(vaults.asWorker(SWEEP::deleteEnded) >= 2);
+        assertTrue(sweep() >= 2);
 
         assertEquals(1, rowsOf(a));
         assertEquals(0, rowsOf(b));
         assertTrue(valid(a, open).isPresent());
-        assertEquals(0, vaults.asWorker(SWEEP::deleteEnded));
+        assertEquals(0, sweep());
     }
 
     /** The worker role has no right to write a row. */
@@ -195,6 +195,10 @@ class VaultSessionDaoTest {
 
     private static VaultId vaultOf(String user) {
         return vaults.load(user).id();
+    }
+
+    private static int sweep() {
+        return vaults.asWorker(SWEEP::deleteEnded);
     }
 
     private static int rowsOf(String user) {
