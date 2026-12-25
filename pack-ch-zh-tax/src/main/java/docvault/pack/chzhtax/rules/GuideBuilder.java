@@ -225,7 +225,7 @@ final class GuideBuilder {
         }
         return reasons.contains(Reason.ANSWER_MISSING)
                 ? Optional.of(GuideNotes.ANSWER_MISSING)
-                : result.flatMap(Result::doubt);
+                : result.flatMap(found -> found.doubt().or(found::note));
     }
 
     /** The fields of other lines. The state tax never uses an amount of the federal tax. */

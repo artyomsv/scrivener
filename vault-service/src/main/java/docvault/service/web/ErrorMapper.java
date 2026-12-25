@@ -53,7 +53,7 @@ public class ErrorMapper implements ExceptionMapper<Throwable> {
         }
         Refusal refusal = refusalOf(failure);
         logOwnFault(context, refusal, failure);
-        closeWhenTooLarge(context, refusal);
+        closeBeforeTheBody(context, refusal);
         Response.ResponseBuilder answer =
                 Response.status(refusal.code().status())
                         .type(MEDIA_TYPE)
@@ -105,7 +105,7 @@ public class ErrorMapper implements ExceptionMapper<Throwable> {
             return;
         }
         String body = body(context, refusal);
-        closeWhenTooLarge(context, refusal);
+        closeBeforeTheBody(context, refusal);
         response.setStatusCode(refusal.code().status())
                 .putHeader(HttpHeaders.CONTENT_TYPE, MEDIA_TYPE);
         refusal.retryAfter()
@@ -178,8 +178,9 @@ public class ErrorMapper implements ExceptionMapper<Throwable> {
     }
 
     /** Else the service would read the rest of the body, only to drop it. */
-    private static void closeWhenTooLarge(RoutingContext context, Refusal refusal) {
-        if (refusal.code() == ErrorCode.FILE_TOO_LARGE
+    private static void closeBeforeTheBody(RoutingContext context, Refusal refusal) {
+        if ((refusal.code() == ErrorCode.FILE_TOO_LARGE
+                        || refusal.code() == ErrorCode.ORIGIN_REFUSED)
                 && context.request().version() != HttpVersion.HTTP_2) {
             closeAfterAnswer(context);
         }

@@ -16,7 +16,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
 
 /** docs/spec/07, 4.2: what the user typed never replaces a calculated line in silence. */
@@ -103,30 +102,31 @@ class OwnEntryGuideTest {
             assertEquals(Optional.of(TestYear.AMOUNT), line.amount(), id);
         }
 
-        year.says("shared_custody", "NO").says("pension_fund_p1", "NO");
+        year.says("shared_custody", "NO")
+                .says("childcare_allowed", "YES")
+                .says("pension_fund_p1", "NO");
         for (String id : List.of("deductions.376.state", "deductions.260.state")) {
             assertEquals(GuideFieldState.READY, line(new Rules2026(), year, id).state(), id);
         }
     }
 
-    /** Without a formula, checked papers and answers are not enough. */
+    /**
+     * Without a formula, checked papers and answers are not enough. The rules here never have one,
+     * so the test stays the same when a line gets its calculation.
+     */
     @Test
     void aLineWithoutACalculationIsNotReady() {
-        Set<String> calculated =
-                new Rules2026()
-                        .formulas().stream()
-                                .map(formula -> formula.lineId().replace("ch-zh-tax.line.", ""))
-                                .collect(Collectors.toSet());
-        Map<String, GuideField> guide = guide(new Rules2026(), TestYear.complete());
-        guide.keySet().removeAll(calculated);
+        Map<String, GuideField> guide = guide(TestRules.withoutFormulas(), TestYear.complete());
+        Set<String> texts = Set.of("persons.pension_fund_p1", "persons.pension_fund_p2");
 
-        assertEquals(
-                Set.of("persons.pension_fund_p1", "persons.pension_fund_p2"),
-                guide.entrySet().stream()
-                        .filter(entry -> entry.getValue().state() == GuideFieldState.READY)
-                        .map(Map.Entry::getKey)
-                        .collect(Collectors.toSet()));
-        assertTrue(guide.values().stream().allMatch(field -> field.amount().isEmpty()));
+        assertTrue(guide.size() > 100, "lines: " + guide.size());
+        guide.forEach((id, field) -> {
+            assertEquals(
+                    texts.contains(id) ? GuideFieldState.READY : GuideFieldState.NEEDS_CHECK,
+                    field.state(),
+                    id);
+            assertEquals(Optional.empty(), field.amount(), id);
+        });
         assertEquals(Optional.of("YES"), guide.get("persons.pension_fund_p1").text());
     }
 
