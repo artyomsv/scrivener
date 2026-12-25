@@ -101,11 +101,11 @@ start_web() { # word for docker run...
 }
 
 open_in_browser() { # word for Playwright...
-  ci/browser-tests.sh "$ca" --config component-page/playwright.config.ts --project chromium "$@"
+  ci/browser-tests.sh "$ca" --config component-page/playwright.config.ts --project=chromium "$@"
 }
 
 in_other_browser() { # browser, CA
-  E2E_BROWSER=$1 ci/browser-tests.sh "$2" --config component-page/playwright.config.ts --project "$1"
+  E2E_BROWSER=$1 ci/browser-tests.sh "$2" --config component-page/playwright.config.ts "--project=$1"
 }
 
 # The browser must trust our CA, and not each one.
@@ -181,7 +181,7 @@ test("TEST trace", async ({ page, vaultCode }) => {
   expect(1).toBe(2);
 });
 TS
-  "$copy/ci/browser-tests.sh" "$ca" --config component-page/playwright.config.ts --project chromium \
+  "$copy/ci/browser-tests.sh" "$ca" --config component-page/playwright.config.ts --project=chromium \
     component-page/Test >"$work/log" 2>&1 || code=$?
   if grep -qE '[0-9A-HJKMNP-TV-Z]{4}(-?[0-9A-HJKMNP-TV-Z]{4}){8}' "$work/log"; then
     fail "the log of a red test holds a vault code"
