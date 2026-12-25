@@ -3,9 +3,7 @@ package docvault.service.account;
 import docvault.service.db.SignedInUser;
 import docvault.service.web.ErrorCode;
 import docvault.service.web.Refusal;
-import io.quarkus.security.AuthenticationCompletionException;
-import io.quarkus.security.AuthenticationFailedException;
-import io.quarkus.security.AuthenticationRedirectException;
+import io.quarkus.security.AuthenticationException;
 import io.quarkus.security.identity.SecurityIdentity;
 import jakarta.enterprise.context.RequestScoped;
 import jakarta.inject.Inject;
@@ -34,10 +32,11 @@ public class CurrentUser implements SignedInUser {
     public Optional<Login> login() {
         try {
             return Login.of(identity);
-        } catch (AuthenticationFailedException
-                | AuthenticationCompletionException
-                | AuthenticationRedirectException _) {
-            return Optional.empty();
+        } catch (RuntimeException failure) {
+            if (failure instanceof AuthenticationException) {
+                return Optional.empty();
+            }
+            throw failure;
         }
     }
 
