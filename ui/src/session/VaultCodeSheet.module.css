@@ -32,7 +32,8 @@
   gap: var(--space-3);
 }
 
-.note {
+.copy p {
+  flex-basis: 100%;
   font-size: var(--text-sm);
 }
 

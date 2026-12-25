@@ -35,38 +35,43 @@ async function toCode(page: Page, { read, show, field }: Words) {
   await page.clock.runFor("10");
 }
 
-/** The step before the code has the parts of the other three. CI repeats each test 10 times. */
-const STATES = {
-  start: () => Promise.resolve(),
-  save: toCode,
-  gone: async (page: Page, words: Words) => {
-    await toCode(page, words);
-    await page.reload();
-  },
-};
+async function expectNoFaults(page: Page, heading: string): Promise<void> {
+  await expect(
+    page.getByRole("heading", { level: 2, name: heading }),
+  ).toBeVisible();
+  expect(await pageFaults(page, "P02")).toEqual([]);
+}
 
+// The step before the code has only parts of these three. CI repeats each test 10 times.
 for (const language of ["en", "de"] as const) {
-  for (const state of ["start", "save", "gone"] as const) {
-    test.describe(() => {
-      test.use({ locale: language === "en" ? "en-GB" : "de-CH" });
+  test.describe(() => {
+    test.use({ locale: language === "en" ? "en-GB" : "de-CH" });
+    const words = WORDS[language];
 
-      test(
-        `T-A11-01, T-A11-03 and T-A11-05 on the set-up: ${state} ${language}`,
-        { tag: ["@pr", "@NFR-65"] },
-        async ({ page }) => {
-          const words = WORDS[language];
-          await new VaultPaths().start(page);
-          await turnOnSetup(page);
-          await useTestCode(page);
-          await page.clock.install();
-          await page.goto("/setup");
-          await STATES[state](page, words);
-          await expect(
-            page.getByRole("heading", { level: 2, name: words[state] }),
-          ).toBeVisible();
-          expect(await pageFaults(page, "P02")).toEqual([]);
-        },
-      );
-    });
-  }
+    test(
+      `T-A11-01, T-A11-03 and T-A11-05 on the steps of the set-up: ${language}`,
+      { tag: ["@pr", "@NFR-65"] },
+      async ({ page }) => {
+        await new VaultPaths().start(page);
+        await turnOnSetup(page);
+        await useTestCode(page);
+        await page.clock.install();
+        await page.goto("/setup");
+        await expectNoFaults(page, words.start);
+        await toCode(page, words);
+        await expectNoFaults(page, words.save);
+      },
+    );
+
+    test(
+      `T-A11-01, T-A11-03 and T-A11-05 on the set-up without its code: ${language}`,
+      { tag: ["@pr", "@NFR-65"] },
+      async ({ page }) => {
+        await new VaultPaths(true).start(page);
+        await turnOnSetup(page);
+        await page.goto("/setup");
+        await expectNoFaults(page, words.gone);
+      },
+    );
+  });
 }

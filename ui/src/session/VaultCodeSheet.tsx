@@ -105,11 +105,11 @@ export function VaultCodeSheet({
         >
           {text("vault_code.copy_user_name")}
         </Button>
+        <p>
+          {copied !== null && <strong>{text(COPIED[copied])} </strong>}
+          {text("vault_code.clipboard")}
+        </p>
       </div>
-      <p className={styles["note"]}>
-        {copied !== null && <strong>{text(COPIED[copied])} </strong>}
-        {text("vault_code.clipboard")}
-      </p>
     </section>
   );
 }

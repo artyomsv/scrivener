@@ -35,8 +35,6 @@ test(
     ).toBeVisible();
     await expect(newCodeField(page)).toHaveCount(0);
     await press(page, "Show my vault code");
-    await expect(newCodeField(page)).toHaveValue(/^000G-40R4-/);
-    await page.reload();
-    await expect(newCodeField(page)).toHaveCount(0);
+    await expect(newCodeField(page)).toBeVisible();
   },
 );

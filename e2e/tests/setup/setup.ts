@@ -41,8 +41,14 @@ export async function useTestCode(page: Page): Promise<void> {
 export class VaultPaths {
   /** Method and path of each call that changes something. */
   readonly calls: string[] = [];
-  #state: "NO_VAULT" | "SETUP" = "NO_VAULT";
-  #hasMethod = false;
+  #state: "NO_VAULT" | "SETUP";
+  #hasMethod: boolean;
+
+  /** With "isLeft", the user has left the page after the code was shown. */
+  constructor(isLeft = false) {
+    this.#state = isLeft ? "SETUP" : "NO_VAULT";
+    this.#hasMethod = isLeft;
+  }
 
   /** With "onlyCode", the service answers for the user and the vault itself. */
   async start(page: Page, onlyCode = false): Promise<void> {
