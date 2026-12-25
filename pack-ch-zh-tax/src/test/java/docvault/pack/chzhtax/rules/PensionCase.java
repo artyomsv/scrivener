@@ -91,6 +91,8 @@ final class PensionCase {
     }
 
     /**
+     * Adds a paper with checked values.
+     *
      * @param values by the short ID of the field. A currency before the number makes it an amount
      */
     PensionCase paper(String type, UUID person, Map<String, String> values) {

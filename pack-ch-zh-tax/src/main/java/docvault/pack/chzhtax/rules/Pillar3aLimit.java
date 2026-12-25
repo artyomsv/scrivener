@@ -31,6 +31,8 @@ record Pillar3aLimit(List<Step> steps, List<Operand> operands, Optional<String> 
     private static final int[] REPLACED = {140, 142};
 
     /**
+     * The limit of one person for this year.
+     *
      * @param paid the ordinary contributions of the year
      * @return without operands if the limit is not known
      */

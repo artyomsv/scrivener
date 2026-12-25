@@ -50,6 +50,8 @@ final class Steps {
     }
 
     /**
+     * Writes down one step.
+     *
      * @param operation also the end of the text key
      */
     BigDecimal add(String operation, List<Operand> operands, BigDecimal result) {
