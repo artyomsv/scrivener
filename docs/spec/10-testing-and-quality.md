@@ -111,6 +111,7 @@ They read the files of the repository as text, so they see Java, SQL, YAML, Dock
 | T-ARC-37 | In `vault-crypto`, `vault-service` and `agent`, no key or secret is a `String`. In a record it is a `KeyBytes`, or the record has an own `toString()` that does not show it. The rule knows a key by its name: it ends in `Key` or `Secret`, or is `vaultCode`; in `vault-crypto` also `key`. Public, locked and sealed keys are no secrets |
 | T-ARC-38 | No public method, type or field of `vault-crypto` names a Tink type |
 | T-ARC-39 | No class outside the package `session` of `vault-service` has a field or a record component that names `OpenVault` (part 01, section 11.1) |
+| T-ARC-40 | Product code names no class of Lucene that writes to a disk. Of its package `store`, only the names in the list of the rule are permitted (part 05, section 14.1) |
 
 ---
 

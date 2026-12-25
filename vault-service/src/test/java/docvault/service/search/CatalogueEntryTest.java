@@ -1,0 +1,121 @@
+package docvault.service.search;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import docvault.pack.api.Money;
+import docvault.pack.api.ValueState;
+import docvault.service.document.DocumentId;
+import docvault.service.document.ReviewState;
+import docvault.service.document.UploadContentV1.ReadingState;
+import docvault.service.document.UploadId;
+import docvault.service.search.CatalogueEntry.Attribute;
+import docvault.service.search.CatalogueEntry.Duplicate;
+import docvault.service.search.CatalogueEntry.Value;
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+import org.junit.jupiter.api.Test;
+
+/** What an entry stores and what it shows when somebody prints it. */
+class CatalogueEntryTest {
+
+    private static final UUID DOCUMENT = UUID.fromString("00000000-0000-4000-8000-000000000001");
+    private static final UUID UPLOAD = UUID.fromString("00000000-0000-4000-8000-000000000002");
+    private static final UUID PERSON = UUID.fromString("00000000-0000-4000-8000-000000000003");
+    private static final UUID OTHER = UUID.fromString("00000000-0000-4000-8000-000000000004");
+
+    /** Each text that a person or a paper gives has the marker. */
+    private static final CatalogueEntry FULL =
+            new CatalogueEntry(
+                    new DocumentId(DOCUMENT),
+                    3,
+                    new UploadId(UPLOAD),
+                    2,
+                    Optional.of(5),
+                    Optional.of(1),
+                    Optional.of(4),
+                    "CANARY-name",
+                    Optional.of(new Attribute<>(Optional.of("CANARY-type"), ValueState.MACHINE)),
+                    Optional.of(new Attribute<>(Optional.empty(), ValueState.CHECKED)),
+                    Optional.of(new Attribute<>(Optional.of(PERSON), ValueState.UNCLEAR)),
+                    Optional.of(new Attribute<>(Optional.of("CANARY-issuer"), ValueState.MACHINE)),
+                    List.of(
+                            new Value(
+                                    "CANARY-field",
+                                    "0.01",
+                                    Optional.of(new Money(new BigDecimal("0.01"), "CHF")),
+                                    ValueState.CALCULATED,
+                                    true)),
+                    ReadingState.READ,
+                    Optional.of("CANARY-problem"),
+                    Optional.of("CANARY-hash"),
+                    Instant.EPOCH,
+                    Optional.of(
+                            new Duplicate(
+                                    Duplicate.Kind.SAME_PAPER,
+                                    new DocumentId(OTHER),
+                                    Optional.of(Duplicate.Decision.DIFFERENT))),
+                    Optional.of("CANARY-key"),
+                    ReviewState.TO_CHECK);
+
+    /** A stored index is read with this form. A change needs a new number of the index. */
+    @Test
+    void theStoredFormHoldsEachField() throws JsonProcessingException {
+        String stored =
+                """
+                {
+                  "documentId": {"value": "00000000-0000-4000-8000-000000000001"},
+                  "documentVersion": 3,
+                  "uploadId": {"value": "00000000-0000-4000-8000-000000000002"},
+                  "uploadVersion": 2,
+                  "valueSetVersion": 5,
+                  "firstPage": 1,
+                  "lastPage": 4,
+                  "name": "CANARY-name",
+                  "type": {"value": "CANARY-type", "state": "MACHINE"},
+                  "year": {"state": "CHECKED"},
+                  "person": {"value": "00000000-0000-4000-8000-000000000003", "state": "UNCLEAR"},
+                  "issuer": {"value": "CANARY-issuer", "state": "MACHINE"},
+                  "values": [
+                    {
+                      "fieldId": "CANARY-field",
+                      "text": "0.01",
+                      "money": {"amount": 0.01, "currency": "CHF"},
+                      "state": "CALCULATED",
+                      "dismissed": true
+                    }
+                  ],
+                  "readingState": "READ",
+                  "problem": "CANARY-problem",
+                  "sha256": "CANARY-hash",
+                  "uploadedAt": "1970-01-01T00:00:00Z",
+                  "duplicate": {
+                    "kind": "SAME_PAPER",
+                    "otherDocumentId": {"value": "00000000-0000-4000-8000-000000000004"},
+                    "decision": "DIFFERENT"
+                  },
+                  "compareKey": "CANARY-key",
+                  "reviewState": "TO_CHECK"
+                }
+                """;
+        ObjectMapper json = new ObjectMapper();
+
+        assertEquals(json.readTree(stored), json.readTree(CatalogueJson.write(FULL)));
+    }
+
+    /** One of the records of T-ARC-13. The rule there reads the code, and this test the text. */
+    @Test
+    void aPrintedEntryShowsOnlyIdsAndSizes() {
+        assertEquals("CatalogueEntry[" + DOCUMENT + ", version 3, values 1]", FULL.toString());
+        assertEquals("Attribute[]", FULL.issuer().orElseThrow().toString());
+        assertEquals("Value[]", FULL.values().getFirst().toString());
+        assertEquals("Duplicate[" + OTHER + "]", FULL.duplicate().orElseThrow().toString());
+        assertEquals(
+                "PageEntry[" + UPLOAD + ", 11 characters]",
+                TestIndexes.page(FULL, 1, "CANARY-page").toString());
+    }
+}
