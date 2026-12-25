@@ -48,8 +48,7 @@ class PackedPartTest {
     }
 
     private static void assertFound(byte[] packed) {
-        byte[] random = new byte[20_000];
-        new Random(1).nextBytes(random);
+        byte[] random = random(20_000, 1);
         for (byte[] before : List.of(new byte[0], new byte[8190], random)) {
             Report report = search(Packed.join(before, packed, new byte[600]));
 
@@ -125,8 +124,7 @@ class PackedPartTest {
     /** Deflate stores such bytes in blocks as they are, so the inner header is seen twice. */
     @Test
     void aPartInsideOfStoredBlocksIsNotDamaged() {
-        byte[] random = new byte[200_000];
-        new Random(3).nextBytes(random);
+        byte[] random = random(200_000, 3);
         byte[] inner = Packed.gzip(Packed.join(random, TEXT));
 
         assertFound(Packed.gzip(inner));
@@ -136,10 +134,17 @@ class PackedPartTest {
 
     @Test
     void randomBytesAreNoPackedPart() {
-        byte[] random = new byte[1 << 23];
-        new Random(2).nextBytes(random);
+        byte[] random = random(1 << 23, 2);
 
         assertEquals(Report.CLEAN, search(random));
+    }
+
+    /** The same bytes in each run. */
+    private static byte[] random(int length, int seed) {
+        byte[] bytes = new byte[length];
+        // nosemgrep: java.lang.security.audit.crypto.weak-random.weak-random only filler of a test
+        new Random(seed).nextBytes(bytes);
+        return bytes;
     }
 
     private static byte[] changed(byte[] bytes, int at, int value) {

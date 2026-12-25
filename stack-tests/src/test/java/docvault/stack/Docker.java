@@ -156,6 +156,7 @@ final class Docker {
     private static InputStream open(boolean withErrors, String... words) throws IOException {
         List<String> command = new ArrayList<>(List.of(words));
         command.addFirst("docker");
+        // nosemgrep: command-injection-process-builder the words are our own, and there is no shell
         ProcessBuilder builder = new ProcessBuilder(command).redirectErrorStream(withErrors);
         if (!withErrors) {
             builder.redirectError(Redirect.INHERIT);
