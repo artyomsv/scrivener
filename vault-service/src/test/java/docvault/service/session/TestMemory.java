@@ -48,6 +48,9 @@ final class TestMemory implements AutoCloseable {
 
     volatile boolean mayOpen = true;
 
+    /** What happens after the check of the session and before the vault is in the list. */
+    volatile Runnable beforeListed = () -> {};
+
     /** What an observer does with the event before it is in {@link #events}. */
     volatile Runnable onOpened = () -> {};
 
@@ -62,7 +65,10 @@ final class TestMemory implements AutoCloseable {
     TestMemory(int most) {
         VaultHooks hooks =
                 new VaultHooks(
-                        () -> mayOpen,
+                        () -> {
+                            beforeListed.run();
+                            return mayOpen;
+                        },
                         id -> {
                             onOpened.run();
                             events.add("opened " + id.value());

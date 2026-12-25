@@ -112,10 +112,11 @@ public class OpenVaults {
             placed = places.take(vault);
             startSession.run();
             if (placed) {
-                Duration left = sql.asKnownUser(vault, tx -> timeLeft(tx, vault));
+                sql.asKnownUser(vault, tx -> timeLeft(tx, vault));
                 places.list(vault, () -> !ended && hooks.mayOpen().getAsBoolean());
                 listed = true;
-                checkLater(vault, left);
+                // A lock that came before the vault was in the list did not find it there.
+                check(vault);
                 tellOpened(vault);
             }
         } finally {

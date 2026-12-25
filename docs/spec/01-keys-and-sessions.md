@@ -666,6 +666,7 @@ Rules for the 8 places:
 - The place is taken before the session row is written. When the vault is open already, only the row is written.
 - An unlock of the same vault during its drop waits for the end of the drop, max 5 s (L04), then `service_unavailable`.
 - `VaultClosed` comes after the key is overwritten, and the place is free after its observers. So the two events of one vault never change their order. An observer of `VaultOpened` that fails drops the vault again.
+- When the vault is in the list, its sessions are read once more. So a lock that comes during an unlock leaves no key in memory: it finds the vault in the list, or this second look finds no session and drops the vault.
 
 ### 11.2 Rule for each use
 

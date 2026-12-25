@@ -19,6 +19,8 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.concurrent.locks.ReentrantReadWriteLock;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -134,6 +136,8 @@ class OpenVaultDropTest {
         assertLocked(vault);
 
         CompletableFuture<Void> unlock = start(() -> memory.open(memory.userOf(vault)));
+        // Without the wait it would be ready long before this time ends.
+        assertThrows(TimeoutException.class, () -> unlock.get(500, TimeUnit.MILLISECONDS));
         assertFalse(memory.isOpen(vault.id()));
         running.end();
         unlock.join();
@@ -206,6 +210,21 @@ class OpenVaultDropTest {
         assertFalse(memory.isOpen(vault.id()));
         running.end();
         memory.vaults.instanceLockLost(event);
+    }
+
+    /** The lock of the user finds no vault in the list yet. Nobody uses the vault after it. */
+    @Test
+    void aSessionThatEndsDuringTheUnlockLeavesNoKeyInMemory() {
+        String user = memory.users.add();
+        VaultRef vault = memory.users.load(user);
+        memory.beforeListed = () -> memory.deleteSessions(vault);
+
+        memory.open(user);
+
+        assertFalse(memory.isOpen(vault.id()));
+        assertEquals(TestMemory.opened(vault), memory.event());
+        assertEquals(TestMemory.closed(vault), memory.event());
+        assertTrue(memory.alarms.isEmpty());
     }
 
     /** The lock is lost after the row was written and before the vault is in the list. */
