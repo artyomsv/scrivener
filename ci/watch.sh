@@ -5,7 +5,8 @@
 #   ci/watch.sh [<file for the green workflows>]
 #
 #   1. each scheduled workflow started by its schedule in the last 48 hours, a weekly one in 8 days.
-#      A new or changed schedule has the same time for its first start
+#      A new or changed schedule has the same time for its first start. A workflow with a daily and a
+#      weekly schedule is a fault, because GitHub does not say which line started a run
 #   2. no workflow failed at its start three times in a row on master
 #   3. the cache of the repository is smaller than 7 GB
 #   4. no entry of ci/exceptions/ or of a quarantine.yaml ends in the next 3 days
@@ -47,9 +48,10 @@ get() { # address below the repository, file for the answer
   gh api "repos/$repository/$1" >"$2" 2>/dev/null || fail "GitHub does not answer: $1"
 }
 
-# How many hours may be between two starts. Nothing when the workflow has no schedule.
+# How many hours may be between two starts. Nothing when the workflow has no schedule, and "mixed" when
+# it has a daily and a weekly one.
 hours_of() { # file
-  local crons cron minute hour day month weekday hours=""
+  local crons cron minute hour day month weekday now hours=""
   crons=$("$yq" --output-format json 'explode(.)' "$1" |
     jq --raw-output '.on | objects | .schedule // [] | .[].cron') || fail "cannot read $1"
   while read -r cron; do
@@ -57,7 +59,9 @@ hours_of() { # file
     read -r minute hour day month weekday <<<"$cron"
     [[ -n $minute && -n $hour && $day == "*" && $month == "*" && -n $weekday ]] ||
       fail "this check knows only daily and weekly schedules: $1"
-    if [[ $weekday == "*" ]]; then hours=$daily_hours; else hours=${hours:-$weekly_hours}; fi
+    if [[ $weekday == "*" ]]; then now=$daily_hours; else now=$weekly_hours; fi
+    if [[ ${hours:-$now} != "$now" ]]; then now=mixed; fi
+    hours=$now
   done <<<"$crons"
   echo "$hours"
 }
@@ -147,8 +151,10 @@ check_workflows() {
       continue
     fi
     hours=$(hours_of "$file")
-    if [[ -n $hours ]]; then
-      scheduled=$((scheduled + 1))
+    if [[ -n $hours ]]; then scheduled=$((scheduled + 1)); fi
+    if [[ $hours == mixed ]]; then
+      found "\`$name\` has a daily and a weekly schedule. Nobody can see which one started a run: use two files"
+    elif [[ -n $hours ]]; then
       since=$(schedule_since "$file")
       check_schedule "$name" "$hours" "$since"
       check_result "$name"
