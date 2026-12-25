@@ -8,8 +8,9 @@
 # The new folder keeps the secrets of the stack in deploy/local/secrets, for ci/report-guard.sh and
 # ci/repeat-browser-tests.sh. The stack still runs at the end. To stop it:
 #   docker compose --project-name docvault-e2e down --volumes
-# The pictures and reports are in e2e/test-results. Needs the images of ci/build.sh, Linux with Docker
-# and buildx, Node, certutil, git, ip and jq. The ports 8443 and 8444 must be free. Not as root.
+# The pictures and reports are in e2e/test-results. If design/reference is missing, it comes back from
+# the commit. Needs the images of ci/build.sh, Linux with Docker and buildx, Node, certutil, git, ip and
+# jq. The ports 8443 and 8444 must be free. Not as root.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -97,6 +98,8 @@ echo 'services: { web: { image: "test-web:local" } }' >"$work/image.yml"
 docker run --rm --network none --entrypoint cat web:local /srv/ui/index.html >"$work/index.html"
 [[ -d e2e/node_modules ]] || (cd e2e && npm ci --ignore-scripts --no-audit --no-fund)
 git archive HEAD deploy | tar -x -C "$1"
+# The browser tests put it beside the built pages. ci/build.sh deletes "design" in CI.
+[[ -d design/reference ]] || git archive HEAD design/reference | tar -x
 "$local/init.sh" >/dev/null
 test_overlay
 export COMPOSE_FILE=$local/compose.yml:$local/compose.e2e.yml

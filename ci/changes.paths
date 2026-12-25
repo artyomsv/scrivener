@@ -33,6 +33,8 @@ place design/                      java-fast
 extra design/brand/tokens.css      ui
 # The pictures of the component page stand beside the mock-up.
 extra design/mocks/                images
+# The tests of e2e read the list of the reference pictures, and the browser tests show them.
+extra design/reference/index.json  ui images
 place changelog.d/                 java-fast
 place releases.json                -
 
