@@ -825,6 +825,14 @@ msgid "page.welcome.logged_out"
 msgstr "Sie sind abgemeldet."
 
 #. js-lingui-explicit-id
+msgid "page.welcome.logged_out_here"
+msgstr "Sie sind von dieser App abgemeldet."
+
+#. js-lingui-explicit-id
+msgid "page.welcome.login_still_open"
+msgstr "Der Anmeldedienst hat nicht geantwortet. Ihre Anmeldung dort ist vielleicht noch offen. Dann braucht die nächste Anmeldung in diesem Browser kein Passwort. Um auch sie zu beenden, melden Sie sich an und wieder ab, sobald der Dienst antwortet."
+
+#. js-lingui-explicit-id
 msgid "page.welcome.account_deleted"
 msgstr "Ihr Konto ist gelöscht."
 

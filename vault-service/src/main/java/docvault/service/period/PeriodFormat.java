@@ -1,0 +1,32 @@
+package docvault.service.period;
+
+import docvault.service.content.ContentRefusedException;
+import docvault.service.content.PaddedJson;
+import docvault.service.content.RecordFormat;
+
+/** The locked content of {@code vault.period} (part 02, section 9). */
+public final class PeriodFormat implements RecordFormat<PeriodContentV1> {
+
+    @Override
+    public String recordType() {
+        return "period";
+    }
+
+    @Override
+    public int newest() {
+        return 1;
+    }
+
+    @Override
+    public PeriodContentV1 read(int formatVersion, byte[] openedContent) {
+        if (formatVersion != 1) {
+            throw new ContentRefusedException(ContentRefusedException.Reason.UNKNOWN_VERSION);
+        }
+        return PaddedJson.read(openedContent, PeriodContentV1.class);
+    }
+
+    @Override
+    public byte[] write(PeriodContentV1 content) {
+        return PaddedJson.write(content);
+    }
+}

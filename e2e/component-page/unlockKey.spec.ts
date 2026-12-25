@@ -2,16 +2,10 @@ import { readFileSync } from "node:fs";
 import { stripTypeScriptTypes } from "node:module";
 import path from "node:path";
 import type { Page } from "@playwright/test";
+import { formsOf } from "../fixtures/codeText.ts";
 import { expect, test } from "../fixtures/listeners.ts";
 import { PAGE } from "./page.ts";
-import {
-  CHECK,
-  CODE,
-  formsOf,
-  REPOSITORY,
-  VAULT,
-  valueOf,
-} from "./unlockValues.ts";
+import { CHECK, CODE, REPOSITORY, VAULT, valueOf } from "./unlockValues.ts";
 
 // The unlock key in a real browser (part 01, section 8.5): the source of ui/src/session, with the same
 // test values as the Java tests of vault-crypto. No page uses this code yet, so the test serves it
