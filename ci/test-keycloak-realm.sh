@@ -11,6 +11,8 @@ root=$(dirname "$(dirname "$self")")
 template=$root/deploy/keycloak/realm-docvault.json
 blacklists=/opt/keycloak/data/password-blacklists
 work=$(mktemp -d)
+# shellcheck source=ci/accounts-right-cases.sh
+. "$root/ci/accounts-right-cases.sh"
 container=
 address=
 cases=0
@@ -200,7 +202,7 @@ test_users() {
 test_service_clients() {
   same "docvault-runner: audience, role and life of its token" '["docvault-internal",{"roles":["sandbox-runner"]},null,300]' \
     "$(token docvault docvault-runner oidc_runner -d grant_type=client_credentials | claims '[.aud, .realm_access, .resource_access, .exp - .iat]')"
-  same "docvault-accounts: its only right" '[null,{"realm-management":{"roles":["manage-users"]}},300]' \
+  same "docvault-accounts: its token holds no role" '[null,null,300]' \
     "$(token docvault docvault-accounts oidc_accounts -d grant_type=client_credentials | claims '[.realm_access, .resource_access, .exp - .iat]')"
   same "a wrong secret gets no token" unauthorized_client \
     "$(token docvault docvault-runner oidc_web -d grant_type=client_credentials | jq -r .error)"
@@ -329,11 +331,13 @@ if [[ $started == yes ]]; then
   test_service_clients
   test_password_grant
   test_login
+  test_accounts_right
   test_log
 fi
 if [[ -z ${FAULT:-} && $red -eq 0 ]]; then
-  plant 'del(.clients[3], .directGrantFlow, .clients[1].protocolMappers, .clients[2].protocolMappers,
-      .clients[0].attributes["pkce.code.challenge.method"])
+  plant '.clients[2].protocolMappers = .clients[1].protocolMappers
+    | .clients[4].authorizationSettings.policies[0].config.clients = "[\"docvault-runner\"]"
+    | del(.clients[3], .directGrantFlow, .clients[1].protocolMappers, .clients[0].attributes["pkce.code.challenge.method"])
     | .clients[0].redirectUris = ["https://@PUBLIC_HOST_PORT@/*"]
     | .authenticationFlows[1].authenticationExecutions[1].requirement = "DISABLED"
     | .requiredActions[0].defaultAction = false
@@ -344,8 +348,10 @@ if [[ -z ${FAULT:-} && $red -eq 0 ]]; then
     "a password of the list and a short one are refused" \
     "a new user must set up the second factor" \
     "docvault-runner: audience, role and life of its token" \
-    "docvault-accounts: its only right" \
+    "docvault-accounts: its token holds no role" \
     "docvault-runner cannot delete a user, docvault-accounts can" \
+    "what docvault-accounts can and cannot do" \
+    "a user who is gone is told from a missing right" \
     "admin-cli gets no token for the right password" \
     "login: without PKCE it is refused" \
     "login: another address is refused" \

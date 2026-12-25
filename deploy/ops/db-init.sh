@@ -10,8 +10,9 @@ umask 077
 : "${PGHOST:?}" "${PGUSER:?}" "${DOCVAULT_S3_ENDPOINT:?}"
 secrets=${DOCVAULT_SECRETS:-/run/secrets}
 folder=$(dirname "${BASH_SOURCE[0]}")
-# "backup" is the backup place, only here on the same storage (section 20.3).
-buckets=(vault corpus control backup)
+# The last two are the backup place and the place of the copied delete list, only here on the same
+# storage (section 20.3).
+buckets=(vault corpus control backup backup-control)
 
 fail() {
   echo "db-init.sh: $*" >&2

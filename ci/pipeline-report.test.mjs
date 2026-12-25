@@ -1,13 +1,13 @@
 // Tests ci/pipeline-report.mjs without GitHub: a small program stands for gh. It gives TEST- answers
 // and keeps the issues in a file, so no real issue is opened. Then each planted fault in a copy of
-// the scripts must turn the named test red.
+// the scripts must turn the named test red. The planted faults run at the same time.
 
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
+import { execFile, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { test } from "node:test";
+import { describe, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { checkTimes, percentile, realJobs } from "./pipeline-numbers.mjs";
 
@@ -735,23 +735,30 @@ const FAULTS = [
   ],
 ];
 
+/** Runs the tests of a file without waiting. Returns the exit code and the output. */
+function startTests(args, values) {
+  const env = { ...process.env, ...values };
+  // With this variable a test run inside a test run does nothing.
+  delete env.NODE_TEST_CONTEXT;
+  const all = ["--test", "--test-reporter=tap", ...args];
+  const options = { encoding: "utf8", env, maxBuffer: Infinity };
+  return new Promise((resolve) => {
+    execFile(process.execPath, all, options, (error, stdout) => {
+      resolve({ code: error ? error.code : 0, stdout });
+    });
+  });
+}
+
 /** Runs one test in a copy of the scripts. With a change it must turn red. */
-function redInCopy(title, change) {
+async function redInCopy(title, change) {
   const copy = fs.mkdtempSync(path.join(work, "copy-"));
   const names = [NUMBERS, REPORT, SELF, "watch-issue.sh", "load-tool.sh"];
   for (const name of [...names, "tools.lock"]) {
     fs.copyFileSync(path.join(CI, name), path.join(copy, name));
   }
   change(copy);
-  const env = { ...process.env, TEST_PLANTED: "1" };
-  // With this variable a test run inside a test run does nothing.
-  delete env.NODE_TEST_CONTEXT;
-  const args = ["--test", "--test-reporter=tap"];
-  args.push(`--test-name-pattern=^${title}$`, path.join(copy, SELF));
-  const { stdout } = spawnSync(process.execPath, args, {
-    encoding: "utf8",
-    env,
-  });
+  const args = [`--test-name-pattern=^${title}$`, path.join(copy, SELF)];
+  const { stdout } = await startTests(args, { TEST_PLANTED: "1" });
   const lines = stdout.split("\n").map((line) => line.trim());
   const [result] = lines.filter(
     (line) => /^(not )?ok /.test(line) && line.endsWith(` - ${title}`),
@@ -760,28 +767,47 @@ function redInCopy(title, change) {
   return result.startsWith("not ok");
 }
 
-if (!process.env.TEST_PLANTED) {
-  const titles = new Set(FAULTS.map(([title]) => title));
-  test("a copy without a fault is green", () => {
-    for (const title of titles) {
-      assert.equal(
-        redInCopy(title, () => {}),
-        false,
-        title,
+function plant([title, file, code, fault]) {
+  test(`planted fault "${fault}": ${title}`, async () => {
+    const red = await redInCopy(title, (copy) => {
+      const text = fs.readFileSync(path.join(copy, file), "utf8");
+      assert.equal(text.split(code).length, 2, `${code} is not there once`);
+      fs.writeFileSync(
+        path.join(copy, file),
+        text.replace(code, () => fault),
       );
-    }
-  });
-  for (const [title, file, code, fault] of FAULTS) {
-    test(`planted fault "${fault}": ${title}`, () => {
-      const red = redInCopy(title, (copy) => {
-        const text = fs.readFileSync(path.join(copy, file), "utf8");
-        assert.equal(text.split(code).length, 2, `${code} is not there once`);
-        fs.writeFileSync(
-          path.join(copy, file),
-          text.replace(code, () => fault),
-        );
-      });
-      assert.ok(red, "no test found it");
     });
-  }
+    assert.ok(red, "no test found it");
+  });
+}
+
+// A fault that changes nothing, so nobody finds it.
+const BROKEN = [
+  ["only the 7 days before the day count", REPORT, "end - 1000", "end - 1000"],
+];
+const broken = process.env.BROKEN_FAULTS === "yes";
+const planted = process.env.TEST_PLANTED === "1";
+
+if (!planted) {
+  const faults = broken ? BROKEN : FAULTS;
+  const titles = new Set(faults.map(([title]) => title));
+  const concurrency = os.availableParallelism();
+  describe("planted faults", { concurrency }, () => {
+    test("a copy without a fault is green", async () => {
+      for (const title of titles) {
+        assert.equal(await redInCopy(title, () => {}), false, title);
+      }
+    });
+    for (const fault of faults) plant(fault);
+  });
+}
+
+if (!planted && !broken) {
+  test("a planted fault that nobody finds turns this test red", async () => {
+    const args = ["--test-name-pattern=planted fault", path.join(CI, SELF)];
+    const result = await startTests(args, { BROKEN_FAULTS: "yes" });
+    assert.equal(result.code, 1, result.stdout);
+    assert.match(result.stdout, /^\s*ok [0-9]+ - a copy without a fault/m);
+    assert.match(result.stdout, /^\s*not ok [0-9]+ - planted fault "end/m);
+  });
 }

@@ -91,7 +91,7 @@ They read the files of the repository as text, so they see Java, SQL, YAML, Dock
 | T-ARC-16 | Each module with tests has one tier |
 | T-ARC-17 | Versions are fixed numbers. Foreign images have a digest. Forced versions have a reason and are not older than 180 days (T). The version of a library in the catalogue is in a lock file, or the library is in none |
 | T-ARC-18 | Dependabot covers each folder with a Dockerfile, `package.json`, Gradle or Python lock file, workflow or own action, and names no folder without one. Its settings follow part 11, section 4.9 |
-| T-ARC-19 | The realm template has no user, no secret, no `http://`, no wildcard, no password grant; PKCE is required; the audience is set |
+| T-ARC-19 | The realm template has no user, no secret, no `http://`, no wildcard, no password grant; PKCE is required; the audience is set; only `docvault-accounts` has a right in Keycloak, and only the one of part 09, section 11.1 |
 | T-ARC-20 | Feature flags are `false` by default and younger than 90 days (T). No file of the product or under `deploy/` turns one on, and each has a reason |
 | T-ARC-21 | Only known names exist at the top level of the repository. `AGENTS.md` has max 150 lines |
 | T-ARC-22 | Compose: all ports bind to `127.0.0.1`; only `sandbox-runner` has the Docker socket and it is in a profile; no secret has a default. Each variable has the form `${NAME:?text}`, no password is a value in the environment, and each secret is a file in `./secrets/` |
@@ -407,9 +407,9 @@ The server is the module `fake-ai`. A script file gives one answer per request, 
 | T-PAC-04 | Calculations: table of `TEST-` cases per rule, with the source and page of the rule. Each constant has a `SourceNeed` | 1 |
 | T-PAC-05 | Freeze: the copy never changes after new values; attachments; lists; receipt; each key in the guide has its German text in the copy | 2 |
 | T-PAC-06 | eSteuerauszug: "Import this PDF", the download has the same hash as the upload, totals are shown | 2, 4 |
-| T-PAC-07 | Definitions of the tax pack: document types, fields and official sources are those of part 07, sections 5, 6 and 18.1. No field of 07, section 6.5. A source that ended is not needed for a later year. The title of each source has a text in both languages | 1 |
+| T-PAC-07 | Definitions of the tax pack: document types, fields and official sources are those of part 07, sections 5, 6 and 18.1. No field of 07, section 6.5. The sections and lines of the form of 2026 are those of 07, section 10.2; no ID is there twice, and each line has a name. A source that ended is not needed for a later year. The title of each source has a text in both languages | 1 |
 | T-PAC-08 | Texts of each pack in the UI: each key of the pack has a text in both languages, and `germanText` is equal to the German messages | 1 |
-| T-PAC-09 | Constants of the tax pack: each one has a source, a place in it, a read date, a value and a unit. No ID is there twice, and each ID fits its year and column. The year is the year of the class of the rule set. A year has a return only with a rule set | 1 |
+| T-PAC-09 | Constants of the tax pack: each one has a source, a place in it, a read date, a value and a unit. No ID is there twice, and each ID fits its year and column. The year is the year of the class of the rule set. A year has a return only with a rule set. ID, column, value, unit, source, place and read date are those of part 07, section 12 | 1 |
 | T-PAC-10 | Instructions of the tax pack: each type with a field has the common rules of 07, section 7.2, and the schema of 06, section 6.3, with only its own fields. Headings, fixed words and topics are those of part 07. Each row of 07, section 7.3, has its rule. The analyst names each topic without support. A changed text without a new version is found | 1 |
 
 ---
@@ -521,7 +521,7 @@ Rules:
 | T-OPS-08 | Log clean-up deletes only lines older than L70; the write-once copy cannot be deleted before its time (gate step) | 2 |
 | T-OPS-09 | Image rules: user, no shell in `agent` and `gateway`, no network tools, no secret, options, model hashes, licence list | 3 |
 | T-OPS-10 | Security headers on `/`, a hashed file, `/api`, 404, 413, 421, 429 and 502 | 3 |
-| T-OPS-11 | TLS: each connection of part 09, section 8, refuses a certificate of another CA and a wrong name. PostgreSQL refuses a connection without TLS | 3 |
+| T-OPS-11 | TLS: each connection of part 09, section 8, refuses a certificate of another CA and a wrong name. PostgreSQL refuses a connection without TLS. TLS 1.1 is refused. Inside the stack, `ci/tls-cases.sh` leads the real images to a server with a wrong certificate, and this server says if the client sent data. The connections of the runner and the gateway come with them | 3 |
 | T-OPS-12 | Access log: each action of README 18 writes exactly one line with the right record ID and no text; the user sees only own lines | 2 |
 | T-OPS-13 | The same image digests run in Docker and in kind | 5 |
 | T-OPS-14 | `release.json`: each field comes from its source (part 11, section 11.2); an unknown field, a tag, a short commit ID, a secret and an address are refused | 1 |
@@ -711,7 +711,7 @@ Tests that are not in the tables (for example T-ARC-14 or T-SES-08) guard a cont
 | FR-69 | C | 06 | later |
 | FR-70 | M | 04, 06, 07 | T-AGT-04, T-QUA-05, T-PAC-10 |
 | FR-71 | M | 06 | T-JOB-07, T-VCO-09 |
-| FR-80 | M | 07, 08 | T-PAC-03, T-PAC-09, T-MAN-06, T-MAN-02 |
+| FR-80 | M | 07, 08 | T-PAC-03, T-PAC-07, T-PAC-09, T-MAN-06, T-MAN-02 |
 | FR-81 | M | 07 | T-PAC-03 |
 | FR-82 | M | 07 | T-PAC-05 |
 | FR-83 | M | 07 | T-PAC-05, T-PAC-08 |
@@ -736,7 +736,7 @@ Tests that are not in the tables (for example T-ARC-14 or T-SES-08) guard a cont
 | NFR-04 | 04 | T-JOB-02, T-JOB-08, T-SBX-05, T-SBX-06 |
 | NFR-05 | 02 | T-ARC-11, T-CPY-04 |
 | NFR-06 | 01 | T-ARC-01, T-ARC-04, T-ARC-38, T-CRY-01 to T-CRY-05, T-CRY-08 |
-| NFR-07 | 09, 04 | T-OPS-11, T-OPS-01, T-SBX-11, T-GTW-06, T-GTW-09 |
+| NFR-07 | 09, 04 | T-OPS-11, T-OPS-01, T-SBX-11, T-GTW-06, T-GTW-09, T-ISO-09 |
 | NFR-08 | 01 | document |
 | NFR-09 | 01 | T-KEY-01 to T-KEY-06 |
 | NFR-10 | 02 | T-ARC-05, T-ARC-07, T-ISO-01 |

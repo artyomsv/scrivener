@@ -1,12 +1,13 @@
 // Plants one fault in a copy of the tool. The named test must turn red, so a test that tests
-// nothing is found.
+// nothing is found. The faults run at the same time, each in its own copy.
 
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import { availableParallelism } from "node:os";
 import path from "node:path";
-import { test } from "node:test";
+import { describe, test } from "node:test";
 import { GATE_FAULTS } from "./gate-faults.mjs";
-import { makeKit, runNode } from "./kit.mjs";
+import { makeKit, REPOSITORY, startNode } from "./kit.mjs";
 import { RELEASE_FAULTS } from "./release-faults.mjs";
 
 const FAULTS = {
@@ -184,12 +185,19 @@ const FAULTS = {
   ...RELEASE_FAULTS,
 };
 
+// A fault that changes nothing, so nobody finds it.
+const BROKEN = {
+  new: [["a new file of each type is valid", "- ${text}", "- ${text}"]],
+};
+
 /** The titles of the red tests in a kit. Without a title it runs the whole suite. */
-function redTests(root, suite, title = ".") {
-  const { out } = runNode(root, [
+async function redTests(root, suite, title = ".") {
+  const { out } = await startNode(root, [
     "--test",
     "--test-reporter=tap",
     `--test-name-pattern=${title}`,
+    // It has a time limit, and here other tests run beside it.
+    "--test-skip-pattern=the hook is fast for a good fragment",
     `changelog/test/${suite}.test.mjs`,
   ]);
   assert.match(out, /^# tests [1-9]/m, out);
@@ -198,22 +206,39 @@ function redTests(root, suite, title = ".") {
   );
 }
 
-for (const [suite, faults] of Object.entries(FAULTS)) {
-  test(`${suite}: the copy without a fault is green`, () => {
-    assert.deepEqual(redTests(makeKit(), suite), []);
+function plant(suite, [title, right, wrong, file = `${suite}.mjs`]) {
+  test(`${suite}: a planted fault is found by "${title}"`, async () => {
+    const root = makeKit();
+    const full = path.join(root, "tools", "changelog", file);
+    const text = fs.readFileSync(full, "utf8");
+    assert.ok(text.includes(right), "the place for the fault is gone");
+    fs.writeFileSync(
+      full,
+      text.replace(right, () => wrong),
+    );
+    const red = await redTests(root, suite, `^${title}$`);
+    assert.ok(red.includes(title), `red: ${red.join("; ") || "none"}`);
   });
-  for (const [title, right, wrong, file = `${suite}.mjs`] of faults) {
-    test(`${suite}: a planted fault is found by "${title}"`, () => {
-      const root = makeKit();
-      const full = path.join(root, "tools", "changelog", file);
-      const text = fs.readFileSync(full, "utf8");
-      assert.ok(text.includes(right), "the place for the fault is gone");
-      fs.writeFileSync(
-        full,
-        text.replace(right, () => wrong),
-      );
-      const red = redTests(root, suite, `^${title}$`);
-      assert.ok(red.includes(title), `red: ${red.join("; ") || "none"}`);
+}
+
+const broken = process.env.BROKEN_FAULTS === "yes";
+describe("planted faults", { concurrency: availableParallelism() }, () => {
+  for (const [suite, faults] of Object.entries(broken ? BROKEN : FAULTS)) {
+    test(`${suite}: the copy without a fault is green`, async () => {
+      assert.deepEqual(await redTests(makeKit(), suite), []);
     });
+    for (const fault of faults) plant(suite, fault);
   }
+});
+
+if (!broken) {
+  test("a planted fault that nobody finds turns this test red", async () => {
+    const args = ["--test", "--test-reporter=tap"];
+    args.push("changelog/test/faults.test.mjs");
+    const extra = { BROKEN_FAULTS: "yes" };
+    const { code, out } = await startNode(REPOSITORY, args, extra);
+    assert.equal(code, 1, out);
+    assert.match(out, /^\s*ok [0-9]+ - new: the copy without a fault/m);
+    assert.match(out, /^\s*not ok [0-9]+ - new: a planted fault is found/m);
+  });
 }
