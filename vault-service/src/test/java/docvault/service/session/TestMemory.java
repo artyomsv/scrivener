@@ -19,6 +19,7 @@ import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.locks.ReentrantReadWriteLock;
 import java.util.function.BooleanSupplier;
 
 /**
@@ -154,6 +155,16 @@ final class TestMemory implements AutoCloseable {
             Field bytes = KeyBytes.class.getDeclaredField("bytes");
             bytes.setAccessible(true);
             return (byte[]) bytes.get(key.get(vault));
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    static ReentrantReadWriteLock lockOf(OpenVault vault) {
+        try {
+            Field uses = OpenVault.class.getDeclaredField("uses");
+            uses.setAccessible(true);
+            return (ReentrantReadWriteLock) uses.get(vault);
         } catch (ReflectiveOperationException e) {
             throw new IllegalStateException(e);
         }

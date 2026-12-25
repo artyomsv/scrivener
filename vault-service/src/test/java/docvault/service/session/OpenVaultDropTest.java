@@ -19,6 +19,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.locks.ReentrantReadWriteLock;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
@@ -99,6 +100,27 @@ class OpenVaultDropTest {
         assertEquals(
                 List.of(TestMemory.opened(vault), TestMemory.closed(vault)),
                 List.copyOf(memory.events));
+    }
+
+    /** The use found the vault in the list, and the drop starts before the use has the lock. */
+    @Test
+    void aUseThatStartsTogetherWithTheDropIsRefusedAlsoWithAValidSession() {
+        VaultRef vault = memory.open();
+        ReentrantReadWriteLock lock = TestMemory.lockOf(memory.objectOf(vault));
+        CompletableFuture<Void> use;
+        CompletableFuture<Void> drop;
+        lock.writeLock().lock();
+        try {
+            use = start(() -> assertLocked(vault));
+            TestMemory.until(lock::hasQueuedThreads);
+            drop = start(() -> memory.vaults.instanceLockLost(new InstanceLockLost()));
+            TestMemory.until(() -> !memory.isOpen(vault.id()));
+        } finally {
+            lock.writeLock().unlock();
+        }
+
+        use.join();
+        drop.join();
     }
 
     /** The observers of the old end must not hear it after the new start. */
