@@ -261,8 +261,8 @@ The settings on GitHub are in part 11, section 5. A person sets them by hand, an
 
 | Job | Runs | Fails when |
 |---|---|---|
-| `static` | `ci/format.sh`, `ci/lint.sh`, `ci/wrapper-check.sh`, `ci/migration-check.sh`, the self-tests `ci/test-*.sh` (those of the scans are in `security.yml`), `ci/openapi-check.sh` | Format, lint, changed wrapper, a planted fault that is not found, OpenAPI file is not the one that the code makes |
-| `java-fast` | `./gradlew build`, which runs `testFast` with `arch`; the tests of `build-logic`; `ci/gradle-base-check.sh` | Test, compiler warning, other bytes in a second build, a fast test that needs Docker |
+| `static` | `ci/format.sh`, `ci/lint.sh`, `ci/wrapper-check.sh`, `ci/migration-check.sh`, the self-tests `ci/test-*.sh` (those of the scans are in `security.yml`) | Format, lint, changed wrapper, a planted fault that is not found |
+| `java-fast` | `./gradlew build`, which runs `testFast` with `arch`; the tests of `build-logic`; `ci/openapi-check.sh`; `ci/gradle-base-check.sh` | Test, compiler warning, an OpenAPI file that is not the one that the code makes, other bytes in a second build, a fast test that needs Docker |
 | `java-services` | `./gradlew testServices` | Test. Reports are uploaded also after a failure |
 | `dependency-files` | `ci/dependency-files.sh check`, `ci/gradle-base-check.sh dependencies` | A hash or lock file is not the one that the command writes, or a planted wrong hash or missing entry stops nothing |
 | `local-init` | `ci/test-local-init.sh` on Linux and in Git Bash. On Linux also `ci/test-local-stack.sh`, `ci/test-keycloak-realm.sh` and `ci/test-stack.sh`, which runs `testStack`, in two parts (`ci/local-parts.list`) | `deploy/local/init.sh` changes an existing file, prints a secret or makes a wrong certificate. The stack breaks a rule of section 10. A client takes a wrong certificate. Keycloak does not take a setting of the realm template, or a login works without the second factor. A log names a user |

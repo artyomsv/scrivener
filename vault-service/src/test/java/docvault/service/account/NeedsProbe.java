@@ -1,12 +1,18 @@
 package docvault.service.account;
 
+import docvault.service.vault.CheckPurpose;
+import docvault.service.web.ErrorCode;
+import docvault.service.web.FreshCheck;
+import docvault.service.web.Idempotent;
 import docvault.service.web.Needs;
+import docvault.service.web.SpecialErrors;
 import docvault.service.web.State;
 import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.POST;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.core.MediaType;
+import org.eclipse.microprofile.openapi.annotations.Operation;
 
 /** One REST method for each state that needs a login. The answer stands for data of a person. */
 @Path("/api/test-needs")
@@ -28,8 +34,13 @@ public class NeedsProbe {
         return DATA;
     }
 
+    /** With each annotation that the OpenAPI file shows. ApiFileTest reads them there. */
     @GET
     @Needs(State.V)
+    @FreshCheck(CheckPurpose.EXPORT)
+    @Idempotent
+    @SpecialErrors({ErrorCode.STATE_CONFLICT, ErrorCode.NOT_FOUND})
+    @Operation(operationId = "testOpen")
     @Path("/open")
     public String open() {
         return DATA;

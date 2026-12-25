@@ -8,6 +8,7 @@ import jakarta.ws.rs.GET;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.MediaType;
+import org.eclipse.microprofile.openapi.annotations.Operation;
 
 /** GET /api/me. It is open for everybody, and it never makes a session longer. */
 @Path("/api/me")
@@ -27,6 +28,7 @@ public class MeResource {
     @GET
     @Needs(State.A)
     @Produces(MediaType.APPLICATION_JSON)
+    @Operation(operationId = "meGet")
     public Me me() {
         return user.login().map(this::known).orElseGet(() -> Me.anonymous(release.current()));
     }
