@@ -12,9 +12,11 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.file.Path;
+import java.util.Arrays;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import org.eclipse.microprofile.config.ConfigProvider;
 
 /** A browser with its own cookies. It logs in as a real one does, but at the test issuer. */
@@ -93,6 +95,16 @@ public final class TestBrowser {
         assertEquals(200, tokens.statusCode());
         browser.token = new JsonObject(tokens.body()).getString("access_token");
         return browser;
+    }
+
+    /** Sends this cookie from now on, in the place of an older one with the same name. */
+    public void keep(String name, String value) {
+        Stream<String> others =
+                Arrays.stream(cookies.split("; ", -1))
+                        .filter(cookie -> !cookie.startsWith(name + "="));
+        cookies =
+                Stream.concat(others, Stream.of(name + "=" + value))
+                        .collect(Collectors.joining("; "));
     }
 
     /** The answer of GET /api/me. */
