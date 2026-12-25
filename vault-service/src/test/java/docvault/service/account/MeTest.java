@@ -3,6 +3,7 @@ package docvault.service.account;
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import docvault.arch.Covers;
 import docvault.service.db.PoolSettings;
@@ -136,6 +137,9 @@ class MeTest {
         assertEquals(NOBODY, browser.me());
         assertEquals(401, browser.get(CLOSED).statusCode());
         assertEquals(401, browser.get(PROBE + "/sub").statusCode());
+        HttpResponse<String> login = browser.get("/api/auth/login");
+        assertEquals(302, login.statusCode());
+        assertTrue(login.headers().firstValue("Location").orElseThrow().contains("/auth?"));
         assertEquals(List.of(), users.rowsOf("TEST-half"));
         assertEquals(List.of(), users.rowsOf("TEST-other"));
     }

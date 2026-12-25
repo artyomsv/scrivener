@@ -3,6 +3,7 @@ package docvault.service.web;
 import docvault.service.account.Login;
 import io.quarkus.oidc.JavaScriptRequestChecker;
 import io.quarkus.security.identity.SecurityIdentity;
+import io.quarkus.security.runtime.QuarkusSecurityIdentity;
 import io.quarkus.vertx.http.runtime.security.ChallengeData;
 import io.quarkus.vertx.http.runtime.security.HttpSecurityPolicy;
 import io.smallrye.mutiny.Uni;
@@ -20,6 +21,10 @@ class LoginCheck implements HttpSecurityPolicy, JavaScriptRequestChecker {
 
     private static final int SCRIPT_WITHOUT_LOGIN = 499;
 
+    /** With this identity Quarkus asks for a login. Else a token without "sid" would be a 403. */
+    private static final CheckResult NO_LOGIN =
+            new CheckResult(false, QuarkusSecurityIdentity.builder().setAnonymous(true).build());
+
     private final OpenPaths open;
 
     @Inject
@@ -36,8 +41,7 @@ class LoginCheck implements HttpSecurityPolicy, JavaScriptRequestChecker {
         if (open.holds(context.request().path())) {
             return CheckResult.permit();
         }
-        return identity.map(
-                user -> Login.of(user).isEmpty() ? CheckResult.DENY : CheckResult.PERMIT);
+        return identity.map(user -> Login.of(user).isEmpty() ? NO_LOGIN : CheckResult.PERMIT);
     }
 
     /** Quarkus asks this before it sends somebody to Keycloak. */
