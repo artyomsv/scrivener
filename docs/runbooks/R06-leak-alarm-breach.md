@@ -27,7 +27,7 @@ docker compose -f deploy/local/compose.yml stop web vault-service
 4. Keep the traces. Do not delete a volume, a log or a server. Copy them to a place that only you can read. The technical logs live max 14 days, the login events of Keycloak 30 days, the access log 12 months. `docker compose down` deletes the logs of the containers, so copy them first.
 5. Start section 4 in the same hour. The report does not wait for the reason.
 
-A vault session ends after 60 minutes at the latest (L02). A stolen cookie is useless after that.
+A vault session ends after 60 minutes at the latest (L02). After that, stolen cookies open no vault. But the login itself lives up to 10 hours: end it ([R09](R09-new-user-lost-factor.md), section 4).
 
 ## 2. Security alarm
 
@@ -56,23 +56,23 @@ A secret in a Git commit, a log or a chat has leaked, also when you deleted it a
 | Secret | What a thief can do with it | How to change it |
 |---|---|---|
 | Password `docvault_migrate` | Change and delete all tables, and switch off the wall between users | A |
-| Password of the superuser of PostgreSQL | Everything in both databases, also read and change the logins | Local: B. Other stages: `\password` in `psql`, then the secret of the deployment |
-| Password of the role `keycloak` | Read and change all logins: names, password hashes, keys of the second factors, signing keys of the realm. Log in as any user | A, then C and D |
+| Password of the superuser of PostgreSQL | Everything in both databases, also read and change the logins | Local: B. Other stages: `\password` in `psql`, then the secret of the deployment. Then A for all roles, and D, F and C |
+| Password of the role `keycloak` | Read and change all logins: names, password hashes, keys of the second factors, signing keys of the realm, client secrets. Log in as any user | A, then D, F for all three clients, and C |
 | Passwords `docvault_app`, `docvault_worker` | `docvault_app`: read the readable fields, change or delete rows of all users. `docvault_worker`: only the columns for background work | A |
 | Password `docvault_logclean` | See the times in the access log, and delete lines that are older than 12 months | A |
-| Password `docvault_backup`, backup role of Keycloak | Read all rows of all tables, with the logins of Keycloak. The content of vaults stays locked | A for `docvault_backup`. The backup role of Keycloak comes later ([E15-03](https://github.com/artyomsv/scrivener/issues/320)). If Keycloak was read: also C and D |
+| Password `docvault_backup`, backup role of Keycloak | Read all rows of all tables, with the logins of Keycloak. The content of vaults stays locked | A for `docvault_backup`. The backup role of Keycloak comes later ([E15-03](https://github.com/artyomsv/scrivener/issues/320)). If Keycloak was read: also D, F for all three clients, and C |
 | S3 key "app" | Load all locked files. Replace or delete them, and change the delete list in the bucket `control` | E. Then compare the objects and the delete list with the backup |
 | S3 key "admin" | The same, and delete the buckets. Only in the local stack | E |
 | S3 key "backup" | Load all locked files, and write false files to the backup place | Later ([E15-03](https://github.com/artyomsv/scrivener/issues/320)): a new key at the storage and at the backup place. Then a new backup, and a restore test before you trust it |
 | Client secret `docvault-web` | Pretend to be the app at the login. Useful only with a stolen login code | F |
-| Client secret `docvault-accounts` | Change, reset and **delete** all logins. A deleted login does not come back, and its vault finds no owner | F. Then compare the users with the last backup |
+| Client secret `docvault-accounts` | Change, reset and **delete** all logins. A deleted login does not come back, and its vault finds no owner | F. Then compare the users with the last backup, delete users that nobody knows, and do C |
 | Client secret `docvault-runner` | Ask `vault-service` for jobs as a false runner, and disturb them | F |
-| Client secret `docvault-setup` (file `keycloak_admin`) | Everything in Keycloak | Local: B. In other stages this client is deleted after the set-up. If it is still there, delete it, then C and D |
+| Client secret `docvault-setup` (file `keycloak_admin`) | Everything in Keycloak | Local: B. In other stages this client is deleted after the set-up. If it is still there, delete it. Look for admin accounts and clients that nobody knows. Then D, F for all three clients, and C |
 | AI provider key | Use AI at our cost, and see what the account of the provider shows. The provider keeps requests by its own rules | **First** block the key at the provider, then make a new one. Read the bill. Its place comes later ([E20-15](https://github.com/artyomsv/scrivener/issues/440)) |
 | Corpus signing key | Sign false tax rules, if he can also write to the database | Later ([E23-07](https://github.com/artyomsv/scrivener/issues/492)): new key pair, stop to trust the old public key, check and sign each release again |
 | Private keys of certificates | Pretend to be this service. With the key of `web`: a false page that takes vault codes | G. For a public certificate, also revoke it at the CA. With the key of `web`: tell the users, section 5 |
 | Public backup key | Nothing. It is not secret | No change |
-| Private backup key | Open each backup dump that he also has: readable fields and logins. The content of vaults stays locked | Later ([E15-01](https://github.com/artyomsv/scrivener/issues/318)): new key pair, new backup. Keep the old key offline until the old backups are gone (35 days). If somebody has a dump: also C and D |
+| Private backup key | Open each backup dump that he also has: readable fields and logins. The content of vaults stays locked | Later ([E15-01](https://github.com/artyomsv/scrivener/issues/318)): new key pair, new backup. Keep the old key offline until the old backups are gone (35 days). If somebody has a dump of Keycloak: also D, F for all three clients, and C |
 
 Two more secrets:
 
@@ -107,7 +107,7 @@ docker compose -f deploy/local/compose.yml up -d
 
 **E. S3 key.** As A, with the file `s3_app` or `s3_admin`.
 
-**F. Client secret.** The console: Clients > the client > Credentials > "Regenerate". Put the new value into the secret of the service, then restart the service. On the local stack, Keycloak reads the files `oidc_*` only at the first start, so use B with this file.
+**F. Client secret.** Keycloak keeps these secrets readable in its database, so who read the database has them too. The console: Clients > the client > Credentials > "Regenerate". Put the new value into the secret of the service, then restart the service. On the local stack, Keycloak reads the files `oidc_*` only at the first start, so use B with this file.
 
 **G. Certificate.** As A, but delete `<service>.crt` and `<service>.key` in `deploy/local/secrets/tls`. For a new CA delete the whole folder `tls`, then add the new CA to the browser ([local stack](../../deploy/local/README.md#add-the-ca-to-the-browser)).
 

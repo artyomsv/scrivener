@@ -64,7 +64,8 @@ On the local stack there is no command for a reset, and no person has an account
 3. Reach the user by the contact of your list.
 4. Do section 3 with both steps. Then switch "Enabled" on again.
 5. Ask the user to look at the access log in the app, and to replace the vault code if somebody may have seen it. Later: the page of the access log ([E13-17](https://github.com/artyomsv/scrivener/issues/299)).
-6. Did somebody see data? Then [R06](R06-leak-alarm-breach.md), section 4.
+6. Ask the user to look for a planned deletion of the account in the app. A thief with the login alone can start one. It waits 7 days (L07), and the user can cancel it in this time. So do steps 3 to 5 at once.
+7. Did somebody see data? Then [R06](R06-leak-alarm-breach.md), section 4.
 
 ## 5. What you can and cannot do for the user
 
@@ -73,7 +74,7 @@ On the local stack there is no command for a reset, and no person has an account
 | "I lost the second factor" or "the password" | Section 3 |
 | "I lost the vault code" | Unlock with the recovery key, then make a new vault code in the app |
 | "I lost the recovery key" | Unlock with the vault code, then make a new recovery key in the app |
-| "I lost both" | Nobody can open this vault. There is no second way. The user can delete the account, and then gets a new one with an empty vault (section 2) |
+| "I lost both" | Nobody can open this vault. There is no second way. The user can delete the account, which waits 7 days (L07), and then gets a new one with an empty vault (section 2) |
 | "Delete my account" | The user does it in the app. Without a login: R05. Later ([E30-04](https://github.com/artyomsv/scrivener/issues/638)) |
 
 The names of the buttons are from the [Keycloak guide](https://www.keycloak.org/docs/latest/server_admin/index.html), read on 25 December 2026.
