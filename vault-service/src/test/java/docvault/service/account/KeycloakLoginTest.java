@@ -163,7 +163,10 @@ class KeycloakLoginTest {
         assertTrue(browser.asksFor("password"), "the login at Keycloak has ended too");
     }
 
-    /** The cookie of a thief: Keycloak does not renew it after the logout of the person. */
+    /**
+     * The logout comes shortly before the end of the token. The cookie of a thief: Keycloak does
+     * not renew it after the logout of the person.
+     */
     @Test
     void anEndedTokenOpensNothingAfterTheLogout() throws Exception {
         KeycloakBrowser browser = logIn("TEST-user-6");

@@ -700,7 +700,8 @@ Setup: Quarkus OIDC, code flow, one confidential client. Values taken from code-
 | `authentication.forward-params` | `prompt` | For the fresh login of 12.2 |
 | `authentication.session-age-extension` | `60M` (T) | The login cookie lives as long as the idle time of Keycloak. Else it ends with the ID token, and nothing can be renewed |
 | `roles.source` | `accesstoken` | Else the login has no roles |
-| `token.refresh-expired`, `token.refresh-token-time-skew` | `true`, `60S` | Else the page loads again every few minutes |
+| `token.refresh-expired` | `true` | Else the page loads again every few minutes |
+| `token.refresh-token-time-skew` | not set | With `roles.source` = `accesstoken`, Quarkus has no identity in this time before the end of a token: a logout fails with 500, and a login does not work without Keycloak (T-SES-11) |
 | `token.refresh-token-cache-time-to-live` | `10S` (T) | Keycloak takes a refresh token once. Requests that come at the same time share the answer |
 | `logout.path`, `logout.post-logout-path` | `/api/auth/logout`, `/` | |
 | `logout.backchannel.path` | `/api/auth/backchannel-logout` | |
