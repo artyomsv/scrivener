@@ -17,20 +17,25 @@ record PartyDonations(String lineId, RuleConstant couple, RuleConstant single) i
         LineInputs inputs = LineInputs.of(Inputs2026.ALL, "deductions.284");
         PaperValues found = PaperValues.of(inputs, facts, Household.of(facts, entries));
         List<ValueFact> amounts = found.of("amount");
-        if (found.open() || amounts.isEmpty()) {
+        if ((!Fault.is("party_open") && found.open()) || amounts.isEmpty()) {
             return new Result(List.of(), Optional.empty());
         }
         List<DocumentFact> papers =
                 facts.documents().stream()
                         .filter(paper -> amounts.stream().anyMatch(paper.values()::contains))
                         .toList();
-        if (!papers.stream().allMatch(paper -> Household.isOfAdults(facts, paper))) {
+        if (!Fault.is("party_owner")
+                && !papers.stream().allMatch(paper -> Household.isOfAdults(facts, paper))) {
             return new Result(List.of(), Optional.of(AssetTexts.OTHER_OWNER));
         }
-        if (!ReturnFacts.areUsable(amounts)) {
+        if (!Fault.is("party_usable") && !ReturnFacts.areUsable(amounts)) {
             return new Result(List.of(), Optional.of(PensionTexts.AMOUNT_UNUSABLE));
         }
-        RuleConstant limit = PremiumLimit.isCouple(facts) ? couple : single;
+        RuleConstant limit =
+                Fault.is("always_couple")
+                                || (PremiumLimit.isCouple(facts) && !Fault.is("always_single"))
+                        ? couple
+                        : single;
         Steps steps = new Steps();
         steps.round(
                 steps.min(
@@ -39,8 +44,10 @@ record PartyDonations(String lineId, RuleConstant couple, RuleConstant single) i
                                         steps.sum(amounts.stream().map(Steps::value).toList())),
                                 Steps.constant(limit))));
         boolean twice =
-                SamePaper.isAmong(papers, "date")
-                        || papers.stream().anyMatch(paper -> SamePaper.isTwiceOn(paper, "amount"));
+                (!Fault.is("party_two_papers") && SamePaper.isAmong(papers, "date"))
+                        || (!Fault.is("party_two_amounts")
+                                && papers.stream()
+                                        .anyMatch(paper -> SamePaper.isTwiceOn(paper, "amount")));
         return new Result(
                 steps.all(),
                 twice ? Optional.of(GuideNotes.PAPER_TWICE) : Optional.empty(),

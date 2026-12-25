@@ -20,6 +20,7 @@ record AssetCosts(String lineId, RuleConstant rate, RuleConstant limit) implemen
     static final String KIND = "asset_cost_kind";
     static final String SOURCE = "ch-zh-tax.src.zstb_30_1";
 
+    static final String TOTAL = "tax_value_total";
     private static final String SECURITIES = "securities_value";
     private static final String COSTS = "expense_item";
     private static final BigDecimal THOUSAND = new BigDecimal("1000");
@@ -36,7 +37,7 @@ record AssetCosts(String lineId, RuleConstant rate, RuleConstant limit) implemen
         if (kind.isEmpty()) {
             return new Result(List.of(), Optional.empty());
         }
-        boolean flat = kind.get().equals("FLAT");
+        boolean flat = kind.get().equals("FLAT") || Fault.is("always_flat");
         List<DocumentFact> papers = data.papers("bank_tax_statement");
         Optional<String> unclear = unclear(facts, papers, flat);
         if (unclear.isPresent()) {
@@ -46,8 +47,9 @@ record AssetCosts(String lineId, RuleConstant rate, RuleConstant limit) implemen
         List<ValueFact> costs = values(papers, COSTS);
         Steps steps = new Steps();
         BigDecimal other = flat ? actual(steps, costs) : flat(steps, securities);
-        BigDecimal exact = flat ? flat(steps, securities) : actual(steps, costs);
-        boolean lost = steps.round(exact).signum() == 0 && other.signum() > 0;
+        BigDecimal chosen = flat ? flat(steps, securities) : actual(steps, costs);
+        BigDecimal exact = Fault.is("both") ? chosen.add(other) : chosen;
+        boolean lost = !Fault.is("zero") && steps.round(exact).signum() == 0 && other.signum() > 0;
         return new Result(
                 steps.all(),
                 twice(papers, flat ? SECURITIES : COSTS)
@@ -58,21 +60,27 @@ record AssetCosts(String lineId, RuleConstant rate, RuleConstant limit) implemen
     /** Why the chosen amount would be wrong or too low. */
     private static Optional<String> unclear(
             YearFacts facts, List<DocumentFact> papers, boolean flat) {
-        if (papers.stream().anyMatch(paper -> !PaperPart.whole(paper).isOfTheReturn(facts))) {
+        if (!Fault.is("owner")
+                && papers.stream()
+                        .anyMatch(paper -> !PaperPart.whole(paper).isOfTheReturn(facts))) {
             return Optional.of(AssetTexts.OTHER_OWNER);
         }
         List<ValueFact> chosen = values(papers, flat ? SECURITIES : COSTS);
         boolean missing =
                 chosen.isEmpty()
                         || (flat
+                                && !Fault.is("value_missing")
                                 && papers.stream()
                                         .anyMatch(paper ->
-                                                Paper.values(paper, SECURITIES).isEmpty()));
-        if (missing || !ReturnFacts.areUsable(chosen)) {
+                                                !Fault.is("total_as_base")
+                                                        && Paper.values(paper, SECURITIES)
+                                                                .isEmpty()));
+        if (missing || (!Fault.is("usable") && !ReturnFacts.areUsable(chosen))) {
             return Optional.of(PensionTexts.AMOUNT_UNUSABLE);
         }
         boolean twice =
                 flat
+                        && !Fault.is("two_values")
                         && papers.stream()
                                 .anyMatch(paper -> Paper.values(paper, SECURITIES).size() > 1);
         return twice ? Optional.of(AssetTexts.TOTAL_TWICE) : Optional.empty();
@@ -81,13 +89,14 @@ record AssetCosts(String lineId, RuleConstant rate, RuleConstant limit) implemen
     private static Optional<String> twice(List<DocumentFact> papers, String field) {
         List<DocumentFact> used =
                 papers.stream().filter(paper -> !Paper.values(paper, field).isEmpty()).toList();
-        return SamePaper.isAmong(used, "client_last4")
+        return !Fault.is("two_papers") && SamePaper.isAmong(used, "client_last4")
                 ? Optional.of(GuideNotes.PAPER_TWICE)
                 : Optional.empty();
     }
 
     private static List<ValueFact> values(List<DocumentFact> papers, String field) {
-        return papers.stream().flatMap(paper -> Paper.values(paper, field).stream()).toList();
+        String read = Fault.is("total_as_base") && field.equals(SECURITIES) ? TOTAL : field;
+        return papers.stream().flatMap(paper -> Paper.values(paper, read).stream()).toList();
     }
 
     /** Without a clear value there is no step, because the user did not choose this amount. */
@@ -101,7 +110,7 @@ record AssetCosts(String lineId, RuleConstant rate, RuleConstant limit) implemen
         return steps.add(
                 "asset_cost_flat",
                 List.of(Steps.amount(base), Steps.constant(rate), Steps.constant(limit)),
-                share.min(limit.value()));
+                Fault.is("cost_limit") ? share : share.min(limit.value()));
     }
 
     private static BigDecimal actual(Steps steps, List<ValueFact> costs) {
