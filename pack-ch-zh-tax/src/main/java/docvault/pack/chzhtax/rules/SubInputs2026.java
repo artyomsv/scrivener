@@ -37,11 +37,7 @@ final class SubInputs2026 {
                         .always(bill)
                         .build(),
                 line(PREMIUMS, 603).paper(bill, "amount", LIFE).always(bill).build(),
-                line(PREMIUMS, 604)
-                        .paper("bank_tax_statement", "savings_interest")
-                        .always("bank_tax_statement", "bank_interest_statement")
-                        .entries(SavingsInterest.OWN_INCOME.toArray(String[]::new))
-                        .build(),
+                savingsInterest(),
                 line(PREMIUMS, 607).lines(PREMIUMS, 601, 602, 603, 604).build(),
                 line(PREMIUMS, 605)
                         .paper(paper, "premium_reduction")
@@ -66,6 +62,14 @@ final class SubInputs2026 {
                         .compared("income_total", 370, 372, 374)
                         .build(),
                 line(PREMIUMS, 270).lines(PREMIUMS, 606, 616).build());
+    }
+
+    private static LineInputs savingsInterest() {
+        return line(PREMIUMS, 604)
+                .paper("bank_tax_statement", "savings_interest")
+                .always("bank_tax_statement", "bank_interest_statement")
+                .entries(SavingsInterest.OWN_INCOME.toArray(String[]::new))
+                .build();
     }
 
     /** No premium, no limit. The base limit depends on the pension fund and on pillar 3a. */
