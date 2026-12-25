@@ -532,7 +532,7 @@ export const en: Record<string, string> = {
   "ch-zh-tax.note.job_costs_above_salary":
     "The flat amount or the costs are higher than the salary of this job, or the salary is missing. Please check.",
   "ch-zh-tax.note.job_costs_part_time":
-    "Direct federal tax: with part-time work or work in only a part of the year, the flat amount must be reduced appropriately. Check the salary period and your working hours.",
+    "This is the full flat amount. With part-time work or work in only a part of the year, the federal tax reduces it appropriately; for the canton this is open. Check the salary period and your working hours.",
   "ch-zh-tax.note.job_costs_proof":
     "Actual costs: you must prove all costs and add a list. The steps show the flat amount too.",
   "ch-zh-tax.note.job_costs_flat_and_actual":

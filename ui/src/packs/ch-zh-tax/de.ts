@@ -552,7 +552,7 @@ export const de: Record<string, string> = {
   "ch-zh-tax.note.job_costs_above_salary":
     "Pauschale oder Kosten sind höher als der Lohn dieser Tätigkeit, oder der Lohn fehlt. Bitte prüfen.",
   "ch-zh-tax.note.job_costs_part_time":
-    "Direkte Bundessteuer: Bei Teilzeitarbeit oder Arbeit nur in einem Teil des Jahres ist die Pauschale angemessen zu kürzen. Bitte Lohnperiode und Pensum prüfen.",
+    "Die Pauschale ist ungekürzt. Bei Teilzeitarbeit oder Arbeit nur in einem Teil des Jahres ist sie bei der Bundessteuer angemessen zu kürzen, beim Kanton ist es offen. Bitte Lohnperiode und Pensum prüfen.",
   "ch-zh-tax.note.job_costs_proof":
     "Effektive Kosten: Sie müssen alle Kosten nachweisen und eine Aufstellung beilegen. Die Schritte zeigen auch die Pauschale.",
   "ch-zh-tax.note.job_costs_flat_and_actual":

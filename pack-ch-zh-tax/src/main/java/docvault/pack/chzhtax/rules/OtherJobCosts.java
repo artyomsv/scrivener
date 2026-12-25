@@ -12,7 +12,8 @@ record OtherJobCosts(Who who, Column column, YearConstants constants) {
     Stream<Formula> formulas() {
         JobFlat main = flat(100, "job_costs_actual", "job_costs");
         JobFlat side = flat(102, "side_job_costs_actual", "side_job");
-        Optional<Who> reducible = Optional.of(who).filter(person -> column == Column.FEDERAL);
+        List<String> order =
+                column == Column.FEDERAL ? List.of(FlatJobCosts.FEDERAL_ORDER) : List.of();
         List<Choice> choices =
                 List.of(new Choice(line(12), line(13), main), new Choice(line(16), line(17), side));
         String weeklyStay = "ch-zh-tax.line.job_costs." + who.code(2860, 1) + ending();
@@ -22,9 +23,9 @@ record OtherJobCosts(Who who, Column column, YearConstants constants) {
                                 Stream.of(weeklyStay))
                         .toList();
         return Stream.of(
-                new FlatJobCosts(line(12), main, reducible),
+                new FlatJobCosts(line(12), main, Optional.of(who), order),
                 new ActualJobCosts(line(13), main),
-                new FlatJobCosts(line(16), side, Optional.empty()),
+                new FlatJobCosts(line(16), side, Optional.empty(), List.of()),
                 new ActualJobCosts(line(17), side),
                 new JobTotal(new LineSum(line(20), parts), choices),
                 new LineTransfer(PensionFormulas.LINE + who.code(220, 20) + ending(), line(20)));

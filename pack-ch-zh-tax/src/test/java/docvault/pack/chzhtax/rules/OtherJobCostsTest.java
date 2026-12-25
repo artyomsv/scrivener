@@ -125,28 +125,30 @@ class OtherJobCostsTest {
         assertEquals(GuideFieldState.EMPTY, side("10000").line(FLAT, Column.STATE).state());
     }
 
-    /** Only the federal order lowers the flat amount, and it does not say by how much. */
-    @Test
-    void aPartOfAYearIsAQuestionForTheFederalTax() {
+    /** The federal order lowers the flat amount without a number. That of the canton is silent. */
+    @ParameterizedTest
+    @EnumSource(
+            value = Column.class,
+            names = {"STATE", "FEDERAL"})
+    void aPartOfAYearIsNeverReady(Column column) {
         JobCase half =
                 JobCase.withoutCertificate(Who.ONE)
                         .paper(certificate(Who.ONE, "half", false, "100000", "2026-06-30"));
 
-        assertCheck(OtherCostTexts.PART_TIME, half.line(FLAT, Column.FEDERAL));
-        assertReady(number("3000"), half.line(FLAT, Column.STATE));
-        assertEquals(Optional.empty(), half.line(FLAT, Column.STATE).noteKey());
+        assertCheck(OtherCostTexts.PART_TIME, half.line(FLAT, column));
+        assertEquals(GuideFieldState.NEEDS_CHECK, onlyOtherCosts(half).line(TOTAL, column).state());
 
         for (String field : List.of("period_from", "period_to")) {
             JobCase unknown = main(Who.ONE, "100000").missing(field);
-            assertCheck(OtherCostTexts.PART_TIME, unknown.line(FLAT, Column.FEDERAL));
+            assertCheck(OtherCostTexts.PART_TIME, unknown.line(FLAT, column));
             JobCase unchecked = main(Who.ONE, "100000").unchecked(field);
-            assertCheck(OtherCostTexts.PART_TIME, unchecked.line(FLAT, Column.FEDERAL));
+            assertCheck(OtherCostTexts.PART_TIME, unchecked.line(FLAT, column));
         }
     }
 
-    /** No paper says it, so the note stands at each flat amount of the federal tax. */
+    /** No paper says it, so the note stands at each flat amount of a main job. */
     @Test
-    void theFederalTaxHasTheNoteAboutPartTimeWork() {
+    void theNoteAboutPartTimeWorkIsAlwaysThere() {
         GuideField line = main(Who.ONE, "100000").line(FLAT, Column.FEDERAL);
 
         assertEquals(GuideFieldState.READY, line.state());
@@ -154,6 +156,11 @@ class OtherJobCostsTest {
         assertEquals(
                 List.of("ch-zh-tax.src.zh_guide_2026_part", "ch-zh-tax.src.ch_job_costs"),
                 line.sourceNeedIds());
+
+        GuideField state = main(Who.ONE, "100000").line(FLAT, Column.STATE);
+        assertEquals(Optional.of(OtherCostTexts.PART_TIME), state.noteKey());
+        assertEquals(List.of("ch-zh-tax.src.zh_guide_2026_part"), state.sourceNeedIds());
+        assertEquals(Optional.empty(), side("10000").line(SIDE_FLAT, Column.STATE).noteKey());
     }
 
     /** The own entry decides, also if it is the lower amount. The steps show both. */

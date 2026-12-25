@@ -12,21 +12,19 @@ import java.util.Set;
 /**
  * Rules C10 and C11, the flat amount: form 360, lines 212 and 216.
  *
- * @param reducible the person whose flat amount is lower for a part of a year or part-time work.
- *     Only the federal order says so, and only for the main job
+ * @param mainJob the person, if the line is for the main job. Its flat amount is lower for a part
+ *     of a year or part-time work. Only the federal order says so. The order of the canton is
+ *     silent, so its column asks too
+ * @param sources the official sources of the rule itself
  */
-record FlatJobCosts(String lineId, JobFlat flat, Optional<Who> reducible) implements Formula {
+record FlatJobCosts(String lineId, JobFlat flat, Optional<Who> mainJob, List<String> sources)
+        implements Formula {
 
     static final String FEDERAL_ORDER = "ch-zh-tax.src.ch_job_costs";
 
     @Override
     public Set<String> parts(YearFacts facts) {
         return Set.of(flat.income());
-    }
-
-    @Override
-    public List<String> sources() {
-        return reducible.isPresent() ? List.of(FEDERAL_ORDER) : List.of();
     }
 
     @Override
@@ -42,11 +40,9 @@ record FlatJobCosts(String lineId, JobFlat flat, Optional<Who> reducible) implem
         BigDecimal exact = flat.write(steps, salary);
         steps.round(exact);
         // No paper says the part of the time, and no order says the part of the amount.
-        Optional<String> partTime = reducible.map(who -> OtherCostTexts.PART_TIME);
+        Optional<String> partTime = mainJob.map(who -> OtherCostTexts.PART_TIME);
         boolean partYear =
-                reducible
-                        .filter(who -> !JobFacts.of(who, facts, entries).isWholeYear())
-                        .isPresent();
+                mainJob.filter(who -> !JobFacts.of(who, facts, entries).isWholeYear()).isPresent();
         Optional<String> doubt =
                 flat.low().value().compareTo(salary.amount()) > 0
                         ? Optional.of(OtherCostTexts.ABOVE_SALARY)
