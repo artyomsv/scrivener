@@ -95,6 +95,7 @@ extra ci/changes.paths             all
 extra ci/gate.sh                   all
 extra ci/test-local-init.sh        local-init
 extra ci/test-local-stack.sh       local-init
+extra ci/backup-cases.sh           local-init
 extra ci/test-keycloak-realm.sh    local-init
 extra ci/test-stack.sh             local-init
 extra ci/dump-stream-cases.sh      local-init

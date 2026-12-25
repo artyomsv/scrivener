@@ -38,13 +38,13 @@ launch_dump() { # bucket and object, option of "docker compose run"...
     db-init bash -euc "$dump_job" job "$1" >"$work/launch" 2>&1 </dev/null || cat "$work/launch" >&2
 }
 
-# Prints the code of the script, if there is one, and the exit code. Its output is then in dump-out.
+# Prints the codes of the scripts, if there are any, and the exit code. The output is then in dump-out.
 end_dump() {
   local code
   code=$(timeout 120 docker wait "$dump_name") || code=none
   docker logs "$dump_name" >"$work/dump-out" 2>"$work/dump-messages" || true
   docker rm --force --volumes "$dump_name" >/dev/null || true
-  echo "$(sed -n 's/^dump-stream.sh: //p' "$work/dump-messages") exit $code" | xargs
+  echo "$(sed -nE 's/^(dump-stream|backup)\.sh: //p' "$work/dump-messages") exit $code" | xargs
 }
 
 run_dump() { # as for launch_dump

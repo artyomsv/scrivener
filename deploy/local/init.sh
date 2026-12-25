@@ -16,7 +16,7 @@ services=(
 )
 secrets=(
   db_superuser db_migrate db_app db_worker db_logclean db_backup db_keycloak
-  s3_admin s3_app keycloak_admin oidc_web oidc_runner oidc_accounts
+  db_keycloak_backup s3_admin s3_app s3_backup keycloak_admin oidc_web oidc_runner oidc_accounts
 )
 
 fail() {
