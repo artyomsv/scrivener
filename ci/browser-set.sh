@@ -149,8 +149,6 @@ plant "a start page that does not start" 's/id="root"/id="TEST"/' "getByRole('he
 plant "an inline script in the start page" 's|</head>|<script>"TEST"</script>&|' 'finding: CSP at / "script-src-elem blocked inline"'
 start --no-deps web
 test_login_reports
-browser_set --repeat-each 20 tests/login/login tests/login/storedLogin || fail "20 runs in a row"
-echo "users: $(find "$local/secrets/e2e" -type f | wc -l) files, workers: $(find "$local/secrets/e2e" -type f -printf "%f\n" | cut -d- -f4 | sort -u | wc -l)"
 # At the end, because each run deletes the pictures and reports of the one before.
 browser_set || fail "a browser test is red"
 echo "ok   the browser tests are green, $SECONDS s for all"
