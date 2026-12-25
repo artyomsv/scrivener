@@ -1,6 +1,7 @@
 package docvault.pack.api;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -42,6 +43,16 @@ final class Samples {
     static final GuideSection GUIDE_SECTION =
             new GuideSection(MARK, MARK, MARK, List.of(GUIDE_FIELD));
 
+    static final ListRow LIST_ROW =
+            new ListRow(
+                    Optional.of(LocalDate.EPOCH),
+                    Optional.of(MARK),
+                    Optional.empty(),
+                    Optional.of(MONEY),
+                    Optional.of(ID),
+                    List.of(ID),
+                    true);
+
     /** Records with data of the user, and what their toString() may show. */
     static final Map<Record, String> CONTENT =
             Map.ofEntries(
@@ -73,8 +84,9 @@ final class Samples {
                                     MARK, Optional.of(MONEY), Optional.of(MARK), Optional.of(MARK)),
                             "OwnEntry[]"),
                     Map.entry(
-                            new Attachment(MARK, MARK, List.of(ID), true),
-                            "Attachment[documents 1]"));
+                            new Attachment(MARK, MARK, List.of(ID), true, List.of(LIST_ROW)),
+                            "Attachment[documents 1, rows 1]"),
+                    Map.entry(LIST_ROW, "ListRow[values 1]"));
 
     /** Records that hold only fixed texts of the pack. */
     static final List<Record> DEFINITIONS =
@@ -82,6 +94,7 @@ final class Samples {
                     new PackInfo(MARK, MARK, MARK, "CHF", List.of("de"), List.of(MARK)),
                     new DocumentTypeDef(MARK, MARK, MARK, List.of(MARK), List.of(MARK)),
                     new FieldDef(MARK, MARK, MARK, ValueType.MONEY, true, false),
+                    new ConstantDef(MARK, MARK, MARK),
                     new OwnEntryDef(MARK, MARK, true),
                     new SplitDef(MARK, MARK),
                     new ExtractionDef(MARK, MARK, MARK, false),

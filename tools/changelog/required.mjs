@@ -22,7 +22,8 @@ function addRequired(node, place, names) {
   }
 }
 
-function requiredValues(root, commit) {
+/** Each required value of the chart: the file, then its place in the schema. */
+export function requiredValues(root, commit) {
   const names = new Set();
   if (listFiles(root, commit, [SCHEMA]).length === 0) return names;
   let schema;

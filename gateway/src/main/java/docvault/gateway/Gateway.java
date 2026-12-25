@@ -7,6 +7,7 @@ import java.net.InetSocketAddress;
 import java.net.NetworkInterface;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Optional;
 
 /**
  * The program: reads the start values, sets its own end, and listens in the network of its unit.
@@ -51,6 +52,8 @@ public final class Gateway {
                             new InetSocketAddress(address, PORT),
                             secrets.serverTls(),
                             new JobTarget(values.jobOrigin(), values.jobCa(), secrets.jobToken()),
+                            // Always a unit A until the gateway can call a provider.
+                            Optional.empty(),
                             Limits.PRODUCTION,
                             log));
         } catch (IOException e) {
