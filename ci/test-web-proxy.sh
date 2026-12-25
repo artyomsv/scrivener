@@ -194,11 +194,24 @@ test_certificate() {
   answer "a service with a certificate of another CA" 502 "$no_store" "" /api/TEST app.localhost
 }
 
-# A new container of the service has another address, and web stays.
+# Each worker of nginx keeps addresses for itself. With more than one, a worker that never asked before
+# finds the new address also without "valid". So the case would say nothing about an old address.
+start_one_worker() {
+  local before=$changed
+  sed 's/^worker_processes auto;$/worker_processes 1;/' "${changed:-web/nginx.conf}" >"$work/one-worker.conf"
+  chmod 644 "$work/one-worker.conf"
+  grep -qx 'worker_processes 1;' "$work/one-worker.conf" || fail "web/nginx.conf has no line for the workers"
+  changed=$work/one-worker.conf
+  start_web app.localhost
+  changed=$before
+}
+
+# A new container of the service has another address, and web stays. Both run for a moment, so Docker
+# cannot give the old address again. Nobody asks web in this moment, so it never learns both.
 test_new_address() {
   local answers=no
   docker rm --force "${services[@]}" >/dev/null 2>&1 || true
-  start_web app.localhost
+  start_one_worker
   answer "no service" 502 "$no_store" "" /api/TEST app.localhost
   start_service "$network-1"
   if service_answers 30; then answers=yes; fi
