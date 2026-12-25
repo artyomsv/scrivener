@@ -42,8 +42,8 @@ Source: [section 23](spec/01-keys-and-sessions.md#23-not-verified-and-open).
 | Point | Closed by |
 |---|---|
 | Tink for Python: import of raw keys for AES-GCM, streaming and HPKE; export of the raw public key. Works in the trial with 1.16.1 and a small helper, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51494358072)). Open: the product code `docproc/crypto.py`, and with it the Python half of T-CRY-05. The Java half passes in CI, so the list of open tests no longer names T-CRY-05 | Slice K18, step 3a |
-| Vault code form of 8.1 with other password apps, in Firefox and on Android; the user name text; what each app does when a new code is saved for the same user name (section 15) | Spike 1, with D15, before K10 |
-| Derivation of 8.5 on the real devices | Spike 1, before K12 |
+| Vault code form of 8.1 with other password apps, in Firefox and on Android; the same code on a second device; the user name text; what each app does when a new code is saved for the same user name (section 15). No result yet: tests by hand are open ([record](spikes/spike-1-vault-code.md)) | Spike 1, with D15, before K10 |
+| Derivation of 8.5 on the real devices. Chromium, Firefox and WebKit on Linux make the same keys as Java, 23.12.2026 ([record](spikes/spike-1-vault-code.md)). Open: Safari on a phone | Spike 1, before K12 |
 | Quarkus 3.40: `sid` in the back-channel event | Slice K15 |
 | If the web server writes small raw bodies to disk | Test in K10: search the file system for the unlock key |
 
@@ -54,7 +54,6 @@ Source: [section 18](spec/02-data-model.md#18-not-verified).
 | Point | Closed by |
 |---|---|
 | All SQL of this file on PostgreSQL 18 | Slices DM1 to DM19 |
-| The part of T-ISO-06 for the DAO: no DAO writes a row with a `vault_id` yet | Slice DM6 |
 | Index use with a policy function that reads another table | Plan test, slice DM11 |
 | `--no-unlogged-table-data` together with `pg_read_all_data` and row-level security | Restore test, part 09 |
 | Size assumptions of section 17. Only the index is measured: 142.3 MiB of locked files for 25,000 pages, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51478162346)) | Spike 2 |
@@ -158,9 +157,11 @@ Source: [section 24](spec/08-user-interface.md#24-open-points).
 | Point | Closed by |
 |---|---|
 | React Aria and Trusted Types work with the strict CSP. For buttons, links, fields, lists, dialogs, the side panel, menus, tabs, tooltips and Lingui, `ci/component-page.sh` finds no report in Chromium behind the image `web`, also when the browser says that it is an iPhone. `ci/browser-set.sh` finds none on the start page in the real stack. Open: a list and a dialog in Safari on a real iPhone, also with its keyboard open | Slice 2 |
-| Form fields and their lists keep borders, focus and icons in the high contrast mode of the system (08, section 16). They are drawn with borders for this, but Chromium in CI did not replace the colours, so nobody has seen it | Slice 2 |
-| Filling of the vault code by other password apps, in Firefox and on Android | Spike 1. Pasting and typing always work |
-| QR code: a small library that draws and reads it, passes the CSP and the licence check. Reading without a library in each browser | Slice 7 |
+| All finished pages (`e2e/pages.ts`), form fields and their lists keep borders, focus and icons in the high contrast mode of the system (08, sections 16 and 19). They are drawn with borders for this. The tests prove that the focus ring is an outline and that no word is cut, but Chromium in CI did not replace the colours, so nobody has seen it | Slice 2, a person with this mode switched on |
+| The Tab key reaches a radio group in which nothing is chosen. The shared check of the pages (10, section 14.2) does not ask for it | A test of the first page with such a group |
+| The finished pages are accessible in Firefox and Safari, and with a real screen reader. The shared check runs only in Chromium | Full run in Firefox and WebKit; T-A11-07 by hand |
+| Filling of the vault code by other password apps, in Firefox and on Android. No result yet ([record](spikes/spike-1-vault-code.md)) | Spike 1. Pasting and typing always work |
+| QR code: uqr 0.1.3 draws it and passes the CSP ([record](spikes/spike-1-vault-code.md)). Open: the library that reads it, and paper with a real camera | Slice 7 |
 | The privacy page (P31) names no contact of the operator and no countries, because nobody has given them. A lawyer has not read its text, so it is marked as a draft | The operator and a lawyer, before the first invited household (E31-24) |
 | The total time limit of a session fits the exception of WCAG 2.2.1 (section 19) | Accessibility expert |
 | The login needs no exception from `form-action` in any browser (section 21) | Login test in Chromium, Firefox and WebKit |
@@ -173,7 +174,7 @@ Source: [section 26](spec/09-build-deploy-operate.md#26-not-verified-and-open).
 |---|---|
 | GitHub Actions, Dependabot, CodeQL and scanners with a SHA-256 repository | Slice B01 |
 | `jlink` base image for Java 25 | Slice B06 |
-| Browser with a local CA | Spike 1, slice B08 |
+| Browser with a local CA. Chromium in CI trusts it (`ci/test-browser-frame.sh`). Open: a password app on such a page ([record](spikes/spike-1-vault-code.md)) | Spike 1, slice B08 |
 | SeaweedFS 4.58, checked by `ci/test-local-stack.sh`, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51523895153)). **TLS:** works with `-s3.cert.file` and `-s3.key.file`; 1.2 and 1.3 work, 1.1 is refused; the inner parts have no TLS and stay on 127.0.0.1. **Versioning:** works; off by default; a deletion of each version leaves nothing. **Object lock:** works, only for a bucket that was made with it. With `COMPLIANCE` also the key with all rights cannot delete a version or make its time shorter. With `GOVERNANCE` it can. Open: the lock stops S3 clients, not a person who can reach the volume or the inner parts; object lock at the final host of the storage | Before the gate |
 | Quarkus: reload of certificates, metric labels for unknown paths | Slices B09, B12 |
 | The steps for Windows in `deploy/local/README.md` from the first to the last: the build in Ubuntu under WSL 2, and a browser with the local CA. The stack itself works on Docker Desktop, tried by hand with Docker 29.8.0 on 25.12.2026: `init.sh` in Git Bash, start, names, ports only on this computer, login with password and one-time code | Follow the steps by hand on Windows |
@@ -187,7 +188,7 @@ Source: [section 26](spec/09-build-deploy-operate.md#26-not-verified-and-open).
 | `pg_dump`, `age` and `rclone` as a stream without a disk file. Works with a `TEST-` dump of `docvault` and the local S3 (`ci/dump-stream-cases.sh`), 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51664658537)). The object opens with a test key and has the same hash. While the three programs ran, no file in memory, no open file and no changed file of Docker held the marker; the same search found a planted copy in each place. When `pg_dump` dies, a cut dump is stored without its `.sha256`. The job `backup.sh` does the same for `docvault` and `keycloak` in one run (`ci/backup-cases.sh`), 25.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51706477604)). Open: a dump with the real tables of Keycloak, the real backup place, the copy of more than about 100 objects. Reading back, deletion by age and the extra dump work with a moved clock (`ci/backup-keep-cases.sh`), 25.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51752238499)); open: a deletion after real 34 days, and a storage that keeps versions or has object lock. The tests do not look at swap | Slice B15 |
 | GitHub rules and prices for a private repository | Before the change |
 | Admission tool for signed images; signature volume on several nodes; passing TLS through the ingress of the chosen host | Before D10 |
-| A password app fills in the vault code on a page with a certificate warning (section 8). The runbook installs the CA first | Spike 1 |
+| A password app fills in the vault code on a page with a certificate warning (section 8). No result yet ([record](spikes/spike-1-vault-code.md)). The runbook installs the CA first | Spike 1 |
 | Support of google-java-format for Java 25 (section 4) | Slice B02 |
 | Runbooks R06 and R09: the ways to change a secret, and the reset of a login in the admin console of Keycloak. Only `create-user.sh` runs in CI | By hand on a `TEST-` stack, then T-MAN-04 |
 | The report to the FDPIC in R06 is our own reading of the law and of the guidelines, 25.12.2026 | Lawyer (E31-24) |
@@ -198,8 +199,8 @@ Source: [section 22](spec/10-testing-and-quality.md#22-not-verified).
 
 | Point | Closed by |
 |---|---|
-| Filling of the vault code by other password apps, in Firefox and on Android; on `app.localhost` | Spike 1, steps 2 and 4 |
-| Same unlock key in the browser and in Java. `ci/component-page.sh` finds the values V1 and V2 of 01, section 21.2 in Chromium, and the Java tests find the same ones (T-CRY-07). Open: Firefox, Safari and the devices of D15 | Spike 1, step 7 |
+| Filling of the vault code by other password apps, in Firefox and on Android; on `app.localhost`. No result yet: tests by hand are open ([record](spikes/spike-1-vault-code.md)) | Spike 1, steps 2 and 4 |
+| Same unlock key in the browser and in Java. `ci/component-page.sh` finds the values V1 and V2 of 01, section 21.2 in Chromium, and the Java tests find the same ones (T-CRY-07). The spike code also passed in Firefox and in WebKit on Linux ([record](spikes/spike-1-vault-code.md)). Open: the product code in these two, and the devices of D15 | Spike 1, step 7 |
 | Test identities with a `sub` claim in Quarkus 3.40 | Slice Q03 |
 | Reading all registered routes at test time in Quarkus | Slice Q03. Second way: the OpenAPI file alone |
 | Access to container layers and the daemon folder on a CI machine | Slice Q08 |
@@ -229,13 +230,14 @@ Source: [section 16](spec/11-ci-cd-and-release.md#16-not-verified).
 | Local CA in the test browsers. Works in the headless shell of Chromium on a CI machine with a certificate store in the home folder, and another CA is refused, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51560346827)). Node finds `*.localhost` there and accepts the CA with `NODE_EXTRA_CA_CERTS`. `ci/test-browser-frame.sh` tests both in each run of the job `ui`. Open: the full Chromium, Firefox and WebKit | CD15, CD25 |
 | One-time code only once, and making a second factor through the admin API of Keycloak. Both work with Keycloak 26.7.0, 25.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51787928948)): the request that makes a user can hold a known key, and a second request takes away the task to set one up. A second login with the same code is refused in the browser. The login tests passed 20 times in a row. `ci/browser-set.sh` runs them for each image input. Open: a user without a role is refused, because no path needs a role yet | First path that needs a role |
 | `COPY --link` on a new base keeps our layers. With the builder of the Docker daemon it does not: each layer got a new ID, also with equal files, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51578566869)). Open: another builder, and fixed times in the layers | CD18 |
-| Time until a mounted file with the version is visible in a running pod | CD27 |
+| Time until a mounted file with the version is visible in a running pod. On kind it was 82 s, measured once, 25.12.2026 ([job](https://github.com/artyomsv/scrivener/actions/runs/51789771146/job/160111874478)). `ci/test-cluster.sh` prints it in each run. Open: k3s | E36-10 |
 | ClamAV with a very small signature file. An own signature works without the age option, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51482966641)). Open: a signature for the EICAR text, and the age check without a dated file | Step 3a |
 | Size of `docproc`, and time to load it. The trial image with three OCR engines has 2,730,924,562 bytes, not compressed, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51482966641)). Open: the compressed size and the time | Spike 2 |
 | GitHub rules and prices for a private repository | Before the change |
 | All times and sizes with (T) | First 20 runs, section 14 |
 | `watch.yml` on GitHub: the token may read the runs and the cache, and `github-actions[bot]` opens and updates the issue. The self-tests use a small program instead of GitHub | First day after the merge, and the first fault |
 | The local hook needs less than 2 s for a good fragment on Windows. A commit on a CI machine took 0.7 to 0.8 s, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51568652261)). On one Windows computer the secret scan alone took 3.1 s and the check of the fragments 0.7 s | A faster start of the secret scan |
+| `ci/find-candidate.sh` with a real candidate. Its self-test uses a small program instead of GitHub | CD18 |
 | The weekly run of `security.yml` runs every scan | First Monday after the merge |
 | The weekly run of `official-samples.yml` starts and loads all files. The server of Bern gave no answer to machines of GitHub from 24.12.2026, 13:47 UTC, on ([run](https://github.com/artyomsv/scrivener/actions/runs/51670253063)); if it does later: not known | First Tuesday after the merge |
 | An older version accepts newer Flyway files in the database and changes nothing (section 11.6). It works with one planted row in the history, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51527325367)). Open: with a real older image | T-OPS-06, way back |

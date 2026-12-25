@@ -193,8 +193,8 @@ A normal pull request starts at most 10 jobs: seven in `ci.yml` and one in each 
 | `ui` | For each npm project that exists (`ui`, `e2e`), `ci/npm-projects.sh`: `npm ci --ignore-scripts`, then the npm scripts `typecheck`, `lint`, `test` and `build`. `e2e` has nothing to build: there `build` loads the configuration and lists the tests of each project, without a browser. Size check. An install script runs only if `ci/npm-install-scripts.allowed` names its package. Then `ci/test-browser-frame.sh` tests the frame of `e2e` with a real browser and the local CA (sections 7.1, 7.2 and 7.7) | `ui/` with the OpenAPI file, `e2e/`, `docs/spec/README.md` (its lists of codes), `docs/architecture.md` and `docs/spec/08-user-interface.md` (the promises), `vault-crypto/src/test/vectors/suite-1.json` (its test values), `design/brand/tokens.css`, `design/reference/index.json`, `deploy/images.lock`, `deploy/local/init.sh`, `ci/`, `.github/actions/`, `ci.yml` |
 | `made-files` | `ci/made-files.sh`: `tools/test-files` writes the files of `testdata/made/` again, byte by byte. Red if one is different; the new files are then an artifact. Ruff and the self-test of the script | `testdata/made/`, `tools/test-files/`, `ci/made-files.sh`, `ci/tools.lock`, `ci/changes.sh`, `ci/changes.paths`, `ci/gate.sh`, `.github/actions/`, `ci.yml` |
 | `docproc` | `ci/docproc.sh`: installs `docproc/requirements.txt` with hashes and runs the tests with `unittest`. Ruff, mypy and pytest come with the `docproc` image | `docproc/`, `job-contract/`, `testdata/`, `ci/`, `.github/actions/`, `ci.yml` |
-| `cluster`, until `cluster.yml` exists | `ci/test-chart.sh`: `helm lint`, kubeconform with schemas from the repository, the rendered text of the chart, and planted faults. It starts no cluster | `deploy/helm/`, `sandbox-*/`, `gateway/`, `deploy/images.lock`, `ci/test-chart.sh`, `ci/chart-data-cases.sh`, `ci/chart-job-cases.sh`, `ci/chart-rule-cases.sh`, `ci/chart-paths.txt`, `ci/tools.lock`, `ci/changes.sh`, `ci/changes.paths`, `ci/gate.sh`, `.github/actions/`, `ci.yml` |
-| `chart-install`, until `cluster.yml` exists | Builds our images, starts a cluster of kind with two nodes, tries each network path of part 09, section 15, before and after the rules, installs the chart with its bundled services, and runs its two backup jobs and `log-clean` (`ci/test-cluster.sh`). It pushes nothing. The network is the one of kind; Calico comes with `cluster.yml` | `deploy/helm/docvault/`, `deploy/images.lock`, `ci/test-cluster.sh`, `ci/chart-paths.txt`, `ci/changes.sh`, `ci/changes.paths`, `ci/gate.sh`, `.github/actions/`. Not `ci.yml`, `ci/tools.lock` or our images with their scripts: it is slow, so a fault that comes from there is seen with the next change of the chart |
+| `cluster`, until `cluster.yml` exists | `ci/test-chart.sh`: `helm lint`, kubeconform with schemas from the repository, the rendered text of the chart, and planted faults. It starts no cluster | `deploy/helm/`, `sandbox-*/`, `gateway/`, `deploy/images.lock`, `ci/test-chart.sh`, `ci/chart-data-cases.sh`, `ci/chart-job-cases.sh`, `ci/chart-release-cases.sh`, `ci/chart-release.json`, `ci/chart-rule-cases.sh`, `ci/chart-paths.txt`, `ci/tools.lock`, `ci/changes.sh`, `ci/changes.paths`, `ci/gate.sh`, `.github/actions/`, `ci.yml` |
+| `chart-install`, until `cluster.yml` exists | Builds our images, starts a cluster of kind with two nodes, tries each network path of part 09, section 15, before and after the rules, installs the chart with its bundled services, applies a new release in two stages, and runs its two backup jobs and `log-clean` (`ci/test-cluster.sh`). It pushes nothing. The network is the one of kind; Calico comes with `cluster.yml` | `deploy/helm/docvault/`, `deploy/images.lock`, `ci/test-cluster.sh`, `ci/chart-paths.txt`, `ci/chart-release.json`, `ci/changes.sh`, `ci/changes.paths`, `ci/gate.sh`, `.github/actions/`. Not `ci.yml`, `ci/tools.lock` or our images with their scripts: it is slow, so a fault that comes from there is seen with the next change of the chart |
 | `ci gate` | Result of all jobs above. Until `images gate` is a required check on GitHub, it also waits for `images gate` of the same commit (section 4.3) | always |
 
 The exact list is `ci/changes.paths`. This table and that file change together.
@@ -257,7 +257,7 @@ One job, `images gate`. No push, no artifact with an image, no secret. It has wo
 - **A red `stack` without a change in the code:** a person may repeat it once. `candidate.json` holds the number of the attempt; an attempt above 1 counts as an unstable test (7.7). A second red run is a fault, not bad luck.
 - The `push` trigger ignores the paths of section 9.3 "no image input". So a commit with only documents, or a release commit, never replaces a waiting build. This is the only path filter on a trigger; it is no required check. The filter comes with E35-06. Until then the trigger has none, each commit starts the job, and T-ARC-29 compares only the other places.
 
-`candidate.json` is a workflow artifact (90 days, T):
+`candidate.json` is the only file of the workflow artifact `candidate-<commit>` (90 days, T). The name helps to find it and is no proof:
 
 ```json
 {
@@ -736,6 +736,26 @@ If a file of this list still gets into an image, a release would ship an image w
 
 **This makes the release fast:** a release commit changes no image input. So the digests of the commit before it stay valid, and nothing is built or tested again.
 
+**The candidate of a commit:** `ci/find-candidate.sh <commit>` goes back along `master` (first parent, full commit IDs) while a commit changes only "no image input" paths, max 100 commits (T). The first commit with an image input is the image commit. If it has no candidate, the script never takes an older one. It prints the image commit, the run and all digests, or one fixed code:
+
+| Code | Exit code | Meaning |
+|---|---|---|
+| `no_candidate` | 1 | The image commit has no candidate, for example because GitHub dropped its waiting build |
+| `build_runs` | 3 | A build that can make the candidate still runs. Also a start by hand, because nobody can see its commit before it ends |
+| `run_cancelled`, `run_failed` | 1 | The build of the image commit was cancelled, or is red |
+| `foreign_run` | 1 | Only a run that is no proof by rule 11 of section 3 has an artifact with this name |
+| `artifact_too_old` | 1 | GitHub deleted the artifact, or its time is over |
+| `wrong_attempt` | 1 | The candidate is of another attempt than the newest one of its run |
+| `two_candidates` | 1 | Two green runs made a candidate of this commit. A person deletes one artifact |
+| `wrong_commit`, `wrong_run` | 1 | `candidate.json` names another commit, or another run than the one that holds it |
+| `candidate_changed` | 1 | The download has not the hash that GitHub names |
+| `candidate_invalid` | 1 | It has not the form of section 4.4, a check has not passed, an image is missing or unknown, or the file is over 1 MiB (T) |
+| `not_on_master` | 1 | The commit was never the newest one of `master` (rule 12 of section 3) |
+| `no_image_commit` | 1 | 100 commits without an image input |
+| `bad_commit_id` | 2 | Not one full commit ID with 64 characters |
+| `history_incomplete` | 2 | The folder has not the whole history of `master` |
+| `not_readable` | 2 | Git or GitHub gives no complete answer |
+
 ### 9.4 Only changed images
 
 | Stage | Way |
@@ -807,7 +827,7 @@ It fails with one fixed code per line. It builds nothing.
 1. The tag has the form `v<version>`. Its commit is on `master`, and it is **the commit that added this version to `releases.json`**: its parent does not have it. A later commit also has the right `CHANGELOG.md`, but may hold a change that the changelog does not name.
 2. `check-release <version>` passes for this commit.
 3. `ci.yml` and `security.yml` are green for exactly this commit, by rule 11 of section 3. If they still run, the job waits.
-4. `ci/find-candidate.sh` goes back from the tag along `master` while the difference holds only "no image input" files. The first commit with an image input is the image commit. It must have a candidate. If its build still runs, the job waits. All waiting together: max 15 min.
+4. `ci/find-candidate.sh` finds the image commit of the tag and its candidate (section 9.3). If the build still runs (`build_runs`), the job waits. All waiting together: max 15 min.
 5. The image commit has a green full run, and `full-run.json` names the same commit and **the same digests** as `candidate.json`. If not: stop, with the command that starts one.
 6. The digests exist. The parts lists of the candidate are scanned with today's database and have no blocking finding. Lists and not images, because the images would have to be loaded first (about 1 GB, T). Measured: 5 to 7 s for the database. `ci/test-image-scan.sh` shows for a test image with old parts that its list gives the same findings. CD22 compares both for the real images.
 7. The way back of 11.6 can be calculated and agrees with the entry in `releases.json`.
@@ -951,7 +971,7 @@ This is the contract for the chart, the scripts and runbook R10. The other side 
 
 1. Verify `release.json`. Then the hashes of the files.
 2. Check that the running version is not older than `upgrade.from`, that new required values and secret names exist, and that every digest can be pulled. Take the class of the way back from `release-verify.sh --running`, not from the field.
-3. Render the chart with the digests of `release.json`. The rendered text is what gets applied.
+3. Render the chart with `release.json` as the value `release` (09, section 14.2). The rendered text is what gets applied.
 4. The stage `test` gets the update first. Then the smoke test and the browser set `@stage`.
 5. **A person approves production.** Production gets the same `release.json`, byte for byte.
 6. No stage builds an image. No stage uses a tag.
@@ -979,8 +999,10 @@ This is the contract for the chart, the scripts and runbook R10. The other side 
 | 8 | Keep a record: version, digests, backup name, schema before and after, duration, result | - |
 
 - **No `helm upgrade --atomic`.** It would start the old version on the new schema.
-- The chart puts a component label on each object, so that a staged apply is possible, and it can take a pull secret by name in the release and the sandbox namespace. Our public images need none; a copy in another registry can.
-- The version is **not** a value of the pod template. It comes from a mounted file that the service reads again. So a release that does not change `vault-service` does not restart it. The time until a running pod sees the new file: not verified.
+- The chart puts the label `app.kubernetes.io/component` on each object, so that a staged apply is possible: `kubectl apply --selector 'app.kubernetes.io/component!=sandbox-runner'` is step 5, and the same with `=` is step 7. The three namespaces and their `default-deny` have the component `base`; before the first start they come first, then the Secrets.
+- The chart can take a pull secret by name for each namespace that has pods. Our public images need none; a copy in another registry can.
+- **The chart has no hook and nothing that goes back by itself.**
+- The version is **not** a value of the pod template. It comes from a mounted file that the service reads again. So a release that does not change `vault-service` does not restart it. A running pod saw the new file after 82 s on kind (section 16).
 - The file holds only the version `X.Y.Z` and at most one line end. Its path is `docvault.release.version-file`. The service reads max 64 bytes, and again when a question comes and the last reading is older than 10 s (T).
 - Without the file the answer is the text `local`. A file with another form, or one that cannot be read, never changes the answer: the last good version stays, and the log gets `release_file_refused` with the code `release_file_not_valid` or `release_file_unreadable`. The smoke test then sees the wrong version.
 - The build of the image sets `DOCVAULT_BUILD_COMMIT` to the full commit ID. The start log shows its first 12 characters.
@@ -1160,7 +1182,7 @@ A warning in two weeks in a row opens or updates one issue, "Pipeline warning". 
 | Local CA in the full Chromium, Firefox and WebKit. The headless shell and Node are tested (section 7.1) | CD15, CD25 |
 | One-time code only once, and making a second factor through the admin API of Keycloak | CD24 |
 | `COPY --link` on a new base keeps our layers. With the builder of the Docker daemon it does not: each layer got a new ID, also with equal files, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51578566869)). Open: another builder, and fixed times in the layers | CD18 |
-| Time until a mounted file with the version is visible in a running pod | CD27 |
+| Time until a mounted file with the version is visible in a running pod. On kind it was 82 s, measured once, 25.12.2026 ([job](https://github.com/artyomsv/scrivener/actions/runs/51789771146/job/160111874478)). `ci/test-cluster.sh` prints it in each run. Open: k3s | E36-10 |
 | ClamAV with a very small signature file. An own signature works without the age option, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51482966641)). Open: a signature for the EICAR text, and the age check without a dated file | Step 3a |
 | Size of `docproc`, and time to load it. The trial image with three OCR engines has 2,730,924,562 bytes, not compressed, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51482966641)). Open: the compressed size and the time | Spike 2 |
 | GitHub rules and prices for a private repository | Before the change |
