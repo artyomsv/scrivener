@@ -98,36 +98,32 @@ Rules:
 - A path parameter that is not a lower-case UUID shows P32 without a request.
 - Query parameters that are permitted: `page` (number) and `sort` (a name from a fixed list). Filters, search text, names, years and amounts never go into the URL.
 - `history.state` holds nothing of ours. Browsers can write it to disk for a session restore.
-- A path with another form (a coded letter, capital letters, a `/` at the end) also shows P32. A path that nobody can decode is replaced by `/not-found` before the router reads it, because the router would write it to the console.
 - On each route change: focus goes to the page heading (`h1`, `tabindex="-1"`), scroll goes to the top (Back restores the old place), and the title is `<page name> - <app.name>`.
 
 **Guard.** One component `RequireState` compares `needs` with `appState`:
 
 ```mermaid
 flowchart TD
-  A[Route opens] --> C{needs A?}
-  C -- yes --> P[Show page]
-  C -- no --> B{"GET /api/me known?"}
+  A[Route opens] --> B{"GET /api/me known?"}
   B -- no --> W[Start screen, no page content]
-  B -- yes --> D{Logged in?}
+  B -- yes --> C{needs A?}
+  C -- yes --> P[Show page]
+  C -- no --> D{Logged in?}
   D -- no --> P01["P01 /welcome"]
-  D -- yes --> K{"CLOSING, and the page does not stay open?"}
-  K -- yes --> P27["P27 /settings/account"]
-  K -- no --> R{needs CE or OP?}
+  D -- yes --> R{needs CE or OP?}
   R -- yes, role is there --> P
   R -- yes, role is missing --> E404[Page not found]
   R -- no --> S{appState}
+  S -- CLOSING --> P27["P27 /settings/account"]
   S -- NO_VAULT or SETUP, page needs S or V --> P02["P02 /setup"]
   S -- LOCKED, page needs V --> P03["P03 /unlock"]
   S -- enough --> P
 ```
 
 - In `CLOSING`, the pages P21, P22, P24, P25, P27 and P31 stay open. All others go to P27.
-- An unknown state of a newer service opens no page: screen X4.
-- The guard only shows the page that helps. It replaces no check of the service.
 - A user with a role but no vault can use the admin pages. P02 shows a link to them.
 - A missing role shows "Page not found", not "Forbidden".
-- **Return path.** Before a jump to `/welcome` or `/unlock`, `session/returnPath.ts` stores the wanted path in `sessionStorage` (key `docvault.return`). It is read once and deleted. It is used only if it matches a known route pattern with UUIDs. Anything else is ignored. The home page is not stored. After the login the service always opens `/`; there the app takes the return path, and the guard decides again for this page.
+- **Return path.** Before a jump to `/welcome` or `/unlock`, `session/returnPath.ts` stores the wanted path in `sessionStorage` (key `docvault.return`). It is read once and deleted. It is used only if it matches a known route pattern with UUIDs. Anything else is ignored.
 
 ### 2.4 Code splitting
 

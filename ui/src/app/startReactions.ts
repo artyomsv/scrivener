@@ -1,6 +1,5 @@
 import type { QueryClient } from "@tanstack/react-query";
 import { forgetOpened } from "../api/queryClient";
-import { READS } from "../api/queryKeys";
 import { type ReactionPage, registerReactions } from "../api/reactions";
 import { endOpenPeriod } from "../session/openPeriod";
 
@@ -19,8 +18,6 @@ export function registerStartReactions(
       else forgetOpened(client);
     },
     goTo: (page) => {
-      // The code says that the state of the user is another one than the app thinks.
-      void client.invalidateQueries({ queryKey: READS["/api/me"] });
       openPage(page);
     },
   });
