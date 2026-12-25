@@ -37,7 +37,7 @@ CONF
 }
 
 # Keycloak owns its database and cannot connect to docvault: 01-roles.sh takes that right from PUBLIC.
-# So its backup role, which may read all data, reads only the database keycloak.
+# The same holds for its backup role, which may read all data where it can connect.
 make_databases() {
   PGDATABASE=postgres run_sql <<'SQL'
 SET client_min_messages = warning;

@@ -92,6 +92,9 @@ test_backup_run() {
   start_backup
   same "backup: the job has a read-only root, no volume and no folder of the host to write to" "true " \
     "$(docker inspect -f '{{.HostConfig.ReadonlyRootfs}} {{range .Mounts}}{{if .RW}}{{.Destination}} {{end}}{{end}}' "$dump_name")"
+  same "backup: no capability, no new rights, and it is only in the network data" \
+    "$(id -u):$(id -g) [ALL] [no-new-privileges:true] ${COMPOSE_PROJECT_NAME}_data" \
+    "$(docker inspect -f '{{.Config.User}} {{.HostConfig.CapDrop}} {{.HostConfig.SecurityOpt}} {{range $name, $net := .NetworkSettings.Networks}}{{$name}} {{end}}' "$dump_name" | xargs)"
   same "backup: the job gets only its secrets" "backup_recipient db_backup db_keycloak_backup s3_backup tls_ca" \
     "$(docker inspect -f '{{range .Mounts}}{{println .Destination}}{{end}}' "$dump_name" | sed -n 's|^/run/secrets/||p' | LC_ALL=C sort | xargs)"
   search_backup docvault
@@ -197,8 +200,8 @@ test_backup_tls() {
       grep -xE 'keycloak_backup|exit 0' | xargs)"
   same "backup: the job refuses this name, also with a weaker setting" "dump_failed docvault_failed exit 1" \
     "$(run_backup -e PGHOST=postgres -e PGSSLMODE=verify-ca)"
-  same "backup: the job refuses a wrong name of the backup place" "upload_failed docvault_failed exit 1" \
-    "$(run_backup -e DOCVAULT_BACKUP_S3_ENDPOINT=https://s3:8333 -e RCLONE_RETRIES=1 -e RCLONE_LOW_LEVEL_RETRIES=1)"
+  same "backup: the job refuses a wrong name of the backup place, also with a weaker setting" "upload_failed docvault_failed exit 1" \
+    "$(run_backup -e DOCVAULT_BACKUP_S3_ENDPOINT=https://s3:8333 -e RCLONE_NO_CHECK_CERTIFICATE=true -e RCLONE_RETRIES=1 -e RCLONE_LOW_LEVEL_RETRIES=1)"
 }
 
 test_backup() {

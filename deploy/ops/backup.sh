@@ -58,8 +58,8 @@ send_dump() { # database, role
 
 check_config
 write_logins
-# Not a setting: no value of the environment makes the check of the certificate weaker.
-export PGSSLMODE=verify-full
+# Not settings: no value of the environment makes the check of the certificates weaker.
+export PGSSLMODE=verify-full RCLONE_NO_CHECK_CERTIFICATE=false
 run=$(date -u +%Y%m%dT%H%M%SZ)
 echo "run $run"
 send_dump docvault docvault_backup

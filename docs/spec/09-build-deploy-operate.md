@@ -566,7 +566,7 @@ All networks except `edge` and `ai-out` are `internal`. So `vault-service` has n
 **`db-init`.** It makes only what is missing, so a second run changes nothing. A new password file replaces the password of its role.
 
 - Databases: `docvault` for the app, and `keycloak`. Buckets: `vault`, `corpus`, `control`, and `backup`. The last one stands for the backup place (section 20.3); only in the local stack it is on the same storage.
-- Roles: the five of part [02](02-data-model.md), section 2, by `01-roles.sh`. Two more for Keycloak: `keycloak` owns the database `keycloak`, is no superuser, and cannot connect to `docvault`. `keycloak_backup` is for the backup job: a member of `pg_read_all_data` that can connect only to `keycloak`. The five roles cannot connect to `keycloak`.
+- Roles: the five of part [02](02-data-model.md), section 2, by `01-roles.sh`. Two more for Keycloak: `keycloak` owns the database `keycloak`, is no superuser, and cannot connect to `docvault`. `keycloak_backup` is for the backup job: a member of `pg_read_all_data` that cannot connect to `docvault`. The five roles cannot connect to `keycloak`.
 - It connects as the superuser of PostgreSQL and with the S3 key "admin". Only the two storages themselves also get them, and no secret is in its log.
 - `db-init` and `migrate` have no restart. If one fails, the services after it do not start.
 - The own images are only on this computer, so Compose never looks for them in a registry (`pull_policy: never`).
@@ -1113,7 +1113,7 @@ Disk snapshots are not backups: they would copy the session table.
 **Both dumps of step 1.** `backup.sh` makes one ID per run, the time in UTC, for example `19700101T000000Z`. The objects are `dumps/<run>/docvault.dump.age` and `dumps/<run>/keycloak.dump.age`, each with its `.sha256`. A run is good only if both hash files are there and fit.
 
 - The first fault stops the job with exit code 1, and no later step runs. So the old status file stays. The codes are `docvault_failed` and `keycloak_failed`, after the code of the stream, and `config_not_valid` with the name of the variable or file.
-- PostgreSQL: always `sslmode=verify-full`; no variable of the environment changes this. The backup place must have an `https` address.
+- Both connections check the certificate and its name: PostgreSQL always with `sslmode=verify-full`, and the backup place must have an `https` address. The variables `PGSSLMODE` and `RCLONE_NO_CHECK_CERTIFICATE` do not change this.
 - Files in `/run/secrets`: `db_backup`, `db_keycloak_backup`, `s3_backup` and `backup_recipient` (the public key).
 - Variables: `PGHOST`, `PGSSLROOTCERT`, `DOCVAULT_BACKUP_S3_ENDPOINT`, `_PROVIDER` (a name of `rclone`), `_KEY_ID` and `_BUCKET`. `RCLONE_CA_CERT` only for an own CA.
 - The log holds the ID of the run, the hashes and the codes. `ci/backup-cases.sh` tests all this with `TEST-` data.
