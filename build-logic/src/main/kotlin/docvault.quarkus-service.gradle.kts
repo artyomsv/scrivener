@@ -13,6 +13,13 @@ dependencies {
   testImplementation(libs.findLibrary("quarkus-junit").get())
 }
 
+// The libraries for the web page of the dev mode ask for ranges of versions, so Gradle asks every
+// repository for them. Nobody starts the dev mode here. Quarkus reads this configuration in each
+// build, so it stays without them.
+configurations
+  .matching { it.name == "quarkusDevRuntimeClasspathConfigurationDeployment" }
+  .configureEach { exclude(group = "org.mvnpm") }
+
 // The classes of Vert.x name annotations of a library that only its own build has.
 tasks.withType<JavaCompile>().configureEach { options.compilerArgs.add("-Xlint:-classfile") }
 
