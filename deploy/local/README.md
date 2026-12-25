@@ -57,14 +57,14 @@ docker compose -f deploy/local/compose.yml ps --all
 
 ## Start on Windows with Docker Desktop
 
-Nobody has tried these steps yet (`docs/UNVERIFIED.md`). `ci/build.sh` uses programs for Linux, so it does not run in Git Bash. Do all steps in Ubuntu under WSL 2:
+The stack works on Docker Desktop, but nobody has done all these steps in this order yet (`docs/UNVERIFIED.md`). `ci/build.sh` uses programs for Linux, so it does not run in Git Bash. Do all steps in Ubuntu under WSL 2:
 
 1. In PowerShell: `wsl --install -d Ubuntu`. Choose a normal user, not root.
 2. In Docker Desktop: Settings > General > "Use the WSL 2 based engine", and Settings > Resources > WSL integration > switch on Ubuntu. Give WSL 8 GB of memory or more.
 3. In the window of Ubuntu:
 
 ```bash
-sudo apt-get update && sudo apt-get install -y curl git jq openssl unzip xz-utils
+sudo apt-get update && sudo apt-get install -y curl git jq libatomic1 openssl unzip xz-utils
 git clone https://github.com/artyomsv/scrivener.git ~/scrivener
 cd ~/scrivener
 export JAVA_HOME=$(dirname "$(dirname "$(ci/load-tool.sh jdk)")")

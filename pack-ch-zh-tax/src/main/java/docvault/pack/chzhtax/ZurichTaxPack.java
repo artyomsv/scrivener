@@ -24,9 +24,8 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * The pack of docs/spec/07. It knows its years, papers, fields and official sources. It cannot read
- * a paper or calculate yet: these lists are empty, and its two instructions say that there is
- * nothing to do.
+ * The pack of docs/spec/07. It knows its years, papers, fields and official sources, and how to
+ * read a paper. It cannot calculate yet: these lists are empty.
  */
 public final class ZurichTaxPack implements Pack {
 
@@ -35,9 +34,6 @@ public final class ZurichTaxPack implements Pack {
     private static final String FORM = ID + ".guide.form_300";
 
     private static final List<String> JURISDICTIONS = List.of("CH", "CH-ZH");
-
-    /** The version of instructions without content. The first real one is another number. */
-    private static final String NO_INSTRUCTIONS = "0";
 
     /** docs/spec/07, section 3.2. */
     private static final int FIRST_YEAR = 2000;
@@ -63,12 +59,12 @@ public final class ZurichTaxPack implements Pack {
 
     @Override
     public SplitDef split() {
-        return new SplitDef(NO_INSTRUCTIONS, "There are no rules yet. Do not split the file.");
+        return SplitInstructions.DEFINITION;
     }
 
     @Override
     public Optional<ExtractionDef> extraction(String documentTypeId) {
-        return Optional.empty();
+        return ReadingInstructions.of(documentTypeId);
     }
 
     @Override
@@ -129,8 +125,7 @@ public final class ZurichTaxPack implements Pack {
 
     @Override
     public AgentDef agent(int year) {
-        return new AgentDef(
-                NO_INSTRUCTIONS, "Answer each question with: I do not know.", JURISDICTIONS);
+        return AnalystInstructions.definition(JURISDICTIONS);
     }
 
     @Override
