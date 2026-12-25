@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// Writes the numbers that the pipeline keeps about itself (part 11, section 14). watch.yml runs it
-// each week.
+// Writes the numbers that the pipeline keeps about itself (part 11, section 14).
+// pipeline-numbers.yml runs it each week.
 //
 //   node ci/pipeline-report.mjs [--day <YYYY-MM-DD>] [--calls <number>] <folder>
 //
@@ -263,7 +263,7 @@ function readIssue() {
 
 function writeIssue(number, lines) {
   const body =
-    "`watch.yml` writes one line each week (part 11, section 14). The newest week is the first. " +
+    "`pipeline-numbers.yml` writes one line each week (part 11, section 14). The newest week is the first. " +
     "Two times are p50 / p90, and a dash is a number that does not exist yet. All numbers are in " +
     `the summary of the run.\n\n${lines.join("\n")}\n`;
   if (number === undefined) send("POST", "issues", { title: TITLE, body });
