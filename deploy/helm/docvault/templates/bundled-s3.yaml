@@ -1,0 +1,130 @@
+{{- /* Only for a test cluster. The settings and their reasons are in deploy/local/compose.yml. */}}
+{{- if .Values.bundled.enabled }}
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  {{- include "docvault.metadata" (list . "s3" "s3" "-data") | nindent 2 }}
+spec:
+  replicas: 1
+  serviceName: s3
+  selector:
+    matchLabels:
+      {{- include "docvault.selector" (list . "s3") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "docvault.selector" (list . "s3") | nindent 8 }}
+    spec:
+      {{- include "docvault.podSettings" 1000 | nindent 6 }}
+      containers:
+        - name: s3
+          image: {{ .Values.bundled.images.s3 }}
+          # SeaweedFS reads its keys from one JSON file, so it is made here, in memory.
+          command:
+            - sh
+            - -euc
+            - |
+              umask 077
+              admin=$(cat /run/secrets/s3_admin)
+              app=$(cat /run/secrets/s3_app)
+              backup=$(cat /run/secrets/s3_backup)
+              backup_read=$(cat /run/secrets/s3_backup_read)
+              backup_status=$(cat /run/secrets/s3_backup_status)
+              cat >/tmp/keys.json <<JSON
+              {"identities": [
+                {"name": "admin", "credentials": [{"accessKey": "admin", "secretKey": "$admin"}],
+                 "actions": ["Admin"]},
+                {"name": "app", "credentials": [{"accessKey": "app", "secretKey": "$app"}],
+                 "actions": ["Read:vault", "Write:vault", "List:vault",
+                             "Read:corpus", "Write:corpus", "List:corpus",
+                             "Read:control", "Write:control", "List:control"]},
+                {"name": "backup", "credentials": [{"accessKey": "backup", "secretKey": "$backup"}],
+                 "actions": ["Read:backup", "Write:backup", "List:backup",
+                             "Read:backup-control", "Write:backup-control", "List:backup-control"]},
+                {"name": "backup_read", "credentials": [{"accessKey": "backup_read", "secretKey": "$backup_read"}],
+                 "actions": ["Read:vault", "List:vault", "Read:corpus", "List:corpus",
+                             "Read:control", "List:control"]},
+                {"name": "backup_status", "credentials": [{"accessKey": "backup_status", "secretKey": "$backup_status"}],
+                 "actions": ["Read:control/ops/backup-status.json*", "Write:control/ops/backup-status.json*"]}
+              ]}
+              JSON
+              exec /entrypoint.sh "$@"
+            - s3
+          args:
+            - -logtostderr=true
+            - -stderrthreshold=ERROR
+            - server
+            - -dir=/var/tmp
+            - -ip=127.0.0.1
+            - -ip.bind=127.0.0.1
+            - -master.peers=none
+            - -master.telemetry=false
+            - -master.volumeSizeLimitMB=128
+            - -volume.max=0
+            - -volume.preStopSeconds=0
+            - -s3
+            - -s3.ip.bind=0.0.0.0
+            - -s3.config=/tmp/keys.json
+            - -s3.cert.file=/run/secrets/tls_s3_crt
+            - -s3.key.file=/run/secrets/tls_s3_key
+            - -s3.autoCreateBucket=false
+            - -s3.iam=false
+            - -s3.port.iceberg=0
+            - -s3.port.lance=0
+          {{- include "docvault.containerSettings" . | nindent 10 }}
+          env:
+            - name: WEED_LEVELDB2_DIR
+              value: /var/tmp/filerldb2
+            - name: WEED_GRPC_CA
+              value: /run/secrets/tls_ca
+            - name: WEED_GRPC_S3_CERT
+              value: /run/secrets/tls_s3_crt
+            - name: WEED_GRPC_S3_KEY
+              value: /run/secrets/tls_s3_key
+          ports:
+            - containerPort: 8333
+          {{- include "docvault.memory" "1Gi" | nindent 10 }}
+          readinessProbe:
+            httpGet:
+              scheme: HTTPS
+              path: /healthz
+              port: 8333
+            periodSeconds: 5
+            timeoutSeconds: 5
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+            - name: secrets
+              mountPath: /run/secrets
+              readOnly: true
+            - name: data
+              mountPath: /var/tmp
+            # The image wants a volume here. Nothing uses it.
+            - name: unused
+              mountPath: /data
+      volumes:
+        {{- include "docvault.tmp" . | nindent 8 }}
+        - name: unused
+          emptyDir:
+            medium: Memory
+            sizeLimit: 1Mi
+        {{- include "docvault.bundledSecrets" (list . "s3_admin" "s3_app" "s3_backup" "s3_backup_read" "s3_backup_status" "tls_ca" "tls_s3_crt" "tls_s3_key") | nindent 8 }}
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources:
+          requests:
+            storage: 10Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  {{- include "docvault.metadata" (list . "s3" "s3" "-data") | nindent 2 }}
+spec:
+  selector:
+    {{- include "docvault.selector" (list . "s3") | nindent 4 }}
+  ports:
+    - port: 8333
+{{- end }}

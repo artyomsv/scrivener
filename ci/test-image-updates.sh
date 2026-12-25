@@ -101,6 +101,9 @@ same "a newer version of Java" \
   "$(updates "TEST-a 1.0.5_8-jre docker.io/test/java@$old")"
 same "an unknown image is red and hides no other one" "ok   TEST-b 1.9 exit 1" \
   "$(updates "TEST-a 1.9 docker.io/test/unknown@$old" "TEST-b 1.9 docker.io/test/same@$old")"
+same "the node of kind has its digest on another page" \
+  "ask  kind-node 1.9: the page of the release of kind in ci/tools.lock has the digest exit 0" \
+  "$(updates "kind-node 1.9 docker.io/test/rebuilt@$old")"
 same "a row without a digest" " exit 1" "$(updates "TEST-a 1.9 docker.io/test/same")"
 same "a file without a row" " exit 1" "$(updates)"
 
@@ -127,6 +130,7 @@ if [[ -z ${SCRIPT:-} ]]; then
   plant "a version with two words behind the number" 's/(-\[a-z0-9.\]+)\*/(-[a-z0-9.]+)?/'
   plant "a newer version of Java" 's/ | tr _ "~"//'
   plant "an unknown image is red and hides no other one" 's/ || red=1$/ || exit 1/'
+  plant "the node of kind has its digest on another page" 's/== kind-node/== TEST/'
   plant "a file without a row" '/-gt 0 ]] || problem/d'
 fi
 

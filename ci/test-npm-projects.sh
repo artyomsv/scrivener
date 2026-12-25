@@ -81,6 +81,15 @@ it("TEST planted fault", () => {
   expect(1).toBe(2);
 });
 EOF
+  # An answer that is used as something else than the OpenAPI file says.
+  plant ui/src/app/TestAnswer.ts <<'EOF'
+import { apiFetch } from "../api/apiFetch";
+export const planted = async (): Promise<number> =>
+  (await apiFetch("/api/public-config", { userAction: false })).appName;
+EOF
+  # A changed record of the API, but the types are old.
+  sed -i 's/"filePages"/"plantedPages"/' "$tree/ui/src/api/openapi.json"
+
   # One key less in German.
   sed -i '/^msgid "nav.home"$/,/^$/d' "$tree/ui/src/i18n/locales/de.po"
 
@@ -93,11 +102,13 @@ EOF
 
   expect "ui: planted faults" 1 ui
   finds "TestType.ts"
+  finds "TestAnswer.ts"
   finds "RED  ui: typecheck"
   finds '"features/home" must not import "features/documents"'
   finds "no-implied-eval"
   finds "RED  ui: lint"
   finds "TEST planted fault"
+  finds "generated.ts is made from this openapi.json, else run: npm run api-types"
   finds "de: nav.home has no text"
   finds "en: error.test_code has no text"
   finds "de: error.test_code has no text"
