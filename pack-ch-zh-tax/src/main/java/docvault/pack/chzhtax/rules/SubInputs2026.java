@@ -42,7 +42,7 @@ final class SubInputs2026 {
                         .paper(paper, "reduction_included")
                         .build(),
                 line(PREMIUMS, 606).lines(PREMIUMS, 607, 605).build(),
-                limit(611).role("PARTNER").build(),
+                limit(611).role("PARTNER").answers("pension_fund_p2").build(),
                 limit(612).build(),
                 limit(613).role("CHILD").build(),
                 limit(614).role("OTHER").build(),
@@ -51,10 +51,13 @@ final class SubInputs2026 {
                 line(PREMIUMS, 270).lines(PREMIUMS, 606, 616).build());
     }
 
-    /** A limit without a premium limits nothing. Which one counts depends on the pension fund. */
+    /** No premium, no limit. The base limit depends on the pension fund and on pillar 3a. */
     private static LineInputs.Builder limit(int code) {
         LineInputs.Builder line = line(PREMIUMS, code).lines(PREMIUMS, 606);
-        return code <= 612 ? line.answers("pension_fund_p1") : line;
+        if (code <= 612) {
+            line.answers("pension_fund_p1").compared("deductions", 262, 263);
+        }
+        return line;
     }
 
     static List<LineInputs> education() {

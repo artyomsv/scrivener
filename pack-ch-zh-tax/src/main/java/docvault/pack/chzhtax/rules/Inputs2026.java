@@ -113,6 +113,7 @@ final class Inputs2026 {
                         .build(),
                 job(who, 5)
                         .paper(SALARY, "free_transport")
+                        .answers(who.own("travel_kind"))
                         .lines("job_costs", base + 1, base + 2, base + 4)
                         .build(),
                 job(who, 6).paper(SALARY, "canteen").asks(who.own("meal_days")).build(),
@@ -185,7 +186,10 @@ final class Inputs2026 {
                         .compared("deductions", 260, 261)
                         .build(),
                 line("deductions", 270).lines("premiums", 270).build(),
-                line("deductions", 280).paper("pension_fund_purchase", "amount").build(),
+                line("deductions", 280)
+                        .paper("pension_fund_purchase", "amount")
+                        .paper(SALARY, "pension_fund_purchase")
+                        .build(),
                 line("deductions", 292).lines("education", 292).build(),
                 line("deductions", 283)
                         .paper(BANK, "securities_value")

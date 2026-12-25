@@ -145,18 +145,21 @@ final class GuideBuilder {
         Set<Reason> reasons = EnumSet.noneOf(Reason.class);
         Optional<Result> result = Optional.empty();
         Content content = Content.NOTHING;
-        if (isUseful(input, papers, sources)) {
+        boolean useful = isUseful(input, papers, sources);
+        if (useful || own.isPresent()) {
             List<GuideField> others =
                     Stream.concat(
                                     sources.stream(),
                                     fields(input.compared(), line.column()).stream())
                             .toList();
-            result =
-                    Optional.ofNullable(formulas.get(line.id()))
-                            .map(formula -> formula.result(facts, entries, amounts(others)));
-            content = content(input, result);
             addReasons(reasons, input, papers, others);
-            result.ifPresent(found -> reasons.addAll(stepCheck.reasons(found, done)));
+            if (useful) {
+                result =
+                        Optional.ofNullable(formulas.get(line.id()))
+                                .map(formula -> formula.result(facts, entries, amounts(others)));
+                content = content(input, result);
+                result.ifPresent(found -> reasons.addAll(stepCheck.reasons(found, done)));
+            }
         }
         List<ValueFact> values = stepCheck.values(papers.values(), result);
         return FieldWriter.field(

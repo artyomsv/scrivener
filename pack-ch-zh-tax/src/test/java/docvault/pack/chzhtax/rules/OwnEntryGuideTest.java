@@ -93,6 +93,22 @@ class OwnEntryGuideTest {
         assertEquals(Optional.of(TestYear.AMOUNT), line.amount());
     }
 
+    /** docs/spec/07, 4.2: without a paper too, the line needs its answers. */
+    @Test
+    void anOwnEntryNeverHidesAMissingAnswer() {
+        TestYear year = TestYear.single().amount("line_376").amount("line_260");
+        for (String id : List.of("deductions.376.state", "deductions.260.state")) {
+            GuideField line = line(new Rules2026(), year, id);
+            assertEquals(GuideFieldState.NEEDS_CHECK, line.state(), id);
+            assertEquals(Optional.of(TestYear.AMOUNT), line.amount(), id);
+        }
+
+        year.says("shared_custody", "NO").says("pension_fund_p1", "NO");
+        for (String id : List.of("deductions.376.state", "deductions.260.state")) {
+            assertEquals(GuideFieldState.READY, line(new Rules2026(), year, id).state(), id);
+        }
+    }
+
     /** Without a formula, checked papers and answers are not enough. */
     @Test
     void aLineWithoutACalculationIsNotReady() {

@@ -185,6 +185,52 @@ class GuideStateTest {
         });
     }
 
+    /** Rule C17: the limit of a couple needs the answer of both. */
+    @Test
+    void theLimitOfACoupleNeedsBothPensionFunds() {
+        for (String entry : List.of("pension_fund_p1", "pension_fund_p2")) {
+            TestYear year = TestYear.complete().without(entry);
+            GuideField line = confirmed(year.facts(), year.entries()).get("premiums.611.state");
+            assertEquals(GuideFieldState.NEEDS_CHECK, line.state(), entry);
+            assertEquals(Optional.of(GuideNotes.ANSWER_MISSING), line.noteKey(), entry);
+        }
+    }
+
+    /** Rule C07: a salary without a way of travel is a question, not a cost of nothing. */
+    @Test
+    void theTravelCostsOfASalaryNeedTheWayOfTravel() {
+        TestYear year =
+                TestYear.single()
+                        .paper("salary_certificate", TestYear.PRIMARY, Map.of("side_job", "false"));
+        GuideField line = confirmed(year.facts(), year.entries()).get("job_costs.205.state");
+        assertEquals(GuideFieldState.NEEDS_CHECK, line.state());
+        assertEquals(Optional.of(GuideNotes.ANSWER_MISSING), line.noteKey());
+
+        year.says("travel_kind_p1", "NONE");
+        assertEquals(
+                GuideFieldState.READY,
+                confirmed(year.facts(), year.entries()).get("job_costs.205.state").state());
+    }
+
+    /** Rules C17 and C19: another paper than that of the amount decides about the line too. */
+    @Test
+    void anUncheckedValueThatOnlyDecidesIsEnough() {
+        Map<String, String> lines =
+                Map.of(
+                        "pension_fund_purchase", "deductions.280.state",
+                        "paid_ordinary", "premiums.611.state");
+        lines.forEach((field, line) -> {
+            ValueFact value =
+                    COMPLETE.values().stream()
+                            .filter(known -> known.fieldId().equals("ch-zh-tax." + field))
+                            .findFirst()
+                            .orElseThrow();
+            Map<String, GuideField> guide =
+                    confirmed(COMPLETE.unchecked(value.valueId()), COMPLETE.entries());
+            assertEquals(GuideFieldState.NEEDS_CHECK, guide.get(line).state(), line);
+        });
+    }
+
     private static void assertMissing(Map<String, GuideField> guide, String entry, String line) {
         assertNotEquals(GuideFieldState.READY, guide.get(line).state(), entry + " " + line);
         assertTrue(
