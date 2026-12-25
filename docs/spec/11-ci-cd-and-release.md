@@ -980,7 +980,7 @@ This is the contract for the chart, the scripts and runbook R10. The other side 
 
 ### 11.5 Smoke test
 
-`deploy/smoke.sh <app address> <login address> <expected version>`. Only bash and curl (7.88 or newer), under 30 s (T) after the version is visible, no login, no data. It runs in CI against the test stack too, so it cannot become old. Both addresses are `https://<host>`, with a port if it is not 443, and without a path.
+`deploy/smoke.sh <app address> <login address> <expected version>`. Only bash (4.2 or newer) and curl (7.88 or newer), under 30 s (T) after the version is visible, no login, no data. It runs in CI against the test stack too, so it cannot become old. Both addresses are `https://<host>`, with a port if it is not 443, and without a path.
 
 1. `/api/public-config` shows the expected version. Without this check the test can pass against the old version. It waits max 3 min (T); `DOCVAULT_SMOKE_WAIT` is another number of seconds.
 2. `/` and one file with a hash answer 200 with the headers of 09, section 9.

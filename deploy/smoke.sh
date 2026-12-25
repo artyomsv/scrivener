@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # The smoke test after an update (docs/spec/11-ci-cd-and-release.md, section 11.5). It has no login and
-# no data, changes nothing, and needs only bash and curl 7.88 or newer.
+# no data, changes nothing, and needs only bash 4.2 and curl 7.88 or newer.
 #
 #   deploy/smoke.sh <app address> <login address> <expected version>
 #   deploy/smoke.sh https://app.example.test https://id.example.test 0.0.1
