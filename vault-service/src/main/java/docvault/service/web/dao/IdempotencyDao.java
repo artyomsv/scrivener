@@ -49,7 +49,7 @@ public class IdempotencyDao {
                             statement.setString(2, key.route());
                             statement.setBytes(3, key.bodyCheck());
                             statement.setObject(4, recordId);
-                            statement.setDouble(5, kept.toSeconds());
+                            statement.setDouble(5, (double) kept.toSeconds());
                         })
                 == 1;
     }
