@@ -65,6 +65,7 @@ public final class BuiltService implements AutoCloseable {
         environment.put("QUARKUS_HTTP_PROXY_TRUSTED_PROXIES", "127.0.0.1");
         environment.put("QUARKUS_MANAGEMENT_PORT", "0");
         environment.put("QUARKUS_HTTP_SSL_PORT", "0");
+        environment.put("DOCVAULT_JOBS_PORT", "0");
         for (Map<String, String> settings : List.of(certificate, pools)) {
             settings.forEach((name, value) ->
                     environment.put(
