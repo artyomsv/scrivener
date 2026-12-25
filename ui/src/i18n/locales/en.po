@@ -825,6 +825,14 @@ msgid "page.welcome.logged_out"
 msgstr "You are logged out."
 
 #. js-lingui-explicit-id
+msgid "page.welcome.logged_out_here"
+msgstr "You are logged out of this app."
+
+#. js-lingui-explicit-id
+msgid "page.welcome.login_still_open"
+msgstr "The login service did not answer, so your login there may still be open. Then the next login in this browser needs no password. To end it too, log in and log out again when the service is back."
+
+#. js-lingui-explicit-id
 msgid "page.welcome.account_deleted"
 msgstr "Your account is deleted."
 

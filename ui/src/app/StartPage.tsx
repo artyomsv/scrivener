@@ -81,13 +81,18 @@ function useStart() {
   // A login that ended is known from the code of the service. The other two are only what the user
   // wanted, so they are true only when the service sees no login any more.
   const reason = stored === "LOGIN_ENDED" || isAnonymous ? stored : null;
+  // A new try deletes the error of the query.
+  const isDown = isTrying || (user === undefined && isLoginServiceDown(error));
+  // The logout could not reach the login service. This stays true when the service is back.
+  const [isStillOpen, setStillOpen] = useState(false);
+  if (isDown && stored === "LOGGED_OUT" && !isStillOpen) setStillOpen(true);
   return {
     reason,
+    isStillOpen,
     // After "Your login ended." the page stays: a service that says both would send the user around.
     isLoggedIn: user !== undefined && !isAnonymous && stored !== "LOGIN_ENDED",
     isTrying,
-    // A new try deletes the error of the query.
-    isDown: isTrying || (user === undefined && isLoginServiceDown(error)),
+    isDown,
     /** True: the login service answers again. */
     tryAgain: async (): Promise<boolean> => {
       setTrying(true);
@@ -103,7 +108,8 @@ export function StartPage(): ReactElement {
   const text = useText();
   const noticeId = useId();
   const heading = useRef<HTMLHeadingElement>(null);
-  const { reason, isLoggedIn, isTrying, isDown, tryAgain } = useStart();
+  const { reason, isStillOpen, isLoggedIn, isTrying, isDown, tryAgain } =
+    useStart();
 
   function tryNow(): void {
     void tryAgain().then((isBack) => {
@@ -116,7 +122,16 @@ export function StartPage(): ReactElement {
   if (isLoggedIn) return <Navigate to={HOME} replace />;
 
   let notice: ReactNode = null;
-  if (isDown) {
+  if (isStillOpen) {
+    notice = (
+      <NoticeBar
+        tone={isDown ? "danger" : "warning"}
+        title={text("page.welcome.logged_out_here")}
+      >
+        {text("page.welcome.login_still_open")}
+      </NoticeBar>
+    );
+  } else if (isDown) {
     notice = (
       <NoticeBar tone="danger" title={text("error.login_service_unavailable")}>
         {text("page.welcome.documents_safe")}

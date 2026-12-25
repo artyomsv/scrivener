@@ -16,6 +16,7 @@ public enum Route {
     VAULT("/api/vault"),
     VAULT_CHECKS("/api/vault/checks"),
     AI_PROVIDERS("/api/ai/providers"),
+    VAULT("/api/vault"),
 
     INTERNAL_CLAIM("/internal/jobs/claim"),
     INTERNAL_HEARTBEAT("/internal/jobs/{jobId}/attempts/{attempt}/heartbeat"),

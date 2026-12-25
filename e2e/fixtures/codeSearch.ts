@@ -1,14 +1,14 @@
 import type { Page } from "@playwright/test";
-import { formsOf } from "./unlockValues.ts";
+import { formsOf, secretOf } from "./codeText.ts";
 
 // T-VCO-12: each place in which a vault code could stay after its use. A line in the console is no
 // place here, because the listeners make each test with one red, and e2e/self-test plants it. Nobody
 // can search the memory of JavaScript: a text that was in a field stays there for some time.
 
-/** Collects each request of the page from now on: address, headers and body. */
+/** Collects each request of the browser from now on: address, headers and body. */
 export function watchRequests(page: Page): string[] {
   const requests: string[] = [];
-  page.on("request", (request) => {
+  page.context().on("request", (request) => {
     requests.push(
       [
         `${request.method()} ${request.url()}`,
@@ -69,10 +69,9 @@ export async function placesOfCode(
   page: Page,
   requests: readonly string[],
   code: string,
-  secret: Buffer,
 ): Promise<string[]> {
   const plain = code.replaceAll("-", "");
-  const hidden = [code, plain, ...formsOf(secret)].concat(
+  const hidden = [code, plain, ...formsOf(secretOf(code))].concat(
     [code, plain].flatMap((text) => formsOf(Buffer.from(text))),
   );
   const places: Record<string, readonly string[]> = {

@@ -295,6 +295,46 @@ describe("the login service is down", () => {
     expect(lines).toEqual([]);
   });
 
+  it.each(LANGUAGES)(
+    "after a logout, it says in %s that the login there may be open",
+    async (language) => {
+      keepStartReason("LOGGED_OUT");
+      const page = await open(language);
+      const button = await screen.findByRole("button", {
+        name: i18n._("action.try_again"),
+      });
+      const message = [
+        i18n._("page.welcome.logged_out_here"),
+        i18n._("page.welcome.login_still_open"),
+      ].join(" ");
+      const shown = () =>
+        document
+          .getElementById(heading().getAttribute("aria-describedby") ?? "")
+          ?.textContent.trim();
+      expect(message).not.toContain("page.welcome");
+      expect(shown()).toBe(message);
+      expect(screen.getByRole("alert").textContent).toContain(message);
+      expect(page.textContent).not.toContain(
+        i18n._("error.login_service_unavailable"),
+      );
+
+      // The service is back, but nobody has ended the login there.
+      user("ANONYMOUS");
+      fireEvent.click(button);
+      await screen.findByRole("link", { name: i18n._("action.log_in") });
+      expect(shown()).toBe(message);
+      expect(document.activeElement).toBe(heading());
+    },
+  );
+
+  it("says nothing about a logout after another reason", async () => {
+    keepStartReason("ACCOUNT_DELETED");
+    await open();
+    await screen.findByRole("button", { name: "Try again" });
+    expect(screen.queryByText("You are logged out of this app.")).toBeNull();
+    expect(screen.queryAllByText(DOWN).length).toBeGreaterThan(0);
+  });
+
   it("keeps the message while the try runs", async () => {
     await open();
     const button = await screen.findByRole("button", { name: "Try again" });
