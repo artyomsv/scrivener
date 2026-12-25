@@ -57,7 +57,12 @@ class KeysAsTextTest extends ArchitectureTest {
                         fault(
                                 "record A(byte[] dataKey) { public String toString() {"
                                         + " return b(dataKey); } }")),
-                List.of());
+                List.of(
+                        new Allowed(
+                                "vault-service/src/main/java/docvault/service/storage/StorageKey.java",
+                                "the key secret is a text",
+                                "The client of the object store takes the S3 key only as a text."
+                                        + " It opens no vault, and its record does not show it")));
     }
 
     private static Set<String> modules() {
