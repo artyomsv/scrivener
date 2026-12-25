@@ -716,14 +716,14 @@ Class `docvault.service.ops.StartupChecks`. Each check is a pure function with a
 | 3 | `docvault_app` and `docvault_worker` own no table, are no superuser, have no BYPASSRLS, are no member of `docvault_migrate` | `role_too_strong` |
 | 4 | Every table with access V or U (README 7) has row-level security ENABLED and FORCED | `rls_missing` |
 | 5 | The schema version of Flyway is the one of this build | `schema_mismatch` |
-| 6 | No other instance holds the instance lock (below) | waits, then `second_instance` |
+| 6 | No other instance holds the instance lock (below) | `second_instance`. It does not stop the start: the service waits and is not ready |
 | 7 | Real Java options: no debug port, agent, heap dump, flight recording | `java_option_refused` |
 | 8 | `/tmp` is a memory file system; the root file system is not writable | `disk_writable` |
 | 9 | No swap for this process: cgroup swap limit is 0 or the host has none | `swap_active` |
 | 10 | No core dump: the limit is 1, or the core pattern of the host drops dumps. The limit 0 is enough only if the core pattern does not start with `\|`. No limit helps if it starts with `@` | `core_dump_active` |
 | 11 | Log level is not below INFO | `log_level_refused` |
 | 12 | The delete list is readable. All entries whose target still exists are planned again as deletion tasks, and these tasks are done. Exception: `UNLOCK_METHOD` waits for the next unlock (01, section 6.2) | `delete_list_unreadable` |
-| 13 | Enabled packs are found, and their IDs are valid | `pack_not_valid` |
+| 13 | Enabled packs are found, and their IDs and answer schemas are valid (below) | `pack_not_valid` |
 | 14 | Each name under `docvault.features` is in the list of flags (section 12.1) | `feature_unknown` |
 | 15 | The access log of Quarkus is off. It can write real paths into a file, past the log handler (section 16.3) | `access_log_refused` |
 
@@ -734,13 +734,19 @@ The log line is `start_refused` with the code in `failureCode`. A command that i
 | `database_config_not_valid` | An address has a wrong form, or the file of a CA or a password is missing |
 | `database_refused` | No answer: address, certificate, password or server. `errorClass` has the class of the cause |
 
-- The first fault stops the start, so our log has one line with one code. Quarkus then writes its own lines about the failed start. They repeat the code and show places in the code, no value. Order: first the checks of the process and its configuration, then the database. Check 5 runs before check 4, because an empty database has no table to look at.
+- The first fault stops the start, so our log has one line with one code. Quarkus then writes its own lines about the failed start. They repeat the code and show places in the code, no value. Order: first the checks of the process and its configuration, then the database. Check 5 runs before check 4, because an empty database has no table to look at. Check 6 is the last one.
 - **Check 1** wants the spelling of a browser: lower case, no slash at the end, no port 443. The header `Origin` is compared with it byte by byte.
 - **Check 2** reads `quarkus.http.proxy.trusted-proxies`: addresses, ranges or host names. As soon as there is a key of `quarkus.oidc`, `quarkus.oidc.authentication.cookie-force-secure` must be `true`.
 - **Checks 3 and 4** ask the catalogue of PostgreSQL, not a list in the code. All tables with access V or U are in the schemas `vault`, `session` and `audit`, and these have no other table. So a new table is checked at once.
 - **Check 5:** the number is in `docvault.service.db.StartState`. A test fails when a new migration does not change it. A database without migrations gives the same code.
 - **Check 7** refuses each option that starts with `-agentlib:`, `-agentpath:`, `-javaagent:`, `-Xrun`, `-XX:StartFlightRecording`, `-XX:+FlightRecorder`, `-XX:+HeapDump` or `-Dcom.sun.management.`. It reads the arguments of the running process, the variables `JAVA_TOOL_OPTIONS`, `JDK_JAVA_OPTIONS` and `_JAVA_OPTIONS`, and asks the Java machine if a heap dump is on.
 - **Check 11** reads the root level and the level of each category.
+- **Check 13** looks at each pack in `docvault.packs.enabled`:
+  - The pack is on the class path exactly once. A pack that is there but not enabled is not used. The list can be empty only if no pack is there. So a forgotten key does not start a service that knows no paper.
+  - The pack ID has letters, digits and single hyphens. Each ID of a document type or field is the pack ID and one or more parts of `.` and `lower_snake`. No document type and no field is there twice. A type and a field may have the same ID.
+  - A document type names only fields of its pack, and its duplicate fields are some of its own fields.
+  - Each answer schema has the portable form (06, section 8.1).
+  - IDs that depend on a year or on the facts of a user are not known at the start. T-PAC-01 and rule 5 of README 16 look at them.
 
 - **Checks 8 to 10** read what the kernel says about this process. What cannot be read is refused.
   - They are warnings (`start_warned` with the same code) in a test of Quarkus and errors in each image. The build fixes this mode in the program. So `QUARKUS_PROFILE=test` changes nothing in an image.
@@ -752,6 +758,10 @@ The log line is `start_refused` with the code in `failureCode`. A command that i
 - Locally, Compose sets the limit 1. A pod has no field for it: the first process of the container sets it (part 04, section 16.2; not verified, E02-13).
 - Check 12 runs at **every** start, not only after a restore. So nobody can forget it. Most starts have nothing to do, because the targets are gone. Until it ends, the service is not ready. The actions per target type are in part 02, section 14.3.
 - **Instance lock:** `vault-service` takes a PostgreSQL advisory lock on one own connection and keeps it (TD3 and README 3.3: one instance). If this connection breaks, the service is "not ready", drops all open vaults, and tries again. Two pods can exist for a short time when a node fails; only one of them works.
+  - A second instance starts, answers on the live path and waits without an end. It asks again every 5 s (T). The log has one line `instance_lock_waits` with `second_instance`, or with `database_refused` if the database gives no answer. Then `instance_lock_taken` follows.
+  - The holder also asks every 5 s and waits max 5 s for the answer. So it sees a silent break after max 10 s. PostgreSQL gives up the connection of a dead computer after about 25 s (T), so the old instance stops before a new one starts.
+  - A break gives `instance_lock_lost`. First the service is not ready, then it drops the vaults, and only after that it can take the lock again. Who holds open vaults observes the event `InstanceLockLost`. Who opens a vault asks `InstanceGuard.isHeld()` after the vault is in the list.
+  - The lock uses the role `docvault_worker`. It needs a direct connection to PostgreSQL: a proxy that shares connections between clients breaks it.
 - `sandbox-runner` has own checks: Docker Engine is 28 or newer, network rules are enforced, the runtime class exists, no forbidden rights (part 04).
 
 ---
@@ -903,7 +913,7 @@ Not in the log: `sub`, `LogUserId`, vault ID, document ID, address, query, body,
 ### 16.2 `SafeLog`
 
 ```java
-public enum LogEvent { SERVICE_STARTED, START_REFUSED, START_WARNED, MIGRATE_ENDED, MIGRATE_FAILED, RELEASE_FILE_REFUSED, REQUEST_ENDED, JOB_CLAIMED, JOB_ENDED, INTAKE_ENDED, SECURITY_ALARM, LIBRARY /* ... */ }
+public enum LogEvent { SERVICE_STARTED, START_REFUSED, START_WARNED, MIGRATE_ENDED, MIGRATE_FAILED, RELEASE_FILE_REFUSED, INSTANCE_LOCK_WAITS, INSTANCE_LOCK_TAKEN, INSTANCE_LOCK_LOST, REQUEST_ENDED, JOB_CLAIMED, JOB_ENDED, INTAKE_ENDED, SECURITY_ALARM, LIBRARY /* ... */ }
 
 public final class SafeLog {
     public static void info(LogEvent event, Field... fields) { ... }
@@ -1213,6 +1223,7 @@ Not taken: kustomize and rendered manifests, multi-architecture builds, automati
 | Quarkus: reload of certificates, metric labels for unknown paths | Slices B09, B12 |
 | nginx: no temporary file for bodies up to 50 MB in both directions. Works in the trial with the block of section 9, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51478162346)) | Slice B07, upload marker test |
 | Trusted Types with dialogs, lists and fields of React Aria. The start page of the image `web` has no report in Chromium (`ci/test-web.sh`) | Part 08, slice 2 |
+| PostgreSQL gives up the instance lock of a dead computer after about 25 s, and the old instance stops before that (section 13). The settings are sent, but no test cuts the network | Two pods on two nodes, slice B14 |
 | The local stack on Docker Desktop. CI has only Linux, and imitates the file modes there | Start by hand on Windows |
 | Smallest Keycloak right that can delete a user | Slice B10 |
 | Start checks 8 to 10 in a container on Docker Desktop. On Docker on Linux `ci/test-images.sh` tests them | Start by hand on Windows |
