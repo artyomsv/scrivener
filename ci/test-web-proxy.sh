@@ -65,13 +65,23 @@ make_service() {
   chmod -R a+rX "$work/service"
 }
 
+# Ends when the service listens. So the time of its start never counts for a case about web.
 start_service() { # name of the container
+  local end
   services+=("$1")
   docker run --detach --name "$1" --network "$network" --network-alias vault-service.localhost --read-only \
     --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges --volume "$work/service:/service:ro" \
     "$(awk '$1 == "temurin-jre" { print $3 }' deploy/images.lock)" \
     java -Dsun.net.httpserver.nodelay=true -cp /service TestService TEST-word /service/own-headers 8443=/service/right.p12 \
     8444=/service/other-name.p12 8445=/service/other-ca.p12 >/dev/null
+  end=$((SECONDS + 60))
+  until [[ $(docker logs "$1" 2>&1) == *ready* ]]; do
+    if [[ $SECONDS -ge $end ]]; then
+      docker logs "$1" >&2
+      fail "the test service does not start"
+    fi
+    sleep 0.1
+  done
 }
 
 # True as soon as the service answers through web
@@ -230,6 +240,7 @@ test_new_address() {
 # Reads each open file and each file in /tmp of the container, again and again. nginx deletes the name
 # of a temporary file at once, so a search by name is not enough. "-f" leaves out pipes and sockets.
 search='
+  touch /tmp/TEST-started
   until [ -e /tmp/TEST-stop ]; do
     for file in /proc/[0-9]*/fd/* $(find /tmp -type f); do
       if [ -f "$file" ] && grep -qF CANARY- "$file" 2>/dev/null; then readlink "$file" || echo "$file"; fi
@@ -237,11 +248,17 @@ search='
   done | sort -u'
 
 watched() { # title, command...
-  local title=$1 pid
+  local title=$1 pid end
   shift
-  docker exec "$container" rm -f /tmp/TEST-stop
+  docker exec "$container" rm -f /tmp/TEST-started /tmp/TEST-stop
   docker exec "$container" sh -c "$search" >"$work/found" &
   pid=$!
+  # Without this the body can be through before the first look, and then the case says nothing.
+  end=$((SECONDS + 60))
+  until docker exec "$container" test -e /tmp/TEST-started; do
+    [[ $SECONDS -lt $end ]] || fail "the search for files does not start"
+    sleep 0.1
+  done
   "$@"
   docker exec "$container" touch /tmp/TEST-stop
   wait "$pid" || fail "the search for files stopped"
