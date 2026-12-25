@@ -15,7 +15,8 @@ class LogoutTest {
     void anExpiredLoginStillNamesItsPersonAndItsSession() {
         String claims =
                 """
-                {"iss": "TEST-issuer", "sub": "TEST-person", "sid": "TEST-session", "exp": 0}""";
+                {"iss": "TEST-issuer", "sub": "TEST-person", "sid": "TEST-session", "exp": 0}\
+                """;
         String token =
                 "TEST."
                         + Base64.getUrlEncoder()

@@ -46,8 +46,7 @@ class LoginCheck implements HttpSecurityPolicy, JavaScriptRequestChecker {
 
     @Override
     public ChallengeData getChallenge(RoutingContext context) {
-        int status =
-                isScript(context) ? SCRIPT_WITHOUT_LOGIN : ErrorCode.LOGIN_REQUIRED.status();
+        int status = isScript(context) ? SCRIPT_WITHOUT_LOGIN : ErrorCode.LOGIN_REQUIRED.status();
         return new ChallengeData(status, "WWW-Authenticate", "OIDC");
     }
 

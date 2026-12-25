@@ -18,7 +18,9 @@ class TestPaths extends OpenPaths {
 
     /** The three faults that Quarkus has when somebody has no login. */
     static final String WITHOUT_KEYCLOAK = START + "without-keycloak";
+
     static final String TO_KEYCLOAK = START + "to-keycloak";
+
     static final String SCRIPT = START + "script";
 
     /** It needs a login, and no resource has it. */

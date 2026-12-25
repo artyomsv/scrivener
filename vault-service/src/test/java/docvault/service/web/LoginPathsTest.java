@@ -106,8 +106,7 @@ class LoginPathsTest {
 
     @Test
     void aFreshLoginReachesKeycloak() throws Exception {
-        assertEquals(
-                "login", queryOfKeycloak(api.get(LOGIN + "?prompt=login")).get("prompt"));
+        assertEquals("login", queryOfKeycloak(api.get(LOGIN + "?prompt=login")).get("prompt"));
     }
 
     /** No name and no header changes where the browser goes. */
@@ -134,8 +133,7 @@ class LoginPathsTest {
         "Forwarded, host=canary.localhost"
     })
     void aForeignAddressInAHeaderChangesNothing(String name, String value) throws Exception {
-        HttpResponse<String> response =
-                api.send(api.request("GET", LOGIN, "").header(name, value));
+        HttpResponse<String> response = api.send(api.request("GET", LOGIN, "").header(name, value));
 
         assertEquals(
                 "https://localhost:" + TestApi.PORT + CALLBACK,
