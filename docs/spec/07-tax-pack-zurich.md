@@ -94,7 +94,7 @@ enum Status { PRELIMINARY, CONFIRMED }
 
 Rules:
 
-1. A constant without `sourceNeedId`, `sourcePlace` and `readOn` does not pass the pack test.
+1. A constant without `sourceNeedId`, `sourcePlace` and `readOn` does not pass the pack test. `constants(year)` gives the ID, `sourceNeedId` and `sourcePlace` to the core. No ID is twice in a rule set: a constant with another value or place per column is two constants with the endings `.state` and `.federal`, like the lines of 10.1. Else a frozen copy has two values for one ID.
 2. `PRELIMINARY` = the source is official, but not the final document of this year. Calculations with it give at most `NEEDS_CHECK`.
 3. The pack version is `<tax year of the newest rule set>.<number>`, for example `2026.1`. Each change of a constant or a formula raises the number.
 4. An old rule set stays in the code as long as a return of its year can be a draft. A frozen return does not need it (section 15).
@@ -322,39 +322,17 @@ Common part for all types:
 6. Set `unsure` to true if a digit is not clear, or if two amounts fit.
 7. Never return an AHV number, a religion, a diagnosis or a full account number.
 
-Answer schema (short form; the field IDs of the type are an `enum`):
+Answer schema: the one of part 06, section 6.3. The field IDs of the type are the `enum` of `fieldId`. The core takes only the portable form (06, section 8.1), so these limits are not in the schema. Code checks them at the intake:
 
-```json
-{
-  "type": "object",
-  "additionalProperties": false,
-  "required": ["documentTypeId", "values"],
-  "properties": {
-    "documentTypeId": { "type": "string" },
-    "year": { "type": "integer" },
-    "personHint": { "type": "string", "maxLength": 200 },
-    "issuer": { "type": "string", "maxLength": 200 },
-    "values": {
-      "type": "array",
-      "maxItems": 200,
-      "items": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": ["fieldId", "page", "quote"],
-        "properties": {
-          "fieldId": { "type": "string", "enum": ["ch-zh-tax.net_salary"] },
-          "amount": { "type": "string", "pattern": "^-?[0-9]{1,12}(\\.[0-9]{1,2})?$" },
-          "currency": { "type": "string", "pattern": "^[A-Z]{3}$" },
-          "text": { "type": "string", "maxLength": 500 },
-          "page": { "type": "integer", "minimum": 1 },
-          "quote": { "type": "string", "minLength": 1, "maxLength": 200 },
-          "unsure": { "type": "boolean" }
-        }
-      }
-    }
-  }
-}
-```
+| Part of the answer | Limit |
+|---|---|
+| `values` | Max 200 |
+| `personHint`, `issuer` | Max 200 characters |
+| `text` | Max 500 characters |
+| `quote` | 1 to 200 characters |
+| `page` | From 1 |
+| `amount` | `^-?[0-9]{1,12}(\.[0-9]{1,2})?$` |
+| `currency` | `^[A-Z]{3}$` |
 
 Checks by code at the intake: known field ID; `amount` equals the number in `quote` (Swiss forms `1'234.50`, `1’234.50`, `1 234.50`, `1234.-`); the quote is on the page; the rules of 7.3. A failed check gives `UNCLEAR`, never a silent correction.
 
@@ -576,7 +554,7 @@ Notes on hard cases:
 
 ## 12. Constants for 2026
 
-Read on 23.12.2026 in the official files linked in section 18. ID = `ch-zh-tax.2026.` + short ID. All `PRELIMINARY` until slice 19. "Guide" = Zurich guide 2026 (part-year edition), page number as printed.
+Read on 23.12.2026 in the official files linked in section 18. ID = `ch-zh-tax.2026.` + short ID, and the ending of the column if the two columns differ (3.3, rule 1), for example `ch-zh-tax.2026.travel_limit.state`. All `PRELIMINARY` until slice 19. "Guide" = Zurich guide 2026 (part-year edition), page number as printed.
 
 | Constant | State | Federal | Place |
 |---|---|---|---|
@@ -699,6 +677,18 @@ The numbers n are the cost types that the canton [lists as deductible actual cos
 
 `childcare_list`, `health_list`, `donations_list` and `job_costs_list` are lists that the form asks for. The page shows them as a table that the user can print: date, receiver, amount, document. No PDF is made on the server in the MVP. The print page carries "Working paper".
 
+The pack gives the table as `rows` of the attachment (README, section 16, rules 19 and 20). All other attachments have no rows.
+
+| List | One row per | Date | Receiver | Amount |
+|---|---|---|---|---|
+| `childcare_list` | `costs_total` of a `childcare_statement` | - | Issuer | `costs_total`, as printed. The deductions of C23 are not in the list |
+| `health_list` | `own_share_total` and `not_covered` of a `health_costs_overview` | - | Issuer | The value |
+| | `medical_bill` with `in_insurer_overview` = no | `invoice_date` | Issuer | `amount_total` - `amount_reimbursed` |
+| `donations_list` | `donation_receipt` with `receiver_kind` = `CHARITY` | `date` | Issuer | `amount` |
+| `job_costs_list` | Person and kind of job with actual costs in 213 or 217 | - | None. `nameKey` names the kind of cost and the person | The own entry, from the step in the guide that names it with `refId` |
+
+A date comes only from a date field of the paper, never from the year or the day of the upload. So "-" in the table above is `—` on the page. `health_list` never holds `cost_group` or another word about the illness. If the canton wants exactly these amounts in the lists: **not verified** (section 23).
+
 The user downloads one paper after the other. Accepted file types and sizes of ZHprivateTax: not verified.
 
 ---
@@ -724,13 +714,14 @@ Content of the locked record. The JSON format belongs to [02](02-data-model.md),
 | `packId`, `packVersion`, `year` | For example `ch-zh-tax`, `2026.1` |
 | `corpusReleaseId`, `sourceVersionIds` | What the calculation used |
 | `filedOn`, `receiptDocumentId` | From the user |
-| `guide` | The full guide as drawn: sections, lines, amounts, steps, notes, **and the label texts in German** |
-| `values` | Each used value: ID, version, amount, document ID, page place |
-| `constants` | Each used constant: ID, value, source, place |
-| `ownEntries` | All |
-| `attachments` | Name, document ID, page range, SHA-256 of the original file |
+| `guide`, `texts` | The full guide as drawn: sections, lines, amounts, steps, notes, **and the German text of each key in it** |
+| `values` | Each used value: ID, version, German name, amount, document ID and name, page place |
+| `constants` | Each used constant: ID, value from the step, source version, place in the source as text |
+| `ownEntries` | All, with their German names |
+| `attachments` | German name, document ID and name, page range, SHA-256 of the original file |
+| `lists` | Each list of section 14 with its rows and its total |
 
-The frozen copy can be read without the pack: it holds results and labels, not references to code. A changed pack never changes it. The core draws it with its own simple table.
+The frozen copy can be read without the pack: it holds results and labels, not references to code. README, section 16, says where each German label comes from: from the server, never from the browser. A changed pack never changes it. The core draws it with its own simple table.
 
 After the freeze, any change of a used value, own entry or document of the year sets the return back to `DRAFT`. The frozen copy stays. The year page shows "Changed after filing". A second freeze makes a second frozen copy. This is the normal way after a correction.
 
@@ -891,7 +882,7 @@ Part 10 owns the levels. Rules for this pack:
 | Missing is not 0 | A year without papers has no line `READY` and no total |
 | Purity | `arch`, T-ARC-35: no import of `java.io`, `java.net`, `java.nio.file`, `java.time.Clock`, `Random`, threads, logger in `docvault.pack.chzhtax` |
 | Determinism | Same facts in another order give the same result |
-| Texts | Each key exists in both languages; each `originalName` is filled |
+| Texts | Each key exists in both languages; `germanText` gives the German text of the UI for each key of a guide, an attachment, a list row and an own entry; each `originalName` is filled |
 | eCH-0196 | Hand-made XML with `TEST-` names and 0.01 amounts, valid by the XSD; broken variants: missing segment, wrong order, zip bomb, DTD, wrong year |
 | Official example | The examples in the official documents, only in tests, with a link to the source |
 | Core free of tax | `arch` rule 3 of README 3.1 |
@@ -900,7 +891,7 @@ Part 10 owns the levels. Rules for this pack:
 
 ## 22. Interface gaps
 
-G1 to G4 and G8 are settled: README, sections 9.9 and 16, has the change. G5 and G6 need no change. G7 stays open until FR-68 is built.
+G1 to G4 and G8 to G11 are settled: README, sections 9.9 and 16, has the change. G5 and G6 need no change. G7 stays open until FR-68 is built.
 
 | No. | Gap | Change | Rule in this pack |
 |---|---|---|---|
@@ -912,6 +903,9 @@ G1 to G4 and G8 are settled: README, sections 9.9 and 16, has the change. G5 and
 | G6 | `GuideField` has one amount and no form code | No change. Two fields per line, code in `originalName` | - |
 | G7 | Decision comparison (S) has no method and no path | `List<ComparedLine> compareDecision(...)` and `GET /api/frozen-filings/{id}/comparison`, when FR-68 is built | Not built |
 | G8 | The core cannot know which own entries are valid | `List<OwnEntryDef> ownEntries(int year)` in `Pack` | See 4.2 |
+| G9 | The frozen copy needs German labels, but the server knows only keys | `Optional<String> germanText(String key)` in `Pack` | See section 15 |
+| G10 | A list has rows, but `Attachment` had only document IDs | `List<ListRow> rows` in `Attachment` | See section 14 |
+| G11 | The core cannot know the source of one constant, only those of a line | `List<ConstantDef> constants(int year)` in `Pack` | `place` is `sourcePlace` of 3.3 |
 
 ---
 
@@ -923,6 +917,7 @@ G1 to G4 and G8 are settled: README, sections 9.9 and 16, has the change. G5 and
 | Full-year guide and forms 2026 | Look at the forms page of the canton in January 2027 |
 | Year of a medical bill: bill date or payment date | Corpus: ZStB 32.1, federal circular 11; else tax office |
 | Rounding of form lines | Demo of ZHprivateTax; else tax office |
+| Amounts in the lists for childcare and health costs (section 14) | ZStB 34.1, no. 46, and ZStB 32.1; else tax office |
 | Part-time and part-year rule for flat job costs | Text of the order behind ZStB 26.1 |
 | 3a purchase and the two-earner deduction (C24) | Tax office or tax expert |
 | Names and order in ZHprivateTax 2026, accepted file types | Demo, when the 2026 version is online |
