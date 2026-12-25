@@ -256,7 +256,7 @@ if [[ -z ${SCRIPTS:-} ]]; then
   plant "the database roles" changes.paths '/^extra deploy\/postgres/d'
   plant "the realm of Keycloak" changes.paths '/^extra deploy\/keycloak/d'
   plant "the scripts of ops-tools" changes.paths '/^extra deploy\/ops/d'
-  plant "the decisions about a restore" changes.paths '/^extra docs\/spec\/09/d'
+  plant "the decisions about a restore also test the database" changes.paths '/^extra docs\/spec\/09/d'
   plant "the SQL after a restore" changes.paths '/^extra deploy\/ops\/\*/d'
   plant "the images of the local stack" changes.paths '/^extra deploy\/images\//d'
   plant "the first start of the local stack" changes.paths '/^extra deploy\/local/d'
