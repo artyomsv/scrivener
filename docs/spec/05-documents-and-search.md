@@ -1130,7 +1130,7 @@ All else in this part is new. code-spire has no file upload, no Lucene index and
 | Point | How to close it |
 |---|---|
 | RapidOCR on other scans. Measured with 40 made pages, scanned with a phone at about 220 to 245 dpi ([record](../spikes/spike-2-ocr.md)). Open: a flat scanner at 300 and 400 dpi, a plain photo, real papers with other fonts, stamps or handwriting | The owner scans the pages again; official samples |
-| Time of RapidOCR with the chosen setting (`use_cls` off) on a quiet machine, 5 runs. On a busy machine 2 runs took 18.7 and 20.8 s per page, but one page took 153.5 s, more than L46 ([record](../spikes/spike-2-ocr.md)). Likely cause: the load | Spike 2, before slice 9 |
+| L46 (120 s per page) on a host with much other work. On an empty GitHub machine RapidOCR needs 7.21 s per page and max 11.11 s for one page, with made pictures ([run](https://github.com/artyomsv/scrivener/actions/runs/51848870998)). On a busy local machine one page took 153.5 s ([record](../spikes/spike-2-ocr.md)). Likely cause: the load | Slice 9; T-PER-03 on the target host |
 | Two `OCR` units at the same time, and the target host | T-PER-03 |
 | A whole page that is turned. RapidOCR runs without its step for turned lines, so another step must make the page upright first (6.2) | Slice 9, with a `TEST-` page turned by 90, 180 and 270 degrees |
 | Memory and opening time of a full index on the target host; L63 with S3, the queries of the catch-up and the check of the vault code. On GitHub machines L60 fits with small blocks (14.7), and opening from the disk took max 2.60 s for the measured part ([run](https://github.com/artyomsv/scrivener/actions/runs/51482848129)) | Slices 13 and 14; T-PER-01 and T-PER-05 |

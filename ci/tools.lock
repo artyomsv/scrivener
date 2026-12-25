@@ -11,6 +11,8 @@
 #   kubectl    the file .sha256 beside the program. Its version is the one of kind-node in deploy/images.lock
 #   chromium   nowhere. The hash is of the file seen on 2026-12-25. Its MD5 is the one that the storage
 #              of the publisher names. Only the full run loads it
+#   firefox, webkit  nowhere. The hash is of the file seen on 2026-12-25. The address of Playwright leads
+#              to a server of its publisher, so this is one source, not two. Only the full run loads them
 #   calico     nowhere. It is no program: the objects of the network plugin for the test cluster. The hash
 #              is of the file seen on 2026-12-25. Its version is the one of calico in deploy/images.lock
 #   chromium-headless-shell  nowhere. The hash is of the file seen on 2026-12-24. The address of
@@ -33,6 +35,8 @@ node 8cca2e7a67e8e7d21ba7929638b18c5ad1c77a3229c1105b687dd1522b7c3fc6 node-v26.1
 osv-scanner 57f5f728d1d2e5fe74c38e9e900d3ce707316b206360cfc3a798eb997d183b1f - https://github.com/google/osv-scanner/releases/download/v2.8.1/osv-scanner_linux_amd64
 trivy c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6 trivy https://github.com/aquasecurity/trivy/releases/download/v0.77.0/trivy_0.77.0_Linux-64bit.tar.gz
 chromium ba295919382ff9695960754ef033405f1143183b7e2801aeafa73371850e7e88 chrome-linux64/chrome https://cdn.playwright.dev/builds/cft/160.0.8195.19/linux64/chrome-linux64.zip
+firefox 3a677e1bbb2e1f600d2156baeb2e1fe03e5a61a086268f25db42349a6f4ca0c1 firefox/firefox https://cdn.playwright.dev/dbazure/download/playwright/builds/firefox/1586/firefox-ubuntu-24.04.zip
+webkit bd2d7c00456cbf4457fa6c11b32537816cf8f6ce741d66fc22750df6e41cf54c pw_run.sh https://cdn.playwright.dev/dbazure/download/playwright/builds/webkit/2405/webkit-ubuntu-24.04.zip
 chromium-headless-shell 0809928b7d89fff5fbb0f135afd93b950be8d4260631eda83f9ab7bda23e5e2b chrome-headless-shell-linux64/chrome-headless-shell https://cdn.playwright.dev/builds/cft/160.0.8195.19/linux64/chrome-headless-shell-linux64.zip
 python f047c0214cc4e037b2189b0d48be9e499bb51d8342fe981d4584b2e1414f9740 python/bin/python3.13 https://github.com/astral-sh/python-build-standalone/releases/download/20261215/cpython-3.13.18%2B20261215-x86_64-unknown-linux-gnu-install_only.tar.gz
 helm 6cdf79e68da335e67f615c89c9ff090ff4733dbfef5ee8fd5f93ffbdd7460656 linux-amd64/helm https://get.helm.sh/helm-v4.3.3-linux-amd64.tar.gz

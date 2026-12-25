@@ -6,7 +6,7 @@ This page answers S2-3, S2-4 for `OCR`, and S2-5. It also has the text layer rul
 
 **Question:** which OCR engine reads German scans best, and is it fast and small enough for the locked sandbox?
 
-**Answer: RapidOCR, without its step that turns single lines (`use_cls` off).** It has the fewest digit errors. RapidOCR passes the marks of 24 s per page and 4 GiB. One point is open: the chosen setting was timed only while other programs used much CPU. There, single pages took more than 60 s, see "Slow pages".
+**Answer: RapidOCR, without its step that turns single lines (`use_cls` off).** It has the fewest digit errors. RapidOCR passes the marks of 24 s per page and 4 GiB. On an empty GitHub machine the chosen setting needs 7.21 s per page, and no page took more than 11.11 s. On a busy local machine single pages took more than 60 s, see "Slow pages".
 
 ## Set-up
 
@@ -22,7 +22,20 @@ This page answers S2-3, S2-4 for `OCR`, and S2-5. It also has the text layer rul
 
 The scripts and more tables are in artyomsv/scrivener#912. It is trial code and is never merged. The scans are private.
 
-## Time (S2-3)
+## Time on an empty machine (S2-3)
+
+[Run](https://github.com/artyomsv/scrivener/actions/runs/51848870998) of 25.12.2026 (UTC) on GitHub machines: 4 CPUs (Intel Xeon 6975P-C), 16 GB, Docker 28.0.4, no other work. The same container settings. One warm-up and 5 timed runs for each setting, each setting on its own machine.
+
+**These numbers are for the time only, not for the digits.** The private scans never leave the local machine. The pages here are pictures of the same 40 `TEST-` pages, made with 230 dpi and without a text layer. They are cleaner than a scan.
+
+| Engine | Median, seconds per page | Slowest run | Slowest page | Page 10 | Table model of page 10 | Pages above 60 s | Largest memory | 24 s | 4 GiB |
+|---|---|---|---|---|---|---|---|---|---|
+| **RapidOCR, `use_cls` off** | 7.21 | 7.27 | 11.11 | 9.72 to 10.12 | 5.78 to 6.00 | 0 | 1,699 MiB | pass | pass |
+| RapidOCR | 7.67 | 7.84 | 11.72 | 10.31 to 10.98 | 5.59 to 6.06 | 0 | 1,854 MiB | pass | pass |
+
+Memory folders are included, and the warm-up counts for the memory. Without the turning step RapidOCR is a little faster, not slower.
+
+## Time on a local machine with scans (S2-3)
 
 One warm-up, then the timed runs over all 40 pages. Seconds per page, without the start of the program (13 to 27 s).
 
@@ -35,7 +48,7 @@ One warm-up, then the timed runs over all 40 pages. Seconds per page, without th
 | EasyOCR | 1, no warm-up | 1.9 | 32.71 | - | 45.35 | 0 | **fail** |
 
 - All times are upper values, because other programs ran at the same time.
-- EasyOCR has no 5 timed runs. Its one run used 4,561 s of CPU time for 40 pages. That is at least 28.5 s per page on 4 CPU, also on an empty machine.
+- EasyOCR has no 5 timed runs. Its one run used 4,561 s of CPU time for 40 pages. That is at least 28.5 s per page on 4 CPUs of this machine, also without other work. The GitHub machine is faster, and EasyOCR was not timed there, so it could pass 24 s on such a machine. This does not change the choice: EasyOCR leaves out 137 of 1,000 digits.
 - Where the time goes, mean seconds per page:
 
 | Engine | OCR | Layout | Tables |
@@ -48,10 +61,12 @@ One warm-up, then the timed runs over all 40 pages. Seconds per page, without th
 
 - The setting without the turning step has one more pass, the first one. It counts as the warm-up: 25.79 s per page, 3 pages above 60 s, and 8.1 CPUs used by other programs.
 - In a timed run, page 10 took 153.52 s. The table model used 114.5 s of it. In the other timed run and in the 5 runs with the first setting, no page took more than 60 s.
-- The layout and table steps are the same in both settings, and they became slower too. So the likely cause is the load and not the setting. **This is not proven.**
-- 60 s is the stop sign of the plan, and 153 s is above the time limit for a page (L46, 120 s). So 5 runs of the chosen setting on a quiet machine are an open point.
+- The layout and table steps are the same in both settings, and they became slower too. On the empty machine page 10 took max 10.12 s in 6 runs with the chosen setting, and no page came near 60 s. The scan of page 10 took 29 and 31 s in the other two local passes. So the setting is not the cause. **The load is the likely cause.** Nobody made the slow page again on purpose.
+- 60 s is the stop sign of the plan. It is not reached on an empty machine. But 153 s is above the time limit for a page (L46, 120 s). So on a host with much other work, a good page can fail.
 
 ## Memory (S2-4, only `OCR` with 40 pages)
+
+On the local machine with scans. The runs on the empty machine have their own column above.
 
 | Engine | Largest memory, memory folders included | 4 GiB |
 |---|---|---|
@@ -148,7 +163,7 @@ RapidOCR reads the amounts of a page with a text layer again in **0.57 s per pag
 | Page image | 360 KB in the size table, not 300 KB |
 | Page without text and marks | Found before OCR |
 | L19, L30, L31, L38 | Stay |
-| L46 (120 s per page) | Stays. The runs on a quiet machine decide if it is enough |
+| L46 (120 s per page) | Stays. On an empty machine the slowest page needs less than a tenth of it. A very busy host can still reach it |
 | Second OCR of amounts | Its time is known. If we add it is not decided |
 
 ## Not measured
@@ -157,8 +172,8 @@ Each point is in [UNVERIFIED.md](../UNVERIFIED.md).
 
 - A flat scanner at 300 and 400 dpi, and a plain photo.
 - Real papers with other fonts, stamps or handwriting. One generator made all pages.
-- 5 timed runs of the chosen setting on a quiet machine, and the cause of the slow pages.
+- 5 timed runs of the chosen setting with real scans on an empty machine, and a host with much other work.
 - How a whole page that is turned is made upright, now that RapidOCR does not turn lines.
 - Text layers of real programs with faults. The faults were planted.
 - gVisor, the target host, and two units at the same time.
-- EasyOCR: 5 timed runs, and 216 dpi with more memory. It is not chosen, so this stays open.
+- EasyOCR: 5 timed runs, a run on the GitHub machine, and 216 dpi with more memory. It is not chosen, so this stays open.

@@ -18,3 +18,9 @@ meGet:
   class: SELF
 publicConfigGet:
   class: PUBLIC
+# A and B have a vault, so both get vault_exists. VaultCreateTest makes the vaults.
+vaultCreate:
+  class: SELF
+  body: { restart: true }
+vaultGet:
+  class: SELF

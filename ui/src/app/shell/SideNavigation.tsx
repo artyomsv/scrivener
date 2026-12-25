@@ -1,8 +1,8 @@
 import type { ReactElement } from "react";
 import {
   LockState,
+  type LockView,
   type VaultActions,
-  type VaultView,
 } from "../../design/domain/LockState";
 import { useText } from "../../i18n/useText";
 import { HOME, type NavEntry } from "../pages";
@@ -18,7 +18,7 @@ export interface SideNavigationProps {
   navigation: Navigation;
   notes: NavNotes;
   /** Undefined: the user has no vault yet. */
-  vault: VaultView | undefined;
+  vault: LockView | undefined;
   actions: VaultActions;
 }
 

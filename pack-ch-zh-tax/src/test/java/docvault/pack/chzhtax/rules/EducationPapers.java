@@ -50,6 +50,11 @@ final class EducationPapers {
         }
 
         @Override
+        public List<AttachmentRule> attachments() {
+            return real.attachments();
+        }
+
+        @Override
         public OpenRules open() {
             return real.open();
         }
