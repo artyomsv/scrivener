@@ -12,6 +12,8 @@ import docvault.service.vault.dao.VaultRef;
 public interface VaultWork<T> {
 
     /**
+     * Does the work and gives its result.
+     *
      * @param ref for the DAOs. It has the epoch of the open vault
      * @param vault only for this work and only in this thread
      */
