@@ -119,7 +119,7 @@ class ReadmeNamesTest extends ArchitectureTest {
     void aFindingNamesOnlyTheUnknownWord() {
         assertEquals(
                 List.of(
-                        "TEST_STATE is no word of README, sections 9 and 10",
+                        "TEST_STATE is no word of README, sections 8 to 10",
                         "TEST_CODE is not in the README list for ErrorCode"),
                 in(
                         java(
@@ -208,7 +208,7 @@ class ReadmeNamesTest extends ArchitectureTest {
     }
 
     private static String noWord(String word) {
-        return word + " is no word of README, sections 9 and 10";
+        return word + " is no word of README, sections 8 to 10";
     }
 
     /** The names before the first ";", without what stands in brackets. */

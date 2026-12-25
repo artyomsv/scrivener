@@ -22,7 +22,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 class NeededStatesTest {
 
     @Path("/api/TEST-records")
-    private interface Records {
+    interface Records {
         @GET
         @Needs(State.L)
         void list();
@@ -46,14 +46,14 @@ class NeededStatesTest {
     }
 
     @Path("/api/TEST")
-    private interface WithoutNeeds {
+    interface WithoutNeeds {
         @GET
         void one();
     }
 
     /** JAX-RS leads all methods to the object that it gives back, and nobody would check them. */
     @Path("/api/TEST")
-    private interface WithoutMethod {
+    interface WithoutMethod {
         @Needs(State.A)
         @Path("/part")
         Object part();

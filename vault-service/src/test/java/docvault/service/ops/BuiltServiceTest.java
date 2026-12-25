@@ -54,12 +54,7 @@ class BuiltServiceTest {
         try (BuiltService service = BuiltService.start(environment)) {
             service.waitFor(client, health + "live", 200);
             assertEquals(404, BuiltService.get(client, health + "CANARY-path").statusCode());
-            for (String path : List.of("/q/openapi", "/q/openapi.json", "/q/swagger-ui/")) {
-                for (int port : List.of(healthPort, publicPort)) {
-                    String address = "https://localhost:" + port + path;
-                    assertEquals(404, BuiltService.get(client, address).statusCode(), address);
-                }
-            }
+            assertNoOpenApiFile(client, healthPort, publicPort);
             JsonObject answer = new JsonObject(BuiltService.get(client, config).body());
             assertEquals("CANARY-brand", answer.getString("appName"));
             assertEquals("0.0.1", answer.getString("version"));
@@ -80,6 +75,15 @@ class BuiltServiceTest {
             assertEquals(
                     Set.of("ts", "level", "service", "version", "event", "commit"),
                     lines.getFirst().fieldNames());
+        }
+    }
+
+    private static void assertNoOpenApiFile(HttpClient client, int... ports) throws Exception {
+        for (int port : ports) {
+            for (String path : List.of("/q/openapi", "/q/openapi.json", "/q/swagger-ui/")) {
+                String address = "https://localhost:" + port + path;
+                assertEquals(404, BuiltService.get(client, address).statusCode(), address);
+            }
         }
     }
 
