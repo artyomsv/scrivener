@@ -6,7 +6,6 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import docvault.arch.Covers;
 import docvault.crypto.KeyBytes;
 import docvault.crypto.NotOpened;
 import docvault.crypto.Suite1;
@@ -41,7 +40,6 @@ import org.junit.jupiter.api.Test;
 @QuarkusTest
 @WithTestResource(TestCertificate.class)
 @WithTestResource(PoolSettings.class)
-@Covers({"FR-06", "NFR-02"})
 class VaultSessionStartTest {
 
     private static final Suite1 SUITE = new Suite1();

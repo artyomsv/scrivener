@@ -13,7 +13,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 @Covers("NFR-02")
 class VaultCookieTest {
 
-    private static final String GOOD = "A".repeat(42);
+    private static final String GOOD = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
 
     @Test
     void theValueIs32BytesAsBase64Url() {
