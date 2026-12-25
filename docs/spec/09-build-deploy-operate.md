@@ -607,6 +607,7 @@ services:
     tmpfs: ["/tmp:size=64m,mode=1777,noexec,nosuid"]
     environment:                 # and the addresses, certificates and password files
       DOCVAULT_PUBLIC_ORIGIN: ${DOCVAULT_PUBLIC_ORIGIN:?delete .env and run init.sh}
+      DOCVAULT_PACKS_ENABLED: ch-zh-tax
     secrets: [db_app, db_worker, tls_ca, tls_vault_service_crt, tls_vault_service_key]
     networks: [app, identity, data, jobs]
     depends_on:
@@ -629,7 +630,7 @@ networks:
   ai-out: { name: docvault-ai-out }
 ```
 
-- A service gets a secret when its code reads it. `s3_app`, `oidc_web`, `oidc_accounts` and `corpus_signing_key` come with their functions, and `DOCVAULT_PACKS_ENABLED` comes when the image holds a pack.
+- A service gets a secret when its code reads it. `s3_app`, `oidc_web`, `oidc_accounts` and `corpus_signing_key` come with their functions.
 - The health check asks `/q/health/ready` on port 9000 with `openssl s_client` and wants our CA and the right name. The small `wget` of the image cannot check a CA.
 - `web` has no health check: its image has no client for TLS. It starts last, so `up` ends when the app is ready.
 

@@ -260,6 +260,7 @@ services:
       DOCVAULT_DB_WORKER_URL: jdbc:postgresql://postgres.localhost:5432/docvault
       DOCVAULT_DB_WORKER_CA: /run/secrets/tls_ca
       DOCVAULT_DB_WORKER_PASSWORD_FILE: /run/secrets/db_worker
+      DOCVAULT_PACKS_ENABLED: ch-zh-tax
       # The name of "web" that only the network app knows
       QUARKUS_HTTP_PROXY_TRUSTED_PROXIES: web-proxy
     # Only what the code reads today. s3_app, oidc_web and oidc_accounts come with their functions.
