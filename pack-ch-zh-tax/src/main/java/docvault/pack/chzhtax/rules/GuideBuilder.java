@@ -182,7 +182,7 @@ final class GuideBuilder {
         Set<String> parts = formula.parts(facts);
         return others.stream()
                 .filter(field -> parts.contains(field.id()))
-                .filter(field -> field.id().isEmpty() && !SETTLED.contains(field.state()))
+                .filter(field -> field.amount().isEmpty() && !SETTLED.contains(field.state()))
                 .findFirst()
                 .map(field -> new Result(List.of(), Optional.empty(), field.noteKey()));
     }
