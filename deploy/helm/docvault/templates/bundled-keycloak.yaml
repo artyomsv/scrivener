@@ -15,12 +15,12 @@ spec:
       labels:
         {{- include "docvault.selector" (list . "keycloak") | nindent 8 }}
     spec:
-      {{- include "docvault.podSettings" 1000 | nindent 6 }}
+      {{- include "docvault.podSettings" (list . 1000) | nindent 6 }}
       # The start script and the realm template have one home, deploy/, and the image holds them. The
       # folders are those of the repository. This container gets no secret.
       initContainers:
         - name: files
-          image: {{ .Values.opsTools.image }}
+          image: {{ include "docvault.image" (list . "ops-tools") }}
           command:
             - bash
             - -euc
@@ -37,7 +37,7 @@ spec:
               mountPath: /files
       containers:
         - name: keycloak
-          image: {{ .Values.bundled.images.keycloak }}
+          image: {{ include "docvault.fromRegistry" (list . .Values.bundled.images.keycloak) }}
           command: [bash, /docvault/keycloak/start.sh]
           {{- include "docvault.containerSettings" . | nindent 10 }}
           env:
