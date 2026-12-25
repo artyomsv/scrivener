@@ -1403,7 +1403,7 @@ There is no draft in browser storage. Fields that hold vault data, and the field
 
 ## 17. Languages and formats
 
-- **Library:** Lingui 6, messages compiled at build time. It must pass the CSP without `eval` (not verified; slice 1 proves it). Second choice: i18next.
+- **Library:** Lingui 6, messages compiled at build time. It passes the CSP without `eval` (spike 1 and `ci/component-page.sh`). Second choice: i18next.
 - **Files:** `src/i18n/locales/en.po` and `de.po` with fixed keys; pack texts in `src/packs/ch-zh-tax/<lang>.ts`. Pack texts are plain texts without variables or plural forms, because the pack interface delivers `Record<string, string>`.
 - **Choice:** before the login `docvault.lang`, then the browser language, then `de`. After the login the value of the account wins. The switch works without a reload and sets `<html lang>`.
 - **Keys:** `page.<name>.*`, `action.*`, `state.<record>.<state>`, `value.*`, `job.*`, `log.*`, `error.<code>`, `failure.<code>`, `field_error.<code>`, `dialog.<name>.*`, `nav.*`, `list.*` (tables and lists), `unit.*`.
@@ -1666,9 +1666,9 @@ Later: FR-07 (invite a member) gets a block in P22 and the purpose `INVITE_MEMBE
 |---|---|
 | D6 host names, D13 name | Text key `app.name` |
 | D14: finish an import after the lock | Base rule: "Waits for unlock". If the answer is yes, only the texts of P03, P04, P05 and "Lock everywhere" change. No page and no state is added |
-| Spike 1: filling by other password apps, in Firefox and on Android | Pasting and typing always work. The page names no password app |
+| Spike 1: filling by other password apps, in Firefox and on Android. No result yet ([record](../spikes/spike-1-vault-code.md)) | Pasting and typing always work. The page names no password app |
 | React Aria and the CSP: lists and dialogs in Safari on an iPhone. Lingui and the components on the component page have no report in Chromium | Slice 2 |
-| QR code: library to draw and to read it. Reading in the browser without a library is not possible everywhere (not verified) | Typing the key always works. Scanning is added in slice 7 only if a small library passes the CSP and the licence check |
+| QR code: uqr 0.1.3 draws it and passes the CSP (spike 1, [record](../spikes/spike-1-vault-code.md)). Open: the library that reads it, and the test with paper and a real camera. No browser in CI reads a code without a library | Typing the key always works. Scanning is added in slice 7 only if a small library passes the CSP and the licence check |
 | HEIC photos | Refused with help text |
 | Several photos of one paper become several documents. There is no "join" | The upload panel says: "Scan a letter with several pages to one PDF." |
 | The vault can lock while the user types in ZHprivateTax, because this is no activity for the app | Warning, and return to the same field |

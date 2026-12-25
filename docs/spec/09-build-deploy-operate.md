@@ -245,7 +245,7 @@ The settings on GitHub are in part 11, section 5. A person sets them by hand, an
 
 | Workflow | Trigger | Jobs | Time limit (T) |
 |---|---|---|---|
-| `ci.yml` | pull request, push to `master` | `static`, `java-fast`, `java-services`, `dependency-files`, `local-init`, `ui`, `docproc`, `cluster` and `chart-install` until `cluster.yml` exists, `gate` | 20 min, `chart-install` 25 min |
+| `ci.yml` | pull request, push to `master` | `static`, `java-fast`, `java-services`, `dependency-files`, `local-init`, `ui`, `docproc`, `cluster` and `chart-install` until `cluster.yml` exists, `gate` | 20 min, `chart-install` and `dependency-files` 25 min |
 | `security.yml` | pull request, push to `master`, weekly | one job, `security gate`, with one step per scan (part 11, section 4.2) | 10 min |
 | `codeql.yml` | at night, if `master` changed; only while the repository is public (part 11, section 4.8) | `plan`, `analyze` for each language | 30 min |
 | `images.yml` | pull request, push to `master` | one job, `images gate` (part 11, section 4.3). From E35-06 on `master`: `build`, `scan`, `stack`, `candidate` | 20 min |
@@ -279,8 +279,9 @@ One job, so no image leaves the machine. This follows rule 4 of section 1.
 2. Rules and scan: `ci/image-scan.sh` (section 6), and `ci/image-rules.sh`: user is not root, no shell in `agent` and `gateway`, no network tools in `docproc`, start options of section 7.3, labels, licence files, no file and no variable with a secret, also in a layer below. Compilers count as network tools. The self-test `ci/test-image-rules.sh` plants a fault for each rule (T-OPS-09).
 3. Start: `ci/test-images.sh` starts `vault-service` with a database and its command `migrate`, `ci/test-web.sh` starts `web`, and `ci/test-web-proxy.sh` starts it with a small test service behind it.
 4. Browser: `ci/component-page.sh`, then `ci/browser-set.sh` starts the local stack and runs the browser tests `@pr`. Later one path: login, first run, upload, read, lock, unlock.
+5. Marker search: `ci/search-stack.sh` stops this stack and searches its logs and disks (part 10, section 8).
 
-It is red when an image does not build or start, breaks a rule of step 2 or has writable files, when `web` sends a wrong header, writes a body to a file or forwards a wrong path (section 9), when a browser test is red, or when a planted fault is not found. A finding of the scan is only a warning here. `testStack` runs in `local-init` of `ci.yml`.
+It is red when an image does not build or start, breaks a rule of step 2 or has writable files, when `web` sends a wrong header, writes a body to a file or forwards a wrong path (section 9), when a browser test is red, when the marker search finds something or could not read a place, or when a planted fault is not found. A finding of the scan is only a warning here. The other tests of `testStack` run in `local-init` of `ci.yml`.
 
 **`cluster.yml`**
 
@@ -433,7 +434,7 @@ Rules:
 - `web` ends the browser connection and makes a new TLS connection to `vault-service`. `web` is our own image and logs no body and no cookie.
 - **No other proxy may open the traffic.** In Kubernetes the ingress passes TLS through by host name (SNI), or `web` and Keycloak have their own load balancer. An ingress that ends TLS is not permitted: it would see the unlock key, and it may write large bodies to disk.
 - The local CA is made by `deploy/local/init.sh` in a container, once per machine. Its private key stays in `deploy/local/secrets/`, is ignored by Git, and may sign only `localhost` names (name constraint). So each service also has such a name in the local container network: `vault-service.localhost`, `postgres.localhost`, `s3.localhost`. A person adds the CA to the browser by hand.
-- A password app can refuse to fill in the vault code on a page with a certificate warning: not verified. A user must also never learn to click such a warning away, because a false website can take a pasted code. The runbook says to install the CA first.
+- A password app can refuse to fill in the vault code on a page with a certificate warning: not verified, the test by hand is open (spike 1, [record](../spikes/spike-1-vault-code.md)). A user must also never learn to click such a warning away, because a false website can take a pasted code. The runbook says to install the CA first.
 - `vault-service` reads its certificate and private key as PEM files from `docvault.tls.certificate` and `docvault.tls.key`. They have no default. Port 9000 uses them too.
 - Lifetimes: local 1 year, cluster 90 days with automatic renewal. Services read a new certificate without a restart (Quarkus TLS registry reload: not verified). If this does not work, `vault-service` restarts at night, and users unlock again only if their session is over (state `DORMANT`).
 
@@ -667,7 +668,7 @@ deploy/local/create-user.sh TEST-user-1   # creates a login with a random passwo
 - `init.sh` makes random passwords in `deploy/local/secrets/` (file mode 600, folder in `.gitignore`). There is no default password in the repository. Windows has no such modes: the repository must be in a folder that only its user can read.
 - `.env.example` lists all names without values. `:?` stops the start when a value is missing.
 - One host name inside and outside: `id.localhost:8444` is the port on the host and the network name in the container network. So the issuer in the tokens is the same for browser and service. Some resolvers map each `*.localhost` name to the own machine. The Debian and Alpine base images do not (`ci/test-local-init.sh`); the other images are not verified. Fallback: the internal name `keycloak`, with a CA that permits it, and with `KC_HOSTNAME` fixed and `KC_HOSTNAME_BACKCHANNEL_DYNAMIC=true`, as code-spire does.
-- Password apps that fill in the vault code on `app.localhost`: spike 1. Fallback `localhost` (README 13.3).
+- Password apps that fill in the vault code on `app.localhost`: no result yet (spike 1, [record](../spikes/spike-1-vault-code.md)). Fallback `localhost` (README 13.3).
 
 ### 10.3 UI development
 
@@ -1053,7 +1054,7 @@ Not in the log: `sub`, `LogUserId`, vault ID, document ID, address, query, body,
 ### 16.2 `SafeLog`
 
 ```java
-public enum LogEvent { SERVICE_STARTED, START_REFUSED, START_WARNED, MIGRATE_ENDED, MIGRATE_FAILED, RELEASE_FILE_REFUSED, INSTANCE_LOCK_WAITS, INSTANCE_LOCK_TAKEN, INSTANCE_LOCK_LOST, REQUEST_ENDED, REQUEST_FAILED, JOB_CLAIMED, JOB_ENDED, INTAKE_ENDED, SECURITY_ALARM, DATABASE_FAULT, AI_PROVIDER_OFF, AI_PROVIDER_WARNED, LIBRARY /* ... */ }
+public enum LogEvent { SERVICE_STARTED, START_REFUSED, START_WARNED, MIGRATE_ENDED, MIGRATE_FAILED, RELEASE_FILE_REFUSED, INSTANCE_LOCK_WAITS, INSTANCE_LOCK_TAKEN, INSTANCE_LOCK_LOST, REQUEST_ENDED, REQUEST_FAILED, JOB_CLAIMED, JOB_ENDED, INTAKE_ENDED, SECURITY_ALARM, DATABASE_FAULT, AI_PROVIDER_OFF, AI_PROVIDER_WARNED, IDEMPOTENCY_PURGE_FAILED, LIBRARY /* ... */ }
 
 public final class SafeLog {
     public static void info(LogEvent event, Field... fields) { ... }
@@ -1417,7 +1418,7 @@ Not taken: kustomize and rendered manifests, multi-architecture builds, automati
 |---|---|
 | GitHub Actions, Dependabot, CodeQL and scanners with a SHA-256 repository | Slice B01 |
 | `jlink` base image for Java 25 | Slice B06 |
-| Browser with a local CA | Spike 1, slice B08 |
+| Browser with a local CA. Chromium in CI trusts it (`ci/test-browser-frame.sh`). Open: a password app on such a page ([record](../spikes/spike-1-vault-code.md)) | Spike 1, slice B08 |
 | SeaweedFS: TLS, versioning and object lock work (`ci/test-local-stack.sh`). Open: object lock at the final host of the storage | Before the gate |
 | Quarkus: reload of certificates, metric labels for unknown paths | Slices B09, B12 |
 | No file with a body of 50 MB in `vault-service` behind `web`. `web` alone is tested in both directions with a small test service (`ci/test-web-proxy.sh`) | Upload path of `vault-service`, second part of T-UPL-02 |
