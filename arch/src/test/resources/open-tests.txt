@@ -1,9 +1,7 @@
 # Tests of the trace (part 10, section 21) that nobody has written yet. T-ARC-25 reads this list.
 # The one who writes a test removes its line. Nobody adds a line for a new requirement: it comes
 # with its test.
-T-A11-01
 T-A11-02
-T-A11-03
 T-A11-05
 T-A11-06
 T-AGT-01
@@ -42,8 +40,6 @@ T-DOC-12
 T-DOC-13
 T-DOC-14
 T-GTW-04
-T-ISO-01
-T-ISO-02
 T-ISO-03
 T-ISO-07
 T-JOB-01
@@ -57,7 +53,6 @@ T-KEY-01
 T-KEY-02
 T-KEY-03
 T-KEY-04
-T-KEY-05
 T-KEY-06
 T-OPS-02
 T-OPS-03
@@ -68,8 +63,8 @@ T-OPS-08
 T-OPS-12
 T-OPS-13
 T-PAC-02
-# T-PAC-04 is written only for the rules C14, C15 and C19 (docs/spec/07, section 11). The cases of the
-# other rules are open, so this note stays until each rule has one.
+# T-PAC-04 is written only for the rules C14, C15, C19, C23, C30 and C31 (docs/spec/07, section 11).
+# The cases of the other rules are open, so this note stays until each rule has one.
 T-PAC-05
 T-PAC-06
 T-PER-01
@@ -101,7 +96,6 @@ T-SES-06
 T-SES-07
 T-SES-09
 T-SES-10
-T-SES-11
 T-SRC-02
 T-SRC-03
 T-UIX-01

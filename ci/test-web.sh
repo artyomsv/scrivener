@@ -132,9 +132,7 @@ test_planted_faults() {
 }
 
 policy_of_part_08() {
-  git show "HEAD:$part_08" |
-    awk '/^## 21\. / { on = 1 } on && /^```/ { n++; next } on && n == 1 { print } n == 2 { exit }' |
-    paste -sd ' ' -
+  first_block "$part_08" "## 21. " | paste -sd ' ' -
 }
 
 make_certificates
