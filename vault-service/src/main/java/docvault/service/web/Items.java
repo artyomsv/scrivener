@@ -4,7 +4,7 @@ import java.util.List;
 import org.eclipse.microprofile.openapi.annotations.media.Schema;
 
 /**
- * A whole list that is always short, so it has no pages (docs/spec/03, section 9).
+ * A whole list that is always short, so it has no pages (docs/spec/03, section 8).
  *
  * @param items marked here and not at the record, else the OpenAPI file also has the record without
  *     its type
