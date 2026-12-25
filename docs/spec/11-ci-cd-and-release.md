@@ -173,7 +173,7 @@ For each environment the option "Allow administrators to bypass" is off (GitHub 
 | `ai-quality.yml` | By hand | one group | no | 120 min | - |
 | `release.yml` | Tag `v*`; by hand (always a dry run) | Tags: one group, `queue: max`. Dry runs: an own group | no | 25 min | 3 min plus approval |
 
-A normal pull request starts at most 10 jobs: seven in `ci.yml` and one in each of the other three. A merge starts at most 12: seven, one, and four in `images.yml`. Until `images.yml` exists, its work is one more job in `ci.yml`. Three jobs come on top, and most changes give them no work: `dependency-files` when a build file, a lock file or the pipeline changed, `local-init` (two machines) when the local stack changed, and `made-files` when the made test files changed. All repositories of the account share one limit (20 jobs on the Free plan, by the GitHub documents). **So two pull requests at the same time already fill it**, and the wait is then longer than the work.
+A normal pull request starts at most 10 jobs: seven in `ci.yml` and one in each of the other three. A merge starts at most 12: seven, one, and four in `images.yml`. Until `images.yml` exists, its work is one more job in `ci.yml`. Three jobs come on top, and most changes give them no work: `dependency-files` when a build file, a lock file or the pipeline changed, `local-init` (two machines) when the local stack changed, and `made-files` when the made test files changed. All repositories of the account share one limit (20 jobs on the Free plan, by the GitHub documents; measured: max 19). **So two pull requests at the same time already fill it**, and the wait is then longer than the work.
 
 **Why `queue: max`:** without it GitHub keeps only the newest waiting run of a group and cancels the others. A release that waits for its approval holds its group for up to 30 days; a second tag would wait, and a third one, or a dry run, would cancel the second without a message.
 
@@ -297,7 +297,7 @@ An issue text holds only names of our workflows, numbers, days and our own commi
 
 `ci/watch.sh` runs the checks, and `ci/watch-issue.sh` opens or updates one issue, "Pipeline watch". Each day it writes the new state there, with a comment when the faults changed. An issue of a stranger with the same title is not used. When no fault is left, the issue says so, and a person closes it. The run stays green after a fault, and is red when a check could not run.
 
-Weekly it also writes the report of section 14.
+Each Monday a second start of the same job writes the report of section 14 instead.
 
 ### 4.8 `codeql.yml`
 
@@ -1011,25 +1011,32 @@ GitHub offers SHA-256 repositories as a public preview since 03.12.2026, and it 
 
 ## 14. Numbers that the pipeline keeps about itself
 
-`ci/pipeline-report.mjs` reads the runs through the GitHub API. `watch.yml` runs it weekly: a table in the job summary, one JSON file as an artifact (90 days), and one line in the issue "Pipeline report". It needs no secret and holds no name of a person.
+`ci/pipeline-report.mjs` reads the runs through the GitHub API. `watch.yml` runs it weekly: a table in the job summary, one JSON file as an artifact (90 days), and one line in the issue "Pipeline report". It needs no secret and holds no name of a person, a branch or a title.
+
+- **Week:** the 7 days (UTC) before the day of the report, and only ended runs of our own workflows.
+- **Limit of calls:** GitHub needs one call for the jobs of one run and permits 1,000 calls in an hour (by its documents). The report makes max 300 (T). It reads all runs, but the jobs only of whole pull requests, chosen by a hash, until the limit. The summary says how many.
+- **Wait** of a job: from the moment when the jobs before it are done until it has a runner. **Work:** the longest way through the `needs` of the workflow without any wait. For a commit, the slowest gate counts.
+- The time to the last check comes from the first attempt. Before a repeat, a person thinks.
+- **Red without a change:** a red run that a repeat of the same commit made green. The reason stands only in the log.
+- **A number without data is a dash, never 0.** Without `images.yml`, `release.yml` and `nightly.yml` these rows are a dash: merge to candidate, commits without a candidate, release, steps of `images gate`, full runs, image sizes. The first two start with `images.yml`. The pull request that brings the data of another one also adds its calculation.
 
 | Number | Warning when (T) |
 |---|---|
 | Pull request: time to the last required check, p50 and p90, **with and without the queue** | p90 without the queue over 15 min |
 | Wait for a runner, per job, p50 and p90 | p90 over 5 min |
-| Merge to candidate, p50 and p90 | p50 over 12 min |
+| Merge to candidate, p50 and p90, with the queue | p50 over 12 min |
 | Tag to published release, without the approval | over 5 min |
-| Runs with an attempt above 1, per workflow | more than 5% |
-| Runner minutes and number of jobs per pull request | more than 10 jobs in a normal pull request |
+| Runs with an attempt above 1, per workflow | more than 5% in one workflow |
+| Runner minutes per pull request; number of jobs per commit of a pull request | p50 over 10 jobs |
 | Time of each step in `images gate` | over its budget for two weeks |
 | Red runs without a change in the code: download, start of a container, unstable test | more than 5% |
 | Full runs red in a row; age of the newest green one | 3 in a row |
-| Tests in quarantine, and the oldest | any entry after its date |
+| Tests in quarantine, and the first end date | any entry after its date |
 | Cache size and use | over 7 GB |
 | Compressed size of each image, and bytes that a node must load for an update | `docproc` over 1.2 GB; any image over 20% more than last week |
 | Commits on `master` without a candidate | more than 1 in 5 |
 
-A warning in two weeks in a row opens one issue. A budget is changed only in this file, with the measured numbers. Wait and work are always shown apart, because we can change only one of them.
+A warning in two weeks in a row opens or updates one issue, "Pipeline warning". The week before is read from the issue "Pipeline report": when a person closes it, a new one starts and the first warning counts again. A budget is changed only in this file, with the measured numbers. Wait and work are always shown apart, because we can change only one of them.
 
 ---
 
@@ -1055,7 +1062,8 @@ A warning in two weeks in a row opens one issue. A budget is changed only in thi
 | Point | Closed by |
 |---|---|
 | All tools of section 13 in this repository | CD01 |
-| Limit of jobs at the same time and cache limit for this account. GitHub documents 20 jobs for the Free plan | CD09 |
+| Limit of jobs at the same time and cache limit for this account. GitHub documents 20 jobs for the Free plan. Measured on 24.12.2026, 15:38 to 17:40 UTC, from the times of 571 jobs of 114 runs: max 19 at the same time ([run](https://github.com/artyomsv/scrivener/actions/runs/51622098730)). Up to 43 jobs waited, and at that moment only 7 ran. So the limit is at least 19, and a job can also wait below it. The cache had 8.4 GB. Open: the exact numbers and the reason for this wait, because other repositories of the account share the limit and were not measured | A week with more runs, section 14 |
+| The weekly report of `watch.yml` on GitHub: the token may read the runs, 300 calls fit into the time limit, and `github-actions[bot]` writes both issues. The self-test uses a small program instead of GitHub | First Monday after the merge, and the first warning in two weeks in a row |
 | The workflow token can create and link each package without a step by hand | CD17 |
 | Dependabot with "pull requests from collaborators only" | CD08 |
 | Dependabot offers patches of Quarkus 3.40, and nothing from 3.41 on, for the BOM and the plugin | First pull request of Dependabot for Gradle after the merge |

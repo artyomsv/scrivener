@@ -211,9 +211,8 @@ test_walls() {
   echo "this machine: core pattern '$(</proc/sys/kernel/core_pattern)', $(grep SwapTotal /proc/meminfo | tr -s ' ')"
   without --read-only
   same "a writable root stops the start" disk_writable "$(refusal_with "${rest[@]}")"
-  # That profile names the pack for tests. No image holds it, so check 13 would stop the start first.
-  same "the profile for tests changes nothing" disk_writable \
-    "$(refusal_with "${rest[@]}" --env QUARKUS_PROFILE=test --env DOCVAULT_PACKS_ENABLED=)"
+  # That profile names the pack for tests. The words of test_start name the one of the image instead.
+  same "the profile for tests changes nothing" disk_writable "$(refusal_with "${rest[@]}" --env QUARKUS_PROFILE=test)"
   without --tmpfs
   same "a /tmp on the disk stops the start" disk_writable "$(refusal_with "${rest[@]}" --volume /tmp)"
   without --ulimit
@@ -245,7 +244,7 @@ test_start() {
   service=(--network "$network" "${app[@]}" "${login[@]}" --env DOCVAULT_TLS_CERTIFICATE=/tls/server.crt
     --env DOCVAULT_TLS_KEY=/tls/server.key --env DOCVAULT_BRAND_NAME=TEST-app
     --env DOCVAULT_PUBLIC_ORIGIN=https://localhost:8443 --env QUARKUS_HTTP_PROXY_TRUSTED_PROXIES=127.0.0.1
-    vault-service:local)
+    --env DOCVAULT_PACKS_ENABLED=ch-zh-tax vault-service:local)
   start 9000 "${service[@]}"
   same "vault-service answers on its health path" UP "$(load /q/health/live | jq -r .status)"
   same "vault-service writes the commit into its first line" "$(git rev-parse HEAD | cut -c 1-12)" \
