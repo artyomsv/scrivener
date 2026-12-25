@@ -1543,7 +1543,7 @@ The task has one step after the other. Each step can be repeated. `DeletionRun` 
 | `KEYS` | Delete `data_key`, `old_vault_key`, `unlock_method`, and set `job.locked_result_secret = NULL`. From here nobody can open the data |
 | `OBJECTS` | Delete the `job_result` rows, because they name objects. Then delete all S3 objects of the vault, then their rows, in batches of 500 (T) |
 | `ROWS` | Delete `job` rows, then `vault.vault` (cascade), `ai_month`, `consent`, `idempotency_key` |
-| `LOGIN` | Delete the Keycloak user (not found = done). Then in one transaction: log line `ACCOUNT_DELETED`, delete `app_user` |
+| `LOGIN` | Delete the Keycloak user (already gone = done; part 09, section 11.1 says how the service sees this). Then in one transaction: log line `ACCOUNT_DELETED`, delete `app_user` |
 | `LISTED` | Write the delete list, then delete the task row |
 
 After the last step, no row with this `sub` is left, except `corpus.corpus_event` if the person was a corpus editor. The privacy notice must say this.

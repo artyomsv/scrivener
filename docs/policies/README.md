@@ -37,10 +37,11 @@ Today one person has all three roles. So nobody independent checks this page.
 
 ## Risk list
 
-Empty: nobody has filled it yet. An empty list does not say that there are no risks. [E06-16](https://github.com/artyomsv/scrivener/issues/149) writes the first entry. Never write a host, an address or a private process here.
+The list is not complete: it has only its first entry. Never write a host, an address or a private process here.
 
 | No. | Risk | Chance (low, medium, high) | Damage (low, medium, high) | Control or decision | Owner | State | Last checked |
 |---|---|---|---|---|---|---|---|
+| 1 | Somebody steals the client secret `docvault-accounts`. He can make users, and he can delete or block each login whose ID he knows. The database of the service holds these IDs. With the ID and the user name he can take over a login: he sets a password and an own second factor. This includes the login of an operator. Then he can plan the deletion of the account, which waits 7 days. He cannot open a vault, list users or make a user an operator | low | high | The client has the smallest right that can delete a user ([part 09, section 11.1](../spec/09-build-deploy-operate.md#111-clients)). Only `vault-service` and Keycloak get the secret. A new secret each year, and at once after a leak. A deleted login comes back only from the backup of Keycloak | Product owner | Open: the product owner has not decided yet | 25 December 2026 |
 
 ## Later pages
 
