@@ -200,7 +200,7 @@ class SecuritiesRulesTest {
     @Test
     void eachPaperStandsBeforeTheTotals() {
         AssetYear year = statement("1.50", "1.00", "2.00", "0.35");
-        String paper = TestYear.id("TEST-paper-0").toString();
+        String paper = TestYear.id("TEST-paper-0").toString().replace('-', '_');
         List<GuideField> section =
                 new GuideBuilder(new Rules2026(), year.facts(), year.entries())
                         .sections().stream()

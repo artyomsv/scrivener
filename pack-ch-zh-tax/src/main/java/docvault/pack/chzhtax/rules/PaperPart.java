@@ -65,8 +65,10 @@ record PaperPart(DocumentFact document, Optional<Integer> row, List<ValueFact> v
         return values.stream().filter(value -> value.fieldId().equals(PACK + field));
     }
 
+    /** The contract of a pack (T-PAC-01) permits no hyphen in an ID. */
     String id() {
-        return document.documentId() + row.map(number -> "." + number).orElse("");
+        String paper = document.documentId().toString().replace('-', '_');
+        return paper + row.map(number -> "." + number).orElse("");
     }
 
     /**
