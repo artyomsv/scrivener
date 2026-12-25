@@ -117,3 +117,23 @@ export async function compareWithMock(
   const mock = await pictureOfPart(page, titles.mock);
   await saveComparison(page, picture, [mock, built]);
 }
+
+/** An error screen or a shell takes the whole window, so its name is in the address. */
+export async function openScreen(
+  page: Page,
+  id: string,
+  { theme = "light", language = "en" } = {},
+) {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto(`${PAGE}#${id}`);
+  await page.evaluate(
+    ([chosenTheme, chosenLanguage]) => {
+      localStorage.setItem("docvault.theme", chosenTheme);
+      localStorage.setItem("docvault.lang", chosenLanguage);
+    },
+    [theme, language] as const,
+  );
+  await page.reload();
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await page.evaluate(() => document.fonts.ready.then(() => null));
+}

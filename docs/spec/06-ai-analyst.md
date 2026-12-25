@@ -129,6 +129,8 @@ Differences between models are data, not `if` statements. The profile comes from
 | `thinks` | boolean | `false` | The model thinks before it answers, and these tokens count as output |
 | `charsPerToken` | decimal | 3.0 | Careful estimate for German text (T). Spike 3 measures it |
 
+The keys of the configuration are the same names in kebab case (section 3.4). Each of them is required. The only default is the one of `max-output-tokens`: a guess about a model would be seen only in bad answers.
+
 **Output cap and thinking models.** For a model that thinks, the cap covers thinking and answer together. 4,096 tokens (L53) can then end before the answer starts. For such a model, the profile sets a higher cap. L53 is only the default, and the gateway gets the cap of the profile for this job.
 
 ### 2.4 Retries inside one attempt
@@ -209,19 +211,53 @@ docvault:
           - name: TEST-model
             use: [SPLIT, EXTRACT, QUESTION, YEAR_ANALYSIS]
             context-tokens: 100000
+            output-token-field: MAX_TOKENS
+            max-output-tokens: 4096   # the default is L53. All other keys of the profile are required
+            send-temperature: true
+            answer-format: JSON_SCHEMA
+            images: false
+            thinks: false
+            chars-per-token: 3.0
             price:
-              input-micros-per-million: 10000     # CHF 0.01, not a real price
-              output-micros-per-million: 10000
-              source: https://example.invalid/prices
+              input-micros-per-million: 0         # not a real price
+              output-micros-per-million: 1
+              source: https://prices.test/list
               observed-at: 1970-01-01
 ```
 
 Start-up checks of `vault-service`. A failure switches this provider off and raises an operator alarm. The rest of the app runs.
 
 1. `retention-class: unknown`, `trains-on-data: true` or a missing price: the provider cannot be enabled.
-2. Each price is a whole number of micro-CHF per million tokens, with a source and a date. A USD price is converted by hand with a safety margin of 10% (T); the exchange rate and its date stand in a comment.
+2. Each price is a whole number of micro-CHF per million tokens, max 11 digits (T), with a source and a date. A USD price is converted by hand with a safety margin of 10% (T); the exchange rate and its date stand in a comment.
 3. `observed-at` older than 90 days (L65): warning on the operator page.
 4. The model names must equal the names in the gateway configuration. Part 04 owns this check.
+
+Class `docvault.service.ai.AiProviders`. The alarm is one log line per fault, `ai_provider_off`, with the ID in `provider` and a code in `failureCode` (09, section 16.1). `AiProviders.notes` gives the same list to the operator page. The date of a price is compared again each time, because a price gets old while the service runs.
+
+| Code | The provider stays off, because |
+|---|---|
+| `id_not_valid` | The ID is missing or has not the form of the consent row (02, section 6.9). The line then has no `provider` |
+| `id_twice` | Another entry has the same ID. All entries with this ID stay off, also if only one of them is enabled |
+| `enabled_not_valid` | `enabled` is neither `true` nor `false` |
+| `name_not_valid` | `name-key` is missing or is no key of a text |
+| `country_not_valid` | `country` or `storage-country` is no ISO code with two letters |
+| `retention_unknown` | `retention-class` is `unknown`, missing or another word |
+| `trains_on_data` | `trains-on-data` is `true`, missing or another word. Only a clear `false` counts |
+| `terms_not_checked` | `terms-checked-at` is missing, no date or in the future |
+| `adequacy_not_checked` | `country` or `storage-country` is `US` and `adequacy-checked-at` is missing (NFR-33), or it is no date or in the future |
+| `text_version_not_valid` | `consent-text-version` is missing or has another form than in the consent row |
+| `model_not_valid` | `model-group` is missing or has another form than in the consent row; there is no model; a name is there twice; or a value of a profile is missing or wrong |
+| `price_missing` | A model has no price for input or for output |
+| `price_not_valid` | A price is no whole number, or `observed-at` is missing, no date or in the future |
+| `address_not_valid` | `source` is no `https` address, or it has a login, a query or a fragment. These could hold a key |
+
+Two codes are only warnings, `ai_provider_warned`: `price_old` (check 3), and `default_not_usable`: `default-provider` names a provider that is off or unknown. Then there is no default provider.
+
+- An entry with `enabled: false`, or without this key, is not checked and gives no alarm.
+- A missing or empty list is valid. The service ships without one.
+- The date of tomorrow counts as today, because the day of the operator can start before the day in UTC.
+- There is no field for the AI key. Only the gateway knows it (part 04). A key that somebody writes here by mistake is not read and not logged.
+- In the environment, the first entry is `DOCVAULT_AI_PROVIDERS_0__ID`, and its first model `DOCVAULT_AI_PROVIDERS_0__MODELS_0__NAME`.
 
 If no provider is enabled, `GET /api/ai/providers` gives an empty list. All pages work without AI, and the user adds values by hand. There is never a silent change to another provider.
 

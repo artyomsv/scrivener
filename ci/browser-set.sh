@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # T-UIX-02 in the real stack: starts deploy/local/compose.yml with the overlay compose.e2e.yml and runs
 # the browser tests with the tag @pr (part 11, sections 7.1 and 7.6). Before that, two planted faults in
-# the image "web", a page that does not start and an inline script, must make the set red.
+# the image "web", a page that does not start and an inline script, must make the set red. And a red test
+# with a login must leave no secret in the reports; with the trace switched on, the guard must find one.
 #
 #   ci/browser-set.sh <new folder>
 #
@@ -23,6 +24,7 @@ mkdir -p "$1"
 local=$(realpath -- "$1")/deploy/local
 ca=$local/secrets/tls/ca.crt
 work=$(mktemp -d)
+copy=$work/copy
 trap 'rm -rf "$work"' EXIT
 
 fail() {
@@ -85,12 +87,50 @@ plant() { # title, sed command for the start page, text that the log must have
     <<<$'FROM web:local\nCOPY --chown=0:0 --chmod=644 index.html /srv/ui/index.html'
   COMPOSE_FILE=$COMPOSE_FILE:$work/image.yml start --no-deps web
   # Only this file, else a red test of another page can come first and stop the run.
-  browser_set --max-failures 1 tests/start/ >"$work/log" 2>&1 || code=$?
+  browser_set --max-failures 1 tests/start/startPage.spec.ts >"$work/log" 2>&1 || code=$?
   if [[ $code -ne 1 ]] || ! grep -qF -- "$3" "$work/log"; then
     cat "$work/log"
     fail "planted fault: $1: exit code $code, or another reason"
   fi
   echo "ok   planted fault: $1"
+}
+
+red_login() { # title. A test in the copy that logs in and then fails. Its log is in $work/log
+  local code=0
+  "$copy/ci/browser-tests.sh" "$ca" --project pr --reporter list tests/login/TestPlanted >"$work/log" 2>&1 || code=$?
+  if [[ $code -ne 1 ]] || ! grep -qF 'Expected: "TEST-nobody"' "$work/log"; then
+    cat "$work/log"
+    fail "$1: exit code $code, or another reason"
+  fi
+}
+
+# Part 11, section 7.8. The secrets folder also holds the values of the users (ci/browser-tests.sh).
+test_login_reports() {
+  local code=0 fixture=$copy/e2e/fixtures/login.ts
+  mkdir "$copy"
+  cp -R ci e2e "$copy/"
+  cat >"$copy/e2e/tests/login/TestPlanted.spec.ts" <<'TS'
+import { expect, test } from "../../fixtures/login.ts";
+test("TEST red after the login", { tag: "@pr" }, async ({ page, signedIn }) => {
+  await page.goto("/");
+  expect(signedIn.name).toBe("TEST-nobody");
+});
+TS
+  red_login "a red test with a login"
+  ci/report-guard.sh "$copy/e2e/test-results" "$local/secrets" || fail "the reports of a red login hold a secret"
+  [[ -z $(find "$copy/e2e/test-results" -name '*.zip' -o -name '*.png') ]] ||
+    fail "a red login has a trace or a picture"
+  echo "ok   the reports of a red test with a login hold no secret"
+
+  sed -i 's/^  trace: "off",$/  trace: "on",/' "$fixture"
+  ! cmp -s "$fixture" e2e/fixtures/login.ts || fail "the sed command changed nothing in login.ts"
+  red_login "a red test with a login and a trace"
+  ci/report-guard.sh "$copy/e2e/test-results" "$local/secrets" >"$work/log" 2>&1 || code=$?
+  if [[ $code -ne 1 ]] || ! grep -q 'trace\.zip:.*: a secret of the stack' "$work/log"; then
+    cat "$work/log"
+    fail "planted fault: a trace of a login: exit code $code, or another reason"
+  fi
+  echo "ok   planted fault: a trace of a login"
 }
 
 mkdir "$work/context"
@@ -108,6 +148,7 @@ echo "ok   the stack is ready after $SECONDS s"
 plant "a start page that does not start" 's/id="root"/id="TEST"/' "getByRole('heading', { level: 1 })"
 plant "an inline script in the start page" 's|</head>|<script>"TEST"</script>&|' 'finding: CSP at / "script-src-elem blocked inline"'
 start --no-deps web
+test_login_reports
 # At the end, because each run deletes the pictures and reports of the one before.
 browser_set || fail "a browser test is red"
 echo "ok   the browser tests are green, $SECONDS s for all"
