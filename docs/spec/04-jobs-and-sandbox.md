@@ -1111,25 +1111,25 @@ Redirects are never followed. TLS: job route trusts only the internal CA; AI rou
 
 ### 19.3 AI request schema
 
-The reader walks through the JSON as a stream and fills a typed object. Then the gateway writes a **new** request from this object. A field that is not in this table gives 422 `ai_field_refused`. A double key, a wrong type or a depth over 32 gives the same.
+The reader walks through the JSON as a stream and fills a typed object. Then the gateway writes a **new** request from this object. A field that is not in this table gives 422 `ai_field_refused`. A double key, a wrong type, an empty list or a depth over 32 gives the same, also a body that is not exactly one JSON object. The size of the body is checked first: over 8 MiB gives 413 `ai_request_too_large`.
 
 | Field | Rule |
 |---|---|
-| `model` | Exactly the model of the job, else 422 `ai_model_refused` |
+| `model` | Exactly the model of the job, else 422 `ai_model_refused`, also when it is missing |
 | `messages[]` | 1 to 200. `role`: `system`, `user`, `assistant`, `tool` |
-| `messages[].content` | Text, or a list of parts |
+| `messages[].content` | Text, or a list of parts. Can be missing only beside `tool_calls` |
 | part `text` | `type`, `text` |
 | part `image_url` | Only `image_url.url` that starts with `data:image/jpeg;base64,` or `data:image/png;base64,`, valid base64, max 2 MB (L19). `image_url.detail`: `low`, `high`, `auto`. Any other URL is refused |
 | `messages[].tool_calls[]` | Only role `assistant`: `id` (max 64 characters), `type: function`, `function.name` (one of our five), `function.arguments` (text) |
-| `messages[].tool_call_id` | Only role `tool` |
+| `messages[].tool_call_id` | Only role `tool`, and required there |
 | `max_tokens` or `max_completion_tokens` | Exactly one is required, 1 to `maxOutputTokensPerCall` of the job (default L53). Too high: `ai_model_refused`. The provider gets the same field name |
 | `temperature` | 0 to 1 |
-| `response_format` | `text`, `json_object`, or `json_schema` with `name`, `strict`, `schema`. Schema max 64 KiB (T), `$ref` only inside the document (`#...`) |
-| `tools[]` | Only if the job has `tools = AGENT`. The gateway reads only `type: function` and `function.name`; `description`, `parameters` and `strict` are accepted and thrown away. It writes **its own** fixed definition from `job-contract` (`contract/v1/tools.json`) |
-| `tool_choice` | `auto`, `none`, `required`, or one of our five names |
+| `response_format` | `text`, `json_object`, or `json_schema` with `name` (letters, digits, `_`, `-`, max 64), `strict` (missing is `false`), `schema`. Schema max 64 KiB (T), `$ref` only inside the document (`#...`) |
+| `tools[]` | Only if the job has `tools = AGENT`. The gateway reads only `type: function` and `function.name`; `description`, `parameters` and `strict` are accepted and thrown away. Each tool comes at most once. It writes **its own** fixed definition from `job-contract` (`contract/v1/tools.json`) |
+| `tool_choice` | `auto`, `none`, `required`, or `{"type": "function", "function": {"name": ...}}` with one of our five names |
 | `parallel_tool_calls` | `false` only |
 | `n` | Missing or 1 |
-| `stream` | Missing or `false`. Streaming is not used in the MVP, because every caller reads whole answers |
+| `stream` | Missing or `false`. The new request always has `false`, because at least one provider streams when the field is missing ([page](https://developer.infomaniak.com/docs/api/post/2/ai/%7Bproduct_id%7D/openai/v1/chat/completions)). Streaming is not used in the MVP, because every caller reads whole answers |
 
 So these are refused without a special rule: provider tools such as web search or web fetch, MCP servers, file IDs, URL sources, stored conversations, batch, metadata, user IDs, service levels, and all fields that a provider adds later.
 
@@ -1391,7 +1391,7 @@ The gateway gets its values as environment: `DOCVAULT_GATEWAY_JOB_ORIGIN`, `_JOB
 | `_LISTEN_SUBNET` | `address/prefix`. The gateway must have exactly one address in it and listens only there |
 | `_END_AFTER` | Whole seconds, max 86,400. The time runs before the secrets are read |
 
-Until slice 14, the `_AI_` names are unknown too. So a gateway without the AI route never starts in a unit B.
+Until the gateway can call a provider (slice 14), the `_AI_` names are unknown too. So a gateway without the AI route never starts in a unit B.
 
 **Time check for OCR.** 40 pages in 30 minutes leaves 45 s per page. The target of NFR-52 is 24 s per page. 200 pages are 5 jobs; with 2 units this is 3 rounds of max 16 minutes = 48 minutes by the target. Spike 2 decides if L30 stays.
 
