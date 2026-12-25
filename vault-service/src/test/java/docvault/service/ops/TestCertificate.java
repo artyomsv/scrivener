@@ -19,18 +19,21 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Stream;
+import javax.net.ssl.KeyManagerFactory;
 import javax.net.ssl.SSLContext;
 import javax.net.ssl.TrustManagerFactory;
 
 /**
- * Makes a new certificate for "localhost" and its key in a temporary folder. The service has no
- * mode without TLS, also not in a test. The corpus key is here too, because each start needs both.
+ * Makes a new certificate for "localhost" and its key in a temporary folder, and starts the
+ * TestIssuer with it. The service has no mode without TLS or without a login, also not in a test.
+ * The corpus key is here too, because each start needs all of them.
  */
 public final class TestCertificate implements QuarkusTestResourceLifecycleManager {
 
     private static final String ALIAS = "test";
 
     private Path folder;
+    private TestIssuer issuer;
 
     @Override
     public Map<String, String> start() {
@@ -42,6 +45,8 @@ public final class TestCertificate implements QuarkusTestResourceLifecycleManage
                     certificate(), pem("CERTIFICATE", store.getCertificate(ALIAS).getEncoded()));
             Files.writeString(
                     key(), pem("PRIVATE KEY", store.getKey(ALIAS, password).getEncoded()));
+            Files.writeString(loginSecret(), "CANARY-secret-" + UUID.randomUUID());
+            issuer = TestIssuer.start(serverContext(store, password));
             new TestCorpusKey().write(corpusKey());
         } catch (IOException | GeneralSecurityException e) {
             throw new IllegalStateException("No test certificate", e);
@@ -52,11 +57,17 @@ public final class TestCertificate implements QuarkusTestResourceLifecycleManage
         return Map.of(
                 "docvault.tls.certificate", certificate().toString(),
                 "docvault.tls.key", key().toString(),
+                "docvault.login.url", issuer.url(),
+                "docvault.login.ca", certificate().toString(),
+                "docvault.login.secret-file", loginSecret().toString(),
                 "docvault.corpus.signing-key", corpusKey().toString());
     }
 
     @Override
     public void stop() {
+        if (issuer != null) {
+            issuer.stop();
+        }
         if (folder == null) {
             return;
         }
@@ -93,6 +104,20 @@ public final class TestCertificate implements QuarkusTestResourceLifecycleManage
 
     Path key() {
         return folder.resolve("tls.key");
+    }
+
+    private Path loginSecret() {
+        return folder.resolve("login-secret");
+    }
+
+    private static SSLContext serverContext(KeyStore store, char[] password)
+            throws GeneralSecurityException {
+        KeyManagerFactory keys =
+                KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm());
+        keys.init(store, password);
+        SSLContext context = SSLContext.getInstance("TLSv1.3");
+        context.init(keys.getKeyManagers(), null, null);
+        return context;
     }
 
     Path corpusKey() {

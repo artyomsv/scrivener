@@ -59,6 +59,11 @@ class KeysAsTextTest extends ArchitectureTest {
                                         + " return b(dataKey); } }")),
                 List.of(
                         new Allowed(
+                                "vault-service/src/main/java/docvault/service/account/LoginSecret.java",
+                                "the key secret is a text",
+                                "Quarkus takes the secret of the login client only as a text. It"
+                                        + " opens no vault, and no log shows it"),
+                        new Allowed(
                                 "vault-service/src/main/java/docvault/service/storage/StorageKey.java",
                                 "the key secret is a text",
                                 "The client of the object store takes the S3 key only as a text."

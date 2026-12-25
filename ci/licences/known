@@ -15,6 +15,7 @@ Maven  jakarta.json:jakarta.json-api  EPL-2.0  https://repo1.maven.org/maven2/ja
 Maven  jakarta.xml.bind:jakarta.xml.bind-api  BSD-3-Clause  https://repo1.maven.org/maven2/jakarta/xml/bind/jakarta.xml.bind-api-parent/4.0.5/jakarta.xml.bind-api-parent-4.0.5.pom
 Maven  javax.annotation:javax.annotation-api  CDDL-1.1  https://github.com/javaee/javax.annotation/blob/master/LICENSE
 Maven  net.ltgt.errorprone:net.ltgt.errorprone.gradle.plugin  Apache-2.0  https://github.com/tbroyer/gradle-errorprone-plugin/blob/main/LICENSE
+Maven  org.eclipse.angus:angus-activation  BSD-3-Clause  https://repo1.maven.org/maven2/org/eclipse/angus/angus-activation/2.0.3/angus-activation-2.0.3.pom
 Maven  org.eclipse.parsson:*  EPL-2.0  https://repo1.maven.org/maven2/org/eclipse/parsson/project/1.1.9/project-1.1.9.pom
 Maven  org.eclipse.sisu:*  EPL-2.0  https://repo1.maven.org/maven2/org/eclipse/sisu/sisu-inject/1.0.1/sisu-inject-1.0.1.pom
 Maven  org.graalvm.sdk:*  UPL-1.0  https://repo1.maven.org/maven2/org/graalvm/sdk/word/25.0.4.1/word-25.0.4.1.pom
