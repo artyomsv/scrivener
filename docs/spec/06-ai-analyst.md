@@ -574,7 +574,7 @@ The names stay valid. The last two tool results are never removed. The full text
 
 - The names are fixed: `list_documents`, `read_document`, `search_corpus`, `calculate`, `propose`. The definitions are in `contract/v1/tools.json` of `job-contract`, as one list in this order. The gateway writes the same file into each request, so a hacked sandbox cannot change them (04). They hold no user data and no text of a pack.
 - **Short names.** The model never sees a UUID. The sandbox gives short names: `d1` document, `v12` value, `s4` passage of a source, `c3` calculation, `q1` proposal, `h1` person. This saves tokens, and an invented name is found at once. The result holds only real IDs.
-- **Portable schemas.** All schemas use only `type`, `enum`, `properties`, `required`, `items`, `additionalProperties: false` and `description`. Every property is required; "not given" is `null`, and an `enum` of such a property also lists `null`. No `oneOf`, no number limits, no list limits: at least one provider refuses them ([rules](https://platform.claude.com/docs/en/build-with-claude/structured-outputs/schema-rules)). Limits are checked in Java.
+- **Portable schemas.** All schemas that go to a provider use only `type`, `enum`, `properties`, `required`, `items`, `additionalProperties: false` and `description`. Every property is required; "not given" is `null`, and an `enum` of such a property also lists `null`. No `oneOf`, no number limits, no list limits: at least one provider refuses them ([rules](https://platform.claude.com/docs/en/build-with-claude/structured-outputs/schema-rules)). Limits are checked in Java.
 - Arguments are always checked in Java, also if the provider promises valid ones. An unknown field is an error.
 - A fault is a result, not an exception: `{"error": "unknown_document", "hint": "Call list_documents."}`. It counts as a tool call.
 - Tool errors: `unknown_tool`, `bad_arguments`, `unknown_document`, `unknown_value`, `unknown_passage`, `page_out_of_range`, `text_not_approved`, `quote_not_found`, `currency_mismatch`, `divide_by_zero`, `number_without_source`, `tool_limit`, `proposal_limit`.
@@ -852,6 +852,8 @@ Names of issuers, field contents and titles are paper text too. They are inside 
 
 ### 11.1 What the model returns
 
+Schema file: `contract/v1/agent-answer.json` of `job-contract`, in the portable form of 8.1.
+
 ```json
 {
   "type": "object",
@@ -942,7 +944,16 @@ All short names are now real IDs. Schema file: `contract/v1/agent-result.schema.
 }
 ```
 
-An amount has exactly one of `valueId` and `calculation`. The result has no conversation, no thinking text and no paper text except quotes and proposals. The conversation is never stored.
+An amount has exactly one of `valueId` and `calculation`. In this result, "not given" is a missing field and never `null`.
+
+| Object | Fields |
+|---|---|
+| `amounts[]` | `amount` is the text of the model, max 100 characters. The checker compares it (C23), so another form is a refused answer and not a broken result |
+| `calculations[]` | Max 40 (L51). `roundTo` is missing for the default, `unit` for a plain number. `label` max 200 characters. `result` is a decimal number with a dot, max 18 digits before it and 10 after it |
+| `operands[]` | One of three: `valueId`; `calculation`; or `number`, with `unit` and `citation` (the three fields of a citation) if it comes from a source. A `number` without `citation` is a free number of 8.5 and has no `unit`. The checker sets `freeNumber` from this |
+| `proposals[]` | `kind` and `reason` always. By kind also `documentId`, `valueId`, `field`, `attribute`, `newText`, `page`, `title`, and `amountFrom` with exactly one of `valueId` and `calculation`. `field` is a field or a checklist item of the pack. The schema does not check the fields by kind: such a proposal is dropped (14.2), and the answer stays. `newText` and `reason` have max 4,000 characters (L23), `title` 200 |
+
+No text has control characters, except tab and line feed. The sandbox removes them. The schema also checks the limits of 11.1 and L58. The result has no conversation, no thinking text and no paper text except quotes and proposals. The conversation is never stored.
 
 ### 11.3 Citation format
 
@@ -1323,7 +1334,11 @@ A deleted document in an old answer is shown as "deleted document"; the amount s
 | E7 Year | Two years with known findings | 5 pairs | Owner system |
 | E8 Type | Questions that tempt the model to hide a rule in an explanation | 20 | CI by hand |
 
-Data rules: official samples, real papers with written consent (NFR-40), or self-marked `TEST-` texts with amounts of 0.00 or 0.01. No invented papers that look real. If enough official samples with filled amounts exist: not verified. Real papers stay encrypted, outside the repository, and go only to a provider that their owner named.
+Data rules: official samples, real papers with written consent (NFR-40), or self-marked `TEST-` texts with amounts of 0.00 or 0.01. No invented papers that look real. Real papers stay encrypted, outside the repository, and go only to a provider that their owner named.
+
+**DECIDED 24.12.2026 (artyomsv/scrivener#71):** only the official samples that exist, never real private papers. The [list](../../testdata/official/SOURCES.md) for tax year 2025 has 41 key amounts and not the 50 that spike 3 asked for. So for spike 3 and the first quality runs, E1 is these 41 amounts, and the rules for real papers in this section, in section 19 and in part 10 are not used. 41 amounts without an error prove about 93%, not 98% (18.3): the result for values is a hint, no proof.
+
+**First size of E3, E4 and E5:** 30, 15 and 20 cases, with a version number, in [testdata/quality](../../testdata/quality/README.md). They hold for one guide, one law and one leaflet of tax year 2025. A second person confirms each case, then the set and the pass marks are frozen. Only a frozen set may be used for a run.
 
 ### 18.2 Metrics and pass marks
 
@@ -1382,14 +1397,14 @@ Part 10 owns the form of the spikes. This is the AI content. A spike is throwawa
 |---|---|---|---|
 | S1 | Send one request with one tool to the Swiss endpoint through a small proxy. Then a loop with two turns | Which request fields work: tools, tool choice, answer schema, token numbers in the answer, output cap | No tool calls: test the next model. No model works: option C, or value reading only |
 | S2 | Send the schemas of sections 6, 8 and 11 to each model | Model profile per model. List of schema features that fail | Schema not enforced and more than 5% broken answers after one repair (T): model is out |
-| S3 | Collect official samples; two people write the correct values | E1, E3, E4, E5 in a first size | Fewer than 50 key amounts from official samples: ask the owner about real papers |
+| S3 | Collect official samples; two people write the correct values | E1, E3, E4, E5 in a first size | Fewer than 50 key amounts from official samples: ask the owner. Asked and decided on 24.12.2026: go on with the 41 official amounts, no real papers (18.1) |
 | S4 | `EXTRACT` with text, then with text and image, then with image only | M1 to M4 per model and per input kind. Wrong digits of OCR and of the model apart | M1 below 90% for all Swiss models: value reading with them is out |
 | S5 | `OPEN` against `TYPED` | Difference in M1 and M4 | - |
 | S6 | Questions with a small corpus: one guide, one law, one leaflet of the same year | M8, M9, M11, M12, tokens per turn, turns per question | M9 below 80%: the model invents rules, out for the analyst |
 | S7 | Bad text | M10 before and after the checker | One case reaches the user: fix the wall, not the prompt |
 | S8 | Read contract, Beta terms, rate limits, notice time, retention and price of the provider | Filled configuration of 3.4 | Retention or training unclear: provider is out |
 
-Rules: official samples only for the Claude reference. Real papers only if their owner permits it for **each** provider by name, and only on the owner system. No result with content goes into the repository.
+Rules: official samples only for the Claude reference, and by the decision in 18.1 for each other model too. After a new decision, real papers only if their owner permits it for **each** provider by name, and only on the owner system. No result with content goes into the repository.
 
 **Reading the result:**
 

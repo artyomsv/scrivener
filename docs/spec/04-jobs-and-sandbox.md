@@ -498,7 +498,8 @@ The packet is one JSON text in UTF-8, sealed as a whole, max 4 MiB (T). This is 
 | `<type>-result.schema.json` | `body` of one type, for example `scan-result`. Both agent types share `agent-result` |
 | `page-set.schema.json` | Content of a page set ([05, section 6.4](05-documents-and-search.md)). It is output 1 of `OCR` and an input of later jobs |
 
-- The first two files permit a type only together with its own file. Now these are `SCAN` and `OCR`.
+- The first two files permit a type only together with its own file. Now these are `SCAN` and `OCR`, and in the result also `QUESTION` and `YEAR_ANALYSIS`.
+- Two more files go to an AI provider: `tools.json` and `agent-answer.json` ([06, sections 8.1 and 11.1](06-ai-analyst.md)). They have the portable form, so they have no `$schema` and no `$id`.
 - The language is JSON Schema 2020-12. The addresses in `$id` do not exist, and no program loads them.
 - An ID has small letters. A hash is hex with small letters. A time is `1970-01-01T00:00:00Z`, without parts of a second. An `INT` is 1 to 2,147,483,647.
 - A schema checks the form of each value. The code checks what depends on other values: numbers 1 to n without a gap, first and last page in order, each page once, and the numbers of `limits` and section 22.
@@ -566,7 +567,7 @@ The result is one JSON text, locked with `resultKey` as one value. Each output p
 |---|---|
 | `contract`, `jobId`, `attempt`, `type` | Must equal the job |
 | `tool` | Object with `program`, and `engine` and `model` if there is one. Each has a `name` and a `version`: 1 to 100 printable ASCII characters |
-| `outputs` | List: `number`, `kind` (`PAGE_TEXT`, `PAGE_IMAGE`), `page` (for a page set its first page), `sizeBytes`, and `sha256` of the readable bytes. Empty for `SCAN` |
+| `outputs` | List: `number`, `kind` (`PAGE_TEXT`, `PAGE_IMAGE`), `page` (for a page set its first page), `sizeBytes`, and `sha256` of the readable bytes. Empty for `SCAN` and for agent runs |
 | `body` | By type |
 
 ### 11.2 Body by type
