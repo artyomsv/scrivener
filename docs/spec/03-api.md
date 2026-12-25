@@ -773,9 +773,13 @@ One direction only: Java records make the OpenAPI file, the file makes the TypeS
 |---|---|---|
 | 1 | The Quarkus extension `quarkus-smallrye-openapi` writes the file during the build of `vault-service` | build folder |
 | 2 | The Gradle task `:vault-service:openApiFile` sorts the keys and copies the file | `ui/src/api/openapi.json`, in Git |
-| 3 | `openapi-typescript` makes the types | `ui/src/api/generated.ts`, in Git |
+| 3 | `npm run api-types` in `ui` makes the types with `openapi-typescript` | `ui/src/api/generated.ts`, in Git |
 | 4 | Small client on `fetch`: adds the headers of README, section 5, reads errors, ends the opened state after `vault_locked` | `ui/src/api/apiFetch.ts` (part [08](08-user-interface.md)) |
-| 5 | CI makes both files again. A difference fails the build. For the OpenAPI file this is `ci/openapi-check.sh`, and the new file is in the artifact `java-fast-reports` | CI (part 09) |
+| 5 | CI makes both files again. A difference fails the build. For the OpenAPI file this is `ci/openapi-check.sh`, and the new file is in the artifact `java-fast-reports`. For the types it is `ui/scripts/apiTypes.test.ts` | CI (part 09) |
+
+The tool does not start with TypeScript 7: it needs the program interface of TypeScript 6, and version 7 has none that it can use (tried on 25.12.2026). So it runs with the TypeScript 6 that `ui` has for ESLint. TypeScript 7 checks the types that it writes.
+
+Each record has its name in `generated.ts`, for example `Me`. A page imports it from there. `apiFetch` gives each call the type of its answer from the path and the method. ESLint refuses a type with the name of a record outside this file, and an answer of `apiFetch` with a type by hand (`as`). A path that the file does not have gives `unknown`.
 
 Rules for the Java side:
 
@@ -851,7 +855,6 @@ An ID in a request body that does not exist for this user also gives 404 `not_fo
 | Point | How to close it |
 |---|---|
 | Quarkus gives a raw body as a stream and writes nothing to disk. Works in the trial with 50 MB, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51478162346)) | Test in slice AP9 |
-| `openapi-typescript` 7.13.0 with TypeScript 7 | Slice AP2 |
 | All limits with (T) in section 1, 7.3 and 15 | Load test, part 10 |
 
 ---

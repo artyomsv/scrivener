@@ -1,6 +1,7 @@
 package docvault.pack.chzhtax.rules;
 
 import java.util.List;
+import java.util.stream.Stream;
 
 /** The tax year 2026. It has no formula yet. */
 final class Rules2026 implements RuleSet {
@@ -27,6 +28,7 @@ final class Rules2026 implements RuleSet {
 
     @Override
     public List<Formula> formulas() {
-        return List.of();
+        // One entry for each group of rules.
+        return Stream.<List<Formula>>of().flatMap(List::stream).toList();
     }
 }

@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # T-OPS-04: tests the Helm chart without a cluster (part 09, section 14): helm lint, the schemas of
 # Kubernetes, and the text that Helm renders. ci/test-cluster.sh starts it on a cluster. Needs bash, curl and jq. First the chart must pass all cases. Then each
-# planted fault in a copy of it must turn the named case red, so a case that tests nothing is found.
+# planted fault in a copy of it must turn the named case red, so a case that tests nothing is found. The 14
+# rules of part 09, section 14.6, are listed in ci/chart-rule-cases.sh.
 # shellcheck disable=SC2016 # Variables of jq in single quotes.
 set -euo pipefail
 
@@ -19,9 +20,12 @@ red=0
 
 # shellcheck source=ci/chart-data-cases.sh
 . "$root/ci/chart-data-cases.sh"
+# shellcheck source=ci/chart-rule-cases.sh
+. "$root/ci/chart-rule-cases.sh"
 
 same() { # title, expected, actual
   cases=$((cases + 1))
+  echo "$1" >>"$work/titles"
   if [[ $2 == "$3" ]]; then
     echo "ok   $1"
   else
@@ -241,6 +245,7 @@ plant() { # title of the case that must turn red, file, sed command
   fi
 }
 
+test_example
 make_values
 render_objects "$work/values.yaml" production
 render_objects "$work/bundled.yaml" bundled
@@ -249,6 +254,7 @@ test_namespaces
 test_pods
 test_secrets
 test_names
+test_rules
 test_values
 test_same_as_local
 test_bundled
@@ -299,6 +305,8 @@ if [[ -z ${CHART:-} ]]; then
   plant "without the value publicHost" values.schema.json 's/"required": \["publicHost", /"required": [/'
   plant "Keycloak and vault-service have the same address of the login" templates/bundled-keycloak.yaml 's/docvault.loginOrigin/docvault.publicHostPort/'
   plant_data_faults
+  plant_rule_faults
+  test_rule_list
 fi
 
 echo "$cases cases, $red red"
