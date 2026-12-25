@@ -91,7 +91,7 @@ The product name can change (D13). So no module, package, table, path or configu
 
 | Module (folder) | Kind | Package | Job | May depend on |
 |---|---|---|---|---|
-| `vault-crypto` | Java library, no framework | `docvault.crypto` | All crypto: suites, HPKE, locks, streaming, HKDF, check data | JDK, Tink |
+| `vault-crypto` | Java library, no framework | `docvault.crypto` | All crypto: suites, HPKE, locks, streaming, HKDF, check data. The padding frame (02, section 11) | JDK, Tink |
 | `job-contract` | Java library, no framework | `docvault.job.contract` | Job types, failure codes, limits, JSON Schemas of packet and results (`contract/v1/*.schema.json`), also read by `docproc`. The pure `Calculator` (`docvault.job.contract.calc`), used by `agent` and by the checker | JDK |
 | `pack-api` | Java library, no framework | `docvault.pack.api` | Interface between core and pack (section 16) | JDK |
 | `pack-ch-zh-tax` | Java library, no framework | `docvault.pack.chzhtax` | Pack "Swiss tax, Zurich" | `pack-api` |
@@ -126,12 +126,13 @@ Hard rules, each with a test in `arch`:
 
 ### 3.2 Packages of `vault-service`
 
-Each feature package holds its REST resource, service and records. Its SQL is in the sub-package `dao`. A feature may call the service of another feature, never its `dao`.
+Each feature package holds its REST resource, service and records. Its SQL is in the sub-package `dao`. A feature may call the service of another feature, never its `dao`. The one type of a `dao` that all may name is `VaultRef` (02, section 5).
 
 | Package `docvault.service.` | Job | Owner part |
 |---|---|---|
 | `web` | Error mapper, headers, CSRF filter, idempotency, paging, polling feed | 03 |
 | `db` | `Sql` helper, transaction user, roles, migrations | 02 |
+| `content` | `RecordFormat` and the padded JSON of locked records. The form of each record is in its feature package | 02 |
 | `log` | `SafeLog`, request ID | 09 |
 | `account` | User row, settings, `CurrentUser`, account deletion request | 01 |
 | `session` | Login events, vault session, open vaults, lock | 01 |

@@ -41,7 +41,7 @@ Source: [section 23](spec/01-keys-and-sessions.md#23-not-verified-and-open).
 
 | Point | Closed by |
 |---|---|
-| Tink for Python: import of raw keys for AES-GCM, streaming and HPKE; export of the raw public key. Works in the trial with 1.16.1 and a small helper, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51494358072)). Open: the product code `docproc/crypto.py` | Slice K18, step 3a |
+| Tink for Python: import of raw keys for AES-GCM, streaming and HPKE; export of the raw public key. Works in the trial with 1.16.1 and a small helper, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51494358072)). Open: the product code `docproc/crypto.py`, and with it the Python half of T-CRY-05. The Java half passes in CI, so the list of open tests no longer names T-CRY-05 | Slice K18, step 3a |
 | Vault code form of 8.1 with other password apps, in Firefox and on Android; the user name text; what each app does when a new code is saved for the same user name (section 15) | Spike 1, with D15, before K10 |
 | Derivation of 8.5 on the real devices | Spike 1, before K12 |
 | Quarkus 3.40: `sid` in the back-channel event, `prompt` through `forward-params`, a filter before the logout path | Slices K06, K15 |
@@ -125,7 +125,8 @@ Source: [section 21](spec/06-ai-analyst.md#21-open-points).
 | Output cap for models that think. Swiss models: 4,096 (L53) | Spike 3 |
 | Characters per token in German for each model: 3.0 (T) | Spike 3 |
 | Text order of tables in official PDFs | The editor compares pages with tables |
-| Enough official samples with filled amounts exist (section 18). Search of 24.12.2026 for tax year 2025: no, 41 key amounts by a first count, 50 are needed ([list](../testdata/official/SOURCES.md)) | Decision of the owner about real papers, E03-06; two people check the count, E03-07 |
+| Enough official samples with filled amounts exist (section 18). Search of 24.12.2026 for tax year 2025: no, 41 key amounts by a first count, 50 were asked for ([list](../testdata/official/SOURCES.md)). Decision of the owner of 24.12.2026: only these official amounts, no real papers. So 98% stays without a proof | Two people check the count, E03-07 |
+| The questions, sources, pages and readings of [E3 and E4](../testdata/quality/README.md) are right, and E5 is fair. A script found the words on the named pages on 24.12.2026, not in CI | A second person sets each case to `CONFIRMED`, E03-08 |
 | Copies of official guides, liability for hints, consent texts | Lawyer |
 
 ### Part 07: Tax pack Zurich
@@ -193,7 +194,7 @@ Source: [section 22](spec/10-testing-and-quality.md#22-not-verified).
 | Point | Closed by |
 |---|---|
 | Filling of the vault code by other password apps, in Firefox and on Android; on `app.localhost` | Spike 1, steps 2 and 4 |
-| Same unlock key in the browser and in Java | Spike 1, step 7; then T-CRY-07 |
+| Same unlock key in the browser and in Java. `ci/component-page.sh` finds the values V1 and V2 of 01, section 21.2 in Chromium, and the Java tests find the same ones (T-CRY-07). Open: Firefox, Safari and the devices of D15 | Spike 1, step 7 |
 | Test identities with a `sub` claim in Quarkus 3.40 | Slice Q03 |
 | Reading all registered routes at test time in Quarkus | Slice Q03. Second way: the OpenAPI file alone |
 | Access to container layers and the daemon folder on a CI machine | Slice Q08 |

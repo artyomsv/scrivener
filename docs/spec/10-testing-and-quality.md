@@ -55,9 +55,10 @@ Rules for tier 2:
 | Leak markers | `CANARY-<area>-<16 random characters>`, new for each run | only in the running test |
 | Format samples | One locked record per format version, with the `TEST-` key beside it | `testdata/formats/` |
 | Official samples | Unchanged files of an authority, with address, date, hash and the permission to store them. If the permission is not clear, the file is not in Git; a script loads it and checks the hash. A pull request loads only new and changed rows of the list, the weekly run all (part 11, section 4.11) | `testdata/official/` |
+| Question sets | Sets E3 to E5 of part 06, section 18.1, with a version. Facts only from an official source, with file and page. `tools/quality` checks the form and the frozen state | `testdata/quality/` |
 | Hostile files | Made by our script at test time. For the virus test the EICAR test text. No real virus | made at run time |
 | Large vault | 5,000 documents, 25,000 pages. Text = sentences from approved official sources in random order, names `TEST-...` | made at run time |
-| Real papers | Only with written consent, encrypted, on the owner system. Never in Git, CI or the `test` stage (NFR-40) | outside the repository |
+| Real papers | None for now (decision of 24.12.2026, part 06, section 18.1). Else only with written consent, encrypted, on the owner system. Never in Git, CI or the `test` stage (NFR-40) | outside the repository |
 
 - `TEST-` rows in the `owner` stage are not permitted. The smoke test after an update uses an own `TEST-` user with an own vault, and deletes its document.
 - The words "salary", "tax" and similar in a made file are fine. A made file must never look like a paper of a real company, bank or office: no real logo, name or number.
@@ -76,9 +77,9 @@ They read the files of the repository as text, so they see Java, SQL, YAML, Dock
 | T-ARC-02 | `sandbox-*` and `gateway` have no path to `vault-crypto` or Tink, also not over another module or a lock file |
 | T-ARC-03 | The core does not name the pack, and has no text "tax", "zurich", "steuer", "ech-0" in code, tables or paths. `docproc` and `agent` too. "Syntax" is permitted, and comments in Java, SQL, YAML and shell files |
 | T-ARC-04 | Tink and `javax.crypto` only in `vault-crypto`, with the exceptions of README 3.1, rule 4 |
-| T-ARC-05 | SQL text, `java.sql` and `javax.sql` only in `dao` packages and `docvault.service.db`. No SQL text is joined with a value |
+| T-ARC-05 | SQL text, `java.sql` and `javax.sql` only in `dao` packages and `docvault.service.db`. No SQL text is joined with a value: SQL is a private constant of its class, made only from texts and constants of this class, and goes unchanged into a call |
 | T-ARC-06 | Loggers and `System.out` only in `SafeLog`, and in `GatewayLog` of `gateway`. No `getMessage()` of an exception goes into a log or an answer |
-| T-ARC-07 | A feature package does not use the `dao` of another feature. A REST class does not use a `dao` |
+| T-ARC-07 | A feature package does not use the `dao` of another feature. A REST class does not use a `dao`. Exception: `VaultRef` (02, section 5), but not in a REST class. Only `OpenVault` and `DeletionTask` implement `KnownUser` (02, section 4) |
 | T-ARC-08 | Each REST method names its minimum state and role, and has an entry in the isolation list |
 | T-ARC-09 | All GET methods are in a list with "no effect", "access log line" or "logout". No other entry kind exists |
 | T-ARC-10 | Each table with access V or U has ENABLE, FORCE and a policy for reading and writing in the migrations. No migration gives ownership or BYPASSRLS to an application role |
@@ -106,6 +107,8 @@ They read the files of the repository as text, so they see Java, SQL, YAML, Dock
 | T-ARC-34 | Other modules use `fake-ai` only as `testImplementation`, and no file of the product images or of the deployment names it |
 | T-ARC-35 | `pack-api` and each pack are pure (README, section 16): no input or output, clock, log, network, database, thread or random number. The rule has a list of permitted packages and a list of forbidden names inside of them |
 | T-ARC-36 | Each entry of `e2e/quarantine.yaml` has the form of part 11, section 7.7, names exactly one existing test, and ends in max 7 days (T). Each test file in `e2e/tests` ends with `.spec.ts` or `.test.ts`. No entry names a file with the tag `@no-repeat`, and a browser test of isolation, keys, lock or consent has this tag |
+| T-ARC-37 | In `vault-crypto`, `vault-service` and `agent`, no key or secret is a `String`. In a record it is a `KeyBytes`, or the record has an own `toString()` that does not show it. The rule knows a key by its name: it ends in `Key` or `Secret`, or is `vaultCode`; in `vault-crypto` also `key`. Public, locked and sealed keys are no secrets |
+| T-ARC-38 | No public method, type or field of `vault-crypto` names a Tink type |
 
 ---
 
@@ -118,7 +121,7 @@ They read the files of the repository as text, so they see Java, SQL, YAML, Dock
 | T-CRY-03 | Java seals and locks, Python opens; Python locks, Java opens. For the packet, a stream of 0 bytes, 1 byte, one full part (1,048,520 readable bytes), one full part + 1 byte, 1 MiB - 1, 1 MiB, 1 MiB + 1 and 50 MB | 2 |
 | T-CRY-04 | One changed field in the check data (each of them, one after the other) stops the opening. The list of fields comes from the code, so a new field needs no new test | 1 |
 | T-CRY-05 | A stream that is cut, extended, or has two exchanged parts does not open, also if bytes are added after a full last part. No bytes of a wrong part come out. A source that fails in the middle never leaves a stream that opens. In Java and in Python | 1 |
-| T-CRY-06 | The reader opens the stored sample of **each** format version. The writer writes only the newest | 1 |
+| T-CRY-06 | The reader opens the stored sample of **each** format version. The writer writes only the newest. The formats are in `vault-service` | 2 |
 | T-CRY-07 | The same unlock secret gives the same key pair in the browser, Java and after a restart. The same 20 bytes give another unlock key for each kind and each vault. Vault code and recovery key: form, own check group of each kind, letters that are read as digits (`O`, `I`, `L`), lower case, spaces | 1 |
 | T-CRY-08 | Each lock uses a new random value: 100,000 locks have no equal nonce. Key arrays are zero after `close()` | 1 |
 | T-CRY-09 | Padding: only sizes of the padded steps appear; content comes back with its exact size | 1 |
@@ -592,7 +595,7 @@ Steps S1 to S8 and the reading of the result are in [06-ai-analyst.md](06-ai-ana
 | Two people | One writes the expected values without seeing answers of a model, the other checks them |
 | Record per run | Model name as sent, date, settings, prompt version, set version, metrics M1 to M15, tokens, cost |
 | Compare | Only runs with the same set and prompt version stand in one table |
-| Data | Official samples for each provider. Real papers only by the rules of part 06 |
+| Data | Official samples for each provider, no real papers (decision in part 06, section 18.1) |
 | Decision | The numbers go to the owner for D3. This specification does not choose |
 
 ### 19.4 Form of the record
@@ -722,12 +725,12 @@ Tests that are not in the tables (for example T-ARC-14 or T-SES-08) guard a cont
 
 | ID | Parts | Tests |
 |---|---|---|
-| NFR-01 | 01, 02 | T-CPY-01, T-CPY-03, T-ARC-11 |
+| NFR-01 | 01, 02 | T-CPY-01, T-CPY-03, T-ARC-11, T-CRY-09 |
 | NFR-02 | 01 | T-CPY-02, T-SES-03 |
 | NFR-03 | 01, 02 | T-CPY-01, T-CPY-02, T-CPY-05 |
 | NFR-04 | 04 | T-JOB-02, T-JOB-08, T-SBX-05, T-SBX-06 |
 | NFR-05 | 02 | T-ARC-11, T-CPY-04 |
-| NFR-06 | 01 | T-ARC-01, T-ARC-04, T-CRY-01 to T-CRY-05, T-CRY-08 |
+| NFR-06 | 01 | T-ARC-01, T-ARC-04, T-ARC-38, T-CRY-01 to T-CRY-05, T-CRY-08 |
 | NFR-07 | 09, 04 | T-OPS-11, T-OPS-01, T-SBX-11, T-GTW-06, T-GTW-09 |
 | NFR-08 | 01 | document |
 | NFR-09 | 01 | T-KEY-01 to T-KEY-06 |
@@ -772,7 +775,7 @@ Tests that are not in the tables (for example T-ARC-14 or T-SES-08) guard a cont
 | NFR-58 | 02, 09 | T-OPS-08, T-OPS-02 |
 | NFR-60 | 09 | T-OPS-13, T-OPS-06, T-OPS-14, T-ARC-15 |
 | NFR-61 | 09 | T-OPS-01, T-OPS-04 |
-| NFR-62 | 09 | T-CAN-01, T-ARC-06, T-ARC-13, T-ARC-31 to T-ARC-33, T-OPS-01 |
+| NFR-62 | 09 | T-CAN-01, T-ARC-06, T-ARC-13, T-ARC-31 to T-ARC-33, T-ARC-37, T-OPS-01 |
 | NFR-63 | 09 | T-OPS-09, T-ARC-17, T-ARC-27, scans of part 09, section 6 |
 | NFR-64 | 09, 08 | T-UIX-02, T-OPS-10, T-ARC-23 |
 | NFR-65 | 08 | T-A11-01 to T-A11-08, T-UIX-05, T-ARC-24, T-PAC-08 |
@@ -787,7 +790,7 @@ Tests that are not in the tables (for example T-ARC-14 or T-SES-08) guard a cont
 | Point | Closed by |
 |---|---|
 | Filling of the vault code by other password apps, in Firefox and on Android; on `app.localhost` | Spike 1, steps 2 and 4 |
-| Same unlock key in the browser and in Java | Spike 1, step 7; then T-CRY-07 |
+| Same unlock key in the browser and in Java. `ci/component-page.sh` finds the values V1 and V2 of 01, section 21.2 in Chromium, and the Java tests find the same ones (T-CRY-07). Open: Firefox, Safari and the devices of D15 | Spike 1, step 7 |
 | Test identities with a `sub` claim in Quarkus 3.40 | Slice Q03 |
 | Reading all registered routes at test time in Quarkus | Slice Q03. Second way: the OpenAPI file alone |
 | Access to container layers and the daemon folder on a CI machine | Slice Q08 |
