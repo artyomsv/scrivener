@@ -1,17 +1,24 @@
+import { useQuery } from "@tanstack/react-query";
 import { type ReactElement, Suspense, useState } from "react";
 import { RouterProvider as LinkProvider } from "react-aria-components";
 import { useLocation, useMatches, useNavigate } from "react-router";
 import { useText } from "../i18n/useText";
 import { missingFunctions } from "../session/browserFunctions";
-import { isPathOf } from "../session/returnPath";
+import { isPathOf, keepStartReason } from "../session/returnPath";
 import { loadAgain, openPath } from "./browserPage";
 import { RouteBoundary } from "./errors/boundaries";
-import { ScreenFrame } from "./errors/ScreenFrame";
 import { OldBrowserScreen } from "./errors/startScreens";
 import { type Flags, flagOf } from "./flags";
 import { PageContent } from "./PageContent";
 import { HOME, NOT_FOUND, type Page, PAGES } from "./pages";
 import { RequireState } from "./RequireState";
+import { AppFrame, type ShellFacts } from "./shell/AppFrame";
+import { frameOf } from "./shell/frameOf";
+import { LOGOUT_PATH } from "./shell/navigation";
+import { useShellNotices } from "./shell/useShellNotices";
+import { useVaultActions } from "./shell/useVaultActions";
+import { WelcomeFooter } from "./shell/WelcomeFooter";
+import { meQuery, publicConfigQuery } from "./startQueries";
 import { usePageStart } from "./usePageStart";
 
 const PRIVACY = "/privacy";
@@ -48,29 +55,53 @@ function PageStart({
   return <title>{`${text(page.titleKey)} - ${text("app.name")}`}</title>;
 }
 
+/**
+ * What the shell needs. RequireState asks for the user. A page for everybody asks nothing, but it knows a
+ * user who came from another page.
+ */
+function useShell(page: Page, flags: Flags): ShellFacts | undefined {
+  const { data: user } = useQuery({ ...meQuery, enabled: false });
+  const { data: config } = useQuery({
+    ...publicConfigQuery,
+    enabled: user !== undefined && Object.keys(flags).length > 0,
+  });
+  const { actions, lock, hasFailed } = useVaultActions();
+  const notices = useShellNotices(hasFailed, lock);
+  if (user === undefined) return undefined;
+  const features = config?.features ?? [];
+  return { page, user, features, flags, actions, notices };
+}
+
 function isServerPath(path: string): path is `/api/${string}` {
   return path.startsWith("/api/");
 }
 
-/** Around each page. The shell comes here (part 08, section 7.2). */
+/** Around each page: the frame, the guard and the boundary for errors. */
 export function AppLayout({ flags }: { flags: Flags }): ReactElement {
   const { pathname, key } = useLocation();
   const navigate = useNavigate();
   const page = useOpenPage();
   const isFirst = useIsFirst(key);
   const [missing] = useState(missingFunctions);
+  const shell = useShell(page, flags);
 
   function open(path: string): void {
     // The login and the logout are pages of the service.
+    if (path === LOGOUT_PATH) keepStartReason("LOGGED_OUT");
     if (isServerPath(path)) openPath(path);
     else void navigate(path);
   }
 
   // Screen X6 has a button to the privacy page, so that page stays open in an old browser.
   const isOld = missing.length > 0 && page.path !== PRIVACY;
+  const kind = isOld ? "public" : frameOf(page, shell?.user.appState);
   return (
     <LinkProvider navigate={open}>
-      <ScreenFrame>
+      <AppFrame
+        kind={kind}
+        shell={shell}
+        footer={kind === "welcome" && <WelcomeFooter />}
+      >
         {isOld ? (
           <OldBrowserScreen
             missing={missing}
@@ -104,7 +135,7 @@ export function AppLayout({ flags }: { flags: Flags }): ReactElement {
             )}
           </RequireState>
         )}
-      </ScreenFrame>
+      </AppFrame>
     </LinkProvider>
   );
 }

@@ -4,6 +4,17 @@ import { NavigationType, useNavigationType } from "react-router";
 /** The place of each entry of the history. Only in memory, and only the key of the router and a number. */
 const places = new Map<string, number>();
 
+/** A low or narrow window scrolls the page, and a larger one scrolls only "main" (app/shell). The other is 0. */
+function placeNow(): number {
+  return window.scrollY + (document.querySelector("main")?.scrollTop ?? 0);
+}
+
+function goTo(place: number): void {
+  window.scrollTo(0, place);
+  const main = document.querySelector("main");
+  if (main !== null) main.scrollTop = place;
+}
+
 /**
  * At each change of the page the heading gets the focus, so a screen reader reads it, and the page starts
  * at the top. "Back" shows the old place (part 08, section 2.3).
@@ -12,13 +23,15 @@ export function usePageStart(entry: string, isFirst: boolean): void {
   const isBack = useNavigationType() === NavigationType.Pop;
 
   useLayoutEffect(() => {
-    if (!isFirst) window.scrollTo(0, isBack ? (places.get(entry) ?? 0) : 0);
+    if (!isFirst) goTo(isBack ? (places.get(entry) ?? 0) : 0);
     function keep(): void {
-      places.set(entry, window.scrollY);
+      places.set(entry, placeNow());
     }
-    window.addEventListener("scroll", keep, { passive: true });
+    // "scroll" of an element does not come up to the window, so this listens on the way down.
+    const options = { passive: true, capture: true };
+    window.addEventListener("scroll", keep, options);
     return () => {
-      window.removeEventListener("scroll", keep);
+      window.removeEventListener("scroll", keep, options);
     };
   }, [entry, isFirst, isBack]);
 

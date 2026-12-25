@@ -1,3 +1,4 @@
+import { decide, type UserState } from "./guard";
 import type { NavEntry, Page } from "./pages";
 
 /** The name of a flag of GET /api/public-config, and the IDs of the pages that it turns on. */
@@ -22,19 +23,20 @@ export function isOn(
   return flag === undefined || features.includes(flag);
 }
 
-/** The page of each entry of the navigation, without the pages that are off. */
+/** The page that each entry opens: the first one that is on and that this user may see now. */
 export function navigationOf(
   pages: readonly Page[],
   features: readonly string[],
-  flags: Flags = FLAGS,
+  flags: Flags,
+  user: UserState,
 ): Page[] {
   const first = new Map<NavEntry, Page>();
   for (const page of pages) {
-    if (page.nav !== undefined && !first.has(page.nav)) {
-      first.set(page.nav, page);
+    const { nav, pageId } = page;
+    if (nav === undefined || first.has(nav)) continue;
+    if (isOn(pageId, features, flags) && decide(page, user) === "page") {
+      first.set(nav, page);
     }
   }
-  return [...first.values()].filter(({ pageId }) =>
-    isOn(pageId, features, flags),
-  );
+  return [...first.values()];
 }
