@@ -1,0 +1,147 @@
+#!/usr/bin/env bash
+# Cases for the right of docvault-accounts: it deletes the user of Keycloak at the end of an account
+# deletion (part 09, section 11.1). ci/test-keycloak-realm.sh reads this file and has the functions
+# "same", "ask", "bearer", "admin", "user", "make_user", "login_page", "send_form" and "one_time_code".
+# shellcheck disable=SC2154 # "address" is set there after the start of Keycloak.
+set -euo pipefail
+
+work=${work:?set by ci/test-keycloak-realm.sh}
+
+# Title, method, path below the realm, body. ID is a new TEST- user, ROLE is the ID of "operator".
+rights_list='
+list the users|GET|/users|
+count the users|GET|/users/count|
+read a user|GET|/users/ID|
+read the credentials of a user|GET|/users/ID/credentials|
+read the logins of a user|GET|/users/ID/sessions|
+read the rights of a user|GET|/users/ID/role-mappings|
+read the login events|GET|/events|
+read the realm|GET||
+read the clients|GET|/clients|
+make a client|POST|/clients|{"clientId": "TEST-client"}
+make a user an operator|POST|/users/ID/role-mappings/realm|[{"id": "ROLE", "name": "operator"}]
+act as a user|POST|/users/ID/impersonation|
+make a user|POST|/users|{"username": "NAME"}
+end the logins of a user|POST|/users/ID/logout|
+reset a password|PUT|/users/ID/reset-password|{"type": "password", "value": "TEST-new-password"}
+set a password with other data|PUT|/users/ID|{"credentials": [{"type": "password", "value": "TEST-other-password"}]}
+block a user|PUT|/users/ID|{"enabled": false}
+end the wait after wrong passwords|DELETE|/attack-detection/brute-force/users|
+delete a user|DELETE|/users/ID|
+delete a user again|DELETE|/users/ID|
+make a user without a name|POST|/users|{}'
+
+as_client() { # client, curl option..., path below the realm. Prints the status
+  local secret=oidc_accounts
+  if [[ $1 == docvault-runner ]]; then secret=oidc_runner; fi
+  bearer docvault "$1" "$secret"
+  ask -H "@$work/bearer" -o /dev/null -w '%{http_code}' "${@:2:$#-2}" "$address/admin/realms/docvault${!#}"
+}
+
+new_user() { # name. Prints the ID
+  make_user "$1" "$work/secrets/password" >/dev/null
+  user "$1" .id
+}
+
+rights_of() { # client. Prints the status and the title of each request
+  local id role title method path body
+  id=$(new_user "test-for-${1,,}")
+  role=$(admin /roles/operator | jq -r .id)
+  while IFS='|' read -r title method path body; do
+    if [[ -z $title ]]; then continue; fi
+    body=${body/ROLE/"$role"}
+    body=${body/NAME/"test-made-by-${1,,}"}
+    echo "$(as_client "$1" -X "$method" -H 'Content-Type: application/json' -d "$body" "${path/ID/"$id"}") $title"
+  done <<<"$rights_list"
+}
+
+user_without_name() { # client. Prints the status. Nobody is made
+  as_client "$1" -X POST -H 'Content-Type: application/json' -d '{}' /users
+}
+
+# A client with each role of "realm-management", one after the other. Prints the roles that can delete.
+roles_that_delete() {
+  local realm_management role id=
+  realm_management=$(admin '/clients?clientId=realm-management' | jq -r '.[0].id')
+  for role in $(admin "/clients/$realm_management/roles" | jq -r '.[].name' | sort); do
+    jq --arg role "$role" '.clients[1] | .clientId = "TEST-\($role)" | .secret = $secret
+        | .protocolMappers[1].config.role = "realm-management.\($role)"' \
+      --rawfile secret "$work/secrets/oidc_accounts" "$work/realm/realm-docvault.json" |
+      send_json -X POST /clients >/dev/null
+    if [[ -z $id ]]; then id=$(new_user "test-for-role-$role"); fi
+    if [[ $(as_client "TEST-$role" -X DELETE "/users/$id") == 204 ]]; then
+      echo "$role"
+      id=
+    fi
+  done
+}
+
+make_operator() { # name of the user. Prints the status
+  admin /roles/operator | jq '[{id, name}]' | send_json -X POST "/users/$(user "$1" .id)/role-mappings/realm"
+}
+
+# Without a secret, Keycloak refuses each login of a client. The first answer shows that it tells of one.
+has_secret() { admin "/clients?clientId=$1" | jq -r '.[0] | .secret != null'; } # client
+
+# Sets a password and adds an own second factor. Then the thief logs in as this user.
+take_over() { # name of the user. Prints what the browser of the thief shows
+  local id code choice
+  id=$(user "$1" .id)
+  printf 'TEST-%s' "$(openssl rand -hex 16)" >"$work/thief"
+  jq -n --rawfile secret "$work/thief" '{credentials: [{type: "password", value: $secret},
+      {type: "otp", secretData: ({value: $secret} | tojson),
+       credentialData: ({subType: "totp", digits: 6, counter: 0, period: 30, algorithm: "HmacSHA1"} | tojson)}]}' >"$work/new-login"
+  as_client docvault-accounts -X PUT -H 'Content-Type: application/json' -d "@$work/new-login" "/users/$id" >/dev/null
+  printf 'name="totpSecret" value="%s"' "$(<"$work/thief")" >"$work/page"
+  code=$(one_time_code)
+  login_page -d "code_challenge=$(openssl rand -hex 32)" -d code_challenge_method=S256 >/dev/null
+  send_form -d "username=$1" --data-urlencode "password@$work/thief" >/dev/null
+  # The page offers both second factors of the user. The one of the thief is the last.
+  choice=$(sed -nE "s/.*toggleOTP\([0-9]+, *'([^']+)'.*/\1/p" "$work/page" | tail -n 1)
+  send_form -d "otp=$code" -d "selectedCredentialId=$choice"
+}
+
+# The first list decides what the service may use, and what the risk list of docs/policies says.
+test_accounts_right() {
+  local start=$SECONDS
+  same "what docvault-accounts can and cannot do" "403 list the users
+403 count the users
+403 read a user
+403 read the credentials of a user
+403 read the logins of a user
+403 read the rights of a user
+403 read the login events
+403 read the realm
+403 read the clients
+403 make a client
+403 make a user an operator
+403 act as a user
+201 make a user
+204 end the logins of a user
+204 reset a password
+204 set a password with other data
+204 block a user
+204 end the wait after wrong passwords
+204 delete a user
+403 delete a user again
+400 make a user without a name" "$(rights_of docvault-accounts | tee "$work/rights")"
+  same "a user who is gone is told from a missing right" "400 403" \
+    "$(user_without_name docvault-accounts) $(user_without_name docvault-runner)"
+  same "only this role of Keycloak can delete a user" manage-users "$(roles_that_delete)"
+  same "the role manage-users can do more" "200 list the users
+200 count the users
+200 read a user
+200 read the credentials of a user
+200 read the logins of a user
+200 read the rights of a user
+200 read the realm
+204 make a user an operator
+404 delete a user again" \
+    "$(rights_of TEST-manage-users | grep -vxF -f "$work/rights")"
+  same "a thief who knows the ID and the name can take over a login, also of an operator" "204 code for the app" \
+    "$(make_operator test-user-2) $(take_over test-user-2)"
+  same "nobody gets a token of the client that holds the right" "true false unauthorized_client" \
+    "$(has_secret docvault-web) $(has_secret admin-permissions) $(ask -d client_id=admin-permissions -d client_secret= -d grant_type=client_credentials \
+      "$address/realms/docvault/protocol/openid-connect/token" | jq -r .error)"
+  echo "     the cases for docvault-accounts took $((SECONDS - start)) s"
+}
