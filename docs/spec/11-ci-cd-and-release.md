@@ -229,6 +229,7 @@ One job, `images gate`. No push, no artifact with an image, no secret. It has wo
 | Checks without a browser, all at the same time | `ci/image-rules.sh` checks the rules of each image, and `ci/test-image-rules.sh` plants a fault for each. `ci/test-images.sh` starts `vault-service` with a database and the tools of `ops-tools`. `ci/test-web.sh` tests the headers of `web`. `ci/test-web-proxy.sh` tests how `web` forwards `/api` to a small test service, and that no body reaches a file. `ci/image-scan.sh` scans the images and writes the parts lists. Its finding is only a warning, because the merge does not wait for it; a scan that did not run is red. `ci/test-build.sh` plants a use of a document | 200 s |
 | Component page | `ci/component-page.sh` puts the component page into `web` in the place of the start page, opens it in the browser, and keeps the pictures as the artifact `component-pictures` (08, section 15.2). It also makes the unlock key there (01, section 8.5) | 120 s |
 | Browser set | `ci/browser-set.sh` starts the whole stack and runs the browser tests `@pr` (section 7.1); their reports and pictures are a file of the run | 80 s |
+| Smoke test | `ci/test-smoke.sh` runs `deploy/smoke.sh` against the stack of the browser set, and plants a fault for each of its exit codes (section 11.5) | 30 s |
 | Repeat, only on a pull request | `ci/repeat-browser-tests.sh` runs new and changed browser tests 10 times (section 7.7) | 60 s, max 180 s |
 
 - `ci/timed.sh` writes the time of each step and check into the summary, and a warning when all took more than 9 minutes. The aim is 7 minutes for half of the runs. Measured on 25.12.2026 without a cache of Gradle: 9:46 and 10:06, with 151 and 158 s for the build. The job before it did one check after the other and needed 11:44 to 12:10 with a cache.
@@ -979,14 +980,36 @@ This is the contract for the chart, the scripts and runbook R10. The other side 
 
 ### 11.5 Smoke test
 
-`deploy/smoke.sh <app address> <login address> <expected version>`. Only bash and curl, under 30 s (T) after the version is visible, no login, no data. It runs in CI against the test stack too, so it cannot become old.
+`deploy/smoke.sh <app address> <login address> <expected version>`. Only bash and curl (7.88 or newer), under 30 s (T) after the version is visible, no login, no data. It runs in CI against the test stack too, so it cannot become old. Both addresses are `https://<host>`, with a port if it is not 443, and without a path.
 
-1. `/api/public-config` shows the expected version. Without this check the test can pass against the old version. It waits max 3 min (T).
+1. `/api/public-config` shows the expected version. Without this check the test can pass against the old version. It waits max 3 min (T); `DOCVAULT_SMOKE_WAIT` is another number of seconds.
 2. `/` and one file with a hash answer 200 with the headers of 09, section 9.
-3. `/api/me` answers as for a guest. A vault path without login is refused.
+3. `/api/me` answers as for a guest. A vault path without login is refused: 401, or 404 as long as the version has no such path.
 4. `/internal`, `/job`, `/q` and `/ai` give 404.
 5. The login redirect names exactly the app address, and the login page shows its form.
-6. The certificate is valid for 14 more days (T).
+6. The certificates of the app and of the login are valid for 14 more days (T).
+
+It stops at the first fault, and each kind has its own exit code:
+
+| Code | Fault |
+|---|---|
+| 2 | Wrong arguments, or there is no curl |
+| 10 | The app gives no answer, or its certificate is not trusted |
+| 11 | The app does not show the expected version |
+| 12 | The start page or its script is missing |
+| 13 | A header of 09, section 9, is missing, wrong or there twice |
+| 14 | `/api/me` does not answer as for a guest |
+| 15 | A vault path is open without a login |
+| 16 | An internal path is open |
+| 17 | The login redirect names another login or another app |
+| 18 | The login page has no form |
+| 19 | A certificate ends in less than 14 days |
+| 20 | No answer in the middle, or the checks needed more than 30 s |
+
+- It prints no address and no part of an answer. It sends no cookie, no name and no password.
+- curl follows no redirect. The script opens the login page itself, and only after the address in the redirect was the expected one.
+- An own CA comes from `CURL_CA_BUNDLE`, as curl reads it. There is no switch that takes an untrusted certificate.
+- `ci/test-smoke.sh` (T-OPS-17) plants a fault for each code against the running stack.
 
 The version check proves the configuration, not the bytes. So the deployment also compares the digests of the running pods with `release.json`.
 
@@ -1163,7 +1186,7 @@ Each slice is one small pull request (mode A: one small set of commits). "Needs"
 | CD13 | Outputs once on the runner, thin Dockerfiles, bake file for `vault-service` (health path, `/api/public-config`) and `web` (start page), base targets | B02, CD12 | No Dockerfile runs Gradle or npm; the build works while Maven Central is blocked for Docker; one Java image takes under 20 s | build part of B06, B07 |
 | CD14 | `images.yml` on a pull request: build, rules, stack, first browser test, times in the summary | CD11, CD13, B08 | A broken start page turns `images gate` red; no image is an artifact; p50 under 7 min over 10 runs, and the time of one run without a cache is written down | B13 |
 | CD15 | `nightly.yml` with browser, stack, rescan, result and alarm; quarantine rules | CD14 | Two red nights give one issue with an update; a quarantine after its date is red; a red area does not hide a green one; a night without a new candidate runs only the rescan; a typed commit that is not on `master` is refused before the checkout | - |
-| CD16 | `smoke.sh`, run in CI against the stack | CD14 | A wrong version, a missing header and an open internal path each fail; only bash and curl; under 30 s. The login checks come with CD24 | - |
+| CD16 | `smoke.sh`, run in CI against the stack | CD14 | A wrong version, a missing header and an open internal path each fail; only bash and curl; under 30 s | - |
 | CD17 | Public packages with the workflow token, `push-check.sh` | - | A read without login works for each package; an image with a planted `TEST-` secret or a `TEST-` private file stops the job before the push; a pull request cannot push | - |
 | CD18 | `images.yml` on `master`: push by digest, scan and stack in parallel, `candidate.json` | CD14, CD17 | All later jobs use digests; a scan finding leaves no candidate; a red `ci gate` leaves none; a changed library in the restored cache stops the build; 10 min p50 | - |
 | CD19 | `bases.yml` with `base-jre` and `base-web` | CD13, CD17 | A planted old package fails the scan; new digests arrive as a pull request that starts the checks | - |

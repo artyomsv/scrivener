@@ -527,6 +527,7 @@ Rules:
 | T-OPS-14 | `release.json`: each field comes from its source (part 11, section 11.2); an unknown field, a tag, a short commit ID, a secret and an address are refused | 1 |
 | T-OPS-15 | `ci/release-verify.sh` (part 11, section 11.2): each refusal gives its code, also for each wrong form that the schema refuses; a jump over a release with a removed column or a new format gives `restore`. It runs with only the programs that it names | 1 |
 | T-OPS-16 | Way back (part 11, section 11.6): each kind of statement in a Flyway file gives its class; a breaking file that does not replace `ops.oldest_app_schema()` is red; the older build starts after an added column and refuses after a removed one | 1, 2 |
+| T-OPS-17 | Smoke test (part 11, section 11.5): green against the running stack with only bash and curl, under 30 s; each planted fault gives its exit code; no part of an answer is in the output, and no request goes to a foreign address | 3 |
 
 ---
 
@@ -778,11 +779,11 @@ Tests that are not in the tables (for example T-ARC-14 or T-SES-08) guard a cont
 | NFR-56 | 01, 02 | T-CRY-06, T-SRC-02 |
 | NFR-57 | 05 | T-UPL-01, T-UPL-04 |
 | NFR-58 | 02, 09 | T-OPS-08, T-OPS-02 |
-| NFR-60 | 09 | T-OPS-13, T-OPS-06, T-OPS-14, T-ARC-15 |
+| NFR-60 | 09 | T-OPS-13, T-OPS-06, T-OPS-14, T-OPS-17, T-ARC-15 |
 | NFR-61 | 09 | T-OPS-01, T-OPS-04 |
 | NFR-62 | 09 | T-CAN-01, T-ARC-06, T-ARC-13, T-ARC-31 to T-ARC-33, T-ARC-37, T-OPS-01 |
 | NFR-63 | 09, 11 | T-OPS-09, T-OPS-15, T-ARC-17, T-ARC-27, scans of part 09, section 6 |
-| NFR-64 | 09, 08 | T-UIX-02, T-OPS-10, T-ARC-23 |
+| NFR-64 | 09, 08 | T-UIX-02, T-OPS-10, T-OPS-17, T-ARC-23 |
 | NFR-65 | 08 | T-A11-01 to T-A11-08, T-UIX-05, T-ARC-24, T-PAC-08, T-REF-01 |
 | NFR-66 | 09 | T-CAN-01, T-ARC-06, T-OPS-05 |
 | NFR-67 | 08 | T-UIX-03, T-UIX-04, T-CAN-03, T-VCO-12 |
