@@ -121,6 +121,7 @@ extra ci/chart-data-cases.sh       cluster
 extra ci/chart-paths.txt           cluster chart-install
 place .github/                     java-fast images semgrep private-mode-check
 extra .github/actions/             all
+# images.yml has its work from the row above.
 extra .github/workflows/ci.yml     java-services dependency-files local-init ui docproc made-files cluster
 extra .github/workflows/cluster.yml   cluster
 extra .github/workflows/security.yml  dependency-scan licence-check scan-tests

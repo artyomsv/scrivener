@@ -16,6 +16,7 @@ import io.quarkus.test.common.WithTestResource;
 import io.quarkus.test.junit.QuarkusTest;
 import jakarta.inject.Inject;
 import java.io.IOException;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -59,6 +60,7 @@ class IsolationTest {
     private static Map<String, Entry> entries;
 
     @Inject NeededStates states;
+    @Inject TestClock clock;
 
     @BeforeAll
     static void readTheFiles() throws IOException {
@@ -123,6 +125,8 @@ class IsolationTest {
         try (OneConnection connection = new OneConnection();
                 IsolationUsers users = new IsolationUsers(new Rows(connection))) {
             for (ApiOperation operation : operations) {
+                // Else B is refused after 60 requests, because it sends too many (L24).
+                clock.skip(Duration.ofSeconds(UserRates.PEAK_SECONDS));
                 problems.addAll(
                         IsolationAttack.problems(users, operation, entries.get(operation.id())));
             }

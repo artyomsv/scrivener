@@ -85,12 +85,15 @@ document() { # name. Sets $answer
 }
 
 # Prints the name of the gate of a workflow that runs on pull requests: the job "gate", or the only
-# job. Reads the layout that Prettier writes, see ci/format.sh.
+# job. "(paths)" means: it starts only for some paths (part 11, section 4.11). A required check that does
+# not start blocks each other pull request. Reads the layout that Prettier writes, see ci/format.sh.
 gate_of() { # workflow file
   awk '
     { sub(/\r$/, ""); sub(/(^|[ \t])#.*/, "") }
     /^[^ ]/ { part = $1; gsub(/[:"\047]/, "", part) }
+    part == "on" && /^  [^ ]/ { event = $1; gsub(/[:"\047]/, "", event) }
     part == "on" {
+      if (event == "pull_request" && $0 ~ /[ {,"\047]paths(-ignore)?["\047]?:/) filtered = 1
       gsub(/[^A-Za-z_]+/, " ")
       if ((" " $0 " ") ~ / pull_request /) runs = 1
       next
@@ -100,7 +103,8 @@ gate_of() { # workflow file
     /^    name:/ { sub(/^ *name: */, ""); gsub(/["\047]| *$/, ""); name[job] = $0 }
     END {
       if (!runs) exit
-      if ("gate" in name) print name["gate"]
+      if (filtered) print "(paths)"
+      else if ("gate" in name) print name["gate"]
       else if (jobs == 1) print name[job]
       else print "-"
     }
@@ -145,7 +149,10 @@ for file in "$workflows"/*.yml "$workflows"/*.yaml; do
   [[ -f $file ]] || continue
   names+=("${file##*/}")
   gate=$(gate_of "$file")
-  if [[ $gate == - && $mode == B ]]; then
+  if [[ $gate == "(paths)" ]]; then
+    [[ $mode == A ]] ||
+      echo "skip   ${file##*/}: it starts on a pull request only for some paths, so its check must not be required"
+  elif [[ $gate == - && $mode == B ]]; then
     red=$((red + 1))
     echo "WEAKER ${file##*/}: it has several jobs and no job \"gate\", so no check can be required"
   elif [[ -n $gate && $gate != - ]]; then
