@@ -55,9 +55,10 @@ Rules for tier 2:
 | Leak markers | `CANARY-<area>-<16 random characters>`, new for each run | only in the running test |
 | Format samples | One locked record per format version, with the `TEST-` key beside it | `testdata/formats/` |
 | Official samples | Unchanged files of an authority, with address, date, hash and the permission to store them. If the permission is not clear, the file is not in Git; a script loads it and checks the hash. A pull request loads only new and changed rows of the list, the weekly run all (part 11, section 4.11) | `testdata/official/` |
+| Question sets | Sets E3 to E5 of part 06, section 18.1, with a version. Facts only from an official source, with file and page. `tools/quality` checks the form and the frozen state | `testdata/quality/` |
 | Hostile files | Made by our script at test time. For the virus test the EICAR test text. No real virus | made at run time |
 | Large vault | 5,000 documents, 25,000 pages. Text = sentences from approved official sources in random order, names `TEST-...` | made at run time |
-| Real papers | Only with written consent, encrypted, on the owner system. Never in Git, CI or the `test` stage (NFR-40) | outside the repository |
+| Real papers | None for now (decision of 24.12.2026, part 06, section 18.1). Else only with written consent, encrypted, on the owner system. Never in Git, CI or the `test` stage (NFR-40) | outside the repository |
 
 - `TEST-` rows in the `owner` stage are not permitted. The smoke test after an update uses an own `TEST-` user with an own vault, and deletes its document.
 - The words "salary", "tax" and similar in a made file are fine. A made file must never look like a paper of a real company, bank or office: no real logo, name or number.
@@ -596,7 +597,7 @@ Steps S1 to S8 and the reading of the result are in [06-ai-analyst.md](06-ai-ana
 | Two people | One writes the expected values without seeing answers of a model, the other checks them |
 | Record per run | Model name as sent, date, settings, prompt version, set version, metrics M1 to M15, tokens, cost |
 | Compare | Only runs with the same set and prompt version stand in one table |
-| Data | Official samples for each provider. Real papers only by the rules of part 06 |
+| Data | Official samples for each provider, no real papers (decision in part 06, section 18.1) |
 | Decision | The numbers go to the owner for D3. This specification does not choose |
 
 ### 19.4 Form of the record
