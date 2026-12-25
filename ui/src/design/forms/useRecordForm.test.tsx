@@ -240,6 +240,20 @@ describe("NFR-68: a refusal of the server", () => {
     expect(lines).toEqual([]);
   });
 
+  it("an error before the call does not leave the form locked", async () => {
+    await show();
+    save.mockImplementationOnce(() => {
+      throw new Error("CANARY-text");
+    });
+    await submit();
+    expect(document.activeElement).toBe(
+      screen.getByRole("group", { name: /^Something went wrong/ }),
+    );
+    expect(field("Label").closest("fieldset")?.disabled).toBe(false);
+    await submit();
+    expect(save).toHaveBeenCalledTimes(2);
+  });
+
   it("a stopped call shows nothing, and the form works again", async () => {
     await show();
     save.mockRejectedValueOnce(new DOMException("TEST", "AbortError"));

@@ -106,7 +106,8 @@ export function FormSamples(): ReactElement {
       agreed: { label: "I have read this", required: true },
     },
     save: ({ idempotencyKey }) => {
-      setKeys([...keys, idempotencyKey]);
+      // From the last state: two calls of one click must count as two.
+      setKeys((old) => [...old, idempotencyKey]);
       return new Promise<void>((succeed, refuse) => {
         setCall({ succeed, refuse });
       });

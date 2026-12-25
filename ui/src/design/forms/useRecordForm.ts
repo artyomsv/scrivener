@@ -217,7 +217,10 @@ export function useRecordForm<Values extends FormValues<Values>, Answer>({
       return;
     }
     setSaving(true);
-    save({ values, version: record.version, idempotencyKey })
+    // Inside a promise, so an error of "save" before its call does not leave the form locked.
+    new Promise<Answer>((resolve) => {
+      resolve(save({ values, version: record.version, idempotencyKey }));
+    })
       .then(succeed)
       .catch((error: unknown) => {
         setSaving(false);
