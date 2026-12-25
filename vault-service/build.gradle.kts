@@ -6,6 +6,8 @@ plugins {
 testTier { services() }
 
 dependencies {
+  implementation(project(":pack-api"))
+  implementation(project(":text-index"))
   implementation(libs.agroal.pool)
   implementation(libs.aws.apache5.client)
   implementation(libs.aws.s3) {
@@ -19,6 +21,10 @@ dependencies {
   implementation(libs.quarkus.rest.jackson)
   implementation(libs.quarkus.smallrye.health)
 
+  // Only at run time: the core finds a pack by its ID and never names it (README, section 3.1).
+  runtimeOnly(project(":pack-ch-zh-tax"))
+
+  testImplementation(testFixtures(project(":pack-api")))
   testImplementation(libs.testcontainers)
 }
 

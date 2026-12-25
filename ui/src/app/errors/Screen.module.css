@@ -1,0 +1,139 @@
+/* The sizes of design/reference, pages x1 to x6. */
+.frame {
+  display: grid;
+  min-height: 100dvh;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+}
+
+.frame > header {
+  display: flex;
+  min-height: 3.875rem;
+  align-items: center;
+  padding: var(--space-2) var(--space-4);
+  border-bottom: 2px solid var(--color-ink);
+  font-size: var(--text-xl);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+
+.frame > main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.screen {
+  position: relative;
+  display: grid;
+  overflow: hidden;
+  align-content: end;
+  padding: var(--space-5) var(--space-4) var(--space-6);
+  gap: var(--space-6);
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* The words stay above the drawing. */
+.message {
+  position: relative;
+  display: grid;
+  max-width: 52rem;
+  gap: var(--space-5);
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+}
+
+.message h1 {
+  max-width: 11ch;
+  font-size: var(--text-4xl);
+  letter-spacing: -0.045em;
+  line-height: 0.95;
+}
+
+/* Only a script gives it the focus. A ring would look like a control. */
+.message h1:focus {
+  outline: 0;
+}
+
+.message p {
+  max-width: 34rem;
+}
+
+.lead {
+  font-size: var(--text-lg);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.wait {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.missing {
+  width: 100%;
+  max-width: 38rem;
+  border-top: 2px solid var(--color-ink);
+}
+
+.missing li {
+  display: grid;
+  padding: var(--space-3) 0;
+  border-bottom: 1px solid var(--color-line);
+  gap: var(--space-3);
+  grid-template-columns: 1.5rem minmax(0, 1fr);
+  line-height: 1.4;
+}
+
+.missing strong {
+  display: block;
+}
+
+.details {
+  width: 100%;
+  max-width: 34rem;
+}
+
+.facts {
+  display: grid;
+  margin: 0;
+  font-size: var(--text-sm);
+  gap: 0.3rem var(--space-4);
+  grid-template-columns: minmax(5.5rem, min(9rem, 34%)) minmax(0, 1fr);
+  line-height: 1.4;
+}
+
+.facts dt {
+  color: var(--color-ink-muted);
+}
+
+.facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+@media (min-width: 64rem) {
+  .frame > header {
+    padding-inline: var(--space-5);
+  }
+
+  .screen {
+    align-content: center;
+    padding: var(--space-6) var(--space-5);
+  }
+
+  .message h1 {
+    font-size: clamp(3.25rem, 6vw, 5.5rem);
+  }
+
+  .art {
+    position: absolute;
+    right: -4rem;
+    bottom: -5rem;
+  }
+}

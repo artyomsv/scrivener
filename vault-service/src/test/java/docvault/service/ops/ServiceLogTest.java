@@ -39,8 +39,8 @@ class ServiceLogTest {
 
     @BeforeEach
     void chooseThePorts() throws IOException {
-        int healthPort = BuiltServiceTest.freePort();
-        int publicPort = BuiltServiceTest.freePort();
+        int healthPort = BuiltService.freePort();
+        int publicPort = BuiltService.freePort();
         environment = BuiltServiceTest.environment(certificate, pools);
         environment.put("QUARKUS_MANAGEMENT_PORT", Integer.toString(healthPort));
         environment.put("QUARKUS_HTTP_SSL_PORT", Integer.toString(publicPort));
@@ -60,7 +60,7 @@ class ServiceLogTest {
         List<String> ids = new ArrayList<>();
 
         try (BuiltService service = BuiltService.start(environment)) {
-            BuiltServiceTest.waitUntilLive(service, client, health);
+            service.waitFor(client, health, 200);
             ids.add(requestId(client, "GET", "public-config?CANARY-name=CANARY-value"));
             ids.add(requestId(client, "GET", "CANARY-path/CANARY-file.pdf"));
             ids.add(requestId(client, "CANARY-method", "public-config"));
@@ -106,7 +106,7 @@ class ServiceLogTest {
 
         try (BuiltService service = BuiltService.start(environment)) {
             waitForTheLastMessageOfTheStart(service);
-            BuiltServiceTest.waitUntilLive(service, client, health);
+            service.waitFor(client, health, 200);
             service.askToStop();
             service.exitCode();
 

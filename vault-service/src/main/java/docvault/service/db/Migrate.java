@@ -35,15 +35,10 @@ public final class Migrate {
         if (!Files.isRegularFile(ca)) {
             return failed(MigrateFault.MIGRATE_CA_MISSING, null);
         }
-        PGSimpleDataSource source = new PGSimpleDataSource();
-        source.setUrl(url);
-        source.setUser("docvault_migrate");
-        source.setSslMode("verify-full");
-        source.setSslRootCert(ca.toString());
-        source.setLogServerErrorDetail(false);
+        PGSimpleDataSource source;
         try {
             Path file = Path.of(environment.getOrDefault(PASSWORD_FILE, ""));
-            source.setPassword(Files.readString(file).strip());
+            source = OwnConnection.source(url, "docvault_migrate", ca, file);
         } catch (IOException e) {
             return failed(MigrateFault.MIGRATE_PASSWORD_MISSING, e);
         }
