@@ -17,6 +17,10 @@
     color var(--motion-fast);
 }
 
+.link {
+  text-decoration: none;
+}
+
 .small {
   min-height: 2.75rem;
   padding: 0.35rem var(--space-4);
