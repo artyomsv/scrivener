@@ -74,7 +74,7 @@ start_dump() { # as for launch_dump
 
 # Where the marker is while the job stands still: "memory" is a folder in memory, "open" a file that
 # has no name any more, "disk" a file of Docker that changed since the start: volumes, layers and
-# logs. Only the volume of PostgreSQL may hold it.
+# logs. Only the volume of PostgreSQL may hold it. The names of these files are then in dump-found.
 dump_traces() {
   local first ids id docker_folder postgres_folder folder
   first=$(docker inspect -f '{{.State.Pid}}' "$dump_name")
@@ -89,7 +89,7 @@ dump_traces() {
     if sudo test -d "$folder"; then
       sudo find "$folder/" -xdev -path "$postgres_folder" -prune -o -type f -newer "$work/dump-start" -print0
     fi
-  done | sudo xargs -0 -r grep -lsaF -e "$dump_marker" | sed 's/.*/disk/' | sort -u || true
+  done | sudo xargs -0 -r grep -lsaF -e "$dump_marker" | tee "$work/dump-found" | sed 's/.*/disk/' | sort -u || true
 }
 
 # The program age is replaced by one that leaves a readable copy in each place.

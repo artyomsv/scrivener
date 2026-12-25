@@ -65,11 +65,12 @@ start_backup() { # as for launch_backup
 dumped_now() { sql <<<"SELECT datname FROM pg_stat_activity WHERE application_name = 'pg_dump'" | xargs; }
 dumps_keycloak() { [[ $(dumped_now) == keycloak ]]; }
 
-# The planted age leaves a readable copy in each place.
+# The planted age leaves a readable copy in each place. It sends only locked parts: a readable one would
+# stay in the volume of S3, and the next search would find it there.
 test_backup_search() {
   local tool
   tool=$(planted_tool age 'exec 9>/tmp/TEST-gone && rm /tmp/TEST-gone
-exec tee /tmp/TEST-copy /var/tmp/TEST-copy /proc/self/fd/9')
+tee /tmp/TEST-copy /var/tmp/TEST-copy /proc/self/fd/9 | /usr/bin/age "$@"')
   start_backup -v "$tool" -v /var/tmp
   docker pause "$dump_name" >/dev/null || true
   same "backup: the search finds a planted copy in each place" "memory open disk" "$(dump_traces | xargs)"
@@ -83,6 +84,7 @@ search_backup() { # database
   same "backup: the search looks while all three programs run for $1" "$1 age pg_dump rclone" \
     "$(dumped_now) $(docker top "$dump_name" -eo pid,comm | awk '{ print $2 }' | grep -xE 'age|pg_dump|rclone' | LC_ALL=C sort -u | xargs)"
   same "backup: no readable part of $1 is in a file" "" "$(dump_traces | xargs)"
+  sed 's/^/  found in: /' "$work/dump-found"
   docker unpause "$dump_name" >/dev/null || true
 }
 

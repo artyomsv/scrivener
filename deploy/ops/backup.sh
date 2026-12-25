@@ -53,7 +53,7 @@ send_dump() { # database, role
   local hashes
   hashes=$(PGDATABASE=$1 PGUSER=$2 "$folder/dump-stream.sh" "$secrets/backup_recipient" \
     "backup:$DOCVAULT_BACKUP_S3_BUCKET/dumps/$run/$1.dump.age") || fail "${1}_failed"
-  sed "s/^/$1 /" <<<"$hashes"
+  echo "$1 ${hashes//$'\n'/$'\n'"$1 "}"
 }
 
 check_config

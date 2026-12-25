@@ -221,7 +221,12 @@ services:
       DOCVAULT_BACKUP_S3_KEY_ID: backup
       DOCVAULT_BACKUP_S3_BUCKET: backup
       RCLONE_CA_CERT: /run/secrets/tls_ca
-    secrets: [backup_recipient, db_backup, db_keycloak_backup, s3_backup, tls_ca]
+    secrets:
+      - backup_recipient
+      - db_backup
+      - db_keycloak_backup
+      - s3_backup
+      - tls_ca
     tmpfs:
       - /tmp:size=16m,mode=1777,noexec,nosuid
     networks: [data]
