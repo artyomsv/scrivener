@@ -1,5 +1,8 @@
 package docvault.crypto;
 
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
 import java.nio.ByteBuffer;
 import java.security.GeneralSecurityException;
 import java.util.Arrays;
@@ -17,7 +20,7 @@ public final class Suite1 {
     static final int SUITE = 1;
 
     /** The format version and the suite. */
-    private static final int HEAD_SIZE = 2;
+    static final int HEAD_SIZE = 2;
 
     /** Larger content uses a stream. */
     private static final int MAX_CONTENT = 16 * 1024 * 1024;
@@ -40,6 +43,31 @@ public final class Suite1 {
         try (KeyBytes input = Derivations.methodKeyPairInput(unlockKey, vaultId, methodId)) {
             return DeriveKeyPair.of(input);
         }
+    }
+
+    /**
+     * Locks content of any size while the caller writes it to the result. The caller must call
+     * {@link LockingOutput#finish()} at the end. The memory does not grow with the content.
+     */
+    public LockingOutput lockStream(KeyBytes key, OutputStream target, LockContext context)
+            throws IOException {
+        return new LockingOutput(key, target, context);
+    }
+
+    /**
+     * Opens a stream of {@link #lockStream} while the caller reads the result. The content is whole
+     * only when {@link OpeningInput#isComplete()} is true.
+     */
+    public OpeningInput openStream(KeyBytes key, InputStream source, LockContext context)
+            throws NotOpened, IOException {
+        return new OpeningInput(key, source, context);
+    }
+
+    /**
+     * The size of the locked stream for content of this size. It is known before the first byte.
+     */
+    public long lockedStreamSize(long contentSize) {
+        return HEAD_SIZE + AesGcmStream.size(contentSize);
     }
 
     /** Locks max 16 MiB with a new random nonce. */

@@ -69,6 +69,7 @@ test_paths() {
   same "an empty list switches on everything" "$everything" "$(files pull_request "")"
   same "documents" "java-fast" "$(files pull_request docs/spec/TEST-a.md README.md)"
   same "the lists of codes also test the UI" "java-fast ui" "$(files pull_request docs/spec/README.md)"
+  same "the test values of the keys also test the UI" "java-fast java-services ui images semgrep" "$(files pull_request vault-crypto/src/test/vectors/suite-1.json)"
   same "the tokens of the brand also test the UI" "java-fast ui" "$(files pull_request design/brand/tokens.css)"
   same "the list of releases gives no work" "" "$(files pull_request releases.json)"
   same "a page of the design is a document" "java-fast" "$(files pull_request design/reference/TEST/a.html)"
@@ -238,6 +239,7 @@ if [[ -z ${SCRIPTS:-} ]]; then
   plant "the gateway needs the cluster" changes.paths '/^place gateway/d'
   plant "the lock file of the plugins in the settings" changes.paths '/^extra .*settings-gradle.lockfile  dependency-scan/d'
   plant "the list of foreign images" changes.paths '/^extra deploy\/images.lock/d'
+  plant "the test values of the keys also test the UI" changes.paths '/^extra vault-crypto/d'
   plant "the database roles" changes.paths '/^extra deploy\/postgres/d'
   plant "the realm of Keycloak" changes.paths '/^extra deploy\/keycloak/d'
   plant "the scripts of ops-tools" changes.paths '/^extra deploy\/ops/d'
