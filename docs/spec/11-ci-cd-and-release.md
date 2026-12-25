@@ -257,7 +257,7 @@ One job, `images gate`. No push, no artifact with an image, no secret. It has wo
 - **A red `stack` without a change in the code:** a person may repeat it once. `candidate.json` holds the number of the attempt; an attempt above 1 counts as an unstable test (7.7). A second red run is a fault, not bad luck.
 - The `push` trigger ignores the paths of section 9.3 "no image input". So a commit with only documents, or a release commit, never replaces a waiting build. This is the only path filter on a trigger; it is no required check. The filter comes with E35-06. Until then the trigger has none, each commit starts the job, and T-ARC-29 compares only the other places.
 
-`candidate.json` is a workflow artifact (90 days, T):
+`candidate.json` is the only file of the workflow artifact `candidate-<commit>` (90 days, T). The name helps to find it and is no proof:
 
 ```json
 {
@@ -736,6 +736,26 @@ If a file of this list still gets into an image, a release would ship an image w
 
 **This makes the release fast:** a release commit changes no image input. So the digests of the commit before it stay valid, and nothing is built or tested again.
 
+**The candidate of a commit:** `ci/find-candidate.sh <commit>` goes back along `master` (first parent, full commit IDs) while a commit changes only "no image input" paths, max 100 commits (T). The first commit with an image input is the image commit. If it has no candidate, the script never takes an older one. It prints the image commit, the run and all digests, or one fixed code:
+
+| Code | Exit code | Meaning |
+|---|---|---|
+| `no_candidate` | 1 | The image commit has no candidate, for example because GitHub dropped its waiting build |
+| `build_runs` | 3 | A build that can make the candidate still runs. Also a start by hand, because nobody can see its commit before it ends |
+| `run_cancelled`, `run_failed` | 1 | The build of the image commit was cancelled, or is red |
+| `foreign_run` | 1 | Only a run that is no proof by rule 11 of section 3 has an artifact with this name |
+| `artifact_too_old` | 1 | GitHub deleted the artifact, or its time is over |
+| `wrong_attempt` | 1 | The candidate is of another attempt than the newest one of its run |
+| `two_candidates` | 1 | Two green runs made a candidate of this commit. A person deletes one artifact |
+| `wrong_commit`, `wrong_run` | 1 | `candidate.json` names another commit, or another run than the one that holds it |
+| `candidate_changed` | 1 | The download has not the hash that GitHub names |
+| `candidate_invalid` | 1 | It has not the form of section 4.4, a check has not passed, an image is missing or unknown, or the file is over 1 MiB (T) |
+| `not_on_master` | 1 | The commit was never the newest one of `master` (rule 12 of section 3) |
+| `no_image_commit` | 1 | 100 commits without an image input |
+| `bad_commit_id` | 2 | Not one full commit ID with 64 characters |
+| `history_incomplete` | 2 | The folder has not the whole history of `master` |
+| `not_readable` | 2 | Git or GitHub gives no complete answer |
+
 ### 9.4 Only changed images
 
 | Stage | Way |
@@ -807,7 +827,7 @@ It fails with one fixed code per line. It builds nothing.
 1. The tag has the form `v<version>`. Its commit is on `master`, and it is **the commit that added this version to `releases.json`**: its parent does not have it. A later commit also has the right `CHANGELOG.md`, but may hold a change that the changelog does not name.
 2. `check-release <version>` passes for this commit.
 3. `ci.yml` and `security.yml` are green for exactly this commit, by rule 11 of section 3. If they still run, the job waits.
-4. `ci/find-candidate.sh` goes back from the tag along `master` while the difference holds only "no image input" files. The first commit with an image input is the image commit. It must have a candidate. If its build still runs, the job waits. All waiting together: max 15 min.
+4. `ci/find-candidate.sh` finds the image commit of the tag and its candidate (section 9.3). If the build still runs (`build_runs`), the job waits. All waiting together: max 15 min.
 5. The image commit has a green full run, and `full-run.json` names the same commit and **the same digests** as `candidate.json`. If not: stop, with the command that starts one.
 6. The digests exist. The parts lists of the candidate are scanned with today's database and have no blocking finding. Lists and not images, because the images would have to be loaded first (about 1 GB, T). Measured: 5 to 7 s for the database. `ci/test-image-scan.sh` shows for a test image with old parts that its list gives the same findings. CD22 compares both for the real images.
 7. The way back of 11.6 can be calculated and agrees with the entry in `releases.json`.
