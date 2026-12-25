@@ -193,6 +193,13 @@ After a full flow with `TEST-` data (section 7.2): a dump of the databases `docv
 6. **T-CPY-04, readable list.** All readable columns are on the list of architecture.md 4.9 (same data as T-ARC-11), and their values have the declared form: UUID, time, number, code. A free text of more than 64 characters fails, except in corpus tables.
 7. **T-CPY-05, backup.** The backup holds no row of `session`. Without the offline backup key, the dumps do not open.
 
+**What T-CPY-05 does today** (`BackupCopyTest` in `stack-tests`, part of `ci/search-stack.sh`, section 8). It writes one row of an open session into the running stack, a normal row into each database and an object, and sends the markers of section 8 without a login. Then it runs the backup job and copies the backup place.
+
+- No copied file holds a marker. The object with the control marker is found, and so is a planted dump without a lock.
+- The opened dumps, as SQL, hold their normal row and no marker of the session. A planted `pg_dump` that takes the session rows is found.
+- Each secret of the server and a foreign key are tried on each dump, and none opens it. The offline key opens all. The header of each dump names one receiver.
+- Not in it yet: the flow of 7.2. The app cannot store a document yet, so the test writes the row of the session itself.
+
 The marker of an **open** vault must not appear either: the thief has a copy of the storage, not of the memory.
 
 Limit of the test: it shows that these keys do not open the data. It does not prove the design. The external crypto review does this (NFR-08).
@@ -234,7 +241,7 @@ Also after a killed sandbox, a job at its memory limit, and a timeout. The swap 
 - A zlib part starts with only two bytes, which also come by chance. So a damaged one is no fault; what it gave before is searched.
 - Not found: deflate data without any header outside of a ZIP file, Base64 or hexadecimal text with line breaks inside of the marker, a packed part that is written as Base64, and other packings such as those of large values in PostgreSQL.
 
-`ci/search-stack.sh` uses it in `images gate`, after the browser tests. It sends markers to `web`, `vault-service` and Keycloak without a login: path, query, headers, cookie, body, name and password. Then it stops the stack and searches the log, the own files, the volumes and the `docker inspect` of each container. The flow and the other places of T-CAN-01 are not in it yet.
+`ci/search-stack.sh` uses it in `images gate`, after the browser tests. First it searches a backup of the stack (T-CPY-05, section 7.2). Then it sends markers to `web`, `vault-service` and Keycloak without a login: path, query, headers, cookie, body, name and password. At the end it stops the stack and searches the log, the own files, the volumes and the `docker inspect` of each container. The flow and the other places of T-CAN-01 are not in it yet.
 
 ---
 
