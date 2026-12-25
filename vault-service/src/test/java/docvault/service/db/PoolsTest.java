@@ -17,7 +17,6 @@ import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import javax.sql.DataSource;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -118,9 +117,11 @@ class PoolsTest {
     /** A new file in db/migration without the new number in StartState makes this test red. */
     @Test
     void theNumberOfThisBuildIsTheOneOfTheNewestMigration() {
-        assertEquals(
-                Optional.of(StartState.SCHEMA_OF_THIS_BUILD),
-                new StartState(pools).schemaVersion());
+        SchemaAge schema = new StartState(pools).schema().orElseThrow();
+
+        assertEquals(Integer.toString(StartState.SCHEMA_OF_THIS_BUILD), schema.version());
+        assertTrue(schema.oldestApp() > 0, schema::toString);
+        assertTrue(schema.oldestApp() <= StartState.SCHEMA_OF_THIS_BUILD, schema::toString);
     }
 
     @Test

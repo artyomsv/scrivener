@@ -15,7 +15,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvFileSource;
 import org.junit.jupiter.params.provider.CsvSource;
-import org.junit.jupiter.params.provider.ValueSource;
+import org.junit.jupiter.params.provider.MethodSource;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.ObjectNode;
 
@@ -28,7 +28,35 @@ class ContractSamplesTest {
 
     /** Fields of the good samples that may be missing. */
     private static final Set<Place> OPTIONAL =
-            Set.of(new Place("/inputs/0", "sha256"), new Place("/tool", "engine"));
+            Set.of(
+                    new Place("/inputs/0", "sha256"),
+                    new Place("/tool", "engine"),
+                    new Place("/body/calculations/0", "roundTo"),
+                    new Place("/body/calculations/0", "unit"),
+                    new Place("/body/calculations/1", "unit"),
+                    new Place("/body/calculations/1/operands/0", "unit"),
+                    new Place("/body/calculations/2", "unit"),
+                    new Place("/body/proposals/0", "documentId"),
+                    new Place("/body/proposals/0", "valueId"),
+                    new Place("/body/proposals/0", "newText"),
+                    new Place("/body/proposals/0", "page"),
+                    new Place("/body/proposals/1", "documentId"),
+                    new Place("/body/proposals/1", "attribute"),
+                    new Place("/body/proposals/1", "newText"),
+                    new Place("/body/proposals/2", "field"),
+                    new Place("/body/proposals/2", "amountFrom"),
+                    new Place("/body/proposals/3", "title"));
+
+    /** Each kind has a good sample with all its objects. */
+    static List<String> kinds() {
+        return List.of(
+                "packet-scan",
+                "packet-ocr",
+                "result-scan",
+                "result-ocr",
+                "result-agent",
+                "page-set");
+    }
 
     /** One field of a sample, with the path of the object that holds it. */
     private record Place(String object, String field) {}
@@ -47,7 +75,7 @@ class ContractSamplesTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"packet-scan", "packet-ocr", "result-scan", "result-ocr", "page-set"})
+    @MethodSource("kinds")
     void anUnknownFieldIsRefusedInEachObject(String kind) throws IOException {
         for (Place place : places(kind)) {
             JsonNode changed = good(kind).deepCopy();
@@ -60,7 +88,7 @@ class ContractSamplesTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"packet-scan", "packet-ocr", "result-scan", "result-ocr", "page-set"})
+    @MethodSource("kinds")
     void eachFieldHasOneType(String kind) throws IOException {
         for (Place place : places(kind)) {
             JsonNode changed = good(kind).deepCopy();
@@ -73,7 +101,7 @@ class ContractSamplesTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"packet-scan", "packet-ocr", "result-scan", "result-ocr", "page-set"})
+    @MethodSource("kinds")
     void eachFieldIsRequired(String kind) throws IOException {
         for (Place place : places(kind)) {
             JsonNode changed = good(kind).deepCopy();
@@ -110,6 +138,9 @@ class ContractSamplesTest {
     void theWalkFindsInnerFields() throws IOException {
         assertTrue(places("packet-scan").contains(new Place("/inputs/0", "dataKey")));
         assertTrue(places("result-scan").contains(new Place("/body/pages/1", "textLayer")));
+        assertTrue(
+                places("result-agent")
+                        .contains(new Place("/body/calculations/1/operands/0", "number")));
         assertTrue(places("page-set").contains(new Place("/pages/1/image", "output")));
     }
 

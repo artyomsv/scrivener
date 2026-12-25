@@ -259,12 +259,13 @@ as_keycloak() { # database, SQL
   run_again db-init bash -c 'PGPASSWORD=$(cat /run/secrets/db_keycloak) exec psql -X -q -w -At -U keycloak -d "$1" -c "$2"' psql "$1" "$2"
 }
 
+# An empty line would be found in every log.
 secret_lines() {
   local file
   for file in "$local"/secrets/*_*; do
     cat "$file"
     echo
-  done
+  done | grep .
 }
 
 test_db_init() {

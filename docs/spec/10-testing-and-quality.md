@@ -82,7 +82,7 @@ They read the files of the repository as text, so they see Java, SQL, YAML, Dock
 | T-ARC-07 | A feature package does not use the `dao` of another feature. A REST class does not use a `dao`. Exception: `VaultRef` (02, section 5), but not in a REST class. Only `OpenVault` and `DeletionTask` implement `KnownUser` (02, section 4) |
 | T-ARC-08 | Each REST method names its minimum state and role, and has an entry in the isolation list |
 | T-ARC-09 | All GET methods are in a list with "no effect", "access log line" or "logout". No other entry kind exists |
-| T-ARC-10 | Each table with access V or U has ENABLE, FORCE and a policy for reading and writing in the migrations. No migration gives ownership or BYPASSRLS to an application role |
+| T-ARC-10 | Each table with access V or U has ENABLE, FORCE and exactly the policies of part 02, section 7, in the migrated database. No role of the service owns a table, has BYPASSRLS or may TRUNCATE. Runs in tier 2 against the catalog of a real database |
 | T-ARC-11 | The list in architecture.md 4.9 and the readable columns of the migrated database are equal. Runs in tier 2 against a real database. The file `columns.csv` of part 02, section 16.1, joins column and list entry; a column without an entry fails |
 | T-ARC-12 | `vault-service` has no multipart, `@RestForm`, `FileUpload`, `createTempFile`, `FileOutputStream` or `Files.write` |
 | T-ARC-13 | Records with content have their own `toString()` with only IDs and sizes. The line `// holds content` before the record marks it. The rule cannot find a record without this line, so the second reader looks for it |
@@ -343,7 +343,7 @@ The old test IDs of the passkey (group `PRF`) are not used again.
 | T-JOB-07 | Consent missing, taken back before the claim, during the run, and `OUTDATED`: no new request reaches the fake AI server later than one heartbeat (L33) plus one running call after the withdrawal (MVP check 6) | 2, 3 |
 | T-JOB-08 | 200 pages become 5 OCR jobs; the split runs after the last one; pages with a text layer skip OCR | 2, 3 |
 | T-JOB-09 | Two runners ask at the same time: no job is given twice, with a control case that other jobs are not blocked | 2 |
-| T-JOB-10 | Schemas of packet and result: the good samples pass. An unknown field in any object, a missing field and a wrong type are refused. The field names are those of parts 04 and 05. Java and Python read one list of samples and give the same answer for each | 1 |
+| T-JOB-10 | Schemas of packet and result: the good samples pass. An unknown field in any object, a missing field and a wrong type are refused. The field names are those of parts 04, 05 and 06. Java and Python read one list of samples and give the same answer for each. The schemas that go to an AI provider have only the portable keywords, and each property is required | 1 |
 
 ### 12.2 Sandbox: one contract test for Docker and Kubernetes
 
@@ -365,12 +365,12 @@ The old test IDs of the passkey (group `PRF`) are not used again.
 
 | ID | Test |
 |---|---|
-| T-GTW-01 | Request schema: one request per permitted field works. Refused: each unknown field on each level, `mcp_servers`, tools that run at the provider, a sixth tool, image by URL, stored conversation, another model, larger output cap, double JSON keys, very deep JSON, 8 MiB + 1, streaming. Of a changed definition of one of our tools only the name is read |
-| T-GTW-02 | The new request holds only known fields and headers. Query string and unknown headers never arrive at the fake provider. A changed definition of one of our tools: the provider gets our own definition |
+| T-GTW-01 | Request schema: one request per permitted field works. Refused: each unknown field on each level, `mcp_servers`, tools that run at the provider, a sixth tool, image by URL, stored conversation, another model, larger output cap, double JSON keys, very deep JSON, half of a surrogate pair, 8 MiB + 1, streaming. Of a changed definition of one of our tools only the name is read |
+| T-GTW-02 | The new request holds only known fields and headers. Query string and unknown headers never arrive at the fake provider. A changed definition of one of our tools: the provider gets our own definition. The new answer holds only the known fields. The installed program as a unit B stays under 192 MiB (L39) with requests of 8 MiB |
 | T-GTW-03 | The AI key is in no answer, error, log or metric, also when the provider sends it back |
 | T-GTW-04 | Token counting, broken answer, missing numbers. Stop at the budget **before** the call |
 | T-GTW-05 | Only the two routes exist; all others give `route_refused`. In unit A the AI route does not exist |
-| T-GTW-06 | Provider: wrong certificate, slow answer, redirect, 401, 429, 500. The right code, and no redirect is followed |
+| T-GTW-06 | Provider: wrong certificate, no connection, slow answer, too large answer, redirect, 401, 429, 500 and each other status. The right code, no redirect is followed, and no call is repeated |
 | T-GTW-07 | Limits of part 04, section 19.7: one request too many, one connection too many, too large headers; a handshake, headers and a body that never end; a file gets more time; a call that never ends |
 | T-GTW-08 | The installed program: it listens only on its address in the unit network and ends itself after its time, also when it never gets its secrets. A missing, unknown or wrong start value stops the start and only its name is written. No line holds a header, a body, a query or a path |
 | T-GTW-09 | Job route with a fake service: only the fixed headers and no query arrive; another certificate or host name is refused; no redirect is followed; limits L37, L43 and L44; the job token is in no header and no error; a service that never answers; a sandbox that never ends its body. A stream of 60 MB in each direction keeps the program under 192 MiB (L39) |
@@ -522,6 +522,8 @@ Rules:
 | T-OPS-12 | Access log: each action of README 18 writes exactly one line with the right record ID and no text; the user sees only own lines | 2 |
 | T-OPS-13 | The same image digests run in Docker and in kind | 5 |
 | T-OPS-14 | `release.json`: each field comes from its source (part 11, section 11.2); an unknown field, a tag, a short commit ID, a secret and an address are refused | 1 |
+| T-OPS-15 | `ci/release-verify.sh` (part 11, section 11.2): each refusal gives its code, also for each wrong form that the schema refuses; a jump over a release with a removed column or a new format gives `restore`. It runs with only the programs that it names | 1 |
+| T-OPS-16 | Way back (part 11, section 11.6): each kind of statement in a Flyway file gives its class; a breaking file that does not replace `ops.oldest_app_schema()` is red; the older build starts after an added column and refuses after a removed one | 1, 2 |
 
 ---
 
@@ -694,7 +696,7 @@ Tests that are not in the tables (for example T-ARC-14 or T-SES-08) guard a cont
 | FR-53 | M | 06 | T-COR-01 |
 | FR-54 | S | 06 | later |
 | FR-55 | M | 06, 08 | T-COR-01, T-COR-03 |
-| FR-60 | M | 06 | T-UIX-01, T-AGT-01 |
+| FR-60 | M | 06 | T-UIX-01, T-AGT-01, T-JOB-10 |
 | FR-61 | M | 06 | T-AGT-02, T-QUA-02 |
 | FR-62 | M | 06 | T-AGT-03, T-QUA-04 |
 | FR-63 | M | 06 | T-AGT-02, T-AGT-09 |
@@ -749,7 +751,7 @@ Tests that are not in the tables (for example T-ARC-14 or T-SES-08) guard a cont
 | NFR-24 | 05, 04 | T-UPL-01, T-UPL-04, T-UPL-05, T-SBX-07, T-JOB-10 |
 | NFR-25 | 04, 09 | T-SBX-10, T-SBX-08 |
 | NFR-26 | 04 | T-SBX-04, T-SBX-09, T-ISO-09 |
-| NFR-27 | 04 | T-GTW-01, T-GTW-02, T-GTW-04, T-GTW-05 |
+| NFR-27 | 04 | T-GTW-01, T-GTW-02, T-GTW-04, T-GTW-05, T-JOB-10 |
 | NFR-30 | - | document |
 | NFR-31 | 08, 06 | T-UIX-08, T-ARC-26 |
 | NFR-32 | 08, 06 | T-UIX-08, T-AGT-05 |
@@ -768,7 +770,7 @@ Tests that are not in the tables (for example T-ARC-14 or T-SES-08) guard a cont
 | NFR-51 | 05 | T-PER-01, T-PER-02, T-PER-05, T-SES-10 |
 | NFR-52 | 04, 05 | T-PER-03, T-PER-04, T-JOB-08 |
 | NFR-53 | 09 | T-OPS-05; the number is measured in operation |
-| NFR-54 | 09 | T-OPS-02, T-OPS-03, T-MAN-03, T-CPY-05 |
+| NFR-54 | 09, 11 | T-OPS-02, T-OPS-03, T-OPS-16, T-MAN-03, T-CPY-05 |
 | NFR-55 | 05, 09 | T-DOC-12, T-DOC-13, T-OPS-02 |
 | NFR-56 | 01, 02 | T-CRY-06, T-SRC-02 |
 | NFR-57 | 05 | T-UPL-01, T-UPL-04 |
@@ -776,7 +778,7 @@ Tests that are not in the tables (for example T-ARC-14 or T-SES-08) guard a cont
 | NFR-60 | 09 | T-OPS-13, T-OPS-06, T-OPS-14, T-ARC-15 |
 | NFR-61 | 09 | T-OPS-01, T-OPS-04 |
 | NFR-62 | 09 | T-CAN-01, T-ARC-06, T-ARC-13, T-ARC-31 to T-ARC-33, T-ARC-37, T-OPS-01 |
-| NFR-63 | 09 | T-OPS-09, T-ARC-17, T-ARC-27, scans of part 09, section 6 |
+| NFR-63 | 09, 11 | T-OPS-09, T-OPS-15, T-ARC-17, T-ARC-27, scans of part 09, section 6 |
 | NFR-64 | 09, 08 | T-UIX-02, T-OPS-10, T-ARC-23 |
 | NFR-65 | 08 | T-A11-01 to T-A11-08, T-UIX-05, T-ARC-24, T-PAC-08 |
 | NFR-66 | 09 | T-CAN-01, T-ARC-06, T-OPS-05 |

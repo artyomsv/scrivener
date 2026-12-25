@@ -15,6 +15,15 @@ final class SealInfo {
                             .id(method.methodId())
                             .integer(method.epoch())
                             .toBytes();
+            case SealContext.JobPacket packet ->
+                    Encoding.of(Label.SEAL_JOB_PACKET)
+                            .u8(Suite1.FORMAT_VERSION)
+                            .u8(Suite1.SUITE)
+                            .id(packet.vaultId())
+                            .id(packet.jobId())
+                            .integer(packet.attempt())
+                            .text(packet.podUid())
+                            .toBytes();
         };
     }
 }
