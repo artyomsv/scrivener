@@ -14,6 +14,11 @@ record Pillar3aPurchaseFormula(String lineId, PensionConstants constants) implem
 
     /** If the purchase of one person is not clear, the line has no amount: it is for both. */
     @Override
+    public List<String> sources() {
+        return List.of(PensionFormulas.CIRCULAR_18A, PensionFormulas.BVV_3);
+    }
+
+    @Override
     public Result result(YearFacts facts, List<OwnEntry> entries, Map<String, Money> otherLines) {
         ReturnFacts data = new ReturnFacts(facts, entries);
         Steps steps = new Steps();

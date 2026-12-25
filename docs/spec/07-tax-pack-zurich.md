@@ -44,7 +44,7 @@ The pack is a pure function of its input. The package `docvault.service.period` 
 | 6 | `period` | `ChecklistEngine` (part 05) adds the user's marks `NOT_NEEDED`, corrects a too good state and sorts |
 | 7 | `web` | Sends it. Nothing is stored except own entries, marks and the state of the return |
 
-**Source rule.** A guide field with a calculation names its `sourceNeedIds`. A source version names the one need that it covers (`needId`, see [06, section 16.2](06-ai-analyst.md)). If the current corpus release has no approved source version for one of them that is valid for the tax year, `period` changes `READY` to `NEEDS_CHECK` and adds the note `ch-zh-tax.note.source_missing`. So a constant without an approved source can never look ready.
+**Source rule.** A guide field with a calculation names its `sourceNeedIds`: the source of each constant, and the sources that only the rule needs. The lines 260, 261 and 264 name `estv_circular_18a`, and 264 also `ch_bvv3`. A source version names the one need that it covers (`needId`, see [06, section 16.2](06-ai-analyst.md)). If the current corpus release has no approved source version for one of them that is valid for the tax year, `period` changes `READY` to `NEEDS_CHECK` and adds the note `ch-zh-tax.note.source_missing`. So a constant or a rule without an approved source can never look ready: as long as no version of circular letter 18a is approved, 260, 261 and 264 are at most `NEEDS_CHECK`, also when all values are checked and all constants are confirmed.
 
 **Failure.** An exception in the pack gives `internal_error` with the request ID. No value goes to the log. The rest of the app works on.
 
@@ -101,6 +101,7 @@ record FormLine(String section, String code, Column column, String number, Strin
 interface Formula {
     String lineId();
     Result result(YearFacts facts, List<OwnEntry> entries, Map<String, Money> otherLines);
+    default List<String> sources() { return List.of(); }   // of the rule, not of its constants
     // The last step holds the result. No step = no result, which is not 0.
     // doubt = key of a note, if a person must look, for example because two values contradict
     // note = key of a note that changes no state: what the pack cannot check. It never hides a
@@ -1061,6 +1062,7 @@ The export needs data that the vault does not hold today: AHV number, address, r
 | `estv_letter_220` | ESTV | [Rundschreiben 220](https://www.estv.admin.ch/dam/de/sd-web/sqbIsYvx0tZg/2-220-D-2026-de.pdf) | 2026 to 2027 | Read |
 | `estv_circular_11` | ESTV | [Kreisschreiben 11](https://www.estv2.admin.ch/dvs/kreisschreiben/dbst-ks-2005-1-011-d-de.pdf) | 2005 to 2026 | Read in part |
 | `estv_circular_11a` | ESTV | [Kreisschreiben 11a](https://www.estv.admin.ch/dam/de/sd-web/zmpC2043uHr7/1-011a-D-2026-de.pdf) | from 2027 | Read in part |
+| `estv_circular_18a` | ESTV | [Kreisschreiben 18a](https://www.estv.admin.ch/dam/de/sd-web/yQgKmvu80LEr/dbst-ks-2025-1-018a-dv-de.pdf) | from 2026 | Read in part, 25.12.2026 |
 | `estv_form_11` | SSK, ESTV | [Instructions for the salary certificate](https://www.estv.admin.ch/dam/de/sd-web/afP1GDFr8gE3/dbst-form-lohna-wegleitung-2026-de.pdf) | from 2026 | Read |
 | `ch_dbg` | Bund | [DBG, SR 642.11](https://www.fedlex.admin.ch/eli/cc/1991/1184_1184_1184/de) | from 1995 | Read in part, edition of 2.9.2026 |
 | `ch_bvv3` | Bund | [BVV 3](https://www.fedlex.admin.ch/eli/cc/1985/1778_1778_1778/de) | from 1987 | Read in part, edition of 1.1.2025 |
@@ -1073,6 +1075,7 @@ The export needs data that the vault does not hold today: AHV number, address, r
 - `zh_tax_law` is the edition of 1.1.2026. For the three federal acts, the need starts with the year in which the act came into force (1.1.1995, 1.1.1987, 1.1.1995). The approved version must be the edition of the tax year.
 - `zstb_31_1` lists the limits per year. The need starts with its row 2025/2026. The edition of 2027 replaces the edition of 2026.
 - `zstb_32_1` holds since 1.1.2013 and says that 2026 is its last tax year. `estv_circular_11` counts from 2005, and `estv_circular_11a` replaces it from the tax year 2027.
+- `estv_circular_18a` is of 22.12.2025 and holds from 1.1.2026 (no. 12). It replaces circular 18 of 17.7.2008.
 - `zstb_132_1` says that it counts first for the tax year 2025. `zstb_109c_3` holds from 1.1.2027. A return for the full year 2026 is made after this day, so its need starts with 2026.
 - `zstb_30_1` holds from 27.9.2023 for all open years, `estv_remedies` shows the law of 1.1.2023, and `zh_securities` names 2023 as the first year with the import of costs. So their needs start with 2023.
 
