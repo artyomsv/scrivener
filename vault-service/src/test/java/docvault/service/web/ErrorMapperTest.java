@@ -111,6 +111,27 @@ class ErrorMapperTest {
         TestApi.assertRefused(ErrorCode.ROLE_MISSING, api.get("/api/test/roles"));
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"/api/test/tokens", TestPaths.WITHOUT_KEYCLOAK})
+    void withoutKeycloakTheAnswerNamesTheLoginService(String path) throws Exception {
+        TestApi.assertRefused(ErrorCode.LOGIN_SERVICE_UNAVAILABLE, api.get(path));
+    }
+
+    /** Our format would take the address of Keycloak away. */
+    @Test
+    void theWayToKeycloakStaysAsQuarkusMadeIt() throws Exception {
+        HttpResponse<String> response = api.get(TestPaths.TO_KEYCLOAK);
+
+        assertEquals(302, response.statusCode());
+        assertEquals("/TEST", TestApi.header(response, "Location"));
+        assertEquals("", response.body());
+    }
+
+    @Test
+    void theStatusForAScriptWithoutALoginIsNoMalformedRequest() throws Exception {
+        TestApi.assertRefused(ErrorCode.LOGIN_REQUIRED, api.get(TestPaths.SCRIPT));
+    }
+
     /**
      * The first fault comes from a resource, the second from a handler that no resource knows.
      * Quarkus has own answers for the two faults of JSON.

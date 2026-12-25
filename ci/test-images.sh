@@ -149,6 +149,7 @@ start_database() {
   for role in superuser migrate app worker logclean backup; do
     echo "TEST-$(openssl rand -hex 32)" >"$work/secrets/db_$role"
   done
+  echo "TEST-$(openssl rand -hex 32)" >"$work/secrets/oidc_web"
   chmod 644 "$work/secrets/"*
   network=$(docker network create "test-images-$$")
   database=$(docker run --detach --network "$network" --network-alias test-database \
@@ -246,15 +247,18 @@ test_start() {
   login_of app
   app=("${login[@]}")
   login_of worker
+  # There is no login here, and the service starts without it.
   service=(--network "$network" "${app[@]}" "${login[@]}" --env DOCVAULT_TLS_CERTIFICATE=/tls/server.crt
     --env DOCVAULT_TLS_KEY=/tls/server.key --env DOCVAULT_CORPUS_SIGNING_KEY=/tls/corpus.key
     --env DOCVAULT_BRAND_NAME=TEST-app
+    --env DOCVAULT_LOGIN_URL=https://localhost:1/realms/TEST-realm --env DOCVAULT_LOGIN_CA=/tls/server.crt
+    --env DOCVAULT_LOGIN_SECRET_FILE=/run/secrets/oidc_web --volume "$work/secrets/oidc_web:/run/secrets/oidc_web:ro"
     --env DOCVAULT_PUBLIC_ORIGIN=https://localhost:8443 --env QUARKUS_HTTP_PROXY_TRUSTED_PROXIES=127.0.0.1
     --env DOCVAULT_PACKS_ENABLED=ch-zh-tax vault-service:local)
   start 9000 "${service[@]}"
   same "vault-service answers on its health path" UP "$(load /q/health/live | jq -r .status)"
   same "vault-service writes the commit into its first line" "$(git rev-parse HEAD | cut -c 1-12)" \
-    "$(docker logs "$container" | jq -r 'select(.event == "service_started") | .commit')"
+    "$(docker logs "$container" | jq --raw-input --raw-output 'fromjson? | objects | select(.event == "service_started") | .commit')"
   same "vault-service runs with the options of its file" \
     "java $(paste -sd ' ' deploy/images/java.options) -jar /app/quarkus-run.jar" \
     "$(docker exec "$container" cat /proc/1/cmdline | tr '\0' ' ' | sed 's/ $//')"

@@ -26,6 +26,10 @@ login:
 ingress:
   namespaces: [ingress]
 
+login:
+  # The realm in Keycloak, with the address that the browser uses (part 01, section 12)
+  url: https://id.invalid/realms/docvault
+
 secrets:
   # Key "password". Only the init container gets the first one.
   databaseMigrate: docvault-db-migrate

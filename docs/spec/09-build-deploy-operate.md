@@ -616,7 +616,7 @@ services:
       DOCVAULT_PUBLIC_ORIGIN: ${DOCVAULT_PUBLIC_ORIGIN:?delete .env and run init.sh}
       DOCVAULT_PACKS_ENABLED: ch-zh-tax
       DOCVAULT_CORPUS_SIGNING_KEY: /run/secrets/corpus_signing_key
-    secrets: [corpus_signing_key, db_app, db_worker, tls_ca, tls_vault_service_crt, tls_vault_service_key]
+    secrets: [corpus_signing_key, db_app, db_worker, oidc_web, tls_ca, tls_vault_service_crt, tls_vault_service_key]
     networks: [app, identity, data, jobs]
     depends_on:
       migrate: { condition: service_completed_successfully }
@@ -638,7 +638,7 @@ networks:
   ai-out: { name: docvault-ai-out }
 ```
 
-- A service gets a secret when its code reads it. `s3_app`, `oidc_web` and `oidc_accounts` come with their functions.
+- A service gets a secret when its code reads it. `s3_app` and `oidc_accounts` come with their functions.
 - The health check asks `/q/health/ready` on port 9000 with `openssl s_client` and wants our CA and the right name. The small `wget` of the image cannot check a CA.
 - `web` has no health check: its image has no client for TLS. It starts last, so `up` ends when the app is ready.
 
@@ -746,6 +746,7 @@ Feature flags for unfinished work (D19): `docvault.features.<name>`, default `fa
 | S3 key "backup": read on the live buckets, write on the backup place. The right to read comes with the copy of the objects | backup job | yearly |
 | Client secrets `docvault-web`, `docvault-accounts` | `vault-service` | yearly |
 | Client secret `docvault-runner` | runner | yearly |
+| Client secret `docvault-setup`, the first admin account of Keycloak | Keycloak at its first start, and `create-user.sh` | deleted after the set-up; the local stack keeps it (section 11.2) |
 | AI provider key | gateway of unit B. Kubernetes: Secret `ai-<providerId>` in the sandbox namespace, which the runner cannot read. Docker: the runner hands it over (part 04) | every 90 days (T) |
 | Corpus signing key | `vault-service` | when needed; old public keys stay for checking |
 | Private keys of certificates | each service | automatic |

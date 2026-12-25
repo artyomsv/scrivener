@@ -1,6 +1,7 @@
 package docvault.service.web;
 
 import io.quarkus.vertx.http.runtime.CurrentVertxRequest;
+import io.vertx.core.http.HttpServerRequest;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.container.ContainerRequestContext;
 import jakarta.ws.rs.container.ContainerRequestFilter;
@@ -32,7 +33,11 @@ public class QueryRules implements ContainerRequestFilter {
     /** Reads the query as it came. */
     @Override
     public void filter(ContainerRequestContext context) {
-        String query = request.getCurrent().request().query();
+        HttpServerRequest current = request.getCurrent().request();
+        String query = current.query();
+        if (LoginPaths.hasOwnQuery(Route.of(current.path()))) {
+            return;
+        }
         if (query != null && !query.isEmpty() && !isPermitted(query)) {
             throw new Refusal(ErrorCode.MALFORMED_REQUEST);
         }
