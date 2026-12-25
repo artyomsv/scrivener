@@ -37,7 +37,7 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 /** T-ISO-06 for a DAO: no period of another user. Also the versions of a period with their keys. */
-@Covers({"NFR-10", "NFR-12"})
+@Covers("NFR-12")
 class PeriodDaoTest {
 
     private static final PeriodDao DAO = new PeriodDao();
@@ -153,7 +153,6 @@ class PeriodDaoTest {
 
     /** The search looks for the bytes in the form in which PostgreSQL writes a whole row. */
     @Test
-    @Covers({"NFR-01", "NFR-05"})
     void theYearIsNotReadableInTheRow() throws NotOpened {
         String user = vaults.add();
         PeriodFormat format = new PeriodFormat();
