@@ -135,6 +135,8 @@ jobs:
     if: always() && github.repository == 'artyomsv/scrivener'
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 5
+    outputs:
+      full-run: ${{ steps.write.outputs.full-run }}
     env:
       NEEDS: ${{ toJSON(needs) }}
     steps:
@@ -143,6 +145,7 @@ jobs:
           persist-credentials: false
       # Without a commit there is no result, and the gate below is red.
       - name: Write full-run.json
+        id: write
         if: needs.commit.result == 'success'
         env:
           COMMIT: ${{ needs.commit.outputs.commit }}
@@ -152,6 +155,9 @@ jobs:
         run: |
           ci/full-run-result.sh "$RUNNER_TEMP/full-run.json" <<<"$NEEDS"
           cat "$RUNNER_TEMP/full-run.json"
+          # For the job "alarm", without the titles of the tests.
+          full_run=$(jq --compact-output '{commit, run, attempt, areas}' "$RUNNER_TEMP/full-run.json")
+          echo "full-run=$full_run" >>"$GITHUB_OUTPUT"
       - name: Keep full-run.json
         if: needs.commit.result == 'success'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -163,3 +169,32 @@ jobs:
       - name: Result of all areas
         if: always()
         run: ci/gate.sh <<<"$NEEDS" | sed 's/^/    /' | tee -a "$GITHUB_STEP_SUMMARY"
+
+  # The only job that writes. It runs only on master, so a try on a branch opens no issue.
+  alarm:
+    needs:
+      - commit
+      - result
+    if: always() && github.repository == 'artyomsv/scrivener' && github.ref == 'refs/heads/master'
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
+    timeout-minutes: 5
+    # Two runs that end together must not open two issues.
+    concurrency:
+      group: full-run-alarm
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Open or update the issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NEEDS: ${{ toJSON(needs) }}
+          FULL_RUN: ${{ needs.result.outputs.full-run }}
+          RUN: ${{ github.run_id }}
+          ATTEMPT: ${{ github.run_attempt }}
+          TYPED: ${{ inputs.commit }}
+        run: ci/full-run-alarm.sh <<<"$NEEDS"

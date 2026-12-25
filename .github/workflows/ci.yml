@@ -99,6 +99,9 @@ jobs:
       - name: The commit and the result of the full run find planted faults
         if: ${{ !cancelled() }}
         run: ci/test-full-run.sh
+      - name: The alarm of the full run finds planted faults
+        if: ${{ !cancelled() }}
+        run: ci/test-full-run-alarm.sh
       - name: The script for checks at the same time finds planted faults
         if: ${{ !cancelled() }}
         run: ci/test-timed.sh
