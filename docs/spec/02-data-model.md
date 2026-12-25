@@ -140,7 +140,7 @@ public class Sql {
                 connection.commit();
                 return result;
             } catch (Throwable failure) {
-                connection.rollback();
+                rollback(connection, failure);   // keeps the first failure
                 throw failure;
             }
         } catch (SQLException failure) {
@@ -160,6 +160,8 @@ public class Sql {
 }
 ```
 
+`currentUser` is the interface `SignedInUser` of `docvault.service.db`, so that this package knows no feature; `CurrentUser` of `account` is its one bean. Without a bean, `asUser` refuses with `login_required`. The one repeat of the table below is left out here.
+
 `Tx` has four methods: `update(sql, binder)`, `one(sql, binder, mapper)`, `list(sql, binder, mapper)` and `batch(sql, items, binder)`. The idea of a small `Binder` comes from `ReviewRestartStore` in [code-spire](https://github.com/artyomsv/code-spire); the code is written new.
 
 Rules:
@@ -170,6 +172,9 @@ Rules:
 4. SQL is a constant text block with `?` only. No text is joined into SQL, except fixed column lists of the same class.
 5. Nested calls are refused. A service method that needs several DAO calls opens one `asUser` block and hands the `Tx` to each DAO.
 6. One request has at most one open transaction. No streaming answer keeps a connection.
+7. A block can run twice, so it changes nothing but the database.
+8. `Tx` gives a fault of the database as an unchecked exception that only `Sql` catches. So no service names a class of `java.sql`.
+9. A connection that the server closed leaves the pool with its first error. Without this, a restart of PostgreSQL would leave only dead connections.
 
 SQL errors:
 
@@ -180,8 +185,8 @@ SQL errors:
 | `23505` on `idempotency_key_pk` | Second request with the same key | Replay, see [03, section 5](03-api.md) |
 | `23505` on `unlock_method_one_new_uq` | Two replacements of the same kind at the same time | `state_conflict` |
 | `57014`, `55P03` | Time limit, lock limit | `service_unavailable` |
-| `08xxx`, `53300` | No connection | `service_unavailable` |
-| all other | Fault in our code | `internal_error`. The log gets only the SQLSTATE and the constraint name |
+| `08xxx`, `53300`, `57P01` to `57P03` | No connection: also none within 5 seconds, and a server that stops or starts | `service_unavailable` |
+| all other | Fault in our code | `internal_error`. The log gets the event `database_fault` with only the SQLSTATE and the constraint name |
 
 ---
 
@@ -204,7 +209,7 @@ public record LockedRecord(UUID id, int version, byte[] lockedContent, byte[] lo
 ```
 
 - `VaultDao.mine(tx)` loads the vault with `WHERE owner_sub = current_setting('docvault.sub')`. It returns `Optional<VaultRef>`.
-- Every DAO method of a V table takes a `VaultRef`. So a child row cannot be read before its vault (DAO principle).
+- Every DAO method of a V table takes a `VaultRef`. It is the one type of a `dao` package that the DAOs and services of other features may name (T-ARC-07). So a child row cannot be read before its vault (DAO principle).
 - "Not found" and "belongs to another user" give the same empty answer.
 - A DAO never opens a lock. It moves bytes. The service opens them with the open vault.
 - `create` of a U table writes the `sub` of the transaction, not an argument.
@@ -1122,7 +1127,7 @@ What a job gets, and one limit: the keys travel per object. The text of a page s
 
 ## 9. Content of locked records
 
-Form: JSON, UTF-8, camelCase, padded by section 11, then locked by part 01. A reader is strict: an unknown field is an error, because each change of the form raises the format version. Common types (`Money`, `Place`, dates) are in README, section 6. `?` marks an optional field.
+Form: JSON, UTF-8, camelCase, padded by section 11, then locked by part 01. A reader is strict: an unknown field, a missing field without `?`, a `null` and a value of another type are errors, because each change of the form raises the format version. Fields without a value are left out. Common types (`Money`, `Place`, dates) are in README, section 6. `?` marks an optional field.
 
 ```ts
 // vault.vault
@@ -1302,7 +1307,7 @@ public interface RecordFormat<T> {
 | Index | Never upgraded. An unknown `indexVersion` deletes the snapshot and builds the index again |
 | Remove a reader | Only when `SELECT count(*) ... WHERE format_version = ?` is 0 in each table, and 35 days (L72) have passed, so no backup needs it |
 
-CI holds one `TEST-` sample of each version of each type, with a fixed test key, and opens it (NFR-56). The files are in `testdata/formats/<record type>/v<n>.bin` (part 09, section 2).
+CI holds one `TEST-` sample of each version of each type, with a fixed test key, and opens it (NFR-56). The files are in `testdata/formats/<record type>/v<n>.bin` (part 09, section 2). `read` and `write` work with the padded content (section 11).
 
 ---
 
@@ -1337,7 +1342,7 @@ static long paddedLength(long length) {              // length = 8 + n
 | 50,000,008 (L11 + 8) | 50,331,648 | 0.7% |
 
 - Each `locked_content` column and each S3 object uses this frame. Keys and secrets have a fixed length and need no padding.
-- The reader checks that the length fits and that all bytes after the content are zero. A difference is an error.
+- The reader checks that the frame has exactly the size that this length gives, and that all bytes after the content are zero. A difference is an error. The code is `docvault.crypto.PaddingFrame`, because `agent` opens padded content too.
 - An upload is a stream: the announced size gives `n` before the first byte. If the stream has another length, the upload fails with `size_mismatch`, and the object is deleted.
 - The checksum in `UploadContentV1.sha256` is made over the real content only.
 

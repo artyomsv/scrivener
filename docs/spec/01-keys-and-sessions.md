@@ -84,7 +84,7 @@ Facts that were read in the source of Tink on 23.12.2026: `HpkePrivateKey.create
 
 Rules:
 
-1. All of this code is in `vault-crypto`. No other module sees a Tink type. The interface takes and returns `byte[]`, streams and own records.
+1. All of this code is in `vault-crypto`. No other module sees a Tink type (T-ARC-38). The interface takes and returns `byte[]`, streams and own records.
 2. `DeriveKeyPair` input is used for nothing else. RFC 9180, 9.2.3 forbids another use. So the method key pair has its own HKDF label, and the unlock key is never the direct input.
 3. The vault code and the recovery key have 160 random bits each. RFC 9180, 7.1.3 says that the input *should* have 256 bits of entropy. We accept 160: nobody can guess it, and X25519 itself gives about 128 bits. The external review confirms this (NFR-08).
 4. The vault key is used as an AES key and as HKDF input for the check value of the method list. The two uses have different inputs. This is a point for the external review.
@@ -227,6 +227,7 @@ public final class Suite1 {
     public SealKeyPair methodKeyPair(KeyBytes unlockKey, UUID vaultId, UUID methodId);
     public SealKeyPair newJobKeyPair();                                    // in the sandbox
     public byte[] methodListCheck(KeyBytes vaultKey, MethodList list);
+    public boolean isMethodListCheck(KeyBytes vaultKey, MethodList list, byte[] check);  // constant time
     public byte[] sessionLookupId(KeyBytes sessionSecret);
     public KeyBytes sessionLockKey(KeyBytes sessionSecret);
 }
@@ -989,7 +990,7 @@ HPKE base mode does not prove who sealed a packet. A false packet can make a san
 
 | Rule | Check |
 |---|---|
-| Keys are `byte[]` in `KeyBytes`, never `String`, never in a record with a normal `toString()` | Architecture test |
+| Keys are `byte[]` in `KeyBytes`, never `String`, never in a record with a normal `toString()` | Architecture test T-ARC-37 |
 | A key lives in a `try` block, except in `OpenVault` | Code review |
 | No key, unlock key, session secret, cookie, vault code, recovery key or packet in a log, trace, metric or error text | `SafeLog`, canary test (part 10) |
 | The unlock key arrives as a raw body, not as JSON | API test |
