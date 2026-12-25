@@ -52,7 +52,7 @@ test_bundled() {
     "$(memory)"
   same "bundled: the data services are only in their namespace" "db-init-1 keycloak postgres s3" \
     "$(ask '[.[] | select(.metadata.namespace == "test-data" and (.kind | IN("StatefulSet", "Deployment", "Job"))) | .metadata.name] | sort[]')"
-  same "bundled: the chart makes no Secret and no Ingress" "ConfigMap CronJob Deployment Job Namespace NetworkPolicy Service StatefulSet" \
+  same "bundled: the chart makes no Secret and no Ingress" "CronJob Deployment Job Namespace NetworkPolicy Service StatefulSet" \
     "$(ask '[.[].kind] | unique[]')"
   same "bundled: a Service has only the port of its program, inside the cluster" \
     "keycloak=8444 postgres=5432 s3=8333 vault-service=8443 web-proxy=8443 web=8443" "$(services)"
@@ -125,7 +125,7 @@ plant_data_faults() {
   plant "SeaweedFS starts as in the local stack" templates/bundled-s3.yaml 's/ip.bind=127.0.0.1/ip.bind=0.0.0.0/'
   plant "SeaweedFS has the variables of the local stack" templates/bundled-s3.yaml '/WEED_GRPC_CA/,+1d'
   plant "bundled: the fixed settings of every container" templates/bundled-keycloak.yaml 's/sizeLimit: 128Mi/sizeLimit: 1Gi/'
-  plant "bundled: each pod runs as the user of its image" templates/bundled-postgres.yaml 's/(list . 999)/(list . 1000)/'
+  plant "bundled: each pod runs as the user of its image" templates/bundled-postgres.yaml 's/podSettings" 999/podSettings" 1000/'
   plant "bundled: the data services are only in their namespace" templates/bundled-keycloak.yaml 's/"keycloak" "-data"/"keycloak"/'
   plant "bundled: a Service has only the port of its program, inside the cluster" templates/bundled-s3.yaml 's/^    - port: 8333/&\n  type: NodePort/'
   plant "bundled: each data service gets only its secrets" templates/bundled-keycloak.yaml 's/"db_keycloak"/"db_superuser"/'

@@ -12,10 +12,10 @@ spec:
       labels:
         {{- include "docvault.selector" (list . "web") | nindent 8 }}
     spec:
-      {{- include "docvault.podSettings" (list . 101) | nindent 6 }}
+      {{- include "docvault.podSettings" 101 | nindent 6 }}
       containers:
         - name: web
-          image: {{ include "docvault.image" (list . "web") }}
+          image: {{ .Values.web.image }}
           {{- include "docvault.containerSettings" . | nindent 10 }}
           env:
             - name: DOCVAULT_PUBLIC_HOST

@@ -15,11 +15,11 @@ spec:
       labels:
         {{- include "docvault.selector" (list . "postgres") | nindent 8 }}
     spec:
-      {{- include "docvault.podSettings" (list . 999) | nindent 6 }}
+      {{- include "docvault.podSettings" 999 | nindent 6 }}
       # The list of who may connect has one home, deploy/postgres, and the image holds it.
       initContainers:
         - name: files
-          image: {{ include "docvault.image" (list . "ops-tools") }}
+          image: {{ .Values.opsTools.image }}
           command: [cp, /ops/pg_hba.conf, /files/]
           {{- include "docvault.containerSettings" . | nindent 10 }}
           {{- include "docvault.memory" "64Mi" | nindent 10 }}
@@ -30,7 +30,7 @@ spec:
               mountPath: /files
       containers:
         - name: postgres
-          image: {{ include "docvault.fromRegistry" (list . .Values.bundled.images.postgres) }}
+          image: {{ .Values.bundled.images.postgres }}
           # The key belongs to root and only the group can read it, so PostgreSQL takes it.
           args:
             - postgres
