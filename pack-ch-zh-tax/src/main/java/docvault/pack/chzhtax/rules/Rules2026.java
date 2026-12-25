@@ -33,7 +33,8 @@ final class Rules2026 implements RuleSet {
                         PensionFormulas.of(Constants2026.ALL),
                         ChildRules2026.FORMULAS,
                         IncomeRules2026.ALL,
-                        EducationRules2026.ALL)
+                        EducationRules2026.ALL,
+                        JobCosts.formulas(2026, Constants2026.ALL))
                 .flatMap(List::stream)
                 .toList();
     }

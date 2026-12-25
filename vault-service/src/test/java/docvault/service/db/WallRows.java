@@ -80,10 +80,29 @@ final class WallRows {
                 VALUES ('{sub}', sha256('TEST-key'), 'POST /api/test', sha256('TEST-body'), '{id}',
                         now() + interval '1 day')
                 """);
+        addSessionRows(inserts);
         inserts.put(
                 "audit.access_log",
                 "INSERT INTO audit.access_log (log_user_id, action) VALUES ('{id}', 'LOGIN')");
         return inserts;
+    }
+
+    private static void addSessionRows(Map<String, String> inserts) {
+        inserts.put(
+                "session.vault_session",
+                """
+                INSERT INTO session.vault_session
+                  (lookup_id, id, sub, sid, vault_id, epoch, device_type, locked_vault_key,
+                   idle_ends_at, total_ends_at)
+                VALUES (sha256('{id}'), '{id}', '{sub}', 'TEST-login', '{vault}', 1, 'OTHER',
+                        '\\x01', now(), now())
+                """);
+        inserts.put(
+                "session.unlock_check",
+                """
+                INSERT INTO session.unlock_check (id, sub, sid, vault_id, purpose, expires_at)
+                VALUES ('{id}', '{sub}', 'TEST-login', '{vault}', 'UNLOCK', now())
+                """);
     }
 
     static void add(User user) throws SQLException {
