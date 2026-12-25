@@ -66,12 +66,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/vault": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["vaultGet"];
+        put?: never;
+        post: operations["vaultCreate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         /** @enum {string} */
         AppState: "ANONYMOUS" | "NO_VAULT" | "SETUP" | "LOCKED" | "CLOSING";
+        /**
+         * Format: date-time
+         * @example 2022-03-10T16:15:50Z
+         */
+        Instant: string;
+        /** @enum {string} */
+        KeyChangeKind: "RELOCK" | "REENCRYPT";
+        /** @enum {string} */
+        KeyChangeState: "KEY_CHANGED" | "RELOCKING" | "REENCRYPTING" | "DONE";
+        KeyChangeView: {
+            /** Format: int64 */
+            doneRows: number;
+            finishedAt?: components["schemas"]["Instant"];
+            kind: components["schemas"]["KeyChangeKind"];
+            startedAt: components["schemas"]["Instant"];
+            state: components["schemas"]["KeyChangeState"];
+            /** Format: int64 */
+            totalRows: number;
+        };
         /** @enum {string} */
         Language: "de" | "en";
         Me: {
@@ -81,6 +116,20 @@ export interface components {
             name?: string;
             roles: components["schemas"]["Role"][];
             version: string;
+        };
+        /** @enum {string} */
+        MethodKind: "VAULT_CODE" | "RECOVERY_KEY";
+        /** @enum {string} */
+        MethodState: "UNTESTED" | "ENROLLED" | "ACTIVE";
+        MethodView: {
+            createdAt: components["schemas"]["Instant"];
+            id: components["schemas"]["UUID"];
+            kind: components["schemas"]["MethodKind"];
+            lastUsedAt?: components["schemas"]["Instant"];
+            state: components["schemas"]["MethodState"];
+        };
+        NewVault: {
+            restart?: boolean;
         };
         PublicConfig: {
             appName: string;
@@ -107,6 +156,18 @@ export interface components {
         };
         /** @enum {string} */
         Role: "corpus-editor" | "operator";
+        /** Format: uuid */
+        UUID: string;
+        /** @enum {string} */
+        VaultState: "SETUP" | "ACTIVE" | "CLOSING";
+        VaultView: {
+            id: components["schemas"]["UUID"];
+            keyChange?: components["schemas"]["KeyChangeView"];
+            methods: components["schemas"]["MethodView"][];
+            state: components["schemas"]["VaultState"];
+            /** Format: int32 */
+            version: number;
+        };
     };
     responses: never;
     parameters: never;
@@ -115,11 +176,22 @@ export interface components {
     pathItems: never;
 }
 export type AppState = components['schemas']['AppState'];
+export type Instant = components['schemas']['Instant'];
+export type KeyChangeKind = components['schemas']['KeyChangeKind'];
+export type KeyChangeState = components['schemas']['KeyChangeState'];
+export type KeyChangeView = components['schemas']['KeyChangeView'];
 export type Language = components['schemas']['Language'];
 export type Me = components['schemas']['Me'];
+export type MethodKind = components['schemas']['MethodKind'];
+export type MethodState = components['schemas']['MethodState'];
+export type MethodView = components['schemas']['MethodView'];
+export type NewVault = components['schemas']['NewVault'];
 export type PublicConfig = components['schemas']['PublicConfig'];
 export type PublicLimits = components['schemas']['PublicLimits'];
 export type Role = components['schemas']['Role'];
+export type UUID = components['schemas']['UUID'];
+export type VaultState = components['schemas']['VaultState'];
+export type VaultView = components['schemas']['VaultView'];
 export type $defs = Record<string, never>;
 export interface operations {
     loginCallback: {
@@ -194,6 +266,50 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PublicConfig"];
+                };
+            };
+        };
+    };
+    vaultGet: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VaultView"];
+                };
+            };
+        };
+    };
+    vaultCreate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewVault"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VaultView"];
                 };
             };
         };
