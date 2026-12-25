@@ -89,6 +89,11 @@ final class Browser implements AutoCloseable {
                         .POST(BodyPublishers.ofString(form(fields))));
     }
 
+    /** What the last answer holds. */
+    String text() {
+        return page;
+    }
+
     /** The value of a field that the page brings with it. */
     String field(String name) {
         return group(Pattern.compile("name=\"" + name + "\" value=\"([^\"]+)\""), page);
