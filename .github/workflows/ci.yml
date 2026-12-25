@@ -37,6 +37,7 @@ jobs:
       docproc: ${{ steps.filter.outputs.docproc }}
       made-files: ${{ steps.filter.outputs.made-files }}
       cluster: ${{ steps.filter.outputs.cluster }}
+      chart-install: ${{ steps.filter.outputs.chart-install }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -176,7 +177,15 @@ jobs:
       # GitHub keeps the first cache of a key, so a second save changes nothing.
       - name: Stop Gradle before its files are saved
         if: steps.java.outputs.save-key != ''
-        run: ./gradlew --stop
+        # The command ends before the programs do. They still wrote when tar read their files, and
+        # then nothing was saved.
+        run: |
+          ./gradlew --stop
+          for _ in {1..60}; do
+            if ! pgrep -f GradleDaemon >/dev/null; then break; fi
+            sleep 1
+          done
+          pkill -x java || true
       - name: Save the cache of Gradle
         if: steps.java.outputs.save-key != ''
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -377,6 +386,25 @@ jobs:
       - name: The chart keeps its rules and its test finds planted faults
         run: ci/test-chart.sh
 
+  # Also until cluster.yml takes over. It builds our images and pushes nothing.
+  chart-install:
+    needs: changes
+    if: needs.changes.outputs.chart-install == 'true'
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # nosemgrep: yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag an own action of this commit
+      - uses: $/.github/actions/setup-java
+      # nosemgrep: yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag an own action of this commit
+      - uses: $/.github/actions/setup-node
+      - name: Build the images of the chart
+        run: ci/build.sh
+      - name: The chart starts on a cluster, and only the permitted network paths are open
+        run: ci/test-cluster.sh
+
   # The required check. Every other job is in "needs", and there is no other "if".
   # ci/gate-needs.sh checks the list.
   gate:
@@ -392,6 +420,7 @@ jobs:
       - docproc
       - made-files
       - cluster
+      - chart-install
     if: always()
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 30

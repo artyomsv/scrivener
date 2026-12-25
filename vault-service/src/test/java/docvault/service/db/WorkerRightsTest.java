@@ -15,7 +15,7 @@ import org.junit.jupiter.api.Test;
 
 /**
  * T-ISO-08: docvault_worker can use only the columns of part 02, section 7.2, and never a locked
- * one. The part for the access log comes with its table.
+ * one. AccessLogTableTest holds the part for the access log.
  */
 @Covers("NFR-15")
 class WorkerRightsTest {

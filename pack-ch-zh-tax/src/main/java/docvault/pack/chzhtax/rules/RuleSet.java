@@ -13,6 +13,11 @@ interface RuleSet {
     /** In the order of the form. */
     List<FormSection> sections();
 
+    /** One for each line that has a rule. */
+    List<LineInputs> inputs();
+
+    OpenRules open();
+
     /** In the order of the calculation: a formula uses only the lines above its own. */
     List<Formula> formulas();
 }

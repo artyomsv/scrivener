@@ -420,4 +420,64 @@ export const en: Record<string, string> = {
     "Gifts, advance inheritance, inheritances, shares in estates, received",
   "ch-zh-tax.line.assets.519":
     "Gifts, advance inheritance, inheritances, shares in estates, given",
+  "ch-zh-tax.own.person1": "Person 1 of the tax return",
+  "ch-zh-tax.own.full_year_zurich":
+    "Liable for tax in the canton of Zurich for the whole year",
+  "ch-zh-tax.own.pension_fund_p1":
+    "Pays into the pension fund (2nd pillar), person 1",
+  "ch-zh-tax.own.pension_fund_p2":
+    "Pays into the pension fund (2nd pillar), person 2",
+  "ch-zh-tax.own.travel_kind_p1": "Way of travel to work, person 1",
+  "ch-zh-tax.own.travel_kind_p2": "Way of travel to work, person 2",
+  "ch-zh-tax.own.travel_ticket_cost_p1":
+    "Cost of the pass for the way to work, person 1",
+  "ch-zh-tax.own.travel_ticket_cost_p2":
+    "Cost of the pass for the way to work, person 2",
+  "ch-zh-tax.own.travel_days_p1":
+    "Days with a way to work, without home office, person 1",
+  "ch-zh-tax.own.travel_days_p2":
+    "Days with a way to work, without home office, person 2",
+  "ch-zh-tax.own.travel_km_per_day_p1":
+    "Kilometres per day, there and back, person 1",
+  "ch-zh-tax.own.travel_km_per_day_p2":
+    "Kilometres per day, there and back, person 2",
+  "ch-zh-tax.own.travel_reason_p1":
+    "Reason for the private motor vehicle, person 1",
+  "ch-zh-tax.own.travel_reason_p2":
+    "Reason for the private motor vehicle, person 2",
+  "ch-zh-tax.own.meal_days_p1": "Days with a meal outside, person 1",
+  "ch-zh-tax.own.meal_days_p2": "Days with a meal outside, person 2",
+  "ch-zh-tax.own.shift_days_p1": "Days with shift or night work, person 1",
+  "ch-zh-tax.own.shift_days_p2": "Days with shift or night work, person 2",
+  "ch-zh-tax.own.job_costs_actual_p1": "Actual other job costs, person 1",
+  "ch-zh-tax.own.job_costs_actual_p2": "Actual other job costs, person 2",
+  "ch-zh-tax.own.side_job_costs_actual_p1":
+    "Actual costs of the side job, person 1",
+  "ch-zh-tax.own.side_job_costs_actual_p2":
+    "Actual costs of the side job, person 2",
+  "ch-zh-tax.own.earned_income_other_p1":
+    "Earned income without a salary certificate, person 1",
+  "ch-zh-tax.own.earned_income_other_p2":
+    "Earned income without a salary certificate, person 2",
+  "ch-zh-tax.own.education_allowed_p1":
+    "Conditions for the education deduction are met, person 1",
+  "ch-zh-tax.own.education_allowed_p2":
+    "Conditions for the education deduction are met, person 2",
+  "ch-zh-tax.own.adult_children_in_education":
+    "Adult children in their first education",
+  "ch-zh-tax.own.children_outside_household": "Children outside the household",
+  "ch-zh-tax.own.shared_custody": "Shared custody of a child",
+  "ch-zh-tax.own.cash_and_metals": "Value of cash, gold and precious metals",
+  "ch-zh-tax.own.vehicle_value": "Value of motor vehicles",
+  "ch-zh-tax.own.other_assets": "Value of other assets",
+  "ch-zh-tax.own.complete_income": "No other income",
+  "ch-zh-tax.own.complete_deductions": "No other deductions",
+  "ch-zh-tax.own.complete_assets": "No other assets",
+  "ch-zh-tax.note.own_entry_used":
+    "Your entry counts. The calculation is in the steps.",
+  "ch-zh-tax.note.own_entry_only": "Your entry, without a calculation.",
+  "ch-zh-tax.note.answer_missing": "An answer is missing for this line.",
+  "ch-zh-tax.note.part_year":
+    "Not supported: tax liability in Zurich for only a part of the year.",
+  "ch-zh-tax.step.own_entry": "Your entry",
 };
