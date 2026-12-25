@@ -64,7 +64,7 @@ has_code() { # reads standard input
 }
 
 # A vault code or a recovery key is new in each run and stands in no file, so only its form is known
-# (part 01, section 7.2).
+# (part 01, section 7.1).
 has_unlock_code() { # reads standard input
   local code=0
   grep -aqE '[0-9A-HJKMNP-TV-Z]{4}(-[0-9A-HJKMNP-TV-Z]{4}){8}' || code=$?
