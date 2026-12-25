@@ -1,0 +1,1 @@
+- The gateway reads an AI request with a strict field table and refuses each field that is not in it. It calls no provider yet, so the route is not switched on.
