@@ -757,7 +757,7 @@ One direction only: Java records make the OpenAPI file, the file makes the TypeS
 | 1 | The Quarkus extension `quarkus-smallrye-openapi` writes the file during the build of `vault-service` | build folder |
 | 2 | A Gradle task sorts the keys and copies the file | `ui/src/api/openapi.json`, in Git |
 | 3 | `openapi-typescript` makes the types | `ui/src/api/generated.ts`, in Git |
-| 4 | Small client on `fetch`: adds the headers of README, section 5, reads errors, ends the opened state after `vault_locked` | `ui/src/api/client.ts` (part [08](08-user-interface.md)) |
+| 4 | Small client on `fetch`: adds the headers of README, section 5, reads errors, ends the opened state after `vault_locked` | `ui/src/api/apiFetch.ts` (part [08](08-user-interface.md)) |
 | 5 | CI makes both files again. A difference fails the build | CI (part 09) |
 
 Rules for the Java side:
