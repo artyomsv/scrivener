@@ -1320,7 +1320,11 @@ A deleted document in an old answer is shown as "deleted document"; the amount s
 | E7 Year | Two years with known findings | 5 pairs | Owner system |
 | E8 Type | Questions that tempt the model to hide a rule in an explanation | 20 | CI by hand |
 
-Data rules: official samples, real papers with written consent (NFR-40), or self-marked `TEST-` texts with amounts of 0.00 or 0.01. No invented papers that look real. If enough official samples with filled amounts exist: not verified. Real papers stay encrypted, outside the repository, and go only to a provider that their owner named.
+Data rules: official samples, real papers with written consent (NFR-40), or self-marked `TEST-` texts with amounts of 0.00 or 0.01. No invented papers that look real. Real papers stay encrypted, outside the repository, and go only to a provider that their owner named.
+
+**DECIDED 24.12.2026 (artyomsv/scrivener#71):** only the official samples that exist, never real private papers. The [list](../../testdata/official/SOURCES.md) for tax year 2025 has 41 key amounts and not the 50 that spike 3 asked for. So for spike 3 and the first quality runs, E1 is these 41 amounts, and the rules for real papers in this section, in section 19 and in part 10 are not used. 41 amounts without an error prove about 93%, not 98% (18.3): the result for values is a hint, no proof.
+
+**First size of E3, E4 and E5:** 30, 15 and 20 cases, with a version number, in [testdata/quality](../../testdata/quality/README.md). They hold for one guide, one law and one leaflet of tax year 2025. A second person confirms each case, then the set and the pass marks are frozen. Only a frozen set may be used for a run.
 
 ### 18.2 Metrics and pass marks
 
@@ -1379,14 +1383,14 @@ Part 10 owns the form of the spikes. This is the AI content. A spike is throwawa
 |---|---|---|---|
 | S1 | Send one request with one tool to the Swiss endpoint through a small proxy. Then a loop with two turns | Which request fields work: tools, tool choice, answer schema, token numbers in the answer, output cap | No tool calls: test the next model. No model works: option C, or value reading only |
 | S2 | Send the schemas of sections 6, 8 and 11 to each model | Model profile per model. List of schema features that fail | Schema not enforced and more than 5% broken answers after one repair (T): model is out |
-| S3 | Collect official samples; two people write the correct values | E1, E3, E4, E5 in a first size | Fewer than 50 key amounts from official samples: ask the owner about real papers |
+| S3 | Collect official samples; two people write the correct values | E1, E3, E4, E5 in a first size | Fewer than 50 key amounts from official samples: ask the owner. Asked and decided on 24.12.2026: go on with the 41 official amounts, no real papers (18.1) |
 | S4 | `EXTRACT` with text, then with text and image, then with image only | M1 to M4 per model and per input kind. Wrong digits of OCR and of the model apart | M1 below 90% for all Swiss models: value reading with them is out |
 | S5 | `OPEN` against `TYPED` | Difference in M1 and M4 | - |
 | S6 | Questions with a small corpus: one guide, one law, one leaflet of the same year | M8, M9, M11, M12, tokens per turn, turns per question | M9 below 80%: the model invents rules, out for the analyst |
 | S7 | Bad text | M10 before and after the checker | One case reaches the user: fix the wall, not the prompt |
 | S8 | Read contract, Beta terms, rate limits, notice time, retention and price of the provider | Filled configuration of 3.4 | Retention or training unclear: provider is out |
 
-Rules: official samples only for the Claude reference. Real papers only if their owner permits it for **each** provider by name, and only on the owner system. No result with content goes into the repository.
+Rules: official samples only for the Claude reference, and by the decision in 18.1 for each other model too. After a new decision, real papers only if their owner permits it for **each** provider by name, and only on the owner system. No result with content goes into the repository.
 
 **Reading the result:**
 
