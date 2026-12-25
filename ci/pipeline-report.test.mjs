@@ -509,6 +509,10 @@ test("the way from a merge to its candidate", () => {
   assert.equal(row(out, "Merge to candidate"), "13.0 / 13.0 min: warning");
   const without = "Commits on master without a candidate";
   assert.equal(row(out, without), "1 of 2: warning");
+  files["tree/.github/workflows/images.yml"] =
+    "jobs:\n  images:\n    name: images gate\n";
+  const only = report(makeKit({ runs, jobs }, files), FIRST_DAY);
+  assert.equal(row(only.out, without), "-: -");
 });
 
 test("a full cache and an old entry in quarantine are warnings", () => {

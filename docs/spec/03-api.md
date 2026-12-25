@@ -185,7 +185,7 @@ The endpoint tables name only the **special** codes. These are always possible:
 
 | Path | Limit | Answer |
 |---|---|---|
-| All, with login | L24: 20 per second per user | 429 |
+| All with a login, except `/api/public-config` | L24: 20 per second per user, peak 60 | 429, `Retry-After: 1` |
 | `/api/public-config`, `/api/me` | 50 per second for all clients together (T), in `web`. Not per address: behind the ingress all clients can have the same address (part 09, section 9) | 429 without body, `Retry-After: 1` |
 | `PUT .../unlock-key` | L08: 10 failed in 10 min | 429, `Retry-After: 600` |
 | `PUT /api/uploads/{uploadId}/content` | L14: 3 at the same time | 429, `Retry-After: 5` |
@@ -193,6 +193,14 @@ The endpoint tables name only the **special** codes. These are always possible:
 | `GET /api/exports/{exportId}/parts/{part}` | 1 at the same time (T) | 429, `Retry-After: 30` |
 | JSON answer | Max 60 s (T) | 503 |
 | Upload stream | No byte for 30 s, or 15 min in total (T) | connection closed, upload stays `RECEIVING` |
+
+How L24 counts:
+
+- One counter per `sub` of the checked login token, in the memory of the service. All devices of a user share it.
+- The counter is a bucket with 60 requests. Each request takes one, and it fills again with 20 per second. So request 61 at once is refused, and a refused request takes nothing. `docvault.web.max-rate` (1 to 1,000) changes the rate; the peak is always 3 times the rate.
+- `GET /api/me` counts when it has a login. `/api/public-config` never reads the login, so only the limit in `web` holds there. A request that step 2 or 3 refuses does not count.
+- A full bucket is deleted. The service keeps max 1,000 buckets (T). For one more user, the fullest bucket goes, so a user who sends too much stays refused.
+- The `sub` is in no log line and no metric.
 
 ---
 
