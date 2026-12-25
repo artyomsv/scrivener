@@ -43,18 +43,6 @@ class BackupCopyTest {
 
     private static final Marker SESSION = Marker.fresh("session");
 
-    /** One session, as the service writes it. The vault is of the same made-up person. */
-    private static final String OPEN_SESSION =
-            """
-            INSERT INTO vault.app_user (sub, log_user_id) VALUES ('TEST-backup', gen_random_uuid());
-            INSERT INTO vault.vault (id, owner_sub) VALUES (gen_random_uuid(), 'TEST-backup');
-            INSERT INTO session.vault_session (lookup_id, id, sub, sid, vault_id, epoch, device_type,
-                locked_vault_key, idle_ends_at, total_ends_at)
-              SELECT sha256('TEST-session'), gen_random_uuid(), owner_sub, '%1$s', id, epoch, 'DESKTOP',
-                  convert_to('%1$s', 'UTF8'), now() + interval '1 hour', now() + interval '1 hour'
-                FROM vault.vault WHERE owner_sub = 'TEST-backup';
-            """;
-
     /** Leaves out the option that keeps the session rows away. */
     private static final String PLANTED_PG_DUMP =
             """
@@ -85,7 +73,7 @@ class BackupCopyTest {
             String row = ROWS.get(database).text();
             backup.sql(database, "CREATE TABLE test_row AS SELECT '" + row + "' AS name");
         }
-        backup.sql("docvault", OPEN_SESSION.formatted(SESSION.text()));
+        backup.sql("docvault", openSession(SESSION.text()));
         good = backup.run();
         planted = backup.runWithPgDump(PLANTED_PG_DUMP);
         backup.takeCopy();
@@ -136,6 +124,20 @@ class BackupCopyTest {
 
         assertEquals(List.of(), backup.openings(false));
         assertEquals(all.stream().sorted().toList(), backup.openings(true));
+    }
+
+    /** One session, as the service writes it. The vault is of the same made-up person. */
+    private static String openSession(String marker) {
+        return """
+        INSERT INTO vault.app_user (sub, log_user_id) VALUES ('TEST-backup', gen_random_uuid());
+        INSERT INTO vault.vault (id, owner_sub) VALUES (gen_random_uuid(), 'TEST-backup');
+        INSERT INTO session.vault_session (lookup_id, id, sub, sid, vault_id, epoch, device_type,
+            locked_vault_key, idle_ends_at, total_ends_at)
+          SELECT sha256('TEST-session'), gen_random_uuid(), owner_sub, '%1$s', id, epoch, 'DESKTOP',
+              convert_to('%1$s', 'UTF8'), now() + interval '1 hour', now() + interval '1 hour'
+            FROM vault.vault WHERE owner_sub = 'TEST-backup';
+        """
+                .formatted(marker);
     }
 
     private static Report searchFiles(List<Place> files) {
