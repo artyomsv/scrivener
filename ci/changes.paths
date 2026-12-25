@@ -12,7 +12,7 @@
 # "images" is on for each image input (section 9.3). Steps of security.yml: semgrep to scan-tests.
 # On a push all of them but scan-tests also run for each image input.
 
-names java-fast java-services dependency-files local-init ui docproc made-files images cluster
+names java-fast java-services dependency-files local-init ui docproc made-files images cluster chart-install
 names semgrep dependency-scan licence-check private-mode-check scan-tests
 
 # No image input. The tests in arch read the documents.
@@ -89,6 +89,11 @@ extra deploy/images/               local-init
 extra deploy/ops/                  local-init
 extra deploy/local/init.sh         ui
 extra deploy/helm/                 cluster
+# It builds our images and starts a cluster, so it runs only for the chart, its foreign images and its
+# own files. deploy/images.lock has the image of the cluster.
+extra deploy/helm/docvault/        chart-install
+extra deploy/images.lock           chart-install
+extra ci/test-cluster.sh           chart-install
 
 # Pipeline
 place ci/                          java-fast java-services dependency-files ui docproc images semgrep dependency-scan licence-check private-mode-check scan-tests
@@ -112,6 +117,8 @@ extra ci/build.sh                  local-init
 extra ci/made-files.sh             made-files
 extra ci/tools.lock                made-files cluster
 extra ci/test-chart.sh             cluster
+extra ci/chart-data-cases.sh       cluster
+extra ci/chart-paths.txt           cluster chart-install
 place .github/                     java-fast images semgrep private-mode-check
 extra .github/actions/             all
 extra .github/workflows/ci.yml     java-services dependency-files local-init ui docproc made-files cluster
