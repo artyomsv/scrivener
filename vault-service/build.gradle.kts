@@ -8,6 +8,7 @@ testTier { services() }
 dependencies {
   implementation(project(":pack-api"))
   implementation(project(":text-index"))
+  implementation(project(":vault-crypto"))
   implementation(libs.agroal.pool)
   implementation(libs.aws.apache5.client)
   implementation(libs.aws.s3) {
@@ -43,6 +44,10 @@ tasks.withType<Test>().configureEach {
 // Some tests start the built service in a container, as an image does. It has its own /tmp in memory,
 // so the files that the tests give to it are in another folder.
 tasks.named<Test>("testServices") {
+  inputs
+    .dir(layout.settingsDirectory.dir("testdata/formats"))
+    .withPropertyName("formatSamples")
+    .withPathSensitivity(PathSensitivity.RELATIVE)
   dependsOn(tasks.named("quarkusBuild"))
   val jar = layout.buildDirectory.file("quarkus-app/quarkus-run.jar")
   systemProperty("docvault.service.jar", jar.get().asFile.path)
