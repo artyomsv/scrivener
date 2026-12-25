@@ -40,8 +40,33 @@ max_bytes=50000000 # L11
 
 # The headers that the service sets itself. They are read from the commit, as those of part 09.
 in_part_03() {
-  git show "HEAD:$part_03" |
-    awk '/^\*\*Headers on every `\/api` answer/ { on = 1 } on && /^```/ { n++; next } on && n == 1 { print } n == 2 { exit }'
+  first_block "$part_03" '**Headers on every `/api` answer'
+}
+
+# git writes one part of the file, and the rest after its reader has the block.
+read_slowly() (
+  # shellcheck disable=SC2329 # first_block calls it.
+  git() { command git "$@" | { head -c 16384 && sleep 0.5 && cat; }; }
+  in_part_03 || echo "exit code $?"
+)
+
+test_slow_git() {
+  local wanted
+  wanted=$(in_part_03)
+  same "a slow git gives the same block" "$wanted" "$(read_slowly)"
+}
+
+plant_early_end() {
+  local title="a slow git gives the same block"
+  (
+    eval "$(declare -f first_block | sed 's/n == 1 { print }/& n == 2 { exit }/')"
+    test_slow_git
+  ) >"$work/log"
+  if ! grep -qxF "FAIL $title" "$work/log"; then
+    cat "$work/log"
+    fail "a planted fault was not found: $title"
+  fi
+  echo "ok   planted fault: $title"
 }
 
 key_file() { # name, certificate, key
@@ -303,6 +328,7 @@ run() { # function...
 }
 
 test_planted_faults() {
+  plant_early_end
   plant "50 MB to the service: no file while it runs" 's/proxy_request_buffering off/proxy_request_buffering on/' test_stream
   plant "50 MB from the service: no file while it runs" \
     's/proxy_buffering off/proxy_buffering on/; /proxy_max_temp_file_size/d' test_stream
@@ -332,6 +358,6 @@ docker network create "$network" >/dev/null
 make_certificates
 read_specification
 make_service
-run test_new_address all_cases test_certificate test_stream
+run test_slow_git test_new_address all_cases test_certificate test_stream
 test_planted_faults
 echo "All planted faults were found"
