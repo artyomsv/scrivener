@@ -95,8 +95,8 @@ test/log-clean > kube-system/kube-dns:53
 test/vault-service > kube-system/kube-dns:53
 test/web > kube-system/kube-dns:53
 test/web > test/vault-service:8443' | cat - <(printf 'out test/%s\n' 'vault-service > 192.0.2.10/32:5432' \
-  'vault-service > 192.0.2.20/32:443' 'backup > 192.0.2.10/32:5432' 'backup > 192.0.2.30/32:443' 'backup > 192.0.2.40/32:443' \
-  'log-clean > 192.0.2.10/32:5432') | LC_ALL=C sort)" \
+    'vault-service > 192.0.2.20/32:443' 'backup > 192.0.2.10/32:5432' 'backup > 192.0.2.30/32:443' 'backup > 192.0.2.40/32:443' \
+    'log-clean > 192.0.2.10/32:5432') | LC_ALL=C sort)" \
     "$(rules production)"
   "$yq" '.login.url = "https://id.invalid:8444/realms/docvault"' "$work/values.yaml" >"$work/login-values.yaml"
   render_objects "$work/login-values.yaml" login

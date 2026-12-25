@@ -19,6 +19,7 @@ backup_places() {
 
 test_jobs() {
   local place='backup kubernetes.io/os {"kubernetes.io/os":"linux"} alone=true' name
+  local ca='.[] | select(.kind == "CronJob") | .. | objects | select(.name? == "RCLONE_CA_CERT") | .value'
   same "each job has its time in UTC and never runs beside itself" \
     "backup=30 1 * * */Etc/UTC/Forbid backup-request=15,45 * * * */Etc/UTC/Forbid log-clean=30 2 * * */Etc/UTC/Forbid" \
     "$(ask '.[] | select(.kind == "CronJob") | "\(.metadata.name)=\(.spec.schedule)/\(.spec.timeZone)/\(.spec.concurrencyPolicy)"')"
@@ -42,9 +43,9 @@ test_jobs() {
   done
   same "the password of docvault_logclean is only in its job" "log-clean, named 1 times" \
     "$(who docvault-db-logclean), named $(named docvault-db-logclean) times"
-  same "no CA for a storage with a public certificate" "" "$(ask '.. | objects | select(.name? == "RCLONE_CA_CERT") | .value')"
+  same "no CA for a storage with a public certificate" "" "$(ask "$ca")"
   same "a CA for the storage that has an own one" "/run/secrets/storage_ca /run/secrets/storage_ca" \
-    "$(objects=bundled ask '.. | objects | select(.name? == "RCLONE_CA_CERT") | .value')"
+    "$(objects=bundled ask "$ca")"
   same "no backup place without TLS" refused "$(refused /backup/endpoint '.backup.endpoint = "http://backup.invalid"')"
   same "no storage without TLS" refused "$(refused /storage/endpoint '.storage.endpoint = "http://s3.invalid"')"
 }
