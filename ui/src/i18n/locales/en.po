@@ -807,3 +807,19 @@ msgstr "This page is not ready yet."
 #. js-lingui-explicit-id
 msgid "screen.not_found_lead"
 msgstr "The address is wrong, or the thing was deleted. Your documents are not affected."
+
+#. js-lingui-explicit-id
+msgid "nav.logo"
+msgstr "{name}, home"
+
+#. js-lingui-explicit-id
+msgid "language.title"
+msgstr "Language"
+
+#. js-lingui-explicit-id
+msgid "language.en"
+msgstr "English"
+
+#. js-lingui-explicit-id
+msgid "language.de"
+msgstr "Deutsch"

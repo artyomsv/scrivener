@@ -1,5 +1,11 @@
 import { QueryClientProvider } from "@tanstack/react-query";
-import { act, fireEvent, screen, waitFor } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { StrictMode } from "react";
 import { createMemoryRouter } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -150,7 +156,7 @@ describe("page not found", () => {
     expect(document.title).toBe(`Page not found - ${appName()}`);
     expect(calls).toEqual([]);
     expect(lines).toEqual([]);
-    const links = screen.getAllByRole("link");
+    const links = within(screen.getByRole("main")).getAllByRole("link");
     expect(links.map((link) => link.getAttribute("href"))).toEqual([
       "/",
       "/documents",
@@ -250,7 +256,8 @@ describe("a change of the page", () => {
   it("a link does not load the app again", async () => {
     user("OPEN");
     const router = await open("/TEST-unknown");
-    fireEvent.click(await screen.findByRole("link", { name: "Documents" }));
+    const page = within(screen.getByRole("main"));
+    fireEvent.click(await page.findByRole("link", { name: "Documents" }));
     await heading("Documents");
     expect(router.state.location.pathname).toBe("/documents");
     expect(router.state.location.state).toBeNull();

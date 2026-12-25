@@ -1,0 +1,40 @@
+/* The sizes of design/reference/css/shell.css. */
+.frame {
+  display: grid;
+  min-height: 100dvh;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+}
+
+.skip {
+  position: fixed;
+  z-index: var(--z-toast);
+  top: var(--space-3);
+  left: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+  font-weight: 600;
+}
+
+/* Not "display: none": then the keyboard could not come to it. */
+.skip:not(:focus) {
+  transform: translateY(-200%);
+}
+
+.main {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+}
+
+/* The skip link moves the focus here. A ring around the whole page would look like a control. */
+.main:focus {
+  outline: 0;
+}
+
+.content {
+  display: grid;
+  flex: 1 0 auto;
+  grid-template-columns: minmax(0, 1fr);
+}

@@ -1,3 +1,4 @@
+import { useQuery } from "@tanstack/react-query";
 import { type ReactElement, Suspense, useState } from "react";
 import { RouterProvider as LinkProvider } from "react-aria-components";
 import { useLocation, useMatches, useNavigate } from "react-router";
@@ -6,12 +7,14 @@ import { missingFunctions } from "../session/browserFunctions";
 import { isPathOf } from "../session/returnPath";
 import { loadAgain, openPath } from "./browserPage";
 import { RouteBoundary } from "./errors/boundaries";
-import { ScreenFrame } from "./errors/ScreenFrame";
 import { OldBrowserScreen } from "./errors/startScreens";
 import { type Flags, flagOf } from "./flags";
 import { PageContent } from "./PageContent";
 import { HOME, NOT_FOUND, type Page, PAGES } from "./pages";
 import { RequireState } from "./RequireState";
+import { AppFrame } from "./shell/AppFrame";
+import { frameOf } from "./shell/frameOf";
+import { meQuery } from "./startQueries";
 import { usePageStart } from "./usePageStart";
 
 const PRIVACY = "/privacy";
@@ -52,13 +55,15 @@ function isServerPath(path: string): path is `/api/${string}` {
   return path.startsWith("/api/");
 }
 
-/** Around each page. The shell comes here (part 08, section 7.2). */
+/** Around each page: the frame, the guard and the boundary for errors. */
 export function AppLayout({ flags }: { flags: Flags }): ReactElement {
   const { pathname, key } = useLocation();
   const navigate = useNavigate();
   const page = useOpenPage();
   const isFirst = useIsFirst(key);
   const [missing] = useState(missingFunctions);
+  // RequireState asks. A page for everybody asks nothing, but it knows a user who came from another page.
+  const { data: user } = useQuery({ ...meQuery, enabled: false });
 
   function open(path: string): void {
     // The login and the logout are pages of the service.
@@ -70,7 +75,7 @@ export function AppLayout({ flags }: { flags: Flags }): ReactElement {
   const isOld = missing.length > 0 && page.path !== PRIVACY;
   return (
     <LinkProvider navigate={open}>
-      <ScreenFrame>
+      <AppFrame kind={isOld ? "public" : frameOf(page, user?.appState)}>
         {isOld ? (
           <OldBrowserScreen
             missing={missing}
@@ -104,7 +109,7 @@ export function AppLayout({ flags }: { flags: Flags }): ReactElement {
             )}
           </RequireState>
         )}
-      </ScreenFrame>
+      </AppFrame>
     </LinkProvider>
   );
 }
