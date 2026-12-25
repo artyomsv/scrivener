@@ -137,6 +137,7 @@
     ]
   },
   "attributes": { "CreateDefaultClientScopes": "true" },
+  "adminPermissionsEnabled": true,
   "clientScopes": [
     {
       "name": "offline_access",
@@ -223,14 +224,6 @@
       "redirectUris": [],
       "webOrigins": [],
       "attributes": { "access.token.lifespan": "300" },
-      "protocolMappers": [
-        {
-          "name": "role manage-users",
-          "protocol": "openid-connect",
-          "protocolMapper": "oidc-hardcoded-role-mapper",
-          "config": { "role": "realm-management.manage-users" }
-        }
-      ],
       "defaultClientScopes": ["basic", "roles", "service_account"],
       "optionalClientScopes": []
     },
@@ -249,6 +242,31 @@
       "webOrigins": [],
       "defaultClientScopes": [],
       "optionalClientScopes": []
+    },
+    {
+      "clientId": "admin-permissions",
+      "authorizationServicesEnabled": true,
+      "authorizationSettings": {
+        "policies": [
+          {
+            "name": "docvault-accounts",
+            "description": "Tokens of this client",
+            "type": "client",
+            "config": { "clients": "[\"docvault-accounts\"]" }
+          },
+          {
+            "name": "manage users",
+            "description": "The smallest right that can delete a user",
+            "type": "scope",
+            "config": {
+              "defaultResourceType": "Users",
+              "resources": "[\"Users\"]",
+              "scopes": "[\"manage\"]",
+              "applyPolicies": "[\"docvault-accounts\"]"
+            }
+          }
+        ]
+      }
     }
   ],
   "scopeMappings": [

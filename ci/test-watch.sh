@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Tests ci/watch.sh and ci/watch-issue.sh without GitHub: a small program stands for gh. It gives
 # TEST- answers and keeps the issues in a file, so no real issue is opened. Then each planted fault in
-# a copy of the scripts must turn the named case red.
+# a copy of the scripts must turn the named case red. The planted faults run at the same time.
 # shellcheck disable=SC2016 # Marks of Markdown and the sed commands of the planted faults.
 set -euo pipefail
 
@@ -23,6 +23,9 @@ same() { # title, expected, actual
     printf 'FAIL %s\n  expected: %s\n  actual:   %s\n' "$1" "$2" "$3"
   fi
 }
+
+# shellcheck source=ci/planted-faults.sh
+. "$(dirname "$self")/planted-faults.sh"
 
 answers=$work/answers
 tree=$work/tree
@@ -171,10 +174,13 @@ test_schedules() {
   list weekly.yml.schedule "$(run 2 weekly.yml 193)"
   same "a weekly workflow that did not start for 8 days" "exit 1" "$(watch | cut -d, -f1)"
   start
+  local mixed='exit 1, `daily.yml` has a daily and a weekly schedule. Nobody can see which one started a run: use two files'
   write .github/workflows/daily.yml $'on:\n  schedule:\n    - cron: "1 2 * * *"\n    - cron: "3 4 * * 1"'
-  list daily.yml.schedule "$(run 1 daily.yml 49)"
-  same "a daily and a weekly line have the shorter time" \
-    "exit 1, \`daily.yml\` did not start by its schedule for more than 48 hours. Last start: $(ago 49 | cut -c1-10)" "$(watch)"
+  same "a daily and a weekly schedule in one file are refused" "$mixed" "$(watch)"
+  write .github/workflows/daily.yml $'on:\n  schedule:\n    - cron: "3 4 * * 1"\n    - cron: "1 2 * * *"\n    - cron: "5 6 * * *"'
+  same "a weekly and two daily schedules in one file are refused" "$mixed" "$(watch)"
+  write .github/workflows/daily.yml $'on:\n  schedule:\n    - cron: "1 2 * * *"\n    - cron: "3 14 * * *"'
+  same "two daily schedules in one file are permitted" "exit 0" "$(watch)"
   start
   write .github/workflows/TEST-new.yml $'on:\n  schedule:\n    - cron: "1 2 * * *"'
   same "a name of a workflow that is not permitted" "exit 2" "$(watch)"
@@ -362,25 +368,51 @@ test_strangers() {
   same "a broken list of issues opens nothing" "exit 2" "$(issue)"
 }
 
-plant() { # title of the case that must turn red, script, sed command
-  local copy=$work/fault out code=0
-  rm -rf "$copy"
-  mkdir "$copy"
+plant() { fault_later "$1" find_fault "$@"; } # title of the case that must turn red, script, sed command
+
+find_fault() { # as for "plant"
+  local copy out code=0
+  copy=$(mktemp -d "$work/copy.XXXXXX")
   cp "$scripts"/{watch.sh,watch-issue.sh,trusted-runs.sh,load-tool.sh,tools.lock} "$copy"
   sed "$3" "$scripts/$2" >"$copy/new"
   if cmp -s "$copy/new" "$copy/$2"; then
-    same "planted fault: $1" "a changed $2" "the sed command changed nothing"
+    echo "the sed command changed nothing in $2"
     return
   fi
   cat "$copy/new" >"$copy/$2" # keeps the file mode
   out=$(SCRIPTS=$copy "$self" 2>&1) || code=$?
   # The second case shows that the copy still works.
   if [[ $code -eq 1 ]] && grep -qxF "FAIL $1" <<<"$out" && grep -qxF "ok   nothing is wrong" <<<"$out"; then
-    same "planted fault: $1" found found
+    echo found
   else
-    same "planted fault: $1" found "not found, exit $code"
+    echo "not found, exit $code"
   fi
 }
+
+# This test again, only with faults that nobody finds. It must be red and keep the order.
+test_broken_faults() {
+  local code=0 out
+  out=$(BROKEN_FAULTS=yes "$self" 2>/dev/null) || code=$?
+  same "a planted fault that is not found, or has no result, turns this test red" \
+    "exit 1, ok   slow, FAIL silent, FAIL stopped, FAIL missed, FAIL no change, 5 cases, 4 red" \
+    "exit $code$(sed -nE '/^(ok|FAIL|[0-9]+ cases)/s/^/, /p' <<<"$out" | sed 's/planted fault: //' | tr -d '\n')"
+}
+broken_faults() {
+  fault_later slow sh -c 'sleep 2 && echo found'
+  fault_later silent sh -c 'echo found && exit 1'
+  fault_later stopped sh -c 'kill -9 $PPID'
+  plant missed watch.sh '$s/$/ # TEST/'
+  plant "no change" watch.sh 's/TEST-nowhere//'
+}
+
+# Never in a test of a copy: it would start itself again without an end.
+if [[ -n ${BROKEN_FAULTS:-} && -z ${SCRIPTS:-} ]]; then
+  broken_faults
+  fault_results
+  echo "$cases cases, $red red"
+  [[ $red -eq 0 ]]
+  exit
+fi
 
 test_schedules
 test_new_schedules
@@ -393,7 +425,9 @@ test_strangers
 if [[ -z ${SCRIPTS:-} ]]; then
   plant "a daily workflow that did not start for 49 hours" watch.sh 's/^daily_hours=.*/daily_hours=50/'
   plant "a weekly workflow that did not start for 8 days" watch.sh 's/^weekly_hours=.*/weekly_hours=194/'
-  plant "a daily and a weekly line have the shorter time" watch.sh 's/${hours:-$weekly_hours}/$weekly_hours/'
+  plant "a daily and a weekly schedule in one file are refused" watch.sh 's/; then now=mixed; fi/; then true; fi/'
+  plant "a weekly and two daily schedules in one file are refused" watch.sh 's/^    hours=$now/    hours=${hours:-$now}/'
+  plant "two daily schedules in one file are permitted" watch.sh 's/${hours:-$now} != "$now"/-n $hours/'
   plant "a start by a push does not count" watch.sh 's/$4 == "schedule" && //'
   plant "a new schedule in an old workflow has time for its first start" watch.sh 's/$since -gt $started/-n ""/'
   plant "a new schedule without a start in its time" watch.sh 's/^  echo "$since"/  date +%s/'
@@ -425,6 +459,8 @@ if [[ -z ${SCRIPTS:-} ]]; then
   plant "a text of a stranger is not in the issue" watch.sh \
     's/else "off" end/else .state end/; s/is switched off, or/is $state, or/'
   plant "a line with other characters is refused" watch-issue.sh '/^if grep -qvE/d'
+  fault_results
+  test_broken_faults
 fi
 
 echo "$cases cases, $red red"

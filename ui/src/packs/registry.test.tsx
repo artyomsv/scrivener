@@ -6,6 +6,7 @@ import { switchLanguage } from "../i18n/switchLanguage";
 import { renderWithText } from "../test/renderWithText";
 import {
   packRegistry,
+  packs,
   usePackText,
   type PackRegistry,
   type UiPack,
@@ -83,6 +84,21 @@ it.each<[string, Omit<NameProps, "registry">]>([
 ])("shows the general text for %s that is not known", async (_title, props) => {
   await show({ registry: packRegistry([testPack()]), ...props }, "de");
   expect(await shownName()).toBe("Name nicht bekannt");
+});
+
+it.each<[Language, string, string]>([
+  ["de", "Lohnausweis (Formular 11)", "Nettolohn"],
+  ["en", "Salary certificate (form 11)", "Net salary"],
+])("knows the names of the tax pack in %s", async (language, type, field) => {
+  const id = "ch-zh-tax";
+  await show(
+    { registry: packs, packId: id, name: `${id}.type.salary_certificate` },
+    language,
+  );
+  expect(await shownName()).toBe(type);
+
+  const texts = await packs.messages(id, language);
+  expect(texts[`${id}.field.net_salary`]).toBe(field);
 });
 
 it("gives the return page of a pack, or none", async () => {
