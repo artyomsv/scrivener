@@ -8,6 +8,7 @@ final class OtherCostTexts {
     static final String ABOVE_SALARY = "ch-zh-tax.note.job_costs_above_salary";
     static final String PART_TIME = "ch-zh-tax.note.job_costs_part_time";
     static final String PROOF = "ch-zh-tax.note.job_costs_proof";
+    static final String NO_COSTS = "ch-zh-tax.note.job_costs_zero";
     static final String FLAT_AND_ACTUAL = "ch-zh-tax.note.job_costs_flat_and_actual";
 
     static final Map<String, String> GERMAN =
@@ -23,6 +24,9 @@ final class OtherCostTexts {
                     PROOF,
                     "Effektive Kosten: Sie müssen alle Kosten nachweisen und eine"
                             + " Aufstellung beilegen. Die Schritte zeigen auch die Pauschale.",
+                    NO_COSTS,
+                    "Ihre effektiven Kosten sind 0. Damit entfällt auch die Pauschale."
+                            + " Bitte prüfen oder die Eingabe löschen.",
                     FLAT_AND_ACTUAL,
                     "Pauschale und effektive Kosten stehen beide im Formular. Nur"
                             + " eines von beiden zählt.",

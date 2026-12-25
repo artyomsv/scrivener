@@ -555,6 +555,8 @@ export const de: Record<string, string> = {
     "Die Pauschale ist ungekürzt. Bei Teilzeitarbeit oder Arbeit nur in einem Teil des Jahres ist sie bei der Bundessteuer angemessen zu kürzen, beim Kanton ist es offen. Bitte Lohnperiode und Pensum prüfen.",
   "ch-zh-tax.note.job_costs_proof":
     "Effektive Kosten: Sie müssen alle Kosten nachweisen und eine Aufstellung beilegen. Die Schritte zeigen auch die Pauschale.",
+  "ch-zh-tax.note.job_costs_zero":
+    "Ihre effektiven Kosten sind 0. Damit entfällt auch die Pauschale. Bitte prüfen oder die Eingabe löschen.",
   "ch-zh-tax.note.job_costs_flat_and_actual":
     "Pauschale und effektive Kosten stehen beide im Formular. Nur eines von beiden zählt.",
   "ch-zh-tax.step.job_costs_share": "Prozentsatz vom Lohn dieser Tätigkeit",

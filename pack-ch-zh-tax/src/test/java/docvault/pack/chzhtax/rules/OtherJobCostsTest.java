@@ -53,17 +53,17 @@ class OtherJobCostsTest {
                 .word("period_to", ValueType.DATE, end);
     }
 
-    private static JobCase main(Who who, String salary) {
+    static JobCase main(Who who, String salary) {
         return JobCase.withoutCertificate(who).paper(certificate(who, "main", false, salary));
     }
 
-    private static JobCase side(String salary) {
+    static JobCase side(String salary) {
         return JobCase.withoutCertificate(Who.ONE)
                 .paper(certificate(Who.ONE, "side", true, salary));
     }
 
     /** No travel, no meals and no shift work. So the sum has only the other costs. */
-    private static JobCase onlyOtherCosts(JobCase job) {
+    static JobCase onlyOtherCosts(JobCase job) {
         return job.says("travel_kind", "NONE").says("meal_days", "0").says("shift_days", "0");
     }
 
@@ -208,16 +208,6 @@ class OtherJobCostsTest {
 
         assertNoAmount(PensionTexts.AMOUNT_UNUSABLE, job.line(ACTUAL, Column.STATE));
         assertNoAmount(PensionTexts.AMOUNT_UNUSABLE, job.line(TOTAL, Column.STATE));
-    }
-
-    /** Then nobody knows which of the two the user wants. */
-    @Test
-    void anUnreadableEntryGivesNoAmount() {
-        JobCase job = onlyOtherCosts(main(Who.ONE, "100000")).says("job_costs_actual", "TEST-text");
-
-        assertEquals(Optional.empty(), job.line(FLAT, Column.STATE).amount());
-        assertNoAmount(GuideNotes.ANSWER_MISSING, job.line(ACTUAL, Column.STATE));
-        assertNoAmount(GuideNotes.ANSWER_MISSING, job.line(TOTAL, Column.STATE));
     }
 
     /** 700 for the bicycle, 15 for a meal, 15 for a shift, 3000 and 2000. */

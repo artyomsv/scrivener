@@ -32,12 +32,14 @@ record ActualJobCosts(String lineId, JobFlat flat) implements Formula {
                 "job_costs_actual",
                 List.of(Steps.reference(OwnForms.PREFIX + flat.actual(), cost)),
                 cost.amount());
-        steps.round(cost.amount());
+        boolean nothing = steps.round(cost.amount()).signum() == 0;
         boolean covered =
                 salary.filter(known -> known.amount().compareTo(cost.amount()) >= 0).isPresent();
         return new Result(
                 steps.all(),
-                covered ? Optional.empty() : Optional.of(OtherCostTexts.ABOVE_SALARY),
+                covered
+                        ? Optional.of(OtherCostTexts.NO_COSTS).filter(note -> nothing)
+                        : Optional.of(OtherCostTexts.ABOVE_SALARY),
                 Optional.of(OtherCostTexts.PROOF));
     }
 }
