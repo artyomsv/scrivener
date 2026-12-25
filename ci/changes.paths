@@ -33,6 +33,8 @@ place design/                      java-fast
 extra design/brand/tokens.css      ui
 # The pictures of the component page stand beside the mock-up.
 extra design/mocks/                images
+# The tests of e2e read the list of the reference pictures, and the browser tests show them.
+extra design/reference/index.json  ui images
 place changelog.d/                 java-fast
 place releases.json                -
 
@@ -93,13 +95,19 @@ place ci/                          java-fast java-services dependency-files ui d
 extra ci/changes.sh                all
 extra ci/changes.paths             all
 extra ci/gate.sh                   all
+extra ci/local-parts.sh            local-init
+extra ci/local-parts.list          local-init
 extra ci/test-local-init.sh        local-init
 extra ci/test-local-stack.sh       local-init
 extra ci/backup-cases.sh           local-init
+extra ci/backup-object-cases.sh    local-init
+extra ci/backup-keep-cases.sh      local-init
 extra ci/test-keycloak-realm.sh    local-init
 extra ci/accounts-right-cases.sh   local-init
 extra ci/test-stack.sh             local-init
 extra ci/dump-stream-cases.sh      local-init
+extra ci/tls-cases.sh              local-init
+extra ci/tls/                      local-init
 extra ci/build.sh                  local-init
 extra ci/made-files.sh             made-files
 extra ci/tools.lock                made-files cluster

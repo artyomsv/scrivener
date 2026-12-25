@@ -64,7 +64,9 @@ class WallAttackTest {
     @Test
     void nobodyReachesARowOfAnotherUser() throws SQLException {
         assertTrue(
-                WallRows.columns().keySet().containsAll(List.of("vault.app_user", "vault.vault")));
+                WallRows.columns()
+                        .keySet()
+                        .containsAll(List.of("vault.app_user", "vault.vault", "audit.access_log")));
 
         assertEquals(List.of(), WallAttack.faults(WallRows.INSERTS, A, B));
     }
@@ -111,6 +113,20 @@ class WallAttackTest {
                                 + OWN_VAULT
                                 + "CREATE POLICY more ON vault.test_planted FOR UPDATE"
                                 + " USING (true) WITH CHECK (true); "));
+    }
+
+    /** The owner of a line is the random ID of the user, not the "sub". */
+    @Test
+    void aLineInTheLogOfAnotherUserIsFound() throws SQLException {
+        assertEquals(
+                List.of(
+                        "audit.access_log: INSERT as B gives 1",
+                        "audit.access_log: INSERT as an empty user gives 1",
+                        "audit.access_log: INSERT as nobody gives 1"),
+                MigratedDatabase.whileChanged(
+                        "CREATE POLICY more ON audit.access_log FOR INSERT WITH CHECK (true)",
+                        "DROP POLICY more ON audit.access_log",
+                        () -> WallAttack.faults(WallRows.INSERTS, A, B)));
     }
 
     @Test

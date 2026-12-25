@@ -1,0 +1,21 @@
+# The small overlay for the browser tests (docs/spec/11-ci-cd-and-release.md, section 7.1). It is no
+# second stack: it changes only the project name and the health checks. ci/browser-set.sh compares.
+#
+#   docker compose -f deploy/local/compose.yml -f deploy/local/compose.e2e.yml up --detach --wait
+name: docvault-e2e
+
+services:
+  # The other services already have a check each second while they start.
+  keycloak:
+    healthcheck: { start_interval: 2s }
+
+  # So "--wait" also waits for this port. The image has no client that checks a certificate; the
+  # browser does it.
+  web:
+    healthcheck:
+      test: [CMD, nc, -z, 127.0.0.1, "8443"]
+      interval: 2s
+      timeout: 2s
+      retries: 3
+      start_period: 30s
+      start_interval: 1s
