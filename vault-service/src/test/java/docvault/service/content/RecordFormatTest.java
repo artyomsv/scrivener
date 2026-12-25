@@ -8,6 +8,8 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import docvault.crypto.NotOpened;
 import docvault.crypto.PaddingFrame;
+import docvault.pack.api.Money;
+import docvault.pack.api.OwnEntry;
 import docvault.service.content.ContentRefusedException.Reason;
 import docvault.service.content.TestContents.Case;
 import docvault.service.document.UploadContentV1;
@@ -15,6 +17,8 @@ import docvault.service.document.UploadContentV1.MediaType;
 import docvault.service.document.UploadContentV1.Page;
 import docvault.service.document.UploadContentV1.ReadingState;
 import docvault.service.document.UploadFormat;
+import docvault.service.period.FilingContentV1;
+import docvault.service.period.FilingFormat;
 import docvault.service.period.PeriodContentV1;
 import docvault.service.period.PeriodContentV1.NotNeeded;
 import docvault.service.period.PeriodFormat;
@@ -43,6 +47,10 @@ class RecordFormatTest {
     private static final String PERIOD =
             "{\"year\":1970,\"packId\":\"TEST-pack\",\"notNeeded\":"
                     + "[{\"itemId\":\"TEST-item\",\"at\":\"1970-01-01T00:00:00Z\"}]}";
+
+    private static final String FILING =
+            "{\"packVersion\":\"TEST-version\",\"entries\":[{\"fieldId\":\"TEST-field\","
+                    + "\"amount\":{\"amount\":\"0.01\",\"currency\":\"CHF\"}}]}";
 
     private static final UploadContentV1 SMALLEST =
             new UploadContentV1(
@@ -138,6 +146,47 @@ class RecordFormatTest {
         assertEquals(Reason.DAMAGED, refusal(new PeriodFormat(), 1, frame(json)));
     }
 
+    /** An amount is a decimal text without an exponent, and it has only one form. */
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "\"packVersion\":\"TEST-version\",|",
+                "\"TEST-version\"|null",
+                "\"TEST-version\"|\"TEST-version\",\"CANARY\":1",
+                "\"TEST-version\"|\"TEST-version\",\"frozenFingerprint\":null",
+                "\"fieldId\":\"TEST-field\",|",
+                "\"TEST-field\"|\"\"",
+                "\"TEST-field\"|\"TEST-field\",\"note\":\"\"",
+                "\"TEST-field\"|\"TEST-field\",\"text\":1",
+                "\"0.01\"|0.01",
+                "\"0.01\"|null",
+                "\"0.01\"|\"1E+2\"",
+                "\"0.01\"|\"+0.01\"",
+                "\"0.01\"|\"CANARY\"",
+                "\"CHF\"|\"chf\"",
+                ",\"currency\":\"CHF\"|"
+            })
+    void aFilingContentWithOneWrongFieldIsRefused(String change) {
+        String json = changed(FILING, change);
+
+        assertEquals("TEST-version", new FilingFormat().read(1, frame(FILING)).packVersion());
+        assertEquals(Reason.DAMAGED, refusal(new FilingFormat(), 1, frame(json)));
+    }
+
+    /** The code can count with an amount that Java would write as 1E+2. */
+    @Test
+    void anAmountIsWrittenWithoutAnExponent() throws NotOpened {
+        Money money = new Money(new BigDecimal("1E+2"), "CHF");
+        OwnEntry entry =
+                new OwnEntry("TEST-field", Optional.of(money), Optional.empty(), Optional.empty());
+        FilingContentV1 content =
+                new FilingContentV1("TEST-version", List.of(entry), Optional.empty());
+
+        byte[] json = PaddingFrame.unwrap(new FilingFormat().write(content));
+
+        assertEquals(FILING.replace("0.01", "100"), new String(json, StandardCharsets.UTF_8));
+    }
+
     @Test
     void aWrongFrameIsRefused() {
         byte[] frame = frame(SMALLEST_UPLOAD);
@@ -171,6 +220,15 @@ class RecordFormatTest {
                         new UnlockMethodContentV1("CANARY", Optional.of(1970)),
                         mark,
                         new PeriodContentV1(1970, "CANARY", List.of(mark)),
+                        new FilingContentV1(
+                                "CANARY",
+                                List.of(
+                                        new OwnEntry(
+                                                "CANARY",
+                                                Optional.empty(),
+                                                Optional.of("CANARY"),
+                                                Optional.of("CANARY"))),
+                                Optional.of("CANARY")),
                         new UploadContentV1(
                                 "CANARY",
                                 MediaType.PDF,
