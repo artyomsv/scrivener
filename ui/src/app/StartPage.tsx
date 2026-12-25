@@ -100,6 +100,7 @@ function useStart() {
   // wanted, so they are true only when the service sees no login any more.
   const reason = stored === "LOGIN_ENDED" || isAnonymous ? stored : null;
   return {
+    isWaiting: user === undefined && error === null,
     reason,
     // After "Your login ended." the page stays: a service that says both would send the user around.
     isLoggedIn: user !== undefined && !isAnonymous && stored !== "LOGIN_ENDED",
@@ -121,7 +122,8 @@ export function StartPage(): ReactElement {
   const text = useText();
   const noticeId = useId();
   const heading = useRef<HTMLHeadingElement>(null);
-  const { reason, isLoggedIn, isTrying, isDown, tryAgain } = useStart();
+  const { isWaiting, reason, isLoggedIn, isTrying, isDown, tryAgain } =
+    useStart();
 
   function tryNow(): void {
     void tryAgain().then((isBack) => {
@@ -149,7 +151,7 @@ export function StartPage(): ReactElement {
         {/* A screen reader reads the message together with the heading, which gets the focus. */}
         <h1
           ref={heading}
-          tabIndex={-1}
+          tabIndex={0}
           {...(notice === null ? {} : { "aria-describedby": noticeId })}
         >
           {text("page.welcome.sentence")}
@@ -164,7 +166,7 @@ export function StartPage(): ReactElement {
             <Button kind="primary" busy={isTrying} onPress={tryNow}>
               {text("action.try_again")}
             </Button>
-          ) : (
+          ) : isWaiting ? null : (
             <ButtonLink kind="primary" href="/api/auth/login">
               {text("action.log_in")}
             </ButtonLink>

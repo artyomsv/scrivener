@@ -170,7 +170,7 @@ msgstr "If you lose all keys, the data is gone. We cannot help."
 
 #. js-lingui-explicit-id
 msgid "promise.copy"
-msgstr "If someone copies our database, file storage or backups, they cannot open your documents, even with our server passwords. They can see technical data, for example how many files you have, about how large they are, and when you used the app."
+msgstr "If someone copies our database, file storage or backups, they cannot open your documents, even with our server passwords. They can see technical data, for example how many files you have, about how large they are, and when you opened the app."
 
 #. js-lingui-explicit-id
 msgid "promise.no_key"

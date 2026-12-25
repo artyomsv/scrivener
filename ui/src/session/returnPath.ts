@@ -68,7 +68,9 @@ export function keepStartReason(reason: StartReason): void {
 /** Null for a text that is not in the list. It stays until dropStartReason. */
 export function readStartReason(): StartReason | null {
   try {
-    const stored = sessionStorage.getItem(REASON_KEY);
+    const stored =
+      new URLSearchParams(window.location.search).get("reason") ??
+      sessionStorage.getItem(REASON_KEY);
     return START_REASONS.find((reason) => reason === stored) ?? null;
   } catch {
     return null;
