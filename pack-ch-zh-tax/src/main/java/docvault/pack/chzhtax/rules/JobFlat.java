@@ -30,12 +30,17 @@ record JobFlat(
         return steps.add(
                 "job_costs_flat",
                 List.of(Steps.amount(share), Steps.constant(low), Steps.constant(high)),
-                share.max(low.value()).min(high.value()));
+                limited(share));
+    }
+
+    private BigDecimal limited(BigDecimal share) {
+        BigDecimal least = Fault.is("low_limit") ? share : share.max(low.value());
+        return Fault.is("high_limit") ? least : least.min(high.value());
     }
 
     /** With the real costs the user decided against the flat amount. */
     boolean isReplaced(List<OwnEntry> entries) {
-        return entries.stream().anyMatch(this::isActual);
+        return !Fault.is("not_replaced") && entries.stream().anyMatch(this::isActual);
     }
 
     /** Empty also if nobody can read the entry. */

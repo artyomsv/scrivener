@@ -16,7 +16,9 @@ record JobTotal(LineSum sum, List<Choice> choices) implements Formula {
     record Choice(String flatLine, String actualLine, JobFlat flat) {
 
         private boolean isDouble(Map<String, Money> amounts) {
-            return amounts.containsKey(flatLine) && amounts.containsKey(actualLine);
+            return !Fault.is("flat_and_actual")
+                    && amounts.containsKey(flatLine)
+                    && amounts.containsKey(actualLine);
         }
     }
 
@@ -39,16 +41,28 @@ record JobTotal(LineSum sum, List<Choice> choices) implements Formula {
                         .map(Choice::flatLine)
                         .collect(Collectors.toSet());
         return parts(facts).stream()
-                .filter(line -> !replaced.contains(line))
+                .filter(line -> Fault.is("waits_for_replaced") || !replaced.contains(line))
+                .filter(line -> !Fault.is("never_waits") || !isFlat(line))
                 .collect(Collectors.toUnmodifiableSet());
     }
 
     @Override
     public Result result(YearFacts facts, List<OwnEntry> entries, Map<String, Money> otherLines) {
-        Result result = sum.result(facts, entries, otherLines);
+        Result result = sum.result(facts, entries, known(otherLines));
         boolean twice = choices.stream().anyMatch(choice -> choice.isDouble(otherLines));
         return twice && result.doubt().isEmpty()
                 ? new Result(result.steps(), Optional.of(OtherCostTexts.FLAT_AND_ACTUAL))
                 : result;
+    }
+
+    private boolean isFlat(String line) {
+        return choices.stream().anyMatch(choice -> choice.flatLine().equals(line));
+    }
+
+    private static Map<String, Money> known(Map<String, Money> amounts) {
+        return amounts.entrySet().stream()
+                .filter(line -> !Fault.is("weekly_stay") || !line.getKey().contains(".286"))
+                .filter(line -> !Fault.is("side_job") || !line.getKey().contains(".216."))
+                .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue));
     }
 }

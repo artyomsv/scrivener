@@ -107,7 +107,15 @@ record JobFacts(Who who, YearFacts facts, OwnAnswers answers, Household househol
 
     /** Only a clear NO is an answer that needs no look. */
     boolean isFullTime() {
-        return answers.says(who.own("part_time"), "NO");
+        String name =
+                (Fault.is("other_person") ? (who == Who.ONE ? Who.TWO : Who.ONE) : who)
+                        .own("part_time");
+        return (answers.says(name, "NO") && !Fault.is("no_is_open"))
+                || (Fault.is("yes_counts") && answers.says(name, "YES"))
+                || (Fault.is("open_counts") && !answers.isGiven(name))
+                || (Fault.is("unreadable_counts")
+                        && answers.isGiven(name)
+                        && !answers.isAnswered(name));
     }
 
     /**
@@ -120,7 +128,7 @@ record JobFacts(Who who, YearFacts facts, OwnAnswers answers, Household househol
                         .filter(salary::isOf)
                         .filter(document -> jobOf(document, salary.values(document)) != Match.NO)
                         .toList();
-        return !papers.isEmpty()
+        return (Fault.is("no_certificate") || !papers.isEmpty())
                 && papers.stream()
                         .allMatch(document ->
                                 isDate(document, "period_from", facts.year() + "-01-01")
@@ -130,7 +138,7 @@ record JobFacts(Who who, YearFacts facts, OwnAnswers answers, Household househol
     private static boolean isDate(DocumentFact document, String field, String date) {
         List<ValueFact> values = Paper.values(document, field);
         return values.size() == 1
-                && StepCheck.areChecked(values)
+                && (Fault.is("date_unchecked") || StepCheck.areChecked(values))
                 && values.getFirst().text().equals(date);
     }
 

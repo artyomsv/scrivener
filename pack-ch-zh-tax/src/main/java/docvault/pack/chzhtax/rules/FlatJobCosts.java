@@ -31,7 +31,10 @@ record FlatJobCosts(String lineId, JobFlat flat, Optional<Who> mainJob, List<Str
     public Result result(YearFacts facts, List<OwnEntry> entries, Map<String, Money> otherLines) {
         Money salary = otherLines.get(flat.income());
         if (salary == null || flat.isReplaced(entries)) {
-            return new Result(List.of(), Optional.empty());
+            return new Result(
+                    List.of(),
+                    Optional.of(OtherCostTexts.PART_TIME)
+                            .filter(note -> Fault.is("asks_replaced")));
         }
         if (!Steps.isUsable(Optional.of(salary))) {
             return new Result(List.of(), Optional.of(PensionTexts.AMOUNT_UNUSABLE));
@@ -40,12 +43,19 @@ record FlatJobCosts(String lineId, JobFlat flat, Optional<Who> mainJob, List<Str
         BigDecimal exact = flat.write(steps, salary);
         steps.round(exact);
         // The amount would be lower, and no order says by how much.
+        boolean silent =
+                (Fault.is("state_silent") && sources.isEmpty())
+                        || (Fault.is("federal_silent") && !sources.isEmpty());
         boolean lower =
-                mainJob.map(who -> JobFacts.of(who, facts, entries))
-                        .filter(job -> !job.isWholeYear() || !job.isFullTime())
-                        .isPresent();
+                Fault.is("asks_side")
+                        || (!silent
+                                && mainJob.map(who -> JobFacts.of(who, facts, entries))
+                                        .filter(job ->
+                                                (!Fault.is("whole_year") && !job.isWholeYear())
+                                                        || !job.isFullTime())
+                                        .isPresent());
         Optional<String> doubt =
-                flat.low().value().compareTo(salary.amount()) > 0
+                !Fault.is("above_salary_flat") && flat.low().value().compareTo(salary.amount()) > 0
                         ? Optional.of(OtherCostTexts.ABOVE_SALARY)
                         : Optional.of(OtherCostTexts.PART_TIME).filter(note -> lower);
         return new Result(steps.all(), doubt);

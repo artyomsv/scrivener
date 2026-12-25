@@ -241,7 +241,9 @@ final class GuideBuilder {
         boolean unread =
                 input.entries().stream()
                         .anyMatch(entry -> answers.isGiven(entry) && !answers.isAnswered(entry));
-        if (papers.open() || unread || !input.answers().stream().allMatch(answers::isAnswered)) {
+        if (papers.open()
+                || (unread && !Fault.is("unreadable"))
+                || !input.answers().stream().allMatch(answers::isAnswered)) {
             reasons.add(Reason.ANSWER_MISSING);
         }
         if (!others.stream().allMatch(field -> SETTLED.contains(field.state()))) {

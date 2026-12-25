@@ -19,7 +19,7 @@ record ActualJobCosts(String lineId, JobFlat flat) implements Formula {
         if (actual.isEmpty()) {
             return new Result(List.of(), Optional.empty());
         }
-        if (!Steps.isUsable(actual)) {
+        if (!Fault.is("below_zero") && !Steps.isUsable(actual)) {
             return new Result(List.of(), Optional.of(PensionTexts.AMOUNT_UNUSABLE));
         }
         Money cost = actual.get();
@@ -33,13 +33,17 @@ record ActualJobCosts(String lineId, JobFlat flat) implements Formula {
                 List.of(Steps.reference(OwnForms.PREFIX + flat.actual(), cost)),
                 cost.amount());
         boolean nothing = steps.round(cost.amount()).signum() == 0;
+        boolean ignored = Fault.is(salary.isPresent() ? "above_salary_actual" : "no_salary");
         boolean covered =
-                salary.filter(known -> known.amount().compareTo(cost.amount()) >= 0).isPresent();
+                ignored
+                        || salary.filter(known -> known.amount().compareTo(cost.amount()) >= 0)
+                                .isPresent();
         return new Result(
                 steps.all(),
                 covered
-                        ? Optional.of(OtherCostTexts.NO_COSTS).filter(note -> nothing)
+                        ? Optional.of(OtherCostTexts.NO_COSTS)
+                                .filter(note -> nothing && !Fault.is("zero"))
                         : Optional.of(OtherCostTexts.ABOVE_SALARY),
-                Optional.of(OtherCostTexts.PROOF));
+                Fault.is("no_proof") ? Optional.empty() : Optional.of(OtherCostTexts.PROOF));
     }
 }
