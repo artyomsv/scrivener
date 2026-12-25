@@ -33,7 +33,10 @@ final class TestBuild {
                 "settings.gradle.kts",
                 """
                 dependencyResolutionManagement {
-                  repositories { mavenCentral() }
+                  repositories {
+                    System.getenv("MAVEN_CENTRAL_COPY")?.let { maven(it) }
+                    mavenCentral()
+                  }
                   versionCatalogs { create("libs") { from(files("%s")) } }
                 }
                 rootProject.name = "TEST-build"
