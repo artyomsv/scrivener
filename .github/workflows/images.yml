@@ -79,8 +79,7 @@ jobs:
           "The web server sends the right headers" ci/test-web.sh --
           "The web server forwards /api and writes no body to a file" ci/test-web-proxy.sh --
           "The rules of the images find planted faults" ci/test-image-rules.sh --
-          "Scan the images and write their parts lists" ci/image-scan.sh warn --
-          "The build finds planted faults" ci/test-build.sh
+          "Scan the images and write their parts lists" ci/image-scan.sh warn
       - name: The component page works in a browser behind the real web server
         id: component-page
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}

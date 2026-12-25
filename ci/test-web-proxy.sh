@@ -5,19 +5,34 @@
 # Also: limits, the forwarded headers and paths, the certificate of the service, its new address, and a
 # log without a path. Planted faults in web/nginx.conf must turn the named cases red.
 #
-#   ci/test-web-proxy.sh
+#   ci/test-web-proxy.sh          both halves at the same time
+#   ci/test-web-proxy.sh 1 | 2    one half
 #
+# Each planted fault is in one half: the odd ones in the first, the even ones in the second.
 # A small Java program stands for the service (ci/web/TestService.java). Needs the images of
-# ci/build.sh, a JDK and the tools of ci/web-cases.sh. Port 18443 must be free. It is not 8443, so
-# ci/test-web.sh can run at the same time.
+# ci/build.sh, a JDK and the tools of ci/web-cases.sh. The ports 18443 and 18444 must be
+# free. They are not 8443, so ci/test-web.sh can run at the same time.
 # shellcheck disable=SC2016 # Texts for sed, nginx and the shell in the container.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
+case "$*" in
+  "")
+    exec ci/timed.sh "web and /api, first half" ci/test-web-proxy.sh 1 -- \
+      "web and /api, second half" ci/test-web-proxy.sh 2
+    ;;
+  1 | 2) half=$1 ;;
+  *)
+    echo "usage: $0 [1 | 2]" >&2
+    exit 2
+    ;;
+esac
+
 work=$(mktemp -d)
 stack=$work/stack
-network=docvault-test-web-proxy
-container=docvault-test-web-proxy
+network=docvault-test-web-proxy-$half
+container=docvault-test-web-proxy-$half
+port=$((18442 + half))
 services=()
 # After a stop in the middle, the finished cases show the place.
 clean_up() {
@@ -27,9 +42,9 @@ clean_up() {
   docker network rm "$network" >/dev/null 2>&1 || true
   rm -rf "$work"
 }
-web_network=(--network "$network" --publish 127.0.0.1:18443:8443)
+web_network=(--network "$network" --publish "127.0.0.1:$port:8443")
 # The address in each request stays the one with port 8443.
-web_place=(--connect-to app.localhost:8443:127.0.0.1:18443)
+web_place=(--connect-to "app.localhost:8443:127.0.0.1:$port")
 # shellcheck source=ci/web-cases.sh
 . ci/web-cases.sh
 trap clean_up EXIT
@@ -327,37 +342,47 @@ run() { # function...
   [[ $red -eq 0 ]] || fail "a case above is red"
 }
 
+number=0
+in_half() { # words of the planted fault...
+  number=$((number + 1))
+  if [[ $((number % 2)) -eq $((half % 2)) ]]; then "$@"; fi
+}
+
 test_planted_faults() {
-  plant_early_end
-  plant "50 MB to the service: no file while it runs" 's/proxy_request_buffering off/proxy_request_buffering on/' test_stream
-  plant "50 MB from the service: no file while it runs" \
+  in_half plant_early_end
+  in_half plant "50 MB to the service: no file while it runs" 's/proxy_request_buffering off/proxy_request_buffering on/' test_stream
+  in_half plant "50 MB from the service: no file while it runs" \
     's/proxy_buffering off/proxy_buffering on/; /proxy_max_temp_file_size/d' test_stream
-  plant $'a service with another name\na service with a certificate of another CA' \
+  in_half plant $'a service with another name\na service with a certificate of another CA' \
     's/proxy_ssl_verify on/proxy_ssl_verify off/' test_certificate
-  plant "a service with another name" 's/proxy_ssl_name \$proxy_host/proxy_ssl_name app.localhost/' test_certificate
-  plant "a service with another name: no body" '/error_page 413/d' test_certificate
-  plant "web finds the new address of the service" 's/ valid=10s//' test_new_address
-  plant $'one byte over the limit\none byte over the limit without a length' \
+  in_half plant "a service with another name" 's/proxy_ssl_name \$proxy_host/proxy_ssl_name app.localhost/' test_certificate
+  in_half plant "a service with another name: no body" '/error_page 413/d' test_certificate
+  in_half plant "web finds the new address of the service" 's/ valid=10s//' test_new_address
+  in_half plant $'one byte over the limit\none byte over the limit without a length' \
     's/client_max_body_size 50000000/client_max_body_size 50000001/' all_cases
-  plant "a login cookie of 20,000 characters" '/large_client_header_buffers/d' all_cases
-  plant "the service keeps its own headers" 's/(X-Content-Type-Options) \S+/\1 nosniff/' all_cases
-  plant "an answer without own headers" 's/"" "same-origin";/"" "";/' all_cases
-  plant "an answer of the service is not compressed" \
+  in_half plant "a login cookie of 20,000 characters" '/large_client_header_buffers/d' all_cases
+  in_half plant "the service keeps its own headers" 's/(X-Content-Type-Options) \S+/\1 nosniff/' all_cases
+  in_half plant "an answer without own headers" 's/"" "same-origin";/"" "";/' all_cases
+  in_half plant "an answer of the service is not compressed" \
     's/^    location \/api\/ \{/&\n      gzip on; gzip_proxied any; gzip_types *; gzip_min_length 1;/' all_cases
-  plant "the forwarded headers are those of web" '/X-Forwarded-Port/d' all_cases
-  plant "the forwarded headers are those of web" 's/X-Forwarded-For \$remote_addr/X-Forwarded-For $proxy_add_x_forwarded_for/' all_cases
-  plant "/internal/TEST" 's/\(internal\|job/(job/' all_cases
-  plant "/internal/..%2fapi/TEST" '/docvault_plain_path \{/,/\}/ s/default "";/default yes;/' all_cases
-  plant "the open paths have one limit together" 's/limit_req_zone \$server_name/limit_req_zone $uri/' all_cases
-  plant "the open paths have one limit together" 's|me\)/\?\$ \{|me)$ {|' all_cases
-  plant "too many requests to the open paths" '/limit_req zone/d' all_cases
-  plant "the log holds no path, query, cookie or address" 's/"method":"\$request_method"/"method":"$request_uri"/' all_cases
+  in_half plant "the forwarded headers are those of web" '/X-Forwarded-Port/d' all_cases
+  in_half plant "the forwarded headers are those of web" 's/X-Forwarded-For \$remote_addr/X-Forwarded-For $proxy_add_x_forwarded_for/' all_cases
+  in_half plant "/internal/TEST" 's/\(internal\|job/(job/' all_cases
+  in_half plant "/internal/..%2fapi/TEST" '/docvault_plain_path \{/,/\}/ s/default "";/default yes;/' all_cases
+  in_half plant "the open paths have one limit together" 's/limit_req_zone \$server_name/limit_req_zone $uri/' all_cases
+  in_half plant "the open paths have one limit together" 's|me\)/\?\$ \{|me)$ {|' all_cases
+  in_half plant "too many requests to the open paths" '/limit_req zone/d' all_cases
+  in_half plant "the log holds no path, query, cookie or address" 's/"method":"\$request_method"/"method":"$request_uri"/' all_cases
 }
 
 docker network create "$network" >/dev/null
 make_certificates
 read_specification
 make_service
-run test_slow_git test_new_address all_cases test_certificate test_stream
+if [[ $half -eq 1 ]]; then
+  run test_slow_git test_new_address all_cases
+else
+  run test_certificate test_stream
+fi
 test_planted_faults
-echo "All planted faults were found"
+echo "All planted faults of half $half were found, of $number in both"
