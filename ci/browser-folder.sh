@@ -2,11 +2,13 @@
 # Loads the browser of the browser tests and prints the folder for PLAYWRIGHT_BROWSERS_PATH. Playwright
 # loads its browsers without a hash, so the row in ci/tools.lock does it. Run "npm ci" in e2e first.
 #
-#   PLAYWRIGHT_BROWSERS_PATH=$(ci/browser-folder.sh)
+#   PLAYWRIGHT_BROWSERS_PATH=$(ci/browser-folder.sh [name in ci/tools.lock])
+#
+# Without a name it is the small headless shell. "chromium" is the full browser.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-name=chromium-headless-shell
+name=${1:-chromium-headless-shell}
 list=e2e/node_modules/playwright-core/browsers.json
 
 fail() {
