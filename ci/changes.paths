@@ -94,10 +94,11 @@ extra ci/test-stack.sh             local-init
 extra ci/dump-stream-cases.sh      local-init
 extra ci/build.sh                  local-init
 extra ci/made-files.sh             made-files
-extra ci/tools.lock                made-files
+extra ci/tools.lock                made-files cluster
+extra ci/test-chart.sh             cluster
 place .github/                     java-fast images semgrep private-mode-check
 extra .github/actions/             all
-extra .github/workflows/ci.yml     java-services dependency-files local-init ui docproc made-files
+extra .github/workflows/ci.yml     java-services dependency-files local-init ui docproc made-files cluster
 extra .github/workflows/cluster.yml   cluster
 extra .github/workflows/security.yml  dependency-scan licence-check scan-tests
 

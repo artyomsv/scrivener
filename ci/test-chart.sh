@@ -1,0 +1,237 @@
+#!/usr/bin/env bash
+# Tests the Helm chart without a cluster (part 09, section 14): helm lint, the schemas of Kubernetes,
+# and the text that Helm renders. Needs bash, curl and jq. First the chart must pass all cases. Then each
+# planted fault in a copy of it must turn the named case red, so a case that tests nothing is found.
+# shellcheck disable=SC2016 # Variables of jq in single quotes.
+set -euo pipefail
+
+self=$(cd "$(dirname "$0")" && pwd)/$(basename "$0")
+root=$(dirname "$(dirname "$self")")
+chart=${CHART:-$root/deploy/helm/docvault}
+schemas=$root/deploy/helm/schemas
+helm=$("$root/ci/load-tool.sh" helm)
+kubeconform=$("$root/ci/load-tool.sh" kubeconform)
+yq=$("$root/ci/load-tool.sh" yq)
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+cases=0
+red=0
+
+same() { # title, expected, actual
+  cases=$((cases + 1))
+  if [[ $2 == "$3" ]]; then
+    echo "ok   $1"
+  else
+    red=$((red + 1))
+    printf 'FAIL %s\n  expected: %s\n  actual:   %s\n' "$1" "$2" "$3"
+  fi
+}
+
+ends() { # command... Its messages are shown when it is red
+  local code=0
+  "$@" >"$work/out" 2>&1 || code=$?
+  if [[ $code -ne 0 ]]; then cat "$work/out" >&2; fi
+  echo "exit $code"
+}
+
+digest=sha256:$(printf '0%.0s' {1..64})
+
+# A release gives the images, so the example does not have them.
+make_values() {
+  "$yq" ".vaultService.image = \"test.example/vault-service@$digest\" | .web.image = \"test.example/web@$digest\"" \
+    "$chart/examples/production.yaml" >"$work/values.yaml"
+}
+
+render() { # file with values
+  "$helm" template test "$chart" --namespace test-other --values "$1"
+}
+
+ask() { # question for jq about the list of all objects
+  jq --raw-output "$1" "$work/objects.json" | paste -sd ' ' -
+}
+
+test_tools() {
+  same "helm lint finds nothing" "exit 0" "$(ends "$helm" lint "$chart" --strict --values "$work/values.yaml")"
+  same "the schemas are the files that came" "exit 0" "$(cd "$schemas" && ends sha256sum --check SHA256SUMS)"
+  same "each object has the form of Kubernetes" "exit 0" \
+    "$(ends "$kubeconform" -strict -kubernetes-version 1.30.14 \
+      -schema-location "$schemas/{{ .ResourceKind }}{{ .KindSuffix }}.json" "$work/rendered.yaml")"
+}
+
+test_namespaces() {
+  local name
+  same "three namespaces, each restricted" "test=restricted test-data=restricted test-sandbox=restricted" \
+    "$(ask '.[] | select(.kind == "Namespace")
+      | "\(.metadata.name)=\(.metadata.labels["pod-security.kubernetes.io/enforce"])"')"
+  same "helm uninstall keeps the namespaces" "keep keep keep" \
+    "$(ask '.[] | select(.kind == "Namespace") | .metadata.annotations["helm.sh/resource-policy"]')"
+  for name in test test-data test-sandbox; do
+    same "default-deny in $name" '{"podSelector":{},"policyTypes":["Ingress","Egress"]}' \
+      "$(ask ".[] | select(.kind == \"NetworkPolicy\" and .metadata.name == \"default-deny\"
+        and .metadata.namespace == \"$name\") | .spec | tojson")"
+  done
+  same "each other object names its namespace" "test test-data test-sandbox" \
+    "$(ask '[.[] | select(.kind != "Namespace") | .metadata.namespace // "none"] | unique[]')"
+}
+
+# One line per container, so a new container without a setting is seen too.
+test_pods() {
+  local good='token=false links=false root=true seccomp=RuntimeDefault grow=false read-only=true drop=["ALL"] tmp=Memory/64Mi'
+  same "the fixed settings of every container" "migrate $good vault-service $good web $good" \
+    "$(ask '[.[] | .spec.template?.spec? | select(. != null) | . as $pod
+      | ((.initContainers // []) + .containers)[] | . as $box
+      | ($pod.volumes[] | select(.name == ($box.volumeMounts[] | select(.mountPath == "/tmp").name))) as $tmp
+      | "\(.name) token=\($pod.automountServiceAccountToken) links=\($pod.enableServiceLinks)"
+        + " root=\($pod.securityContext.runAsNonRoot) seccomp=\($pod.securityContext.seccompProfile.type)"
+        + " grow=\(.securityContext.allowPrivilegeEscalation)"
+        + " read-only=\(.securityContext.readOnlyRootFilesystem)"
+        + " drop=\(.securityContext.capabilities.drop | tojson)"
+        + " tmp=\($tmp.emptyDir.medium)/\($tmp.emptyDir.sizeLimit)"] | sort[]')"
+  same "nothing of the node is in a pod" "" \
+    "$(ask '.[] | .metadata.name as $name | [.. | objects | keys[]]
+      | map(select(IN("hostPath", "hostNetwork", "hostPID", "hostIPC", "hostPort", "privileged")))[] | "\($name) \(.)"')"
+  same "vault-service runs once, and the old pod ends first" "1 Recreate 60" \
+    "$(ask '.[] | select(.kind == "Deployment" and .metadata.name == "vault-service")
+      | "\(.spec.replicas) \(.spec.strategy.type) \(.spec.template.spec.terminationGracePeriodSeconds)"')"
+  same "memory: request = limit" "migrate=4Gi/4Gi vault-service=4Gi/4Gi web=128Mi/128Mi" \
+    "$(ask '[.[] | .spec.template?.spec? | select(. != null) | ((.initContainers // []) + .containers)[]
+      | "\(.name)=\(.resources.requests.memory)/\(.resources.limits.memory)"] | sort[]')"
+  same "the probes of vault-service ask port 9000 with TLS" \
+    "HTTPS:9000/q/health/started HTTPS:9000/q/health/ready HTTPS:9000/q/health/live" \
+    "$(ask '.[] | .spec.template?.spec?.containers[]? | select(.name == "vault-service")
+      | .startupProbe, .readinessProbe, .livenessProbe | .httpGet | "\(.scheme):\(.port)\(.path)"')"
+  same "a Service has only port 8443, inside the cluster" "vault-service=8443 web=8443 web-proxy=8443" \
+    "$(ask '[.[] | select(.kind == "Service")
+      | "\(.metadata.name)=\([.spec.ports[].port | tostring] | join(","))\(.spec.type // "")"] | sort[]')"
+}
+
+# "who" gives each container that mounts a volume with the Secret.
+who() { # name of the Secret
+  ask ".[] | .spec.template?.spec? | select(. != null) | . as \$pod
+    | ((.initContainers // [] | map(. + {first: true})) + .containers)[] | . as \$box
+    | \$pod.volumes[] | select(.name | IN(\$box.volumeMounts[].name))
+    | select([.. | strings] | index(\"$1\")) | \"\(\$box.name)\(if \$box.first then \":init\" else \"\" end)\""
+}
+named() { # name of the Secret
+  ask "[.. | strings | select(. == \"$1\")] | length"
+}
+
+test_secrets() {
+  same "the migration secret is only in the init container" "migrate:init, named 1 times" \
+    "$(who docvault-db-migrate), named $(named docvault-db-migrate) times"
+  same "the init container has no other password" "vault-service, named 1 times" \
+    "$(who docvault-db-app), named $(named docvault-db-app) times"
+  same "the key of web is only in web" "web, named 1 times" "$(who docvault-web-tls), named $(named docvault-web-tls) times"
+  same "the chart makes no Secret" "Deployment Namespace NetworkPolicy Service" "$(ask '[.[].kind] | unique[]')"
+}
+
+test_names() {
+  same "vault-service knows its address for the browser" "https://app.invalid" \
+    "$(ask '.. | objects | select(.name? == "DOCVAULT_PUBLIC_ORIGIN") | .value')"
+  "$yq" '.publicPort = 8443' "$work/values.yaml" >"$work/port.yaml"
+  render "$work/port.yaml" >"$work/port-rendered.yaml"
+  same "an address with a port" "https://app.invalid:8443 app.invalid:8443" \
+    "$(grep -oE '(https://)?app\.invalid:8443' "$work/port-rendered.yaml" | LC_ALL=C sort -ru | paste -sd ' ' -)"
+}
+
+refused() { # text of the message, change of the values for yq
+  local out
+  "$yq" "$2" "$work/values.yaml" >"$work/bad.yaml"
+  if out=$(render "$work/bad.yaml" 2>&1); then
+    echo "rendered"
+  elif grep -qF -- "$1" <<<"$out"; then
+    echo "refused"
+  else
+    echo "another fault: $out"
+  fi
+}
+
+test_values() {
+  local name image required
+  same "no other number of replicas: 0" refused "$(refused /vaultService/replicas '.vaultService.replicas = 0')"
+  same "no other number of replicas: 2" refused "$(refused /vaultService/replicas '.vaultService.replicas = 2')"
+  for name in vaultService web; do
+    for image in "test.example/a" "test.example/a:1.0" "test.example/a:1.0@$digest" "test.example/a@${digest%0}" ""; do
+      same "$name: no image '$image'" refused "$(refused "/$name/image" ".$name.image = \"$image\"")"
+    done
+  done
+  same "a wrong name of a value" refused "$(refused TEST-name '.["TEST-name"] = 1')"
+  same "a value of a secret has no field" refused "$(refused password '.secrets.password = "TEST-word"')"
+
+  required="database.host publicHost secrets.databaseApp secrets.databaseCa secrets.databaseMigrate"
+  required+=" secrets.databaseWorker secrets.serviceCa secrets.vaultServiceTls secrets.webTls vaultService.image web.image"
+  # "brand.name" has a default.
+  same "the list of required values is complete" "brand.name $required" \
+    "$(jq --raw-output '[.required[], (.properties | to_entries[] | .key as $key | .value.required[]? | "\($key).\(.)")]
+      | sort[]' "$chart/values.schema.json" | paste -sd ' ' -)"
+  for name in $required; do
+    same "without the value $name" refused "$(refused "'${name##*.}'" "del(.$name)")"
+  done
+}
+
+plant() { # title of the case that must turn red, file, sed command
+  local copy=$work/fault/docvault out code=0
+  rm -rf "$copy"
+  mkdir -p "$work/fault"
+  cp -R "$chart" "$copy"
+  sed "$3" "$chart/$2" >"$copy/$2"
+  if cmp -s "$chart/$2" "$copy/$2"; then
+    same "planted fault: $1" "a changed $2" "the sed command changed nothing"
+    return
+  fi
+  out=$(CHART=$copy "$self" 2>&1) || code=$?
+  if [[ $code -eq 1 ]] && grep -qxF "FAIL $1" <<<"$out"; then
+    same "planted fault: $1" found found
+  else
+    same "planted fault: $1" found "not found, exit $code"
+    tail -n 5 <<<"$out" >&2
+  fi
+}
+
+make_values
+render "$work/values.yaml" >"$work/rendered.yaml"
+"$yq" --output-format json --indent 0 '.' "$work/rendered.yaml" | jq --slurp 'map(select(. != null))' >"$work/objects.json"
+test_tools
+test_namespaces
+test_pods
+test_secrets
+test_names
+test_values
+if [[ -z ${CHART:-} ]]; then
+  helpers=templates/_helpers.tpl
+  service=templates/vault-service.yaml
+  settings="the fixed settings of every container"
+  plant "helm lint finds nothing" templates/web.yaml 's/"web-proxy"/"web_proxy"/'
+  plant "each object has the form of Kubernetes" "$service" 's/terminationGracePeriodSeconds: 60/&\n      TEST-field: 0/'
+  plant "three namespaces, each restricted" templates/namespaces.yaml 's/enforce: restricted/enforce: baseline/'
+  plant "helm uninstall keeps the namespaces" templates/namespaces.yaml 's/resource-policy: keep/resource-policy: TEST/'
+  plant "default-deny in test-data" templates/namespaces.yaml 's/^  policyTypes: .*/  policyTypes: [Ingress]/'
+  plant "each other object names its namespace" "$helpers" '/^namespace:/d'
+  plant "$settings" "$helpers" 's/^automountServiceAccountToken: false/automountServiceAccountToken: true/'
+  plant "$settings" "$helpers" '/^enableServiceLinks/d'
+  plant "$settings" "$helpers" '/runAsNonRoot/d'
+  plant "$settings" "$helpers" 's/type: RuntimeDefault/type: Unconfined/'
+  plant "$settings" "$helpers" '/allowPrivilegeEscalation/d'
+  plant "$settings" "$helpers" '/readOnlyRootFilesystem/d'
+  plant "$settings" "$helpers" 's/drop: \[ALL\]/drop: [NET_RAW]/'
+  plant "$settings" "$helpers" '/medium: Memory/d'
+  plant "nothing of the node is in a pod" "$helpers" 's/^automountServiceAccountToken: false/&\nhostPID: true/'
+  plant "vault-service runs once, and the old pod ends first" "$service" 's/type: Recreate/type: RollingUpdate/'
+  plant "memory: request = limit" "$service" '/^  requests:/,/memory/d'
+  plant "the probes of vault-service ask port 9000 with TLS" "$service" 's|/q/health/live|/q/health/ready|'
+  plant "a Service has only port 8443, inside the cluster" "$service" 's/^    - port: 8443/&\n    - port: 9000/'
+  plant "the migration secret is only in the init container" "$service" 's/secrets.databaseWorker/secrets.databaseMigrate/'
+  plant "the init container has no other password" "$service" 's/secrets.databaseMigrate/secrets.databaseApp/'
+  plant "the key of web is only in web" "$service" 's/secrets.vaultServiceTls/secrets.webTls/'
+  plant "the chart makes no Secret" templates/web.yaml '1i apiVersion: v1\nkind: Secret\nmetadata: { name: test, namespace: test }\n---'
+  plant "an address with a port" "$helpers" 's/ne (int .Values.publicPort) 443/false/'
+  plant "no other number of replicas: 2" values.schema.json 's/"const": 1/"type": "integer", "minimum": 1/'
+  plant "no other number of replicas: 0" values.schema.json 's/"const": 1/"type": "integer", "maximum": 1/'
+  plant "web: no image 'test.example/a:1.0'" values.schema.json 's/@sha256:\[0-9a-f\]{64}/(:[0-9.]+|@sha256:[0-9a-f]{64})/'
+  plant "vaultService: no image 'test.example/a:1.0@$digest'" values.schema.json 's/@sha256:/(:[0-9.]+)?&/'
+  plant "a wrong name of a value" values.schema.json '0,/"additionalProperties": false/s//"additionalProperties": true/'
+  plant "without the value publicHost" values.schema.json 's/"required": \["publicHost"\]/"required": []/'
+fi
+
+echo "$cases cases, $red red"
+[[ $cases -gt 0 && $red -eq 0 ]]
