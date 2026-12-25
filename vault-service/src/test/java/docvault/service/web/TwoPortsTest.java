@@ -29,7 +29,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 @QuarkusTest
 @WithTestResource(TestCertificate.class)
 @WithTestResource(PoolSettings.class)
-@Covers("NFR-26")
+@Covers({"NFR-07", "NFR-26"})
 class TwoPortsTest {
 
     private static final int INTERNAL = 8444;

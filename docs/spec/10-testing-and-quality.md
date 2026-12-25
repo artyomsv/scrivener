@@ -735,7 +735,7 @@ Tests that are not in the tables (for example T-ARC-14 or T-SES-08) guard a cont
 | NFR-04 | 04 | T-JOB-02, T-JOB-08, T-SBX-05, T-SBX-06 |
 | NFR-05 | 02 | T-ARC-11, T-CPY-04 |
 | NFR-06 | 01 | T-ARC-01, T-ARC-04, T-ARC-38, T-CRY-01 to T-CRY-05, T-CRY-08 |
-| NFR-07 | 09, 04 | T-OPS-11, T-OPS-01, T-SBX-11, T-GTW-06, T-GTW-09 |
+| NFR-07 | 09, 04 | T-OPS-11, T-OPS-01, T-SBX-11, T-GTW-06, T-GTW-09, T-ISO-09 |
 | NFR-08 | 01 | document |
 | NFR-09 | 01 | T-KEY-01 to T-KEY-06 |
 | NFR-10 | 02 | T-ARC-05, T-ARC-07, T-ISO-01 |

@@ -105,7 +105,8 @@ class TestServer {
     Socket connect() throws IOException {
         Socket socket =
                 client.sslContext().getSocketFactory().createSocket("localhost", server.port());
-        socket.setSoTimeout(20_000);
+        // Longer than the service waits for a silent sender.
+        socket.setSoTimeout(45_000);
         return socket;
     }
 

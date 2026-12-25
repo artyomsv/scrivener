@@ -173,6 +173,17 @@ class BodyStreamTest {
         assertEquals(ErrorCode.MALFORMED_REQUEST, fault.get(20, TimeUnit.SECONDS));
     }
 
+    /** The sender keeps the connection open, but 95 bytes never come. */
+    @Test
+    void aSilentSenderIsCutOff() throws Exception {
+        startReader();
+
+        String answer = server.answerTo("Content-Length: 100", "TEST-");
+
+        assertTrue(answer.startsWith("HTTP/1.1 400 "), answer);
+        assertTrue(answer.contains("\"code\":\"malformed_request\""), answer);
+    }
+
     private void startReader() {
         server.start(
                 TestServer.EACH_CALLER,
