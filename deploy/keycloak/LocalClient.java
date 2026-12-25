@@ -28,9 +28,9 @@ import javax.net.ssl.TrustManagerFactory;
  * java LocalClient.java create-user BYTES   reads the user as JSON from the standard input
  * </pre>
  *
- * BYTES is the length of the input. It shows an input that was cut on its way: then
- * Keycloak gets no request. Of an answer that is not good, it prints which request got it, the
- * status and the key of the error, never a part of a user.
+ * BYTES is the length of the input. When fewer bytes arrive, Keycloak gets no request. Of an answer
+ * that is not good, it prints which request got it, the status and the key of the error, never a
+ * part of a user.
  */
 public final class LocalClient {
 
