@@ -18,6 +18,20 @@
         "format": "date-time",
         "type": "string"
       },
+      "ItemsProviderView": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ProviderView"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
       "KeyChangeKind": {
         "enum": [
           "RELOCK",
@@ -145,12 +159,65 @@
         ],
         "type": "object"
       },
+      "ModelGroup": {
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "type": "object"
+      },
       "NewVault": {
         "properties": {
           "restart": {
             "type": "boolean"
           }
         },
+        "type": "object"
+      },
+      "ProviderView": {
+        "properties": {
+          "country": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "isDefault": {
+            "type": "boolean"
+          },
+          "modelGroups": {
+            "items": {
+              "$ref": "#/components/schemas/ModelGroup"
+            },
+            "type": "array"
+          },
+          "name": {
+            "type": "string"
+          },
+          "retentionClass": {
+            "type": "string"
+          },
+          "textVersion": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "modelGroups",
+          "country",
+          "retentionClass",
+          "textVersion",
+          "isDefault"
+        ],
         "type": "object"
       },
       "PublicConfig": {
@@ -286,6 +353,24 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/ai/providers": {
+      "get": {
+        "operationId": "aiProviderList",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ItemsProviderView"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "x-needs": "L"
+      }
+    },
     "/api/auth/callback": {
       "get": {
         "operationId": "loginCallback",
