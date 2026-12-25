@@ -16,6 +16,7 @@ final class Door implements AutoCloseable {
 
     private final Set<Socket> sockets = ConcurrentHashMap.newKeySet();
     private ServerSocket listener;
+    private Thread doorman;
 
     Door(int target) {
         this.listener = listen(0, target);
@@ -31,10 +32,19 @@ final class Door implements AutoCloseable {
         listener = listen(port(), target);
     }
 
-    /** Also cuts what is connected. */
+    /**
+     * Also cuts what is connected. The system gives the port back only when nobody waits at it any
+     * more, so this waits for the thread.
+     */
     @Override
     public void close() {
         end(listener);
+        try {
+            doorman.join();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("The test was stopped", e);
+        }
         sockets.forEach(Door::end);
         sockets.clear();
     }
@@ -43,7 +53,7 @@ final class Door implements AutoCloseable {
         try {
             // nosemgrep: unencrypted-socket it passes on the bytes of a TLS connection
             ServerSocket opened = new ServerSocket(port, WAITING, InetAddress.getLoopbackAddress());
-            Thread.ofVirtual().start(() -> accept(opened, target));
+            doorman = Thread.ofVirtual().start(() -> accept(opened, target));
             return opened;
         } catch (IOException e) {
             throw new UncheckedIOException(e);
@@ -60,9 +70,6 @@ final class Door implements AutoCloseable {
                 sockets.add(inside);
                 Thread.ofVirtual().start(() -> pass(visitor, inside));
                 Thread.ofVirtual().start(() -> pass(inside, visitor));
-                if (opened.isClosed()) {
-                    close();
-                }
             } catch (IOException e) {
                 // The door was closed, or the container has ended. The test then sees no answer.
             }
