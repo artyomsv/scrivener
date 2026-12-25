@@ -1,0 +1,25 @@
+/* The sizes of design/reference, page p01. */
+.footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  padding: var(--space-3) var(--space-4);
+  border-top: 2px solid var(--color-ink);
+  font-size: var(--text-sm);
+  gap: var(--space-3) var(--space-5);
+}
+
+.footer a {
+  padding-block: 0.75rem;
+}
+
+.version {
+  color: var(--color-ink-muted);
+  overflow-wrap: anywhere;
+}
+
+@media (min-width: 64rem) {
+  .footer {
+    padding-inline: var(--space-5);
+  }
+}

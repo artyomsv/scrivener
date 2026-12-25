@@ -162,6 +162,7 @@ Source: [section 24](spec/08-user-interface.md#24-open-points).
 | Form fields and their lists keep borders, focus and icons in the high contrast mode of the system (08, section 16). They are drawn with borders for this, but Chromium in CI did not replace the colours, so nobody has seen it | Slice 2 |
 | Filling of the vault code by other password apps, in Firefox and on Android | Spike 1. Pasting and typing always work |
 | QR code: a small library that draws and reads it, passes the CSP and the licence check. Reading without a library in each browser | Slice 7 |
+| The privacy page (P31) names no contact of the operator and no countries, because nobody has given them. A lawyer has not read its text, so it is marked as a draft | The operator and a lawyer, before the first invited household (E31-24) |
 | The total time limit of a session fits the exception of WCAG 2.2.1 (section 19) | Accessibility expert |
 | The login needs no exception from `form-action` in any browser (section 21) | Login test in Chromium, Firefox and WebKit |
 
