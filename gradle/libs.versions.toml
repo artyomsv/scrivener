@@ -28,6 +28,7 @@ plexus-utils = "4.3.0"
 tink = { module = "com.google.crypto.tink:tink", version.ref = "tink" }
 quarkus-bom = { module = "io.quarkus:quarkus-bom", version.ref = "quarkus" }
 quarkus-config-yaml = { module = "io.quarkus:quarkus-config-yaml" }
+quarkus-oidc = { module = "io.quarkus:quarkus-oidc" }
 quarkus-rest-jackson = { module = "io.quarkus:quarkus-rest-jackson" }
 quarkus-smallrye-health = { module = "io.quarkus:quarkus-smallrye-health" }
 quarkus-junit = { module = "io.quarkus:quarkus-junit" }

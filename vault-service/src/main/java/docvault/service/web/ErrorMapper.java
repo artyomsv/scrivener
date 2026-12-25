@@ -6,6 +6,8 @@ import docvault.service.log.CodeField;
 import docvault.service.log.IdField;
 import docvault.service.log.LogEvent;
 import docvault.service.log.SafeLog;
+import io.quarkus.oidc.OIDCException;
+import io.quarkus.security.AuthenticationException;
 import io.quarkus.security.ForbiddenException;
 import io.quarkus.vertx.http.runtime.CurrentVertxRequest;
 import io.vertx.core.http.HttpHeaders;
@@ -79,9 +81,17 @@ public class ErrorMapper implements ExceptionMapper<Throwable> {
     }
 
     private static void failed(RoutingContext context) {
+        Throwable failure = context.failure();
+        if (failure instanceof AuthenticationException) {
+            // Quarkus has set the answer: a way to Keycloak, or 401 with its header.
+            context.next();
+            return;
+        }
         Refusal refusal =
-                context.failure() instanceof Refusal own ? own : refusalFor(context.statusCode());
-        logOwnFault(context, refusal, context.failure());
+                failure instanceof Refusal || failure instanceof OIDCException
+                        ? refusalOf(failure)
+                        : refusalFor(context.statusCode());
+        logOwnFault(context, refusal, failure);
         answer(context, refusal);
     }
 
@@ -112,6 +122,7 @@ public class ErrorMapper implements ExceptionMapper<Throwable> {
             case Refusal own -> own;
             case WebApplicationException found -> refusalFor(found.getResponse().getStatus());
             case ForbiddenException _ -> new Refusal(ErrorCode.ROLE_MISSING);
+            case OIDCException _ -> new Refusal(ErrorCode.LOGIN_SERVICE_UNAVAILABLE);
             default -> new Refusal(ErrorCode.INTERNAL_ERROR);
         };
     }
@@ -120,7 +131,8 @@ public class ErrorMapper implements ExceptionMapper<Throwable> {
     private static Refusal refusalFor(int status) {
         return new Refusal(
                 switch (status) {
-                    case 401 -> ErrorCode.LOGIN_REQUIRED;
+                    // 499: Quarkus found no login of a script.
+                    case 401, 499 -> ErrorCode.LOGIN_REQUIRED;
                     case 403 -> ErrorCode.ROLE_MISSING;
                     case 404 -> ErrorCode.NOT_FOUND;
                     case 405 -> ErrorCode.METHOD_NOT_ALLOWED;

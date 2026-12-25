@@ -233,6 +233,32 @@ test_logs() {
   same "the search looks at the logs" yes "$([[ $(log_lines db-init.sh:) -gt 0 ]] && echo yes || echo no)"
 }
 
+# How many lines of the input have a cookie that a browser got from the app, or a token. A dump shows the
+# bytes of a binary column as hex.
+token_lines() {
+  cat >"$work/text"
+  {
+    grep -nF -f "$local/cookies" "$work/text" || true
+    grep -nE 'eyJ[A-Za-z0-9_-]{8,}\.' "$work/text" || true
+    grep -nE '\\x([0-9a-f]{2})*65794a([0-9a-f]{2}){8,}2e' "$work/text" || true
+  } | sort -u | wc -l
+}
+
+tables() { # all rows of the database of the app
+  within postgres bash -c 'PGPASSWORD=$(cat /run/secrets/db_superuser) exec pg_dump --no-password --data-only "$1"' pg_dump \
+    "host=postgres.localhost user=postgres dbname=docvault sslmode=verify-full sslrootcert=/run/secrets/tls_ca"
+}
+
+# After the logins of LoginTest
+test_tokens() {
+  same "the search finds a cookie, a token and the bytes of a token" 3 \
+    "$({ head -n 1 "$local/cookies" && echo 'TEST eyJTESTTEST.TEST' &&
+      printf '%s\n' '1 \\x5465794a54455354544553542e54'; } | token_lines)"
+  same "the search looks at the tables" yes "$([[ $(tables | grep -c '^COPY ') -gt 0 ]] && echo yes || echo no)"
+  same "no table holds a cookie or a token of the login" 0 "$(tables | token_lines)"
+  same "no log holds a cookie or a token of the login" 0 "$(docker compose logs --no-color 2>&1 | token_lines)"
+}
+
 plant() { # sed commands, titles of all cases that must turn red
   local out code=0 title
   out=$(FAULT=$1 "$self" 2>&1) || code=$?
@@ -255,7 +281,7 @@ same "the stack starts without a profile" yes "$started"
 if [[ $started == yes ]]; then
   test_service web web:local "app edge identity" "ca.crt tls.crt tls.key"
   test_service vault-service vault-service:local "app data docvault-jobs identity" \
-    "corpus_signing_key db_app db_worker tls_ca tls_vault_service_crt tls_vault_service_key"
+    "corpus_signing_key db_app db_worker oidc_web tls_ca tls_vault_service_crt tls_vault_service_key"
   test_service keycloak "$(awk '$1 == "keycloak" { print $3 }' "$work/deploy/images.lock")" "data edge identity" \
     "db_keycloak keycloak_admin oidc_accounts oidc_runner oidc_web tls_ca tls_keycloak_crt tls_keycloak_key"
   test_ports
@@ -264,6 +290,7 @@ if [[ $started == yes ]]; then
   test_create_user
   test_with_java
   test_logs
+  test_tokens
 fi
 if [[ -z ${FAULT:-} && $red -eq 0 ]]; then
   docker compose down --volumes >/dev/null 2>&1
@@ -271,7 +298,7 @@ if [[ -z ${FAULT:-} && $red -eq 0 ]]; then
     s/"127.0.0.1:844\([34]\):/"844\1:/
     s/^  web:$/&\n    read_only: false/
     s/^    memswap_limit: 1536m/    memswap_limit: 2g/
-    s/^      - db_worker$/&\n      - oidc_web/
+    s/^      - db_worker$/&\n      - oidc_runner/
     s/^      app: { aliases: \[vault-service.localhost\] }/&\n      edge: {}/
     s/DOCVAULT_UPSTREAM: .*/DOCVAULT_UPSTREAM: vault-service.localhost:9000/
     s/-verify_return_error//
