@@ -109,6 +109,12 @@ jobs:
       - name: The changelog fragments are valid
         if: ${{ !cancelled() }}
         run: node tools/changelog/changelog.mjs validate
+      - name: The check of the question sets finds planted faults
+        if: ${{ !cancelled() }}
+        run: node --test --test-reporter=spec tools/quality/test/*.test.mjs
+      - name: The question sets are valid
+        if: ${{ !cancelled() }}
+        run: node tools/quality/quality.mjs check
       # The author of the pull request, not the person who started the run. On master it is the author
       # of the squash commit, which GitHub takes from the pull request.
       - name: Changed product files have a changelog fragment
