@@ -26,6 +26,7 @@ include(
   "vault-crypto",
   "job-contract",
   "pack-api",
+  "pack-ch-zh-tax",
   "sandbox-api",
   "text-index",
   "vault-service",
