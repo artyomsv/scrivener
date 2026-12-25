@@ -18,8 +18,8 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
 /**
- * T-PAC-04: rules C30 and C31, lines 370 and 365. Guide 2026, p. 19, number 24.1, and p. 20, number
- * 24.3; ZStB 34.1, no. 4 to 12. T-PAC-03: one missing answer is enough.
+ * T-PAC-03 and T-PAC-04: rules C30 and C31, lines 370 and 365. Guide 2026, p. 19, number 24.1, and
+ * p. 20, number 24.3; ZStB 34.1, no. 4 to 12. One missing answer is enough.
  */
 @Covers({"FR-52", "FR-80", "FR-81"})
 class ChildDeductionTest {

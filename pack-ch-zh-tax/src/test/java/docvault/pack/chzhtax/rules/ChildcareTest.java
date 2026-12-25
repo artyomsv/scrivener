@@ -25,8 +25,8 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 /**
- * T-PAC-04: rule C23, line 376. Guide 2026, p. 17, number 16.6; ZStB 34.1, no. 42 to 51. T-PAC-03:
- * one unchecked value or one missing answer is enough.
+ * T-PAC-03 and T-PAC-04: rule C23, line 376. Guide 2026, p. 17, number 16.6; ZStB 34.1, no. 42 to
+ * 51. One unchecked value or one missing answer is enough.
  */
 @Covers({"FR-52", "FR-80", "FR-81"})
 class ChildcareTest {

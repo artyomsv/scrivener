@@ -57,7 +57,7 @@ record ChildcarePapers(List<Cost> costs, Optional<String> doubt) {
 
         @Override
         public String toString() {
-            return "Cost[flat " + flat + "]";
+            return "Cost[]";
         }
     }
 
