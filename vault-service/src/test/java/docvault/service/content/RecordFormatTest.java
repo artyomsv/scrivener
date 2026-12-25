@@ -12,6 +12,7 @@ import docvault.service.content.ContentRefusedException.Reason;
 import docvault.service.content.TestContents.Case;
 import docvault.service.document.UploadContentV1;
 import docvault.service.document.UploadContentV1.MediaType;
+import docvault.service.document.UploadContentV1.Page;
 import docvault.service.document.UploadContentV1.ReadingState;
 import docvault.service.document.UploadFormat;
 import docvault.service.vault.UnlockMethodContentV1;
@@ -19,6 +20,7 @@ import docvault.service.vault.VaultContentV1;
 import docvault.service.vault.VaultContentV1.Person;
 import docvault.service.vault.VaultContentV1.Role;
 import docvault.service.vault.VaultFormat;
+import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Optional;
@@ -128,9 +130,11 @@ class RecordFormatTest {
     @Test
     void theTextOfARecordShowsNoContent() {
         Person person = new Person(TestContents.id(7), "CANARY", Role.CHILD, Optional.of(1970));
+        BigDecimal size = new BigDecimal(1970);
         List<Object> contents =
                 List.of(
                         person,
+                        new Page(1970, true, size, size),
                         new VaultContentV1(
                                 Optional.of("CANARY"), Optional.of("CANARY"), List.of(person)),
                         new UnlockMethodContentV1("CANARY", Optional.of(1970)),

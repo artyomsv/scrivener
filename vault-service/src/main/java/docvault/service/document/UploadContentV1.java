@@ -66,11 +66,17 @@ public record UploadContentV1(
      * @param textLayer says if the page has a usable text layer
      * @param width points for a PDF, pixels for a picture, as the height
      */
+    // holds content
     public record Page(int page, boolean textLayer, BigDecimal width, BigDecimal height) {
 
         public Page {
             Objects.requireNonNull(width);
             Objects.requireNonNull(height);
+        }
+
+        @Override
+        public String toString() {
+            return "Page[]";
         }
     }
 
