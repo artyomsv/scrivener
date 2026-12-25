@@ -193,7 +193,7 @@ UPDATE vault.job SET lease_until = now() + :lease
 | Call | Use |
 |---|---|
 | `Set<VaultId> openNow()` | Filter of the claim |
-| `withVault(VaultId, Function<OpenVault, T>)` | Opens data keys, locks the result secret, makes the keys of an attempt. Reads the session row at each use. Throws `Refusal(vault_locked)` |
+| `withVault(VaultId, VaultWork<T>)` | Opens data keys, locks the result secret, makes the keys of an attempt. Reads the session row at each use. Throws `Refusal(vault_locked)` |
 | Events `VaultOpened`, `VaultClosed` | Section 5.4 |
 
 ---
