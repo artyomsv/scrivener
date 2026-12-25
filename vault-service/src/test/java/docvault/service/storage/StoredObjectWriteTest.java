@@ -116,10 +116,7 @@ class StoredObjectWriteTest {
 
     /** The next try is a new file with a new row. */
     @ParameterizedTest
-    @EnumSource(
-            value = StoreFault.class,
-            mode = EnumSource.Mode.EXCLUDE,
-            names = "SOURCE_BROKEN")
+    @EnumSource(value = StoreFault.class, mode = EnumSource.Mode.EXCLUDE, names = "SOURCE_BROKEN")
     void aFaultOfTheStorageMeansNotNow(StoreFault fault) throws IOException {
         Owner owner = test.owner();
         test.store.fault = Optional.of(fault);
@@ -151,8 +148,7 @@ class StoredObjectWriteTest {
         Owner owner = test.owner();
         OneConnection closed = new OneConnection();
         closed.close();
-        StoredObjects files =
-                TestFiles.files(test.memory, closed.of(() -> ""), new MemoryStore());
+        StoredObjects files = TestFiles.files(test.memory, closed.of(() -> ""), new MemoryStore());
 
         Refusal refusal =
                 assertRefused(

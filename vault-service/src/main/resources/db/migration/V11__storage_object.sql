@@ -45,3 +45,7 @@ CREATE POLICY user_rows ON vault.stored_object FOR ALL TO docvault_app
   USING (vault.may_access(vault_id)) WITH CHECK (vault.may_access(vault_id));
 CREATE POLICY worker_rows ON vault.stored_object FOR ALL TO docvault_worker
   USING (true) WITH CHECK (true);
+
+-- Part 11, section 11.6. An older version cannot delete a vault that has files.
+CREATE OR REPLACE FUNCTION ops.oldest_app_schema() RETURNS integer LANGUAGE sql STABLE
+  RETURN 11;

@@ -44,27 +44,6 @@ class CopiedRecordTest {
     private static final PeriodDao PERIODS = new PeriodDao();
     private static final byte[] CONTENT = {1, 9, 7, 0};
 
-    /** The owner role is under the policies too, so they are off inside of this transaction. */
-    private static final String MOVE =
-            """
-            BEGIN;
-            ALTER TABLE vault.%1$s NO FORCE ROW LEVEL SECURITY;
-            ALTER TABLE vault.data_key NO FORCE ROW LEVEL SECURITY;
-            UPDATE vault.%1$s SET vault_id = '%3$s' WHERE id = '%2$s';
-            UPDATE vault.data_key SET vault_id = '%3$s' WHERE record_id = '%2$s';
-            ALTER TABLE vault.data_key FORCE ROW LEVEL SECURITY;
-            ALTER TABLE vault.%1$s FORCE ROW LEVEL SECURITY;
-            COMMIT
-            """;
-
-    /** Table, column, column of the ID, and the two IDs. */
-    private static final String EXCHANGE =
-            """
-            UPDATE vault.%1$s one SET %2$s = other.%2$s FROM vault.%1$s other
-             WHERE (one.%3$s = '%4$s' AND other.%3$s = '%5$s')
-                OR (one.%3$s = '%5$s' AND other.%3$s = '%4$s')
-            """;
-
     private final TestFiles test = new TestFiles();
 
     @AfterEach
@@ -162,15 +141,34 @@ class CopiedRecordTest {
         assertArrayEquals(CONTENT, openPeriod(owner, first));
     }
 
+    /** The owner role is under the policies too, so they are off inside of this transaction. */
     private static void move(String table, UUID record, Owner target) throws SQLException {
-        TestSql.run(Role.MIGRATE, MOVE.formatted(table, record, target.vault().id().value()));
+        TestSql.run(
+                Role.MIGRATE,
+                """
+                BEGIN;
+                ALTER TABLE vault.%1$s NO FORCE ROW LEVEL SECURITY;
+                ALTER TABLE vault.data_key NO FORCE ROW LEVEL SECURITY;
+                UPDATE vault.%1$s SET vault_id = '%3$s' WHERE id = '%2$s';
+                UPDATE vault.data_key SET vault_id = '%3$s' WHERE record_id = '%2$s';
+                ALTER TABLE vault.data_key FORCE ROW LEVEL SECURITY;
+                ALTER TABLE vault.%1$s FORCE ROW LEVEL SECURITY;
+                COMMIT
+                """
+                        .formatted(table, record, target.vault().id().value()));
     }
 
     /** The app has the right to write these columns, so no wall before this one stops it. */
     private void exchange(
             Owner owner, String table, String column, String id, UUID first, UUID second) {
         test.memory.change(
-                owner.vault(), EXCHANGE.formatted(table, column, id, first, second));
+                owner.vault(),
+                """
+                UPDATE vault.%1$s one SET %2$s = other.%2$s FROM vault.%1$s other
+                 WHERE (one.%3$s = '%4$s' AND other.%3$s = '%5$s')
+                    OR (one.%3$s = '%5$s' AND other.%3$s = '%4$s')
+                """
+                        .formatted(table, column, id, first, second));
     }
 
     /** What somebody with the key of S3 can do. */
@@ -204,8 +202,7 @@ class CopiedRecordTest {
                 owner,
                 (tx, ref, open) -> {
                     LockedRecord record = PERIODS.one(tx, ref, id).orElseThrow();
-                    try (KeyBytes key =
-                            open.openDataKey(KEYS.one(tx, ref, name).orElseThrow())) {
+                    try (KeyBytes key = open.openDataKey(KEYS.one(tx, ref, name).orElseThrow())) {
                         return SUITE.open(key, record.lockedContent(), context(ref, name));
                     } catch (NotOpened e) {
                         Refusal refusal = new Refusal(ErrorCode.INTERNAL_ERROR);

@@ -61,8 +61,7 @@ class LockingInputStreamTest {
         }
 
         assertEquals(-1, stream.read());
-        assertArrayEquals(
-                new TestText(3000).readAllBytes(), open(locked.toByteArray(), 3000));
+        assertArrayEquals(new TestText(3000).readAllBytes(), open(locked.toByteArray(), 3000));
     }
 
     /** The size of the source is wrong, so the stream never gets its last part. */

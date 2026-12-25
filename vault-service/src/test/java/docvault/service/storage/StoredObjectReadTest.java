@@ -50,8 +50,7 @@ class StoredObjectReadTest {
         Owner other = test.owner();
 
         assertRefused(ErrorCode.NOT_FOUND, () -> test.open(other, file));
-        assertRefused(
-                ErrorCode.NOT_FOUND, () -> test.open(owner, new ObjectId(UUID.randomUUID())));
+        assertRefused(ErrorCode.NOT_FOUND, () -> test.open(owner, new ObjectId(UUID.randomUUID())));
         assertRefused(
                 ErrorCode.VAULT_LOCKED,
                 () -> test.files.open(owner.vault().id(), other.session(), file));

@@ -108,8 +108,7 @@ class StoredObjectTableTest {
             })
     void theOtherColumnsNeverChange(String column) {
         assertRefused(
-                Role.APP,
-                USER + "UPDATE vault.stored_object SET %1$s = %1$s".formatted(column));
+                Role.APP, USER + "UPDATE vault.stored_object SET %1$s = %1$s".formatted(column));
     }
 
     /** T-ISO-04: raw SQL without a filter, on columns that the app may write. */
@@ -141,8 +140,7 @@ class StoredObjectTableTest {
         assertEquals("2", ask(Role.WORKER, both));
         for (String column : List.of("object_name", "vault_id", "owner_id", "format_version")) {
             assertRefused(
-                    Role.WORKER,
-                    "UPDATE vault.stored_object SET %1$s = %1$s".formatted(column));
+                    Role.WORKER, "UPDATE vault.stored_object SET %1$s = %1$s".formatted(column));
         }
         assertRefused(Role.WORKER, "SELECT id FROM vault.data_key");
         assertRefused(Role.LOGCLEAN, COUNT);

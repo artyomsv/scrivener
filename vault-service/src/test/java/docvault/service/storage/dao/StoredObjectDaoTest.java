@@ -104,11 +104,10 @@ class StoredObjectDaoTest {
                         }));
         assertEquals(
                 "DELETE_PENDING t",
-                vaults.asWorker(
-                        tx -> {
-                            PURGE.giveUp(tx, broken);
-                            return state(tx, broken);
-                        }));
+                vaults.asWorker(tx -> {
+                    PURGE.giveUp(tx, broken);
+                    return state(tx, broken);
+                }));
     }
 
     /** A lost key is a fault. The user must not hear that the file does not exist. */

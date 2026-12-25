@@ -40,10 +40,9 @@ final class MemoryStore implements ObjectStore {
     }
 
     private void requireNoFault() {
-        fault.ifPresent(
-                found -> {
-                    throw new ObjectStoreException(found);
-                });
+        fault.ifPresent(found -> {
+            throw new ObjectStoreException(found);
+        });
     }
 
     @Override

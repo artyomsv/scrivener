@@ -176,8 +176,7 @@ class StoredObjectRaceTest {
                         SIZE,
                         () -> winner[0] = test.write(owner, 300, new TestText(300), onlyOne));
 
-        assertRefused(
-                ErrorCode.STATE_CONFLICT, () -> test.write(owner, SIZE, content, onlyOne));
+        assertRefused(ErrorCode.STATE_CONFLICT, () -> test.write(owner, SIZE, content, onlyOne));
 
         assertEquals(List.of("DELETE_PENDING t", "STORED key 1"), test.rows(owner));
         assertArrayEquals(new TestText(300).readAllBytes(), test.read(owner, winner[0]));
