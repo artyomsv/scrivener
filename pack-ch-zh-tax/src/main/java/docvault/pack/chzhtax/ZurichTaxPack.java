@@ -25,7 +25,8 @@ import java.util.Optional;
 
 /**
  * The pack of docs/spec/07. It knows its years, papers, fields and official sources, how to read a
- * paper, and the lines of the form. It cannot calculate yet, so the guide has no amount.
+ * paper, and the lines of the form with their state. It cannot calculate yet, so the guide has only
+ * the amounts that the user typed.
  */
 public final class ZurichTaxPack implements Pack {
 
@@ -99,7 +100,7 @@ public final class ZurichTaxPack implements Pack {
 
     @Override
     public List<OwnEntryDef> ownEntries(int year) {
-        return List.of();
+        return RuleSets.ownEntries(year);
     }
 
     @Override
@@ -109,7 +110,7 @@ public final class ZurichTaxPack implements Pack {
 
     @Override
     public Guide guide(YearFacts facts, List<OwnEntry> entries) {
-        return new Guide(FORM, RuleSets.sections(facts.year()));
+        return new Guide(FORM, RuleSets.guide(facts, entries));
     }
 
     @Override
@@ -117,7 +118,7 @@ public final class ZurichTaxPack implements Pack {
         return List.of();
     }
 
-    /** The texts of a frozen copy: so far the form with its sections and lines. */
+    /** The texts of a frozen copy: the form with its lines, the own entries, notes and steps. */
     @Override
     public Optional<String> germanText(String key) {
         return key.equals(FORM)

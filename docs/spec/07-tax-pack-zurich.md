@@ -84,22 +84,26 @@ If a paper covers two years, the reading gives no year. The user decides.
 
 ### 3.3 Rule set
 
-One Java class per tax year: `docvault.pack.chzhtax.rules.Rules2026`. It implements the package-internal interface `RuleSet` with three parts: constants, sections of the form with their lines, formulas. A later year is a **new class**, never an `if (year >= ...)` in an old one. Formulas that did not change are called from the new class. `RuleSets` finds the class of a year; the rest of the pack sees only `RuleSets`.
+One Java class per tax year: `docvault.pack.chzhtax.rules.Rules2026`. It implements the package-internal interface `RuleSet`: constants, sections of the form with their lines, inputs of each line, lines without support, formulas. A later year is a **new class**, never an `if (year >= ...)` in an old one. Formulas that did not change are called from the new class. `RuleSets` finds the class of a year; the rest of the pack sees only `RuleSets`.
 
 ```java
 interface RuleSet {
     List<RuleConstant> constants();
     List<FormSection> sections();        // in the order of the form
+    List<LineInputs> inputs();           // values, own entries and other lines of each line (10.3)
+    OpenRules open();                    // topics and own entries that give NOT_SUPPORTED (10.2)
     List<Formula> formulas();            // in the order of section 11
 }
-record FormSection(String shortId, String originalName,
-                   List<FormLine> lines, List<FormLine> notSupported) { }      // section 10.2
+record FormSection(String shortId, String originalName, List<FormLine> all) { }  // section 10.2
 // Gives the ID, the text key and the original name of section 10.1
-record FormLine(String section, String code, Column column, String number, String name) { }
+record FormLine(String section, String code, Column column, String number, String name,
+                Kind kind) { }           // NORMAL, TOTAL (10.4) or OPEN = no rule
 interface Formula {
     String lineId();
-    // The last step holds the result. No step = no result, which is not 0
-    List<Step> steps(YearFacts facts, List<OwnEntry> entries, Map<String, Money> linesAbove);
+    Result result(YearFacts facts, List<OwnEntry> entries, Map<String, Money> otherLines);
+    // The last step holds the result. No step = no result, which is not 0.
+    // doubt = key of a note, if a person must look, for example because two values contradict
+    record Result(List<Step> steps, Optional<String> doubt) { }
 }
 record RuleConstant(String id, int year, Column column, BigDecimal value, Unit unit,
                     String sourceNeedId, String sourcePlace, LocalDate readOn, Status status) { }
@@ -152,12 +156,12 @@ The form has "Person 1" and "Person 2". The form text says: Person 1 is the sing
 
 Own entries are facts that no paper has. They are stored in the return (`PATCH /api/filings/{filingId}`). An own entry is typed by a person, so it counts as checked. IDs start with `ch-zh-tax.own.`. `OwnEntry` holds only money and text, so numbers, dates and codes are text.
 
-The rule set of the year gives this list to the core with `ownEntries(year)` (README 16, rule 16). `money` is true for the form "Money" and for `line_<form code>`. Each `line_` entry is in the list with its full ID, one for each line of 10.2 that has a form code and is no total (10.4). Supported lines are in it too: a line can become `NOT_SUPPORTED` through another entry (370, 376), and an entry can stand beside a calculated line. A year that is `ARCHIVE_ONLY` has an empty list. The core refuses each other ID: `invalid_field` in the API, `proposal_field_unknown` for a proposal.
+The rule set of the year gives this list to the core with `ownEntries(year)` (README 16, rule 16). `money` is true for the form "Money" and for `line_<form code>`. Each `line_` entry is in the list with its full ID, one for each line of 10.2 that has a form code and is no total (10.4). Supported lines are in it too: a line can become `NOT_SUPPORTED` through another entry (370, 376), and an entry can stand beside a calculated line. Lines with the same code hold the same amount, so they share one entry: `line_220` is for form 360 and for line 11.1. It has the text key of the first of these lines. It also counts for both columns; another amount for each column is not possible. A year that is `ARCHIVE_ONLY` has an empty list. The core refuses each other ID: `invalid_field` in the API, `proposal_field_unknown` for a proposal.
 
 | ID (short) | Form | Used for |
 |---|---|---|
 | `person1` | Person ID | Order of the lines |
-| `full_year_zurich` | `YES`, `NO` | `NO`: whole guide gets the note "not supported", no totals |
+| `full_year_zurich` | `YES`, `NO` | `NO`: each line is `NOT_SUPPORTED` with the note `ch-zh-tax.note.part_year`, no totals. Without an answer no total is `READY` |
 | `pension_fund_p1`, `_p2` | `YES`, `NO` | Upper limit of pillar 3a and premiums. Page 1 of the form asks the same. Proposed from line 10.1 of the salary certificate |
 | `travel_kind_p1`, `_p2` | `NONE`, `PUBLIC`, `BICYCLE`, `CAR`, `MOTORCYCLE` | Line 220 / 240 |
 | `travel_ticket_cost_p1`, `_p2` | Money | Cost of the public transport pass |
@@ -172,12 +176,12 @@ The rule set of the year gives this list to the core with `ownEntries(year)` (RE
 | `education_allowed_p1`, `_p2` | `YES`, `NO` | Condition of line 292 |
 | `adult_children_in_education` | Whole number | Line 370 |
 | `children_outside_household` | Whole number | Line 372: `NOT_SUPPORTED` if more than 0 |
-| `shared_custody` | `YES`, `NO` | `YES`: lines 370 and 376 are `NOT_SUPPORTED` |
+| `shared_custody` | `YES`, `NO` | `YES`: lines 370 and 376 are `NOT_SUPPORTED`. Without an answer they are not `READY` |
 | `cash_and_metals`, `vehicle_value`, `other_assets` | Money | Lines 404, 412, 416 |
 | `complete_income`, `complete_deductions`, `complete_assets` | `YES` | "I have nothing else to declare here". Needed for totals (10.4) |
 | `line_<form code>` | Money, and note | Own amount for a line, above all for one that the pack does not support |
 
-An own entry never replaces a calculated line silently. If both exist, the guide shows both, uses the own entry, and shows the note `ch-zh-tax.note.own_entry_used`.
+An own entry never replaces a calculated line silently. If both exist, the guide shows both, uses the own entry, and shows the note `ch-zh-tax.note.own_entry_used`. The own entry is then the last step, after those of the calculation. It never makes a line `READY` that has an unchecked value or another reason of 10.3.
 
 ---
 
@@ -627,17 +631,36 @@ Codes in the order of the form, read on 25.12.2026. "One" and "Two" = columns (1
 - `persons` has text only: pension fund yes or no, children, supported persons. Page 1 of the form has no codes.
 - `job_costs`: person 2 has the code of person 1 + 20, except 2861.
 - `securities`: one more line per statement or bank paper comes with the rules C04 and C05.
-- Not lines, but inputs beside a line: 960 to 967 (amount and percent of the pensions 134 to 137), 1641 (months of 164), 2561 (annuities paid, for 256), and the boxes 2041 to 2044 of form 360, which `travel_reason` covers.
+- Not lines, but inputs beside a line: 960 to 967 (amount and percent of the pensions 134 to 137), 1641 (months of 164), 2561 (annuities paid, for 256), and the boxes of line 7 of form 360, which `travel_reason` covers: 2041 to 2044 on the page of person 1, 2241 to 2244 on the page of person 2.
+
+**Lines of a topic (T).** A paper `unsupported_tax_paper` opens these lines by its `topic`. We chose them by the names in form 300. A paper without a known topic opens the lines of all topics, so it is never silent. If it is not clear whose paper it is, it opens the lines of both persons. The own entry `children_outside_household` above 0 opens line 372. T-PAC-03 compares the table with the pack.
+
+| Topic | Person 1 | Person 2 |
+|---|---|---|
+| `PENSION` | `income.130`, `income.134` | `income.131`, `income.136` |
+| `REAL_ESTATE` | `income.188`, `assets.421`, `assets.422` | `income.188`, `assets.421`, `assets.422` |
+| `ALIMONY` | `income.160`, `income.161`, `deductions.254`, `deductions.255` | `income.160`, `income.161`, `deductions.254`, `deductions.255` |
+| `SELF_EMPLOYMENT` | `income.120`, `income.122`, `assets.430` | `income.121`, `income.123`, `assets.430` |
+| `INHERITANCE` | `assets.516`, `assets.519` | `assets.516`, `assets.519` |
+| `DISABILITY` | `deductions.3160` | `deductions.3160` |
+| `FOREIGN` | `income_total.396`, `assets.496` | `income_total.396`, `assets.496` |
+| `CAPITAL_BENEFIT` | `assets.510` | `assets.510` |
 
 ### 10.3 State of a line
 
 | State | Rule |
 |---|---|
-| `EMPTY` | No value and no own entry |
-| `NEEDS_CHECK` | A value is not checked; or a constant is `PRELIMINARY`; or a needed own entry is missing; or two values contradict; or no source is approved (section 2) |
+| `EMPTY` | No value, no own entry and no other line that goes to it; or the formula finds nothing to write |
+| `NEEDS_CHECK` | A value is not checked; or a constant is `PRELIMINARY`; or a needed own entry is missing; or two values contradict; or another line that it uses is not `READY` or `EMPTY`; or the line has no formula yet; or no source is approved (section 2) |
 | `READY` | All values count as checked, all needed own entries exist, all constants are confirmed |
 | `IMPORT_IN_FORM` | The line of an eSteuerauszug in section `securities` |
-| `NOT_SUPPORTED` | The pack has no rule. With an own entry `line_<code>` it becomes `READY` with the note "own entry, no calculation" |
+| `NOT_SUPPORTED` | The pack has no rule. With an own entry `line_<code>` it becomes `READY` with the note "own entry, no calculation" (`ch-zh-tax.note.own_entry_only`) |
+
+- The class `LineInputs` says for each line which values, own entries and other lines it uses, by the rules of section 11. The state comes from there and from the operands of the steps. So a formula cannot forget a value that nobody checked.
+- An answer that is missing, or a text that the pack cannot read, gives the note `ch-zh-tax.note.answer_missing`. The same note stands at a line if a paper does not say what the pack must know: whose it is (`person1`, person of the paper), or one of the fields `side_job`, `paid_directly`, `in_insurer_overview` or of 6.6 that choose the line. Such a paper stands at each line that it can belong to.
+- A field that chooses the line does so only if it is checked. Else a wrong reading "not paid directly" would hide an amount.
+- A `CALCULATED` value counts as not checked: the pack does not see its inputs in `ValueFact`. This changes with the first calculated value of the pack.
+- `children` and `supported` in `persons` are `NEEDS_CHECK` if the household has such a person. No own entry says that a person looked at them (section 23).
 
 ### 10.4 Totals
 
@@ -1050,7 +1073,7 @@ Not corpus, but tools: [Kursliste of the ESTV](https://www.ictax.admin.ch/extern
 
 ## 20. Texts and page
 
-Text keys: `ch-zh-tax.name`, `.guide.<form>`, `.type.<id>`, `.field.<id>`, `.own.<id>`, `.own.<id>.help`, `.check.<id>`, `.ov.<id>`, `.find.<id>`, `.sec.<id>`, `.line.<section>.<code>`, `.att.<id>`, `.src.<id>`, `.note.<id>`, `.step.<operation>`. Files: `ui/src/packs/ch-zh-tax/de.*` and `en.*`. German names of papers and lines are `originalName` and stay German in the English UI.
+Text keys: `ch-zh-tax.name`, `.guide.<form>`, `.type.<id>`, `.field.<id>`, `.own.<id>`, `.own.<id>.help`, `.check.<id>`, `.ov.<id>`, `.find.<id>`, `.sec.<id>`, `.line.<section>.<code>` (also for an own entry `line_<code>`), `.att.<id>`, `.src.<id>`, `.note.<id>`, `.step.<operation>`. Files: `ui/src/packs/ch-zh-tax/de.*` and `en.*`. German names of papers and lines are `originalName` and stay German in the English UI.
 
 The German text of a type or field is its `originalName` without the number or letter of the form, for example "Nettolohn" for "11 Nettolohn". So sections 5 and 6 say where each German word comes from, and what is not verified there is not verified here. T-PAC-08 compares them.
 
@@ -1125,6 +1148,9 @@ G1 to G4 and G8 to G11 are settled: README, sections 9.9 and 16, has the change.
 | Federal part of a flat childcare bill that is not deductible (section 12) | A federal paper in the corpus; else tax office |
 | Part-time and part-year rule for flat job costs | Text of the order behind ZStB 26.1 |
 | 3a purchase and the two-earner deduction (C24) | Tax office or tax expert |
+| How the user confirms the lines `children` and `supported` (10.3). Without it, the return of a family cannot be `READY` | Owner, before the state of the return is built |
+| One own entry `line_<code>` for both columns (4.2): is it enough for lines where state and federal tax differ? | Owner, before the page of the guide is built |
+| Lines of a topic without support (10.2) | Tax office or tax expert |
 | Names and order in ZHprivateTax 2026, accepted file types | Demo, when the 2026 version is online |
 | Review of rules C01 to C35 by a tax expert | Owner decides (see D8). Until then the owner checks them |
 | Liability for a wrong guide | Lawyer (NFR-37) |

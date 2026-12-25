@@ -438,4 +438,68 @@ export const de: Record<string, string> = {
     "Schenkungen, Erbvorbezug, Erbschaften, Beteiligung an Erbengemeinschaften, erhalten",
   "ch-zh-tax.line.assets.519":
     "Schenkungen, Erbvorbezug, Erbschaften, Beteiligung an Erbengemeinschaften, ausgerichtet",
+  "ch-zh-tax.own.person1": "Person 1 der Steuererklärung",
+  "ch-zh-tax.own.full_year_zurich":
+    "Das ganze Jahr im Kanton Zürich steuerpflichtig",
+  "ch-zh-tax.own.pension_fund_p1": "Zahlt Beiträge an die 2. Säule (Person 1)",
+  "ch-zh-tax.own.pension_fund_p2": "Zahlt Beiträge an die 2. Säule (Person 2)",
+  "ch-zh-tax.own.travel_kind_p1":
+    "Verkehrsmittel für den Arbeitsweg (Person 1)",
+  "ch-zh-tax.own.travel_kind_p2":
+    "Verkehrsmittel für den Arbeitsweg (Person 2)",
+  "ch-zh-tax.own.travel_ticket_cost_p1":
+    "Kosten des Abonnements für den Arbeitsweg (Person 1)",
+  "ch-zh-tax.own.travel_ticket_cost_p2":
+    "Kosten des Abonnements für den Arbeitsweg (Person 2)",
+  "ch-zh-tax.own.travel_days_p1":
+    "Tage mit Arbeitsweg, ohne Homeoffice (Person 1)",
+  "ch-zh-tax.own.travel_days_p2":
+    "Tage mit Arbeitsweg, ohne Homeoffice (Person 2)",
+  "ch-zh-tax.own.travel_km_per_day_p1":
+    "Kilometer pro Tag, hin und zurück (Person 1)",
+  "ch-zh-tax.own.travel_km_per_day_p2":
+    "Kilometer pro Tag, hin und zurück (Person 2)",
+  "ch-zh-tax.own.travel_reason_p1":
+    "Grund für das private Motorfahrzeug (Person 1)",
+  "ch-zh-tax.own.travel_reason_p2":
+    "Grund für das private Motorfahrzeug (Person 2)",
+  "ch-zh-tax.own.meal_days_p1": "Tage mit auswärtiger Verpflegung (Person 1)",
+  "ch-zh-tax.own.meal_days_p2": "Tage mit auswärtiger Verpflegung (Person 2)",
+  "ch-zh-tax.own.shift_days_p1":
+    "Tage mit Schicht- oder Nachtarbeit (Person 1)",
+  "ch-zh-tax.own.shift_days_p2":
+    "Tage mit Schicht- oder Nachtarbeit (Person 2)",
+  "ch-zh-tax.own.job_costs_actual_p1":
+    "Effektive übrige Berufskosten (Person 1)",
+  "ch-zh-tax.own.job_costs_actual_p2":
+    "Effektive übrige Berufskosten (Person 2)",
+  "ch-zh-tax.own.side_job_costs_actual_p1":
+    "Effektive Kosten des Nebenerwerbs (Person 1)",
+  "ch-zh-tax.own.side_job_costs_actual_p2":
+    "Effektive Kosten des Nebenerwerbs (Person 2)",
+  "ch-zh-tax.own.earned_income_other_p1":
+    "Erwerbseinkommen ohne Lohnausweis (Person 1)",
+  "ch-zh-tax.own.earned_income_other_p2":
+    "Erwerbseinkommen ohne Lohnausweis (Person 2)",
+  "ch-zh-tax.own.education_allowed_p1":
+    "Bedingungen für den Abzug der Weiterbildung erfüllt (Person 1)",
+  "ch-zh-tax.own.education_allowed_p2":
+    "Bedingungen für den Abzug der Weiterbildung erfüllt (Person 2)",
+  "ch-zh-tax.own.adult_children_in_education":
+    "Volljährige Kinder in Erstausbildung",
+  "ch-zh-tax.own.children_outside_household": "Kinder ausserhalb des Haushalts",
+  "ch-zh-tax.own.shared_custody": "Geteilte Obhut für ein Kind",
+  "ch-zh-tax.own.cash_and_metals": "Wert von Bargeld, Gold und Edelmetallen",
+  "ch-zh-tax.own.vehicle_value": "Wert der Motorfahrzeuge",
+  "ch-zh-tax.own.other_assets": "Wert der übrigen Vermögenswerte",
+  "ch-zh-tax.own.complete_income": "Keine weiteren Einkünfte",
+  "ch-zh-tax.own.complete_deductions": "Keine weiteren Abzüge",
+  "ch-zh-tax.own.complete_assets": "Keine weiteren Vermögenswerte",
+  "ch-zh-tax.note.own_entry_used":
+    "Ihre Eingabe gilt. Die Berechnung steht in den Schritten.",
+  "ch-zh-tax.note.own_entry_only": "Ihre Eingabe, ohne Berechnung.",
+  "ch-zh-tax.note.answer_missing": "Für diese Zeile fehlt eine Antwort.",
+  "ch-zh-tax.note.part_year":
+    "Nicht unterstützt: Steuerpflicht nur für einen Teil des Jahres in Zürich.",
+  "ch-zh-tax.step.own_entry": "Ihre Eingabe",
 };
