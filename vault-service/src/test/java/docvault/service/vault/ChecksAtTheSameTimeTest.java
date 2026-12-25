@@ -8,6 +8,7 @@ import docvault.arch.Covers;
 import docvault.service.db.Binder;
 import docvault.service.db.OneConnection;
 import docvault.service.db.Tx;
+import docvault.service.db.Work;
 import docvault.service.vault.CheckRules.Request;
 import docvault.service.vault.Decision.Permitted;
 import docvault.service.vault.Decision.Refused;
@@ -110,8 +111,7 @@ class ChecksAtTheSameTimeTest {
     @RepeatedTest(ROUNDS)
     void ofTwoActionsOneUsesTheCheck() throws Exception {
         CheckId id = add();
-        assertTrue(
-                vaults.asUser(owner.sub(), tx -> DAO.pass(tx, id, owner.sid(), UnlockCheck.LIFE)));
+        assertTrue(holds(tx -> DAO.pass(tx, id, owner.sid(), UnlockCheck.LIFE)));
         Step action = tx -> String.valueOf(DAO.use(tx, id, owner.sid(), CheckPurpose.UNLOCK));
 
         assertEquals(List.of("false", "true"), together(action, action));
@@ -123,7 +123,7 @@ class ChecksAtTheSameTimeTest {
     void twoLastTriesGiveOneFailure() throws Exception {
         for (int number = 1; number < FailureLimit.MAX_FAILED; number++) {
             CheckId failed = add();
-            assertTrue(vaults.asUser(owner.sub(), tx -> DAO.fail(tx, failed, owner.sid())));
+            assertTrue(holds(tx -> DAO.fail(tx, failed, owner.sid())));
         }
         CheckId one = add();
         CheckId other = add();
@@ -172,6 +172,10 @@ class ChecksAtTheSameTimeTest {
                     DAO.pass(tx, id, owner.sid(), UnlockCheck.LIFE) ? "passed" : "not passed";
             case Refused<UnlockCheck> refused -> refused.code().name();
         };
+    }
+
+    private boolean holds(Work<Boolean> work) {
+        return vaults.asUser(owner.sub(), work);
     }
 
     private CheckId add() {

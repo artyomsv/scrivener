@@ -187,7 +187,7 @@ class CheckStartCallTest {
         assertEquals(List.of(), checksOf(sub));
     }
 
-    /** T-VCO-11: ten checks have failed. UnlockChecksTest shows how a check fails. */
+    /** L08: ten checks have failed. UnlockChecksTest shows how a check fails. */
     @Test
     void afterTenFailuresOnlyThisUserMustWait() throws Exception {
         String b = users.add();

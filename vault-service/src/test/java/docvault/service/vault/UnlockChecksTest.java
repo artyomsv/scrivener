@@ -10,6 +10,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import docvault.arch.Covers;
 import docvault.service.db.Binder;
 import docvault.service.db.OneConnection;
+import docvault.service.db.Work;
 import docvault.service.vault.CheckRules.KeyBody;
 import docvault.service.vault.CheckRules.Request;
 import docvault.service.vault.dao.TestVaults;
@@ -85,7 +86,7 @@ class UnlockChecksTest {
         CheckOwner otherDevice = new CheckOwner(sub, "TEST-other");
         start(otherDevice);
         CheckId passed = idOf(start(owner));
-        assertTrue(vaults.asUser(sub, tx -> DAO.pass(tx, passed, owner.sid(), UnlockCheck.LIFE)));
+        assertTrue(holds(tx -> DAO.pass(tx, passed, owner.sid(), UnlockCheck.LIFE)));
         vaults.with(
                 sub,
                 (tx, vault) -> {
@@ -119,9 +120,9 @@ class UnlockChecksTest {
         CheckId id = idOf(start(owner));
 
         assertEquals(CheckState.STARTED, permitted(accept(owner, id)).state());
-        assertTrue(vaults.asUser(sub, tx -> DAO.pass(tx, id, owner.sid(), UnlockCheck.LIFE)));
+        assertTrue(holds(tx -> DAO.pass(tx, id, owner.sid(), UnlockCheck.LIFE)));
         assertRefused(ErrorCode.STATE_CONFLICT, accept(owner, id));
-        assertTrue(vaults.asUser(sub, tx -> DAO.use(tx, id, owner.sid(), CheckPurpose.UNLOCK)));
+        assertTrue(holds(tx -> DAO.use(tx, id, owner.sid(), CheckPurpose.UNLOCK)));
         assertRefused(ErrorCode.STATE_CONFLICT, accept(owner, id));
     }
 
@@ -162,7 +163,7 @@ class UnlockChecksTest {
         permitted(accept(owner, id));
     }
 
-    /** T-VCO-11, up to the key: here the method is gone, and with E11-08 the key is wrong. */
+    /** L08, up to the key: here the method is gone, and with E11-08 the key is wrong. */
     @Test
     void afterTenFailuresOnlyThisUserMustWait() {
         for (int number = 0; number < FailureLimit.MAX_FAILED; number++) {
@@ -215,6 +216,10 @@ class UnlockChecksTest {
                         tx.update(
                                 "UPDATE session.unlock_check SET " + what + " WHERE id = ?",
                                 statement -> statement.setObject(1, id.value())));
+    }
+
+    private boolean holds(Work<Boolean> work) {
+        return vaults.asUser(sub, work);
     }
 
     private List<String> states() {
