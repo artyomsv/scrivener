@@ -4,7 +4,7 @@ import java.time.Duration;
 import java.util.Locale;
 import java.util.Optional;
 
-/** All codes of /api with their status (docs/spec/README.md, section 11.2). */
+/** All codes of this service with their status (docs/spec/README.md, sections 11.2 and 11.3). */
 public enum ErrorCode {
     MALFORMED_REQUEST(400),
     INVALID_FIELD(400),
@@ -44,7 +44,14 @@ public enum ErrorCode {
     INTERNAL_ERROR(500),
     VAULT_CAPACITY_REACHED(503),
     SERVICE_UNAVAILABLE(503, Duration.ofSeconds(5)),
-    LOGIN_SERVICE_UNAVAILABLE(503);
+    LOGIN_SERVICE_UNAVAILABLE(503),
+
+    /** This and the next ones are only for the internal port. */
+    JOB_TOKEN_INVALID(401),
+    POD_PROOF_INVALID(403),
+    SECOND_KEY_REFUSED(409),
+    RESULT_EXISTS(409),
+    ATTEMPT_OUTDATED(409);
 
     private final int status;
     private final Duration wait;

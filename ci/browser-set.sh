@@ -1,0 +1,113 @@
+#!/usr/bin/env bash
+# T-UIX-02 in the real stack: starts deploy/local/compose.yml with the overlay compose.e2e.yml and runs
+# the browser tests with the tag @pr (part 11, sections 7.1 and 7.6). Before that, two planted faults in
+# the image "web", a page that does not start and an inline script, must make the set red.
+#
+#   ci/browser-set.sh <new folder>
+#
+# The new folder keeps the secrets of the stack in deploy/local/secrets, for ci/report-guard.sh and
+# ci/repeat-browser-tests.sh. The stack still runs at the end. To stop it:
+#   docker compose --project-name docvault-e2e down --volumes
+# The pictures and reports are in e2e/test-results. If design/reference is missing, it comes back from
+# the commit. Needs the images of ci/build.sh, Linux with Docker and buildx, Node, certutil, git, ip and
+# jq. The ports 8443 and 8444 must be free. Not as root.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+export NO_COLOR=1
+[[ $# -eq 1 ]] || {
+  echo "usage: $0 <new folder>" >&2
+  exit 2
+}
+mkdir -p "$1"
+local=$(realpath -- "$1")/deploy/local
+ca=$local/secrets/tls/ca.crt
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+
+fail() {
+  echo "FAIL $1" >&2
+  exit 1
+}
+
+settings() { # overlay or nothing. All that Compose starts, without the project name and the checks
+  local files=(--file "$local/compose.yml")
+  if [[ $# -gt 0 ]]; then files+=(--file "$1"); fi
+  docker compose --project-name test "${files[@]}" config --format json | jq -S 'del(.services[].healthcheck)'
+}
+
+same_stack() { # overlay
+  settings >"$work/without"
+  settings "$1" >"$work/with"
+  cmp -s "$work/without" "$work/with"
+}
+
+# There is no second stack and no switch for tests in the product (part 11, section 7.1).
+test_overlay() {
+  same_stack "$local/compose.e2e.yml" || fail "the overlay changes more than the name and the health checks"
+  sed 's/^  web:$/&\n    environment: { TEST: "on" }/' "$local/compose.e2e.yml" >"$work/overlay.yml"
+  ! same_stack "$work/overlay.yml" || fail "a switch in the overlay was not found"
+  echo "ok   the overlay changes only the name and the health checks"
+}
+
+# A new container has a new network card. Chromium stops a load when the address of a card changes.
+wait_for_network() {
+  local tries=0
+  while [[ -n $(ip -6 -oneline address show tentative) ]]; do
+    tries=$((tries + 1))
+    if [[ $tries -gt 100 ]]; then
+      echo "a network card is not ready after 10 s"
+      return
+    fi
+    sleep 0.1
+  done
+}
+
+start() { # word for "docker compose up"...
+  if ! docker compose up --detach --wait --wait-timeout 300 "$@" >"$work/up" 2>&1; then
+    tail -n 20 "$work/up" >&2
+    docker compose ps --all >&2
+    docker compose logs --no-color --tail 60 >&2
+    fail "the stack does not start"
+  fi
+  wait_for_network
+}
+
+browser_set() { # word for Playwright...
+  ci/browser-tests.sh "$ca" --project pr --reporter list "$@"
+}
+
+plant() { # title, sed command for the start page, text that the log must have
+  local code=0
+  sed "$2" "$work/index.html" >"$work/context/index.html"
+  ! cmp -s "$work/index.html" "$work/context/index.html" || fail "the sed command changed nothing: $1"
+  docker buildx build --quiet --load --network none --tag test-web:local --file - "$work/context" >/dev/null \
+    <<<$'FROM web:local\nCOPY --chown=0:0 --chmod=644 index.html /srv/ui/index.html'
+  COMPOSE_FILE=$COMPOSE_FILE:$work/image.yml start --no-deps web
+  # Only this file, else a red test of another page can come first and stop the run.
+  browser_set --max-failures 1 tests/start/ >"$work/log" 2>&1 || code=$?
+  if [[ $code -ne 1 ]] || ! grep -qF -- "$3" "$work/log"; then
+    cat "$work/log"
+    fail "planted fault: $1: exit code $code, or another reason"
+  fi
+  echo "ok   planted fault: $1"
+}
+
+mkdir "$work/context"
+echo 'services: { web: { image: "test-web:local" } }' >"$work/image.yml"
+docker run --rm --network none --entrypoint cat web:local /srv/ui/index.html >"$work/index.html"
+[[ -d e2e/node_modules ]] || (cd e2e && npm ci --ignore-scripts --no-audit --no-fund)
+git archive HEAD deploy | tar -x -C "$1"
+# The browser tests put it beside the built pages. ci/build.sh deletes "design" in CI.
+[[ -d design/reference ]] || git archive HEAD design/reference | tar -x
+"$local/init.sh" >/dev/null
+test_overlay
+export COMPOSE_FILE=$local/compose.yml:$local/compose.e2e.yml
+start
+echo "ok   the stack is ready after $SECONDS s"
+plant "a start page that does not start" 's/id="root"/id="TEST"/' "getByRole('heading', { level: 1 })"
+plant "an inline script in the start page" 's|</head>|<script>"TEST"</script>&|' 'finding: CSP at / "script-src-elem blocked inline"'
+start --no-deps web
+# At the end, because each run deletes the pictures and reports of the one before.
+browser_set || fail "a browser test is red"
+echo "ok   the browser tests are green, $SECONDS s for all"

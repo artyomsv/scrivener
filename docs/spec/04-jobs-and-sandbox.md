@@ -261,14 +261,17 @@ A cancel cannot take back text that the AI provider already has. The UI says thi
 |---|---|
 | Separation | The eight routes are not registered on the public server, and `/api` is not registered here. So nothing has to be refused by a filter |
 | Work | Handlers run on virtual threads. They call `JobEngine` and `JobChannel`, never a DAO |
-| Bodies | JSON of `/internal` max 64 KiB, of `/job/v1/key` max 4 KiB (T, [03, section 15](03-api.md)). Raw bodies are streamed with back pressure and counted; at the first byte over the limit the connection gets 413 |
+| Bodies | JSON of `/internal` max 64 KiB, of `/job/v1/key` max 4 KiB (T, [03, section 15](03-api.md)). Raw bodies are streamed with back pressure and counted; at the first byte over the limit the connection gets 413 and is closed. After 30 s without a byte of a body, or 60 s without any traffic, the connection is closed (T) |
+| Protocol | HTTP/1.1 only, so a refused body ends its own connection and no other request |
+| Paths | Compared as they came, before any decoding. IDs and numbers have one spelling (`{number}` as in 19.1). Another path under `/internal/` or `/job/` is 404 `not_found`, each other path is 404 without a body. A query is 400 `malformed_request` |
+| Order | Path, method and query, then the login, then the announced length, then the body. A route whose login check or work does not exist yet refuses each caller |
 | Errors | The same problem format and mapper as `/api` |
 | Login of `/internal` | Bearer token of Keycloak. Check signature, issuer, end time, audience `docvault-internal` and role `sandbox-runner` |
 | Login of `/job` | Job token as Bearer token, compared by hash in constant time |
 | TLS | Certificate from the internal CA (part 09). Not the public certificate |
-| Logs | Route pattern, status, time, job ID. No header, no body |
+| Logs | `REQUEST_ENDED` as on the public port ([09, section 16.4](09-build-deploy-operate.md)), and the job ID if it is in the path. No header, no body |
 
-Not verified: Vert.x server beside the Quarkus server with virtual threads and back pressure. Slice 4 proves it. **Fallback:** the second server uses the main Quarkus router, and the first route filter compares the local port with the path prefix. The Quarkus management interface is not used for this; it holds health and metrics.
+This works with Quarkus 3.40 and is tested in CI, so there is no fallback. The Quarkus management interface is not used for this; it holds health and metrics.
 
 ---
 
@@ -1377,6 +1380,7 @@ Start limit (3 min) must be shorter than the life of the job token (5 min). The 
 | Key | Used by | Default |
 |---|---|---|
 | `docvault.jobs.ocr-pages`, `.max-run`, `.heartbeat`, `.lease`, `.token-ttl`, `.max-tries`, `.pause`, `.parallel-per-vault`, `.max-result` | `vault-service` | README |
+| `docvault.jobs.port` | `vault-service` | `8444`, the internal port (section 6). Only a test uses another one |
 | `docvault.jobs.pod-proof` | `vault-service` | `false`; `true` from the gate step |
 | `docvault.jobs.finish-import-after-lock` | reserved (D14) | `false` |
 | `docvault.runner.arm` | runner | none |
@@ -1576,7 +1580,7 @@ Timers are switched off in tests. The test calls the sweep method itself.
 
 | Point | Closed by |
 |---|---|
-| Second Vert.x HTTPS server inside Quarkus 3.40 with own router and virtual threads | Slice 4 |
+| Memory of the internal listener with the real handlers, S3 and more than one stream. One stream of 200 MB with a test handler stays under 32 MiB, and CI tests it | Slice 9 |
 | Standard input with docker-java on Docker Desktop | Slice 6 |
 | `keytool` as a child process in the runner image | Slice 6 |
 | docling, Tesseract and ClamAV with read-only root, `noexec` and no temporary files on disk. Works on Docker with 5 clean pages, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51482966641)). A search for a marker found nothing on the host after a normal run, a killed run and, with core limit 1, a crashed worker ([run](https://github.com/artyomsv/scrivener/actions/runs/51500228295)). Open: 40 pages, hostile files, Kubernetes, gVisor, Docker Desktop | Spike 2 |

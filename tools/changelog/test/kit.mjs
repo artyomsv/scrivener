@@ -1,6 +1,6 @@
 // A copy of the tool in a temporary folder, with the same places as in the repository.
 
-import { spawnSync } from "node:child_process";
+import { execFile, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -37,19 +37,28 @@ export function makeKit(fragments = {}) {
   return root;
 }
 
-/** Runs Node in a kit. Returns the exit code and the whole output. */
-export function runNode(root, args, extra = {}) {
+function nodeOptions(root, extra) {
   const env = { ...process.env, ...extra };
   // With this variable a test run inside a test run does nothing.
   delete env.NODE_TEST_CONTEXT;
   // Another folder than the root, because the tool finds the root itself.
-  const cwd = path.join(root, "tools");
-  const result = spawnSync(process.execPath, args, {
-    cwd,
-    env,
-    encoding: "utf8",
-  });
+  return { cwd: path.join(root, "tools"), env, encoding: "utf8" };
+}
+
+/** Runs Node in a kit. Returns the exit code and the whole output. */
+export function runNode(root, args, extra = {}) {
+  const result = spawnSync(process.execPath, args, nodeOptions(root, extra));
   return { code: result.status, out: result.stdout + result.stderr };
+}
+
+/** The same without waiting, so more than one can run at the same time. */
+export function startNode(root, args, extra = {}) {
+  const options = { ...nodeOptions(root, extra), maxBuffer: Infinity };
+  return new Promise((resolve) => {
+    execFile(process.execPath, args, options, (error, stdout, stderr) => {
+      resolve({ code: error ? error.code : 0, out: stdout + stderr });
+    });
+  });
 }
 
 export function runTool(root, args = ["validate"], extra = {}) {
