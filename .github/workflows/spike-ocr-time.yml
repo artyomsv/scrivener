@@ -1,0 +1,69 @@
+# Spike 2, throwaway: time of RapidOCR on an empty machine. The image is never pushed. The pages are made
+# from the public TEST- set of E02-01, because the scans are private. So the numbers are for the time only.
+name: Spike OCR time
+
+on:
+  pull_request:
+    paths:
+      - spike/scan-numbers/**
+      - .github/workflows/spike-ocr-time.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: spike-ocr-time-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  time:
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [rapidocr-no-turn, rapidocr]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 110
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The generator of the TEST- pages (E02-01) lives in another spike branch.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: 26a68f4f7e4884f9b152e095e1f272ea521c1bc70edfc5727001f0d9bbeb7c25 # branch spike-2-pages
+          sparse-checkout: spike/pages
+          path: pages-track
+          persist-credentials: false
+      - name: Machine
+        run: |
+          date -u +%F; lscpu | grep -E "Model name|^CPU\(s\)|Thread"; free -m; df -h /; uname -r
+          docker version --format 'Docker {{.Server.Version}}'
+      - name: Make 40 pictures with 230 dpi and without a text layer
+        run: |
+          python=$(ls -d /opt/hostedtoolcache/Python/3.12.*/x64/bin/python | tail -1)
+          "$python" -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --quiet --disable-pip-version-check \
+            --require-hashes --only-binary :all: --no-deps -r pages-track/spike/pages/requirements.lock
+          (cd pages-track/spike/pages && "$RUNNER_TEMP/venv/bin/python" make_pages.py --sets 40 --out "$RUNNER_TEMP/made")
+          text="$RUNNER_TEMP/made/sets/s40-text.pdf"
+          sha256sum "$text"
+          "$RUNNER_TEMP/venv/bin/python" spike/scan-numbers/pictures.py make "$text" "$RUNNER_TEMP/pictures" 230
+          node spike/scan-numbers/make-pdf.mjs "$RUNNER_TEMP/pictures" "$RUNNER_TEMP/scans.pdf" 0
+          "$RUNNER_TEMP/venv/bin/python" spike/scan-numbers/pictures.py check "$text" "$RUNNER_TEMP/scans.pdf"
+      - name: Build the trial image
+        run: docker build --quiet --target runtime --tag spike2-ocr spike/ocr-image
+      - name: Warm-up and 5 timed runs
+        timeout-minutes: 80
+        run: |
+          for r in 0 1 2 3 4 5; do
+            bash spike/scan-numbers/run.sh spike2-ocr "$RUNNER_TEMP/scans.pdf" "$RUNNER_TEMP/runs" \
+              "${{ matrix.engine }}-r$r" "${{ matrix.engine }}" 216 page
+          done
+      - name: Settings of the container
+        if: ${{ !cancelled() }}
+        run: |
+          jq -c '{ReadonlyRootfs, NetworkMode, NanoCpus, Memory, MemorySwap, PidsLimit, CapDrop, SecurityOpt, Ulimits, Tmpfs, IpcMode}' \
+            "$RUNNER_TEMP/runs/${{ matrix.engine }}-r0.settings.json"
+      - name: Time per page
+        if: ${{ !cancelled() }}
+        run: node spike/scan-numbers/time-table.mjs "$RUNNER_TEMP/runs" "${{ matrix.engine }}" | tee -a "$GITHUB_STEP_SUMMARY"

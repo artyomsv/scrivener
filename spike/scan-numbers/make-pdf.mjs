@@ -1,9 +1,9 @@
 // Puts JPEG files into one PDF without a change of their bytes. The page is as wide as A4 minus the cut edges.
-//   node make-pdf.mjs <folder with p001.jpg to p040.jpg> <out.pdf>
+//   node make-pdf.mjs <folder with p001.jpg to p040.jpg> <out.pdf> [pixels cut from each edge]
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 
-const [folder, out] = process.argv.slice(2);
-const CUT = 34; // pixels cut from each edge before
+const [folder, out, cut = "34"] = process.argv.slice(2);
+const CUT = Number(cut); // pixels cut from each edge before
 const names = readdirSync(folder).filter((n) => /^p\d{3}\.jpg$/.test(n)).sort();
 
 function size(jpeg) {
