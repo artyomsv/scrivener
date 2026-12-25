@@ -28,6 +28,11 @@ public final class Suite1 {
     private static final int MAX_ENVELOPE =
             HEAD_SIZE + AesGcm.NONCE_SIZE + MAX_CONTENT + AesGcm.TAG_SIZE;
 
+    /** The largest sealed value is a job packet. */
+    private static final int MAX_SEALED_CONTENT = 4 * 1024 * 1024;
+
+    private static final int MAX_SEALED = HEAD_SIZE + Hpke.OVERHEAD + MAX_SEALED_CONTENT;
+
     /** The name of the session row in the database. */
     public byte[] sessionLookupId(KeyBytes sessionSecret) {
         return Derivations.sessionLookupId(sessionSecret);
@@ -70,6 +75,25 @@ public final class Suite1 {
         }
     }
 
+    /** A new random key pair for one attempt of a job. The private key never leaves the sandbox. */
+    public SealKeyPair newJobKeyPair() {
+        KeyBytes privateKey = KeyBytes.random();
+        return new SealKeyPair(privateKey, Hpke.publicKey(privateKey));
+    }
+
+    /** The key for {@link LockContext.Result} with the number 0. It is only for {@link #lock}. */
+    public KeyBytes resultKey(KeyBytes resultSecret, UUID jobId, int attempt) {
+        return Derivations.resultKey(resultSecret, jobId, attempt);
+    }
+
+    /**
+     * The key for {@link LockContext.Result} with the numbers from 1. It is only for {@link
+     * #lockStream}.
+     */
+    public KeyBytes outputKey(KeyBytes resultSecret, UUID jobId, int attempt) {
+        return Derivations.outputKey(resultSecret, jobId, attempt);
+    }
+
     /** Locks max 16 MiB with a new random nonce. */
     public byte[] lock(KeyBytes key, byte[] content, LockContext context) {
         if (content.length > MAX_CONTENT) {
@@ -93,16 +117,26 @@ public final class Suite1 {
     }
 
     /**
-     * Encrypts to a public key. Only the owner of the private key can open it, and nobody can see
-     * who sealed it. A public key without 32 bytes, or one that Tink refuses, is an illegal
+     * Encrypts max 4 MiB to a public key. Only the owner of the private key can open it, and nobody
+     * can see who sealed it. A public key without 32 bytes, or one that Tink refuses, is an illegal
      * argument.
      */
     public byte[] seal(byte[] publicKey, byte[] content, SealContext context) {
+        if (content.length > MAX_SEALED_CONTENT) {
+            throw new IllegalArgumentException(
+                    "A sealed value has max "
+                            + MAX_SEALED_CONTENT
+                            + " bytes and not "
+                            + content.length);
+        }
         return envelope(Hpke.seal(publicKey, content, SealInfo.of(context)));
     }
 
     /** Opens a value of {@link #seal}. All values of the context must be the same. */
     public byte[] unseal(SealKeyPair pair, byte[] envelope, SealContext context) throws NotOpened {
+        if (envelope.length > MAX_SEALED) {
+            throw new NotOpened(NotOpened.Reason.NOT_OPENED);
+        }
         byte[] body = body(envelope);
         try {
             return Hpke.unseal(pair, body, SealInfo.of(context));
