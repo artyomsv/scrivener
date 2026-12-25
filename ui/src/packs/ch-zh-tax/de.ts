@@ -498,6 +498,32 @@ export const de: Record<string, string> = {
   "ch-zh-tax.own.complete_income": "Keine weiteren Einkünfte",
   "ch-zh-tax.own.complete_deductions": "Keine weiteren Abzüge",
   "ch-zh-tax.own.complete_assets": "Keine weiteren Vermögenswerte",
+  "ch-zh-tax.note.certificate_unclear":
+    "Der Lohnausweis des Haupterwerbs fehlt oder ist nicht klar. Bitte Person, Nebenerwerb und die Felder F und G prüfen.",
+  "ch-zh-tax.note.travel_free":
+    "Feld F des Lohnausweises ist angekreuzt: kein Abzug für Fahrkosten.",
+  "ch-zh-tax.note.travel_ticket":
+    "Bitte die Kosten des Abonnements prüfen: Beleg und Eingaben passen nicht zusammen, oder der Betrag ist nicht brauchbar.",
+  "ch-zh-tax.note.travel_days":
+    "Mehr Arbeitstage als üblich. Bitte die Zahl der Tage prüfen.",
+  "ch-zh-tax.note.meal_and_shift":
+    "Ein Tag zählt nur einmal: für Verpflegung oder für Schichtarbeit. Bitte die Tage prüfen.",
+  "ch-zh-tax.step.travel_ticket": "Kosten des Abonnements nach den Belegen",
+  "ch-zh-tax.step.travel_ticket_own":
+    "Kosten des Abonnements nach Ihrer Eingabe",
+  "ch-zh-tax.step.travel_bicycle": "Pauschale für Fahrrad oder Kleinmotorrad",
+  "ch-zh-tax.step.travel_by_km":
+    "Arbeitstage x Kilometer pro Tag x Ansatz, mit der üblichen Zahl der Tage zum Vergleich",
+  "ch-zh-tax.step.travel_free": "Feld F des Lohnausweises: keine Fahrkosten",
+  "ch-zh-tax.step.travel_sum": "Summe der Fahrkosten",
+  "ch-zh-tax.step.meal_days":
+    "Tage mit auswärtiger Verpflegung x Ansatz pro Tag",
+  "ch-zh-tax.step.shift_days":
+    "Tage mit Schicht- oder Nachtarbeit x Ansatz pro Tag",
+  "ch-zh-tax.step.meal_and_shift":
+    "Verpflegung und Schichtarbeit zusammen, zum Vergleich mit den Arbeitstagen und der Jahresgrenze",
+  "ch-zh-tax.step.year_limit": "Höchstens der Abzug für ein Jahr",
+  "ch-zh-tax.step.round_francs": "Auf ganze Franken gerundet",
   "ch-zh-tax.note.childcare_child":
     "Prüfen: Der Beleg sagt nicht, für welches Kind ein Betrag ist.",
   "ch-zh-tax.note.childcare_values":
