@@ -45,7 +45,8 @@ Contents: 1 Rules. 2 Repository. 3 Gradle. 4 Code style. 5 CI. 6 Security scans.
 ├── testdata/
 │   ├── made/                     TEST- files made by our own script
 │   ├── formats/                  one locked TEST- sample per format version (NFR-56)
-│   └── official/                 official samples with SOURCES.md (source, date, licence, hash)
+│   ├── official/                 official samples with SOURCES.md (source, date, licence, hash)
+│   └── quality/                  question sets E3 to E5 for the AI (part 06, section 18.1)
 ├── ci/                           one script per check
 ├── tools/                        small programs: the changelog tool, the writer of release.json, the script of the made test files
 ├── deploy/
@@ -258,7 +259,7 @@ The settings on GitHub are in part 11, section 5. A person sets them by hand, an
 
 | Job | Runs | Fails when |
 |---|---|---|
-| `static` | `ci/format.sh`, `ci/lint.sh`, `ci/wrapper-check.sh`, the self-tests `ci/test-*.sh` (those of the scans are in `security.yml`), `ci/openapi-check.sh` | Format, lint, changed wrapper, a planted fault that is not found, OpenAPI file is not the one that the code makes |
+| `static` | `ci/format.sh`, `ci/lint.sh`, `ci/wrapper-check.sh`, `ci/migration-check.sh`, the self-tests `ci/test-*.sh` (those of the scans are in `security.yml`), `ci/openapi-check.sh` | Format, lint, changed wrapper, a planted fault that is not found, OpenAPI file is not the one that the code makes |
 | `java-fast` | `./gradlew build`, which runs `testFast` with `arch`; the tests of `build-logic`; `ci/gradle-base-check.sh` | Test, compiler warning, other bytes in a second build, a fast test that needs Docker |
 | `java-services` | `./gradlew testServices` | Test. Reports are uploaded also after a failure |
 | `dependency-files` | `ci/dependency-files.sh check`, `ci/gradle-base-check.sh dependencies` | A hash or lock file is not the one that the command writes, or a planted wrong hash or missing entry stops nothing |
@@ -400,7 +401,7 @@ The file is `deploy/images/java.options` (section 7.3). Files in `/app` belong t
 
 Not permitted in any image or stage: `-agentlib:jdwp`, `-javaagent`, `-XX:StartFlightRecording`, `-XX:+HeapDumpOnOutOfMemoryError`, `com.sun.management.jmxremote`. The variables `JAVA_TOOL_OPTIONS` and `JDK_JAVA_OPTIONS` can add options from outside. So the start-up check reads the real options of the running process (section 13), not only the file.
 
-`agent` and `gateway` use the same list with other memory values (L39).
+`agent` and `gateway` use the same list with other memory values (L39). `gateway` has `-Xmx72m` in place of the first line: below about 250 MiB, Java ignores `MaxRAMPercentage` and takes half of the memory, and with 96 MiB of heap the program can need more than its 192 MiB.
 
 ---
 
@@ -610,7 +611,8 @@ services:
     environment:                 # and the addresses, certificates and password files
       DOCVAULT_PUBLIC_ORIGIN: ${DOCVAULT_PUBLIC_ORIGIN:?delete .env and run init.sh}
       DOCVAULT_PACKS_ENABLED: ch-zh-tax
-    secrets: [db_app, db_worker, tls_ca, tls_vault_service_crt, tls_vault_service_key]
+      DOCVAULT_CORPUS_SIGNING_KEY: /run/secrets/corpus_signing_key
+    secrets: [corpus_signing_key, db_app, db_worker, tls_ca, tls_vault_service_crt, tls_vault_service_key]
     networks: [app, identity, data, jobs]
     depends_on:
       migrate: { condition: service_completed_successfully }
@@ -632,7 +634,7 @@ networks:
   ai-out: { name: docvault-ai-out }
 ```
 
-- A service gets a secret when its code reads it. `s3_app`, `oidc_web`, `oidc_accounts` and `corpus_signing_key` come with their functions.
+- A service gets a secret when its code reads it. `s3_app`, `oidc_web` and `oidc_accounts` come with their functions.
 - The health check asks `/q/health/ready` on port 9000 with `openssl s_client` and wants our CA and the right name. The small `wget` of the image cannot check a CA.
 - `web` has no health check: its image has no client for TLS. It starts last, so `up` ends when the app is ready.
 
@@ -753,6 +755,16 @@ Rules:
 4. Kubernetes stores Secrets readable in etcd by default. The cluster needs encryption at rest for Secrets (k3s: `--secrets-encryption`); the runbook checks it.
 5. After a leak: runbook R06.
 
+**Corpus signing key.** One file with both halves, private key first:
+
+```bash
+openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -out private.pem
+openssl pkey -in private.pem -pubout -out public.pem
+cat private.pem public.pem    # the content of the secret corpus_signing_key
+```
+
+To change the key: make a new pair, add the old `public.pem` to `docvault.corpus.old-public-keys`, and delete the old private key. A file of an old key that holds a private key stops the start. After a leak of the private key, its public key must not stay in this list: whoever has the key can sign with it.
+
 ---
 
 ## 13. Start-up checks
@@ -765,7 +777,7 @@ Class `docvault.service.ops.StartupChecks`. Each check is a pure function with a
 | 2 | The login cookie is forced to `Secure`; the list of trusted proxies is set and has no `/0` range | `proxy_not_valid` |
 | 3 | `docvault_app` and `docvault_worker` own no table, are no superuser, have no BYPASSRLS, are no member of `docvault_migrate` | `role_too_strong` |
 | 4 | Every table with access V or U (README 7) has row-level security ENABLED and FORCED | `rls_missing` |
-| 5 | The schema version of Flyway is the one of this build | `schema_mismatch` |
+| 5 | The schema of the database is the one of this build, or a newer one on which this build still works | `schema_mismatch` |
 | 6 | No other instance holds the instance lock (below) | `second_instance`. It does not stop the start: the service waits and is not ready |
 | 7 | Real Java options: no debug port, agent, heap dump, flight recording | `java_option_refused` |
 | 8 | `/tmp` is a memory file system; the root file system is not writable | `disk_writable` |
@@ -776,6 +788,7 @@ Class `docvault.service.ops.StartupChecks`. Each check is a pure function with a
 | 13 | Enabled packs are found, and their IDs and answer schemas are valid (below) | `pack_not_valid` |
 | 14 | Each name under `docvault.features` is in the list of flags (section 12.1) | `feature_unknown` |
 | 15 | The access log of Quarkus is off. It can write real paths into a file, past the log handler (section 16.3) | `access_log_refused` |
+| 16 | The file of `docvault.corpus.signing-key` holds one key pair for P-256, and each file of `docvault.corpus.old-public-keys` holds one public key ([06, section 16.4](06-ai-analyst.md#164-signature)) | `corpus_key_not_valid` |
 
 The log line is `start_refused` with the code in `failureCode`. A command that is not `migrate` also gives it, with the code `command_unknown`. Two more codes come from the two pools (02, section 2):
 
@@ -788,7 +801,7 @@ The log line is `start_refused` with the code in `failureCode`. A command that i
 - **Check 1** wants the spelling of a browser: lower case, no slash at the end, no port 443. The header `Origin` is compared with it byte by byte.
 - **Check 2** reads `quarkus.http.proxy.trusted-proxies`: addresses, ranges or host names. As soon as there is a key of `quarkus.oidc`, `quarkus.oidc.authentication.cookie-force-secure` must be `true`.
 - **Checks 3 and 4** ask the catalogue of PostgreSQL, not a list in the code. All tables with access V or U are in the schemas `vault`, `session` and `audit`, and these have no other table. So a new table is checked at once.
-- **Check 5:** the number is in `docvault.service.db.StartState`. A test fails when a new migration does not change it. A database without migrations gives the same code.
+- **Check 5:** the number of the build is in `docvault.service.db.StartState`. A test fails when a new migration does not change it. On a newer schema the build starts only if its number is not below the one of `ops.oldest_app_schema()` (part 02, section 15). An older schema, a database without migrations or without this function, and a number that nobody can read give `schema_mismatch`.
 - **Check 7** refuses each option that starts with `-agentlib:`, `-agentpath:`, `-javaagent:`, `-Xrun`, `-XX:StartFlightRecording`, `-XX:+FlightRecorder`, `-XX:+HeapDump` or `-Dcom.sun.management.`. It reads the arguments of the running process, the variables `JAVA_TOOL_OPTIONS`, `JDK_JAVA_OPTIONS` and `_JAVA_OPTIONS`, and asks the Java machine if a heap dump is on.
 - **Check 11** reads the root level and the level of each category.
 - **Check 13** looks at each pack in `docvault.packs.enabled`:
@@ -955,6 +968,7 @@ One JSON object per line to standard output. **Only** these fields:
 | `jobType`, `jobState`, `attempt`, `failureCode` | README 10. `failureCode` also holds the fixed codes of section 13, of `migrate` (02, section 15) and of the release file (11, section 11.4) | |
 | `commit` | first 12 characters of the commit ID, only in `service_started` of an image | `000000000000` |
 | `logger` | name of the logger, only with the event `library`. `other` if it does not have the form of a class name | `io.quarkus` |
+| `sqlState`, `constraint` | SQLSTATE and name of the constraint, only with the event `database_fault` | `23505` |
 | `errorClass`, `errorAt` | class name; own class and line number | Missing when an error has no cause |
 | `count`, `bytes` | number | |
 
@@ -963,7 +977,7 @@ Not in the log: `sub`, `LogUserId`, vault ID, document ID, address, query, body,
 ### 16.2 `SafeLog`
 
 ```java
-public enum LogEvent { SERVICE_STARTED, START_REFUSED, START_WARNED, MIGRATE_ENDED, MIGRATE_FAILED, RELEASE_FILE_REFUSED, INSTANCE_LOCK_WAITS, INSTANCE_LOCK_TAKEN, INSTANCE_LOCK_LOST, REQUEST_ENDED, REQUEST_FAILED, JOB_CLAIMED, JOB_ENDED, INTAKE_ENDED, SECURITY_ALARM, LIBRARY /* ... */ }
+public enum LogEvent { SERVICE_STARTED, START_REFUSED, START_WARNED, MIGRATE_ENDED, MIGRATE_FAILED, RELEASE_FILE_REFUSED, INSTANCE_LOCK_WAITS, INSTANCE_LOCK_TAKEN, INSTANCE_LOCK_LOST, REQUEST_ENDED, REQUEST_FAILED, JOB_CLAIMED, JOB_ENDED, INTAKE_ENDED, SECURITY_ALARM, DATABASE_FAULT, LIBRARY /* ... */ }
 
 public final class SafeLog {
     public static void info(LogEvent event, Field... fields) { ... }
@@ -971,10 +985,10 @@ public final class SafeLog {
     public static void error(LogEvent event, Throwable cause, Field... fields) { ... }  // class names only
 }
 
-public sealed interface Field permits IdField, CodeField, NumberField, TimeField, CommitField { }
+public sealed interface Field permits IdField, CodeField, NumberField, TimeField, CommitField, SqlField { }
 ```
 
-There is no method that takes a free text. `CodeField` takes only an enum and writes its `toString()`, so an enum of routes can give the template. `CommitField` takes only a full commit ID. `TimeField` is `durationMs`; `ts` comes from `SafeLog`. The name of a field is a constant of its type, so another name cannot be made. `agent` has a small copy (README 3.1, rule 6). `gateway`, `sandbox-runner` and `docproc` use the same fields and the same idea.
+There is no method that takes a free text. `CodeField` takes only an enum and writes its `toString()`, so an enum of routes can give the template. `CommitField` takes only a full commit ID, and `SqlField` only a SQLSTATE or the name of a constraint. `TimeField` is `durationMs`; `ts` comes from `SafeLog`. The name of a field is a constant of its type, so another name cannot be made. `agent` has a small copy (README 3.1, rule 6). `gateway`, `sandbox-runner` and `docproc` use the same fields and the same idea.
 
 ### 16.3 Logs of foreign libraries
 
@@ -1177,7 +1191,7 @@ A restore of **one** user or one document is not offered. The export (FR-09) is 
 Versions of the app, one instance, short stop (about 1 to 2 minutes, T).
 
 1. Read the release notes: migration yes or no, new required values, change of a data format.
-2. `ci/release-verify.sh <version>`: signature and digests (section 23).
+2. `ci/release-verify.sh <folder> <public key> --running <release.json of the running version>`: signature, form, hashes, version and the class of the way back (part 11, section 11.2).
 3. Run the backup job by hand, wait for the good end.
 4. Set the runner to 0. Running units may end; the lease time is the maximum wait. Or skip the wait: jobs go back to the queue.
 5. `helm upgrade --atomic`. `Recreate` stops the old `vault-service`: it saves the index, then ends. The init container migrates. The new one starts.
@@ -1185,7 +1199,7 @@ Versions of the app, one instance, short stop (about 1 to 2 minutes, T).
 
 - Vault sessions stay in the database (state `DORMANT`) and open again with the next request. PostgreSQL itself may restart in a planned way without loss of the unlogged tables; after a crash they are empty, and users unlock again.
 - From the first real document on, each migration works with the running and the next version (part 02, section 15).
-- **Way back:** without a migration, `helm rollback`. After a migration there is no automatic way back: fix forward, or restore. So a migration that removes or renames something comes one release later than the code that stops using it.
+- **Way back:** by the class of part 11, section 11.6. After a migration that only adds something, the older version starts again. After one that removes or changes something: fix forward, or restore. So such a migration comes one release later than the code that stops using the old form.
 - Until the first real document is stored, migrations may be rewritten (README 5). `docs/UNVERIFIED.md` and `AGENTS.md` name the day when this ended.
 - Locked content never changes in a migration (NFR-56).
 - PostgreSQL and Keycloak: minor versions in the normal way. A new main version of PostgreSQL uses dump and restore, which is also a restore test. Keycloak changes its database by itself; make a backup first.
@@ -1211,7 +1225,7 @@ Version `0.N.P` until the gate step. Tag `vX.Y.Z`. The version is in `/api/publi
 | 9. GitHub release with notes, SBOM, `release.json`. **No image file** | no | yes |
 
 - **Local test:** a local stack may use images that were built on the same machine. Two builds of the same commit are not always equal, because system packages change; so digests of CI and of the machine can differ. A stage uses only released digests.
-- **Signature:** cosign with an own key (T). The key-free way of cosign writes the name of the repository into a public list for ever. The private key is in the GitHub environment `release`, which needs the approval of the owner.
+- **Signature:** `ssh-keygen -Y sign` with an own Ed25519 key (part 11, section 9.5). Nothing goes into a public list. The private key is in the GitHub environment `release`, which needs the approval of the owner.
 - **A signature that nobody checks protects nothing.** `ci/release-verify.sh` runs before each deployment. From the gate step, the cluster refuses unsigned images with an admission tool; which tool: not verified.
 - Architecture: `linux/amd64` only, until a target needs another one.
 - Changelog: from the first deployed version. One small file per change in `changelog.d/`, joined at the release. It is also the change record for ISO control 8.32.

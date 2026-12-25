@@ -1,0 +1,1 @@
+- The gateway can send a new AI request to the provider and writes a new answer from known fields. The runner cannot start it with an AI route yet.

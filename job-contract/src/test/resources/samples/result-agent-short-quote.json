@@ -1,0 +1,137 @@
+{
+  "contract": 1,
+  "jobId": "00000000-0000-4000-8000-000000000001",
+  "attempt": 1,
+  "type": "QUESTION",
+  "tool": {
+    "program": {
+      "name": "TEST-program",
+      "version": "0"
+    }
+  },
+  "outputs": [],
+  "body": {
+    "format": 1,
+    "promptVersion": "agent-1",
+    "packInstructionsVersion": "TEST-1",
+    "model": "TEST-model",
+    "corpusReleaseId": "00000000-0000-4000-8000-000000000001",
+    "statements": [
+      {
+        "type": "RULE",
+        "text": "TEST-rule",
+        "citations": [
+          {
+            "sourceVersionId": "00000000-0000-4000-8000-000000000002",
+            "page": 1,
+            "quote": "TEST-quote"
+          }
+        ],
+        "amounts": []
+      },
+      {
+        "type": "AMOUNT",
+        "text": "TEST-total: {a1}, {a2}",
+        "citations": [],
+        "amounts": [
+          {
+            "slot": "a1",
+            "valueId": "00000000-0000-4000-8000-000000000003",
+            "amount": "0.01"
+          },
+          {
+            "slot": "a2",
+            "calculation": "c1",
+            "amount": "0.01"
+          }
+        ]
+      }
+    ],
+    "calculations": [
+      {
+        "ref": "c1",
+        "label": "TEST-sum",
+        "operation": "SUM",
+        "roundTo": "0.01",
+        "operands": [
+          {
+            "valueId": "00000000-0000-4000-8000-000000000003"
+          }
+        ],
+        "result": "0.01",
+        "unit": "CHF"
+      },
+      {
+        "ref": "c2",
+        "label": "TEST-product",
+        "operation": "MULTIPLY",
+        "operands": [
+          {
+            "number": "0.01",
+            "unit": "CHF",
+            "citation": {
+              "sourceVersionId": "00000000-0000-4000-8000-000000000002",
+              "page": 1,
+              "quote": "TEST-quote with CHF 0.01"
+            }
+          },
+          {
+            "number": "1"
+          }
+        ],
+        "result": "0.01",
+        "unit": "CHF"
+      },
+      {
+        "ref": "c3",
+        "label": "TEST-largest",
+        "operation": "MAX",
+        "operands": [
+          {
+            "calculation": "c1"
+          },
+          {
+            "calculation": "c2"
+          }
+        ],
+        "result": "0.01",
+        "unit": "CHF"
+      }
+    ],
+    "proposals": [
+      {
+        "kind": "VALUE_CORRECT",
+        "documentId": "00000000-0000-4000-8000-000000000004",
+        "valueId": "00000000-0000-4000-8000-000000000003",
+        "newText": "CHF 0.01",
+        "page": 1,
+        "reason": "TEST-reason"
+      },
+      {
+        "kind": "DOCUMENT_CHANGE",
+        "documentId": "00000000-0000-4000-8000-000000000004",
+        "attribute": "YEAR",
+        "newText": "1970",
+        "reason": "TEST-reason"
+      },
+      {
+        "kind": "OWN_ENTRY",
+        "field": "TEST-field",
+        "amountFrom": {
+          "calculation": "c1"
+        },
+        "reason": "TEST-reason"
+      },
+      {
+        "kind": "OPEN_QUESTION",
+        "title": "TEST-title",
+        "reason": "TEST-reason"
+      }
+    ],
+    "counts": {
+      "turns": 2,
+      "toolCalls": 3,
+      "toolErrors": 0
+    }
+  }
+}

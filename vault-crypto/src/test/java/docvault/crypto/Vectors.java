@@ -23,6 +23,7 @@ final class Vectors {
     static final UUID VAULT = UUID.fromString("00000000-0000-4000-8000-000000000001");
     static final UUID METHOD = UUID.fromString("00000000-0000-4000-8000-000000000002");
     static final UUID RECORD = UUID.fromString("00000000-0000-4000-8000-000000000003");
+    static final UUID JOB = UUID.fromString("00000000-0000-4000-8000-000000000004");
 
     private static final JsonObject FILE = read();
 
