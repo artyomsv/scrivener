@@ -1,4 +1,5 @@
 import { type ReactElement, useState } from "react";
+import { LeaveQuestion } from "../../design/forms/LeaveQuestion";
 import { AlertDialog } from "../../design/primitives/AlertDialog";
 import { Button } from "../../design/primitives/Button";
 import { Dialog } from "../../design/primitives/Dialog";
@@ -154,7 +155,13 @@ function Panel({
   );
 }
 
-const LAYERS = ["question", "warning", "long dialog", "side panel"] as const;
+const LAYERS = [
+  "question",
+  "warning",
+  "long dialog",
+  "side panel",
+  "leave question",
+] as const;
 type Layer = (typeof LAYERS)[number];
 
 /** Dialogs and the side panel. Each one opens with its button. */
@@ -220,6 +227,11 @@ export function DialogSamples(): ReactElement {
         onAsk={() => {
           setAsking(true);
         }}
+      />
+      <LeaveQuestion
+        isAsking={layer === "leave question"}
+        onStay={close}
+        onLeave={close}
       />
     </Sample>
   );

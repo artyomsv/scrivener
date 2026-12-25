@@ -1,0 +1,1 @@
+- The new classes of `vault-crypto` lock and open files of any size as a stream. Nothing uses them yet.

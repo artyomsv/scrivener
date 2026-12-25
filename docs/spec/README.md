@@ -91,7 +91,7 @@ The product name can change (D13). So no module, package, table, path or configu
 
 | Module (folder) | Kind | Package | Job | May depend on |
 |---|---|---|---|---|
-| `vault-crypto` | Java library, no framework | `docvault.crypto` | All crypto: suites, HPKE, locks, streaming, HKDF, check data | JDK, Tink |
+| `vault-crypto` | Java library, no framework | `docvault.crypto` | All crypto: suites, HPKE, locks, streaming, HKDF, check data. The padding frame (02, section 11) | JDK, Tink |
 | `job-contract` | Java library, no framework | `docvault.job.contract` | Job types, failure codes, limits, JSON Schemas of packet and results (`contract/v1/*.schema.json`), also read by `docproc`. The five tools and the answer schema of the agent (`contract/v1/tools.json`, `agent-answer.json`). The pure `Calculator` (`docvault.job.contract.calc`), used by `agent` and by the checker | JDK |
 | `pack-api` | Java library, no framework | `docvault.pack.api` | Interface between core and pack (section 16) | JDK |
 | `pack-ch-zh-tax` | Java library, no framework | `docvault.pack.chzhtax` | Pack "Swiss tax, Zurich" | `pack-api` |
@@ -126,12 +126,13 @@ Hard rules, each with a test in `arch`:
 
 ### 3.2 Packages of `vault-service`
 
-Each feature package holds its REST resource, service and records. Its SQL is in the sub-package `dao`. A feature may call the service of another feature, never its `dao`.
+Each feature package holds its REST resource, service and records. Its SQL is in the sub-package `dao`. A feature may call the service of another feature, never its `dao`. The one type of a `dao` that all may name is `VaultRef` (02, section 5).
 
 | Package `docvault.service.` | Job | Owner part |
 |---|---|---|
 | `web` | Error mapper, headers, CSRF filter, idempotency, paging, polling feed | 03 |
 | `db` | `Sql` helper, transaction user, roles, migrations | 02 |
+| `content` | `RecordFormat` and the padded JSON of locked records. The form of each record is in its feature package | 02 |
 | `log` | `SafeLog`, request ID | 09 |
 | `account` | User row, settings, `CurrentUser`, account deletion request | 01 |
 | `session` | Login events, vault session, open vaults, lock | 01 |
@@ -889,7 +890,7 @@ Prefix of all own keys: `docvault.` in YAML, `DOCVAULT_` in the environment (`do
 | `docvault.build.commit` | Full commit ID, set by the build of the image. Only for the start log | 11 |
 | `docvault.db.app.*`, `docvault.db.worker.*` | Two connection pools: `url`, `ca` and `password-file`. No default | 02 |
 | `docvault.db.migrate.*` | Address, CA and password file. Only for the command `migrate`, never for the running service | 02 |
-| `docvault.storage.*` | S3 address, region, buckets, access | 02 |
+| `docvault.storage.*` | S3 address, region, CA, buckets, access | 02 |
 | `docvault.retention.*` | Retention times | 02 |
 | `docvault.web.*` | Paging, idempotency, polling | 03 |
 | `docvault.jobs.*` | Lease, tries, pauses, parallel jobs | 04 |
@@ -897,7 +898,7 @@ Prefix of all own keys: `docvault.` in YAML, `DOCVAULT_` in the environment (`do
 | `docvault.gateway.*` | AI address, path, key, body and token limits | 04 |
 | `docvault.upload.*`, `docvault.index.*`, `docvault.export.*` | Limits of files, index and export | 05 |
 | `docvault.ai.*` | Providers, models, prices with source and date, default provider (empty until D3), `job-budget.*` per job type, `call-timeout` | 06 |
-| `docvault.corpus.*` | Signing key | 06 |
+| `docvault.corpus.*` | `signing-key`: path of the PEM file with the key pair. No default. `old-public-keys`: paths of the old public keys, optional | 06 |
 | `docvault.packs.enabled` | List of pack IDs. MVP: `ch-zh-tax`. Required as soon as the image holds a pack (09, section 13) | 07 |
 | `docvault.log.*`, `docvault.metrics.*` | Logs and metrics | 09 |
 | `docvault.tls.*` | Paths of the PEM files `certificate` and `key` of the service. No default | 09 |
@@ -1050,7 +1051,7 @@ Token names that the brand book must deliver (light and dark). No part names a c
 
 ## 16. Core and pack
 
-A pack is a pure library. It has no input or output, no clock, no log, no network, no database, no thread and no random number. The core gives it opened data and gets data back. The core finds packs with `java.util.ServiceLoader<Pack>` and uses only those in `docvault.packs.enabled`.
+A pack is a pure library. It has no input or output, no clock, no log, no network, no database, no thread and no random number. The core gives it opened data and gets data back. The core finds packs with `java.util.ServiceLoader<Pack>` and uses only those in `docvault.packs.enabled`. Each pack passes the contract test T-PAC-01 (`PackContract`). It is a test fixture of `pack-api`, so other modules use it only in tests.
 
 ```java
 package docvault.pack.api;
@@ -1166,7 +1167,7 @@ Rules:
 18. A new version of a pack can drop an own entry. A stored entry with an ID that is no longer in the list stays in the return, but `guide` does not get it. The return is not `READY` until the user removes it. So no typed amount disappears in silence.
 19. **List rows.** An attachment that the form asks for as a list has `rows`; for all others the list is empty. One `ListRow` is one line of the printed table: date, receiver, amount and document. `receiver` is content from a paper, for example its issuer. A row without a receiver can say with `nameKey` what it is, for example a cost that the user typed. What is not known is an empty `Optional` and is shown as `—`, never as 0 or as a guessed date.
 20. `valueIds` are the values behind the row. `needsCheck` is true if one of them does not count as checked. The core refuses a row that says false and has such a value. The core also adds the amounts to the total of the list; neither the pack nor the browser does. This total holds also the rows with `needsCheck`, and the page says how many amounts are not checked. A freeze refuses such a row, so a frozen total has only checked amounts.
-21. **German texts.** `germanText(key)` gives the German text of a key. The core asks only for the frozen copy (table below). It must know each key that `guide`, `attachments` and `ownEntries` can give, for each year that is not `NOT_SUPPORTED`; for another key it can be empty. The text is the same as in the German messages of the UI: T-PAC-01 compares the two. A key without a text is a fault of the pack: the freeze gives `internal_error` and makes no copy.
+21. **German texts.** `germanText(key)` gives the German text of a key. The core asks only for the frozen copy (table below). It must know each key that `guide`, `attachments` and `ownEntries` can give, for each year that is not `NOT_SUPPORTED`; for another key it can be empty. The text is the same as in the German messages of the UI: T-PAC-08 compares the two. T-PAC-01 finds a missing text. A key without a text is a fault of the pack: the freeze gives `internal_error` and makes no copy.
 22. **Constants.** `constants(year)` lists each constant that a step of this year can name with `constantId`. The core refuses a step with another ID. `place` is the place in the source as a short text in the language of the source, for example a printed page number and a line. It is not the page number of the file: that number belongs to the stored source version, and the pack does not know it. So a page shows the text and opens the source at its start. The value of a constant is in the `Operand`. The core finds the source version by `sourceNeedId`, as in rule 13.
 
 **Where each German label of a frozen copy comes from.** The server collects all of them at the freeze. The request holds only the version, the filing date and the receipt (03, section 14), so no text of a browser becomes a part of the copy.
@@ -1216,7 +1217,7 @@ Part 01 owns formats and labels. These names are fixed for all parts:
 | Part in check data | `content` (file, text, layout), `values`, `key`, `result`, `session` |
 | HKDF label form | `docvault/v1/<purpose>`. Purposes: `unlock-key`, `method-key-pair`, `method-list`, `session-lookup`, `session-lock`, `result-key` |
 | HPKE `info` form | `docvault/v1/seal/method` or `docvault/v1/seal/job-packet`, followed by the bound IDs in the fixed encoding |
-| Corpus signature | ECDSA P-256 with SHA-256. Labels `docvault/v1/sign/corpus-version` and `docvault/v1/sign/corpus-release`. The signed fields and their order are in 06, section 16.4 |
+| Corpus signature | ECDSA P-256 with SHA-256, 64 bytes (`r` and `s`). Labels `docvault/v1/sign/corpus-version` and `docvault/v1/sign/corpus-release`. The signed fields and their order are in 06, section 16.4 |
 
 A sandbox never gets the vault key, a method key or a session secret. It gets data keys, and one result key and one output key for its attempt. Both come from the result secret with the purpose `result-key`; a bound field says `RESULT` or `OUTPUT`.
 
@@ -1249,6 +1250,6 @@ Later: `MEMBER_INVITED`, `MEMBER_REMOVED`.
 
 - A second HTTPS server with its own port inside one Quarkus service (13.3).
 - Filling of the vault code by password apps on `app.localhost` (13.3).
-- Tink in the product code: import of a key pair made with `DeriveKeyPair`, and equal bytes in Java and Python (17). A trial with both languages passed (01, section 23).
+- Tink in the product code: equal bytes in Java and Python (17). A trial with both languages passed (01, section 23).
 - React Aria Components and Lingui with the strict CSP; openapi-typescript with TypeScript 7 (4).
 - All limits with (T) (14).
