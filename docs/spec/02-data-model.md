@@ -1717,7 +1717,7 @@ The tests of the wall take the tables from the catalog. A new table needs one ro
 
 ## 17. Sizes
 
-For one full vault: 5,000 documents, 25,000 pages (L16), each document from its own upload. All numbers are calculated from assumptions, not measured (T).
+For one full vault: 5,000 documents, 25,000 pages (L16), each document from its own upload. All numbers are calculated from assumptions, not measured (T), except the size of a page image and of its text (spike 2, [record](../spikes/spike-2-ocr.md)).
 
 | Table | Rows | Assumed row with index | Sum |
 |---|---|---|---|
@@ -1733,16 +1733,16 @@ For one full vault: 5,000 documents, 25,000 pages (L16), each document from its 
 | S3 content | Assumption | Sum |
 |---|---|---|
 | Original files | limit L15 | 5 GB |
-| Page images | 25,000 of 300 KB; at the limit L19 of 2 MB it is 50 GB | 7.5 GB |
+| Page images | 25,000 of 360 KB; at the limit L19 of 2 MB it is 50 GB | 9 GB |
 | Text and layout | 20 KB per page | 0.5 GB |
 | Index | max L60 | 0.25 GB |
-| **S3** | | **about 13 GB** |
+| **S3** | | **about 15 GB** |
 
 What this means:
 
 - A key change relocks about 100,000 rows, so 200 batches of 500. With 150,000 value sets it is 200,000 rows and 400 batches.
 - `value_set` is the largest table. If more than 10 versions per document are normal, the first step is to merge changes that one person makes within a few minutes. This needs a change of README, section 7, so it is not done now.
-- Spike 2 must measure the size of a page image and of the text with layout.
+- Spike 2 measured both sizes per page. A page image has a median of 328 to 359 kB, by the kind of page, and the largest has 534 kB. Text with layout has a median of 13.3 kB as JSON and 4.2 kB with Deflate; the largest has 41.8 kB. So 20 KB is enough for the text.
 
 ---
 
@@ -1753,7 +1753,7 @@ What this means:
 | All SQL of this file on PostgreSQL 18 | Slices DM1 to DM19 |
 | Index use with a policy function that reads another table | Plan test, slice DM11 |
 | `--no-unlogged-table-data` together with `pg_read_all_data` and row-level security | Restore test, part 09 |
-| Size assumptions of section 17. Only the index is measured: 142.3 MiB of locked files for 25,000 pages, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51478162346)) | Spike 2 |
+| Size assumptions of section 17. Page images and text are measured with 40 scanned pages (spike 2, [record](../spikes/spike-2-ocr.md)), and the index: 142.3 MiB of locked files for 25,000 pages, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51478162346)) | Spike 2 |
 
 ---
 

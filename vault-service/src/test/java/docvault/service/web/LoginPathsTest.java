@@ -184,13 +184,23 @@ class LoginPathsTest {
 
     @Test
     void aLogoutFromAnotherSiteIsRefused() throws Exception {
-        TestApi.assertRefused(ErrorCode.ORIGIN_REFUSED, logoutFrom("cross-site"));
+        HttpResponse<String> response = logoutFrom("cross-site");
+        TestApi.assertRefused(ErrorCode.ORIGIN_REFUSED, response);
+        assertTrue(response.headers().firstValue("Set-Cookie").isEmpty(), "no cookie is deleted");
     }
 
     @ParameterizedTest
     @ValueSource(strings = {"same-origin", "same-site", "none"})
     void aLogoutFromTheAppIsPermitted(String site) throws Exception {
-        assertAtTheStartPage(logoutFrom(site));
+        HttpResponse<String> response = logoutFrom(site);
+        assertAtTheStartPage(response);
+        String cookie = TestApi.header(response, "Set-Cookie");
+        assertAll(
+                () -> assertTrue(cookie.startsWith("__Host-docvault=; Max-Age=0;"), cookie),
+                () -> assertTrue(cookie.contains("; Path=/;"), cookie),
+                () -> assertTrue(cookie.contains("; Secure"), cookie),
+                () -> assertTrue(cookie.contains("; HTTPOnly"), cookie),
+                () -> assertTrue(cookie.contains("; SameSite=Strict"), cookie));
     }
 
     @ParameterizedTest

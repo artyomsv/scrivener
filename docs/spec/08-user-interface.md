@@ -502,6 +502,7 @@ Each page sheet names only what is special. If a sheet says "common", this table
 | Already logged in | Goes to the return path or to `/`. Not with the message "Your login ended.": if the service says both, the user would go around in a circle |
 | `GET /api/me` or `GET /api/public-config` fails with another code | The page stays as it is. Without a version, no version is shown |
 | `login_service_unavailable` | "The login service does not answer. Your documents are not affected." Button "Try again" |
+| `login_service_unavailable` after a logout (reason `LOGGED_OUT`) | "You are logged out of this app. The login service did not answer, so your login there may still be open. Then the next login in this browser needs no password. To end it too, log in and log out again when the service is back." (de: "Sie sind von dieser App abgemeldet. Der Anmeldedienst hat nicht geantwortet. Ihre Anmeldung dort ist vielleicht noch offen. Dann braucht die nächste Anmeldung in diesem Browser kein Passwort. Um auch sie zu beenden, melden Sie sich an und wieder ab, sobald der Dienst antwortet.") Button "Try again". The text stays until the user leaves the page, also when the service is back |
 | Unsupported browser | Screen X6 |
 | Locked, waiting, partial, empty | Do not exist here |
 
@@ -754,7 +755,7 @@ The line between the panes can be moved with pointer and keys. Its place is save
 | `CALCULATED` | calculated | berechnet | `sum` |
 | `CHECKED` | checked by a person | von einer Person geprüft | `check` |
 
-**Order:** as in [05](05-documents-and-search.md), section 10: `UNCLEAR`, open differences, machine values that are key amounts, other machine values, calculated, checked. The filter "To check" is on when there is something to check. After "Check", the focus goes to the next value to check. The item stays in its place until the page is loaded again, so the list does not jump.
+**Order:** as in [05](05-documents-and-search.md), section 10: `UNCLEAR`, fields without a value, open differences, machine values that are key amounts, other machine values, calculated, checked. The filter "To check" is on when there is something to check. After "Check", the focus goes to the next value to check. The item stays in its place until the page is loaded again, so the list does not jump.
 
 **Check:** the button is active only when the place of the value is on the screen, or when the item says that there is no place.
 
