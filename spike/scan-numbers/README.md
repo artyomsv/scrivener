@@ -112,3 +112,11 @@ RapidOCR reads the amounts of a page with a text layer again in **0.57 s per pag
 - Real papers with other fonts, stamps or handwriting. All pages are made by one generator.
 - Broken text layers of real programs. The faults are planted.
 - gVisor, and two units at the same time.
+
+## Added later: RapidOCR without the step that turns lines
+
+`rapidocr-no-turn` was run 3 times. Digit errors: 39, against 94 with the step. Per 1,000 digits: 0.51 wrong, 1.27 missing, 0.70 extra; in amounts 0.20, 0.00 and 0.00. So the step loses lines, and the "Not verified" above is answered.
+
+`signs.mjs` counts amounts with right digits and a wrong sign, which `compare.py` does not see: 5 of 1,025 with RapidOCR.
+
+The times of these runs, and all final numbers, are in the record `docs/spikes/spike-2-ocr.md` on the branch `g0-spike-2-ocr`.
