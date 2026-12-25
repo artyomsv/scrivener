@@ -36,11 +36,13 @@ found() { # name, rule
 # One value per line. A key file has many lines, and each of them is a value.
 read_secrets() { # folder
   local file
+  : >"$work/codes"
   find -L "$1" -type f -print0 >"$work/secret-files" || fail "cannot read the secrets folder"
   while IFS= read -r -d '' file; do
     # "-----BEGIN" is no value, and a very short text is found everywhere.
     tr -d '\r' <"$file" | grep -aE '.{8}' | grep -avE '^-----' >>"$work/secrets" ||
       fail "a file of the secrets folder has no value with 8 characters or more"
+    { tr -d '\r' <"$file" | grep -axE '[0-9]{6}' || [[ $? -eq 1 ]]; } >>"$work/codes"
   done <"$work/secret-files"
   [[ -s $work/secrets ]] || fail "the secrets folder is empty"
 }
@@ -49,6 +51,15 @@ has_secret() { # reads standard input
   local code=0
   grep -aqF -f "$work/secrets" || code=$?
   [[ $code -le 1 ]] || fail "cannot search for the secrets"
+  return "$code"
+}
+
+# A one-time code is short, and the numbers of a trace can hold the same digits. So only the text of a
+# page is searched, and only for the whole word. Tests with a login have no trace.
+has_code() { # reads standard input
+  local code=0
+  grep -aqwF -f "$work/codes" || code=$?
+  [[ $code -le 1 ]] || fail "cannot search for the one-time codes"
   return "$code"
 }
 
@@ -111,6 +122,7 @@ check_file() { # folder, place, path, name for the log
   if has_secret <<<"$3"; then found "$4" "a secret of the stack in the name"; fi
   is_known_type "$2" "$3" || found "$4" "file type is not permitted"
   if has_secret <"$file"; then found "$4" "a secret of the stack"; fi
+  if [[ $3 == *.md ]] && has_code <"$file"; then found "$4" "a one-time code"; fi
   foreign_addresses <"$file" >"$work/addresses" || fail "cannot search for addresses"
   if [[ -s $work/addresses ]]; then
     found "$4" "an address that is not *.localhost"

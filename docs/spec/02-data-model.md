@@ -1118,6 +1118,8 @@ CREATE POLICY old_rows ON audit.access_log FOR ALL TO docvault_logclean
 
 The time of L70 is in the policy. So this role cannot delete a newer line, also with a wrong configuration. A change of L70 needs a migration.
 
+PostgreSQL counts the 12 months in the time zone of the connection. Another zone moves the limit by one day at most, on the last days of February. The job always takes UTC.
+
 ---
 
 ## 8. Data keys and record versions
