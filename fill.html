@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; font-src 'self'; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'self'; object-src 'none'; require-trusted-types-for 'script'" />
+    <meta name="robots" content="noindex" />
+    <meta name="referrer" content="no-referrer" />
+    <title>TEST: 1, fill in</title>
+    <link rel="icon" href="icon.svg" />
+    <link rel="stylesheet" href="tokens.css" />
+    <link rel="stylesheet" href="style.css" />
+    <script src="csp-log.js"></script>
+    <script type="module" src="fill.js"></script>
+  </head>
+  <body>
+    <main>
+      <a class="back screen-only" href="./">Back to the list</a>
+      <h1>1. Fill in the code</h1>
+      <p>Let your password app fill in the code. Then tap "Check the code".</p>
+      <p id="second-device" hidden>The mark in the result must be the same as on the first device.</p>
+      <div id="form-place"></div>
+      <div id="result-place"></div>
+      <div id="next" hidden>
+        <p>You can also copy the code from your password app, paste it by hand and check again.</p>
+        <a id="next-link" class="button quiet" href="replace.html">Go to test 2</a>
+      </div>
+    </main>
+  </body>
+</html>

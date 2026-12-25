@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; font-src 'self'; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'self'; object-src 'none'; require-trusted-types-for 'script'" />
+    <meta name="robots" content="noindex" />
+    <meta name="referrer" content="no-referrer" />
+    <title>TEST: five tests</title>
+    <link rel="icon" href="icon.svg" />
+    <link rel="stylesheet" href="tokens.css" />
+    <link rel="stylesheet" href="style.css" />
+    <script src="csp-log.js"></script>
+  </head>
+  <body>
+    <main>
+      <h1>Five tests</h1>
+      <p>All codes here are TEST codes and open nothing. The pages store nothing and send nothing. Never enter a real code.</p>
+      <p>If your password app has old entries "TEST vault" for this page, delete them first.</p>
+      <ol class="tests">
+        <li>
+          <p><strong>1. Save and fill in a code.</strong> On the phone and on the computer.</p>
+          <a class="button" href="save.html">Start test 1</a>
+          <a class="button quiet" href="fill.html">Second device: fill in the same code</a>
+        </li>
+        <li>
+          <p><strong>2. Replace the code.</strong> Do test 1 first.</p>
+          <a class="button" href="replace.html">Start test 2</a>
+        </li>
+        <li>
+          <p><strong>3. Same keys as Java.</strong> One tap.</p>
+          <a class="button" href="keys.html">Start test 3</a>
+        </li>
+        <li>
+          <p><strong>4. Read a paper with the camera.</strong> Print the sheet first. No printer: open the sheet on another screen.</p>
+          <a class="button" href="camera.html">Start test 4</a>
+          <a class="button quiet" href="sheet.html">Open the TEST sheet</a>
+        </li>
+        <li>
+          <p><strong>5. Password app and page rules.</strong> On a computer, once with and once without the browser extension of your password app.</p>
+          <a class="button" href="csp.html">Start test 5</a>
+        </li>
+      </ol>
+      <p>After each test, tap "Copy the result" and send the text. At the end, delete the entries "TEST vault".</p>
+    </main>
+  </body>
+</html>
