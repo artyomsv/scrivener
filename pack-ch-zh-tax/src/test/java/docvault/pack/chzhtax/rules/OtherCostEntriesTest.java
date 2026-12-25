@@ -6,9 +6,11 @@ import static docvault.pack.chzhtax.rules.OtherJobCostsTest.main;
 import static docvault.pack.chzhtax.rules.OtherJobCostsTest.onlyOtherCosts;
 import static docvault.pack.chzhtax.rules.OtherJobCostsTest.side;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 
 import docvault.arch.Covers;
 import docvault.pack.api.GuideFieldState;
+import docvault.pack.api.YearFacts;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
@@ -93,5 +95,13 @@ class OtherCostEntriesTest {
 
         assertNoAmount(GuideNotes.ANSWER_MISSING, job.line(FLAT, Column.STATE));
         assertNoAmount(GuideNotes.ANSWER_MISSING, job.line(TOTAL, Column.STATE));
+    }
+
+    /** An own amount for line 100 has no certificate, so nobody knows the part of the year. */
+    @Test
+    void withoutACertificateTheYearIsNotWhole() {
+        YearFacts none = TestYear.couple().facts();
+
+        assertFalse(JobFacts.of(Who.ONE, none, List.of()).isWholeYear());
     }
 }
