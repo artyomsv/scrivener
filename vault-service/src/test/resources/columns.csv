@@ -15,6 +15,40 @@ vault.vault,method_list_check,READABLE,Vault,check value of the method list
 vault.vault,locked_content,LOCKED,Vault,Name
 vault.vault,created_at,READABLE,Vault,times
 vault.vault,updated_at,READABLE,Vault,times
+vault.unlock_method,id,READABLE,Unlock method,ID
+vault.unlock_method,vault_id,READABLE,Unlock method,vault ID
+vault.unlock_method,kind,READABLE,Unlock method,type
+vault.unlock_method,state,READABLE,Unlock method,state
+vault.unlock_method,public_key,READABLE,Unlock method,public key
+vault.unlock_method,sealed_vault_key,LOCKED,Unlock method,sealed vault key
+vault.unlock_method,epoch,READABLE,Unlock method,epoch
+vault.unlock_method,locked_content,LOCKED,Unlock method,Label
+vault.unlock_method,created_at,READABLE,Unlock method,times
+vault.unlock_method,tested_at,READABLE,Unlock method,times
+vault.unlock_method,last_used_at,READABLE,Unlock method,times
+vault.data_key,id,READABLE,Data key,ID
+vault.data_key,vault_id,READABLE,Data key,vault ID
+vault.data_key,record_type,READABLE,Data key,record type
+vault.data_key,record_id,READABLE,Data key,record ID
+vault.data_key,part,READABLE,Data key,part
+vault.data_key,version,READABLE,Data key,record version
+vault.data_key,epoch,READABLE,Data key,epoch
+vault.data_key,locked_key,LOCKED,Data key,The key
+vault.data_key,format_version,READABLE,Data key,format version
+vault.old_vault_key,vault_id,READABLE,"Old vault key, key change",Vault ID
+vault.old_vault_key,old_epoch,READABLE,"Old vault key, key change",epochs
+vault.old_vault_key,new_epoch,READABLE,"Old vault key, key change",epochs
+vault.old_vault_key,locked_key,LOCKED,"Old vault key, key change",The old key
+vault.old_vault_key,created_at,READABLE,"Old vault key, key change",times
+vault.key_change,vault_id,READABLE,"Old vault key, key change",Vault ID
+vault.key_change,new_epoch,READABLE,"Old vault key, key change",epochs
+vault.key_change,kind,READABLE,"Old vault key, key change",kind
+vault.key_change,state,READABLE,"Old vault key, key change",state
+vault.key_change,done_rows,READABLE,"Old vault key, key change",progress
+vault.key_change,total_rows,READABLE,"Old vault key, key change",progress
+vault.key_change,cursor_key,READABLE,"Old vault key, key change",place where it continues
+vault.key_change,started_at,READABLE,"Old vault key, key change",times
+vault.key_change,finished_at,READABLE,"Old vault key, key change",times
 corpus.source,id,READABLE,Corpus,All: it is public. Also who approved and when
 corpus.source,publisher,READABLE,Corpus,All: it is public. Also who approved and when
 corpus.source,title,READABLE,Corpus,All: it is public. Also who approved and when
