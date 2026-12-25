@@ -36,6 +36,17 @@
   font-weight: 600;
 }
 
+/* The button that shows a secret text stands beside the box. */
+.withShow {
+  display: grid;
+  gap: var(--space-2);
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.withShow button {
+  min-width: 5rem;
+}
+
 /* Holds an icon or a button inside the box. */
 .inside {
   position: relative;
@@ -65,6 +76,13 @@
   display: none;
 }
 
+.secret {
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+}
+
+/* This field is none of React Aria, which sets "data-hovered". */
+.secret:hover,
 .input[data-hovered] {
   border-color: var(--color-ink);
 }

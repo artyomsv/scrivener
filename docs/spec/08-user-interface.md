@@ -325,12 +325,13 @@ Formats, labels and server checks: [01](01-keys-and-sessions.md). This section f
 |---|---|
 | `unlockSecret.ts` | For both kinds: 160 bits from `crypto.getRandomValues`, text form, check group per kind, reading of entered text (01, section 7) |
 | `unlockKey.ts` | HKDF-SHA-256 with WebCrypto, sends the 32 bytes as raw body, overwrites the arrays |
+| `vaultCode.ts` | The three uses of the form (save, test, unlock) with their `autocomplete` and texts. Makes a new code. Goes from the entered text to the unlock key |
 | `VaultCodeForm.tsx`, `VaultCodeSheet.tsx`, `RecoveryKeySheet.tsx`, `RecoveryKeyInput.tsx`, `QrScanner.tsx` | The only components that see a secret |
 
 Rules:
 
 1. The secret lives in a `Uint8Array` inside one function. It is overwritten in `finally`. The secret and its text are never in React state, a query, a store, an error, a URL, a log or a request body. Only the unlock key travels.
-2. The fields for the vault code and the recovery key are uncontrolled. The code reads them at submit and then empties them. An entered text is a JavaScript string and cannot be overwritten; this limit is known.
+2. The fields for the vault code and the recovery key are uncontrolled. The code reads them once at submit and then empties them, also after a mistake or a fault. They have no `value` for React: React would keep it, and write it into the attribute of the element. An entered text is a JavaScript string and cannot be overwritten; this limit is known.
 3. The browser finds mistakes before a request: a wrong character, a wrong length, a wrong check group, and in a test the other kind of key. A test with a known code searches all request bodies for its text and its bytes.
 4. The browser makes a secret only after the user pressed "Show my vault code" or "Show my recovery key". The text that is shown is written to the page through a DOM reference, not through state.
 5. The QR code of the recovery key holds only the key text, never a web address. Else a phone camera app would open the address and send the key to a server. The vault code has no QR code.
@@ -341,10 +342,11 @@ Rules:
 | Part | Rule |
 |---|---|
 | User name | Read-only and visible. One fixed text: `appName` of `GET /api/public-config` + ` vault`, not translated. It is the same at the first save, at each unlock and in a replacement. No vault ID and no user data. The name that the user gave the vault is locked, so the unlock page does not know it |
-| Vault code | `type="password"`. `autocomplete="new-password"` where a new code is saved, else `current-password`. No `maxlength`: the code may have hyphens or not |
+| Vault code | `type="password"`. `autocomplete="new-password"` where a new code is saved, else `current-password`. No `maxlength`: the code may have hyphens or not. No `name`. A new code is only to read: nobody can choose an own code. A password app can still write into such a field, for example the old code. So the form compares the field with the code that the page put there, and stops if it is another one |
 | "Show" | Changes the type to `text` and back. It changes back before the submit |
 | Pasting | Permitted |
-| Help text, once per page | "Let your password app fill in the code. If it does not offer the code, check the address of this page first." |
+| Help text where a new code is saved | "Your password app can offer to save it when you go on. If it does not, copy the code there yourself." |
+| Help text in the other forms, once per page | "Let your password app fill in the code. If it does not offer the code, check the address of this page first." |
 
 **Texts for mistakes in the field**
 
@@ -354,7 +356,7 @@ Rules:
 | Wrong character | "Group 3 has a wrong character." |
 | 32 characters | "The check group is missing: the last 4 characters." |
 | Another length | "0 characters are missing. The code has 36 characters." or "0 characters too many. The code has 36 characters." |
-| Wrong check group | "There is a mistake in the code. Compare it with the one that you saved." |
+| Wrong check group, or another text in the field of a new code | "There is a mistake in the code. Compare it with the one that you saved." |
 | The other kind, at an unlock or a fresh check | No text. The browser goes on with this kind (01, section 7.2) |
 | The other kind, in the test of a new code or key (P02, P23) | "This is your recovery key, not your vault code." or "This is your vault code, not your recovery key." The page stops |
 
@@ -1337,6 +1339,7 @@ Behaviour from React Aria Components, look from CSS Modules with tokens. No comp
 | `IconButton` | | Name is required by type |
 | `Link`, `ExternalLink` | | |
 | `TextField`, `TextArea`, `SearchField` | error, hint, counter; only to read, off | Label always visible, never only a placeholder. A text over the limit stays in the field, and the counter shows it |
+| `SecretField` | shown, hidden; error, hint, off, only to read | For the vault code. Uncontrolled: its owner reads and empties it. Has the button "Show" |
 | `MoneyField` | CHF and other currencies | Own component on a text field. Decimal text, never a JavaScript number |
 | `DateField`, `YearField` | | Typed input first, calendar second |
 | `Select`, `ComboBox`, `MultiSelect` | error, hint, off | `ComboBox`: free text with suggestions. `MultiSelect`: a filter, its button shows the label and the number of chosen values. `Select` and `MultiSelect` are buttons, which have no `aria-invalid`: the error is in their description |
