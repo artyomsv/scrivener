@@ -1,0 +1,65 @@
+import type { Page } from "@playwright/test";
+import { pageFaults } from "../../fixtures/accessibility.ts";
+import { expect, test } from "../../fixtures/listeners.ts";
+import { turnOnSetup, useTestCode, VaultPaths } from "./setup.ts";
+
+// See startPageAxe.spec.ts.
+test.use({ trace: "off" });
+
+const WORDS = {
+  en: {
+    read: "I have read this",
+    show: "Show my vault code",
+    start: "What happens with your papers",
+    save: "Save the code that opens your vault",
+    gone: "Your code cannot be shown again",
+  },
+  de: {
+    read: "Ich habe das gelesen",
+    show: "Meinen Tresorcode anzeigen",
+    start: "Was mit Ihren Unterlagen geschieht",
+    save: "Speichern Sie den Code, der Ihren Tresor öffnet",
+    gone: "Ihr Code kann nicht noch einmal gezeigt werden",
+  },
+};
+type Words = (typeof WORDS)["en"];
+
+async function toCode(page: Page, { read, show }: Words) {
+  await page.getByRole("button", { name: read }).click();
+  await page.getByRole("button", { name: show }).click();
+}
+
+/** The step before the code has the parts of the other three. CI repeats each test 10 times. */
+const STATES = {
+  start: () => Promise.resolve(),
+  save: toCode,
+  gone: async (page: Page, words: Words) => {
+    await toCode(page, words);
+    await page.reload();
+  },
+};
+
+for (const language of ["en", "de"] as const) {
+  for (const state of ["start", "save", "gone"] as const) {
+    test.describe(() => {
+      test.use({ locale: language === "en" ? "en-GB" : "de-CH" });
+
+      test(
+        `T-A11-01, T-A11-03 and T-A11-05 on the set-up: ${state} ${language}`,
+        { tag: ["@pr", "@NFR-65"] },
+        async ({ page }) => {
+          const words = WORDS[language];
+          await new VaultPaths().start(page);
+          await turnOnSetup(page);
+          await useTestCode(page);
+          await page.goto("/setup");
+          await STATES[state](page, words);
+          await expect(
+            page.getByRole("heading", { level: 2, name: words[state] }),
+          ).toBeVisible();
+          expect(await pageFaults(page, "P02")).toEqual([]);
+        },
+      );
+    });
+  }
+}

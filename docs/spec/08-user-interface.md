@@ -165,7 +165,7 @@ A page of its own chunk is loaded with `lazyPage` (`app/errors/missingFile.ts`).
 
 ### 2.6 Feature flags
 
-The list of flags `docvault.features.<name>` comes from `GET /api/public-config` (see [09](09-build-deploy-operate.md)). `app/flags.ts` joins each flag with a page or a button. A page that is off is not in the navigation, and its path shows P32. A flag never turns off a security rule.
+The list of flags `docvault.features.<name>` comes from `GET /api/public-config` (see [09](09-build-deploy-operate.md)). `app/flags.ts` joins each flag with a page or a button. A page that is off is not in the navigation, and its path shows P32. P02 is the one exception (section 7). A flag never turns off a security rule.
 
 ---
 
@@ -335,7 +335,7 @@ Rules:
 3. The browser finds mistakes before a request: a wrong character, a wrong length, a wrong check group, and in a test the other kind of key. A test with a known code searches all request bodies for its text and its bytes.
 4. The browser makes a secret only after the user pressed "Show my vault code" or "Show my recovery key". The text that is shown is written to the page through a DOM reference, not through state.
 5. The QR code of the recovery key holds only the key text, never a web address. Else a phone camera app would open the address and send the key to a server. The vault code has no QR code.
-6. The app has no button to copy or download the recovery key. The vault code has a "Copy" button for users whose password app does not offer to save. Text beside it: "Other programs can read the clipboard. The app cannot empty it for sure."
+6. The app has no button to copy or download the recovery key. The vault code and its user name each have a "Copy" button for users whose password app does not offer to save. Text beside it: "Other programs can read the clipboard. The app cannot empty it for sure."
 
 **Form for the vault code** (`VaultCodeForm`; attributes: [01, section 8.1](01-keys-and-sessions.md)). It is a real `<form method="post">` with a submit button, so that a password app can save and fill the code. The script draws the form and always stops the normal submit.
 
@@ -345,7 +345,7 @@ Rules:
 | Vault code | `type="password"`. `autocomplete="new-password"` where a new code is saved, else `current-password`. No `maxlength`: the code may have hyphens or not. No `name`. A new code is only to read: nobody can choose an own code. A password app can still write into such a field, for example the old code. So the form compares the field with the code that the page put there, and stops if it is another one |
 | "Show" | Changes the type to `text` and back. It changes back before the submit |
 | Pasting | Permitted |
-| Help text where a new code is saved | "Your password app can offer to save it when you go on. If it does not, copy the code there yourself." |
+| Help text where a new code is saved | "Your password app can offer to save it when you go on. It may not ask you. Then make a new entry by hand, with this user name and this code." (de: "Ihre Passwort-App kann anbieten, ihn zu speichern, wenn Sie weitergehen. Vielleicht fragt sie nicht von selbst. Legen Sie dann selbst einen neuen Eintrag an, mit diesem Benutzernamen und diesem Code.") In a test by hand, the password app of a phone did not ask |
 | Help text in the other forms, once per page | "Let your password app fill in the code. If it does not offer the code, check the address of this page first." |
 
 **Texts for mistakes in the field**
@@ -532,7 +532,7 @@ stateDiagram-v2
 | Step | Content | Actions and calls |
 |---|---|---|
 | 1 Privacy | Short text: what is stored, in which country, what a thief of the database could see, what an AI provider would get and only after consent. Link to P31 | "I have read this". No server call |
-| 2 Vault code | "Your browser makes a random code. You enter it each time you open your vault, and any password app can fill it in for you." Button "Show my vault code", then the code in 9 groups of 4 (`VaultCodeSheet`) with "Copy", and the form with the code to save. "The app shows this code only now." Beside it: "Do not keep the login password, the one-time codes and this vault code all in the same password app." "No password app? Write the code on paper." | "Show my vault code": `POST /api/vault`, `POST .../methods`; the browser makes the code. "I have saved the code": check `ENROL_METHOD` |
+| 2 Vault code | "Your browser makes a random code. You enter it each time you open your vault, and any password app can fill it in for you." Button "Show my vault code", then the code in 9 groups of 4 (`VaultCodeSheet`) with "Copy the code" and "Copy the user name", and the form with the code to save. "The app shows this code only now. If you leave or reload this page, the code is gone." Beside it: "Do not keep the login password, the one-time codes and this vault code all in the same password app." "No password app? Write the code on paper." | "Show my vault code": `POST /api/vault`, `POST .../methods`; the browser makes the code. "I have saved the code": check `ENROL_METHOD` |
 | 3 Check the code | The code is hidden now, and the field is empty. "Enter the code that you saved." The app never fills the field itself; a password app may do it | "Check the code": check `TEST_METHOD`. "Make a new code": `POST /api/vault` with `restart: true`, then step 2 |
 | 4 Recovery key | Button "Show my recovery key", then the sheet (below) and "Print". "The app shows this key only now." "Do not take a photo and do not send it by email." | The browser makes the key; `POST .../methods`, check `ENROL_METHOD`. "I have the key on paper" |
 | 5 Check the key | The key is hidden now. "Type the key from the paper", 9 empty fields of 4 characters, or "Scan the code with the camera" | Check `TEST_METHOD` with the typed key. "Make a new key" goes back to step 4 with a new key and `replaces` |
@@ -559,11 +559,13 @@ The print style shows only this sheet, black on white, also in the dark theme. T
 |---|---|
 | Loading | Step frame with a skeleton |
 | Mistake in the code (step 3), code of the wrong kind (step 5) | The texts of section 5 below the field. No request |
+| The code was shown and is gone: the page was left, loaded again, kept by the browser for "Back", or opened in a second tab | "Your code cannot be shown again", with the text and the button of "Start again" below. The code is only in the page, so nothing can bring it back |
 | `method_test_failed` | "The code did not open the vault. It is not used. Is it an older code? Enter the newest one, or make a new code." The user can try again. The same for the recovery key |
 | Continue later | Opening `/setup` again: a tested vault code stays, the user unlocks with it, and step 4 starts with a **new** recovery key. A code that was not tested opens nothing: "Start again" (next rows), then step 2 with a new code. If the vault session is still open, step 3 goes on. All cases: 01, section 9.1 |
 | Vault session ended during set-up | "Your session ended for safety. Enter your new vault code to continue." |
 | The vault code of the set-up is lost or was not tested | "Start again": deletes the empty vault and makes a new one (`POST /api/vault` with `restart: true`). Text: "No document is lost, because the vault is empty. A code that you saved before is of no use now. Delete it where you saved it." |
-| Error | Common. The step stays |
+| Error | Common. The step stays. If no code was made: "No code was made." and the reason |
+| Without the flag `setup-steps` | "This page is not ready yet." The page is not P32, because the guard sends each user without a vault to it |
 
 **Phone:** same steps, one column. The QR code is hidden on a phone screen under "Show code", but always printed. If the phone cannot print: "Write the key by hand. It has 36 characters." **Keyboard:** Enter continues; no timer; focus goes to the heading of each step. The step change is announced.
 
@@ -1148,7 +1150,7 @@ If the vault is locked, the household block shows "Unlock to see this." with a b
 
 | Step | Content |
 |---|---|
-| 1 Save | First: "Save the new code as a new entry. Keep the old entry until the new code is checked. A password app can overwrite it, and until the check only the old code opens your vault." Then "Show my new vault code", and the code and the form as in P02 step 2 |
+| 1 Save | First: "Save the new code as a new entry. Keep the old entry until the new code is checked. A password app can overwrite it, and until the check only the old code opens your vault." Then "Show my new vault code", and the code and the form as in P02 step 2, also with both "Copy" buttons and the sentence for a password app that does not ask |
 | 2 Check | An empty field, as in P02 step 3. "After this check the app makes a new vault key and ends all other sessions. A person who has the old code **and** an old copy of our database can still read what was stored then." |
 | 3 Done | "The new code opens your vault. The old code no longer works. Delete it where you kept it." |
 

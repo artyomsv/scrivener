@@ -5,6 +5,12 @@ import type { NavEntry, Page } from "./pages";
 export type Flags = Readonly<Record<string, readonly string[]>>;
 
 /**
+ * Turns on the steps of P02. The page itself is no page of FLAGS: the guard sends each user without a
+ * vault to it, so without the flag it says that it is not ready.
+ */
+export const SETUP_FLAG = "setup-steps";
+
+/**
  * Part 08, section 2.6. No page is behind a flag now. An entry is here as long as the flag is in
  * docvault.service.ops.Features. It hides a page and protects nothing.
  */

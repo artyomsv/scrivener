@@ -45,7 +45,8 @@ function user(appState: string, ...roles: string[]): void {
 beforeEach(() => {
   takeReturnPath([]);
   dropStartReason();
-  answers = {};
+  // P02 asks for its flag.
+  answers = { "/api/public-config": { features: [] } };
   calls = [];
   lines = watchConsole();
   scrollTo.mockReset();
