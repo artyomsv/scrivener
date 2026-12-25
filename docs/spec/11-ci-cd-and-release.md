@@ -131,7 +131,7 @@ For comparison, measured in the model project: a normal pull request 9.9 min (p5
 | `images.yml`, `master` | `packages: write` in the job `build` only; `actions: read` in the job `candidate` | none |
 | `bases.yml` | `packages: write` | none |
 | `nightly.yml` | `actions: read` in the job that finds the candidate; `issues: write` in the job `alarm` only | none |
-| `watch.yml` | `issues: write`, `actions: read` | none |
+| `watch.yml`, `pipeline-numbers.yml` | `issues: write`, `actions: read` | none |
 | `ai-quality.yml` | none | `ai-quality` (09, section 5.2) |
 | `release.yml` | `actions: read`; `contents: write` in the job `publish` only | `release` in the job `publish` only |
 
@@ -169,7 +169,8 @@ For each environment the option "Allow administrators to bypass" is off (GitHub 
 | `codeql.yml` | At night, if `master` changed; only while public | `master` | no | 30 min | - |
 | `bases.yml` | Weekly; change of a base file; by hand (also after a scan finding) | one group | no | 45 min | 10 min |
 | `nightly.yml` | Nightly; by hand for one commit | At night one group; by hand the typed commit, so a release never waits for the night of another commit | no | 90 min | 30 min, later 45 min; one job per area |
-| `watch.yml` | Daily; the report weekly | one group | no | 10 min | 2 min |
+| `watch.yml` | Daily | one group | no | 10 min | 2 min |
+| `pipeline-numbers.yml` | Weekly, Monday 06:41 UTC | one group | no | 10 min | 2 min |
 | `official-samples.yml` | Pull request that changes the list or its script, weekly, by hand | Pull request number, else the commit | Pull request only | 15 min | 1 min |
 | `ai-quality.yml` | By hand | one group | no | 120 min | - |
 | `release.yml` | Tag `v*`; by hand (always a dry run) | Tags: one group, `queue: max`. Dry runs: an own group | no | 25 min | 3 min plus approval |
@@ -183,7 +184,7 @@ A normal pull request starts at most 10 jobs: seven in `ci.yml` and one in each 
 | Job | Runs | When |
 |---|---|---|
 | `changes` | `ci/changes.sh`: prints which jobs have work. An unknown path switches on **all** jobs | always |
-| `static` | Format, lint, wrapper check, self-tests of the scripts in `ci/` (those of the scans are in `security.yml`), `changelog` (section 8.4), consistency of the documents | always |
+| `static` | Format, lint, wrapper check, self-tests of the scripts in `ci/` (those of the scans are in `security.yml`), `changelog` (section 8.4), question sets (part 06, section 18.1), consistency of the documents | always |
 | `java-fast` | Build of all modules, `testFast` with `arch`, tests of `build-logic`, equal bytes of two builds, OpenAPI check | All Java modules, `arch/`, `stack-tests/`, `fake-ai/`, `build-logic/`, `gradle/`, the Gradle files at the top level; and what `arch` reads: `docs/`, `design/`, `changelog.d/`, `*.md`, `ui/`, `e2e/`, `web/`, `docproc/`, `tools/`, `testdata/`, `deploy/`, `ci/`, `.github/`, `.gitignore`, `.dockerignore`, `LICENSE`, `NOTICE` |
 | `java-services` | `testServices` | All Java modules, `arch/`, `stack-tests/`, `fake-ai/`, `build-logic/`, `gradle/`, the Gradle files at the top level, `testdata/`, `deploy/postgres/`, `deploy/keycloak/`, `deploy/images.lock`, `docs/architecture.md`, `docs/spec/README.md` and `docs/spec/02-data-model.md` (their lists of tables, columns and rights), `ci/`, `.github/actions/`, `ci.yml` |
 | `dependency-files` | Writes `gradle/verification-metadata.xml` and all Gradle lock files again with an empty Gradle home. Red if one is different; the new files are then an artifact. Planted wrong hashes and missing lock entries | `gradle/`, `build-logic/`, `gradle.properties`, each `build.gradle.kts`, `settings.gradle.kts` and Gradle lock file, `ci/`, `.github/actions/`, `ci.yml` |
@@ -289,16 +290,17 @@ It takes the newest candidate, or the commit that a person names, and pulls its 
 
 A workflow that never starts cannot report that it is broken. So a second one looks at it, daily:
 
-1. Each scheduled workflow was started by its schedule in the last 48 hours (weekly ones: 8 days), and is not switched off. GitHub can delay, drop or switch off a schedule. The list comes from the files. Only daily and weekly schedules are permitted; with another one the check stops.
+1. Each scheduled workflow was started by its schedule in the last 48 hours (weekly ones: 8 days), and is not switched off. A new or changed schedule has the same time for its first start, from the day on which it reached `master`. GitHub can delay, drop or switch off a schedule. The list comes from the files. Only daily and weekly schedules are permitted; with another one the check stops. A workflow with a daily **and** a weekly schedule is a fault: GitHub does not say which line started a run, so a missing or red weekly run would hide behind the daily ones. Such work gets two files.
 2. No workflow failed at its start three times in a row on `master`. Such a run has the result `startup_failure`, or it is red and has no job.
 3. The cache of the repository is below 7 GB (T); the GitHub limit is 10 GB.
 4. No quarantine entry (7.7) or exception of 09, section 6 ends in the next 3 days. Without this warning, the day after the end date stops **every** pull request, also an urgent repair.
+5. The last scheduled run of each workflow is green. Each other end is a fault, also a cancelled run. A run by a push or by hand does not count, and a run without an end does not hide a red one. After a repair the fault ends when the red run is started again and is green, or with the next scheduled run.
 
 An issue text holds only names of our workflows, numbers, days and our own commit IDs, and for check 4 the file, ID and place of the entry from our own files. Never a branch name, a title or a user name: strangers can choose these texts.
 
-`ci/watch.sh` runs the checks, and `ci/watch-issue.sh` opens or updates one issue, "Pipeline watch". Each day it writes the new state there, with a comment when the faults changed. An issue of a stranger with the same title is not used. When no fault is left, the issue says so, and a person closes it. The run stays green after a fault, and is red when a check could not run.
+`ci/watch.sh` runs the checks, and `ci/watch-issue.sh` opens or updates one issue, "Pipeline watch". Each day it writes the new state there, with a comment when the faults changed. When a red workflow is green again, the comment says so. An issue of a stranger with the same title is not used. When no fault is left, the issue says so, and a person closes it. The run stays green after a fault, and is red when a check could not run.
 
-Each Monday a second start of the same job writes the report of section 14 instead.
+The weekly report of section 14 has its own workflow, `pipeline-numbers.yml`. So this check sees when the report did not start or is red.
 
 ### 4.8 `codeql.yml`
 
@@ -342,7 +344,7 @@ A pull request from a fork can read caches of `master` (GitHub rule). So no secr
 - A wrong hash is red in each run that loads the row. A server without an answer is red too, with its own words: "no answer from the server" and not "different SHA-256". One fault does not hide the others: each row is loaded and named.
 - No row can be left out by hand, and there is no list of exceptions.
 - **What a pull request does not see:** an office changed a file, and its row stayed the same. Only the weekly run finds this, up to 7 days later.
-- `watch.yml` opens an issue when the weekly run did not start. It does not look at the result of a run (section 4.7), so a red weekly run opens no issue. A person must look at it.
+- `watch.yml` opens or updates its issue when the weekly run did not start or is red (section 4.7), up to a day later.
 
 ---
 
@@ -1051,7 +1053,7 @@ GitHub offers SHA-256 repositories as a public preview since 03.12.2026, and it 
 
 ## 14. Numbers that the pipeline keeps about itself
 
-`ci/pipeline-report.mjs` reads the runs through the GitHub API. `watch.yml` runs it weekly: a table in the job summary, one JSON file as an artifact (90 days), and one line in the issue "Pipeline report". It needs no secret and holds no name of a person, a branch or a title.
+`ci/pipeline-report.mjs` reads the runs through the GitHub API. `pipeline-numbers.yml` runs it each Monday: a table in the job summary, one JSON file as an artifact (90 days), and one line in the issue "Pipeline report". It needs no secret and holds no name of a person, a branch or a title.
 
 - **Week:** the 7 days (UTC) before the day of the report, and only ended runs of our own workflows.
 - **Limit of calls:** GitHub needs one call for the jobs of one run and permits 1,000 calls in an hour (by its documents). The report makes max 300 (T). It reads all runs, but the jobs only of whole pull requests, chosen by a hash, until the limit. The summary says how many.
@@ -1103,7 +1105,7 @@ A warning in two weeks in a row opens or updates one issue, "Pipeline warning". 
 |---|---|
 | All tools of section 13 in this repository | CD01 |
 | Limit of jobs at the same time and cache limit for this account. GitHub documents 20 jobs for the Free plan. Measured on 24.12.2026, 15:38 to 17:40 UTC, from the times of 571 jobs of 114 runs: max 19 at the same time ([run](https://github.com/artyomsv/scrivener/actions/runs/51622098730)). Up to 43 jobs waited, and at that moment only 7 ran. So the limit is at least 19, and a job can also wait below it. The cache had 8.4 GB. Open: the exact numbers and the reason for this wait, because other repositories of the account share the limit and were not measured | A week with more runs, section 14 |
-| The weekly report of `watch.yml` on GitHub: the token may read the runs, 300 calls fit into the time limit, and `github-actions[bot]` writes both issues. The self-test uses a small program instead of GitHub | First Monday after the merge, and the first warning in two weeks in a row |
+| The weekly report of `pipeline-numbers.yml` on GitHub: the token may read the runs, 300 calls fit into the time limit, and `github-actions[bot]` writes both issues. The self-test uses a small program instead of GitHub | First Monday after the merge, and the first warning in two weeks in a row |
 | The workflow token can create and link each package without a step by hand | CD17 |
 | Dependabot with "pull requests from collaborators only" | CD08 |
 | Dependabot offers patches of Quarkus 3.40, and nothing from 3.41 on, for the BOM and the plugin | First pull request of Dependabot for Gradle after the merge |
@@ -1122,7 +1124,7 @@ A warning in two weeks in a row opens or updates one issue, "Pipeline warning". 
 | `watch.yml` on GitHub: the token may read the runs and the cache, and `github-actions[bot]` opens and updates the issue. The self-tests use a small program instead of GitHub | First day after the merge, and the first fault |
 | The local hook needs less than 2 s for a good fragment on Windows. A commit on a CI machine took 0.7 to 0.8 s, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51568652261)). On one Windows computer the secret scan alone took 3.1 s and the check of the fragments 0.7 s | A faster start of the secret scan |
 | The weekly run of `security.yml` runs every scan | First Monday after the merge |
-| The weekly run of `official-samples.yml` starts and loads all files. The server of Bern gave no answer to machines of GitHub from 24.12.2026, 13:47 UTC, on; if it does later: not known. A red weekly run opens no issue (section 4.11) | First Tuesday after the merge |
+| The weekly run of `official-samples.yml` starts and loads all files. The server of Bern gave no answer to machines of GitHub from 24.12.2026, 13:47 UTC, on; if it does later: not known | First Tuesday after the merge |
 | All times and sizes with (T) | First 20 runs, section 14 |
 
 ---
