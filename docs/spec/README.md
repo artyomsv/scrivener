@@ -92,7 +92,7 @@ The product name can change (D13). So no module, package, table, path or configu
 | Module (folder) | Kind | Package | Job | May depend on |
 |---|---|---|---|---|
 | `vault-crypto` | Java library, no framework | `docvault.crypto` | All crypto: suites, HPKE, locks, streaming, HKDF, check data | JDK, Tink |
-| `job-contract` | Java library, no framework | `docvault.job.contract` | Job types, failure codes, limits, JSON Schemas of packet and results (`contract/v1/*.schema.json`), also read by `docproc`. The pure `Calculator` (`docvault.job.contract.calc`), used by `agent` and by the checker | JDK |
+| `job-contract` | Java library, no framework | `docvault.job.contract` | Job types, failure codes, limits, JSON Schemas of packet and results (`contract/v1/*.schema.json`), also read by `docproc`. The five tools and the answer schema of the agent (`contract/v1/tools.json`, `agent-answer.json`). The pure `Calculator` (`docvault.job.contract.calc`), used by `agent` and by the checker | JDK |
 | `pack-api` | Java library, no framework | `docvault.pack.api` | Interface between core and pack (section 16) | JDK |
 | `pack-ch-zh-tax` | Java library, no framework | `docvault.pack.chzhtax` | Pack "Swiss tax, Zurich" | `pack-api` |
 | `text-index` | Java library, no framework | `docvault.text` | Lucene analyser rules, index and query building, `QuoteNormaliser`, `PassageSplitter` | JDK, Lucene |
@@ -978,7 +978,7 @@ All values are defaults, and all are targets (T), except L66, which was measured
 | L55 | AI cost per user and month | CHF 20.00 | `ai.month-limit` | `vault-service` |
 | L56 | Warning of the AI cost | 80% | `ai.month-warning` | `vault-service` |
 | L57 | Large change between years | more than 20% and more than CHF 500 | in the pack | pack |
-| L58 | Answer of a run: statements / proposals / characters of a quote | 25 / 20 / 20 to 500 | fixed in the answer schema | `agent`, checker |
+| L58 | Answer of a run: statements / proposals / characters of a quote | 25 / 20 / 20 to 500 | fixed in the schema of `agent-result` | `agent`, checker |
 | L59 | AI calls per job: `SPLIT`, `EXTRACT` / agent run | 3 / 30 | `ai.max-calls` | gateway |
 | L60 | Memory of one open index at rest / all open indexes | 256 MiB / 1 GiB | `index.max-vault`, `index.max-total` | `vault-service` |
 | L61 | Open vaults at the same time | 8 | `index.max-open-vaults` | `vault-service` |

@@ -574,7 +574,7 @@ The names stay valid. The last two tool results are never removed. The full text
 
 - The names are fixed: `list_documents`, `read_document`, `search_corpus`, `calculate`, `propose`. The definitions are in `contract/v1/tools.json` of `job-contract`, as one list in this order. The gateway writes the same file into each request, so a hacked sandbox cannot change them (04). They hold no user data and no text of a pack.
 - **Short names.** The model never sees a UUID. The sandbox gives short names: `d1` document, `v12` value, `s4` passage of a source, `c3` calculation, `q1` proposal, `h1` person. This saves tokens, and an invented name is found at once. The result holds only real IDs.
-- **Portable schemas.** All schemas use only `type`, `enum`, `properties`, `required`, `items`, `additionalProperties: false` and `description`. Every property is required; "not given" is `null`. No `oneOf`, no number limits, no list limits: at least one provider refuses them ([rules](https://platform.claude.com/docs/en/build-with-claude/structured-outputs/schema-rules)). Limits are checked in Java.
+- **Portable schemas.** All schemas that go to a provider use only `type`, `enum`, `properties`, `required`, `items`, `additionalProperties: false` and `description`. Every property is required; "not given" is `null`. No `oneOf`, no number limits, no list limits: at least one provider refuses them ([rules](https://platform.claude.com/docs/en/build-with-claude/structured-outputs/schema-rules)). Limits are checked in Java.
 - Arguments are always checked in Java, also if the provider promises valid ones. An unknown field is an error.
 - A fault is a result, not an exception: `{"error": "unknown_document", "hint": "Call list_documents."}`. It counts as a tool call.
 - Tool errors: `unknown_tool`, `bad_arguments`, `unknown_document`, `unknown_value`, `unknown_passage`, `page_out_of_range`, `text_not_approved`, `quote_not_found`, `currency_mismatch`, `divide_by_zero`, `number_without_source`, `tool_limit`, `proposal_limit`.
@@ -852,6 +852,8 @@ Names of issuers, field contents and titles are paper text too. They are inside 
 
 ### 11.1 What the model returns
 
+Schema file: `contract/v1/agent-answer.json` of `job-contract`, in the portable form of 8.1.
+
 ```json
 {
   "type": "object",
@@ -942,7 +944,16 @@ All short names are now real IDs. Schema file: `contract/v1/agent-result.schema.
 }
 ```
 
-An amount has exactly one of `valueId` and `calculation`. The result has no conversation, no thinking text and no paper text except quotes and proposals. The conversation is never stored.
+An amount has exactly one of `valueId` and `calculation`. In this result, "not given" is a missing field and never `null`.
+
+| Object | Fields |
+|---|---|
+| `amounts[]` | `amount` is the text of the model, max 100 characters. The checker compares it (C23), so another form is a refused answer and not a broken result |
+| `calculations[]` | Max 40 (L51). `roundTo` is missing for the default, `unit` for a plain number. `label` max 200 characters. `result` is a decimal number with a dot, max 18 digits before it and 10 after it |
+| `operands[]` | One of three: `valueId`; `calculation`; or `number`, with `unit` and `citation` (the three fields of a citation) if it comes from a source. A `number` without `citation` is a free number of 8.5 and has no `unit`. The checker sets `freeNumber` from this |
+| `proposals[]` | `kind` and `reason` always. By kind also `documentId`, `valueId`, `field`, `attribute`, `newText`, `page`, `title`, and `amountFrom` with exactly one of `valueId` and `calculation`. `field` is a field or a checklist item of the pack. The schema does not check the fields by kind: such a proposal is dropped (14.2), and the answer stays. `newText` and `reason` have max 4,000 characters (L23), `title` 200 |
+
+No text has control characters, except tab and line feed. The sandbox removes them. The schema also checks the limits of 11.1 and L58. The result has no conversation, no thinking text and no paper text except quotes and proposals. The conversation is never stored.
 
 ### 11.3 Citation format
 
