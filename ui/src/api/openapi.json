@@ -1,0 +1,201 @@
+{
+  "components": {
+    "schemas": {
+      "AppState": {
+        "enum": [
+          "ANONYMOUS",
+          "NO_VAULT",
+          "SETUP",
+          "LOCKED",
+          "CLOSING"
+        ],
+        "type": "string"
+      },
+      "Language": {
+        "enum": [
+          "de",
+          "en"
+        ],
+        "type": "string"
+      },
+      "Me": {
+        "properties": {
+          "appState": {
+            "$ref": "#/components/schemas/AppState"
+          },
+          "email": {
+            "type": "string"
+          },
+          "language": {
+            "$ref": "#/components/schemas/Language"
+          },
+          "name": {
+            "type": "string"
+          },
+          "roles": {
+            "items": {
+              "$ref": "#/components/schemas/Role"
+            },
+            "type": "array"
+          },
+          "version": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "appState",
+          "roles",
+          "version"
+        ],
+        "type": "object"
+      },
+      "PublicConfig": {
+        "properties": {
+          "appName": {
+            "type": "string"
+          },
+          "features": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "languages": {
+            "items": {
+              "$ref": "#/components/schemas/Language"
+            },
+            "type": "array"
+          },
+          "limits": {
+            "$ref": "#/components/schemas/PublicLimits"
+          },
+          "version": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "appName",
+          "languages",
+          "version",
+          "features",
+          "limits"
+        ],
+        "type": "object"
+      },
+      "PublicLimits": {
+        "properties": {
+          "fileBytes": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "filePages": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "filesPerUpload": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "idleSeconds": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "parallelUploads": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "totalSeconds": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "warningSeconds": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "fileBytes",
+          "filePages",
+          "filesPerUpload",
+          "parallelUploads",
+          "idleSeconds",
+          "totalSeconds",
+          "warningSeconds"
+        ],
+        "type": "object"
+      },
+      "Role": {
+        "enum": [
+          "corpus-editor",
+          "operator"
+        ],
+        "type": "string"
+      }
+    }
+  },
+  "info": {
+    "title": "docvault",
+    "version": "0"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/api/auth/callback": {
+      "get": {
+        "operationId": "loginCallback",
+        "responses": {
+          "302": {
+            "description": "The browser opens another page"
+          }
+        },
+        "x-needs": "A"
+      }
+    },
+    "/api/auth/login": {
+      "get": {
+        "operationId": "loginStart",
+        "responses": {
+          "302": {
+            "description": "The browser opens another page"
+          }
+        },
+        "x-needs": "A"
+      }
+    },
+    "/api/me": {
+      "get": {
+        "operationId": "meGet",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Me"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "x-needs": "A"
+      }
+    },
+    "/api/public-config": {
+      "get": {
+        "operationId": "publicConfigGet",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicConfig"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "x-needs": "A"
+      }
+    }
+  }
+}

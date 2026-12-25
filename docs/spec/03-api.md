@@ -269,7 +269,7 @@ interface SessionView {
 
 | Method and path | State | Request | Answer | Special errors |
 |---|---|---|---|---|
-| GET `/api/public-config` | A | - | `PublicConfig`. Until slice AP2 only `appName`, `languages` and `version` | - |
+| GET `/api/public-config` | A | - | `PublicConfig` | - |
 | GET `/api/me` | A | - | `Me`. Without login: `ANONYMOUS`, no other data than `version` and `roles: []`. A broken or old login cookie is no login | - |
 | GET `/api/auth/login` | A | `prompt=login` for a fresh login | 302 to Keycloak. After the login always to `/`. No target parameter, so no open redirect | - |
 | GET `/api/auth/callback` | A | Query of Keycloak | 302 to `/`. Also for an old callback | - |
@@ -764,19 +764,21 @@ One direction only: Java records make the OpenAPI file, the file makes the TypeS
 | Step | What | Where |
 |---|---|---|
 | 1 | The Quarkus extension `quarkus-smallrye-openapi` writes the file during the build of `vault-service` | build folder |
-| 2 | A Gradle task sorts the keys and copies the file | `ui/src/api/openapi.json`, in Git |
+| 2 | The Gradle task `:vault-service:openApiFile` sorts the keys and copies the file | `ui/src/api/openapi.json`, in Git |
 | 3 | `openapi-typescript` makes the types | `ui/src/api/generated.ts`, in Git |
 | 4 | Small client on `fetch`: adds the headers of README, section 5, reads errors, ends the opened state after `vault_locked` | `ui/src/api/apiFetch.ts` (part [08](08-user-interface.md)) |
-| 5 | CI makes both files again. A difference fails the build | CI (part 09) |
+| 5 | CI makes both files again. A difference fails the build. For the OpenAPI file this is `ci/openapi-check.sh`, and the new file is in the artifact `java-fast-reports` | CI (part 09) |
 
 Rules for the Java side:
 
 1. Each request and answer is a record in the `web`-facing package of its feature, never a DAO row or a pack record with behaviour.
 2. Each resource method has an operation ID in the form `<feature><Action>`, for example `documentQuery`. IDs are unique.
-3. Each method names its state with one annotation: `@Needs(State.V)`, and if needed `@FreshCheck(Purpose.EXPORT)`, `@Idempotent`, `@Versioned`. The filters read these annotations. The OpenAPI file gets them as `x-needs`, `x-fresh-check`, `x-idempotent`. A method without `@Needs` stops the build (test in `arch`).
+3. Each method names its state with one annotation: `@Needs(State.V)`, and if needed `@FreshCheck(CheckPurpose.EXPORT)`, `@Idempotent`, `@Versioned`. The filters read these annotations. The OpenAPI file gets them as `x-needs`, `x-fresh-check`, `x-idempotent`. A method without `@Needs` stops the build (test in `arch`).
 4. Enums become text unions. An optional field is not in `required`. No field is `nullable`, except in PATCH bodies and in `CompareView`.
-5. The special error codes stand in `x-errors`. A test calls the mapper for each code of README, section 11, and compares the status.
+5. The special error codes stand in `@SpecialErrors` and in the file as `x-errors`. A test calls the mapper for each code of README, section 11, and compares the status.
 6. Raw paths have `format: binary`, and the client has own functions for them.
+
+`GET /api/auth/logout` and `POST /api/auth/backchannel-logout` are not in the file: Quarkus answers them, and the UI never calls them with `fetch`. The file holds no address of a server and no version of the release, so it changes only with the API.
 
 The file and a test page are **not** served by the running service. `/q/openapi` and Swagger UI are off in all stages.
 
@@ -834,7 +836,6 @@ An ID in a request body that does not exist for this user also gives 404 `not_fo
 | Point | How to close it |
 |---|---|
 | Quarkus gives a raw body as a stream and writes nothing to disk. Works in the trial with 50 MB, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51478162346)) | Test in slice AP9 |
-| `quarkus-smallrye-openapi` keeps our `x-` fields; the file is the same in each build | Slice AP2 |
 | `openapi-typescript` 7.13.0 with TypeScript 7 | Slice AP2 |
 | All limits with (T) in section 1, 7.3 and 15 | Load test, part 10 |
 
