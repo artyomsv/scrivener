@@ -103,22 +103,23 @@ test_files() {
   echo "ok   the licences of the libraries are in the images"
 }
 
-# The common block of deploy/local/compose.yml as words for docker run. The service "migrate" has it and
-# starts the same image. The user stays the one of the image. The memory is the one of part 09, section
-# 10.1. Sets "walls".
+# The walls of vault-service in deploy/local/compose.yml as words for docker run. The user stays the one of
+# the image. Compose wants each name of .env. Sets "walls".
 read_walls() {
-  DOCVAULT_UID=1 DOCVAULT_GID=1 docker compose --file deploy/local/compose.yml config --format json >"$work/compose.json"
-  jq --raw-output '.services.migrate
+  sed -n 's/=.*/=1/p' deploy/local/.env.example >"$work/env"
+  docker compose --file deploy/local/compose.yml --env-file "$work/env" config --format json >"$work/compose.json"
+  jq --raw-output '.services["vault-service"]
     | (if .read_only then "--read-only" else empty end),
       (.tmpfs[] | "--tmpfs=\(.)"),
       (.cap_drop[] | "--cap-drop=\(.)"),
       (.security_opt[] | "--security-opt=\(.)"),
-      (.ulimits | to_entries[] | "--ulimit=\(.key)=\(.value | if type == "object" then "\(.soft):\(.hard)" else . end)")' \
+      (.ulimits | to_entries[] | "--ulimit=\(.key)=\(.value | if type == "object" then "\(.soft):\(.hard)" else . end)"),
+      "--memory=\(.mem_limit)",
+      "--memory-swap=\(.memswap_limit)"' \
     "$work/compose.json" >"$work/walls"
   mapfile -t walls <"$work/walls"
-  walls+=(--memory=4g --memory-swap=4g)
-  same "the common block of Compose has all walls" \
-    "--read-only --tmpfs=/tmp --cap-drop=ALL --security-opt=no-new-privileges:true --ulimit=core=1" \
+  same "vault-service has all walls in Compose" \
+    "--read-only --tmpfs=/tmp --cap-drop=ALL --security-opt=no-new-privileges:true --ulimit=core=1 --memory=4294967296 --memory-swap=4294967296" \
     "$(sed 's/^\(--tmpfs=[^:]*\):.*/\1/; s/=1:1$/=1/' "$work/walls" | xargs)"
 }
 
@@ -266,8 +267,9 @@ test_start() {
 
 # The age key is only for this test. Without a network, psql and rclone can only show their version.
 test_ops_tools() {
-  same "ops-tools: root owns the scripts" "755 0:0 /ops/01-roles.sh 755 0:0 /ops/db-init.sh 644 0:0 /ops/realm-docvault.json" \
-    "$(in_image ops-tools stat -c '%a %u:%g %n' /ops/01-roles.sh /ops/db-init.sh /ops/realm-docvault.json | xargs)"
+  same "ops-tools: root owns the scripts" \
+    "755 0:0 /ops/01-roles.sh 755 0:0 /ops/db-init.sh 755 0:0 /ops/dump-stream.sh 644 0:0 /ops/realm-docvault.json" \
+    "$(in_image ops-tools stat -c '%a %u:%g %n' /ops/01-roles.sh /ops/db-init.sh /ops/dump-stream.sh /ops/realm-docvault.json | xargs)"
   same "ops-tools: with a read-only root and any user, its tools work" "PostgreSQL) 18 PostgreSQL) 18 rclone v1 TEST-text" \
     "$(docker run --rm --network none --read-only --tmpfs /tmp:size=16m,mode=1777,noexec,nosuid --cap-drop ALL \
       --security-opt no-new-privileges --user 12345:12345 ops-tools:local bash -euc '

@@ -17,6 +17,9 @@ public enum LogEvent {
     INSTANCE_LOCK_TAKEN,
     INSTANCE_LOCK_LOST,
     REQUEST_ENDED,
+
+    /** Only for a fault of our own, with the class of its cause. */
+    REQUEST_FAILED,
     JOB_CLAIMED,
     JOB_ENDED,
     INTAKE_ENDED,

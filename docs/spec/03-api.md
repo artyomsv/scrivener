@@ -12,12 +12,12 @@ Contents: 1 Request rules. 2 Order of checks. 3 CSRF. 4 Paging. 5 Idempotency. 6
 
 | Topic | Rule |
 |---|---|
-| Body | `application/json`, UTF-8, max 1 MiB (L20). Exceptions: the unlock key and the two file uploads are `application/octet-stream` |
+| Body | `application/json`, UTF-8, max 1 MiB (L20), else 413 `file_too_large` before the rest is read. Exceptions: the unlock key and the two file uploads are `application/octet-stream` |
 | Unknown JSON field, double field, wrong JSON type | 400 `malformed_request`. The answer never repeats the name or the value, because both come from the client |
-| Known field with a bad value | 400 `invalid_field` with `fields` |
+| Known field with a bad value | 400 `invalid_field` with `fields`. A word that is not in its list is `not_allowed`; another form of an ID, a day or a time is `wrong_format` |
 | Missing value | The field is left out. In `PATCH`, a missing field means "no change" and `null` means "remove the value" |
 | Text | Trimmed, Unicode NFC, no control characters except line feed in notes and questions. Empty after the trim = missing |
-| Query parameters | Only `offset`, `limit`, `after`, `active` and `confirm`; for the login path `prompt=login`, and the fields of Keycloak at the callback. An unknown one is 400 `malformed_request` |
+| Query parameters | Only `offset`, `limit`, `after`, `active` and `confirm`; for the login path `prompt=login`, and the fields of Keycloak at the callback. An unknown or double one, an empty value, or a value with an encoded character, is 400 `malformed_request` |
 | Compression | No compression of answers. A mix of secret and chosen text in one compressed answer can leak by its size |
 | Other origins | No CORS headers. A preflight `OPTIONS` gets 405 |
 | Request rate | Max 20 requests per second per user, short peak 60 (L24). Then 429 with `Retry-After`. Section 7.3 lists the other limits |
@@ -153,14 +153,15 @@ Format: README, section 11. One class `ErrorMapper` in `docvault.service.web` ma
 
 | Cause | Answer |
 |---|---|
-| `Refusal(code)` from our code | Status of the code. `Refusal` has a code and field codes, no free text |
+| `Refusal(code)` from our code | Status of the code. `Refusal` has a code, field codes with the names of our fields, and a waiting time. No free text |
 | Fault in reading JSON | 400 `malformed_request` |
 | Unknown path, bad UUID in the path | 404 `not_found` |
+| Another fault that Quarkus finds | 401 `login_required`, 403 `role_missing`, 405 `method_not_allowed`, 413 `file_too_large`, 415 `media_type_refused`, 503 `service_unavailable`. All others from 400 to 499, for example a wrong `Accept`: 400 `malformed_request` |
 | SQL and S3 faults | Table in [02, section 4](02-data-model.md); S3 not reachable: 503 `service_unavailable` |
 | Keycloak not reachable | 503 `login_service_unavailable` |
-| Everything else | 500 `internal_error`. The log gets request ID, class name and route name, no message text |
+| Everything else | 500 `internal_error`. The log gets `REQUEST_FAILED` with request ID, class name and route name, no message text |
 
-- `Retry-After` is in seconds and is on each 429 and on 503 `service_unavailable`.
+- `Retry-After` is in whole seconds, rounded up, and is on each 429 and on 503 `service_unavailable`. Without a value in section 7.3 it is 1 for `too_many_requests`, 3600 for `ai_limit_reached` and 5 for `service_unavailable` (T).
 - 499 comes from Quarkus and can have no body. The browser handles the status, not the body.
 - After headers of a raw answer are sent, no error body is possible. The connection is closed.
 
@@ -306,8 +307,8 @@ interface NewMethod {
 
 | Method and path | State | Request | Answer | Special errors |
 |---|---|---|---|---|
-| POST `/api/vault/checks` | S | `StartCheck`. `methodId` is required for `ENROL_METHOD` and `TEST_METHOD`; for all other purposes the service takes the `ACTIVE` method of this kind | 201 `CheckView` | `state_conflict` |
-| PUT `/api/vault/checks/{checkId}/unlock-key` | S | Raw, exactly 32 bytes | `CheckView`, state `PASSED` or `USED`. `UNLOCK`, and the first `ENROL_METHOD` in `SETUP`, also set the vault cookie. A passed `TEST_METHOD` of a replacement also starts `RELOCK` and ends all other vault sessions | `check_expired`, `unlock_failed`, `method_test_failed`, `key_change_running`, `method_list_damaged`, `vault_capacity_reached`, `state_conflict` |
+| POST `/api/vault/checks` | S | `StartCheck`. `methodId` is required for `ENROL_METHOD` and `TEST_METHOD`; for all other purposes the service takes the `ACTIVE` method of this kind | 201 `CheckView` | `vault_locked` (the purpose needs an open vault), `state_conflict` (no method of this kind has the right state) |
+| PUT `/api/vault/checks/{checkId}/unlock-key` | S | Raw, exactly 32 bytes | `CheckView`, state `PASSED` or `USED`. `UNLOCK`, and the first `ENROL_METHOD` in `SETUP`, also set the vault cookie. A passed `TEST_METHOD` of a replacement also starts `RELOCK` and ends all other vault sessions | `check_expired`, `vault_locked`, `unlock_failed`, `method_test_failed`, `key_change_running`, `method_list_damaged`, `vault_capacity_reached`, `state_conflict` |
 | POST `/api/vault/methods` | S in `SETUP`, else V with F `REPLACE_VAULT_CODE` or `REPLACE_RECOVERY_KEY`, by `kind`; **I** | `NewMethod` | 201 `MethodView`, `UNTESTED` | `key_change_running`, `method_list_damaged`, `state_conflict` (`replaces` is missing or names a wrong method) |
 | PATCH `/api/vault/methods/{methodId}` | V | `{ label }` | `MethodView` | - |
 
