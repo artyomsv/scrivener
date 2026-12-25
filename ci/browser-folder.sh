@@ -4,7 +4,8 @@
 #
 #   PLAYWRIGHT_BROWSERS_PATH=$(ci/browser-folder.sh [name in ci/tools.lock])
 #
-# Without a name it is the small headless shell. "chromium" is the full browser.
+# Without a name it is the small headless shell. "chromium" is the full browser. "firefox" and "webkit" also
+# need packages of the system: "playwright install-deps firefox webkit".
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -20,12 +21,13 @@ fail() {
 row=$(jq -r --arg name "$name" '.browsers[] | select(.name == $name) | "\(.revision) \(.browserVersion)"' "$list")
 read -r revision version <<<"$row"
 [[ $revision =~ ^[0-9]+$ && $version =~ ^[0-9.]+$ ]] || fail "no good entry for $name in $list"
-# A new Playwright needs a new row.
-awk -v name="$name" -v part="/$version/" '$1 == name && index($4, part) { good = 1 } END { exit !good }' ci/tools.lock ||
+# A new Playwright needs a new row. The address holds the version of Chromium, or the build of the others.
+awk -v name="$name" -v version="/$version/" -v build="/$name/$revision/" \
+  '$1 == name && (index($4, version) || index($4, build)) { good = 1 } END { exit !good }' ci/tools.lock ||
   fail "Playwright wants $name $version, and ci/tools.lock has another version"
 
 program=$(ci/load-tool.sh "$name")
-content=$(dirname "$(dirname "$program")")
+content=${program%/content/*}/content
 # Playwright looks for the browser in a folder with this name.
 browsers=$(dirname "$content")/browsers
 mkdir -p "$browsers"
