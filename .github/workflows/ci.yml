@@ -37,6 +37,7 @@ jobs:
       docproc: ${{ steps.filter.outputs.docproc }}
       images: ${{ steps.filter.outputs.images }}
       made-files: ${{ steps.filter.outputs.made-files }}
+      cluster: ${{ steps.filter.outputs.cluster }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -103,9 +104,15 @@ jobs:
       - name: The changelog tool finds planted faults
         if: ${{ !cancelled() }}
         run: node --test --test-reporter=spec tools/changelog/test/*.test.mjs
-      - name: The writer of release.json finds planted faults
+      - name: The writer and the check of a release find planted faults
         if: ${{ !cancelled() }}
         run: node --test --test-reporter=spec tools/release/test/*.test.mjs
+      - name: The reader of Flyway files finds planted faults
+        if: ${{ !cancelled() }}
+        run: node --test --test-reporter=spec tools/migrations/test/*.test.mjs
+      - name: Each Flyway file says whether older versions still work
+        if: ${{ !cancelled() }}
+        run: ci/migration-check.sh
       - name: The changelog fragments are valid
         if: ${{ !cancelled() }}
         run: node tools/changelog/changelog.mjs validate
@@ -409,6 +416,19 @@ jobs:
           if-no-files-found: ignore
           retention-days: 3
 
+  # Until cluster.yml takes over (E36-10). It looks at the text of the chart and starts no cluster.
+  cluster:
+    needs: changes
+    if: needs.changes.outputs.cluster == 'true'
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: The chart keeps its rules and its test finds planted faults
+        run: ci/test-chart.sh
+
   # The required check. Every other job is in "needs", and there is no other "if".
   # ci/gate-needs.sh checks the list.
   gate:
@@ -424,6 +444,7 @@ jobs:
       - docproc
       - images
       - made-files
+      - cluster
     if: always()
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 5

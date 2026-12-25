@@ -19,12 +19,13 @@ import docvault.pack.api.SourceNeed;
 import docvault.pack.api.SplitDef;
 import docvault.pack.api.YearFacts;
 import docvault.pack.api.YearSupport;
+import docvault.pack.chzhtax.rules.RuleSets;
 import java.util.List;
 import java.util.Optional;
 
 /**
- * The pack of docs/spec/07. It knows its years, but no paper yet. So its lists are empty, and its
- * two instructions say that there is nothing to do.
+ * The pack of docs/spec/07. It knows its years, papers, fields and official sources, and how to
+ * read a paper. It cannot calculate yet: these lists are empty.
  */
 public final class ZurichTaxPack implements Pack {
 
@@ -34,16 +35,10 @@ public final class ZurichTaxPack implements Pack {
 
     private static final List<String> JURISDICTIONS = List.of("CH", "CH-ZH");
 
-    /** The version of instructions without content. The first real one is another number. */
-    private static final String NO_INSTRUCTIONS = "0";
-
     /** docs/spec/07, section 3.2. */
     private static final int FIRST_YEAR = 2000;
 
     private static final int LAST_YEAR = 2100;
-
-    /** The only year with a rule set. */
-    private static final int FULL_YEAR = 2026;
 
     /** The release command reads the ID and the version here, so both are plain texts. */
     @Override
@@ -54,22 +49,22 @@ public final class ZurichTaxPack implements Pack {
 
     @Override
     public List<DocumentTypeDef> documentTypes() {
-        return List.of();
+        return DocumentTypes.ALL;
     }
 
     @Override
     public List<FieldDef> fields() {
-        return List.of();
+        return Fields.ALL;
     }
 
     @Override
     public SplitDef split() {
-        return new SplitDef(NO_INSTRUCTIONS, "No kind of paper is known. Do not split the file.");
+        return SplitInstructions.DEFINITION;
     }
 
     @Override
     public Optional<ExtractionDef> extraction(String documentTypeId) {
-        return Optional.empty();
+        return ReadingInstructions.of(documentTypeId);
     }
 
     @Override
@@ -79,7 +74,7 @@ public final class ZurichTaxPack implements Pack {
 
     @Override
     public YearSupport yearSupport(int year) {
-        if (year == FULL_YEAR) {
+        if (RuleSets.exists(year)) {
             return YearSupport.FULL;
         }
         return year >= FIRST_YEAR && year <= LAST_YEAR
@@ -107,10 +102,9 @@ public final class ZurichTaxPack implements Pack {
         return List.of();
     }
 
-    /** The rule set of the year brings them. */
     @Override
     public List<ConstantDef> constants(int year) {
-        return List.of();
+        return RuleSets.constants(year);
     }
 
     @Override
@@ -131,12 +125,11 @@ public final class ZurichTaxPack implements Pack {
 
     @Override
     public AgentDef agent(int year) {
-        return new AgentDef(
-                NO_INSTRUCTIONS, "Answer each question with: I do not know.", JURISDICTIONS);
+        return AnalystInstructions.definition(JURISDICTIONS);
     }
 
     @Override
     public List<SourceNeed> sources(int year) {
-        return List.of();
+        return yearSupport(year) == YearSupport.NOT_SUPPORTED ? List.of() : Sources.of(year);
     }
 }

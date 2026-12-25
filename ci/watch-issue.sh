@@ -23,7 +23,7 @@ if [[ ${1:-} == --numbers ]]; then
   shift
   title="Pipeline warning"
   # shellcheck disable=SC2016 # The marks are Markdown.
-  about='`watch.yml` writes here each number with a warning in two weeks in a row (part 11, section 14).'
+  about='`pipeline-numbers.yml` writes here each number with a warning in two weeks in a row (part 11, section 14).'
 fi
 # A stranger can open an issue with the same title, but not as this user.
 author="github-actions[bot]"
