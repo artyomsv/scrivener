@@ -194,7 +194,7 @@ A normal pull request starts at most 13 jobs: eight in `ci.yml`, three in `image
 | `build-test` | `ci/test-build.sh` runs the build of the outputs in a copy of the commit: a wrong JDK or Node, a changed file and a planted use of a document stop it, and a second run does no work again | The same paths as `images gate` (section 4.3) |
 | `made-files` | `ci/made-files.sh`: `tools/test-files` writes the files of `testdata/made/` again, byte by byte. Red if one is different; the new files are then an artifact. Ruff and the self-test of the script | `testdata/made/`, `tools/test-files/`, `ci/made-files.sh`, `ci/tools.lock`, `ci/changes.sh`, `ci/changes.paths`, `ci/gate.sh`, `.github/actions/`, `ci.yml` |
 | `docproc` | `ci/docproc.sh`: installs `docproc/requirements.txt` with hashes and runs the tests with `unittest`. Ruff, mypy and pytest come with the `docproc` image | `docproc/`, `job-contract/`, `testdata/`, `ci/`, `.github/actions/`, `ci.yml` |
-| `ci gate` | Result of all jobs above. Until `images gate` is a required check on GitHub, it also waits for `images gate` of the same commit (section 4.3) | always |
+| `ci gate` | Result of all jobs above. Until `images gate` is a required check on GitHub, it also waits for `images gate` of the same commit (section 4.3), and in the same way for `cluster gate` (4.5) | always |
 
 The exact list is `ci/changes.paths`. This table and that file change together.
 
