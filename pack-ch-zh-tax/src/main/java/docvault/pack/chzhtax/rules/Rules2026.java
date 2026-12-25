@@ -33,6 +33,11 @@ final class Rules2026 implements RuleSet {
     }
 
     @Override
+    public List<AttachmentRule> attachments() {
+        return Attachments2026.ALL;
+    }
+
+    @Override
     public List<Formula> formulas() {
         // One entry for each group of rules.
         return Stream.of(
