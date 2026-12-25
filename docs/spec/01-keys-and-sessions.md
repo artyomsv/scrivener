@@ -462,7 +462,7 @@ The log gets only the step number. For the right state in step 5: `ENROL_METHOD`
 | Length | Exactly 32 bytes. Else `malformed_request` |
 | Method | Fixed when the check starts: the `ACTIVE` method of the named kind, or the method named in the check for `ENROL_METHOD` and `TEST_METHOD` |
 | Wrong key | Check `FAILED`, `unlock_failed`, +1 for L08. For the purpose `UNLOCK` also `VAULT_UNLOCK_FAILED` in the access log. A new try needs a new check |
-| L08 | Number of rows `FAILED` in `unlock_check` for this `sub` whose `ended_at` is in the last 10 minutes. At 10: `too_many_requests` with `Retry-After`, already at the start of a new check. The sweep keeps ended checks long enough (part 02). This is no protection against guessing, because 160 random bits cannot be guessed. It stops noise, and the alarm of NFR-66 sees it |
+| L08 | Number of rows `FAILED` in `unlock_check` for this `sub` whose `ended_at` is in the last 10 minutes. At 10: `too_many_requests` with `Retry-After`, already at the start of a new check. The sweep keeps ended checks long enough (part 02). The service locks the vault row at each start of a check and at each unlock key, so the requests of one user go one after the other: two tries at the same time cannot go over the limit, and a check takes only one key. This is no protection against guessing, because 160 random bits cannot be guessed. It stops noise, and the alarm of NFR-66 sees it |
 | No memory left (L60, L61) | `vault_capacity_reached`, before a session row is written. The check becomes `USED` |
 
 ### 8.5 Derivation in the browser
@@ -793,7 +793,7 @@ UPDATE session.unlock_check
 ```
 
 3. Zero rows changed gives `fresh_check_required`, with no reason. If the action fails, the transaction is rolled back and the check can be used again until its end.
-4. A start of a new check with the same purpose ends the older ones that are not `PASSED`.
+4. A start of a new check ends the older one of the same login with the same purpose, if it is still `STARTED`. A check of another login goes on: the user can unlock two devices at the same time.
 5. The page asks for the code again for each check. The browser never keeps the code or the unlock key for a later check.
 
 What it does not stop: bad JavaScript in our own origin can show a false dialog, read the code, and use the unlock key for other actions too. The CSP and the rule "no third-party script" are the wall there (NFR-64).

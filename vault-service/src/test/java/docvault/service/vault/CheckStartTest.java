@@ -110,7 +110,6 @@ class CheckStartTest {
 
     @Test
     void aMethodThatDoesNotFitIsRefused() {
-        UnlockMethod foreign = method(MethodKind.VAULT_CODE, MethodState.UNTESTED);
         Request otherKind =
                 new Request(
                         CheckPurpose.ENROL_METHOD,
@@ -119,7 +118,6 @@ class CheckStartTest {
 
         for (Request request :
                 List.of(
-                        named(CheckPurpose.ENROL_METHOD, foreign),
                         named(CheckPurpose.ENROL_METHOD, CODE),
                         named(CheckPurpose.ENROL_METHOD, NEW_KEY),
                         named(CheckPurpose.TEST_METHOD, NEW_CODE),
@@ -130,6 +128,30 @@ class CheckStartTest {
         assertRefused(
                 ErrorCode.STATE_CONFLICT,
                 start(named(CheckPurpose.UNLOCK, CODE), List.of(NEW_CODE, KEY)));
+    }
+
+    /** Before the state of the vault, and also for a purpose that does not take the named one. */
+    @ParameterizedTest
+    @EnumSource
+    void aMethodOfAnotherVaultIsNotFound(CheckPurpose purpose) {
+        Request request = named(purpose, method(MethodKind.VAULT_CODE, purpose.methodState()));
+
+        for (VaultAccess access : VaultAccess.values()) {
+            assertRefused(
+                    ErrorCode.NOT_FOUND, CheckRules.start(caller(access), request, METHODS, NOW));
+        }
+    }
+
+    @Test
+    void withoutASessionOnlyAVaultWithoutAKeyIsNotLocked() {
+        List<UnlockMethod> untested = List.of(NEW_CODE);
+
+        assertEquals(
+                VaultAccess.NO_KEY_YET, VaultAccess.withoutSession(VaultState.SETUP, List.of()));
+        assertEquals(
+                VaultAccess.NO_KEY_YET, VaultAccess.withoutSession(VaultState.SETUP, untested));
+        assertEquals(VaultAccess.LOCKED, VaultAccess.withoutSession(VaultState.SETUP, METHODS));
+        assertEquals(VaultAccess.LOCKED, VaultAccess.withoutSession(VaultState.ACTIVE, untested));
     }
 
     @Test
