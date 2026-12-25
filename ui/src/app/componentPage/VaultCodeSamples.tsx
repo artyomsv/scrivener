@@ -8,6 +8,7 @@ import {
   type SecretKind,
   VaultCodeForm,
 } from "../../session/VaultCodeForm";
+import { makeVaultCode } from "../../session/vaultCode";
 import { Sample } from "./Sample";
 import styles from "./FieldSamples.module.css";
 
@@ -102,6 +103,12 @@ function SaveSample(): ReactElement {
     code.current?.put(TEST_CODE);
   }
 
+  /** Another one each time, as in the first run. */
+  async function putNewCode(): Promise<void> {
+    const made = await makeVaultCode();
+    code.current?.put(made);
+  }
+
   return (
     <Part title="Form to save a new code" passed={passed}>
       <VaultCodeForm
@@ -113,6 +120,13 @@ function SaveSample(): ReactElement {
         onStopped={putCode}
       >
         <Button onPress={putCode}>Put the TEST code</Button>
+        <Button
+          onPress={() => {
+            void putNewCode();
+          }}
+        >
+          Put a new code
+        </Button>
       </VaultCodeForm>
     </Part>
   );

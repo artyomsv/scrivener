@@ -1,7 +1,11 @@
 import type { Page } from "@playwright/test";
 import { axeFaults } from "../fixtures/axe.ts";
+import {
+  callsOf,
+  placesOfCode,
+  watchRequests,
+} from "../fixtures/codeSearch.ts";
 import { expect, test } from "../fixtures/listeners.ts";
-import { callsOf, placesOfCode, watchRequests } from "./codeSearch.ts";
 import {
   open,
   pictureOfPart,
@@ -11,41 +15,24 @@ import {
   VIEWS,
 } from "./page.ts";
 import { CHECK, CODE, valueOf } from "./unlockValues.ts";
+import {
+  answerCalls,
+  codeField,
+  part,
+  press,
+  SAVE,
+  TEST,
+  UNLOCK,
+} from "./vaultCodePage.ts";
 
 // The form of the vault code (part 01, section 8.1; part 08, section 5) in a real browser. The page
 // starts the check itself, and this file answers the call with the unlock key.
 
 const TITLE = "Vault code";
-const UNLOCK = "Form to unlock";
-const TEST = "Form to check a new code";
-const SAVE = "Form to save a new code";
 const KEY_CALL = `/api/vault/checks/${CHECK}/unlock-key`;
-const SECRET = valueOf("V1").input;
 /** V10: the same secret as a recovery key. */
 const RECOVERY_KEY = CODE.replace(/FVAM$/, "PKBN");
 const NO_REPEAT = "@no-repeat";
-
-function part(page: Page, name: string) {
-  return page.getByRole("region", { name, exact: true });
-}
-
-function codeField(page: Page, name = UNLOCK) {
-  const label = name === SAVE ? "New vault code" : "Vault code";
-  return part(page, name).getByLabel(label, { exact: true });
-}
-
-async function press(page: Page, name: string, button: string) {
-  await part(page, name).getByRole("button", { name: button }).click();
-}
-
-/** The answer has no JSON: the app reads it as a fault, and the browser writes no line. */
-async function answerCalls(page: Page, kind: "passed" | "fault" = "passed") {
-  await page.route("**/api/**", (route) =>
-    route.fulfill(
-      kind === "passed" ? { json: { state: "PASSED" } } : { body: "TEST" },
-    ),
-  );
-}
 
 for (const [name, label, offered] of [
   [UNLOCK, "Vault code", "current-password"],
@@ -202,7 +189,7 @@ for (const { title, entered, answer, byKey, shown, calls } of CASES) {
       else await press(page, UNLOCK, "Unlock");
       await expect(part(page, UNLOCK)).toContainText(shown);
 
-      expect(await placesOfCode(page, requests, text, SECRET)).toEqual([]);
+      expect(await placesOfCode(page, requests, text)).toEqual([]);
       expect(callsOf(requests)).toHaveLength(calls);
       // The unlock key travels once, as 32 bytes.
       const key = valueOf("V1").output.toString("hex");
@@ -222,10 +209,10 @@ test(
     await press(page, SAVE, "Put the TEST code");
     await expect(codeField(page, SAVE)).toHaveValue(CODE);
     // Only the field has it: not its attribute "value" either.
-    expect(await placesOfCode(page, requests, CODE, SECRET)).toEqual(["field"]);
+    expect(await placesOfCode(page, requests, CODE)).toEqual(["field"]);
     await press(page, SAVE, "I have saved the code");
     await expect(part(page, SAVE)).toContainText("Passed with: VAULT_CODE");
-    expect(await placesOfCode(page, requests, CODE, SECRET)).toEqual([]);
+    expect(await placesOfCode(page, requests, CODE)).toEqual([]);
   },
 );
 
@@ -252,7 +239,7 @@ test(
     expect(callsOf(requests)).toEqual([
       expect.stringMatching(/^POST [^?]*\n.*\nusername=TEST\+app\+vault$/),
     ]);
-    expect(await placesOfCode(page, requests, CODE, SECRET)).toEqual([]);
+    expect(await placesOfCode(page, requests, CODE)).toEqual([]);
   },
 );
 
@@ -382,9 +369,9 @@ for (const [title, places, plant] of PLANTS) {
       await open(page, "light", "en");
       await answerCalls(page);
       const requests = watchRequests(page);
-      expect(await placesOfCode(page, requests, CODE, SECRET)).toEqual([]);
+      expect(await placesOfCode(page, requests, CODE)).toEqual([]);
       await page.evaluate(plant, CODE);
-      expect(await placesOfCode(page, requests, CODE, SECRET)).toEqual(places);
+      expect(await placesOfCode(page, requests, CODE)).toEqual(places);
     },
   );
 }
