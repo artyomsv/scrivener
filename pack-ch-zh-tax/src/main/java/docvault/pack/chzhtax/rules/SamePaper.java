@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.Stream;
 
 /**
  * Finds two papers that can show the same money, for example a certificate of the year and a bill
@@ -18,23 +19,25 @@ final class SamePaper {
     private SamePaper() {}
 
     /**
-     * @param number the short ID of a field that is different on two different papers of one issuer
+     * @param fields the short IDs of the fields that are different on two different papers of one
+     *     issuer. One of them is enough
      */
-    static boolean isAmong(List<DocumentFact> papers, String number) {
+    static boolean isAmong(List<DocumentFact> papers, String... fields) {
         return papers.stream()
                 .anyMatch(one ->
                         papers.stream()
                                 .filter(other -> !other.documentId().equals(one.documentId()))
                                 .filter(other ->
                                         other.documentTypeId().equals(one.documentTypeId()))
-                                .anyMatch(other -> isPossible(one, other, number)));
+                                .anyMatch(other -> isPossible(one, other, fields)));
     }
 
     /** What a paper does not say can be the same as on the other one. */
-    static boolean isPossible(DocumentFact one, DocumentFact other, String number) {
+    static boolean isPossible(DocumentFact one, DocumentFact other, String... fields) {
         return isOneIssuer(one.issuer(), other.issuer())
                 && meet(owners(one), owners(other))
-                && meet(texts(one, number), texts(other, number));
+                && Stream.of(fields)
+                        .allMatch(field -> meet(texts(one, field), texts(other, field)));
     }
 
     /** "TEST-bank" and "TEST-Bank AG" are one issuer. */
