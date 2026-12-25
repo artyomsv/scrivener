@@ -46,7 +46,7 @@ One request passes these steps. The first fault answers.
 | Step | Check | Fault |
 |---|---|---|
 | 1 | Port and path: `/api` only on the public port | 404 without body |
-| 2 | Login (Quarkus OIDC), except state A. An unknown path is 404 before that, and so is a path that is not written in its normal form, for example with `..` or an encoded letter | 499 for script requests, 401 else. Only `/api/auth/login` sends a browser to Keycloak |
+| 2 | Login (Quarkus OIDC), except state A. An unknown path is 404 before that, and so is a path that is not written in its normal form, for example with `..`, `;` or an encoded letter | 499 for script requests, 401 else. Only `/api/auth/login` sends a browser to Keycloak |
 | 3 | CSRF rule (section 3) | 403 `origin_refused` |
 | 4 | Request rate | 429 `too_many_requests` |
 | 5 | Role for CE and OP | 403 `role_missing` |
