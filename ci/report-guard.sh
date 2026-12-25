@@ -63,6 +63,15 @@ has_code() { # reads standard input
   return "$code"
 }
 
+# A vault code or a recovery key is new in each run and stands in no file, so only its form is known
+# (part 01, section 7.2).
+has_unlock_code() { # reads standard input
+  local code=0
+  grep -aqE '[0-9A-HJKMNP-TV-Z]{4}(-[0-9A-HJKMNP-TV-Z]{4}){8}' || code=$?
+  [[ $code -le 1 ]] || fail "cannot search for the vault codes"
+  return "$code"
+}
+
 # Prints the addresses that are not permitted. An address can be written in JSON or inside the query
 # of another address, so ":\/\/" and "%3A%2F%2F" count too.
 foreign_addresses() { # reads standard input
@@ -123,6 +132,7 @@ check_file() { # folder, place, path, name for the log
   is_known_type "$2" "$3" || found "$4" "file type is not permitted"
   if has_secret <"$file"; then found "$4" "a secret of the stack"; fi
   if [[ $3 == *.md ]] && has_code <"$file"; then found "$4" "a one-time code"; fi
+  if has_unlock_code <"$file"; then found "$4" "a vault code or a recovery key"; fi
   foreign_addresses <"$file" >"$work/addresses" || fail "cannot search for addresses"
   if [[ -s $work/addresses ]]; then
     found "$4" "an address that is not *.localhost"
