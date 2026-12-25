@@ -88,7 +88,7 @@ deploy/local/create-user.sh TEST-user-1
 
 It shows a random password once. Nobody can show it again, and it is in no file and no log. At the first login, Keycloak shows a picture for an app that makes one-time codes. From then on, each login needs the password and a code.
 
-The app itself has no login page yet. Until then `https://app.localhost:8443` shows only the start page.
+The app itself has no login button yet. Open `https://app.localhost:8443/api/auth/login` to log in and `https://app.localhost:8443/api/auth/logout` to log out. Both end on the start page, which does not show yet who is logged in.
 
 Keycloak has an admin console on `https://id.localhost:8444/admin/`, but no person has an account for it. `create-user.sh` uses the client `docvault-setup` with the secret `secrets/keycloak_admin`. Keycloak reads this secret, the secrets `oidc_*` and the realm only at its first start, when its database is empty. If you delete one of these files, delete the volumes too.
 

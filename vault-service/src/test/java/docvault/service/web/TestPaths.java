@@ -1,11 +1,14 @@
 package docvault.service.web;
 
+import io.quarkus.oidc.OIDCException;
+import io.quarkus.security.AuthenticationRedirectException;
 import io.quarkus.test.Mock;
+import io.vertx.core.http.HttpHeaders;
 import io.vertx.ext.web.Router;
 import jakarta.enterprise.event.Observes;
 import jakarta.inject.Singleton;
 
-/** Opens the paths of TestResource, and adds one path that no resource answers. */
+/** Opens the paths of TestResource, and adds some paths that no resource answers. */
 @Mock
 @Singleton
 class TestPaths extends OpenPaths {
@@ -13,9 +16,22 @@ class TestPaths extends OpenPaths {
     static final String START = "/api/test/";
     static final String FAILS_IN_THE_ROUTER = START + "router";
 
+    /** The three faults that Quarkus has when somebody has no login. */
+    static final String WITHOUT_KEYCLOAK = START + "without-keycloak";
+    static final String TO_KEYCLOAK = START + "to-keycloak";
+    static final String SCRIPT = START + "script";
+
+    /** It needs a login, and no resource has it. */
+    static final String CLOSED = "/api/test-closed";
+
     @Override
     boolean holds(String path) {
         return path.startsWith(START) || super.holds(path);
+    }
+
+    @Override
+    boolean knows(String path) {
+        return path.equals(CLOSED) || path.startsWith(START) || super.knows(path);
     }
 
     void addRoute(@Observes Router router) {
@@ -23,5 +39,13 @@ class TestPaths extends OpenPaths {
                 .handler(context -> {
                     throw new IllegalStateException("CANARY-message");
                 });
+        router.route(WITHOUT_KEYCLOAK)
+                .handler(context -> context.fail(new OIDCException("CANARY-message")));
+        router.route(TO_KEYCLOAK)
+                .handler(context -> {
+                    context.response().setStatusCode(302).putHeader(HttpHeaders.LOCATION, "/TEST");
+                    context.fail(new AuthenticationRedirectException(302, "/TEST"));
+                });
+        router.route(SCRIPT).handler(context -> context.fail(499));
     }
 }

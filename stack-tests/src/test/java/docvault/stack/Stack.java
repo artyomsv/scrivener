@@ -32,6 +32,11 @@ final class Stack {
         return Files.readString(FOLDER.resolve(name));
     }
 
+    /** For ci/test-stack.sh, which reads the file after the tests. */
+    static void write(String name, String content) throws IOException {
+        Files.writeString(FOLDER.resolve(name), content);
+    }
+
     /** Trusts only the CA of the stack, as a browser does that has no other one. */
     static HttpClient client() throws IOException, GeneralSecurityException {
         KeyStore trusted = KeyStore.getInstance("PKCS12");

@@ -9,6 +9,7 @@ import docvault.service.db.PoolSettings;
 import io.vertx.core.json.JsonObject;
 import java.io.IOException;
 import java.net.http.HttpClient;
+import java.net.http.HttpResponse;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -17,6 +18,8 @@ import java.util.Set;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /** Starts the built service as an image does. */
 class BuiltServiceTest {
@@ -103,6 +106,37 @@ class BuiltServiceTest {
         environment.remove("DOCVAULT_DB_WORKER_URL");
 
         assertDoesNotStart(environment, "docvault.db.worker.url");
+    }
+
+    /** Without Keycloak nobody can log in, but the start page still works. */
+    @Test
+    void theServiceStartsAlsoWithoutKeycloak() throws Exception {
+        int publicPort = BuiltService.freePort();
+        Map<String, String> environment = environment(certificate, pools);
+        environment.put("QUARKUS_HTTP_SSL_PORT", Integer.toString(publicPort));
+        environment.put("DOCVAULT_LOGIN_URL", "https://localhost:1/realms/CANARY-realm");
+        String api = "https://localhost:" + publicPort + "/api/";
+        HttpClient client = TestCertificate.clientFor(certificate.certificate());
+
+        try (BuiltService service = BuiltService.start(environment)) {
+            service.waitFor(client, api + "public-config", 200);
+            HttpResponse<String> answer = BuiltService.get(client, api + "auth/login");
+
+            assertEquals(503, answer.statusCode());
+            assertEquals(
+                    "login_service_unavailable", new JsonObject(answer.body()).getString("code"));
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"", "0123456789abcdef0123456789abcde"})
+    void theServiceDoesNotStartWithAShortSecretForTheLogin(String secret) throws Exception {
+        Map<String, String> environment = environment(certificate, pools);
+        Path file =
+                Files.writeString(certificate.certificate().resolveSibling("short"), secret + "\n");
+        environment.put("DOCVAULT_LOGIN_SECRET_FILE", file.toString());
+
+        assertDoesNotStart(environment, "docvault.login.secret-file is too short");
     }
 
     @Test

@@ -689,11 +689,15 @@ Setup: Quarkus OIDC, code flow, one confidential client. Values taken from code-
 | `authentication.cookie-same-site` | `lax` (default) | The return from Keycloak comes from another site |
 | `authentication.cookie-force-secure` | `true` | |
 | `authentication.forward-params` | `prompt` | For the fresh login of 12.2 |
+| `authentication.session-age-extension` | `60M` (T) | The login cookie lives as long as the idle time of Keycloak. Else it ends with the ID token, and nothing can be renewed |
 | `roles.source` | `accesstoken` | Else the login has no roles |
 | `token.refresh-expired`, `token.refresh-token-time-skew` | `true`, `60S` | Else the page loads again every few minutes |
+| `token.refresh-token-cache-time-to-live` | `10S` (T) | Keycloak takes a refresh token once. Requests that come at the same time share the answer |
 | `logout.path`, `logout.post-logout-path` | `/api/auth/logout`, `/` | |
 | `logout.backchannel.path` | `/api/auth/backchannel-logout` | |
 | `logout.backchannel.token-cache-size` | 1,000 (T) | Default is 10. Too small if many logouts come at once |
+
+The address of the realm, the CA of Keycloak and the file with the secret of the client are in `docvault.login.*` and have no default. The secret has at least 32 characters, because Quarkus makes the key of the cookie from it; else the service does not start. If Keycloak does not answer at the start, the service starts and tries again at the next login.
 
 The runner uses a separate bearer login on the internal port (part 04). Tokens stay in the encrypted login cookie of Quarkus. No table holds them.
 
@@ -701,9 +705,9 @@ The runner uses a separate bearer login on the internal port (part 04). Tokens s
 
 ### 12.1 Login and logout
 
-- GET `/api/auth/login` needs a login, so Quarkus sends the browser to Keycloak and back. Then it answers with a redirect to `/`. It takes no target address from the request.
-- GET `/api/auth/callback` normally never reaches our code. If the login page was open too long, it does; then redirect to `/`.
-- GET `/api/auth/logout`: before Quarkus acts, a filter refuses `Sec-Fetch-Site: cross-site` with `origin_refused`. Then: end all vault sessions with this `sub` and `sid`, log `LOGOUT`, end the Keycloak session.
+- GET `/api/auth/login` needs a login, so Quarkus sends the browser to Keycloak and back. Then it answers with a redirect to `/`. It takes no target address from the request: the query is empty or `prompt=login`, else 400.
+- GET `/api/auth/callback`: Quarkus changes the code into tokens and opens the same path again without a query. Then our code redirects to `/`. An old callback, or a code that Keycloak refuses, also ends with a redirect to `/`, without a login.
+- GET `/api/auth/logout`: before Quarkus acts, a filter refuses `Sec-Fetch-Site: cross-site` with `origin_refused`. Then: end all vault sessions with this `sub` and `sid`, log `LOGOUT`, end the Keycloak session. Quarkus does the last step, so our code observes its event: class `Logout` in the package `account` tells it as `LoginEnded`. Without a login: redirect to `/`.
 - POST `/api/auth/backchannel-logout`: Quarkus checks the signature. Our observer of the event `OIDC_BACKCHANNEL_LOGOUT_INITIATED` ends the vault sessions. Quarkus itself clears the login cookie only at the next request of the browser, so we must not wait for the event `..._COMPLETED`. If the first event gives no `sid` (not verified), we end all vault sessions of the `sub`.
 - `GET /api/me` has no side effect on any session.
 
@@ -1116,8 +1120,8 @@ New work: everything on the vault code, unlock, vault session, CSRF, fresh check
 | Tink for Python: import of raw keys for AES-GCM, streaming and HPKE; export of the raw public key. Works in the trial with 1.16.1 and a small helper, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51494358072)). Open: the product code `docproc/crypto.py` | Slice K18 | Step 3a |
 | Vault code form of 8.1 with other password apps, in Firefox and on Android; the user name text; what each app does when a new code is saved for the same user name (section 15) | Spike 1, with D15 | K10 |
 | Derivation of 8.5 on the real devices | Spike 1 | K12 |
-| Quarkus 3.40: `sid` in the back-channel event, `prompt` through `forward-params`, a filter before the logout path | Slices K06, K15 | K06, K15 |
-| Keycloak 26.7: `sid` and `auth_time` in the ID token; new `auth_time` after `prompt=login` | Slices K06, K15 | K06, K15 |
+| Quarkus 3.40: `sid` in the back-channel event | Slice K15 | K15 |
+| Keycloak 26.7: new `auth_time` after `prompt=login` | Slices K06, K15 | K06, K15 |
 | If the web server writes small raw bodies to disk | Test in K10: search the file system for the unlock key | K10 |
 
 Questions for the external review (NFR-08): hybrid or post-quantum KEM; 160 bits as input for `DeriveKeyPair`; the vault key as AES key and HKDF input; false vault key by a database writer (20.1); signed list of versions; own `DeriveKeyPair` code; an unlock key that is the same at each unlock (8.5).

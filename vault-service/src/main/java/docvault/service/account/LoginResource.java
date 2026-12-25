@@ -1,0 +1,32 @@
+package docvault.service.account;
+
+import jakarta.ws.rs.GET;
+import jakarta.ws.rs.Path;
+import jakarta.ws.rs.core.HttpHeaders;
+import jakarta.ws.rs.core.Response;
+
+/**
+ * The end of a login (docs/spec/01, section 12.1). A request comes here only with a login: before
+ * that, Quarkus sends the browser to Keycloak. The browser then always goes to the start page. The
+ * target is a fixed text, so no request can change it.
+ */
+@Path("/api/auth")
+public class LoginResource {
+
+    @GET
+    @Path("/login")
+    public Response login() {
+        return toTheStartPage();
+    }
+
+    /** Quarkus has changed the code into tokens, or an old address was opened again. */
+    @GET
+    @Path("/callback")
+    public Response callback() {
+        return toTheStartPage();
+    }
+
+    private static Response toTheStartPage() {
+        return Response.status(Response.Status.FOUND).header(HttpHeaders.LOCATION, "/").build();
+    }
+}

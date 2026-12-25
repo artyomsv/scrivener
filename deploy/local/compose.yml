@@ -260,12 +260,17 @@ services:
       DOCVAULT_DB_WORKER_URL: jdbc:postgresql://postgres.localhost:5432/docvault
       DOCVAULT_DB_WORKER_CA: /run/secrets/tls_ca
       DOCVAULT_DB_WORKER_PASSWORD_FILE: /run/secrets/db_worker
+      # The browser and the service use the same address of the login.
+      DOCVAULT_LOGIN_URL: ${KC_HOSTNAME:?delete .env and run init.sh}/realms/docvault
+      DOCVAULT_LOGIN_CA: /run/secrets/tls_ca
+      DOCVAULT_LOGIN_SECRET_FILE: /run/secrets/oidc_web
       # The name of "web" that only the network app knows
       QUARKUS_HTTP_PROXY_TRUSTED_PROXIES: web-proxy
-    # Only what the code reads today. s3_app, oidc_web and oidc_accounts come with their functions.
+    # Only what the code reads today. s3_app and oidc_accounts come with their functions.
     secrets:
       - db_app
       - db_worker
+      - oidc_web
       - tls_ca
       - tls_vault_service_crt
       - tls_vault_service_key
