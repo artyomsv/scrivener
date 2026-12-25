@@ -48,6 +48,9 @@ class WallAttackTest {
             "CREATE POLICY own_vault ON vault.test_planted AS RESTRICTIVE FOR INSERT"
                     + " TO docvault_app WITH CHECK (vault.may_access(vault_id)); ";
 
+    private static final String MORE_KEYS =
+            "CREATE POLICY more ON vault.data_key FOR INSERT WITH CHECK (true); ";
+
     @BeforeAll
     static void addBothUsers() throws SQLException {
         MigratedDatabase.prepare();
@@ -66,9 +69,42 @@ class WallAttackTest {
         assertTrue(
                 WallRows.columns()
                         .keySet()
-                        .containsAll(List.of("vault.app_user", "vault.vault", "audit.access_log")));
+                        .containsAll(
+                                List.of(
+                                        "vault.unlock_method",
+                                        "vault.data_key",
+                                        "vault.old_vault_key",
+                                        "vault.key_change",
+                                        "vault.app_user",
+                                        "vault.vault",
+                                        "audit.access_log")));
 
         assertEquals(List.of(), WallAttack.faults(WallRows.INSERTS, A, B));
+    }
+
+    /**
+     * The trigger for the epoch runs before the policy and refuses the vault of another user too.
+     * So each of the two walls has to hold alone.
+     */
+    @Test
+    void thePolicyHoldsAlsoWithoutTheTrigger() throws SQLException {
+        assertEquals(List.of(), faultsWithoutTheTrigger(""));
+        assertEquals(
+                List.of(
+                        "vault.data_key: INSERT as B gives 23505",
+                        "vault.data_key: INSERT as an empty user gives 23505",
+                        "vault.data_key: INSERT as nobody gives 23505"),
+                faultsWithoutTheTrigger(MORE_KEYS));
+    }
+
+    @Test
+    void theTriggerHoldsAlsoWithoutThePolicy() throws SQLException {
+        assertEquals(
+                List.of(),
+                MigratedDatabase.whileChanged(
+                        MORE_KEYS,
+                        "DROP POLICY more ON vault.data_key",
+                        () -> WallAttack.faults(WallRows.INSERTS, A, B)));
     }
 
     @Test
@@ -143,6 +179,14 @@ class WallAttackTest {
                         "CREATE TABLE vault.test_planted (id UUID)",
                         DROP,
                         () -> WallAttack.faults(inserts, A, B)));
+    }
+
+    private static List<String> faultsWithoutTheTrigger(String rules) throws SQLException {
+        return MigratedDatabase.whileChanged(
+                rules + "ALTER TABLE vault.data_key DISABLE TRIGGER data_key_epoch_tr",
+                "DROP POLICY IF EXISTS more ON vault.data_key;"
+                        + " ALTER TABLE vault.data_key ENABLE TRIGGER data_key_epoch_tr",
+                () -> WallAttack.faults(WallRows.INSERTS, A, B));
     }
 
     private static List<String> faultsWith(String rules) throws SQLException {
