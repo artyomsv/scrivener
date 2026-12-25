@@ -7,6 +7,8 @@ function findStops(): Element[] {
   function isOff(element: Element): boolean {
     for (let each: Element | null = element; each; each = each.parentElement) {
       if (each.hasAttribute("inert")) return true;
+      // While a form is saved, only its fieldset is off.
+      if (each instanceof HTMLFieldSetElement && each.disabled) return true;
     }
     return (element as HTMLButtonElement).disabled;
   }
