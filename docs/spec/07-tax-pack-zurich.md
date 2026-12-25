@@ -84,15 +84,18 @@ If a paper covers two years, the reading gives no year. The user decides.
 
 ### 3.3 Rule set
 
-One Java class per tax year: `docvault.pack.chzhtax.rules.Rules2026`. It implements the package-internal interface `RuleSet` with three parts: constants, form lines, formulas. A later year is a **new class**, never an `if (year >= ...)` in an old one. Formulas that did not change are called from the new class. `RuleSets` finds the class of a year; the rest of the pack sees only `RuleSets`.
+One Java class per tax year: `docvault.pack.chzhtax.rules.Rules2026`. It implements the package-internal interface `RuleSet` with three parts: constants, sections of the form with their lines, formulas. A later year is a **new class**, never an `if (year >= ...)` in an old one. Formulas that did not change are called from the new class. `RuleSets` finds the class of a year; the rest of the pack sees only `RuleSets`.
 
 ```java
 interface RuleSet {
     List<RuleConstant> constants();
-    List<FormLine> formLines();          // in the order of the form
+    List<FormSection> sections();        // in the order of the form
     List<Formula> formulas();            // in the order of section 11
 }
-record FormLine(String id, String originalName) { }     // section 10.1
+record FormSection(String shortId, String originalName,
+                   List<FormLine> lines, List<FormLine> notSupported) { }      // section 10.2
+// Gives the ID, the text key and the original name of section 10.1
+record FormLine(String section, String code, Column column, String number, String name) { }
 interface Formula {
     String lineId();
     // The last step holds the result. No step = no result, which is not 0
@@ -596,27 +599,35 @@ A finding is a question, not advice: "Did you pay into pillar 3a?" The text neve
 
 Each page of the guide shows: "Working paper, not a tax form" (FR-80).
 
-**Two columns.** From line 11 on, the form has one column for state tax and one for federal tax. `GuideField` has one amount. So such a line is two fields with the endings `.state` and `.federal`. The page draws them side by side.
+**Two columns.** The deductions, the calculation of the income and most results of the forms 360, 365, 367 and 370 have one column for state tax and one for federal tax. `GuideField` has one amount. So such a line is two fields with the endings `.state` and `.federal`. The page draws them side by side. The incomes, the assets, the lists and the amounts really paid (262, 263, 276, 278) have one column, and one field without an ending.
 
-`originalName` holds the line number, the name and the code: `11.1 Person 1 - Berufsauslagen (220)`.
+The ID of a line is `ch-zh-tax.line.<section>.<code>` with its ending. The section is needed, because the form has the same code in two places, for example 220 in `job_costs` and in `deductions`. A line without a code has a short ID.
+
+`originalName` holds the line number, the name and the code: `11.1 Berufsauslagen bei unselbständiger Erwerbstätigkeit - Person 1 (220)`. A line that prints only "Person 1" gets the words of its heading. Amounts, rates and dates in a name of the form are left out: they change each year.
 
 ### 10.2 Sections and lines
 
-| Section `ch-zh-tax.sec.` | Original name | Lines (code) in the MVP |
-|---|---|---|
-| `persons` | Personalien, Berufs- und Familienverhältnisse | Text only: pension fund yes or no, children, supported persons |
-| `income` | Einkünfte im In- und Ausland | 1.1 (100 to 103), 1.2, 3.3 (140, 141), 3.4 (142, 143), 4.1 (150), 7 (199) |
-| `job_costs` | Form 360 Berufsauslagen | Person 1: 201, 202, 204, 205, 206, 208, 210, 212, 213, 216, 217, 220. Person 2: 221, 222, 224, 225, 226, 228, 230, 232, 233, 236, 237, 240 |
-| `premiums` | Form 365 Versicherungsprämien | 601 to 607, 611 to 616, 270 |
-| `education` | Form 367 Aus- und Weiterbildungskosten | 2900 to 2905, 2920, 2921, 292 |
-| `securities` | Form 340 Wertschriften- und Guthabenverzeichnis | One line per statement or bank paper; 400, 539, 542, 150, 540 |
-| `debts` | Form 355 Schuldenverzeichnis | 3200, 3201 |
-| `health` | Form 370 Krankheits- und Unfallkosten | 300 to 305, 307, 317, 318, 314, 313, 319, 320 |
-| `deductions` | Abzüge | 220, 240, 250, 260 to 264, 276, 278, 270, 280, 292, 283, 284, 376, 290, 299 |
-| `income_total` | Einkommensberechnung | 199, 299, 310, 320, 324, 350, 370, 365, 390 |
-| `assets` | Vermögen im In- und Ausland | 400, 404, 406, 412, 416, 460, 470, 490 |
+Codes in the order of the form, read on 25.12.2026. "One" and "Two" = columns (10.1). "Open" = the pack knows the line, but has no rule for it: it is `NOT_SUPPORTED` and shown only if a paper or an own entry points to it. T-PAC-07 compares the table with the pack.
 
-Recognised but `NOT_SUPPORTED`: lines 2 (120 to 123), 3.1 (130, 131), 3.2 (134 to 137), 4.2 (151), 5 (160 to 164), 6 (188), 13 (254 to 256), 16.4 (3160), 372, 374, 26 (394, 396), 31 (421, 422), 32 (430), 414, 36 (494, 496), 40 (510), 50 (516, 519). They are shown only if a paper or an own entry points to them.
+| Section `ch-zh-tax.sec.` | Original name | One | Two | Open, one | Open, two |
+|---|---|---|---|---|---|
+| `persons` | Personalien | `pension_fund_p1`, `pension_fund_p2`, `children`, `supported` | - | - | - |
+| `income` | Einkünfte im In- und Ausland | 100, 101, 102, 103, 140, 141, 142, 143, 150, 199 | - | 120, 121, 122, 123, 130, 131, 134, 135, 136, 137, 151, 160, 161, 162, 163, 164, 188 | - |
+| `job_costs` | Formular 360 Berufsauslagen | - | 201, 202, 204, 205, 206, 208, 210, 212, 213, 216, 217, 220, 221, 222, 224, 225, 226, 228, 230, 232, 233, 236, 237, 240 | - | 2860, 2861 |
+| `premiums` | Formular 365 Versicherungsprämien | 601, 602, 603, 604, 607, 605, 606 | 611, 612, 613, 614 (state), 615 (federal), 616, 270 | - | - |
+| `education` | Formular 367 Berufsorientierte Aus- und Weiterbildungskosten | 2900, 2903, 2901, 2904, 2902, 2905 | 2920, 2921, 292 | - | - |
+| `securities` | Formular 340 Wertschriften- und Guthabenverzeichnis | 400, 539, 542, 150, 540 | - | - | - |
+| `debts` | Formular 355 Schuldenverzeichnis | 3200, 3201 | - | - | - |
+| `health` | Formular 370 Aufstellung über Krankheits- und Unfallkosten | 300, 301, 302, 303, 304, 305, 307, 317, 308, 318, 314 | 313, 319, 320 | 311, 312, 315 | - |
+| `deductions` | Abzüge | 262, 263, 276, 278 | 220, 240, 250, 260, 261, 264, 270, 280, 292, 283, 284, 376, 290, 299 | - | 254, 255, 256, 3160 |
+| `income_total` | Einkommensberechnung | - | 199, 299, 310, 320, 324, 350, 370, 365 (federal), 390 | - | 372, 374, 394 (state), 396, 398 |
+| `assets` | Vermögen im In- und Ausland | 400, 404, 406, 412, 416, 460, 470, 490 | - | 414, 421, 422, 430, 494, 496, 498, 510, 516, 519 | - |
+
+- 1.1 (main job) is 100 for person 1 and 101 for person 2. 1.2 (side job) is 102 and 103.
+- `persons` has text only: pension fund yes or no, children, supported persons. Page 1 of the form has no codes.
+- `job_costs`: person 2 has the code of person 1 + 20, except 2861.
+- `securities`: one more line per statement or bank paper comes with the rules C04 and C05.
+- Not lines, but inputs beside a line: 960 to 967 (amount and percent of the pensions 134 to 137), 1641 (months of 164), 2561 (annuities paid, for 256), and the boxes 2041 to 2044 of form 360, which `travel_reason` covers.
 
 ### 10.3 State of a line
 
@@ -650,8 +661,8 @@ Names: `min`, `max`, `clamp(x, low, high)`. `S` = state column, `F` = federal co
 
 | No. | Line | Rule |
 |---|---|---|
-| C01 | 100 to 103 | `net_salary`, one line per certificate with `side_job` = no. More than 2 per person: `NEEDS_CHECK` with the note "add a list" |
-| C02 | 1.2 | `net_salary` with `side_job` = yes, per person |
+| C01 | 100, 101 | Per person: sum of `net_salary` of the certificates with `side_job` = no. More than one certificate: `NEEDS_CHECK` with the note "add a list" |
+| C02 | 102, 103 | `net_salary` with `side_job` = yes, per person |
 | C03 | 140 to 143 | Daily and family allowances with `paid_directly` = yes. `UNEMPLOYMENT` goes to 140/141, the rest to 142/143 |
 | C04 | 539, 542, 150 | Column A = sum of `income_a`. Column B = sum of `income_b`. 150 = A + B |
 | C05 | 540 | 35% of column A. Compare with the sum of the claims on the papers |
@@ -940,8 +951,8 @@ What we do now, so that it stays possible: each guide line has a row in a mappin
 
 | Code | eCH-0278 | eCH-0119 |
 |---|---|---|
-| 100 to 103 | `dependentEmployment` / `employedRevenue` | `employedMainRevenue` |
-| 1.2 | `employedRevenue` with `isSidelineRevenue` | `employedSidelineRevenue` |
+| 100, 101 | `dependentEmployment` / `employedRevenue` | `employedMainRevenue` |
+| 102, 103 | `employedRevenue` with `isSidelineRevenue` | `employedSidelineRevenue` |
 | 140, 141 | `unemploymentInsurance` | `unemploymentInsurance` |
 | 142, 143 | `childAndFamilyAllowances` | `childAllowances` |
 | 150 | `capitalIncome` | `securitiesRevenue` |
@@ -1038,7 +1049,7 @@ Not corpus, but tools: [Kursliste of the ESTV](https://www.ictax.admin.ch/extern
 
 ## 20. Texts and page
 
-Text keys: `ch-zh-tax.name`, `.guide.<form>`, `.type.<id>`, `.field.<id>`, `.own.<id>`, `.own.<id>.help`, `.check.<id>`, `.ov.<id>`, `.find.<id>`, `.sec.<id>`, `.line.<code>`, `.att.<id>`, `.src.<id>`, `.note.<id>`, `.step.<operation>`. Files: `ui/src/packs/ch-zh-tax/de.*` and `en.*`. German names of papers and lines are `originalName` and stay German in the English UI.
+Text keys: `ch-zh-tax.name`, `.guide.<form>`, `.type.<id>`, `.field.<id>`, `.own.<id>`, `.own.<id>.help`, `.check.<id>`, `.ov.<id>`, `.find.<id>`, `.sec.<id>`, `.line.<section>.<code>`, `.att.<id>`, `.src.<id>`, `.note.<id>`, `.step.<operation>`. Files: `ui/src/packs/ch-zh-tax/de.*` and `en.*`. German names of papers and lines are `originalName` and stay German in the English UI.
 
 The German text of a type or field is its `originalName` without the number or letter of the form, for example "Nettolohn" for "11 Nettolohn". So sections 5 and 6 say where each German word comes from, and what is not verified there is not verified here. T-PAC-08 compares them.
 

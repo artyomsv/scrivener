@@ -11,8 +11,8 @@ final class Rules2026 implements RuleSet {
     }
 
     @Override
-    public List<FormLine> formLines() {
-        return List.of();
+    public List<FormSection> sections() {
+        return Form2026.SECTIONS;
     }
 
     @Override

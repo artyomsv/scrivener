@@ -40,7 +40,7 @@ class RuleSetsTest {
     private record Rules1970(List<RuleConstant> constants) implements RuleSet {
 
         @Override
-        public List<FormLine> formLines() {
+        public List<FormSection> sections() {
             return List.of();
         }
 
