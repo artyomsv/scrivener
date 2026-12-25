@@ -6,6 +6,7 @@ plugins {
 testTier { services() }
 
 dependencies {
+  implementation(project(":pack-api"))
   implementation(libs.agroal.pool)
   implementation(libs.flyway.database.postgresql)
   implementation(libs.postgresql)

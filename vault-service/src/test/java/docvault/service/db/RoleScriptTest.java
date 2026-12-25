@@ -9,7 +9,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import docvault.service.db.TestDatabase.Role;
 import java.io.IOException;
 import java.sql.Connection;
-import java.sql.DriverManager;
 import java.sql.SQLException;
 import java.util.Properties;
 import org.junit.jupiter.api.AfterAll;
@@ -94,7 +93,7 @@ class RoleScriptTest {
         try (Connection connection = database.connect(Role.WORKER)) {
             assertTrue(connection.isValid(5));
         }
-        assertThrows(SQLException.class, () -> DriverManager.getConnection(database.url(), old));
+        assertThrows(SQLException.class, () -> database.connect(old));
         assertNoPassword(result.getStdout() + result.getStderr());
     }
 

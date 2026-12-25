@@ -176,6 +176,7 @@ Source: [section 26](spec/09-build-deploy-operate.md#26-not-verified-and-open).
 | Which proxy `vault-service` trusts in the local stack. It has the name `web-proxy`, and nothing reads the address of the client yet | First function that uses this address |
 | No file with a body of 50 MB in `vault-service` behind `web`. `web` alone is tested in both directions with a small test service (`ci/test-web-proxy.sh`) | Upload path of `vault-service`, second part of T-UPL-02 |
 | Trusted Types with dialogs, lists and fields of React Aria. The start page of the image `web` has no report in Chromium (`ci/test-web.sh`) | Part 08, slice 2 |
+| PostgreSQL gives up the instance lock of a dead computer after about 25 s, and the old instance stops before that (section 13). The settings are sent, but no test cuts the network | Two pods on two nodes, slice B14 |
 | The local stack on Docker Desktop: files of the host, names, start. CI has only Linux, and imitates the file modes (`ci/test-local-stack.sh`) | Start by hand on Windows |
 | Smallest Keycloak right that can delete a user | Slice B10 |
 | Start checks 8 to 10 (disk, swap, core dump) in a container on Docker Desktop. Nobody has tried it: CI has only Linux, and there `ci/test-images.sh` tests them, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51654788089)). To look at: the version of the cgroup, `memory.swap.max`, the core pattern of its virtual machine | Start the image by hand on Windows with the common block of Compose |
