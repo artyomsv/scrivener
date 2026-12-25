@@ -64,6 +64,7 @@ A secret in a Git commit, a log or a chat has leaked, also when you deleted it a
 | S3 key "app" | Load all locked files. Replace or delete them, and change the delete list in the bucket `control` | E. Then compare the objects and the delete list with the backup |
 | S3 key "admin" | The same, and delete the buckets. Only in the local stack | E |
 | S3 key "backup" | Load and delete the locked backups, and write false files to the backup place | Local: E. Other stages: a new key at the backup place. Then a new backup, and a restore test before you trust it |
+| S3 key "backup_read" | Load all locked files and the delete list. Not change or delete them | E |
 | Client secret `docvault-web` | Pretend to be the app at the login. Useful only with a stolen login code | F |
 | Client secret `docvault-accounts` | Change, reset and **delete** all logins. A deleted login does not come back, and its vault finds no owner | F. Then compare the users with the last backup, delete users that nobody knows, and do C |
 | Client secret `docvault-runner` | Ask `vault-service` for jobs as a false runner, and disturb them | F |
@@ -105,7 +106,7 @@ docker compose -f deploy/local/compose.yml up -d
 
 **D. Signing keys of the realm.** They are in the database of Keycloak. Realm settings > Keys > Providers > "Add provider": a new key with a higher priority. Then delete the old one at once. Do this before you sign out the users.
 
-**E. S3 key.** As A, with the file `s3_app`, `s3_admin` or `s3_backup`.
+**E. S3 key.** As A, with the file `s3_app`, `s3_admin`, `s3_backup` or `s3_backup_read`.
 
 **F. Client secret.** Keycloak keeps these secrets readable in its database, so who read the database has them too. The console: Clients > the client > Credentials > "Regenerate". Put the new value into the secret of the service, then restart the service. On the local stack, Keycloak reads the files `oidc_*` only at the first start, so use B with this file.
 

@@ -10,8 +10,8 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * T-ARC-14: ErrorCode of vault-service has each code of README, section 11.2, with its status, and
- * no other one. FieldCode has the field codes of section 11.1.
+ * T-ARC-14: ErrorCode of vault-service has each code of README, section 11.2, and of its paths in
+ * section 11.3, with its status, and no other one. FieldCode has the field codes of section 11.1.
  */
 class ErrorStatusTest extends ArchitectureTest {
 
@@ -23,6 +23,9 @@ class ErrorStatusTest extends ArchitectureTest {
             Pattern.compile("(?m)^\\s*([A-Z][A-Z_]*)\\((\\d{3})\\b");
     private static final Pattern PLAIN = Pattern.compile("(?m)^\\s*([A-Z][A-Z_]*)[,;]$");
     private static final Pattern STATUS = Pattern.compile("\\d{3}");
+
+    /** The codes that only the gateway sends are not in ErrorCode. */
+    private static final Pattern PATH_OF_THE_SERVICE = Pattern.compile("`/(?:internal|job)\\b");
 
     @Override
     Rule rule() {
@@ -41,6 +44,13 @@ class ErrorStatusTest extends ArchitectureTest {
             Matcher status = STATUS.matcher(row.cells().getFirst());
             if (status.find()) {
                 codes.put(SpecSection.codes(row.cells().get(1)).getFirst(), status.group());
+            }
+        }
+        for (Row row : SpecSection.of(repository, NameLists.README, "### 11.3 ").rows()) {
+            if (PATH_OF_THE_SERVICE.matcher(row.cells().getLast()).find()) {
+                codes.put(
+                        SpecSection.codes(row.cells().get(1)).getFirst(),
+                        row.cells().getFirst().strip());
             }
         }
         Map<String, String> fields = new TreeMap<>();
