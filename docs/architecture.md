@@ -67,7 +67,7 @@ flowchart LR
 | Web app | Upload, unlock, search page, review screens | React 19, TypeScript, Vite | Single origin, session start and test helpers as in `spire-ui`. Content security policy, languages and accessibility are new work |
 | `vault-service` | Login with Keycloak, vault and keys, records, search, jobs, result intake, citation checker, access log, corpus, return. The browser has only session cookies | Java 25, Quarkus, Flyway, JDBC | Login setup and JDBC style as in `spire-orchestrator` (Quarkus OIDC) |
 | `sandbox-runner` | Asks for jobs, starts sandboxes, enforces limits, cleans up. No database, no vault key | Java 25, Quarkus | Rules from `spire-run-worker`, written new |
-| `docproc` image (sandbox A) | Virus scan, parsing, OCR, layout, page images | Python, docling, Tesseract, ClamAV | New image |
+| `docproc` image (sandbox A) | Virus scan, parsing, OCR, layout, page images | Python, docling, RapidOCR, ClamAV | New image |
 | `agent` image (sandbox B) | Reads values with one fixed AI call; answers questions with a small own tool loop and exactly 5 tools | Java 25, no shell | Client idea from `spire-llm` |
 | `gateway` image | Two fixed routes: AI provider and job channel. Adds the AI key, checks each request with a strict schema, counts tokens, stops at the budget | Java 25, no framework | `spire-model-proxy`, adapted |
 | Storage | PostgreSQL 18, S3. Local, test and k3s: SeaweedFS, pinned by digest. Production: the S3 service of the host. Not MinIO ([archived](https://github.com/minio/minio)) | | PostgreSQL as in `deploy/compose.yml` of code-spire; S3 client from `spire-object-store` |
@@ -335,7 +335,7 @@ Rules for the second wall:
 | Old vault key, key change | Vault ID, epochs, kind, state, progress, place where it continues, times | The old key |
 | Data key | ID, vault ID, record type, record ID, part, record version, epoch, format version | The key |
 | Vault session | Lookup ID, session ID, `sub`, Keycloak session ID, vault ID, epoch, times, device type | Vault key |
-| Unlock check | ID, `sub`, Keycloak session ID, vault ID, purpose, method ID, state, end time | (nothing) |
+| Unlock check | ID, `sub`, Keycloak session ID, vault ID, purpose, method ID, state, times | (nothing) |
 | Stored object | ID, vault ID, random object name, owner record type and ID, kind, padded size, format version, state, times | The file |
 | Upload | ID, vault ID, version, format version, times | Name, type, page count, file hash, reading state |
 | Page set | ID, vault ID, upload ID, number, version, format version, times | Text, layout, list of page images |
@@ -390,8 +390,8 @@ A spike is a small throwaway test.
 
 | No. | Question | Stop sign |
 |---|---|---|
-| 1 | Do the vault code and the recovery key work on your real devices and browsers? First result (23.12.2026): a password app filled in a code of this form on a computer and on a phone, and pasting by hand worked on the phone. Still to test: other password apps, Firefox, Android, saving a new code over an old one, the real key derivation, strict CSP, Tink with a key pair made from an unlock secret. The result is the list of tested devices | If a password app does not fill in the code: the user pastes or types it. If the key derivation fails in a main browser: stop. No passphrase chosen by a person; NFR-03 stays |
-| 2 | Can OCR run in a locked sandbox, with sealed keys, memory-only disk, in acceptable time? Compare Tesseract, RapidOCR and EasyOCR on German scans: time per page, memory, wrong digits, with and without gVisor. Measure the virus scan. Java seals and Python opens, and the other way round. Check the temporary files of each tool. Measure index size and opening time for 25,000 pages | If not: more hardware, or OCR on the device |
+| 1 | Do the vault code and the recovery key work on your real devices and browsers? First result (23.12.2026): a password app filled in a code of this form on a computer and on a phone, and pasting by hand worked on the phone. Tink, the strict CSP and the key derivation passed in CI. Still to test by hand: the same code on two devices, the key derivation on a phone, other password apps, Firefox, Android, saving a new code over an old one. Results and tested devices: [record](spikes/spike-1-vault-code.md) | If a password app does not fill in the code: the user pastes or types it. If the key derivation fails in a main browser: stop. No passphrase chosen by a person; NFR-03 stays |
+| 2 | Can OCR run in a locked sandbox, with sealed keys, memory-only disk, in acceptable time? Compare Tesseract, RapidOCR and EasyOCR on German scans: time per page, memory, wrong digits, with and without gVisor. Measure the virus scan. Java seals and Python opens, and the other way round. Check the temporary files of each tool. Measure index size and opening time for 25,000 pages. First result (25.12.2026): RapidOCR is chosen, 12 to 21 s per page and 1.7 GiB ([record](spikes/spike-2-ocr.md)). Open: gVisor and the target host | If not: more hardware, or OCR on the device |
 | 3 | Which AI model reads Swiss tax papers and cites rules correctly? First prove a loop with tool calls against the Swiss endpoint through the gateway. Test list: Mistral-Small-4-119B, Ministral-3-14B, Apertus-v1.5-70B (Beta), and one Claude model as reference (official samples only). Test text and page image separately | If Swiss-hosted models fail: Claude with consent. Pass marks: NFR-41 and NFR-42. Use official samples only (decision of 24.12.2026, part 06, section 18.1) |
 
 ## 4.12 Build order (after approval)

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # T-OPS-04: tests the Helm chart without a cluster (part 09, section 14): helm lint, the schemas of
 # Kubernetes, and the text that Helm renders. ci/test-cluster.sh starts it on a cluster. Needs bash, curl and jq. First the chart must pass all cases. Then each
-# planted fault in a copy of it must turn the named case red, so a case that tests nothing is found. The 14
+# planted fault in a copy of it must turn the named case red, so a case that tests nothing is found. The
 # rules of part 09, section 14.6, are listed in ci/chart-rule-cases.sh.
 # shellcheck disable=SC2016 # Variables of jq in single quotes.
 set -euo pipefail
@@ -20,6 +20,10 @@ red=0
 
 # shellcheck source=ci/chart-data-cases.sh
 . "$root/ci/chart-data-cases.sh"
+# shellcheck source=ci/chart-job-cases.sh
+. "$root/ci/chart-job-cases.sh"
+# shellcheck source=ci/chart-release-cases.sh
+. "$root/ci/chart-release-cases.sh"
 # shellcheck source=ci/chart-rule-cases.sh
 . "$root/ci/chart-rule-cases.sh"
 
@@ -43,17 +47,19 @@ ends() { # command... Its messages are shown when it is red
 
 digest=sha256:$(printf '0%.0s' {1..64})
 
-# A release gives the images, so the example does not have them.
+# A release gives the images, so the examples do not have them. One file is easier to change for a case.
 make_values() {
-  local images=".vaultService.image = \"test.example/vault-service@$digest\" | .web.image = \"test.example/web@$digest\""
-  "$yq" "$images" "$chart/examples/production.yaml" >"$work/values.yaml"
-  "$yq" "$images | .opsTools.image = \"test.example/ops-tools@$digest\"" "$chart/examples/test-cluster.yaml" \
-    >"$work/bundled.yaml"
+  local with_release='.release = load(strenv(release))'
+  release=$release "$yq" "$with_release" "$chart/examples/production.yaml" >"$work/values.yaml"
+  release=$release "$yq" "$with_release" "$chart/examples/test-cluster.yaml" >"$work/bundled.yaml"
 }
 
+# The pod of a CronJob lies one step deeper than all others. Here it moves up, so each question finds it.
 render_objects() { # file with values, name of the files
   render "$1" >"$work/$2-rendered.yaml"
-  "$yq" --output-format json --indent 0 '.' "$work/$2-rendered.yaml" | jq --slurp 'map(select(. != null))' >"$work/$2.json"
+  "$yq" --output-format json --indent 0 '.' "$work/$2-rendered.yaml" | jq --slurp 'map(select(. != null)
+      | if .kind == "CronJob" then .spec.template = .spec.jobTemplate.spec.template | del(.spec.jobTemplate.spec.template) else . end)' \
+    >"$work/$2.json"
 }
 
 render() { # file with values
@@ -126,14 +132,16 @@ services() {
 
 test_pods() {
   local good='token=false links=false root=true seccomp=RuntimeDefault grow=false read-only=true drop=["ALL"] tmp=Memory/64Mi'
-  same "the fixed settings of every container" "migrate $good vault-service $good web $good" "$(settings)"
+  same "the fixed settings of every container" \
+    "backup $good backup-request $good log-clean $good migrate $good vault-service $good web $good" "$(settings)"
   same "no container has another security setting" "allowPrivilegeEscalation capabilities drop readOnlyRootFilesystem" \
     "$(security_names)"
   same "nothing of the node is in a pod" "" "$(node_parts)"
   same "vault-service runs once, and the old pod ends first" "1 Recreate 60" \
     "$(ask '.[] | select(.kind == "Deployment" and .metadata.name == "vault-service")
       | "\(.spec.replicas) \(.spec.strategy.type) \(.spec.template.spec.terminationGracePeriodSeconds)"')"
-  same "memory: request = limit" "migrate=4Gi/4Gi vault-service=4Gi/4Gi web=128Mi/128Mi" "$(memory)"
+  same "memory: request = limit" \
+    "backup-request=512Mi/512Mi backup=512Mi/512Mi log-clean=128Mi/128Mi migrate=4Gi/4Gi vault-service=4Gi/4Gi web=128Mi/128Mi" "$(memory)"
   same "the probes of vault-service ask port 9000 with TLS" \
     "HTTPS:9000/q/health/started HTTPS:9000/q/health/ready HTTPS:9000/q/health/live" \
     "$(ask '.[] | .spec.template?.spec?.containers[]? | select(.name == "vault-service")
@@ -171,7 +179,8 @@ test_secrets() {
       (.. | objects | select(.name? == "DOCVAULT_LOGIN_SECRET_FILE") | .value),
       (.. | objects | select(.secret?.name? == "docvault-login-client") | .secret.items[].path)')"
   same "the key of web is only in web" "web, named 1 times" "$(who docvault-web-tls), named $(named docvault-web-tls) times"
-  same "the chart makes no Secret, and a stage has no bundled service" "Deployment Namespace NetworkPolicy Service" "$(ask '[.[].kind] | unique[]')"
+  same "the chart makes no Secret, and a stage has no bundled service" \
+    "ConfigMap CronJob Deployment Namespace NetworkPolicy Service" "$(ask '[.[].kind] | unique[]')"
 }
 
 test_names() {
@@ -201,24 +210,24 @@ refused() { # text of the message, change of the values for yq
 }
 
 test_values() {
-  local name image required
+  local name required
   same "no other number of replicas: 0" refused "$(refused /vaultService/replicas '.vaultService.replicas = 0')"
   same "no other number of replicas: 2" refused "$(refused /vaultService/replicas '.vaultService.replicas = 2')"
-  for name in vaultService web; do
-    for image in "test.example/a" "test.example/a:1.0" "test.example/a:1.0@$digest" "test.example/a@${digest%0}" ""; do
-      same "$name: no image '$image'" refused "$(refused "/$name/image" ".$name.image = \"$image\"")"
-    done
-  done
   same "a wrong name of a value" refused "$(refused TEST-name '.["TEST-name"] = 1')"
   same "no realm without https" refused "$(refused /login/url '.login.url = "http://id.invalid/realms/docvault"')"
   same "a value of a secret has no field" refused "$(refused password '.secrets.password = "TEST-word"')"
 
   required="database.host ingress login.url publicHost secrets.corpusSigningKey secrets.databaseApp secrets.databaseCa"
-  required+=" secrets.databaseMigrate secrets.databaseWorker secrets.loginCa secrets.loginClient secrets.serviceCa secrets.vaultServiceTls secrets.webTls vaultService.image web.image"
-  # "brand.name" and "bundled.enabled" have a default, and only the bundled services need "opsTools.image".
+  required+=" secrets.databaseMigrate secrets.databaseWorker secrets.loginCa secrets.loginClient secrets.serviceCa secrets.vaultServiceTls secrets.webTls"
+  required+=" release release.manifestVersion release.version release.commit release.images"
+  required+=" secrets.databaseBackup secrets.databaseKeycloakBackup secrets.databaseLogClean secrets.storageBackupRead"
+  required+=" secrets.storageBackupStatus secrets.backupPlace secrets.backupRecipient"
+  required+=" storage.endpoint storage.provider storage.backupReadKeyId storage.backupStatusKeyId"
+  required+=" backup.endpoint backup.provider backup.keyId backup.bucket backup.controlBucket"
+  # "brand.name" and "bundled.enabled" have a default.
   # shellcheck disable=SC2086 # One word for each value.
   same "the list of required values is complete" \
-    "$(printf '%s\n' brand.name bundled.enabled opsTools.image $required | LC_ALL=C sort | paste -sd ' ' -)" \
+    "$(printf '%s\n' brand.name bundled.enabled $required | LC_ALL=C sort | paste -sd ' ' -)" \
     "$(jq --raw-output '[.required[], (.properties | to_entries[] | .key as $key | .value.required[]? | "\($key).\(.)")]
       | sort[]' "$chart/values.schema.json" | paste -sd ' ' -)"
   for name in $required; do
@@ -253,8 +262,10 @@ test_tools
 test_namespaces
 test_pods
 test_secrets
+test_jobs
 test_names
 test_rules
+test_release
 test_values
 test_same_as_local
 test_bundled
@@ -297,14 +308,14 @@ if [[ -z ${CHART:-} ]]; then
   plant "an address with a port" "$helpers" 's/ne (int .Values.publicPort) 443/false/'
   plant "no other number of replicas: 2" values.schema.json 's/"const": 1/"type": "integer", "minimum": 1/'
   plant "no other number of replicas: 0" values.schema.json 's/"const": 1/"type": "integer", "maximum": 1/'
-  plant "web: no image 'test.example/a:1.0'" values.schema.json 's/@sha256:\[0-9a-f\]{64}/(:[0-9.]+|@sha256:[0-9a-f]{64})/'
-  plant "vaultService: no image 'test.example/a:1.0@$digest'" values.schema.json 's/@sha256:/(:[0-9.]+)?&/'
   plant "a wrong name of a value" values.schema.json '0,/"additionalProperties": false/s//"additionalProperties": true/'
   plant "no realm without https" values.schema.json 's|\^https://|^https?://|'
   plant "without the value login.url" values.schema.json 's/"required": \["url"\]/"required": []/'
   plant "without the value publicHost" values.schema.json 's/"required": \["publicHost", /"required": [/'
   plant "Keycloak and vault-service have the same address of the login" templates/bundled-keycloak.yaml 's/docvault.loginOrigin/docvault.publicHostPort/'
   plant_data_faults
+  plant_job_faults
+  plant_release_faults
   plant_rule_faults
   test_rule_list
 fi

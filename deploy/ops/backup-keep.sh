@@ -3,7 +3,7 @@
 # back, deletes what is too old, and writes the status file. backup.sh reads this file; it is no
 # program of its own. The only thing here that deletes is "delete_names", and it works only below
 # three folders of the backup place.
-# shellcheck disable=SC2154 # "run" and "place" come from backup.sh.
+# shellcheck disable=SC2154 # "run", "mode" and "place" come from backup.sh.
 
 day=86400
 # So far the clocks of the job and of the storage may be apart, in seconds.
@@ -120,18 +120,27 @@ control_file() { # name
   if grep -qxF "$1" <<<"$names"; then rclone cat "$(live_bucket control)ops/$1" 2>/dev/null; fi
 }
 
-# The entry of the last restore test is from another program, so it stays.
+# Prints one entry of the old status file, or nothing when it is not there
+old_entry() { # status file, kind, form of the other fields
+  grep -xE "\{\"kind\":\"$2\",\"endedAt\":\"[0-9TZ:-]+\"$3\},?" <<<"$1" | head -n 1 | sed 's/,*$/,/' || true
+}
+
+# The entry of the last restore test is from another program, so it stays. An extra dump also leaves the
+# entry "daily_run": else a good extra dump would hide that the daily run fails.
 write_status() {
-  local ended objects old tested
+  local ended objects old tested daily
   objects=$(rclone size --json --fast-list "$place/current/" 2>/dev/null) || fail list_failed
   [[ $objects =~ \"count\":([0-9]+),\"bytes\":([0-9]+) ]] || fail list_failed
   objects="\"bytes\":${BASH_REMATCH[2]},\"count\":${BASH_REMATCH[1]}"
   old=$(control_file backup-status.json) || fail status_failed
-  tested=$(grep -xE '\{"kind":"restore_test","endedAt":"[0-9TZ:-]+","seconds":[0-9]+\},?' <<<"$old" | head -n 1) || true
+  tested=$(old_entry "$old" restore_test ',"seconds":[0-9]+')
   ended=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+  daily="{\"kind\":\"daily_run\",\"endedAt\":\"$ended\"},"
+  if [[ $mode == request ]]; then daily=$(old_entry "$old" daily_run ''); fi
   {
     echo '['
-    [[ -z $tested ]] || echo "${tested%,},"
+    [[ -z $tested ]] || echo "$tested"
+    [[ -z $daily ]] || echo "$daily"
     echo "{\"kind\":\"database\",\"endedAt\":\"$ended\",\"bytes\":$dump_bytes,\"count\":2},"
     echo "{\"kind\":\"objects\",\"endedAt\":\"$ended\",$objects}"
     echo ']'

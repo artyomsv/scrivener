@@ -15,6 +15,40 @@ vault.vault,method_list_check,READABLE,Vault,check value of the method list
 vault.vault,locked_content,LOCKED,Vault,Name
 vault.vault,created_at,READABLE,Vault,times
 vault.vault,updated_at,READABLE,Vault,times
+vault.unlock_method,id,READABLE,Unlock method,ID
+vault.unlock_method,vault_id,READABLE,Unlock method,vault ID
+vault.unlock_method,kind,READABLE,Unlock method,type
+vault.unlock_method,state,READABLE,Unlock method,state
+vault.unlock_method,public_key,READABLE,Unlock method,public key
+vault.unlock_method,sealed_vault_key,LOCKED,Unlock method,sealed vault key
+vault.unlock_method,epoch,READABLE,Unlock method,epoch
+vault.unlock_method,locked_content,LOCKED,Unlock method,Label
+vault.unlock_method,created_at,READABLE,Unlock method,times
+vault.unlock_method,tested_at,READABLE,Unlock method,times
+vault.unlock_method,last_used_at,READABLE,Unlock method,times
+vault.data_key,id,READABLE,Data key,ID
+vault.data_key,vault_id,READABLE,Data key,vault ID
+vault.data_key,record_type,READABLE,Data key,record type
+vault.data_key,record_id,READABLE,Data key,record ID
+vault.data_key,part,READABLE,Data key,part
+vault.data_key,version,READABLE,Data key,record version
+vault.data_key,epoch,READABLE,Data key,epoch
+vault.data_key,locked_key,LOCKED,Data key,The key
+vault.data_key,format_version,READABLE,Data key,format version
+vault.old_vault_key,vault_id,READABLE,"Old vault key, key change",Vault ID
+vault.old_vault_key,old_epoch,READABLE,"Old vault key, key change",epochs
+vault.old_vault_key,new_epoch,READABLE,"Old vault key, key change",epochs
+vault.old_vault_key,locked_key,LOCKED,"Old vault key, key change",The old key
+vault.old_vault_key,created_at,READABLE,"Old vault key, key change",times
+vault.key_change,vault_id,READABLE,"Old vault key, key change",Vault ID
+vault.key_change,new_epoch,READABLE,"Old vault key, key change",epochs
+vault.key_change,kind,READABLE,"Old vault key, key change",kind
+vault.key_change,state,READABLE,"Old vault key, key change",state
+vault.key_change,done_rows,READABLE,"Old vault key, key change",progress
+vault.key_change,total_rows,READABLE,"Old vault key, key change",progress
+vault.key_change,cursor_key,READABLE,"Old vault key, key change",place where it continues
+vault.key_change,started_at,READABLE,"Old vault key, key change",times
+vault.key_change,finished_at,READABLE,"Old vault key, key change",times
 corpus.source,id,READABLE,Corpus,All: it is public. Also who approved and when
 corpus.source,publisher,READABLE,Corpus,All: it is public. Also who approved and when
 corpus.source,title,READABLE,Corpus,All: it is public. Also who approved and when
@@ -64,3 +98,30 @@ audit.access_log,action,READABLE,Access log,action
 audit.access_log,reason,READABLE,Access log,reason of a lock
 audit.access_log,record_id,READABLE,Access log,record ID
 audit.access_log,session_id,READABLE,Access log,session ID
+vault.idempotency_key,sub,READABLE,Idempotency key,sub
+vault.idempotency_key,key_hash,READABLE,Idempotency key,hash of the key
+vault.idempotency_key,route,READABLE,Idempotency key,route name
+vault.idempotency_key,body_check,READABLE,Idempotency key,check value of the request
+vault.idempotency_key,record_id,READABLE,Idempotency key,record ID
+vault.idempotency_key,expires_at,READABLE,Idempotency key,end time
+session.vault_session,lookup_id,READABLE,Vault session,Lookup ID
+session.vault_session,id,READABLE,Vault session,session ID
+session.vault_session,sub,READABLE,Vault session,sub
+session.vault_session,sid,READABLE,Vault session,Keycloak session ID
+session.vault_session,vault_id,READABLE,Vault session,vault ID
+session.vault_session,epoch,READABLE,Vault session,epoch
+session.vault_session,device_type,READABLE,Vault session,device type
+session.vault_session,locked_vault_key,LOCKED,Vault session,Vault key
+session.vault_session,created_at,READABLE,Vault session,times
+session.vault_session,last_active_at,READABLE,Vault session,times
+session.vault_session,idle_ends_at,READABLE,Vault session,times
+session.vault_session,total_ends_at,READABLE,Vault session,times
+session.unlock_check,id,READABLE,Unlock check,ID
+session.unlock_check,sub,READABLE,Unlock check,sub
+session.unlock_check,sid,READABLE,Unlock check,Keycloak session ID
+session.unlock_check,vault_id,READABLE,Unlock check,vault ID
+session.unlock_check,purpose,READABLE,Unlock check,purpose
+session.unlock_check,method_id,READABLE,Unlock check,method ID
+session.unlock_check,state,READABLE,Unlock check,state
+session.unlock_check,expires_at,READABLE,Unlock check,times
+session.unlock_check,ended_at,READABLE,Unlock check,times
