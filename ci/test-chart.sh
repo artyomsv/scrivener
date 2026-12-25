@@ -100,7 +100,7 @@ test_pods() {
     "HTTPS:9000/q/health/started HTTPS:9000/q/health/ready HTTPS:9000/q/health/live" \
     "$(ask '.[] | .spec.template?.spec?.containers[]? | select(.name == "vault-service")
       | .startupProbe, .readinessProbe, .livenessProbe | .httpGet | "\(.scheme):\(.port)\(.path)"')"
-  same "a Service has only port 8443, inside the cluster" "vault-service=8443 web=8443 web-proxy=8443" \
+  same "a Service has only port 8443, inside the cluster" "vault-service=8443 web-proxy=8443 web=8443" \
     "$(ask '[.[] | select(.kind == "Service")
       | "\(.metadata.name)=\([.spec.ports[].port | tostring] | join(","))\(.spec.type // "")"] | sort[]')"
 }
@@ -119,7 +119,7 @@ named() { # name of the Secret
 test_secrets() {
   same "the migration secret is only in the init container" "migrate:init, named 1 times" \
     "$(who docvault-db-migrate), named $(named docvault-db-migrate) times"
-  same "the init container has no other password" "vault-service, named 1 times" \
+  same "the password of docvault_app is only in vault-service" "vault-service, named 1 times" \
     "$(who docvault-db-app), named $(named docvault-db-app) times"
   same "the key of web is only in web" "web, named 1 times" "$(who docvault-web-tls), named $(named docvault-web-tls) times"
   same "the chart makes no Secret" "Deployment Namespace NetworkPolicy Service" "$(ask '[.[].kind] | unique[]')"
@@ -221,7 +221,7 @@ if [[ -z ${CHART:-} ]]; then
   plant "the probes of vault-service ask port 9000 with TLS" "$service" 's|/q/health/live|/q/health/ready|'
   plant "a Service has only port 8443, inside the cluster" "$service" 's/^    - port: 8443/&\n    - port: 9000/'
   plant "the migration secret is only in the init container" "$service" 's/secrets.databaseWorker/secrets.databaseMigrate/'
-  plant "the init container has no other password" "$service" 's/secrets.databaseMigrate/secrets.databaseApp/'
+  plant "the password of docvault_app is only in vault-service" "$service" 's/secrets.databaseMigrate/secrets.databaseApp/'
   plant "the key of web is only in web" "$service" 's/secrets.vaultServiceTls/secrets.webTls/'
   plant "the chart makes no Secret" templates/web.yaml '1i apiVersion: v1\nkind: Secret\nmetadata: { name: test, namespace: test }\n---'
   plant "an address with a port" "$helpers" 's/ne (int .Values.publicPort) 443/false/'
