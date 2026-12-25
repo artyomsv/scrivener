@@ -88,14 +88,14 @@
 }
 
 .version {
-  color: var(--color-line);
+  color: var(--color-ink-muted);
   overflow-wrap: anywhere;
 }
 
 /* The button stays visible at 320 x 568 px, also with a message in German. */
 @media (max-width: 23rem) {
   .start {
-    padding-top: calc(3 * var(--space-12));
+    padding-top: var(--space-4);
     gap: var(--space-4);
   }
 }
