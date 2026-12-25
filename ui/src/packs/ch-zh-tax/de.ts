@@ -660,6 +660,7 @@ export const de: Record<string, string> = {
   "ch-zh-tax.step.transfer": "Übertrag aus dem Formular",
   "ch-zh-tax.step.premium_base":
     "Maximaler Abzug ohne Kinder und unterstützte Personen",
+  "ch-zh-tax.note.test_only_ui": "TEST",
   "ch-zh-tax.step.premium_child":
     "Zusätzlicher Abzug im Verhältnis zum Kinderabzug",
   "ch-zh-tax.step.premium_supported":

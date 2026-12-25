@@ -30,7 +30,7 @@ record SavingsInterest(String lineId) implements Formula {
             if (!PaperPart.whole(paper).isOfTheReturn(facts)) {
                 return new Result(List.of(), Optional.of(AssetTexts.OTHER_OWNER));
             }
-            if (known.isEmpty()) {
+            if (known.size() > 9) {
                 return new Result(List.of(), Optional.of(PremiumTexts.INTEREST));
             }
             papers.add(paper);

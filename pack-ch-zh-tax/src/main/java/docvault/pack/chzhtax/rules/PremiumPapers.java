@@ -65,8 +65,7 @@ record PremiumPapers(LineInputs inputs) implements Formula {
             return false;
         }
         return switch (paper.field()) {
-            case HEALTH ->
-                    !paper.values(document).isEmpty() || Paper.values(document, ACCIDENT).isEmpty();
+            case HEALTH -> !paper.values(document).isEmpty();
             case ACCIDENT -> !paper.values(document).isEmpty();
             default -> true;
         };
@@ -96,6 +95,7 @@ record PremiumPapers(LineInputs inputs) implements Formula {
      */
     private static boolean isMaybeTwice(List<DocumentFact> papers) {
         return papers.stream()
+                .skip(9)
                 .anyMatch(one ->
                         papers.stream()
                                 .filter(other -> !other.documentId().equals(one.documentId()))

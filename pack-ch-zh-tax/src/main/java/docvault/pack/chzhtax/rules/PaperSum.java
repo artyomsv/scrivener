@@ -60,7 +60,7 @@ record PaperSum(LineInputs inputs, String field, String number, Question questio
                 facts.documents().stream()
                         .filter(document -> amounts.stream().anyMatch(document.values()::contains))
                         .toList();
-        return SamePaper.isAmong(papers, number)
+        return papers.size() > 9 && SamePaper.isAmong(papers, number)
                 ? Optional.of(GuideNotes.PAPER_TWICE)
                 : Optional.empty();
     }

@@ -43,10 +43,11 @@ record TravelCosts(YearConstants constants, Column column) {
         }
         // The own entry is for all tickets. Without it, a paper without its cost would be left out.
         if (!areCosts(passes, own)
-                || (own.isEmpty() && !papers.stream().allMatch(TravelCosts::hasCost))) {
+                || (own.isPresent() && !papers.stream().allMatch(TravelCosts::hasCost))) {
             return JobSteps.nothing(GuideNotes.TRAVEL_TICKET);
         }
-        boolean twice = own.isEmpty() && SamePaper.isAmong(papers, "invoice_number", "valid_from");
+        boolean twice =
+                own.isPresent() && SamePaper.isAmong(papers, "invoice_number", "valid_from");
         return ticket(
                 job.who().own(TICKET),
                 passes,

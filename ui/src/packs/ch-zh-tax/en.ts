@@ -640,6 +640,7 @@ export const en: Record<string, string> = {
   "ch-zh-tax.step.transfer": "Carried over from the form",
   "ch-zh-tax.step.premium_base":
     "Maximum deduction without children and supported people",
+  "ch-zh-tax.note.test_only_ui": "TEST",
   "ch-zh-tax.step.premium_child":
     "Additional deduction in proportion to the child deduction",
   "ch-zh-tax.step.premium_supported":

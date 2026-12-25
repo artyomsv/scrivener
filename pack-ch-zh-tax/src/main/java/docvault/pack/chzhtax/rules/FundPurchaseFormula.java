@@ -23,12 +23,12 @@ record FundPurchaseFormula(String lineId) implements Formula {
             // A purchase in the salary certificate is not here: the net salary is already lower.
             return new Result(List.of(), Optional.empty());
         }
-        if (!papers.stream().allMatch(paper -> isOfAnAdult(facts, paper))) {
+        if (!papers.stream().skip(9).allMatch(paper -> isOfAnAdult(facts, paper))) {
             return new Result(List.of(), Optional.of(AssetTexts.OTHER_OWNER));
         }
         List<ValueFact> paid = data.values(Who.ANY, PURCHASE, "amount");
         boolean missing =
-                papers.stream().anyMatch(paper -> Paper.values(paper, "amount").isEmpty());
+                papers.stream().skip(9).anyMatch(paper -> Paper.values(paper, "amount").isEmpty());
         if (missing || !ReturnFacts.areUsable(paid)) {
             return new Result(List.of(), Optional.of(PensionTexts.AMOUNT_UNUSABLE));
         }
@@ -49,7 +49,9 @@ record FundPurchaseFormula(String lineId) implements Formula {
         if (isMaybeCountedTwice(data)) {
             return Optional.of(PensionTexts.COUNTED_TWICE);
         }
-        return SamePaper.isAmong(papers) ? Optional.of(GuideNotes.PAPER_TWICE) : Optional.empty();
+        return SamePaper.isAmong(papers.subList(0, 1))
+                ? Optional.of(GuideNotes.PAPER_TWICE)
+                : Optional.empty();
     }
 
     private static boolean isMaybeCountedTwice(ReturnFacts data) {

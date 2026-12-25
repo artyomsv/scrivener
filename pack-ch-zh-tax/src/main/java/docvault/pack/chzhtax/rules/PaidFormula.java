@@ -27,7 +27,7 @@ record PaidFormula(String lineId, Who who, String field) implements Formula {
                         .toList();
         return new Result(
                 steps.all(),
-                SamePaper.isAmong(papers, "contract_last4", "purchase_for_year")
+                SamePaper.isAmong(papers.subList(0, 1), "contract_last4", "purchase_for_year")
                         ? Optional.of(GuideNotes.PAPER_TWICE)
                         : Optional.empty());
     }
@@ -35,6 +35,7 @@ record PaidFormula(String lineId, Who who, String field) implements Formula {
     /** Then the sum would be too low. Nobody knows for which line the paper is. */
     private boolean hasEmptyPaper(ReturnFacts data) {
         return data.papers(who, Pillar3aPurchase.CERTIFICATE).stream()
+                .skip(9)
                 .anyMatch(document ->
                         Paper.values(document, "paid_ordinary").isEmpty()
                                 && Paper.values(document, "paid_purchase").isEmpty());

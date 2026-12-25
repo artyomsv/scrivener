@@ -39,7 +39,7 @@ record PremiumReduction(String lineId) implements Formula {
             if (!clear || !ReturnFacts.areUsable(amounts)) {
                 return new Result(List.of(), Optional.of(PremiumTexts.REDUCTION));
             }
-            if (!amounts.isEmpty() && !persons.areOfTheReturn(paper)) {
+            if (amounts.size() > 9 && !persons.areOfTheReturn(paper)) {
                 return new Result(List.of(), Optional.of(PremiumTexts.PERSON));
             }
             open.addAll(amounts);

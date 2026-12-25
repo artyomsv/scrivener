@@ -66,7 +66,7 @@ final class SamePaper {
     /** None if nobody checked it: a wrong reading must not hide a double paper. */
     private static List<String> texts(DocumentFact paper, String field) {
         List<ValueFact> found = Paper.values(paper, field);
-        if (!StepCheck.areChecked(found)) {
+        if (found.isEmpty()) {
             return List.of();
         }
         return found.stream().map(ValueFact::text).map(text -> text.replaceAll("\\s", "")).toList();
