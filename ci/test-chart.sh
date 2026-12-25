@@ -125,6 +125,11 @@ test_secrets() {
     "$(who docvault-db-migrate), named $(named docvault-db-migrate) times"
   same "the password of docvault_app is only in vault-service" "vault-service, named 1 times" \
     "$(who docvault-db-app), named $(named docvault-db-app) times"
+  same "the corpus key is only in vault-service" "vault-service, named 1 times" \
+    "$(who docvault-corpus-signing-key), named $(named docvault-corpus-signing-key) times"
+  same "vault-service knows the file of the corpus key" "/run/secrets/corpus_signing_key corpus_signing_key" \
+    "$(ask '(.. | objects | select(.name? == "DOCVAULT_CORPUS_SIGNING_KEY") | .value),
+      (.. | objects | select(.secret?.name? == "docvault-corpus-signing-key") | .secret.items[].path)')"
   same "the key of web is only in web" "web, named 1 times" "$(who docvault-web-tls), named $(named docvault-web-tls) times"
   same "the chart makes no Secret" "Deployment Namespace NetworkPolicy Service" "$(ask '[.[].kind] | unique[]')"
 }
@@ -162,7 +167,7 @@ test_values() {
   same "a wrong name of a value" refused "$(refused TEST-name '.["TEST-name"] = 1')"
   same "a value of a secret has no field" refused "$(refused password '.secrets.password = "TEST-word"')"
 
-  required="database.host publicHost secrets.databaseApp secrets.databaseCa secrets.databaseMigrate"
+  required="database.host publicHost secrets.corpusSigningKey secrets.databaseApp secrets.databaseCa secrets.databaseMigrate"
   required+=" secrets.databaseWorker secrets.serviceCa secrets.vaultServiceTls secrets.webTls vaultService.image web.image"
   # "brand.name" has a default.
   same "the list of required values is complete" "brand.name $required" \
@@ -228,6 +233,8 @@ if [[ -z ${CHART:-} ]]; then
   plant "a Service has only port 8443, inside the cluster" "$service" 's/^    - port: 8443/&\n    - port: 9000/'
   plant "the migration secret is only in the init container" "$service" 's/secrets.databaseWorker/secrets.databaseMigrate/'
   plant "the password of docvault_app is only in vault-service" "$service" 's/secrets.databaseMigrate/secrets.databaseApp/'
+  plant "the corpus key is only in vault-service" "$service" 's/secrets.databaseMigrate/secrets.corpusSigningKey/'
+  plant "vault-service knows the file of the corpus key" "$service" '/DOCVAULT_CORPUS_SIGNING_KEY/,+1d'
   plant "the key of web is only in web" "$service" 's/secrets.vaultServiceTls/secrets.webTls/'
   plant "the chart makes no Secret" templates/web.yaml '1i apiVersion: v1\nkind: Secret\nmetadata: { name: test, namespace: test }\n---'
   plant "an address with a port" "$helpers" 's/ne (int .Values.publicPort) 443/false/'

@@ -39,6 +39,7 @@
         "databaseApp",
         "databaseWorker",
         "databaseCa",
+        "corpusSigningKey",
         "serviceCa",
         "vaultServiceTls",
         "webTls"
@@ -48,6 +49,7 @@
         "databaseApp": { "$ref": "#/$defs/secret" },
         "databaseWorker": { "$ref": "#/$defs/secret" },
         "databaseCa": { "$ref": "#/$defs/secret" },
+        "corpusSigningKey": { "$ref": "#/$defs/secret" },
         "serviceCa": { "$ref": "#/$defs/secret" },
         "vaultServiceTls": { "$ref": "#/$defs/secret" },
         "webTls": { "$ref": "#/$defs/secret" }
