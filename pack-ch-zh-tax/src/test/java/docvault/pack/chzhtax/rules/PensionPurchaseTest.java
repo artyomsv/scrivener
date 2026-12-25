@@ -57,13 +57,13 @@ class PensionPurchaseTest {
     /** One cent is missing. The rounded line 262 reaches the limit, the payments do not. */
     @Test
     void aPurchaseWithoutTheFullOrdinaryPaymentIsRefused() {
-        PensionCase small = paid(SMALL.subtract(CENT)).purchase(CENT, "2025");
+        PensionCase small = paid(SMALL.subtract(CENT)).purchase(ONE, "2025");
         assertReady(SMALL, small.line("deductions.262"));
         assertRefused(PensionTexts.NOT_FULLY_PAID, small);
 
         assertRefused(
                 PensionTexts.NOT_FULLY_PAID,
-                withoutFund(LARGE.subtract(CENT), INCOME).purchase(CENT, "2025"));
+                withoutFund(LARGE.subtract(CENT), INCOME).purchase(ONE, "2025"));
         assertReady(
                 ONE, withoutFund(LARGE, INCOME).purchase(ONE, "2025").line("deductions.264.state"));
         assertRefused(PensionTexts.NOT_FULLY_PAID, PensionCase.single().purchase(ONE, "2025"));
