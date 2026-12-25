@@ -534,8 +534,9 @@ Meaning, limits and the answer format: part [06](06-ai-analyst.md).
 
 ```ts
 interface ProviderView {
-  id: string; name: string; modelGroups: { id: string; name: string }[];
-  country: string; retentionClass: string; textVersion: string; isDefault: boolean;
+  id: string; name: string;                                   // name: a text key, `name-key` of part 06, section 3.4
+  modelGroups: { id: string; name: string }[];                // one group; its name is its ID
+  country: string; retentionClass: string; textVersion: string; isDefault: boolean;      // country: of the processing
 }
 interface AiUse {
   month: string;                                              // "1970-01"
@@ -613,7 +614,7 @@ interface SourceView {
 
 | Method and path | State | Request | Answer | Special errors |
 |---|---|---|---|---|
-| GET `/api/ai/providers` | L | - | `Items<ProviderView>` | - |
+| GET `/api/ai/providers` | L | - | `Items<ProviderView>`: only providers that are on and passed the checks (part 06, section 3.4), in the order of the configuration. No price, no address | - |
 | GET `/api/ai/use` | L | - | `AiUse` | - |
 | GET `/api/consents` | L | - | `Items<ConsentView>`, newest first | - |
 | POST `/api/consents` | V, **I**, F `GIVE_CONSENT` | `{ provider, modelGroup, country, retentionClass, textVersion, purpose }` = exactly what the page showed | 201 `ConsentView` | `consent_outdated` (the provider data changed), `state_conflict` (is active) |
