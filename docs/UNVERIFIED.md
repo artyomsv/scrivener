@@ -140,6 +140,7 @@ Source: [section 23](spec/07-tax-pack-zurich.md#23-open-points).
 | Year of a medical bill: bill date or payment date | Corpus: ZStB 32.1, federal circular 11; else tax office |
 | Rounding of form lines | Demo of ZHprivateTax; else tax office |
 | German names of papers and fields with `-` in "Named in" (07, sections 5 and 6): no official paper names them. Also open: how banks, insurers and day nurseries really name them | Samples of real papers that the owner sees; reading instructions |
+| The instructions of the pack for split, reading and analyst (07, sections 7 and 19) give right answers. No AI provider has read them. Also open: headings of private papers (7.1), and that a form 11 of an unemployment fund is a `daily_allowance` | Spike 3; reading test with official samples; T-QUA-01 to T-QUA-06 |
 | Amounts in the lists for childcare and health costs (section 14): as printed, and minus the refund | ZStB 34.1, no. 46, and ZStB 32.1; else tax office |
 | Part-time and part-year rule for flat job costs | Text of the order behind ZStB 26.1 |
 | A 3a purchase and the two-earner deduction (C24) | Tax office or tax expert |

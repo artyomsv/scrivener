@@ -3,6 +3,7 @@ package docvault.service.pack;
 import static docvault.service.pack.SmallPack.OTHER;
 import static docvault.service.pack.SmallPack.field;
 import static docvault.service.pack.SmallPack.type;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -14,12 +15,14 @@ import docvault.pack.api.FieldDef;
 import docvault.pack.api.Pack;
 import docvault.pack.api.PackInfo;
 import docvault.pack.api.YearSupport;
-import java.util.List;
-import java.util.Optional;
-import java.util.ServiceConfigurationError;
+
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+
+import java.util.List;
+import java.util.Optional;
+import java.util.ServiceConfigurationError;
 
 /** T-OPS-01: start check 13. The two packs for tests are in META-INF/services. */
 @Covers("FR-86")
@@ -69,6 +72,10 @@ class PacksTest {
         assertEquals(YearSupport.FULL, pack.yearSupport(2026));
         assertEquals(YearSupport.ARCHIVE_ONLY, pack.yearSupport(2025));
         assertEquals(YearSupport.NOT_SUPPORTED, pack.yearSupport(1990));
+        // Without a schema, the check of the start would have looked at nothing.
+        assertTrue(
+                pack.documentTypes().stream()
+                        .anyMatch(type -> pack.extraction(type.id()).isPresent()));
     }
 
     @Test
