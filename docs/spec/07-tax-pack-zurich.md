@@ -84,19 +84,30 @@ If a paper covers two years, the reading gives no year. The user decides.
 
 ### 3.3 Rule set
 
-One Java class per tax year: `docvault.pack.chzhtax.rules.Rules2026`. It implements the package-internal interface `RuleSet` with three parts: constants, form lines, formulas. A later year is a **new class**, never an `if (year >= ...)` in an old one. Formulas that did not change are called from the new class.
+One Java class per tax year: `docvault.pack.chzhtax.rules.Rules2026`. It implements the package-internal interface `RuleSet` with three parts: constants, form lines, formulas. A later year is a **new class**, never an `if (year >= ...)` in an old one. Formulas that did not change are called from the new class. `RuleSets` finds the class of a year; the rest of the pack sees only `RuleSets`.
 
 ```java
+interface RuleSet {
+    List<RuleConstant> constants();
+    List<FormLine> formLines();          // in the order of the form
+    List<Formula> formulas();            // in the order of section 11
+}
+record FormLine(String id, String originalName) { }     // section 10.1
+interface Formula {
+    String lineId();
+    // The last step holds the result. No step = no result, which is not 0
+    List<Step> steps(YearFacts facts, List<OwnEntry> entries, Map<String, Money> linesAbove);
+}
 record RuleConstant(String id, int year, Column column, BigDecimal value, Unit unit,
                     String sourceNeedId, String sourcePlace, LocalDate readOn, Status status) { }
 enum Column { STATE, FEDERAL, BOTH }     // Staatssteuer, Bundessteuer
-enum Unit { CHF, PERCENT, PER_MILLE, CHF_PER_DAY, CHF_PER_KM, YEARS }
+enum Unit { CHF, PERCENT, PER_MILLE, CHF_PER_DAY, CHF_PER_KM, DAYS, YEARS }
 enum Status { PRELIMINARY, CONFIRMED }
 ```
 
 Rules:
 
-1. A constant without `sourceNeedId`, `sourcePlace` and `readOn` does not pass the pack test. `constants(year)` gives the ID, `sourceNeedId` and `sourcePlace` to the core. No ID is twice in a rule set: a constant with another value or place per column is two constants with the endings `.state` and `.federal`, like the lines of 10.1. Else a frozen copy has two values for one ID.
+1. A constant without `sourceNeedId`, `sourcePlace` and `readOn` does not pass the pack test T-PAC-09. `constants(year)` gives the ID, `sourceNeedId` and `sourcePlace` to the core. No ID is twice in a rule set: a constant with another value or place per column is two constants with the endings `.state` and `.federal`, like the lines of 10.1. Else a frozen copy has two values for one ID.
 2. `PRELIMINARY` = the source is official, but not the final document of this year. Calculations with it give at most `NEEDS_CHECK`.
 3. The pack version is `<tax year of the newest rule set>.<number>`, for example `2026.1`. Each change of a constant or a formula raises the number. `2026.0` = no constant and no formula yet.
 4. An old rule set stays in the code as long as a return of its year can be a draft. A frozen return does not need it (section 15).
@@ -169,33 +180,33 @@ An own entry never replaces a calculated line silently. If both exist, the guide
 
 ## 5. Document types
 
-ID = `ch-zh-tax.` + short ID. "Dup." = fields that find a duplicate besides the file hash (FR-26). Prio as in the requirements.
+ID = `ch-zh-tax.` + short ID. "Dup." = `duplicateFieldIds`: fields that find a duplicate besides the file hash (FR-26). Type, year and issuer are always a part of the key ([05, section 11.2](05-documents-and-search.md)). `-` = no suspicion is possible. Prio as in the requirements. "Named in" = the official paper that uses this name or asks for this paper (6.7). `-` = no official paper with this name was found, so the name is **not verified**. T-PAC-07 compares this table and those of section 6 with the pack.
 
-| Short ID | Original name (German) | For | Dup. | Prio |
-|---|---|---|---|---|
-| `salary_certificate` | Lohnausweis (Formular 11) | Income, travel, meals | employer, period, `net_salary` | M |
-| `pillar3a_certificate` | Bescheinigung über Vorsorgebeiträge, Säule 3a | Deduction | issuer, `contract_last4`, `paid_ordinary` | M |
-| `pension_fund_purchase` | Bescheinigung über Einkauf 2. Säule | Deduction | issuer, `amount` | M |
-| `bank_tax_statement` | Steuerauszug, eSteuerauszug | Assets, income | issuer, `client_last4`, `tax_value_total` | M |
-| `bank_interest_statement` | Zins- und Kapitalausweis | Assets, income | issuer, `account_last4`, `tax_value` | M |
-| `debt_statement` | Schuld- und Zinsausweis | Debt, interest | issuer, `debt`, `interest` | M |
-| `health_premiums` | Prämienübersicht der Krankenkasse | Premiums | issuer, `premiums_health` | M |
-| `health_costs_overview` | Kostenübersicht der Krankenkasse | Health costs | issuer, `own_share_total` | M |
-| `medical_bill` | Rechnung Arzt, Zahnarzt, Apotheke, Optiker | Health costs | `invoice_number`, `amount_total` | M |
-| `insurance_premium` | Prämienrechnung Lebens- oder Unfallversicherung | Premiums | `invoice_number`, `amount` | M |
-| `life_insurance_value` | Bescheinigung Steuerwert Lebensversicherung | Assets | issuer, `tax_value` | M |
-| `childcare_statement` | Bestätigung Betreuungskosten | Deduction | issuer, `costs_total` | M |
-| `family_allowance` | Bescheinigung Familienzulagen (direkt ausbezahlt) | Income | issuer, `amount` | M |
-| `daily_allowance` | Bescheinigung Taggelder (ALV, EO, Kranken- und Unfallversicherung) | Income | issuer, `kind`, `amount` | M |
-| `education_cost` | Rechnung Aus- und Weiterbildung | Deduction | `invoice_number`, `amount` | M |
-| `donation_receipt` | Spendenbestätigung | Deduction | issuer, `amount`, `date` | M |
-| `transport_pass` | Rechnung oder Quittung Abonnement | Travel | `invoice_number`, `amount` | M |
-| `filed_return` | Eingereichte Steuererklärung | History, comparison | year, `total_income` | M |
-| `filing_receipt` | Eingangsbestätigung | Frozen return | year, `submitted_on` | M |
-| `tax_decision` | Einschätzungsentscheid, Veranlagungsverfügung | Comparison | `tax_kind`, `decision_date` | S (recognised: M) |
-| `tax_bill` | Provisorische Rechnung, Schlussrechnung | Comparison | `invoice_number` | S (recognised: M) |
-| `unsupported_tax_paper` | Rente, Liegenschaft, Unterhalt, Selbständigkeit, Erbschaft | Shows "not supported" | - | M |
-| `other` | Andere | Archive | - | M |
+| Short ID | Original name (German) | For | Dup. | Prio | Named in |
+|---|---|---|---|---|---|
+| `salary_certificate` | Lohnausweis (Formular 11) | Income, travel, meals | `period_from`, `period_to`, `net_salary` | M | F11 |
+| `pillar3a_certificate` | Bescheinigung über Vorsorgebeiträge, Säule 3a | Deduction | `contract_last4`, `paid_ordinary` | M | F21 |
+| `pension_fund_purchase` | Bescheinigung über Vorsorgebeiträge, 2. Säule | Deduction | `amount` | M | F21 |
+| `bank_tax_statement` | Steuerauszug, eSteuerauszug | Assets, income | `client_last4`, `tax_value_total` | M | G, V |
+| `bank_interest_statement` | Zins- und Kapitalausweis | Assets, income | `account_last4`, `tax_value` | M | - |
+| `debt_statement` | Schuld- und Zinsausweis | Debt, interest | `debt`, `interest` | M | - |
+| `health_premiums` | Prämienbescheinigung der Krankenkasse | Premiums | `premiums_health` | M | W |
+| `health_costs_overview` | Kostenzusammenstellung der Krankenkasse | Health costs | `own_share_total` | M | 370 |
+| `medical_bill` | Rechnung Arzt, Zahnarzt, Apotheke, Optiker | Health costs | `invoice_number`, `amount_total` | M | - |
+| `insurance_premium` | Prämienrechnung Lebens- oder Unfallversicherung | Premiums | `invoice_number`, `amount` | M | - |
+| `life_insurance_value` | Bescheinigung Steuerwert Lebensversicherung | Assets | `tax_value` | M | 300 |
+| `childcare_statement` | Bestätigung Betreuungskosten | Deduction | `costs_total` | M | - |
+| `family_allowance` | Bescheinigung Familienzulagen (direkt ausbezahlt) | Income | `amount` | M | 300 |
+| `daily_allowance` | Bescheinigung Taggelder (ALV, EO, Kranken- und Unfallversicherung) | Income | `kind`, `amount` | M | 300, G |
+| `education_cost` | Rechnung Aus- und Weiterbildung | Deduction | `invoice_number`, `amount` | M | - |
+| `donation_receipt` | Spendenbescheinigung | Deduction | `amount`, `date` | M | D |
+| `transport_pass` | Rechnung oder Quittung Abonnement | Travel | `invoice_number`, `amount` | M | - |
+| `filed_return` | Eingereichte Steuererklärung | History, comparison | `total_income` | M | 300 |
+| `filing_receipt` | Eingangsbestätigung | Frozen return | `submitted_on` | M | - |
+| `tax_decision` | Einschätzungsentscheid, Veranlagungsverfügung | Comparison | `tax_kind`, `decision_date` | S (recognised: M) | L, B |
+| `tax_bill` | Provisorische Rechnung, Schlussrechnung | Comparison | `invoice_number` | S (recognised: M) | L |
+| `unsupported_tax_paper` | Rente, Liegenschaft, Unterhalt, Selbständigkeit, Erbschaft | Shows "not supported" | - | M | 300 |
+| `other` | Andere | Archive | - | M | - |
 
 `unsupported_tax_paper` has one field `topic` with a fixed list: `PENSION`, `REAL_ESTATE`, `ALIMONY`, `SELF_EMPLOYMENT`, `INHERITANCE`, `DISABILITY`, `FOREIGN`, `CAPITAL_BENEFIT`. So the guide can say which line is open. It does not stay silent.
 
@@ -203,104 +214,190 @@ ID = `ch-zh-tax.` + short ID. "Dup." = fields that find a duplicate besides the 
 
 ## 6. Fields
 
-ID = `ch-zh-tax.` + short ID. "Key" = `keyAmount`: it goes to the return and to the quality measure of NFR-41. "Per" = `perPerson`. A field may appear more than once in a document, for example one `tax_value` per account.
+ID = `ch-zh-tax.` + short ID. "Key" = `keyAmount`: it goes to the return and to the quality measure of NFR-41. "Per" = `perPerson`: the value can count for one person or one child, so a page can offer the person (G2 in section 22). A field may appear more than once in a document, for example one `tax_value` per account.
+
+Several types can hold the same field, for example `amount`. It is one field with one ID, so its original name, value type and marks are the same everywhere. The document type says what the amount is for. "Named in" as in section 5: `-` = the name is ours or usual on such papers, and **not verified**. `Betrag`, a name with "Art" and the name of a `YES_NO` field can be our short words. Then "Named in" says which paper asks for this fact, not that it prints these words.
 
 ### 6.1 `salary_certificate`
 
-Numbers are those of Form 11 ([instructions for 2026](https://www.estv.admin.ch/dam/de/sd-web/afP1GDFr8gE3/dbst-form-lohna-wegleitung-2026-de.pdf)).
+Numbers and letters are those of Form 11. `fringe_benefits` covers 2.1, 2.2 and 2.3, `expenses_flat` covers 13.2.1 to 13.2.3. No paper says `side_job`: the person chooses it.
 
-| Field | Original | Type | Key | Per |
-|---|---|---|---|---|
-| `period_from`, `period_to` | E Lohnperiode | DATE | | |
-| `free_transport` | F Unentgeltliche Beförderung | YES_NO | | |
-| `canteen` | G Kantinenverpflegung / Lunch-Checks | YES_NO | | |
-| `salary` | 1 Lohn / Rente | MONEY | | |
-| `fringe_benefits` | 2.1, 2.2, 2.3 Gehaltsnebenleistungen | MONEY | | |
-| `irregular_benefits` | 3 Unregelmässige Leistungen | MONEY | | |
-| `capital_benefits` | 4 Kapitalleistungen | MONEY | | |
-| `participation_rights` | 5 Beteiligungsrechte | MONEY | | |
-| `board_fees` | 6 Verwaltungsratsentschädigungen | MONEY | | |
-| `other_benefits` | 7 Andere Leistungen | MONEY | | |
-| `gross_salary` | 8 Bruttolohn total | MONEY | yes | yes |
-| `social_contributions` | 9 Beiträge AHV/IV/EO/ALV/NBUV | MONEY | | yes |
-| `pension_fund_ordinary` | 10.1 Ordentliche Beiträge | MONEY | yes | yes |
-| `pension_fund_purchase` | 10.2 Beiträge für den Einkauf | MONEY | yes | yes |
-| `net_salary` | 11 Nettolohn / Rente | MONEY | yes | yes |
-| `source_tax` | 12 Quellensteuerabzug | MONEY | | yes |
-| `expenses_flat` | 13.2 Pauschalspesen | MONEY | | |
-| `remarks` | 15 Bemerkungen | TEXT | | |
-| `side_job` | (chosen by the person) | YES_NO | | |
+| Type | Field | Original | Value | Key | Per | Named in |
+|---|---|---|---|---|---|---|
+| `salary_certificate` | `period_from` | E Lohnperiode von | DATE |  |  | F11 |
+| `salary_certificate` | `period_to` | E Lohnperiode bis | DATE |  |  | F11 |
+| `salary_certificate` | `free_transport` | F Unentgeltliche Beförderung zwischen Wohn- und Arbeitsort | YES_NO |  |  | F11 |
+| `salary_certificate` | `canteen` | G Kantinenverpflegung/Lunch-Checks | YES_NO |  |  | F11 |
+| `salary_certificate` | `salary` | 1 Lohn | MONEY |  |  | F11 |
+| `salary_certificate` | `fringe_benefits` | 2 Gehaltsnebenleistungen | MONEY |  |  | F11 |
+| `salary_certificate` | `irregular_benefits` | 3 Unregelmässige Leistungen | MONEY |  |  | F11 |
+| `salary_certificate` | `capital_benefits` | 4 Kapitalleistungen | MONEY |  |  | F11 |
+| `salary_certificate` | `participation_rights` | 5 Beteiligungsrechte gemäss Beiblatt | MONEY |  |  | F11 |
+| `salary_certificate` | `board_fees` | 6 Verwaltungsratsentschädigungen | MONEY |  |  | F11 |
+| `salary_certificate` | `other_benefits` | 7 Andere Leistungen | MONEY |  |  | F11 |
+| `salary_certificate` | `gross_salary` | 8 Bruttolohn total | MONEY | yes | yes | F11 |
+| `salary_certificate` | `social_contributions` | 9 Beiträge AHV/IV/EO/ALV/NBUV | MONEY |  | yes | F11 |
+| `salary_certificate` | `pension_fund_ordinary` | 10.1 Berufliche Vorsorge: Ordentliche Beiträge | MONEY | yes | yes | F11 |
+| `salary_certificate` | `pension_fund_purchase` | 10.2 Berufliche Vorsorge: Beiträge für den Einkauf | MONEY | yes | yes | F11 |
+| `salary_certificate` | `net_salary` | 11 Nettolohn | MONEY | yes | yes | F11 |
+| `salary_certificate` | `source_tax` | 12 Quellensteuerabzug | MONEY |  | yes | F11 |
+| `salary_certificate` | `expenses_flat` | 13.2 Pauschalspesen | MONEY |  |  | F11 |
+| `salary_certificate` | `remarks` | 15 Bemerkungen | TEXT |  |  | F11 |
+| `salary_certificate` | `side_job` | Nebenerwerb | YES_NO |  |  | 300 |
 
 Calculated value: `net_salary` = `gross_salary` - `social_contributions` - `pension_fund_ordinary` - `pension_fund_purchase`. If the printed `net_salary` differs, the core sets it to `UNCLEAR` (part 05, "Calculated values"). A box "Rentenbescheinigung" (B) changes the type to `unsupported_tax_paper` with topic `PENSION`.
 
 ### 6.2 Provision, insurance, health
 
-| Type | Field | Original | Type | Key |
-|---|---|---|---|---|
-| `pillar3a_certificate` | `paid_ordinary` | Einbezahlter Beitrag | MONEY | yes |
-| | `paid_purchase` | Einkauf (from 2026) | MONEY | yes |
-| | `purchase_for_year` | Jahr der Beitragslücke | YEAR | |
-| | `contract_last4` | Letzte 4 Zeichen der Vertragsnummer | IDENTIFIER | |
-| `pension_fund_purchase` | `amount` | Einkaufsbeitrag | MONEY | yes |
-| `health_premiums` | `premiums_health` | Bezahlte Prämien Krankenversicherung | MONEY | yes |
-| | `premiums_accident` | Prämien Unfallversicherung | MONEY | yes |
-| | `premium_reduction` | Prämienverbilligung | MONEY | yes |
-| | `reduction_included` | Verbilligung schon abgezogen | YES_NO | |
-| `health_costs_overview` | `own_share_total` | Selbstbehalt, Franchise, selbst bezahlt | MONEY | yes |
-| | `not_covered` | Nicht versicherte Kosten | MONEY | yes |
-| `medical_bill` | `invoice_number`, `invoice_date` | | IDENTIFIER, DATE | |
-| | `amount_total` | Rechnungsbetrag | MONEY | |
-| | `amount_reimbursed` | Vergütung der Kasse | MONEY | |
-| | `cost_group` | `DOCTOR`, `DENTIST`, `CARE`, `HOSPITAL`, `THERAPY`, `GLASSES`, `OTHER` | TEXT | |
-| | `in_insurer_overview` | Schon in der Übersicht der Kasse enthalten | YES_NO | |
-| `insurance_premium` | `amount`, `premium_kind` (`ACCIDENT`, `LIFE`), `invoice_number` | | MONEY, TEXT, IDENTIFIER | `amount` |
-| `life_insurance_value` | `tax_value`, `start_year`, `end_year` | Steuerwert, Abschlussjahr, Ablaufsjahr | MONEY, YEAR, YEAR | `tax_value` |
+Form 21 certifies both kinds of provision: the 2nd pillar under number 1 (`amount` is its field j, "Freiwillige Einkaufsbeiträge"), pillar 3a under number 2 (`paid_ordinary` is field q) and number 3 (`paid_purchase` is field x, `purchase_for_year` field t).
+
+| Type | Field | Original | Value | Key | Per | Named in |
+|---|---|---|---|---|---|---|
+| `pillar3a_certificate` | `paid_ordinary` | Total Beiträge an die Säule 3a | MONEY | yes | yes | F21 |
+| `pillar3a_certificate` | `paid_purchase` | Total Einkaufsbeiträge in die Säule 3a | MONEY | yes | yes | F21 |
+| `pillar3a_certificate` | `purchase_for_year` | Steuerperiode des Einkaufs | YEAR |  |  | F21 |
+| `pillar3a_certificate` | `contract_last4` | Vorsorgepolice oder Vorsorgevereinbarung (letzte 4 Zeichen) | IDENTIFIER |  |  | F21 |
+| `pension_fund_purchase` | `amount` | Betrag | MONEY | yes | yes | F21 |
+| `health_premiums` | `premiums_health` | Private Krankenversicherungsprämien | MONEY | yes | yes | 365 |
+| `health_premiums` | `premiums_accident` | Private Unfallversicherungsprämien | MONEY | yes | yes | 365 |
+| `health_premiums` | `premium_reduction` | Erhaltene Prämienverbilligungen | MONEY | yes | yes | 365 |
+| `health_premiums` | `reduction_included` | Prämienverbilligung schon berücksichtigt | YES_NO |  |  | 365 |
+| `health_costs_overview` | `own_share_total` | Selbstbehalt gemäss Abrechnung Krankenkasse und Versicherung | MONEY | yes | yes | 370 |
+| `health_costs_overview` | `not_covered` | Nicht versicherte Kosten | MONEY | yes | yes | - |
+| `medical_bill` | `invoice_number` | Rechnungsnummer | IDENTIFIER |  |  | - |
+| `medical_bill` | `invoice_date` | Rechnungsdatum | DATE |  |  | - |
+| `medical_bill` | `amount_total` | Rechnungsbetrag | MONEY |  | yes | - |
+| `medical_bill` | `amount_reimbursed` | Vergütungen der Krankenkasse oder Versicherung | MONEY |  | yes | 370 |
+| `medical_bill` | `cost_group` | Art der Aufwendungen | TEXT |  |  | 370 |
+| `medical_bill` | `in_insurer_overview` | In der Zusammenstellung der Krankenkasse enthalten | YES_NO |  |  | 370 |
+| `insurance_premium` | `amount` | Betrag | MONEY | yes | yes | 365 |
+| `insurance_premium` | `premium_kind` | Art der Versicherung | TEXT |  |  | 365 |
+| `insurance_premium` | `invoice_number` | Rechnungsnummer | IDENTIFIER |  |  | - |
+| `life_insurance_value` | `tax_value` | Steuerwert | MONEY | yes |  | 300 |
+| `life_insurance_value` | `start_year` | Abschlussjahr | YEAR |  |  | 300 |
+| `life_insurance_value` | `end_year` | Ablaufsjahr | YEAR |  |  | 300 |
 
 `in_insurer_overview` stops the most likely double count: a bill that the insurer already lists. If it is not checked for a bill, line 320 is `NEEDS_CHECK`.
 
 ### 6.3 Bank and debt
 
-| Type | Field | Original | Type | Key |
-|---|---|---|---|---|
-| `bank_tax_statement` | `e_statement` | eSteuerauszug (Barcode-Seiten) | YES_NO | |
-| | `statement_id` | ID des Steuerauszugs | IDENTIFIER | |
-| | `client_last4` | Letzte 4 Zeichen der Kundennummer | IDENTIFIER | |
-| | `tax_value_total` | Total Steuerwert | MONEY | yes |
-| | `income_a` | Bruttoertrag A (mit Verrechnungssteuer) | MONEY | yes |
-| | `income_b` | Bruttoertrag B (ohne Verrechnungssteuer) | MONEY | yes |
-| | `withholding_claim` | Verrechnungssteueranspruch | MONEY | yes |
-| | `debt_total`, `debt_interest` | Total Schulden, Schuldzinsen | MONEY | yes |
-| | `expense_item` | Abzugsfähige Kosten (13.4) | MONEY | yes |
-| | `securities_value` | Steuerwert der verwalteten Wertschriften | MONEY | yes |
-| | `foreign_tax_credit` | Anrechenbare ausländische Quellensteuer | MONEY | |
-| | `savings_interest` | Zinsen von Sparkapitalien | MONEY | yes |
-| `bank_interest_statement` | `account_last4` | Letzte 4 Zeichen der IBAN | IDENTIFIER | |
-| | `tax_value` | Saldo per 31.12. in CHF | MONEY | yes |
-| | `interest_gross` | Bruttozins | MONEY | yes |
-| | `withholding_tax` | Verrechnungssteuer | MONEY | yes |
-| | `account_fees` | Kontoführungsgebühren | MONEY | |
-| `debt_statement` | `debt`, `interest`, `creditor` | Schuld per 31.12., Schuldzinsen, Gläubiger | MONEY, MONEY, TEXT | `debt`, `interest` |
+| Type | Field | Original | Value | Key | Per | Named in |
+|---|---|---|---|---|---|---|
+| `bank_tax_statement` | `e_statement` | eSteuerauszug | YES_NO |  |  | G |
+| `bank_tax_statement` | `statement_id` | ID des Steuerauszugs | IDENTIFIER |  |  | E |
+| `bank_tax_statement` | `client_last4` | Kundennummer (letzte 4 Zeichen) | IDENTIFIER |  |  | E |
+| `bank_tax_statement` | `tax_value_total` | Total Steuerwert | MONEY | yes |  | 340 |
+| `bank_tax_statement` | `income_a` | Bruttoertrag A: Werte mit Verrechnungssteuerabzug | MONEY | yes |  | 340 |
+| `bank_tax_statement` | `income_b` | Bruttoertrag B: Werte ohne Verrechnungssteuerabzug | MONEY | yes |  | 340 |
+| `bank_tax_statement` | `withholding_claim` | Verrechnungssteueranspruch | MONEY | yes |  | E |
+| `bank_tax_statement` | `debt_total` | Total Schulden | MONEY | yes |  | E |
+| `bank_tax_statement` | `debt_interest` | Total Schuldzinsen | MONEY | yes |  | E |
+| `bank_tax_statement` | `expense_item` | Abzugsberechtigte Vermögensverwaltungskosten | MONEY | yes |  | V |
+| `bank_tax_statement` | `securities_value` | Steuerwert der Wertschriften | MONEY | yes |  | E |
+| `bank_tax_statement` | `foreign_tax_credit` | Anrechnung ausländischer Quellensteuern | MONEY |  |  | V |
+| `bank_tax_statement` | `savings_interest` | Zinsen von Sparkapitalien | MONEY | yes |  | 365 |
+| `bank_interest_statement` | `account_last4` | IBAN (letzte 4 Zeichen) | IDENTIFIER |  |  | E |
+| `bank_interest_statement` | `tax_value` | Steuerwert | MONEY | yes |  | 340 |
+| `bank_interest_statement` | `interest_gross` | Bruttozins | MONEY | yes |  | 340 |
+| `bank_interest_statement` | `withholding_tax` | Verrechnungssteuer | MONEY | yes |  | 340 |
+| `bank_interest_statement` | `account_fees` | Kontoführungsgebühren | MONEY |  |  | - |
+| `debt_statement` | `debt` | Schuld am 31. Dezember | MONEY | yes |  | 355 |
+| `debt_statement` | `interest` | Schuldzinsen | MONEY | yes |  | 355 |
+| `debt_statement` | `creditor` | Gläubiger | TEXT |  |  | 355 |
 
 For `bank_interest_statement`, the pack calculates `income_a` = sum of `interest_gross` with a withholding tax above 0, and `income_b` = the rest. Reason: interest of client accounts up to CHF 200 a year belongs to column B ([guide 2026, p. 25](https://www.zh.ch/content/dam/zhweb/bilder-dokumente/themen/steuern-finanzen/steuern/natuerlichepersonen/2026/est-wegleitungen-uj/305%20Wegleitung%20ZH%202026%20UJ%20bf.pdf)). The pack uses the tax that the paper shows, not the CHF 200.
 
 ### 6.4 Other papers
 
-| Type | Fields (key amounts in bold) |
-|---|---|
-| `childcare_statement` | **`costs_total`** MONEY, `costs_flat` YES_NO (only a flat sum without meals shown), `meals_part` MONEY, `subsidy` MONEY, `provider_kind` TEXT (`DAY_NURSERY`, `AFTER_SCHOOL`, `CHILDMINDER`, `OTHER`) |
-| `family_allowance` | **`amount`** MONEY, `paid_directly` YES_NO |
-| `daily_allowance` | **`amount`** MONEY, `kind` TEXT (`UNEMPLOYMENT`, `MATERNITY`, `ILLNESS`, `ACCIDENT`, `SERVICE`), `paid_directly` YES_NO |
-| `education_cost` | **`amount`** MONEY, `paid_by_others` MONEY, `course` TEXT, `invoice_number` IDENTIFIER |
-| `donation_receipt` | **`amount`** MONEY, `date` DATE, `receiver_kind` TEXT (`CHARITY`, `PARTY`) |
-| `transport_pass` | **`amount`** MONEY, `valid_from`, `valid_to` DATE, `invoice_number` IDENTIFIER |
-| `filed_return` | **`total_income`**, **`total_deductions_state`**, **`net_income_state`**, **`taxable_income_state`**, **`taxable_income_federal`**, **`taxable_assets`**, `debts` MONEY |
-| `filing_receipt` | `submitted_on` DATE, `receipt_number` IDENTIFIER |
-| `tax_decision` | `tax_kind` TEXT (`STATE`, `FEDERAL`), `decision_date` DATE, **`taxable_income`**, `rate_income`, **`taxable_assets`**, `rate_assets` MONEY, `changes` TEXT |
-| `tax_bill` | `bill_kind` TEXT (`PROVISIONAL`, `FINAL`), `tax_kind` TEXT (`STATE`, `FEDERAL`), `invoice_number` IDENTIFIER, **`amount`**, `already_paid`, `withholding_credit`, `interest` MONEY, `due_date` DATE |
+| Type | Field | Original | Value | Key | Per | Named in |
+|---|---|---|---|---|---|---|
+| `childcare_statement` | `costs_total` | Kinderdrittbetreuungskosten | MONEY | yes | yes | S34 |
+| `childcare_statement` | `costs_flat` | Kosten nur pauschal ausgewiesen | YES_NO |  |  | S34 |
+| `childcare_statement` | `meals_part` | Verpflegung | MONEY |  | yes | S34 |
+| `childcare_statement` | `subsidy` | Beiträge Dritter an die Betreuung | MONEY |  | yes | - |
+| `childcare_statement` | `provider_kind` | Art der Betreuung | TEXT |  |  | S34 |
+| `family_allowance` | `amount` | Betrag | MONEY | yes | yes | 300 |
+| `family_allowance` | `paid_directly` | Direkt ausbezahlt | YES_NO |  |  | 300 |
+| `daily_allowance` | `amount` | Betrag | MONEY | yes | yes | 300 |
+| `daily_allowance` | `kind` | Art des Taggelds | TEXT |  |  | 300 |
+| `daily_allowance` | `paid_directly` | Direkt ausbezahlt | YES_NO |  |  | 300 |
+| `education_cost` | `amount` | Betrag | MONEY | yes | yes | 367 |
+| `education_cost` | `paid_by_others` | Beitrag Arbeitgeber oder weiterer Stellen | MONEY |  | yes | 367 |
+| `education_cost` | `course` | Bezeichnung der Aus- oder Weiterbildung | TEXT |  |  | 367 |
+| `education_cost` | `invoice_number` | Rechnungsnummer | IDENTIFIER |  |  | - |
+| `donation_receipt` | `amount` | Betrag | MONEY | yes | yes | D |
+| `donation_receipt` | `date` | Datum | DATE |  |  | - |
+| `donation_receipt` | `receiver_kind` | Art des Empfängers | TEXT |  |  | 300 |
+| `transport_pass` | `amount` | Betrag | MONEY | yes | yes | 360 |
+| `transport_pass` | `valid_from` | Gültig von | DATE |  |  | - |
+| `transport_pass` | `valid_to` | Gültig bis | DATE |  |  | - |
+| `transport_pass` | `invoice_number` | Rechnungsnummer | IDENTIFIER |  |  | - |
+| `filed_return` | `total_income` | Total der Einkünfte | MONEY | yes |  | 300 |
+| `filed_return` | `total_deductions_state` | Total der Abzüge, Staatssteuer | MONEY | yes |  | 300 |
+| `filed_return` | `net_income_state` | Nettoeinkommen, Staatssteuer | MONEY | yes |  | 300 |
+| `filed_return` | `taxable_income_state` | Steuerbares Einkommen gesamt, Staatssteuer | MONEY | yes |  | 300 |
+| `filed_return` | `taxable_income_federal` | Steuerbares Einkommen gesamt, Bundessteuer | MONEY | yes |  | 300 |
+| `filed_return` | `taxable_assets` | Steuerbares Vermögen | MONEY | yes |  | 300 |
+| `filed_return` | `debts` | Schulden | MONEY |  |  | 300 |
+| `filing_receipt` | `submitted_on` | Eingereicht am | DATE |  |  | - |
+| `filing_receipt` | `receipt_number` | Nummer der Bestätigung | IDENTIFIER |  |  | - |
+| `tax_decision` | `tax_kind` | Steuerart | TEXT |  |  | 300 |
+| `tax_decision` | `decision_date` | Datum des Entscheids | DATE |  |  | - |
+| `tax_decision` | `taxable_income` | Steuerbares Einkommen | MONEY | yes |  | L, B |
+| `tax_decision` | `rate_income` | Satzbestimmendes Einkommen | MONEY |  |  | - |
+| `tax_decision` | `taxable_assets` | Steuerbares Vermögen | MONEY | yes |  | L |
+| `tax_decision` | `rate_assets` | Satzbestimmendes Vermögen | MONEY |  |  | - |
+| `tax_decision` | `changes` | Abweichungen von der Steuererklärung | TEXT |  |  | L, B |
+| `tax_bill` | `bill_kind` | Art der Rechnung | TEXT |  |  | L |
+| `tax_bill` | `tax_kind` | Steuerart | TEXT |  |  | 300 |
+| `tax_bill` | `invoice_number` | Rechnungsnummer | IDENTIFIER |  |  | - |
+| `tax_bill` | `amount` | Betrag | MONEY | yes | yes | - |
+| `tax_bill` | `already_paid` | Geleistete Zahlungen | MONEY |  |  | L |
+| `tax_bill` | `withholding_credit` | Verrechnungssteuerguthaben | MONEY |  |  | V |
+| `tax_bill` | `bill_interest` | Zinsen der Steuerrechnung | MONEY |  |  | L |
+| `tax_bill` | `due_date` | Zahlbar bis | DATE |  |  | - |
+| `unsupported_tax_paper` | `topic` | Thema | TEXT |  |  | - |
+
+`other` has no field.
 
 ### 6.5 What is never a field
 
 AHV number, religion, diagnosis, treatment text, full IBAN, full contract or client number, QR bill reference, tax login code. The reading instruction forbids them. The intake drops a value with an unknown field ID. The words stay in the locked page text, so the search finds them.
+
+### 6.6 Fixed words
+
+A `TEXT` field of this table holds only one of these words. The words are not on the paper.
+
+| Field | Words |
+|---|---|
+| `cost_group` | `DOCTOR`, `DENTIST`, `CARE`, `HOSPITAL`, `THERAPY`, `GLASSES`, `OTHER` |
+| `premium_kind` | `ACCIDENT`, `LIFE` |
+| `provider_kind` | `DAY_NURSERY`, `AFTER_SCHOOL`, `CHILDMINDER`, `OTHER` |
+| `kind` | `UNEMPLOYMENT`, `MATERNITY`, `ILLNESS`, `ACCIDENT`, `SERVICE` |
+| `receiver_kind` | `CHARITY`, `PARTY` |
+| `tax_kind` | `STATE`, `FEDERAL` |
+| `bill_kind` | `PROVISIONAL`, `FINAL` |
+| `topic` | See section 5 |
+
+### 6.7 Where the names come from
+
+The papers and pages were opened and the named places read on 24.12.2026.
+
+| Short | Paper |
+|---|---|
+| 300, 340, 355, 360, 365, 367, 370 | The Zurich form with this number, linked in 18.1 |
+| B | Federal tax law (DBG), art. 131, linked in 18.1 |
+| D | [Donations](https://www.zh.ch/de/steuern-finanzen/steuern/steuern-natuerliche-personen/spenden-an-gemeinnuetzige-organisationen.html), page of the canton |
+| E | [eCH-0196, version 2.2.0](https://www.ech.ch/de/ech/ech-0196/2.2.0), the standard of the bank tax statement |
+| F11 | Form 11 and its instructions, valid from 1.1.2026, linked in 18.1 |
+| F21 | [Instructions for form 21, "Bescheinigung über Vorsorgebeiträge"](https://www.estv.admin.ch/dam/de/sd-web/bwQT3vUiDRc1/dbst-mb-21edp-2025-de.pdf) of the ESTV, 29.7.2025 |
+| G | Zurich guide 2026, part-year edition, linked in 18.1 |
+| L | Zurich tax law, §§ 126, 139, 173 and 174, linked in 18.1 |
+| S34 | ZStB 34.1, no. 42 to 46, linked in 18.1 |
+| V | Withholding tax and eSteuerauszug, page of the canton, linked in 18.1 |
+| W | [Tax knowledge](https://www.zh.ch/de/steuern-finanzen/steuern/steuern-natuerliche-personen/steuerwissen-natuerliche-personen.html), page of the canton, "Prämienverbilligungen" |
+
+A private paper, for example of a bank or a day nursery, has no official form. Its name and its words can differ from this table. The reading looks for the meaning, not only for the word.
 
 ---
 
@@ -796,37 +893,47 @@ The export needs data that the vault does not hold today: AHV number, address, r
 
 ### 18.1 List for the first corpus release
 
-`SourceNeed.id` = `ch-zh-tax.src.` + short ID. "Read" = the file was opened and its text read on 23.12.2026. "Opened" = the page answers, but its text was not read. Fields of FR-51, approval and signature: part 06. A PDF is stored as a file; a web page is stored as the PDF that the page offers.
+`SourceNeed.id` = `ch-zh-tax.src.` + short ID. "Read" = the file was opened and its text read on 23. or 24.12.2026. Fields of FR-51, approval and signature: part 06. A PDF is stored as a file; a web page is stored as the PDF that the page offers.
 
-| Short ID | Publisher | Title and URL | Valid | Status |
+| Short ID | Publisher | Title and URL | Tax years | Status |
 |---|---|---|---|---|
 | `zh_guide_2026_part` | Steueramt Zürich | [Wegleitung 2026, part-year](https://www.zh.ch/content/dam/zhweb/bilder-dokumente/themen/steuern-finanzen/steuern/natuerlichepersonen/2026/est-wegleitungen-uj/305%20Wegleitung%20ZH%202026%20UJ%20bf.pdf) | 2026 | Read |
-| `zh_guide_2026` | same | Wegleitung 2026, full year. Expected on the [forms page](https://www.zh.ch/de/steuern-finanzen/steuern/steuern-natuerliche-personen/steuererklaerung-natuerliche-personen.html) | 2026 | Not found yet |
-| `zh_guide_2025` | same | [Wegleitung 2025](https://www.zh.ch/content/dam/zhweb/bilder-dokumente/themen/steuern-finanzen/steuern/natuerlichepersonen/2025/est-wegleitungen/305_Wegleitung_ZH_2025_HA%20bf%20DEF.pdf) | 2025 | Read in part |
-| `zh_form_300_2026` | same | [Form 300](https://www.zh.ch/content/dam/zhweb/bilder-dokumente/themen/steuern-finanzen/steuern/natuerlichepersonen/2026/est-formulare-uj/300%20STE%20ZH%202026.pdf) | 2026 | Read |
-| `zh_form_340_2026` | same | [Form 340](https://www.zh.ch/content/dam/zhweb/bilder-dokumente/themen/steuern-finanzen/steuern/natuerlichepersonen/2026/est-formulare-uj/340%20WV%20ZH%202026.pdf) | 2026 | Read |
-| `zh_form_360_2026` | same | [Form 360](https://www.zh.ch/content/dam/zhweb/bilder-dokumente/themen/steuern-finanzen/steuern/natuerlichepersonen/2026/est-formulare-uj/360%20Berufsauslagen%20ZH%202026.pdf) | 2026 | Read |
-| `zh_form_365_2026` | same | [Form 365](https://www.zh.ch/content/dam/zhweb/bilder-dokumente/themen/steuern-finanzen/steuern/natuerlichepersonen/2026/est-formulare-uj/365%20Versicherung%20ZH%202026.pdf) | 2026 | Read |
-| `zh_form_367_2026` | same | [Form 367](https://www.zh.ch/content/dam/zhweb/bilder-dokumente/themen/steuern-finanzen/steuern/natuerlichepersonen/2026/est-formulare-uj/367%20Aus-%20und%20Weiterbildung%20ZH%202026.pdf) | 2026 | Read |
-| `zh_form_355`, `zh_form_370` | same | [Form 355](https://www.zh.ch/content/dam/zhweb/bilder-dokumente/themen/steuern-finanzen/steuern/natuerlichepersonen/jahrunabhaengig/est-formulare/355_schulden_zh_2020_def.pdf), [Form 370](https://www.zh.ch/content/dam/zhweb/bilder-dokumente/themen/steuern-finanzen/steuern/natuerlichepersonen/jahrunabhaengig/est-formulare/370_krankheit_zh_2020_def.pdf) | from 2020 | Read |
-| `zh_tax_law` | Kanton Zürich | [Steuergesetz, LS 631.1](https://www.notes.zh.ch/appl/zhlex_r.nsf/WebView/27A2B2527CE30B98C1258D2A0028E439/$File/631.1_8.6.97_131.pdf), edition 1.1.2026 | from 1.1.2026 | Read in part |
+| `zh_guide_2026` | Steueramt Zürich | Wegleitung 2026, full year. Expected on the [forms page](https://www.zh.ch/de/steuern-finanzen/steuern/steuern-natuerliche-personen/steuererklaerung-natuerliche-personen.html) | 2026 | Not found yet (24.12.2026) |
+| `zh_guide_2025` | Steueramt Zürich | [Wegleitung 2025](https://www.zh.ch/content/dam/zhweb/bilder-dokumente/themen/steuern-finanzen/steuern/natuerlichepersonen/2025/est-wegleitungen/305_Wegleitung_ZH_2025_HA%20bf%20DEF.pdf) | 2025 | Read in part |
+| `zh_form_300_2026` | Steueramt Zürich | [Form 300](https://www.zh.ch/content/dam/zhweb/bilder-dokumente/themen/steuern-finanzen/steuern/natuerlichepersonen/2026/est-formulare-uj/300%20STE%20ZH%202026.pdf) | 2026 | Read |
+| `zh_form_340_2026` | Steueramt Zürich | [Form 340](https://www.zh.ch/content/dam/zhweb/bilder-dokumente/themen/steuern-finanzen/steuern/natuerlichepersonen/2026/est-formulare-uj/340%20WV%20ZH%202026.pdf) | 2026 | Read |
+| `zh_form_360_2026` | Steueramt Zürich | [Form 360](https://www.zh.ch/content/dam/zhweb/bilder-dokumente/themen/steuern-finanzen/steuern/natuerlichepersonen/2026/est-formulare-uj/360%20Berufsauslagen%20ZH%202026.pdf) | 2026 | Read |
+| `zh_form_365_2026` | Steueramt Zürich | [Form 365](https://www.zh.ch/content/dam/zhweb/bilder-dokumente/themen/steuern-finanzen/steuern/natuerlichepersonen/2026/est-formulare-uj/365%20Versicherung%20ZH%202026.pdf) | 2026 | Read |
+| `zh_form_367_2026` | Steueramt Zürich | [Form 367](https://www.zh.ch/content/dam/zhweb/bilder-dokumente/themen/steuern-finanzen/steuern/natuerlichepersonen/2026/est-formulare-uj/367%20Aus-%20und%20Weiterbildung%20ZH%202026.pdf) | 2026 | Read |
+| `zh_form_355` | Steueramt Zürich | [Form 355](https://www.zh.ch/content/dam/zhweb/bilder-dokumente/themen/steuern-finanzen/steuern/natuerlichepersonen/jahrunabhaengig/est-formulare/355_schulden_zh_2020_def.pdf) | from 2020 | Read |
+| `zh_form_370` | Steueramt Zürich | [Form 370](https://www.zh.ch/content/dam/zhweb/bilder-dokumente/themen/steuern-finanzen/steuern/natuerlichepersonen/jahrunabhaengig/est-formulare/370_krankheit_zh_2020_def.pdf) | from 2020 | Read |
+| `zh_tax_law` | Kanton Zürich | [Steuergesetz, LS 631.1](https://www.notes.zh.ch/appl/zhlex_r.nsf/WebView/27A2B2527CE30B98C1258D2A0028E439/$File/631.1_8.6.97_131.pdf), edition 1.1.2026 | from 2026 | Read in part |
 | `zstb_26_1` | Finanzdirektion Zürich | [Berufsauslagen, flat amounts](https://www.zh.ch/de/steuern-finanzen/steuern/treuhaender/steuerbuch/steuerbuch-definition/zstb-26-1.html) | from 2026 | Page read; the order itself is in the law collection, not read |
-| `zstb_30_1` | Steueramt Zürich | [Costs of asset management](https://www.zh.ch/de/steuern-finanzen/steuern/treuhaender/steuerbuch/steuerbuch-definition/zstb-30-1.html) | from 27.9.2023 | Read |
-| `zstb_31_1` | same | [Pillar 3a](https://www.zh.ch/de/steuern-finanzen/steuern/treuhaender/steuerbuch/steuerbuch-definition/zstb-31-1.html) | edition for 2027; it lists 2025/2026 too | Read |
-| `zstb_32_1` | same | [Health and disability costs](https://www.zh.ch/de/steuern-finanzen/steuern/treuhaender/steuerbuch/steuerbuch-definition/zstb-32-1.html) | to 31.12.2026 | Read |
+| `zstb_30_1` | Steueramt Zürich | [Costs of asset management](https://www.zh.ch/de/steuern-finanzen/steuern/treuhaender/steuerbuch/steuerbuch-definition/zstb-30-1.html) | from 2023 | Read |
+| `zstb_31_1` | Steueramt Zürich | [Pillar 3a](https://www.zh.ch/de/steuern-finanzen/steuern/treuhaender/steuerbuch/steuerbuch-definition/zstb-31-1.html) | from 2025 | Read |
+| `zstb_32_1` | Steueramt Zürich | [Health and disability costs](https://www.zh.ch/de/steuern-finanzen/steuern/treuhaender/steuerbuch/steuerbuch-definition/zstb-32-1.html) | 2013 to 2026 | Read |
 | `zstb_34_1` | Finanzdirektion Zürich | [Social deductions, childcare](https://www.zh.ch/de/steuern-finanzen/steuern/treuhaender/steuerbuch/steuerbuch-definition/zstb-34-1.html) | from 2026 | Read in part |
-| `zstb_132_1` | same | [Filing process and time limits](https://www.zh.ch/de/steuern-finanzen/steuern/treuhaender/steuerbuch/steuerbuch-definition/zstb-132-1.html) | see page | Read in part |
-| `zstb_109c_3` | Steueramt Zürich | [Returns made with electronic tools](https://www.zh.ch/de/steuern-finanzen/steuern/treuhaender/steuerbuch/steuerbuch-definition/zstb-109c-3.html) | from 1.1.2027 | Read |
-| `zh_securities` | same | [Withholding tax, eSteuerauszug](https://www.zh.ch/de/steuern-finanzen/steuern/steuern-natuerliche-personen/wertschriften-verrechnungssteuer.html) | current page | Read |
-| `estv_guide_2026` | ESTV | [Form 2a, Wegleitung 2026, federal tax](https://www.estv.admin.ch/dam/de/sd-web/oQ0wWcDmCJTS/2a-2026-de.pdf) | 2026 | Opened, first page read |
-| `estv_letter_220` | ESTV | [Rundschreiben 220](https://www.estv.admin.ch/dam/de/sd-web/sqbIsYvx0tZg/2-220-D-2026-de.pdf) | 2026 and 2027 columns | Read |
-| `estv_circular_11` | ESTV | [Kreisschreiben 11](https://www.estv2.admin.ch/dvs/kreisschreiben/dbst-ks-2005-1-011-d-de.pdf) | to 2026 | Opened |
+| `zstb_132_1` | Finanzdirektion Zürich | [Filing process and time limits](https://www.zh.ch/de/steuern-finanzen/steuern/treuhaender/steuerbuch/steuerbuch-definition/zstb-132-1.html) | from 2025 | Read in part |
+| `zstb_109c_3` | Steueramt Zürich | [Returns made with electronic tools](https://www.zh.ch/de/steuern-finanzen/steuern/treuhaender/steuerbuch/steuerbuch-definition/zstb-109c-3.html) | from 2026 | Read |
+| `zh_securities` | Steueramt Zürich | [Withholding tax, eSteuerauszug](https://www.zh.ch/de/steuern-finanzen/steuern/steuern-natuerliche-personen/wertschriften-verrechnungssteuer.html) | from 2023 | Read |
+| `estv_guide_2026` | ESTV | [Form 2a, Wegleitung 2026, federal tax](https://www.estv.admin.ch/dam/de/sd-web/oQ0wWcDmCJTS/2a-2026-de.pdf) | 2026 | First pages read |
+| `estv_letter_220` | ESTV | [Rundschreiben 220](https://www.estv.admin.ch/dam/de/sd-web/sqbIsYvx0tZg/2-220-D-2026-de.pdf) | 2026 to 2027 | Read |
+| `estv_circular_11` | ESTV | [Kreisschreiben 11](https://www.estv2.admin.ch/dvs/kreisschreiben/dbst-ks-2005-1-011-d-de.pdf) | 2005 to 2026 | Read in part |
 | `estv_circular_11a` | ESTV | [Kreisschreiben 11a](https://www.estv.admin.ch/dam/de/sd-web/zmpC2043uHr7/1-011a-D-2026-de.pdf) | from 2027 | Read in part |
-| `estv_form_11` | SSK and ESTV | [Instructions for the salary certificate](https://www.estv.admin.ch/dam/de/sd-web/afP1GDFr8gE3/dbst-form-lohna-wegleitung-2026-de.pdf) | from 1.1.2026 | Read |
-| `ch_dbg` | Bund | [DBG, SR 642.11](https://www.fedlex.admin.ch/eli/cc/1991/1184_1184_1184/de) | edition of the tax year | Opened, text not read |
-| `ch_bvv3` | Bund | [BVV 3](https://www.fedlex.admin.ch/eli/cc/1985/1778_1778_1778/de) | edition of the tax year | Opened, text not read |
-| `ch_job_costs` | EFD | Berufskostenverordnung of 10.2.1993. URL to be found on Fedlex | edition of the tax year | Named in letter 220, not opened |
-| `estv_remedies` | ESTV | [Rechtsmittel](https://www.estv2.admin.ch/stp/ds/e-rechtsmittel-gegen-einkommens-vermoegenssteuerveranlagungen-de.pdf) | August 2023 | Read in part |
+| `estv_form_11` | SSK, ESTV | [Instructions for the salary certificate](https://www.estv.admin.ch/dam/de/sd-web/afP1GDFr8gE3/dbst-form-lohna-wegleitung-2026-de.pdf) | from 2026 | Read |
+| `ch_dbg` | Bund | [DBG, SR 642.11](https://www.fedlex.admin.ch/eli/cc/1991/1184_1184_1184/de) | from 1995 | Read in part, edition of 2.9.2026 |
+| `ch_bvv3` | Bund | [BVV 3](https://www.fedlex.admin.ch/eli/cc/1985/1778_1778_1778/de) | from 1987 | Read in part, edition of 1.1.2025 |
+| `ch_job_costs` | EFD | [Berufskostenverordnung, SR 642.118.1](https://www.fedlex.admin.ch/eli/cc/1993/1363_1363_1363/de) | from 1995 | Read in part, edition of 1.1.2026 |
+| `estv_remedies` | ESTV | [Rechtsmittel](https://www.estv2.admin.ch/stp/ds/e-rechtsmittel-gegen-einkommens-vermoegenssteuerveranlagungen-de.pdf) | from 2023 | Read in part |
+
+"Tax years" are `validFromYear` and `validToYear`. `sources(year)` gives the needs of this tax year, and none for a year with `NOT_SUPPORTED`. The jurisdiction is `CH-ZH` for `zh_` and `zstb_`, else `CH`. T-PAC-07 compares the table with the pack. The years come from the documents:
+
+- A guide or form with a year in its title counts for this year. Forms 355 and 370 have the edition 2020 and no end.
+- `zh_tax_law` is the edition of 1.1.2026. For the three federal acts, the need starts with the year in which the act came into force (1.1.1995, 1.1.1987, 1.1.1995). The approved version must be the edition of the tax year.
+- `zstb_31_1` lists the limits per year. The need starts with its row 2025/2026. The edition of 2027 replaces the edition of 2026.
+- `zstb_32_1` holds since 1.1.2013 and says that 2026 is its last tax year. `estv_circular_11` counts from 2005, and `estv_circular_11a` replaces it from the tax year 2027.
+- `zstb_132_1` says that it counts first for the tax year 2025. `zstb_109c_3` holds from 1.1.2027. A return for the full year 2026 is made after this day, so its need starts with 2026.
+- `zstb_30_1` holds from 27.9.2023 for all open years, `estv_remedies` shows the law of 1.1.2023, and `zh_securities` names 2023 as the first year with the import of costs. So their needs start with 2023.
 
 Not corpus, but tools: [Kursliste of the ESTV](https://www.ictax.admin.ch/extern/de.html) (prices of securities; the app does not fetch it), the schemas of eCH-0196, 0119, 0278, and [eCH-0248](https://www.ech.ch/de/ech/ech-0248/1.0.0) (barcode on certificates of the 2nd pillar and 3a, approved 2024; a later import like section 13).
 
@@ -853,7 +960,11 @@ Not corpus, but tools: [Kursliste of the ESTV](https://www.ictax.admin.ch/extern
 
 ## 20. Texts and page
 
-Text keys: `ch-zh-tax.name`, `.guide.<form>`, `.type.<id>`, `.field.<id>`, `.own.<id>`, `.own.<id>.help`, `.check.<id>`, `.ov.<id>`, `.find.<id>`, `.sec.<id>`, `.line.<code>`, `.att.<id>`, `.note.<id>`, `.step.<operation>`. Files: `ui/src/packs/ch-zh-tax/de.*` and `en.*`. German names of papers and lines are `originalName` and stay German in the English UI.
+Text keys: `ch-zh-tax.name`, `.guide.<form>`, `.type.<id>`, `.field.<id>`, `.own.<id>`, `.own.<id>.help`, `.check.<id>`, `.ov.<id>`, `.find.<id>`, `.sec.<id>`, `.line.<code>`, `.att.<id>`, `.src.<id>`, `.note.<id>`, `.step.<operation>`. Files: `ui/src/packs/ch-zh-tax/de.*` and `en.*`. German names of papers and lines are `originalName` and stay German in the English UI.
+
+The German text of a type or field is its `originalName` without the number or letter of the form, for example "Nettolohn" for "11 Nettolohn". So sections 5 and 6 say where each German word comes from, and what is not verified there is not verified here. T-PAC-08 compares them.
+
+The English texts are our own translations: the papers of section 6.7 are German. Not verified: that an office uses the same English word for each name. These official papers in English were read on 25.12.2026 for the usual words: ["How to Fill in Your Tax Return"](https://ottenbach.ch/storage/7c3bb0d8623c5296b415bf52a6b88898b08f7324480fb95b744ba1f222953319) of the Kantonales Steueramt Zürich for 2019 (tax value, net income, total taxable income, interest paid on debts, withholding tax, pillar 3a, insurance premiums), ["Taxation in the Canton of Zurich"](https://internet.zh.ch/content/dam/zhweb/bilder-dokumente/themen/steuern-finanzen/steuern/taxes_ch_short_en_20231130.pdf) of the same office, 30.11.2023 (direct federal tax, withholding tax, taxable income), and [ch.ch](https://www.ch.ch/en/documents-and-register-extracts/salary-certificate/) (salary certificate). Where they differ from the table below, the table decides.
 
 Tax words. The English text always shows the German word at the first use on a page:
 
@@ -878,7 +989,7 @@ Part 10 owns the levels. Rules for this pack:
 
 | Test | Content |
 |---|---|
-| Constants | Each has a source, a place, a date. IDs are unique. The year is the year of its class |
+| Constants | T-PAC-09: each has a source, a place, a date. IDs are unique. The year is the year of its class |
 | Limits | Inputs come from the constants, not from plausible figures: limit - 0.01, limit, limit + 0.01, 0.00, 0.01. So no test looks like a real household |
 | States | For each line: one unchecked value gives never `READY`. Generated for all lines |
 | Missing is not 0 | A year without papers has no line `READY` and no total |

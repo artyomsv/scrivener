@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import docvault.arch.Covers;
 import docvault.service.db.RoleRights;
 import docvault.service.db.RowSecurity;
+import docvault.service.db.SchemaAge;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -73,6 +74,27 @@ class StartRulesTest {
         assertFalse(StartRules.isCookieSecure(true, List.of()));
         assertFalse(StartRules.isCookieSecure(true, List.of("false")));
         assertFalse(StartRules.isCookieSecure(true, List.of("true", "false")));
+    }
+
+    @Test
+    void aBuildStartsOnItsSchemaAndOnANewerOneThatAcceptsIt() {
+        assertTrue(StartRules.doesSchemaFit(10, new SchemaAge("10", 10)));
+        assertTrue(StartRules.doesSchemaFit(10, new SchemaAge("10", 3)));
+        assertTrue(StartRules.doesSchemaFit(10, new SchemaAge("11", 10)));
+        assertTrue(StartRules.doesSchemaFit(9, new SchemaAge("10", 3)));
+
+        assertFalse(StartRules.doesSchemaFit(10, new SchemaAge("9", 3)));
+        assertFalse(StartRules.doesSchemaFit(10, new SchemaAge("11", 11)));
+        assertFalse(StartRules.doesSchemaFit(9, new SchemaAge("10", 10)));
+    }
+
+    @Test
+    void anUnknownAgeOfTheSchemaIsRefused() {
+        assertFalse(StartRules.doesSchemaFit(10, new SchemaAge("11", 0)));
+        assertFalse(StartRules.doesSchemaFit(10, new SchemaAge("11", -1)));
+        for (String version : List.of("", "10.1", "010", " 10", "TEST", "9999999999")) {
+            assertFalse(StartRules.doesSchemaFit(10, new SchemaAge(version, 3)), version);
+        }
     }
 
     @ParameterizedTest

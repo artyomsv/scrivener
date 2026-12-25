@@ -16,7 +16,7 @@ services=(
 )
 secrets=(
   db_superuser db_migrate db_app db_worker db_logclean db_backup db_keycloak
-  s3_admin s3_app keycloak_admin oidc_web oidc_runner oidc_accounts
+  db_keycloak_backup s3_admin s3_app s3_backup keycloak_admin oidc_web oidc_runner oidc_accounts
 )
 
 fail() {
@@ -75,6 +75,16 @@ CNF
   tar -cf - "${made[@]}"
 }
 
+# Runs in the container. Writes the two halves of the key as one text. A person does the same for
+# another stage (part 09, section 12.2).
+make_corpus_key() {
+  set -euo pipefail
+  umask 077
+  openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -out private.pem
+  openssl pkey -in private.pem -pubout -out public.pem
+  cat private.pem public.pem
+}
+
 # True if the certificate and its key exist. One without the other needs a person.
 has_pair() {
   local crt=secrets/tls/$1.crt key=secrets/tls/$1.key
@@ -86,13 +96,13 @@ has_pair() {
 
 # No folder is mounted, so this works with every path. Docker would keep the output, with the
 # keys in it, in a log file; the log driver "none" stops that.
-run_make_tls() {
+run_in_container() { # function of this script, its words
   local image
   image=$(awk '$1 == "postgres" { print $3 }' ../images.lock) # it holds openssl
   MSYS_NO_PATHCONV=1 docker run --rm -i --log-driver none --network none --read-only \
     --cap-drop ALL --security-opt no-new-privileges --user 65534:65534 \
     --tmpfs /work:mode=1777,size=1m --workdir /work --entrypoint bash "$image" \
-    -c "$(declare -f make_tls); make_tls \"\$@\"" make_tls "$@"
+    -c "$(declare -f "$1"); $1 \"\$@\"" "$@"
 }
 
 add_certificates() {
@@ -107,7 +117,7 @@ add_certificates() {
   elif [ ${#missing[@]} -lt ${#services[@]} ]; then
     fail "the CA is missing, and the certificates need it. Delete secrets/tls, then run again"
   fi
-  tar -C secrets/tls -cf - -T /dev/null "${ca[@]}" | run_make_tls "${missing[@]}" |
+  tar -C secrets/tls -cf - -T /dev/null "${ca[@]}" | run_in_container make_tls "${missing[@]}" |
     tar -C "$new" -xf -
   for file in "$new"/*; do
     mv -n "$file" secrets/tls/
@@ -124,6 +134,13 @@ add_secrets() {
     printf '%s' "$value" >"secrets/$name"
     echo "made secrets/$name"
   done
+}
+
+add_corpus_key() {
+  if [ -e secrets/corpus_signing_key ]; then return 0; fi
+  run_in_container make_corpus_key </dev/null >"$new/corpus_signing_key"
+  mv -n "$new/corpus_signing_key" secrets/
+  echo "made secrets/corpus_signing_key"
 }
 
 add_env() {
@@ -148,5 +165,6 @@ trap 'rm -rf "$new"' EXIT
 set -o noclobber # ">" refuses to write over a file
 add_certificates
 add_secrets
+add_corpus_key
 add_env
 echo "init.sh: all files are there. Files that existed were not changed."
