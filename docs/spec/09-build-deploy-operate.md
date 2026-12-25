@@ -245,12 +245,12 @@ The settings on GitHub are in part 11, section 5. A person sets them by hand, an
 
 | Workflow | Trigger | Jobs | Time limit (T) |
 |---|---|---|---|
-| `ci.yml` | pull request, push to `master` | `static`, `java-fast`, `java-services`, `dependency-files`, `local-init`, `ui`, `docproc`, `cluster` and `chart-install` until `cluster.yml` exists, `gate` | 20 min, `chart-install` and `dependency-files` 25 min |
+| `ci.yml` | pull request, push to `master` | `static`, `java-fast`, `java-services`, `dependency-files`, `local-init`, `ui`, `docproc`, `build-test`, `cluster` and `chart-install` until `cluster.yml` exists, `gate` | 20 min, `chart-install` and `dependency-files` 25 min |
 | `security.yml` | pull request, push to `master`, weekly | one job, `security gate`, with one step per scan (part 11, section 4.2) | 10 min |
 | `codeql.yml` | at night, if `master` changed; only while the repository is public (part 11, section 4.8) | `plan`, `analyze` for each language | 30 min |
-| `images.yml` | pull request, push to `master` | one job, `images gate` (part 11, section 4.3). From E35-06 on `master`: `build`, `scan`, `stack`, `candidate` | 20 min |
+| `images.yml` | pull request, push to `master` | `image-checks`, `component-page`, `images gate` (part 11, section 4.3). From E35-06 on `master`: `build`, `scan`, `stack`, `candidate` | 20 min |
 | `cluster.yml` | pull request (filter: chart, runner, sandbox modules), nightly | `chart`, `kind-calico`; nightly also `kind-cilium`, `kind-open` | 45 min |
-| `nightly.yml` | nightly, by hand | `browser-full`, `crash`, `stolen-copy`, `canary`, `restore`, `image-rescan`, `size-and-speed` | 120 min |
+| `nightly.yml` | nightly, by hand | `commit`, `browser-full`, `stack-full`, `image-rescan`, `result`; later `restore`, `size-and-speed`, `alarm` (part 11, section 4.6) | 120 min |
 | `watch.yml` | daily | `watch`: looks at the other workflows (part 11, section 4.7) | 10 min |
 | `pipeline-numbers.yml` | each Monday | `numbers`: writes the numbers of the pipeline (part 11, section 14) | 10 min |
 | `official-samples.yml` | pull request that changes the list or its script, weekly, by hand | `test`, `load`: the files of the tax offices (part 11, section 4.11) | 15 min |
@@ -268,17 +268,18 @@ The settings on GitHub are in part 11, section 5. A person sets them by hand, an
 | `local-init` | `ci/test-local-init.sh` on Linux and in Git Bash. On Linux also `ci/test-local-stack.sh`, `ci/test-keycloak-realm.sh` and `ci/test-stack.sh`, which runs `testStack`, in three parts (`ci/local-parts.list`) | `deploy/local/init.sh` changes an existing file, prints a secret or makes a wrong certificate. The stack breaks a rule of section 10. A client takes a wrong certificate. Keycloak does not take a setting of the realm template, or a login works without the second factor. A log names a user |
 | `ui` | `npm ci`, type check, ESLint, Vitest, production build, size check, `ci/test-browser-frame.sh` | A file is over its budget in part 08, section 20, or a listener of the browser tests misses a planted fault |
 | `docproc` | Install from `requirements.txt` with hashes, Ruff, mypy, pytest | Test, or empty OCR language |
+| `build-test` | `ci/test-build.sh` | The build reads a document, takes a wrong JDK or Node, or does its work two times |
 | `cluster`, until `cluster.yml` exists | `ci/test-chart.sh`: `helm lint`, kubeconform with the schemas in `deploy/helm/schemas`, and the text that Helm renders. It starts no cluster | The chart breaks a rule of section 14.3, takes a wrong value, or a planted fault is not found |
 | `chart-install`, until `cluster.yml` exists | `ci/build.sh`, then `ci/test-cluster.sh`: a cluster of kind with two nodes. First the network rules of the chart with small pods in the place of the services: each path without the rules, then each path with them. Then the whole chart with its bundled services (T-OPS-04) | A path of section 15 is closed, another one is open, or the test does not see it open without the rules. A workload does not become ready |
 
 **`images.yml`**
 
-One job, so no image leaves the machine. This follows rule 4 of section 1.
+Two jobs, `image-checks` and `component-page`. Each one builds the images itself, so no image leaves its machine. This follows rule 4 of section 1. The job `images gate` reads the results of both.
 
 1. Build: `ci/build.sh` builds all own images for `linux/amd64`. No push.
 2. Rules and scan: `ci/image-scan.sh` (section 6), and `ci/image-rules.sh`: user is not root, no shell in `agent` and `gateway`, no network tools in `docproc`, start options of section 7.3, labels, licence files, no file and no variable with a secret, also in a layer below. Compilers count as network tools. The self-test `ci/test-image-rules.sh` plants a fault for each rule (T-OPS-09).
 3. Start: `ci/test-images.sh` starts `vault-service` with a database and its command `migrate`, `ci/test-web.sh` starts `web`, and `ci/test-web-proxy.sh` starts it with a small test service behind it.
-4. Browser: `ci/component-page.sh`, then `ci/browser-set.sh` starts the local stack and runs the browser tests `@pr`. Later one path: login, first run, upload, read, lock, unlock.
+4. Browser: `ci/component-page.sh` in its own job, and `ci/browser-set.sh` starts the local stack and runs the browser tests `@pr`. Later one path: login, first run, upload, read, lock, unlock.
 5. Marker search: `ci/search-stack.sh` stops this stack and searches its logs and disks (part 10, section 8).
 
 It is red when an image does not build or start, breaks a rule of step 2 or has writable files, when `web` sends a wrong header, writes a body to a file or forwards a wrong path (section 9), when a browser test is red, when the marker search finds something or could not read a place, or when a planted fault is not found. A finding of the scan is only a warning here. The other tests of `testStack` run in `local-init` of `ci.yml`.
@@ -434,7 +435,7 @@ Rules:
 - `web` ends the browser connection and makes a new TLS connection to `vault-service`. `web` is our own image and logs no body and no cookie.
 - **No other proxy may open the traffic.** In Kubernetes the ingress passes TLS through by host name (SNI), or `web` and Keycloak have their own load balancer. An ingress that ends TLS is not permitted: it would see the unlock key, and it may write large bodies to disk.
 - The local CA is made by `deploy/local/init.sh` in a container, once per machine. Its private key stays in `deploy/local/secrets/`, is ignored by Git, and may sign only `localhost` names (name constraint). So each service also has such a name in the local container network: `vault-service.localhost`, `postgres.localhost`, `s3.localhost`. A person adds the CA to the browser by hand.
-- A password app can refuse to fill in the vault code on a page with a certificate warning: not verified. A user must also never learn to click such a warning away, because a false website can take a pasted code. The runbook says to install the CA first.
+- A password app can refuse to fill in the vault code on a page with a certificate warning: not verified, the test by hand is open (spike 1, [record](../spikes/spike-1-vault-code.md)). A user must also never learn to click such a warning away, because a false website can take a pasted code. The runbook says to install the CA first.
 - `vault-service` reads its certificate and private key as PEM files from `docvault.tls.certificate` and `docvault.tls.key`. They have no default. Port 9000 uses them too.
 - Lifetimes: local 1 year, cluster 90 days with automatic renewal. Services read a new certificate without a restart (Quarkus TLS registry reload: not verified). If this does not work, `vault-service` restarts at night, and users unlock again only if their session is over (state `DORMANT`).
 
@@ -668,7 +669,7 @@ deploy/local/create-user.sh TEST-user-1   # creates a login with a random passwo
 - `init.sh` makes random passwords in `deploy/local/secrets/` (file mode 600, folder in `.gitignore`). There is no default password in the repository. Windows has no such modes: the repository must be in a folder that only its user can read.
 - `.env.example` lists all names without values. `:?` stops the start when a value is missing.
 - One host name inside and outside: `id.localhost:8444` is the port on the host and the network name in the container network. So the issuer in the tokens is the same for browser and service. Some resolvers map each `*.localhost` name to the own machine. The Debian and Alpine base images do not (`ci/test-local-init.sh`); the other images are not verified. Fallback: the internal name `keycloak`, with a CA that permits it, and with `KC_HOSTNAME` fixed and `KC_HOSTNAME_BACKCHANNEL_DYNAMIC=true`, as code-spire does.
-- Password apps that fill in the vault code on `app.localhost`: spike 1. Fallback `localhost` (README 13.3).
+- Password apps that fill in the vault code on `app.localhost`: no result yet (spike 1, [record](../spikes/spike-1-vault-code.md)). Fallback `localhost` (README 13.3).
 
 ### 10.3 UI development
 
@@ -889,7 +890,11 @@ The stages `test` and `owner` are two releases with own namespaces, databases, b
 
 **Migration in an init container.** Only this container has the password of `docvault_migrate`. `Recreate` guarantees that the old pod is gone before the migration starts. A Helm hook would run while the old version still works.
 
-**Values.** `values.schema.json` is the list of all values and says which ones a stage must give. It stops the render for an unknown name, for an image without a digest or with a tag, and for another number of replicas of `vault-service`. `examples/production.yaml` shows the values of a stage without a real name. It has no images: they come from `release.json` (part 11, section 11.3).
+**Values.** `values.schema.json` is the list of all values and says which ones a stage must give. It stops the render for an unknown name, for an image without a digest or with a tag, and for another number of replicas of `vault-service`. `examples/production.yaml` shows the values of a stage without a real name.
+
+**Release.** The value `release` is the content of `release.json` (part 11, section 11.2), without a change: `jq '{release: .}' release.json` makes a file with values. The chart takes from it the digest of each of our images, the version and the commit. The version is in the ConfigMap `release`, which `vault-service` mounts as a folder. The commit is on each object: 12 characters as the label `docvault/commit`, the full ID as the annotation with the same name. It is never on a pod, because then each release would restart all pods.
+
+**Copies of the images.** Our images are public, so a stage needs nothing more. With copies in another registry, `registry.address` takes the place of the first part of each repository (`ghcr.io`, `docker.io`, `quay.io`), and the digest stays. `registry.pullSecret` is the name of a Secret for them. It must exist in each namespace that has pods.
 
 **Bundled services.** `bundled.enabled: true` starts PostgreSQL, SeaweedFS and Keycloak in `<release>-data`, all three together. This is only for a test cluster: nobody saves their data. `examples/test-cluster.yaml` shows the values.
 
@@ -898,7 +903,7 @@ The stages `test` and `owner` are two releases with own namespaces, databases, b
 - PostgreSQL and SeaweedFS have a volume of 10 GiB (T). `helm uninstall` keeps it.
 - The certificates have the names `postgres`, `s3` and `keycloak` with `.<release>-data.svc.<clusterDomain>`. `database.host` and `login.url` have these names. For a browser, a stage gives `login.url` a real name that pods also find. The realm is `docvault`.
 
-**Jobs of each day.** `backup`, `backup-request` and `log-clean` run in `ops-tools` with the commands of the local stack (section 10.1). `opsTools.image` is required for this.
+**Jobs of each day.** `backup`, `backup-request` and `log-clean` run in `ops-tools` with the commands of the local stack (section 10.1).
 
 - **No two backups at the same time.** `backup.sh` has no lock. `concurrencyPolicy: Forbid` keeps a job from running beside itself. For the two jobs, and for one that a person starts by hand from a CronJob, each backup pod has a rule against each other backup pod (`podAntiAffinity`). Its place is the node label `kubernetes.io/os`, which all nodes share. So the cluster takes one backup pod at a time, and the next one waits. This needs no API token. `ci/test-cluster.sh` starts both at once.
 - **Time limits (T).** The daily backup ends after 12 h, the one on request after 6 h, `log-clean` after 1 h, the time of waiting included. A job that hangs therefore does not stop the next ones for ever. A daily start that was missed is made up within 12 h.
@@ -971,7 +976,7 @@ The script renders the chart with the production example and with the values of 
 
 | Rule | Text | Not in the chart yet |
 |---|---|---|
-| 1 | Every image has a digest | |
+| 1 | Every image has a digest. Ours are those of `release.json` | |
 | 2 | Every pod has the settings of 14.3 | |
 | 3 | Default-deny exists in each namespace | |
 | 4 | `vault-service` has one replica and `Recreate` | |
@@ -985,6 +990,10 @@ The script renders the chart with the production example and with the values of 
 | 12 | `bundled.enabled` is false in the production example | |
 | 13 | The sandbox namespace is not the release namespace | |
 | 14 | The ingress passes TLS through. The chart itself makes no Ingress, no Gateway and no route | |
+| 15 | Each object has a component label and the commit of the release | |
+| 16 | A new version alone changes no pod. `vault-service` reads it from a mounted folder | |
+| 17 | With `registry`, each image comes from there and each pod has the pull secret | |
+| 18 | No object is a hook of Helm | |
 
 ### 14.7 Nodes
 
@@ -1427,7 +1436,7 @@ Not taken: kustomize and rendered manifests, multi-architecture builds, automati
 |---|---|
 | GitHub Actions, Dependabot, CodeQL and scanners with a SHA-256 repository | Slice B01 |
 | `jlink` base image for Java 25 | Slice B06 |
-| Browser with a local CA | Spike 1, slice B08 |
+| Browser with a local CA. Chromium in CI trusts it (`ci/test-browser-frame.sh`). Open: a password app on such a page ([record](../spikes/spike-1-vault-code.md)) | Spike 1, slice B08 |
 | SeaweedFS: TLS, versioning and object lock work (`ci/test-local-stack.sh`). Open: object lock at the final host of the storage | Before the gate |
 | Quarkus: reload of certificates, metric labels for unknown paths | Slices B09, B12 |
 | No file with a body of 50 MB in `vault-service` behind `web`. `web` alone is tested in both directions with a small test service (`ci/test-web-proxy.sh`) | Upload path of `vault-service`, second part of T-UPL-02 |

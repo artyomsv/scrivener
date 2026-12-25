@@ -32,6 +32,12 @@ function areWrong(files) {
   }
 }
 
+test("the sample for the chart is a right file", () => {
+  const sample = path.join(REPOSITORY, "ci/chart-release.json");
+  const file = JSON.parse(fs.readFileSync(sample, "utf8"));
+  assert.deepEqual(findProblems(SCHEMA, file), []);
+});
+
 test("a written file is right, and no list of it is empty", () => {
   assert.deepEqual(findProblems(SCHEMA, GOOD), []);
   const empty = (value) => Array.isArray(value) && value.length === 0;

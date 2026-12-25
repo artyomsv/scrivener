@@ -322,9 +322,15 @@ export const en: Record<string, string> = {
   "ch-zh-tax.line.securities.150": "Total gross income A+B",
   "ch-zh-tax.line.securities.540":
     "Your claim to withholding tax (Verrechnungssteuer)",
+  "ch-zh-tax.line.securities.tax_value": "Tax value",
+  "ch-zh-tax.line.securities.income_a":
+    "Gross income A, with withholding tax (Verrechnungssteuer)",
+  "ch-zh-tax.line.securities.income_b":
+    "Gross income B, without withholding tax (Verrechnungssteuer)",
   "ch-zh-tax.sec.debts": "Form 355, list of debts",
   "ch-zh-tax.line.debts.3200": "Total private debts",
   "ch-zh-tax.line.debts.3201": "Total private interest paid on debts",
+  "ch-zh-tax.line.debts.debt": "Debt on 31 December",
   "ch-zh-tax.sec.health": "Form 370, list of illness and accident costs",
   "ch-zh-tax.line.health.300":
     "Own share by the statement of the health insurer and other insurers",
@@ -401,6 +407,7 @@ export const en: Record<string, string> = {
   "ch-zh-tax.line.assets.400": "Securities and assets",
   "ch-zh-tax.line.assets.404": "Cash, gold and other precious metals",
   "ch-zh-tax.line.assets.406": "Life and pension insurances",
+  "ch-zh-tax.line.assets.insurance": "Tax value of the insurance",
   "ch-zh-tax.line.assets.412": "Motor vehicles",
   "ch-zh-tax.line.assets.416": "Other assets",
   "ch-zh-tax.line.assets.460": "Total assets",
@@ -476,6 +483,33 @@ export const en: Record<string, string> = {
   "ch-zh-tax.own.complete_income": "No other income",
   "ch-zh-tax.own.complete_deductions": "No other deductions",
   "ch-zh-tax.own.complete_assets": "No other assets",
+  "ch-zh-tax.note.certificate_unclear":
+    "The salary certificate of the main job is missing or not clear. Check the person, the side job and the boxes F and G.",
+  "ch-zh-tax.note.travel_free":
+    "Box F of the salary certificate is crossed: no deduction for travel costs.",
+  "ch-zh-tax.note.travel_ticket":
+    "Check the cost of the public transport pass: the paper and your entries do not fit, or the amount cannot be used.",
+  "ch-zh-tax.note.travel_days":
+    "More work days than usual. Check the number of days.",
+  "ch-zh-tax.note.meal_and_shift":
+    "A day counts only once: for meals or for shift work. Check the days.",
+  "ch-zh-tax.step.travel_ticket":
+    "Cost of the public transport pass from the papers",
+  "ch-zh-tax.step.travel_ticket_own":
+    "Cost of the public transport pass from your entry",
+  "ch-zh-tax.step.travel_bicycle":
+    "Flat amount for a bicycle or small motorcycle",
+  "ch-zh-tax.step.travel_by_km":
+    "Work days x kilometres per day x rate, with the usual number of days to compare",
+  "ch-zh-tax.step.travel_free":
+    "Box F of the salary certificate: no travel costs",
+  "ch-zh-tax.step.travel_sum": "Sum of the travel costs",
+  "ch-zh-tax.step.meal_days": "Days with a meal outside x rate per day",
+  "ch-zh-tax.step.shift_days": "Days with shift or night work x rate per day",
+  "ch-zh-tax.step.meal_and_shift":
+    "Meals and shift work together, to compare with the work days and the limit of the year",
+  "ch-zh-tax.step.year_limit": "At most the deduction for one year",
+  "ch-zh-tax.step.round_francs": "Rounded to whole francs",
   "ch-zh-tax.note.childcare_child":
     "To check: the paper does not say which child an amount is for.",
   "ch-zh-tax.note.childcare_values":
@@ -504,9 +538,47 @@ export const en: Record<string, string> = {
     "Your entry counts. The calculation is in the steps.",
   "ch-zh-tax.note.own_entry_only": "Your entry, without a calculation.",
   "ch-zh-tax.note.answer_missing": "An answer is missing for this line.",
+  "ch-zh-tax.note.paper_twice":
+    "Check: two papers of the same issuer can show the same amount, for example for the year and for one month. It would then be counted twice.",
   "ch-zh-tax.note.part_year":
     "Not supported: tax liability in Zurich for only a part of the year.",
+  "ch-zh-tax.note.list_value_missing":
+    "A paper has no amount that this line needs.",
+  "ch-zh-tax.note.list_not_francs":
+    "An amount is not in francs. Please check it.",
+  "ch-zh-tax.note.list_negative":
+    "An amount is negative. Please check if it belongs here.",
+  "ch-zh-tax.note.list_total_twice":
+    "The same total is on the paper more than once. Please check it.",
+  "ch-zh-tax.note.list_tax_unclear":
+    "It is not clear which interest had the withholding tax (Verrechnungssteuer) taken off.",
+  "ch-zh-tax.note.list_other_owner":
+    "This paper may not belong to this return. Please check whose it is.",
+  "ch-zh-tax.note.list_open": "An entry of the list has no clear amount yet.",
+  "ch-zh-tax.note.claim_differs":
+    "The withholding tax (Verrechnungssteuer) on the papers does not fit gross income A. Please check it.",
+  "ch-zh-tax.note.debts_above_assets":
+    "The debts are higher than the assets. Please check what the form asks for here.",
+  "ch-zh-tax.step.add_amounts": "Sum",
+  "ch-zh-tax.step.round_to_francs": "Rounded to whole francs",
+  "ch-zh-tax.step.round_to_five_rappen": "Rounded to 5 Rappen",
+  "ch-zh-tax.step.share_of_income_a": "Share of gross income A",
+  "ch-zh-tax.step.assets_less_debts": "Assets less debts",
+  "ch-zh-tax.note.income_amount_unusable":
+    "An amount is below zero, not readable or not in Swiss francs.",
+  "ch-zh-tax.note.salary_add_list":
+    "More than one salary certificate for the main job: check the sum and add a list.",
+  "ch-zh-tax.note.salary_twice_on_paper":
+    "A salary certificate has more than one net salary.",
+  "ch-zh-tax.note.side_job_source_tax":
+    "The salary certificate shows a tax at source (Quellensteuer). Check: income with a tax at source by the federal law against undeclared work does not belong in this line.",
+  "ch-zh-tax.note.education_paid_by_others":
+    "The amount paid by others is higher than the costs.",
   "ch-zh-tax.step.own_entry": "Your entry",
+  "ch-zh-tax.step.sum": "Sum",
+  "ch-zh-tax.step.subtract": "Difference",
+  "ch-zh-tax.step.min": "The smallest of these amounts",
+  "ch-zh-tax.step.round": "Rounded to whole francs",
   "ch-zh-tax.note.pension_amount_unusable":
     "An amount is missing, below zero or not in Swiss francs.",
   "ch-zh-tax.note.pillar3a_fund_contradicts":
@@ -523,10 +595,7 @@ export const en: Record<string, string> = {
     "Possibly counted twice: the salary certificate shows a purchase too (number 10.2).",
   "ch-zh-tax.note.pension_purchase_withdrawal":
     "Not checked: a withdrawal of capital within three years ends this deduction.",
-  "ch-zh-tax.step.sum": "Sum",
   "ch-zh-tax.step.percent": "Part in percent",
-  "ch-zh-tax.step.min": "The smallest of these amounts",
-  "ch-zh-tax.step.round": "Rounded to whole francs",
   "ch-zh-tax.step.pillar3a_full":
     "Ordinary contribution to pillar 3a, compared with its limit",
 };

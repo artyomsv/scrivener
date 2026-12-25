@@ -1,0 +1,165 @@
+# Part 11, section 4.6. The full run: one job per area, so a red area never hides another. It pushes
+# nothing. Until images.yml makes a candidate (E35-07), each area builds the images of the commit itself.
+name: Full run
+
+on:
+  schedule:
+    - cron: "23 2 * * *"
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: Full ID of a commit on master. Empty is the newest one
+        type: string
+
+permissions:
+  contents: read
+
+# A run by hand never waits for the night of another commit.
+concurrency:
+  group: nightly-${{ inputs.commit || 'night' }}
+  cancel-in-progress: false
+
+# With "shell: bash" a red command before a "|" makes the step red.
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  commit:
+    # No scheduled job runs in a fork (part 11, section 3, rule 13). Without this job no area starts.
+    if: github.repository == 'artyomsv/scrivener'
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
+    timeout-minutes: 5
+    outputs:
+      commit: ${{ steps.commit.outputs.commit }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # the script asks if the commit is on master
+          persist-credentials: false
+      # Before a checkout of the typed commit (part 11, section 3, rule 12).
+      - name: Which commit is tested
+        id: commit
+        env:
+          TYPED: ${{ inputs.commit }}
+        run: |
+          commit=$(ci/full-run-commit.sh "$TYPED")
+          echo "commit=$commit" | tee -a "$GITHUB_OUTPUT"
+
+  browser-full:
+    needs: commit
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
+    timeout-minutes: 90
+    outputs:
+      unstable: ${{ steps.full.outputs.unstable }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.commit.outputs.commit }}
+          persist-credentials: false
+      # nosemgrep: yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag an own action of this commit
+      - uses: $/.github/actions/setup-java
+      # nosemgrep: yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag an own action of this commit
+      - uses: $/.github/actions/setup-node
+      - name: Build the outputs and the images
+        run: ci/build.sh
+      - name: Start the stack and run the set of a pull request
+        run: ci/browser-set.sh "$RUNNER_TEMP/browser-set"
+      - name: Run all browser tests
+        id: full
+        run: |
+          code=0
+          ci/full-browser-set.sh "$RUNNER_TEMP/browser-set/deploy/local/secrets/tls/ca.crt" "$RUNNER_TEMP/unstable" || code=$?
+          if [[ -s $RUNNER_TEMP/unstable ]]; then echo "unstable=$(<"$RUNNER_TEMP/unstable")" >>"$GITHUB_OUTPUT"; fi
+          exit "$code"
+      - name: Check the reports before the upload
+        id: reports
+        if: ${{ failure() && steps.full.outcome == 'failure' }}
+        run: |
+          if ci/report-guard.sh e2e/test-results "$RUNNER_TEMP/browser-set/deploy/local/secrets"; then
+            echo "upload=yes" >>"$GITHUB_OUTPUT"
+          else
+            echo "::warning title=Reports::The reports of the browser tests are not uploaded"
+          fi
+      - name: Keep the reports of a red run
+        if: ${{ failure() && steps.reports.outputs.upload == 'yes' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: full-browser-reports
+          path: e2e/test-results/
+          retention-days: 7
+
+  stack-full:
+    needs: commit
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.commit.outputs.commit }}
+          persist-credentials: false
+      # nosemgrep: yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag an own action of this commit
+      - uses: $/.github/actions/setup-java
+      # nosemgrep: yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag an own action of this commit
+      - uses: $/.github/actions/setup-node
+      - name: Build the outputs and the images
+        run: ci/build.sh
+      - name: The whole stack works and its tests are green
+        run: ci/test-stack.sh
+
+  image-rescan:
+    needs: commit
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.commit.outputs.commit }}
+          persist-credentials: false
+      # nosemgrep: yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag an own action of this commit
+      - uses: $/.github/actions/setup-java
+      # nosemgrep: yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag an own action of this commit
+      - uses: $/.github/actions/setup-node
+      - name: Build the outputs and the images
+        run: ci/build.sh
+      # Without "warn": here a finding is red.
+      - name: Scan the images with the newest list of faults
+        run: ci/image-scan.sh
+
+  result:
+    needs:
+      - commit
+      - browser-full
+      - stack-full
+      - image-rescan
+    if: always() && github.repository == 'artyomsv/scrivener'
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
+    timeout-minutes: 5
+    env:
+      NEEDS: ${{ toJSON(needs) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Without a commit there is no result, and the gate below is red.
+      - name: Write full-run.json
+        if: needs.commit.result == 'success'
+        env:
+          COMMIT: ${{ needs.commit.outputs.commit }}
+          RUN: ${{ github.run_id }}
+          ATTEMPT: ${{ github.run_attempt }}
+          UNSTABLE: ${{ needs.browser-full.outputs.unstable }}
+        run: |
+          ci/full-run-result.sh "$RUNNER_TEMP/full-run.json" <<<"$NEEDS"
+          cat "$RUNNER_TEMP/full-run.json"
+      - name: Keep full-run.json
+        if: needs.commit.result == 'success'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: full-run
+          path: ${{ runner.temp }}/full-run.json
+          retention-days: 90
+          if-no-files-found: error
+      - name: Result of all areas
+        if: always()
+        run: ci/gate.sh <<<"$NEEDS" | sed 's/^/    /' | tee -a "$GITHUB_STEP_SUMMARY"
