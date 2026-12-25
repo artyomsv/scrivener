@@ -45,7 +45,8 @@ final class ProviderRules {
                         ProviderFault.ENABLED_NOT_VALID,
                         Values.yesOrNo(entry.enabled()).isPresent()),
                 new Check(
-                        ProviderFault.NAME_NOT_VALID, NAME_KEY.matcher(entry.nameKey()).matches()),
+                        ProviderFault.NAME_NOT_VALID,
+                        NAME_KEY.matcher(entry.nameTextId()).matches()),
                 new Check(
                         ProviderFault.TEXT_VERSION_NOT_VALID,
                         TEXT_VERSION.matcher(entry.consentTextVersion()).matches()));
@@ -114,7 +115,7 @@ final class ProviderRules {
     static AiProvider read(ProviderEntry entry) {
         return new AiProvider(
                 new ProviderId(entry.id()),
-                entry.nameKey(),
+                entry.nameTextId(),
                 entry.country(),
                 entry.storageCountry(),
                 RetentionClass.of(entry.retentionClass()).orElseThrow(),

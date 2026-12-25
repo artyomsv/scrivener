@@ -8,7 +8,7 @@ import java.util.List;
  */
 record ProviderEntry(
         String id,
-        String nameKey,
+        String nameTextId,
         String enabled,
         String country,
         String storageCountry,
