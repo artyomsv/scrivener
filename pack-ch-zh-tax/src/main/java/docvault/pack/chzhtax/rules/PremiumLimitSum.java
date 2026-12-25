@@ -41,10 +41,10 @@ record PremiumLimitSum(String lineId, String couple, String single, Extra childr
         if (!otherLines.containsKey(base)) {
             return new Result(List.of(), Optional.empty());
         }
-        if (children.isForgotten(otherLines)) {
+        if (children.line().isEmpty()) {
             return new Result(List.of(), Optional.of(PremiumTexts.CHILDREN));
         }
-        if (supported.isForgotten(otherLines)) {
+        if (supported.line().isEmpty()) {
             return new Result(List.of(), Optional.of(PremiumTexts.SUPPORTED));
         }
         if (!LineSum.areUsable(parts(facts), otherLines)) {

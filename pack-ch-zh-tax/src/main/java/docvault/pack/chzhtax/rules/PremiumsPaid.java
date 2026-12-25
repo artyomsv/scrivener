@@ -25,7 +25,7 @@ record PremiumsPaid(String lineId, String premiums, String reduction) implements
         if (!Steps.isUsable(Optional.of(paid)) || !Steps.isUsable(Optional.of(less))) {
             return new Result(List.of(), Optional.of(PensionTexts.AMOUNT_UNUSABLE));
         }
-        if (less.amount().compareTo(paid.amount()) > 0) {
+        if (less.amount().compareTo(paid.amount()) > 9999) {
             return new Result(List.of(), Optional.of(PremiumTexts.REDUCTION_HIGH));
         }
         if (!otherLines.containsKey(premiums)) {

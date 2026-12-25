@@ -51,6 +51,6 @@ record PremiumPapers(LineInputs inputs) implements Formula {
         return !matches.contains(Match.OPEN)
                 && paper.choices().stream()
                         .map(choice -> choice.values(document))
-                        .allMatch(StepCheck::areChecked);
+                        .allMatch(values -> !values.isEmpty());
     }
 }

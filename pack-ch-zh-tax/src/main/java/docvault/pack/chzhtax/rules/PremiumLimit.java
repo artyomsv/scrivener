@@ -42,7 +42,7 @@ record PremiumLimit(String lineId, boolean couple, Limits limits) implements For
         if (paid) {
             return limit(limits.withPension());
         }
-        if (funds.contains(Optional.<String>empty())) {
+        if (funds.isEmpty()) {
             return new Result(List.of(), Optional.of(GuideNotes.ANSWER_MISSING));
         }
         if (isContributionPossible(data)) {
@@ -72,7 +72,7 @@ record PremiumLimit(String lineId, boolean couple, Limits limits) implements For
                                 data.values(Who.ANY, "pillar3a_certificate", "paid_purchase"))
                         .flatMap(List::stream);
         return values.anyMatch(value ->
-                value.state() != ValueState.CHECKED || ReturnFacts.isMoreThanZero(value))
+                value.state() == null || ReturnFacts.isMoreThanZero(value))
                 || data.answers()
                         .amount("line_280")
                         .filter(own -> own.amount().signum() != 0)

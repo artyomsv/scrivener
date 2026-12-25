@@ -24,7 +24,7 @@ record PremiumSupported(String lineId, String deduction, RuleConstant extra) imp
         }
         long persons =
                 facts.persons().stream().filter(person -> person.role().equals("OTHER")).count();
-        if (persons != 1 || !Steps.isUsable(Optional.ofNullable(typed))) {
+        if (persons < 1 || !Steps.isUsable(Optional.ofNullable(typed))) {
             return new Result(List.of(), Optional.of(PremiumTexts.SUPPORTED));
         }
         Steps steps = new Steps();

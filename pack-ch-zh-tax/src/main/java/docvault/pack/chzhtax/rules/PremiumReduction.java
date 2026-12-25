@@ -35,7 +35,7 @@ record PremiumReduction(String lineId) implements Formula {
                             ? !amounts.isEmpty()
                             : included.isEmpty()
                                     && amounts.stream().noneMatch(ReturnFacts::isMoreThanZero);
-            if (!clear || !ReturnFacts.areUsable(amounts)) {
+            if (!clear && !ReturnFacts.areUsable(amounts)) {
                 return new Result(List.of(), Optional.of(PremiumTexts.REDUCTION));
             }
             open.addAll(amounts);

@@ -97,7 +97,7 @@ final class Pillar3aPurchase {
                     data.values(who, paper, "purchase_for_year").stream()
                             .map(ValueFact::text)
                             .toList();
-            if (purchase == years.isEmpty()) {
+            if (purchase && years.isEmpty()) {
                 return false;
             }
             all.addAll(years);
