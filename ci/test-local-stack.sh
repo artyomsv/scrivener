@@ -22,6 +22,9 @@ clean_up() {
 }
 trap clean_up EXIT
 
+# shellcheck source=ci/dump-stream-cases.sh
+. "$root/ci/dump-stream-cases.sh"
+
 same() { # title, expected, actual
   cases=$((cases + 1))
   if [[ $2 == "$3" ]]; then
@@ -509,6 +512,8 @@ if [[ $red -eq 0 ]]; then
   test_s3_versions
   test_s3_lock
   test_s3_log
+  # Its faults are planted in its own cases, not in compose.yml.
+  if [[ -z ${FAULT:-} ]]; then test_dump; fi
   test_docker_desktop
 fi
 if [[ -z ${FAULT:-} && $red -eq 0 ]]; then
