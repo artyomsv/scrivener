@@ -87,6 +87,10 @@ test_pods() {
         + " read-only=\(.securityContext.readOnlyRootFilesystem)"
         + " drop=\(.securityContext.capabilities.drop | tojson)"
         + " tmp=\($tmp.emptyDir.medium)/\($tmp.emptyDir.sizeLimit)"] | sort[]')"
+  # A setting of a container wins over the one of its pod, and "add" gives a dropped right back.
+  same "no container has another security setting" "allowPrivilegeEscalation capabilities drop readOnlyRootFilesystem" \
+    "$(ask '[.[] | .spec.template?.spec? | select(. != null) | ((.initContainers // []) + .containers)[]
+      | .securityContext | .. | objects | keys[]] | unique[]')"
   same "nothing of the node is in a pod" "" \
     "$(ask '.[] | .metadata.name as $name | [.. | objects | keys[]]
       | map(select(IN("hostPath", "hostNetwork", "hostPID", "hostIPC", "hostPort", "privileged")))[] | "\($name) \(.)"')"
@@ -215,6 +219,8 @@ if [[ -z ${CHART:-} ]]; then
   plant "$settings" "$helpers" '/readOnlyRootFilesystem/d'
   plant "$settings" "$helpers" 's/drop: \[ALL\]/drop: [NET_RAW]/'
   plant "$settings" "$helpers" '/medium: Memory/d'
+  plant "no container has another security setting" "$helpers" 's/^    drop: \[ALL\]/&\n    add: [NET_RAW]/'
+  plant "no container has another security setting" "$helpers" 's/^  allowPrivilegeEscalation: false/&\n  runAsNonRoot: false/'
   plant "nothing of the node is in a pod" "$helpers" 's/^automountServiceAccountToken: false/&\nhostPID: true/'
   plant "vault-service runs once, and the old pod ends first" "$service" 's/type: Recreate/type: RollingUpdate/'
   plant "memory: request = limit" "$service" '/^  requests:/,/memory/d'
