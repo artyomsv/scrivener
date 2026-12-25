@@ -1,0 +1,2 @@
+- A script checks a signed release before a deployment uses it, and says if the way back needs a restore.
+- A check reads each migration and is red when a file breaks older versions and does not say it.

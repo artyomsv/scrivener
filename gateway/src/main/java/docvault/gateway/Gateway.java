@@ -1,13 +1,15 @@
 package docvault.gateway;
 
 import docvault.gateway.StartValues.Source;
+import docvault.job.contract.JobLimits;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.NetworkInterface;
 import java.nio.file.Path;
+import java.security.NoSuchAlgorithmException;
 import java.util.List;
-import java.util.Optional;
+import javax.net.ssl.SSLContext;
 
 /**
  * The program: reads the start values, sets its own end, and listens in the network of its unit.
@@ -22,6 +24,7 @@ public final class Gateway {
     static final int TIME_OVER = 3;
 
     private static final Path START_FILES = Path.of("/run/docvault/unit");
+    private static final Path AI_FILES = Path.of("/run/docvault/ai");
 
     private Gateway() {}
 
@@ -43,8 +46,8 @@ public final class Gateway {
     private static void start(StartValues values, GatewayLog log) throws StartRefusedException {
         StartSecrets secrets =
                 values.source() == Source.STDIN
-                        ? StartSecrets.fromText(System.in)
-                        : StartSecrets.fromFiles(START_FILES);
+                        ? StartSecrets.fromText(System.in, values.ai().isPresent())
+                        : StartSecrets.fromFiles(START_FILES, values.ai().map(ai -> AI_FILES));
         try {
             InetAddress address = values.listenSubnet().ownAddress(ownAddresses());
             GatewayServer.start(
@@ -52,8 +55,7 @@ public final class Gateway {
                             new InetSocketAddress(address, PORT),
                             secrets.serverTls(),
                             new JobTarget(values.jobOrigin(), values.jobCa(), secrets.jobToken()),
-                            // Always a unit A until the gateway can call a provider.
-                            Optional.empty(),
+                            values.ai().map(ai -> aiRoute(ai, secrets)),
                             Limits.PRODUCTION,
                             log));
         } catch (IOException e) {
@@ -61,6 +63,21 @@ public final class Gateway {
         }
         log.report(AiCounters.NONE);
         log.listening();
+    }
+
+    /** The provider has a public certificate, so the CAs of the Java runtime are right for it. */
+    private static Target aiRoute(AiStart start, StartSecrets secrets) {
+        try {
+            return new AiRoute(
+                    start.job(),
+                    new AiProvider(
+                            start,
+                            secrets.aiKey().orElseThrow(),
+                            SSLContext.getDefault(),
+                            JobLimits.AI_TIMEOUT));
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException("No CAs of the Java runtime", e);
+        }
     }
 
     private static List<InetAddress> ownAddresses() throws IOException {
