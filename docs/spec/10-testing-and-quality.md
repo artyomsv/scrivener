@@ -398,12 +398,13 @@ The server is the module `fake-ai`. A script file gives one answer per request, 
 | T-COR-01 | Upload, compare, approve, withdraw; each step is logged; only `corpus-editor`. An unapproved version is never in a packet | 2 |
 | T-COR-02 | A changed file, tax year or canton in the database breaks the signature: the release is refused in service and sandbox, alarm | 2 |
 | T-COR-03 | Withdrawal: earlier answers with this source show the warning | 2, 4 |
-| T-PAC-01 | Contract test for each pack: IDs start with the pack ID, all texts in both languages, `germanText` equal to the German messages of the UI and there for each key of a guide, an attachment, a list row and an own entry, all fields known, no own entry twice or with the ID of a field, no constant twice and none in a step that is not in `constants(year)`, no clock, file or network, same input gives same output | 1 |
+| T-PAC-01 | Contract test for each pack: IDs and text keys start with the pack ID, `germanText` has a text for each key of a guide, an attachment, a list row and an own entry, all fields known, no own entry twice or with the ID of a field, no constant twice, none in a step that is not in `constants(year)` and none without a source of `sources(year)`, no clock, file or network, same input gives same output. A year without a return has no own entry | 1 |
 | T-PAC-02 | Checklist and overview: with, without and with half of an earlier year. Unchecked values are marked and not in the totals | 1 |
 | T-PAC-03 | Guide: a field is never `READY` with an unchecked value; the core refuses a pack that says so. Every field has value, steps and source | 1, 2 |
 | T-PAC-04 | Calculations: table of `TEST-` cases per rule, with the source and page of the rule. Each constant has a `SourceNeed` | 1 |
 | T-PAC-05 | Freeze: the copy never changes after new values; attachments; lists; receipt; each key in the guide has its German text in the copy | 2 |
 | T-PAC-06 | eSteuerauszug: "Import this PDF", the download has the same hash as the upload, totals are shown | 2, 4 |
+| T-PAC-08 | Texts of each pack in the UI: each key of the pack has a text in both languages, and `germanText` is equal to the German messages | 1 |
 
 ---
 
@@ -676,7 +677,7 @@ Tests that are not in the tables (for example T-ARC-14 or T-SES-08) guard a cont
 | FR-30 | M | 07 | T-PAC-02 |
 | FR-31 | C | 05 | later |
 | FR-32 | M | 04, 05, 08 | T-DOC-10, T-UPL-03, T-UPL-05, T-JOB-01, T-JOB-03, T-JOB-05 |
-| FR-33 | M | 05, 07 | T-DOC-08 |
+| FR-33 | M | 05, 07 | T-DOC-08, T-PAC-01 |
 | FR-34 | M | 04, 08 | T-DOC-09, T-JOB-02 |
 | FR-35 | M | 05, 03 | T-DOC-07 |
 | FR-40 | M | 05 | T-SRC-01 |
@@ -704,7 +705,7 @@ Tests that are not in the tables (for example T-ARC-14 or T-SES-08) guard a cont
 | FR-80 | M | 07, 08 | T-PAC-03, T-MAN-06, T-MAN-02 |
 | FR-81 | M | 07 | T-PAC-03 |
 | FR-82 | M | 07 | T-PAC-05 |
-| FR-83 | M | 07 | T-PAC-05 |
+| FR-83 | M | 07 | T-PAC-05, T-PAC-08 |
 | FR-84 | C | 07 | later |
 | FR-85 | C | 07 | later |
 | FR-86 | C | 07 | later; T-ARC-03, T-ARC-35, T-OPS-01 and T-PAC-01 keep the way open |
@@ -773,7 +774,7 @@ Tests that are not in the tables (for example T-ARC-14 or T-SES-08) guard a cont
 | NFR-62 | 09 | T-CAN-01, T-ARC-06, T-ARC-13, T-ARC-31 to T-ARC-33, T-OPS-01 |
 | NFR-63 | 09 | T-OPS-09, T-ARC-17, T-ARC-27, scans of part 09, section 6 |
 | NFR-64 | 09, 08 | T-UIX-02, T-OPS-10, T-ARC-23 |
-| NFR-65 | 08 | T-A11-01 to T-A11-08, T-UIX-05, T-ARC-24 |
+| NFR-65 | 08 | T-A11-01 to T-A11-08, T-UIX-05, T-ARC-24, T-PAC-08 |
 | NFR-66 | 09 | T-CAN-01, T-ARC-06, T-OPS-05 |
 | NFR-67 | 08 | T-UIX-03, T-UIX-04, T-CAN-03, T-VCO-12 |
 | NFR-68 | 03 | T-UIX-06, T-ARC-24, T-CAN-01 |
