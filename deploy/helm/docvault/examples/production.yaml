@@ -1,0 +1,38 @@
+# Example for a stage. It holds no real name: the real file stays outside this repository.
+#
+# The two images are not here. They come from release.json (part 11, section 11.3), always with a
+# digest and without a tag:
+#   vaultService.image  <repository>@sha256:<digest>
+#   web.image           <repository>@sha256:<digest>
+#
+# The name of the release is the name of the first namespace. The chart makes its three namespaces,
+# so they must not exist before, and "helm --namespace" needs another one for the record of Helm.
+# Then a person or cert-manager makes the Secrets in the first namespace.
+publicHost: app.invalid
+
+database:
+  # The certificate of the server must have this name. The database, its roles and their passwords
+  # exist before the first start (part 02, section 2).
+  host: postgres.invalid
+
+login:
+  # The realm in Keycloak, with the address that the browser uses (part 01, section 12)
+  url: https://id.invalid/realms/docvault
+
+secrets:
+  # Key "password". Only the init container gets the first one.
+  databaseMigrate: docvault-db-migrate
+  databaseApp: docvault-db-app
+  databaseWorker: docvault-db-worker
+  # Key "key.pem": the private and the public key that sign the official sources (part 09, section 12.2)
+  corpusSigningKey: docvault-corpus-signing-key
+  # Key "secret": the secret of the client "docvault-web", 32 or more characters
+  loginClient: docvault-login-client
+  # Key "ca.crt": the CA of the database, the CA of Keycloak, and the CA of vault-service
+  databaseCa: docvault-db-ca
+  loginCa: docvault-login-ca
+  serviceCa: docvault-service-ca
+  # Keys "tls.crt" and "tls.key". The first certificate has the name
+  # vault-service.<release>.svc.<clusterDomain>, the second one the name of publicHost.
+  vaultServiceTls: docvault-vault-service-tls
+  webTls: docvault-web-tls

@@ -40,6 +40,8 @@ class RouteTest {
         }
 
         assertTrue(paths.contains("/api/public-config"), paths::toString);
+        // Quarkus itself answers this one.
+        assertTrue(paths.add("/api/auth/logout"));
         assertEquals(paths, listed);
     }
 

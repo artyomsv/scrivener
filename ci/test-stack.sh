@@ -13,6 +13,7 @@ work=$(mktemp -d)
 local=$work/deploy/local
 ca=$local/secrets/tls/ca.crt
 login=https://id.localhost:8444
+refused_word=00000000000000000000000000000000
 export COMPOSE_PROJECT_NAME=docvault-stack
 export COMPOSE_FILE=$local/compose.yml
 cases=0
@@ -37,8 +38,10 @@ same() { # title, expected, actual
 copy_files() {
   git -C "$root" archive HEAD deploy | tar -x -C "$work"
   if [[ -n ${FAULT:-} ]]; then
-    sed -i "$FAULT" "$local/compose.yml" "$local/create-user.sh" "$work"/deploy/keycloak/{start.sh,realm-docvault.json}
+    sed -i "$FAULT" "$local/compose.yml" "$local/create-user.sh" "$work"/deploy/keycloak/{start.sh,realm-docvault.json,LocalClient.java}
   fi
+  # A word that looks like a random password, for test_bad_luck
+  echo "$refused_word" >>"$work/deploy/keycloak/refused-passwords.txt"
 }
 
 # Each name of .env.example, once missing and once without a value
@@ -166,6 +169,26 @@ create_user() { # name. Prints the exit code and the status of Keycloak. The out
 
 password() { sed -n 's/^Password: //p' "$1"; } # output of create-user.sh
 
+# Commands in front of the real ones: random numbers that are in the list of refused passwords, and an
+# input that is cut on its way into the container.
+test_bad_luck() {
+  local tools=$work/tools
+  mkdir "$tools"
+  printf '#!/usr/bin/env bash\necho try >>"%s/tries"\n[[ $(wc -l <"%s/tries") -gt 1 ]] && exec "%s" "$@"\necho %s\n' \
+    "$tools" "$tools" "$(command -v od)" "$refused_word" >"$tools/od"
+  chmod +x "$tools/od"
+  same "after a refused random password, create-user.sh takes another one" "0  2 yes" \
+    "$(PATH=$tools:$PATH create_user TEST-user-3) $(wc -l <"$tools/tries") $([[ $(password "$work/output") =~ ^[0-9a-f]{32}$ && $(password "$work/output") != "$refused_word" ]] && echo yes || echo no)"
+  printf '#!/usr/bin/env bash\necho %s\n' "$refused_word" >"$tools/od"
+  same "it does not try for ever" "1 Keycloak answers 400" "$(PATH=$tools:$PATH create_user TEST-user-4)"
+  rm "$tools/od"
+  printf '#!/usr/bin/env bash\nhead -c 20 | "%s" "$@"\n' "$(command -v docker)" >"$tools/docker"
+  chmod +x "$tools/docker"
+  same "a cut input makes no login, and the message says so" "1  1 1" \
+    "$(PATH=$tools:$PATH create_user TEST-user-5) $(grep -cE '^Only 20 of [0-9]+ bytes of the user arrived$' "$work/output") $(grep -cF 'no login was made' "$work/output")"
+  same "only the good try made an account" 3 "$(people)"
+}
+
 test_create_user() {
   local name first
   same "nobody has an account at the start, also not in the realm of the operator" 0 "$(people)"
@@ -181,6 +204,7 @@ test_create_user() {
   same "another login gets another password" "0 yes" \
     "$(create_user TEST-user-2)$([[ $(password "$work/output") =~ ^[0-9a-f]{32}$ && $(password "$work/output") != "$first" ]] && echo yes || echo no)"
   same "both have an account" 2 "$(people)"
+  test_bad_luck
   rm "$work/output"
   same "no file holds the password" "" "$(grep -rlF -e "${first:-none}" --exclude login "$work" || true)"
 }
@@ -210,9 +234,10 @@ secret_lines() {
 }
 
 test_logs() {
-  same "Keycloak refuses a password of the list" "Keycloak answers 400" \
-    "$(within keycloak java -Xmx128m /docvault/keycloak/LocalClient.java create-user \
-      <<<'{"username": "CANARY-refused", "credentials": [{"type": "password", "value": "passwordpassword"}]}' | tail -n 1)"
+  local refused='{"username": "CANARY-refused", "credentials": [{"type": "password", "value": "passwordpassword"}]}'
+  same "Keycloak refuses a password of the list" "Keycloak answers 400 invalidPasswordBlacklistedMessage" \
+    "$(printf '%s' "$refused" | within keycloak java -Xmx128m /docvault/keycloak/LocalClient.java create-user "${#refused}" |
+      grep -oE 'Keycloak answers .*')"
   same "a person gets no token in the realm of the operator" invalid_grant \
     "$(curl -sS --max-time 20 --cacert "$ca" -d client_id=admin-cli -d grant_type=password \
       -d username=CANARY-master -d password=CANARY-word "$login/realms/master/protocol/openid-connect/token" | jq -r .error)"
@@ -222,6 +247,32 @@ test_logs() {
   same "no log names a user after the logins" 0 "$(log_lines TEST-user)"
   same "no log holds a secret" 0 "$(docker compose logs --no-color 2>&1 | grep -cF -f <(secret_lines) || true)"
   same "the search looks at the logs" yes "$([[ $(log_lines db-init.sh:) -gt 0 ]] && echo yes || echo no)"
+}
+
+# How many lines of the input have a cookie that a browser got from the app, or a token. A dump shows the
+# bytes of a binary column as hex.
+token_lines() {
+  cat >"$work/text"
+  {
+    grep -nF -f "$local/cookies" "$work/text" || true
+    grep -nE 'eyJ[A-Za-z0-9_-]{8,}\.' "$work/text" || true
+    grep -nE '\\x([0-9a-f]{2})*65794a([0-9a-f]{2}){8,}2e' "$work/text" || true
+  } | sort -u | wc -l
+}
+
+tables() { # all rows of the database of the app
+  within postgres bash -c 'PGPASSWORD=$(cat /run/secrets/db_superuser) exec pg_dump --no-password --data-only "$1"' pg_dump \
+    "host=postgres.localhost user=postgres dbname=docvault sslmode=verify-full sslrootcert=/run/secrets/tls_ca"
+}
+
+# After the logins of LoginTest
+test_tokens() {
+  same "the search finds a cookie, a token and the bytes of a token" 3 \
+    "$({ head -n 1 "$local/cookies" && echo 'TEST eyJTESTTEST.TEST' &&
+      printf '%s\n' '1 \\x5465794a54455354544553542e54'; } | token_lines)"
+  same "the search looks at the tables" yes "$([[ $(tables | grep -c '^COPY ') -gt 0 ]] && echo yes || echo no)"
+  same "no table holds a cookie or a token of the login" 0 "$(tables | token_lines)"
+  same "no log holds a cookie or a token of the login" 0 "$(docker compose logs --no-color 2>&1 | token_lines)"
 }
 
 plant() { # sed commands, titles of all cases that must turn red
@@ -246,7 +297,7 @@ same "the stack starts without a profile" yes "$started"
 if [[ $started == yes ]]; then
   test_service web web:local "app edge identity" "ca.crt tls.crt tls.key"
   test_service vault-service vault-service:local "app data docvault-jobs identity" \
-    "corpus_signing_key db_app db_worker tls_ca tls_vault_service_crt tls_vault_service_key"
+    "corpus_signing_key db_app db_worker oidc_web tls_ca tls_vault_service_crt tls_vault_service_key"
   test_service keycloak "$(awk '$1 == "keycloak" { print $3 }' "$work/deploy/images.lock")" "data edge identity" \
     "db_keycloak keycloak_admin oidc_accounts oidc_runner oidc_web tls_ca tls_keycloak_crt tls_keycloak_key"
   test_ports
@@ -256,6 +307,7 @@ if [[ $started == yes ]]; then
   test_create_user
   test_with_java
   test_logs
+  test_tokens
 fi
 if [[ -z ${FAULT:-} && $red -eq 0 ]]; then
   docker compose down --volumes >/dev/null 2>&1
@@ -263,15 +315,19 @@ if [[ -z ${FAULT:-} && $red -eq 0 ]]; then
     s/"127.0.0.1:844\([34]\):/"844\1:/
     s/^  web:$/&\n    read_only: false/
     s/^    memswap_limit: 1536m/    memswap_limit: 2g/
-    s/^      - db_worker$/&\n      - oidc_web/
+    s/^      - db_worker$/&\n      - oidc_runner/
     s/^      app: { aliases: \[vault-service.localhost\] }/&\n      edge: {}/
     s/DOCVAULT_UPSTREAM: .*/DOCVAULT_UPSTREAM: vault-service.localhost:9000/
     s/-verify_return_error//
     s/^      DOCVAULT_PACKS_ENABLED: .*/&\n      DOCVAULT_JOBS_PORT: 8445/
     s/^log-level=.*/log-level=WARN/
     /^spi-events-listener/d
-    s/^echo "Name:/echo "$password" >>TEST-file; &/
+    s/^ *echo "Name:/echo "$password" >>TEST-file; &/
+    s/^for _ in 1 2 3; do/for _ in 1; do/
+    s/user.length != expected/false/
     s/"pkce.code.challenge.method"/"TEST"/' \
+    "after a refused random password, create-user.sh takes another one" \
+    "a cut input makes no login, and the message says so" \
     "without KC_HOSTNAME nothing starts, and the message has this name" \
     "only web and Keycloak have a port, and only on 127.0.0.1" \
     "another address of this computer has no app and no admin console" \

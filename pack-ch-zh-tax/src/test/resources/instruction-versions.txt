@@ -1,0 +1,5 @@
+# The versions of the instructions for the AI: kind, version, SHA-256 of the text. See
+# InstructionVersionsTest. A changed text gets a new version and a new line below the old one.
+split 1 c3825c029ad1a5da7619abcf0a28149a8a8b9480afda99aabb26fad529174cd0
+reading 1 111d2107518ae009164e40ec03ef4d991abf28152181a83984c1c7dd9af0aed7
+analyst 1 2b6845b111b4a0809999280672106f2a7764ee2dd0ea077f706f27123106748a
