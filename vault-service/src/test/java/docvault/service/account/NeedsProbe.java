@@ -7,6 +7,7 @@ import docvault.service.web.Idempotent;
 import docvault.service.web.Needs;
 import docvault.service.web.SpecialErrors;
 import docvault.service.web.State;
+import jakarta.inject.Inject;
 import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.POST;
@@ -20,11 +21,19 @@ public class NeedsProbe {
 
     static final String DATA = "CANARY-data";
 
+    private final CurrentUser user;
+
+    @Inject
+    NeedsProbe(CurrentUser user) {
+        this.user = user;
+    }
+
+    /** The check before it must leave the login for the resource. */
     @GET
     @Needs(State.L)
     @Path("/login")
     public String login() {
-        return DATA;
+        return user.requireSub().isEmpty() ? "TEST-nobody" : DATA;
     }
 
     @GET
@@ -54,6 +63,21 @@ public class NeedsProbe {
         return DATA;
     }
 
+    /** Next to it, "/parts/open" needs more. */
+    @GET
+    @Needs(State.L)
+    @Path("/parts/{part}")
+    public String part() {
+        return DATA;
+    }
+
+    @GET
+    @Needs(State.V)
+    @Path("/parts/open")
+    public String openPart() {
+        return DATA;
+    }
+
     @GET
     @Needs(State.CE)
     @Path("/editor")
@@ -66,7 +90,7 @@ public class NeedsProbe {
     @Consumes(MediaType.APPLICATION_JSON)
     @Path("/operator")
     public String operator(Body body) {
-        return DATA;
+        return "TEST-name".equals(body.name()) ? DATA : "TEST-other-body";
     }
 
     public record Body(String name) {}

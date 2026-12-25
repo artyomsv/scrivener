@@ -95,7 +95,7 @@ They read the files of the repository as text, so they see Java, SQL, YAML, Dock
 | T-ARC-20 | Feature flags are `false` by default and younger than 90 days (T). No file of the product or under `deploy/` turns one on, and each has a reason |
 | T-ARC-21 | Only known names exist at the top level of the repository. `AGENTS.md` has max 150 lines |
 | T-ARC-22 | Compose: all ports bind to `127.0.0.1`; only `sandbox-runner` has the Docker socket and it is in a profile; no secret has a default. Each variable has the form `${NAME:?text}`, no password is a value in the environment, and each secret is a file in `./secrets/` |
-| T-ARC-23 | UI (as ESLint rules with own tests): only `api` calls `fetch`; only `session` touches the unlock secret; a feature does not import another feature; no raw HTML; no `localStorage` except theme and language; no `sessionStorage` except the return path of part 08, section 2.3; no text outside the translation files; no API type written by hand |
+| T-ARC-23 | UI (as ESLint rules with own tests): only `api` calls `fetch`; only `session` touches the unlock secret; a feature does not import another feature; no raw HTML; no `localStorage` except theme and language; no `sessionStorage` except the return path and the reason of part 08, section 2.3; no text outside the translation files; no API type written by hand |
 | T-ARC-24 | Both languages have the same text keys. Each error code and failure code has a text in both |
 | T-ARC-25 | Each requirement ID of both requirement files is in section 21. Each test ID there exists in code or in section 18. IDs without a test need the word "later" or "document". A test that nobody has written yet stands in `arch/src/test/resources/open-tests.txt`. This list only gets shorter: an entry whose test exists fails. A mark of rule 9 in section 1 names a requirement of section 21, and its row names a test of the same file |
 | T-ARC-26 | No document or text in the UI says one of the forbidden promises of architecture.md 4.2 and README 2, except in the lists that forbid them. It reads Markdown, HTML, the translation files, message files and the code of the UI, for English and German words. An exception is one line of a file, never a whole file |
@@ -514,11 +514,11 @@ Rules:
 | T-OPS-01 | Each start-up check of part 09, section 13: good case and fault. A second instance waits; when the first loses its lock, it closes all vaults | 1, 2 |
 | T-OPS-02 | Backup: order, encryption, no session row, retention with moved time, stop at 20% loss | 3 |
 | T-OPS-03 | **Restore.** Backup; then delete a document, delete an account, replace the vault code, take back a consent, add a document. Restore. The deleted things are gone before the first login, the replaced code is refused and forces a key change, no consent is active, the rest opens. The time is measured | 3 |
-| T-OPS-04 | Chart rules with self-test; install on kind; network rules between services, each forbidden pair and each permitted pair | 5 |
+| T-OPS-04 | Chart rules with self-test (`ci/test-chart.sh`); install on kind; network rules between services, each forbidden pair and each permitted pair, before and after the rules (`ci/test-cluster.sh`) | 5 |
 | T-OPS-05 | Alarm rules with sample numbers; each names an existing runbook. Each security alarm kind is raised once | 1, 2 |
 | T-OPS-06 | Update from the last release to this one with data and a session; way back without a migration | 5 |
 | T-OPS-07 | Operator page: only technical data; T-CAN markers are not there; users without the role get 403 | 2, 4 |
-| T-OPS-08 | Log clean-up deletes only lines older than L70; the write-once copy cannot be deleted before its time (gate step) | 2 |
+| T-OPS-08 | Log clean-up deletes only lines older than L70, and its role can do nothing else (`ci/log-clean-cases.sh`); the write-once copy cannot be deleted before its time (gate step) | 2 |
 | T-OPS-09 | Image rules: user, no shell in `agent` and `gateway`, no network tools, no secret, options, model hashes, licence list | 3 |
 | T-OPS-10 | Security headers on `/`, a hashed file, `/api`, 404, 413, 421, 429 and 502 | 3 |
 | T-OPS-11 | TLS: each connection of part 09, section 8, refuses a certificate of another CA and a wrong name. PostgreSQL refuses a connection without TLS. TLS 1.1 is refused. Inside the stack, `ci/tls-cases.sh` leads the real images to a server with a wrong certificate, and this server says if the client sent data. The connections of the runner and the gateway come with them | 3 |

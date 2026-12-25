@@ -15,6 +15,7 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /** The form of 2026 with a made-up formula for each line. The real formulas come later. */
 record TestRules(Status status, Function<FormLine, Result> results) implements RuleSet {
@@ -28,6 +29,11 @@ record TestRules(Status status, Function<FormLine, Result> results) implements R
     /** Each line has a result from one constant that somebody confirmed. */
     static TestRules confirmed() {
         return new TestRules(Status.CONFIRMED, line -> result(constant()));
+    }
+
+    /** Nothing is calculated. */
+    static RuleSet withoutFormulas() {
+        return new TestRules(Status.CONFIRMED, line -> null);
     }
 
     static Result result(Operand... operands) {
@@ -97,7 +103,9 @@ record TestRules(Status status, Function<FormLine, Result> results) implements R
     public List<Formula> formulas() {
         return sections().stream()
                 .flatMap(section -> section.lines().stream())
-                .<Formula>map(line -> new TestFormula(line.id(), results.apply(line)))
+                .flatMap(line ->
+                        Stream.ofNullable(results.apply(line))
+                                .<Formula>map(result -> new TestFormula(line.id(), result)))
                 .toList();
     }
 
