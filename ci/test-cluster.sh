@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # T-OPS-04: tries the network rules of the chart (part 09, section 15) on a cluster of kind, and then
-# installs the chart there with its bundled services, gives it a new release and runs its jobs. The network
-# of kind enforces the rules itself.
+# installs the chart there with its bundled services, gives it a new release and runs its jobs. The
+# network plugin is Calico.
 # Only for a computer that nobody else uses: it switches swap and core dumps off, as a node must have it
 # (part 09, section 14.7). Needs Linux with Docker, sudo, bash, curl, jq, openssl and the images of
 # ci/build.sh. It prints no secret.
@@ -86,15 +86,37 @@ wait_for() { # seconds, command that ends with 0 when it is there
 
 image() { awk -v name="$1" '$1 == name { print $3 }' "$root/deploy/images.lock"; }
 
+# The objects of Calico with the digests of deploy/images.lock. Its tags could be other images tomorrow.
+calico() {
+  local objects name row repository version
+  objects=$(<"$("$root/ci/load-tool.sh" calico)")
+  for name in calico calico-node calico-cni-plugins; do
+    row=$(awk -v name="$name" '$1 == name { print $2, $3 }' "$root/deploy/images.lock")
+    read -r version row <<<"$row"
+    repository=${row%@*}
+    objects=${objects//"image: $repository:v$version"/"image: $row"}
+  done
+  if grep -E '^ *image: ' <<<"$objects" | grep -vqE '@sha256:[0-9a-f]{64}$'; then
+    echo "an image of Calico has no digest, or deploy/images.lock has another version" >&2
+    return 1
+  fi
+  echo "$objects"
+}
+
 # Two computers: a rule never stops a pod on the way to its own node, and the API is on the other one.
 start_cluster() {
   sudo swapoff --all
   echo "this machine: core pattern '$(core_pattern)'"
-  "$kind" create cluster --name "$cluster" --image "$(image kind-node)" --wait 180s --config - <<'YAML'
+  "$kind" create cluster --name "$cluster" --image "$(image kind-node)" --config - <<'YAML'
 kind: Cluster
 apiVersion: kind.x-k8s.io/v1alpha4
 nodes: [{ role: control-plane }, { role: worker }]
+networking: { disableDefaultCNI: true, podSubnet: 192.168.0.0/16 }
 YAML
+  calico >"$work/calico.yaml"
+  must "the cluster takes Calico" "$kubectl" create --filename "$work/calico.yaml"
+  must "Calico runs on each node" "$kubectl" --namespace kube-system rollout status daemonset/calico-node --timeout 300s
+  must "the nodes are ready" "$kubectl" wait --for condition=Ready nodes --all --timeout 120s
   # The nodes share the kernel of this machine, and their start sets this value to "core". So it comes last.
   echo "with the nodes: core pattern '$(core_pattern)'"
   sudo sysctl --quiet --write 'kernel.core_pattern=|/bin/false'
@@ -205,7 +227,7 @@ open_from() { # place. One line for each target that answers
   "$kubectl" --namespace "${1%/*}" exec "${1#*/}" -- bash -c "$try" test "${targets[@]}" | sed "s|^|$1 > |"
 }
 
-# One place after the other: a crowd of new connections could be too much for the network of kind, and
+# One place after the other: a crowd of new connections could be too much for the network plugin, and
 # then it lets them pass.
 open_paths() {
   local place

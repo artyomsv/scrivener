@@ -95,6 +95,9 @@ test_paths() {
   same "a schema for the chart starts no cluster" "java-fast images cluster semgrep" "$(files pull_request deploy/helm/schemas/TEST.json)"
   same "the gateway needs the cluster" "java-fast java-services images cluster semgrep" "$(files pull_request gateway/src/TEST.java)"
   same "the list of foreign images" "java-fast java-services local-init ui images cluster chart-install semgrep scan-tests" "$(files pull_request deploy/images.lock)"
+  same "a new tool for the cluster runs its tests again" \
+    "java-fast java-services dependency-files ui docproc made-files images cluster chart-install semgrep dependency-scan licence-check private-mode-check scan-tests" \
+    "$(files pull_request ci/tools.lock)"
   same "the database roles" "java-fast java-services local-init images semgrep" "$(files pull_request deploy/postgres/TEST.sh)"
   same "the realm of Keycloak" "java-fast java-services local-init images semgrep" "$(files pull_request deploy/keycloak/TEST.json)"
   same "a migration of the database" "java-fast java-services local-init images semgrep" \
@@ -247,6 +250,7 @@ if [[ -z ${SCRIPTS:-} ]]; then
   plant "the rules of the secret scan start the tests of the scans" changes.paths '/^place .gitleaks.toml/s/ scan-tests//'
   plant "a sandbox module needs the cluster" changes.paths '/^place sandbox-k8s/s/ cluster//'
   plant "the chart" changes.paths '/^extra deploy\/helm\/docvault/d'
+  plant "a new tool for the cluster runs its tests again" changes.paths '/^extra ci\/tools.lock/s/ chart-install//'
   plant "the gateway needs the cluster" changes.paths '/^place gateway/d'
   plant "the lock file of the plugins in the settings" changes.paths '/^extra .*settings-gradle.lockfile  dependency-scan/d'
   plant "the list of foreign images" changes.paths '/^extra deploy\/images.lock/d'

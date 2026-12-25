@@ -9,6 +9,8 @@
 #   kubeconform  the file CHECKSUMS of the release
 #   kind       the file .sha256sum beside the program, and the page of the release on GitHub
 #   kubectl    the file .sha256 beside the program. Its version is the one of kind-node in deploy/images.lock
+#   calico     nowhere. It is no program: the objects of the network plugin for the test cluster. The hash
+#              is of the file seen on 2026-12-25. Its version is the one of calico in deploy/images.lock
 #   chromium-headless-shell  nowhere. The hash is of the file seen on 2026-12-24. The address of
 #              Playwright leads to storage.googleapis.com, so this is one source, not two.
 #              ci/browser-folder.sh compares the version
@@ -34,3 +36,4 @@ helm 6cdf79e68da335e67f615c89c9ff090ff4733dbfef5ee8fd5f93ffbdd7460656 linux-amd6
 kubeconform 9bc2bffbf71f261128533edaf912153948b7ff238f9a531ae6d34466ec287883 kubeconform https://github.com/yannh/kubeconform/releases/download/v0.8.0/kubeconform-linux-amd64.tar.gz
 kind aee6151561422756b764a4ae28e7f44cda5af5a9eead3cc9985112b1de8d8e0d - https://github.com/kubernetes-sigs/kind/releases/download/v0.33.0/kind-linux-amd64
 kubectl 6129359f4e1f3848a5572ccb0b26cf28b8ca08cef38c95a765b2f64a2c961a2f - https://dl.k8s.io/release/v1.37.0/bin/linux/amd64/kubectl
+calico 3368e62807b949438842e31f46c9b6df741731b4c755d0a622dd062b2cb20495 - https://raw.githubusercontent.com/projectcalico/calico/v3.33.1/manifests/calico.yaml

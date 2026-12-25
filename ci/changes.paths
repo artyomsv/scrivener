@@ -92,8 +92,8 @@ extra deploy/images/               local-init
 extra deploy/ops/                  local-init
 extra deploy/local/init.sh         ui
 extra deploy/helm/                 cluster
-# It builds our images and starts a cluster, so it runs only for the chart, its foreign images and its
-# own files. deploy/images.lock has the image of the cluster.
+# It builds our images and starts a cluster, so it runs only for the chart, its foreign images, the tools
+# and its own files. deploy/images.lock has the image of the cluster.
 extra deploy/helm/docvault/        chart-install
 extra deploy/images.lock           chart-install
 extra ci/test-cluster.sh           chart-install
@@ -119,7 +119,8 @@ extra ci/tls-cases.sh              local-init
 extra ci/tls/                      local-init
 extra ci/build.sh                  local-init
 extra ci/made-files.sh             made-files
-extra ci/tools.lock                made-files cluster
+# kind and the rules of Calico: a new version must run the tests again.
+extra ci/tools.lock                made-files cluster chart-install
 extra ci/test-chart.sh             cluster
 extra ci/chart-data-cases.sh       cluster
 extra ci/chart-job-cases.sh        cluster
@@ -130,8 +131,8 @@ extra ci/chart-paths.txt           cluster chart-install
 place .github/                     java-fast images semgrep private-mode-check
 extra .github/actions/             all
 # images.yml has its work from the row above.
-extra .github/workflows/ci.yml     java-services dependency-files local-init ui docproc made-files cluster
-extra .github/workflows/cluster.yml   cluster
+extra .github/workflows/ci.yml     java-services dependency-files local-init ui docproc made-files
+extra .github/workflows/cluster.yml   cluster chart-install
 extra .github/workflows/security.yml  dependency-scan licence-check scan-tests
 
 # Everything that decides which Java library or plugin Gradle loads

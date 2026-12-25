@@ -163,7 +163,7 @@ For each environment the option "Allow administrators to bypass" is off (GitHub 
 
 | Workflow | Trigger | Group (`concurrency`) | Cancel older | Job limit (T) | Budget (T) |
 |---|---|---|---|---|---|
-| `ci.yml` | Pull request, push to `master` | Pull request number; on `master` the commit | Pull request only | 15 min, `local-init` 20 min, `chart-install` 25 min, `ci gate` 30 min because it waits for `images gate` (section 4.3) | 10 min; on `master` 9 min |
+| `ci.yml` | Pull request, push to `master` | Pull request number; on `master` the commit | Pull request only | 15 min, `local-init` 20 min, `ci gate` 30 min because it waits for `images gate` (section 4.3) and `cluster gate` (4.5) | 10 min; on `master` 9 min |
 | `security.yml` | Pull request, push to `master`, weekly | same | Pull request only | 10 min | 4 min |
 | `images.yml` | Pull request; push to `master`. Until E35-06 each push starts it, and it ends in seconds without an image input | Pull request number; on `master` one group, until E35-06 the commit | Pull request only | 20 min | Pull request 7 min; `master` 10 min |
 | `cluster.yml` | Pull request | Pull request number | yes | 45 min | 1 min without work, else 25 min |
@@ -176,7 +176,7 @@ For each environment the option "Allow administrators to bypass" is off (GitHub 
 | `ai-quality.yml` | By hand | one group | no | 120 min | - |
 | `release.yml` | Tag `v*`; by hand (always a dry run) | Tags: one group, `queue: max`. Dry runs: an own group | no | 25 min | 3 min plus approval |
 
-A normal pull request starts at most 13 jobs: eight in `ci.yml`, three in `images.yml` and one in each of the other two. A merge starts at most 13: eight, one, and four in `images.yml`. Until E35-06, `images.yml` has its three jobs on `master` too. Five jobs come on top, and most changes give them no work: `dependency-files` when a build file, a lock file or the pipeline changed, `local-init` (four machines) when the local stack changed, `made-files` when the made test files changed, and until `cluster.yml` exists `cluster` when the chart, a sandbox module or the gateway changed, and `chart-install` when the chart changed. All repositories of the account share one limit (20 jobs on the Free plan, by the GitHub documents; measured: max 19). **So two pull requests at the same time already fill it**, and the wait is then longer than the work.
+A normal pull request starts at most 13 jobs: eight in `ci.yml`, three in `images.yml`, `security gate` and `cluster gate`. A merge starts at most 13: eight, one, and four in `images.yml`. Until E35-06, `images.yml` has its three jobs on `master` too. Three kinds of jobs come on top, and most changes give them no work: `dependency-files` when a build file, a lock file or the pipeline changed, `local-init` (four machines) when the local stack changed and `made-files` when the made test files changed. All repositories of the account share one limit (20 jobs on the Free plan, by the GitHub documents; measured: max 19). **So two pull requests at the same time already fill it**, and the wait is then longer than the work.
 
 **Why `queue: max`:** without it GitHub keeps only the newest waiting run of a group and cancels the others. A release that waits for its approval holds its group for up to 30 days; a second tag would wait, and a third one, or a dry run, would cancel the second without a message.
 
@@ -194,8 +194,6 @@ A normal pull request starts at most 13 jobs: eight in `ci.yml`, three in `image
 | `build-test` | `ci/test-build.sh` runs the build of the outputs in a copy of the commit: a wrong JDK or Node, a changed file and a planted use of a document stop it, and a second run does no work again | The same paths as `images gate` (section 4.3) |
 | `made-files` | `ci/made-files.sh`: `tools/test-files` writes the files of `testdata/made/` again, byte by byte. Red if one is different; the new files are then an artifact. Ruff and the self-test of the script | `testdata/made/`, `tools/test-files/`, `ci/made-files.sh`, `ci/tools.lock`, `ci/changes.sh`, `ci/changes.paths`, `ci/gate.sh`, `.github/actions/`, `ci.yml` |
 | `docproc` | `ci/docproc.sh`: installs `docproc/requirements.txt` with hashes and runs the tests with `unittest`. Ruff, mypy and pytest come with the `docproc` image | `docproc/`, `job-contract/`, `testdata/`, `ci/`, `.github/actions/`, `ci.yml` |
-| `cluster`, until `cluster.yml` exists | `ci/test-chart.sh`: `helm lint`, kubeconform with schemas from the repository, the rendered text of the chart, and planted faults. It starts no cluster | `deploy/helm/`, `sandbox-*/`, `gateway/`, `deploy/images.lock`, `ci/test-chart.sh`, `ci/chart-data-cases.sh`, `ci/chart-job-cases.sh`, `ci/chart-release-cases.sh`, `ci/chart-release.json`, `ci/chart-rule-cases.sh`, `ci/chart-paths.txt`, `ci/tools.lock`, `ci/changes.sh`, `ci/changes.paths`, `ci/gate.sh`, `.github/actions/`, `ci.yml` |
-| `chart-install`, until `cluster.yml` exists | Builds our images, starts a cluster of kind with two nodes, tries each network path of part 09, section 15, before and after the rules, installs the chart with its bundled services, applies a new release in two stages, and runs its two backup jobs and `log-clean` (`ci/test-cluster.sh`). It pushes nothing. The network is the one of kind; Calico comes with `cluster.yml` | `deploy/helm/docvault/`, `deploy/images.lock`, `ci/test-cluster.sh`, `ci/chart-paths.txt`, `ci/chart-release.json`, `ci/changes.sh`, `ci/changes.paths`, `ci/gate.sh`, `.github/actions/`. Not `ci.yml`, `ci/tools.lock` or our images with their scripts: it is slow, so a fault that comes from there is seen with the next change of the chart |
 | `ci gate` | Result of all jobs above. Until `images gate` is a required check on GitHub, it also waits for `images gate` of the same commit (section 4.3) | always |
 
 The exact list is `ci/changes.paths`. This table and that file change together.
@@ -278,7 +276,17 @@ The candidate has no signature. Its proof is the run that made it, checked by ru
 
 ### 4.5 `cluster.yml`
 
-On a pull request: one job, `cluster gate`. It works only when the chart, the runner, a sandbox module, the gateway or `deploy/images.lock` changed. Steps: chart rules with self-test, kubeconform, install on kind with Calico, `testKubernetes`. The other clusters (Cilium, and one that enforces no rules) run in `nightly.yml`.
+On a pull request: one job, `cluster gate`. It builds our images itself and pushes nothing. The filter of `ci/changes.sh` has two names for it:
+
+| Name | Steps | Paths |
+|---|---|---|
+| `cluster` | `ci/test-chart.sh`: `helm lint`, kubeconform with schemas from the repository, the rendered text of the chart, and planted faults. It starts no cluster | `deploy/helm/`, `sandbox-*/`, `gateway/`, `deploy/images.lock`, `ci/test-chart.sh` and its `ci/chart-*` files, `ci/tools.lock`, `ci/changes.sh`, `ci/changes.paths`, `ci/gate.sh`, `.github/actions/`, `cluster.yml` |
+| `chart-install` | `ci/build.sh`, then `ci/test-cluster.sh`: a cluster of kind with two nodes and Calico, each network path of part 09, section 15, before and after the rules, the chart with its bundled services, a new release in two stages, and its two backup jobs and `log-clean` | `deploy/helm/docvault/`, `deploy/images.lock`, `ci/test-cluster.sh`, `ci/chart-paths.txt`, `ci/chart-release.json`, `ci/tools.lock`, `ci/changes.sh`, `ci/changes.paths`, `ci/gate.sh`, `.github/actions/`, `cluster.yml`. Not our images with their scripts: it is slow, so a fault that comes from there is seen with the next change of the chart |
+
+- **Calico:** `ci/tools.lock` has the hash of its file with objects, and `deploy/images.lock` its images by digest. The test writes these digests into the objects and stops when one image has none. Both files start the cluster again, so a new version really runs the tests.
+- `testKubernetes` comes with its first test (E17-27). From then the runner, the sandbox modules and the gateway also start the cluster.
+- **Until the owner makes `cluster gate` a required check on GitHub**, `ci gate` waits for it on a pull request, as for `images gate` (4.3).
+- The other clusters (Cilium, and one that enforces no rules) run in `nightly.yml`.
 
 This is the slowest check: in the model project the cluster tests alone need 19 to 20 min, and the start of the cluster with its network plugin about 1 min (measured). The job builds its images itself, about 3 min (T).
 

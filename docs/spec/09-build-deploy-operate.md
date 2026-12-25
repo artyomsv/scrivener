@@ -245,11 +245,11 @@ The settings on GitHub are in part 11, section 5. A person sets them by hand, an
 
 | Workflow | Trigger | Jobs | Time limit (T) |
 |---|---|---|---|
-| `ci.yml` | pull request, push to `master` | `static`, `java-fast`, `java-services`, `dependency-files`, `local-init`, `ui`, `docproc`, `build-test`, `cluster` and `chart-install` until `cluster.yml` exists, `gate` | 20 min, `chart-install` and `dependency-files` 25 min |
+| `ci.yml` | pull request, push to `master` | `static`, `java-fast`, `java-services`, `dependency-files`, `local-init`, `ui`, `docproc`, `build-test`, `gate` | 20 min, `dependency-files` 25 min |
 | `security.yml` | pull request, push to `master`, weekly | one job, `security gate`, with one step per scan (part 11, section 4.2) | 10 min |
 | `codeql.yml` | at night, if `master` changed; only while the repository is public (part 11, section 4.8) | `plan`, `analyze` for each language | 30 min |
 | `images.yml` | pull request, push to `master` | `image-checks`, `component-page`, `images gate` (part 11, section 4.3). From E35-06 on `master`: `build`, `scan`, `stack`, `candidate` | 20 min |
-| `cluster.yml` | pull request (filter: chart, runner, sandbox modules), nightly | `chart`, `kind-calico`; nightly also `kind-cilium`, `kind-open` | 45 min |
+| `cluster.yml` | pull request (filter: chart, foreign images, tools) | one job, `cluster gate` (part 11, section 4.5). `kind-cilium` and `kind-open` run in `nightly.yml` from E17-28 | 45 min |
 | `nightly.yml` | nightly, by hand | `browser-full`, `crash`, `stolen-copy`, `canary`, `restore`, `image-rescan`, `size-and-speed` | 120 min |
 | `watch.yml` | daily | `watch`: looks at the other workflows (part 11, section 4.7) | 10 min |
 | `pipeline-numbers.yml` | each Monday | `numbers`: writes the numbers of the pipeline (part 11, section 14) | 10 min |
@@ -269,8 +269,6 @@ The settings on GitHub are in part 11, section 5. A person sets them by hand, an
 | `ui` | `npm ci`, type check, ESLint, Vitest, production build, size check, `ci/test-browser-frame.sh` | A file is over its budget in part 08, section 20, or a listener of the browser tests misses a planted fault |
 | `docproc` | Install from `requirements.txt` with hashes, Ruff, mypy, pytest | Test, or empty OCR language |
 | `build-test` | `ci/test-build.sh` | The build reads a document, takes a wrong JDK or Node, or does its work two times |
-| `cluster`, until `cluster.yml` exists | `ci/test-chart.sh`: `helm lint`, kubeconform with the schemas in `deploy/helm/schemas`, and the text that Helm renders. It starts no cluster | The chart breaks a rule of section 14.3, takes a wrong value, or a planted fault is not found |
-| `chart-install`, until `cluster.yml` exists | `ci/build.sh`, then `ci/test-cluster.sh`: a cluster of kind with two nodes. First the network rules of the chart with small pods in the place of the services: each path without the rules, then each path with them. Then the whole chart with its bundled services (T-OPS-04) | A path of section 15 is closed, another one is open, or the test does not see it open without the rules. A workload does not become ready |
 
 **`images.yml`**
 
@@ -286,8 +284,10 @@ It is red when an image does not build or start, breaks a rule of step 2 or has 
 
 **`cluster.yml`**
 
+The first two are steps of the job `cluster gate`:
+
 - `chart`: `ci/test-chart.sh`: `helm lint`, kubeconform with schema files from the repository, and the rules of section 14.6 with their planted faults.
-- `kind-calico`: cluster that enforces network rules. Installs the chart, runs `testKubernetes`, one `SCAN` job from start to end, and the network probe from each namespace.
+- `kind-calico`: `ci/build.sh`, then `ci/test-cluster.sh`: a cluster of kind with two nodes and the network plugin Calico, which enforces network rules. First the network rules of the chart with small pods in the place of the services: each path without the rules, then each path with them. Then the whole chart with its bundled services (T-OPS-04). It is red when a path of section 15 is closed, when another one is open, when the test does not see it open without the rules, or when a workload does not become ready. From E17-27 also `testKubernetes`, one `SCAN` job from start to end, and the network probe from each namespace.
 - `kind-cilium`: the same on another network plugin.
 - `kind-open`: a cluster that does **not** enforce rules. The runner must refuse to start. The own network of kind enforces them (seen with 0.33.0), so this cluster needs another one.
 - gVisor in kind: not verified. The gVisor test runs on the k3s test system by hand until then.
