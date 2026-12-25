@@ -1,0 +1,47 @@
+package docvault.pack.chzhtax.rules;
+
+import docvault.pack.api.Money;
+import docvault.pack.api.Operand;
+import docvault.pack.api.OwnEntry;
+import docvault.pack.api.YearFacts;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+/** Rule C15: the purchases of both persons into pillar 3a. */
+record Pillar3aPurchaseFormula(String lineId, PensionConstants constants) implements Formula {
+
+    /** If the purchase of one person is not clear, the line has no amount: it is for both. */
+    @Override
+    public Result result(YearFacts facts, List<OwnEntry> entries, Map<String, Money> otherLines) {
+        ReturnFacts data = new ReturnFacts(facts, entries);
+        Steps steps = new Steps();
+        List<Operand> parts = new ArrayList<>();
+        for (Who who : List.of(Who.ONE, Who.TWO)) {
+            Pillar3aPurchase purchase = new Pillar3aPurchase(who, data, otherLines, constants);
+            Optional<Money> paid = purchase.paid();
+            if (paid.isEmpty()) {
+                continue;
+            }
+            Optional<String> doubt =
+                    Steps.isUsable(paid)
+                            ? Optional.empty()
+                            : Optional.of(PensionTexts.AMOUNT_UNUSABLE);
+            if (doubt.isEmpty() && paid.get().amount().signum() > 0) {
+                doubt = purchase.check(steps);
+            }
+            if (doubt.isPresent()) {
+                return new Result(List.of(), doubt);
+            }
+            Operand amount = Steps.reference(purchase.line(), paid.get());
+            parts.add(
+                    Steps.amount(steps.min(List.of(amount, Steps.constant(constants.purchase())))));
+        }
+        if (parts.isEmpty()) {
+            return new Result(List.of(), Optional.empty());
+        }
+        steps.round(steps.sum(parts));
+        return new Result(steps.all(), Optional.empty(), Optional.of(PensionTexts.GAP_NOT_PROVEN));
+    }
+}
