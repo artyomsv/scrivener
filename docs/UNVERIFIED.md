@@ -69,7 +69,6 @@ Source: [section 19](spec/03-api.md#19-not-verified).
 | Point | Closed by |
 |---|---|
 | Quarkus gives a raw body as a stream and writes nothing to disk. Works in the trial with 50 MB, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51478162346)) | Test in slice AP9 |
-| Two ports with different paths in one service | Part 04 |
 | `quarkus-smallrye-openapi` keeps our `x-` fields; the file is the same in each build | Slice AP2 |
 | `openapi-typescript` 7.13.0 with TypeScript 7 | Slice AP2 |
 | All limits with (T) in section 1, 7.3 and 15 | Load test, part 10 |
@@ -80,7 +79,8 @@ Source: [section 29](spec/04-jobs-and-sandbox.md#29-not-verified).
 
 | Point | Closed by |
 |---|---|
-| Second Vert.x HTTPS server inside Quarkus 3.40 with own router and virtual threads | Slice 4 |
+| Memory of the internal listener with the real handlers, S3 and more than one stream. With a test handler, one stream of 200 MB raised the held memory by max 0.09 MB in 3 runs, 25.12.2026: heap after a clean-up and network buffers, looked at ten times during the stream ([job](https://github.com/artyomsv/scrivener/actions/runs/51737861206/job/159941693463), red on purpose to show the numbers). The limit of 32 MiB is a test in CI | Slice 9 |
+| The part of T-ISO-09 for good tokens: a user token on `/internal`, a runner token on `/api`, a job token with the inputs of another job. Today the internal port refuses each token | Slices 4 and 9 |
 | Standard input with docker-java on Docker Desktop | Slice 6 |
 | `keytool` as a child process in the runner image | Slice 6 |
 | docling, Tesseract and ClamAV with read-only root, `noexec` and no temporary files on disk. Works on Docker with 5 clean pages, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51482966641)). A search for a marker found nothing on the host after a normal run, a killed run and, with core limit 1, a crashed worker ([run](https://github.com/artyomsv/scrivener/actions/runs/51500228295)). Open: 40 pages, hostile files, Kubernetes, gVisor, Docker Desktop | Spike 2 |
@@ -162,7 +162,7 @@ Source: [section 24](spec/08-user-interface.md#24-open-points).
 
 | Point | Closed by |
 |---|---|
-| React Aria and Trusted Types work with the strict CSP. For buttons, links, fields, lists, dialogs, the side panel, menus, tabs, tooltips and Lingui, `ci/component-page.sh` finds no report in Chromium behind the image `web`, also when the browser says that it is an iPhone. Open: a list and a dialog in Safari on a real iPhone, also with its keyboard open | Slice 2 |
+| React Aria and Trusted Types work with the strict CSP. For buttons, links, fields, lists, dialogs, the side panel, menus, tabs, tooltips and Lingui, `ci/component-page.sh` finds no report in Chromium behind the image `web`, also when the browser says that it is an iPhone. `ci/browser-set.sh` finds none on the start page in the real stack. Open: a list and a dialog in Safari on a real iPhone, also with its keyboard open | Slice 2 |
 | Form fields and their lists keep borders, focus and icons in the high contrast mode of the system (08, section 16). They are drawn with borders for this, but Chromium in CI did not replace the colours, so nobody has seen it | Slice 2 |
 | Filling of the vault code by other password apps, in Firefox and on Android | Spike 1. Pasting and typing always work |
 | QR code: a small library that draws and reads it, passes the CSP and the licence check. Reading without a library in each browser | Slice 7 |
@@ -188,7 +188,7 @@ Source: [section 26](spec/09-build-deploy-operate.md#26-not-verified-and-open).
 | Core dump limit 1 in a pod, and no dump on the host after the crash of a Java process (section 13). With limit 0, a crashed Python worker left page content on the host, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51500228295)). Also open: a core pattern with `@` ignores each limit. This is only read in the source of Linux, so start check 10 refuses it | E02-13 |
 | The chart on a real cluster (section 14): `vault-service` and `web` start, the probes answer, the group can read the Secrets, and `vault-service` finds the pods of `web` by `web-proxy`. `ci/test-chart.sh` only renders the chart and compares it with the schemas of Kubernetes 1.30 | E17-21, E36-10 |
 | Signature job with `freshclam` and `sigtool` (section 14.4). Loading and checking work in the trial with ClamAV 1.4.6, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51490953600)). Open: ClamAV 1.4.7, the answer 429 of the servers | Slice B17 |
-| `pg_dump`, `age` and `rclone` as a stream without a disk file. Works with a `TEST-` dump of `docvault` and the local S3 (`ci/dump-stream-cases.sh`), 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51664658537)). The object opens with a test key and has the same hash. While the three programs ran, no file in memory, no open file and no changed file of Docker held the marker; the same search found a planted copy in each place. When `pg_dump` dies, a cut dump is stored without its `.sha256`. The job `backup.sh` does the same for `docvault` and `keycloak` in one run (`ci/backup-cases.sh`), 25.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51706477604)). Open: a dump with the real tables of Keycloak, the real backup place, steps 2 to 7 of the job. The tests do not look at swap | Slice B15 |
+| `pg_dump`, `age` and `rclone` as a stream without a disk file. Works with a `TEST-` dump of `docvault` and the local S3 (`ci/dump-stream-cases.sh`), 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51664658537)). The object opens with a test key and has the same hash. While the three programs ran, no file in memory, no open file and no changed file of Docker held the marker; the same search found a planted copy in each place. When `pg_dump` dies, a cut dump is stored without its `.sha256`. The job `backup.sh` does the same for `docvault` and `keycloak` in one run (`ci/backup-cases.sh`), 25.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51706477604)). Open: a dump with the real tables of Keycloak, the real backup place, the copy of more than about 100 objects, steps 5 to 7 of the job. The tests do not look at swap | Slice B15 |
 | GitHub rules and prices for a private repository | Before the change |
 | Admission tool for signed images; signature volume on several nodes; passing TLS through the ingress of the chosen host | Before D10 |
 | A password app fills in the vault code on a page with a certificate warning (section 8). The runbook installs the CA first | Spike 1 |
@@ -225,7 +225,7 @@ Source: [section 16](spec/11-ci-cd-and-release.md#16-not-verified).
 | Dependabot offers patches of Quarkus 3.40, and nothing from 3.41 on, for the BOM and the plugin | First pull request of Dependabot for Gradle after the merge |
 | The changelog gate skips a real pull request of Dependabot, and the run on `master` after its merge: GitHub names `dependabot[bot]` as the author of the squash commit | First pull request of Dependabot |
 | Gradle compares files from a restored cache with the hashes in Git | CD18 |
-| Why Maven Central sometimes gives no plugin to a CI machine: Gradle does not write the reason in its log | The next red job of this kind |
+| A green `java-fast` on `master` saves the cache of Gradle, and a job of a pull request takes it (section 4.10) | First run on `master` after the merge |
 | Scan of the parts lists finds the same as the scan of the real images. For a test image it does (`ci/test-image-scan.sh`) | CD22 |
 | Signature with a hardware key on the machine of the owner, and that `ci/release-verify.sh` accepts it | CD23 |
 | Local CA in the test browsers. Works in the headless shell of Chromium on a CI machine with a certificate store in the home folder, and another CA is refused, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51560346827)). Node finds `*.localhost` there and accepts the CA with `NODE_EXTRA_CA_CERTS`. `ci/test-browser-frame.sh` tests both in each run of the job `ui`. Open: the full Chromium, Firefox and WebKit | CD15, CD25 |

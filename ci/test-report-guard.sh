@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Tests ci/report-guard.sh with made report folders. All planted values are made here at run time.
 # First all cases must pass. Then each planted fault in a copy of the script must turn the named case
-# red. ci/test-browser-frame.sh runs the script on real traces. Needs zip and unzip.
+# red. The planted faults run at the same time.
+# ci/test-browser-frame.sh runs the script on real traces. Needs zip and unzip.
 # shellcheck disable=SC2016 # The sed commands of the planted faults hold the text "$name".
 set -euo pipefail
 
@@ -23,6 +24,9 @@ same() { # title, expected, actual
     printf 'FAIL %s\n  expected: %s\n  actual:   %s\n' "$1" "$2" "$3"
   fi
 }
+
+# shellcheck source=ci/planted-faults.sh
+. "$(dirname "$self")/planted-faults.sh"
 
 random() { od -An -v -N32 -tx1 /dev/urandom | tr -d ' \n'; }
 secret=$(random)
@@ -157,19 +161,22 @@ test_no_check() {
   mv "$work/away" "$stack"
 }
 
-plant() { # title of the case that must turn red, sed command
-  local out code=0
-  sed "$2" "$guard" >"$work/fault.sh"
-  chmod +x "$work/fault.sh"
-  if cmp -s "$work/fault.sh" "$guard"; then
-    same "planted fault: $1" "a changed script" "the sed command changed nothing"
+plant() { fault_later "$1" find_fault "$@"; } # title of the case that must turn red, sed command
+
+find_fault() { # as for "plant"
+  local copy out code=0
+  copy=$(mktemp "$work/copy.XXXXXX")
+  sed "$2" "$guard" >"$copy"
+  chmod +x "$copy"
+  if cmp -s "$copy" "$guard"; then
+    echo "the sed command changed nothing"
     return
   fi
-  out=$(GUARD=$work/fault.sh "$self" 2>&1) || code=$?
+  out=$(GUARD=$copy "$self" 2>&1) || code=$?
   if [[ $code -eq 1 ]] && grep -qxF "FAIL $1" <<<"$out"; then
-    same "planted fault: $1" found found
+    echo found
   else
-    same "planted fault: $1" found "not found, exit $code"
+    echo "not found, exit $code"
   fi
 }
 
@@ -201,6 +208,7 @@ if [[ -z ${GUARD:-} ]]; then
   plant "a secret in a ZIP file with another name, inside a trace" 's/== 504b0304 /== 504b0304 \&\& $3 == *.zip /'
   plant "an empty report folder" 's/^\[\[ $checked -gt 0 \]\].*//'
   plant "a secret that is too short to search" 's/^      fail "a file of.*/      true/'
+  fault_results
 fi
 
 echo "$cases cases, $red red"

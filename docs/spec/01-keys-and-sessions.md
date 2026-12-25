@@ -710,7 +710,7 @@ The address of the realm, the CA of Keycloak and the file with the secret of the
 
 The runner uses a separate bearer login on the internal port (part 04). Tokens stay in the encrypted login cookie of Quarkus. No table holds them.
 
-**Identity.** `CurrentUser` (request scope, package `account`) reads `sub`, `sid` and `auth_time` from the ID token through the public interface `JsonWebToken`. A missing `sub` or `sid` means: not logged in. The user name is only shown, never used as a key.
+**Identity.** `CurrentUser` (request scope, package `account`) reads `sub`, `sid` and `auth_time` from the ID token through the public interface `JsonWebToken`. A missing `sub` or `sid` means: not logged in, on each path. The login check of the package `web` and `CurrentUser` ask the same record `Login`. A missing `auth_time` counts as a very old login. The user name is only shown, never used as a key.
 
 ### 12.1 Login and logout
 
@@ -739,7 +739,8 @@ One filter in the package `web`, before any body is read. It covers POST, PUT, P
 | 3 | If `Origin` is missing: `Sec-Fetch-Site` is `same-origin` | `origin_refused` |
 
 - There are no CORS headers. So another site cannot send the own header: its preflight request fails.
-- `Origin: null` is refused.
+- `Origin: null` is refused. A header that a step reads may come only once.
+- A refused request over HTTP/1.1 ends its connection. Else the service would read the rest of the body, only to drop it.
 - GET has no effect, except the logout, the log line and the idle time (README 8.8). A test lists all GET endpoints in a file. A new one needs a change of this file in the review.
 - The start check refuses to start if `docvault.public-origin` is not `https`, or if forwarded headers are trusted from an empty or a `/0` address range.
 
