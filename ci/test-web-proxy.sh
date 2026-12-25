@@ -78,7 +78,8 @@ start_service() { # name of the container
 service_answers() { # seconds
   local end=$((SECONDS + $1))
   while [[ $SECONDS -lt $end ]]; do
-    ask /api/TEST app.localhost
+    # An old address gives no answer at all, so do not wait long for one.
+    ask /api/TEST app.localhost --max-time 3
     if [[ $status == 200 ]]; then return 0; fi
     sleep 0.5
   done
