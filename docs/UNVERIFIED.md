@@ -79,7 +79,7 @@ Source: [section 29](spec/04-jobs-and-sandbox.md#29-not-verified).
 
 | Point | Closed by |
 |---|---|
-| Memory of the internal listener with the real handlers, S3 and more than one stream. With a test handler, one stream of 200 MB raised the memory by @@MEASURED@@. The limit of 32 MiB is a test in CI | Slice 9 |
+| Memory of the internal listener with the real handlers, S3 and more than one stream. With a test handler, one stream of 200 MB raised the held memory by max 0.09 MB in 3 runs, 25.12.2026: heap after a clean-up and network buffers, looked at ten times during the stream ([job](https://github.com/artyomsv/scrivener/actions/runs/51737861206/job/159941693463), red on purpose to show the numbers). The limit of 32 MiB is a test in CI | Slice 9 |
 | The part of T-ISO-09 for good tokens: a user token on `/internal`, a runner token on `/api`, a job token with the inputs of another job. Today the internal port refuses each token | Slices 4 and 9 |
 | Standard input with docker-java on Docker Desktop | Slice 6 |
 | `keytool` as a child process in the runner image | Slice 6 |
