@@ -29,6 +29,7 @@ spec:
               app=$(cat /run/secrets/s3_app)
               backup=$(cat /run/secrets/s3_backup)
               backup_read=$(cat /run/secrets/s3_backup_read)
+              backup_status=$(cat /run/secrets/s3_backup_status)
               cat >/tmp/keys.json <<JSON
               {"identities": [
                 {"name": "admin", "credentials": [{"accessKey": "admin", "secretKey": "$admin"}],
@@ -42,7 +43,9 @@ spec:
                              "Read:backup-control", "Write:backup-control", "List:backup-control"]},
                 {"name": "backup_read", "credentials": [{"accessKey": "backup_read", "secretKey": "$backup_read"}],
                  "actions": ["Read:vault", "List:vault", "Read:corpus", "List:corpus",
-                             "Read:control", "List:control"]}
+                             "Read:control", "List:control"]},
+                {"name": "backup_status", "credentials": [{"accessKey": "backup_status", "secretKey": "$backup_status"}],
+                 "actions": ["Read:control/ops/backup-status.json*", "Write:control/ops/backup-status.json*"]}
               ]}
               JSON
               exec /entrypoint.sh "$@"
@@ -105,7 +108,7 @@ spec:
           emptyDir:
             medium: Memory
             sizeLimit: 1Mi
-        {{- include "docvault.bundledSecrets" (list . "s3_admin" "s3_app" "s3_backup" "s3_backup_read" "tls_ca" "tls_s3_crt" "tls_s3_key") | nindent 8 }}
+        {{- include "docvault.bundledSecrets" (list . "s3_admin" "s3_app" "s3_backup" "s3_backup_read" "s3_backup_status" "tls_ca" "tls_s3_crt" "tls_s3_key") | nindent 8 }}
   volumeClaimTemplates:
     - metadata:
         name: data

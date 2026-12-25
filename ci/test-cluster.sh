@@ -302,7 +302,7 @@ make_files() {
   local name
   mkdir "$files" "$work/app"
   for name in db_superuser db_migrate db_app db_worker db_logclean db_backup db_keycloak db_keycloak_backup \
-    s3_admin s3_app s3_backup s3_backup_read keycloak_admin oidc_web oidc_runner oidc_accounts; do
+    s3_admin s3_app s3_backup s3_backup_read s3_backup_status keycloak_admin oidc_web oidc_runner oidc_accounts; do
     printf 'TEST-%s' "$(openssl rand -hex 32)" >"$files/$name"
   done
   openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -subj /CN=TEST-ca -days 2 \

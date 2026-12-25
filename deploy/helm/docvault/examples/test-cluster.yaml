@@ -23,8 +23,8 @@ bundled:
 secrets:
   # In the namespace <release>-data. Its keys are the names of the files that deploy/local/init.sh
   # makes: db_superuser, db_migrate, db_app, db_worker, db_logclean, db_backup, db_keycloak,
-  # db_keycloak_backup, s3_admin, s3_app, s3_backup, s3_backup_read, keycloak_admin, oidc_web,
-  # oidc_runner, oidc_accounts, tls_ca, and tls_postgres_crt, tls_postgres_key and the same for s3 and keycloak.
+  # db_keycloak_backup, s3_admin, s3_app, s3_backup, s3_backup_read, s3_backup_status, keycloak_admin,
+  # oidc_web, oidc_runner, oidc_accounts, tls_ca, and tls_postgres_crt, tls_postgres_key and the same for s3 and keycloak.
   bundled: docvault-bundled
   # In the first namespace, with the keys of production.yaml
   databaseMigrate: docvault-db-migrate
