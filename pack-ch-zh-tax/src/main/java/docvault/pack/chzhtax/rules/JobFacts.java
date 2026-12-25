@@ -105,6 +105,30 @@ record JobFacts(Who who, YearFacts facts, OwnAnswers answers, Household househol
                 .anyMatch(document -> jobOf(document, paper.values(document)) == Match.YES);
     }
 
+    /**
+     * Whether each certificate of a main job is for the whole year. Only a checked date says so.
+     */
+    boolean isWholeYear() {
+        Paper salary = new Paper(SALARY, "net_salary", List.of());
+        List<DocumentFact> papers =
+                facts.documents().stream()
+                        .filter(salary::isOf)
+                        .filter(document -> jobOf(document, salary.values(document)) != Match.NO)
+                        .toList();
+        return !papers.isEmpty()
+                && papers.stream()
+                        .allMatch(document ->
+                                isDate(document, "period_from", facts.year() + "-01-01")
+                                        && isDate(document, "period_to", facts.year() + "-12-31"));
+    }
+
+    private static boolean isDate(DocumentFact document, String field, String date) {
+        List<ValueFact> values = Paper.values(document, field);
+        return values.size() == 1
+                && StepCheck.areChecked(values)
+                && values.getFirst().text().equals(date);
+    }
+
     /** OPEN also if nobody checked the word: a wrong one would choose the wrong job. */
     private Match jobOf(DocumentFact document, List<ValueFact> values) {
         Match owner =

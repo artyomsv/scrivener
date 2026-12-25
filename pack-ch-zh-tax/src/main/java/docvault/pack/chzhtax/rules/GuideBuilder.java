@@ -197,7 +197,7 @@ final class GuideBuilder {
 
     /** Without a result. The note of the other line says why, if it has one. */
     private Optional<Result> missingPart(Formula formula, List<GuideField> others) {
-        Set<String> parts = formula.parts(facts);
+        Set<String> parts = formula.parts(facts, entries);
         return others.stream()
                 .filter(field -> parts.contains(field.id()))
                 .filter(field -> field.amount().isEmpty() && !SETTLED.contains(field.state()))

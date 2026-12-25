@@ -45,7 +45,7 @@ public final class ZurichTaxPack implements Pack {
     @Override
     public PackInfo info() {
         return new PackInfo(
-                "ch-zh-tax", "2026.9", ID + ".name", "CHF", List.of("de"), JURISDICTIONS);
+                "ch-zh-tax", "2026.10", ID + ".name", "CHF", List.of("de"), JURISDICTIONS);
     }
 
     @Override

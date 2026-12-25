@@ -549,6 +549,17 @@ export const de: Record<string, string> = {
     "Verpflegung und Schichtarbeit zusammen, zum Vergleich mit den Arbeitstagen und der Jahresgrenze",
   "ch-zh-tax.step.year_limit": "Höchstens der Abzug für ein Jahr",
   "ch-zh-tax.step.round_francs": "Auf ganze Franken gerundet",
+  "ch-zh-tax.note.job_costs_above_salary":
+    "Pauschale oder Kosten sind höher als der Lohn dieser Tätigkeit, oder der Lohn fehlt. Bitte prüfen.",
+  "ch-zh-tax.note.job_costs_part_time":
+    "Direkte Bundessteuer: Bei Teilzeitarbeit oder Arbeit nur in einem Teil des Jahres ist die Pauschale angemessen zu kürzen. Bitte Lohnperiode und Pensum prüfen.",
+  "ch-zh-tax.note.job_costs_proof":
+    "Effektive Kosten: Sie müssen alle Kosten nachweisen und eine Aufstellung beilegen. Die Schritte zeigen auch die Pauschale.",
+  "ch-zh-tax.note.job_costs_flat_and_actual":
+    "Pauschale und effektive Kosten stehen beide im Formular. Nur eines von beiden zählt.",
+  "ch-zh-tax.step.job_costs_share": "Prozentsatz vom Lohn dieser Tätigkeit",
+  "ch-zh-tax.step.job_costs_flat": "Pauschale, mindestens und höchstens",
+  "ch-zh-tax.step.job_costs_actual": "Effektive Kosten nach Ihrer Eingabe",
   "ch-zh-tax.note.childcare_child":
     "Prüfen: Der Beleg sagt nicht, für welches Kind ein Betrag ist.",
   "ch-zh-tax.note.childcare_values":

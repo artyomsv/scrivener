@@ -68,7 +68,7 @@ T-OPS-08
 T-OPS-12
 T-OPS-13
 T-PAC-02
-# T-PAC-04 has no case for the rules C06, C10 to C13, C21, C22, C24 to C29 and C32 (docs/spec/07,
+# T-PAC-04 has no case for the rules C06, C13, C21, C22, C24 to C29 and C32 (docs/spec/07,
 # section 11). This note stays until each of them has one.
 T-PAC-05
 T-PAC-06

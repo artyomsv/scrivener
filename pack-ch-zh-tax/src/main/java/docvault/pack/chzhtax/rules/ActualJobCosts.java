@@ -1,0 +1,43 @@
+package docvault.pack.chzhtax.rules;
+
+import docvault.pack.api.Money;
+import docvault.pack.api.OwnEntry;
+import docvault.pack.api.YearFacts;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+/**
+ * Rules C10 and C11, the real costs: form 360, lines 213 and 217. The steps show the flat amount
+ * too, so the user can compare. The pack never chooses the higher one.
+ */
+record ActualJobCosts(String lineId, JobFlat flat) implements Formula {
+
+    @Override
+    public Result result(YearFacts facts, List<OwnEntry> entries, Map<String, Money> otherLines) {
+        Optional<Money> actual = flat.actual(entries, facts);
+        if (actual.isEmpty()) {
+            return new Result(List.of(), Optional.empty());
+        }
+        if (!Steps.isUsable(actual)) {
+            return new Result(List.of(), Optional.of(PensionTexts.AMOUNT_UNUSABLE));
+        }
+        Money cost = actual.get();
+        Optional<Money> salary =
+                Optional.ofNullable(otherLines.get(flat.income()))
+                        .filter(known -> Steps.isUsable(Optional.of(known)));
+        Steps steps = new Steps();
+        salary.ifPresent(known -> flat.write(steps, known));
+        steps.add(
+                "job_costs_actual",
+                List.of(Steps.reference(OwnForms.PREFIX + flat.actual(), cost)),
+                cost.amount());
+        steps.round(cost.amount());
+        boolean covered =
+                salary.filter(known -> known.amount().compareTo(cost.amount()) >= 0).isPresent();
+        return new Result(
+                steps.all(),
+                covered ? Optional.empty() : Optional.of(OtherCostTexts.ABOVE_SALARY),
+                Optional.of(OtherCostTexts.PROOF));
+    }
+}

@@ -529,6 +529,17 @@ export const en: Record<string, string> = {
     "Meals and shift work together, to compare with the work days and the limit of the year",
   "ch-zh-tax.step.year_limit": "At most the deduction for one year",
   "ch-zh-tax.step.round_francs": "Rounded to whole francs",
+  "ch-zh-tax.note.job_costs_above_salary":
+    "The flat amount or the costs are higher than the salary of this job, or the salary is missing. Please check.",
+  "ch-zh-tax.note.job_costs_part_time":
+    "Direct federal tax: with part-time work or work in only a part of the year, the flat amount must be reduced appropriately. Check the salary period and your working hours.",
+  "ch-zh-tax.note.job_costs_proof":
+    "Actual costs: you must prove all costs and add a list. The steps show the flat amount too.",
+  "ch-zh-tax.note.job_costs_flat_and_actual":
+    "The flat amount and the actual costs are both in the form. Only one of them counts.",
+  "ch-zh-tax.step.job_costs_share": "Percentage of the salary of this job",
+  "ch-zh-tax.step.job_costs_flat": "Flat amount, with its minimum and maximum",
+  "ch-zh-tax.step.job_costs_actual": "Actual costs from your entry",
   "ch-zh-tax.note.childcare_child":
     "To check: the paper does not say which child an amount is for.",
   "ch-zh-tax.note.childcare_values":
