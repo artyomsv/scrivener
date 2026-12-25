@@ -451,17 +451,19 @@ CREATE UNLOGGED TABLE session.unlock_check (
   method_id   UUID,
   state       TEXT NOT NULL DEFAULT 'STARTED',
   expires_at  TIMESTAMPTZ NOT NULL,
+  ended_at    TIMESTAMPTZ,                        -- when it became USED, FAILED or EXPIRED, for L08
   CONSTRAINT unlock_check_sub_ck       CHECK (length(sub) BETWEEN 1 AND 64),
   CONSTRAINT unlock_check_purpose_ck   CHECK (purpose IN ('UNLOCK', 'ENROL_METHOD', 'TEST_METHOD',
     'REPLACE_VAULT_CODE', 'REPLACE_RECOVERY_KEY', 'LOST_METHOD', 'EXPORT', 'GIVE_CONSENT', 'DELETE_ACCOUNT',
     'INVITE_MEMBER')),
-  CONSTRAINT unlock_check_state_ck     CHECK (state IN ('STARTED', 'PASSED', 'USED', 'FAILED', 'EXPIRED'))
+  CONSTRAINT unlock_check_state_ck     CHECK (state IN ('STARTED', 'PASSED', 'USED', 'FAILED', 'EXPIRED')),
+  CONSTRAINT unlock_check_end_ck       CHECK ((state IN ('STARTED', 'PASSED')) = (ended_at IS NULL))
 );
 CREATE INDEX unlock_check_sub_ix ON session.unlock_check (sub, expires_at);
 ```
 
 - After a database crash both tables are empty. The user unlocks again. Backups hold the empty tables only (section 14.4).
-- Failed unlocks for L08 are counted from rows with `state = 'FAILED'`. The sweep deletes a check 20 minutes (T) after `expires_at`, so the window of 10 minutes is always there.
+- Failed unlocks for L08 are counted from rows with `state = 'FAILED'`, by `ended_at`: `expires_at` can be 2 minutes later. A session needs no such column, because its row is deleted at its end. The sweep deletes a check 20 minutes (T) after `expires_at`, so the window of 10 minutes is always there.
 
 ### 6.5 `V6__accesslog_table.sql`
 
@@ -1441,11 +1443,13 @@ SELECT id, vault_id, epoch, idle_ends_at, total_ends_at
 UPDATE session.vault_session
    SET last_active_at = now(),
        idle_ends_at = least(now() + make_interval(secs => ?), total_ends_at)
- WHERE lookup_id = ? AND sid = ? AND now() < least(idle_ends_at, total_ends_at)
+ WHERE lookup_id = ? AND sub = current_setting('docvault.sub') AND sid = ?
+   AND now() < least(idle_ends_at, total_ends_at)
+   AND least(now() + make_interval(secs => ?), total_ends_at) > idle_ends_at + interval '15 seconds'
 RETURNING idle_ends_at, total_ends_at;
 ```
 
-A gain of less than 15 seconds is skipped, to save writes (01, section 10.3).
+A gain of less than 15 seconds is skipped, to save writes (01, section 10.3). So 0 rows mean: a small gain, or the session has ended.
 
 **13.3 Update with a version**
 
@@ -1687,6 +1691,7 @@ Columns that are easy to forget in the file:
 | `key_change.kind` | Old vault key, key change | README 9.3 |
 | `key_change.cursor_key` | same | Where a stopped new encryption continues |
 | `unlock_check.sid` | Unlock check | README 9.4: a check belongs to one login |
+| `unlock_check.ended_at` | same | L08 counts the failures of the last 10 minutes |
 | `idempotency_key.body_check` | Idempotency key | README 11.2 `idempotency_conflict` |
 | `access_log.reason` | Access log | README 9.2: the end reason is in the log |
 
