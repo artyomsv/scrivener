@@ -28,7 +28,8 @@ public final class RuleSets {
                                     .flatMap(rules -> rules.sections().stream())
                                     .flatMap(RuleSets::texts)
                                     .distinct(),
-                            GuideTexts.GERMAN.entrySet().stream())
+                            Stream.of(GuideTexts.GERMAN, PensionTexts.GERMAN)
+                                    .flatMap(texts -> texts.entrySet().stream()))
                     .collect(Collectors.toUnmodifiableMap(Map.Entry::getKey, Map.Entry::getValue));
 
     private RuleSets() {}
