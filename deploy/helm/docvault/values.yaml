@@ -1,0 +1,30 @@
+# The defaults of the chart (part 09, section 14). A stage must give each value that
+# values.schema.json requires: see examples/production.yaml. A name that the schema does not know
+# stops the render.
+brand:
+  name: Scrivener
+
+# The port that the browser sees. publicHost has no default.
+publicPort: 443
+
+packs: [ch-zh-tax]
+
+# The DNS domain of the cluster. "web" and "vault-service" need full names.
+clusterDomain: cluster.local
+
+# database.host has no default.
+database:
+  port: 5432
+
+# login.url has no default.
+login: {}
+
+# Names of Secrets that exist already. There is no field for a value of a secret.
+secrets: {}
+
+vaultService:
+  # Always 1: open vaults are only in the memory of this one process.
+  replicas: 1
+
+web:
+  replicas: 1

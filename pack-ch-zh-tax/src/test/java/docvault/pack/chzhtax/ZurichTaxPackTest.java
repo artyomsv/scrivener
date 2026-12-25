@@ -39,12 +39,14 @@ class ZurichTaxPackTest {
         assertEquals(List.of("CH", "CH-ZH"), info.jurisdictions());
     }
 
-    /** docs/spec/07, section 10.1. A key that no return uses has no text here. */
+    /** docs/spec/07, section 10. A key that no return uses has no text here. */
     @Test
-    void onlyTheFormHasAGermanText() {
+    void onlyTheFormWithItsLinesHasAGermanText() {
         Pack pack = new ZurichTaxPack();
 
         assertEquals(Optional.of("Formular 300"), pack.germanText("ch-zh-tax.guide.form_300"));
+        assertEquals(Optional.of("Abzüge"), pack.germanText("ch-zh-tax.sec.deductions"));
+        assertEquals(Optional.of("Schuldzinsen"), pack.germanText("ch-zh-tax.line.deductions.250"));
         assertEquals(Optional.empty(), pack.germanText("ch-zh-tax.name"));
     }
 
