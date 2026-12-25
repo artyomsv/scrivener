@@ -970,7 +970,7 @@ The app does **not** calculate a last day. It does not know the day of delivery,
 
 Not built until the tax office confirms a receiver. The leaflet [109c.3](https://www.zh.ch/de/steuern-finanzen/steuern/treuhaender/steuerbuch/steuerbuch-definition/zstb-109c-3.html) names the web service of registered makers, with valid XML, Zurich tax logic and the attachment rules. No automatic right to access exists. An import of such a file by a private person: not found, not verified.
 
-What we do now, so that it stays possible: each guide line has a row in a mapping table (class `EchMapping`, test: every supported line has one). Names below exist in the schemas of [eCH-0119 V4.0.0](https://www.ech.ch/de/ech/ech-0119/4.0.0) and [eCH-0278 V1.0.0](https://www.ech.ch/de/ech/ech-0278/1.0.0).
+What we do now, so that it stays possible: each guide line has a row in a mapping table (class `EchMapping`), or a reason why it has none. T-PAC-07 compares both tables with the pack. Names below exist in the schemas of [eCH-0119 V4.0.0](https://www.ech.ch/de/ech/ech-0119/4.0.0) and [eCH-0278 V1.0.0](https://www.ech.ch/de/ech/ech-0278/1.0.0).
 
 | Code | eCH-0278 | eCH-0119 |
 |---|---|---|
@@ -995,7 +995,29 @@ What we do now, so that it stays possible: each guide line has a row in a mappin
 | 370, 365 | `homeChild`, `partner` | `socialDeductionHomeChild`, `socialDeductionPartner` |
 | 400, 470, 490 | `assets`, `liabilities`, `netAssets` | `movablePropertySecuritiesAndAssets`, `totalAmountLiabilities`, `totalAmountFiscalAssets` |
 
-The meaning of each pair was compared by name only: check it with the text of both standards before the export is built. Line 264 shows the risk: eCH-0119 is from 2021, the 3a purchase is from 2026.
+**Supported lines without a pair.** `all others` = each line of the section whose code is not in the table above.
+
+| Section | Codes | Reason |
+|---|---|---|
+| `persons` | all others | `PERSONAL_DATA` |
+| `job_costs` | all others | `SUB_FORM` |
+| `premiums` | all others | `SUB_FORM` |
+| `education` | all others | `SUB_FORM` |
+| `securities` | 539, 542 | `SUB_FORM` |
+| `securities` | 540 | `NOT_LOOKED_FOR` |
+| `debts` | all others | `SUB_FORM` |
+| `health` | all others | `SUB_FORM` |
+| `deductions` | 262, 263, 276, 278 | `PAID_AMOUNT` |
+| `deductions` | 284 | `NOT_LOOKED_FOR` |
+| `income_total` | 390 | `NOT_LOOKED_FOR` |
+| `assets` | 404, 406, 412, 416, 460 | `NOT_LOOKED_FOR` |
+
+- `SUB_FORM`: the result of the line is in a line of the return. That the standards have no element for the line itself is not verified.
+- `PAID_AMOUNT`: the amount really paid. The deduction is in another line.
+- `PERSONAL_DATA`: the line has no amount, and the vault does not hold what the export needs.
+- `NOT_LOOKED_FOR`: nobody has looked for the element in the two standards yet.
+
+Each pair is `NOT_VERIFIED` in the pack. The meaning of each pair was compared by name only: check it with the text of both standards before the export is built. Line 264 shows the risk: eCH-0119 is from 2021, the 3a purchase is from 2026.
 
 The export needs data that the vault does not hold today: AHV number, address, religion. It would ask for them at the export and not store them.
 
