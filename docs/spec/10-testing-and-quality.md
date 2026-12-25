@@ -406,6 +406,7 @@ The server is the module `fake-ai`. A script file gives one answer per request, 
 | T-PAC-06 | eSteuerauszug: "Import this PDF", the download has the same hash as the upload, totals are shown | 2, 4 |
 | T-PAC-07 | Definitions of the tax pack: document types, fields and official sources are those of part 07, sections 5, 6 and 18.1. No field of 07, section 6.5. A source that ended is not needed for a later year. The title of each source has a text in both languages | 1 |
 | T-PAC-08 | Texts of each pack in the UI: each key of the pack has a text in both languages, and `germanText` is equal to the German messages | 1 |
+| T-PAC-09 | Constants of the tax pack: each one has a source, a place in it, a read date, a value and a unit. No ID is there twice, and each ID fits its year and column. The year is the year of the class of the rule set. A year has a return only with a rule set | 1 |
 
 ---
 
@@ -687,7 +688,7 @@ Tests that are not in the tables (for example T-ARC-14 or T-SES-08) guard a cont
 | FR-43 | S | 05 | later |
 | FR-50 | M | 06, 07 | T-COR-01, T-PAC-07 |
 | FR-51 | M | 06 | T-COR-01, T-COR-02 |
-| FR-52 | M | 06, 07 | T-AGT-02, T-PAC-04 |
+| FR-52 | M | 06, 07 | T-AGT-02, T-PAC-04, T-PAC-09 |
 | FR-53 | M | 06 | T-COR-01 |
 | FR-54 | S | 06 | later |
 | FR-55 | M | 06, 08 | T-COR-01, T-COR-03 |
@@ -703,7 +704,7 @@ Tests that are not in the tables (for example T-ARC-14 or T-SES-08) guard a cont
 | FR-69 | C | 06 | later |
 | FR-70 | M | 06, 04 | T-AGT-04, T-QUA-05 |
 | FR-71 | M | 06 | T-JOB-07, T-VCO-09 |
-| FR-80 | M | 07, 08 | T-PAC-03, T-MAN-06, T-MAN-02 |
+| FR-80 | M | 07, 08 | T-PAC-03, T-PAC-09, T-MAN-06, T-MAN-02 |
 | FR-81 | M | 07 | T-PAC-03 |
 | FR-82 | M | 07 | T-PAC-05 |
 | FR-83 | M | 07 | T-PAC-05, T-PAC-08 |
