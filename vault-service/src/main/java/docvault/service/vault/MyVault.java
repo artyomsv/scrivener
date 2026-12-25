@@ -45,12 +45,9 @@ class MyVault {
 
     /** A new vault in SETUP. Its key comes with the first unlock method. */
     VaultView create() {
-        return sql.asUser(
-                tx ->
-                        idempotency.once(
-                                tx,
-                                id -> create(tx, new VaultId(id)),
-                                id -> find(tx, new VaultId(id))));
+        return sql.asUser(tx ->
+                idempotency.once(
+                        tx, id -> create(tx, new VaultId(id)), id -> find(tx, new VaultId(id))));
     }
 
     /** The vault as it is now. */

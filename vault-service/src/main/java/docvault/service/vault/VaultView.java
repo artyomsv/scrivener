@@ -15,11 +15,7 @@ import org.eclipse.microprofile.openapi.annotations.media.Schema;
 @JsonInclude(JsonInclude.Include.NON_NULL)
 @Schema(requiredProperties = {"id", "state", "version", "methods"})
 public record VaultView(
-        UUID id,
-        VaultState state,
-        int version,
-        List<MethodView> methods,
-        KeyChangeView keyChange) {
+        UUID id, VaultState state, int version, List<MethodView> methods, KeyChangeView keyChange) {
 
     static VaultView of(VaultRow vault, List<MethodView> methods, KeyChangeView keyChange) {
         return new VaultView(

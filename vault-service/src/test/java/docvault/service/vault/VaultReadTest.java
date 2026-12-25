@@ -18,6 +18,7 @@ import docvault.service.db.Binder;
 import docvault.service.db.OneConnection;
 import docvault.service.db.PoolSettings;
 import docvault.service.db.Tx;
+import docvault.service.db.Work;
 import docvault.service.log.LogLines;
 import docvault.service.ops.TestCertificate;
 import docvault.service.vault.dao.KeyChangeDao;
@@ -100,7 +101,7 @@ class VaultReadTest {
         made(create(browser, "{}"));
         List<MethodId> ids =
                 List.of(new MethodId(UUID.randomUUID()), new MethodId(UUID.randomUUID()));
-        assertTrue(connection.asUser(sub, tx -> addMethods(tx, ids)));
+        assertTrue(succeeds(tx -> addMethods(tx, ids)));
 
         HttpResponse<String> answer = browser.get(PATH);
 
@@ -122,7 +123,7 @@ class VaultReadTest {
     void theNewestKeyChangeIsShown() throws Exception {
         made(create(browser, "{}"));
         KeyChangeDao changes = new KeyChangeDao();
-        assertTrue(connection.asUser(sub, tx -> startKeyChange(tx, changes)));
+        assertTrue(succeeds(tx -> startKeyChange(tx, changes)));
 
         JsonObject running = read(browser).getJsonObject("keyChange");
 
@@ -134,7 +135,7 @@ class VaultReadTest {
                         """),
                 running);
 
-        assertTrue(connection.asUser(sub, tx -> changes.finishRelock(tx, vaultIn(tx))));
+        assertTrue(succeeds(tx -> changes.finishRelock(tx, vaultIn(tx))));
         JsonObject done = read(browser).getJsonObject("keyChange");
         assertEquals("DONE", done.getString("state"));
         Instant.parse(done.getString("finishedAt"));
@@ -165,6 +166,10 @@ class VaultReadTest {
             assertFalse(text.contains(sub), text);
             assertFalse(text.contains("CANARY-"), text);
         }
+    }
+
+    private boolean succeeds(Work<Boolean> work) {
+        return connection.asUser(sub, work);
     }
 
     private static boolean addMethods(Tx tx, List<MethodId> ids) {
