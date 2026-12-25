@@ -190,7 +190,7 @@ final class Inputs2026 {
                 line(section, 370)
                         .role("CHILD")
                         .answers("shared_custody")
-                        .entries("adult_children_in_education")
+                        .entries("adult_children_in_education", ChildUpkeep.ENTRY)
                         .build(),
                 line(section, 365).role("PARTNER").build(),
                 line(section, 390).lines(section, 350, 370, 372, 374, 365).build());

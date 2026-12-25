@@ -495,6 +495,8 @@ export const en: Record<string, string> = {
     "Conditions for the education deduction are met, person 2",
   "ch-zh-tax.own.adult_children_in_education":
     "Adult children in their first education",
+  "ch-zh-tax.own.child_upkeep":
+    "Your own or adopted child: do you pay most of its living costs? Under 18, parental care or custody is enough.",
   "ch-zh-tax.own.children_outside_household": "Children outside the household",
   "ch-zh-tax.own.shared_custody":
     "Custody shared with a parent outside this tax return",
@@ -558,6 +560,10 @@ export const en: Record<string, string> = {
     "To check: the year of birth of a child is missing or does not fit the tax year.",
   "ch-zh-tax.note.adult_children":
     "To check: more adult children in first education are stated than recorded.",
+  "ch-zh-tax.note.child_which_adult":
+    "To check: not all adult children are in first education, and you do not pay for all of them. It is open for which child the deduction is.",
+  "ch-zh-tax.note.child_adult_means":
+    "No deduction for an adult child that can pay for itself. The canton assumes this from CHF 25'000 of taxable income or CHF 100'000 of liquid assets.",
   "ch-zh-tax.step.childcare_cost":
     "Childcare costs of a paper without meals and contributions of others",
   "ch-zh-tax.step.childcare_cost_flat":

@@ -64,6 +64,7 @@ final class OwnForms {
         perPerson(all, "earned_income_other", OwnKind.MONEY);
         perPerson(all, "education_allowed", OwnKind.YES_NO);
         all.put("adult_children_in_education", OwnKind.COUNT);
+        all.put(ChildUpkeep.ENTRY, OwnKind.CHILD_UPKEEP);
         all.put("children_outside_household", OwnKind.COUNT);
         all.put("shared_custody", OwnKind.YES_NO);
         all.put("childcare_allowed", OwnKind.YES_NO);

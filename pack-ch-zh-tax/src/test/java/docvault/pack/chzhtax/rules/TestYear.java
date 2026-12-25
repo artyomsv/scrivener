@@ -164,6 +164,7 @@ final class TestYear {
                 case COUNT, DECIMAL -> says(shortId, "1");
                 case TRAVEL_KIND -> says(shortId, "CAR");
                 case TRAVEL_REASON -> says(shortId, "HEALTH");
+                case CHILD_UPKEEP -> says(shortId, CHILD + "=YES");
                 case YES, YES_NO -> says(shortId, "YES");
             }
         });
