@@ -1,0 +1,144 @@
+/* The sizes of design/reference, page p01. */
+.page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto auto auto 1fr;
+}
+
+.start {
+  display: grid;
+  align-content: start;
+  padding: var(--space-5) var(--space-4) var(--space-6);
+  gap: var(--space-5);
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.start h1 {
+  max-width: 18ch;
+  font-size: clamp(1.85rem, 1.1rem + 3.4vw, 4.25rem);
+  letter-spacing: -0.04em;
+  line-height: 1;
+}
+
+.notice {
+  max-width: 34rem;
+}
+
+.action {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3) var(--space-5);
+}
+
+.action a,
+.action button {
+  min-height: 3.5rem;
+  padding-inline: var(--space-7);
+}
+
+.action p {
+  max-width: 17rem;
+  font-size: var(--text-sm);
+  line-height: 1.4;
+}
+
+.promises {
+  --ground: var(--color-surface);
+
+  display: grid;
+  border-top: 2px solid var(--color-ink);
+  background: var(--color-surface);
+}
+
+.promises li {
+  padding: var(--space-5) var(--space-4);
+}
+
+.promises li + li {
+  border-top: 1px solid var(--color-line);
+}
+
+.promises h2 {
+  margin-bottom: var(--space-2);
+  font-size: var(--text-lg);
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+}
+
+.promises p {
+  max-width: 34rem;
+  font-size: var(--text-sm);
+  line-height: 1.45;
+}
+
+.foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: start;
+  align-items: center;
+  padding: var(--space-3) var(--space-4);
+  border-top: 2px solid var(--color-ink);
+  font-size: var(--text-sm);
+  gap: var(--space-3) var(--space-5);
+}
+
+.foot a {
+  padding-block: 0.75rem;
+}
+
+.version {
+  color: var(--color-ink-muted);
+  overflow-wrap: anywhere;
+}
+
+/* The button stays visible at 320 x 568 px, also with a message in German. */
+@media (max-width: 23rem) {
+  .start {
+    padding-top: var(--space-4);
+    gap: var(--space-4);
+  }
+}
+
+@media (max-width: 39.99rem) {
+  .action a,
+  .action button {
+    width: 100%;
+  }
+}
+
+@media (min-width: 40rem) {
+  .promises {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .promises li + li {
+    border-top: 0;
+    border-left: 1px solid var(--color-line);
+  }
+}
+
+@media (min-width: 64rem) {
+  .page {
+    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+    grid-template-rows: minmax(26rem, 1fr) auto auto;
+  }
+
+  .start {
+    align-content: center;
+    padding: var(--space-8) var(--space-5) var(--space-6);
+  }
+
+  .promises,
+  .foot {
+    grid-column: 1 / -1;
+  }
+
+  .promises li {
+    padding: var(--space-5);
+  }
+
+  .foot {
+    padding-inline: var(--space-5);
+  }
+}

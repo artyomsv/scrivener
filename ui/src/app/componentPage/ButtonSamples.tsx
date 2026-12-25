@@ -1,9 +1,10 @@
-import type { ReactElement } from "react";
+import { type ReactElement, useState } from "react";
 import { Button, type ButtonKind } from "../../design/primitives/Button";
 import { ButtonLink } from "../../design/primitives/ButtonLink";
 import { ExternalLink } from "../../design/primitives/ExternalLink";
 import { IconButton } from "../../design/primitives/IconButton";
 import { Link } from "../../design/primitives/Link";
+import { SegmentedControl } from "../../design/primitives/SegmentedControl";
 import { useText } from "../../i18n/useText";
 import styles from "./ComponentPage.module.css";
 import { Sample } from "./Sample";
@@ -14,6 +15,23 @@ const KINDS: readonly ButtonKind[] = [
   "quiet",
   "danger",
 ];
+
+function Choice(): ReactElement {
+  const text = useText();
+  const [value, setValue] = useState("light");
+  return (
+    <SegmentedControl
+      label="TEST choice"
+      value={value}
+      onChange={setValue}
+      segments={[
+        { value: "light", label: text("value.theme_light") },
+        { value: "dark", label: text("value.theme_dark") },
+        { value: "system", label: text("value.theme_system") },
+      ]}
+    />
+  );
+}
 
 /** The first part has the order of the mock-up, design/mocks/kit/demo.html. */
 export function ButtonSamples(): ReactElement {
@@ -50,6 +68,9 @@ export function ButtonSamples(): ReactElement {
             TEST Source
           </ExternalLink>
         </p>
+      </Sample>
+      <Sample title="One of a few choices">
+        <Choice />
       </Sample>
       <Sample title="All states of a button">
         {KINDS.map((kind) => (

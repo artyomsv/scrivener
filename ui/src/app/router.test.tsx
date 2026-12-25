@@ -5,9 +5,15 @@ import { createMemoryRouter } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { makeQueryClient } from "../api/queryClient";
 import { connectSession } from "../api/sessionPort";
+import { LiveRegions } from "../design/primitives/LiveRegions";
 import { i18n } from "../i18n/i18n";
 import { LANGUAGES } from "../i18n/language";
-import { keepReturnPath, takeReturnPath } from "../session/returnPath";
+import {
+  dropStartReason,
+  keepReturnPath,
+  readStartReason,
+  takeReturnPath,
+} from "../session/returnPath";
 import { renderWithText } from "../test/renderWithText";
 import { watchConsole } from "../test/watchConsole";
 import { RootBoundary } from "./errors/boundaries";
@@ -29,6 +35,7 @@ function user(appState: string, ...roles: string[]): void {
 
 beforeEach(() => {
   takeReturnPath([]);
+  dropStartReason();
   answers = {};
   calls = [];
   lines = watchConsole();
@@ -51,11 +58,13 @@ async function open(path: string, flags: Flags = {}) {
   });
   await renderWithText(
     <StrictMode>
-      <RootBoundary onLoadAgain={vi.fn()} onLock={() => Promise.resolve()}>
-        <QueryClientProvider client={makeQueryClient()}>
-          <AppPages router={router} />
-        </QueryClientProvider>
-      </RootBoundary>
+      <LiveRegions>
+        <RootBoundary onLoadAgain={vi.fn()} onLock={() => Promise.resolve()}>
+          <QueryClientProvider client={makeQueryClient()}>
+            <AppPages router={router} />
+          </QueryClientProvider>
+        </RootBoundary>
+      </LiveRegions>
     </StrictMode>,
     "en",
   );
@@ -70,11 +79,14 @@ function appName(): string {
   return i18n._("app.name");
 }
 
+/** The heading of the welcome page is a sentence. */
+const WELCOME = "page.welcome.sentence";
+
 const NOT_FOUND = "This page does not exist.";
 
 describe("the guard", () => {
   it.each([
-    ["ANONYMOUS", "/documents", "/welcome", ""],
+    ["ANONYMOUS", "/documents", "/welcome", WELCOME],
     ["NO_VAULT", "/documents", "/setup", "Set up your vault"],
     ["LOCKED", "/documents", "/unlock", "Unlock"],
     ["OPEN", "/documents", "/documents", "Documents"],
@@ -82,7 +94,8 @@ describe("the guard", () => {
   ])("in %s, %s shows %s", async (state, path, shown, name) => {
     user(state);
     const router = await open(path);
-    await heading(name === "" ? appName() : name);
+    // A name that is no key stays as it is.
+    await heading(i18n._(name));
     expect(router.state.location.pathname).toBe(shown);
     // "Back" does not come to the page that sent the user away.
     expect(router.state.historyAction).toBe(shown === path ? "POP" : "REPLACE");
@@ -104,10 +117,16 @@ describe("the guard", () => {
     expect(screen.queryByText("Documents")).toBeNull();
   });
 
-  it("a page for everybody asks nothing", async () => {
+  it("a page for everybody waits for no answer", async () => {
+    vi.stubGlobal("fetch", () => new Promise(() => undefined));
     await open("/welcome");
-    await heading(appName());
+    await heading(i18n._(WELCOME));
     expect(document.title).toBe(`Welcome - ${appName()}`);
+  });
+
+  it("a page for everybody that needs no facts asks nothing", async () => {
+    await open("/privacy");
+    await heading("Privacy");
     expect(calls).toEqual([]);
   });
 
@@ -176,7 +195,9 @@ describe("the return path", () => {
   it("keeps only the path before the login", async () => {
     user("ANONYMOUS");
     await open(`/documents/${ID}?text=CANARY-query#CANARY-fragment`);
-    await heading(appName());
+    await heading(i18n._(WELCOME));
+    // Nobody was logged in, so no login ended.
+    expect(screen.queryByText("Your login ended.")).toBeNull();
     expect(takeReturnPath([DOCUMENT])).toBe(DOCUMENT);
   });
 
@@ -197,6 +218,41 @@ describe("the return path", () => {
     await heading("Unlock");
     expect(router.state.location.pathname).toBe("/unlock");
     expect(takeReturnPath([DOCUMENT])).toBe(DOCUMENT);
+  });
+
+  it("also from the welcome page, for a user who is logged in", async () => {
+    user("OPEN");
+    keepReturnPath(DOCUMENT, [DOCUMENT]);
+    const router = await open("/welcome");
+    await heading("Document");
+    expect(router.state.location.pathname).toBe(DOCUMENT);
+    expect(takeReturnPath([DOCUMENT])).toBeNull();
+  });
+
+  it("from the welcome page, the guard decides again", async () => {
+    user("NO_VAULT");
+    keepReturnPath(DOCUMENT, [DOCUMENT]);
+    const router = await open("/welcome");
+    await heading("Set up your vault");
+    expect(router.state.location.pathname).toBe("/setup");
+  });
+
+  it("is kept when the login ends, and the welcome page says why", async () => {
+    user("OPEN");
+    const router = await open(DOCUMENT);
+    await heading("Document");
+    act(() => {
+      jumpWith(router)("/welcome");
+    });
+    const sentence = await heading(i18n._(WELCOME));
+    expect(screen.getByText("Your login ended.")).toBeTruthy();
+    await waitFor(() => {
+      expect(document.activeElement).toBe(sentence);
+    });
+    expect(router.state.location.search).toBe("");
+    expect(router.state.location.state).toBeNull();
+    expect(takeReturnPath([DOCUMENT])).toBe(DOCUMENT);
+    expect(readStartReason()).toBeNull();
   });
 
   it("ignores a foreign address", async () => {

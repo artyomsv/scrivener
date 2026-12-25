@@ -807,3 +807,75 @@ msgstr "This page is not ready yet."
 #. js-lingui-explicit-id
 msgid "screen.not_found_lead"
 msgstr "The address is wrong, or the thing was deleted. Your documents are not affected."
+
+#. js-lingui-explicit-id
+msgid "page.welcome.sentence"
+msgstr "Keep your documents locked with your own key, find them, and prepare your tax return."
+
+#. js-lingui-explicit-id
+msgid "page.welcome.login_ended"
+msgstr "Your login ended."
+
+#. js-lingui-explicit-id
+msgid "page.welcome.log_in_again"
+msgstr "Log in again."
+
+#. js-lingui-explicit-id
+msgid "page.welcome.logged_out"
+msgstr "You are logged out."
+
+#. js-lingui-explicit-id
+msgid "page.welcome.account_deleted"
+msgstr "Your account is deleted."
+
+#. js-lingui-explicit-id
+msgid "page.welcome.documents_safe"
+msgstr "Your documents are not affected."
+
+#. js-lingui-explicit-id
+msgid "page.welcome.account_note"
+msgstr "You need an account. Accounts are made by the operator."
+
+#. js-lingui-explicit-id
+msgid "page.welcome.about_copies"
+msgstr "If someone copies our data"
+
+#. js-lingui-explicit-id
+msgid "page.welcome.about_keys"
+msgstr "Your keys"
+
+#. js-lingui-explicit-id
+msgid "page.welcome.about_session"
+msgstr "When your vault is open"
+
+#. js-lingui-explicit-id
+msgid "page.welcome.version"
+msgstr "Version {version}"
+
+#. js-lingui-explicit-id
+msgid "field.language"
+msgstr "Language"
+
+#. js-lingui-explicit-id
+msgid "field.theme"
+msgstr "Theme"
+
+#. js-lingui-explicit-id
+msgid "value.language_en"
+msgstr "English"
+
+#. js-lingui-explicit-id
+msgid "value.language_de"
+msgstr "Deutsch"
+
+#. js-lingui-explicit-id
+msgid "value.theme_light"
+msgstr "Light"
+
+#. js-lingui-explicit-id
+msgid "value.theme_dark"
+msgstr "Dark"
+
+#. js-lingui-explicit-id
+msgid "value.theme_system"
+msgstr "System"
