@@ -1,5 +1,6 @@
 package docvault.service.account;
 
+import docvault.service.account.dao.UserDao;
 import docvault.service.db.Binder;
 import docvault.service.db.OneConnection;
 import java.util.ArrayList;
@@ -7,13 +8,13 @@ import java.util.List;
 import java.util.UUID;
 
 /** New people for one test class, and their rows in the shared database. */
-final class TestUsers implements AutoCloseable {
+public final class TestUsers implements AutoCloseable {
 
     private final OneConnection connection = new OneConnection();
     private final List<String> subs = new ArrayList<>();
 
     /** A "sub" that no other test has. The row comes with the first call of the person. */
-    String add() {
+    public String add() {
         String sub = "TEST-" + UUID.randomUUID();
         subs.add(sub);
         return sub;
@@ -54,8 +55,18 @@ final class TestUsers implements AutoCloseable {
                                 }));
     }
 
+    /** The row that the first call of the person makes. */
+    public void addRow(String sub) {
+        connection.asUser(
+                sub,
+                tx -> {
+                    new UserDao().create(tx, new LogUserId(UUID.randomUUID()));
+                    return true;
+                });
+    }
+
     /** The two locked values are only there because an active vault needs them. */
-    void addVault(String sub, String state) {
+    public void addVault(String sub, String state) {
         connection.asUser(
                 sub,
                 tx ->
@@ -73,9 +84,48 @@ final class TestUsers implements AutoCloseable {
                                 }));
     }
 
+    void changeVault(String sub, int version) {
+        connection.asUser(
+                sub,
+                tx ->
+                        tx.update(
+                                "UPDATE vault.vault SET version = ?",
+                                statement -> statement.setInt(1, version)));
+    }
+
+    void deleteVault(String sub) {
+        connection.asUser(sub, tx -> tx.update("DELETE FROM vault.vault", Binder.NONE));
+    }
+
+    /** The idempotency keys of the user, each as "route record". */
+    List<String> keysOf(String sub) {
+        return texts(sub, "SELECT route || ' ' || record_id FROM vault.idempotency_key");
+    }
+
+    /** All columns of the only key. */
+    String keyRowOf(String sub) {
+        return texts(sub, "SELECT k::text FROM vault.idempotency_key k").getFirst();
+    }
+
+    /** The time until the end of the only key. */
+    long secondsOfTheKeyOf(String sub) {
+        return Long.parseLong(
+                texts(
+                                sub,
+                                "SELECT extract(epoch FROM expires_at - now())::bigint::text"
+                                        + " FROM vault.idempotency_key")
+                        .getFirst());
+    }
+
+    private List<String> texts(String sub, String sql) {
+        return connection.asUser(sub, tx -> tx.list(sql, Binder.NONE, row -> row.getString(1)));
+    }
+
     @Override
     public void close() {
         for (String sub : subs) {
+            connection.asUser(
+                    sub, tx -> tx.update("DELETE FROM vault.idempotency_key", Binder.NONE));
             connection.asUser(sub, tx -> tx.update("DELETE FROM vault.vault", Binder.NONE));
             connection.asUser(sub, tx -> tx.update("DELETE FROM vault.app_user", Binder.NONE));
         }

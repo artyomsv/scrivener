@@ -8,12 +8,15 @@ its rows here and in the table of the specification.
 {{- $rows := list (list $first "web" $first "vault-service" 8443) }}
 {{- $outside := list }}
 {{- $public := list (list $first "web" 8443) }}
-{{- $askNames := list (list $first (list "web" "vault-service")) }}
+{{- $askNames := list (list $first (list "web" "vault-service" "backup" "log-clean")) }}
 {{- if .Values.bundled.enabled }}
 {{- $rows = concat $rows (list
       (list $first "vault-service" $data "postgres" 5432)
       (list $first "vault-service" $data "s3" 8333)
       (list $first "vault-service" $data "keycloak" 8444)
+      (list $first "backup" $data "postgres" 5432)
+      (list $first "backup" $data "s3" 8333)
+      (list $first "log-clean" $data "postgres" 5432)
       (list $data "keycloak" $data "postgres" 5432)
       (list $data "keycloak" $first "web" 8443)
       (list $data "db-init" $data "postgres" 5432)
@@ -21,9 +24,14 @@ its rows here and in the table of the specification.
 {{- $public = append $public (list $data "keycloak" 8444) }}
 {{- $askNames = append $askNames (list $data (list "keycloak" "db-init")) }}
 {{- else }}
+{{- $database := list "database" .Values.database.addressRanges .Values.database.port }}
 {{- $outside = list
-      (list "database" .Values.database.addressRanges .Values.database.port)
-      (list "login" .Values.login.addressRanges (include "docvault.loginPort" .)) }}
+      (prepend $database "vault-service")
+      (list "vault-service" "login" .Values.login.addressRanges (include "docvault.loginPort" .))
+      (prepend $database "backup")
+      (list "backup" "storage" .Values.storage.addressRanges (include "docvault.urlPort" .Values.storage.endpoint))
+      (list "backup" "backup-place" .Values.backup.addressRanges (include "docvault.urlPort" .Values.backup.endpoint))
+      (prepend $database "log-clean") }}
 {{- end }}
 {{- range $row := $rows }}
 {{- $name := printf "%s-to-%s" (index $row 1) (index $row 3) }}
@@ -47,15 +55,15 @@ its rows here and in the table of the specification.
 {{- range $row := $outside }}
 ---
 # Outside the cluster: only the named ranges, never "any".
-{{ include "docvault.networkPolicy" (list $ (printf "vault-service-to-%s-out" (index $row 0)) $first "vault-service" "Egress") }}
+{{ include "docvault.networkPolicy" (list $ (printf "%s-to-%s-out" (index $row 0) (index $row 1)) $first (index $row 0) "Egress") }}
   egress:
     - to:
-        {{- range index $row 1 }}
+        {{- range index $row 2 }}
         - ipBlock:
             cidr: {{ . | quote }}
         {{- end }}
       ports:
-        - port: {{ int (index $row 2) }}
+        - port: {{ int (index $row 3) }}
           protocol: TCP
 {{- end }}
 {{- range $row := $public }}
@@ -104,8 +112,9 @@ metadata:
   name: {{ index . 1 }}
   namespace: {{ index . 2 }}
   labels:
-    app.kubernetes.io/name: docvault
-    app.kubernetes.io/instance: {{ (index . 0).Release.Name }}
+    {{- include "docvault.labels" (list (index . 0) (index . 3)) | nindent 4 }}
+  annotations:
+    {{- include "docvault.commit" (index . 0) | nindent 4 }}
 spec:
   podSelector:
     matchLabels:

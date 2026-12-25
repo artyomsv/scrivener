@@ -1,0 +1,32 @@
+# The sample of docs/spec/06, section 3.4. The provider is off and does not exist.
+docvault:
+  ai:
+    default-provider: ""
+    providers:
+      - id: test-provider
+        name-key: ai.provider.test-provider.name
+        enabled: false
+        country: CH
+        storage-country: CH
+        retention-class: none
+        trains-on-data: false
+        terms-checked-at: 1970-01-01
+        adequacy-checked-at: 1970-01-01
+        consent-text-version: 1
+        model-group: test-group
+        models:
+          - name: TEST-model
+            use: [SPLIT, EXTRACT, QUESTION, YEAR_ANALYSIS]
+            context-tokens: 100000
+            output-token-field: MAX_TOKENS
+            max-output-tokens: 4096
+            send-temperature: true
+            answer-format: JSON_SCHEMA
+            images: false
+            thinks: false
+            chars-per-token: 3.0
+            price:
+              input-micros-per-million: 0
+              output-micros-per-million: 1
+              source: https://prices.test/list
+              observed-at: 1970-01-01
