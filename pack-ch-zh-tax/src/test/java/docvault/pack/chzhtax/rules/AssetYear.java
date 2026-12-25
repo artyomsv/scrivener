@@ -94,6 +94,11 @@ final class AssetYear {
         return this;
     }
 
+    AssetYear document(DocumentFact document) {
+        documents.add(document);
+        return this;
+    }
+
     private static ValueFact value(String name, String written) {
         Matcher parts = VALUE.matcher(written);
         if (!parts.matches()) {

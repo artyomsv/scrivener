@@ -121,6 +121,7 @@ final class Inputs2026 {
                 line("deductions", 283)
                         .paper(BANK, "securities_value")
                         .paper(BANK, "expense_item")
+                        .asks(AssetCosts.KIND)
                         .build(),
                 line("deductions", 284).paper("donation_receipt", "amount", PARTY).build(),
                 childcare(),

@@ -66,6 +66,7 @@ final class OwnForms {
         all.put("children_outside_household", OwnKind.COUNT);
         all.put("shared_custody", OwnKind.YES_NO);
         all.put("childcare_allowed", OwnKind.YES_NO);
+        all.put(AssetCosts.KIND, OwnKind.ASSET_COST_KIND);
         all.put("cash_and_metals", OwnKind.MONEY);
         all.put("vehicle_value", OwnKind.MONEY);
         all.put("other_assets", OwnKind.MONEY);

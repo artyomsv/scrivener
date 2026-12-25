@@ -562,6 +562,20 @@ export const de: Record<string, string> = {
   "ch-zh-tax.step.job_costs_share": "Prozentsatz vom Lohn dieser Tätigkeit",
   "ch-zh-tax.step.job_costs_flat": "Pauschale, mindestens und höchstens",
   "ch-zh-tax.step.job_costs_actual": "Effektive Kosten nach Ihrer Eingabe",
+  "ch-zh-tax.note.asset_costs_flat":
+    "Die Pauschale gilt nur für Wertschriften, die Dritte verwalten, ohne Bankguthaben und Darlehen. Importieren Sie den eSteuerauszug? Dann sind seine Kosten schon im Formular: nicht nochmals eintippen.",
+  "ch-zh-tax.note.asset_costs_actual":
+    "Effektive Kosten: Sie müssen Zahlung und Abzugsfähigkeit voll nachweisen. Importieren Sie den eSteuerauszug? Dann sind seine Kosten schon im Formular: nicht nochmals eintippen.",
+  "ch-zh-tax.note.asset_costs_zero":
+    "Die gewählte Art ergibt 0, die andere nicht. Bitte Ihre Wahl prüfen.",
+  "ch-zh-tax.note.party_donation":
+    "Nicht geprüft: Die Partei muss im Parteienregister des Bundes stehen, in einem kantonalen Parlament vertreten sein oder in einem Kanton 3 % der Stimmen erreicht haben.",
+  "ch-zh-tax.own.asset_cost_kind":
+    "Kosten der Vermögensverwaltung: Pauschale oder effektive Kosten",
+  "ch-zh-tax.step.asset_cost_base": "Steuerwert der Wertschriften",
+  "ch-zh-tax.step.asset_cost_flat":
+    "Pauschale vom Steuerwert, höchstens der Grenzbetrag",
+  "ch-zh-tax.step.asset_cost_actual": "Effektive Kosten nach den Belegen",
   "ch-zh-tax.note.childcare_child":
     "Prüfen: Der Beleg sagt nicht, für welches Kind ein Betrag ist.",
   "ch-zh-tax.note.childcare_values":

@@ -542,6 +542,20 @@ export const en: Record<string, string> = {
   "ch-zh-tax.step.job_costs_share": "Percentage of the salary of this job",
   "ch-zh-tax.step.job_costs_flat": "Flat amount, with its minimum and maximum",
   "ch-zh-tax.step.job_costs_actual": "Actual costs from your entry",
+  "ch-zh-tax.note.asset_costs_flat":
+    "The flat amount is only for securities that others manage, without bank balances and loans. Do you import the bank tax statement? Then its costs are already in the form: do not type them again.",
+  "ch-zh-tax.note.asset_costs_actual":
+    "Actual costs: you must fully prove the payment and that the costs are deductible. Do you import the bank tax statement? Then its costs are already in the form: do not type them again.",
+  "ch-zh-tax.note.asset_costs_zero":
+    "The kind that you chose gives 0, the other one does not. Check your choice.",
+  "ch-zh-tax.note.party_donation":
+    "Not checked: the party must be in the federal register of parties, have a seat in a cantonal parliament, or have reached 3% of the votes in a canton.",
+  "ch-zh-tax.own.asset_cost_kind":
+    "Costs of asset management: flat amount or actual costs",
+  "ch-zh-tax.step.asset_cost_base": "Tax value of the securities",
+  "ch-zh-tax.step.asset_cost_flat":
+    "Flat amount from the tax value, at most the limit",
+  "ch-zh-tax.step.asset_cost_actual": "Actual costs from the papers",
   "ch-zh-tax.note.childcare_child":
     "To check: the paper does not say which child an amount is for.",
   "ch-zh-tax.note.childcare_values":
