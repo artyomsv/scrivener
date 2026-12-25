@@ -279,6 +279,9 @@ test_full_set() {
   git -C "$copy" init -q
   plant_test TEST-good '["@no-repeat"]' 'expect(testInfo.retry).toBe(0);'
   plant_test TEST-serial '["@serial"]' 'expect(testInfo.retry).toBe(0);'
+  expect "full run: a set without a normal test" 1 full_set
+  names "No tests found"
+  plant_test TEST-normal '[]' 'expect(testInfo.retry).toBe(0);'
   expect "full run: good tests" 0 full_set
   names "[full-chromium]"
   names "[serial]"
