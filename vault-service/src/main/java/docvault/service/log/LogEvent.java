@@ -13,11 +13,18 @@ public enum LogEvent {
     MIGRATE_ENDED,
     MIGRATE_FAILED,
     RELEASE_FILE_REFUSED,
+    INSTANCE_LOCK_WAITS,
+    INSTANCE_LOCK_TAKEN,
+    INSTANCE_LOCK_LOST,
     REQUEST_ENDED,
+
+    /** Only for a fault of our own, with the class of its cause. */
+    REQUEST_FAILED,
     JOB_CLAIMED,
     JOB_ENDED,
     INTAKE_ENDED,
     SECURITY_ALARM,
+    DATABASE_FAULT,
 
     /** A record of a library. Only LibraryLog writes it. */
     LIBRARY;

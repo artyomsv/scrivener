@@ -1,9 +1,16 @@
 plugins {
   id("docvault.java-library")
   id("docvault.test-tier")
+  `java-test-fixtures`
 }
 
 testTier { fast() }
+
+dependencies {
+  // The contract test for all packs gives back tests of JUnit.
+  testFixturesApi(platform(libs.junit.bom))
+  testFixturesApi(libs.junit.jupiter)
+}
 
 tasks.named<Test>("testFast") {
   // The tests compare the types of this module with the specification, and look for extra types.

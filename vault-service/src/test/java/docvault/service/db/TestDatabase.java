@@ -5,12 +5,12 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.SecureRandom;
 import java.sql.Connection;
-import java.sql.DriverManager;
 import java.sql.SQLException;
 import java.util.EnumMap;
 import java.util.HexFormat;
 import java.util.Map;
 import java.util.Properties;
+import org.postgresql.Driver;
 import org.testcontainers.containers.Container.ExecResult;
 import org.testcontainers.containers.ExecConfig;
 import org.testcontainers.containers.GenericContainer;
@@ -144,7 +144,12 @@ public final class TestDatabase implements AutoCloseable {
     }
 
     public Connection connect(Role role) throws SQLException {
-        return DriverManager.getConnection(url(), properties(role));
+        return connect(properties(role));
+    }
+
+    /** DriverManager only finds the driver for the class loader that asks first, maybe Quarkus. */
+    Connection connect(Properties properties) throws SQLException {
+        return new Driver().connect(url(), properties);
     }
 
     String password(Role role) {
@@ -175,7 +180,7 @@ public final class TestDatabase implements AutoCloseable {
         passwords.put(role, password);
     }
 
-    /** For checks of the catalogue and planted faults. No test of a right may use it. */
+    /** For checks of the catalogue, planted faults and clean-up. No test of a right may use it. */
     String asSuperuser(String sql) throws IOException, InterruptedException {
         ExecResult result =
                 container.execInContainer(

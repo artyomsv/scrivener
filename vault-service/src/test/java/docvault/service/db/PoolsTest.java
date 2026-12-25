@@ -6,6 +6,8 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import docvault.service.ops.TestCertificate;
+import io.agroal.api.AgroalDataSource;
+import io.agroal.api.transaction.TransactionIntegration;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.Connection;
@@ -25,10 +27,9 @@ import org.junit.jupiter.api.io.TempDir;
 /** Both pools against the shared database, and what the start checks read over them. */
 class PoolsTest {
 
-    private record TestLogin(String url, Path ca, Path passwordFile) implements PoolsConfig.Login {}
+    record TestLogin(String url, Path ca, Path passwordFile) implements PoolsConfig.Login {}
 
-    private record TestConfig(PoolsConfig.Login app, PoolsConfig.Login worker)
-            implements PoolsConfig {}
+    record TestConfig(PoolsConfig.Login app, PoolsConfig.Login worker) implements PoolsConfig {}
 
     @TempDir Path folder;
 
@@ -56,6 +57,20 @@ class PoolsTest {
     void eachPoolHasItsRoleItsSizeAndTls() throws SQLException {
         assertPool("docvault_app", 16, pools.app());
         assertPool("docvault_worker", 4, pools.worker());
+    }
+
+    /** So no transaction can span both roles. */
+    @Test
+    void noPoolTakesPartInATransactionOfAnother() throws SQLException {
+        for (DataSource pool : List.of(pools.app(), pools.worker())) {
+            TransactionIntegration integration =
+                    pool.unwrap(AgroalDataSource.class)
+                            .getConfiguration()
+                            .connectionPoolConfiguration()
+                            .transactionIntegration();
+
+            assertEquals(TransactionIntegration.none().getClass(), integration.getClass());
+        }
     }
 
     /** Else the text of the error could hold the values of a row. */
@@ -151,7 +166,7 @@ class PoolsTest {
         }
     }
 
-    private static TestLogin login(Map<String, String> values, String name) {
+    static TestLogin login(Map<String, String> values, String name) {
         String group = "docvault.db." + name;
         Path password = Path.of(values.get(group + ".password-file"));
         assertTrue(Files.isRegularFile(password));

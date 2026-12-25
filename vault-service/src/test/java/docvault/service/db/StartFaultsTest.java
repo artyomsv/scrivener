@@ -96,6 +96,10 @@ class StartFaultsTest {
                         "ALTER TABLE vault.app_user ENABLE ROW LEVEL SECURITY"),
                 arguments(
                         "rls_missing",
+                        "ALTER TABLE vault.vault NO FORCE ROW LEVEL SECURITY",
+                        "ALTER TABLE vault.vault FORCE ROW LEVEL SECURITY"),
+                arguments(
+                        "rls_missing",
                         "CREATE TABLE audit.test_new ()",
                         "DROP TABLE audit.test_new"),
                 arguments(
@@ -106,8 +110,8 @@ class StartFaultsTest {
                         "DELETE FROM ops.flyway_schema_history WHERE version = '999'"),
                 arguments(
                         "schema_mismatch",
-                        "UPDATE " + HISTORY + " SET success = false WHERE version = '2'",
-                        "UPDATE " + HISTORY + " SET success = true WHERE version = '2'"),
+                        "UPDATE " + HISTORY + " SET success = false WHERE version = '3'",
+                        "UPDATE " + HISTORY + " SET success = true WHERE version = '3'"),
                 arguments(
                         "schema_mismatch",
                         "ALTER TABLE ops.flyway_schema_history RENAME TO test_history",
@@ -138,6 +142,7 @@ class StartFaultsTest {
         "java_option_refused, JDK_JAVA_OPTIONS, -XX:+HeapDumpOnOutOfMemoryError",
         "log_level_refused, QUARKUS_LOG_LEVEL, DEBUG",
         "log_level_refused, QUARKUS_LOG_CATEGORY__TEST_LIBRARY__LEVEL, TRACE",
+        "pack_not_valid, DOCVAULT_PACKS_ENABLED, CANARY-pack",
         "database_config_not_valid, DOCVAULT_DB_APP_CA, /CANARY-ca",
         "database_config_not_valid, DOCVAULT_DB_WORKER_PASSWORD_FILE, /CANARY-file",
         "database_refused, DOCVAULT_DB_APP_URL, jdbc:postgresql://localhost:1/docvault"
@@ -162,6 +167,21 @@ class StartFaultsTest {
 
         assertRefused(
                 "database_refused", with("DOCVAULT_DB_WORKER_PASSWORD_FILE", file.toString()));
+    }
+
+    /** The built service holds a pack, so an update without the new key must not start. */
+    @Test
+    void aForgottenChoiceOfThePacksStopsTheStart() throws Exception {
+        Map<String, String> environment = new HashMap<>(good);
+        environment.remove("DOCVAULT_PACKS_ENABLED");
+
+        assertRefused("pack_not_valid", environment);
+    }
+
+    /** The pack for tests is only in the test code, so no image can have it. */
+    @Test
+    void theBuiltServiceDoesNotHoldThePackForTests() throws Exception {
+        assertRefused("pack_not_valid", with("DOCVAULT_PACKS_ENABLED", "TEST-read"));
     }
 
     /** The profile for tests has other values, but the same checks. */

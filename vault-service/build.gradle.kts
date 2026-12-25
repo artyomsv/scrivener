@@ -6,13 +6,26 @@ plugins {
 testTier { services() }
 
 dependencies {
+  implementation(project(":pack-api"))
+  implementation(project(":text-index"))
+  implementation(project(":vault-crypto"))
   implementation(libs.agroal.pool)
+  implementation(libs.aws.apache5.client)
+  implementation(libs.aws.s3) {
+    // The client for asynchronous calls. We make none, and it brings Netty classes of its own.
+    exclude(group = "software.amazon.awssdk", module = "netty-nio-client")
+  }
   implementation(libs.flyway.database.postgresql)
+  implementation(libs.httpclient5)
   implementation(libs.postgresql)
   implementation(libs.quarkus.config.yaml)
   implementation(libs.quarkus.rest.jackson)
   implementation(libs.quarkus.smallrye.health)
 
+  // Only at run time: the core finds a pack by its ID and never names it (README, section 3.1).
+  runtimeOnly(project(":pack-ch-zh-tax"))
+
+  testImplementation(testFixtures(project(":pack-api")))
   testImplementation(libs.testcontainers)
 }
 
@@ -30,6 +43,10 @@ tasks.withType<Test>().configureEach {
 // Some tests start the built service in a container, as an image does. It has its own /tmp in memory,
 // so the files that the tests give to it are in another folder.
 tasks.named<Test>("testServices") {
+  inputs
+    .dir(layout.settingsDirectory.dir("testdata/formats"))
+    .withPropertyName("formatSamples")
+    .withPathSensitivity(PathSensitivity.RELATIVE)
   dependsOn(tasks.named("quarkusBuild"))
   val jar = layout.buildDirectory.file("quarkus-app/quarkus-run.jar")
   systemProperty("docvault.service.jar", jar.get().asFile.path)

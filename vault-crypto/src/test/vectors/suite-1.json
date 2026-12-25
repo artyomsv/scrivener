@@ -1,0 +1,527 @@
+{
+  "about": [
+    "Test values of suite 1, for Java, TypeScript and Python. Part 01 of the specification, section 21.",
+    "All secrets are counting bytes. Never use them.",
+    "V1 to V12 are the values of section 21.2. E1 to E7 show only the encoding of the other labels of section 4.",
+    "A script with node:crypto made the encodings and compared V1 to V12 with section 21.2. No code of the product made a value.",
+    "ID, TEXT and TIME are texts, U8 and INT are numbers. BYTES, bytes, input, envelope and output are hex, except the output of a text."
+  ],
+  "encodings": [
+    {
+      "id": "V1",
+      "label": "docvault/v1/unlock-key",
+      "fields": [
+        {
+          "name": "vaultId",
+          "type": "ID",
+          "value": "00000000-0000-4000-8000-000000000001"
+        },
+        { "name": "kind", "type": "TEXT", "value": "VAULT_CODE" }
+      ],
+      "bytes": "0016646f637661756c742f76312f756e6c6f636b2d6b6579001000000000000040008000000000000001000a5641554c545f434f4445"
+    },
+    {
+      "id": "V2",
+      "label": "docvault/v1/unlock-key",
+      "fields": [
+        {
+          "name": "vaultId",
+          "type": "ID",
+          "value": "00000000-0000-4000-8000-000000000001"
+        },
+        { "name": "kind", "type": "TEXT", "value": "RECOVERY_KEY" }
+      ],
+      "bytes": "0016646f637661756c742f76312f756e6c6f636b2d6b6579001000000000000040008000000000000001000c5245434f564552595f4b4559"
+    },
+    {
+      "id": "V3a",
+      "label": "docvault/v1/method-key-pair",
+      "fields": [
+        {
+          "name": "vaultId",
+          "type": "ID",
+          "value": "00000000-0000-4000-8000-000000000001"
+        },
+        {
+          "name": "methodId",
+          "type": "ID",
+          "value": "00000000-0000-4000-8000-000000000002"
+        }
+      ],
+      "bytes": "001b646f637661756c742f76312f6d6574686f642d6b65792d70616972001000000000000040008000000000000001001000000000000040008000000000000002"
+    },
+    {
+      "id": "V4",
+      "label": "docvault/v1/seal/method",
+      "fields": [
+        { "name": "formatVersion", "type": "U8", "value": 1 },
+        { "name": "suite", "type": "U8", "value": 1 },
+        {
+          "name": "vaultId",
+          "type": "ID",
+          "value": "00000000-0000-4000-8000-000000000001"
+        },
+        {
+          "name": "methodId",
+          "type": "ID",
+          "value": "00000000-0000-4000-8000-000000000002"
+        },
+        { "name": "epoch", "type": "INT", "value": 1 }
+      ],
+      "bytes": "0017646f637661756c742f76312f7365616c2f6d6574686f64000101000101001000000000000040008000000000000001001000000000000040008000000000000002000400000001"
+    },
+    {
+      "id": "V5",
+      "label": "docvault/v1/lock/data-key",
+      "fields": [
+        { "name": "formatVersion", "type": "U8", "value": 1 },
+        { "name": "suite", "type": "U8", "value": 1 },
+        {
+          "name": "vaultId",
+          "type": "ID",
+          "value": "00000000-0000-4000-8000-000000000001"
+        },
+        { "name": "recordType", "type": "TEXT", "value": "upload" },
+        {
+          "name": "recordId",
+          "type": "ID",
+          "value": "00000000-0000-4000-8000-000000000003"
+        },
+        { "name": "part", "type": "TEXT", "value": "content" },
+        { "name": "recordVersion", "type": "INT", "value": 1 },
+        { "name": "epoch", "type": "INT", "value": 1 }
+      ],
+      "bytes": "0019646f637661756c742f76312f6c6f636b2f646174612d6b6579000101000101001000000000000040008000000000000001000675706c6f61640010000000000000400080000000000000030007636f6e74656e74000400000001000400000001"
+    },
+    {
+      "id": "V6",
+      "label": "docvault/v1/lock/content",
+      "fields": [
+        { "name": "formatVersion", "type": "U8", "value": 1 },
+        { "name": "suite", "type": "U8", "value": 1 },
+        {
+          "name": "vaultId",
+          "type": "ID",
+          "value": "00000000-0000-4000-8000-000000000001"
+        },
+        { "name": "recordType", "type": "TEXT", "value": "upload" },
+        {
+          "name": "recordId",
+          "type": "ID",
+          "value": "00000000-0000-4000-8000-000000000003"
+        },
+        { "name": "part", "type": "TEXT", "value": "content" },
+        { "name": "recordVersion", "type": "INT", "value": 1 }
+      ],
+      "bytes": "0018646f637661756c742f76312f6c6f636b2f636f6e74656e74000101000101001000000000000040008000000000000001000675706c6f61640010000000000000400080000000000000030007636f6e74656e74000400000001"
+    },
+    {
+      "id": "V7-info",
+      "label": "docvault/v1/method-list",
+      "fields": [
+        {
+          "name": "vaultId",
+          "type": "ID",
+          "value": "00000000-0000-4000-8000-000000000001"
+        },
+        { "name": "epoch", "type": "INT", "value": 1 }
+      ],
+      "bytes": "0017646f637661756c742f76312f6d6574686f642d6c697374001000000000000040008000000000000001000400000001"
+    },
+    {
+      "id": "V7-message",
+      "label": "docvault/v1/method-list",
+      "fields": [
+        {
+          "name": "vaultId",
+          "type": "ID",
+          "value": "00000000-0000-4000-8000-000000000001"
+        },
+        { "name": "epoch", "type": "INT", "value": 1 },
+        { "name": "count", "type": "INT", "value": 1 },
+        {
+          "name": "methodId",
+          "type": "ID",
+          "value": "00000000-0000-4000-8000-000000000002"
+        },
+        { "name": "kind", "type": "TEXT", "value": "VAULT_CODE" },
+        { "name": "state", "type": "TEXT", "value": "ACTIVE" },
+        {
+          "name": "methodPublicKey",
+          "type": "BYTES",
+          "value": "5de4e208734bf51a5baccb3367290e7a32e515e1e802f4ec278358be43b3f620"
+        },
+        { "name": "methodEpoch", "type": "INT", "value": 1 }
+      ],
+      "bytes": "0017646f637661756c742f76312f6d6574686f642d6c697374001000000000000040008000000000000001000400000001000400000001001000000000000040008000000000000002000a5641554c545f434f4445000641435449564500205de4e208734bf51a5baccb3367290e7a32e515e1e802f4ec278358be43b3f620000400000001"
+    },
+    {
+      "id": "V8a",
+      "label": "docvault/v1/session-lookup",
+      "fields": [],
+      "bytes": "001a646f637661756c742f76312f73657373696f6e2d6c6f6f6b7570"
+    },
+    {
+      "id": "V8b",
+      "label": "docvault/v1/session-lock",
+      "fields": [],
+      "bytes": "0018646f637661756c742f76312f73657373696f6e2d6c6f636b"
+    },
+    {
+      "id": "V9a",
+      "label": "docvault/v1/result-key",
+      "fields": [
+        {
+          "name": "jobId",
+          "type": "ID",
+          "value": "00000000-0000-4000-8000-000000000004"
+        },
+        { "name": "attempt", "type": "INT", "value": 1 },
+        { "name": "use", "type": "TEXT", "value": "RESULT" }
+      ],
+      "bytes": "0016646f637661756c742f76312f726573756c742d6b65790010000000000000400080000000000000040004000000010006524553554c54"
+    },
+    {
+      "id": "V9b",
+      "label": "docvault/v1/result-key",
+      "fields": [
+        {
+          "name": "jobId",
+          "type": "ID",
+          "value": "00000000-0000-4000-8000-000000000004"
+        },
+        { "name": "attempt", "type": "INT", "value": 1 },
+        { "name": "use", "type": "TEXT", "value": "OUTPUT" }
+      ],
+      "bytes": "0016646f637661756c742f76312f726573756c742d6b657900100000000000004000800000000000000400040000000100064f5554505554"
+    },
+    {
+      "id": "V11",
+      "label": "docvault/v1/lock/content",
+      "fields": [
+        { "name": "formatVersion", "type": "U8", "value": 1 },
+        { "name": "suite", "type": "U8", "value": 1 },
+        {
+          "name": "vaultId",
+          "type": "ID",
+          "value": "00000000-0000-4000-8000-000000000001"
+        },
+        { "name": "recordType", "type": "TEXT", "value": "stored_object" },
+        {
+          "name": "recordId",
+          "type": "ID",
+          "value": "00000000-0000-4000-8000-000000000003"
+        },
+        { "name": "part", "type": "TEXT", "value": "content" },
+        { "name": "recordVersion", "type": "INT", "value": 1 }
+      ],
+      "bytes": "0018646f637661756c742f76312f6c6f636b2f636f6e74656e74000101000101001000000000000040008000000000000001000d73746f7265645f6f626a6563740010000000000000400080000000000000030007636f6e74656e74000400000001"
+    },
+    {
+      "id": "E1",
+      "label": "docvault/v1/seal/job-packet",
+      "fields": [
+        { "name": "formatVersion", "type": "U8", "value": 1 },
+        { "name": "suite", "type": "U8", "value": 1 },
+        {
+          "name": "vaultId",
+          "type": "ID",
+          "value": "00000000-0000-4000-8000-000000000001"
+        },
+        {
+          "name": "jobId",
+          "type": "ID",
+          "value": "00000000-0000-4000-8000-000000000004"
+        },
+        { "name": "attempt", "type": "INT", "value": 1 },
+        { "name": "podUid", "type": "TEXT", "value": "" }
+      ],
+      "bytes": "001b646f637661756c742f76312f7365616c2f6a6f622d7061636b65740001010001010010000000000000400080000000000000010010000000000000400080000000000000040004000000010000"
+    },
+    {
+      "id": "E2",
+      "label": "docvault/v1/lock/old-vault-key",
+      "fields": [
+        { "name": "formatVersion", "type": "U8", "value": 1 },
+        { "name": "suite", "type": "U8", "value": 1 },
+        {
+          "name": "vaultId",
+          "type": "ID",
+          "value": "00000000-0000-4000-8000-000000000001"
+        },
+        { "name": "recordType", "type": "TEXT", "value": "old_vault_key" },
+        {
+          "name": "recordId",
+          "type": "ID",
+          "value": "00000000-0000-4000-8000-000000000001"
+        },
+        { "name": "part", "type": "TEXT", "value": "key" },
+        { "name": "oldEpoch", "type": "INT", "value": 1 },
+        { "name": "newEpoch", "type": "INT", "value": 2 }
+      ],
+      "bytes": "001e646f637661756c742f76312f6c6f636b2f6f6c642d7661756c742d6b6579000101000101001000000000000040008000000000000001000d6f6c645f7661756c745f6b657900100000000000004000800000000000000100036b6579000400000001000400000002"
+    },
+    {
+      "id": "E3",
+      "label": "docvault/v1/lock/result-secret",
+      "fields": [
+        { "name": "formatVersion", "type": "U8", "value": 1 },
+        { "name": "suite", "type": "U8", "value": 1 },
+        {
+          "name": "vaultId",
+          "type": "ID",
+          "value": "00000000-0000-4000-8000-000000000001"
+        },
+        { "name": "recordType", "type": "TEXT", "value": "job" },
+        {
+          "name": "recordId",
+          "type": "ID",
+          "value": "00000000-0000-4000-8000-000000000004"
+        },
+        { "name": "part", "type": "TEXT", "value": "key" },
+        { "name": "epoch", "type": "INT", "value": 1 }
+      ],
+      "bytes": "001e646f637661756c742f76312f6c6f636b2f726573756c742d73656372657400010100010100100000000000004000800000000000000100036a6f6200100000000000004000800000000000000400036b6579000400000001"
+    },
+    {
+      "id": "E4",
+      "label": "docvault/v1/lock/session",
+      "fields": [
+        { "name": "formatVersion", "type": "U8", "value": 1 },
+        { "name": "suite", "type": "U8", "value": 1 },
+        {
+          "name": "vaultId",
+          "type": "ID",
+          "value": "00000000-0000-4000-8000-000000000001"
+        },
+        { "name": "recordType", "type": "TEXT", "value": "vault_session" },
+        {
+          "name": "recordId",
+          "type": "ID",
+          "value": "00000000-0000-4000-8000-000000000005"
+        },
+        { "name": "part", "type": "TEXT", "value": "session" },
+        { "name": "sub", "type": "TEXT", "value": "TEST-sub" },
+        { "name": "sid", "type": "TEXT", "value": "TEST-sid" },
+        { "name": "epoch", "type": "INT", "value": 1 },
+        {
+          "name": "totalEndsAt",
+          "type": "TIME",
+          "value": "1970-01-01T00:00:01Z"
+        }
+      ],
+      "bytes": "0018646f637661756c742f76312f6c6f636b2f73657373696f6e000101000101001000000000000040008000000000000001000d7661756c745f73657373696f6e001000000000000040008000000000000005000773657373696f6e0008544553542d7375620008544553542d736964000400000001000800000000000003e8"
+    },
+    {
+      "id": "E5",
+      "label": "docvault/v1/lock/result",
+      "fields": [
+        { "name": "formatVersion", "type": "U8", "value": 1 },
+        { "name": "suite", "type": "U8", "value": 1 },
+        {
+          "name": "vaultId",
+          "type": "ID",
+          "value": "00000000-0000-4000-8000-000000000001"
+        },
+        { "name": "recordType", "type": "TEXT", "value": "job_result" },
+        {
+          "name": "recordId",
+          "type": "ID",
+          "value": "00000000-0000-4000-8000-000000000004"
+        },
+        { "name": "part", "type": "TEXT", "value": "result" },
+        { "name": "attempt", "type": "INT", "value": 1 },
+        { "name": "jobType", "type": "TEXT", "value": "SCAN" },
+        { "name": "number", "type": "INT", "value": 0 }
+      ],
+      "bytes": "0017646f637661756c742f76312f6c6f636b2f726573756c74000101000101001000000000000040008000000000000001000a6a6f625f726573756c740010000000000000400080000000000000040006726573756c7400040000000100045343414e000400000000"
+    },
+    {
+      "id": "E6",
+      "label": "docvault/v1/sign/corpus-version",
+      "fields": [
+        {
+          "name": "sourceVersionId",
+          "type": "ID",
+          "value": "00000000-0000-4000-8000-000000000006"
+        },
+        {
+          "name": "sourceId",
+          "type": "ID",
+          "value": "00000000-0000-4000-8000-000000000007"
+        },
+        { "name": "publisher", "type": "TEXT", "value": "TEST-publisher" },
+        { "name": "title", "type": "TEXT", "value": "TEST-title" },
+        { "name": "url", "type": "TEXT", "value": "https://TEST.invalid/" },
+        { "name": "jurisdiction", "type": "TEXT", "value": "TEST" },
+        { "name": "validFromYear", "type": "INT", "value": 1970 },
+        { "name": "validToYear", "type": "INT", "value": 1970 },
+        { "name": "validFrom", "type": "TEXT", "value": "1970-01-01" },
+        { "name": "validTo", "type": "TEXT", "value": "1970-01-01" },
+        { "name": "downloadedOn", "type": "TEXT", "value": "1970-01-01" },
+        { "name": "needId", "type": "TEXT", "value": "TEST-need" },
+        {
+          "name": "fileSha256",
+          "type": "BYTES",
+          "value": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
+        },
+        { "name": "fileBytes", "type": "INT", "value": 1 },
+        { "name": "pageCount", "type": "INT", "value": 1 },
+        {
+          "name": "textSha256",
+          "type": "BYTES",
+          "value": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
+        }
+      ],
+      "bytes": "001f646f637661756c742f76312f7369676e2f636f727075732d76657273696f6e001000000000000040008000000000000006001000000000000040008000000000000007000e544553542d7075626c6973686572000a544553542d7469746c65001568747470733a2f2f544553542e696e76616c69642f0004544553540004000007b20004000007b2000a313937302d30312d3031000a313937302d30312d3031000a313937302d30312d30310009544553542d6e6565640020000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f0004000000010004000000010020000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
+    },
+    {
+      "id": "E7",
+      "label": "docvault/v1/sign/corpus-release",
+      "fields": [
+        {
+          "name": "releaseId",
+          "type": "ID",
+          "value": "00000000-0000-4000-8000-000000000008"
+        },
+        { "name": "number", "type": "INT", "value": 1 },
+        { "name": "count", "type": "INT", "value": 1 },
+        {
+          "name": "versionId",
+          "type": "ID",
+          "value": "00000000-0000-4000-8000-000000000006"
+        },
+        {
+          "name": "signature",
+          "type": "BYTES",
+          "value": "544553542d7369676e6174757265"
+        },
+        {
+          "name": "bundleSha256",
+          "type": "BYTES",
+          "value": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
+        }
+      ],
+      "bytes": "001f646f637661756c742f76312f7369676e2f636f727075732d72656c65617365001000000000000040008000000000000008000400000001000400000001001000000000000040008000000000000006000e544553542d7369676e61747572650020000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
+    }
+  ],
+  "values": [
+    {
+      "id": "V1",
+      "use": "derive",
+      "input": "000102030405060708090a0b0c0d0e0f10111213",
+      "encoding": "V1",
+      "output": "e71a44e2740ff5fb772d149e93d1ae4d4f8f61a2cc4085d733f3e4f1caf65a39"
+    },
+    {
+      "id": "V2",
+      "use": "derive",
+      "input": "000102030405060708090a0b0c0d0e0f10111213",
+      "encoding": "V2",
+      "output": "4fb6d4022894be8ebbea377a8d910865c6d0dba9ced83d80cdc0d1cb96dc678a"
+    },
+    {
+      "id": "V3a",
+      "use": "derive",
+      "input": "e71a44e2740ff5fb772d149e93d1ae4d4f8f61a2cc4085d733f3e4f1caf65a39",
+      "encoding": "V3a",
+      "output": "d62293266964871aecad843a7483e3309ecede1bc02207a184309d258669ccac"
+    },
+    {
+      "id": "V3b",
+      "use": "derive-key-pair",
+      "input": "d62293266964871aecad843a7483e3309ecede1bc02207a184309d258669ccac",
+      "output": "460722cb15e81db0109bae3775d31ccc35cc4ad986ca825d613ec80bca8c6d97"
+    },
+    {
+      "id": "V3c",
+      "use": "public-of-private",
+      "input": "460722cb15e81db0109bae3775d31ccc35cc4ad986ca825d613ec80bca8c6d97",
+      "output": "5de4e208734bf51a5baccb3367290e7a32e515e1e802f4ec278358be43b3f620"
+    },
+    {
+      "id": "V4",
+      "use": "unseal",
+      "input": "460722cb15e81db0109bae3775d31ccc35cc4ad986ca825d613ec80bca8c6d97",
+      "encoding": "V4",
+      "envelope": "0101729d6561d2f278f4d70a0410502f81249b75689a7b0dfeb4d489aed6d481e362d751e0a5eba711aaf33a3a715609c391c60cb1a1584f68dcb7b6e3895dd2199d0bddbabfa77ec9c94e00529ea231a369",
+      "output": "404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f"
+    },
+    {
+      "id": "V5",
+      "use": "open",
+      "input": "404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f",
+      "encoding": "V5",
+      "envelope": "0101f0f1f2f3f4f5f6f7f8f9fafbb35c14619b37b79f18d4f292c1d5c0359f06c0280e8127742c4ebfe0f0f43a112abf9f75d3fe61608647ee3d4139ae47",
+      "output": "606162636465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f"
+    },
+    {
+      "id": "V6",
+      "use": "open",
+      "input": "606162636465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f",
+      "encoding": "V6",
+      "envelope": "0101f0f1f2f3f4f5f6f7f8f9fafb927348d2faca66435771ff07bc464cd07acc50f1f0dbff4ee24db003",
+      "output": "544553542d636f6e74656e74"
+    },
+    {
+      "id": "V7",
+      "use": "check-value",
+      "input": "404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f",
+      "encoding": "V7-info",
+      "message": "V7-message",
+      "output": "7b6a485f5452c634e61032ad417a50b1d692a9848f6c9bbb6b51ec7c53c28c4f"
+    },
+    {
+      "id": "V8a",
+      "use": "derive",
+      "input": "202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f",
+      "encoding": "V8a",
+      "output": "fa31386fb55e18939dd3301376118b870071ef4a03b58f2476b4a910f884a185"
+    },
+    {
+      "id": "V8b",
+      "use": "derive",
+      "input": "202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f",
+      "encoding": "V8b",
+      "output": "feecbed88f1730a621ab80934febbd29d0250570a3c5e02263b2c80f70546b1a"
+    },
+    {
+      "id": "V9a",
+      "use": "derive",
+      "input": "c0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf",
+      "encoding": "V9a",
+      "output": "463b2a13c0ef561139ea1282c9209ea32a4b96352d4545238e77b3ec107cf8a7"
+    },
+    {
+      "id": "V9b",
+      "use": "derive",
+      "input": "c0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf",
+      "encoding": "V9b",
+      "output": "3426eaf3202cedcc369ca5170c97748a4e09d3284d6e93b101e68ea4032e3f5a"
+    },
+    {
+      "id": "V10",
+      "use": "text",
+      "input": "000102030405060708090a0b0c0d0e0f10111213",
+      "kind": "RECOVERY_KEY",
+      "output": "000G-40R4-0M30-E209-185G-R38E-1W81-24GK",
+      "checkGroup": "PKBN"
+    },
+    {
+      "id": "V11",
+      "use": "open-stream",
+      "input": "606162636465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f",
+      "encoding": "V11",
+      "envelope": "010128101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f505152535455563542901e16b748369e0a842a8b08fe461cf0d3af8b474d3ff19898ed",
+      "output": "544553542d636f6e74656e74"
+    },
+    {
+      "id": "V12",
+      "use": "text",
+      "input": "000102030405060708090a0b0c0d0e0f10111213",
+      "kind": "VAULT_CODE",
+      "output": "000G-40R4-0M30-E209-185G-R38E-1W81-24GK",
+      "checkGroup": "FVAM"
+    }
+  ]
+}
