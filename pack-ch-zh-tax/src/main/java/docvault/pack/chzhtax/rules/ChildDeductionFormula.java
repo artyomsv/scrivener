@@ -43,23 +43,37 @@ record ChildDeductionFormula(String lineId, RuleConstant age, RuleConstant amoun
         ChildUpkeep upkeep = ChildUpkeep.of(answers);
         // Without an education, nobody needs to say who pays for an adult child.
         boolean open =
-                Stream.concat(minors.stream(), educated > 0 ? adults.stream() : Stream.empty())
+                Stream.concat(
+                                (Fault.is("minor_not_asked") ? List.<PersonFact>of() : minors)
+                                        .stream(),
+                                (educated > 0 && !Fault.is("adult_not_asked"))
+                                                || Fault.is("asks_all_adults")
+                                        ? adults.stream()
+                                        : Stream.empty())
                         .anyMatch(child -> !upkeep.isAnswered(child.personId()));
-        if (open) {
+        if (open && !Fault.is("open_child")) {
             return ChildSteps.doubt(GuideNotes.ANSWER_MISSING);
         }
         int paidAdults = paid(adults, upkeep);
-        int counted = Math.min(educated, paidAdults);
-        if (counted > 0 && educated < adults.size() && paidAdults < adults.size()) {
+        int counted =
+                Fault.is("ignores_education")
+                        ? paidAdults
+                        : Fault.is("ignores_upkeep") ? educated : Math.min(educated, paidAdults);
+        if (!Fault.is("which_adult")
+                && counted > 0
+                && educated < adults.size()
+                && paidAdults < adults.size()) {
             return ChildSteps.doubt(UpkeepTexts.WHICH_ADULT);
         }
-        return deduction(paid(minors, upkeep), counted);
+        return deduction(Fault.is("no_is_yes") ? minors.size() : paid(minors, upkeep), counted);
     }
 
     /** A child that was born after the tax year can be in the household already. */
     private boolean isMinor(YearFacts facts, PersonFact child) {
         return ChildSteps.age(facts, child)
-                .filter(years -> years >= 0 && years < age.value().intValueExact())
+                .filter(years ->
+                        (years >= 0 || Fault.is("next_year"))
+                                && years < age.value().intValueExact())
                 .isPresent();
     }
 
@@ -89,6 +103,7 @@ record ChildDeductionFormula(String lineId, RuleConstant age, RuleConstant amoun
         return new Result(
                 List.of(ChildSteps.step("child_deduction", operands, result)),
                 Optional.empty(),
-                Optional.of(UpkeepTexts.ADULT_MEANS).filter(note -> adults > 0));
+                Optional.of(UpkeepTexts.ADULT_MEANS)
+                        .filter(note -> adults > 0 && !Fault.is("no_note")));
     }
 }
