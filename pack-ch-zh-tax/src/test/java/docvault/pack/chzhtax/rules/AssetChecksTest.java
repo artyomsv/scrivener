@@ -6,12 +6,12 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import docvault.arch.Covers;
 import docvault.pack.api.DocumentFact;
 import docvault.pack.api.GuideField;
 import docvault.pack.api.GuideFieldState;
 import docvault.pack.api.OwnEntry;
 import docvault.pack.api.YearFacts;
-import docvault.arch.Covers;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;

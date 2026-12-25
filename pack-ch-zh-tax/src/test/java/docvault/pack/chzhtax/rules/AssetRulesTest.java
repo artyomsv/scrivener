@@ -4,9 +4,9 @@ import static docvault.pack.chzhtax.rules.AssetYear.assertDoubt;
 import static docvault.pack.chzhtax.rules.AssetYear.assertReady;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import docvault.arch.Covers;
 import docvault.pack.api.GuideFieldState;
 import docvault.pack.api.Step;
-import docvault.arch.Covers;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;

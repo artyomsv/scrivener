@@ -6,11 +6,11 @@ import static docvault.pack.chzhtax.rules.AssetYear.interest;
 import static docvault.pack.chzhtax.rules.AssetYear.statement;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import docvault.arch.Covers;
 import docvault.pack.api.GuideField;
 import docvault.pack.api.GuideFieldState;
 import docvault.pack.api.Operand;
 import docvault.pack.api.Step;
-import docvault.arch.Covers;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
