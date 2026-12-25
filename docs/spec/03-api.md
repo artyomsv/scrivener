@@ -160,7 +160,7 @@ Format: README, section 11. One class `ErrorMapper` in `docvault.service.web` ma
 | Unknown path, bad UUID in the path | 404 `not_found` |
 | Another fault that Quarkus finds | 401 `login_required`, 403 `role_missing`, 405 `method_not_allowed`, 413 `file_too_large`, 415 `media_type_refused`, 503 `service_unavailable`. All others from 400 to 499, for example a wrong `Accept`: 400 `malformed_request` |
 | SQL and S3 faults | Table in [02, section 4](02-data-model.md); S3 not reachable: 503 `service_unavailable` |
-| Keycloak not reachable | 503 `login_service_unavailable` |
+| Keycloak not reachable, also when it must renew a login | 503 `login_service_unavailable` |
 | Everything else | 500 `internal_error`. The log gets `REQUEST_FAILED` with request ID, class name and route name, no message text |
 
 - `Retry-After` is in whole seconds, rounded up, and is on each 429 and on 503 `service_unavailable`. Without a value in section 7.3 it is 1 for `too_many_requests`, 3600 for `ai_limit_reached` and 5 for `service_unavailable` (T).

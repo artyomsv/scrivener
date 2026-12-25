@@ -25,11 +25,17 @@ public class CurrentUser implements SignedInUser {
         this.identity = identity;
     }
 
-    /** An open path comes here also with a broken or old cookie. That is no login. */
+    /**
+     * An open path comes here also with a broken or old cookie. That is no login. But nobody knows
+     * it when Keycloak does not answer.
+     */
     public Optional<Login> login() {
         try {
             return Login.of(identity);
         } catch (RuntimeException failure) {
+            if (LoginRenewal.gotNoAnswer(failure)) {
+                throw new Refusal(ErrorCode.LOGIN_SERVICE_UNAVAILABLE);
+            }
             if (failure instanceof AuthenticationException) {
                 return Optional.empty();
             }
