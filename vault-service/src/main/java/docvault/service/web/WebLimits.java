@@ -7,8 +7,9 @@ import io.smallrye.config.WithDefault;
 import java.time.Duration;
 
 /**
- * The limits L20, L21 and L22 (docs/spec/README.md, section 14). Quarkus makes JsonBody before it
- * reads the other groups of the configuration. StaticInitSafe makes this group ready at that time.
+ * The limits L20, L21, L22 and L24 (docs/spec/README.md, section 14). Quarkus makes JsonBody before
+ * it reads the other groups of the configuration. StaticInitSafe makes this group ready at that
+ * time.
  */
 @StaticInitSafe
 @ConfigMapping(prefix = "docvault.web")
@@ -24,4 +25,8 @@ interface WebLimits {
     /** How long the key of a create request is kept. */
     @WithDefault("24h")
     Duration idempotency();
+
+    /** Requests per second of one user. The peak follows from it, see UserRates. */
+    @WithDefault("20")
+    int maxRate();
 }
