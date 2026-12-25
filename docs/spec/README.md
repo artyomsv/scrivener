@@ -686,6 +686,7 @@ Each next job is made in the intake, so only while the vault is open.
 | `STARTING` | `RUNNING` | `/job/v1/key` answered with the packet |
 | `STARTING` | `WAITING_UNLOCK` | Vault locked before the packet. Not counted as a try |
 | `STARTING`, `RUNNING` | `QUEUED` or `WAITING_UNLOCK` | Technical error or lost lease, tries left. `tries` + 1, pause before the next claim |
+| `STARTING`, `RUNNING` | `WAITING_UNLOCK` | Restore of a backup (part 09, section 21). Not counted as a try |
 | `STARTING`, `RUNNING` | `FAILED` | Final error, or no tries left |
 | `RUNNING` | `RESULT_STORED` | `/job/v1/result` accepted. The vault may be locked |
 | `RESULT_STORED` | `DONE` | Intake, now or at the next unlock |

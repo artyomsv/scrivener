@@ -13,6 +13,10 @@ test(
       .getByRole("paragraph")
       .filter({ hasText: "You are logged out." });
     await expect(message).toBeVisible();
+    // The login service has answered, so its login is over too and nothing more is to say.
+    await expect(
+      page.getByRole("paragraph").filter({ hasText: "may still be open" }),
+    ).toHaveCount(0);
     expect((await me(page)).appState).toBe("ANONYMOUS");
     expect(await page.evaluate(() => sessionStorage.length)).toBe(0);
     await page.reload();
