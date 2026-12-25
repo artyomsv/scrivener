@@ -70,8 +70,8 @@ services:
     <<: *hard
     image: docker.io/chrislusf/seaweedfs@sha256:f26673b1a6c7545d8b68f70513ebe07b71d2c5d1173357039e5b679bcb5ea168
     # SeaweedFS reads its S3 keys from one JSON file, so it is made here, in memory. The key "app"
-    # gets only its three buckets, the key "backup" only the backup place. The key "admin" makes
-    # the buckets; only db-init gets it.
+    # gets only its three buckets, the key "backup" only the backup place. "backup_read" can only read
+    # the three buckets. The key "admin" makes the buckets; only db-init gets it.
     entrypoint:
       - sh
       - -euc
@@ -80,6 +80,7 @@ services:
         admin=$$(cat /run/secrets/s3_admin)
         app=$$(cat /run/secrets/s3_app)
         backup=$$(cat /run/secrets/s3_backup)
+        backup_read=$$(cat /run/secrets/s3_backup_read)
         cat >/tmp/keys.json <<JSON
         {"identities": [
           {"name": "admin", "credentials": [{"accessKey": "admin", "secretKey": "$$admin"}],
@@ -89,7 +90,11 @@ services:
                        "Read:corpus", "Write:corpus", "List:corpus",
                        "Read:control", "Write:control", "List:control"]},
           {"name": "backup", "credentials": [{"accessKey": "backup", "secretKey": "$$backup"}],
-           "actions": ["Read:backup", "Write:backup", "List:backup"]}
+           "actions": ["Read:backup", "Write:backup", "List:backup",
+                       "Read:backup-control", "Write:backup-control", "List:backup-control"]},
+          {"name": "backup_read", "credentials": [{"accessKey": "backup_read", "secretKey": "$$backup_read"}],
+           "actions": ["Read:vault", "List:vault", "Read:corpus", "List:corpus",
+                       "Read:control", "List:control"]}
         ]}
         JSON
         exec /entrypoint.sh "$$@"
@@ -127,7 +132,14 @@ services:
       WEED_GRPC_CA: /run/secrets/tls_ca
       WEED_GRPC_S3_CERT: /run/secrets/tls_s3_crt
       WEED_GRPC_S3_KEY: /run/secrets/tls_s3_key
-    secrets: [s3_admin, s3_app, s3_backup, tls_ca, tls_s3_crt, tls_s3_key]
+    secrets:
+      - s3_admin
+      - s3_app
+      - s3_backup
+      - s3_backup_read
+      - tls_ca
+      - tls_s3_crt
+      - tls_s3_key
     volumes:
       # A new volume gets the mode of the folder in the image. /data belongs to the user 1000 there,
       # but /var/tmp has the mode 1777, so each user can write.
@@ -216,16 +228,24 @@ services:
     environment:
       PGHOST: postgres.localhost
       PGSSLROOTCERT: /run/secrets/tls_ca
+      DOCVAULT_S3_ENDPOINT: https://s3.localhost:8333
+      DOCVAULT_S3_PROVIDER: SeaweedFS
+      DOCVAULT_S3_KEY_ID: backup_read
+      DOCVAULT_S3_BUCKET_VAULT: vault
+      DOCVAULT_S3_BUCKET_CORPUS: corpus
+      DOCVAULT_S3_BUCKET_CONTROL: control
       DOCVAULT_BACKUP_S3_ENDPOINT: https://s3.localhost:8333
       DOCVAULT_BACKUP_S3_PROVIDER: SeaweedFS
       DOCVAULT_BACKUP_S3_KEY_ID: backup
       DOCVAULT_BACKUP_S3_BUCKET: backup
+      DOCVAULT_BACKUP_S3_BUCKET_CONTROL: backup-control
       RCLONE_CA_CERT: /run/secrets/tls_ca
     secrets:
       - backup_recipient
       - db_backup
       - db_keycloak_backup
       - s3_backup
+      - s3_backup_read
       - tls_ca
     tmpfs:
       - /tmp:size=16m,mode=1777,noexec,nosuid
@@ -391,6 +411,7 @@ secrets:
   s3_admin: { file: ./secrets/s3_admin }
   s3_app: { file: ./secrets/s3_app }
   s3_backup: { file: ./secrets/s3_backup }
+  s3_backup_read: { file: ./secrets/s3_backup_read }
   # Not secret. Only the owner of the backup has the private key (section 12.2).
   backup_recipient: { file: ./secrets/backup_recipient }
   keycloak_admin: { file: ./secrets/keycloak_admin }

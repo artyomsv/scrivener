@@ -710,7 +710,7 @@ The address of the realm, the CA of Keycloak and the file with the secret of the
 
 The runner uses a separate bearer login on the internal port (part 04). Tokens stay in the encrypted login cookie of Quarkus. No table holds them.
 
-**Identity.** `CurrentUser` (request scope, package `account`) reads `sub`, `sid` and `auth_time` from the ID token through the public interface `JsonWebToken`. A missing `sub` or `sid` means: not logged in. The user name is only shown, never used as a key.
+**Identity.** `CurrentUser` (request scope, package `account`) reads `sub`, `sid` and `auth_time` from the ID token through the public interface `JsonWebToken`. A missing `sub` or `sid` means: not logged in, on each path. The login check of the package `web` and `CurrentUser` ask the same record `Login`. A missing `auth_time` counts as a very old login. The user name is only shown, never used as a key.
 
 ### 12.1 Login and logout
 
