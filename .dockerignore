@@ -6,6 +6,7 @@
 !NOTICE
 !build/licences/*.txt
 !deploy/images/java.options
+!deploy/keycloak/realm-docvault.json
 !deploy/ops/*.sh
 !deploy/postgres/*.sh
 !ui/dist/

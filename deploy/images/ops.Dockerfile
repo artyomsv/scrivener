@@ -5,7 +5,8 @@
 # hadolint ignore=DL3006
 FROM base-ops
 COPY --link --chown=0:0 LICENSE NOTICE /licenses/
-COPY --link --chown=0:0 deploy/postgres/01-roles.sh deploy/postgres/passwords.sh deploy/ops/ /ops/
+COPY --link --chown=0:0 deploy/postgres/01-roles.sh deploy/postgres/passwords.sh \
+  deploy/keycloak/realm-docvault.json deploy/ops/ /ops/
 # The root is read-only and the user can have any ID, so /tmp in memory is the only place for a file.
 ENV HOME=/tmp
 USER 10012:10012

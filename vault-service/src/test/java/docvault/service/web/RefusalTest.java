@@ -36,6 +36,13 @@ class RefusalTest {
     }
 
     @Test
+    void aPartOfASecondIsAWholeOne() {
+        Refusal refusal = new Refusal(ErrorCode.TOO_MANY_REQUESTS, Duration.ofMillis(1));
+
+        assertEquals(Optional.of(Duration.ofSeconds(1)), refusal.retryAfter());
+    }
+
+    @Test
     void wrongFieldsAreNamed() {
         Refusal refusal = Refusal.ofField("limit", FieldCode.TOO_LARGE);
 
