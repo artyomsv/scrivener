@@ -9,7 +9,12 @@
 {{- end }}
 
 {{- define "docvault.loginPort" -}}
-{{ regexFind "[0-9]+$" (regexFind ":[0-9]+$" (include "docvault.loginOrigin" .)) | default "443" }}
+{{ include "docvault.urlPort" (include "docvault.loginOrigin" .) }}
+{{- end }}
+
+{{/* The port of an https address without a path. Call: the address */}}
+{{- define "docvault.urlPort" -}}
+{{ regexFind "[0-9]+$" (regexFind ":[0-9]+$" .) | default "443" }}
 {{- end }}
 
 {{/* What a Service or a Deployment selects. Call: list <root> <component> */}}
@@ -71,6 +76,15 @@ resources:
     memory: {{ . }}
   limits:
     memory: {{ . }}
+{{- end }}
+
+{{/* One file of a projected volume. Call: list <name of the Secret> <key> <name of the file> */}}
+{{- define "docvault.secretFile" -}}
+- secret:
+    name: {{ index . 0 }}
+    items:
+      - key: {{ index . 1 }}
+        path: {{ index . 2 }}
 {{- end }}
 
 {{/*
