@@ -51,7 +51,7 @@ public final class SpecTable {
         return codes(sentence).stream().filter(code -> code.matches("[A-Z_]+")).toList();
     }
 
-    static List<String> codes(String cell) {
+    public static List<String> codes(String cell) {
         return CODE.matcher(cell).results().map((MatchResult found) -> found.group(1)).toList();
     }
 
