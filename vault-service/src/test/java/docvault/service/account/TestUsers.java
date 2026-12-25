@@ -1,10 +1,14 @@
 package docvault.service.account;
 
+import docvault.service.accesslog.AccessAction;
+import docvault.service.accesslog.AccessEvent;
+import docvault.service.accesslog.dao.AccessLogDao;
 import docvault.service.account.dao.UserDao;
 import docvault.service.db.Binder;
 import docvault.service.db.OneConnection;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 /** New people for one test class, and their rows in the shared database. */
@@ -82,6 +86,19 @@ public final class TestUsers implements AutoCloseable {
                                     statement.setBytes(3, new byte[32]);
                                     statement.setBytes(4, new byte[32]);
                                 }));
+    }
+
+    /** The line stays in the database, because the service cannot delete one. */
+    public void addLogLine(String sub) {
+        AccessEvent event =
+                new AccessEvent(
+                        AccessAction.LOGIN, Optional.empty(), Optional.empty(), Optional.empty());
+        connection.asUser(
+                sub,
+                tx -> {
+                    new AccessLogDao().add(tx, event);
+                    return true;
+                });
     }
 
     @Override

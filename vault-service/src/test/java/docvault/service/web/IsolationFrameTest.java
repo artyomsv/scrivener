@@ -10,11 +10,10 @@ import docvault.service.db.PoolSettings;
 import docvault.service.ops.TestCertificate;
 import docvault.service.web.IsolationList.AttackClass;
 import docvault.service.web.IsolationList.Entry;
-import docvault.service.web.IsolationUsers.Records;
 import io.quarkus.test.common.WithTestResource;
 import io.quarkus.test.junit.QuarkusTest;
-import io.vertx.core.json.JsonObject;
 import jakarta.inject.Inject;
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -25,7 +24,10 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
-/** The attacks of IsolationTest find each planted fault. The routes are those of IsolationProbe. */
+/**
+ * The attacks of IsolationTest find each planted fault. The routes are those of IsolationProbe and
+ * AttackerProbe.
+ */
 @QuarkusTest
 @WithTestResource(TestCertificate.class)
 @WithTestResource(PoolSettings.class)
@@ -42,6 +44,11 @@ class IsolationFrameTest {
                     testSelectionCreate:
                       class: BODY_ID
                       body: { recordIds: ["{testRecord}", "{testRecord}"] }
+                    testPlanCreate:
+                      class: BODY_ID
+                      body:
+                        recordId: "{testRecord}"
+                        places: [{ placeId: "{testRecord}", documentTypeId: TEST-type }]
                     testRecordList:
                       class: LIST
                     testSelfGet:
@@ -53,6 +60,7 @@ class IsolationFrameTest {
                     """);
 
     @Inject IsolationProbe probe;
+    @Inject TestClock clock;
 
     private Map<String, ApiOperation> operations;
     private IsolationUsers users;
@@ -60,25 +68,7 @@ class IsolationFrameTest {
     @BeforeEach
     void logIn() throws Exception {
         operations = ApiOperation.all();
-        IsolationProbe store = probe;
-        users =
-                new IsolationUsers(
-                        new Records() {
-                            @Override
-                            public Set<String> kinds() {
-                                return Set.of("testRecord");
-                            }
-
-                            @Override
-                            public String add(String kind, String sub) {
-                                return store.add(sub);
-                            }
-
-                            @Override
-                            public String rowsOf(String sub) {
-                                return store.rowsOf(sub);
-                            }
-                        });
+        users = new IsolationUsers(probe);
     }
 
     @AfterEach
@@ -117,15 +107,61 @@ class IsolationFrameTest {
         "testRecordGet, testChangingRecordGet, B changed a record of A",
         "testRecordGet, testLostRecordGet, the own request of a user gets 404",
         "testSelectionCreate, testOpenSelectionCreate, B sends the ID of A and gets 200",
-        "testRecordList, testOpenRecordList, the list of B holds a text of A",
+        "testRecordList, testOpenRecordList, the answer for B holds a text of A",
         "testRecordList, testCountingRecordList, changes with a new record of A",
         "testSelfGet, testOpenSelfGet, the answer for B holds a text of A",
-        "testFactGet, testOpenFactGet, the answer holds a text of the user"
+        "testFactGet, testOpenFactGet, the answer holds a text of the user",
+        "testRecordGet, testOperatorRecordGet, operator sends the ID of A and gets 200",
+        "testRecordGet, testEditorRecordGet, corpus-editor sends the ID of A and gets 200",
+        "testRecordGet, testNoVaultRecordGet, no-vault sends the ID of A and gets 200",
+        "testRecordList, testOperatorRecordList, the answer for operator holds a text of A",
+        "testStaffGet, testOpenStaffGet, the answer for operator holds a text of A",
+        "testFactGet, testChangingFactGet, B changed a record of A",
+        "testSelectionCreate, testMakingSelectionCreate, a refused request changed a row of B"
     })
     void aRouteThatForgetsTheUserIsFound(String good, String bad, String problem) throws Exception {
         List<String> found = problems(bad, GOOD.get(good));
 
         assertTrue(found.stream().anyMatch(text -> text.contains(problem)), found::toString);
+    }
+
+    /** Until there are vault sessions, each vault is locked. That tells B nothing about A. */
+    @Test
+    void aLockedVaultIsNoFaultOfAnAttacker() throws Exception {
+        assertEquals(
+                List.of(
+                        "testLockedRecordGet: B sends the ID of A and gets 423",
+                        "testLockedRecordGet: the own request of a user gets 423"),
+                problems("testLockedRecordGet", GOOD.get("testRecordGet")));
+    }
+
+    /** Each ID that the entry leaves out would never be attacked. */
+    @ParameterizedTest
+    @CsvSource(
+            delimiter = '|',
+            quoteCharacter = '"',
+            value = {
+                "recordId | { places: [{ placeId: '{testRecord}', documentTypeId: TEST-type }] }",
+                "places[].placeId | { recordId: '{testRecord}', places: [{ documentTypeId: T }] }",
+                "places[].placeId | { recordId: '{testRecord}', places: [] }",
+                "places[].documentTypeId"
+                        + " | { recordId: '{testRecord}', places: [{ placeId: '{testRecord}' }] }"
+            })
+    void anIdThatTheBodyOfTheEntryLeavesOutIsFound(String field, String body) {
+        String text = "testPlanCreate: { class: BODY_ID, body: " + body + " }";
+        Entry entry = IsolationList.parse(text).get("testPlanCreate");
+
+        List<String> found = IsolationList.problems(operation("testPlanCreate"), entry);
+
+        String problem = "testPlanCreate: the body has no ID in its field " + field;
+        assertTrue(found.contains(problem), found::toString);
+    }
+
+    @Test
+    void anIdInTheQueryIsFound() throws Exception {
+        assertEquals(
+                List.of("testQueryRecordGet: the query has the ID recordId, and none may"),
+                problems("testQueryRecordGet", GOOD.get("testFactGet")));
     }
 
     /** The filter knows the real state, so here the file claims another one. */
@@ -144,27 +180,6 @@ class IsolationFrameTest {
                 IsolationAttack.problems(users, operation, new Entry(type, Map.of(), Map.of()));
 
         assertTrue(found.stream().anyMatch(text -> text.contains(problem)), found::toString);
-    }
-
-    @ParameterizedTest
-    @ValueSource(
-            strings = {
-                "{'format': 'uuid'}",
-                "{'properties': {'recordId': {}}}",
-                "{'items': {'format': 'uuid'}}",
-                "{'additionalProperties': {'format': 'uuid'}}",
-                "{'properties': {'text': {'anyOf': [{'format': 'uuid'}]}}}"
-            })
-    void anIdDeepInTheBodyIsFound(String schema) {
-        assertFalse(withBody("{'properties': {'text': {}}}").takesAnId());
-        assertTrue(withBody(schema).takesAnId());
-    }
-
-    private static ApiOperation withBody(String schema) {
-        JsonObject json = new JsonObject(schema.replace('\'', '"'));
-        JsonObject types = JsonObject.of("application/json", JsonObject.of("schema", json));
-        JsonObject content = JsonObject.of("requestBody", JsonObject.of("content", types));
-        return new ApiOperation("testBody", "POST", "/api/test", content, new JsonObject());
     }
 
     @ParameterizedTest
@@ -195,6 +210,8 @@ class IsolationFrameTest {
     }
 
     private List<String> problems(String id, Entry entry) throws Exception {
+        // Else a user is refused after 60 requests, because of too many (L24).
+        clock.skip(Duration.ofSeconds(UserRates.PEAK_SECONDS));
         return IsolationAttack.problems(users, operation(id), entry);
     }
 

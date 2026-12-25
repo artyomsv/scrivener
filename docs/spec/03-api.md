@@ -830,9 +830,9 @@ uploadList:
 |---|---|
 | `class` | `ID`, `BODY_ID`, `LIST`, `SELF`, `ROLE` or `PUBLIC` (part 10, section 6.2). It decides which requests are sent and which answers are right |
 | `path` | A value for each variable of the path. `{document}` stands for the ID of a new record of this kind. Not needed for `ROLE` |
-| `body` | A valid body, also with such IDs |
+| `body` | A valid body, with such an ID in each field of the type UUID, also in a field that may be missing. Another field with the name of an ID needs a value, for example `documentTypeId` |
 
-No other field is permitted. A new route needs its entry, and only a new kind of record needs code: `IsolationTest` makes the records of A and B.
+No other field is permitted. A body that leaves out an ID fails, and also a route with an ID in its query (section 1). A new route needs its entry, and only a new kind of record needs code: `IsolationTest` makes the records of A and B.
 
 | Check | Expectation |
 |---|---|
