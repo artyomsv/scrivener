@@ -1,0 +1,171 @@
+import type { Cookie, Locator, Page } from "@playwright/test";
+import { target } from "../target.ts";
+import { expect, test as base } from "./listeners.ts";
+import { oneTimeCode } from "./oneTimeCode.ts";
+import { Users, type TestUser } from "./users.ts";
+
+// Login with a second factor (part 11, section 7.3). A test with a user takes its "test" from here.
+
+const APP = new URL(target.baseUrl).origin;
+
+interface OfTheTest {
+  /** An own user, for a test that changes a login or a second factor. */
+  makeUser: Users["make"];
+  /** The user of this worker. The browser of the test has the stored login cookies. */
+  signedIn: TestUser;
+}
+
+interface StoredLogin {
+  readonly user: TestUser;
+  cookies: Cookie[];
+}
+
+interface OfTheWorker {
+  users: Users;
+  storedLogin: StoredLogin;
+}
+
+/** Without the query, because it can hold a code. */
+function placeOf(page: Page): string {
+  const { origin, pathname } = new URL(page.url());
+  return `${origin === APP ? "app" : "login"} ${pathname}`;
+}
+
+export async function expectStartPage(page: Page): Promise<void> {
+  await expect.poll(() => placeOf(page)).toBe("app /");
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+}
+
+/** The log of a red "fill" shows the value. This log does not. */
+async function enter(field: Locator, value: string): Promise<void> {
+  await expect(field).toBeEditable();
+  await field.evaluate((element: HTMLInputElement, text) => {
+    element.value = text;
+  }, value);
+}
+
+/** What the authenticator app of the user shows now. */
+export function codeOf(user: TestUser, key = user.key): string {
+  if (key === undefined) throw new Error("This user has no second factor yet.");
+  const code = oneTimeCode(key, Date.now() / 1000);
+  user.secrets.add(code);
+  return code;
+}
+
+/** The form of the password, which is the first page of a login. */
+export function passwordField(page: Page): Locator {
+  return page.getByLabel("Password", { exact: true });
+}
+
+/** The form that comes after the right password. */
+export function codeField(page: Page): Locator {
+  return page.getByRole("textbox", { name: "One-time code", exact: true });
+}
+
+export async function sendPassword(page: Page, user: TestUser): Promise<void> {
+  await page.goto("/api/auth/login");
+  await enter(
+    page.getByRole("textbox", { name: "Username", exact: true }),
+    user.name,
+  );
+  await enter(passwordField(page), user.password);
+  await page.getByRole("button", { name: "Sign In", exact: true }).click();
+}
+
+export async function sendCode(page: Page, code: string): Promise<void> {
+  await enter(codeField(page), code);
+  await page.getByRole("button", { name: "Sign In", exact: true }).click();
+}
+
+export async function signIn(page: Page, user: TestUser): Promise<void> {
+  await sendPassword(page, user);
+  await sendCode(page, codeOf(user));
+  await expectStartPage(page);
+}
+
+/** What the picture on the page holds for the authenticator app. No text of the page shows it. */
+async function keyOfThePicture(send: Locator): Promise<string> {
+  const key = await send.evaluate((button: HTMLInputElement) => {
+    const value = new FormData(button.form ?? undefined).get("totpSecret");
+    return typeof value === "string" ? value : "";
+  });
+  if (key === "") throw new Error("The page has no key for a second factor.");
+  return key;
+}
+
+/** The page that a new user sees after the right password. */
+export async function setUpSecondFactor(
+  page: Page,
+  user: TestUser,
+): Promise<void> {
+  const send = page.getByRole("button", { name: "Submit", exact: true });
+  const key = await keyOfThePicture(send);
+  user.secrets.add(key);
+  // The fields of this page have no name for a screen reader. The first one is for the code.
+  await enter(page.getByRole("textbox").first(), codeOf(user, key));
+  await send.click();
+}
+
+interface Me {
+  appState: string;
+  roles: string[];
+}
+
+/** Who the app sees. Any page of the app must be open. */
+export async function me(page: Page): Promise<Me> {
+  return page.evaluate(async () => {
+    const answer = await fetch("/api/me");
+    const { appState, roles } = (await answer.json()) as Me;
+    return { appState, roles };
+  });
+}
+
+async function keep(page: Page, login: StoredLogin): Promise<void> {
+  login.cookies = await page.context().cookies();
+  login.user.secrets.add(
+    // A shorter value is no secret, and it would be found everywhere.
+    ...login.cookies
+      .map(({ value }) => value.replaceAll('"', ""))
+      .filter((value) => value.length >= 16),
+  );
+}
+
+export const test = base.extend<OfTheTest, OfTheWorker>({
+  // A trace holds each cookie and each typed text, and a picture shows the key of the second factor.
+  // ci/browser-set.sh proves with a planted fault that no report of these tests holds one.
+  trace: "off",
+  screenshot: "off",
+  locale: "en-GB",
+
+  users: [
+    async ({}, use, { workerIndex }) => {
+      const users = new Users(workerIndex);
+      await use(users);
+      await users.deleteAll();
+    },
+    { scope: "worker" },
+  ],
+  storedLogin: [
+    async ({ users }, use) => {
+      await use({ user: await users.make("is set up"), cookies: [] });
+    },
+    { scope: "worker" },
+  ],
+  makeUser: async ({ users }, use) => {
+    await use((secondFactor) => users.make(secondFactor));
+  },
+  // Only the first test of a worker uses the forms, so the listeners also watch this login.
+  signedIn: async ({ page, storedLogin }, use) => {
+    if (storedLogin.cookies.length === 0) {
+      await signIn(page, storedLogin.user);
+    } else {
+      await page.context().addCookies(storedLogin.cookies);
+    }
+    await keep(page, storedLogin);
+    await use(storedLogin.user);
+    // The app can renew the login during a test, and the old cookies then work no more.
+    await keep(page, storedLogin);
+  },
+});
+
+export { expect } from "./listeners.ts";
