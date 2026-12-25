@@ -232,7 +232,7 @@ One job, `images gate`. No push, no artifact with an image, no secret. It has wo
 | Repeat, only on a pull request | `ci/repeat-browser-tests.sh` runs new and changed browser tests 10 times (section 7.7) | 60 s, max 180 s |
 
 - `ci/timed.sh` writes the time of each step and check into the summary, and a warning when all took more than 9 minutes. The aim is 7 minutes for half of the runs. Measured on 25.12.2026 without a cache of Gradle: 9:46 and 10:06, with 151 and 158 s for the build. The job before it did one check after the other and needed 11:44 to 12:10 with a cache.
-- **A new check without a browser** is one more line in the workflow. It needs own ports, folders and names of containers, because all of them run at the same time.
+- **A new check without a browser** is one more line in the workflow. It needs own ports, folders and names of containers, because all of them run at the same time. They also slow each other down. So a case waits for a sign, for example a line in a log, and never for a fixed time. Its longest wait is far above the normal time.
 - **The browser steps run alone.** A new container gives the machine a new network card, and Chromium stops its loads then. The stack of the browser set is the last one, because it keeps running for the repeat.
 - **`testStack` is not here.** It runs with its own stack in `local-init` (4.1), also for changes that touch no image.
 - **From step 3b this budget needs the ready base images.** They are public, so each pull request can pull them. Without them it would build `docproc-base` again: 5 to 10 min more (T).
@@ -457,7 +457,7 @@ e2e/
   playwright.repeat.config.ts  10 runs of new and changed tests, section 7.7
   target.ts                the only file with an address or a variable of the environment
   lint/                    own ESLint rules and their planted faults
-  fixtures/                listeners, users, vault, documents, pictures beside the reference
+  fixtures/                listeners, users, login, vault, documents, pictures beside the reference
   api/                     types generated from the OpenAPI file
   tests/<feature>/         one file per page or flow
   component-page/          the component page of ui and its pictures, own configuration, behind the image `web`. Also the unlock key, until a page makes it
@@ -473,7 +473,7 @@ Rules, each checked by ESLint or `arch`:
    - Console output is each line, and each error that nobody catches.
    - Another origin is each one except `E2E_BASE_URL`. The origin of `E2E_LOGIN_URL` is permitted for a navigation, and for requests of the login page itself. A WebSocket counts too. A service worker has no page, so its finding says "no page".
    - The test becomes red at its end, and its message names each finding with kind and path. The detail (text, blocked address, origin) is there only for the local stack.
-4. The target comes only from `E2E_BASE_URL`, `E2E_LOGIN_URL` and `E2E_USER_SOURCE`. The only default is the local stack. An address needs `https`. `E2E_USER_SOURCE` is `local` (users are made in the Keycloak of the local stack) or `stage` (E33-13 decides how a stage gives its users). An empty variable or another value stops the run before the first test, and the message does not show the value.
+4. The target comes only from `E2E_BASE_URL`, `E2E_LOGIN_URL` and `E2E_USER_SOURCE`. The only default is the local stack. An address needs `https`. `E2E_USER_SOURCE` is `local` (users are made in the Keycloak of the local stack) or `stage` (E33-13 decides how a stage gives its users). An empty variable or another value stops the run before the first test, and the message does not show the value. `ci/browser-tests.sh` adds `E2E_SECRETS_FOLDER`, the secrets folder of the stack that has this CA, and `E2E_RUN`, 8 random characters. Only tests with a user need them.
 5. Data is prepared through the public API with the generated types, never with SQL. If the API changes, the compiler finds it.
 
 **Self-tests of the listeners:** `ci/test-browser-frame.sh` serves `self-test/pages` with a foreign nginx image from `deploy/images.lock`. Each page has one planted fault, and its test must be red with exactly the named findings. A clean page and the way to the login must be green. Then the script switches listeners off in a copy, and the self-tests must see it. The certificates come from `deploy/local/init.sh`, so the pages have names of the local stack.
@@ -482,11 +482,13 @@ Rules, each checked by ESLint or `arch`:
 
 | Need | Fixture |
 |---|---|
-| User | New per worker; new per test when the test changes keys, sessions or the account. Name `TEST-e2e-<run>-<worker>-<n>`, made through the admin API of the test Keycloak |
-| Second factor | One test sets it up through the page. All others use a known secret. **One login per user**: a one-time code works only once, so other tests load the stored login cookies |
+| User | New per worker; new per test when the test changes keys, sessions or the account. Name `TEST-e2e-<run>-<worker>-<n>`, made through the admin API of the test Keycloak with the client `docvault-accounts`, which can only manage users (09, section 11.1). Deleted when the worker ends |
+| Second factor | One test sets it up through the page. All others use a known secret. **One login per user**: a one-time code works only once, so other tests load the stored login cookies. The first test of a worker logs in through the page. The cookies stay in the memory of the worker and are read again after each test, because the app can renew the login |
 | Test of the first run, or of a replacement of the vault code or recovery key | Makes its own user and vault |
 | Open vault | Made once per worker. The vault code and the recovery key stay in the memory of the worker; each test opens a new context and unlocks with the vault code |
 | End of each test | Locks the vault, also after a failure. Else limit L61 (8 open vaults) breaks the next tests |
+
+A test with a user takes its `test` from `fixtures/login.ts`. All secret values of a user (password, key of the second factor, codes, cookies) are also in the file `e2e/<name>` of the secrets folder of the stack. No artifact takes this folder, and the checks of section 7.8 search for each of its lines. The file must be new, so two workers never have the same user. The set shows that a new user has no role. That a user without a role is refused comes with the first path that needs one.
 
 Two workers at first, three after a measurement. Tests that change a global setting or restart a service are in the project `serial`.
 
@@ -557,10 +559,14 @@ A Playwright trace holds page content, cookies and every typed text, also a vaul
 |---|---|
 | File types | Only those that Playwright writes: `trace.zip`, pictures, `error-context.md`, `.last-run.json`, and in a trace its known folders. No link. The HTML report is not permitted: it holds many foreign addresses |
 | Size | Folder max 50 MB (T), unpacked max 200 MB (T) |
-| Secrets | No line of a file in the secrets folder of the stack. A secret with less than 8 characters stops the check |
+| Secrets | No line of a file in the secrets folder of the stack. A secret with less than 8 characters stops the check. A line of 6 digits is a one-time code: it is searched only as a whole word in `error-context.md`, because the numbers of a trace can hold the same digits |
 | Addresses | Only `*.localhost`, also when the address is written in JSON or in a query. Three fixed texts are permitted, because they are in pages and scripts: `http://www.w3.org` (names of XML languages), `https://react.dev` (error texts of React) and the error page of Chromium |
 
-It prints the name of the file and the rule, never the value. It does not read the text inside a picture. A finding stops the upload, not the test result: the step then shows a warning, and the upload runs only when the check was green. The check is also not green when it could not run.
+**Tests with a login have no trace and no screenshot**, because these hold each cookie, typed text and the picture for the second factor. `ci/browser-set.sh` runs a red test with a login: its reports hold no secret, and with the trace switched on the guard finds one.
+
+**Log of the job:** when `ci/browser-tests.sh` knows the secrets folder, it shows the output of Playwright only at the end and through `ci/hide-secrets.sh`. Each line with a secret of 6 characters or more is replaced, and the run is red.
+
+`ci/report-guard.sh` prints the name of the file and the rule, never the value. It does not read the text inside a picture. A finding stops the upload, not the test result: the step then shows a warning, and the upload runs only when the check was green. The check is also not green when it could not run.
 
 ---
 

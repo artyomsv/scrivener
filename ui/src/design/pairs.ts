@@ -48,6 +48,8 @@ export const PAIRS: readonly Pair[] = [
     each(4.5, ["--color-ink", `--color-${name}`], [`--color-${name}-soft`]),
   ),
   ...each(4.5, ["--color-on-primary"], ["--color-primary"]),
+  ...each(4.5, ["--color-bg", "--color-surface"], ["--color-ink"]),
+  ...each(4.5, ["--brand-slab-locked"], ["--brand-on-slab-locked"]),
   ...each(4.5, ["--color-on-accent"], ["--color-accent"]),
   ...["slab-locked", "slab-open", "source", "danger-solid"].flatMap((name) =>
     each(4.5, [`--brand-on-${name}`], [`--brand-${name}`]),
