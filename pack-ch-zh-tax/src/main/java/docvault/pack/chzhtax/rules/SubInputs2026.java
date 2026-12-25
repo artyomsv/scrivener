@@ -28,14 +28,19 @@ final class SubInputs2026 {
 
     static List<LineInputs> premiums() {
         String paper = "health_premiums";
+        String bill = "insurance_premium";
         return List.of(
-                line(PREMIUMS, 601).paper(paper, "premiums_health").build(),
+                line(PREMIUMS, 601).paper(paper, "premiums_health").always(paper).build(),
                 line(PREMIUMS, 602)
                         .paper(paper, "premiums_accident")
-                        .paper("insurance_premium", "amount", ACCIDENT)
+                        .paper(bill, "amount", ACCIDENT)
+                        .always(bill)
                         .build(),
-                line(PREMIUMS, 603).paper("insurance_premium", "amount", LIFE).build(),
-                line(PREMIUMS, 604).paper("bank_tax_statement", "savings_interest").build(),
+                line(PREMIUMS, 603).paper(bill, "amount", LIFE).always(bill).build(),
+                line(PREMIUMS, 604)
+                        .paper("bank_tax_statement", "savings_interest")
+                        .always("bank_tax_statement", "bank_interest_statement")
+                        .build(),
                 line(PREMIUMS, 607).lines(PREMIUMS, 601, 602, 603, 604).build(),
                 line(PREMIUMS, 605)
                         .paper(paper, "premium_reduction")

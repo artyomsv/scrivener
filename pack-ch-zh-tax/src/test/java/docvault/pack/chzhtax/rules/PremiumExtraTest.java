@@ -2,12 +2,9 @@ package docvault.pack.chzhtax.rules;
 
 import static docvault.pack.chzhtax.rules.PremiumCase.constant;
 import static docvault.pack.chzhtax.rules.PremiumCase.single;
-import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import docvault.arch.Covers;
 import java.math.BigDecimal;
-import java.util.List;
-import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -84,7 +81,12 @@ class PremiumExtraTest {
     void aChildOutsideTheHouseholdCountsByItsDeduction() {
         PremiumCase known = single().health("1").says("children_outside_household", "1");
         String deduction = constant("child_deduction.state").toPlainString();
-        assertNoResult(known);
+        known.assertOpen(
+                GuideNotes.PART_MISSING,
+                "premiums.613.state",
+                "premiums.616.state",
+                "premiums.270.state",
+                "deductions.270.state");
 
         known.own("line_372", deduction);
         known.assertReady(constant("premium_child.state"), "premiums.613.state");
@@ -92,12 +94,6 @@ class PremiumExtraTest {
         // The amount alone, without the number, must not get lost.
         known.without("children_outside_household");
         known.assertOpen(PremiumTexts.CHILDREN, "premiums.616.state", "deductions.270.state");
-    }
-
-    private static void assertNoResult(PremiumCase known) {
-        for (String id : List.of("613", "616", "270")) {
-            assertEquals(Optional.empty(), known.line("premiums." + id + ".state").amount());
-        }
     }
 
     @Test

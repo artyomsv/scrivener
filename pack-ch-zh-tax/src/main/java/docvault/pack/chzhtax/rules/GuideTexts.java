@@ -117,6 +117,9 @@ final class GuideTexts {
                                     + " zeigen, zum Beispiel für das Jahr und für einen Monat."
                                     + " Er wäre dann doppelt gezählt."),
                     text(
+                            "note.part_missing",
+                            "Eine andere Zeile, die es hier braucht, hat noch keinen Betrag."),
+                    text(
                             "note.part_year",
                             "Nicht unterstützt: Steuerpflicht nur für einen Teil des Jahres in"
                                     + " Zürich."),
