@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect } from "react";
-import { useNavigationType } from "react-router";
+import { NavigationType, useNavigationType } from "react-router";
 
 /** The place of each entry of the history. Only in memory, and only the key of the router and a number. */
 const places = new Map<string, number>();
@@ -9,7 +9,7 @@ const places = new Map<string, number>();
  * at the top. "Back" shows the old place (part 08, section 2.3).
  */
 export function usePageStart(entry: string, isFirst: boolean): void {
-  const isBack = useNavigationType() === "POP";
+  const isBack = useNavigationType() === NavigationType.Pop;
 
   useLayoutEffect(() => {
     if (!isFirst) window.scrollTo(0, isBack ? (places.get(entry) ?? 0) : 0);

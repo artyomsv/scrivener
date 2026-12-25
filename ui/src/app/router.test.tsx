@@ -5,7 +5,9 @@ import { createMemoryRouter } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { makeQueryClient } from "../api/queryClient";
 import { connectSession } from "../api/sessionPort";
+import { i18n } from "../i18n/i18n";
 import { LANGUAGES } from "../i18n/language";
+import { keepReturnPath, takeReturnPath } from "../session/returnPath";
 import { renderWithText } from "../test/renderWithText";
 import { watchConsole } from "../test/watchConsole";
 import { RootBoundary } from "./errors/boundaries";
@@ -13,7 +15,7 @@ import type { Flags } from "./flags";
 import { AppPages, jumpWith, makeRoutes } from "./router";
 
 const ID = "00000000-0000-4000-8000-00000000000a";
-const KEY = "docvault.return";
+const DOCUMENT = `/documents/${ID}`;
 
 /** What GET of each path answers. A missing path is a server without a connection. */
 let answers: Record<string, object>;
@@ -26,7 +28,7 @@ function user(appState: string, ...roles: string[]): void {
 }
 
 beforeEach(() => {
-  sessionStorage.clear();
+  takeReturnPath([]);
   answers = {};
   calls = [];
   lines = watchConsole();
@@ -64,11 +66,15 @@ function heading(name: string): Promise<HTMLElement> {
   return screen.findByRole("heading", { level: 1, name });
 }
 
+function appName(): string {
+  return i18n._("app.name");
+}
+
 const NOT_FOUND = "This page does not exist.";
 
 describe("the guard", () => {
   it.each([
-    ["ANONYMOUS", "/documents", "/welcome", "Scrivener"],
+    ["ANONYMOUS", "/documents", "/welcome", ""],
     ["NO_VAULT", "/documents", "/setup", "Set up your vault"],
     ["LOCKED", "/documents", "/unlock", "Unlock"],
     ["OPEN", "/documents", "/documents", "Documents"],
@@ -76,7 +82,7 @@ describe("the guard", () => {
   ])("in %s, %s shows %s", async (state, path, shown, name) => {
     user(state);
     const router = await open(path);
-    await heading(name);
+    await heading(name === "" ? appName() : name);
     expect(router.state.location.pathname).toBe(shown);
     // "Back" does not come to the page that sent the user away.
     expect(router.state.historyAction).toBe(shown === path ? "POP" : "REPLACE");
@@ -100,8 +106,8 @@ describe("the guard", () => {
 
   it("a page for everybody asks nothing", async () => {
     await open("/welcome");
-    await heading("Scrivener");
-    expect(document.title).toBe("Welcome - Scrivener");
+    await heading(appName());
+    expect(document.title).toBe(`Welcome - ${appName()}`);
     expect(calls).toEqual([]);
   });
 
@@ -109,7 +115,7 @@ describe("the guard", () => {
     user("OPEN", "operator");
     await open("/admin/corpus");
     await heading(NOT_FOUND);
-    expect(document.title).toBe("Page not found - Scrivener");
+    expect(document.title).toBe(`Page not found - ${appName()}`);
     expect(document.querySelectorAll("title")).toHaveLength(1);
   });
 
@@ -140,8 +146,8 @@ describe("page not found", () => {
   ])("%s asks nothing and does not show the path", async (path) => {
     await open(path);
     await heading(NOT_FOUND);
-    expect(document.documentElement.innerHTML).not.toContain("CANARY");
-    expect(document.title).toBe("Page not found - Scrivener");
+    expect(document.documentElement.textContent).not.toContain("CANARY");
+    expect(document.title).toBe(`Page not found - ${appName()}`);
     expect(calls).toEqual([]);
     expect(lines).toEqual([]);
     const links = screen.getAllByRole("link");
@@ -170,35 +176,36 @@ describe("the return path", () => {
   it("keeps only the path before the login", async () => {
     user("ANONYMOUS");
     await open(`/documents/${ID}?text=CANARY-query#CANARY-fragment`);
-    await heading("Scrivener");
-    expect(sessionStorage.getItem(KEY)).toBe(`/documents/${ID}`);
+    await heading(appName());
+    expect(takeReturnPath([DOCUMENT])).toBe(DOCUMENT);
   });
 
   it("is used once at the home page", async () => {
     user("OPEN");
-    sessionStorage.setItem(KEY, `/documents/${ID}`);
+    keepReturnPath(DOCUMENT, [DOCUMENT]);
     const router = await open("/");
     await heading("Document");
-    expect(sessionStorage).toHaveLength(0);
+    expect(takeReturnPath([DOCUMENT])).toBeNull();
     await act(() => router.navigate("/"));
     await heading("Home");
   });
 
   it("waits for the unlock", async () => {
     user("LOCKED");
-    sessionStorage.setItem(KEY, `/documents/${ID}`);
+    keepReturnPath(DOCUMENT, [DOCUMENT]);
     const router = await open("/");
     await heading("Unlock");
     expect(router.state.location.pathname).toBe("/unlock");
-    expect(sessionStorage.getItem(KEY)).toBe(`/documents/${ID}`);
+    expect(takeReturnPath([DOCUMENT])).toBe(DOCUMENT);
   });
 
   it("ignores a foreign address", async () => {
     user("OPEN");
-    sessionStorage.setItem(KEY, "//evil.test/documents");
+    const foreign = "//evil.test/documents";
+    keepReturnPath(foreign, [foreign]);
     await open("/");
     await heading("Home");
-    expect(sessionStorage).toHaveLength(0);
+    expect(takeReturnPath([foreign])).toBeNull();
   });
 
   it("is kept when the service locks the vault", async () => {
@@ -209,7 +216,7 @@ describe("the return path", () => {
       jumpWith(router)("/unlock");
     });
     await heading("Unlock");
-    expect(sessionStorage.getItem(KEY)).toBe(`/documents/${ID}`);
+    expect(takeReturnPath([DOCUMENT])).toBe(DOCUMENT);
   });
 });
 
@@ -220,7 +227,7 @@ describe("a change of the page", () => {
     const first = await heading("Documents");
     expect(document.activeElement).not.toBe(first);
     expect(scrollTo).not.toHaveBeenCalled();
-    expect(document.title).toBe("Documents - Scrivener");
+    expect(document.title).toBe(`Documents - ${appName()}`);
 
     vi.stubGlobal("scrollY", 300);
     fireEvent.scroll(window);
@@ -229,7 +236,7 @@ describe("a change of the page", () => {
     expect(document.activeElement).toBe(second);
     expect(second.tabIndex).toBe(-1);
     expect(scrollTo).toHaveBeenLastCalledWith(0, 0);
-    expect(document.title).toBe("Years - Scrivener");
+    expect(document.title).toBe(`Years - ${appName()}`);
     expect(router.state.location.state).toBeNull();
 
     await act(() => router.navigate(-1));

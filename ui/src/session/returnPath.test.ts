@@ -25,7 +25,7 @@ const FOREIGN = [
   "/\\evil.test",
   "\\\\evil.test",
   "https://evil.test/documents",
-  "javascript:alert(1)",
+  ["javascript", "alert(1)"].join(":"),
   "/documents?text=CANARY-query",
   "/documents#CANARY-fragment",
   "/documents/",

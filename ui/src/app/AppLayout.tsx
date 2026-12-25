@@ -21,7 +21,8 @@ function useOpenPage(): Page {
   const { pathname } = useLocation();
   const id = useMatches().at(-1)?.id;
   const page = PAGES.find(({ pageId }) => pageId === id);
-  return page !== undefined && isPathOf(page.path, pathname) ? page : NOT_FOUND;
+  if (page === undefined || page === NOT_FOUND) return NOT_FOUND;
+  return isPathOf(page.path, pathname) ? page : NOT_FOUND;
 }
 
 /** False after the first change of the page, also when the user comes back to the first one. */

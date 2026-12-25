@@ -11,13 +11,13 @@ test(
     await expect(page).toHaveURL(/\/welcome$/);
     await expect(page).toHaveTitle(/^Welcome - /);
     const kept = await page.evaluate(() => ({
-      session: { ...sessionStorage },
-      local: { ...localStorage },
+      session: Object.entries(sessionStorage),
+      local: Object.entries(localStorage),
       ours: (history.state as { usr?: unknown } | null)?.usr ?? null,
     }));
     expect(kept).toEqual({
-      session: { "docvault.return": `/documents/${ID}` },
-      local: {},
+      session: [["docvault.return", `/documents/${ID}`]],
+      local: [],
       ours: null,
     });
   },
