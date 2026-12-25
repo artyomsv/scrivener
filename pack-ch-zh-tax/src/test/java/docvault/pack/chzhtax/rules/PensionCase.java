@@ -28,6 +28,7 @@ final class PensionCase {
 
     private final TestYear year;
     private final List<OwnEntry> amounts = new ArrayList<>();
+    private Optional<String> issuer = Optional.empty();
     private int papers;
 
     private PensionCase(TestYear year) {
@@ -86,6 +87,12 @@ final class PensionCase {
         return paper("pension_fund_purchase", TestYear.PRIMARY, Map.of("amount", money(amount)));
     }
 
+    /** For all papers that follow. Without it, each paper has its own issuer. */
+    PensionCase issuer(String name) {
+        issuer = Optional.of(name);
+        return this;
+    }
+
     static String money(BigDecimal amount) {
         return "CHF " + amount.toPlainString();
     }
@@ -102,7 +109,7 @@ final class PensionCase {
                         TestYear.id(name),
                         "ch-zh-tax." + type,
                         Optional.of(person),
-                        Optional.of("TEST-issuer"),
+                        Optional.of(issuer.orElse(name + "-issuer")),
                         values.entrySet().stream()
                                 .map(entry -> value(name, entry.getKey(), entry.getValue()))
                                 .toList()));

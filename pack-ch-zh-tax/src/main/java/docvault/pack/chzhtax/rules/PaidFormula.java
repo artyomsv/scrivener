@@ -1,5 +1,6 @@
 package docvault.pack.chzhtax.rules;
 
+import docvault.pack.api.DocumentFact;
 import docvault.pack.api.Money;
 import docvault.pack.api.OwnEntry;
 import docvault.pack.api.ValueFact;
@@ -13,13 +14,29 @@ record PaidFormula(String lineId, Who who, String field) implements Formula {
 
     @Override
     public Result result(YearFacts facts, List<OwnEntry> entries, Map<String, Money> otherLines) {
-        List<ValueFact> paid =
-                new ReturnFacts(facts, entries).values(who, Pillar3aPurchase.CERTIFICATE, field);
-        if (paid.isEmpty() || !ReturnFacts.areUsable(paid)) {
+        ReturnFacts data = new ReturnFacts(facts, entries);
+        List<ValueFact> paid = data.values(who, Pillar3aPurchase.CERTIFICATE, field);
+        if (paid.isEmpty() || !ReturnFacts.areUsable(paid) || hasEmptyPaper(data)) {
             return new Result(List.of(), Optional.of(PensionTexts.AMOUNT_UNUSABLE));
         }
         Steps steps = new Steps();
         steps.round(steps.sum(paid.stream().map(Steps::value).toList()));
-        return new Result(steps.all(), Optional.empty());
+        List<DocumentFact> papers =
+                data.papers(Pillar3aPurchase.CERTIFICATE).stream()
+                        .filter(document -> document.values().stream().anyMatch(paid::contains))
+                        .toList();
+        return new Result(
+                steps.all(),
+                SamePaper.isAmong(papers, "contract_last4", "purchase_for_year")
+                        ? Optional.of(GuideNotes.PAPER_TWICE)
+                        : Optional.empty());
+    }
+
+    /** Then the sum would be too low. Nobody knows for which line the paper is. */
+    private boolean hasEmptyPaper(ReturnFacts data) {
+        return data.papers(who, Pillar3aPurchase.CERTIFICATE).stream()
+                .anyMatch(document ->
+                        Paper.values(document, "paid_ordinary").isEmpty()
+                                && Paper.values(document, "paid_purchase").isEmpty());
     }
 }

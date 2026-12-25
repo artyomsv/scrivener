@@ -25,7 +25,8 @@ record Paper(String type, String field, List<Choice> choices) {
                     "daily_allowance.amount",
                     "family_allowance.amount",
                     "education_cost.amount",
-                    "education_cost.paid_by_others");
+                    "education_cost.paid_by_others",
+                    "pension_fund_purchase.amount");
 
     Paper {
         choices = List.copyOf(choices);
@@ -47,8 +48,12 @@ record Paper(String type, String field, List<Choice> choices) {
         return value.fieldId().equals(PACK + field);
     }
 
-    boolean isNeeded() {
-        return NEEDED.contains(type + "." + field);
+    /** A certificate of pillar 3a has at least one of its two amounts. */
+    boolean isNeeded(DocumentFact document) {
+        return NEEDED.contains(type + "." + field)
+                || (type.equals("pillar3a_certificate")
+                        && field.equals("paid_ordinary")
+                        && values(document, "paid_purchase").isEmpty());
     }
 
     /** Rule C03: a parent gets the allowance, also if the paper names a child at the amount. */
