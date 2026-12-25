@@ -1,5 +1,6 @@
 package docvault.service.job;
 
+import docvault.service.web.Refusal;
 import docvault.service.web.RequestLog;
 import io.quarkus.runtime.ShutdownEvent;
 import io.quarkus.runtime.StartupEvent;
@@ -50,7 +51,10 @@ class InternalListener {
                                 vertx,
                                 options(certificates, config.port()),
                                 log,
-                                CallerCheck::refuseAll,
+                                // Nobody can prove who they are yet.
+                                call -> {
+                                    throw new Refusal(call.route().caller().refusal());
+                                },
                                 Map.of()));
     }
 

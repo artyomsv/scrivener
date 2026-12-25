@@ -12,9 +12,4 @@ interface CallerCheck {
      * @throws Refusal for everybody else
      */
     void check(InternalCall call);
-
-    /** Nobody can prove who they are yet, so each call is refused. */
-    static void refuseAll(InternalCall call) {
-        throw new Refusal(call.route().caller().refusal());
-    }
 }
