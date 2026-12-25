@@ -43,6 +43,18 @@ record JobFacts(Who who, YearFacts facts, OwnAnswers answers, Household househol
         return isGiven(name) && !answers.isAnswered(who.own(name));
     }
 
+    /** Also a paper of which nobody knows whose it is, and a paper without a value. */
+    List<DocumentFact> papers(String type) {
+        return facts.documents().stream()
+                .filter(document -> document.documentTypeId().equals("ch-zh-tax." + type))
+                .filter(document ->
+                        household.owns(who, document) != Match.NO
+                                || document.values().stream()
+                                        .anyMatch(value ->
+                                                household.owns(who, document, value) != Match.NO))
+                .toList();
+    }
+
     /** Also a value of which nobody knows whose it is: the line then needs a look. */
     List<ValueFact> values(String type, String field) {
         Paper paper = new Paper(type, field, List.of());
