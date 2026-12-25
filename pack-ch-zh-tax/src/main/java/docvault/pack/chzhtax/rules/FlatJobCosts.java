@@ -17,7 +17,7 @@ import java.util.Set;
  */
 record FlatJobCosts(String lineId, JobFlat flat, Optional<Who> reducible) implements Formula {
 
-    private static final String FEDERAL_ORDER = "ch-zh-tax.src.ch_job_costs";
+    static final String FEDERAL_ORDER = "ch-zh-tax.src.ch_job_costs";
 
     @Override
     public Set<String> parts(YearFacts facts) {
