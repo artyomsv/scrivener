@@ -671,3 +671,591 @@ msgstr "Ihre Eingaben auf dieser Seite gehen verloren."
 #. js-lingui-explicit-id
 msgid "form.entry_refused"
 msgstr "Der Server hat eine Angabe abgelehnt."
+
+#. js-lingui-explicit-id
+msgid "page.welcome.title"
+msgstr "Willkommen"
+
+#. js-lingui-explicit-id
+msgid "page.setup.title"
+msgstr "Tresor einrichten"
+
+#. js-lingui-explicit-id
+msgid "page.unlock.title"
+msgstr "Entsperren"
+
+#. js-lingui-explicit-id
+msgid "page.home.title"
+msgstr "Start"
+
+#. js-lingui-explicit-id
+msgid "page.documents.title"
+msgstr "Dokumente"
+
+#. js-lingui-explicit-id
+msgid "page.document.title"
+msgstr "Dokument"
+
+#. js-lingui-explicit-id
+msgid "page.split.title"
+msgstr "Diesen Scan aufteilen"
+
+#. js-lingui-explicit-id
+msgid "page.search.title"
+msgstr "Suche"
+
+#. js-lingui-explicit-id
+msgid "page.years.title"
+msgstr "Jahre"
+
+#. js-lingui-explicit-id
+msgid "page.year.title"
+msgstr "Jahr"
+
+#. js-lingui-explicit-id
+msgid "page.checklist.title"
+msgstr "Checkliste"
+
+#. js-lingui-explicit-id
+msgid "page.guide.title"
+msgstr "Ausfüllhilfe"
+
+#. js-lingui-explicit-id
+msgid "page.attachments.title"
+msgstr "Beilagen"
+
+#. js-lingui-explicit-id
+msgid "page.frozen.title"
+msgstr "Eingefrorene Steuererklärung"
+
+#. js-lingui-explicit-id
+msgid "page.compare.title"
+msgstr "Jahre vergleichen"
+
+#. js-lingui-explicit-id
+msgid "page.analyst.title"
+msgstr "KI-Analyst"
+
+#. js-lingui-explicit-id
+msgid "page.answer.title"
+msgstr "Antwort"
+
+#. js-lingui-explicit-id
+msgid "page.questions.title"
+msgstr "Offene Fragen"
+
+#. js-lingui-explicit-id
+msgid "page.sources.title"
+msgstr "Amtliche Quellen"
+
+#. js-lingui-explicit-id
+msgid "page.source.title"
+msgstr "Quelle"
+
+#. js-lingui-explicit-id
+msgid "page.activity.title"
+msgstr "Aktivität"
+
+#. js-lingui-explicit-id
+msgid "page.general.title"
+msgstr "Allgemeine Einstellungen"
+
+#. js-lingui-explicit-id
+msgid "page.keys.title"
+msgstr "Schlüssel"
+
+#. js-lingui-explicit-id
+msgid "page.sessions.title"
+msgstr "Sitzungen"
+
+#. js-lingui-explicit-id
+msgid "page.ai.title"
+msgstr "KI"
+
+#. js-lingui-explicit-id
+msgid "page.export.title"
+msgstr "Export"
+
+#. js-lingui-explicit-id
+msgid "page.account.title"
+msgstr "Konto"
+
+#. js-lingui-explicit-id
+msgid "page.corpus_sources.title"
+msgstr "Verwaltung: Quellen"
+
+#. js-lingui-explicit-id
+msgid "page.corpus_source.title"
+msgstr "Verwaltung: eine Quelle"
+
+#. js-lingui-explicit-id
+msgid "page.operations.title"
+msgstr "Verwaltung: Betrieb"
+
+#. js-lingui-explicit-id
+msgid "page.privacy.title"
+msgstr "Datenschutz"
+
+#. js-lingui-explicit-id
+msgid "page.not_found.title"
+msgstr "Seite nicht gefunden"
+
+#. js-lingui-explicit-id
+msgid "page.not_ready"
+msgstr "Diese Seite ist noch nicht bereit."
+
+#. js-lingui-explicit-id
+msgid "screen.not_found_lead"
+msgstr "Die Adresse ist falsch, oder die Sache wurde gelöscht. Ihre Dokumente sind nicht betroffen."
+
+#. js-lingui-explicit-id
+msgid "page.welcome.sentence"
+msgstr "Halten Sie Ihre Dokumente mit Ihrem Schlüssel verschlossen, finden Sie sie wieder und bereiten Sie Ihre Steuererklärung vor."
+
+#. js-lingui-explicit-id
+msgid "page.welcome.login_ended"
+msgstr "Ihre Anmeldung ist abgelaufen."
+
+#. js-lingui-explicit-id
+msgid "page.welcome.log_in_again"
+msgstr "Melden Sie sich erneut an."
+
+#. js-lingui-explicit-id
+msgid "page.welcome.logged_out"
+msgstr "Sie sind abgemeldet."
+
+#. js-lingui-explicit-id
+msgid "page.welcome.account_deleted"
+msgstr "Ihr Konto ist gelöscht."
+
+#. js-lingui-explicit-id
+msgid "page.welcome.documents_safe"
+msgstr "Ihre Dokumente sind nicht betroffen."
+
+#. js-lingui-explicit-id
+msgid "page.welcome.account_note"
+msgstr "Sie brauchen ein Konto. Konten erstellt der Betreiber."
+
+#. js-lingui-explicit-id
+msgid "page.welcome.about_copies"
+msgstr "Wenn jemand unsere Daten kopiert"
+
+#. js-lingui-explicit-id
+msgid "page.welcome.about_keys"
+msgstr "Ihre Schlüssel"
+
+#. js-lingui-explicit-id
+msgid "page.welcome.about_session"
+msgstr "Wann Ihr Tresor offen ist"
+
+#. js-lingui-explicit-id
+msgid "page.welcome.version"
+msgstr "Version {version}"
+
+#. js-lingui-explicit-id
+msgid "field.theme"
+msgstr "Farbschema"
+
+#. js-lingui-explicit-id
+msgid "value.theme_light"
+msgstr "Hell"
+
+#. js-lingui-explicit-id
+msgid "value.theme_dark"
+msgstr "Dunkel"
+
+#. js-lingui-explicit-id
+msgid "value.theme_system"
+msgstr "System"
+
+#. js-lingui-explicit-id
+msgid "nav.logo"
+msgstr "{name}, Startseite"
+
+#. js-lingui-explicit-id
+msgid "language.title"
+msgstr "Sprache"
+
+#. js-lingui-explicit-id
+msgid "language.en"
+msgstr "English"
+
+#. js-lingui-explicit-id
+msgid "language.de"
+msgstr "Deutsch"
+
+#. js-lingui-explicit-id
+msgid "nav.main"
+msgstr "Hauptnavigation"
+
+#. js-lingui-explicit-id
+msgid "vault.title"
+msgstr "Tresor"
+
+#. js-lingui-explicit-id
+msgid "vault.menu"
+msgstr "Tresor: weitere Aktionen"
+
+#. js-lingui-explicit-id
+msgid "vault.open"
+msgstr "Tresor offen"
+
+#. js-lingui-explicit-id
+msgid "vault.open_word"
+msgstr "Offen"
+
+#. js-lingui-explicit-id
+msgid "vault.open_minutes"
+msgstr "Offen, {minutes} Min."
+
+#. js-lingui-explicit-id
+msgid "vault.locks_in"
+msgstr "Wird in {minutes, plural, one {# Minute} other {# Minuten}} gesperrt, wenn Sie nichts tun"
+
+#. js-lingui-explicit-id
+msgid "vault.ends_in"
+msgstr "Wird in {minutes, plural, one {# Minute} other {# Minuten}} auf jeden Fall gesperrt"
+
+#. js-lingui-explicit-id
+msgid "vault.ends"
+msgstr "Wird ohne Aktivität um {idle} gesperrt. Endet auf jeden Fall um {total}."
+
+#. js-lingui-explicit-id
+msgid "vault.locked"
+msgstr "Tresor gesperrt"
+
+#. js-lingui-explicit-id
+msgid "vault.locked_word"
+msgstr "Gesperrt"
+
+#. js-lingui-explicit-id
+msgid "vault.locked_help"
+msgstr "Ihre Anmeldung reicht nicht. Der Tresorcode öffnet ihn."
+
+#. js-lingui-explicit-id
+msgid "notice.no_connection"
+msgstr "Keine Verbindung."
+
+#. js-lingui-explicit-id
+msgid "notice.no_connection_help"
+msgstr "Die Seite zeigt den letzten Stand, den die App kennt."
+
+#. js-lingui-explicit-id
+msgid "privacy.back"
+msgstr "Zurück"
+
+#. js-lingui-explicit-id
+msgid "privacy.version"
+msgstr "Entwurf {number} vom {date}"
+
+#. js-lingui-explicit-id
+msgid "privacy.draft"
+msgstr "Dieser Text ist ein Entwurf."
+
+#. js-lingui-explicit-id
+msgid "privacy.draft_help"
+msgstr "Noch kein Anwalt hat ihn gelesen. Die App ist nicht fertig: Ein Satz mit dem Wort «Geplant» ist ein Versprechen für später und gilt heute noch nicht."
+
+#. js-lingui-explicit-id
+msgid "privacy.contents"
+msgstr "Auf dieser Seite"
+
+#. js-lingui-explicit-id
+msgid "privacy.promises_intro"
+msgstr "Die fertige App hält diese Versprechen. Heute kann sie noch kein Dokument speichern und keinen Tresor öffnen."
+
+#. js-lingui-explicit-id
+msgid "privacy.planned"
+msgstr "Geplant"
+
+#. js-lingui-explicit-id
+msgid "privacy.now"
+msgstr "Gilt heute"
+
+#. js-lingui-explicit-id
+msgid "privacy.state"
+msgstr "Stand"
+
+#. js-lingui-explicit-id
+msgid "privacy.stores"
+msgstr "Was die App speichert"
+
+#. js-lingui-explicit-id
+msgid "privacy.reads"
+msgstr "Wer was lesen kann"
+
+#. js-lingui-explicit-id
+msgid "privacy.ai"
+msgstr "Text für den KI-Anbieter"
+
+#. js-lingui-explicit-id
+msgid "privacy.kept"
+msgstr "Wie lange Daten bleiben"
+
+#. js-lingui-explicit-id
+msgid "privacy.log"
+msgstr "Was im Protokoll steht"
+
+#. js-lingui-explicit-id
+msgid "privacy.rights"
+msgstr "Was Sie tun können"
+
+#. js-lingui-explicit-id
+msgid "privacy.contact"
+msgstr "Kontakt"
+
+#. js-lingui-explicit-id
+msgid "privacy.what"
+msgstr "Was"
+
+#. js-lingui-explicit-id
+msgid "privacy.how"
+msgstr "Wie es gespeichert ist"
+
+#. js-lingui-explicit-id
+msgid "privacy.stored_login"
+msgstr "Ihr Name und Ihre E-Mail-Adresse"
+
+#. js-lingui-explicit-id
+msgid "privacy.stored_login_how"
+msgstr "Lesbar für den Anmeldedienst"
+
+#. js-lingui-explicit-id
+msgid "privacy.stored_account"
+msgstr "Ihr Konto in der App"
+
+#. js-lingui-explicit-id
+msgid "privacy.stored_account_how"
+msgstr "Lesbar: die ID Ihrer Anmeldung, eine zufällige ID, Ihre Sprache, der Stand und die Zeiten des Kontos"
+
+#. js-lingui-explicit-id
+msgid "privacy.stored_browser"
+msgstr "Ihre Farben, Ihre Sprache und die Seite, die Sie öffnen wollten"
+
+#. js-lingui-explicit-id
+msgid "privacy.stored_browser_how"
+msgstr "Lesbar, nur in diesem Browser"
+
+#. js-lingui-explicit-id
+msgid "privacy.stored_documents"
+msgstr "Ihre Dateien, ihr Text und ihre Werte"
+
+#. js-lingui-explicit-id
+msgid "privacy.stored_documents_how"
+msgstr "Mit Ihrem Schlüssel gesperrt"
+
+#. js-lingui-explicit-id
+msgid "privacy.stored_questions"
+msgstr "Fragen, Antworten und Notizen"
+
+#. js-lingui-explicit-id
+msgid "privacy.stored_questions_how"
+msgstr "Mit Ihrem Schlüssel gesperrt"
+
+#. js-lingui-explicit-id
+msgid "privacy.stored_sizes"
+msgstr "Anzahl, Grösse und Zeit der Dateien"
+
+#. js-lingui-explicit-id
+msgid "privacy.stored_sizes_how"
+msgstr "Lesbar, weil die App sie zum Arbeiten braucht"
+
+#. js-lingui-explicit-id
+msgid "privacy.stored_log"
+msgstr "Zugriffsprotokoll"
+
+#. js-lingui-explicit-id
+msgid "privacy.stored_log_how"
+msgstr "Lesbar, mit einer zufälligen ID und ohne Ihren Namen"
+
+#. js-lingui-explicit-id
+msgid "privacy.stored_backups"
+msgstr "Backups"
+
+#. js-lingui-explicit-id
+msgid "privacy.stored_backups_how"
+msgstr "Wie oben, höchstens 35 Tage lang"
+
+#. js-lingui-explicit-id
+msgid "privacy.no_countries"
+msgstr "Der Betreiber hat die Länder noch nicht genannt. Darum fehlen sie hier."
+
+#. js-lingui-explicit-id
+msgid "privacy.reader_copy"
+msgstr "Eine Person mit einer Kopie unseres Speichers"
+
+#. js-lingui-explicit-id
+msgid "privacy.reader_server"
+msgstr "Unser laufender Server"
+
+#. js-lingui-explicit-id
+msgid "privacy.reader_ai"
+msgstr "Ein KI-Anbieter"
+
+#. js-lingui-explicit-id
+msgid "privacy.read_login"
+msgstr "Ihr Name und Ihre E-Mail-Adresse"
+
+#. js-lingui-explicit-id
+msgid "privacy.read_documents"
+msgstr "Ihre Belege und Werte"
+
+#. js-lingui-explicit-id
+msgid "privacy.read_sizes"
+msgstr "Anzahl und Grösse Ihrer Dateien"
+
+#. js-lingui-explicit-id
+msgid "privacy.read_times"
+msgstr "Wann Sie die App benutzt haben"
+
+#. js-lingui-explicit-id
+msgid "privacy.yes"
+msgstr "Ja"
+
+#. js-lingui-explicit-id
+msgid "privacy.no"
+msgstr "Nein"
+
+#. js-lingui-explicit-id
+msgid "privacy.while_open"
+msgstr "Während Ihr Tresor offen ist oder ein Auftrag läuft"
+
+#. js-lingui-explicit-id
+msgid "privacy.only_approved"
+msgstr "Nur, was Sie freigeben"
+
+#. js-lingui-explicit-id
+msgid "privacy.reads_while"
+msgstr "Der Server und der KI-Anbieter lesen Text, während sie arbeiten. Eine Person, die den laufenden Server kontrolliert oder unsere Web-App verändert, kann jeden Tresor lesen, der in dieser Zeit geöffnet wird."
+
+#. js-lingui-explicit-id
+msgid "privacy.no_ai"
+msgstr "Heute hat die App keinen KI-Anbieter und schickt keinem Anbieter Text. Später stehen hier sein Name, sein Land und seine Speicherdauer."
+
+#. js-lingui-explicit-id
+msgid "privacy.ai_consent"
+msgstr "Kein Text geht an einen Anbieter, bevor Sie zustimmen. Die App funktioniert auch ohne KI."
+
+#. js-lingui-explicit-id
+msgid "privacy.kept_documents"
+msgstr "Dokumente"
+
+#. js-lingui-explicit-id
+msgid "privacy.kept_documents_time"
+msgstr "Bis Sie sie löschen"
+
+#. js-lingui-explicit-id
+msgid "privacy.kept_log"
+msgstr "Zugriffsprotokoll"
+
+#. js-lingui-explicit-id
+msgid "privacy.kept_log_time"
+msgstr "12 Monate, auch nachdem Sie Ihr Konto gelöscht haben, dann ohne Ihren Namen"
+
+#. js-lingui-explicit-id
+msgid "privacy.kept_jobs"
+msgstr "Fertige Aufträge"
+
+#. js-lingui-explicit-id
+msgid "privacy.kept_jobs_time"
+msgstr "30 Tage. Die Kosten bleiben als Summe pro Monat"
+
+#. js-lingui-explicit-id
+msgid "privacy.kept_backups"
+msgstr "Backups"
+
+#. js-lingui-explicit-id
+msgid "privacy.kept_backups_time"
+msgstr "Höchstens 35 Tage"
+
+#. js-lingui-explicit-id
+msgid "privacy.kept_ai"
+msgstr "Beim KI-Anbieter"
+
+#. js-lingui-explicit-id
+msgid "privacy.kept_ai_time"
+msgstr "Nach seinen eigenen Regeln. Sie sehen sie, bevor Sie zustimmen"
+
+#. js-lingui-explicit-id
+msgid "privacy.technical_log"
+msgstr "Das technische Protokoll der App enthält die Zeit und die Art jeder Anfrage, ihr Ergebnis, ihre Dauer und zufällige IDs. Es enthält keinen Inhalt, keinen Namen und keine Adresse einer Seite."
+
+#. js-lingui-explicit-id
+msgid "privacy.access_log"
+msgstr "Das Zugriffsprotokoll enthält die Zeit, die Aktion und die Sitzung, zum Beispiel «Dokument geöffnet». Es enthält nie den Namen eines Dokuments, ein Suchwort oder einen Betrag. Sie können Ihr eigenes Protokoll jederzeit lesen."
+
+#. js-lingui-explicit-id
+msgid "privacy.right_see"
+msgstr "Alles sehen, was die App über Sie speichert."
+
+#. js-lingui-explicit-id
+msgid "privacy.right_correct"
+msgstr "Jeden Wert korrigieren."
+
+#. js-lingui-explicit-id
+msgid "privacy.right_export"
+msgstr "Alles mitnehmen."
+
+#. js-lingui-explicit-id
+msgid "privacy.right_consent"
+msgstr "Eine Zustimmung für KI zurücknehmen."
+
+#. js-lingui-explicit-id
+msgid "privacy.right_delete"
+msgstr "Ein Dokument, ein Jahr oder Ihr Konto löschen."
+
+#. js-lingui-explicit-id
+msgid "privacy.no_contact"
+msgstr "Der Betreiber hat noch keinen Kontakt für Fragen zu Ihren Daten eingetragen. Darum fehlt er hier."
+
+#. js-lingui-explicit-id
+msgid "privacy.stored_cookie"
+msgstr "Ihre Anmeldung auf diesem Gerät"
+
+#. js-lingui-explicit-id
+msgid "privacy.stored_cookie_how"
+msgstr "In einem verschlüsselten Cookie. Die Abmeldung löscht es"
+
+#. js-lingui-explicit-id
+msgid "privacy.login_log"
+msgstr "Der Anmeldedienst führt eine Liste der Anmeldungen, auch der fehlgeschlagenen: den Anmeldenamen, die Zeit und die Netzwerkadresse des Geräts."
+
+#. js-lingui-explicit-id
+msgid "privacy.stored_password"
+msgstr "Ihr Passwort und der Schlüssel Ihres zweiten Faktors"
+
+#. js-lingui-explicit-id
+msgid "privacy.stored_password_how"
+msgstr "Beim Anmeldedienst: das Passwort nur als Prüfwert (Hash), der Schlüssel lesbar"
+
+#. js-lingui-explicit-id
+msgid "privacy.stored_events"
+msgstr "Ihre Anmeldungen"
+
+#. js-lingui-explicit-id
+msgid "privacy.stored_events_how"
+msgstr "Lesbar für den Anmeldedienst: Anmeldename, Zeit und Netzwerkadresse"
+
+#. js-lingui-explicit-id
+msgid "privacy.kept_account"
+msgstr "Ihre Anmeldung und Ihr Konto"
+
+#. js-lingui-explicit-id
+msgid "privacy.kept_account_time"
+msgstr "Die App kann sie noch nicht löschen"
+
+#. js-lingui-explicit-id
+msgid "privacy.kept_events"
+msgstr "Liste Ihrer Anmeldungen"
+
+#. js-lingui-explicit-id
+msgid "privacy.kept_events_time"
+msgstr "30 Tage"
+
+#. js-lingui-explicit-id
+msgid "privacy.kept_technical"
+msgstr "Technisches Protokoll"
+
+#. js-lingui-explicit-id
+msgid "privacy.kept_technical_time"
+msgstr "Höchstens 14 Tage"

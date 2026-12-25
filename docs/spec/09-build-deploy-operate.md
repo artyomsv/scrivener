@@ -245,7 +245,7 @@ The settings on GitHub are in part 11, section 5. A person sets them by hand, an
 
 | Workflow | Trigger | Jobs | Time limit (T) |
 |---|---|---|---|
-| `ci.yml` | pull request, push to `master` | `static`, `java-fast`, `java-services`, `dependency-files`, `local-init`, `ui`, `docproc`, `cluster` and `chart-install` until `cluster.yml` exists, `gate` | 20 min, `chart-install` 25 min |
+| `ci.yml` | pull request, push to `master` | `static`, `java-fast`, `java-services`, `dependency-files`, `local-init`, `ui`, `docproc`, `cluster` and `chart-install` until `cluster.yml` exists, `gate` | 20 min, `chart-install` and `dependency-files` 25 min |
 | `security.yml` | pull request, push to `master`, weekly | one job, `security gate`, with one step per scan (part 11, section 4.2) | 10 min |
 | `codeql.yml` | at night, if `master` changed; only while the repository is public (part 11, section 4.8) | `plan`, `analyze` for each language | 30 min |
 | `images.yml` | pull request, push to `master` | one job, `images gate` (part 11, section 4.3). From E35-06 on `master`: `build`, `scan`, `stack`, `candidate` | 20 min |
@@ -279,8 +279,9 @@ One job, so no image leaves the machine. This follows rule 4 of section 1.
 2. Rules and scan: `ci/image-scan.sh` (section 6), and `ci/image-rules.sh`: user is not root, no shell in `agent` and `gateway`, no network tools in `docproc`, start options of section 7.3, labels, licence files, no file and no variable with a secret, also in a layer below. Compilers count as network tools. The self-test `ci/test-image-rules.sh` plants a fault for each rule (T-OPS-09).
 3. Start: `ci/test-images.sh` starts `vault-service` with a database and its command `migrate`, `ci/test-web.sh` starts `web`, and `ci/test-web-proxy.sh` starts it with a small test service behind it.
 4. Browser: `ci/component-page.sh`, then `ci/browser-set.sh` starts the local stack and runs the browser tests `@pr`. Later one path: login, first run, upload, read, lock, unlock.
+5. Marker search: `ci/search-stack.sh` stops this stack and searches its logs and disks (part 10, section 8).
 
-It is red when an image does not build or start, breaks a rule of step 2 or has writable files, when `web` sends a wrong header, writes a body to a file or forwards a wrong path (section 9), when a browser test is red, or when a planted fault is not found. A finding of the scan is only a warning here. `testStack` runs in `local-init` of `ci.yml`.
+It is red when an image does not build or start, breaks a rule of step 2 or has writable files, when `web` sends a wrong header, writes a body to a file or forwards a wrong path (section 9), when a browser test is red, when the marker search finds something or could not read a place, or when a planted fault is not found. A finding of the scan is only a warning here. The other tests of `testStack` run in `local-init` of `ci.yml`.
 
 **`cluster.yml`**
 
@@ -555,6 +556,7 @@ Headers of all answers of `web` itself, also of error pages.
 | `db-init` | `ops-tools` | `data` | `deploy/ops/db-init.sh`: databases, roles, buckets. Runs at each `up` and ends. Safe to repeat. Details below |
 | `migrate` | `vault-service`, command `migrate` | `data` | Runs Flyway with the owner role, then ends. Starts after `db-init` |
 | `backup` | `ops-tools` | `data` | **Profile `backup`**, so `up` does not start it. `deploy/ops/backup.sh` (section 20.2). A person makes its public key (`deploy/local/README.md`) |
+| `log-clean` | `ops-tools` | `data` | **Profile `log-clean`**, so `up` does not start it. `deploy/ops/log-clean.sh`. Details below |
 | `vault-service` | own | `app`, `identity`, `data`, `docvault-jobs` (name `vault-service.localhost`) | Starts after `migrate`, `s3` and `keycloak`. The only proxy that it trusts is `web-proxy` |
 | `sandbox-runner` | own | `identity`, `docvault-jobs` | **Profile `sandbox`**. Only service with the Docker socket |
 | `signatures` | ClamAV | `edge` | Profile `sandbox`. Runs `freshclam` once a day. Volume `clam-signatures` |
@@ -578,6 +580,13 @@ All networks except `edge` and `ai-out` are `internal`. So `vault-service` has n
 - It connects as the superuser of PostgreSQL and with the S3 key "admin". Only the two storages themselves also get them, and no secret is in its log.
 - `db-init` and `migrate` have no restart. If one fails, the services after it do not start.
 - The own images are only on this computer, so Compose never looks for them in a registry (`pull_policy: never`).
+
+**`log-clean`.** It deletes the lines of the access log that are older than L70, as the role `docvault_logclean`. The CronJob of the chart runs the same command each day (section 14.2). `ci/log-clean-cases.sh` checks the points here.
+
+- Which lines are old stands only in the policy of the table (part [02](02-data-model.md), section 7.3). The script has no setting for it. It also fixes the role, the database, the check of the certificate and the time zone, so the environment cannot change them.
+- The output is `log-clean.sh: deleted <number>`. It holds no ID and no time of a line.
+- An error is a code and exit code 1: `config_not_valid` with the name of the setting, or `delete_failed`. A message of `psql` is never shown. Nothing is deleted then, because all is one statement.
+- In the local stack nobody starts it each day. `deploy/local/README.md` has the command.
 
 **SeaweedFS.** One process holds the master, the volume, the filer and the S3 part. Only the S3 part asks for a key and has TLS. So the others listen only on 127.0.0.1 inside the container. `ci/test-local-stack.sh` checks this and all points here.
 
@@ -873,8 +882,8 @@ The stages `test` and `owner` are two releases with own namespaces, databases, b
 | `postgres`, `s3` | StatefulSet | 1 | 1 GiB each | Bundled only |
 | `keycloak` | StatefulSet | 1 | 1.5 GiB, as in the local stack | Bundled only. Normal start mode |
 | `db-init` | Job, a new one for each `helm upgrade` | - | 128 MiB | Bundled only. The script of section 10.1; it can run again |
-| `backup` | CronJob, 01:30 UTC; a second one looks for a request every 30 minutes (T) | - | 512 MiB | Section 20 |
-| `log-clean` | CronJob, 02:30 UTC | - | 128 MiB | Role `docvault_logclean`, L70 |
+| `backup`, `backup-request` | CronJobs: 01:30 UTC, and at minute 15 and 45 of each hour (T) | - | 512 MiB each | `/ops/backup.sh`, and with the word `request`. Section 20 |
+| `log-clean` | CronJob, 02:30 UTC | - | 128 MiB | `/ops/log-clean.sh` as the role `docvault_logclean`, L70 (section 10.1) |
 | `signature-update` | CronJob, every 24 h | - | 4 GiB (T) | In the sandbox namespace |
 | `access-log-copy` | CronJob, daily | - | 256 MiB | From the gate step, bucket `audit` with object lock |
 
@@ -888,6 +897,14 @@ The stages `test` and `owner` are two releases with own namespaces, databases, b
 - All their secrets are in one Secret, `secrets.bundled`, in `<release>-data`. Its keys are the file names of `deploy/local/secrets`. Each pod mounts only its own.
 - PostgreSQL and SeaweedFS have a volume of 10 GiB (T). `helm uninstall` keeps it.
 - The certificates have the names `postgres`, `s3` and `keycloak` with `.<release>-data.svc.<clusterDomain>`. `database.host` and `login.url` have these names. For a browser, a stage gives `login.url` a real name that pods also find. The realm is `docvault`.
+
+**Jobs of each day.** `backup`, `backup-request` and `log-clean` run in `ops-tools` with the commands of the local stack (section 10.1). `opsTools.image` is required for this.
+
+- **No two backups at the same time.** `backup.sh` has no lock. `concurrencyPolicy: Forbid` keeps a job from running beside itself. For the two jobs, and for one that a person starts by hand from a CronJob, each backup pod has a rule against each other backup pod (`podAntiAffinity`). Its place is the node label `kubernetes.io/os`, which all nodes share. So the cluster takes one backup pod at a time, and the next one waits. This needs no API token. `ci/test-cluster.sh` starts both at once.
+- **Time limits (T).** The daily backup ends after 12 h, the one on request after 6 h, `log-clean` after 1 h, the time of waiting included. A job that hangs therefore does not stop the next ones for ever. A daily start that was missed is made up within 12 h.
+- **A failed daily run has its own sign.** The daily jobs try two times again, then the job stays as failed; the last three are kept. The status file has the entry `daily_run`, which an extra dump does not renew (section 20.2).
+- A stage gives `storage` (the live S3 storage), `backup` (the backup place), and the names of the Secrets. The key IDs are plain values, the secrets of the keys are not. The public key of `age` is in a Secret too, because the chart makes no other place for a file. `secrets.storageCa` is only for storages without a public certificate, and holds the CAs of both.
+- With `bundled.enabled`, the backup lies in the bundled storage. This is only a trial of the job.
 
 **Login.** A stage gives `login.url`, the address of the realm, and the names of two Secrets: `secrets.loginCa` with the CA of Keycloak and `secrets.loginClient` with the secret of the client `docvault-web`. Only the container `vault-service` gets them, as `docvault.login.*` (part 01, section 12).
 
@@ -960,7 +977,7 @@ The script renders the chart with the production example and with the values of 
 | 4 | `vault-service` has one replica and `Recreate` | |
 | 5 | Only the runner has an API token, and from the gate step `vault-service` for `tokenreviews` | The runner. Until then no pod has a token |
 | 6 | The role of the runner is exactly the list of part 04, 16.4 | The runner. Until then no Role and no service account exists |
-| 7 | The secret of `docvault_migrate` is only in the init container; the backup secret only in the backup job | The backup job |
+| 7 | The secret of `docvault_migrate` is only in the init container; the backup secrets only in the two backup jobs | |
 | 8 | No secret value in the output: no Secret, no variable with a value from one, no password in an address | |
 | 9 | No port 8444 or 9000 in an Ingress, load balancer or NodePort | |
 | 10 | No `hostPath`, `hostNetwork`, `hostPID` | |
@@ -1000,8 +1017,8 @@ Default-deny for incoming and outgoing traffic in every namespace. Then only the
 | each pod in the column "From" inside the cluster | cluster DNS | 53 | `postgres` and `s3` ask nobody, so they have no rule |
 
 - **No rule lets `vault-service` reach the internet.**
-- If the database, S3 or Keycloak is outside the cluster, the rule names its address range, not "any". The values are `database.addressRanges` and `login.addressRanges`; the chart refuses a range that is larger than /8 (IPv4) or /16 (IPv6). The range of S3 comes with the first function that uses S3.
-- **A row comes into the chart together with its workload.** Today these are the rows with `web`, `vault-service`, `postgres`, `s3`, `keycloak` and `db-init` on both ends, the two rows from the ingress, and DNS. `ci/chart-paths.txt` holds them for the tests.
+- If the database, S3 or Keycloak is outside the cluster, the rule names its address range, not "any". The values are `addressRanges` of `database`, `login`, `storage` and `backup`; the chart refuses a range that is larger than /8 (IPv4) or /16 (IPv6). Only the backup jobs reach `storage` so far.
+- **A row comes into the chart together with its workload.** Today these are the rows with `web`, `vault-service`, `backup`, `log-clean`, `postgres`, `s3`, `keycloak` and `db-init` on both ends, the two rows from the ingress, and DNS. `ci/chart-paths.txt` holds them for the tests.
 - A cluster DNS that asks other name servers is still a narrow way out for each pod that may use it. The rules cannot close it.
 - Kubernetes never stops the traffic between a pod and its own node. On a cluster with one node, the rules may therefore not close the Kubernetes API. `vault-service` has no API token (section 14.3).
 - Some network plugins open a new pod for a short time before the rules work. Services here do not start untrusted code, so this matters only for units; see part 04.
@@ -1024,10 +1041,11 @@ One JSON object per line to standard output. **Only** these fields:
 | `requestId`, `jobId`, `runnerId` | UUID | |
 | `route` | template, never the real path | `/api/documents/{documentId}` |
 | `method`, `status`, `durationMs` | | |
-| `jobType`, `jobState`, `attempt`, `failureCode` | README 10. `failureCode` also holds the fixed codes of section 13, of `migrate` (02, section 15) and of the release file (11, section 11.4) | |
+| `jobType`, `jobState`, `attempt`, `failureCode` | README 10. `failureCode` also holds the fixed codes of section 13, of `migrate` (02, section 15), of the release file (11, section 11.4) and of the AI providers (06, section 3.4) | |
 | `commit` | first 12 characters of the commit ID, only in `service_started` of an image | `000000000000` |
 | `logger` | name of the logger, only with the event `library`. `other` if it does not have the form of a class name | `io.quarkus` |
 | `sqlState`, `constraint` | SQLSTATE and name of the constraint, only with the event `database_fault` | `23505` |
+| `provider` | ID of an AI provider in the configuration, only with the events `ai_provider_off` and `ai_provider_warned` | `test-provider` |
 | `errorClass`, `errorAt` | class name; own class and line number | Missing when an error has no cause |
 | `count`, `bytes` | number | |
 
@@ -1036,7 +1054,7 @@ Not in the log: `sub`, `LogUserId`, vault ID, document ID, address, query, body,
 ### 16.2 `SafeLog`
 
 ```java
-public enum LogEvent { SERVICE_STARTED, START_REFUSED, START_WARNED, MIGRATE_ENDED, MIGRATE_FAILED, RELEASE_FILE_REFUSED, INSTANCE_LOCK_WAITS, INSTANCE_LOCK_TAKEN, INSTANCE_LOCK_LOST, REQUEST_ENDED, REQUEST_FAILED, JOB_CLAIMED, JOB_ENDED, INTAKE_ENDED, SECURITY_ALARM, DATABASE_FAULT, LIBRARY /* ... */ }
+public enum LogEvent { SERVICE_STARTED, START_REFUSED, START_WARNED, MIGRATE_ENDED, MIGRATE_FAILED, RELEASE_FILE_REFUSED, INSTANCE_LOCK_WAITS, INSTANCE_LOCK_TAKEN, INSTANCE_LOCK_LOST, REQUEST_ENDED, REQUEST_FAILED, JOB_CLAIMED, JOB_ENDED, INTAKE_ENDED, SECURITY_ALARM, DATABASE_FAULT, AI_PROVIDER_OFF, AI_PROVIDER_WARNED, IDEMPOTENCY_PURGE_FAILED, LIBRARY /* ... */ }
 
 public final class SafeLog {
     public static void info(LogEvent event, Field... fields) { ... }
@@ -1044,10 +1062,10 @@ public final class SafeLog {
     public static void error(LogEvent event, Throwable cause, Field... fields) { ... }  // class names only
 }
 
-public sealed interface Field permits IdField, CodeField, NumberField, TimeField, CommitField, SqlField { }
+public sealed interface Field permits IdField, CodeField, NumberField, TimeField, CommitField, SqlField, ProviderField { }
 ```
 
-There is no method that takes a free text. `CodeField` takes only an enum and writes its `toString()`, so an enum of routes can give the template. `CommitField` takes only a full commit ID, and `SqlField` only a SQLSTATE or the name of a constraint. `TimeField` is `durationMs`; `ts` comes from `SafeLog`. The name of a field is a constant of its type, so another name cannot be made. `agent` has a small copy (README 3.1, rule 6). `gateway`, `sandbox-runner` and `docproc` use the same fields and the same idea.
+There is no method that takes a free text. `CodeField` takes only an enum and writes its `toString()`, so an enum of routes can give the template. `CommitField` takes only a full commit ID, `SqlField` only a SQLSTATE or the name of a constraint, and `ProviderField` only a text with the form of a provider ID. `TimeField` is `durationMs`; `ts` comes from `SafeLog`. The name of a field is a constant of its type, so another name cannot be made. `agent` has a small copy (README 3.1, rule 6). `gateway`, `sandbox-runner` and `docproc` use the same fields and the same idea.
 
 ### 16.3 Logs of foreign libraries
 
@@ -1134,6 +1152,7 @@ In the MVP only the owner uses the app. The operator page shows the state. Alarm
 | Service down | No good answer of `/api/public-config` for 5 min, asked from **outside** the cluster | R01 |
 | Not ready | `vault-service` not ready for 5 min | R01 |
 | Backup old | Database or object copy older than 26 h | R02 |
+| Daily backup failed | Entry `daily_run` of the status file older than 26 h. An extra dump does not count | R02 |
 | Restore test old | Older than 100 days | R03 |
 | Queue stuck | Oldest `QUEUED` job older than 15 min | R04 |
 | Results wait | Oldest `RESULT_STORED` older than 5 min while its vault is open | R04 |
@@ -1232,11 +1251,12 @@ Disk snapshots are not backups: they would copy the session table.
 - The dumps of the run itself are never old: their ID is from the last 24 hours, and they were read back well just before. So a good dump is always left.
 - Codes: `read_back_failed` with the name of the database, `clock_wrong`, `name_not_known`, `list_failed`, `delete_failed` and `status_failed`. After each of them the old status file stays, so the alarm "Backup old" comes.
 
-The status file has one entry per line. `count` is the number of dumps or of objects in `current`. The restore test writes its own entry, and the job keeps it:
+The status file has one entry per line. `count` is the number of dumps or of objects in `current`. The restore test writes its own entry, and the job keeps it. Only the daily run writes `daily_run`. An extra dump keeps the old one, so it cannot hide that steps 3, 4 and 6 fail:
 
 ```json
 [
 {"kind":"restore_test","endedAt":"1970-01-01T00:00:00Z","seconds":1},
+{"kind":"daily_run","endedAt":"1970-01-01T00:00:00Z"},
 {"kind":"database","endedAt":"1970-01-01T00:00:00Z","bytes":1,"count":2},
 {"kind":"objects","endedAt":"1970-01-01T00:00:00Z","bytes":1,"count":1}
 ]
@@ -1244,7 +1264,7 @@ The status file has one entry per line. `count` is the number of dumps or of obj
 
 **The stream of step 1.** `dump-stream.sh` gets the public key and the target. It looks at the exit code of each part and ends with one fixed code: `dump_failed`, `encrypt_failed`, `upload_failed` or `hash_failed`. It hides the messages of the tools, because they name hosts and tables. It prints two hashes that were made while writing: of the dump, and of the stored object. **A dump that was cut is stored too:** when `pg_dump` dies, `age` and `rclone` see only the end of their input and finish well. So the script writes `<object>.sha256` last, with the hash of the object. A dump is good only if this file is there and its hash fits the object; nobody restores another one. Only the hash shows a cut dump that replaced a good one of the same name, because the old `.sha256` is then still there. `rclone` uploads parts of 5 MiB from memory, so one dump has max 48 GiB.
 
-**Backup on request.** After each finished replacement of a vault code or recovery key, `vault-service` writes `ops/backup-request.json` into the bucket `control`. It holds only the time: `{"requestedAt":"1970-01-01T00:00:00Z"}`. A second CronJob looks every 30 minutes (T). If the request is newer than the last good database dump, it runs steps 1, 2, 5 and 7. The two jobs never run at the same time: whoever starts them must see to this, the script has no lock. The extra dump replaces the older extra dump of the same day. Reason: a restore of a backup from before the change refuses the old code or key, and if both were replaced, nothing opens the vault (section 21, step 10). A gap of about 30 minutes stays. So the restore uses the newest good dump first.
+**Backup on request.** After each finished replacement of a vault code or recovery key, `vault-service` writes `ops/backup-request.json` into the bucket `control`. It holds only the time: `{"requestedAt":"1970-01-01T00:00:00Z"}`. A second CronJob looks every 30 minutes (T). If the request is newer than the last good database dump, it runs steps 1, 2, 5 and 7. The two jobs never run at the same time: whoever starts them must see to this, the script has no lock. The chart does it (section 14.2). The extra dump replaces the older extra dump of the same day. Reason: a restore of a backup from before the change refuses the old code or key, and if both were replaced, nothing opens the vault (section 21, step 10). A gap of about 30 minutes stays. So the restore uses the newest good dump first.
 
 - The command is `backup.sh request`. Its run has `-extra` at the end of its ID, for example `dumps/19700101T000000Z-extra/`. The dump of the daily run is never replaced, and an extra dump replaces an older one only after it was read back well. Step 6 of the daily run deletes extra dumps by age too.
 - The time of the request is compared with the **start** of the last good run, because its dump holds nothing that came later. The last good run is the newest one with all four files that is not later than the end time in the status file. So a dump that was not read back well does not count.

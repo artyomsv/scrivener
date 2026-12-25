@@ -39,6 +39,7 @@ class SafeLogTest {
                     "commit",
                     "sqlState",
                     "constraint",
+                    "provider",
                     "count",
                     "bytes");
 
@@ -145,6 +146,18 @@ class SafeLogTest {
         }
     }
 
+    @Test
+    void aTextOfAnotherFormIsNoProviderId() {
+        for (String good : List.of("a", "test-provider", "0".repeat(40))) {
+            assertEquals(Optional.of(new ProviderId(good)), ProviderId.of(good));
+        }
+        for (String wrong :
+                List.of("", "CANARY-a", "canary a", "canary.test", "a".repeat(41), "a\n")) {
+            assertEquals(Optional.empty(), ProviderId.of(wrong));
+            assertThrows(IllegalArgumentException.class, () -> new ProviderId(wrong));
+        }
+    }
+
     /** So there is no way to log a user, a vault or a document by its own name. */
     @Test
     void theFieldTypesHaveExactlyTheNamesOfTheSpecification() throws ReflectiveOperationException {
@@ -199,6 +212,9 @@ class SafeLogTest {
         }
         if (type == SqlField.class) {
             return new SqlName("test_name_ck");
+        }
+        if (type == ProviderField.class) {
+            return new ProviderId("test-provider");
         }
         return type == NumberField.class ? (Object) 0L : Duration.ZERO;
     }

@@ -259,6 +259,25 @@ services:
     depends_on:
       db-init: { condition: service_completed_successfully }
 
+  # Part 09, section 10.1. "up" does not start it. It deletes the lines of the access log that are older
+  # than 12 months; the CronJob of the chart runs the same command each day.
+  log-clean:
+    <<: *hard
+    image: ops-tools:local
+    pull_policy: never
+    profiles: [log-clean]
+    command: [/ops/log-clean.sh]
+    restart: "no"
+    environment:
+      PGHOST: postgres.localhost
+      PGSSLROOTCERT: /run/secrets/tls_ca
+    secrets: [db_logclean, tls_ca]
+    tmpfs:
+      - /tmp:size=16m,mode=1777,noexec,nosuid
+    networks: [data]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
   # Part 09, section 11. The first start makes the tables of Keycloak and loads the realm.
   keycloak:
     <<: *hard

@@ -107,6 +107,7 @@ public class IsolationProbe implements IsolationUsers.Records {
 
     @POST
     @Needs(State.L)
+    @Idempotent
     @Consumes(MediaType.APPLICATION_JSON)
     @Path("/selections")
     @Operation(operationId = "testSelectionCreate")

@@ -1,0 +1,30 @@
+import type { ReactElement } from "react";
+import { Link } from "../../design/primitives/Link";
+import { useText } from "../../i18n/useText";
+import { HOME } from "../pages";
+import { LanguageSwitch } from "./LanguageSwitch";
+import { Logo } from "./Logo";
+import styles from "./PublicHeader.module.css";
+
+/** Above the pages for everybody and the error screens. It needs no router and no answer of the service. */
+export function PublicHeader(): ReactElement {
+  const text = useText();
+  return (
+    <header className={styles["header"]}>
+      <Logo href={HOME} />
+      <div className={styles["controls"]}>
+        <Link href="/privacy">{text("page.privacy.title")}</Link>
+        <LanguageSwitch />
+      </div>
+    </header>
+  );
+}
+
+/** P01: the page itself has the login, and its footer has the rest. */
+export function WelcomeHeader(): ReactElement {
+  return (
+    <header className={styles["header"]}>
+      <Logo large />
+    </header>
+  );
+}

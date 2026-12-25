@@ -31,6 +31,7 @@ same() { # title, expected, actual
 random() { od -An -v -N32 -tx1 /dev/urandom | tr -d ' \n'; }
 secret=$(random)
 key_line=$(random)
+one_time=$(printf '%06d' $(($(od -An -v -N4 -tu4 /dev/urandom) % 1000000)))
 host=host-$(random | head -c 12).invalid
 hash=$(printf TEST | sha1sum | cut -d' ' -f1)
 
@@ -63,7 +64,7 @@ check() { # title, exit code, text that the log must have
   log=$("$guard" "$report" "$stack" 2>&1) || code=$?
   if [[ $log != *"$3"* ]]; then
     same "$1" "a log with: $3" "exit $code, $log"
-  elif [[ $log == *"$secret"* || $log == *"$key_line"* || $log == *"$host"* ]]; then
+  elif [[ $log == *"$secret"* || $log == *"$key_line"* || $log == *"$one_time"* || $log == *"$host"* ]]; then
     same "$1" "a log without the value" "the value is in the log"
   else
     same "$1" "exit $2" "exit $code"
@@ -85,6 +86,12 @@ test_secrets() {
   fresh
   put "$report/$secret.md" TEST
   check "a secret in the name of a file" 1 "FOUND (a name with a secret): a secret of the stack in the name"
+  fresh
+  put "$report/TEST-case/error-context.md" "- textbox \"TEST\": \"$one_time\""
+  check "a one-time code in the text of a page" 1 "FOUND TEST-case/error-context.md: a one-time code"
+  fresh
+  put "$report/TEST-case/error-context.md" "TEST 1${one_time}1"
+  check "the digits of a one-time code in a longer number" 0 "0 findings"
 }
 
 test_addresses() {
@@ -180,7 +187,8 @@ find_fault() { # as for "plant"
   fi
 }
 
-put "$stack/TEST-value" "$secret"
+put "$stack/TEST-value" "$secret
+$one_time"
 put "$stack/tls/TEST.key" "-----BEGIN TEST-----
 $(random)
 $key_line
@@ -198,6 +206,8 @@ if [[ -z ${GUARD:-} ]]; then
   plant "a secret inside a trace" 's/^  check_folder "$folder" zip .*/  :/'
   plant "a line of a key inside a trace" 's/>>"$work\/secrets" ||/| head -n 1 &/'
   plant "a secret in the name of a file" 's/^  if has_secret <<<"$1".*//'
+  plant "a one-time code in the text of a page" 's/has_code <"$file"/false/'
+  plant "the digits of a one-time code in a longer number" 's/grep -aqwF/grep -aqF/'
   plant "a foreign address in a query" 's/s\/%3a\/:\/gI; //'
   plant "a foreign address in JSON" "s/; s.*u002f.*/' |/"
   plant "an address that only starts like a good one" 's/localhost\$/localhost/'

@@ -17,15 +17,6 @@ import java.util.UUID;
 /** Sends the requests of T-ISO-01 and T-ISO-03 to one route. The class of its entry says which. */
 final class IsolationAttack {
 
-    private static final String[] FROM_OUR_PAGE = {
-        "X-Docvault-Request",
-        "1",
-        "Origin",
-        "https://localhost:8443",
-        "Content-Type",
-        "application/json"
-    };
-
     private final IsolationUsers users;
     private final Person a;
     private final Person b;
@@ -249,7 +240,21 @@ final class IsolationAttack {
         String[] parts = filled.split("\n", 2);
         return method.equals("GET")
                 ? browser.get(parts[0])
-                : browser.send(method, parts[0], parts[1], FROM_OUR_PAGE);
+                : browser.send(method, parts[0], parts[1], fromOurPage());
+    }
+
+    /** Each request is a new action, so none is the repeat of another one. */
+    private static String[] fromOurPage() {
+        return new String[] {
+            "X-Docvault-Request",
+            "1",
+            "Origin",
+            "https://localhost:8443",
+            "Content-Type",
+            "application/json",
+            "Idempotency-Key",
+            UUID.randomUUID().toString()
+        };
     }
 
     private static boolean isRefused(HttpResponse<String> answer, ErrorCode code) {

@@ -48,7 +48,7 @@ jobs:
         run: |
           echo "start=$(date +%s)" >>"$GITHUB_OUTPUT"
           images=$(ci/changes.sh "$EVENT" "$BASE" "$HEAD" | sed -n 's/^images=//p')
-          for step in java node build checks component-page component-pictures browser-set browser-reports; do
+          for step in java node build checks component-page component-pictures browser-set browser-reports smoke search-stack; do
             echo "$step=$images"
           done | tee -a "$GITHUB_OUTPUT"
           if [[ $EVENT != pull_request ]]; then images=false; fi
@@ -131,12 +131,26 @@ jobs:
           path: e2e/test-results/
           retention-days: 7
           if-no-files-found: error
+      # The stack of the browser tests still runs.
+      - name: The smoke test is green in the real stack and finds planted faults
+        id: smoke
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: >-
+          ci/timed.sh "The smoke test is green in the real stack and finds planted faults"
+          ci/test-smoke.sh "$RUNNER_TEMP/browser-set/deploy/local/secrets/tls/ca.crt"
       - name: New and changed browser tests pass 10 times
         id: repeat
         if: ${{ !cancelled() && steps.build.outcome == 'success' && steps.changes.outputs.repeat != 'false' }}
         run: >-
           ci/timed.sh "New and changed browser tests pass 10 times"
           ci/repeat-browser-tests.sh "$BASE" "$HEAD" "$RUNNER_TEMP/browser-set/deploy/local/secrets/tls/ca.crt"
+      # The last use of the stack: it stops the stack and reads its logs and disks.
+      - name: No marker is in the logs and on the disks of the stack
+        id: search-stack
+        if: ${{ !cancelled() && steps.browser-set.outcome == 'success' }}
+        run: >-
+          ci/timed.sh "No marker is in the logs and on the disks of the stack"
+          ci/search-stack.sh "$RUNNER_TEMP/browser-set"
       - name: Result of all steps
         if: always()
         env:

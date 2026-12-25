@@ -4,7 +4,7 @@
 #   <part> <script in ci/> [<word>...]
 #
 #   rules    the settings of the storages and of their jobs
-#   runs     what somebody starts: the first start and the dumps
+#   runs     what somebody starts: the first start, the log clean-up and the dumps
 #   stack    the realm, and the whole stack with a login
 #   windows  what works in Git Bash without a Linux container
 #
