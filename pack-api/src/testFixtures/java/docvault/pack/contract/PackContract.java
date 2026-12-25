@@ -1,7 +1,9 @@
 package docvault.pack.contract;
 
 import docvault.pack.api.Pack;
+import java.util.Set;
 import java.util.function.Supplier;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.DynamicTest;
 
@@ -38,6 +40,11 @@ public final class PackContract {
                         packs,
                         "the same input gives the same output",
                         PackCase::theSameInputGivesTheSameOutput));
+    }
+
+    /** Each text key that the pack gives for made-up facts in any year (T-PAC-08). */
+    public static Set<String> textKeys(Pack pack) {
+        return new PackCase(() -> pack).textKeys().collect(Collectors.toUnmodifiableSet());
     }
 
     private static DynamicTest test(Supplier<? extends Pack> packs, String name, Check check) {
