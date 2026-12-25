@@ -747,6 +747,7 @@ Feature flags for unfinished work (D19): `docvault.features.<name>`, default `fa
 | S3 key "backup_status": read and write `ops/backup-status.json` in the bucket `control`, and nothing else. An own key, so that the backup job can change no delete list and no object | backup job | yearly |
 | Client secrets `docvault-web`, `docvault-accounts` | `vault-service` | yearly |
 | Client secret `docvault-runner` | runner | yearly |
+| Client secret `docvault-setup`, the first admin account of Keycloak | Keycloak at its first start, and `create-user.sh` | deleted after the set-up; the local stack keeps it (section 11.2) |
 | AI provider key | gateway of unit B. Kubernetes: Secret `ai-<providerId>` in the sandbox namespace, which the runner cannot read. Docker: the runner hands it over (part 04) | every 90 days (T) |
 | Corpus signing key | `vault-service` | when needed; old public keys stay for checking |
 | Private keys of certificates | each service | automatic |
