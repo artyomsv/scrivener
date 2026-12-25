@@ -515,6 +515,30 @@ test("the way from a merge to its candidate", () => {
   assert.equal(row(only.out, without), "-: -");
 });
 
+test("the red nights since the newest green full run", () => {
+  const night = (id, day, conclusion, event = "schedule") =>
+    makeRun(id, "nightly.yml", day, { conclusion, event });
+  const runs = [
+    night(41, "1970-01-08", "success"),
+    night(42, "1970-01-09", "failure"),
+    night(43, "1970-01-10", "cancelled"),
+    night(44, "1970-01-11", "success", "workflow_dispatch"),
+  ];
+  const jobs = { 41: [], 42: [], 43: [], 44: [] };
+  const files = {
+    "tree/.github/workflows/nightly.yml": "jobs:\n  result: {}\n",
+  };
+  const value = (list) =>
+    row(
+      report(makeKit({ runs: list, jobs }, files), FIRST_DAY).out,
+      "Full runs red in a row",
+    );
+  assert.equal(value(runs), "2, the newest green one is of 1970-01-08: ok");
+  runs[0].conclusion = "failure";
+  assert.equal(value(runs), "3, no green one in this week: warning");
+  assert.equal(value([]), "-: -");
+});
+
 test("a full cache and an old entry in quarantine are warnings", () => {
   const files = {
     "tree/e2e/quarantine.yaml":
@@ -681,6 +705,12 @@ const FAULTS = [
     NUMBERS,
     "RED.includes(job.conclusion)",
     "true",
+  ],
+  [
+    "the red nights since the newest green full run",
+    NUMBERS,
+    ' && run.event === "schedule"',
+    "",
   ],
   [
     "a full cache and an old entry in quarantine are warnings",

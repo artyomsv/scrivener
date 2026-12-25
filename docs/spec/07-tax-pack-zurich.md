@@ -694,9 +694,9 @@ Names: `min`, `max`, `clamp(x, low, high)`. `S` = state column, `F` = federal co
 | C04 | 539, 542, 150 | Column A = sum of `income_a`. Column B = sum of `income_b`. 150 = A + B |
 | C05 | 540 | 35% of column A. Compare with the sum of the claims on the papers |
 | C06 | 199 | Sum of income lines |
-| C07 | Travel (204/205) | `PUBLIC`: ticket cost. `BICYCLE`: flat amount. `CAR`, `MOTORCYCLE`: days x km per day x rate, only with a `travel_reason`. Then `min(cost, travel limit S or F)`. More than 240 days: `NEEDS_CHECK`. Box F crossed: 0, with a note |
-| C08 | Meals (206/208) | `min(meal days x day rate, year limit)`. Box G crossed: reduced rate and limit. Else full rate and limit |
-| C09 | Shift (210) | `min(shift days x day rate, year limit)`. A day counts for C08 or C09, not for both |
+| C07 | Travel (201/202/204/205) | `PUBLIC`: ticket cost (201). `BICYCLE`: flat amount (202). `CAR`, `MOTORCYCLE`: days x km per day x rate (204), only with a `travel_reason`. 205 = `min(201 + 202 + 204, travel limit S or F)`. More than 240 days: `NEEDS_CHECK`. Box F crossed: 0, with a note, in the line of the `travel_kind` and in 205 |
+| C08 | Meals (206/208) | `min(meal days x day rate, year limit)`. Box G crossed: reduced rate and limit (206). Else full rate and limit (208) |
+| C09 | Shift (210) | `min(shift days x day rate, year limit)`. A day counts for C08 or C09, not for both: see the note below |
 | C10 | Other job costs (212/213) | `clamp(3% x net salary of the main jobs, low, high)`, or the actual cost. The higher one is not chosen by code: the user decides, the guide shows both |
 | C11 | Side job (216/217) | `clamp(20% x side income, low, high)`, or the actual cost |
 | C12 | 220, 240 | C07 + C08 + C09 + C10 + C11, per person and column |
@@ -726,8 +726,13 @@ Names: `min`, `max`, `clamp(x, low, high)`. `S` = state column, `F` = federal co
 
 Notes on hard cases:
 
-- **Two papers, one amount:** two papers of one type, one issuer and one person can show the same money, for example a certificate of the year and a bill of one month. The line then shows the sum and is `NEEDS_CHECK` with `ch-zh-tax.note.paper_twice`. A missing issuer or person counts as the same one. Two papers are different if a checked field says so: `invoice_number` (C20), `period_from` (C02), `kind` (C03). C01 asks for each second certificate.
+- **Two papers, one amount:** two papers of one type, one issuer and one person can show the same money, for example a certificate of the year and a bill of one month. The line then shows the sum and is `NEEDS_CHECK` with `ch-zh-tax.note.paper_twice`. A missing issuer or person counts as the same one. Two papers are different if a checked field says so: `invoice_number` (C20), `invoice_number` or `valid_from` (C07), `period_from` (C02), `kind` (C03). C01 asks for each second certificate.
 - **C01 to C03, C20, amounts:** an amount below 0, in another currency or without a number is not counted. The line is `NEEDS_CHECK` without an amount.
+- **C07 to C09, only the main job:** the flat amount of the side job covers all its costs, also travel and meals (guide 2026, p. 13, number 5). So the boxes F and G of a certificate with `side_job` = yes do not count.
+- **C07 to C09, boxes F and G:** the AI model returns a box only if it has a cross (7.3). So a missing value can be a cross that nobody saw: the line is `NEEDS_CHECK` until a person checked "yes" or "no". The same holds without a certificate of the main job, and if only some of the certificates have the cross. The note is `ch-zh-tax.note.certificate_unclear`.
+- **C07, ticket:** the sum of the papers `transport_pass`, or `travel_ticket_cost`. If both exist, the own entry counts; if they differ, the line is `NEEDS_CHECK`. A paper without `amount` and without the own entry gives `NEEDS_CHECK` without an amount. A ticket beside another `travel_kind` is `NEEDS_CHECK` too: form 360 takes both, but the pack knows one kind for each person.
+- **C07, noon:** `travel_km_per_day` is one way there and back. A trip home at noon has its own limit and ends the meals of this day (guide 2026, p. 12, number 1). The pack has no rule for it.
+- **C08 and C09, one day in both:** the own entries hold only numbers of days. The [order of the canton](https://www.notes.zh.ch/appl/zhlex_r.nsf/WebView/B51CB244E161A7DBC1258D5C00290E08/$File/631.33.pdf) (number I.2, read on 25.12.2026) says that the two deductions do not add up, and the [federal order](https://www.fedlex.admin.ch/eli/cc/1993/1363_1363_1363/de) (annex, number 1 a) has one amount per year for both. So both lines are `NEEDS_CHECK` if meal days + shift days are more than `travel_days` (without this entry, and with both kinds of days: more than 240), or if both amounts together are more than the limit of one year for shift work (T).
 - **C10 and C11, small salary:** if the flat minimum is larger than the salary itself, the line is `NEEDS_CHECK`. The rule for part-time and part-year work comes from the order [ZStB 26.1](https://www.zh.ch/de/steuern-finanzen/steuern/treuhaender/steuerbuch/steuerbuch-definition/zstb-26-1.html): to be taken from the corpus.
 - **C14, earned income:** the sum of the lines 100, 102, 120 and 122 of the person (101, 103, 121 and 123). Without a pension fund the net salary is the gross salary less the contributions to AHV, IV, EO and ALV, as [circular letter 18a of the ESTV](https://www.estv.admin.ch/dam/de/sd-web/yQgKmvu80LEr/dbst-ks-2025-1-018a-dv-de.pdf), no. 5.5, asks (22.12.2025, read on 25.12.2026). Without an earned income above 0 there is no deduction: `NEEDS_CHECK` without an amount. A daily allowance (140 to 143) or `earned_income_other` can make the 20% higher. The circular letter does not say how. So the line is `NEEDS_CHECK` if the payment reaches the 20% and such an income exists.
 - **C14, pension fund:** the answer `NO` and a line 10.1 above 0 contradict: `NEEDS_CHECK`. A person who changed between employment and self-employment in the year can have a higher limit (circular letter 18a, no. 5.7 g). The pack does not calculate it: the answer `YES` gives the small limit, and the user can type an own amount.
@@ -1057,7 +1062,7 @@ The export needs data that the vault does not hold today: AHV number, address, r
 | `zh_form_355` | Steueramt Zürich | [Form 355](https://www.zh.ch/content/dam/zhweb/bilder-dokumente/themen/steuern-finanzen/steuern/natuerlichepersonen/jahrunabhaengig/est-formulare/355_schulden_zh_2020_def.pdf) | from 2020 | Read |
 | `zh_form_370` | Steueramt Zürich | [Form 370](https://www.zh.ch/content/dam/zhweb/bilder-dokumente/themen/steuern-finanzen/steuern/natuerlichepersonen/jahrunabhaengig/est-formulare/370_krankheit_zh_2020_def.pdf) | from 2020 | Read |
 | `zh_tax_law` | Kanton Zürich | [Steuergesetz, LS 631.1](https://www.notes.zh.ch/appl/zhlex_r.nsf/WebView/27A2B2527CE30B98C1258D2A0028E439/$File/631.1_8.6.97_131.pdf), edition 1.1.2026 | from 2026 | Read in part |
-| `zstb_26_1` | Finanzdirektion Zürich | [Berufsauslagen, flat amounts](https://www.zh.ch/de/steuern-finanzen/steuern/treuhaender/steuerbuch/steuerbuch-definition/zstb-26-1.html) | from 2026 | Page read; the order itself is in the law collection, not read |
+| `zstb_26_1` | Finanzdirektion Zürich | [Berufsauslagen, flat amounts](https://www.zh.ch/de/steuern-finanzen/steuern/treuhaender/steuerbuch/steuerbuch-definition/zstb-26-1.html) | from 2026 | Page read, and on 25.12.2026 its order, [LS 631.33](https://www.notes.zh.ch/appl/zhlex_r.nsf/WebView/B51CB244E161A7DBC1258D5C00290E08/$File/631.33.pdf) |
 | `zstb_30_1` | Steueramt Zürich | [Costs of asset management](https://www.zh.ch/de/steuern-finanzen/steuern/treuhaender/steuerbuch/steuerbuch-definition/zstb-30-1.html) | from 2023 | Read |
 | `zstb_31_1` | Steueramt Zürich | [Pillar 3a](https://www.zh.ch/de/steuern-finanzen/steuern/treuhaender/steuerbuch/steuerbuch-definition/zstb-31-1.html) | from 2025 | Read |
 | `zstb_32_1` | Steueramt Zürich | [Health and disability costs](https://www.zh.ch/de/steuern-finanzen/steuern/treuhaender/steuerbuch/steuerbuch-definition/zstb-32-1.html) | 2013 to 2026 | Read |
@@ -1185,6 +1190,7 @@ G1 to G4 and G8 to G11 are settled: README, sections 9.9 and 16, has the change.
 | Federal part of a flat childcare bill that is not deductible (section 12) | A federal paper in the corpus; else tax office |
 | Flat childcare bill with a contribution of others: does the 20% count before or after the contribution (C23) | Tax office or tax expert |
 | Part-time and part-year rule for flat job costs | Text of the order behind ZStB 26.1 |
+| Meals and shift work in one year: is the limit of one year for both together? (C09) | Tax office or tax expert. Until then `NEEDS_CHECK` |
 | 3a purchase and the two-earner deduction (C24) | Tax office or tax expert |
 | Daily allowances in the 20% for pillar 3a without a pension fund (C14) | Tax office or tax expert |
 | How the user confirms the lines `children` and `supported` (10.3). Without it, the return of a family cannot be `READY` | Owner, before the state of the return is built |
@@ -1192,6 +1198,7 @@ G1 to G4 and G8 to G11 are settled: README, sections 9.9 and 16, has the change.
 | Lines of a topic without support (10.2) | Tax office or tax expert |
 | Names and order in ZHprivateTax 2026, accepted file types | Demo, when the 2026 version is online |
 | Line 292 has the amount of one person and no note as long as the amount of the other person is missing. The state is right: `NEEDS_CHECK` | Clean-up after the last tax branch |
+| Line 205 with a crossed box F and a missing answer says that an answer is missing, and not that the travel is free. The state is right: `NEEDS_CHECK` | Clean-up after the last tax branch |
 | How the user says that a sum with a doubt is right: several main certificates (C01), a source tax on a side job (C02). Until then the line stays `NEEDS_CHECK`, also with an own entry | Owner, before the state of the return is built |
 | Review of rules C01 to C35 by a tax expert | Owner decides (see D8). Until then the owner checks them |
 | Liability for a wrong guide | Lawyer (NFR-37) |
