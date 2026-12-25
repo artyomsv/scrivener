@@ -38,3 +38,44 @@
   flex: 1 0 auto;
   grid-template-columns: minmax(0, 1fr);
 }
+
+.notice {
+  border-bottom: 2px solid var(--color-ink);
+}
+
+.side {
+  grid-template-rows: auto minmax(0, 1fr) auto;
+}
+
+/* On a phone the bars lie over the page. Without this, the focus could be behind one. */
+@media (max-width: 39.99rem) {
+  html:has(.side) {
+    scroll-padding-block: 4.5rem 5rem;
+  }
+}
+
+@media (min-width: 40rem) {
+  .side {
+    grid-template-columns: 6rem minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+  }
+}
+
+/* The window is large enough: only the page scrolls. usePageStart knows both ways. */
+@media (min-width: 40rem) and (min-height: 32rem) {
+  .side {
+    overflow: hidden;
+    height: 100dvh;
+  }
+
+  .side > .main {
+    overflow: auto;
+    min-height: 0;
+  }
+}
+
+@media (min-width: 64rem) {
+  .side {
+    grid-template-columns: 15rem minmax(0, 1fr);
+  }
+}

@@ -402,19 +402,29 @@ Phone
 | content                        |
 |                                |
 +--------------------------------+
-| Home Documents Years Ask  More |
+|Home Documents Years Analyst More|
 +--------------------------------+
 ```
 
 | Part | Content and behaviour |
 |---|---|
 | Skip link | First focus on each page. Goes to `main` |
-| Vault state button | `LockState`: icon and word "Open" with full minutes left until the nearer end time, or "Locked". The menu has: "Stay open", "Lock now", "Lock everywhere", the two end times, "Log out". The minutes are not announced |
+| Vault state button | `LockState`: icon and word "Open" with full minutes left until the nearer end time, or "Locked". Without the end times from the server it shows only the word. Not shown before the user has a vault. The menu has: "Stay open", "Lock now", "Lock everywhere", the two end times, "Log out". The minutes are not announced |
 | Lock now | Always visible when the vault is open. Shortcut `Ctrl+Shift+L` (T); it works on each page, also in an input |
-| Notice bar | One line, the most important one of: no connection; no more vault memory; key change is running ("New keys: 0 of 0 done"); AI limit at 80% or 100%; damaged method list; a new vault code or recovery key is not finished; recovery key was used, make a new one |
+| Notice bar | One line, the most important one of: the vault was not locked; no connection; no more vault memory; key change is running ("New keys: 0 of 0 done"); AI limit at 80% or 100%; damaged method list; a new vault code or recovery key is not finished; recovery key was used, make a new one |
 | Navigation | Real links in `nav`. The current page has `aria-current="page"`. Questions shows the number of open questions as text |
 | More (phone) | Search, Questions, Sources, Activity, Settings, Admin, Log out |
-| Locked or in set-up | Only links that work: Sources, Activity, Settings, Privacy, Log out, and the button "Unlock" |
+| Locked or in set-up | Only links that work: Sources, Activity, Settings, Admin (only with a role), Privacy, Log out, and the button "Unlock". Before the user has a vault, "Set up your vault" is in its place. While the account is deleted, there is no Sources and no "Unlock". On a phone, Admin, Privacy and Log out are in More |
+
+**Which pages have the shell:**
+
+| Page or state | Around the page |
+|---|---|
+| P01 | Only the name of the app. The footer belongs to the page |
+| P02, P31, X1 to X4, X6 | Name of the app, link to P31, language |
+| Any other page as long as nobody knows the user | The same |
+| Any other page with `OPEN` | The whole navigation |
+| Any other page with `NO_VAULT`, `SETUP`, `LOCKED` or `CLOSING` | The navigation of the row "Locked or in set-up" |
 
 "Lock everywhere" asks once: "All open vaults of your account are locked, also on other devices. Work that did not start waits for the next unlock."
 

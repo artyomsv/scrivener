@@ -12,9 +12,11 @@ import { type Flags, flagOf } from "./flags";
 import { PageContent } from "./PageContent";
 import { HOME, NOT_FOUND, type Page, PAGES } from "./pages";
 import { RequireState } from "./RequireState";
-import { AppFrame } from "./shell/AppFrame";
+import { AppFrame, type ShellFacts } from "./shell/AppFrame";
 import { frameOf } from "./shell/frameOf";
-import { meQuery } from "./startQueries";
+import { useShellNotices } from "./shell/useShellNotices";
+import { useVaultActions } from "./shell/useVaultActions";
+import { meQuery, publicConfigQuery } from "./startQueries";
 import { usePageStart } from "./usePageStart";
 
 const PRIVACY = "/privacy";
@@ -51,6 +53,23 @@ function PageStart({
   return <title>{`${text(page.titleKey)} - ${text("app.name")}`}</title>;
 }
 
+/**
+ * What the shell needs. RequireState asks for the user. A page for everybody asks nothing, but it knows a
+ * user who came from another page.
+ */
+function useShell(page: Page, flags: Flags): ShellFacts | undefined {
+  const { data: user } = useQuery({ ...meQuery, enabled: false });
+  const { data: config } = useQuery({
+    ...publicConfigQuery,
+    enabled: user !== undefined && Object.keys(flags).length > 0,
+  });
+  const { actions, lock, hasFailed } = useVaultActions();
+  const notices = useShellNotices(hasFailed, lock);
+  if (user === undefined) return undefined;
+  const features = config?.features ?? [];
+  return { page, user, features, flags, actions, notices };
+}
+
 function isServerPath(path: string): path is `/api/${string}` {
   return path.startsWith("/api/");
 }
@@ -62,8 +81,7 @@ export function AppLayout({ flags }: { flags: Flags }): ReactElement {
   const page = useOpenPage();
   const isFirst = useIsFirst(key);
   const [missing] = useState(missingFunctions);
-  // RequireState asks. A page for everybody asks nothing, but it knows a user who came from another page.
-  const { data: user } = useQuery({ ...meQuery, enabled: false });
+  const shell = useShell(page, flags);
 
   function open(path: string): void {
     // The login and the logout are pages of the service.
@@ -75,7 +93,10 @@ export function AppLayout({ flags }: { flags: Flags }): ReactElement {
   const isOld = missing.length > 0 && page.path !== PRIVACY;
   return (
     <LinkProvider navigate={open}>
-      <AppFrame kind={isOld ? "public" : frameOf(page, user?.appState)}>
+      <AppFrame
+        kind={isOld ? "public" : frameOf(page, shell?.user.appState)}
+        shell={shell}
+      >
         {isOld ? (
           <OldBrowserScreen
             missing={missing}

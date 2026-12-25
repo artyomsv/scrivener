@@ -11,6 +11,7 @@ import { createMemoryRouter } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { makeQueryClient } from "../api/queryClient";
 import { connectSession } from "../api/sessionPort";
+import { LiveRegions } from "../design/primitives/LiveRegions";
 import { i18n } from "../i18n/i18n";
 import { LANGUAGES } from "../i18n/language";
 import { keepReturnPath, takeReturnPath } from "../session/returnPath";
@@ -59,7 +60,9 @@ async function open(path: string, flags: Flags = {}) {
     <StrictMode>
       <RootBoundary onLoadAgain={vi.fn()} onLock={() => Promise.resolve()}>
         <QueryClientProvider client={makeQueryClient()}>
-          <AppPages router={router} />
+          <LiveRegions>
+            <AppPages router={router} />
+          </LiveRegions>
         </QueryClientProvider>
       </RootBoundary>
     </StrictMode>,
@@ -137,6 +140,55 @@ describe("the guard", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe("the shell", () => {
+  function navigation(): HTMLElement[] {
+    return screen.queryAllByRole("navigation", { name: "Main" });
+  }
+
+  it("comes with the user and stays at a change of the page", async () => {
+    user("OPEN");
+    const router = await open("/documents");
+    const main = screen.getByRole("main");
+    await heading("Documents");
+    const [side] = navigation();
+    expect(side?.querySelector("[aria-current]")?.textContent).toBe(
+      "Documents",
+    );
+    await act(() => router.navigate("/years"));
+    await heading("Years");
+    expect(navigation()[0]).toBe(side);
+    expect(screen.getByRole("main")).toBe(main);
+    expect(side?.querySelector("[aria-current]")?.textContent).toBe("Years");
+    expect(calls).toEqual(["/api/me"]);
+  });
+
+  it("is not around the pages for everybody and the error screens", async () => {
+    await open("/privacy");
+    await heading("Privacy");
+    expect(navigation()).toEqual([]);
+  });
+
+  it("is around a refused page, but marks nothing", async () => {
+    user("OPEN");
+    await open("/admin/corpus");
+    await heading(NOT_FOUND);
+    expect(navigation()).toHaveLength(2);
+    expect(
+      document.querySelector("[aria-current], [href*='admin']"),
+    ).toBeNull();
+  });
+
+  it("Lock now says when the service did not lock", async () => {
+    user("OPEN");
+    await open("/documents");
+    await heading("Documents");
+    const [button] = screen.getAllByRole("button", { name: "Lock now" });
+    if (button !== undefined) fireEvent.click(button);
+    await screen.findByText("Your vault could not be locked.");
+    expect(calls).toContain("/api/vault/lock");
   });
 });
 
