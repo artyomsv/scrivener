@@ -3,7 +3,6 @@ package docvault.service.web;
 import io.quarkus.oidc.OIDCException;
 import io.quarkus.security.AuthenticationRedirectException;
 import io.quarkus.test.Mock;
-import io.vertx.core.http.HttpHeaders;
 import io.vertx.ext.web.Router;
 import jakarta.enterprise.event.Observes;
 import jakarta.inject.Singleton;
@@ -44,10 +43,7 @@ class TestPaths extends OpenPaths {
         router.route(WITHOUT_KEYCLOAK)
                 .handler(context -> context.fail(new OIDCException("CANARY-message")));
         router.route(TO_KEYCLOAK)
-                .handler(context -> {
-                    context.response().setStatusCode(302).putHeader(HttpHeaders.LOCATION, "/TEST");
-                    context.fail(new AuthenticationRedirectException(302, "/TEST"));
-                });
+                .handler(context -> context.fail(new AuthenticationRedirectException(302, "/TEST")));
         router.route(SCRIPT).handler(context -> context.fail(499));
     }
 }
