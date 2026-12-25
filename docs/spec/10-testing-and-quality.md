@@ -406,7 +406,7 @@ The server is the module `fake-ai`. A script file gives one answer per request, 
 | T-PAC-06 | eSteuerauszug: "Import this PDF", the download has the same hash as the upload, totals are shown | 2, 4 |
 | T-PAC-07 | Definitions of the tax pack: document types, fields and official sources are those of part 07, sections 5, 6 and 18.1. No field of 07, section 6.5. A source that ended is not needed for a later year. The title of each source has a text in both languages | 1 |
 | T-PAC-08 | Texts of each pack in the UI: each key of the pack has a text in both languages, and `germanText` is equal to the German messages | 1 |
-| T-PAC-09 | Constants of the tax pack: each one has a source, a place in it, a read date, a value and a unit. No ID is there twice, and each ID fits its year and column. The year is the year of the class of the rule set. A year has a return only with a rule set | 1 |
+| T-PAC-09 | Constants of the tax pack: each one has a source, a place in it, a read date, a value and a unit. No ID is there twice, and each ID fits its year and column. The year is the year of the class of the rule set. A year has a return only with a rule set. ID, column, value, unit, source, place and read date are those of part 07, section 12 | 1 |
 | T-PAC-10 | Instructions of the tax pack: each type with a field has the common rules of 07, section 7.2, and the schema of 06, section 6.3, with only its own fields. Headings, fixed words and topics are those of part 07. Each row of 07, section 7.3, has its rule. The analyst names each topic without support. A changed text without a new version is found | 1 |
 
 ---

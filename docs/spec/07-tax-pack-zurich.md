@@ -672,7 +672,7 @@ Names: `min`, `max`, `clamp(x, low, high)`. `S` = state column, `F` = federal co
 | C20 | 292 | Per person: `min(costs - paid by others, limit)`. Only with `education_allowed` = yes |
 | C21 | 283 | Flat: `min(3 per mille x managed securities, 6'000)`. Or actual: sum of `expense_item`. Never both. The guide shows both; the user decides |
 | C22 | 284 | Party donations: `min(sum, limit)`. Other content: own entry |
-| C23 | 376 | Per child: `min(allowed cost, limit)`. Allowed cost = `costs_total` - `meals_part` - `subsidy`. If `costs_flat` = yes, 80% of `costs_total`. Child in its 14th year: `NEEDS_CHECK`, only costs before the birthday count |
+| C23 | 376 | Per child: `min(allowed cost, limit)`. Allowed cost = `costs_total` - `meals_part` - `subsidy`. If `costs_flat` = yes, S: `costs_total` less `childcare_flat_part`; F: `NEEDS_CHECK`, no source yet (section 12). Child in its 14th year: `NEEDS_CHECK`, only costs before the birthday count |
 | C24 | 290 | Only with a `PARTNER` and two earned incomes. Rest income of a person = earned income - job costs - 3a - purchase 2nd pillar. `L` = the lower rest income. S: `min(L, 6'200)`. F: `L <= 0`: 0. `L < 8'600`: `L`. Else `clamp(50% x L, 8'600, 14'100)` |
 | C25 | 299 | Sum of the deduction lines per column |
 | C26 | 310 | 199 - 299 |
@@ -698,40 +698,73 @@ Notes on hard cases:
 
 ## 12. Constants for 2026
 
-Read on 23.12.2026 in the official files linked in section 18. ID = `ch-zh-tax.2026.` + short ID, and the ending of the column if the two columns differ (3.3, rule 1), for example `ch-zh-tax.2026.travel_limit.state`. All `PRELIMINARY` until slice 19. "Guide" = Zurich guide 2026 (part-year edition), page number as printed.
+Read on 25.12.2026, each one, in the official files linked in section 18. All `PRELIMINARY` until slice 19. T-PAC-09 compares each row with the pack.
 
-| Constant | State | Federal | Place |
-|---|---|---|---|
-| `travel_limit` | CHF 5'200 | CHF 3'300 | Guide p. 12; form 360 |
-| `travel_bicycle` | CHF 700 | CHF 700 | Form 360, line 1.2 |
-| `travel_car_km`, `travel_motorcycle_km` | CHF 0.75, CHF 0.40 | same | Form 360, line 1.3 |
-| `travel_days_usual` | 240 days | same | Form 360, line 1.3 |
-| `meal_day_full`, `meal_year_full` | CHF 15, CHF 3'200 | same | Form 360, line 2.1 |
-| `meal_day_reduced`, `meal_year_reduced` | CHF 7.50, CHF 1'600 | same | Form 360, line 2.1 |
-| `shift_day`, `shift_year` | CHF 15, CHF 3'200 | same | Form 360, line 2.2 |
-| `job_costs_rate`, `_min`, `_max` | 3%, CHF 2'000, CHF 4'000 | same | Form 360, line 3 |
-| `side_job_rate`, `_min`, `_max` | 20%, CHF 800, CHF 2'400 | same | Form 360, line 5 |
-| `pillar3a_small` | CHF 7'258 | CHF 7'258 | Guide p. 14; ZStB 31.1 |
-| `pillar3a_rate`, `pillar3a_large` | 20%, CHF 36'288 | same | Guide p. 14; ZStB 31.1 |
-| `pillar3a_purchase` | CHF 7'258 | same | Guide p. 14 |
-| `premium_couple` / without 2nd pillar and 3a | CHF 5'800 / 8'700 | CHF 3'700 / 5'550 | Guide p. 14; form 365 |
-| `premium_single` / without | CHF 2'900 / 4'350 | CHF 1'800 / 2'700 | same |
-| `premium_child`, `premium_supported` | CHF 1'300 | CHF 700 | Form 365, line B3 |
-| `education_limit` | CHF 12'600 | CHF 13'000 | Guide p. 15; form 367 |
-| `asset_cost_rate`, `asset_cost_limit` | 3 per mille, CHF 6'000 | same | Guide p. 16; ZStB 30.1 |
-| `party_couple`, `party_single` | CHF 21'000, CHF 10'500 | CHF 10'600 for both | Guide p. 16 |
-| `childcare_limit`, age | CHF 25'300, under 14 | CHF 25'800, under 14 | Guide p. 17 |
-| `childcare_flat_part` | 20% not deductible | to be taken from the corpus | ZStB 34.1, no. 44 |
-| `two_earners` | max. CHF 6'200 | 50%, min. CHF 8'600, max. CHF 14'100 | Guide p. 17 |
-| `health_own_share` | 5% of line 21 | 5% of line 21 | Guide p. 18 |
-| `diet_flat` | CHF 2'500 | see the federal circular | Guide p. 18; ZStB 32.1 |
-| `donation_min`, `donation_rate` | CHF 100, 20% of line 21 | same | Guide p. 18 |
-| `child_deduction` | CHF 9'400 | CHF 6'800 | Guide p. 19; form 300 |
-| `couple_deduction` | none | CHF 2'800 | Guide p. 20; form 300 |
-| `debt_interest_extra` | CHF 50'000 | same | Guide p. 13 |
-| `withholding_rate` | 35% | - | Form 340 |
+- ID = `ch-zh-tax.2026.` + short ID. With one value for both columns (`same`) it has no ending. Else each column has its own constant with the ending `.state` or `.federal` (3.3, rule 1), for example `ch-zh-tax.2026.travel_limit.state`. `-` = this row gives no constant for the column.
+- "Source" is the short ID of 18.1, "Place" the `sourcePlace` in German. "S." is the printed page.
+- "Also read in" = a second paper with the same number. It can cover only one of the two columns: "law" (§ 26, 31, 32, 34 of the [tax law](https://www.notes.zh.ch/appl/zhlex_r.nsf/WebView/27A2B2527CE30B98C1258D2A0028E439/$File/631.1_8.6.97_131.pdf), edition of 1.1.2026) holds state limits, "letter 220" (its [2026 column](https://www.estv.admin.ch/dam/de/sd-web/sqbIsYvx0tZg/2-220-D-2026-de.pdf)) federal ones. Slice 19 needs two sources for each constant where two exist.
+- `_no_pension` = no contributions to the 2nd pillar and pillar 3a.
 
-Second source: most state limits are also in the [tax law of Zurich](https://www.notes.zh.ch/appl/zhlex_r.nsf/WebView/27A2B2527CE30B98C1258D2A0028E439/$File/631.1_8.6.97_131.pdf) (edition of 1.1.2026, § 31 and § 34), most federal limits in the 2026 column of [circular letter 220](https://www.estv.admin.ch/dam/de/sd-web/sqbIsYvx0tZg/2-220-D-2026-de.pdf). Slice 19 needs two sources for each constant where two exist.
+| Constant | State | Federal | Source | Place | Also read in |
+|---|---|---|---|---|---|
+| `travel_limit` | CHF 5'200 | CHF 3'300 | `zh_guide_2026_part` | S. 12, Berufsauslagen, Ziffer 1 | Form 360; law § 26; letter 220 |
+| `travel_bicycle` | CHF 700 | same | `zh_guide_2026_part` | S. 12, Berufsauslagen, Ziffer 1 | Form 360, 1.2; letter 220 |
+| `travel_car_km` | CHF 0.75 per km | same | `zh_guide_2026_part` | S. 12, Berufsauslagen, Ziffer 1 | Form 360, 1.3; letter 220 |
+| `travel_motorcycle_km` | CHF 0.40 per km | same | `zh_guide_2026_part` | S. 12, Berufsauslagen, Ziffer 1 | Form 360, 1.3; letter 220 |
+| `travel_days_usual` | 240 days | same | `zh_form_360_2026` | Ziffer 1.3 | - |
+| `meal_day_full` | CHF 15 per day | same | `zh_guide_2026_part` | S. 12, Berufsauslagen, Ziffer 2.1 | Form 360, 208; letter 220 |
+| `meal_year_full` | CHF 3'200 | same | `zh_guide_2026_part` | S. 12, Berufsauslagen, Ziffer 2.1 | Form 360, 208; letter 220 |
+| `meal_day_reduced` | CHF 7.50 per day | same | `zh_guide_2026_part` | S. 12, Berufsauslagen, Ziffer 2.1 | Form 360, 206; letter 220 |
+| `meal_year_reduced` | CHF 1'600 | same | `zh_guide_2026_part` | S. 12, Berufsauslagen, Ziffer 2.1 | Form 360, 206; letter 220 |
+| `shift_day` | CHF 15 per day | same | `zh_guide_2026_part` | S. 12, Berufsauslagen, Ziffer 2.2 | Form 360, 210 |
+| `shift_year` | CHF 3'200 | same | `zh_guide_2026_part` | S. 12, Berufsauslagen, Ziffer 2.2 | Form 360, 210 |
+| `job_costs_rate` | 3% | same | `zh_guide_2026_part` | S. 13, Berufsauslagen, Ziffer 3 | Form 360, 212 |
+| `job_costs_min` | CHF 2'000 | same | `zh_guide_2026_part` | S. 13, Berufsauslagen, Ziffer 3 | Form 360, 212; letter 220 |
+| `job_costs_max` | CHF 4'000 | same | `zh_guide_2026_part` | S. 13, Berufsauslagen, Ziffer 3 | Form 360, 212; letter 220 |
+| `side_job_rate` | 20% | same | `zh_guide_2026_part` | S. 13, Berufsauslagen, Ziffer 5 | Form 360, 216 |
+| `side_job_min` | CHF 800 | same | `zh_guide_2026_part` | S. 13, Berufsauslagen, Ziffer 5 | Form 360, 216; letter 220 |
+| `side_job_max` | CHF 2'400 | same | `zh_guide_2026_part` | S. 13, Berufsauslagen, Ziffer 5 | Form 360, 216; letter 220 |
+| `pillar3a_small` | CHF 7'258 | same | `zh_guide_2026_part` | S. 14, Beiträge an die 3. Säule a, Ziffer 14 | ZStB 31.1, row 2025/2026 |
+| `pillar3a_rate` | 20% | same | `zh_guide_2026_part` | S. 14, Beiträge an die 3. Säule a, Ziffer 14 | ZStB 31.1 |
+| `pillar3a_large` | CHF 36'288 | same | `zh_guide_2026_part` | S. 14, Beiträge an die 3. Säule a, Ziffer 14 | ZStB 31.1, row 2025/2026 |
+| `pillar3a_purchase` | CHF 7'258 | same | `zh_guide_2026_part` | S. 14, Beiträge an die 3. Säule a, Ziffer 14 | - |
+| `premium_couple` | CHF 5'800 | CHF 3'700 | `zh_form_365_2026` | Teil B, Ziffer 1, Code 611 | Guide p. 14, 15; law § 31; letter 220 |
+| `premium_couple_no_pension` | CHF 8'700 | CHF 5'550 | `zh_form_365_2026` | Teil B, Ziffer 1, Code 611 | Guide p. 14, 15; letter 220 |
+| `premium_single` | CHF 2'900 | CHF 1'800 | `zh_form_365_2026` | Teil B, Ziffer 2, Code 612 | Guide p. 15; law § 31; letter 220 |
+| `premium_single_no_pension` | CHF 4'350 | CHF 2'700 | `zh_form_365_2026` | Teil B, Ziffer 2, Code 612 | Guide p. 15; letter 220 |
+| `premium_child` | CHF 1'300 | CHF 700 | `zh_form_365_2026` | Teil B, Code 613 | Guide p. 15; law § 31; letter 220 |
+| `premium_supported` | CHF 1'300 | - | `zh_form_365_2026` | Teil B, Code 614 | Guide p. 15; law § 31 |
+| `premium_supported` | - | CHF 700 | `zh_form_365_2026` | Teil B, Code 615 | Guide p. 15; letter 220 |
+| `education_limit` | CHF 12'600 | CHF 13'000 | `zh_form_367_2026` | Zulässiger Abzug, Codes 2920 und 2921 | Guide p. 15; law § 31; letter 220 |
+| `asset_cost_rate` | 3 per mille | same | `zh_guide_2026_part` | S. 16, Pauschale zu Ziffer 16.3 | ZStB 30.1, D.I |
+| `asset_cost_limit` | CHF 6'000 | same | `zh_guide_2026_part` | S. 16, Pauschale zu Ziffer 16.3 | ZStB 30.1, D.I |
+| `party_couple` | CHF 21'000 | CHF 10'600 | `zh_guide_2026_part` | S. 16, Beiträge an politische Parteien, Ziffer 16.5 | Law § 31; letter 220 |
+| `party_single` | CHF 10'500 | CHF 10'600 | `zh_guide_2026_part` | S. 16, Beiträge an politische Parteien, Ziffer 16.5 | Law § 31; letter 220 |
+| `childcare_limit` | CHF 25'300 | CHF 25'800 | `zh_guide_2026_part` | S. 17, Abzug für fremdbetreute Kinder, Ziffer 16.6 | Form 300, 376; law § 31; letter 220 |
+| `childcare_age` | 14 years | same | `zh_guide_2026_part` | S. 17, Abzug für fremdbetreute Kinder, Ziffer 16.6 | Law § 31; ZStB 34.1, no. 42 |
+| `childcare_flat_part` | 20% | - | `zstb_34_1` | Rz 44 | - |
+| `two_earners_rate` | - | 50% | `zh_guide_2026_part` | S. 17, Sonderabzug, Ziffer 17 | - |
+| `two_earners_min` | - | CHF 8'600 | `zh_guide_2026_part` | S. 17, Sonderabzug, Ziffer 17 | Letter 220 |
+| `two_earners_max` | CHF 6'200 | CHF 14'100 | `zh_guide_2026_part` | S. 17, Sonderabzug, Ziffer 17 | Law § 31; letter 220 |
+| `health_own_share` | 5% | same | `zh_guide_2026_part` | S. 18, Krankheits- und Unfallkosten, Ziffer 22.1 | Form 370, 319; ZStB 32.1, no. 1 |
+| `diet_flat` | CHF 2'500 | - | `zstb_32_1` | Ziffer 2 b | Form 370 |
+| `diet_flat` | - | CHF 2'500 | `estv_circular_11` | Ziffer 3.2.10 | Form 370 |
+| `donation_min` | CHF 100 | same | `zh_guide_2026_part` | S. 18, Gemeinnützige Zuwendungen, Ziffer 22.2 | Law § 32; letter 220 |
+| `donation_rate` | 20% | same | `zh_guide_2026_part` | S. 18, Gemeinnützige Zuwendungen, Ziffer 22.2 | Law § 32 |
+| `child_deduction` | CHF 9'400 | CHF 6'800 | `zh_guide_2026_part` | S. 19, Kinderabzug, Ziffer 24.1 | Form 300, 370; law § 34; letter 220 |
+| `couple_deduction` | - | CHF 2'800 | `zh_guide_2026_part` | S. 20, Abzug für Ehegatten, Ziffer 24.3 | Form 300, 365; letter 220 |
+| `debt_interest_extra` | CHF 50'000 | same | `zh_guide_2026_part` | S. 13, Schuldzinsen, Ziffer 12 | Law § 31 |
+| `withholding_rate` | 35% | same | `zh_form_340_2026` | Code 540 | - |
+
+What the number means, where the short ID does not say it:
+
+- `travel_days_usual`: the form says "in der Regel begrenzt auf 240 Tage". It is no hard limit.
+- `childcare_age`: the child has not completed its 14th year.
+- `donation_min`: the donations of the year **reach** CHF 100. `donation_rate` and `health_own_share` count from line 21 of the same column.
+- `diet_flat`: only for a lasting diet that is necessary for life, not for diabetes at the federal tax. No rule of section 11 uses it, because line 315 is not supported (10.2).
+- `withholding_rate`: line 540 has one column, so the constant has no ending.
+
+**No constant, because no source was read:** the federal part of a flat childcare bill that is not deductible (`childcare_flat_part.federal`). The rule of 20% is an order of the canton for its own tax. Until a federal source is found, C23 gives no federal result for a bill with `costs_flat` = yes (section 23).
 
 Tariffs and tax multipliers are not in the pack.
 
@@ -1077,6 +1110,7 @@ G1 to G4 and G8 to G11 are settled: README, sections 9.9 and 16, has the change.
 | Year of a medical bill: bill date or payment date | Corpus: ZStB 32.1, federal circular 11; else tax office |
 | Rounding of form lines | Demo of ZHprivateTax; else tax office |
 | Amounts in the lists for childcare and health costs (section 14) | ZStB 34.1, no. 46, and ZStB 32.1; else tax office |
+| Federal part of a flat childcare bill that is not deductible (section 12) | A federal paper in the corpus; else tax office |
 | Part-time and part-year rule for flat job costs | Text of the order behind ZStB 26.1 |
 | 3a purchase and the two-earner deduction (C24) | Tax office or tax expert |
 | Names and order in ZHprivateTax 2026, accepted file types | Demo, when the 2026 version is online |
