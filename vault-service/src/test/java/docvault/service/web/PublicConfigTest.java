@@ -74,7 +74,10 @@ class PublicConfigTest {
     @ParameterizedTest
     @ValueSource(strings = {"POST", "PUT", "PATCH", "DELETE"})
     void nobodyCanChangeIt(String method) throws Exception {
-        assertEquals(405, send(method, PATH).statusCode());
+        TestApi api = new TestApi();
+
+        TestApi.assertRefused(
+                ErrorCode.METHOD_NOT_ALLOWED, api.send(api.request(method, PATH, "")));
     }
 
     /** Main does not run in this test, so only the request can end the start. */

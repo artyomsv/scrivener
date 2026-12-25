@@ -739,7 +739,8 @@ One filter in the package `web`, before any body is read. It covers POST, PUT, P
 | 3 | If `Origin` is missing: `Sec-Fetch-Site` is `same-origin` | `origin_refused` |
 
 - There are no CORS headers. So another site cannot send the own header: its preflight request fails.
-- `Origin: null` is refused.
+- `Origin: null` is refused. Each of the three headers may come only once.
+- A refused request over HTTP/1.1 ends its connection. Else the service would read the rest of the body, only to drop it.
 - GET has no effect, except the logout, the log line and the idle time (README 8.8). A test lists all GET endpoints in a file. A new one needs a change of this file in the review.
 - The start check refuses to start if `docvault.public-origin` is not `https`, or if forwarded headers are trusted from an empty or a `/0` address range.
 
