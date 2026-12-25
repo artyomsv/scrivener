@@ -69,6 +69,10 @@ class PacksTest {
         assertEquals(YearSupport.FULL, pack.yearSupport(2026));
         assertEquals(YearSupport.ARCHIVE_ONLY, pack.yearSupport(2025));
         assertEquals(YearSupport.NOT_SUPPORTED, pack.yearSupport(1990));
+        // Without a schema, the check of the start would have looked at nothing.
+        assertTrue(
+                pack.documentTypes().stream()
+                        .anyMatch(type -> pack.extraction(type.id()).isPresent()));
     }
 
     @Test

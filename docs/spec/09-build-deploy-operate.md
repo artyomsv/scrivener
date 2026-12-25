@@ -244,7 +244,7 @@ The settings on GitHub are in part 11, section 5. A person sets them by hand, an
 
 | Workflow | Trigger | Jobs | Time limit (T) |
 |---|---|---|---|
-| `ci.yml` | pull request, push to `master` | `static`, `java-fast`, `java-services`, `dependency-files`, `local-init`, `ui`, `images` until `images.yml` exists, `docproc`, `gate` | 20 min |
+| `ci.yml` | pull request, push to `master` | `static`, `java-fast`, `java-services`, `dependency-files`, `local-init`, `ui`, `images` until `images.yml` exists, `docproc`, `cluster` until `cluster.yml` exists, `gate` | 20 min |
 | `security.yml` | pull request, push to `master`, weekly | one job, `security gate`, with one step per scan (part 11, section 4.2) | 10 min |
 | `codeql.yml` | at night, if `master` changed; only while the repository is public (part 11, section 4.8) | `plan`, `analyze` for each language | 30 min |
 | `images.yml` | pull request, push | `build`, `scan`, `stack`, `browser-short`, `gate` | 40 min |
@@ -268,6 +268,7 @@ The settings on GitHub are in part 11, section 5. A person sets them by hand, an
 | `ui` | `npm ci`, type check, ESLint, Vitest, production build, size check, `ci/test-browser-frame.sh` | A file is over its budget in part 08, section 20, or a listener of the browser tests misses a planted fault |
 | `images`, until `images.yml` exists | `ci/build.sh`, `ci/image-rules.sh`, then `ci/test-images.sh` starts `vault-service` with a database and its command `migrate`, `ci/test-web.sh` starts `web`, `ci/test-web-proxy.sh` starts it with a small test service behind it, then `ci/test-image-rules.sh`, `ci/image-scan.sh` and `ci/test-build.sh` | An image does not build or start, breaks a rule of step 2 below or has writable files, `web` sends a wrong header, writes a body to a file or forwards a wrong path (section 9), or a planted fault is not found. A finding of the scan is only a warning here |
 | `docproc` | Install from `requirements.txt` with hashes, Ruff, mypy, pytest | Test, or empty OCR language |
+| `cluster`, until `cluster.yml` exists | `ci/test-chart.sh`: `helm lint`, kubeconform with the schemas in `deploy/helm/schemas`, and the text that Helm renders. It starts no cluster | The chart breaks a rule of section 14.3, takes a wrong value, or a planted fault is not found |
 
 **`images.yml`**
 
@@ -650,6 +651,7 @@ deploy/local/create-user.sh TEST-user-1   # creates a login with a random passwo
 ```
 
 - `create-user.sh` shows the password once. It writes it to no file and no log, and gives it to Keycloak through the standard input. The first login sets up the second factor.
+- When no login was made, the script says so. It names the request (`token` or `user`), the status and the error key of Keycloak, or how many bytes of the user arrived. It never names a part of the user. It takes another random password only when Keycloak refuses one with `invalidPasswordBlacklistedMessage`, at most three in all (section 11).
 
 - `init.sh` makes random passwords in `deploy/local/secrets/` (file mode 600, folder in `.gitignore`). There is no default password in the repository. Windows has no such modes: the repository must be in a folder that only its user can read.
 - `.env.example` lists all names without values. `:?` stops the start when a value is missing.
@@ -673,7 +675,7 @@ File: `deploy/keycloak/realm-docvault.json`. One template for all stages. It hol
 
 - The script is `deploy/ops/keycloak-realm.sh`. It writes `realm-docvault.json` with the mode 600 into the folder `DOCVAULT_REALM_DIR`. The filled file holds the three secrets, so only Keycloak gets it. A wrong value or an unknown placeholder stops the script, and no file is written.
 - Keycloak loads the file at its start (`--import-realm`), but only when it has no realm `docvault`. A later change of the template does not reach a realm that exists.
-- The password rule needs `deploy/keycloak/refused-passwords.txt` in the folder `data/password-blacklists` of Keycloak.
+- The password rule needs `deploy/keycloak/refused-passwords.txt` in the folder `data/password-blacklists` of Keycloak. Keycloak reads the list into a filter. The filter never misses a word of the list, but it also refuses a few passwords that are not in it. Measured in CI with this list and 20 million random passwords: about 1 of 1800. With the setting `false-positive-probability` at 10^-12 it was still about 1 of 22 000, so this setting is not the repair.
 
 ### 11.1 Clients
 
@@ -681,14 +683,21 @@ File: `deploy/keycloak/realm-docvault.json`. One template for all stages. It hol
 |---|---|---|---|
 | `docvault-web` | confidential, code flow, PKCE S256 required | Login of people | Redirect URI exactly `https://<app host>/api/auth/callback`; return after logout exactly `https://<app host>/`; back-channel logout URL `https://<app host>/api/auth/backchannel-logout` with `sid` required; no password grant, no implicit flow |
 | `docvault-runner` | confidential, service account only | `/internal` | Role `sandbox-runner`, audience `docvault-internal`, token life 5 min |
-| `docvault-accounts` | confidential, service account only | Delete a Keycloak user (architecture.md 4.13, step 4) | Smallest right that can delete a user. If this is less than `manage-users`: not verified |
+| `docvault-accounts` | confidential, service account only | Delete a Keycloak user (architecture.md 4.13, step 4) | No role. One permission of the realm: `manage` for all users, only for tokens of this client |
 
-- Until B10 finds a smaller right, `docvault-accounts` has `manage-users`.
-- The two service clients get their role from a fixed entry of the client ("hardcoded role"), not from their user in Keycloak. So the template needs no user.
+- `docvault-runner` gets its role from a fixed entry of the client ("hardcoded role"), not from its user in Keycloak. So the template needs no user.
 - The token of a client holds only the roles that its entry in the template names. No client can ask for an offline token: it would live longer than the login.
 - Keycloak makes some clients itself in each realm. `account` is in the template without a login and without rights, so users have no account page: the operator resets a login. `admin-cli` has the password grant by default, so the realm refuses this grant for all clients.
 
-A thief of the `docvault-accounts` secret could reset logins. He still cannot open a vault. This is written in the risk list.
+**The right of `docvault-accounts`.** Measured with Keycloak 26.7.0 (`ci/accounts-right-cases.sh`):
+
+- Each role of Keycloak was tried alone, as a fixed entry of a client. Only `manage-users` can delete a user; `realm-admin` can do it only because it holds this role too. `manage-users` also reads all users and can make a user an operator. So the client does not have it.
+- The realm has `adminPermissionsEnabled`. The client `admin-permissions`, which Keycloak makes itself, holds the permission `manage` for the type `Users` and gives it only to `docvault-accounts`. Nobody gets a token of `admin-permissions`, because it has no secret. The template holds only its permissions.
+- This client can delete, make and block a user, set a password, end the logins of a user, and end the wait after wrong passwords. It cannot list, count or read users, give a role, act as a user, or read the realm, its clients or its events.
+- Keycloak cannot separate the deletion from a new password. A second permission that refuses `reset-password` also stops the deletion ([measurement](https://github.com/artyomsv/scrivener/actions/runs/51727443136), no test).
+- After the deletion, Keycloak answers 403 for this ID, not 404, because the client must not learn which IDs exist. The role `query-users` would give 404, but as a fixed entry of the client it also lists all users (same measurement). So the service sends `POST /admin/realms/docvault/users` with the body `{}` after a 403: 400 means that the right is there, so the user is gone and the step is done. 403 means that the right is missing, so the step failed. This request makes no user.
+
+A thief of the `docvault-accounts` secret who knows the ID of a user can delete this login, or take it over with a new password and an own second factor. This includes the login of an operator. He still cannot open a vault. This is written in the [risk list](../policies/README.md#risk-list).
 
 ### 11.2 Realm settings
 
@@ -743,6 +752,7 @@ Feature flags for unfinished work (D19): `docvault.features.<name>`, default `fa
 | S3 key "backup": read on the live buckets, write on the backup place. The right to read comes with the copy of the objects | backup job | yearly |
 | Client secrets `docvault-web`, `docvault-accounts` | `vault-service` | yearly |
 | Client secret `docvault-runner` | runner | yearly |
+| Client secret `docvault-setup`, the first admin account of Keycloak | Keycloak at its first start, and `create-user.sh` | deleted after the set-up; the local stack keeps it (section 11.2) |
 | AI provider key | gateway of unit B. Kubernetes: Secret `ai-<providerId>` in the sandbox namespace, which the runner cannot read. Docker: the runner hands it over (part 04) | every 90 days (T) |
 | Corpus signing key | `vault-service` | when needed; old public keys stay for checking |
 | Private keys of certificates | each service | automatic |
@@ -843,6 +853,9 @@ One chart, `deploy/helm/docvault`. No kustomize and no rendered files in Git.
 | `<release>-data` | PostgreSQL, SeaweedFS, Keycloak, only with `bundled.*: true` | `restricted` (Keycloak and PostgreSQL images: check) |
 | `<release>-sandbox` | Units, signature job | `restricted` |
 
+- `<release>` is the name of the Helm release. The chart makes the three namespaces, each with the policy `default-deny`, so they must not exist before. Helm keeps its own record in the namespace of `--namespace`, which must be another one.
+- `helm uninstall` keeps the namespaces (`helm.sh/resource-policy: keep`), because one of them can hold the data.
+
 The stages `test` and `owner` are two releases with own namespaces, databases, buckets and secrets (architecture.md 4.10).
 
 ### 14.2 Workloads
@@ -861,6 +874,10 @@ The stages `test` and `owner` are two releases with own namespaces, databases, b
 
 **Migration in an init container.** Only this container has the password of `docvault_migrate`. `Recreate` guarantees that the old pod is gone before the migration starts. A Helm hook would run while the old version still works.
 
+**Values.** `values.schema.json` is the list of all values and says which ones a stage must give. It stops the render for an unknown name, for an image without a digest or with a tag, and for another number of replicas of `vault-service`. `examples/production.yaml` shows the values of a stage without a real name. It has no images: they come from `release.json` (part 11, section 11.3).
+
+**Names between the services.** `web` and `vault-service` ask the name server without the search list, so the chart writes full names with `clusterDomain`. The certificate of `vault-service` has the name `vault-service.<release>.svc.<clusterDomain>`. The service `web-proxy` has no own address: its name gives the address of each pod of `web`, and `vault-service` trusts the headers only from there (section 13, check 2).
+
 ### 14.3 Settings of every pod
 
 ```yaml
@@ -868,6 +885,7 @@ automountServiceAccountToken: false        # true only for sandbox-runner; from 
 enableServiceLinks: false
 securityContext:
   runAsNonRoot: true
+  fsGroup: <group of the image>            # so the process can read its Secrets, which have the mode 0440
   seccompProfile: { type: RuntimeDefault }
 containers:
   - image: <repository>@sha256:<digest>    # a tag alone is refused
@@ -880,7 +898,9 @@ volumes:
   - { name: tmp, emptyDir: { medium: Memory, sizeLimit: 64Mi } }
 ```
 
-Probes on port 9000 with HTTPS. Each other path of this port answers 404 (`ManagementPaths` in `vault-service`):
+These are the settings of the common block in `deploy/local/compose.yml`. Two of them have no field in a pod: the core dump limit (section 13, check 10: the chart does not set it yet, E02-13, so until then the node must drop dumps) and the size of the container logs. Runbook R08 checks both on the node.
+
+Probes of `vault-service` on port 9000 with HTTPS. `web` has only port 8443: its ready probe asks for the start page with the public host name, because `web` answers 421 to each other name, and its live probe opens the port. Each other path of port 9000 answers 404 (`ManagementPaths` in `vault-service`):
 
 | Probe | Path | Checks |
 |---|---|---|
@@ -1300,10 +1320,9 @@ Not taken: kustomize and rendered manifests, multi-architecture builds, automati
 | Quarkus: reload of certificates, metric labels for unknown paths | Slices B09, B12 |
 | No file with a body of 50 MB in `vault-service` behind `web`. `web` alone is tested in both directions with a small test service (`ci/test-web-proxy.sh`) | Upload path of `vault-service`, second part of T-UPL-02 |
 | PostgreSQL gives up the instance lock of a dead computer after about 25 s, and the old instance stops before that (section 13). The settings are sent, but no test cuts the network | Two pods on two nodes, slice B14 |
-| The local stack on Docker Desktop. CI has only Linux, and imitates the file modes there | Start by hand on Windows |
-| Smallest Keycloak right that can delete a user | Slice B10 |
-| Start checks 8 to 10 in a container on Docker Desktop. On Docker on Linux `ci/test-images.sh` tests them | Start by hand on Windows |
+| The steps for Windows from the first to the last: the build in WSL 2, and a browser with the local CA. The stack itself works on Docker Desktop, tried by hand on 25.12.2026 | Follow the steps by hand on Windows |
 | Core dump limit 1 in a pod, and no dump on the host after the crash of a Java process (section 13) | E02-13 |
+| The chart on a real cluster: `vault-service` and `web` start, the probes answer, the group can read the Secrets, and `vault-service` finds the pods of `web` by `web-proxy`. CI only renders the chart and compares it with the schemas of Kubernetes 1.30 | E17-21, E36-10 |
 | Signature job with `freshclam` and `sigtool` (section 14.4). Loading and checking work in the trial with ClamAV 1.4.6, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51490953600)). Open: ClamAV 1.4.7, the answer 429 of the servers | Slice B17 |
 | `age` and `rclone` as a stream without a disk file: works (`ci/dump-stream-cases.sh`, `ci/backup-cases.sh`). Open: a dump of `keycloak` with real tables of Keycloak, the real backup place | Slice B15 |
 | GitHub rules and prices for a private repository | Before the change |

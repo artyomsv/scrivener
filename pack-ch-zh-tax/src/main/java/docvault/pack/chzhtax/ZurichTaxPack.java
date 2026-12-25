@@ -24,9 +24,8 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * The pack of docs/spec/07. It knows its years, papers, fields and official sources. It cannot read
- * a paper or calculate yet: these lists are empty, and its two instructions say that there is
- * nothing to do.
+ * The pack of docs/spec/07. It knows its years, papers, fields and official sources, how to read a
+ * paper, and the lines of the form. It cannot calculate yet, so the guide has no amount.
  */
 public final class ZurichTaxPack implements Pack {
 
@@ -35,9 +34,6 @@ public final class ZurichTaxPack implements Pack {
     private static final String FORM = ID + ".guide.form_300";
 
     private static final List<String> JURISDICTIONS = List.of("CH", "CH-ZH");
-
-    /** The version of instructions without content. The first real one is another number. */
-    private static final String NO_INSTRUCTIONS = "0";
 
     /** docs/spec/07, section 3.2. */
     private static final int FIRST_YEAR = 2000;
@@ -48,7 +44,7 @@ public final class ZurichTaxPack implements Pack {
     @Override
     public PackInfo info() {
         return new PackInfo(
-                "ch-zh-tax", "2026.0", ID + ".name", "CHF", List.of("de"), JURISDICTIONS);
+                "ch-zh-tax", "2026.1", ID + ".name", "CHF", List.of("de"), JURISDICTIONS);
     }
 
     @Override
@@ -63,12 +59,12 @@ public final class ZurichTaxPack implements Pack {
 
     @Override
     public SplitDef split() {
-        return new SplitDef(NO_INSTRUCTIONS, "There are no rules yet. Do not split the file.");
+        return SplitInstructions.DEFINITION;
     }
 
     @Override
     public Optional<ExtractionDef> extraction(String documentTypeId) {
-        return Optional.empty();
+        return ReadingInstructions.of(documentTypeId);
     }
 
     @Override
@@ -113,7 +109,7 @@ public final class ZurichTaxPack implements Pack {
 
     @Override
     public Guide guide(YearFacts facts, List<OwnEntry> entries) {
-        return new Guide(FORM, List.of());
+        return new Guide(FORM, RuleSets.sections(facts.year()));
     }
 
     @Override
@@ -121,16 +117,17 @@ public final class ZurichTaxPack implements Pack {
         return List.of();
     }
 
-    /** The guide has no line yet, so the name of the form is the only text of a frozen copy. */
+    /** The texts of a frozen copy: so far the form with its sections and lines. */
     @Override
     public Optional<String> germanText(String key) {
-        return key.equals(FORM) ? Optional.of("Formular 300") : Optional.empty();
+        return key.equals(FORM)
+                ? Optional.of("Formular 300")
+                : Optional.ofNullable(RuleSets.germanTexts().get(key));
     }
 
     @Override
     public AgentDef agent(int year) {
-        return new AgentDef(
-                NO_INSTRUCTIONS, "Answer each question with: I do not know.", JURISDICTIONS);
+        return AnalystInstructions.definition(JURISDICTIONS);
     }
 
     @Override
