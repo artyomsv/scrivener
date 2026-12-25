@@ -12,6 +12,7 @@ import org.junit.jupiter.api.function.Executable;
  * A test run, not for merge: each test here must be red. The same tests are green without a fault.
  */
 @Covers("FR-80")
+@SuppressWarnings("JUnitMethodInvoked") // each test runs once more with one fault
 class FaultsTest {
 
     private record Planted(String fault, Executable test) {}
