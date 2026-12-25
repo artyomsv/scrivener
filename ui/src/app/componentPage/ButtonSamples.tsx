@@ -1,8 +1,10 @@
-import type { ReactElement } from "react";
+import { type ReactElement, useState } from "react";
 import { Button, type ButtonKind } from "../../design/primitives/Button";
+import { ButtonLink } from "../../design/primitives/ButtonLink";
 import { ExternalLink } from "../../design/primitives/ExternalLink";
 import { IconButton } from "../../design/primitives/IconButton";
 import { Link } from "../../design/primitives/Link";
+import { SegmentedButtons } from "../../design/primitives/SegmentedButtons";
 import { useText } from "../../i18n/useText";
 import styles from "./ComponentPage.module.css";
 import { Sample } from "./Sample";
@@ -13,6 +15,23 @@ const KINDS: readonly ButtonKind[] = [
   "quiet",
   "danger",
 ];
+
+function Choice(): ReactElement {
+  const text = useText();
+  const [value, setValue] = useState("light");
+  return (
+    <SegmentedButtons
+      label="TEST choice"
+      value={value}
+      onChange={setValue}
+      choices={[
+        { value: "light", label: text("value.theme_light") },
+        { value: "dark", label: text("value.theme_dark") },
+        { value: "system", label: text("value.theme_system") },
+      ]}
+    />
+  );
+}
 
 /** The first part has the order of the mock-up, design/mocks/kit/demo.html. */
 export function ButtonSamples(): ReactElement {
@@ -37,12 +56,21 @@ export function ButtonSamples(): ReactElement {
         <div>
           <Button offReason={reason}>{text("action.save")}</Button>
         </div>
+        <div className={styles["row"]}>
+          <ButtonLink kind="primary" href="/">
+            {text("nav.home")}
+          </ButtonLink>
+          <ButtonLink href="/">{text("nav.documents")}</ButtonLink>
+        </div>
         <p>
           <Link href="#TEST-link">{text("nav.sources")}</Link>{" "}
           <ExternalLink href="https://example.invalid/" publisher="TEST Office">
             TEST Source
           </ExternalLink>
         </p>
+      </Sample>
+      <Sample title="One of a few choices">
+        <Choice />
       </Sample>
       <Sample title="All states of a button">
         {KINDS.map((kind) => (

@@ -3,6 +3,7 @@
 #
 # - Each page in e2e/self-test/pages has a planted fault, and its test must become red. Then the
 #   listeners are switched off in a copy, and the self-tests must see it.
+# - A test that writes a secret into the log is red, and the log does not show the secret.
 # - A browser without the local CA must refuse each page.
 # - ci/repeat-browser-tests.sh must find a planted test that fails once in 10 runs.
 # - ci/report-guard.sh checks the traces of the run.
@@ -164,6 +165,37 @@ test_reports() {
   echo "ok   report-guard.sh finds a text of a page in a real trace and does not show it"
 }
 
+print_secret() {
+  "$copy/ci/browser-tests.sh" "$ca" --project pr --reporter list tests/TestPrint
+}
+
+test_hidden_output() {
+  local value
+  value=$(<"$secrets/oidc_web")
+  make_copy
+  cat >"$copy/e2e/tests/TestPrint.spec.ts" <<'TS'
+import { readFileSync } from "node:fs";
+import { test } from "../fixtures/listeners.ts";
+import { target } from "../target.ts";
+test("TEST print", { tag: "@pr" }, () => {
+  console.log("TEST before");
+  console.log("TEST", readFileSync(`${target.secretsFolder}/oidc_web`, "utf8"), "TEST");
+});
+TS
+  expect "a green test that writes a secret into the log" 1 print_secret
+  finds "TEST before"
+  finds "(a line with a secret)"
+  names "1 passed"
+  names "the output had a secret"
+  ! grep -qF -- "$value" "$work/log" || fail "the log shows the secret"
+
+  # This log stays in its file.
+  change ci/browser-tests.sh 's/ci\/hide-secrets\.sh .* </cat </'
+  print_secret >"$work/log" 2>&1 || fail "without the check, the planted test is red"
+  grep -qF -- "$value" "$work/log" || fail "the search finds no secret in a log that has one"
+  echo "ok   without ci/hide-secrets.sh the log shows the secret"
+}
+
 commit_copy() {
   git -C "$copy" add --all
   git -C "$copy" -c user.name=TEST -c user.email=TEST@invalid commit -q -m TEST
@@ -237,5 +269,6 @@ expect "each planted fault is found, and a good page has no finding" 0 self_test
 test_reports
 test_local_ca
 test_switched_off
+test_hidden_output
 test_repeat
 echo "All planted faults were found"

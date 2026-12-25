@@ -17,6 +17,10 @@ no_store="no-store"
 ca=$stack/local/secrets/tls/ca.crt
 changed="" # A configuration with a planted fault
 
+# A command that stops the script without a word would leave a red check without a reason.
+set -E
+trap 'echo "FAIL ${BASH_SOURCE[0]}, line $LINENO: exit code $?" >&2' ERR
+
 # Not to standard output: that is often a file with the cases.
 fail() {
   echo "FAIL $1" >&2
@@ -47,7 +51,7 @@ start_web() { # public host, word for docker run...
     --env "DOCVAULT_PUBLIC_HOST_PORT=$host:8443" --env DOCVAULT_UPSTREAM=vault-service.localhost:8443 \
     "$@" web:local >/dev/null
   # Not --retry: its shortest pause is 1 s, and web needs less.
-  end=$((SECONDS + 25))
+  end=$((SECONDS + 60))
   until curl --silent --show-error --output /dev/null --cacert "$ca" "${web_place[@]}" \
     --max-time 5 "$page/" 2>"$work/not-ready"; do
     if [[ $SECONDS -ge $end ]]; then
@@ -57,6 +61,13 @@ start_web() { # public host, word for docker run...
     fi
     sleep 0.1
   done
+}
+
+# The first block of code after a line that starts with the text. awk reads the file to its end: git writes
+# it in parts, and is red when nobody reads the next one. This happened only on a busy computer.
+first_block() { # file, text
+  git show "HEAD:$1" |
+    awk -v text="$2" 'index($0, text) == 1 { on = 1 } on && /^```/ { n++; next } on && n == 1 { print }'
 }
 
 # "docs" is read from the commit, because ci/build.sh deletes the folder in CI.
@@ -128,11 +139,10 @@ answer() { # the four of check_answer, words for "ask"...
 
 # nginx writes the line after the answer. Sets "log" as soon as its last line has this status.
 read_log() { # status
-  local last="" tries=0
-  until [[ $last == *"\"status\":$1,"* || $tries -eq 20 ]]; do
+  local last="" end=$((SECONDS + 30))
+  until [[ $last == *"\"status\":$1,"* || $SECONDS -ge $end ]]; do
     sleep 0.1
     last=$(docker logs --tail 1 "$container" 2>&1)
-    tries=$((tries + 1))
   done
   log=$(docker logs "$container" 2>&1)
 }
