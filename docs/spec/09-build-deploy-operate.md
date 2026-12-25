@@ -889,7 +889,11 @@ The stages `test` and `owner` are two releases with own namespaces, databases, b
 
 **Migration in an init container.** Only this container has the password of `docvault_migrate`. `Recreate` guarantees that the old pod is gone before the migration starts. A Helm hook would run while the old version still works.
 
-**Values.** `values.schema.json` is the list of all values and says which ones a stage must give. It stops the render for an unknown name, for an image without a digest or with a tag, and for another number of replicas of `vault-service`. `examples/production.yaml` shows the values of a stage without a real name. It has no images: they come from `release.json` (part 11, section 11.3).
+**Values.** `values.schema.json` is the list of all values and says which ones a stage must give. It stops the render for an unknown name, for an image without a digest or with a tag, and for another number of replicas of `vault-service`. `examples/production.yaml` shows the values of a stage without a real name.
+
+**Release.** The value `release` is the content of `release.json` (part 11, section 11.2), without a change: `jq '{release: .}' release.json` makes a file with values. The chart takes from it the digest of each of our images, the version and the commit. The version is in the ConfigMap `release`, which `vault-service` mounts as a folder. The commit is on each object: 12 characters as the label `docvault/commit`, the full ID as the annotation with the same name. It is never on a pod, because then each release would restart all pods.
+
+**Copies of the images.** Our images are public, so a stage needs nothing more. With copies in another registry, `registry.address` takes the place of the first part of each repository (`ghcr.io`, `docker.io`, `quay.io`), and the digest stays. `registry.pullSecret` is the name of a Secret for them. It must exist in each namespace that has pods.
 
 **Bundled services.** `bundled.enabled: true` starts PostgreSQL, SeaweedFS and Keycloak in `<release>-data`, all three together. This is only for a test cluster: nobody saves their data. `examples/test-cluster.yaml` shows the values.
 
@@ -898,7 +902,7 @@ The stages `test` and `owner` are two releases with own namespaces, databases, b
 - PostgreSQL and SeaweedFS have a volume of 10 GiB (T). `helm uninstall` keeps it.
 - The certificates have the names `postgres`, `s3` and `keycloak` with `.<release>-data.svc.<clusterDomain>`. `database.host` and `login.url` have these names. For a browser, a stage gives `login.url` a real name that pods also find. The realm is `docvault`.
 
-**Jobs of each day.** `backup`, `backup-request` and `log-clean` run in `ops-tools` with the commands of the local stack (section 10.1). `opsTools.image` is required for this.
+**Jobs of each day.** `backup`, `backup-request` and `log-clean` run in `ops-tools` with the commands of the local stack (section 10.1).
 
 - **No two backups at the same time.** `backup.sh` has no lock. `concurrencyPolicy: Forbid` keeps a job from running beside itself. For the two jobs, and for one that a person starts by hand from a CronJob, each backup pod has a rule against each other backup pod (`podAntiAffinity`). Its place is the node label `kubernetes.io/os`, which all nodes share. So the cluster takes one backup pod at a time, and the next one waits. This needs no API token. `ci/test-cluster.sh` starts both at once.
 - **Time limits (T).** The daily backup ends after 12 h, the one on request after 6 h, `log-clean` after 1 h, the time of waiting included. A job that hangs therefore does not stop the next ones for ever. A daily start that was missed is made up within 12 h.
@@ -971,7 +975,7 @@ The script renders the chart with the production example and with the values of 
 
 | Rule | Text | Not in the chart yet |
 |---|---|---|
-| 1 | Every image has a digest | |
+| 1 | Every image has a digest. Ours are those of `release.json` | |
 | 2 | Every pod has the settings of 14.3 | |
 | 3 | Default-deny exists in each namespace | |
 | 4 | `vault-service` has one replica and `Recreate` | |
@@ -985,6 +989,10 @@ The script renders the chart with the production example and with the values of 
 | 12 | `bundled.enabled` is false in the production example | |
 | 13 | The sandbox namespace is not the release namespace | |
 | 14 | The ingress passes TLS through. The chart itself makes no Ingress, no Gateway and no route | |
+| 15 | Each object has a component label and the commit of the release | |
+| 16 | A new version alone changes no pod. `vault-service` reads it from a mounted folder | |
+| 17 | With `registry`, each image comes from there and each pod has the pull secret | |
+| 18 | No object is a hook of Helm | |
 
 ### 14.7 Nodes
 
