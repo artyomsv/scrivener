@@ -73,9 +73,48 @@ final class TestUsers implements AutoCloseable {
                                 }));
     }
 
+    void changeVault(String sub, int version) {
+        connection.asUser(
+                sub,
+                tx ->
+                        tx.update(
+                                "UPDATE vault.vault SET version = ?",
+                                statement -> statement.setInt(1, version)));
+    }
+
+    void deleteVault(String sub) {
+        connection.asUser(sub, tx -> tx.update("DELETE FROM vault.vault", Binder.NONE));
+    }
+
+    /** The idempotency keys of the user, each as "route record". */
+    List<String> keysOf(String sub) {
+        return texts(sub, "SELECT route || ' ' || record_id FROM vault.idempotency_key");
+    }
+
+    /** All columns of the only key. */
+    String keyRowOf(String sub) {
+        return texts(sub, "SELECT k::text FROM vault.idempotency_key k").getFirst();
+    }
+
+    /** The time until the end of the only key. */
+    long secondsOfTheKeyOf(String sub) {
+        return Long.parseLong(
+                texts(
+                                sub,
+                                "SELECT extract(epoch FROM expires_at - now())::bigint::text"
+                                        + " FROM vault.idempotency_key")
+                        .getFirst());
+    }
+
+    private List<String> texts(String sub, String sql) {
+        return connection.asUser(sub, tx -> tx.list(sql, Binder.NONE, row -> row.getString(1)));
+    }
+
     @Override
     public void close() {
         for (String sub : subs) {
+            connection.asUser(
+                    sub, tx -> tx.update("DELETE FROM vault.idempotency_key", Binder.NONE));
             connection.asUser(sub, tx -> tx.update("DELETE FROM vault.vault", Binder.NONE));
             connection.asUser(sub, tx -> tx.update("DELETE FROM vault.app_user", Binder.NONE));
         }

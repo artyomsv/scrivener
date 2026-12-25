@@ -9,10 +9,16 @@ export interface LogoProps {
   href?: `/${string}`;
   /** Beside the navigation: only the symbol where the window has no place for the name. */
   narrow?: boolean;
+  /** On the welcome page. */
+  large?: boolean;
 }
 
 /** The symbol of design/brand/logo-symbol.svg. The name is text, because the product name can change. */
-export function Logo({ href, narrow = false }: LogoProps): ReactElement {
+export function Logo({
+  href,
+  narrow = false,
+  large = false,
+}: LogoProps): ReactElement {
   const text = useText();
   const name = text("app.name");
   const drawing = (
@@ -24,7 +30,11 @@ export function Logo({ href, narrow = false }: LogoProps): ReactElement {
       <span className={styles["name"]}>{name}</span>
     </>
   );
-  const className = classes(styles["logo"], narrow && styles["narrow"]);
+  const className = classes(
+    styles["logo"],
+    narrow && styles["narrow"],
+    large && styles["large"],
+  );
   if (href === undefined) return <span className={className}>{drawing}</span>;
   return (
     <AriaLink
