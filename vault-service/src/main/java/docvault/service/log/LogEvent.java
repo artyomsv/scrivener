@@ -25,6 +25,8 @@ public enum LogEvent {
     INTAKE_ENDED,
     SECURITY_ALARM,
     DATABASE_FAULT,
+    AI_PROVIDER_OFF,
+    AI_PROVIDER_WARNED,
 
     /** A record of a library. Only LibraryLog writes it. */
     LIBRARY;
