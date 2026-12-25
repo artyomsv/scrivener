@@ -1010,7 +1010,7 @@ Libraries write messages that we do not control: a parser can put a part of a do
 | `web` | Section 9 |
 | PostgreSQL | `log_statement=none`, `log_min_duration_statement=-1`, `log_parameter_max_length=0`, `log_parameter_max_length_on_error=0`, `log_min_error_statement=panic`, `log_error_verbosity=terse`, `log_min_messages=log`. The last one keeps errors of statements out of the log, because the message itself can hold a value: `invalid input syntax for type integer: "..."`. The service logs the SQLSTATE code instead. Start, stop, crash and refused logins stay in the log |
 | JDBC driver | `logServerErrorDetail=false` |
-| Quarkus HTTP access log | off, and start check 15 refuses it. Our filter writes `REQUEST_ENDED` for each request to the public port, also for a refused one. `route` is a constant of the list `Route`: the template, or `none`. A method outside the list is `OTHER`. The health port writes no line |
+| Quarkus HTTP access log | off, and start check 15 refuses it. Our filter writes `REQUEST_ENDED` for each request to the public and to the internal port, also for a refused one. `route` is a constant of the list `Route`: the template, or `none`. A method outside the list is `OTHER`. The health port writes no line |
 | Keycloak | WARN; login events in its database, 30 days (T). Two more settings, because Keycloak would write the name of a user into the log. `org.keycloak.services.resources.admin` is on ERROR: an operator typed a password that the rule refuses. The listener `jboss-logging` writes its events only on DEBUG: a failed login in the realm `master` |
 | SeaweedFS | object names are random; lowest level: `-stderrthreshold=ERROR`, only errors |
 | Sandboxes | no container log, or fixed codes only (part 04) |

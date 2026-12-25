@@ -893,7 +893,7 @@ Prefix of all own keys: `docvault.` in YAML, `DOCVAULT_` in the environment (`do
 | `docvault.storage.*` | S3 address, region, CA, buckets, access | 02 |
 | `docvault.retention.*` | Retention times | 02 |
 | `docvault.web.*` | Paging, idempotency, polling | 03 |
-| `docvault.jobs.*` | Lease, tries, pauses, parallel jobs | 04 |
+| `docvault.jobs.*` | Internal port, lease, tries, pauses, parallel jobs | 04 |
 | `docvault.runner.*` | Arm (`docker` or `kubernetes`), images by digest, namespace, runtime class, resources | 04 |
 | `docvault.gateway.*` | AI address, path, key, body and token limits | 04 |
 | `docvault.upload.*`, `docvault.index.*`, `docvault.export.*` | Limits of files, index and export | 05 |
@@ -909,7 +909,7 @@ Prefix of all own keys: `docvault.` in YAML, `DOCVAULT_` in the environment (`do
 |---|---|---|
 | `web` | 8443 | The only public port, TLS |
 | `vault-service` | 8443 | `/api`, TLS, reached only by `web` |
-| `vault-service` | 8444 | `/internal`, `/job`, TLS, reached only by runner and gateways. A second Vert.x HTTPS server inside the same service (04, section 6, also with the fallback); not verified |
+| `vault-service` | 8444 | `/internal`, `/job`, TLS, reached only by runner and gateways. A second Vert.x HTTPS server inside the same service (04, section 6) |
 | all Java services | 9000 | Health and metrics, never public |
 | gateway | 8443 | Only inside its unit, TLS with a certificate per unit |
 

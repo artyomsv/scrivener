@@ -126,6 +126,22 @@ test_health_checks() {
     "$(ends within keycloak "${client[@]}") $(ends within -e KC_HOSTNAME=https://keycloak:8444 keycloak "${client[@]}")"
 }
 
+# Runs in the container of the service, because the port is not on this computer.
+internal() { # method, path, certificate that is trusted
+  within vault-service sh -c "
+    printf '$1 $2 HTTP/1.0\r\nHost: vault-service.localhost\r\nContent-Length: 0\r\n\r\n' |
+      openssl s_client -quiet -connect vault-service.localhost:8444 -servername vault-service.localhost \
+        -verify_hostname vault-service.localhost -verify_return_error -CAfile /run/secrets/$3 2>/dev/null" |
+    grep -oE '^HTTP/1[.][01] [0-9]{3}' | cut -d ' ' -f 2
+}
+
+test_internal_port() {
+  same "vault-service: the internal port refuses each caller and has no path of the app" "401 401 404" \
+    "$(internal POST /internal/jobs/claim tls_ca) $(internal POST /job/v1/key tls_ca) $(internal GET /api/public-config tls_ca)"
+  same "vault-service: the internal port has the certificate of our CA" "" \
+    "$(internal POST /internal/jobs/claim tls_vault_service_crt)"
+}
+
 test_issuer() {
   local path=/realms/docvault/.well-known/openid-configuration issuer='"issuer":"[^"]+"' expected="\"issuer\":\"$login/realms/docvault\""
   same "a browser sees the right issuer" "$expected" "$(curl -sS --max-time 20 --cacert "$ca" "$login$path" | grep -oE "$issuer")"
@@ -235,6 +251,7 @@ if [[ $started == yes ]]; then
     "db_keycloak keycloak_admin oidc_accounts oidc_runner oidc_web tls_ca tls_keycloak_crt tls_keycloak_key"
   test_ports
   test_health_checks
+  test_internal_port
   test_issuer
   test_create_user
   test_with_java
@@ -250,6 +267,7 @@ if [[ -z ${FAULT:-} && $red -eq 0 ]]; then
     s/^      app: { aliases: \[vault-service.localhost\] }/&\n      edge: {}/
     s/DOCVAULT_UPSTREAM: .*/DOCVAULT_UPSTREAM: vault-service.localhost:9000/
     s/-verify_return_error//
+    s/^      DOCVAULT_PACKS_ENABLED: .*/&\n      DOCVAULT_JOBS_PORT: 8445/
     s/^log-level=.*/log-level=WARN/
     /^spi-events-listener/d
     s/^echo "Name:/echo "$password" >>TEST-file; &/
@@ -262,6 +280,7 @@ if [[ -z ${FAULT:-} && $red -eq 0 ]]; then
     "vault-service: it gets only its secrets" \
     "vault-service: it is only in its networks" \
     "vault-service: the health check wants the right name and our CA" \
+    "vault-service: the internal port refuses each caller and has no path of the app" \
     "no file holds the password" \
     "stack-tests: AppTest" \
     "stack-tests: LoginTest" \
