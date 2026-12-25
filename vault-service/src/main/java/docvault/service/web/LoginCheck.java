@@ -1,5 +1,6 @@
 package docvault.service.web;
 
+import docvault.service.account.Login;
 import io.quarkus.oidc.JavaScriptRequestChecker;
 import io.quarkus.security.identity.SecurityIdentity;
 import io.quarkus.vertx.http.runtime.security.ChallengeData;
@@ -35,7 +36,8 @@ class LoginCheck implements HttpSecurityPolicy, JavaScriptRequestChecker {
         if (open.holds(context.request().path())) {
             return CheckResult.permit();
         }
-        return identity.map(user -> user.isAnonymous() ? CheckResult.DENY : CheckResult.PERMIT);
+        return identity.map(
+                user -> Login.of(user).isEmpty() ? CheckResult.DENY : CheckResult.PERMIT);
     }
 
     /** Quarkus asks this before it sends somebody to Keycloak. */

@@ -10,6 +10,7 @@ enum Route {
     AUTH_LOGIN("/api/auth/login"),
     AUTH_CALLBACK("/api/auth/callback"),
     AUTH_LOGOUT("/api/auth/logout"),
+    ME("/api/me"),
     PUBLIC_CONFIG("/api/public-config"),
 
     /** Each path without a template. */
