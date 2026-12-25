@@ -787,7 +787,7 @@ Tests that are not in the tables (for example T-ARC-14 or T-SES-08) guard a cont
 | Point | Closed by |
 |---|---|
 | Filling of the vault code by other password apps, in Firefox and on Android; on `app.localhost` | Spike 1, steps 2 and 4 |
-| Same unlock key in the browser and in Java | Spike 1, step 7; then T-CRY-07 |
+| Same unlock key in the browser and in Java. `ci/component-page.sh` finds the values V1 and V2 of 01, section 21.2 in Chromium, and the Java tests find the same ones (T-CRY-07). Open: Firefox, Safari and the devices of D15 | Spike 1, step 7 |
 | Test identities with a `sub` claim in Quarkus 3.40 | Slice Q03 |
 | Reading all registered routes at test time in Quarkus | Slice Q03. Second way: the OpenAPI file alone |
 | Access to container layers and the daemon folder on a CI machine | Slice Q08 |
