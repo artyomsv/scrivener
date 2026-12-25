@@ -70,6 +70,7 @@ check() {
       continue
     fi
     # The files with cases that it reads: . "$root/ci/<name>-cases.sh"
+    # shellcheck disable=SC2016 # The text $root stands in the script.
     sed -nE 's|^\. "\$root/(ci/[a-z0-9-]+\.sh)"$|\1|p' "$file" >>"$work/read"
   done <"$work/files"
   cat "$work/files" "$work/read" | LC_ALL=C sort -u >"$work/all"
