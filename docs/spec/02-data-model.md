@@ -182,7 +182,7 @@ SQL errors:
 |---|---|---|
 | `DV001` | Old epoch (own code, section 6.3) | Read the epoch again and repeat once. Then `key_change_running` |
 | `40001`, `40P01` | Serialisation fault, deadlock | Repeat the whole block once. Then `service_unavailable` |
-| `23505` on `idempotency_key_pk` | Second request with the same key | Replay, see [03, section 5](03-api.md) |
+| none on `idempotency_key_pk` | Second request with the same key. The `INSERT` has `ON CONFLICT DO NOTHING`: it waits for the first transaction and then adds no row | Replay, see [03, section 5](03-api.md) |
 | `23505` on `unlock_method_one_new_uq` | Two replacements of the same kind at the same time | `state_conflict` |
 | `57014`, `55P03` | Time limit, lock limit | `service_unavailable` |
 | `08xxx`, `53300`, `57P01` to `57P03` | No connection: also none within 5 seconds, and a server that stops or starts | `service_unavailable` |
@@ -230,7 +230,7 @@ public record LockedRecord(UUID id, int version, byte[] lockedContent, byte[] lo
 | `AgentRunDao`, `ProposalDao`, `OpenQuestionDao` | same names | app |
 | `PeriodDao`, `FilingDao`, `FrozenFilingDao` | same names | app |
 | `DeletionTaskDao` | `deletion_task` | app; `DeletionPickDao` worker |
-| `IdempotencyDao` | `idempotency_key` | app; purge: worker |
+| `IdempotencyDao` | `idempotency_key` | app. Methods: `add`, `mine`. Purge `deleteExpired`: worker |
 | `SourceDao`, `SourceVersionDao`, `CorpusReleaseDao`, `CorpusEventDao` | `corpus.*` | app |
 | `AccessLogDao` | `audit.access_log` | app. Methods: `add`, `page`. No other |
 | `RunnerStateDao`, `OpsReadDao` | `ops.runner_state`, sums for the operator page | worker |
@@ -239,7 +239,7 @@ public record LockedRecord(UUID id, int version, byte[] lockedContent, byte[] lo
 
 ## 6. Schema
 
-The blocks below are the full content of the migrations, in the order of the plan. Two files came first and have an earlier number: `V5` (section 6.12) and `V6` (section 6.5). Grants and policies are in section 7; in the real files they stand directly after the tables of the same migration.
+The blocks below are the full content of the migrations, in the order of the plan. Three files came first and have an earlier number: `V5` (section 6.12), `V6` (section 6.5) and `V7` (section 6.8). Grants and policies are in section 7; in the real files they stand directly after the tables of the same migration.
 
 ### 6.1 `V1__db_schemas.sql`, `V2__account_user.sql`
 
@@ -404,7 +404,7 @@ CREATE TRIGGER unlock_method_epoch_tr BEFORE INSERT OR UPDATE OF epoch ON vault.
 
 `FOR SHARE` lets normal writers work side by side. The first transaction of a key change updates the vault row, so it waits for running writers, and later writers wait for it and then see the new epoch.
 
-### 6.4 `V7__session_tables.sql`
+### 6.4 `V8__session_tables.sql`
 
 ```sql
 CREATE UNLOGGED TABLE session.vault_session (
@@ -478,7 +478,7 @@ There is no foreign key to `app_user`: the log stays when the account goes. The 
 
 The log line is written in the **same transaction** as the action. For an action without a database write (for example `EXPORT_STARTED`), the log line is written first; if this fails, the action does not start. One gap: a session that ended by time after a restart, before the vault was opened again, has no `VAULT_LOCKED` line, because nobody holds its user then.
 
-### 6.6 `V8__storage_object.sql`
+### 6.6 `V9__storage_object.sql`
 
 ```sql
 CREATE TABLE vault.stored_object (
@@ -512,7 +512,7 @@ CREATE INDEX stored_object_delete_ix  ON vault.stored_object (delete_after) WHER
 CREATE INDEX stored_object_writing_ix ON vault.stored_object (created_at) WHERE state = 'WRITING';
 ```
 
-### 6.7 `V9__document_upload.sql`
+### 6.7 `V10__document_upload.sql`
 
 ```sql
 CREATE TABLE vault.upload (
@@ -547,14 +547,14 @@ CREATE INDEX document_upload_ix ON vault.document (vault_id, upload_id);
 
 The primary key starts with `vault_id`, because each read names the vault. IDs are random, so an ID is unique in practice over all vaults.
 
-### 6.8 `V10__web_idempotency.sql`, `V11__deletion_task.sql`
+### 6.8 `V7__web_idempotency.sql`, `V11__deletion_task.sql`
 
 ```sql
 CREATE TABLE vault.idempotency_key (
   sub         TEXT NOT NULL,
   key_hash    BYTEA NOT NULL,                     -- SHA-256 of the key
   route       TEXT NOT NULL,                      -- for example 'POST /api/uploads'
-  body_check  BYTEA NOT NULL,                     -- HMAC-SHA-256 of the body; key = the idempotency key itself
+  body_check  BYTEA NOT NULL,                     -- HMAC-SHA-256 of path and body; key = the idempotency key itself
   record_id   UUID NOT NULL,
   expires_at  TIMESTAMPTZ NOT NULL,
   CONSTRAINT idempotency_key_pk       PRIMARY KEY (sub, key_hash),
@@ -589,6 +589,9 @@ CREATE INDEX deletion_task_due_ix ON vault.deletion_task (due_at) WHERE state IN
 ```
 
 `body_check`: a request body can be short and easy to guess (a year, for example), so a plain hash would show it to a thief. The HMAC key is the idempotency key, 122 random bits, and the database holds only its hash.
+
+- Both values come from `IdempotencyKey` in `vault-crypto`. The key is the 16 bytes of the UUID. `key_hash` is their SHA-256. The HMAC message is the path as it came, one byte 0, then the body as it came. No key of the vault takes part, so it also works while the vault is locked.
+- `IdempotencyPurge` runs at the start and then daily, in parts of 500 rows (T), and only while the instance has the lock. A row counts until it is deleted.
 
 ### 6.9 `V12__ai_consent_and_month.sql`
 
@@ -1004,9 +1007,12 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON
   vault.stored_object, vault.upload, vault.page_set, vault.document, vault.value_set, vault.split_plan,
   vault.index_snapshot, vault.job, vault.job_attempt, vault.job_result, vault.consent, vault.ai_month,
   vault.agent_run, vault.proposal, vault.open_question, vault.period, vault.filing, vault.frozen_filing,
-  vault.deletion_task, vault.idempotency_key,
+  vault.deletion_task,
   session.vault_session, session.unlock_check
   TO docvault_app;
+
+-- Nobody changes a key row. DELETE is for the step ROWS of an account deletion (section 14.2).
+GRANT SELECT, INSERT, DELETE ON vault.idempotency_key TO docvault_app;
 
 GRANT SELECT, INSERT, UPDATE ON corpus.source, corpus.source_version TO docvault_app;
 GRANT SELECT, INSERT ON corpus.corpus_release, corpus.corpus_event TO docvault_app;
@@ -1734,7 +1740,7 @@ What this means:
 
 ## 19. Build slices
 
-Each slice is one small pull request. "Needs" names slices of this file, or a part. The file numbers show the final order. A slice can come before a lower number (`V10` in DM8; the corpus of DM18 and the access log came first and have `V5` and `V6`), so until the first real document the files are renumbered and test databases are made new (section 15, rule 2).
+Each slice is one small pull request. "Needs" names slices of this file, or a part. The file numbers show the final order. A slice can come before a lower number (the corpus of DM18, the access log and the idempotency keys of DM8 came first and have `V5`, `V6` and `V7`), so until the first real document the files are renumbered and test databases are made new (section 15, rule 2).
 
 | No. | Slice | Needs | Done when |
 |---|---|---|---|
@@ -1744,11 +1750,11 @@ Each slice is one small pull request. "Needs" names slices of this file, or a pa
 | DM4 | `V3` table `vault`, `may_access`, first policies, `VaultDao`, `VaultRef` | DM3 | Two `TEST-` users: each sees only its vault, also with raw SQL |
 | DM5 | Column list test and policy test | DM4 | A new column without a line in the file makes the test red |
 | DM6 | Rest of `V3`: methods, data keys, key change, epoch trigger | DM4 | Epoch test with two connections passes |
-| DM7 | `V7` session tables and `SessionSweep` SQL | DM6 | An ended session gives 0 rows; the sweep deletes it with the worker role |
-| DM8 | `V6` access log, `AccessLogDao`, clean-up role; `V10` idempotency keys | DM4 | Log test passes; the same key twice for one `sub` gives one row |
-| DM9 | `V8` stored objects, S3 client, write in three steps | DM6, 01: stream format | A stop between the steps leaves no row in `STORED` without an object |
+| DM7 | `V8` session tables and `SessionSweep` SQL | DM6 | An ended session gives 0 rows; the sweep deletes it with the worker role |
+| DM8 | `V6` access log, `AccessLogDao`, clean-up role; `V7` idempotency keys | DM4 | Log test passes; the same key twice for one `sub` gives one row |
+| DM9 | `V9` stored objects, S3 client, write in three steps | DM6, 01: stream format | A stop between the steps leaves no row in `STORED` without an object |
 | DM10 | Padding frame and `RecordFormat` with one type (`upload`) | DM6 | Padding test passes; the `TEST-` sample `v1.bin` opens |
-| DM11 | `V9` upload and document, their DAOs | DM9, DM10 | Foreign key test passes; statement 13.3 gives a conflict for an old version |
+| DM11 | `V10` upload and document, their DAOs | DM9, DM10 | Foreign key test passes; statement 13.3 gives a conflict for an old version |
 | DM12 | `V11`: deletion tasks | DM11 | Deleting a document passes the orphan test, also after a stop before the S3 step |
 | DM13 | Account deletion steps and the delete list | DM12, DM8 | After a stop at each step the task finishes; no row with the `sub` is left |
 | DM14 | `V12` to `V14`: consent, AI month, jobs, attempts, results, runner state | DM6, DM9 | Worker test passes; two claims at the same time give one attempt |

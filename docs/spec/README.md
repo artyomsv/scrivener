@@ -743,7 +743,7 @@ End codes of an attempt: `ok`, `vault_locked`, `cancelled`, or a failure code.
 | `IndexSave` | after changes, max every 60 s (T), and at lock | Write the locked index snapshot |
 | `DeletionRun` | every 60 s | Next steps of deletion tasks |
 | `ObjectPurge` | daily | Delete old S3 objects |
-| `JobPurge`, `IdempotencyPurge` | daily | Delete old rows |
+| `JobPurge`, `IdempotencyPurge` | at the start, then daily | Delete old rows |
 | `FormatUpgrade` | while the vault is open | Write old format versions again in the newest one (NFR-56). Not in the MVP |
 
 Outside `vault-service`: the clean-up job for the access log, the backup job and the ClamAV signature job (part 09).

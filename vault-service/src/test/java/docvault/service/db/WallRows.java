@@ -56,6 +56,14 @@ final class WallRows {
                 "vault.vault",
                 "INSERT INTO vault.vault (id, owner_sub) VALUES ('{vault}', '{sub}')");
         inserts.put(
+                "vault.idempotency_key",
+                """
+                INSERT INTO vault.idempotency_key
+                  (sub, key_hash, route, body_check, record_id, expires_at)
+                VALUES ('{sub}', sha256('TEST-key'), 'POST /api/test', sha256('TEST-body'), '{id}',
+                        now() + interval '1 day')
+                """);
+        inserts.put(
                 "audit.access_log",
                 "INSERT INTO audit.access_log (log_user_id, action) VALUES ('{id}', 'LOGIN')");
         return inserts;
