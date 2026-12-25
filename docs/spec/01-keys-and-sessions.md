@@ -219,8 +219,9 @@ package docvault.crypto;
 public final class Suite1 {
     public byte[] lock(KeyBytes key, byte[] content, LockContext context);
     public byte[] open(KeyBytes key, byte[] envelope, LockContext context) throws NotOpened;
-    public OutputStream lockStream(KeyBytes key, OutputStream target, LockContext context);
-    public InputStream openStream(KeyBytes key, InputStream source, LockContext context) throws NotOpened;
+    public LockingOutput lockStream(KeyBytes key, OutputStream target, LockContext context) throws IOException;
+    public OpeningInput openStream(KeyBytes key, InputStream source, LockContext context) throws NotOpened, IOException;
+    public long lockedStreamSize(long contentSize);                        // known before the first byte
     public byte[] seal(byte[] publicKey, byte[] content, SealContext context);
     public byte[] unseal(SealKeyPair pair, byte[] envelope, SealContext context) throws NotOpened;
     public SealKeyPair methodKeyPair(KeyBytes unlockKey, UUID vaultId, UUID methodId);
@@ -231,7 +232,12 @@ public final class Suite1 {
 }
 ```
 
-`LockContext` and `SealContext` are sealed interfaces with one record per row of 4.2 and 4.3. So a caller cannot forget a field without a compile error. The compiler does not see two swapped fields of the same type, for example two IDs. A review of the caller must see them. `lockStream` also needs a way to stop without a valid end (rule for writing above). Slice K04 decides its form. `KeyBytes` is described in section 19.
+`LockContext` and `SealContext` are sealed interfaces with one record per row of 4.2 and 4.3. So a caller cannot forget a field without a compile error. The compiler does not see two swapped fields of the same type, for example two IDs. A review of the caller must see them. `KeyBytes` is described in section 19.
+
+The two streams of Java:
+
+- `LockingOutput` is an `OutputStream`. `finish()` writes the last part. `close()` without `finish()` writes nothing more, closes the target and throws. So `try` after a fault of the source leaves a stream that does not open, and a forgotten end is a fault too. In this case Java never closes the Tink stream.
+- `OpeningInput` is an `InputStream`. A wrong part gives `StreamNotOpened`, an `IOException` with the reason `NOT_OPENED`; a fault of the source stays its own `IOException`. After any fault it gives nothing more. `isComplete()` is true only after the last part was checked, the size was compared and a read gave the end.
 
 ---
 
@@ -1112,7 +1118,7 @@ New work: everything on the vault code, unlock, vault session, CSRF, fresh check
 
 | Point | How to close it | Before |
 |---|---|---|
-| Tink for Python: import of raw keys for AES-GCM, streaming and HPKE; export of the raw public key. Works in the trial with 1.16.1 and a small helper, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51494358072)). Open: the product code `docproc/crypto.py` | Slice K18 | Step 3a |
+| Tink for Python: import of raw keys for AES-GCM, streaming and HPKE; export of the raw public key. Works in the trial with 1.16.1 and a small helper, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51494358072)). Open: the product code `docproc/crypto.py`, and with it the Python half of T-CRY-05. The Java half passes in CI, so the list of open tests no longer names T-CRY-05 | Slice K18 | Step 3a |
 | Vault code form of 8.1 with other password apps, in Firefox and on Android; the user name text; what each app does when a new code is saved for the same user name (section 15) | Spike 1, with D15 | K10 |
 | Derivation of 8.5 on the real devices | Spike 1 | K12 |
 | Quarkus 3.40: `sid` in the back-channel event, `prompt` through `forward-params`, a filter before the logout path | Slices K06, K15 | K06, K15 |
