@@ -80,8 +80,8 @@ They read the files of the repository as text, so they see Java, SQL, YAML, Dock
 | T-ARC-05 | SQL text, `java.sql` and `javax.sql` only in `dao` packages and `docvault.service.db`. No SQL text is joined with a value: SQL is a private constant of its class, made only from texts and constants of this class, and goes unchanged into a call |
 | T-ARC-06 | Loggers and `System.out` only in `SafeLog`, and in `GatewayLog` of `gateway`. No `getMessage()` of an exception goes into a log or an answer |
 | T-ARC-07 | A feature package does not use the `dao` of another feature. A REST class does not use a `dao`. Exception: `VaultRef` (02, section 5), but not in a REST class. Only `OpenVault` and `DeletionTask` implement `KnownUser` (02, section 4) |
-| T-ARC-08 | Each REST method names its minimum state and role, and has an entry in the isolation list |
-| T-ARC-09 | All GET methods are in a list with "no effect", "access log line" or "logout". No other entry kind exists |
+| T-ARC-08 | Each REST method names its minimum state or role with `@Needs`, and it is the one of README, section 8. The path is a plain text in `@Path`. T-ISO-01 finds a method without an entry in the isolation list |
+| T-ARC-09 | All GET methods are in the list `arch/src/test/resources/get-methods.txt` with "no effect", "access log line" or "logout". No other entry kind exists, and only the logout has the last one |
 | T-ARC-10 | Each table with access V or U has ENABLE, FORCE and exactly the policies of part 02, section 7, in the migrated database. No role of the service owns a table, has BYPASSRLS or may TRUNCATE. Runs in tier 2 against the catalog of a real database |
 | T-ARC-11 | The list in architecture.md 4.9 and the readable columns of the migrated database are equal. Runs in tier 2 against a real database. The file `columns.csv` of part 02, section 16.1, joins column and list entry; a column without an entry fails |
 | T-ARC-12 | `vault-service` has no multipart, `@RestForm`, `FileUpload`, `createTempFile`, `FileOutputStream` or `Files.write` |
@@ -746,7 +746,7 @@ Tests that are not in the tables (for example T-ARC-14 or T-SES-08) guard a cont
 | NFR-14 | 03 | T-ISO-01, T-ISO-02, T-ISO-03, T-ARC-08 |
 | NFR-15 | 02, 09 | T-ISO-08, T-OPS-08 |
 | NFR-16 | 09 | T-SES-11, T-ARC-19; from the gate: document |
-| NFR-17 | 01, 03 | T-SES-05, T-SES-06, T-SES-07, T-SES-01, T-OPS-01 |
+| NFR-17 | 01, 03 | T-SES-05, T-SES-06, T-SES-07, T-SES-01, T-OPS-01, T-ARC-09 |
 | NFR-20 | 04 | T-SBX-01, T-SBX-05 |
 | NFR-21 | 04, 09 | T-SBX-02, T-SBX-06, T-CAN-02, T-OPS-01 |
 | NFR-22 | 04 | T-SBX-03, T-GTW-05, T-GTW-07, T-GTW-09, T-SBX-08 |
