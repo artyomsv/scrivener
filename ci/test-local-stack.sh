@@ -567,7 +567,7 @@ if [[ -z ${FAULT:-} && $red -eq 0 ]]; then
     s/"Read:control", "List:control"/"Write", &/
     s/^        umask 077/&; set -x/
     s/stderrthreshold=ERROR/stderrthreshold=INFO/
-    s/secrets: \[s3_admin, /&db_migrate, /
+    s/^      - s3_backup_read$/&\n      - db_migrate/
     s/^    secrets: \[db_migrate, /&db_app, /
     s/restart: "no"/restart: on-failure/
     s/command: \[\/ops\/db-init.sh\]/command: [bash, -xc, ". \/ops\/db-init.sh; name=test$$(date +%s); echo CREATE DATABASE $$name | psql -Xq postgres; echo CREATE ROLE $$name LOGIN | psql -Xq postgres; echo GRANT CONNECT ON DATABASE docvault, keycloak TO PUBLIC | psql -Xq postgres; rclone mkdir s3:$$name"]/

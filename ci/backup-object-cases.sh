@@ -106,7 +106,10 @@ test_copy_limit() {
 # The same 21 objects of now 105 are exactly 20%.
 test_copy_move() {
   local day gone
-  gone=$(LC_ALL=C comm -23 <(copied_keys) <(live_keys))
+  # One after the other: "s3" keeps each answer in the same file.
+  copied_keys >"$work/copied"
+  live_keys >"$work/live"
+  gone=$(LC_ALL=C comm -23 "$work/copied" "$work/live")
   same "move: with 20% gone the job ends well" "exit 0" "$(run_backup)"
   same "move: it counted" "objects 105 gone 21" "$(job_objects)"
   day=$(sed -nE 's/^run ([0-9]{4})([0-9]{2})([0-9]{2})T.*/\1-\2-\3/p' "$work/dump-out")

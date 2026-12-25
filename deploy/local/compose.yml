@@ -132,7 +132,14 @@ services:
       WEED_GRPC_CA: /run/secrets/tls_ca
       WEED_GRPC_S3_CERT: /run/secrets/tls_s3_crt
       WEED_GRPC_S3_KEY: /run/secrets/tls_s3_key
-    secrets: [s3_admin, s3_app, s3_backup, s3_backup_read, tls_ca, tls_s3_crt, tls_s3_key]
+    secrets:
+      - s3_admin
+      - s3_app
+      - s3_backup
+      - s3_backup_read
+      - tls_ca
+      - tls_s3_crt
+      - tls_s3_key
     volumes:
       # A new volume gets the mode of the folder in the image. /data belongs to the user 1000 there,
       # but /var/tmp has the mode 1777, so each user can write.
