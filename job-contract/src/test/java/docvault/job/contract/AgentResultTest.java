@@ -2,6 +2,7 @@ package docvault.job.contract;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.networknt.schema.Schema;
 import docvault.arch.Covers;
@@ -85,6 +86,25 @@ class AgentResultTest {
         assertEquals(JobLimits.MAX_TOOL_CALLS, calculations);
     }
 
+    @Test
+    void theLimitsOfAStatementAreThoseOfTheSpecification() throws IOException {
+        JsonNode statement = schema().at("/$defs/statement/properties");
+        String limits =
+                String.format(
+                        Locale.ROOT,
+                        "%,d characters per text, %d citations per rule, %d amounts per statement",
+                        statement.at("/text/maxLength").asInt(),
+                        statement.at("/citations/maxItems").asInt(),
+                        statement.at("/amounts/maxItems").asInt());
+
+        assertTrue(SpecTable.read("06-ai-analyst.md").contains(limits), limits);
+    }
+
+    @Test
+    void aTextCanHaveLinesAndTabs() {
+        assertEquals(Set.of(), faults("text", "\"TEST-\\t\\n\\u00e4\""));
+    }
+
     @ParameterizedTest
     @CsvSource(
             delimiter = '|',
@@ -134,6 +154,8 @@ class AgentResultTest {
                 "text            | \"\"",
                 "text            | \"TEST-\\u0000\"",
                 "text            | \"TEST-\\u001b[0m\"",
+                "text            | \"TEST-\\u007f\"",
+                "text            | \"TEST-\\u0085\"",
             })
     void aValueInAnotherFormIsRefused(String form, String value) {
         assertFalse(faults(form, value).isEmpty());
