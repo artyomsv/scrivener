@@ -174,8 +174,11 @@ export function calculate(input) {
   const checks = commits
     .map((commit) => checkTimes(commit, required, workflows))
     .filter((time) => time !== null);
+  // Before E35-06 the workflow only tests on master and makes no candidate.
+  const makesCandidates = "candidate" in (workflows["images.yml"] ?? {});
   const candidates = runs.filter(
-    (run) => run.workflow === "images.yml" && run.event === "push",
+    (run) =>
+      makesCandidates && run.workflow === "images.yml" && run.event === "push",
   );
   const toCandidate = sample
     .filter((run) => candidates.some(({ id }) => id === run.id))

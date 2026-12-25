@@ -1,0 +1,31 @@
+package docvault.service.account;
+
+import io.quarkus.security.identity.CurrentIdentityAssociation;
+import io.quarkus.security.identity.SecurityIdentity;
+import jakarta.enterprise.context.control.ActivateRequestContext;
+import jakarta.inject.Inject;
+import jakarta.inject.Singleton;
+
+/** What the checks before a resource must know about the account (docs/spec/03, section 2). */
+@Singleton
+public class AccountStates {
+
+    private final CurrentIdentityAssociation current;
+    private final Users users;
+
+    @Inject
+    AccountStates(CurrentIdentityAssociation current, Users users) {
+        this.current = current;
+        this.users = users;
+    }
+
+    /**
+     * The state of the person with this login. It makes no user row. The checks run before Quarkus
+     * knows whose request it is, so this method says it for the database.
+     */
+    @ActivateRequestContext
+    public AppState of(SecurityIdentity identity) {
+        current.setIdentity(identity);
+        return users.state();
+    }
+}
