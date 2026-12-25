@@ -42,7 +42,8 @@ status_stays() { # start of the title
   same "$1: the old status file is still there" "TEST-status 200" "$(s3 admin control/ops/backup-status.json)"
 }
 
-job_words=() # the command, when it is not the one of compose.yml
+# The command, when it is not the one of compose.yml
+job_words=()
 launch_backup() { # option of "docker compose run"...
   docker compose run --detach --no-deps -T --name "$dump_name" "$@" backup "${job_words[@]}" >"$work/launch" 2>&1 </dev/null ||
     cat "$work/launch" >&2

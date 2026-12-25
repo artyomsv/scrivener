@@ -130,11 +130,6 @@ test_keep_clock() {
   before=$(kept)
   nothing_deleted "the clock of the job is 35 days ahead" "clock_wrong exit 1" "$before" \
     "$(run_backup -v "$(moved_date $((35 * day)))")"
-  # The dump of that run has a name from the future now.
-  nothing_deleted "a name from the future" "name_not_known exit 1" "$before" "$(run_backup)"
-  same "keep: this dump goes" "exit 0" "$(change_live 'rclone lsf s3:backup/dumps/ | sort | tail -n 1 >/tmp/last
-    rclone purge "s3:backup/dumps/$(cat /tmp/last)"')"
-  before=$(kept)
   nothing_deleted "the clock of the storage is 35 days ahead" "clock_wrong exit 1" "$before" \
     "$(run_backup -v "$(moved_storage $((35 * day)))")"
   nothing_deleted "the clock of the job is 35 days behind" "clock_wrong exit 1" "$before" \
@@ -147,6 +142,10 @@ exec date \"\$@\"")
   same "keep: the dump of this run is still there" \
     "docvault.dump.age docvault.dump.age.sha256 keycloak.dump.age keycloak.dump.age.sha256" "$(backup_objects)"
   same "keep: the object comes back" 200 "$(status app -X PUT --data-binary TEST-back vault/o/TEST-202)"
+  # The dump of the first run has a name from the future now.
+  nothing_deleted "a name from the future" "name_not_known exit 1" "$before" "$(run_backup)"
+  same "keep: this dump goes" "exit 0" "$(change_live 'rclone lsf s3:backup/dumps/ | sort | tail -n 1 >/tmp/last
+    rclone purge "s3:backup/dumps/$(cat /tmp/last)"')"
 }
 
 test_keep_names() {
@@ -212,7 +211,10 @@ test_keep_old() {
     "$(keys backup-control | sed -n 's|^deleted/||p' | xargs)"
   same "keep: files in other folders stay" "TEST-old 200 TEST-old 200 TEST-old 200 TEST-old 200" \
     "$(for name in "backup/TEST-other/$old_run/docvault.dump.age" "backup-control/TEST-other/$old_day/TEST-1.json" \
-      "backup/current/vault/dumps/$old_run/docvault.dump.age" "vault/dumps/$old_run/docvault.dump.age"; do s3 admin "$name"; echo; done | xargs)"
+      "backup/current/vault/dumps/$old_run/docvault.dump.age" "vault/dumps/$old_run/docvault.dump.age"; do
+      s3 admin "$name"
+      echo
+    done | xargs)"
   same "keep: the copy has the live objects and no other" "$(live_keys)" "$(copied_keys)"
   same "keep: 42 days later the job ends well" "exit 0" "$(run_moved $((42 * day)))"
   same "keep: then only the entry is left that is still on the live side" "1970-01-02/TEST-entry-2.json" \
@@ -265,7 +267,7 @@ test_extra_again() { # folder of the first extra dump
   before=$(dump_folders)
   same "extra: the next request" "exit 0" "$(run_request "$(clock_44 15)")"
   second=$(folder_only)
-  same "extra: its dump replaces the first one, and no other goes" "$(sed "s/$1/$second/" <<<"$before")" "$(dump_folders)"
+  same "extra: its dump replaces the first one, and no other goes" "${before/$1/$second}" "$(dump_folders)"
   put_request "{\"requestedAt\":\"$(time_44 15:30)\"}"
   status=$(status_file)
   same "extra: a damaged dump" "read_back_failed docvault exit 1" \
