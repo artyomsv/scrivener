@@ -24,32 +24,68 @@ app.kubernetes.io/component: {{ index . 1 }}
 {{- end }}
 
 {{/*
-Name and labels of an object. The version is not a label: a release that does not change a pod does not
-restart it (part 11, section 11.4). Without the last word it is in the first namespace.
+The labels of an object. A label has max 63 characters, so the full commit ID is an annotation (part 11,
+section 13). Never both for the template of a pod: a new release would restart it (part 11, section 11.4).
+Call: list <root> <component>
+*/}}
+{{- define "docvault.labels" -}}
+app.kubernetes.io/name: docvault
+{{ include "docvault.selector" . }}
+docvault/commit: {{ (index . 0).Values.release.commit | trunc 12 | quote }}
+{{- end }}
+
+{{- define "docvault.commit" -}}
+docvault/commit: {{ .Values.release.commit | quote }}
+{{- end }}
+
+{{/*
+Name and labels of an object. Without the last word it is in the first namespace.
 Call: list <root> <component> <name> ["-data"]
 */}}
 {{- define "docvault.metadata" -}}
 name: {{ index . 2 }}
 namespace: {{ (index . 0).Release.Name }}{{ if gt (len .) 3 }}{{ index . 3 }}{{ end }}
 labels:
-  app.kubernetes.io/name: docvault
-  {{- include "docvault.selector" . | nindent 2 }}
+  {{- include "docvault.labels" . | nindent 2 }}
+annotations:
+  {{- include "docvault.commit" (index . 0) | nindent 2 }}
+{{- end }}
+
+{{/*
+One of our images, with the digest of release.json. Call: list <root> <name>
+*/}}
+{{- define "docvault.image" -}}
+{{- $name := index . 1 -}}
+{{- $image := dict -}}
+{{- range (index . 0).Values.release.images }}{{ if eq .name $name }}{{ $image = . }}{{ end }}{{ end -}}
+{{- if not (and $image.repository $image.digest) }}{{ fail (printf "release.images has no %s with a repository and a digest" $name) }}{{ end -}}
+{{ include "docvault.fromRegistry" (list (index . 0) (printf "%s@%s" $image.repository $image.digest)) }}
+{{- end }}
+
+{{/* The same image in the registry with the copies, if there is one. Call: list <root> <image> */}}
+{{- define "docvault.fromRegistry" -}}
+{{- $copies := (index . 0).Values.registry.address -}}
+{{ if $copies }}{{ regexReplaceAll "^[^/]+" (index . 1) $copies }}{{ else }}{{ index . 1 }}{{ end }}
 {{- end }}
 
 {{/*
 Part 09, section 14.3: the same for every pod. The group can read the files of the Secrets.
-Call: the number of the user of the image. Its group has the same number.
+Call: list <root> <number of the user of the image>. Its group has the same number.
 */}}
 {{- define "docvault.podSettings" -}}
 automountServiceAccountToken: false
 enableServiceLinks: false
 securityContext:
   runAsNonRoot: true
-  runAsUser: {{ . }}
-  runAsGroup: {{ . }}
-  fsGroup: {{ . }}
+  runAsUser: {{ index . 1 }}
+  runAsGroup: {{ index . 1 }}
+  fsGroup: {{ index . 1 }}
   seccompProfile:
     type: RuntimeDefault
+{{- with (index . 0).Values.registry.pullSecret }}
+imagePullSecrets:
+  - name: {{ . }}
+{{- end }}
 {{- end }}
 
 {{/* The same for every container. */}}
