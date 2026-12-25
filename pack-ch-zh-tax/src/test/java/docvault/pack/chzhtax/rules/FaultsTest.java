@@ -18,7 +18,7 @@ class FaultsTest {
 
     @TestFactory
     Stream<DynamicTest> eachFaultIsFound() {
-        return Stream.of(one(), two(), three(), four())
+        return Stream.of(one(), two(), three(), four(), five())
                 .flatMap(List::stream)
                 .map(planted ->
                         DynamicTest.dynamicTest(
@@ -88,23 +88,19 @@ class FaultsTest {
                 new Planted(
                         "whole_year",
                         "aPartOfAYearIsNeverReady",
-                        () -> new OtherJobCostsTest().aPartOfAYearIsNeverReady(Column.STATE)),
+                        () -> new PartTimeTest().aPartOfAYearIsNeverReady()),
                 new Planted(
                         "state_silent",
                         "aPartOfAYearIsNeverReady",
-                        () -> new OtherJobCostsTest().aPartOfAYearIsNeverReady(Column.STATE)),
+                        () -> new PartTimeTest().aPartOfAYearIsNeverReady()),
                 new Planted(
                         "federal_silent",
                         "aPartOfAYearIsNeverReady",
-                        () -> new OtherJobCostsTest().aPartOfAYearIsNeverReady(Column.FEDERAL)),
+                        () -> new PartTimeTest().aPartOfAYearIsNeverReady()),
                 new Planted(
                         "date_unchecked",
                         "aPartOfAYearIsNeverReady",
-                        () -> new OtherJobCostsTest().aPartOfAYearIsNeverReady(Column.FEDERAL)),
-                new Planted(
-                        "no_note",
-                        "theNoteAboutPartTimeWorkIsAlwaysThere",
-                        () -> new OtherJobCostsTest().theNoteAboutPartTimeWorkIsAlwaysThere()),
+                        () -> new PartTimeTest().aPartOfAYearIsNeverReady()),
                 new Planted(
                         "no_proof",
                         "theActualCostsTakeThePlaceOfTheFlatAmount",
@@ -183,5 +179,45 @@ class FaultsTest {
                         "below_zero",
                         "costsBelowZeroAreNotCounted",
                         () -> new OtherJobCostsTest().costsBelowZeroAreNotCounted()));
+    }
+
+    private static List<Planted> five() {
+        return List.of(
+                new Planted(
+                        "yes_counts",
+                        "eachOtherAnswerIsAQuestion",
+                        () -> new PartTimeTest().eachOtherAnswerIsAQuestion("YES")),
+                new Planted(
+                        "unreadable_counts",
+                        "eachOtherAnswerIsAQuestion",
+                        () -> new PartTimeTest().eachOtherAnswerIsAQuestion("TEST-text")),
+                new Planted(
+                        "open_counts",
+                        "withoutAnAnswerItIsAQuestion",
+                        () -> new PartTimeTest().withoutAnAnswerItIsAQuestion()),
+                new Planted(
+                        "other_person",
+                        "theAnswerOfTheOtherPersonDoesNotCount",
+                        () -> new PartTimeTest().theAnswerOfTheOtherPersonDoesNotCount()),
+                new Planted(
+                        "no_is_open",
+                        "withNoTheLineIsReady",
+                        () -> new PartTimeTest().withNoTheLineIsReady(Who.ONE)),
+                new Planted(
+                        "asks_replaced",
+                        "theActualCostsAndASideJobNeedNoAnswer",
+                        () -> new PartTimeTest().theActualCostsAndASideJobNeedNoAnswer()),
+                new Planted(
+                        "asks_side",
+                        "theActualCostsAndASideJobNeedNoAnswer",
+                        () -> new PartTimeTest().theActualCostsAndASideJobNeedNoAnswer()),
+                new Planted(
+                        "state_silent",
+                        "withoutAnAnswerItIsAQuestion",
+                        () -> new PartTimeTest().withoutAnAnswerItIsAQuestion()),
+                new Planted(
+                        "federal_silent",
+                        "withoutAnAnswerItIsAQuestion",
+                        () -> new PartTimeTest().withoutAnAnswerItIsAQuestion()));
     }
 }

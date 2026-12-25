@@ -105,6 +105,19 @@ record JobFacts(Who who, YearFacts facts, OwnAnswers answers, Household househol
                 .anyMatch(document -> jobOf(document, paper.values(document)) == Match.YES);
     }
 
+    /** Only a clear NO is an answer that needs no look. */
+    boolean isFullTime() {
+        String name =
+                (Fault.is("other_person") ? (who == Who.ONE ? Who.TWO : Who.ONE) : who)
+                        .own("part_time");
+        return (answers.says(name, "NO") && !Fault.is("no_is_open"))
+                || (Fault.is("yes_counts") && answers.says(name, "YES"))
+                || (Fault.is("open_counts") && !answers.isGiven(name))
+                || (Fault.is("unreadable_counts")
+                        && answers.isGiven(name)
+                        && !answers.isAnswered(name));
+    }
+
     /**
      * Whether each certificate of a main job is for the whole year. Only a checked date says so.
      */

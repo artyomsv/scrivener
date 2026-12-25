@@ -167,7 +167,10 @@ final class TestYear {
                 case YES, YES_NO -> says(shortId, "YES");
             }
         });
-        return says("shared_custody", "NO").says("children_outside_household", "0");
+        return says("part_time_p1", "NO")
+                .says("part_time_p2", "NO")
+                .says("shared_custody", "NO")
+                .says("children_outside_household", "0");
     }
 
     List<ValueFact> values() {
