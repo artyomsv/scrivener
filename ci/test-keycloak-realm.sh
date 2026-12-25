@@ -1,0 +1,358 @@
+#!/usr/bin/env bash
+# Fills the realm template of deploy/keycloak with the image ops-tools and loads it into the Keycloak of
+# deploy/images.lock, in its normal start mode with TLS. Then it asks this server what it took over, and
+# does what a person or a thief would do (part 09, section 11). The text of the template is the work of
+# the rule T-ARC-19 in arch. Planted faults must turn the named cases red. Needs the images of ci/build.sh, Linux
+# with Docker, bash, curl, jq, Node and openssl. No token, code or password is printed.
+set -euo pipefail
+
+self=$(cd "$(dirname "$0")" && pwd)/$(basename "$0")
+root=$(dirname "$(dirname "$self")")
+template=$root/deploy/keycloak/realm-docvault.json
+blacklists=/opt/keycloak/data/password-blacklists
+work=$(mktemp -d)
+container=
+address=
+cases=0
+red=0
+
+clean_up() {
+  if [[ -n $container ]]; then docker rm --force --volumes "$container" >/dev/null 2>&1 || true; fi
+  rm -rf "$work"
+}
+trap clean_up EXIT
+
+same() { # title, expected, actual
+  cases=$((cases + 1))
+  if [[ $2 == "$3" ]]; then
+    echo "ok   $1"
+  else
+    red=$((red + 1))
+    printf 'FAIL %s\n  expected: %s\n  actual:   %s\n' "$1" "$2" "$3"
+  fi
+}
+
+make_files() {
+  local name
+  mkdir "$work/secrets" "$work/realm" "$work/tls"
+  for name in oidc_web oidc_runner oidc_accounts admin password; do
+    printf 'TEST-%s' "$(openssl rand -hex 32)" >"$work/secrets/$name"
+  done
+  openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -noenc -days 2 -subj "/CN=TEST" \
+    -addext "subjectAltName=DNS:localhost" -keyout "$work/tls/tls.key" -out "$work/tls/tls.crt" 2>/dev/null
+  if [[ -n ${FAULT:-} ]]; then
+    jq "$FAULT" "$template" >"$work/template.json"
+  else
+    cp "$template" "$work/template.json"
+  fi
+}
+
+# Runs the script in the image, as a job of the stack runs. Prints its exit code.
+fill() { # folder of the secrets, public host, template
+  local code=0
+  docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges \
+    --tmpfs /tmp:size=1m,mode=1777,noexec,nosuid --user "$(id -u):0" \
+    --volume "$1:/run/secrets:ro" --volume "$3:/ops/realm-docvault.json:ro" --volume "$work/realm:/realm" \
+    --env "DOCVAULT_PUBLIC_HOST_PORT=$2" --env DOCVAULT_REALM_DIR=/realm \
+    ops-tools:local /ops/keycloak-realm.sh >"$work/fill" 2>&1 || code=$?
+  cat "$work/fill" >>"$work/output"
+  echo "exit $code"
+}
+
+refused() { # title, text of the refusal, then as for "fill"
+  same "$1" "exit 1 1 0" "$(fill "${@:3}") $(grep -cF -e "$2" "$work/fill") $(find "$work/realm" -type f | wc -l)"
+}
+
+test_refusals() {
+  local host bad=$work/bad
+  for host in http://app.localhost 'app.localhost/a' '*.localhost' 'app.localhost"'; do
+    refused "fill: the address $host is refused" "is not a host" "$work/secrets" "$host" "$template"
+  done
+  cp -R "$work/secrets" "$bad"
+  printf 'TEST-short' >"$bad/oidc_runner"
+  refused "fill: a short secret is refused" "oidc_runner needs 32" "$bad" app.localhost:8443 "$template"
+  rm "$bad/oidc_runner"
+  refused "fill: a missing secret is refused" "oidc_runner is missing" "$bad" app.localhost:8443 "$template"
+  jq '.displayName = "@TEST_NAME@"' "$template" >"$work/unknown.json"
+  refused "fill: an unknown placeholder is refused" "nobody fills @TEST_NAME@" "$work/secrets" app.localhost:8443 "$work/unknown.json"
+}
+
+test_fill() {
+  local name file=$work/realm/realm-docvault.json
+  same "fill: the script works" "exit 0" "$(fill "$work/secrets" app.localhost:8443 "$work/template.json")"
+  same "fill: only this user can read the file" "600 $(id -u) realm-docvault.json" \
+    "$(cd "$work/realm" && stat -c '%a %u %n' -- *)"
+  same "fill: no placeholder is left" 0 "$(grep -cE '@[A-Z_]+@' "$file" || true)"
+  for name in web runner accounts; do
+    same "fill: docvault-$name gets its secret" yes \
+      "$(jq -r --rawfile secret "$work/secrets/oidc_$name" --arg client "docvault-$name" \
+        'if any(.clients[]; .clientId == $client and .secret == $secret) then "yes" else "no" end' "$file")"
+  done
+  same "fill: the output holds no secret" 0 "$(count_secrets "$work/output")"
+  cat "$work/output" "$work/secrets/oidc_web" >"$work/planted"
+  same "fill: a planted secret is found" 1 "$(count_secrets "$work/planted")"
+}
+
+count_secrets() { # file: lines with one of our secrets
+  for name in "$work"/secrets/*; do cat "$name" && echo; done >"$work/values"
+  grep -cF -f "$work/values" "$1" || true
+}
+
+# The first client is only for this test: it reads the realm and makes the TEST- users.
+start_keycloak() {
+  local image end=$((SECONDS + 180))
+  image=$(awk '$1 == "keycloak" { print $3 }' "$root/deploy/images.lock")
+  container=$(docker run --detach --user "$(id -u):0" --cap-drop ALL --security-opt no-new-privileges \
+    --publish 127.0.0.1::8443 --volume "$work/tls:/run/tls:ro" \
+    --volume "$work/realm/realm-docvault.json:/opt/keycloak/data/import/realm-docvault.json:ro" \
+    --volume "$root/deploy/keycloak/refused-passwords.txt:$blacklists/refused-passwords.txt:ro" \
+    --env KC_DB=dev-file --env KC_HOSTNAME_STRICT=false \
+    --env KC_HTTPS_CERTIFICATE_FILE=/run/tls/tls.crt --env KC_HTTPS_CERTIFICATE_KEY_FILE=/run/tls/tls.key \
+    --env KC_BOOTSTRAP_ADMIN_CLIENT_ID=TEST-admin --env "KC_BOOTSTRAP_ADMIN_CLIENT_SECRET=$(<"$work/secrets/admin")" \
+    "$image" start --import-realm)
+  address=https://localhost:$(docker port "$container" 8443/tcp | sed 's/.*://')
+  until [[ $(ask -o /dev/null -w '%{http_code}' "$address/realms/docvault" 2>/dev/null) == 200 ]]; do
+    if [[ $SECONDS -ge $end || $(docker inspect -f '{{.State.Running}}' "$container") != true ]]; then
+      docker logs --tail 60 "$container" >&2
+      return 1
+    fi
+    sleep 1
+  done
+}
+
+ask() { curl -sS --max-time 20 --cacert "$work/tls/tls.crt" "$@"; } # curl option..., address
+
+# Prints the answer to a client that shows its secret.
+token() { # realm, client, name of its secret, curl option...
+  ask -d "client_id=$2" --data-urlencode "client_secret@$work/secrets/$3" "${@:4}" \
+    "$address/realms/$1/protocol/openid-connect/token"
+}
+
+bearer() { # as for "token". Writes the header with the access token into a file
+  token "$@" -d grant_type=client_credentials | jq -r '"Authorization: Bearer \(.access_token)"' >"$work/bearer"
+}
+
+# A token of the admin lives one minute, so each call gets a new one.
+admin() { # curl option..., path below the realm
+  bearer master TEST-admin admin
+  ask -H "@$work/bearer" "${@:1:$#-1}" "$address/admin/realms/docvault${!#}"
+}
+
+claims() { # filter; an answer with an access token comes from the standard input
+  jq -c ".access_token // \"\" | split(\".\")[1] // \"\" | gsub(\"-\"; \"+\") | gsub(\"_\"; \"/\") | @base64d | fromjson? | $1"
+}
+
+# The names of the settings that the server does not have like the file. A list can have more entries on
+# the server only where Keycloak adds its own. It never shows a secret.
+differences() { # file, export of the server
+  jq -rn --slurpfile file "$1" --slurpfile server "$2" '
+    def within($big):
+      . as $small
+      | if type == "object" then ($big | type) == "object" and all(keys[]; . as $key | $small[$key] | within($big[$key]))
+        elif type == "array" then ($big | type) == "array" and length == ($big | length)
+          and all(.[]; . as $item | any($big[]; . as $other | $item | within($other)))
+        else . == $big end;
+    def missing($name; $big): .[] | . as $item | select(any($big[]?; . as $other | $item | within($other)) | not)
+      | "\($name) \(.clientId // .alias // .name // .client)";
+    ($file[0] | del(.attributes.CreateDefaultClientScopes, .clients[].secret)) as $file | $server[0] as $server
+    | ["authenticationFlows", "clientScopes", "clients", "requiredActions", "scopeMappings"] as $lists
+    | [ ($file | del(.roles, .[$lists[]]) | to_entries[] | . as $entry | select(.value | within($server[$entry.key]) | not) | .key),
+        ($lists[] as $list | $file[$list] | missing($list; $server[$list])),
+        ($file.roles.realm | missing("roles"; $server.roles.realm)) ] | join(", ")'
+}
+
+test_import() {
+  admin -X POST '/partial-export?exportClients=true&exportGroupsAndRoles=true' >"$work/server.json"
+  same "each setting of the file is in Keycloak" "" "$(differences "$work/realm/realm-docvault.json" "$work/server.json")"
+  jq '.failureFactor = 11 | .clients[0].redirectUris = [] | .roles.realm[0].name = "TEST"' \
+    "$work/realm/realm-docvault.json" >"$work/other.json"
+  same "a setting that Keycloak does not have is found" "failureFactor, clients docvault-web, roles TEST" \
+    "$(differences "$work/other.json" "$work/server.json")"
+  same "the default role holds no other role" "[]" "$(admin /roles/default-roles-docvault/composites | jq -c 'map(.name)')"
+}
+
+make_user() { # name, file with the password. Prints the status
+  jq -n --arg name "$1" --rawfile password "$2" \
+    '{username: $name, enabled: true, credentials: [{type: "password", value: $password, temporary: false}]}' |
+    send_json -X POST /users
+}
+
+send_json() { # curl option..., path below the realm. Prints the status
+  admin -H 'Content-Type: application/json' --data-binary @- -o /dev/null -w '%{http_code}' "$@"
+}
+
+user() { admin "/users?exact=true&username=$1" | jq -r ".[0] | $2"; } # name, filter
+
+# TEST-user-1 is like each user that an operator makes. The operator took the task to set up the second
+# factor from TEST-user-2, so only the login flow can still ask for it.
+test_users() {
+  printf 'passwordpassword' >"$work/refused"
+  printf 'TEST-short1' >"$work/short"
+  same "a password of the list and a short one are refused" "400 400" \
+    "$(make_user TEST-refused "$work/refused") $(make_user TEST-refused "$work/short")"
+  same "an operator can make users" "201 201 201" \
+    "$(make_user TEST-user-1 "$work/secrets/password") $(make_user TEST-user-2 "$work/secrets/password") $(make_user TEST-user-3 "$work/secrets/password")"
+  same "a new user must set up the second factor" '["CONFIGURE_TOTP"]' "$(user test-user-1 '.requiredActions | tojson')"
+  same "an operator can take this task away" "204 []" \
+    "$(send_json -X PUT "/users/$(user test-user-2 .id)" <<<'{"requiredActions": []}') $(user test-user-2 '.requiredActions | tojson')"
+}
+
+test_service_clients() {
+  same "docvault-runner: audience, role and life of its token" '["docvault-internal",{"roles":["sandbox-runner"]},null,300]' \
+    "$(token docvault docvault-runner oidc_runner -d grant_type=client_credentials | claims '[.aud, .realm_access, .resource_access, .exp - .iat]')"
+  same "docvault-accounts: its only right" '[null,{"realm-management":{"roles":["manage-users"]}},300]' \
+    "$(token docvault docvault-accounts oidc_accounts -d grant_type=client_credentials | claims '[.realm_access, .resource_access, .exp - .iat]')"
+  same "a wrong secret gets no token" unauthorized_client \
+    "$(token docvault docvault-runner oidc_web -d grant_type=client_credentials | jq -r .error)"
+  same "docvault-runner cannot delete a user, docvault-accounts can" "403 204" "$(delete_user runner) $(delete_user accounts)"
+}
+
+delete_user() { # name of the client without "docvault-". Prints the status
+  local id
+  id=$(user test-user-3 .id)
+  bearer docvault "docvault-$1" "oidc_$1"
+  ask -X DELETE -H "@$work/bearer" -o /dev/null -w '%{http_code}' "$address/admin/realms/docvault/users/$id"
+}
+
+test_password_grant() {
+  local grant=(-d grant_type=password -d username=test-user-2 --data-urlencode "password@$work/secrets/password")
+  same "docvault-web has no password grant" unauthorized_client "$(token docvault docvault-web oidc_web "${grant[@]}" | jq -r .error)"
+  # Keycloak gives this client the password grant in each realm.
+  same "admin-cli gets no token for the right password" "401 0" \
+    "$(ask -d client_id=admin-cli "${grant[@]}" -o "$work/grant" -w '%{http_code}' \
+      "$address/realms/docvault/protocol/openid-connect/token") $(grep -c access_token "$work/grant" || true)"
+}
+
+# What a browser shows after a request. The page stays in a file. Nobody listens on the address of the
+# app, so curl ends there with a fault, and the address has the answer of Keycloak.
+browse() { # curl option..., address
+  local result back="https://app.localhost:8443/api/auth/callback?"
+  result=$(ask --location --max-redirs 5 --cookie "$work/cookies" --cookie-jar "$work/cookies" \
+    -o "$work/page" -w '%{http_code} %{url_effective}' "$@" 2>/dev/null) || true
+  if [[ $result == *" $back"* ]]; then
+    if [[ $result =~ [?\&]code= ]]; then
+      echo "code for the app"
+    else
+      grep -oE 'error=[a-z_]+' <<<"$result" || echo "back at the app"
+    fi
+  elif [[ $result != "200 "* ]]; then
+    echo "status ${result%% *}"
+  elif grep -q 'name="totpSecret"' "$work/page"; then
+    echo "set-up of the second factor"
+  elif grep -q 'name="otp"' "$work/page"; then
+    echo "form for the one-time code"
+  elif grep -q 'name="password"' "$work/page"; then
+    echo "form for the password"
+  else
+    echo "another page"
+  fi
+}
+
+login_page() { # curl option... that changes the request
+  rm -f "$work/cookies"
+  browse --get -d client_id=docvault-web -d response_type=code -d scope=openid -d state=TEST \
+    --data-urlencode "redirect_uri=${redirect:-https://app.localhost:8443/api/auth/callback}" "$@" \
+    "$address/realms/docvault/protocol/openid-connect/${page:-auth}"
+}
+
+send_form() { # curl option with a field...
+  local action
+  action=$(sed -nE 's/.*<form [^>]*action="([^"]+)".*/\1/p' "$work/page" | sed -n '1s/&amp;/\&/gp')
+  browse "$@" "${action:-$address/TEST-no-form}"
+}
+
+one_time_code() { # reads the key from the last page, as an app does with the picture
+  node -e '
+    const [, key] = /name="totpSecret" value="([^"]+)"/.exec(require("node:fs").readFileSync(process.argv[1], "utf8")) ?? [, "none"];
+    const step = Buffer.alloc(8);
+    step.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 30000)));
+    const hash = require("node:crypto").createHmac("sha1", key).update(step).digest();
+    const number = hash.readUInt32BE(hash[19] & 15) & 0x7fffffff;
+    process.stdout.write(String(number % 1000000).padStart(6, "0"));' "$work/page"
+}
+
+test_login() {
+  local pkce=(-d "code_challenge=$(printf TEST | openssl dgst -sha256 -binary | openssl base64 -A | tr '+/' '-_' | tr -d '=')" -d code_challenge_method=S256)
+  local password=(--data-urlencode "password@$work/secrets/password") key
+  same "login: without PKCE it is refused" "error=invalid_request" "$(login_page)"
+  same "login: PKCE with the method plain is refused" "error=invalid_request" \
+    "$(login_page -d "code_challenge=$(openssl rand -hex 32)" -d code_challenge_method=plain)"
+  same "login: another address is refused" "status 400" \
+    "$(redirect=https://app.localhost:8443/api/auth/callback/TEST login_page "${pkce[@]}")"
+  same "login: nobody can register" "status 400" "$(page=registrations login_page "${pkce[@]}")"
+  same "login: the first page asks for the password" "form for the password" "$(login_page "${pkce[@]}")"
+  same "login: a wrong password opens nothing" "form for the password" "$(send_form -d username=test-user-2 -d password=TEST-wrong)"
+  same "login: the right password alone opens nothing" "set-up of the second factor" \
+    "$(send_form -d username=test-user-2 "${password[@]}")"
+  key=$(one_time_code)
+  sed -nE 's/.*name="totpSecret" value="([^"]+)".*/\1/p' "$work/page" | tr -d '\n' >"$work/totp-secret"
+  same "login: password and one-time code open it" "code for the app" \
+    "$(send_form --data-urlencode "totpSecret@$work/totp-secret" -d "totp=$key" -d userLabel=TEST)"
+  login_page "${pkce[@]}" >/dev/null
+  same "login: the next one asks for the one-time code" "form for the one-time code" \
+    "$(send_form -d username=test-user-2 "${password[@]}")"
+  same "login: the same one-time code does not work again" "form for the one-time code" "$(send_form -d "otp=$key")"
+}
+
+test_log() {
+  docker logs "$container" >"$work/log" 2>&1
+  same "the log of Keycloak holds no secret, no password and no name of a user" "0 0" \
+    "$(count_secrets "$work/log") $(grep -ci test-user "$work/log" || true)"
+  # Keycloak does this by itself when an operator types a refused password. It also shows that the search works.
+  same "the log of Keycloak names the user with a refused password" yes \
+    "$(grep -qi test-refused "$work/log" && echo yes || echo no)"
+}
+
+plant() { # jq filter for the template, titles of all cases that must turn red
+  local out code=0 title
+  out=$(FAULT=$1 "$self" 2>&1) || code=$?
+  shift
+  for title in "$@"; do
+    if [[ $code -eq 1 ]] && grep -qxF "FAIL $title" <<<"$out"; then
+      same "planted fault: $title" found found
+    else
+      same "planted fault: $title" found "not found, exit $code"
+      printf '  | %s\n' "${out//$'\n'/$'\n  | '}"
+    fi
+  done
+}
+
+make_files
+if [[ -z ${FAULT:-} ]]; then test_refusals; fi
+test_fill
+started=no
+if start_keycloak; then started=yes; fi
+same "Keycloak starts with the realm" yes "$started"
+if [[ $started == yes ]]; then
+  test_import
+  test_users
+  test_service_clients
+  test_password_grant
+  test_login
+  test_log
+fi
+if [[ -z ${FAULT:-} && $red -eq 0 ]]; then
+  plant 'del(.clients[3], .directGrantFlow, .clients[1].protocolMappers, .clients[2].protocolMappers,
+      .clients[0].attributes["pkce.code.challenge.method"])
+    | .clients[0].redirectUris = ["https://@PUBLIC_HOST_PORT@/*"]
+    | .authenticationFlows[1].authenticationExecutions[1].requirement = "DISABLED"
+    | .requiredActions[0].defaultAction = false
+    | .registrationAllowed = true
+    | .passwordPolicy = "notUsername(undefined)"
+    | .eventsListeners = ["jboss-logging"]' \
+    "the default role holds no other role" \
+    "a password of the list and a short one are refused" \
+    "a new user must set up the second factor" \
+    "docvault-runner: audience, role and life of its token" \
+    "docvault-accounts: its only right" \
+    "docvault-runner cannot delete a user, docvault-accounts can" \
+    "admin-cli gets no token for the right password" \
+    "login: without PKCE it is refused" \
+    "login: another address is refused" \
+    "login: nobody can register" \
+    "login: the right password alone opens nothing" \
+    "the log of Keycloak holds no secret, no password and no name of a user"
+fi
+
+echo "$cases cases, $red red"
+[[ $cases -gt 0 && $red -eq 0 ]]

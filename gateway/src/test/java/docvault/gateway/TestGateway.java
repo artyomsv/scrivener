@@ -9,6 +9,7 @@ import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
 import java.util.List;
+import java.util.Optional;
 import javax.net.ssl.SSLContext;
 
 /** A gateway on a free port of this computer, with its log. */
@@ -18,7 +19,13 @@ final class TestGateway implements AutoCloseable {
     private final SSLContext sandboxTls;
     private final GatewayServer server;
 
-    TestGateway(Target target, Limits limits)
+    /** A unit A. */
+    TestGateway(Target jobs, Limits limits)
+            throws IOException, GeneralSecurityException, StartRefusedException {
+        this(jobs, Optional.empty(), limits);
+    }
+
+    TestGateway(Target jobs, Optional<Target> ai, Limits limits)
             throws IOException, GeneralSecurityException, StartRefusedException {
         TestUnit unit = TestUnit.shared();
         sandboxTls = unit.sandboxTls();
@@ -27,7 +34,8 @@ final class TestGateway implements AutoCloseable {
                         new GatewayServer.Settings(
                                 new InetSocketAddress(InetAddress.getLoopbackAddress(), 0),
                                 unit.secrets().serverTls(),
-                                target,
+                                jobs,
+                                ai,
                                 limits,
                                 new GatewayLog(
                                         new PrintStream(log, true, StandardCharsets.UTF_8))));
