@@ -809,6 +809,66 @@ msgid "screen.not_found_lead"
 msgstr "Die Adresse ist falsch, oder die Sache wurde gelöscht. Ihre Dokumente sind nicht betroffen."
 
 #. js-lingui-explicit-id
+msgid "page.welcome.sentence"
+msgstr "Halten Sie Ihre Dokumente mit Ihrem Schlüssel verschlossen, finden Sie sie wieder und bereiten Sie Ihre Steuererklärung vor."
+
+#. js-lingui-explicit-id
+msgid "page.welcome.login_ended"
+msgstr "Ihre Anmeldung ist abgelaufen."
+
+#. js-lingui-explicit-id
+msgid "page.welcome.log_in_again"
+msgstr "Melden Sie sich erneut an."
+
+#. js-lingui-explicit-id
+msgid "page.welcome.logged_out"
+msgstr "Sie sind abgemeldet."
+
+#. js-lingui-explicit-id
+msgid "page.welcome.account_deleted"
+msgstr "Ihr Konto ist gelöscht."
+
+#. js-lingui-explicit-id
+msgid "page.welcome.documents_safe"
+msgstr "Ihre Dokumente sind nicht betroffen."
+
+#. js-lingui-explicit-id
+msgid "page.welcome.account_note"
+msgstr "Sie brauchen ein Konto. Konten erstellt der Betreiber."
+
+#. js-lingui-explicit-id
+msgid "page.welcome.about_copies"
+msgstr "Wenn jemand unsere Daten kopiert"
+
+#. js-lingui-explicit-id
+msgid "page.welcome.about_keys"
+msgstr "Ihre Schlüssel"
+
+#. js-lingui-explicit-id
+msgid "page.welcome.about_session"
+msgstr "Wann Ihr Tresor offen ist"
+
+#. js-lingui-explicit-id
+msgid "page.welcome.version"
+msgstr "Version {version}"
+
+#. js-lingui-explicit-id
+msgid "field.theme"
+msgstr "Farbschema"
+
+#. js-lingui-explicit-id
+msgid "value.theme_light"
+msgstr "Hell"
+
+#. js-lingui-explicit-id
+msgid "value.theme_dark"
+msgstr "Dunkel"
+
+#. js-lingui-explicit-id
+msgid "value.theme_system"
+msgstr "System"
+
+#. js-lingui-explicit-id
 msgid "nav.logo"
 msgstr "{name}, Startseite"
 
