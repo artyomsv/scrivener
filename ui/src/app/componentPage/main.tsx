@@ -10,6 +10,7 @@ import { ROOT_HANDLERS } from "../errors/supportFacts";
 import { readPreference } from "../preferences";
 import { ComponentPage } from "./ComponentPage";
 import { screenSample } from "./ScreenSamples";
+import { shellSample } from "./ShellSamples";
 
 await switchLanguage(
   chooseLanguage({
@@ -24,7 +25,8 @@ if (container !== null) {
       <LanguageProvider>
         <LiveRegions>
           <Toasts>
-            {screenSample(window.location.hash) ?? <ComponentPage />}
+            {screenSample(window.location.hash) ??
+              shellSample(window.location.hash) ?? <ComponentPage />}
           </Toasts>
         </LiveRegions>
       </LanguageProvider>

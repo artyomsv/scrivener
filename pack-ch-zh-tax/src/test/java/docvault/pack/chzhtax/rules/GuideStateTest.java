@@ -254,6 +254,8 @@ class GuideStateTest {
         Map<String, GuideField> guide =
                 TestRules.guide(new Rules2026(), year.facts(), year.entries());
         assertFalse(states(guide).contains(GuideFieldState.READY));
+        // Rule C31: the couple itself is enough for the fixed amount.
+        assertTrue(guide.remove("income_total.365.federal").amount().isPresent());
         assertTrue(guide.values().stream().allMatch(field -> field.amount().isEmpty()));
     }
 

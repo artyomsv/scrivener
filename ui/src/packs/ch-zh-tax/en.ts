@@ -466,13 +466,40 @@ export const en: Record<string, string> = {
   "ch-zh-tax.own.adult_children_in_education":
     "Adult children in their first education",
   "ch-zh-tax.own.children_outside_household": "Children outside the household",
-  "ch-zh-tax.own.shared_custody": "Shared custody of a child",
+  "ch-zh-tax.own.shared_custody":
+    "Custody shared with a parent outside this tax return",
+  "ch-zh-tax.own.childcare_allowed":
+    "Childcare only because of work, education or inability to work",
   "ch-zh-tax.own.cash_and_metals": "Value of cash, gold and precious metals",
   "ch-zh-tax.own.vehicle_value": "Value of motor vehicles",
   "ch-zh-tax.own.other_assets": "Value of other assets",
   "ch-zh-tax.own.complete_income": "No other income",
   "ch-zh-tax.own.complete_deductions": "No other deductions",
   "ch-zh-tax.own.complete_assets": "No other assets",
+  "ch-zh-tax.note.childcare_child":
+    "To check: the paper does not say which child an amount is for.",
+  "ch-zh-tax.note.childcare_values":
+    "To check: the childcare paper lacks a fact, or two of its facts do not fit.",
+  "ch-zh-tax.note.childcare_age":
+    "To check: a child reaches the age limit this year. Only the costs before the birthday count.",
+  "ch-zh-tax.note.childcare_flat":
+    "To check: the paper shows only a flat amount. There is no rule for this case here.",
+  "ch-zh-tax.note.child_birth_year":
+    "To check: the year of birth of a child is missing or does not fit the tax year.",
+  "ch-zh-tax.note.adult_children":
+    "To check: more adult children in first education are stated than recorded.",
+  "ch-zh-tax.step.childcare_cost":
+    "Childcare costs of a paper without meals and contributions of others",
+  "ch-zh-tax.step.childcare_cost_flat":
+    "Flat childcare costs of a paper without living costs",
+  "ch-zh-tax.step.childcare_child":
+    "Childcare costs of one child, limited to the maximum",
+  "ch-zh-tax.step.childcare_sum": "Sum of the childcare costs of all children",
+  "ch-zh-tax.step.childcare_rounded":
+    "Childcare costs, rounded to whole francs",
+  "ch-zh-tax.step.child_deduction":
+    "Number of children times the child deduction",
+  "ch-zh-tax.step.couple_deduction": "Fixed deduction for a couple",
   "ch-zh-tax.note.own_entry_used":
     "Your entry counts. The calculation is in the steps.",
   "ch-zh-tax.note.own_entry_only": "Your entry, without a calculation.",
