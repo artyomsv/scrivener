@@ -1156,7 +1156,7 @@ Disk snapshots are not backups: they would copy the session table.
 - From the bucket `control` only `deleted/` is copied. A file that is gone on the live side stays in the copy until step 5.
 - The limit counts the objects in `current` before this run, both buckets together. The new objects and the delete list are copied before the job can stop at the limit, because the dumps of the run need them.
 - Codes: `list_failed`, `copy_failed` with `vault`, `corpus` or `control`, `too_many_gone` and `move_failed`. A list that breaks stops the job. It never counts as an empty list.
-- The lists of names are in `/tmp`, in memory. 16 MiB are enough for about 150,000 objects.
+- The lists of names are in `/tmp`, in memory. 16 MiB are enough for about 150,000 objects (calculated, not tested).
 - With only a few objects, one deletion is more than 20%. Then each run ends with `too_many_gone` until a person has looked and moved the objects by hand. Whether the limit needs a smallest number is an open decision of the owner.
 
 **The stream of step 1.** `dump-stream.sh` gets the public key and the target. It looks at the exit code of each part and ends with one fixed code: `dump_failed`, `encrypt_failed`, `upload_failed` or `hash_failed`. It hides the messages of the tools, because they name hosts and tables. It prints two hashes that were made while writing: of the dump, and of the stored object. **A dump that was cut is stored too:** when `pg_dump` dies, `age` and `rclone` see only the end of their input and finish well. So the script writes `<object>.sha256` last, with the hash of the object. A dump is good only if this file is there and its hash fits the object; nobody restores another one. Only the hash shows a cut dump that replaced a good one of the same name, because the old `.sha256` is then still there. `rclone` uploads parts of 5 MiB from memory, so one dump has max 48 GiB.
@@ -1320,7 +1320,7 @@ Not taken: kustomize and rendered manifests, multi-architecture builds, automati
 | Start checks 8 to 10 in a container on Docker Desktop. On Docker on Linux `ci/test-images.sh` tests them | Start by hand on Windows |
 | Core dump limit 1 in a pod, and no dump on the host after the crash of a Java process (section 13) | E02-13 |
 | Signature job with `freshclam` and `sigtool` (section 14.4). Loading and checking work in the trial with ClamAV 1.4.6, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51490953600)). Open: ClamAV 1.4.7, the answer 429 of the servers | Slice B17 |
-| `age` and `rclone` as a stream without a disk file: works (`ci/dump-stream-cases.sh`, `ci/backup-cases.sh`). Open: a dump of `keycloak` with real tables of Keycloak, the real backup place, the copy of more than some hundred objects | Slice B15 |
+| `age` and `rclone` as a stream without a disk file: works (`ci/dump-stream-cases.sh`, `ci/backup-cases.sh`). Open: a dump of `keycloak` with real tables of Keycloak, the real backup place, the copy of more than about 100 objects | Slice B15 |
 | GitHub rules and prices for a private repository | Before the change |
 | Admission tool for signed images; signature volume on several nodes; passing TLS through the ingress of the chosen host | Before D10 |
 

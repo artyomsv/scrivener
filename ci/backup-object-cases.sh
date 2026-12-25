@@ -121,17 +121,20 @@ test_copy_move() {
 
 # One object is gone, so a run that does not stop would move it.
 test_copy_failures() {
-  local before tool
+  local before folder tool
   same "copy: one object goes" 204 "$(status app -X DELETE vault/o/TEST-201)"
   before=$(keys backup | grep -v '^dumps/')
   same "copy: a live bucket that is not there" "copy_failed corpus exit 1" \
     "$(run_backup -e DOCVAULT_S3_BUCKET_CORPUS=test-none -e RCLONE_RETRIES=1)"
-  tool=$(planted_tool rclone 'case "$1 $*" in
-  "lsf "*live:corpus/*) exit 3 ;;
+  # Not only the last list: the error of an earlier one must not get lost.
+  for folder in live:vault/ live:corpus/ backup:backup/current/; do
+    tool=$(planted_tool rclone "case \"\$1 \$*\" in
+  \"lsf \"*$folder*) exit 3 ;;
 esac
 export PATH=/usr/bin:/bin
-exec rclone "$@"')
-  same "copy: a list that breaks is no empty list" "list_failed exit 1" "$(run_backup -v "$tool")"
+exec rclone \"\$@\"")
+    same "copy: a list of $folder that breaks is no empty list" "list_failed exit 1" "$(run_backup -v "$tool")"
+  done
   tool=$(planted_tool rclone '[ "$1" != move ] || exit 1
 export PATH=/usr/bin:/bin
 exec rclone "$@"')

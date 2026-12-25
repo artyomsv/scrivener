@@ -377,8 +377,11 @@ test_s3_keys() {
     "$(for bucket in backup backup-control; do status app "$bucket/TEST-1" && status app -X PUT --data-binary TEST-object "$bucket/TEST-1"; done | xargs)"
   same "s3: the key backup writes into the backup place and reads it" "200 TEST-object 200" \
     "$(wait_for 60 is_status 200 backup -X PUT --data-binary TEST-object backup/TEST-1 && echo 200 || echo no) $(s3 backup backup/TEST-1)"
-  same "s3: the key backup cannot write into a live bucket" "403 403 403" \
-    "$(for bucket in vault corpus control; do status backup -X PUT --data-binary TEST-object "$bucket/TEST-2"; done | xargs)"
+  same "s3: the key backup cannot write into a live bucket or delete there" "403 403 403 403 403 403" \
+    "$(for bucket in vault corpus control; do
+      status backup -X PUT --data-binary TEST-object "$bucket/TEST-2"
+      status backup -X DELETE "$bucket/TEST-2"
+    done | xargs)"
   same "s3: the key backup cannot read a live bucket" 403 "$(status backup vault/TEST-kept)"
   same "s3: the key backup_read reads and lists a live bucket" "TEST-object 200 <Key>TEST-kept" \
     "$(s3 backup_read vault/TEST-kept) $(s3 backup_read 'vault?list-type=2' | grep -oE '<Key>TEST-kept')"
@@ -611,7 +614,7 @@ if [[ -z ${FAULT:-} && $red -eq 0 ]]; then
     "s3: the key app cannot change its bucket" \
     "s3: the key app cannot copy from another bucket" \
     "s3: the key app cannot reach the backup place" \
-    "s3: the key backup cannot write into a live bucket" \
+    "s3: the key backup cannot write into a live bucket or delete there" \
     "s3: the key backup_read cannot write into a live bucket or delete there" \
     "s3: the log holds only errors" \
     "s3: the log holds no secret" \
