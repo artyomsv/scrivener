@@ -42,11 +42,14 @@ final class Catalog {
              ORDER BY 1
             """;
 
+    /** PostgreSQL writes a rule with a subquery in more than one line. */
     private static final String POLICIES =
             """
             SELECT schemaname || '.' || tablename,
-                   concat_ws(' ', policyname, permissive, cmd, roles,
-                             'USING', coalesce(qual, '-'), 'CHECK', coalesce(with_check, '-'))
+                   regexp_replace(
+                     concat_ws(' ', policyname, permissive, cmd, roles,
+                               'USING', coalesce(qual, '-'), 'CHECK', coalesce(with_check, '-')),
+                     '\\s+', ' ', 'g')
               FROM pg_policies
              ORDER BY 1, 2
             """;

@@ -57,3 +57,10 @@ corpus.corpus_event,action,READABLE,Corpus,All: it is public. Also who approved 
 corpus.corpus_event,source_id,READABLE,Corpus,All: it is public. Also who approved and when
 corpus.corpus_event,version_id,READABLE,Corpus,All: it is public. Also who approved and when
 corpus.corpus_event,release_id,READABLE,Corpus,All: it is public. Also who approved and when
+audit.access_log,id,READABLE,Access log,Number
+audit.access_log,at,READABLE,Access log,time
+audit.access_log,log_user_id,READABLE,Access log,random log ID of the user
+audit.access_log,action,READABLE,Access log,action
+audit.access_log,reason,READABLE,Access log,reason of a lock
+audit.access_log,record_id,READABLE,Access log,record ID
+audit.access_log,session_id,READABLE,Access log,session ID

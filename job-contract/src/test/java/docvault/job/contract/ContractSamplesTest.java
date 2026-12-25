@@ -19,7 +19,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.ObjectNode;
 
-/** T-JOB-10: the samples of packets, results and a page set against the schemas. */
+/** T-JOB-10: the samples of packets, results and stored files against the schemas. */
 @Covers({"FR-22", "NFR-24"})
 class ContractSamplesTest {
 
@@ -45,7 +45,11 @@ class ContractSamplesTest {
                     new Place("/body/proposals/1", "newText"),
                     new Place("/body/proposals/2", "field"),
                     new Place("/body/proposals/2", "amountFrom"),
-                    new Place("/body/proposals/3", "title"));
+                    new Place("/body/proposals/3", "title"),
+                    new Place("/versions/0", "validToYear"),
+                    new Place("/versions/0", "validFrom"),
+                    new Place("/versions/0", "validTo"),
+                    new Place("/versions/0", "needId"));
 
     /** Each kind has a good sample with all its objects. */
     static List<String> kinds() {
@@ -55,7 +59,8 @@ class ContractSamplesTest {
                 "result-scan",
                 "result-ocr",
                 "result-agent",
-                "page-set");
+                "page-set",
+                "corpus-bundle");
     }
 
     /** One field of a sample, with the path of the object that holds it. */
@@ -150,9 +155,11 @@ class ContractSamplesTest {
 
     private static Schema schema(String kind) {
         return ContractFiles.schema(
-                kind.equals("page-set")
-                        ? FROM_SANDBOX
-                        : kind.substring(0, kind.indexOf('-')) + ".schema.json");
+                switch (kind) {
+                    case "page-set" -> FROM_SANDBOX;
+                    case "corpus-bundle" -> "corpus-bundle.schema.json";
+                    default -> kind.substring(0, kind.indexOf('-')) + ".schema.json";
+                });
     }
 
     private static JsonNode good(String kind) throws IOException {

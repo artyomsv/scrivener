@@ -16,6 +16,16 @@ final class Rules2026 implements RuleSet {
     }
 
     @Override
+    public List<LineInputs> inputs() {
+        return Inputs2026.ALL;
+    }
+
+    @Override
+    public OpenRules open() {
+        return Open2026.RULES;
+    }
+
+    @Override
     public List<Formula> formulas() {
         return List.of();
     }
