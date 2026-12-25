@@ -11,6 +11,7 @@ public enum Route {
     AUTH_LOGIN("/api/auth/login"),
     AUTH_CALLBACK("/api/auth/callback"),
     AUTH_LOGOUT("/api/auth/logout"),
+    ME("/api/me"),
     PUBLIC_CONFIG("/api/public-config"),
 
     INTERNAL_CLAIM("/internal/jobs/claim"),
