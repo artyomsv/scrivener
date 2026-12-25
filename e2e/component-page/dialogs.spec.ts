@@ -1,7 +1,7 @@
 import type { Locator, Page } from "@playwright/test";
 import { axeFaults } from "../fixtures/axe.ts";
 import { expect, test } from "../fixtures/listeners.ts";
-import { open, PICTURES, saveComparison, VIEWS } from "./page.ts";
+import { open, PICTURES, saveComparison, serveMock, VIEWS } from "./page.ts";
 
 // The listeners of "test" make each of these tests red if there is a CSP report.
 
@@ -62,6 +62,7 @@ function hasFocus(layer: Locator): Promise<boolean> {
 
 /** The chosen version of the mock-up, as design/reference/make.mjs opens it. */
 async function openMock(page: Page, theme: string, mock: Layer["mock"]) {
+  await serveMock(page);
   await page.goto(`/mock/desk/index.html?app=1&theme=${theme}#p04`);
   await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
   await page.evaluate(([kind, name]) => {

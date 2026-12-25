@@ -24,12 +24,13 @@ extra docs/spec/README.md          ui
 extra docs/spec/README.md          java-services
 extra docs/spec/02-data-model.md   java-services
 extra docs/architecture.md         java-services
-# The CSP of the component page
-extra docs/spec/08-user-interface.md  ui
+# ci/test-web.sh compares the CSP with the one of the server.
+extra docs/spec/08-user-interface.md  images
 place design/                      java-fast
-# ui has a copy of the tokens. Its pictures stand beside the mock-up.
+# ui has a copy of the tokens.
 extra design/brand/tokens.css      ui
-extra design/mocks/                ui
+# The pictures of the component page stand beside the mock-up.
+extra design/mocks/                images
 place changelog.d/                 java-fast
 place releases.json                -
 
