@@ -111,6 +111,14 @@ class RealmTemplateTest extends ArchitectureTest {
                             "\"type\": \"client\", \"logic\": \"NEGATIVE\"",
                             RIGHT),
                     new Fault(
+                            "\"policies\": [",
+                            "\"policyEnforcementMode\": \"PERMISSIVE\", \"policies\": [",
+                            RIGHT),
+                    new Fault(
+                            "\"authorizationServicesEnabled\": true",
+                            "\"authorizationServicesEnabled\": true, \"secret\": \"@OIDC_WEB@\"",
+                            RIGHT),
+                    new Fault(
                             "\"adminPermissionsEnabled\": true",
                             "\"adminPermissionsEnabled\": false",
                             RIGHT),

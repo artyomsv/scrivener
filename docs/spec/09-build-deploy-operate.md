@@ -686,13 +686,13 @@ File: `deploy/keycloak/realm-docvault.json`. One template for all stages. It hol
 
 **The right of `docvault-accounts`.** Measured with Keycloak 26.7.0 (`ci/accounts-right-cases.sh`):
 
-- Of all roles of Keycloak, only `manage-users` can delete a user. This role also reads all users and can make a user an operator. So the client does not have it.
-- The realm has `adminPermissionsEnabled`. The client `admin-permissions`, which Keycloak makes itself, holds the permission `manage` for the type `Users` and gives it only to `docvault-accounts`. Nobody gets a token of `admin-permissions`. The template holds only its permissions.
+- Each role of Keycloak was tried alone, as a fixed entry of a client. Only `manage-users` can delete a user; `realm-admin` can do it only because it holds this role too. `manage-users` also reads all users and can make a user an operator. So the client does not have it.
+- The realm has `adminPermissionsEnabled`. The client `admin-permissions`, which Keycloak makes itself, holds the permission `manage` for the type `Users` and gives it only to `docvault-accounts`. Nobody gets a token of `admin-permissions`, because it has no secret. The template holds only its permissions.
 - This client can delete, make and block a user, set a password, end the logins of a user, and end the wait after wrong passwords. It cannot list, count or read users, give a role, act as a user, or read the realm, its clients or its events.
 - Keycloak cannot separate the deletion from a new password. A second permission that refuses `reset-password` also stops the deletion ([measurement](https://github.com/artyomsv/scrivener/actions/runs/51727443136), no test).
 - After the deletion, Keycloak answers 403 for this ID, not 404, because the client must not learn which IDs exist. The role `query-users` would give 404, but as a fixed entry of the client it also lists all users (same measurement). So the service sends `POST /admin/realms/docvault/users` with the body `{}` after a 403: 400 means that the right is there, so the user is gone and the step is done. 403 means that the right is missing, so the step failed. This request makes no user.
 
-A thief of the `docvault-accounts` secret who knows the ID of a user can delete this login, or take it over with a new password and an own second factor. He still cannot open a vault. This is written in the [risk list](../policies/README.md#risk-list).
+A thief of the `docvault-accounts` secret who knows the ID of a user can delete this login, or take it over with a new password and an own second factor. This includes the login of an operator. He still cannot open a vault. This is written in the [risk list](../policies/README.md#risk-list).
 
 ### 11.2 Realm settings
 

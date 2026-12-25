@@ -76,6 +76,13 @@ roles_that_delete() {
   done
 }
 
+make_operator() { # name of the user. Prints the status
+  admin /roles/operator | jq '[{id, name}]' | send_json -X POST "/users/$(user "$1" .id)/role-mappings/realm"
+}
+
+# Without a secret, Keycloak refuses each login of a client. The first answer shows that it tells of one.
+has_secret() { admin "/clients?clientId=$1" | jq -r '.[0] | .secret != null'; } # client
+
 # Sets a password and adds an own second factor. Then the thief logs in as this user.
 take_over() { # name of the user. Prints what the browser of the thief shows
   local id code choice
@@ -131,9 +138,10 @@ test_accounts_right() {
 204 make a user an operator
 404 delete a user again" \
     "$(rights_of TEST-manage-users | grep -vxF -f "$work/rights")"
-  same "a thief who knows the ID and the name can take over a login" "code for the app" "$(take_over test-user-2)"
-  same "nobody gets a token of the client that holds the right" unauthorized_client \
-    "$(ask -d client_id=admin-permissions -d client_secret= -d grant_type=client_credentials \
+  same "a thief who knows the ID and the name can take over a login, also of an operator" "204 code for the app" \
+    "$(make_operator test-user-2) $(take_over test-user-2)"
+  same "nobody gets a token of the client that holds the right" "true false unauthorized_client" \
+    "$(has_secret docvault-web) $(has_secret admin-permissions) $(ask -d client_id=admin-permissions -d client_secret= -d grant_type=client_credentials \
       "$address/realms/docvault/protocol/openid-connect/token" | jq -r .error)"
   echo "     the cases for docvault-accounts took $((SECONDS - start)) s"
 }

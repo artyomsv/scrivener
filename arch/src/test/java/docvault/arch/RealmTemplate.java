@@ -43,6 +43,10 @@ record RealmTemplate(YamlNode root) {
     /** Keycloak makes this client itself and reads from the file only its permissions. */
     private static final String PERMISSIONS = "admin-permissions";
 
+    /** All keys of this client. Another one could open a login to it, or give rights by default. */
+    private static final Set<String> KEYS_OF_PERMISSIONS =
+            Set.of("clientId", "authorizationServicesEnabled", "authorizationSettings", "policies");
+
     /** The only right in the realm, and the only client that has it (part 09, section 11.1). */
     private static final List<Map<String, String>> RIGHTS =
             List.of(
@@ -176,15 +180,15 @@ record RealmTemplate(YamlNode root) {
     }
 
     private void checkPermissions(List<String> problems) {
+        YamlNode client = named(root.at("clients"), "clientId", PERMISSIONS);
+        YamlNode settings = client.at("authorizationSettings");
         List<Map<String, String>> rights =
-                named(root.at("clients"), "clientId", PERMISSIONS)
-                        .at("authorizationSettings")
-                        .at("policies")
-                        .parts()
-                        .stream()
-                        .map(RealmTemplate::settingsOf)
-                        .toList();
-        if (!root.has("adminPermissionsEnabled", "true") || !rights.equals(RIGHTS)) {
+                settings.at("policies").parts().stream().map(RealmTemplate::settingsOf).toList();
+        Set<String> keys = new TreeSet<>(client.entries().keySet());
+        keys.addAll(settings.entries().keySet());
+        if (!root.has("adminPermissionsEnabled", "true")
+                || !keys.equals(KEYS_OF_PERMISSIONS)
+                || !rights.equals(RIGHTS)) {
             problems.add("docvault-accounts must have the right to manage users, and nobody more");
         }
     }
