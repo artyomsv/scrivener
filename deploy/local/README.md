@@ -15,6 +15,7 @@ It needs Docker and works in Bash on Linux and in Git Bash on Windows. It makes 
 | `secrets/tls/ca.crt`, `ca.key` | The CA of this computer. It can sign only `localhost` names |
 | `secrets/tls/<service>.crt`, `.key` | One certificate per service |
 | `secrets/<name>` | One random password per file |
+| `secrets/corpus_signing_key` | The key pair that signs the official sources. Not a password |
 | `.env` | Addresses, and your user and group ID. No secret. `.env.example` lists the names |
 
 - Git ignores all these files. On Linux they have the mode 600. Windows has no such modes: keep the repository in a folder that only you can read.
@@ -93,6 +94,8 @@ The app itself has no login button yet. Open `https://app.localhost:8443/api/aut
 Keycloak has an admin console on `https://id.localhost:8444/admin/`, but no person has an account for it. `create-user.sh` uses the client `docvault-setup` with the secret `secrets/keycloak_admin`. Keycloak reads this secret, the secrets `oidc_*` and the realm only at its first start, when its database is empty. If you delete one of these files, delete the volumes too.
 
 The password of the superuser is set at the first start. If you delete `secrets/db_superuser`, delete the volume too. For the password of another database role, delete its file, then run `init.sh` and `up` again: `db-init` sets the new one.
+
+The corpus key is different: a new one makes all old signatures invalid, except when the old public key stays in the configuration ([part 09, section 12.2](../../docs/spec/09-build-deploy-operate.md#122-secrets)).
 
 The S3 keys are read at each start. After a change of `secrets/s3_app` or `secrets/s3_admin`, restart the container `s3`. If Compose says that `secrets/s3_admin` is missing, run `init.sh` again.
 

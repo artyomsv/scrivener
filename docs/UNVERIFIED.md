@@ -56,6 +56,8 @@ Source: [section 18](spec/02-data-model.md#18-not-verified).
 | Point | Closed by |
 |---|---|
 | All SQL of this file on PostgreSQL 18 | Slices DM1 to DM19 |
+| The part of T-ISO-08 for the access log: its table does not exist yet | Slice DM8 |
+| The part of T-ISO-06 for the DAO: no DAO writes a row with a `vault_id` yet | Slice DM6 |
 | Index use with a policy function that reads another table | Plan test, slice DM11 |
 | `--no-unlogged-table-data` together with `pg_read_all_data` and row-level security | Restore test, part 09 |
 | Size assumptions of section 17. Only the index is measured: 142.3 MiB of locked files for 25,000 pages, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51478162346)) | Spike 2 |
@@ -86,7 +88,8 @@ Source: [section 29](spec/04-jobs-and-sandbox.md#29-not-verified).
 | `clamscan` with the command of section 20.4 on the target host and with gVisor; with 40 pages and real hostile files; ClamAV 1.4.7. With 1.4.6 and the official signatures it works on GitHub machines, 24.12.2026: max 23.4 s for 50 MB ([run](https://github.com/artyomsv/scrivener/actions/runs/51495349840)) | E02-13; slice 10 |
 | The test port of the runner on the first address of each unit network, when the runner is a container (section 17.3) | Slice 7 |
 | Tink for Python in the product: HPKE and streaming with the same bytes as Java. Works in the trial with Tink 1.16.1 for Python and 1.24.0 for Java, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51494358072)). Open: the product code, the real packet, other processors than x86-64 | Test T4 of part 01, slice 9 |
-| Memory of the gateway with an 8 MiB request; memory of the agent with 50 documents | Slices 14 and 17 |
+| Memory of the gateway with an 8 MiB request in its real container of 192 MiB (L39). The installed program without a container stays under it (T-GTW-02) | The first gateway image |
+| Memory of the agent with 50 documents | Slice 17 |
 | `usage` numbers, answer format and tool calls of the Swiss provider | Spike 3 |
 | Admission policy on sub-paths of pods, and optional CEL fields on the chosen cluster | Slice 20 |
 | Name lookups in an `internal` Docker network fail. They failed in all 100 rounds of the trial with Docker 28.0.4, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51468600946)). Open: the probe in Java | Slice 7 |
@@ -138,6 +141,7 @@ Source: [section 23](spec/07-tax-pack-zurich.md#23-open-points).
 | Full-year guide and forms for 2026 | Forms page of the canton in January 2027 |
 | Year of a medical bill: bill date or payment date | Corpus: ZStB 32.1, federal circular 11; else tax office |
 | Rounding of form lines | Demo of ZHprivateTax; else tax office |
+| German names of papers and fields with `-` in "Named in" (07, sections 5 and 6): no official paper names them. Also open: how banks, insurers and day nurseries really name them | Samples of real papers that the owner sees; reading instructions |
 | Amounts in the lists for childcare and health costs (section 14): as printed, and minus the refund | ZStB 34.1, no. 46, and ZStB 32.1; else tax office |
 | Part-time and part-year rule for flat job costs | Text of the order behind ZStB 26.1 |
 | A 3a purchase and the two-earner deduction (C24) | Tax office or tax expert |
@@ -217,8 +221,7 @@ Source: [section 16](spec/11-ci-cd-and-release.md#16-not-verified).
 | Gradle compares files from a restored cache with the hashes in Git | CD18 |
 | Why Maven Central sometimes gives no plugin to a CI machine: Gradle does not write the reason in its log | The next red job of this kind |
 | Scan of the parts lists finds the same as the scan of the real images. For a test image it does (`ci/test-image-scan.sh`) | CD22 |
-| Signature with a hardware key on the machine of the owner | CD23 |
-| cosign with an own key and without a public log entry | CD23 |
+| Signature with a hardware key on the machine of the owner, and that `ci/release-verify.sh` accepts it | CD23 |
 | Local CA in the test browsers. Works in the headless shell of Chromium on a CI machine with a certificate store in the home folder, and another CA is refused, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51560346827)). Node finds `*.localhost` there and accepts the CA with `NODE_EXTRA_CA_CERTS`. `ci/test-browser-frame.sh` tests both in each run of the job `ui`. Open: the full Chromium, Firefox and WebKit | CD15, CD25 |
 | One-time code only once, and making a second factor through the admin API of Keycloak | CD24 |
 | `COPY --link` on a new base keeps our layers. With the builder of the Docker daemon it does not: each layer got a new ID, also with equal files, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51578566869)). Open: another builder, and fixed times in the layers | CD18 |

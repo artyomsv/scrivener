@@ -14,6 +14,7 @@ import { ButtonSamples } from "./ButtonSamples";
 import styles from "./ComponentPage.module.css";
 import { DialogSamples } from "./DialogSamples";
 import { FieldSamples } from "./FieldSamples";
+import { FormSamples } from "./FormSamples";
 import { IconSamples } from "./IconSamples";
 import { NoticeSamples } from "./NoticeSamples";
 import { Sample } from "./Sample";
@@ -74,6 +75,7 @@ export function ComponentPage(): ReactElement {
       </Sample>
       <ButtonSamples />
       <FieldSamples />
+      <FormSamples />
       <TableSamples />
       <DialogSamples />
       <NoticeSamples />

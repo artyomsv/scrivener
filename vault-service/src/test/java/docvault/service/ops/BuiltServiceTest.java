@@ -62,6 +62,9 @@ class BuiltServiceTest {
 
             String all = service.allOutput();
             assertFalse(all.contains("CANARY-"), all);
+            for (String line : Files.readAllLines(certificate.corpusKey())) {
+                assertFalse(all.contains(line), "a line of the corpus key");
+            }
             List<JsonObject> lines = linesOf(service);
             assertEquals(2, lines.size(), all);
             assertEquals("request_ended", lines.getLast().getString("event"));
@@ -137,6 +140,14 @@ class BuiltServiceTest {
         environment.put("DOCVAULT_LOGIN_SECRET_FILE", file.toString());
 
         assertDoesNotStart(environment, "docvault.login.secret-file is too short");
+    }
+
+    @Test
+    void theServiceDoesNotStartWithoutTheCorpusKey() throws Exception {
+        Map<String, String> environment = environment(certificate, pools);
+        environment.remove("DOCVAULT_CORPUS_SIGNING_KEY");
+
+        assertDoesNotStart(environment, "docvault.corpus.signing-key");
     }
 
     @Test

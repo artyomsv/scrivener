@@ -1,5 +1,6 @@
 package docvault.service.ops;
 
+import docvault.service.corpus.TestCorpusKey;
 import io.quarkus.test.common.QuarkusTestResourceLifecycleManager;
 import java.io.IOException;
 import java.io.InputStream;
@@ -25,6 +26,7 @@ import javax.net.ssl.TrustManagerFactory;
 /**
  * Makes a new certificate for "localhost" and its key in a temporary folder, and starts the
  * TestIssuer with it. The service has no mode without TLS or without a login, also not in a test.
+ * The corpus key is here too, because each start needs all of them.
  */
 public final class TestCertificate implements QuarkusTestResourceLifecycleManager {
 
@@ -45,6 +47,7 @@ public final class TestCertificate implements QuarkusTestResourceLifecycleManage
                     key(), pem("PRIVATE KEY", store.getKey(ALIAS, password).getEncoded()));
             Files.writeString(loginSecret(), "CANARY-secret-" + UUID.randomUUID());
             issuer = TestIssuer.start(serverContext(store, password));
+            new TestCorpusKey().write(corpusKey());
         } catch (IOException | GeneralSecurityException e) {
             throw new IllegalStateException("No test certificate", e);
         } catch (InterruptedException e) {
@@ -56,7 +59,8 @@ public final class TestCertificate implements QuarkusTestResourceLifecycleManage
                 "docvault.tls.key", key().toString(),
                 "docvault.login.url", issuer.url(),
                 "docvault.login.ca", certificate().toString(),
-                "docvault.login.secret-file", loginSecret().toString());
+                "docvault.login.secret-file", loginSecret().toString(),
+                "docvault.corpus.signing-key", corpusKey().toString());
     }
 
     @Override
@@ -116,6 +120,10 @@ public final class TestCertificate implements QuarkusTestResourceLifecycleManage
         return context;
     }
 
+    Path corpusKey() {
+        return folder.resolve("corpus.key");
+    }
+
     /** The JDK has no public class that makes a certificate, but it has this program. */
     private KeyStore makeKeyPair(char[] password)
             throws IOException, InterruptedException, GeneralSecurityException {
@@ -157,7 +165,7 @@ public final class TestCertificate implements QuarkusTestResourceLifecycleManage
         return store;
     }
 
-    private static String pem(String type, byte[] content) {
+    public static String pem(String type, byte[] content) {
         String text = Base64.getMimeEncoder(64, new byte[] {'\n'}).encodeToString(content);
         return "-----BEGIN " + type + "-----\n" + text + "\n-----END " + type + "-----\n";
     }

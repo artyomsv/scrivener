@@ -186,9 +186,10 @@ log_lines() { # word. How many lines of all logs have it
   grep -ciF -e "$1" "$work/log" || true
 }
 
+# An empty line would be found in every log.
 secret_lines() {
   local file
-  for file in "$local"/secrets/*_*; do cat "$file" && echo; done
+  for file in "$local"/secrets/*_*; do cat "$file" && echo; done | grep .
   password "$local/login"
 }
 
@@ -255,7 +256,7 @@ same "the stack starts without a profile" yes "$started"
 if [[ $started == yes ]]; then
   test_service web web:local "app edge identity" "ca.crt tls.crt tls.key"
   test_service vault-service vault-service:local "app data docvault-jobs identity" \
-    "db_app db_worker oidc_web tls_ca tls_vault_service_crt tls_vault_service_key"
+    "corpus_signing_key db_app db_worker oidc_web tls_ca tls_vault_service_crt tls_vault_service_key"
   test_service keycloak "$(awk '$1 == "keycloak" { print $3 }' "$work/deploy/images.lock")" "data edge identity" \
     "db_keycloak keycloak_admin oidc_accounts oidc_runner oidc_web tls_ca tls_keycloak_crt tls_keycloak_key"
   test_ports

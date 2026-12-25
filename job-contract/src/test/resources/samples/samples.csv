@@ -23,6 +23,17 @@ result.schema.json,result-ocr-unknown-field-inside.json,additionalProperties /bo
 result.schema.json,result-ocr-empty-languages.json,minItems /body/engine/languages
 result.schema.json,result-ocr-no-page-text.json,const /outputs/0/kind
 result.schema.json,result-ocr-no-image.json,minItems /outputs
+result.schema.json,result-agent-good.json,""
+result.schema.json,result-agent-unknown-field.json,additionalProperties /body
+result.schema.json,result-agent-unknown-field-inside.json,additionalProperties /body/statements/0/citations/0
+result.schema.json,result-agent-no-release.json,required /body
+result.schema.json,result-agent-two-origins.json,not /body/statements/1/amounts/0
+result.schema.json,result-agent-no-origin.json,required /body/statements/1/amounts/0
+result.schema.json,result-agent-short-quote.json,minLength /body/statements/0/citations/0/quote
+result.schema.json,result-agent-unit-without-citation.json,required /body/calculations/1/operands/0
+result.schema.json,result-agent-unknown-operation.json,enum /body/calculations/0/operation
+result.schema.json,result-agent-no-statement.json,minItems /body/statements
+result.schema.json,result-agent-with-output.json,maxItems /outputs
 page-set.schema.json#/$defs/fromSandbox,page-set-good.json,""
 page-set.schema.json#/$defs/fromSandbox,page-set-unknown-field.json,"additionalProperties "
 page-set.schema.json#/$defs/fromSandbox,page-set-unknown-field-inside.json,additionalProperties /pages/0/image
