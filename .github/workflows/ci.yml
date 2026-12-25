@@ -37,6 +37,7 @@ jobs:
       docproc: ${{ steps.filter.outputs.docproc }}
       images: ${{ steps.filter.outputs.images }}
       made-files: ${{ steps.filter.outputs.made-files }}
+      cluster: ${{ steps.filter.outputs.cluster }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -76,6 +77,12 @@ jobs:
       - name: The gate needs every job
         if: ${{ !cancelled() }}
         run: ci/gate-needs.sh
+      - name: The check of the parts of local-init finds planted faults
+        if: ${{ !cancelled() }}
+        run: ci/test-local-parts.sh
+      - name: Each part of local-init has a job, and each script a part
+        if: ${{ !cancelled() }}
+        run: ci/local-parts.sh check
       - name: The check of the GitHub settings finds planted faults
         if: ${{ !cancelled() }}
         run: ci/test-repo-settings-check.sh
@@ -103,9 +110,15 @@ jobs:
       - name: The changelog tool finds planted faults
         if: ${{ !cancelled() }}
         run: node --test --test-reporter=spec tools/changelog/test/*.test.mjs
-      - name: The writer of release.json finds planted faults
+      - name: The writer and the check of a release find planted faults
         if: ${{ !cancelled() }}
         run: node --test --test-reporter=spec tools/release/test/*.test.mjs
+      - name: The reader of Flyway files finds planted faults
+        if: ${{ !cancelled() }}
+        run: node --test --test-reporter=spec tools/migrations/test/*.test.mjs
+      - name: Each Flyway file says whether older versions still work
+        if: ${{ !cancelled() }}
+        run: ci/migration-check.sh
       - name: The changelog fragments are valid
         if: ${{ !cancelled() }}
         run: node tools/changelog/changelog.mjs validate
@@ -221,45 +234,42 @@ jobs:
         run: ci/gradle-base-check.sh retries
 
   # deploy/local/init.sh is for the computers of people, so it is tested on Linux and in Git Bash.
-  # deploy/local/compose.yml is tested on Linux.
+  # deploy/local/compose.yml is tested on Linux, in two parts at the same time. ci/local-parts.list says
+  # which script is in which part.
   local-init:
     needs: changes
     if: needs.changes.outputs.local-init == 'true'
     strategy:
       fail-fast: false
       matrix:
-        runner:
-          - ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
-          - windows-2025
+        include:
+          - part: rules
+            runner: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
+          - part: runs
+            runner: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
+          - part: windows
+            runner: windows-2025
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 25
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: init.sh works and its test finds planted faults
-        run: ci/test-local-init.sh
       # The machine with Windows starts no Linux container. The jobs of the stack use our images.
       # nosemgrep: yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag an own action of this commit
       - uses: $/.github/actions/setup-java
-        if: ${{ !cancelled() && runner.os == 'Linux' }}
+        if: matrix.part != 'windows'
       # nosemgrep: yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag an own action of this commit
       - uses: $/.github/actions/setup-node
-        if: ${{ !cancelled() && runner.os == 'Linux' }}
+        if: matrix.part != 'windows'
       # Deletes docs/ and other paths of this folder, see ci/no-image-input.
       - name: Build the images of the local stack
-        id: build
-        if: ${{ !cancelled() && runner.os == 'Linux' }}
+        if: matrix.part != 'windows'
         run: ci/build.sh
-      - name: The local stack keeps its rules and its test finds planted faults
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
-        run: ci/test-local-stack.sh
-      - name: Keycloak takes the realm template and wants the second factor
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
-        run: ci/test-keycloak-realm.sh
-      - name: The whole stack starts and a person logs in with a second factor
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
-        run: ci/test-stack.sh
+      - name: The tests of this part are green and find planted faults
+        env:
+          PART: ${{ matrix.part }}
+        run: ci/local-parts.sh run "$PART"
 
   ui:
     needs: changes
@@ -409,6 +419,19 @@ jobs:
           if-no-files-found: ignore
           retention-days: 3
 
+  # Until cluster.yml takes over (E36-10). It looks at the text of the chart and starts no cluster.
+  cluster:
+    needs: changes
+    if: needs.changes.outputs.cluster == 'true'
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: The chart keeps its rules and its test finds planted faults
+        run: ci/test-chart.sh
+
   # The required check. Every other job is in "needs", and there is no other "if".
   # ci/gate-needs.sh checks the list.
   gate:
@@ -424,6 +447,7 @@ jobs:
       - docproc
       - images
       - made-files
+      - cluster
     if: always()
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 5

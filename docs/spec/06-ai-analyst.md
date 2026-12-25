@@ -137,9 +137,10 @@ Part 04, section "Answer", owns the table of gateway answers. In short:
 
 | Gateway answer | Action in the sandbox |
 |---|---|
-| 502 with `providerStatus` 429 or 5xx, 502 for an answer that cannot be read, 504 | Max 2 more tries, after 2 s and 10 s, or as told by `Retry-After` up to 30 s (T). Then `ai_provider_unavailable` |
+| 502 with `providerStatus` 429 or 5xx, 502 with 200 (an answer that cannot be read) or without `providerStatus` (no connection), 504 | Max 2 more tries, after 2 s and 10 s, or as told by `Retry-After` up to 30 s (T). Then `ai_provider_unavailable` |
 | 502 with `providerStatus` 400, 404, 413 or 422 | No repeat. `ai_request_refused` |
 | 502 with `providerStatus` 401 or 403 | No repeat. `ai_provider_unavailable`. The key is wrong |
+| 502 with each other `providerStatus` | No repeat. `ai_provider_unavailable` |
 | 429 `job_budget_reached` | No repeat. See 7.4 |
 | 413, 422 of the gateway itself | No repeat. `ai_request_refused`. This is a fault in our code: alarm for the operator |
 
@@ -571,9 +572,9 @@ The names stay valid. The last two tool results are never removed. The full text
 
 ### 8.1 Common rules
 
-- The names are fixed: `list_documents`, `read_document`, `search_corpus`, `calculate`, `propose`. The definitions are in `contract/v1/tools.json` of `job-contract`. The gateway writes the same file into each request, so a hacked sandbox cannot change them (04). They hold no user data and no text of a pack.
+- The names are fixed: `list_documents`, `read_document`, `search_corpus`, `calculate`, `propose`. The definitions are in `contract/v1/tools.json` of `job-contract`, as one list in this order. The gateway writes the same file into each request, so a hacked sandbox cannot change them (04). They hold no user data and no text of a pack.
 - **Short names.** The model never sees a UUID. The sandbox gives short names: `d1` document, `v12` value, `s4` passage of a source, `c3` calculation, `q1` proposal, `h1` person. This saves tokens, and an invented name is found at once. The result holds only real IDs.
-- **Portable schemas.** All schemas use only `type`, `enum`, `properties`, `required`, `items`, `additionalProperties: false` and `description`. Every property is required; "not given" is `null`, and an `enum` of such a property also lists `null`. No `oneOf`, no number limits, no list limits: at least one provider refuses them ([rules](https://platform.claude.com/docs/en/build-with-claude/structured-outputs/schema-rules)). Limits are checked in Java.
+- **Portable schemas.** All schemas that go to a provider use only `type`, `enum`, `properties`, `required`, `items`, `additionalProperties: false` and `description`. Every property is required; "not given" is `null`, and an `enum` of such a property also lists `null`. No `oneOf`, no number limits, no list limits: at least one provider refuses them ([rules](https://platform.claude.com/docs/en/build-with-claude/structured-outputs/schema-rules)). Limits are checked in Java.
 - Arguments are always checked in Java, also if the provider promises valid ones. An unknown field is an error.
 - A fault is a result, not an exception: `{"error": "unknown_document", "hint": "Call list_documents."}`. It counts as a tool call.
 - Tool errors: `unknown_tool`, `bad_arguments`, `unknown_document`, `unknown_value`, `unknown_passage`, `page_out_of_range`, `text_not_approved`, `quote_not_found`, `currency_mismatch`, `divide_by_zero`, `number_without_source`, `tool_limit`, `proposal_limit`.
@@ -851,6 +852,8 @@ Names of issuers, field contents and titles are paper text too. They are inside 
 
 ### 11.1 What the model returns
 
+Schema file: `contract/v1/agent-answer.json` of `job-contract`, in the portable form of 8.1.
+
 ```json
 {
   "type": "object",
@@ -941,7 +944,16 @@ All short names are now real IDs. Schema file: `contract/v1/agent-result.schema.
 }
 ```
 
-An amount has exactly one of `valueId` and `calculation`. The result has no conversation, no thinking text and no paper text except quotes and proposals. The conversation is never stored.
+An amount has exactly one of `valueId` and `calculation`. In this result, "not given" is a missing field and never `null`.
+
+| Object | Fields |
+|---|---|
+| `amounts[]` | `amount` is the text of the model, max 100 characters. The checker compares it (C23), so another form is a refused answer and not a broken result |
+| `calculations[]` | Max 40 (L51). `roundTo` is missing for the default, `unit` for a plain number. `label` max 200 characters. `result` is a decimal number with a dot, max 18 digits before it and 10 after it |
+| `operands[]` | One of three: `valueId`; `calculation`; or `number`, with `unit` and `citation` (the three fields of a citation) if it comes from a source. A `number` without `citation` is a free number of 8.5 and has no `unit`. The checker sets `freeNumber` from this |
+| `proposals[]` | `kind` and `reason` always. By kind also `documentId`, `valueId`, `field`, `attribute`, `newText`, `page`, `title`, and `amountFrom` with exactly one of `valueId` and `calculation`. `field` is a field or a checklist item of the pack. The schema does not check the fields by kind: such a proposal is dropped (14.2), and the answer stays. `newText` and `reason` have max 4,000 characters (L23), `title` 200 |
+
+No text has control characters, except tab and line feed. The sandbox removes them. The schema also checks the limits of 11.1 and L58. The result has no conversation, no thinking text and no paper text except quotes and proposals. The conversation is never stored.
 
 ### 11.3 Citation format
 
@@ -1191,7 +1203,10 @@ In the MVP the owner is the only editor (D8). Each step writes a `corpus_event`:
 ### 16.4 Signature
 
 - Algorithm: ECDSA with P-256 and SHA-256. The private key is a server secret (`docvault.corpus.signing-key`), with a key ID. The public key goes into the job packet, so the sandbox can check a release and can never make one.
-- What is signed: the fixed encoding `enc(label, fields)` of part 01, section 4, with the field types from there. A date is `TEXT` in the form `1970-01-01`. A missing optional field, also a missing year, has the length 0.
+- Form of a signature: 64 bytes, `r` and `s` with 32 bytes each, big endian (IEEE P1363). Another size is a wrong signature. The form with ASN.1 is not used, because it has several sizes.
+- `docvault.corpus.signing-key` is the path of one PEM file with the private key (PKCS #8) and its public key. `docvault.corpus.old-public-keys` is a list of paths, one PEM file per old public key. How to make them: [09, section 12.2](09-build-deploy-operate.md#122-secrets).
+- The key ID is calculated, so nobody can set a wrong one: the first 16 hex characters of the SHA-256 of the public key (DER, `SubjectPublicKeyInfo`). It is no secret. No signature holds it: the service tries the current key and each old public key. The packet gets the public key that fits.
+- What is signed: the fixed encoding `enc(label, fields)` of part 01, section 4, with the field types from there. A date is `TEXT` in the form `1970-01-01`. A missing optional field, also a missing year, has the length 0. An empty `needId` is refused. Test values: `vault-crypto/src/test/vectors/corpus-signature.json`.
 
 | Label | Fields in this order |
 |---|---|

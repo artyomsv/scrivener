@@ -82,6 +82,18 @@ export const GATE_FAULTS = {
   required: [
     ["a Flyway file needs migration", " && isCounted(file)", ""],
     [
+      "a Flyway file that breaks older versions needs the word restore in the body",
+      "lossy.length > 0",
+      "false",
+      "gate.mjs",
+    ],
+    [
+      "a Flyway file that breaks older versions needs the word restore in the body",
+      'upgrade?.includes("migration") &&',
+      "",
+      "gate.mjs",
+    ],
+    [
       "a none fragment does not replace migration",
       "names.length === 0 ||",
       'names.length === 0 || added[0]?.type === "none" ||',

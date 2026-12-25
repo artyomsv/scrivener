@@ -15,6 +15,7 @@ tasks.named<Test>("testFast") {
       layout.settingsDirectory.file("docs/spec/README.md"),
       layout.settingsDirectory.file("docs/spec/04-jobs-and-sandbox.md"),
       layout.settingsDirectory.file("docs/spec/05-documents-and-search.md"),
+      layout.settingsDirectory.file("docs/spec/06-ai-analyst.md"),
     )
     .withPropertyName("specification")
     .withPathSensitivity(PathSensitivity.RELATIVE)

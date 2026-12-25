@@ -51,6 +51,7 @@ The full list is in [README, section 5](docs/spec/README.md#5-naming-rules).
 - Java: 4 spaces, explicit types and no `var`, records for data. A record with content has the line `// holds content` before it and its own `toString()`. Everything else: 2 spaces. TypeScript: `interface` for object shapes.
 - Tables and columns: singular, snake case. States: `UPPER_SNAKE`. Codes: `lower_snake`. REST paths: plural, kebab case, only opaque IDs. JSON: camelCase.
 - Migrations: `V<number>__<feature>_<what>.sql`. They may be rewritten until the first real document is stored. This has not happened yet.
+- **First add, then use, then remove, each in its own release.** After a file that breaks the version before (`DROP`, `RENAME`, a changed type, `SET NOT NULL`, a new rule for old rows) the only way back is a restore. Such a file replaces `ops.oldest_app_schema()` with its own number, and the fragment says "restore". `ci/migration-check.sh` names each such file.
 - A class has max 300 lines, a method max 40. Comments say why, in simple English.
 
 ## Private data

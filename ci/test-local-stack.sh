@@ -3,8 +3,21 @@
 # looks at the running containers. ci/test-stack.sh has the other services. Needs Linux with Docker, bash,
 # git, jq and sudo, and the images of ci/build.sh. Not as root. Then planted faults in compose.yml and
 # pg_hba.conf must turn the named cases red.
+#
+#   ci/test-local-stack.sh [rules | dumps]
+#
+#   rules  the settings, the jobs of the start and the storages, with the planted faults
+#   dumps  the dumps and the backup job. Their faults are planted in their own cases
+#
+# Without a word it does both. CI does them at the same time, see ci/local-parts.list.
 # shellcheck disable=SC2016 # Texts for the shell in the container and for the templates of Docker.
 set -euo pipefail
+
+what=${1:-all}
+if [[ $# -gt 1 || ! $what =~ ^(all|rules|dumps)$ ]]; then
+  echo "usage: $0 [rules | dumps]" >&2
+  exit 2
+fi
 
 self=$(cd "$(dirname "$0")" && pwd)/$(basename "$0")
 root=$(dirname "$(dirname "$self")")
@@ -24,6 +37,8 @@ trap clean_up EXIT
 
 # shellcheck source=ci/dump-stream-cases.sh
 . "$root/ci/dump-stream-cases.sh"
+# shellcheck source=ci/backup-cases.sh
+. "$root/ci/backup-cases.sh"
 
 same() { # title, expected, actual
   cases=$((cases + 1))
@@ -255,32 +270,37 @@ SQL
   s3 admin ""
 }
 
-# As Keycloak will connect
-as_keycloak() { # database, SQL
-  run_again db-init bash -c 'PGPASSWORD=$(cat /run/secrets/db_keycloak) exec psql -X -q -w -At -U keycloak -d "$1" -c "$2"' psql "$1" "$2"
+# As Keycloak or its backup will connect
+as_role() { # role, database, SQL
+  run_again db-init bash -c 'PGPASSWORD=$(cat "/run/secrets/db_$1") exec psql -X -q -w -At -U "$1" -d "$2" -c "$3"' psql "$@"
 }
 
+# An empty line would be found in every log.
 secret_lines() {
   local file
   for file in "$local"/secrets/*_*; do
     cat "$file"
     echo
-  done
+  done | grep .
 }
 
 test_db_init() {
   local before
   same "db-init: the databases exist" "docvault keycloak postgres" \
     "$(sql <<<"SELECT string_agg(datname, ' ' ORDER BY datname) FROM pg_database WHERE NOT datistemplate")"
-  same "db-init: the five roles and the one of Keycloak exist" \
-    "docvault_app docvault_backup docvault_logclean docvault_migrate docvault_worker keycloak postgres" \
+  same "db-init: the five roles and the two of Keycloak exist" \
+    "docvault_app docvault_backup docvault_logclean docvault_migrate docvault_worker keycloak keycloak_backup postgres" \
     "$(sql <<<"SELECT string_agg(rolname, ' ' ORDER BY rolname) FROM pg_roles WHERE rolcanlogin")"
-  same "db-init: the buckets exist" "control corpus vault" \
+  same "db-init: the buckets exist" "backup control corpus vault" \
     "$(s3 admin "" | grep -oE '<Name>[^<]+' | cut -d '>' -f 2 | LC_ALL=C sort | xargs)"
   same "db-init: Keycloak can make a table in its database" "keycloak exit 0" \
-    "$(as_keycloak keycloak 'CREATE TABLE test_own (); DROP TABLE test_own; SELECT current_user' | grep -xE 'keycloak|exit 0' | xargs)"
+    "$(as_role keycloak keycloak 'CREATE TABLE test_own (); DROP TABLE test_own; SELECT current_user' | grep -xE 'keycloak|exit 0' | xargs)"
   same "db-init: Keycloak cannot reach the database of the app" "permission denied" \
-    "$(as_keycloak docvault 'SELECT 1' | grep -oE 'permission denied' | head -n 1)"
+    "$(as_role keycloak docvault 'SELECT 1' | grep -oE 'permission denied' | head -n 1)"
+  same "db-init: the backup role of Keycloak cannot reach the database of the app" "permission denied" \
+    "$(as_role keycloak_backup docvault 'SELECT 1' | grep -oE 'permission denied' | head -n 1)"
+  same "db-init: the backup role of Keycloak can connect to its database and make nothing there" "keycloak_backup permission denied" \
+    "$(as_role keycloak_backup keycloak 'SELECT current_user' | head -n 1) $(as_role keycloak_backup keycloak 'CREATE TABLE test_own ()' | grep -oE 'permission denied')"
   same "db-init: no role of the app can reach the database of Keycloak" 0 \
     "$(sql <<<"SELECT count(*) FROM pg_roles WHERE rolname LIKE 'docvault%' AND has_database_privilege(rolname, 'keycloak', 'CONNECT')")"
   before=$(made_state)
@@ -365,6 +385,12 @@ test_s3_keys() {
     "$(for bucket in 'corpus?versioning=' 'corpus?policy=' 'corpus?object-lock='; do status app -X PUT --data-binary "$versioning" "$bucket"; done | xargs)"
   same "s3: the key app cannot copy from another bucket" "200 403" \
     "$(status admin -X PUT --data-binary TEST-object test-other/TEST-2) $(status app -X PUT -H 'x-amz-copy-source: /test-other/TEST-2' corpus/TEST-2)"
+  same "s3: the key app cannot reach the backup place" "403 403" \
+    "$(status app backup/TEST-1) $(status app -X PUT --data-binary TEST-object backup/TEST-1)"
+  same "s3: the key backup writes into the backup place and reads it" "200 TEST-object 200" \
+    "$(wait_for 60 is_status 200 backup -X PUT --data-binary TEST-object backup/TEST-1 && echo 200 || echo no) $(s3 backup backup/TEST-1)"
+  same "s3: the key backup cannot write into a live bucket" "403 403 403" \
+    "$(for bucket in vault corpus control; do status backup -X PUT --data-binary TEST-object "$bucket/TEST-2"; done | xargs)"
   same "s3: a client without a key is refused" "403 403" \
     "$(client https://s3.localhost:8333/vault/TEST-kept | tail -c 3) $(client -X PUT --data-binary TEST-object https://s3.localhost:8333/vault/TEST-1 | tail -c 3)"
   same "s3: a client with a wrong secret is refused" 403 \
@@ -462,7 +488,7 @@ test_s3_log() {
   docker compose logs --no-color s3 >"$work/s3-log" 2>&1
   same "s3: the log holds only errors" 0 "$(grep -cE '\| [IW][0-9]{4} ' "$work/s3-log" || true)"
   same "s3: the log holds no secret" 0 \
-    "$(grep -cF -e "$(cat "$local/secrets/s3_app")" -e "$(cat "$local/secrets/s3_admin")" "$work/s3-log" || true)"
+    "$(grep -cF -e "$(cat "$local/secrets/s3_app")" -e "$(cat "$local/secrets/s3_backup")" -e "$(cat "$local/secrets/s3_admin")" "$work/s3-log" || true)"
 }
 
 # Docker Desktop shows each file of the host as a file of root with the mode 777.
@@ -478,7 +504,7 @@ test_docker_desktop() {
 
 plant() { # sed commands, titles of all cases that must turn red
   local out code=0 title
-  out=$(FAULT=$1 "$self" 2>&1) || code=$?
+  out=$(FAULT=$1 "$self" rules 2>&1) || code=$?
   shift
   for title in "$@"; do
     if [[ $code -eq 1 ]] && grep -qxF "FAIL $title" <<<"$out"; then
@@ -490,14 +516,11 @@ plant() { # sed commands, titles of all cases that must turn red
   done
 }
 
-copy_files
-"$local/init.sh" >/dev/null
-same "the stack starts" yes "$(start)"
-if [[ $red -eq 0 ]]; then
+test_rules() {
   test_secrets
   test_container postgres "db_superuser tls_ca tls_postgres_crt tls_postgres_key"
-  test_container s3 "s3_admin s3_app tls_ca tls_s3_crt tls_s3_key"
-  test_job db-init "db_app db_backup db_keycloak db_logclean db_migrate db_superuser db_worker s3_admin tls_ca"
+  test_container s3 "s3_admin s3_app s3_backup tls_ca tls_s3_crt tls_s3_key"
+  test_job db-init "db_app db_backup db_keycloak db_keycloak_backup db_logclean db_migrate db_superuser db_worker s3_admin tls_ca"
   test_job migrate "db_migrate tls_ca"
   # Also a service of a later change must not get this password.
   same "only db-init and migrate get the password of docvault_migrate" "db-init migrate" \
@@ -513,11 +536,24 @@ if [[ $red -eq 0 ]]; then
   test_s3_versions
   test_s3_lock
   test_s3_log
-  # Its faults are planted in its own cases, not in compose.yml.
-  if [[ -z ${FAULT:-} ]]; then test_dump; fi
-  test_docker_desktop
+}
+
+test_dumps() {
+  # SeaweedFS reads its keys some seconds after its start.
+  wait_for 60 is_status 200 backup -X PUT --data-binary TEST-object backup/TEST-1 || true
+  test_dump
+  test_backup
+}
+
+copy_files
+"$local/init.sh" >/dev/null
+same "the stack starts" yes "$(start)"
+if [[ $red -eq 0 ]]; then
+  if [[ $what != dumps ]]; then test_rules; fi
+  if [[ $what != rules ]]; then test_dumps; fi
+  if [[ $what != dumps ]]; then test_docker_desktop; fi
 fi
-if [[ -z ${FAULT:-} && $red -eq 0 ]]; then
+if [[ $what != dumps && -z ${FAULT:-} && $red -eq 0 ]]; then
   docker compose down --volumes >/dev/null 2>&1
   plant 's/^  user: .*/  user: "999:999"/' "the stack starts"
   # A good pair, but for another name: only the health check can see it.
@@ -535,6 +571,7 @@ if [[ -z ${FAULT:-} && $red -eq 0 ]]; then
     /WEED_GRPC_S3_/d
     /target: \/data/d
     s/"Write:vault"/"Write", "Read", "PutBucketVersioning"/
+    s/"Write:backup"/"Write"/
     s/^        umask 077/&; set -x/
     s/stderrthreshold=ERROR/stderrthreshold=INFO/
     s/secrets: \[s3_admin, /&db_migrate, /
@@ -558,9 +595,10 @@ if [[ -z ${FAULT:-} && $red -eq 0 ]]; then
     "db-init: no capability, no new rights, no core dump, and it runs once" \
     "only db-init and migrate get the password of docvault_migrate" \
     "db-init: the databases exist" \
-    "db-init: the five roles and the one of Keycloak exist" \
+    "db-init: the five roles and the two of Keycloak exist" \
     "db-init: the buckets exist" \
     "db-init: Keycloak cannot reach the database of the app" \
+    "db-init: the backup role of Keycloak cannot reach the database of the app" \
     "db-init: no role of the app can reach the database of Keycloak" \
     "db-init: a second run changes nothing" \
     "db-init: its log holds no secret" \
@@ -579,6 +617,8 @@ if [[ -z ${FAULT:-} && $red -eq 0 ]]; then
     "s3: the key app cannot write into another bucket" \
     "s3: the key app cannot change its bucket" \
     "s3: the key app cannot copy from another bucket" \
+    "s3: the key app cannot reach the backup place" \
+    "s3: the key backup cannot write into a live bucket" \
     "s3: the log holds only errors" \
     "s3: the log holds no secret" \
     "the network app: internal or not" \

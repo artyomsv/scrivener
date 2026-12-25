@@ -233,8 +233,12 @@ test_start() {
   mkdir -m 755 "$work/tls"
   openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -noenc -days 2 -subj "/CN=TEST" \
     -addext "subjectAltName=DNS:localhost,DNS:test-database" -keyout "$work/tls/server.key" -out "$work/tls/server.crt" 2>/dev/null
+  # The commands of part 09, section 12.2, for the corpus key.
+  openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -out "$work/tls/private.pem"
+  openssl pkey -in "$work/tls/private.pem" -pubout -out "$work/tls/public.pem"
+  cat "$work/tls/private.pem" "$work/tls/public.pem" >"$work/tls/corpus.key"
   # Only for this test: the user of the image is not the user of this machine.
-  chmod 644 "$work/tls/server.key" "$work/tls/server.crt"
+  chmod 644 "$work/tls/server.key" "$work/tls/server.crt" "$work/tls/corpus.key"
 
   start_database
   test_migrate
@@ -242,7 +246,8 @@ test_start() {
   app=("${login[@]}")
   login_of worker
   service=(--network "$network" "${app[@]}" "${login[@]}" --env DOCVAULT_TLS_CERTIFICATE=/tls/server.crt
-    --env DOCVAULT_TLS_KEY=/tls/server.key --env DOCVAULT_BRAND_NAME=TEST-app
+    --env DOCVAULT_TLS_KEY=/tls/server.key --env DOCVAULT_CORPUS_SIGNING_KEY=/tls/corpus.key
+    --env DOCVAULT_BRAND_NAME=TEST-app
     --env DOCVAULT_PUBLIC_ORIGIN=https://localhost:8443 --env QUARKUS_HTTP_PROXY_TRUSTED_PROXIES=127.0.0.1
     --env DOCVAULT_PACKS_ENABLED=ch-zh-tax vault-service:local)
   start 9000 "${service[@]}"
@@ -267,9 +272,8 @@ test_start() {
 
 # The age key is only for this test. Without a network, psql and rclone can only show their version.
 test_ops_tools() {
-  same "ops-tools: root owns the scripts" \
-    "755 0:0 /ops/01-roles.sh 755 0:0 /ops/db-init.sh 755 0:0 /ops/dump-stream.sh 644 0:0 /ops/realm-docvault.json" \
-    "$(in_image ops-tools stat -c '%a %u:%g %n' /ops/01-roles.sh /ops/db-init.sh /ops/dump-stream.sh /ops/realm-docvault.json | xargs)"
+  same "ops-tools: root owns the scripts" "755 0:0 /ops/01-roles.sh 755 0:0 /ops/backup.sh 755 0:0 /ops/db-init.sh 755 0:0 /ops/dump-stream.sh 644 0:0 /ops/realm-docvault.json" \
+    "$(in_image ops-tools stat -c '%a %u:%g %n' /ops/01-roles.sh /ops/backup.sh /ops/db-init.sh /ops/dump-stream.sh /ops/realm-docvault.json | xargs)"
   same "ops-tools: with a read-only root and any user, its tools work" "PostgreSQL) 18 PostgreSQL) 18 rclone v1 TEST-text" \
     "$(docker run --rm --network none --read-only --tmpfs /tmp:size=16m,mode=1777,noexec,nosuid --cap-drop ALL \
       --security-opt no-new-privileges --user 12345:12345 ops-tools:local bash -euc '

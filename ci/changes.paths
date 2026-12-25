@@ -22,6 +22,10 @@ place *.md                         java-fast
 extra docs/spec/README.md          ui
 # They also read the test values of the unlock key.
 extra vault-crypto/src/test/vectors/suite-1.json  ui
+# The service tests compare the database with the lists in these documents.
+extra docs/spec/README.md          java-services
+extra docs/spec/02-data-model.md   java-services
+extra docs/architecture.md         java-services
 # ci/test-web.sh compares the CSP with the one of the server.
 extra docs/spec/08-user-interface.md  images
 place design/                      java-fast
@@ -89,19 +93,24 @@ place ci/                          java-fast java-services dependency-files ui d
 extra ci/changes.sh                all
 extra ci/changes.paths             all
 extra ci/gate.sh                   all
+extra ci/local-parts.sh            local-init
+extra ci/local-parts.list          local-init
 extra ci/test-local-init.sh        local-init
 extra ci/test-local-stack.sh       local-init
+extra ci/backup-cases.sh           local-init
 extra ci/test-keycloak-realm.sh    local-init
+extra ci/accounts-right-cases.sh   local-init
 extra ci/test-stack.sh             local-init
 extra ci/dump-stream-cases.sh      local-init
 extra ci/tls-cases.sh              local-init
 extra ci/tls/                      local-init
 extra ci/build.sh                  local-init
 extra ci/made-files.sh             made-files
-extra ci/tools.lock                made-files
+extra ci/tools.lock                made-files cluster
+extra ci/test-chart.sh             cluster
 place .github/                     java-fast images semgrep private-mode-check
 extra .github/actions/             all
-extra .github/workflows/ci.yml     java-services dependency-files local-init ui docproc made-files
+extra .github/workflows/ci.yml     java-services dependency-files local-init ui docproc made-files cluster
 extra .github/workflows/cluster.yml   cluster
 extra .github/workflows/security.yml  dependency-scan licence-check scan-tests
 

@@ -1,0 +1,173 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  {{- include "docvault.metadata" (list . "vault-service" "vault-service") | nindent 2 }}
+spec:
+  replicas: {{ .Values.vaultService.replicas }}
+  # The old pod is gone before the migration starts.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "docvault.selector" (list . "vault-service") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "docvault.selector" (list . "vault-service") | nindent 8 }}
+    spec:
+      {{- include "docvault.podSettings" 10010 | nindent 6 }}
+      terminationGracePeriodSeconds: 60
+      # Part 02, section 15. Only this container gets the password of docvault_migrate.
+      initContainers:
+        - name: migrate
+          image: {{ .Values.vaultService.image }}
+          args: [migrate]
+          {{- include "docvault.containerSettings" . | nindent 10 }}
+          env:
+            - name: DOCVAULT_DB_MIGRATE_URL
+              value: {{ include "docvault.databaseUrl" . | quote }}
+            - name: DOCVAULT_DB_MIGRATE_CA
+              value: /run/secrets/tls_ca
+            - name: DOCVAULT_DB_MIGRATE_PASSWORD_FILE
+              value: /run/secrets/db_migrate
+          {{- include "docvault.vaultServiceMemory" . | nindent 10 }}
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+            - name: migrate-secrets
+              mountPath: /run/secrets
+              readOnly: true
+      containers:
+        - name: vault-service
+          image: {{ .Values.vaultService.image }}
+          {{- include "docvault.containerSettings" . | nindent 10 }}
+          env:
+            - name: DOCVAULT_BRAND_NAME
+              value: {{ .Values.brand.name | quote }}
+            - name: DOCVAULT_PUBLIC_ORIGIN
+              value: https://{{ include "docvault.publicHostPort" . }}
+            - name: DOCVAULT_TLS_CERTIFICATE
+              value: /run/secrets/tls_vault_service_crt
+            - name: DOCVAULT_TLS_KEY
+              value: /run/secrets/tls_vault_service_key
+            - name: DOCVAULT_DB_APP_URL
+              value: {{ include "docvault.databaseUrl" . | quote }}
+            - name: DOCVAULT_DB_APP_CA
+              value: /run/secrets/tls_ca
+            - name: DOCVAULT_DB_APP_PASSWORD_FILE
+              value: /run/secrets/db_app
+            - name: DOCVAULT_DB_WORKER_URL
+              value: {{ include "docvault.databaseUrl" . | quote }}
+            - name: DOCVAULT_DB_WORKER_CA
+              value: /run/secrets/tls_ca
+            - name: DOCVAULT_DB_WORKER_PASSWORD_FILE
+              value: /run/secrets/db_worker
+            - name: DOCVAULT_CORPUS_SIGNING_KEY
+              value: /run/secrets/corpus_signing_key
+            - name: DOCVAULT_PACKS_ENABLED
+              value: {{ join "," .Values.packs | quote }}
+            # The full name: the service asks the name server without the search list.
+            - name: QUARKUS_HTTP_PROXY_TRUSTED_PROXIES
+              value: web-proxy.{{ .Release.Name }}.svc.{{ .Values.clusterDomain }}
+          ports:
+            - containerPort: 8443
+            - containerPort: 9000
+          {{- include "docvault.vaultServiceMemory" . | nindent 10 }}
+          # Part 09, section 14.3. Max 5 minutes for the start.
+          startupProbe:
+            httpGet:
+              scheme: HTTPS
+              path: /q/health/started
+              port: 9000
+            periodSeconds: 5
+            timeoutSeconds: 5
+            failureThreshold: 60
+          readinessProbe:
+            httpGet:
+              scheme: HTTPS
+              path: /q/health/ready
+              port: 9000
+            periodSeconds: 10
+            timeoutSeconds: 5
+          livenessProbe:
+            httpGet:
+              scheme: HTTPS
+              path: /q/health/live
+              port: 9000
+            periodSeconds: 10
+            timeoutSeconds: 5
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+            - name: secrets
+              mountPath: /run/secrets
+              readOnly: true
+      volumes:
+        {{- include "docvault.tmp" . | nindent 8 }}
+        - name: migrate-secrets
+          projected:
+            defaultMode: 0440
+            sources:
+              - secret:
+                  name: {{ .Values.secrets.databaseMigrate }}
+                  items:
+                    - key: password
+                      path: db_migrate
+              - secret:
+                  name: {{ .Values.secrets.databaseCa }}
+                  items:
+                    - key: ca.crt
+                      path: tls_ca
+        - name: secrets
+          projected:
+            defaultMode: 0440
+            sources:
+              - secret:
+                  name: {{ .Values.secrets.databaseApp }}
+                  items:
+                    - key: password
+                      path: db_app
+              - secret:
+                  name: {{ .Values.secrets.databaseWorker }}
+                  items:
+                    - key: password
+                      path: db_worker
+              - secret:
+                  name: {{ .Values.secrets.databaseCa }}
+                  items:
+                    - key: ca.crt
+                      path: tls_ca
+              - secret:
+                  name: {{ .Values.secrets.corpusSigningKey }}
+                  items:
+                    - key: key.pem
+                      path: corpus_signing_key
+              - secret:
+                  name: {{ .Values.secrets.vaultServiceTls }}
+                  items:
+                    - key: tls.crt
+                      path: tls_vault_service_crt
+                    - key: tls.key
+                      path: tls_vault_service_key
+---
+# Port 9000 is not here: only the node and Prometheus ask it, at the address of the pod.
+apiVersion: v1
+kind: Service
+metadata:
+  {{- include "docvault.metadata" (list . "vault-service" "vault-service") | nindent 2 }}
+spec:
+  selector:
+    {{- include "docvault.selector" (list . "vault-service") | nindent 4 }}
+  ports:
+    - port: 8443
+{{- define "docvault.databaseUrl" -}}
+jdbc:postgresql://{{ .Values.database.host }}:{{ int .Values.database.port }}/docvault
+{{- end }}
+{{- /* Equal, so the node does not evict the pod for other work, and gives it no swap. */}}
+{{- define "docvault.vaultServiceMemory" -}}
+resources:
+  requests:
+    memory: 4Gi
+  limits:
+    memory: 4Gi
+{{- end }}

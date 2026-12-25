@@ -1,0 +1,17 @@
+table,column,class,row in 4.9,words in 4.9
+vault.app_user,sub,READABLE,User,sub
+vault.app_user,log_user_id,READABLE,User,random log ID
+vault.app_user,language,READABLE,User,UI language
+vault.app_user,month_limit_micros,READABLE,User,monthly AI limit
+vault.app_user,state,READABLE,User,account state
+vault.app_user,created_at,READABLE,User,times
+vault.app_user,updated_at,READABLE,User,times
+vault.vault,id,READABLE,Vault,ID
+vault.vault,owner_sub,READABLE,Vault,owner sub
+vault.vault,state,READABLE,Vault,state
+vault.vault,version,READABLE,Vault,version
+vault.vault,epoch,READABLE,Vault,key epoch
+vault.vault,method_list_check,READABLE,Vault,check value of the method list
+vault.vault,locked_content,LOCKED,Vault,Name
+vault.vault,created_at,READABLE,Vault,times
+vault.vault,updated_at,READABLE,Vault,times

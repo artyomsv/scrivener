@@ -1,7 +1,9 @@
 package docvault.service.ops;
 
+import docvault.service.corpus.CorpusKeys;
 import docvault.service.db.DatabaseRefusedException;
 import docvault.service.db.Pools;
+import docvault.service.db.SchemaAge;
 import docvault.service.db.StartState;
 import docvault.service.log.CodeField;
 import docvault.service.log.LogEvent;
@@ -28,6 +30,7 @@ import org.eclipse.microprofile.config.Config;
 class StartupChecks {
 
     private final StartConfig config;
+    private final CorpusKeys corpusKeys;
     private final Packs packs;
     private final Pools pools;
     private final StartState database;
@@ -38,8 +41,14 @@ class StartupChecks {
 
     @Inject
     StartupChecks(
-            Config config, Packs packs, Pools pools, StartState database, InstanceGuard instance) {
+            Config config,
+            CorpusKeys corpusKeys,
+            Packs packs,
+            Pools pools,
+            StartState database,
+            InstanceGuard instance) {
         this.config = new StartConfig(config);
+        this.corpusKeys = corpusKeys;
         this.packs = packs;
         this.pools = pools;
         this.database = database;
@@ -72,6 +81,7 @@ class StartupChecks {
                 new Check(
                         StartFault.LOG_LEVEL_REFUSED,
                         () -> StartRules.areLogLevelsPermitted(config.logLevels())),
+                new Check(StartFault.CORPUS_KEY_NOT_VALID, corpusKeys::load),
                 new Check(StartFault.PACK_NOT_VALID, packs::open));
     }
 
@@ -92,14 +102,16 @@ class StartupChecks {
                 new Check(
                         StartFault.ROLE_TOO_STRONG,
                         () -> StartRules.areRolesWeak(database.roles())),
-                new Check(StartFault.SCHEMA_MISMATCH, this::isSchemaOfThisBuild),
+                new Check(StartFault.SCHEMA_MISMATCH, this::doesSchemaFit),
                 new Check(
                         StartFault.RLS_MISSING,
                         () -> StartRules.isRowSecurityOn(database.tables())));
     }
 
-    private boolean isSchemaOfThisBuild() {
-        return database.schemaVersion().equals(Optional.of(StartState.SCHEMA_OF_THIS_BUILD));
+    private boolean doesSchemaFit() {
+        Optional<SchemaAge> schema = database.schema();
+        return schema.isPresent()
+                && StartRules.doesSchemaFit(StartState.SCHEMA_OF_THIS_BUILD, schema.get());
     }
 
     /**

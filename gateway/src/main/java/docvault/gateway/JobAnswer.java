@@ -39,8 +39,7 @@ final class JobAnswer {
             throws IOException {
         int status = answer.statusCode();
         if (status >= 400 && status <= 599) {
-            Optional<String> retryAfter = header(answer, "Retry-After", SECONDS);
-            Replies.problem(exchange, status, code(content), retryAfter);
+            Replies.problem(exchange, status, code(content), retryAfter(answer));
             return;
         }
         switch (route) {
@@ -78,6 +77,11 @@ final class JobAnswer {
             content.transferTo(out);
             out.flush();
         }
+    }
+
+    /** Only a number of seconds. A date is thrown away. */
+    static Optional<String> retryAfter(HttpResponse<?> answer) {
+        return header(answer, "Retry-After", SECONDS);
     }
 
     private static Optional<String> header(HttpResponse<?> answer, String name, Pattern permitted) {
