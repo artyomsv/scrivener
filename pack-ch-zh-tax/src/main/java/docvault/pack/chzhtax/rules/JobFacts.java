@@ -118,7 +118,7 @@ record JobFacts(Who who, YearFacts facts, OwnAnswers answers, Household househol
 
     @Override
     public String toString() {
-        return "JobFacts[" + who + "]";
+        return "JobFacts[]";
     }
 
     /**

@@ -28,7 +28,7 @@ interface Formula {
      *     not 0
      * @param doubt the key of a note, if a person must look at the line, for example because two
      *     values contradict
-     * @param note the key of a note that only explains the result. The line can be ready with it
+     * @param note the key of a note that changes no state: what the pack cannot check
      */
     // holds content
     record Result(List<Step> steps, Optional<String> doubt, Optional<String> note) {
@@ -37,7 +37,7 @@ interface Formula {
             steps = List.copyOf(steps);
         }
 
-        public Result(List<Step> steps, Optional<String> doubt) {
+        Result(List<Step> steps, Optional<String> doubt) {
             this(steps, doubt, Optional.empty());
         }
 

@@ -112,17 +112,21 @@ class OwnEntryGuideTest {
     /** Without a formula, checked papers and answers are not enough. */
     @Test
     void aLineWithoutACalculationIsNotReady() {
+        Set<String> calculated =
+                new Rules2026()
+                        .formulas().stream()
+                                .map(formula -> formula.lineId().replace("ch-zh-tax.line.", ""))
+                                .collect(Collectors.toSet());
         Map<String, GuideField> guide = guide(new Rules2026(), TestYear.complete());
+        guide.keySet().removeAll(calculated);
 
-        assertEquals(GuideFieldState.NEEDS_CHECK, guide.get("income.100").state());
-        assertEquals(Optional.empty(), guide.get("income.100").amount());
         assertEquals(
                 Set.of("persons.pension_fund_p1", "persons.pension_fund_p2"),
                 guide.entrySet().stream()
                         .filter(entry -> entry.getValue().state() == GuideFieldState.READY)
-                        .filter(entry -> !entry.getKey().startsWith("job_costs."))
                         .map(Map.Entry::getKey)
                         .collect(Collectors.toSet()));
+        assertTrue(guide.values().stream().allMatch(field -> field.amount().isEmpty()));
         assertEquals(Optional.of("YES"), guide.get("persons.pension_fund_p1").text());
     }
 
