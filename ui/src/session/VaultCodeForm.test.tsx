@@ -215,6 +215,27 @@ it("takes the code to save without React", async () => {
   expect(field("New vault code").value).toBe("");
 });
 
+it("saves no other code that a password app wrote into the field", async () => {
+  const codeRef = createRef<CodeToSave>();
+  await show({ use: "SAVE", codeRef });
+  // Another valid code: the check group alone cannot find it.
+  codeRef.current?.put("TEST other code");
+  field("New vault code").value = VAULT_CODE;
+  submit();
+  await screen.findByText(/^There is a mistake in the code\./);
+  expect(startCheck).not.toHaveBeenCalled();
+  expect(onPassed).not.toHaveBeenCalled();
+  expect(onStopped).toHaveBeenCalledOnce();
+  expect(field("New vault code").value).toBe("");
+
+  // The page puts its code again, and the form goes on.
+  codeRef.current?.put(VAULT_CODE);
+  submit();
+  await waitFor(() => {
+    expect(onPassed).toHaveBeenCalledOnce();
+  });
+});
+
 describe("T-VCO-12 the code is not in the state of React", () => {
   it.each([
     ["a good code", VAULT_CODE],
