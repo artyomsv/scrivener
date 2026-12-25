@@ -1,0 +1,111 @@
+package docvault.service.account;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import docvault.service.ops.TestCertificate;
+import docvault.service.ops.TestTokenKey;
+import io.vertx.core.json.JsonObject;
+import java.io.IOException;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.file.Path;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
+import org.eclipse.microprofile.config.ConfigProvider;
+
+/** A browser with its own cookies. It logs in as a real one does, but at the test issuer. */
+final class TestBrowser {
+
+    private static final String CALLBACK = "/api/auth/callback";
+    private static final Pattern STATE = Pattern.compile("[?&]state=([^&]+)");
+
+    private final HttpClient client;
+    private final String address;
+    private String cookies = "";
+
+    /** The address is only the origin, for example "https://localhost:8443". */
+    TestBrowser(HttpClient client, String address) {
+        this.client = client;
+        this.address = address;
+    }
+
+    /** For a test of Quarkus. */
+    static TestBrowser open() {
+        String certificate =
+                ConfigProvider.getConfig().getValue("docvault.tls.certificate", String.class);
+        return new TestBrowser(
+                TestCertificate.clientFor(Path.of(certificate)), "https://localhost:8443");
+    }
+
+    /** The claims of a person with the login "sid". */
+    static String person(String sub, String sid) {
+        return "\"sub\": \"%s\", \"sid\": \"%s\"".formatted(sub, sid);
+    }
+
+    /**
+     * The access token always names another person, because only the ID token says who it is. The
+     * roles are fields of a JSON list, for example {@code "operator"}.
+     */
+    TestBrowser logIn(String idToken, String roles) throws IOException, InterruptedException {
+        HttpResponse<String> toKeycloak = get("/api/auth/login");
+        assertEquals(302, toKeycloak.statusCode());
+        Matcher state = STATE.matcher(location(toKeycloak));
+        assertTrue(state.find());
+        cookies = cookiesOf(toKeycloak);
+
+        String accessToken =
+                person("TEST-other", "TEST-other")
+                        + ", \"realm_access\": {\"roles\": ["
+                        + roles
+                        + "]}";
+        String code = TestTokenKey.code(idToken, accessToken);
+        HttpResponse<String> back = get(CALLBACK + "?code=" + code + "&state=" + state.group(1));
+
+        // Quarkus took both tokens. After a refusal, the browser would be on the start page.
+        assertEquals(302, back.statusCode());
+        assertEquals(address + CALLBACK, location(back));
+        cookies = cookiesOf(back);
+        return this;
+    }
+
+    /** The answer of GET /api/me. */
+    JsonObject me() throws IOException, InterruptedException {
+        return new JsonObject(okay(get("/api/me")));
+    }
+
+    static String okay(HttpResponse<String> response) {
+        assertEquals(200, response.statusCode(), response::body);
+        assertEquals("no-store", response.headers().firstValue("Cache-Control").orElseThrow());
+        assertTrue(response.headers().firstValue("X-Request-Id").isPresent());
+        return response.body();
+    }
+
+    /** The headers are pairs of a name and a value. */
+    HttpResponse<String> get(String path, String... headers)
+            throws IOException, InterruptedException {
+        HttpRequest.Builder request = HttpRequest.newBuilder(URI.create(address + path));
+        if (!cookies.isEmpty()) {
+            request.header("Cookie", cookies);
+        }
+        if (headers.length > 0) {
+            request.headers(headers);
+        }
+        return client.send(request.build(), HttpResponse.BodyHandlers.ofString());
+    }
+
+    private static String location(HttpResponse<String> response) {
+        return response.headers().firstValue("Location").orElseThrow();
+    }
+
+    /** A deleted cookie has no value. */
+    private static String cookiesOf(HttpResponse<String> response) {
+        return response.headers().allValues("Set-Cookie").stream()
+                .map(cookie -> cookie.split(";", 2)[0])
+                .filter(cookie -> !cookie.endsWith("="))
+                .collect(Collectors.joining("; "));
+    }
+}

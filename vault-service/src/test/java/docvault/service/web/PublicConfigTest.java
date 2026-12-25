@@ -64,7 +64,7 @@ class PublicConfigTest {
                 PATH + ".json",
                 PATH + ";a=b",
                 "/api/PUBLIC-CONFIG",
-                "/api/me",
+                "/api/me/",
                 "/public-config"
             })
     void noOtherPathAnswers(String path) throws Exception {
