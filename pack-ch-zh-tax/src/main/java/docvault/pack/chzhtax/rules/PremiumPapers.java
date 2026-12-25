@@ -26,6 +26,7 @@ record PremiumPapers(LineInputs inputs) implements Formula {
         PremiumPersons persons = new PremiumPersons(facts, entries);
         List<DocumentFact> papers = new ArrayList<>();
         List<ValueFact> paid = new ArrayList<>();
+        boolean twice = false;
         for (DocumentFact document : facts.documents()) {
             for (Paper paper : inputs.papers()) {
                 if (!isForThisLine(paper, document)) {
@@ -38,9 +39,10 @@ record PremiumPapers(LineInputs inputs) implements Formula {
                 }
                 papers.add(document);
                 paid.addAll(values);
+                twice |= SamePaper.isTwiceOn(document, paper.field());
             }
         }
-        return sum(paid, isMaybeTwice(papers));
+        return sum(paid, twice || isMaybeTwice(papers));
     }
 
     /** With a doubt about two papers the sum stays visible, so the user can compare it. */

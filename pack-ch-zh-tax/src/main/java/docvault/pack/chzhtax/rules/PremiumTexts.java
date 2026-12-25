@@ -61,9 +61,9 @@ final class PremiumTexts {
                                     + " Steuererklärung steht oder für die kein Abzug besteht."),
                     Map.entry(
                             INTEREST,
-                            "Ein Bankbeleg zeigt Erträge, aber nicht, wie viel davon Zinsen von"
-                                    + " Sparkapitalien sind. Bitte prüfen und den Betrag selbst"
-                                    + " eingeben."));
+                            "Ein Bankbeleg oder Ihre Eingabe zeigt Erträge, aber nicht, wie viel"
+                                    + " davon Zinsen von Sparkapitalien sind. Bitte prüfen und den"
+                                    + " Betrag selbst eingeben."));
 
     private PremiumTexts() {}
 }

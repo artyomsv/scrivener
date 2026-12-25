@@ -575,7 +575,7 @@ export const de: Record<string, string> = {
   "ch-zh-tax.note.own_entry_only": "Ihre Eingabe, ohne Berechnung.",
   "ch-zh-tax.note.answer_missing": "Für diese Zeile fehlt eine Antwort.",
   "ch-zh-tax.note.paper_twice":
-    "Prüfen: Zwei Belege desselben Ausstellers können denselben Betrag zeigen, zum Beispiel für das Jahr und für einen Monat. Er wäre dann doppelt gezählt.",
+    "Prüfen: Zwei Belege desselben Ausstellers oder zwei Beträge auf einem Beleg können dasselbe Geld zeigen, zum Beispiel für das Jahr und für einen Monat. Es wäre dann doppelt gezählt.",
   "ch-zh-tax.note.part_missing":
     "Eine andere Zeile, die es hier braucht, hat noch keinen Betrag.",
   "ch-zh-tax.note.part_year":
@@ -650,7 +650,7 @@ export const de: Record<string, string> = {
   "ch-zh-tax.note.premium_person":
     "Prüfen: Ein Beleg nennt eine Person, die nicht in dieser Steuererklärung steht oder für die kein Abzug besteht.",
   "ch-zh-tax.note.premium_interest":
-    "Ein Bankbeleg zeigt Erträge, aber nicht, wie viel davon Zinsen von Sparkapitalien sind. Bitte prüfen und den Betrag selbst eingeben.",
+    "Ein Bankbeleg oder Ihre Eingabe zeigt Erträge, aber nicht, wie viel davon Zinsen von Sparkapitalien sind. Bitte prüfen und den Betrag selbst eingeben.",
   "ch-zh-tax.note.premium_children":
     "Der Kinderabzug passt zu keiner Zahl von Kindern. Davon hängt der maximale Abzug ab.",
   "ch-zh-tax.note.premium_supported":

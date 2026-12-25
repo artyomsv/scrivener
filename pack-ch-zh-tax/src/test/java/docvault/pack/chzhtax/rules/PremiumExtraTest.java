@@ -75,6 +75,11 @@ class PremiumExtraTest {
                 "premiums.616.state",
                 "premiums.270.state",
                 "deductions.270.state");
+
+        // The own amount says how much, but the deduction can still change it.
+        known.own("line_613", "1");
+        known.assertAmount("1", "premiums.613.state");
+        known.assertOpen(GuideNotes.ANSWER_MISSING, "premiums.616.state", "deductions.270.state");
     }
 
     @Test
