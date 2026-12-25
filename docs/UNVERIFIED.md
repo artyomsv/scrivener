@@ -140,6 +140,7 @@ Source: [section 23](spec/07-tax-pack-zurich.md#23-open-points).
 | Full-year guide and forms for 2026 | Forms page of the canton in January 2027 |
 | Year of a medical bill: bill date or payment date | Corpus: ZStB 32.1, federal circular 11; else tax office |
 | Rounding of form lines | Demo of ZHprivateTax; else tax office |
+| Amounts in the lists for childcare and health costs (section 14): as printed, and minus the refund | ZStB 34.1, no. 46, and ZStB 32.1; else tax office |
 | Part-time and part-year rule for flat job costs | Text of the order behind ZStB 26.1 |
 | A 3a purchase and the two-earner deduction (C24) | Tax office or tax expert |
 | Names and order of the fields in ZHprivateTax 2026, accepted file types and sizes, accepted number format for "Copy" | Demo, when the 2026 version is online |
