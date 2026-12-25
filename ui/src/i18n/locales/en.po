@@ -1118,7 +1118,7 @@ msgstr "By its own rules. You see them before you agree"
 
 #. js-lingui-explicit-id
 msgid "privacy.technical_log"
-msgstr "The technical log of the app holds the kind of each request, its result and its duration. It holds no content, no name and no address of a page."
+msgstr "The technical log of the app holds the time and the kind of each request, its result, its duration and random IDs. It holds no content, no name and no address of a page."
 
 #. js-lingui-explicit-id
 msgid "privacy.access_log"
@@ -1155,3 +1155,47 @@ msgstr "Your login on this device"
 #. js-lingui-explicit-id
 msgid "privacy.stored_cookie_how"
 msgstr "In an encrypted cookie. The logout deletes it"
+
+#. js-lingui-explicit-id
+msgid "privacy.login_log"
+msgstr "The login service keeps a list of the logins, also of the failed ones: the login name, the time and the network address of the device."
+
+#. js-lingui-explicit-id
+msgid "privacy.stored_password"
+msgstr "Your password and the key of your second factor"
+
+#. js-lingui-explicit-id
+msgid "privacy.stored_password_how"
+msgstr "In the login service: the password only as a check value (hash), the key readable"
+
+#. js-lingui-explicit-id
+msgid "privacy.stored_events"
+msgstr "Your logins"
+
+#. js-lingui-explicit-id
+msgid "privacy.stored_events_how"
+msgstr "Readable for the login service: login name, time and network address"
+
+#. js-lingui-explicit-id
+msgid "privacy.kept_account"
+msgstr "Your login and your account"
+
+#. js-lingui-explicit-id
+msgid "privacy.kept_account_time"
+msgstr "The app cannot delete them yet"
+
+#. js-lingui-explicit-id
+msgid "privacy.kept_events"
+msgstr "List of your logins"
+
+#. js-lingui-explicit-id
+msgid "privacy.kept_events_time"
+msgstr "30 days"
+
+#. js-lingui-explicit-id
+msgid "privacy.kept_technical"
+msgstr "Technical log"
+
+#. js-lingui-explicit-id
+msgid "privacy.kept_technical_time"
+msgstr "Max 14 days"

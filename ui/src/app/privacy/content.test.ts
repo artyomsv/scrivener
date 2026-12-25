@@ -63,10 +63,15 @@ it("only these facts are true today", () => {
     facts.filter(({ state }) => state === "now").map(({ id }) => id),
   ).toEqual([
     "stored_login",
+    "stored_password",
+    "stored_events",
     "stored_account",
     "stored_cookie",
     "stored_browser",
     "read_login",
+    "read_times",
+    "kept_account",
+    "kept_events",
   ]);
 });
 

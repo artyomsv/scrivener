@@ -60,6 +60,7 @@ const PRIVACY = createMemoryRouter([
     path: "*",
     element: (
       <AppFrame kind="public">
+        <title>TEST privacy page</title>
         <PrivacyPage />
       </AppFrame>
     ),

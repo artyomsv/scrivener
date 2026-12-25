@@ -83,7 +83,6 @@
 }
 
 .parts .first {
-  max-width: 34rem;
   font-size: var(--text-2xl);
   font-weight: 700;
   letter-spacing: -0.03em;
@@ -105,6 +104,10 @@
   display: inline-flex;
   align-items: flex-start;
   gap: var(--space-2);
+}
+
+.state {
+  white-space: nowrap;
 }
 
 .facts {

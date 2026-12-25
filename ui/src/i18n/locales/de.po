@@ -894,7 +894,7 @@ msgstr "Dieser Text ist ein Entwurf."
 
 #. js-lingui-explicit-id
 msgid "privacy.draft_help"
-msgstr "Noch kein Anwalt hat ihn gelesen. Die App ist nicht fertig: Ein Satz mit dem Wort \"Geplant\" ist ein Versprechen für später und gilt heute noch nicht."
+msgstr "Noch kein Anwalt hat ihn gelesen. Die App ist nicht fertig: Ein Satz mit dem Wort «Geplant» ist ein Versprechen für später und gilt heute noch nicht."
 
 #. js-lingui-explicit-id
 msgid "privacy.contents"
@@ -1038,7 +1038,7 @@ msgstr "Ihr Name und Ihre E-Mail-Adresse"
 
 #. js-lingui-explicit-id
 msgid "privacy.read_documents"
-msgstr "Ihre Papiere und Werte"
+msgstr "Ihre Belege und Werte"
 
 #. js-lingui-explicit-id
 msgid "privacy.read_sizes"
@@ -1118,11 +1118,11 @@ msgstr "Nach seinen eigenen Regeln. Sie sehen sie, bevor Sie zustimmen"
 
 #. js-lingui-explicit-id
 msgid "privacy.technical_log"
-msgstr "Das technische Protokoll der App enthält die Art jeder Anfrage, ihr Ergebnis und ihre Dauer. Es enthält keinen Inhalt, keinen Namen und keine Adresse einer Seite."
+msgstr "Das technische Protokoll der App enthält die Zeit und die Art jeder Anfrage, ihr Ergebnis, ihre Dauer und zufällige IDs. Es enthält keinen Inhalt, keinen Namen und keine Adresse einer Seite."
 
 #. js-lingui-explicit-id
 msgid "privacy.access_log"
-msgstr "Das Zugriffsprotokoll enthält die Zeit, die Aktion und die Sitzung, zum Beispiel \"Dokument geöffnet\". Es enthält nie den Namen eines Dokuments, ein Suchwort oder einen Betrag. Sie können Ihr eigenes Protokoll jederzeit lesen."
+msgstr "Das Zugriffsprotokoll enthält die Zeit, die Aktion und die Sitzung, zum Beispiel «Dokument geöffnet». Es enthält nie den Namen eines Dokuments, ein Suchwort oder einen Betrag. Sie können Ihr eigenes Protokoll jederzeit lesen."
 
 #. js-lingui-explicit-id
 msgid "privacy.right_see"
@@ -1155,3 +1155,47 @@ msgstr "Ihre Anmeldung auf diesem Gerät"
 #. js-lingui-explicit-id
 msgid "privacy.stored_cookie_how"
 msgstr "In einem verschlüsselten Cookie. Die Abmeldung löscht es"
+
+#. js-lingui-explicit-id
+msgid "privacy.login_log"
+msgstr "Der Anmeldedienst führt eine Liste der Anmeldungen, auch der fehlgeschlagenen: den Anmeldenamen, die Zeit und die Netzwerkadresse des Geräts."
+
+#. js-lingui-explicit-id
+msgid "privacy.stored_password"
+msgstr "Ihr Passwort und der Schlüssel Ihres zweiten Faktors"
+
+#. js-lingui-explicit-id
+msgid "privacy.stored_password_how"
+msgstr "Beim Anmeldedienst: das Passwort nur als Prüfwert (Hash), der Schlüssel lesbar"
+
+#. js-lingui-explicit-id
+msgid "privacy.stored_events"
+msgstr "Ihre Anmeldungen"
+
+#. js-lingui-explicit-id
+msgid "privacy.stored_events_how"
+msgstr "Lesbar für den Anmeldedienst: Anmeldename, Zeit und Netzwerkadresse"
+
+#. js-lingui-explicit-id
+msgid "privacy.kept_account"
+msgstr "Ihre Anmeldung und Ihr Konto"
+
+#. js-lingui-explicit-id
+msgid "privacy.kept_account_time"
+msgstr "Die App kann sie noch nicht löschen"
+
+#. js-lingui-explicit-id
+msgid "privacy.kept_events"
+msgstr "Liste Ihrer Anmeldungen"
+
+#. js-lingui-explicit-id
+msgid "privacy.kept_events_time"
+msgstr "30 Tage"
+
+#. js-lingui-explicit-id
+msgid "privacy.kept_technical"
+msgstr "Technisches Protokoll"
+
+#. js-lingui-explicit-id
+msgid "privacy.kept_technical_time"
+msgstr "Höchstens 14 Tage"

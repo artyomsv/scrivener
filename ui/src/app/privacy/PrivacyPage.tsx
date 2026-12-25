@@ -153,7 +153,9 @@ function Parts(): ReactElement {
       </PartOfPage>
       <PartOfPage part="reads">
         <ReadersTable />
-        <p>{text("privacy.reads_while")}</p>
+        <p>
+          {text("privacy.reads_while")} <Planned />
+        </p>
       </PartOfPage>
       <PartOfPage part="ai">
         <p>{text("privacy.no_ai")}</p>
@@ -165,6 +167,7 @@ function Parts(): ReactElement {
         <Kept />
       </PartOfPage>
       <PartOfPage part="log">
+        <p>{text("privacy.login_log")}</p>
         <p>{text("privacy.technical_log")}</p>
         <p>
           {text("privacy.access_log")} <Planned />

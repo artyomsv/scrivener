@@ -56,7 +56,7 @@ it("marks each row of the tables", async () => {
     .slice(1)
     .map((row) => within(row).getAllByRole("cell").at(-1)?.textContent);
   expect(states).toEqual([
-    ...Array.from({ length: 4 }, () => "True today"),
+    ...Array.from({ length: 6 }, () => "True today"),
     ...Array.from({ length: 5 }, () => "Planned"),
   ]);
 });

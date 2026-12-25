@@ -7,6 +7,7 @@ import {
   type Fact,
   type Reader,
   READERS,
+  type State,
   STORED,
 } from "./content";
 import styles from "./PrivacyPage.module.css";
@@ -23,6 +24,11 @@ function AnswerText({ answer }: { answer: Answer }): ReactElement {
       <span>{text(answer.textKey)}</span>
     </span>
   );
+}
+
+function StateText({ state }: { state: State }): ReactElement {
+  const text = useText();
+  return <span className={styles["state"]}>{text(`privacy.${state}`)}</span>;
 }
 
 /** What is stored, and how. */
@@ -53,7 +59,7 @@ export function StoredTable(): ReactElement {
         {
           id: "state",
           label: text("privacy.state"),
-          cell: ({ state }) => text(`privacy.${state}`),
+          cell: ({ state }) => <StateText state={state} />,
         },
       ]}
     />
@@ -98,7 +104,7 @@ export function ReadersTable(): ReactElement {
         {
           id: "state",
           label: text("privacy.state"),
-          cell: ({ state }) => text(`privacy.${state}`),
+          cell: ({ state }) => <StateText state={state} />,
         },
       ]}
     />

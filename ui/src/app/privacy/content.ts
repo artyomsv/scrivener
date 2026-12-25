@@ -19,6 +19,8 @@ export interface Fact {
 
 export const STORED: readonly Fact[] = [
   { id: "stored_login", state: "now" },
+  { id: "stored_password", state: "now" },
+  { id: "stored_events", state: "now" },
   { id: "stored_account", state: "now" },
   { id: "stored_cookie", state: "now" },
   { id: "stored_browser", state: "now" },
@@ -45,6 +47,8 @@ export interface Reader extends Fact {
 
 export const READERS: readonly Reader[] = [
   { id: "read_login", state: "now", copy: YES, server: YES, ai: NO },
+  // The login service stores each login.
+  { id: "read_times", state: "now", copy: YES, server: YES, ai: NO },
   {
     id: "read_documents",
     state: "planned",
@@ -53,12 +57,14 @@ export const READERS: readonly Reader[] = [
     ai: { icon: "arrow", textKey: "privacy.only_approved" },
   },
   { id: "read_sizes", state: "planned", copy: YES, server: YES, ai: NO },
-  { id: "read_times", state: "planned", copy: YES, server: YES, ai: NO },
 ];
 
 export const KEPT: readonly Fact[] = [
+  { id: "kept_account", state: "now" },
+  { id: "kept_events", state: "now" },
   { id: "kept_documents", state: "planned" },
   { id: "kept_log", state: "planned" },
+  { id: "kept_technical", state: "planned" },
   { id: "kept_jobs", state: "planned" },
   { id: "kept_backups", state: "planned" },
   { id: "kept_ai", state: "planned" },
