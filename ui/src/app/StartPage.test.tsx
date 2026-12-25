@@ -9,4 +9,5 @@ it.each(LANGUAGES)("shows only the name of the app in %s", async (language) => {
   const name = i18n._("app.name");
   expect(name).not.toBe("app.name");
   expect(container.textContent).toBe(name);
+  expect(document.title).toBe(name);
 });
