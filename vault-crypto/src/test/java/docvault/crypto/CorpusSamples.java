@@ -100,6 +100,10 @@ final class CorpusSamples {
         return "-----BEGIN " + type + "-----\n" + text + "\n-----END " + type + "-----\n";
     }
 
+    static Version withNeed(Optional<String> needId) {
+        return version(OptionalInt.empty(), Optional.empty(), Optional.empty(), needId);
+    }
+
     private static Version version(
             OptionalInt validToYear,
             Optional<LocalDate> validFrom,
