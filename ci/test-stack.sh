@@ -222,35 +222,6 @@ plant() { # sed commands, titles of all cases that must turn red
   done
 }
 
-# TEMPORARY measurement. It prints counts only.
-bytes_arrive() { # delay of the reader. 151 bytes, as create-user.sh sends
-  printf '%0151d' 0 | docker compose exec -T keycloak sh -c "sleep $1; wc -c" 2>&1
-}
-one_login() { "$local/create-user.sh" "TEST-many-$1" 2>&1 | grep -vE '^(Name|Password|Nobody)' || echo made; }
-one_filter() { # number, found or free
-  local user
-  user=$(docker compose exec -T keycloak sh -c 'exec java -cp "$(ls /opt/keycloak/lib/lib/main/com.google.guava.*.jar | tr "\n" ":")" /docvault/keycloak/Measure.java "$@"' sh user "TEST-$2-$1" "$2")
-  printf '%s' "$user" | docker compose exec -T keycloak java -Xmx128m /docvault/keycloak/LocalClient.java create-user "${#user}" 2>&1 || true
-  echo "$2: done"
-}
-measure() {
-  export local
-  export -f bytes_arrive one_login one_filter
-  docker version --format 'docker {{.Server.Version}}'; docker compose version
-  echo "MEASURE filter"
-  docker compose exec -T keycloak sh -c 'exec java -cp "$(ls /opt/keycloak/lib/lib/main/com.google.guava.*.jar | tr "\n" ":")" /docvault/keycloak/Measure.java count' 2>&1 || true
-  for kind in found free; do
-    echo "MEASURE Keycloak with 10 passwords that the filter calls $kind"
-    for n in {1..10}; do one_filter "$n" "$kind"; done | sort | uniq -c
-  done
-  echo "MEASURE input, the reader is quick, one at a time"
-  time for n in {1..1000}; do bytes_arrive 0 || true; done | sort | uniq -c
-  echo "MEASURE input, the reader is late, 8 at a time"
-  time seq 2000 | xargs -P 8 -I{} bash -c 'bytes_arrive 0.3' | sort | uniq -c
-  echo "MEASURE create-user.sh, 3 at a time"
-  time seq 400 | xargs -P 3 -I{} bash -c 'one_login {}' | sort | uniq -c
-}
-
 copy_files
 "$local/init.sh" >/dev/null
 test_missing_values
@@ -266,8 +237,7 @@ if [[ $started == yes ]]; then
   test_health_checks
   test_issuer
   test_create_user
-  measure || true
-  exit 1
+  test_with_java
   test_logs
 fi
 if [[ -z ${FAULT:-} && $red -eq 0 ]]; then
