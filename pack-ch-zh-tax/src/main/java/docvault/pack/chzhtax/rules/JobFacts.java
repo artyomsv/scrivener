@@ -105,6 +105,11 @@ record JobFacts(Who who, YearFacts facts, OwnAnswers answers, Household househol
                 .anyMatch(document -> jobOf(document, paper.values(document)) == Match.YES);
     }
 
+    /** Only a clear NO is an answer that needs no look. */
+    boolean isFullTime() {
+        return answers.says(who.own("part_time"), "NO");
+    }
+
     /**
      * Whether each certificate of a main job is for the whole year. Only a checked date says so.
      */

@@ -58,6 +58,7 @@ final class OwnForms {
         perPerson(all, "travel_reason", OwnKind.TRAVEL_REASON);
         perPerson(all, "meal_days", OwnKind.COUNT);
         perPerson(all, "shift_days", OwnKind.COUNT);
+        perPerson(all, "part_time", OwnKind.YES_NO);
         perPerson(all, "job_costs_actual", OwnKind.MONEY);
         perPerson(all, "side_job_costs_actual", OwnKind.MONEY);
         perPerson(all, "earned_income_other", OwnKind.MONEY);

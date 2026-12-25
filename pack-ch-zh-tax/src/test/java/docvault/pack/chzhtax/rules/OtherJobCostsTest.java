@@ -21,8 +21,7 @@ import org.junit.jupiter.params.provider.EnumSource;
 
 /**
  * T-PAC-04: the rules C10 to C12, the other costs of a job, the side job and the sum. Source: guide
- * of the canton for 2026, page 13, number 3 and 5, and form 360, number 3, 5 and 6. For a part of a
- * year: federal order on job costs (SR 642.118.1), art. 7, paragraph 2.
+ * of the canton for 2026, page 13, number 3 and 5, and form 360, number 3, 5 and 6.
  */
 @Covers({"FR-80", "FR-81"})
 class OtherJobCostsTest {
@@ -39,8 +38,7 @@ class OtherJobCostsTest {
         return certificate(who, name, sideJob, salary, "2026-12-31");
     }
 
-    private static TestPaper certificate(
-            Who who, String name, boolean sideJob, String salary, String end) {
+    static TestPaper certificate(Who who, String name, boolean sideJob, String salary, String end) {
         return new TestPaper(
                         name,
                         "salary_certificate",
@@ -53,8 +51,11 @@ class OtherJobCostsTest {
                 .word("period_to", ValueType.DATE, end);
     }
 
+    /** A main job for the whole year, and not part-time. */
     static JobCase main(Who who, String salary) {
-        return JobCase.withoutCertificate(who).paper(certificate(who, "main", false, salary));
+        return JobCase.withoutCertificate(who)
+                .paper(certificate(who, "main", false, salary))
+                .says("part_time", "NO");
     }
 
     static JobCase side(String salary) {
@@ -123,44 +124,6 @@ class OtherJobCostsTest {
                 GuideFieldState.EMPTY,
                 main(Who.ONE, "100000").line(SIDE_FLAT, Column.STATE).state());
         assertEquals(GuideFieldState.EMPTY, side("10000").line(FLAT, Column.STATE).state());
-    }
-
-    /** The federal order lowers the flat amount without a number. That of the canton is silent. */
-    @ParameterizedTest
-    @EnumSource(
-            value = Column.class,
-            names = {"STATE", "FEDERAL"})
-    void aPartOfAYearIsNeverReady(Column column) {
-        JobCase half =
-                JobCase.withoutCertificate(Who.ONE)
-                        .paper(certificate(Who.ONE, "half", false, "100000", "2026-06-30"));
-
-        assertCheck(OtherCostTexts.PART_TIME, half.line(FLAT, column));
-        assertEquals(GuideFieldState.NEEDS_CHECK, onlyOtherCosts(half).line(TOTAL, column).state());
-
-        for (String field : List.of("period_from", "period_to")) {
-            JobCase unknown = main(Who.ONE, "100000").missing(field);
-            assertCheck(OtherCostTexts.PART_TIME, unknown.line(FLAT, column));
-            JobCase unchecked = main(Who.ONE, "100000").unchecked(field);
-            assertCheck(OtherCostTexts.PART_TIME, unchecked.line(FLAT, column));
-        }
-    }
-
-    /** No paper says it, so the note stands at each flat amount of a main job. */
-    @Test
-    void theNoteAboutPartTimeWorkIsAlwaysThere() {
-        GuideField line = main(Who.ONE, "100000").line(FLAT, Column.FEDERAL);
-
-        assertEquals(GuideFieldState.READY, line.state());
-        assertEquals(Optional.of(OtherCostTexts.PART_TIME), line.noteKey());
-        assertEquals(
-                List.of("ch-zh-tax.src.zh_guide_2026_part", "ch-zh-tax.src.ch_job_costs"),
-                line.sourceNeedIds());
-
-        GuideField state = main(Who.ONE, "100000").line(FLAT, Column.STATE);
-        assertEquals(Optional.of(OtherCostTexts.PART_TIME), state.noteKey());
-        assertEquals(List.of("ch-zh-tax.src.zh_guide_2026_part"), state.sourceNeedIds());
-        assertEquals(Optional.empty(), side("10000").line(SIDE_FLAT, Column.STATE).noteKey());
     }
 
     /** The own entry decides, also if it is the lower amount. The steps show both. */

@@ -494,6 +494,10 @@ export const de: Record<string, string> = {
     "Tage mit Schicht- oder Nachtarbeit (Person 1)",
   "ch-zh-tax.own.shift_days_p2":
     "Tage mit Schicht- oder Nachtarbeit (Person 2)",
+  "ch-zh-tax.own.part_time_p1":
+    "Haben Sie im Haupterwerb Teilzeit gearbeitet? (Person 1)",
+  "ch-zh-tax.own.part_time_p2":
+    "Haben Sie im Haupterwerb Teilzeit gearbeitet? (Person 2)",
   "ch-zh-tax.own.job_costs_actual_p1":
     "Effektive übrige Berufskosten (Person 1)",
   "ch-zh-tax.own.job_costs_actual_p2":
@@ -552,7 +556,7 @@ export const de: Record<string, string> = {
   "ch-zh-tax.note.job_costs_above_salary":
     "Pauschale oder Kosten sind höher als der Lohn dieser Tätigkeit, oder der Lohn fehlt. Bitte prüfen.",
   "ch-zh-tax.note.job_costs_part_time":
-    "Die Pauschale ist ungekürzt. Bei Teilzeitarbeit oder Arbeit nur in einem Teil des Jahres ist sie bei der Bundessteuer angemessen zu kürzen, beim Kanton ist es offen. Bitte Lohnperiode und Pensum prüfen.",
+    "Die Pauschale ist ungekürzt. Bei Teilzeitarbeit oder Arbeit nur in einem Teil des Jahres ist sie bei der Bundessteuer angemessen zu kürzen, beim Kanton ist es offen. Bitte die Frage zur Teilzeitarbeit beantworten und die Lohnperiode prüfen.",
   "ch-zh-tax.note.job_costs_proof":
     "Effektive Kosten: Sie müssen alle Kosten nachweisen und eine Aufstellung beilegen. Die Schritte zeigen auch die Pauschale.",
   "ch-zh-tax.note.job_costs_zero":

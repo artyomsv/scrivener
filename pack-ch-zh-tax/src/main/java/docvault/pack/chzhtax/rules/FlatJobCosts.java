@@ -39,14 +39,15 @@ record FlatJobCosts(String lineId, JobFlat flat, Optional<Who> mainJob, List<Str
         Steps steps = new Steps();
         BigDecimal exact = flat.write(steps, salary);
         steps.round(exact);
-        // No paper says the part of the time, and no order says the part of the amount.
-        Optional<String> partTime = mainJob.map(who -> OtherCostTexts.PART_TIME);
-        boolean partYear =
-                mainJob.filter(who -> !JobFacts.of(who, facts, entries).isWholeYear()).isPresent();
+        // The amount would be lower, and no order says by how much.
+        boolean lower =
+                mainJob.map(who -> JobFacts.of(who, facts, entries))
+                        .filter(job -> !job.isWholeYear() || !job.isFullTime())
+                        .isPresent();
         Optional<String> doubt =
                 flat.low().value().compareTo(salary.amount()) > 0
                         ? Optional.of(OtherCostTexts.ABOVE_SALARY)
-                        : partTime.filter(note -> partYear);
-        return new Result(steps.all(), doubt, partTime);
+                        : Optional.of(OtherCostTexts.PART_TIME).filter(note -> lower);
+        return new Result(steps.all(), doubt);
     }
 }
