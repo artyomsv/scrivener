@@ -651,3 +651,23 @@ msgstr "Version"
 #. js-lingui-explicit-id
 msgid "support.error"
 msgstr "Kind of error"
+
+#. js-lingui-explicit-id
+msgid "action.leave"
+msgstr "Leave"
+
+#. js-lingui-explicit-id
+msgid "action.stay_here"
+msgstr "Stay here"
+
+#. js-lingui-explicit-id
+msgid "form.leave_title"
+msgstr "Leave without saving?"
+
+#. js-lingui-explicit-id
+msgid "form.leave_text"
+msgstr "Your input on this page will be lost."
+
+#. js-lingui-explicit-id
+msgid "form.entry_refused"
+msgstr "The server refused an entry."
