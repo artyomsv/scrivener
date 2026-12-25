@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import js from "@eslint/js";
 import jsxA11y from "eslint-plugin-jsx-a11y";
 import reactHooks from "eslint-plugin-react-hooks";
@@ -70,6 +71,21 @@ const SECRET_NAMES = [
   message: "Only session handles the unlock secret and the unlock key.",
 }));
 
+const { components } = JSON.parse(
+  readFileSync(new URL("src/api/openapi.json", import.meta.url), "utf8"),
+);
+const API_NAME = `/^(${Object.keys(components.schemas).join("|")})$/`;
+const API_TYPES = [
+  {
+    selector: `:matches(TSInterfaceDeclaration, TSTypeAliasDeclaration, TSEnumDeclaration)[id.name=${API_NAME}]`,
+    message: "Nobody writes an API type by hand. Import it from api/generated.",
+  },
+  ...["expression", "expression.argument"].map((call) => ({
+    selector: `:matches(TSAsExpression, TSTypeAssertion)[${call}.callee.name='apiFetch']`,
+    message: "The answer has its type from the OpenAPI file.",
+  })),
+];
+
 /** Forbids all names of GLOBALS except these. */
 function globalsExcept(...permitted) {
   const globals = Object.entries(GLOBALS)
@@ -123,12 +139,12 @@ const source = {
     "docvault/folders": "error",
     "docvault/fixed-text": "error",
     ...globalsExcept(),
-    ...restrictedCode(INLINE_STYLE, ...SECRET_NAMES),
+    ...restrictedCode(INLINE_STYLE, ...SECRET_NAMES, ...API_TYPES),
   },
 };
 
 export default defineConfig(
-  globalIgnores(["build/", "dist/"]),
+  globalIgnores(["build/", "dist/", "src/api/generated.ts"]),
   // A comment cannot switch off a rule. An exception is a line in this file.
   { linterOptions: { noInlineConfig: true } },
   {
@@ -139,11 +155,16 @@ export default defineConfig(
   source,
   {
     files: ["src/design/**"],
-    rules: restrictedCode(...SECRET_NAMES),
+    rules: restrictedCode(...SECRET_NAMES, ...API_TYPES),
   },
   {
     files: ["src/session/**"],
-    rules: restrictedCode(INLINE_STYLE),
+    rules: restrictedCode(INLINE_STYLE, ...API_TYPES),
+  },
+  {
+    // i18n imports nothing of ours. app/apiLanguage.test.ts compares its type with the one of the API.
+    files: ["src/i18n/language.ts"],
+    rules: restrictedCode(INLINE_STYLE, ...SECRET_NAMES),
   },
   {
     files: ["src/api/**"],
