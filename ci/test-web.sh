@@ -18,6 +18,8 @@ work=$(mktemp -d)
 stack=$work/stack
 # The network of this machine, so the address of the client is the one that test_log looks for.
 web_network=(--network host)
+web_place=()
+container=docvault-test-web
 # shellcheck source=ci/web-cases.sh
 . ci/web-cases.sh
 clean_up() {

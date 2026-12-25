@@ -114,6 +114,10 @@ red=0
 while read -r name version image; do
   [[ -n $name && $name != \#* ]] || continue
   rows=$((rows + 1))
+  if [[ $name == kind-node ]]; then
+    echo "ask  $name $version: the page of the release of kind in ci/tools.lock has the digest"
+    continue
+  fi
   check "$name" "$version" "$image" || red=1
 done <"$file"
 [[ $rows -gt 0 ]] || problem "no image in $file" || exit 1

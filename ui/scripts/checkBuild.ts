@@ -31,7 +31,8 @@ function refusesCodeFromText(): boolean {
 /** Gives the app the names of a browser. Node keeps its own where it has them. */
 function openPage(html: string, language: string): Document {
   const { window } = new JSDOM(html, {
-    url: "https://app.localhost/",
+    // This page waits for no answer of the service.
+    url: "https://app.localhost/welcome",
     pretendToBeVisual: true,
   });
   Object.defineProperty(window.navigator, "languages", { value: [language] });

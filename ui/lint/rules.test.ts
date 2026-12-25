@@ -313,6 +313,30 @@ const FAULTS: Sample[] = [
     "Fixed text",
   ],
   [
+    "an API type by hand",
+    "features/home/TestA.ts",
+    "export interface Me {\n  name: string;\n}",
+    "Nobody writes an API type by hand",
+  ],
+  [
+    "an API type by hand in design",
+    "design/TestA.ts",
+    'export type AppState = "TEST";',
+    "Nobody writes an API type by hand",
+  ],
+  [
+    "an answer with a type by hand",
+    "session/TestA.ts",
+    'import { apiFetch } from "../api/apiFetch";\nexport const a = async () =>\n  (await apiFetch("/api/test", { userAction: false })) as string;',
+    "The answer has its type from the OpenAPI file",
+  ],
+  [
+    "a promise with a type by hand",
+    "app/TestA.ts",
+    'import { apiFetch } from "../api/apiFetch";\nexport const a = () =>\n  apiFetch("/api/test", { userAction: false }) as Promise<string>;',
+    "The answer has its type from the OpenAPI file",
+  ],
+  [
     "a comment that switches a rule off",
     "app/TestA.ts",
     "// eslint-disable-next-line no-restricted-globals\nlocalStorage.clear();",
@@ -321,6 +345,16 @@ const FAULTS: Sample[] = [
 ];
 
 const PERMITTED: [title: string, file: string, code: string][] = [
+  [
+    "a page uses an API type",
+    "features/home/TestA.ts",
+    'import type { Me } from "../../api/generated";\nexport const nameOf = (me: Me) => me.name;',
+  ],
+  [
+    "i18n has its own type for the language",
+    "i18n/language.ts",
+    'export type Language = "TEST";',
+  ],
   [
     "a feature uses its permitted folders",
     "features/home/TestA.ts",

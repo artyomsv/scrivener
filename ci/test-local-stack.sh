@@ -7,7 +7,8 @@
 #   ci/test-local-stack.sh [rules | dumps]
 #
 #   rules  the settings, the jobs of the start and the storages, with the planted faults
-#   dumps  the dumps and the backup job. Their faults are planted in their own cases
+#   dumps  the clean-up of the access log, the dumps and the backup job. Their faults are planted in
+#          their own cases
 #
 # Without a word it does both. CI does them at the same time, see ci/local-parts.list.
 # shellcheck disable=SC2016 # Texts for the shell in the container and for the templates of Docker.
@@ -43,6 +44,8 @@ trap clean_up EXIT
 . "$root/ci/backup-object-cases.sh"
 # shellcheck source=ci/backup-keep-cases.sh
 . "$root/ci/backup-keep-cases.sh"
+# shellcheck source=ci/log-clean-cases.sh
+. "$root/ci/log-clean-cases.sh"
 
 same() { # title, expected, actual
   cases=$((cases + 1))
@@ -566,6 +569,7 @@ test_rules() {
 }
 
 test_dumps() {
+  test_log_clean
   # SeaweedFS reads its keys some seconds after its start.
   wait_for 60 is_status 200 backup -X PUT --data-binary TEST-object backup/TEST-1 || true
   test_dump

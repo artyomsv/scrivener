@@ -35,6 +35,14 @@ class Users {
         });
     }
 
+    /** Without a row it is a new account, which has no vault. */
+    AppState state() {
+        return sql.asUser(tx -> {
+            UserState user = users.mine(tx).map(UserRow::state).orElse(UserState.ACTIVE);
+            return AppState.of(user, vaults.myState(tx));
+        });
+    }
+
     private UserRow create(Tx tx) {
         users.create(tx, new LogUserId(UUID.randomUUID()));
         return users.mine(tx).orElseThrow();
