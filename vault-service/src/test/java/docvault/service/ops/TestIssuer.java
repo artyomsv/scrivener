@@ -57,14 +57,14 @@ final class TestIssuer {
         String document =
                 """
                 {
-                  "issuer": "%1$s",
-                  "authorization_endpoint": "%1$s/auth",
-                  "token_endpoint": "%1$s/token",
-                  "jwks_uri": "%1$s/certs",
-                  "end_session_endpoint": "%1$s/logout"
+                  "issuer": "ISSUER",
+                  "authorization_endpoint": "ISSUER/auth",
+                  "token_endpoint": "ISSUER/token",
+                  "jwks_uri": "ISSUER/certs",
+                  "end_session_endpoint": "ISSUER/logout"
                 }
                 """;
-        return document.formatted(url());
+        return document.replace("ISSUER", url());
     }
 
     private static void answer(HttpExchange exchange, int status, String body) throws IOException {
