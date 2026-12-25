@@ -1,5 +1,6 @@
 package docvault.service.ops;
 
+import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
@@ -8,7 +9,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import docvault.service.db.PoolSettings;
 import io.vertx.core.json.JsonObject;
 import java.io.IOException;
+import java.net.URI;
 import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -141,6 +144,17 @@ class BuiltServiceTest {
             HttpResponse<String> me = BuiltService.get(client, api + "me");
             assertEquals(503, me.statusCode());
             assertEquals("login_service_unavailable", new JsonObject(me.body()).getString("code"));
+
+            HttpRequest logout =
+                    HttpRequest.newBuilder(URI.create(api + "auth/logout"))
+                            .header("Cookie", "q_session=CANARY-value")
+                            .build();
+            HttpResponse<String> end = client.send(logout, HttpResponse.BodyHandlers.ofString());
+            String cookies = String.join(" ", end.headers().allValues("Set-Cookie"));
+            assertAll(
+                    () -> assertEquals(302, end.statusCode(), end.body()),
+                    () -> assertEquals("/welcome", end.headers().firstValue("Location").orElse("")),
+                    () -> assertTrue(cookies.contains("q_session=;"), "the cookie is deleted"));
         }
     }
 
