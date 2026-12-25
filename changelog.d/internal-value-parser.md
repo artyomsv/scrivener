@@ -1,0 +1,1 @@
+- The core brings each kind of value into one form: amounts, numbers, percentages, dates, years, texts, identifiers and yes or no. What can be read in two ways stays unclear. Nothing uses it yet.
