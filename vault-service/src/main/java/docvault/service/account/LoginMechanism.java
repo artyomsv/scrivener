@@ -42,9 +42,7 @@ class LoginMechanism implements HttpAuthenticationMechanism {
     @Override
     public Uni<SecurityIdentity> authenticate(
             RoutingContext context, IdentityProviderManager identities) {
-        return quarkus.authenticate(context, identities)
-                .onFailure()
-                .recoverWithUni(this::explain);
+        return quarkus.authenticate(context, identities).onFailure().recoverWithUni(this::explain);
     }
 
     private Uni<SecurityIdentity> explain(Throwable failure) {
@@ -65,11 +63,10 @@ class LoginMechanism implements HttpAuthenticationMechanism {
         }
         // Else the browser shows a fault of its own at the address of Keycloak.
         return service.isAway()
-                .chain(
-                        away ->
-                                away
-                                        ? Uni.createFrom().failure(unavailable())
-                                        : quarkus.getChallenge(context));
+                .chain(away ->
+                        away
+                                ? Uni.createFrom().failure(unavailable())
+                                : quarkus.getChallenge(context));
     }
 
     private static Refusal unavailable() {

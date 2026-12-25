@@ -47,7 +47,9 @@ class LoginService {
     private final HttpClient client;
     private final RequestOptions question;
 
-    /** When Keycloak last gave no answer, by System.nanoTime(). Empty when it has answered since. */
+    /**
+     * When Keycloak last gave no answer, by System.nanoTime(). Empty when it has answered since.
+     */
     private final AtomicReference<Optional<Long>> fault = new AtomicReference<>(Optional.empty());
 
     @Inject
@@ -85,7 +87,9 @@ class LoginService {
         return Uni.createFrom().completionStage(() -> ask().toCompletionStage());
     }
 
-    /** For somebody who only wants to know if a login works again. Without a fault it asks nobody. */
+    /**
+     * For somebody who only wants to know if a login works again. Without a fault it asks nobody.
+     */
     Uni<Boolean> isStillAway() {
         return fault.get().isEmpty() ? Uni.createFrom().item(false) : isAway();
     }

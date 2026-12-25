@@ -112,8 +112,7 @@ class KeycloakAwayTest {
     private static void assertReason(KeycloakBrowser browser) throws Exception {
         HttpResponse<String> answer = browser.getAsScript(ME);
         assertEquals(503, answer.statusCode());
-        assertEquals(
-                "login_service_unavailable", new JsonObject(answer.body()).getString("code"));
+        assertEquals("login_service_unavailable", new JsonObject(answer.body()).getString("code"));
     }
 
     /** What "Try again" does. */

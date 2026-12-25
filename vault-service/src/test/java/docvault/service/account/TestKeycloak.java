@@ -35,9 +35,7 @@ public final class TestKeycloak implements QuarkusTestResourceLifecycleManager {
     static final String PASSWORD = "test.keycloak.password";
     static final String KEY = "test.keycloak.key";
 
-    /**
-     * The test gets a switch in the field with this name. It takes one of the four words below.
-     */
+    /** The test gets a switch in the field with this name. It takes one of the four words below. */
     static final String SWITCH = "wayToKeycloak";
 
     static final String OPEN = "open";
