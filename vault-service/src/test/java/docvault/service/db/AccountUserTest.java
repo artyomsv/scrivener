@@ -107,7 +107,7 @@ class AccountUserTest {
     /** The start check reads the version as the worker. */
     @Test
     void onlyTheWorkerReadsTheVersionOfTheSchema() throws SQLException {
-        String version = "SELECT max(version::int) FROM ops.flyway_schema_history WHERE success";
+        String version = "SELECT count(version) FROM ops.flyway_schema_history WHERE success";
 
         assertEquals(Integer.toString(StartState.SCHEMA_OF_THIS_BUILD), ask(Role.WORKER, version));
         assertRefused(Role.APP, version);

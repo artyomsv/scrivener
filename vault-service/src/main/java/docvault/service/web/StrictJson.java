@@ -21,8 +21,10 @@ import java.util.regex.Pattern;
 @Singleton
 class StrictJson implements ObjectMapperCustomizer {
 
-    private static final Pattern ID =
+    /** The one form of an ID. Java itself also reads shorter ones. */
+    static final Pattern ID =
             Pattern.compile("[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}");
+
     private static final Pattern DATE = Pattern.compile("[0-9]{4}-[0-9]{2}-[0-9]{2}");
     private static final Pattern TIME = Pattern.compile("[0-9]{4}-[0-9T:.-]+Z");
 

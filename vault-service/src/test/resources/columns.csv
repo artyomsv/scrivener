@@ -98,3 +98,9 @@ audit.access_log,action,READABLE,Access log,action
 audit.access_log,reason,READABLE,Access log,reason of a lock
 audit.access_log,record_id,READABLE,Access log,record ID
 audit.access_log,session_id,READABLE,Access log,session ID
+vault.idempotency_key,sub,READABLE,Idempotency key,sub
+vault.idempotency_key,key_hash,READABLE,Idempotency key,hash of the key
+vault.idempotency_key,route,READABLE,Idempotency key,route name
+vault.idempotency_key,body_check,READABLE,Idempotency key,check value of the request
+vault.idempotency_key,record_id,READABLE,Idempotency key,record ID
+vault.idempotency_key,expires_at,READABLE,Idempotency key,end time

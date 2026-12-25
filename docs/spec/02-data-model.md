@@ -182,7 +182,7 @@ SQL errors:
 |---|---|---|
 | `DV001` | Old epoch (own code, section 6.3) | Read the epoch again and repeat once. Then `key_change_running` |
 | `40001`, `40P01` | Serialisation fault, deadlock | Repeat the whole block once. Then `service_unavailable` |
-| `23505` on `idempotency_key_pk` | Second request with the same key | Replay, see [03, section 5](03-api.md) |
+| none on `idempotency_key_pk` | Second request with the same key. The `INSERT` has `ON CONFLICT DO NOTHING`: it waits for the first transaction and then adds no row | Replay, see [03, section 5](03-api.md) |
 | `23505` on `unlock_method_one_new_uq` | Two replacements of the same kind at the same time | `state_conflict` |
 | `57014`, `55P03` | Time limit, lock limit | `service_unavailable` |
 | `08xxx`, `53300`, `57P01` to `57P03` | No connection: also none within 5 seconds, and a server that stops or starts | `service_unavailable` |
@@ -230,7 +230,7 @@ public record LockedRecord(UUID id, int version, byte[] lockedContent, byte[] lo
 | `AgentRunDao`, `ProposalDao`, `OpenQuestionDao` | same names | app |
 | `PeriodDao`, `FilingDao`, `FrozenFilingDao` | same names | app |
 | `DeletionTaskDao` | `deletion_task` | app; `DeletionPickDao` worker |
-| `IdempotencyDao` | `idempotency_key` | app; purge: worker |
+| `IdempotencyDao` | `idempotency_key` | app. Methods: `add`, `mine`. Purge `deleteExpired`: worker |
 | `SourceDao`, `SourceVersionDao`, `CorpusReleaseDao`, `CorpusEventDao` | `corpus.*` | app |
 | `AccessLogDao` | `audit.access_log` | app. Methods: `add`, `page`. No other |
 | `RunnerStateDao`, `OpsReadDao` | `ops.runner_state`, sums for the operator page | worker |
@@ -239,7 +239,7 @@ public record LockedRecord(UUID id, int version, byte[] lockedContent, byte[] lo
 
 ## 6. Schema
 
-The blocks below are the full content of the migrations, in the order of the plan. Some files came first and have an earlier number: `V5` (section 6.12), `V6` (section 6.5) and `V7` (section 6.8). Grants and policies are in section 7; in the real files they stand directly after the tables of the same migration.
+The blocks below are the full content of the migrations, in the order of the plan. Three files came first and have an earlier number: `V5` (section 6.12), `V6` (section 6.5) and `V7` (section 6.8). Grants and policies are in section 7; in the real files they stand directly after the tables of the same migration.
 
 ### 6.1 `V1__db_schemas.sql`, `V2__account_user.sql`
 
@@ -562,7 +562,7 @@ CREATE TABLE vault.idempotency_key (
   sub         TEXT NOT NULL,
   key_hash    BYTEA NOT NULL,                     -- SHA-256 of the key
   route       TEXT NOT NULL,                      -- for example 'POST /api/uploads'
-  body_check  BYTEA NOT NULL,                     -- HMAC-SHA-256 of the body; key = the idempotency key itself
+  body_check  BYTEA NOT NULL,                     -- HMAC-SHA-256 of path and body; key = the idempotency key itself
   record_id   UUID NOT NULL,
   expires_at  TIMESTAMPTZ NOT NULL,
   CONSTRAINT idempotency_key_pk       PRIMARY KEY (sub, key_hash),
@@ -597,6 +597,9 @@ CREATE INDEX deletion_task_due_ix ON vault.deletion_task (due_at) WHERE state IN
 ```
 
 `body_check`: a request body can be short and easy to guess (a year, for example), so a plain hash would show it to a thief. The HMAC key is the idempotency key, 122 random bits, and the database holds only its hash.
+
+- Both values come from `IdempotencyKey` in `vault-crypto`. The key is the 16 bytes of the UUID. `key_hash` is their SHA-256. The HMAC message is the path as it came, one byte 0, then the body as it came. No key of the vault takes part, so it also works while the vault is locked.
+- `IdempotencyPurge` runs at the start and then daily, in parts of 500 rows (T), and only while the instance has the lock. A row counts until it is deleted.
 
 ### 6.9 `V13__ai_consent_and_month.sql`
 
@@ -1012,13 +1015,16 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON
   vault.stored_object, vault.upload, vault.page_set, vault.document, vault.value_set, vault.split_plan,
   vault.index_snapshot, vault.job, vault.job_attempt, vault.job_result, vault.consent, vault.ai_month,
   vault.agent_run, vault.proposal, vault.open_question, vault.period, vault.filing, vault.frozen_filing,
-  vault.deletion_task, vault.idempotency_key,
+  vault.deletion_task,
   session.vault_session, session.unlock_check
   TO docvault_app;
 
 -- Nobody changes an old key, and a key change goes only with its vault.
 GRANT SELECT, INSERT, DELETE ON vault.old_vault_key TO docvault_app;
 GRANT SELECT, INSERT, UPDATE ON vault.key_change TO docvault_app;
+
+-- Nobody changes a key row. DELETE is for the step ROWS of an account deletion (section 14.2).
+GRANT SELECT, INSERT, DELETE ON vault.idempotency_key TO docvault_app;
 
 GRANT SELECT, INSERT, UPDATE ON corpus.source, corpus.source_version TO docvault_app;
 GRANT SELECT, INSERT ON corpus.corpus_release, corpus.corpus_event TO docvault_app;
@@ -1747,7 +1753,7 @@ What this means:
 
 ## 19. Build slices
 
-Each slice is one small pull request. "Needs" names slices of this file, or a part. The file numbers show the final order. A slice can come before a lower number (the corpus of DM18, the access log and the idempotency keys of DM8 have `V5`, `V6` and `V7`), so until the first real document the files are renumbered and test databases are made new (section 15, rule 2).
+Each slice is one small pull request. "Needs" names slices of this file, or a part. The file numbers show the final order. A slice can come before a lower number (the corpus of DM18, the access log and the idempotency keys of DM8 came first and have `V5`, `V6` and `V7`), so until the first real document the files are renumbered and test databases are made new (section 15, rule 2).
 
 | No. | Slice | Needs | Done when |
 |---|---|---|---|
