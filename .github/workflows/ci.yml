@@ -98,6 +98,9 @@ jobs:
       - name: The check of trusted runs and gates finds planted faults
         if: ${{ !cancelled() }}
         run: ci/test-merge-check.sh
+      - name: The search for a candidate finds planted faults
+        if: ${{ !cancelled() }}
+        run: ci/test-find-candidate.sh
       - name: The daily look at the workflows finds planted faults
         if: ${{ !cancelled() }}
         run: ci/test-watch.sh
