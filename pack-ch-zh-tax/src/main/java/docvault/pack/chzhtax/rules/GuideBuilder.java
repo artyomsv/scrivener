@@ -195,14 +195,15 @@ final class GuideBuilder {
         return Stream.concat(list, fields(input.lines(), line.column()).stream()).toList();
     }
 
-    /** Without a result. The note of the other line says why. */
+    /** Without a result. The note of the other line says why, if it has one. */
     private Optional<Result> missingPart(Formula formula, List<GuideField> others) {
         Set<String> parts = formula.parts(facts);
         return others.stream()
                 .filter(field -> parts.contains(field.id()))
                 .filter(field -> field.amount().isEmpty() && !SETTLED.contains(field.state()))
                 .findFirst()
-                .map(field -> new Result(List.of(), Optional.empty(), field.noteKey()));
+                .map(field -> field.noteKey().orElse(GuideNotes.PART_MISSING))
+                .map(note -> new Result(List.of(), Optional.empty(), Optional.of(note)));
     }
 
     private boolean isUseful(LineInputs input, PaperValues papers, List<GuideField> sources) {
@@ -219,6 +220,7 @@ final class GuideBuilder {
                 && (onlyRole
                         || !papers.values().isEmpty()
                         || papers.open()
+                        || input.hasPaper(facts)
                         || sources.stream()
                                 .anyMatch(field -> field.state() != GuideFieldState.EMPTY));
     }

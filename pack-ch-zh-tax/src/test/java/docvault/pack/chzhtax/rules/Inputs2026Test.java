@@ -1,9 +1,11 @@
 package docvault.pack.chzhtax.rules;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import docvault.arch.Covers;
 import docvault.pack.api.DocumentTypeDef;
+import docvault.pack.api.YearFacts;
 import docvault.pack.chzhtax.SpecTable;
 import docvault.pack.chzhtax.ZurichTaxPack;
 import docvault.pack.chzhtax.rules.Paper.Choice;
@@ -61,6 +63,7 @@ class Inputs2026Test {
                         .entries("test_entry")
                         .lines("test", 2)
                         .compared("test", 3)
+                        .always("test_type")
                         .build();
 
         assertEquals(
@@ -71,7 +74,8 @@ class Inputs2026Test {
                         "test.1: test_answer",
                         "test.1: test_choice of debt_statement",
                         "test.1: test_entry",
-                        "test.1: test_field of debt_statement"),
+                        "test.1: test_field of debt_statement",
+                        "test.1: test_type"),
                 problems(List.of(broken)));
     }
 
@@ -102,11 +106,63 @@ class Inputs2026Test {
                                 .collect(Collectors.toSet())));
     }
 
+    /** Else the guide does not see that the part is open, and a sum without it looks complete. */
+    @Test
+    void eachPartOfAFormulaIsAnInputOfItsLine() {
+        List<Formula> formulas = new Rules2026().formulas();
+        for (TestYear year : List.of(TestYear.single(), TestYear.couple())) {
+            long parts =
+                    formulas.stream()
+                            .mapToLong(formula -> formula.parts(year.facts()).size())
+                            .sum();
+            assertTrue(parts > 20, "parts: " + parts);
+            assertEquals(List.of(), strangeParts(formulas, year.facts()));
+        }
+
+        Formula broken =
+                new LineSum(
+                        "ch-zh-tax.line.premiums.607",
+                        List.of("ch-zh-tax.line.premiums.601", "ch-zh-tax.line.premiums.605"));
+        assertEquals(
+                List.of("ch-zh-tax.line.premiums.607: ch-zh-tax.line.premiums.605"),
+                strangeParts(List.of(broken), TestYear.single().facts()));
+    }
+
+    private static List<String> strangeParts(List<Formula> formulas, YearFacts facts) {
+        Map<String, FormLine> lines =
+                new Rules2026()
+                        .sections().stream()
+                                .flatMap(section -> section.all().stream())
+                                .collect(Collectors.toMap(FormLine::id, Function.identity()));
+        List<String> strange = new ArrayList<>();
+        for (Formula formula : formulas) {
+            FormLine line = lines.get(formula.lineId());
+            LineInputs inputs = LineInputs.of(Inputs2026.ALL, line.place());
+            for (String part : formula.parts(facts)) {
+                FormLine other = lines.get(part);
+                boolean known =
+                        inputs.lines().contains(other.place())
+                                || inputs.compared().contains(other.place());
+                boolean sameColumn =
+                        other.column() == line.column()
+                                || other.column() == Column.BOTH
+                                || line.column() == Column.BOTH;
+                if (!known || !sameColumn) {
+                    strange.add(formula.lineId() + ": " + part);
+                }
+            }
+        }
+        return strange;
+    }
+
     private static List<String> problems(List<LineInputs> all) {
         Set<String> problems = new TreeSet<>();
         for (LineInputs inputs : all) {
             List<String> unknown = new ArrayList<>();
             inputs.papers().forEach(paper -> unknown.addAll(unknownFields(paper)));
+            inputs.types().stream()
+                    .filter(type -> !TYPES.containsKey("ch-zh-tax." + type))
+                    .forEach(unknown::add);
             Stream.concat(inputs.answers().stream(), inputs.entries().stream())
                     .filter(entry -> !OwnForms.QUESTIONS.containsKey(entry))
                     .forEach(unknown::add);

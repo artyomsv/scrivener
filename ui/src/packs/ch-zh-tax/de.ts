@@ -576,6 +576,10 @@ export const de: Record<string, string> = {
     "Ihre Eingabe gilt. Die Berechnung steht in den Schritten.",
   "ch-zh-tax.note.own_entry_only": "Ihre Eingabe, ohne Berechnung.",
   "ch-zh-tax.note.answer_missing": "Für diese Zeile fehlt eine Antwort.",
+  "ch-zh-tax.note.paper_twice":
+    "Prüfen: Zwei Belege desselben Ausstellers können denselben Betrag zeigen, zum Beispiel für das Jahr und für einen Monat. Er wäre dann doppelt gezählt.",
+  "ch-zh-tax.note.part_missing":
+    "Eine andere Zeile, die es hier braucht, hat noch keinen Betrag.",
   "ch-zh-tax.note.part_year":
     "Nicht unterstützt: Steuerpflicht nur für einen Teil des Jahres in Zürich.",
   "ch-zh-tax.note.list_value_missing":
@@ -640,7 +644,15 @@ export const de: Record<string, string> = {
   "ch-zh-tax.note.premium_reduction_high":
     "Die Prämienverbilligung ist höher als die bezahlten Prämien.",
   "ch-zh-tax.note.premium_fund_contradicts":
-    "Prüfen: Ein Beleg zeigt Beiträge an die 2. Säule oder die Säule 3a, Ihre Antwort ist Nein.",
+    "Prüfen: Ein Beleg oder Ihre Eingabe zeigt Beiträge an die 2. Säule oder die Säule 3a, Ihre Antwort ist Nein.",
+  "ch-zh-tax.note.premium_kind":
+    "Auf einer Prämienrechnung fehlt die Art der Versicherung, oder niemand hat sie geprüft: Unfall oder Leben.",
+  "ch-zh-tax.note.premium_amount":
+    "Auf einem Beleg fehlt der Betrag der Prämie. Ohne ihn wäre die Summe zu tief.",
+  "ch-zh-tax.note.premium_person":
+    "Prüfen: Ein Beleg nennt eine Person, die nicht in dieser Steuererklärung steht oder für die kein Abzug besteht.",
+  "ch-zh-tax.note.premium_interest":
+    "Ein Bankbeleg zeigt Erträge, aber nicht, wie viel davon Zinsen von Sparkapitalien sind. Bitte prüfen und den Betrag selbst eingeben.",
   "ch-zh-tax.note.premium_children":
     "Der Kinderabzug passt zu keiner Zahl von Kindern. Davon hängt der maximale Abzug ab.",
   "ch-zh-tax.note.premium_supported":

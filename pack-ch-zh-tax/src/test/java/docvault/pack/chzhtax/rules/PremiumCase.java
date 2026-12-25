@@ -26,6 +26,7 @@ final class PremiumCase {
     private final List<PersonFact> persons = new ArrayList<>();
     private final List<DocumentFact> documents = new ArrayList<>();
     private final Map<String, OwnEntry> entries = new LinkedHashMap<>();
+    private Optional<String> issuer = Optional.empty();
 
     /** One person with a pension fund. */
     static PremiumCase single() {
@@ -72,6 +73,12 @@ final class PremiumCase {
         return this;
     }
 
+    /** For all papers that follow. Without it, each paper has its own issuer. */
+    PremiumCase issuer(String name) {
+        issuer = Optional.of(name);
+        return this;
+    }
+
     PremiumCase health(String amount) {
         return paper("health_premiums", Map.of("premiums_health", "CHF " + amount));
     }
@@ -92,7 +99,7 @@ final class PremiumCase {
                         TestYear.id(name),
                         "ch-zh-tax." + type,
                         Optional.of(person),
-                        Optional.of("TEST-issuer"),
+                        Optional.of(issuer.orElse(name + "-issuer")),
                         values.entrySet().stream()
                                 .map(entry -> value(name, entry.getKey(), entry.getValue()))
                                 .toList()));
@@ -197,6 +204,19 @@ final class PremiumCase {
 
     void assertReady(String amount, String id) {
         assertReady(new BigDecimal(amount), id);
+    }
+
+    /** The sum stays visible, and a person must look at it. */
+    void assertTwice(String amount, String id) {
+        GuideField line = line(id);
+        assertEquals(GuideFieldState.NEEDS_CHECK, line.state(), id);
+        assertEquals(Optional.of(GuideNotes.PAPER_TWICE), line.noteKey(), id);
+        assertAmount(amount, id);
+    }
+
+    void assertAmount(String amount, String id) {
+        BigDecimal found = line(id).amount().orElseThrow().amount();
+        assertEquals(0, new BigDecimal(amount).compareTo(found), id + ": " + found);
     }
 
     void assertEmpty(String id) {

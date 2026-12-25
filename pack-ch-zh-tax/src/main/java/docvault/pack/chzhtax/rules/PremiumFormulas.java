@@ -12,6 +12,7 @@ final class PremiumFormulas {
 
     private static final String TOTAL = "ch-zh-tax.line.income_total.";
 
+    private static final List<String> PAPERS = lines("601", "602", "603");
     private static final List<String> PAID = lines("601", "602", "603", "604");
 
     private final List<RuleConstant> year;
@@ -24,9 +25,10 @@ final class PremiumFormulas {
         PremiumFormulas rules = new PremiumFormulas(year);
         List<Formula> all = new ArrayList<>();
         SubInputs2026.premiums().stream()
-                .filter(inputs -> PAID.contains("ch-zh-tax.line." + inputs.line()))
+                .filter(inputs -> PAPERS.contains("ch-zh-tax.line." + inputs.line()))
                 .map(PremiumPapers::new)
                 .forEach(all::add);
+        all.add(new SavingsInterest(LINE + "604"));
         all.add(new LineSum(LINE + "607", PAID));
         all.add(new PremiumReduction(LINE + "605"));
         all.add(new PremiumsPaid(LINE + "606", LINE + "607", LINE + "605"));

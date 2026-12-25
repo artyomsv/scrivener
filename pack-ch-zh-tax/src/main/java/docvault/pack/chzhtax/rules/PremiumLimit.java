@@ -1,5 +1,6 @@
 package docvault.pack.chzhtax.rules;
 
+import docvault.pack.api.DocumentFact;
 import docvault.pack.api.Money;
 import docvault.pack.api.OwnEntry;
 import docvault.pack.api.ValueFact;
@@ -22,6 +23,18 @@ record PremiumLimit(String lineId, boolean couple, Limits limits) implements For
     private static final List<String> PILLAR_3A =
             Stream.of(262, 263, 276, 278).map(code -> PensionFormulas.LINE + code).toList();
 
+    /**
+     * The deductions for pillar 3a that the user typed. No compared lines: without an earned income
+     * these lines have no amount, and that says nothing about the premiums.
+     */
+    private static final List<String> CLAIMED = List.of("line_260", "line_261", "line_264");
+
+    /** Each of these papers is there only because of a payment. */
+    private static final Map<String, List<String>> PAYMENTS =
+            Map.of(
+                    "pension_fund_purchase", List.of("amount"),
+                    "pillar3a_certificate", List.of("paid_ordinary", "paid_purchase"));
+
     record Limits(RuleConstant withPension, RuleConstant withoutPension) {}
 
     @Override
@@ -38,6 +51,9 @@ record PremiumLimit(String lineId, boolean couple, Limits limits) implements For
                 funds.contains(Optional.of("YES"))
                         || PILLAR_3A.stream()
                                 .flatMap(line -> Stream.ofNullable(otherLines.get(line)))
+                                .anyMatch(amount -> amount.amount().signum() > 0)
+                        || CLAIMED.stream()
+                                .flatMap(entry -> data.answers().amount(entry).stream())
                                 .anyMatch(amount -> amount.amount().signum() > 0);
         if (paid) {
             return limit(limits.withPension());
@@ -45,7 +61,7 @@ record PremiumLimit(String lineId, boolean couple, Limits limits) implements For
         if (funds.contains(Optional.<String>empty())) {
             return new Result(List.of(), Optional.of(GuideNotes.ANSWER_MISSING));
         }
-        if (isContributionPossible(data)) {
+        if (isContributionPossible(data) || isOwnAmountUnclear(data, otherLines)) {
             return new Result(List.of(), Optional.of(PremiumTexts.FUND_CONTRADICTS));
         }
         return limit(limits.withoutPension());
@@ -63,19 +79,44 @@ record PremiumLimit(String lineId, boolean couple, Limits limits) implements For
 
     /** The answers say no. A paper with another answer, or an unread one, decides nothing. */
     private static boolean isContributionPossible(ReturnFacts data) {
-        Stream<ValueFact> values =
-                Stream.of(
-                                data.values(Who.ANY, "salary_certificate", "pension_fund_ordinary"),
-                                data.values(Who.ANY, "salary_certificate", "pension_fund_purchase"),
-                                data.values(Who.ANY, "pension_fund_purchase", "amount"),
-                                data.values(Who.ANY, "pillar3a_certificate", "paid_ordinary"),
-                                data.values(Who.ANY, "pillar3a_certificate", "paid_purchase"))
-                        .flatMap(List::stream);
-        return values.anyMatch(value ->
-                value.state() != ValueState.CHECKED || ReturnFacts.isMoreThanZero(value))
-                || data.answers()
-                        .amount("line_280")
-                        .filter(own -> own.amount().signum() != 0)
-                        .isPresent();
+        Stream<ValueFact> salary =
+                Stream.of("pension_fund_ordinary", "pension_fund_purchase")
+                        .flatMap(field ->
+                                data.values(Who.ANY, "salary_certificate", field).stream());
+        return salary.anyMatch(PremiumLimit::isPaidOrUnread)
+                || PAYMENTS.entrySet().stream()
+                        .anyMatch(type ->
+                                data.papers(type.getKey()).stream()
+                                        .anyMatch(
+                                                paper -> isPayment(data, paper, type.getValue())));
+    }
+
+    /** Also without an amount: the paper itself says that somebody paid. */
+    private static boolean isPayment(ReturnFacts data, DocumentFact paper, List<String> fields) {
+        List<ValueFact> amounts =
+                fields.stream()
+                        .flatMap(field -> data.values(Who.ANY, paper, field).stream())
+                        .toList();
+        return amounts.isEmpty() || amounts.stream().anyMatch(PremiumLimit::isPaidOrUnread);
+    }
+
+    private static boolean isPaidOrUnread(ValueFact value) {
+        return value.state() != ValueState.CHECKED || ReturnFacts.isMoreThanZero(value);
+    }
+
+    /** An own amount that is not 0, or that nobody can read. */
+    private static boolean isOwnAmountUnclear(ReturnFacts data, Map<String, Money> otherLines) {
+        boolean typed =
+                Stream.concat(CLAIMED.stream(), Stream.of("line_280"))
+                        .filter(data.answers()::isGiven)
+                        .anyMatch(entry ->
+                                data.answers()
+                                        .amount(entry)
+                                        .filter(own -> own.amount().signum() == 0)
+                                        .isEmpty());
+        return typed
+                || PILLAR_3A.stream()
+                        .flatMap(line -> Stream.ofNullable(otherLines.get(line)))
+                        .anyMatch(amount -> amount.amount().signum() != 0);
     }
 }

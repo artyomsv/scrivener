@@ -20,6 +20,7 @@ record PremiumReduction(String lineId) implements Formula {
     @Override
     public Result result(YearFacts facts, List<OwnEntry> entries, Map<String, Money> otherLines) {
         ReturnFacts data = new ReturnFacts(facts, entries);
+        PremiumPersons persons = new PremiumPersons(facts, entries);
         List<ValueFact> open = new ArrayList<>();
         for (DocumentFact paper : data.papers(PAPER)) {
             List<ValueFact> amounts = data.values(Who.ANY, paper, "premium_reduction");
@@ -37,6 +38,9 @@ record PremiumReduction(String lineId) implements Formula {
                                     && amounts.stream().noneMatch(ReturnFacts::isMoreThanZero);
             if (!clear || !ReturnFacts.areUsable(amounts)) {
                 return new Result(List.of(), Optional.of(PremiumTexts.REDUCTION));
+            }
+            if (!amounts.isEmpty() && !persons.areOfTheReturn(paper)) {
+                return new Result(List.of(), Optional.of(PremiumTexts.PERSON));
             }
             open.addAll(amounts);
         }

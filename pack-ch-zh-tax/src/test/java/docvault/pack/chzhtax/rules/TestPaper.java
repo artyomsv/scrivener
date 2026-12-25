@@ -17,13 +17,20 @@ final class TestPaper {
     private final String name;
     private final String type;
     private final UUID person;
+    private String issuer;
     private final List<ValueFact> values = new ArrayList<>();
 
-    /** The name makes the IDs, so two papers of a test need two names. */
+    /** The name makes the IDs and the issuer, so two papers of a test need two names. */
     TestPaper(String name, String type, UUID person) {
         this.name = "TEST-" + name;
         this.type = "ch-zh-tax." + type;
         this.person = person;
+        this.issuer = this.name + "-issuer";
+    }
+
+    TestPaper issuer(String other) {
+        issuer = other;
+        return this;
     }
 
     TestPaper francs(String field, String amount) {
@@ -68,6 +75,6 @@ final class TestPaper {
 
     DocumentFact build() {
         return new DocumentFact(
-                TestYear.id(name), type, Optional.of(person), Optional.of("TEST-issuer"), values);
+                TestYear.id(name), type, Optional.of(person), Optional.of(issuer), values);
     }
 }

@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 /** Rule C17, line 616: the limit of a couple or of one person, with children and others. */
@@ -32,6 +33,16 @@ record PremiumLimitSum(String lineId, String couple, String single, Extra childr
 
     @Override
     public Set<String> parts(YearFacts facts) {
+        return Stream.of(
+                        amounts(facts).stream(),
+                        children.deductions().stream(),
+                        supported.deductions().stream())
+                .flatMap(lines -> lines)
+                .collect(Collectors.toSet());
+    }
+
+    /** The lines of the sum. The deductions are not in it, they only decide about the extras. */
+    private Set<String> amounts(YearFacts facts) {
         return Set.of(base(facts), children.line(), supported.line());
     }
 
@@ -47,10 +58,10 @@ record PremiumLimitSum(String lineId, String couple, String single, Extra childr
         if (supported.isForgotten(otherLines)) {
             return new Result(List.of(), Optional.of(PremiumTexts.SUPPORTED));
         }
-        if (!LineSum.areUsable(parts(facts), otherLines)) {
+        if (!LineSum.areUsable(amounts(facts), otherLines)) {
             return new Result(List.of(), Optional.of(PensionTexts.AMOUNT_UNUSABLE));
         }
-        List<Operand> operands = LineSum.operands(parts(facts), otherLines);
+        List<Operand> operands = LineSum.operands(amounts(facts), otherLines);
         Steps steps = new Steps();
         steps.round(steps.sum(operands));
         return new Result(steps.all(), Optional.empty());

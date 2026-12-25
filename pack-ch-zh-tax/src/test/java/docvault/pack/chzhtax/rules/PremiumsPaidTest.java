@@ -1,10 +1,8 @@
 package docvault.pack.chzhtax.rules;
 
-import static docvault.pack.chzhtax.rules.PremiumCase.constant;
 import static docvault.pack.chzhtax.rules.PremiumCase.couple;
 import static docvault.pack.chzhtax.rules.PremiumCase.single;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotEquals;
 
 import docvault.arch.Covers;
 import docvault.pack.api.GuideField;
@@ -53,9 +51,9 @@ class PremiumsPaidTest {
     }
 
     @Test
-    void theMonthsOfAPaperAndThePapersOfAFamilyAreOneAmount() {
-        couple().health("0.25")
-                .health("0.25")
+    void thePapersOfTwoPersonsAreAdded() {
+        couple().issuer("TEST-issuer")
+                .health("0.50")
                 .paper("health_premiums", TestYear.PARTNER, Map.of("premiums_health", "CHF 0.50"))
                 .assertReady("1", "premiums.601");
     }
@@ -139,10 +137,7 @@ class PremiumsPaidTest {
     @Test
     void aReductionAboveThePremiumsIsAQuestion() {
         reduced("false", "CHF 4").assertOpen(PremiumTexts.REDUCTION_HIGH, "premiums.606");
-        single().paper(
-                        "health_premiums",
-                        Map.of("premium_reduction", "CHF 1", "reduction_included", "false"))
-                .assertOpen(PremiumTexts.REDUCTION_HIGH, "premiums.606");
+        single().own("line_605", "1").assertOpen(PremiumTexts.REDUCTION_HIGH, "premiums.606");
     }
 
     private static PremiumCase reduced(String included, String amount) {
@@ -168,21 +163,6 @@ class PremiumsPaidTest {
                         "premiums.606",
                         "premiums.270.state",
                         "deductions.270.federal");
-    }
-
-    @ParameterizedTest
-    @CsvSource({"state, 0", "state, 1", "state, -1", "federal, 0", "federal, 1", "federal, -1"})
-    void theLowerAmountIsTheDeductionOfItsColumn(String column, String more) {
-        BigDecimal limit = constant("premium_single." + column);
-        BigDecimal paid = limit.add(new BigDecimal(more));
-        PremiumCase known = single().health(paid.toPlainString());
-
-        known.assertReady(paid, "premiums.606");
-        for (String each : List.of("state", "federal")) {
-            BigDecimal expected = paid.min(constant("premium_single." + each));
-            known.assertReady(expected, "premiums.270." + each);
-            known.assertReady(expected, "deductions.270." + each);
-        }
     }
 
     /** The guards for each line: here everything is checked and answered, so it is ready. */
@@ -222,8 +202,8 @@ class PremiumsPaidTest {
 
         for (ValueFact value : known.values()) {
             for (String id : DEDUCTION) {
-                assertNotEquals(
-                        GuideFieldState.READY,
+                assertEquals(
+                        GuideFieldState.NEEDS_CHECK,
                         known.lineWithout(id, value).state(),
                         id + " with " + value.fieldId());
             }

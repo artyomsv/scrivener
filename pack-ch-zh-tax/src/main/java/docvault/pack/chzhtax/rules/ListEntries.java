@@ -11,6 +11,11 @@ import java.util.stream.Stream;
 /** The entries of the forms 340 and 355 and of line 30.3, in the order of the papers. */
 final class ListEntries {
 
+    /** One of them is enough to tell two papers of one bank or insurer apart. */
+    private static final String[] NUMBERS = {
+        "client_last4", "account_last4", "start_year", "end_year"
+    };
+
     private final YearFacts facts;
 
     private ListEntries(YearFacts facts) {
@@ -111,6 +116,41 @@ final class ListEntries {
 
     private ListEntry entry(
             ListColumn column, PaperPart part, List<ValueFact> values, Result result) {
-        return ListEntry.of(column, part, facts, values, result);
+        boolean twice =
+                result.doubt().isEmpty()
+                        && isMoreThanZero(result)
+                        && isOnAnotherPaper(column, part.document());
+        return ListEntry.of(
+                column,
+                part,
+                facts,
+                values,
+                twice ? new Result(result.steps(), Optional.of(GuideNotes.PAPER_TWICE)) : result);
+    }
+
+    private static boolean isMoreThanZero(Result result) {
+        return !result.steps().isEmpty() && result.steps().getLast().result().amount().signum() > 0;
+    }
+
+    /** For example the tax statement of a bank holds the account of its interest statement too. */
+    private boolean isOnAnotherPaper(ListColumn column, DocumentFact paper) {
+        return facts.documents().stream()
+                .filter(other -> !other.documentId().equals(paper.documentId()))
+                .filter(other -> hasColumn(other, column))
+                .anyMatch(other -> SamePaper.isPossible(paper, other, NUMBERS));
+    }
+
+    private static boolean hasColumn(DocumentFact paper, ListColumn column) {
+        boolean statement = PaperPart.isOf(paper, "bank_tax_statement");
+        return switch (column) {
+            case TAX_VALUE, INCOME_A, INCOME_B ->
+                    statement || PaperPart.isOf(paper, "bank_interest_statement");
+            case DEBT ->
+                    PaperPart.isOf(paper, "debt_statement")
+                            || (statement
+                                    && Paper.values(paper, "debt_total").stream()
+                                            .anyMatch(ReturnFacts::isMoreThanZero));
+            case INSURANCE -> PaperPart.isOf(paper, "life_insurance_value");
+        };
     }
 }
