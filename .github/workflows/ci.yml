@@ -165,6 +165,8 @@ jobs:
         run: ci/gradle-base-check.sh build-logic
       - name: All modules build and testFast is green
         run: ./gradlew build
+      - name: The OpenAPI file is the one that the code makes
+        run: ci/openapi-check.sh
       - name: A change in a scanned file starts the tests of arch again
         run: ci/gradle-base-check.sh arch
       - name: Two builds give the same jar bytes
@@ -204,6 +206,7 @@ jobs:
           path: |
             **/build/reports/tests/
             **/build/test-results/**/*.xml
+            build/openapi/
           retention-days: 7
           if-no-files-found: ignore
 
@@ -269,7 +272,7 @@ jobs:
         run: ci/gradle-base-check.sh mirror
 
   # deploy/local/init.sh is for the computers of people, so it is tested on Linux and in Git Bash.
-  # deploy/local/compose.yml is tested on Linux, in two parts at the same time. ci/local-parts.list says
+  # deploy/local/compose.yml is tested on Linux, in three parts at the same time. ci/local-parts.list says
   # which script is in which part.
   local-init:
     needs: changes
@@ -281,6 +284,8 @@ jobs:
           - part: rules
             runner: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
           - part: runs
+            runner: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
+          - part: stack
             runner: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
           - part: windows
             runner: windows-2025

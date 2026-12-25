@@ -65,13 +65,23 @@ make_service() {
   chmod -R a+rX "$work/service"
 }
 
+# Ends when the service listens. So the time of its start never counts for a case about web.
 start_service() { # name of the container
+  local end
   services+=("$1")
   docker run --detach --name "$1" --network "$network" --network-alias vault-service.localhost --read-only \
     --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges --volume "$work/service:/service:ro" \
     "$(awk '$1 == "temurin-jre" { print $3 }' deploy/images.lock)" \
     java -Dsun.net.httpserver.nodelay=true -cp /service TestService TEST-word /service/own-headers 8443=/service/right.p12 \
     8444=/service/other-name.p12 8445=/service/other-ca.p12 >/dev/null
+  end=$((SECONDS + 60))
+  until [[ $(docker logs "$1" 2>&1) == *ready* ]]; do
+    if [[ $SECONDS -ge $end ]]; then
+      docker logs "$1" >&2
+      fail "the test service does not start"
+    fi
+    sleep 0.1
+  done
 }
 
 # True as soon as the service answers through web
@@ -148,15 +158,21 @@ test_limits() {
 # The limit is 50 per second and 100 at once, for both paths together, also with a slash at the end. So
 # the number of good answers depends on the time. With two counters it would be two times as large.
 test_open_paths() {
-  local start=${EPOCHREALTIME/./} passed most together
+  local start=${EPOCHREALTIME/./} passed most together crowd
   curl --silent --cacert "$ca" "${web_place[@]}" --max-time 15 --parallel --parallel-max 20 --output /dev/null --write-out '%{http_code}\n' \
     "$page/api/{me,public-config,me/}?[1-300]" >"$work/codes"
   most=$((103 + (${EPOCHREALTIME/./} - start) / 20000))
-  # Each 20 ms one request is good again, and this can be the last one of a round.
-  for _ in 1 2 3 4 5; do
-    ask "/api/me?[1-60]" app.localhost
+  # Each 20 ms one request is good again, and on a busy computer one request after the other is not
+  # faster than that. So a crowd keeps the limit full while this one asks.
+  curl --silent --cacert "$ca" "${web_place[@]}" --max-time 15 --parallel --parallel-max 20 --output /dev/null \
+    "$page/api/me?[1-100000]" &
+  crowd=$!
+  for _ in {1..50}; do
+    ask /api/me app.localhost
     if [[ $status == 429 ]]; then break; fi
   done
+  kill "$crowd" 2>/dev/null || true
+  wait "$crowd" 2>/dev/null || true
   check_answer "too many requests to the open paths" 429 "$no_store" ""
   no_body "too many requests to the open paths"
   same "429 says when to try again" "Retry-After: 1" "$(grep -i '^retry-after:' "$work/headers" || true)"
@@ -230,6 +246,7 @@ test_new_address() {
 # Reads each open file and each file in /tmp of the container, again and again. nginx deletes the name
 # of a temporary file at once, so a search by name is not enough. "-f" leaves out pipes and sockets.
 search='
+  touch /tmp/TEST-started
   until [ -e /tmp/TEST-stop ]; do
     for file in /proc/[0-9]*/fd/* $(find /tmp -type f); do
       if [ -f "$file" ] && grep -qF CANARY- "$file" 2>/dev/null; then readlink "$file" || echo "$file"; fi
@@ -237,11 +254,17 @@ search='
   done | sort -u'
 
 watched() { # title, command...
-  local title=$1 pid
+  local title=$1 pid end
   shift
-  docker exec "$container" rm -f /tmp/TEST-stop
+  docker exec "$container" rm -f /tmp/TEST-started /tmp/TEST-stop
   docker exec "$container" sh -c "$search" >"$work/found" &
   pid=$!
+  # Without this the body can be through before the first look, and then the case says nothing.
+  end=$((SECONDS + 60))
+  until docker exec "$container" test -e /tmp/TEST-started; do
+    [[ $SECONDS -lt $end ]] || fail "the search for files does not start"
+    sleep 0.1
+  done
   "$@"
   docker exec "$container" touch /tmp/TEST-stop
   wait "$pid" || fail "the search for files stopped"

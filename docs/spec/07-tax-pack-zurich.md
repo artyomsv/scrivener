@@ -103,7 +103,9 @@ interface Formula {
     Result result(YearFacts facts, List<OwnEntry> entries, Map<String, Money> otherLines);
     // The last step holds the result. No step = no result, which is not 0.
     // doubt = key of a note, if a person must look, for example because two values contradict
-    record Result(List<Step> steps, Optional<String> doubt) { }
+    // note = key of a note that changes no state: what the pack cannot check. It never hides a
+    // doubt, and it is only for what no rule of section 11 sends to a check
+    record Result(List<Step> steps, Optional<String> doubt, Optional<String> note) { }
 }
 record RuleConstant(String id, int year, Column column, BigDecimal value, Unit unit,
                     String sourceNeedId, String sourcePlace, LocalDate readOn, Status status) { }
@@ -697,8 +699,8 @@ Names: `min`, `max`, `clamp(x, low, high)`. `S` = state column, `F` = federal co
 | C11 | Side job (216/217) | `clamp(20% x side income, low, high)`, or the actual cost |
 | C12 | 220, 240 | C07 + C08 + C09 + C10 + C11, per person and column |
 | C13 | 250 | Sum of `interest` and `debt_interest`. If it is larger than the income from assets + CHF 50'000: `NEEDS_CHECK` |
-| C14 | 260, 261 | `min(paid_ordinary, 3a limit)`. With pension fund: small limit. Without: `min(20% x earned income, large limit)`. The form also asks for the amount really paid (262, 263) |
-| C15 | 264 (276, 278) | `min(paid_purchase, small limit)`, only if the ordinary payment reached its limit and `purchase_for_year` is 2025 or later. Else `NEEDS_CHECK`. The code cannot prove the gap of the earlier year; a note says so |
+| C14 | 260, 261 | `min(paid_ordinary, 3a limit)`. With pension fund: small limit. Without: `min(20% x earned income, large limit)`. The form also asks for the amount really paid (262, 263): the sum of `paid_ordinary` |
+| C15 | 264 (276, 278) | Per person `min(paid_purchase, purchase limit)`, only if the ordinary payment reached its limit and each `purchase_for_year` is 2025 or later and before the tax year. Else `NEEDS_CHECK` without an amount. The code cannot prove the gap of the earlier year; a note says so |
 | C16 | 606 | Health + accident + life premiums + savings interest - reduction (only if not already included) |
 | C17 | 616 | Base limit by couple or single and by "pays into 2nd pillar or 3a", + children x extra + supported persons x extra |
 | C18 | 270 | `min(C16, C17)` per column |
@@ -723,6 +725,11 @@ Names: `min`, `max`, `clamp(x, low, high)`. `S` = state column, `F` = federal co
 Notes on hard cases:
 
 - **C10 and C11, small salary:** if the flat minimum is larger than the salary itself, the line is `NEEDS_CHECK`. The rule for part-time and part-year work comes from the order [ZStB 26.1](https://www.zh.ch/de/steuern-finanzen/steuern/treuhaender/steuerbuch/steuerbuch-definition/zstb-26-1.html): to be taken from the corpus.
+- **C14, earned income:** the sum of the lines 100, 102, 120 and 122 of the person (101, 103, 121 and 123). Without a pension fund the net salary is the gross salary less the contributions to AHV, IV, EO and ALV, as [circular letter 18a of the ESTV](https://www.estv.admin.ch/dam/de/sd-web/yQgKmvu80LEr/dbst-ks-2025-1-018a-dv-de.pdf), no. 5.5, asks (22.12.2025, read on 25.12.2026). Without an earned income above 0 there is no deduction: `NEEDS_CHECK` without an amount. A daily allowance (140 to 143) or `earned_income_other` can make the 20% higher. The circular letter does not say how. So the line is `NEEDS_CHECK` if the payment reaches the 20% and such an income exists.
+- **C14, pension fund:** the answer `NO` and a line 10.1 above 0 contradict: `NEEDS_CHECK`. A person who changed between employment and self-employment in the year can have a higher limit (circular letter 18a, no. 5.7 g). The pack does not calculate it: the answer `YES` gives the small limit, and the user can type an own amount.
+- **C15:** the conditions are those of [BVV 3, art. 7a](https://fedlex.data.admin.ch/filestore/fedlex.data.admin.ch/eli/cc/1985/1778_1778_1778/20250101/de/pdf-a/fedlex-data-admin-ch-eli-cc-1985-1778_1778_1778-20250101-de-pdf-a.pdf) (edition of 1.1.2025, read on 25.12.2026) and of the guide 2026, page 14, number 14. `purchase_for_year` is the year of the gap, not of the payment (form 21, field t). It is at most 10 years before the tax year. One gap has only one purchase, so a year that is there twice gives `NEEDS_CHECK`. The payment is compared with the limit before it is rounded: one Rappen less is not enough. If the purchase of one person is not clear, line 264 has no amount, because it is one line for both. Not checked, and the note says so: the size of the gap, the income in that year, and that no retirement benefit was paid out.
+- **C19:** the employer writes a purchase that he took from the salary into line 10.2, and the pension fund certifies only what the person paid itself (form 21, notes 12 and 13). So both can be right, and a person must look. If a paper does not say whose it is, it counts as one of the same person. Not checked, and the note says so: a withdrawal of capital within three years ends the deduction (guide 2026, page 15, number 16.1). Not in the line: contributions to the AHV and IV and ordinary contributions that a person paid itself. No field holds them; the user types an own amount.
+- **C14, C15, C19, amounts:** an amount below 0, in another currency or without a number is not counted. The line is `NEEDS_CHECK` without an amount.
 - **C21:** if a statement is imported in the form, ZHprivateTax also imports its costs (13.4). The guide warns against typing them again.
 - **C24:** the guide names "contributions to pillar 3a". If a 3a **purchase** also lowers the rest income: not verified. If the line would change by it, it is `NEEDS_CHECK`.
 - **C27:** the 5% uses line 310 of the same column. So the state and the federal result differ.
@@ -1170,6 +1177,7 @@ G1 to G4 and G8 to G11 are settled: README, sections 9.9 and 16, has the change.
 | Federal part of a flat childcare bill that is not deductible (section 12) | A federal paper in the corpus; else tax office |
 | Part-time and part-year rule for flat job costs | Text of the order behind ZStB 26.1 |
 | 3a purchase and the two-earner deduction (C24) | Tax office or tax expert |
+| Daily allowances in the 20% for pillar 3a without a pension fund (C14) | Tax office or tax expert |
 | How the user confirms the lines `children` and `supported` (10.3). Without it, the return of a family cannot be `READY` | Owner, before the state of the return is built |
 | One own entry `line_<code>` for both columns (4.2): is it enough for lines where state and federal tax differ? | Owner, before the page of the guide is built |
 | Lines of a topic without support (10.2) | Tax office or tax expert |

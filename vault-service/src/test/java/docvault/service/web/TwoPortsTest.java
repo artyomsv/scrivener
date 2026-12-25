@@ -78,6 +78,8 @@ class TwoPortsTest {
                 "/ai/v1/chat/completions",
                 "/q/health/ready",
                 "/q/metrics",
+                "/q/openapi",
+                "/q/swagger-ui/",
                 "//internal/jobs/claim"
             })
     void anotherPathIsNotOnTheInternalPort(String path) throws Exception {

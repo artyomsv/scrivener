@@ -72,6 +72,7 @@ ui/
 - The rules are in `ui/eslint.config.js` and `ui/lint/`. `ui/lint/rules.test.ts` holds one planted fault per rule; the fault for the rule that needs types is in `ci/test-npm-projects.sh`. Code in `src` is only `.ts` and `.tsx`, because the rules read no other file. A comment cannot switch a rule off.
 - Only test files import `test`.
 - No tax word (README 3, rule 3) in the code, the paths and the text keys of `src`, except in `packs`. The texts of the translation files may use one, for example "Working paper, not a tax form". `ui/lint/coreWords.test.ts` checks this.
+- A type with the name of an API record is only in `api/generated.ts`. Exception: `i18n/language.ts`, because `i18n` imports nothing; a test compares both types.
 - Only `api` calls `fetch` or `XMLHttpRequest`.
 - Only `session` handles the unlock secret and the unlock key. The components that show or read the recovery key are therefore in `session`, not in `features`.
 - A component that two features need goes to `design/domain`. It gets data through props.
@@ -97,32 +98,36 @@ Rules:
 - A path parameter that is not a lower-case UUID shows P32 without a request.
 - Query parameters that are permitted: `page` (number) and `sort` (a name from a fixed list). Filters, search text, names, years and amounts never go into the URL.
 - `history.state` holds nothing of ours. Browsers can write it to disk for a session restore.
+- A path with another form (a coded letter, capital letters, a `/` at the end) also shows P32. A path that nobody can decode is replaced by `/not-found` before the router reads it, because the router would write it to the console.
 - On each route change: focus goes to the page heading (`h1`, `tabindex="-1"`), scroll goes to the top (Back restores the old place), and the title is `<page name> - <app.name>`.
 
 **Guard.** One component `RequireState` compares `needs` with `appState`:
 
 ```mermaid
 flowchart TD
-  A[Route opens] --> B{"GET /api/me known?"}
-  B -- no --> W[Start screen, no page content]
-  B -- yes --> C{needs A?}
+  A[Route opens] --> C{needs A?}
   C -- yes --> P[Show page]
-  C -- no --> D{Logged in?}
+  C -- no --> B{"GET /api/me known?"}
+  B -- no --> W[Start screen, no page content]
+  B -- yes --> D{Logged in?}
   D -- no --> P01["P01 /welcome"]
-  D -- yes --> R{needs CE or OP?}
+  D -- yes --> K{"CLOSING, and the page does not stay open?"}
+  K -- yes --> P27["P27 /settings/account"]
+  K -- no --> R{needs CE or OP?}
   R -- yes, role is there --> P
   R -- yes, role is missing --> E404[Page not found]
   R -- no --> S{appState}
-  S -- CLOSING --> P27["P27 /settings/account"]
   S -- NO_VAULT or SETUP, page needs S or V --> P02["P02 /setup"]
   S -- LOCKED, page needs V --> P03["P03 /unlock"]
   S -- enough --> P
 ```
 
 - In `CLOSING`, the pages P21, P22, P24, P25, P27 and P31 stay open. All others go to P27.
+- An unknown state of a newer service opens no page: screen X4.
+- The guard only shows the page that helps. It replaces no check of the service.
 - A user with a role but no vault can use the admin pages. P02 shows a link to them.
 - A missing role shows "Page not found", not "Forbidden".
-- **Return path.** Before a jump to `/welcome` or `/unlock`, `session/returnPath.ts` stores the wanted path in `sessionStorage` (key `docvault.return`). It is read once and deleted. It is used only if it matches a known route pattern with UUIDs. Anything else is ignored.
+- **Return path.** Before a jump to `/welcome` or `/unlock`, `session/returnPath.ts` stores the wanted path in `sessionStorage` (key `docvault.return`). It is read once and deleted. It is used only if it matches a known route pattern with UUIDs. Anything else is ignored. The home page is not stored. After the login the service always opens `/`; there the app takes the return path, and the guard decides again for this page.
 
 ### 2.4 Code splitting
 
@@ -211,8 +216,10 @@ export interface ApiError {
 
 export type ApiPath = `/api/${string}`;      // as in README 8: '/api/documents/{documentId}'
 
-export interface CallOptions {
-  method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+export type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+
+export interface CallOptions<Name extends Method = Method> {
+  method?: Name;
   ids?: Record<string, string | number>;               // a value for each name in the path
   query?: Record<string, string | number | boolean>;   // only the names of part 03, section 1
   json?: unknown;
@@ -223,10 +230,11 @@ export interface CallOptions {
   idempotencyKey?: string; // needed for creating POST calls
 }
 
-export function apiFetch(path: ApiPath, options: CallOptions): Promise<unknown>;
+export function apiFetch<Path extends ApiPath, Name extends Method = 'GET'>(
+  path: Path, options: CallOptions<Name>): Promise<Answer<Path, Name>>;
 ```
 
-A call names the path as the OpenAPI file writes it, with the IDs apart. So the generated types can later give each call the type of its answer from the path and the method, and no call has to change.
+A call names the path as the OpenAPI file writes it, with the IDs apart. So the generated types give each call the type of its answer from the path and the method (`api/answer.ts`). It is `unknown` as long as the server does not have this path.
 
 Steps of each call:
 
@@ -239,7 +247,7 @@ Steps of each call:
 
 An idempotency key is made once per form opening, not per click. So a double click or a repeat after a lost answer makes one record.
 
-Types come from the OpenAPI file with `openapi-typescript` into `api/generated.ts`. CI fails if the file is old. If an answer holds an unknown state or type, the UI shows the word "Unknown state" with the icon `help` and offers no action for it. An unknown state never looks like success.
+Types come from the OpenAPI file with `openapi-typescript` into `api/generated.ts`. CI fails if the file is old. Nobody writes an API type by hand (part 03, section 16). If an answer holds an unknown state or type, the UI shows the word "Unknown state" with the icon `help` and offers no action for it. An unknown state never looks like success.
 
 ### 3.4 Central reactions
 

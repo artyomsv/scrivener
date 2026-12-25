@@ -22,7 +22,7 @@ import org.eclipse.microprofile.config.inject.ConfigProperty;
 class CsrfFilter {
 
     /** Directly after the login check, and before all that looks at the body. */
-    private static final int ORDER = 1 - SecurityHandlerPriorities.AUTHORIZATION;
+    static final int ORDER = 1 - SecurityHandlerPriorities.AUTHORIZATION;
 
     private static final Set<HttpMethod> CHANGING =
             Set.of(HttpMethod.POST, HttpMethod.PUT, HttpMethod.PATCH, HttpMethod.DELETE);
