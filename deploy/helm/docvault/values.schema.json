@@ -4,13 +4,58 @@
   "description": "Part 09, section 14. A new required value needs a changelog fragment with upgrade: config.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["publicHost", "ingress"],
+  "required": ["publicHost", "ingress", "release"],
   "properties": {
     "brand": {
       "type": "object",
       "additionalProperties": false,
       "required": ["name"],
       "properties": { "name": { "type": "string", "minLength": 1 } }
+    },
+    "release": {
+      "description": "The content of release.json (part 11, section 11.2). release-verify.sh checks all of it, here is only what the chart reads. A missing digest stops the template.",
+      "type": "object",
+      "required": ["manifestVersion", "version", "commit", "images"],
+      "properties": {
+        "manifestVersion": { "const": 1 },
+        "version": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$"
+        },
+        "commit": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+        "images": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": { "type": "string" },
+              "repository": {
+                "description": "No tag and no digest.",
+                "type": "string",
+                "pattern": "^[a-z0-9.-]+(:[0-9]+)?(/[a-z0-9][a-z0-9._-]*)+$"
+              },
+              "digest": {
+                "type": "string",
+                "pattern": "^sha256:[0-9a-f]{64}$"
+              }
+            }
+          }
+        }
+      }
+    },
+    "registry": {
+      "description": "Another registry with copies of all images.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "address": {
+          "description": "It takes the place of the first part of each repository.",
+          "type": "string",
+          "pattern": "^[a-z0-9.-]+(:[0-9]+)?(/[a-z0-9][a-z0-9._-]*)*$"
+        },
+        "pullSecret": { "$ref": "#/$defs/secret" }
+      }
     },
     "publicHost": { "$ref": "#/$defs/host" },
     "publicPort": { "$ref": "#/$defs/port" },
@@ -187,25 +232,12 @@
     "vaultService": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["image"],
-      "properties": {
-        "image": { "$ref": "#/$defs/image" },
-        "replicas": { "const": 1 }
-      }
-    },
-    "opsTools": {
-      "description": "The jobs, and the files of the bundled services.",
-      "type": "object",
-      "additionalProperties": false,
-      "required": ["image"],
-      "properties": { "image": { "$ref": "#/$defs/image" } }
+      "properties": { "replicas": { "const": 1 } }
     },
     "web": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["image"],
       "properties": {
-        "image": { "$ref": "#/$defs/image" },
         "replicas": { "type": "integer", "minimum": 1 }
       }
     }

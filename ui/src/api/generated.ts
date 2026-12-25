@@ -2,6 +2,22 @@
 // (part 03, section 16).
 
 export interface paths {
+    "/api/ai/providers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["aiProviderList"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/callback": {
         parameters: {
             query?: never;
@@ -72,6 +88,9 @@ export interface components {
     schemas: {
         /** @enum {string} */
         AppState: "ANONYMOUS" | "NO_VAULT" | "SETUP" | "LOCKED" | "CLOSING";
+        ItemsProviderView: {
+            items: components["schemas"]["ProviderView"][];
+        };
         /** @enum {string} */
         Language: "de" | "en";
         Me: {
@@ -81,6 +100,19 @@ export interface components {
             name?: string;
             roles: components["schemas"]["Role"][];
             version: string;
+        };
+        ModelGroup: {
+            id: string;
+            name: string;
+        };
+        ProviderView: {
+            country: string;
+            id: string;
+            isDefault: boolean;
+            modelGroups: components["schemas"]["ModelGroup"][];
+            name: string;
+            retentionClass: string;
+            textVersion: string;
         };
         PublicConfig: {
             appName: string;
@@ -115,13 +147,36 @@ export interface components {
     pathItems: never;
 }
 export type AppState = components['schemas']['AppState'];
+export type ItemsProviderView = components['schemas']['ItemsProviderView'];
 export type Language = components['schemas']['Language'];
 export type Me = components['schemas']['Me'];
+export type ModelGroup = components['schemas']['ModelGroup'];
+export type ProviderView = components['schemas']['ProviderView'];
 export type PublicConfig = components['schemas']['PublicConfig'];
 export type PublicLimits = components['schemas']['PublicLimits'];
 export type Role = components['schemas']['Role'];
 export type $defs = Record<string, never>;
 export interface operations {
+    aiProviderList: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemsProviderView"];
+                };
+            };
+        };
+    };
     loginCallback: {
         parameters: {
             query?: never;

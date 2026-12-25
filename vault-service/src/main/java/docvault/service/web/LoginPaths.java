@@ -40,6 +40,21 @@ class LoginPaths {
         context.next();
     }
 
+    /** A person opens the login and the callback as a page. A script says that it is one. */
+    static boolean isPage(RoutingContext context) {
+        Route route = Route.of(context.request().path());
+        return (route == Route.AUTH_LOGIN || route == Route.AUTH_CALLBACK)
+                && !LoginCheck.isScript(context);
+    }
+
+    /**
+     * Without Keycloak nobody can log in, and a page must not show JSON. The welcome page gets the
+     * reason from /api/me. The target is a fixed text, and it does not lead back here by itself.
+     */
+    static void leadToTheWelcomePage(HttpServerResponse response) {
+        response.setStatusCode(302).putHeader(HttpHeaders.LOCATION, "/welcome").end();
+    }
+
     /** The queries of these paths are not those of QueryRules. */
     static boolean hasOwnQuery(Route route) {
         return route == Route.AUTH_LOGIN || route == Route.AUTH_CALLBACK;

@@ -168,6 +168,20 @@ class LoginPathsTest {
         assertFalse(back.headers().toString().contains("CANARY-"), () -> back.headers().toString());
     }
 
+    /** Keycloak answers, so the page must not say that it does not. */
+    @Test
+    void aBrokenCookieAtTheCallbackLeadsToTheStartPage() throws Exception {
+        HttpResponse<String> login = api.get(LOGIN);
+        String state = queryOfKeycloak(login).get("state");
+        String cookie = stateCookie(login).split("=", 2)[0] + "=" + state + "|CANARY-value";
+
+        assertAtTheStartPage(
+                api.send(
+                        api.request("GET", CALLBACK + "?code=CANARY-code&state=" + state, "")
+                                .header("Cookie", cookie)));
+        assertEquals(200, api.get("/api/me").statusCode());
+    }
+
     @Test
     void aLogoutFromAnotherSiteIsRefused() throws Exception {
         TestApi.assertRefused(ErrorCode.ORIGIN_REFUSED, logoutFrom("cross-site"));

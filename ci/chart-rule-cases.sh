@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The rules of the chart that need an own case, and the list of all 14 (part 09, section 14.6).
+# The rules of the chart that need an own case, and the list of all (part 09, section 14.6).
 # ci/test-chart.sh reads this file and has the functions that it uses.
 # shellcheck disable=SC2016 # Variables of jq in single quotes.
 # shellcheck disable=SC2154 # Variables that both files use.
@@ -7,7 +7,7 @@ set -euo pipefail
 
 # The case of each rule. Each one needs a planted fault too. "|" stands between two cases of one rule.
 chart_rules=(
-  "every image has a digest"
+  "every image has a digest|the images are those of release.json|release: no digest 'latest'"
   "the fixed settings of every container"
   "default-deny in test-data"
   "vault-service runs once, and the old pod ends first"
@@ -21,6 +21,10 @@ chart_rules=(
   "the example of a stage has no bundled service"
   "three namespaces, each restricted"
   "nothing opens the TLS before web"
+  "each object has its component and the commit"
+  "a new version alone changes no pod|vault-service reads the version from a folder, so it can change"
+  "each pod has the pull secret, and without one none|with a registry for the copies, each image comes from there"
+  "no object is a hook of Helm"
 )
 
 # Before the first render, because Helm refuses a stage with half of the bundled services.
