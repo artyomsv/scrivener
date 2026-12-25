@@ -752,7 +752,7 @@ The line between the panes can be moved with pointer and keys. Its place is save
 | `CALCULATED` | calculated | berechnet | `sum` |
 | `CHECKED` | checked by a person | von einer Person geprüft | `check` |
 
-**Order:** as in [05](05-documents-and-search.md), section 10: `UNCLEAR`, open differences, machine values that are key amounts, other machine values, calculated, checked. The filter "To check" is on when there is something to check. After "Check", the focus goes to the next value to check. The item stays in its place until the page is loaded again, so the list does not jump.
+**Order:** as in [05](05-documents-and-search.md), section 10: `UNCLEAR`, fields without a value, open differences, machine values that are key amounts, other machine values, calculated, checked. The filter "To check" is on when there is something to check. After "Check", the focus goes to the next value to check. The item stays in its place until the page is loaded again, so the list does not jump.
 
 **Check:** the button is active only when the place of the value is on the screen, or when the item says that there is no place.
 

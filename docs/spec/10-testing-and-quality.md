@@ -592,7 +592,7 @@ Systems (without naming a device or a password app of a person): Windows 10 and 
 
 ### 19.2 Spike 2: OCR in a locked sandbox
 
-Questions S2-1 to S2-10, pass marks, set-up, steps and the stop sign are in [04-jobs-and-sandbox.md](04-jobs-and-sandbox.md), section 27. Added here:
+Questions S2-1 to S2-10, pass marks, set-up, steps and the stop sign are in [04-jobs-and-sandbox.md](04-jobs-and-sandbox.md), section 27. **Results so far:** the [record](../spikes/spike-2-ocr.md) answers S2-3, S2-4 for `OCR`, and S2-5. Added here:
 
 | Point | Rule |
 |---|---|
