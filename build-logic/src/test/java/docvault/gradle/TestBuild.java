@@ -33,7 +33,10 @@ final class TestBuild {
                 "settings.gradle.kts",
                 """
                 dependencyResolutionManagement {
-                  repositories { mavenCentral() }
+                  repositories {
+                    System.getenv("DOCVAULT_MAVEN_MIRROR")?.let { maven(it) }
+                    mavenCentral()
+                  }
                   versionCatalogs { create("libs") { from(files("%s")) } }
                 }
                 rootProject.name = "TEST-build"

@@ -139,6 +139,7 @@ jobs:
         with:
           persist-credentials: false
       - uses: $/.github/actions/setup-java
+        id: java
         with:
           write-cache: "true"
       - name: Gradle starts on a clean clone
@@ -157,6 +158,19 @@ jobs:
         run: sudo systemctl stop docker.socket docker.service
       - name: The fast tests run without Docker
         run: ci/gradle-base-check.sh no-docker
+      # Only after green steps: a cache without most libraries makes all later jobs load them again.
+      # GitHub keeps the first cache of a key, so a second save changes nothing.
+      - name: Stop Gradle before its files are saved
+        if: steps.java.outputs.save-key != ''
+        run: ./gradlew --stop
+      - name: Save the cache of Gradle
+        if: steps.java.outputs.save-key != ''
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ${{ steps.java.outputs.save-key }}
       - name: Keep the test reports
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -225,6 +239,9 @@ jobs:
       - name: Gradle repeats a failed download
         if: ${{ !cancelled() }}
         run: ci/gradle-base-check.sh retries
+      - name: Gradle asks the copy of Maven Central first
+        if: ${{ !cancelled() }}
+        run: ci/gradle-base-check.sh mirror
 
   # deploy/local/init.sh is for the computers of people, so it is tested on Linux and in Git Bash.
   # deploy/local/compose.yml is tested on Linux.

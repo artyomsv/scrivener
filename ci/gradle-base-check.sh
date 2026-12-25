@@ -124,9 +124,12 @@ check_build_logic() {
   [ "$red" -eq 0 ] || fail "see above"
 }
 
+# Gradle decides for the whole task, so one rule shows it. All rules run in "gradlew build".
+one_rule=(:arch:testFast --tests '*NoGitInGradleTest')
+
 arch_runs_again() { # yes or no, title
   local run=no
-  ./gradlew :arch:testFast --no-build-cache --console=plain >"$work/log" 2>&1 ||
+  ./gradlew "${one_rule[@]}" --no-build-cache --console=plain >"$work/log" 2>&1 ||
     {
       cat "$work/log"
       fail "$2: the tests failed"
@@ -159,11 +162,11 @@ check_arch() {
   arch_runs_again no "nothing changed after the changes"
   file=arch/src/test/java/docvault/arch/NoGitInGradleTest.java
   plant "$file" '/^ *List\.of($/,/\\n")),$/c\List.of(),' \
-    "a rule without a self-test" 'has no self-test' 'NoGitInGradleTest' :arch:testFast
+    "a rule without a self-test" 'has no self-test' 'NoGitInGradleTest' "${one_rule[@]}"
   plant "$file" 's/^ *List\.of());$/List.of(new Allowed("TEST-a", "TEST-b", "TEST-c")));/' \
-    "an unused exception" 'has an unused exception' 'NoGitInGradleTest' :arch:testFast
+    "an unused exception" 'has an unused exception' 'NoGitInGradleTest' "${one_rule[@]}"
   echo 'internal val planted = "ratchetFrom"' >build-logic/src/main/kotlin/docvault/gradle/Planted.kt
-  stops "a file that breaks a rule" 'T-ARC-30 is broken' 'Planted.kt:1' :arch:testFast
+  stops "a file that breaks a rule" 'T-ARC-30 is broken' 'Planted.kt:1' "${one_rule[@]}"
   [ "$red" -eq 0 ] || fail "see above"
 }
 
@@ -209,7 +212,8 @@ check_jars() {
 # The fast tests need no Docker. The caller stops Docker first.
 check_no_docker() {
   if docker info >/dev/null 2>&1; then fail "Docker still answers"; fi
-  ./gradlew testFast --rerun-tasks --no-build-cache --console=plain | tee "$work/log"
+  # "--rerun" is only for the tests: "gradlew build" compiled all modules just before.
+  ./gradlew testFast --rerun --no-build-cache --console=plain | tee "$work/log"
   grep -q '^> Task :vault-crypto:testFast$' "$work/log" || fail "no fast test ran"
   echo "OK: testFast runs without Docker"
 }
@@ -289,6 +293,27 @@ check_retries() {
   echo "OK: Gradle tries a download $with times, and $without times without the setting"
 }
 
+# CI asks a copy of Maven Central first. The hashes and a missing plugin still stop the build.
+check_mirror() {
+  local file home=$work/home
+  copy_of_head "$work/copy"
+  cd "$work/copy"
+  for file in settings.gradle.kts build-logic/settings.gradle.kts; do
+    [ "$(grep -c 'DOCVAULT_MAVEN_MIRROR")?.let' "$file")" = "$(grep -c '^ *mavenCentral()$' "$file")" ] ||
+      note_red "$file does not ask the copy before each mavenCentral()"
+  done
+  # An empty home, but with the Gradle program. Nothing listens on port 9.
+  mkdir "$home"
+  ln -s "${GRADLE_USER_HOME:-$HOME/.gradle}/wrapper" "$home/wrapper"
+  GRADLE_USER_HOME=$home DOCVAULT_MAVEN_MIRROR=https://localhost:9/maven2 \
+    stops "Gradle asks the copy first" 'was not found in any of the following' 'https://localhost:9/maven2/com/diffplug' \
+    help --no-daemon --stacktrace -Dorg.gradle.internal.repository.initial.backoff=10
+  plant gradle/libs.versions.toml '/^spotless = /s/version = "[^"]*"/version = "0.0.1"/' \
+    "a plugin that does not exist stops the build" "'com.diffplug.spotless', version: '0.0.1'" \
+    'was not found in any of the following' help
+  [ "$red" -eq 0 ] || fail "see above"
+}
+
 case "${1:-}" in
   catalogue) check_catalogue ;;
   jars) check_jars ;;
@@ -298,5 +323,6 @@ case "${1:-}" in
   arch) check_arch ;;
   quarkus-cache) check_quarkus_cache ;;
   retries) check_retries ;;
-  *) fail "usage: $0 catalogue|jars|no-docker|dependencies|build-logic|arch|quarkus-cache|retries" ;;
+  mirror) check_mirror ;;
+  *) fail "usage: $0 catalogue|jars|no-docker|dependencies|build-logic|arch|quarkus-cache|retries|mirror" ;;
 esac

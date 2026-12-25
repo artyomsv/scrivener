@@ -1,12 +1,17 @@
 name: Set up Java
-description: The JDK of ci/tools.lock and the cache of Gradle
+description: The JDK of ci/tools.lock, the cache of Gradle and the copy of Maven Central
 
 inputs:
   write-cache:
     description: >-
-      "true" for the one job that writes the cache on master. All jobs have the same key and the
-      first one wins, so a job with fewer libraries must not write.
+      "true" for the one job that writes the cache on master, with ci.yml. All jobs have the same key
+      and the first one wins, so a job with fewer libraries must not write.
     default: "false"
+
+outputs:
+  save-key:
+    description: The key for the new cache. Empty when this job must not write one
+    value: ${{ steps.plan.outputs.save-key }}
 
 runs:
   using: composite
@@ -19,30 +24,36 @@ runs:
         echo "JAVA_HOME=$home" >>"$GITHUB_ENV"
         echo "$home/bin" >>"$GITHUB_PATH"
         "$java" -version
-    # "basic" is the open provider. The other one is free only for public repositories.
+    # Maven Central answers "429 Too Many Requests" to some machines of GitHub, for longer than Gradle
+    # tries. This copy of Google has the same files. Gradle compares each one with the hash in Git.
+    - name: Gradle asks a copy of Maven Central first
+      shell: bash
+      run: echo "DOCVAULT_MAVEN_MIRROR=https://maven-central.storage-download.googleapis.com/maven2" >>"$GITHUB_ENV" # zizmor: ignore[github-env] a fixed text
+    # It checks the jar of the wrapper. It would also save the cache of a red job, so the cache is ours.
     - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
       with:
-        cache-provider: basic
-        cache-read-only: ${{ inputs.write-cache != 'true' || github.event_name != 'push' || github.ref != 'refs/heads/master' }}
+        cache-disabled: true
         add-job-summary: never
-    # setup-gradle takes only a cache with the same build files. After a change it starts empty, and
-    # then each job loads everything from Maven Central, which sometimes does not answer. So a job
-    # that writes no cache takes the newest one of master. The one that writes starts empty, else
-    # old files stay in the cache for ever.
-    - name: Is there a cache for these build files
-      id: gradle-cache
-      if: inputs.write-cache != 'true' || github.event_name != 'push' || github.ref != 'refs/heads/master'
+    - name: Which cache does this job read and write
+      id: plan
       shell: bash
+      env:
+        KEY: gradle-${{ runner.os }}-${{ hashFiles('**/*.gradle.kts', '**/*gradle.lockfile', 'gradle/**', 'gradle.properties') }}
+        NEWEST: gradle-${{ runner.os }}-
+        WRITES: ${{ inputs.write-cache == 'true' && github.event_name == 'push' && github.ref == 'refs/heads/master' }}
+      # The job that writes takes only a cache with the same build files, else it starts empty, and old
+      # files do not stay in the cache for ever. Each other job can take the newest one of master.
       run: |
-        if [ -d "$GRADLE_USER_HOME/caches" ]; then found=true; else found=false; fi
-        echo "found=$found" | tee -a "$GITHUB_OUTPUT"
-    # The paths are written as in setup-gradle, because GitHub compares them too. No cache has the
-    # name in "key", so the newest one that starts with "restore-keys" is taken.
+        echo "key=$KEY" >>"$GITHUB_OUTPUT"
+        if [ "$WRITES" = true ]; then
+          echo "save-key=$KEY" >>"$GITHUB_OUTPUT"
+        else
+          echo "newest=$NEWEST" >>"$GITHUB_OUTPUT"
+        fi
     - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-      if: steps.gradle-cache.outputs.found == 'false'
       with:
         path: |
-          ${{ env.GRADLE_USER_HOME }}/caches
-          ${{ env.GRADLE_USER_HOME }}/wrapper
-        key: setup-java-${{ runner.os }}-newest
-        restore-keys: setup-java-${{ runner.os }}-
+          ~/.gradle/caches
+          ~/.gradle/wrapper
+        key: ${{ steps.plan.outputs.key }}
+        restore-keys: ${{ steps.plan.outputs.newest }}
