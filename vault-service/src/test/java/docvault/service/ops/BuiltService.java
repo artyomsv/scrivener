@@ -19,6 +19,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * The built service as its own process with the profile "prod", as an image starts it. The start
@@ -28,6 +29,10 @@ import java.util.concurrent.TimeUnit;
 public final class BuiltService implements AutoCloseable {
 
     static final Duration LIMIT = Duration.ofSeconds(60);
+
+    static final int LAST_PORT = 29_999;
+
+    private static final AtomicInteger NEXT_PORT = new AtomicInteger(20_000);
 
     /** The same settings as in deploy/local/compose.yml. */
     private static final List<String> WALLS =
@@ -119,10 +124,28 @@ public final class BuiltService implements AutoCloseable {
         return System.getProperty("docvault.service.jar");
     }
 
-    public static int freePort() throws IOException {
-        // nosemgrep: unencrypted-socket it only finds a free port, no data goes over it
-        try (ServerSocket socket = new ServerSocket(0)) {
-            return socket.getLocalPort();
+    /**
+     * A free port that nobody else takes before the service opens it. The system gives the ports of
+     * its own range to each outgoing connection, so this one is below that range. No caller gets
+     * the port of another one.
+     */
+    public static int freePort() {
+        for (int port = NEXT_PORT.getAndIncrement();
+                port <= LAST_PORT;
+                port = NEXT_PORT.getAndIncrement()) {
+            if (isFree(port)) {
+                return port;
+            }
+        }
+        throw new IllegalStateException("No free port up to " + LAST_PORT);
+    }
+
+    private static boolean isFree(int port) {
+        // nosemgrep: unencrypted-socket it only tries the port, no data goes over it
+        try (ServerSocket socket = new ServerSocket(port)) {
+            return socket.isBound();
+        } catch (IOException e) {
+            return false;
         }
     }
 
