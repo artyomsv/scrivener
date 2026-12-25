@@ -480,8 +480,26 @@ export const en: Record<string, string> = {
   "ch-zh-tax.note.part_year":
     "Not supported: tax liability in Zurich for only a part of the year.",
   "ch-zh-tax.step.own_entry": "Your entry",
+  "ch-zh-tax.note.pension_amount_unusable":
+    "An amount is missing, below zero or not in Swiss francs.",
+  "ch-zh-tax.note.pillar3a_fund_contradicts":
+    "Contradiction: the salary certificate shows contributions to the pension fund (2nd pillar), your answer is no.",
+  "ch-zh-tax.note.pillar3a_income_unclear":
+    "The earned income is not clear. The deduction for pillar 3a depends on it.",
+  "ch-zh-tax.note.pillar3a_not_fully_paid":
+    "No deduction for the purchase: the ordinary contribution does not reach its limit.",
+  "ch-zh-tax.note.pillar3a_purchase_year":
+    "The year of the gap is missing or does not fit. A purchase is for an earlier year from 2025 on.",
+  "ch-zh-tax.note.pillar3a_gap_not_proven":
+    "Not checked: the size of the gap, the income in that year and that no retirement benefit was paid out.",
+  "ch-zh-tax.note.pension_purchase_twice":
+    "Possibly counted twice: the salary certificate shows a purchase too (number 10.2).",
+  "ch-zh-tax.note.pension_purchase_withdrawal":
+    "Not checked: a withdrawal of capital within three years ends this deduction.",
   "ch-zh-tax.step.sum": "Sum",
   "ch-zh-tax.step.percent": "Part in percent",
   "ch-zh-tax.step.min": "The smallest of these amounts",
   "ch-zh-tax.step.round": "Rounded to whole francs",
+  "ch-zh-tax.step.pillar3a_full":
+    "Ordinary contribution to pillar 3a, compared with its limit",
 };
