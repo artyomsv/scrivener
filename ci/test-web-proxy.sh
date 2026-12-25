@@ -382,6 +382,8 @@ make_service
 if [[ $half -eq 1 ]]; then
   run test_slow_git test_new_address all_cases
 else
+  # Without it, web answers 502 also with a wrong certificate check.
+  start_service "$network-1"
   run test_certificate test_stream
 fi
 test_planted_faults
