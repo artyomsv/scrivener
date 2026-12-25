@@ -39,9 +39,15 @@ public interface Pack {
     /** Each own entry that a return of this year can hold. The core refuses all others. */
     List<OwnEntryDef> ownEntries(int year);
 
+    /** Each constant that a step of this year can name. The core refuses all others. */
+    List<ConstantDef> constants(int year);
+
     Guide guide(YearFacts facts, List<OwnEntry> entries);
 
     List<Attachment> attachments(YearFacts facts, Guide guide);
+
+    /** The German text of a key, for the frozen copy. It must read the same without this pack. */
+    Optional<String> germanText(String key);
 
     // Analyst
 

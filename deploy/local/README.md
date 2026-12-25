@@ -29,9 +29,68 @@ ci/build.sh
 docker compose -f deploy/local/compose.yml up -d
 ```
 
-`ci/build.sh` makes our images on this computer. It needs the JDK and the Node of `ci/tools.lock`. Run it again after each change of the code.
+`ci/build.sh` makes our images on this computer. It needs Linux, the JDK and the Node of `ci/tools.lock`. Run it again after each change of the code. On Windows see the next section.
 
-At the moment `up` starts PostgreSQL and the S3 storage (SeaweedFS). They have no port on the host and refuse a connection without TLS. Then two jobs run and end: `db-init` makes the databases, the roles and the buckets, and `migrate` makes the tables. Both run at each `up`, and a second run changes nothing. `docker compose -f deploy/local/compose.yml ps --all` must show both with `Exited (0)`. If one failed, `docker compose -f deploy/local/compose.yml logs db-init migrate` says why. `docker compose -f deploy/local/compose.yml down` stops them and keeps the data; with `--volumes` it deletes the data too.
+The first `up` needs some minutes. It ends when the app is ready:
+
+| Service | What it does |
+|---|---|
+| `postgres`, `s3` | The storages. No port on the host |
+| `db-init`, `migrate` | Two jobs that make the databases, the roles, the buckets and the tables, and then end. They run at each `up`, and a second run changes nothing |
+| `keycloak` | The login, on `https://id.localhost:8444` |
+| `vault-service` | The app |
+| `web` | The way to the app, on `https://app.localhost:8443` |
+
+All ports are open only for this computer. Look at the states with:
+
+```bash
+docker compose -f deploy/local/compose.yml ps --all
+```
+
+`db-init` and `migrate` must show `Exited (0)`, the others `healthy`, and `web` only `Up`. If one is missing, its log says why: `docker compose -f deploy/local/compose.yml logs keycloak vault-service`.
+
+| To | Command |
+|---|---|
+| Stop and keep the data | `docker compose -f deploy/local/compose.yml down` |
+| Stop and **delete all data** and all logins | `docker compose -f deploy/local/compose.yml down --volumes` |
+
+## Start on Windows with Docker Desktop
+
+Nobody has tried these steps yet (`docs/UNVERIFIED.md`). `ci/build.sh` uses programs for Linux, so it does not run in Git Bash. Do all steps in Ubuntu under WSL 2:
+
+1. In PowerShell: `wsl --install -d Ubuntu`. Choose a normal user, not root.
+2. In Docker Desktop: Settings > General > "Use the WSL 2 based engine", and Settings > Resources > WSL integration > switch on Ubuntu. Give WSL 8 GB of memory or more.
+3. In the window of Ubuntu:
+
+```bash
+sudo apt-get update && sudo apt-get install -y curl git jq openssl unzip xz-utils
+git clone https://github.com/artyomsv/scrivener.git ~/scrivener
+cd ~/scrivener
+export JAVA_HOME=$(dirname "$(dirname "$(ci/load-tool.sh jdk)")")
+export PATH="$(dirname "$(ci/load-tool.sh node)"):$PATH"
+deploy/local/init.sh
+ci/build.sh
+docker compose -f deploy/local/compose.yml up -d
+docker compose -f deploy/local/compose.yml ps --all
+deploy/local/create-user.sh TEST-user-1
+```
+
+4. Add the CA to the browser of Windows. It is the file `\\wsl.localhost\Ubuntu\home\<your user>\scrivener\deploy\local\secrets\tls\ca.crt`. The steps are below.
+5. Open `https://app.localhost:8443` in this browser.
+
+Set the two `export` lines again in each new window before `ci/build.sh`. The other commands do not need them, and they also work in Git Bash when the images exist.
+
+## Make a login
+
+```bash
+deploy/local/create-user.sh TEST-user-1
+```
+
+It shows a random password once. Nobody can show it again, and it is in no file and no log. At the first login, Keycloak shows a picture for an app that makes one-time codes. From then on, each login needs the password and a code.
+
+The app itself has no login page yet. Until then `https://app.localhost:8443` shows only the start page.
+
+Keycloak has an admin console on `https://id.localhost:8444/admin/`, but no person has an account for it. `create-user.sh` uses the client `docvault-setup` with the secret `secrets/keycloak_admin`. Keycloak reads this secret, the secrets `oidc_*` and the realm only at its first start, when its database is empty. If you delete one of these files, delete the volumes too.
 
 The password of the superuser is set at the first start. If you delete `secrets/db_superuser`, delete the volume too. For the password of another database role, delete its file, then run `init.sh` and `up` again: `db-init` sets the new one.
 
