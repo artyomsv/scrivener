@@ -154,7 +154,8 @@ class BuiltServiceTest {
             assertAll(
                     () -> assertEquals(302, end.statusCode(), end.body()),
                     () -> assertEquals("/welcome", end.headers().firstValue("Location").orElse("")),
-                    () -> assertTrue(cookies.contains("q_session=;"), "the cookie is deleted"));
+                    () -> assertTrue(cookies.contains("q_session=;"), "the cookie is deleted"),
+                    () -> assertTrue(cookies.contains("__Host-docvault=;"), "also of the vault"));
             HttpResponse<String> nobody = BuiltService.get(client, api + "auth/logout");
             assertEquals("/welcome", nobody.headers().firstValue("Location").orElse(""));
         }

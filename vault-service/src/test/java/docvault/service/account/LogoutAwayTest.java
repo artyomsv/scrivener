@@ -80,8 +80,14 @@ class LogoutAwayTest {
         assertAll(
                 () -> assertEquals(1, events.ended().size(), "the vault sessions end"),
                 () -> assertEquals(401, after, "the login cookie is deleted"),
+                () -> assertTrue(deletesTheVaultCookie(logout), "the vault cookie is deleted"),
                 () -> assertEquals("302 /welcome", endOf(logout)),
                 () -> assertEquals(503, browser.get("/api/me").statusCode(), "the reason"));
+    }
+
+    private static boolean deletesTheVaultCookie(HttpResponse<String> answer) {
+        return answer.headers().allValues("Set-Cookie").stream()
+                .anyMatch(cookie -> cookie.startsWith("__Host-docvault=;"));
     }
 
     private static String endOf(HttpResponse<String> answer) {

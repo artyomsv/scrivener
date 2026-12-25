@@ -539,7 +539,7 @@ Set-Cookie: __Host-docvault=<43 characters>; Path=/; Secure; HttpOnly; SameSite=
 - Value: 32 random bytes, base64url without padding. No `Domain`, no `Max-Age`: the browser drops it at its end.
 - The server reads the cookie as text. This text stays in the heap until the memory is used again. This is accepted (section 19).
 - `SameSite=Strict`: after the return from Keycloak, the first page load has no vault cookie. This is no problem, because the page is static and all `/api` calls come from the page itself.
-- A lock answers with the same cookie, empty, and `Max-Age=0`.
+- A lock answers with the same cookie, empty, and `Max-Age=0`. So does each logout, also without a login or without Keycloak (12.1).
 
 ### 10.2 Row
 
@@ -720,7 +720,7 @@ The runner uses a separate bearer login on the internal port (part 04). Tokens s
 
 - GET `/api/auth/login` needs a login, so Quarkus sends the browser to Keycloak and back. Then it answers with a redirect to `/`. It takes no target address from the request: the query is empty or `prompt=login`, else 400.
 - GET `/api/auth/callback`: Quarkus changes the code into tokens and opens the same path again without a query. Then our code redirects to `/`. An old callback, or a code that Keycloak refuses, also ends with a redirect to `/`, without a login. If Keycloak does not answer: `/welcome` (section 12).
-- GET `/api/auth/logout`: before Quarkus acts, a filter refuses `Sec-Fetch-Site: cross-site` with `origin_refused`. Then: end all vault sessions with this `sub` and `sid`, log `LOGOUT`, end the Keycloak session. Quarkus does the last step, so our code observes its event: class `Logout` in the package `account` tells it as `LoginEnded`. Without a login: redirect to `/`. If Keycloak does not answer, all this happens on our side too, and the browser goes to `/welcome` (section 12). The login at Keycloak can then stay open, and P01 says so. If the service has not reached Keycloak since its start, it cannot check the login cookie: it deletes the cookie, but knows no person, so it ends no vault session and writes no `LOGOUT`. The rows of this login stay `DORMANT` (11.3) until their end time; E11-06 decides how the logout ends them.
+- GET `/api/auth/logout`: before Quarkus acts, a filter refuses `Sec-Fetch-Site: cross-site` with `origin_refused`. Then: delete the vault cookie, end all vault sessions with this `sub` and `sid`, log `LOGOUT`, end the Keycloak session. Quarkus does the last step, so our code observes its event: class `Logout` in the package `account` tells it as `LoginEnded`. Without a login: redirect to `/`. If Keycloak does not answer, all this happens on our side too, and the browser goes to `/welcome` (section 12). The login at Keycloak can then stay open, and P01 says so. If the service has not reached Keycloak since its start, it cannot check the login cookie: it deletes the cookie, but knows no person, so it ends no vault session and writes no `LOGOUT`. A row of `session.vault_session` survives a restart, so it stays `DORMANT` (11.3) until its idle end. Nobody can open it: its cookie is deleted, and the key is no longer in memory.
 - POST `/api/auth/backchannel-logout`: Quarkus checks the signature. Our observer of the event `OIDC_BACKCHANNEL_LOGOUT_INITIATED` ends the vault sessions. Quarkus itself clears the login cookie only at the next request of the browser, so we must not wait for the event `..._COMPLETED`. If the first event gives no `sid` (not verified), we end all vault sessions of the `sub`.
 - `GET /api/me` has no side effect on any session.
 

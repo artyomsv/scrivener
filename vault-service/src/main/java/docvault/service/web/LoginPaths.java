@@ -34,6 +34,10 @@ class LoginPaths {
         if (!permitted) {
             return;
         }
+        if (route == Route.AUTH_LOGOUT) {
+            // Here, so that each logout does it, also one without a login or without Keycloak.
+            VaultCookie.delete(context);
+        }
         if (route == Route.AUTH_CALLBACK || route == Route.AUTH_LOGOUT) {
             context.addHeadersEndHandler(result -> leadToTheStartPage(context.response()));
         }
