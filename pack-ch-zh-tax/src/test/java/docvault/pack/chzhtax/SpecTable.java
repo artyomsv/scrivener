@@ -41,6 +41,16 @@ final class SpecTable {
         return Stream.of(line.split("\\|")).skip(1).map(String::strip).toList();
     }
 
+    /** The topics that the pack does not support. Section 5 has them in one sentence. */
+    static List<String> topics() throws IOException {
+        String sentence =
+                read().lines()
+                        .filter(line -> line.startsWith("`unsupported_tax_paper` has one field"))
+                        .findFirst()
+                        .orElseThrow();
+        return codes(sentence).stream().filter(code -> code.matches("[A-Z_]+")).toList();
+    }
+
     static List<String> codes(String cell) {
         return CODE.matcher(cell).results().map((MatchResult found) -> found.group(1)).toList();
     }
