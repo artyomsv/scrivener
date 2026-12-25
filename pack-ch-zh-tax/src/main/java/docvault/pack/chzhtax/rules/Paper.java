@@ -39,7 +39,7 @@ record Paper(String type, String field, List<Choice> choices) {
         return values(document, field);
     }
 
-    private static List<ValueFact> values(DocumentFact document, String field) {
+    static List<ValueFact> values(DocumentFact document, String field) {
         return document.values().stream().filter(value -> isField(value, field)).toList();
     }
 
