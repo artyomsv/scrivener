@@ -43,7 +43,8 @@ class TestPaths extends OpenPaths {
         router.route(WITHOUT_KEYCLOAK)
                 .handler(context -> context.fail(new OIDCException("CANARY-message")));
         router.route(TO_KEYCLOAK)
-                .handler(context -> context.fail(new AuthenticationRedirectException(302, "/TEST")));
+                .handler(
+                        context -> context.fail(new AuthenticationRedirectException(302, "/TEST")));
         router.route(SCRIPT).handler(context -> context.fail(499));
     }
 }
