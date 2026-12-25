@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 import { axeFaults } from "../fixtures/axe.ts";
 import { expect, test } from "../fixtures/listeners.ts";
-import { PAGE, saveComparison, serveMock, VIEWS } from "./page.ts";
+import { choose, PAGE, saveComparison, serveMock, VIEWS } from "./page.ts";
 
 // The error screens X1 to X6 and the error boundaries (part 08, sections 2.5 and 14.7). The listeners
 // of "test" make a test red if one line is in the console, so also if an error is written there.
@@ -25,15 +25,8 @@ async function openScreen(
   { theme = "light", language = "en" } = {},
 ) {
   await page.emulateMedia({ reducedMotion: "reduce" });
+  await choose(page, theme, language);
   await page.goto(`${PAGE}#${id}`);
-  await page.evaluate(
-    ([chosenTheme, chosenLanguage]) => {
-      localStorage.setItem("docvault.theme", chosenTheme);
-      localStorage.setItem("docvault.lang", chosenLanguage);
-    },
-    [theme, language] as const,
-  );
-  await page.reload();
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   await page.evaluate(() => document.fonts.ready.then(() => null));
 }

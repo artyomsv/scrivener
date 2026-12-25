@@ -33,6 +33,8 @@ export default class StepTimes implements Reporter {
   onEnd() {
     const all = [...this.times].sort((a, b) => b[1][1] - a[1][1]).slice(0, 45);
     for (const [name, [count, sum]] of all)
-      console.log(`STEP ${(sum / 1000).toFixed(1)} s ${String(count)} x ${name}`);
+      console.log(
+        `STEP ${(sum / 1000).toFixed(1)} s ${String(count)} x ${name}`,
+      );
   }
 }

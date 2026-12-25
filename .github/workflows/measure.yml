@@ -40,21 +40,20 @@ jobs:
           path: ${{ runner.temp }}/share
           retention-days: 1
           compression-level: 0
-      - name: Component page with 3, 4 and 6 workers
+      - name: Does git stop when its reader ends early
         run: |
-          now() { awk '/^cpu /{print $2+$3+$4+$7+$8+$9, $5+$6}' /proc/stat; }
-          sed -i 's|reporter: "list"|reporter: [["list"], ["./stepTimes.ts"]]|' e2e/component-page/playwright.config.ts
-          for n in 3 4 6; do
-            sed -i -E "s/workers: [0-9]+/workers: $n/" e2e/component-page/playwright.config.ts
-            read -r busy idle < <(now)
-            ci/timed.sh "component page, $n workers" ci/component-page.sh "$RUNNER_TEMP/page-$n"
-            read -r busy2 idle2 < <(now)
-            echo "CPU $n workers: $((100 * (busy2 - busy) / (busy2 - busy + idle2 - idle))) % busy"
+          old() { git show HEAD:docs/spec/03-api.md | awk '/^\*\*Headers on every `\/api` answer/ { on = 1 } on && /^```/ { n++; next } on && n == 1 { print } n == 2 { exit }'; }
+          for load in no yes; do
+            if [[ $load == yes ]]; then for i in {1..12}; do timeout 60 sh -c 'while :; do :; done' & done; fi
+            red=0
+            for i in {1..1000}; do code=0; old >/dev/null || code=$?; [[ $code -eq 0 ]] || { red=$((red + 1)); last=$code; }; done
+            echo "RACE load $load: $red of 1000 red, last code ${last:-0}"
           done
+          wait || true
       - name: CPU during the checks without a browser
         if: ${{ !cancelled() }}
         run: |
-          vmstat -t 5 >"$RUNNER_TEMP/vmstat" & 
+          vmstat -t 5 >"$RUNNER_TEMP/vmstat" &
           ci/timed.sh \
             "image-rules" ci/image-rules.sh -- \
             "test-images" ci/test-images.sh -- \
@@ -62,7 +61,7 @@ jobs:
             "test-web-proxy" ci/test-web-proxy.sh -- \
             "test-image-rules" ci/test-image-rules.sh -- \
             "image-scan" ci/image-scan.sh warn -- \
-            "test-build" ci/test-build.sh
+            "test-build" ci/test-build.sh || true
           kill %1; cat "$RUNNER_TEMP/vmstat"
   second:
     needs: first
@@ -74,6 +73,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 0
           persist-credentials: false
       - uses: ./.github/actions/setup-node
       - name: Get the images
@@ -85,6 +85,15 @@ jobs:
           docker image inspect -f '{{.Id}}' vault-service:local web:local ops-tools:local
           mkdir -p ui/build
           tar -C ui/build -xzf "$RUNNER_TEMP/share/components.tgz"
-      - run: ci/timed.sh "component page" ci/component-page.sh "$RUNNER_TEMP/page"
+      - run: |
+          now() { awk '/^cpu /{print $2+$3+$4+$7+$8+$9, $5+$6}' /proc/stat; }
+          sed -i 's|reporter: "list"|reporter: [["list"], ["./stepTimes.ts"]]|; s/workers: 3/workers: 4/' e2e/component-page/playwright.config.ts
+          for way in clicks storage; do
+            if [[ $way == clicks ]]; then git show origin/master:e2e/component-page/page.ts >e2e/component-page/page.ts; git show origin/master:e2e/component-page/errorScreens.spec.ts >e2e/component-page/errorScreens.spec.ts; else git checkout -q HEAD -- e2e/component-page; sed -i 's|reporter: "list"|reporter: [["list"], ["./stepTimes.ts"]]|; s/workers: 3/workers: 4/' e2e/component-page/playwright.config.ts; fi
+            read -r busy idle < <(now)
+            ci/timed.sh "component page, $way" ci/component-page.sh "$RUNNER_TEMP/page-$way" || true
+            read -r busy2 idle2 < <(now)
+            echo "CPU $way: $((100 * (busy2 - busy) / (busy2 - busy + idle2 - idle))) % busy"
+          done
       - if: ${{ !cancelled() }}
         run: ci/timed.sh "browser set" ci/browser-set.sh "$RUNNER_TEMP/browser-set"

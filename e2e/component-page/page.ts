@@ -20,12 +20,25 @@ export function shownChoice(page: Page): Locator {
   return page.getByRole("main").getByRole("status");
 }
 
+/**
+ * The choice is there before the page starts. Two clicks on the full page need more time than its start.
+ */
+export async function choose(page: Page, theme: string, language: string) {
+  await page.addInitScript(
+    ([chosenTheme, chosenLanguage]) => {
+      if (location.protocol !== "https:") return; // about:blank has no storage
+      localStorage.setItem("docvault.theme", chosenTheme);
+      localStorage.setItem("docvault.lang", chosenLanguage);
+    },
+    [theme, language] as const,
+  );
+}
+
 export async function open(page: Page, theme: string, language: string) {
   // Without motion, as in design/reference. Else a picture can show half a change of a colour.
   await page.emulateMedia({ reducedMotion: "reduce" });
+  await choose(page, theme, language);
   await page.goto(PAGE);
-  await page.getByRole("button", { name: `Theme ${theme}` }).click();
-  await page.getByRole("button", { name: `Language ${language}` }).click();
   await expect(shownChoice(page)).toHaveText(
     `Theme: ${theme}. Language: ${language}.`,
   );
