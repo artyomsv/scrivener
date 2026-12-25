@@ -40,8 +40,8 @@ class PublicPaths {
     }
 
     /**
-     * The resources see the normalized path, and without all that follows a ";" in a part of it. The
-     * checks before them must not see another path.
+     * The resources see the normalized path, and without all that follows a ";" in a part of it.
+     * The checks before them must not see another path.
      */
     private static boolean isAsTheResourcesSeeIt(RoutingContext context, String path) {
         return path.equals(context.normalizedPath()) && path.indexOf(';') < 0;
