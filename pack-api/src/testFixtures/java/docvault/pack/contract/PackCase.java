@@ -49,16 +49,19 @@ final class PackCase {
 
     void keysAreOfThePack() {
         Pattern key = Pattern.compile(Pattern.quote(pack.info().id()) + "\\.\\S+");
+
+        assertNone(textKeys().filter(name -> !key.matcher(name).matches()));
+    }
+
+    /** The keys of the definitions and of the answers for each year. */
+    Stream<String> textKeys() {
         Stream<String> definitions =
                 Stream.of(
                                 Stream.of(pack.info().nameKey()),
                                 pack.documentTypes().stream().map(DocumentTypeDef::nameKey),
                                 pack.fields().stream().map(FieldDef::nameKey))
                         .flatMap(keys -> keys);
-        Stream<String> answers = answers().stream().flatMap(YearAnswers::keys);
-
-        assertNone(
-                Stream.concat(definitions, answers).filter(name -> !key.matcher(name).matches()));
+        return Stream.concat(definitions, answers().stream().flatMap(YearAnswers::keys));
     }
 
     void fieldsAreKnown() {
@@ -121,7 +124,7 @@ final class PackCase {
         }
     }
 
-    /** The messages of the UI are out of reach here, so nothing compares the texts with them. */
+    /** T-PAC-08 in the module of the pack compares the texts with the messages of the UI. */
     void labelsExist() {
         Stream<String> keys = answers().stream().flatMap(YearAnswers::labelKeys);
         assertNone(keys.filter(key -> !hasGermanText(key)));
