@@ -72,7 +72,7 @@ const SECRET_NAMES = [
 }));
 
 const { components } = JSON.parse(
-  readFileSync(new URL("src/api/openapi.json", import.meta.url), "utf8"),
+  readFileSync(`${import.meta.dirname}/src/api/openapi.json`, "utf8"),
 );
 const API_NAME = `/^(${Object.keys(components.schemas).join("|")})$/`;
 const API_TYPES = [
