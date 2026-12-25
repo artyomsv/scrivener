@@ -10,6 +10,7 @@
 !deploy/keycloak/refused-passwords.txt
 !deploy/keycloak/start.sh
 !deploy/ops/*.sh
+!deploy/ops/*.sql
 !deploy/postgres/*.sh
 !deploy/postgres/pg_hba.conf
 !ui/dist/

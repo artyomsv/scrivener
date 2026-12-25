@@ -1,0 +1,97 @@
+package docvault.service.account;
+
+import java.io.Closeable;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.net.InetAddress;
+import java.net.ServerSocket;
+import java.net.Socket;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+
+/** A port that leads to another one. While it is closed, nobody answers there. */
+final class Door implements AutoCloseable {
+
+    private static final int WAITING = 50;
+
+    private final Set<Socket> sockets = ConcurrentHashMap.newKeySet();
+    private ServerSocket listener;
+    private Thread doorman;
+
+    Door(int target) {
+        this.listener = listen(0, target);
+    }
+
+    int port() {
+        return listener.getLocalPort();
+    }
+
+    /** The same port now leads to another target. */
+    void leadTo(int target) {
+        close();
+        listener = listen(port(), target);
+    }
+
+    /**
+     * Also cuts what is connected. The system gives the port back only when nobody waits at it any
+     * more, so this waits for the thread.
+     */
+    @Override
+    public void close() {
+        end(listener);
+        try {
+            doorman.join();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("The test was stopped", e);
+        }
+        sockets.forEach(Door::end);
+        sockets.clear();
+    }
+
+    private ServerSocket listen(int port, int target) {
+        try {
+            // nosemgrep: unencrypted-socket it passes on the bytes of a TLS connection
+            ServerSocket opened = new ServerSocket(port, WAITING, InetAddress.getLoopbackAddress());
+            doorman = Thread.ofVirtual().start(() -> accept(opened, target));
+            return opened;
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    private void accept(ServerSocket opened, int target) {
+        while (!opened.isClosed()) {
+            try {
+                Socket visitor = opened.accept();
+                sockets.add(visitor);
+                // nosemgrep: unencrypted-socket it passes on the bytes of a TLS connection
+                Socket inside = new Socket(InetAddress.getLoopbackAddress(), target);
+                sockets.add(inside);
+                Thread.ofVirtual().start(() -> pass(visitor, inside));
+                Thread.ofVirtual().start(() -> pass(inside, visitor));
+            } catch (IOException e) {
+                // The door was closed, or the container has ended. The test then sees no answer.
+            }
+        }
+    }
+
+    private void pass(Socket from, Socket to) {
+        try (from;
+                to) {
+            from.getInputStream().transferTo(to.getOutputStream());
+        } catch (IOException e) {
+            // One side has ended the connection.
+        } finally {
+            sockets.remove(from);
+        }
+    }
+
+    static void end(Closeable part) {
+        try {
+            part.close();
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+}

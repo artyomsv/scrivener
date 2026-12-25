@@ -24,7 +24,7 @@ export function PublicHeader(): ReactElement {
 export function WelcomeHeader(): ReactElement {
   return (
     <header className={styles["header"]}>
-      <Logo />
+      <Logo large />
     </header>
   );
 }

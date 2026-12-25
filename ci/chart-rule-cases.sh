@@ -1,19 +1,19 @@
 #!/usr/bin/env bash
-# The rules of the chart that need an own case, and the list of all 14 (part 09, section 14.6).
+# The rules of the chart that need an own case, and the list of all (part 09, section 14.6).
 # ci/test-chart.sh reads this file and has the functions that it uses.
 # shellcheck disable=SC2016 # Variables of jq in single quotes.
 # shellcheck disable=SC2154 # Variables that both files use.
 set -euo pipefail
 
-# The case of each rule. Each one needs a planted fault too.
+# The case of each rule. Each one needs a planted fault too. "|" stands between two cases of one rule.
 chart_rules=(
-  "every image has a digest"
+  "every image has a digest|the images are those of release.json|release: no digest 'latest'"
   "the fixed settings of every container"
   "default-deny in test-data"
   "vault-service runs once, and the old pod ends first"
   "no pod has an API token or an account of its own"
   "nobody gets a right in the cluster"
-  "the migration secret is only in the init container"
+  "the migration secret is only in the init container|the Secret docvault-s3-backup is only in the two backup jobs"
   "no secret value is in the output"
   "bundled: a Service has only the port of its program, inside the cluster"
   "nothing of the node is in a pod"
@@ -21,6 +21,10 @@ chart_rules=(
   "the example of a stage has no bundled service"
   "three namespaces, each restricted"
   "nothing opens the TLS before web"
+  "each object has its component and the commit"
+  "a new version alone changes no pod|vault-service reads the version from a folder, so it can change"
+  "each pod has the pull secret, and without one none|with a registry for the copies, each image comes from there"
+  "no object is a hook of Helm"
 )
 
 # Before the first render, because Helm refuses a stage with half of the bundled services.
@@ -55,11 +59,14 @@ test_rules() {
 
 # At the end of the good run. The file "titles" has all cases of this run.
 test_rule_list() {
-  local number=0 rule
+  local number=0 rule title titles
   for rule in "${chart_rules[@]}"; do
     number=$((number + 1))
-    same "rule $number has a case and a planted fault" "yes yes" \
-      "$(grep -qxF "$rule" "$work/titles" && echo yes || echo no) $(grep -qxF "planted fault: $rule" "$work/titles" && echo yes || echo no)"
+    IFS='|' read -ra titles <<<"$rule"
+    for title in "${titles[@]}"; do
+      same "rule $number has a case and a planted fault: $title" "yes yes" \
+        "$(grep -qxF "$title" "$work/titles" && echo yes || echo no) $(grep -qxF "planted fault: $title" "$work/titles" && echo yes || echo no)"
+    done
   done
   same "the list has the rules of part 09, section 14.6" "$number" \
     "$(sed -n '/^### 14.6 /,/^### 14.7 /p' "$root/docs/spec/09-build-deploy-operate.md" | grep -cE '^\| [0-9]+ \|')"

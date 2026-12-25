@@ -65,7 +65,7 @@ Steps 5 to 8 are one filter. It reads the annotation `@Needs` of the REST method
 
 Step 8 stands before step 11: a locked vault answers the same for each ID, real or not.
 
-A new user row (`app_user`) is made at the first `GET /api/me` after the login. This is part of the login, not a change by GET that another site could use: it holds only the `sub`, a random `LogUserId` and default values. Two first calls at the same time make one row.
+A new user row (`app_user`) is made at the first `GET /api/me` after the login. This is part of the login, not a change by GET that another site could use: it holds only the `sub`, a random `LogUserId` and default values. Two first calls at the same time make one row. `POST /api/vault` makes no user row. Without one it answers 401 `login_required`, and the page starts again with `GET /api/me`.
 
 After an account deletion, the login cookie of the browser can still be valid for a short time. The service keeps the `sub` in memory for 10 minutes (T, longer than the 5 minutes of the access token). In this time it makes no new row for it, ends the local login and answers as `ANONYMOUS`. After that, a renewal fails, because the Keycloak user is gone.
 
@@ -124,11 +124,15 @@ Not needed: `vault/checks` and `exports` (they live only for minutes and give no
 
 How it works:
 
-1. The key row is written in the same transaction as the record: hash of the key, route, `body_check`, record ID, end time (L22).
+1. The key row is written in the same transaction as the record, and before it: hash of the key, route, `body_check`, record ID, end time (L22).
 2. The same key again, same route, same body: the service reads the record **as it is now** and answers with the first status (201 or 202). No answer body is stored, because it would be readable. If the record is deleted since then: 404 `not_found`.
 3. The same key with another route or body: 409 `idempotency_conflict`.
-4. Two requests at the same time: the second waits for the first transaction, then follows rule 2.
+4. Two requests at the same time: the second waits for the first transaction, then follows rule 2. If the first one failed, the second makes the record. If it waits longer than the lock limit (02, section 2): 503 `service_unavailable`.
 5. A failed request writes no key row, so the client may send the same key again.
+6. No key, two keys or a key that is no UUID: 400 `malformed_request`.
+7. The key belongs to one `sub`. Two users with the same key do not see each other.
+
+`IdempotencyFilter` reads the header of each method with `@Idempotent`. The service makes the record with `Idempotency.once`, inside its transaction.
 
 `body_check` is made over the bytes of the body as received, plus the path. The browser therefore repeats a request with the same bytes. The value of the header `X-Docvault-Check` is not part of it: in a replay, the used check is accepted, because nothing new happens.
 
@@ -160,7 +164,7 @@ Format: README, section 11. One class `ErrorMapper` in `docvault.service.web` ma
 | Unknown path, bad UUID in the path | 404 `not_found` |
 | Another fault that Quarkus finds | 401 `login_required`, 403 `role_missing`, 405 `method_not_allowed`, 413 `file_too_large`, 415 `media_type_refused`, 503 `service_unavailable`. All others from 400 to 499, for example a wrong `Accept`: 400 `malformed_request` |
 | SQL and S3 faults | Table in [02, section 4](02-data-model.md); S3 not reachable: 503 `service_unavailable` |
-| Keycloak not reachable | 503 `login_service_unavailable` |
+| Keycloak not reachable, also when it must renew a login | 503 `login_service_unavailable`. For the login, the callback and the logout as a page: 302 to `/welcome` (01, section 12) |
 | Everything else | 500 `internal_error`. The log gets `REQUEST_FAILED` with request ID, class name and route name, no message text |
 
 - `Retry-After` is in whole seconds, rounded up, and is on each 429 and on 503 `service_unavailable`. Without a value in section 7.3 it is 1 for `too_many_requests`, 3600 for `ai_limit_reached` and 5 for `service_unavailable` (T).
@@ -278,10 +282,10 @@ interface SessionView {
 | Method and path | State | Request | Answer | Special errors |
 |---|---|---|---|---|
 | GET `/api/public-config` | A | - | `PublicConfig` | - |
-| GET `/api/me` | A | - | `Me`. Without login: `ANONYMOUS`, no other data than `version` and `roles: []`. A broken or old login cookie is no login | - |
-| GET `/api/auth/login` | A | `prompt=login` for a fresh login | 302 to Keycloak. After the login always to `/`. No target parameter, so no open redirect | - |
-| GET `/api/auth/callback` | A | Query of Keycloak | 302 to `/`. Also for an old callback | - |
-| GET `/api/auth/logout` | A | - | 302 to Keycloak, then `/`, which shows `/welcome`. Ends all vault sessions of this login first | `origin_refused` |
+| GET `/api/me` | A | - | `Me`. Without login: `ANONYMOUS`, no other data than `version` and `roles: []`. A broken or old login cookie is no login | `login_service_unavailable`, also without a login, after a login that Keycloak did not answer |
+| GET `/api/auth/login` | A | `prompt=login` for a fresh login | 302 to Keycloak. After the login always to `/`. Without Keycloak to `/welcome`. No target parameter, so no open redirect | - |
+| GET `/api/auth/callback` | A | Query of Keycloak | 302 to `/`. Also for an old callback. Without Keycloak to `/welcome` | - |
+| GET `/api/auth/logout` | A | - | 302 to Keycloak, then `/`, which shows `/welcome`. Without Keycloak directly to `/welcome`. Ends all vault sessions of this login first | `origin_refused` |
 | POST `/api/auth/backchannel-logout` | A | Form field `logout_token` | 200 without body. Bad token: 400 | - |
 | GET `/api/account` | L | - | `AccountView` | - |
 | PATCH `/api/account` | L | `{ language?, monthLimitMicros? }`. The limit is 0 to the maximum of the operator (L55); `null` = default | `AccountView` | - |
@@ -534,8 +538,9 @@ Meaning, limits and the answer format: part [06](06-ai-analyst.md).
 
 ```ts
 interface ProviderView {
-  id: string; name: string; modelGroups: { id: string; name: string }[];
-  country: string; retentionClass: string; textVersion: string; isDefault: boolean;
+  id: string; name: string;                                   // name: a text key, `name-key` of part 06, section 3.4
+  modelGroups: { id: string; name: string }[];                // one group; its name is its ID
+  country: string; retentionClass: string; textVersion: string; isDefault: boolean;      // country: of the processing
 }
 interface AiUse {
   month: string;                                              // "1970-01"
@@ -613,7 +618,7 @@ interface SourceView {
 
 | Method and path | State | Request | Answer | Special errors |
 |---|---|---|---|---|
-| GET `/api/ai/providers` | L | - | `Items<ProviderView>` | - |
+| GET `/api/ai/providers` | L | - | `Items<ProviderView>`: only providers that are on and passed the checks (part 06, section 3.4), in the order of the configuration. No price, no address | - |
 | GET `/api/ai/use` | L | - | `AiUse` | - |
 | GET `/api/consents` | L | - | `Items<ConsentView>`, newest first | - |
 | POST `/api/consents` | V, **I**, F `GIVE_CONSENT` | `{ provider, modelGroup, country, retentionClass, textVersion, purpose }` = exactly what the page showed | 201 `ConsentView` | `consent_outdated` (the provider data changed), `state_conflict` (is active) |
@@ -813,19 +818,26 @@ There is no public API for other programs in the MVP. A script login with a bear
 
 ## 18. Isolation test (NFR-14)
 
-The endpoint list for the test is made from the OpenAPI file, so a new path is always in it. The file `stack-tests/src/test/resources/isolation.yaml` holds the test data per operation ID.
+The endpoint list for the test is made from the OpenAPI file, so a new path is always in it. The file `vault-service/src/test/resources/isolation.yaml` has one entry per operation ID.
 
 ```yaml
 documentGet:
-  owner: a
-  path: { documentId: "{a.document}" }
-  as: b
-  expect: 404 not_found
-searchQuery:
-  as: b
-  body: { text: "CANARY-A" }
-  expect: 200, no text "CANARY-"
+  class: ID
+  path: { documentId: "{document}" }
+documentQuery:
+  class: BODY_ID
+  body: { personId: "{person}" }
+uploadList:
+  class: LIST
 ```
+
+| Field | Meaning |
+|---|---|
+| `class` | `ID`, `BODY_ID`, `LIST`, `SELF`, `ROLE` or `PUBLIC` (part 10, section 6.2). It decides which requests are sent and which answers are right |
+| `path` | A value for each variable of the path. `{document}` stands for the ID of a new record of this kind. Not needed for `ROLE` |
+| `body` | A valid body, with such an ID in each field of the type UUID, also in a field that may be missing. Another field with the name of an ID needs a value, for example `documentTypeId` |
+
+No other field is permitted. A body that leaves out an ID fails, and also a route with an ID in its query (section 1). A new route needs its entry, and only a new kind of record needs code: `IsolationTest` makes the records of A and B.
 
 | Check | Expectation |
 |---|---|

@@ -83,10 +83,11 @@ ROLLBACK;
 SQL
 }
 
-# With the password of the job. Prints the answers, and the code of each refusal.
+# With the password of the job. Prints the answers, and the code of each refusal. The two streams are joined in
+# the container: outside of it, they arrive in any order.
 as_log_clean() { # SQL
   docker compose run --rm --no-deps -T log-clean bash -c 'PGPASSWORD=$(cat /run/secrets/db_logclean) exec psql -X -q -w -At \
-    -v VERBOSITY=sqlstate "user=docvault_logclean dbname=docvault sslmode=verify-full"' <<<"$1" 2>&1 |
+    -v VERBOSITY=sqlstate "user=docvault_logclean dbname=docvault sslmode=verify-full" 2>&1' <<<"$1" |
     grep -oE '^[0-9]+$|ERROR: +[0-9A-Z]{5}' | sed 's/ERROR: *//' | xargs
 }
 
