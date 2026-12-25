@@ -110,6 +110,7 @@ They read the files of the repository as text, so they see Java, SQL, YAML, Dock
 | T-ARC-36 | Each entry of `e2e/quarantine.yaml` has the form of part 11, section 7.7, names exactly one existing test, and ends in max 7 days (T). Each test file in `e2e/tests` ends with `.spec.ts` or `.test.ts`. No entry names a file with the tag `@no-repeat`, and a browser test of isolation, keys, lock or consent has this tag |
 | T-ARC-37 | In `vault-crypto`, `vault-service` and `agent`, no key or secret is a `String`. In a record it is a `KeyBytes`, or the record has an own `toString()` that does not show it. The rule knows a key by its name: it ends in `Key` or `Secret`, or is `vaultCode`; in `vault-crypto` also `key`. Public, locked and sealed keys are no secrets |
 | T-ARC-38 | No public method, type or field of `vault-crypto` names a Tink type |
+| T-ARC-39 | No class outside the package `session` of `vault-service` has a field or a record component that names `OpenVault` (part 01, section 11.1) |
 
 ---
 
