@@ -105,6 +105,7 @@ test_keep_status() {
   same "keep: the run says that it deleted nothing" "deleted dumps 0 removed 0 entries 0" "$(job_deleted)"
   same "keep: the status file holds only kind, time, size and count, and the last restore test" '[
 {"kind":"restore_test","endedAt":TIME,"seconds":N},
+{"kind":"daily_run","endedAt":TIME},
 {"kind":"database","endedAt":TIME,"bytes":N,"count":N},
 {"kind":"objects","endedAt":TIME,"bytes":N,"count":N}
 ]' "$(status_form)"
@@ -221,19 +222,20 @@ test_keep_old() {
     "$(keys backup-control | sed -n 's|^deleted/||p' | xargs)"
 }
 
-# From here on the time is a fixed one of the 44th day, so no run can fall on the next day.
+# From here on the time is a fixed one of the 44th day. The day is read only once, at the start of these
+# cases: the real day can end while they run, and then the next run would be on the 45th day.
+extra_day=0
 clock_44() { # hours
-  local now
-  now=$(date +%s)
-  echo $(((now / day + 44) * day + $1 * hour - now))
+  echo $((extra_day * day + $1 * hour - $(date +%s)))
 }
 time_44() { # minutes and hours, as "12:30"
-  date -u -d "@$(($(date +%s) + 44 * day))" "+%Y-%m-%dT$1:00Z"
+  date -u -d "@$((extra_day * day))" "+%Y-%m-%dT$1:00Z"
 }
 extra_folders() { dump_folders | tr ' ' '\n' | grep -e -extra | xargs; }
 
 test_extra() {
   local before first
+  extra_day=$(($(date +%s) / day + 44))
   before=$(kept)
   same "extra: without a request there is no dump" "exit 0" "$(run_request "$(clock_44 11)")"
   same "extra: the run says so" "no request" "$(cat "$work/dump-out")"
@@ -255,6 +257,8 @@ test_extra() {
   same "extra: it deletes no other dump" "" "$(LC_ALL=C comm -23 <(echo "$before") <(kept) | xargs)"
   same "extra: the status file has the new time" "$(time_44 13:00 | cut -c 1-14)" \
     "$(status_file | sed -n '/"database"/s/.*"endedAt":"\([^"]\{14\}\).*/\1/p')"
+  same "extra: the status file keeps the time of the last daily run" "$(time_44 12:00 | cut -c 1-14)" \
+    "$(status_file | sed -n '/"daily_run"/s/.*"endedAt":"\([^"]\{14\}\).*/\1/p')"
   same "extra: the same request makes no second dump" "exit 0 no request" \
     "$(run_request "$(clock_44 14)") $(cat "$work/dump-out")"
   test_extra_again "$first"
