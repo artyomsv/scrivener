@@ -89,6 +89,7 @@ final class JobTarget implements Target {
                     request.setHeader("Content-Type", JobAnswer.BYTES)
                             .POST(publisher(call, body))
                             .build();
+            case AI -> throw new IllegalArgumentException("Not a job route");
         };
     }
 

@@ -362,8 +362,8 @@ The old test IDs of the passkey (group `PRF`) are not used again.
 
 | ID | Test |
 |---|---|
-| T-GTW-01 | Request schema: one request per permitted field works. Refused: each unknown field on each level, `mcp_servers`, tools that run at the provider, a sixth tool, image by URL, stored conversation, another model, larger output cap, double JSON keys, very deep JSON, 8 MiB + 1, streaming. A changed definition of one of our tools: the provider gets our own definition |
-| T-GTW-02 | The new request holds only known fields and headers. Query string and unknown headers never arrive at the fake provider |
+| T-GTW-01 | Request schema: one request per permitted field works. Refused: each unknown field on each level, `mcp_servers`, tools that run at the provider, a sixth tool, image by URL, stored conversation, another model, larger output cap, double JSON keys, very deep JSON, 8 MiB + 1, streaming. Of a changed definition of one of our tools only the name is read |
+| T-GTW-02 | The new request holds only known fields and headers. Query string and unknown headers never arrive at the fake provider. A changed definition of one of our tools: the provider gets our own definition |
 | T-GTW-03 | The AI key is in no answer, error, log or metric, also when the provider sends it back |
 | T-GTW-04 | Token counting, broken answer, missing numbers. Stop at the budget **before** the call |
 | T-GTW-05 | Only the two routes exist; all others give `route_refused`. In unit A the AI route does not exist |
@@ -398,11 +398,11 @@ The server is the module `fake-ai`. A script file gives one answer per request, 
 | T-COR-01 | Upload, compare, approve, withdraw; each step is logged; only `corpus-editor`. An unapproved version is never in a packet | 2 |
 | T-COR-02 | A changed file, tax year or canton in the database breaks the signature: the release is refused in service and sandbox, alarm | 2 |
 | T-COR-03 | Withdrawal: earlier answers with this source show the warning | 2, 4 |
-| T-PAC-01 | Contract test for each pack: IDs start with the pack ID, all texts in both languages, all fields known, no own entry twice or with the ID of a field, no clock, file or network, same input gives same output | 1 |
+| T-PAC-01 | Contract test for each pack: IDs start with the pack ID, all texts in both languages, `germanText` equal to the German messages of the UI and there for each key of a guide, an attachment, a list row and an own entry, all fields known, no own entry twice or with the ID of a field, no constant twice and none in a step that is not in `constants(year)`, no clock, file or network, same input gives same output | 1 |
 | T-PAC-02 | Checklist and overview: with, without and with half of an earlier year. Unchecked values are marked and not in the totals | 1 |
 | T-PAC-03 | Guide: a field is never `READY` with an unchecked value; the core refuses a pack that says so. Every field has value, steps and source | 1, 2 |
 | T-PAC-04 | Calculations: table of `TEST-` cases per rule, with the source and page of the rule. Each constant has a `SourceNeed` | 1 |
-| T-PAC-05 | Freeze: the copy never changes after new values; attachments; receipt | 2 |
+| T-PAC-05 | Freeze: the copy never changes after new values; attachments; lists; receipt; each key in the guide has its German text in the copy | 2 |
 | T-PAC-06 | eSteuerauszug: "Import this PDF", the download has the same hash as the upload, totals are shown | 2, 4 |
 
 ---

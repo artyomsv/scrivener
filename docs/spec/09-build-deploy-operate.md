@@ -1261,7 +1261,6 @@ Not taken: kustomize and rendered manifests, multi-architecture builds, automati
 | SeaweedFS: TLS, versioning and object lock work (`ci/test-local-stack.sh`). Open: object lock at the final host of the storage | Before the gate |
 | Quarkus: reload of certificates, metric labels for unknown paths | Slices B09, B12 |
 | No file with a body of 50 MB in `vault-service` behind `web`. `web` alone is tested in both directions with a small test service (`ci/test-web-proxy.sh`) | Upload path of `vault-service`, second part of T-UPL-02 |
-| Trusted Types with dialogs, lists and fields of React Aria. The start page of the image `web` has no report in Chromium (`ci/test-web.sh`) | Part 08, slice 2 |
 | PostgreSQL gives up the instance lock of a dead computer after about 25 s, and the old instance stops before that (section 13). The settings are sent, but no test cuts the network | Two pods on two nodes, slice B14 |
 | The local stack on Docker Desktop. CI has only Linux, and imitates the file modes there | Start by hand on Windows |
 | Smallest Keycloak right that can delete a user | Slice B10 |
