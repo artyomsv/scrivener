@@ -194,8 +194,8 @@ A normal pull request starts at most 13 jobs: eight in `ci.yml`, three in `image
 | `build-test` | `ci/test-build.sh` runs the build of the outputs in a copy of the commit: a wrong JDK or Node, a changed file and a planted use of a document stop it, and a second run does no work again | The same paths as `images gate` (section 4.3) |
 | `made-files` | `ci/made-files.sh`: `tools/test-files` writes the files of `testdata/made/` again, byte by byte. Red if one is different; the new files are then an artifact. Ruff and the self-test of the script | `testdata/made/`, `tools/test-files/`, `ci/made-files.sh`, `ci/tools.lock`, `ci/changes.sh`, `ci/changes.paths`, `ci/gate.sh`, `.github/actions/`, `ci.yml` |
 | `docproc` | `ci/docproc.sh`: installs `docproc/requirements.txt` with hashes and runs the tests with `unittest`. Ruff, mypy and pytest come with the `docproc` image | `docproc/`, `job-contract/`, `testdata/`, `ci/`, `.github/actions/`, `ci.yml` |
-| `cluster`, until `cluster.yml` exists | `ci/test-chart.sh`: `helm lint`, kubeconform with schemas from the repository, the rendered text of the chart, and planted faults. It starts no cluster | `deploy/helm/`, `sandbox-*/`, `gateway/`, `deploy/images.lock`, `ci/test-chart.sh`, `ci/chart-data-cases.sh`, `ci/chart-job-cases.sh`, `ci/chart-rule-cases.sh`, `ci/chart-paths.txt`, `ci/tools.lock`, `ci/changes.sh`, `ci/changes.paths`, `ci/gate.sh`, `.github/actions/`, `ci.yml` |
-| `chart-install`, until `cluster.yml` exists | Builds our images, starts a cluster of kind with two nodes, tries each network path of part 09, section 15, before and after the rules, installs the chart with its bundled services, and runs its two backup jobs and `log-clean` (`ci/test-cluster.sh`). It pushes nothing. The network is the one of kind; Calico comes with `cluster.yml` | `deploy/helm/docvault/`, `deploy/images.lock`, `ci/test-cluster.sh`, `ci/chart-paths.txt`, `ci/changes.sh`, `ci/changes.paths`, `ci/gate.sh`, `.github/actions/`. Not `ci.yml`, `ci/tools.lock` or our images with their scripts: it is slow, so a fault that comes from there is seen with the next change of the chart |
+| `cluster`, until `cluster.yml` exists | `ci/test-chart.sh`: `helm lint`, kubeconform with schemas from the repository, the rendered text of the chart, and planted faults. It starts no cluster | `deploy/helm/`, `sandbox-*/`, `gateway/`, `deploy/images.lock`, `ci/test-chart.sh`, `ci/chart-data-cases.sh`, `ci/chart-job-cases.sh`, `ci/chart-release-cases.sh`, `ci/chart-release.json`, `ci/chart-rule-cases.sh`, `ci/chart-paths.txt`, `ci/tools.lock`, `ci/changes.sh`, `ci/changes.paths`, `ci/gate.sh`, `.github/actions/`, `ci.yml` |
+| `chart-install`, until `cluster.yml` exists | Builds our images, starts a cluster of kind with two nodes, tries each network path of part 09, section 15, before and after the rules, installs the chart with its bundled services, applies a new release in two stages, and runs its two backup jobs and `log-clean` (`ci/test-cluster.sh`). It pushes nothing. The network is the one of kind; Calico comes with `cluster.yml` | `deploy/helm/docvault/`, `deploy/images.lock`, `ci/test-cluster.sh`, `ci/chart-paths.txt`, `ci/chart-release.json`, `ci/changes.sh`, `ci/changes.paths`, `ci/gate.sh`, `.github/actions/`. Not `ci.yml`, `ci/tools.lock` or our images with their scripts: it is slow, so a fault that comes from there is seen with the next change of the chart |
 | `ci gate` | Result of all jobs above. Until `images gate` is a required check on GitHub, it also waits for `images gate` of the same commit (section 4.3) | always |
 
 The exact list is `ci/changes.paths`. This table and that file change together.
@@ -954,7 +954,7 @@ This is the contract for the chart, the scripts and runbook R10. The other side 
 
 1. Verify `release.json`. Then the hashes of the files.
 2. Check that the running version is not older than `upgrade.from`, that new required values and secret names exist, and that every digest can be pulled. Take the class of the way back from `release-verify.sh --running`, not from the field.
-3. Render the chart with the digests of `release.json`. The rendered text is what gets applied.
+3. Render the chart with `release.json` as the value `release` (09, section 14.2). The rendered text is what gets applied.
 4. The stage `test` gets the update first. Then the smoke test and the browser set `@stage`.
 5. **A person approves production.** Production gets the same `release.json`, byte for byte.
 6. No stage builds an image. No stage uses a tag.
@@ -982,8 +982,10 @@ This is the contract for the chart, the scripts and runbook R10. The other side 
 | 8 | Keep a record: version, digests, backup name, schema before and after, duration, result | - |
 
 - **No `helm upgrade --atomic`.** It would start the old version on the new schema.
-- The chart puts a component label on each object, so that a staged apply is possible, and it can take a pull secret by name in the release and the sandbox namespace. Our public images need none; a copy in another registry can.
-- The version is **not** a value of the pod template. It comes from a mounted file that the service reads again. So a release that does not change `vault-service` does not restart it. The time until a running pod sees the new file: not verified.
+- The chart puts the label `app.kubernetes.io/component` on each object, so that a staged apply is possible: `kubectl apply --selector 'app.kubernetes.io/component!=sandbox-runner'` is step 5, and the same with `=` is step 7. The three namespaces and their `default-deny` have the component `base`; before the first start they come first, then the Secrets.
+- The chart can take a pull secret by name for each namespace that has pods. Our public images need none; a copy in another registry can.
+- **The chart has no hook and nothing that goes back by itself.**
+- The version is **not** a value of the pod template. It comes from a mounted file that the service reads again. So a release that does not change `vault-service` does not restart it. A running pod saw the new file after 82 s on kind (section 16).
 - The file holds only the version `X.Y.Z` and at most one line end. Its path is `docvault.release.version-file`. The service reads max 64 bytes, and again when a question comes and the last reading is older than 10 s (T).
 - Without the file the answer is the text `local`. A file with another form, or one that cannot be read, never changes the answer: the last good version stays, and the log gets `release_file_refused` with the code `release_file_not_valid` or `release_file_unreadable`. The smoke test then sees the wrong version.
 - The build of the image sets `DOCVAULT_BUILD_COMMIT` to the full commit ID. The start log shows its first 12 characters.
@@ -1163,7 +1165,7 @@ A warning in two weeks in a row opens or updates one issue, "Pipeline warning". 
 | Local CA in the full Chromium, Firefox and WebKit. The headless shell and Node are tested (section 7.1) | CD15, CD25 |
 | One-time code only once, and making a second factor through the admin API of Keycloak | CD24 |
 | `COPY --link` on a new base keeps our layers. With the builder of the Docker daemon it does not: each layer got a new ID, also with equal files, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51578566869)). Open: another builder, and fixed times in the layers | CD18 |
-| Time until a mounted file with the version is visible in a running pod | CD27 |
+| Time until a mounted file with the version is visible in a running pod. On kind it was 82 s, measured once, 25.12.2026 ([job](https://github.com/artyomsv/scrivener/actions/runs/51789771146/job/160111874478)). `ci/test-cluster.sh` prints it in each run. Open: k3s | E36-10 |
 | ClamAV with a very small signature file. An own signature works without the age option, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51482966641)). Open: a signature for the EICAR text, and the age check without a dated file | Step 3a |
 | Size of `docproc`, and time to load it. The trial image with three OCR engines has 2,730,924,562 bytes, not compressed, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51482966641)). Open: the compressed size and the time | Spike 2 |
 | GitHub rules and prices for a private repository | Before the change |
