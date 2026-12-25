@@ -1,0 +1,1 @@
+- The rules of an unlock check are written and tested. No path uses them yet.

@@ -15,7 +15,8 @@ import org.junit.jupiter.api.Test;
 class PurePackTest extends ArchitectureTest {
 
     /** The interface and each pack, also a later one. Their tests may read files. */
-    private static final Pattern PACK = Pattern.compile("pack-[^/]+/src/(?!test/).+\\.java");
+    private static final Pattern PACK =
+            Pattern.compile("pack-[^/]+/src/(?!test(?:Fixtures)?/).+\\.java");
 
     /** All names of the JDK that a pack may use. Each other one is a finding. */
     private static final String PERMITTED =
@@ -146,6 +147,7 @@ class PurePackTest extends ArchitectureTest {
                 Repository.empty()
                         .with("pack-test/src/main/java/docvault/pack/test/A.java", pure)
                         .with("pack-test/src/test/java/A.java", "import java.nio.file.Files;\n")
+                        .with("pack-test/src/testFixtures/java/A.java", "import org.junit.Test;\n")
                         .with("vault-service/src/main/java/A.java", "import java.io.File;\n");
 
         assertEquals(List.of(), check(repository));

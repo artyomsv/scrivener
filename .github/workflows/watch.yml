@@ -1,11 +1,13 @@
 # Part 11, section 4.7. A workflow that never starts cannot report that it is broken, so this one
 # looks at all others each day. A fault opens or updates one issue; the run itself stays green. The
 # run is red when a check could not run.
+# Each Monday a second start writes the numbers of the pipeline (section 14).
 name: Watch
 
 on:
   schedule:
     - cron: "11 6 * * *"
+    - cron: "41 6 * * 1" # the numbers. The same text is in WEEKLY
 
 permissions:
   contents: read
@@ -31,15 +33,32 @@ jobs:
       issues: write
     env:
       GH_TOKEN: ${{ github.token }}
+      WEEKLY: ${{ github.event.schedule == '41 6 * * 1' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0 # the script reads since when a schedule exists
           persist-credentials: false
       - name: Look at the schedules, the starts, the results, the cache and the end dates
+        if: env.WEEKLY == 'false'
         # Exit code 1 without a line is a broken script, not "no fault".
         run: |
           ci/watch.sh "$RUNNER_TEMP/green" | tee "$RUNNER_TEMP/faults" ||
             [[ ${PIPESTATUS[0]} -eq 1 && -s $RUNNER_TEMP/faults ]]
       - name: Open or update the issue
+        if: env.WEEKLY == 'false'
         run: ci/watch-issue.sh "$RUNNER_TEMP/faults" "$RUNNER_TEMP/green"
+      - name: Write the numbers of the last 7 days
+        if: env.WEEKLY == 'true'
+        run: node ci/pipeline-report.mjs "$RUNNER_TEMP/numbers" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Keep the numbers
+        if: env.WEEKLY == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pipeline-report
+          path: ${{ runner.temp }}/numbers/pipeline-report.json
+          retention-days: 90
+          if-no-files-found: error
+      - name: Open or update the issue for a warning in two weeks in a row
+        if: env.WEEKLY == 'true'
+        run: ci/watch-issue.sh --numbers "$RUNNER_TEMP/numbers/second-warnings"

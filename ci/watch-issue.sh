@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
 # Writes the faults that ci/watch.sh found into one issue (part 11, section 4.7).
 #
-#   ci/watch-issue.sh <file with one fault per line> [<file with one green workflow per line>]
+#   ci/watch-issue.sh [--numbers] <file with one fault per line> [<file with one green workflow per line>]
+#
+#   --numbers  the lines are warnings of ci/pipeline-report.mjs in two weeks in a row (section 14).
+#              They have an own issue, "Pipeline warning"
 #
 # A fault `<name>` is red in ... of the issue and a line `<name>` is green in ... of the second file give
 # the comment "Green again".
@@ -14,6 +17,14 @@ set -euo pipefail
 
 repository=artyomsv/scrivener
 title="Pipeline watch"
+# shellcheck disable=SC2016 # The marks are Markdown.
+about='`watch.yml` looks at the other workflows each day (part 11, section 4.7).'
+if [[ ${1:-} == --numbers ]]; then
+  shift
+  title="Pipeline warning"
+  # shellcheck disable=SC2016 # The marks are Markdown.
+  about='`watch.yml` writes here each number with a warning in two weeks in a row (part 11, section 14).'
+fi
 # A stranger can open an issue with the same title, but not as this user.
 author="github-actions[bot]"
 
@@ -24,7 +35,7 @@ fail() {
 
 green=${2:-/dev/null}
 [[ ($# -eq 1 || $# -eq 2 && -f $2) && -f $1 ]] ||
-  fail "usage: $0 <file with one fault per line> [<file with one green workflow per line>]"
+  fail "usage: $0 [--numbers] <file with one fault per line> [<file with one green workflow per line>]"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
@@ -54,8 +65,7 @@ if [[ -n $points ]]; then
 else
   state="No fault is left. A person closes this issue."
 fi
-# shellcheck disable=SC2016 # The marks are Markdown.
-text=$(printf '`watch.yml` looks at the other workflows each day (part 11, section 4.7). Last look: %s.\n\n%s\n' "$today" "$state")
+text=$(printf '%s Last look: %s.\n\n%s\n' "$about" "$today" "$state")
 
 if [[ -z $issue ]]; then
   if [[ -z $points ]]; then

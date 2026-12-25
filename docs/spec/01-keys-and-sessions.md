@@ -226,10 +226,12 @@ public final class Suite1 {
     public SealKeyPair methodKeyPair(KeyBytes unlockKey, UUID vaultId, UUID methodId);
     public SealKeyPair newJobKeyPair();                                    // in the sandbox
     public byte[] methodListCheck(KeyBytes vaultKey, MethodList list);
+    public byte[] sessionLookupId(KeyBytes sessionSecret);
+    public KeyBytes sessionLockKey(KeyBytes sessionSecret);
 }
 ```
 
-`LockContext` and `SealContext` are sealed interfaces with one record per row of 4.2 and 4.3. So a caller cannot forget or swap a field without a compile error. `lockStream` also needs a way to stop without a valid end (rule for writing above). Slice K04 decides its form. `KeyBytes` is described in section 19.
+`LockContext` and `SealContext` are sealed interfaces with one record per row of 4.2 and 4.3. So a caller cannot forget a field without a compile error. The compiler does not see two swapped fields of the same type, for example two IDs. A review of the caller must see them. `lockStream` also needs a way to stop without a valid end (rule for writing above). Slice K04 decides its form. `KeyBytes` is described in section 19.
 
 ---
 
@@ -438,7 +440,7 @@ The server does these steps in this order:
 | 7 | The check value of the method list is right (6.2). Only the first `ENROL_METHOD` in `SETUP` has none yet | Check `FAILED`, `method_list_damaged` |
 | 8 | If the vault is open in this browser: the opened vault key is equal to the one in memory, compared in constant time | Check `FAILED`, `method_list_damaged` |
 
-After step 3, a `TEST_METHOD` that would end a replacement while another key change runs gives `key_change_running`, and the check stays `STARTED`.
+After step 3, a check whose purpose needs an open vault (section 14) gives `vault_locked` if the vault is not open in this browser. The same holds at the start of the check. The check stays `STARTED`. Also after step 3, a `TEST_METHOD` that would end a replacement while another key change runs gives `key_change_running`, and the check stays `STARTED`.
 
 The log gets only the step number. For the right state in step 5: `ENROL_METHOD` needs `UNTESTED`, `TEST_METHOD` needs `ENROLLED`, all others need `ACTIVE`.
 
@@ -1110,7 +1112,6 @@ New work: everything on the vault code, unlock, vault session, CSRF, fresh check
 
 | Point | How to close it | Before |
 |---|---|---|
-| Tink opens a value sealed to a key pair from `DeriveKeyPair`. V4 opened in the trial in Java and Python, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51494358072)). Open: the product code | Slice K03 | K10 |
 | Tink for Python: import of raw keys for AES-GCM, streaming and HPKE; export of the raw public key. Works in the trial with 1.16.1 and a small helper, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51494358072)). Open: the product code `docproc/crypto.py` | Slice K18 | Step 3a |
 | Vault code form of 8.1 with other password apps, in Firefox and on Android; the user name text; what each app does when a new code is saved for the same user name (section 15) | Spike 1, with D15 | K10 |
 | Derivation of 8.5 on the real devices | Spike 1 | K12 |

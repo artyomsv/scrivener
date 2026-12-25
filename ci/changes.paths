@@ -20,12 +20,13 @@ place docs/                        java-fast
 place *.md                         java-fast
 # The UI tests read the lists of codes.
 extra docs/spec/README.md          ui
-# The CSP of the component page
-extra docs/spec/08-user-interface.md  ui
+# ci/test-web.sh compares the CSP with the one of the server.
+extra docs/spec/08-user-interface.md  images
 place design/                      java-fast
-# ui has a copy of the tokens. Its pictures stand beside the mock-up.
+# ui has a copy of the tokens.
 extra design/brand/tokens.css      ui
-extra design/mocks/                ui
+# The pictures of the component page stand beside the mock-up.
+extra design/mocks/                images
 place changelog.d/                 java-fast
 place releases.json                -
 
@@ -45,6 +46,7 @@ place gateway/                     java-fast java-services images semgrep cluste
 place agent/                       java-fast java-services images semgrep
 place arch/                        java-fast java-services images semgrep
 place stack-tests/                 java-fast java-services images semgrep
+extra stack-tests/                 local-init
 place fake-ai/                     java-fast java-services images semgrep
 place build-logic/                 java-fast java-services images semgrep
 place gradle/                      java-fast java-services images semgrep dependency-scan licence-check
@@ -69,7 +71,7 @@ extra tools/test-files/            made-files
 # Deployment. The service tests use the roles, the realm and the foreign images.
 place deploy/                      java-fast images semgrep
 extra deploy/postgres/             java-services local-init
-extra deploy/keycloak/             java-services
+extra deploy/keycloak/             java-services local-init
 # It also names the image of Semgrep, and its self-test shows that a new one still finds each fault.
 extra deploy/images.lock           java-services local-init ui cluster scan-tests
 extra deploy/local/                local-init
@@ -85,6 +87,9 @@ extra ci/changes.paths             all
 extra ci/gate.sh                   all
 extra ci/test-local-init.sh        local-init
 extra ci/test-local-stack.sh       local-init
+extra ci/test-keycloak-realm.sh    local-init
+extra ci/test-stack.sh             local-init
+extra ci/dump-stream-cases.sh      local-init
 extra ci/build.sh                  local-init
 extra ci/made-files.sh             made-files
 extra ci/tools.lock                made-files
