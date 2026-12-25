@@ -11,7 +11,6 @@ import { Navigate } from "react-router";
 import { ApiFault } from "../api/apiError";
 import { Button } from "../design/primitives/Button";
 import { ButtonLink } from "../design/primitives/ButtonLink";
-import { Link } from "../design/primitives/Link";
 import { NoticeBar } from "../design/primitives/NoticeBar";
 import { useText } from "../i18n/useText";
 import {
@@ -19,11 +18,10 @@ import {
   readStartReason,
   type StartReason,
 } from "../session/returnPath";
-import { LookSwitches } from "./LookSwitches";
 import { HOME } from "./pages";
 import { StartArt } from "./StartArt";
 import styles from "./StartPage.module.css";
-import { meQuery, publicConfigQuery } from "./startQueries";
+import { meQuery } from "./startQueries";
 
 function isLoginServiceDown(error: Error | null): boolean {
   return (
@@ -67,22 +65,6 @@ function Promises(): ReactElement {
         <p>{text("promise.session")}</p>
       </li>
     </ul>
-  );
-}
-
-function PageFoot(): ReactElement {
-  const text = useText();
-  const version = useQuery(publicConfigQuery).data?.version ?? "";
-  return (
-    <footer className={styles["foot"]}>
-      <LookSwitches />
-      <Link href="/privacy">{text("page.privacy.title")}</Link>
-      {version !== "" && (
-        <p className={styles["version"]}>
-          {text("page.welcome.version", { version })}
-        </p>
-      )}
-    </footer>
   );
 }
 
@@ -174,7 +156,6 @@ export function StartPage(): ReactElement {
       </section>
       <StartArt />
       <Promises />
-      <PageFoot />
     </div>
   );
 }

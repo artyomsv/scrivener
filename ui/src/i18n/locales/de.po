@@ -853,20 +853,8 @@ msgid "page.welcome.version"
 msgstr "Version {version}"
 
 #. js-lingui-explicit-id
-msgid "field.language"
-msgstr "Sprache"
-
-#. js-lingui-explicit-id
 msgid "field.theme"
 msgstr "Farbschema"
-
-#. js-lingui-explicit-id
-msgid "value.language_en"
-msgstr "English"
-
-#. js-lingui-explicit-id
-msgid "value.language_de"
-msgstr "Deutsch"
 
 #. js-lingui-explicit-id
 msgid "value.theme_light"

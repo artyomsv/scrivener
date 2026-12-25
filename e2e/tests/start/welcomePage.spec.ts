@@ -38,27 +38,28 @@ function kept(page: Page): Promise<string> {
   );
 }
 
-test("the keyboard comes to the login first", TAGS, async ({ page }) => {
-  await page.goto("/welcome");
-  await expect(page.getByRole("link", { name: "Log in" })).toBeVisible();
-  await page.keyboard.press("Tab");
-  // The shell brings this link. It is the only one that may come before the login.
-  if ((await focused(page)) === "Skip to content") {
+test(
+  "the keyboard comes to the login after the skip link",
+  TAGS,
+  async ({ page }) => {
+    await page.goto("/welcome");
+    await expect(page.getByRole("link", { name: "Log in" })).toBeVisible();
     await page.keyboard.press("Tab");
-  }
-  for (const name of [
-    "Log in",
-    "English",
-    "Deutsch",
-    "Light",
-    "Dark",
-    "System",
-    "Privacy",
-  ]) {
-    expect(await focused(page)).toBe(name);
-    await page.keyboard.press("Tab");
-  }
-});
+    for (const name of [
+      "Skip to content",
+      "Log in",
+      "English",
+      "Deutsch",
+      "Light",
+      "Dark",
+      "System",
+      "Privacy",
+    ]) {
+      expect(await focused(page)).toBe(name);
+      await page.keyboard.press("Tab");
+    }
+  },
+);
 
 test("the login opens before the service answers", TAGS, async ({ page }) => {
   // These calls never get an answer.

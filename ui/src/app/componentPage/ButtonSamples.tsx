@@ -4,7 +4,7 @@ import { ButtonLink } from "../../design/primitives/ButtonLink";
 import { ExternalLink } from "../../design/primitives/ExternalLink";
 import { IconButton } from "../../design/primitives/IconButton";
 import { Link } from "../../design/primitives/Link";
-import { SegmentedControl } from "../../design/primitives/SegmentedControl";
+import { SegmentedButtons } from "../../design/primitives/SegmentedButtons";
 import { useText } from "../../i18n/useText";
 import styles from "./ComponentPage.module.css";
 import { Sample } from "./Sample";
@@ -20,11 +20,11 @@ function Choice(): ReactElement {
   const text = useText();
   const [value, setValue] = useState("light");
   return (
-    <SegmentedControl
+    <SegmentedButtons
       label="TEST choice"
       value={value}
       onChange={setValue}
-      segments={[
+      choices={[
         { value: "light", label: text("value.theme_light") },
         { value: "dark", label: text("value.theme_dark") },
         { value: "system", label: text("value.theme_system") },

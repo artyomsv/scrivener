@@ -22,9 +22,12 @@ import {
 } from "../session/returnPath";
 import { renderWithText } from "../test/renderWithText";
 import { watchConsole } from "../test/watchConsole";
+import { openPath } from "./browserPage";
 import { RootBoundary } from "./errors/boundaries";
 import type { Flags } from "./flags";
 import { AppPages, jumpWith, makeRoutes } from "./router";
+
+vi.mock("./browserPage", { spy: true });
 
 const ID = "00000000-0000-4000-8000-00000000000a";
 const DOCUMENT = `/documents/${ID}`;
@@ -46,6 +49,8 @@ beforeEach(() => {
   calls = [];
   lines = watchConsole();
   scrollTo.mockReset();
+  // jsdom loads no page.
+  vi.mocked(openPath).mockReset().mockReturnValue(undefined);
   vi.stubGlobal("scrollTo", scrollTo);
   const { signal } = new AbortController();
   connectSession({ openPeriod: () => ({ number: 1, signal }) });
@@ -205,6 +210,26 @@ describe("the shell", () => {
     if (button !== undefined) fireEvent.click(button);
     await screen.findByText("Your vault could not be locked.");
     expect(calls).toContain("/api/vault/lock");
+  });
+});
+
+describe("the logout", () => {
+  it("is a page load, and the welcome page then says it", async () => {
+    user("LOCKED");
+    await open("/unlock");
+    await heading("Unlock");
+    expect(readStartReason()).toBeNull();
+    const [link] = screen.getAllByRole("link", { name: "Log out" });
+    if (link !== undefined) fireEvent.click(link);
+    expect(vi.mocked(openPath).mock.calls).toEqual([["/api/auth/logout"]]);
+    expect(readStartReason()).toBe("LOGGED_OUT");
+  });
+
+  it("another page of the service gives no reason", async () => {
+    user("ANONYMOUS");
+    await open("/welcome");
+    fireEvent.click(await screen.findByRole("link", { name: "Log in" }));
+    expect(readStartReason()).toBeNull();
   });
 });
 

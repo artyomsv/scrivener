@@ -421,7 +421,7 @@ Phone
 
 | Page or state | Around the page |
 |---|---|
-| P01 | Only the name of the app. The footer belongs to the page |
+| P01 | Only the name of the app. Its footer stands after `main` |
 | P02, P31, X1 to X4, X6 | Name of the app, link to P31, language |
 | Any other page as long as nobody knows the user | The same |
 | Any other page with `OPEN` | The whole navigation |
@@ -1338,7 +1338,7 @@ Behaviour from React Aria Components, look from CSS Modules with tokens. No comp
 | `MoneyField` | CHF and other currencies | Own component on a text field. Decimal text, never a JavaScript number |
 | `DateField`, `YearField` | | Typed input first, calendar second |
 | `Select`, `ComboBox`, `MultiSelect` | error, hint, off | `ComboBox`: free text with suggestions. `MultiSelect`: a filter, its button shows the label and the number of chosen values. `Select` and `MultiSelect` are buttons, which have no `aria-invalid`: the error is in their description |
-| `SegmentedControl` | | Two to four short choices in one row, buttons with `aria-pressed`. Works at once |
+| `SegmentedButtons` | | Two to four short choices in one row, buttons with `aria-pressed`. Works at once |
 | `Checkbox`, `RadioGroup`, `Switch` | error, hint, off | `Checkbox`: "yes" is orange, "pick" only selects something and is ink. A `Switch` works at once and has no error |
 | `FileDrop` | idle, over, off | Always with a button |
 | `Dialog`, `AlertDialog`, `SidePanel` | `AlertDialog`: `aboveDialogs`, only for `D-LOCK-WARNING` | Name is required by type |

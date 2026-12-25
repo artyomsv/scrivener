@@ -2,7 +2,6 @@
 .page {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: auto auto auto 1fr;
 }
 
 .start {
@@ -72,26 +71,6 @@
   line-height: 1.45;
 }
 
-.foot {
-  display: flex;
-  flex-wrap: wrap;
-  align-content: start;
-  align-items: center;
-  padding: var(--space-3) var(--space-4);
-  border-top: 2px solid var(--color-ink);
-  font-size: var(--text-sm);
-  gap: var(--space-3) var(--space-5);
-}
-
-.foot a {
-  padding-block: 0.75rem;
-}
-
-.version {
-  color: var(--color-ink-muted);
-  overflow-wrap: anywhere;
-}
-
 /* The button stays visible at 320 x 568 px, also with a message in German. */
 @media (max-width: 23rem) {
   .start {
@@ -121,7 +100,7 @@
 @media (min-width: 64rem) {
   .page {
     grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
-    grid-template-rows: minmax(26rem, 1fr) auto auto;
+    grid-template-rows: minmax(26rem, 1fr) auto;
   }
 
   .start {
@@ -129,16 +108,11 @@
     padding: var(--space-8) var(--space-5) var(--space-6);
   }
 
-  .promises,
-  .foot {
+  .promises {
     grid-column: 1 / -1;
   }
 
   .promises li {
     padding: var(--space-5);
-  }
-
-  .foot {
-    padding-inline: var(--space-5);
   }
 }

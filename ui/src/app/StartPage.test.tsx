@@ -1,7 +1,13 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, fireEvent, screen, waitFor } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { StrictMode } from "react";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -18,6 +24,8 @@ import {
 import { renderWithText } from "../test/renderWithText";
 import { watchConsole } from "../test/watchConsole";
 import { readPreference, switchTheme } from "./preferences";
+import { AppFrame } from "./shell/AppFrame";
+import { WelcomeFooter } from "./shell/WelcomeFooter";
 import { StartPage } from "./StartPage";
 
 const DOWN = "The login service does not answer.";
@@ -66,7 +74,14 @@ async function open(language: Language = "en"): Promise<HTMLElement> {
         <QueryClientProvider client={client}>
           <MemoryRouter initialEntries={["/welcome"]}>
             <Routes>
-              <Route path="/welcome" element={<StartPage />} />
+              <Route
+                path="/welcome"
+                element={
+                  <AppFrame kind="welcome" footer={<WelcomeFooter />}>
+                    <StartPage />
+                  </AppFrame>
+                }
+              />
               <Route path="/" element={<p>TEST home</p>} />
             </Routes>
           </MemoryRouter>
@@ -105,7 +120,7 @@ describe.each(LANGUAGES)("in %s", (language) => {
       "promise.copy",
       "promise.no_key",
       "promise.session",
-      "value.language_en",
+      "language.en",
       "value.theme_light",
       "page.privacy.title",
     ].map((key) => {
@@ -292,6 +307,13 @@ describe("the login service is down", () => {
 });
 
 describe("the footer", () => {
+  it("stands beside the page and not in it", async () => {
+    await open();
+    const footer = screen.getByRole("contentinfo");
+    expect(screen.getByRole("main").contains(footer)).toBe(false);
+    expect(within(footer).getByRole("link", { name: "Privacy" })).toBeTruthy();
+  });
+
   it("shows no version when the service has none", async () => {
     answers["/api/public-config"] = () =>
       Promise.resolve(Response.json({ version: "" }));
