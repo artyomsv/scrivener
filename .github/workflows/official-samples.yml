@@ -1,8 +1,12 @@
-# Temporary: ci.yml replaces the job "test". The job "load" stays by hand for the quality set.
+# Part 11, section 4.11. A pull request loads only the new and changed rows of the list, so a silent
+# server of an office stops no other work. The weekly run and a run by hand load all rows.
+# Temporary: ci.yml replaces the job "test".
 name: Official samples
 
 on:
   workflow_dispatch:
+  schedule:
+    - cron: "37 5 * * 2"
   pull_request:
     paths:
       - ci/official-samples.sh
@@ -19,6 +23,8 @@ concurrency:
 
 jobs:
   test:
+    # No scheduled job runs in a fork (part 11, section 3, rule 13). The job "load" needs this one.
+    if: github.repository == 'artyomsv/scrivener'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -37,7 +43,11 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 0 # the script compares the list with the one of the base
           persist-credentials: false
       # The files stay on this machine. No step stores them.
-      - name: Load each file from its office and compare the hash
-        run: ci/official-samples.sh load "$RUNNER_TEMP/official-samples"
+      # Without a pull request the base is empty, and the script loads all rows.
+      - name: Load the files from their offices and compare the hashes
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: ci/official-samples.sh load "$RUNNER_TEMP/official-samples" "$BASE"
