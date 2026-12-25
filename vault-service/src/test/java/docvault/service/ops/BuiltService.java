@@ -1,6 +1,7 @@
 package docvault.service.ops;
 
 import docvault.service.db.TestDatabase;
+import docvault.service.pack.ProductPacks;
 import java.io.IOException;
 import java.net.ServerSocket;
 import java.net.URI;
@@ -60,6 +61,7 @@ public final class BuiltService implements AutoCloseable {
         Map<String, String> environment = new HashMap<>();
         environment.put("DOCVAULT_BRAND_NAME", "CANARY-brand");
         environment.put("DOCVAULT_PUBLIC_ORIGIN", "https://canary-origin.localhost:8443");
+        environment.put("DOCVAULT_PACKS_ENABLED", ProductPacks.ids());
         environment.put("QUARKUS_HTTP_PROXY_TRUSTED_PROXIES", "127.0.0.1");
         environment.put("QUARKUS_MANAGEMENT_PORT", "0");
         environment.put("QUARKUS_HTTP_SSL_PORT", "0");

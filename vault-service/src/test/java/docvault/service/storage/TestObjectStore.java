@@ -1,0 +1,203 @@
+package docvault.service.storage;
+
+import docvault.service.db.TestDatabase;
+import docvault.service.ops.TestCertificate;
+import java.io.IOException;
+import java.net.InetAddress;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.security.GeneralSecurityException;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+import org.testcontainers.containers.GenericContainer;
+import org.testcontainers.containers.wait.strategy.Wait;
+import org.testcontainers.images.builder.Transferable;
+import org.testcontainers.utility.DockerImageName;
+import software.amazon.awssdk.core.exception.SdkException;
+import software.amazon.awssdk.core.sync.RequestBody;
+import software.amazon.awssdk.services.s3.S3Client;
+import software.amazon.awssdk.services.s3.model.BucketVersioningStatus;
+
+// Copied from artyomsv/code-spire, commit 676e33affc514e5c303e7380003b6f3bcb5ab7af, and changed:
+// spire-object-store/src/testFixtures/java/dev/codespire/objectstore/S3TestServer.java, licence
+// Apache-2.0.
+/**
+ * SeaweedFS with TLS and the same rights as in deploy/local/compose.yml. A test calls the container
+ * itself and no port of this machine, because the client refuses a loopback address. This works
+ * where Docker runs on the same Linux machine, as in CI.
+ */
+final class TestObjectStore implements AutoCloseable {
+
+    static final String VAULT = "vault";
+    static final String WITH_VERSIONS = "with-versions";
+    static final String FOR_LISTS = "for-lists";
+
+    /** Exists, but the key of the app has no right for it. */
+    static final String FORBIDDEN = "forbidden";
+
+    /** The certificate of the tests holds only this name. */
+    static final String ADDRESS = "https://localhost:8333";
+
+    private static final int PORT = 8333;
+    private static final Duration LIMIT = Duration.ofMinutes(2);
+
+    private final StorageKey appKey = newKey("TEST-app");
+    private final StorageKey adminKey = newKey("TEST-admin");
+    private final TestCertificate certificate = new TestCertificate();
+    private final Path ca;
+    private final GenericContainer<?> container;
+    private final S3Client admin;
+
+    private TestObjectStore() throws IOException, GeneralSecurityException, InterruptedException {
+        Map<String, String> files = certificate.start();
+        ca = Path.of(files.get("docvault.tls.certificate"));
+        String key = Files.readString(Path.of(files.get("docvault.tls.key")));
+        container =
+                new GenericContainer<>(DockerImageName.parse(TestDatabase.image("seaweedfs")))
+                        .withCommand(
+                                "server",
+                                "-ip.bind=0.0.0.0",
+                                "-master.volumeSizeLimitMB=128",
+                                "-volume.max=0",
+                                "-s3",
+                                "-s3.config=/etc/TEST-keys.json",
+                                "-s3.cert.file=/etc/TEST-tls.crt",
+                                "-s3.key.file=/etc/TEST-tls.key",
+                                "-s3.autoCreateBucket=false",
+                                "-s3.iam=false",
+                                "-s3.port.iceberg=0",
+                                "-s3.port.lance=0")
+                        .withCopyToContainer(Transferable.of(rights()), "/etc/TEST-keys.json")
+                        .withCopyToContainer(
+                                Transferable.of(Files.readString(ca)), "/etc/TEST-tls.crt")
+                        .withCopyToContainer(Transferable.of(key), "/etc/TEST-tls.key")
+                        .withExposedPorts(PORT)
+                        .waitingFor(Wait.forListeningPort().withStartupTimeout(LIMIT));
+        container.start();
+        admin = S3Clients.client(settings(VAULT, adminKey), lookup());
+        makeBuckets();
+    }
+
+    static TestObjectStore start() {
+        try {
+            return new TestObjectStore();
+        } catch (IOException | GeneralSecurityException e) {
+            throw new IllegalStateException("The test store did not start", e);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("The test store did not start", e);
+        }
+    }
+
+    /** The client of the product with the rights of the app. */
+    S3ObjectStore open(String bucket) {
+        return open(bucket, appKey);
+    }
+
+    S3ObjectStore open(String bucket, StorageKey key) {
+        return S3ObjectStore.open(settings(bucket, key), lookup());
+    }
+
+    /** For planted objects, and to look at what the server really holds. */
+    S3Client admin() {
+        return admin;
+    }
+
+    StorageKey appKey() {
+        return appKey;
+    }
+
+    Path ca() {
+        return ca;
+    }
+
+    /** The address of the container in the network of Docker. */
+    String host() {
+        return container
+                .getContainerInfo()
+                .getNetworkSettings()
+                .getNetworks()
+                .values()
+                .iterator()
+                .next()
+                .getIpAddress();
+    }
+
+    private StorageSettings settings(String bucket, StorageKey key) {
+        return new StorageSettings(ADDRESS, "us-east-1", bucket, Optional.of(ca), key);
+    }
+
+    private HostLookup lookup() {
+        return only(host());
+    }
+
+    /** Each name leads to this address. */
+    static HostLookup only(String address) {
+        InetAddress found = InetAddress.ofLiteral(address);
+        return host -> new InetAddress[] {found};
+    }
+
+    @Override
+    public void close() {
+        admin.close();
+        container.stop();
+        certificate.stop();
+    }
+
+    /** The port is open before the storage takes a file, so the first write waits for it. */
+    private void makeBuckets() throws InterruptedException {
+        untilItWorks(admin::listBuckets);
+        for (String bucket : List.of(VAULT, WITH_VERSIONS, FOR_LISTS, FORBIDDEN)) {
+            admin.createBucket(request -> request.bucket(bucket));
+        }
+        admin.putBucketVersioning(request ->
+                request.bucket(WITH_VERSIONS)
+                        .versioningConfiguration(
+                                versions -> versions.status(BucketVersioningStatus.ENABLED)));
+        untilItWorks(() ->
+                admin.putObject(
+                        request -> request.bucket(VAULT).key("TEST-ready"),
+                        RequestBody.fromString("TEST-ready")));
+    }
+
+    private void untilItWorks(Runnable call) throws InterruptedException {
+        Instant end = Instant.now().plus(LIMIT);
+        while (true) {
+            try {
+                call.run();
+                return;
+            } catch (SdkException e) {
+                if (Instant.now().isAfter(end)) {
+                    throw new IllegalStateException(container.getLogs(), e);
+                }
+                Thread.sleep(Duration.ofMillis(500));
+            }
+        }
+    }
+
+    private static StorageKey newKey(String name) {
+        return new StorageKey(name, "TEST-" + UUID.randomUUID());
+    }
+
+    private String rights() {
+        String actions =
+                List.of(VAULT, WITH_VERSIONS, FOR_LISTS).stream()
+                        .map("\"Read:%1$s\", \"Write:%1$s\", \"List:%1$s\""::formatted)
+                        .reduce((one, two) -> one + ", " + two)
+                        .orElseThrow();
+        return "{\"identities\": [%s, %s]}"
+                .formatted(identity(adminKey, "\"Admin\""), identity(appKey, actions));
+    }
+
+    private static String identity(StorageKey key, String actions) {
+        return """
+        {"name": "%1$s", "credentials": [{"accessKey": "%1$s", "secretKey": "%2$s"}],
+         "actions": [%3$s]}
+        """
+                .formatted(key.name(), key.secret(), actions);
+    }
+}

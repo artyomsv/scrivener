@@ -91,6 +91,9 @@ jobs:
       - name: The daily look at the workflows finds planted faults
         if: ${{ !cancelled() }}
         run: ci/test-watch.sh
+      - name: The report about the pipeline finds planted faults
+        if: ${{ !cancelled() }}
+        run: node --test --test-reporter=spec ci/pipeline-report.test.mjs
       - name: The digest check for images finds planted faults
         if: ${{ !cancelled() }}
         run: ci/test-image-updates.sh
@@ -100,6 +103,9 @@ jobs:
       - name: The changelog tool finds planted faults
         if: ${{ !cancelled() }}
         run: node --test --test-reporter=spec tools/changelog/test/*.test.mjs
+      - name: The writer of release.json finds planted faults
+        if: ${{ !cancelled() }}
+        run: node --test --test-reporter=spec tools/release/test/*.test.mjs
       - name: The changelog fragments are valid
         if: ${{ !cancelled() }}
         run: node tools/changelog/changelog.mjs validate
@@ -220,7 +226,7 @@ jobs:
           - ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
           - windows-2025
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -245,6 +251,9 @@ jobs:
       - name: Keycloak takes the realm template and wants the second factor
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: ci/test-keycloak-realm.sh
+      - name: The whole stack starts and a person logs in with a second factor
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: ci/test-stack.sh
 
   ui:
     needs: changes
@@ -263,24 +272,6 @@ jobs:
       - name: The npm checks find planted faults
         if: ${{ !cancelled() }}
         run: ci/test-npm-projects.sh
-      - name: The component page works in a browser with the real CSP
-        id: component-page
-        if: ${{ !cancelled() }}
-        run: ci/component-page.sh "$RUNNER_TEMP/component-page"
-      # Part 10, section 14.3: a person compares the pictures with the reference.
-      - name: Check the pictures of the component page before the upload
-        id: component-pictures
-        if: ${{ !cancelled() && steps.component-page.outcome != 'skipped' }}
-        continue-on-error: true
-        run: ci/report-guard.sh e2e/component-page/test-results "$RUNNER_TEMP/component-page/local/secrets"
-      - name: Keep the pictures of the component page
-        if: ${{ !cancelled() && steps.component-pictures.outcome == 'success' }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: component-pictures
-          path: e2e/component-page/test-results/
-          retention-days: 7
-          if-no-files-found: error
       - name: The frame of the browser tests finds planted faults
         id: browser-frame
         if: ${{ !cancelled() }}
@@ -358,6 +349,24 @@ jobs:
         with:
           name: start-page-pictures
           path: e2e/start-page/test-results/
+          retention-days: 7
+          if-no-files-found: error
+      - name: The component page works in a browser behind the real web server
+        id: component-page
+        if: ${{ !cancelled() }}
+        run: ci/component-page.sh "$RUNNER_TEMP/component-page"
+      # Part 10, section 14.3: a person compares the pictures with the reference.
+      - name: Check the pictures of the component page before the upload
+        id: component-pictures
+        if: ${{ !cancelled() && steps.component-page.outcome != 'skipped' }}
+        continue-on-error: true
+        run: ci/report-guard.sh e2e/component-page/test-results "$RUNNER_TEMP/component-page/local/secrets"
+      - name: Keep the pictures of the component page
+        if: ${{ !cancelled() && steps.component-pictures.outcome == 'success' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: component-pictures
+          path: e2e/component-page/test-results/
           retention-days: 7
           if-no-files-found: error
       - name: The rules of the images find planted faults
