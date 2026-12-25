@@ -26,7 +26,8 @@ export function Link({
       {...(onFollow === undefined
         ? {}
         : {
-            onClick: (event: MouseEvent) => {
+            // Not "onClick": React Aria calls it for Enter only when the key goes up.
+            onClickCapture: (event: MouseEvent) => {
               event.preventDefault();
               onFollow();
             },

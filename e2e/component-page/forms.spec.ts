@@ -22,7 +22,7 @@ async function answer(page: Page, name: string) {
 /** Fills each needed field, and stays in the first one. */
 async function fill(page: Page) {
   const fields = form(page);
-  await fields.getByRole("button", { name: /Tax year$/ }).click();
+  await fields.getByRole("button", { name: /Year of issue$/ }).click();
   await page.getByRole("option", { name: "1970" }).click();
   await fields.getByRole("radio", { name: "TEST Person 1" }).focus();
   await page.keyboard.press("Space");
@@ -61,7 +61,7 @@ test("each link of the summary goes to its field with the keyboard", async ({
   const fields = form(page);
   for (const [link, field] of [
     ["Name of the issuer", issuer(page)],
-    ["Tax year", fields.getByRole("button", { name: /Tax year$/ })],
+    ["Year of issue", fields.getByRole("button", { name: /Year of issue$/ })],
     ["Person", fields.getByRole("radio", { name: "TEST Person 1" })],
     ["I have read this", fields.getByRole("checkbox")],
   ] as const) {
@@ -107,8 +107,8 @@ test("a refused save keeps the input and the key, and nothing is stored", async 
     databases: (await indexedDB.databases()).length,
     caches: (await caches.keys()).length,
     text: JSON.stringify([
-      { ...localStorage },
-      { ...sessionStorage },
+      Object.entries(localStorage),
+      Object.entries(sessionStorage),
       history.state,
       document.cookie,
       document.title,

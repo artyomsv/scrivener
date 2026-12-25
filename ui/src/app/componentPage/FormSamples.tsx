@@ -100,7 +100,7 @@ export function FormSamples(): ReactElement {
     fields: {
       issuer: { label: "Name of the issuer", required: true, maxLength: 200 },
       limit: { label: "Limit", range: { min: 0, max: 100 } },
-      year: { label: "Tax year", required: true },
+      year: { label: "Year of issue", required: true },
       person: { label: "Person", required: true },
       note: { label: "Notiz", labelLang: "de", maxLength: NOTE_LENGTH },
       agreed: { label: "I have read this", required: true },

@@ -34,7 +34,8 @@ const LAYERS = [
   {
     id: "leave question",
     role: "dialog",
-    title: "Leave without saving?",
+    // Its words are in the translation files, and some tests are in German.
+    title: /^(Leave without saving|Ohne Speichern verlassen)\?$/,
     mock: ["dialog", "leave-unsaved"],
   },
 ] as const;
