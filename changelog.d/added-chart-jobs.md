@@ -3,7 +3,7 @@ headline: The Helm chart makes the daily backup and deletes old lines of the acc
 upgrade: config
 refs: artyomsv/scrivener#384
 ---
-- New required values: `storage` with the live S3 storage, `backup` with the backup place,
+- New required values: `opsTools.image`, `storage` with the live S3 storage, `backup` with the backup place,
   and seven names of Secrets. The file `examples/production.yaml` in the chart shows each of them.
 - The backup runs at 01:30 UTC, and one more job looks twice an hour for a request of the app. Never two
   backups run at the same time.

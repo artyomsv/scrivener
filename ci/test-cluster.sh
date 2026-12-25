@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 # T-OPS-04: tries the network rules of the chart (part 09, section 15) on a cluster of kind, and then
-# installs the chart there with its bundled services, gives it a new release and runs its jobs. The network
-# of kind enforces the rules itself.
+# installs the chart there with its bundled services and runs its jobs. The network of kind enforces the rules itself.
 # Only for a computer that nobody else uses: it switches swap and core dumps off, as a node must have it
 # (part 09, section 14.7). Needs Linux with Docker, sudo, bash, curl, jq, openssl and the images of
 # ci/build.sh. It prints no secret.
@@ -113,15 +112,12 @@ load_image() { # name
 }
 
 make_values() {
-  local name image images="$work/images"
-  for name in vault-service web ops-tools; do
-    image=$(load_image "$name")
-    jq --null-input --arg name "$name" --arg image "$image" \
-      '{name: $name, repository: ($image | split("@")[0]), digest: ($image | split("@")[1])}'
-  done >"$images"
-  jq --slurpfile images "$images" '{release: (.images = $images)}' "$root/ci/chart-release.json" >"$work/release.json"
-  "$yq" eval-all 'select(fileIndex == 0) * select(fileIndex == 1)' "$chart/examples/test-cluster.yaml" "$work/release.json" \
-    >"$work/values.yaml"
+  local service web tools
+  service=$(load_image vault-service)
+  web=$(load_image web)
+  tools=$(load_image ops-tools)
+  "$yq" ".vaultService.image = \"$service\" | .web.image = \"$web\" | .opsTools.image = \"$tools\"" \
+    "$chart/examples/test-cluster.yaml" >"$work/values.yaml"
 }
 
 # --- The network rules, with small pods in the place of the services
@@ -400,80 +396,10 @@ test_app() {
     "$kubectl" --namespace test-data wait --for condition=Complete job/db-init-2 --timeout 300s
   becomes_ready test deployment/vault-service
 
-}
-
-test_app_fault() {
-  local database=postgres.test-data.svc.cluster.local:5432
   same "the running vault-service still reaches its database" open "$(service_path "$database")"
   "$kubectl" --namespace test-data delete networkpolicy vault-service-to-postgres-in >/dev/null
   same "planted fault: without its rule, the running vault-service does not reach its database" yes \
     "$(answer wait_for 60 service_path_is "$database" closed)"
-}
-
-# --- A new release (part 11, section 11.4)
-
-version() { curl --silent --max-time 10 --cacert "$files/tls_ca" --connect-to "web.test.svc.cluster.local:8443:127.0.0.1:18443" \
-  https://web.test.svc.cluster.local:8443/api/public-config | jq --raw-output .version; }
-version_is() { [[ $(version) == "$1" ]]; } # version
-
-app_pods() { # component...
-  local component
-  for component in "$@"; do
-    "$kubectl" --namespace test get pods --selector "app.kubernetes.io/component=$component" --output json |
-      jq --raw-output '.items[] | "\(.metadata.name) \([.status.containerStatuses[].restartCount] | add)"'
-  done
-}
-
-# The chart has no runner yet, so an object of the test has its label.
-render_next() {
-  "$yq" '.release.version = "0.0.2" | .release.commit = (.release.commit | sub("^0123456789ab", "ba9876543210"))' \
-    "$work/values.yaml" >"$work/next-values.yaml"
-  "$helm" template test "$chart" --namespace test-helm --values "$work/next-values.yaml"
-  cat <<'YAML'
----
-apiVersion: v1
-kind: ConfigMap
-metadata:
-  name: test-runner
-  namespace: test-sandbox
-  labels: { app.kubernetes.io/instance: test, app.kubernetes.io/component: sandbox-runner }
-YAML
-}
-
-apply_stage() { # words for the choice of the component
-  "$kubectl" apply --server-side --force-conflicts --filename "$work/next.yaml" --selector "app.kubernetes.io/component$1"
-}
-has_runner() { "$kubectl" --namespace test-sandbox get configmap test-runner >/dev/null 2>&1; }
-
-# Objects of the chart without the new commit
-old_objects() {
-  "$kubectl" get namespaces,configmaps,services,deployments,statefulsets,cronjobs,networkpolicies --all-namespaces \
-    --selector 'app.kubernetes.io/instance=test,app.kubernetes.io/component!=sandbox-runner' --output json |
-    jq --raw-output '.items | if length == 0 then "nothing found" else .[] end
-      | if type == "string" then . elif .metadata.labels["docvault/commit"] != "ba9876543210" then "\(.kind)/\(.metadata.name)" else empty end'
-}
-
-test_release() {
-  local before start
-  same "the app shows the version of release.json" 0.0.1 "$(version)"
-  before=$(app_pods vault-service web)
-  render_next >"$work/next.yaml"
-  must "all without the runner is applied" apply_stage '!=sandbox-runner'
-  start=$SECONDS
-  same "this stage left the runner out" no "$(answer has_runner)"
-  same "each object has the new commit" "" "$(old_objects)"
-  same "a running pod shows the new version" yes "$(answer wait_for 300 version_is 0.0.2)"
-  echo "time until a running pod showed the new version: $((SECONDS - start)) s"
-  same "a new version alone restarted no pod of the app" "$before" "$(app_pods vault-service web)"
-  must "the runner is applied last" apply_stage '=sandbox-runner'
-  same "now the runner is there" yes "$(answer has_runner)"
-
-  before=$(app_pods web)
-  "$kubectl" --namespace test patch deployment web --patch \
-    '{"spec": {"template": {"metadata": {"labels": {"docvault/commit": "ba9876543210"}}}}}' >/dev/null
-  becomes_ready test deployment/web
-  same "planted fault: the commit in the template of a pod starts a new pod" yes \
-    "$([[ $(app_pods web) != "$before" ]] && echo yes || echo no)"
 }
 
 # --- The jobs. Their own time does not come during the test, or they wait like all others.
@@ -556,8 +482,6 @@ test_paths
 test_path_faults
 test_install
 test_app
-test_release
-test_app_fault
 test_log_clean
 test_backup
 test_backup_faults

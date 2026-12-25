@@ -12,11 +12,11 @@ spec:
       labels:
         {{- include "docvault.selector" (list . "db-init") | nindent 8 }}
     spec:
-      {{- include "docvault.podSettings" (list . 10012) | nindent 6 }}
+      {{- include "docvault.podSettings" 10012 | nindent 6 }}
       restartPolicy: Never
       containers:
         - name: db-init
-          image: {{ include "docvault.image" (list . "ops-tools") }}
+          image: {{ .Values.opsTools.image }}
           # The storages need some time at the first start. The script makes only what is missing, so
           # it can run again.
           command:
