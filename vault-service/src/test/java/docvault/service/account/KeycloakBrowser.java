@@ -163,7 +163,7 @@ final class KeycloakBrowser {
             }
             String target = address.toString().split("\\?", 2)[0];
             if (target.equals(APP + "/") || target.equals(APP + "/welcome")) {
-                place = address.toString().substring(APP.length());
+                place = target.substring(APP.length());
                 return place.equals("/");
             }
             if (target.equals(APP + "/api/auth/callback")) {
