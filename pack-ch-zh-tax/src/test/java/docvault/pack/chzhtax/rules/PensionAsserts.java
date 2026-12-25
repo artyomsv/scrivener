@@ -33,6 +33,20 @@ final class PensionAsserts {
         return known.paper("salary_certificate", TestYear.PRIMARY, Map.of(field, money(amount)));
     }
 
+    /** A whole certificate: without its net salary the income of the person would be open. */
+    static PensionCase contribution(PensionCase known, BigDecimal amount) {
+        return known.paper(
+                "salary_certificate",
+                TestYear.PRIMARY,
+                Map.of(
+                        "net_salary",
+                        money(amount),
+                        "side_job",
+                        "false",
+                        "pension_fund_ordinary",
+                        money(amount)));
+    }
+
     static void assertReady(BigDecimal amount, GuideField line) {
         assertEquals(GuideFieldState.READY, line.state(), line.id() + " " + line.noteKey());
         assertAmount(amount, line);

@@ -13,17 +13,27 @@ import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import org.eclipse.microprofile.openapi.annotations.Operation;
 
-/** One good route for each class of isolation.yaml, and routes that forget who asks. */
+/**
+ * One good route for each class of isolation.yaml, and routes that forget who asks. AttackerProbe
+ * has more faults over the same records.
+ */
 @Singleton
 @Path("/api/test-isolation")
 @Produces(MediaType.APPLICATION_JSON)
-public class IsolationProbe {
+public class IsolationProbe implements IsolationUsers.Records {
 
     public record Selection(List<UUID> recordIds) {}
+
+    /** The type of a paper is a fixed word, so its ID belongs to nobody. */
+    public record Place(UUID placeId, String documentTypeId) {}
+
+    /** A body with an ID that is easy to forget. */
+    public record Plan(UUID recordId, List<Place> places) {}
 
     private final CurrentUser user;
 
@@ -33,22 +43,46 @@ public class IsolationProbe {
     /** The records that somebody touched. */
     private final Map<UUID, String> touched = new ConcurrentHashMap<>();
 
+    /** Something new that a user made, by the user. */
+    private final Map<String, Integer> made = new ConcurrentHashMap<>();
+
     @Inject
     IsolationProbe(CurrentUser user) {
         this.user = user;
     }
 
-    String add(String sub) {
+    @Override
+    public Set<String> kinds() {
+        return Set.of("testRecord");
+    }
+
+    @Override
+    public String add(String kind, String sub) {
         UUID id = UUID.randomUUID();
         owners.put(id, sub);
         return id.toString();
     }
 
-    String rowsOf(String sub) {
-        return recordsOf(sub).stream().filter(touched::containsKey).toList().toString();
+    @Override
+    public String rowsOf(String sub) {
+        return recordsOf(sub).stream().filter(touched::containsKey).toList()
+                + " "
+                + made.getOrDefault(sub, 0);
     }
 
-    private List<UUID> recordsOf(String sub) {
+    Map<UUID, String> owners() {
+        return owners;
+    }
+
+    void touch(UUID id, String sub) {
+        touched.put(id, sub);
+    }
+
+    void make(String sub) {
+        made.merge(sub, 1, Integer::sum);
+    }
+
+    List<UUID> recordsOf(String sub) {
         return owners.entrySet().stream()
                 .filter(entry -> entry.getValue().equals(sub))
                 .map(Map.Entry::getKey)
@@ -56,7 +90,7 @@ public class IsolationProbe {
                 .toList();
     }
 
-    private Map<String, UUID> own(UUID id) {
+    Map<String, UUID> own(UUID id) {
         if (!user.requireSub().equals(owners.get(id))) {
             throw new Refusal(ErrorCode.NOT_FOUND);
         }
@@ -73,12 +107,24 @@ public class IsolationProbe {
 
     @POST
     @Needs(State.L)
+    @Idempotent
     @Consumes(MediaType.APPLICATION_JSON)
     @Path("/selections")
     @Operation(operationId = "testSelectionCreate")
     public Map<String, Integer> select(Selection selection) {
         selection.recordIds().forEach(this::own);
         return Map.of("count", selection.recordIds().size());
+    }
+
+    @POST
+    @Needs(State.L)
+    @Consumes(MediaType.APPLICATION_JSON)
+    @Path("/plans")
+    @Operation(operationId = "testPlanCreate")
+    public Map<String, Integer> plan(Plan plan) {
+        own(plan.recordId());
+        plan.places().forEach(place -> own(place.placeId()));
+        return Map.of("count", plan.places().size());
     }
 
     @GET
@@ -157,7 +203,7 @@ public class IsolationProbe {
     @Path("/changing-records/{recordId}")
     @Operation(operationId = "testChangingRecordGet")
     public Map<String, UUID> changingRecord(@PathParam("recordId") UUID recordId) {
-        touched.put(recordId, user.requireSub());
+        touch(recordId, user.requireSub());
         return own(recordId);
     }
 

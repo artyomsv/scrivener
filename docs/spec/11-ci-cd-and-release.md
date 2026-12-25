@@ -131,7 +131,7 @@ For comparison, measured in the model project: a normal pull request 9.9 min (p5
 | `images.yml`, pull request | none. The base images are public | none |
 | `images.yml`, `master` | `packages: write` in the job `build` only; `actions: read` in the job `candidate` | none |
 | `bases.yml` | `packages: write` | none |
-| `nightly.yml` | `actions: read` in the job that finds the candidate; `issues: write` in the job `alarm` only | none |
+| `nightly.yml` | none. From E35-07 `actions: read` in the job `commit`, which finds the candidate; from E33-08 `issues: write` in the job `alarm` only | none |
 | `watch.yml`, `pipeline-numbers.yml` | `issues: write`, `actions: read` | none |
 | `ai-quality.yml` | none | `ai-quality` (09, section 5.2) |
 | `release.yml` | `actions: read`; `contents: write` in the job `publish` only | `release` in the job `publish` only |
@@ -165,7 +165,7 @@ For each environment the option "Allow administrators to bypass" is off (GitHub 
 |---|---|---|---|---|---|
 | `ci.yml` | Pull request, push to `master` | Pull request number; on `master` the commit | Pull request only | 15 min, `local-init` 20 min, `ci gate` 30 min because it waits for `images gate` (section 4.3) and `cluster gate` (4.5) | 10 min; on `master` 9 min |
 | `security.yml` | Pull request, push to `master`, weekly | same | Pull request only | 10 min | 4 min |
-| `images.yml` | Pull request; push to `master`. Until E35-06 each push starts it, and it ends in seconds without an image input | Pull request number; on `master` one group, until E35-06 the commit | Pull request only | 20 min | Pull request 7 min; `master` 10 min |
+| `images.yml` | Pull request; push to `master`. Until E35-06 each push starts it, and it ends in seconds without an image input | Pull request number; on `master` one group, until E35-06 the commit | Pull request only | 20 min | Pull request 7:30 min; `master` 10 min |
 | `cluster.yml` | Pull request | Pull request number | yes | 45 min | 1 min without work, else 25 min |
 | `codeql.yml` | At night, if `master` changed; only while public | `master` | no | 30 min | - |
 | `bases.yml` | Weekly; change of a base file; by hand (also after a scan finding) | one group | no | 45 min | 10 min |
@@ -232,7 +232,7 @@ Three jobs: `image-checks` and `component-page` at the same time, then `images g
 | Repeat, only on a pull request | `ci/repeat-browser-tests.sh` runs new and changed browser tests 10 times (section 7.7) | 60 s, max 180 s |
 | Marker search | `ci/search-stack.sh` sends markers to the stack, stops it and searches its logs and disks (part 10, section 8). It also tests the search program. Measured: 17 s | 30 s |
 
-- `ci/timed.sh` writes the time of each step and check into the summary, and a warning when all took more than 9 minutes. The aim is 7 minutes for half of the runs. Measured on 25.12.2026 without a cache of Gradle: 9:46 and 10:06, with 151 and 158 s for the build. The job before it did one check after the other and needed 11:44 to 12:10 with a cache.
+- `ci/timed.sh` writes the time of each step and check into the summary, and a warning when all took more than 9 minutes. The aim is 7:30 minutes for half of the runs (decision of the owner, 25.12.2026; before, it was 7). Measured on 25.12.2026 without a cache of Gradle: 9:46 and 10:06, with 151 and 158 s for the build. The job before it did one check after the other and needed 11:44 to 12:10 with a cache.
 - **A new check without a browser** is one more line in the workflow. It needs own ports, folders and names of containers, because all of them run at the same time. They also slow each other down. So a case waits for a sign, for example a line in a log, and never for a fixed time. Its longest wait is far above the normal time.
 - **`ci/test-build.sh` is not here.** It builds in its own copy of the commit and needs no image, but much of the machine. So it is the job `build-test` of `ci.yml` (4.1), next to this one.
 - **The component page has its own machine.** It has four browser tests at the same time, one for each core, so nothing can run next to it. With all steps on one machine, two runs of 25.12.2026 needed 7:57 and 8:31, and the component page 2:04 of it. The job `component-page` builds the images of the same commit again, with the same `ci/build.sh` and the same fixed versions, because no image may travel as an artifact (09, section 1, rule 4). The other checks of `web` run on the images of `image-checks`. The cost: about 1:20 more machine time per run. Measured in 5 runs of 25.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51837758877)): the slower job and `images gate` together needed 6:20, 6:52, 7:07, 7:10 and 8:09. So the middle is 7:07, without the wait for a machine. With this wait, from the first start to the end, it was 7:55 to 11:40.
@@ -258,7 +258,7 @@ Three jobs: `image-checks` and `component-page` at the same time, then `images g
 - **A red `stack` without a change in the code:** a person may repeat it once. `candidate.json` holds the number of the attempt; an attempt above 1 counts as an unstable test (7.7). A second red run is a fault, not bad luck.
 - The `push` trigger ignores the paths of section 9.3 "no image input". So a commit with only documents, or a release commit, never replaces a waiting build. This is the only path filter on a trigger; it is no required check. The filter comes with E35-06. Until then the trigger has none, each commit starts the job, and T-ARC-29 compares only the other places.
 
-`candidate.json` is a workflow artifact (90 days, T):
+`candidate.json` is the only file of the workflow artifact `candidate-<commit>` (90 days, T). The name helps to find it and is no proof:
 
 ```json
 {
@@ -280,7 +280,7 @@ On a pull request: one job, `cluster gate`. It builds our images itself and push
 
 | Name | Steps | Paths |
 |---|---|---|
-| `cluster` | `ci/test-chart.sh`: `helm lint`, kubeconform with schemas from the repository, the rendered text of the chart, and planted faults. It starts no cluster | `deploy/helm/`, `sandbox-*/`, `gateway/`, `deploy/images.lock`, `ci/test-chart.sh` and its `ci/chart-*` files, `ci/tools.lock`, `ci/changes.sh`, `ci/changes.paths`, `ci/gate.sh`, `.github/actions/`, `cluster.yml` |
+| `cluster` | `ci/test-chart.sh`: `helm lint`, kubeconform with schemas from the repository, the rendered text of the chart, and planted faults, one for each core at the same time. It starts no cluster | `deploy/helm/`, `sandbox-*/`, `gateway/`, `deploy/images.lock`, `ci/test-chart.sh` and its `ci/chart-*` files, `ci/tools.lock`, `ci/changes.sh`, `ci/changes.paths`, `ci/gate.sh`, `.github/actions/`, `cluster.yml` |
 | `chart-install` | `ci/build.sh`, then `ci/test-cluster.sh`: a cluster of kind with two nodes and Calico, each network path of part 09, section 15, before and after the rules, the chart with its bundled services, a new release in two stages, and its two backup jobs and `log-clean` | `deploy/helm/docvault/`, `deploy/images.lock`, `ci/test-cluster.sh`, `ci/chart-paths.txt`, `ci/chart-release.json`, `ci/tools.lock`, `ci/changes.sh`, `ci/changes.paths`, `ci/gate.sh`, `.github/actions/`, `cluster.yml`. Not our images with their scripts: it is slow, so a fault that comes from there is seen with the next change of the chart |
 
 - **Calico:** `ci/tools.lock` has the hash of its file with objects, and `deploy/images.lock` its images by digest. The test writes these digests into the objects and stops when one image has none. Both files start the cluster again, so a new version really runs the tests.
@@ -294,18 +294,37 @@ This is the slowest check: in the model project the cluster tests alone need 19 
 
 It takes the newest candidate, or the commit that a person names, and pulls its digests. The artifact names the full commit; the run belongs to the newest `master`, so its own commit ID says nothing. **If the newest candidate already has a green full run, only `image-rescan` runs.**
 
+**Until E35-07 there is no candidate.** Then it takes the newest commit of `master`, or the typed one. Each area builds the images of this commit itself with `ci/build.sh`, because no image may travel as an artifact (09, section 1, rule 4). All areas run each night, `image-rescan` scans these images, and `images` in `full-run.json` is `null`. So no such run can prove a release (section 10.2).
+
 | Job | Content | From step |
 |---|---|---|
-| `browser-full` | All browser tests, section 7.6 | 2a |
+| `commit` | `ci/full-run-commit.sh`: the commit of the run. A typed one is refused before its checkout if it is not a full ID on `master` | 2a |
+| `browser-full` | First `ci/browser-set.sh` as on a pull request, then all browser tests with `ci/full-browser-set.sh`, section 7.6. Until E33-11 only in the full Chromium | 2a |
 | `stack-full` | Full `testStack` set, `crash`, `canary`, `stolen-copy` | 2a, grows |
 | `restore` | Restore test T-OPS-03 | 2f |
 | `cluster` | Update from the last release and way back (T-OPS-06); from step 3a Cilium and the open cluster | 2f |
 | `size-and-speed` | Numbers of 10, section 15. Reports only | 3b |
 | `image-rescan` | Scan of the digests of the last release and the newest candidate | 2a |
-| `result` | Writes `full-run.json`: full commit ID, all digests, result per area, tests that passed only the second time | 2a |
+| `result` | `ci/full-run-result.sh` writes `full-run.json`: full commit ID, all digests, result per area, tests that passed only the second time. `ci/gate.sh` makes the run red when an area is not green | 2a |
 | `alarm` | `if: always()`. Opens or updates one issue "Full run is red" with the areas and the first red commit. After a green night it writes "green again"; a person closes the issue | 2a |
 
 - One area is one job. A red area never hides another.
+- `ci/test-full-run.sh` tests the choice of the commit and the result in `static`. `ci/test-browser-frame.sh` tests the repeat.
+
+`full-run.json` is a workflow artifact with the name `full-run` (90 days, T). A result is a word of GitHub: `success`, `failure`, `cancelled` or `skipped`. `unstable` is `null` when the browser tests did not end.
+
+```json
+{
+  "fullRunVersion": 1,
+  "commit": "<64 hex characters>",
+  "run": 0,
+  "attempt": 1,
+  "images": null,
+  "areas": { "browser-full": "failure", "stack-full": "success", "image-rescan": "success" },
+  "unstable": [{ "file": "start/startPage.spec.ts", "title": "<title of the test>" }]
+}
+```
+
 - The real start of a GitHub schedule can be hours late (measured: planned 03:17, median 12:44 UTC). So no rule depends on the time.
 - A CRITICAL finding of `image-rescan` with a fixed version starts `bases.yml` by hand on the same day.
 
@@ -348,7 +367,7 @@ The job `plan` runs `ci/codeql-plan.sh`: it asks GitHub for the visibility of th
 | Gradle | Dependencies and build cache. `actions/cache` in `.github/actions/setup-java`. The cache of `setup-gradle` is off: it saves after a red job too, and its faster one is only a free preview for private repositories. The job that writes takes only a cache with the same build files, else it starts empty. Each other job takes the newest one of `master` then, and Gradle loads only what is missing. **Only a green `java-fast` saves:** the cache of a red one had 135 MB and not 591 MB, and all later jobs took it because it was the newest | `master` only | 0.5 GB |
 | npm | Download cache | `master` only | 0.2 GB |
 | Scanner database | **Not cached.** To restore it takes as long as to load it (section 1) | - | - |
-| Test browsers | **Not cached.** Only the headless shell of Chromium is loaded on a pull request. Playwright checks no hash of a browser, so `ci/tools.lock` has one, and `ci/browser-folder.sh` loads the file. A new Playwright version needs a new row there | - | - |
+| Test browsers | **Not cached.** Only the headless shell of Chromium is loaded on a pull request, and for the self-tests of the job `ui` also the full Chromium. Playwright checks no hash of a browser, so `ci/tools.lock` has one, and `ci/browser-folder.sh` loads the file. A new Playwright version needs a new row there | - | - |
 | Layers of the light images | **Not cached** | - | - |
 | Layers of the base images | Registry cache, only in `bases.yml` | `bases.yml` | - |
 
@@ -460,7 +479,7 @@ The cases are in part 10. This section fixes how they run.
 - The production images. No switch for tests in the product.
 - `docker compose up --wait`, then the tests. No fixed waiting time. After a start, the script waits until each network card has its address, because Chromium stops a load when an address changes.
 - On a CI machine the stack is not stopped at the end. The machine is thrown away.
-- The stack uses the local CA, and no test ignores a certificate fault. `ci/browser-tests.sh <ca.crt> ...` starts Playwright and gives the CA to the headless shell of Chromium (a certificate store in an own home folder, made with `certutil`) and to Node (`NODE_EXTRA_CA_CERTS`). `ci/test-browser-frame.sh` proves both, and that another CA is refused. The full Chromium, Firefox and WebKit: not verified.
+- The stack uses the local CA, and no test ignores a certificate fault. `ci/browser-tests.sh <ca.crt> ...` starts Playwright and gives the CA to the headless shell of Chromium (a certificate store in an own home folder, made with `certutil`) and to Node (`NODE_EXTRA_CA_CERTS`). `ci/test-browser-frame.sh` proves both, and that another CA is refused. With `E2E_BROWSER=chromium` it starts the full Chromium of `ci/tools.lock` in the same way, and the same script proves this too. Firefox and WebKit: not verified.
 
 ### 7.2 Project `e2e`
 
@@ -747,6 +766,26 @@ If a file of this list still gets into an image, a release would ship an image w
 
 **This makes the release fast:** a release commit changes no image input. So the digests of the commit before it stay valid, and nothing is built or tested again.
 
+**The candidate of a commit:** `ci/find-candidate.sh <commit>` goes back along `master` (first parent, full commit IDs) while a commit changes only "no image input" paths, max 100 commits (T). The first commit with an image input is the image commit. If it has no candidate, the script never takes an older one. It prints the image commit, the run and all digests, or one fixed code:
+
+| Code | Exit code | Meaning |
+|---|---|---|
+| `no_candidate` | 1 | The image commit has no candidate, for example because GitHub dropped its waiting build |
+| `build_runs` | 3 | A build that can make the candidate still runs. Also a start by hand, because nobody can see its commit before it ends |
+| `run_cancelled`, `run_failed` | 1 | The build of the image commit was cancelled, or is red |
+| `foreign_run` | 1 | Only a run that is no proof by rule 11 of section 3 has an artifact with this name |
+| `artifact_too_old` | 1 | GitHub deleted the artifact, or its time is over |
+| `wrong_attempt` | 1 | The candidate is of another attempt than the newest one of its run |
+| `two_candidates` | 1 | Two green runs made a candidate of this commit. A person deletes one artifact |
+| `wrong_commit`, `wrong_run` | 1 | `candidate.json` names another commit, or another run than the one that holds it |
+| `candidate_changed` | 1 | The download has not the hash that GitHub names |
+| `candidate_invalid` | 1 | It has not the form of section 4.4, a check has not passed, an image is missing or unknown, or the file is over 1 MiB (T) |
+| `not_on_master` | 1 | The commit was never the newest one of `master` (rule 12 of section 3) |
+| `no_image_commit` | 1 | 100 commits without an image input |
+| `bad_commit_id` | 2 | Not one full commit ID with 64 characters |
+| `history_incomplete` | 2 | The folder has not the whole history of `master` |
+| `not_readable` | 2 | Git or GitHub gives no complete answer |
+
 ### 9.4 Only changed images
 
 | Stage | Way |
@@ -818,7 +857,7 @@ It fails with one fixed code per line. It builds nothing.
 1. The tag has the form `v<version>`. Its commit is on `master`, and it is **the commit that added this version to `releases.json`**: its parent does not have it. A later commit also has the right `CHANGELOG.md`, but may hold a change that the changelog does not name.
 2. `check-release <version>` passes for this commit.
 3. `ci.yml` and `security.yml` are green for exactly this commit, by rule 11 of section 3. If they still run, the job waits.
-4. `ci/find-candidate.sh` goes back from the tag along `master` while the difference holds only "no image input" files. The first commit with an image input is the image commit. It must have a candidate. If its build still runs, the job waits. All waiting together: max 15 min.
+4. `ci/find-candidate.sh` finds the image commit of the tag and its candidate (section 9.3). If the build still runs (`build_runs`), the job waits. All waiting together: max 15 min.
 5. The image commit has a green full run, and `full-run.json` names the same commit and **the same digests** as `candidate.json`. If not: stop, with the command that starts one.
 6. The digests exist. The parts lists of the candidate are scanned with today's database and have no blocking finding. Lists and not images, because the images would have to be loaded first (about 1 GB, T). Measured: 5 to 7 s for the database. `ci/test-image-scan.sh` shows for a test image with old parts that its list gives the same findings. CD22 compares both for the real images.
 7. The way back of 11.6 can be calculated and agrees with the entry in `releases.json`.
@@ -1114,7 +1153,7 @@ GitHub offers SHA-256 repositories as a public preview since 03.12.2026, and it 
 - **Wait** of a job: from the moment when the jobs before it are done until it has a runner. **Work:** the longest way through the `needs` of the workflow without any wait. For a commit, the slowest gate counts.
 - The time to the last check comes from the first attempt. Before a repeat, a person thinks.
 - **Red without a change:** a red run that a repeat of the same commit made green. The reason stands only in the log.
-- **A number without data is a dash, never 0.** Without `images.yml`, `release.yml` and `nightly.yml` these rows are a dash: merge to candidate, commits without a candidate, release, steps of `images gate`, full runs, image sizes. The first two start with the job `candidate` in `images.yml` (E35-06). The pull request that brings the data of another one also adds its calculation.
+- **A number without data is a dash, never 0.** Without their data these rows are a dash: merge to candidate, commits without a candidate, release, steps of `images gate`, image sizes. **Full runs** counts only the nights of the week, because a start by hand must not hide a red night. The first two start with the job `candidate` in `images.yml` (E35-06). The pull request that brings the data of another one also adds its calculation.
 
 | Number | Warning when (T) |
 |---|---|
@@ -1165,12 +1204,13 @@ A warning in two weeks in a row opens or updates one issue, "Pipeline warning". 
 | Dependabot offers patches of Quarkus 3.40. That it leaves out 4.0.2 for the BOM and the plugin was seen on 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51644914552)) | First patch of 3.40 after this day |
 | The changelog gate skips the run on `master` after the merge of a pull request of Dependabot: GitHub names `dependabot[bot]` as the author of the squash commit. For the pull request itself this was seen on 24.12.2026 ([job](https://github.com/artyomsv/scrivener/actions/runs/51642725101/job/159629112037)) | First merge of a pull request of Dependabot |
 | Gradle compares files from a restored cache with the hashes in Git | CD18 |
-| `images gate` needs less than 7 minutes in half of the runs (section 4.3). Not reached: the middle of 5 runs was 7:07 on 25.12.2026. Two runs without a cache of Gradle needed 10:06 and 9:46, 25.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51765621842), [run](https://github.com/artyomsv/scrivener/actions/runs/51767441755)). Open: 10 runs with a full cache | First 10 pull requests with an image input after the merge |
+| Nobody has started the dev mode of Quarkus since its web page (Dev UI) is left out of the libraries (`docvault.quarkus-service`). The build and the tests do not use it | First start of the dev mode by a person |
+| `images gate` needs less than 7:30 minutes in half of the runs (section 4.3). The middle of 5 runs was 7:07 on 25.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51837758877)). Two runs without a cache of Gradle needed 10:06 and 9:46, 25.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51765621842), [run](https://github.com/artyomsv/scrivener/actions/runs/51767441755)). Open: 10 runs with a full cache | First 10 pull requests with an image input after the merge |
 | A pull request with only documents ends `images gate` in less than 1 minute | First such pull request after the merge |
 | `ci gate` is red when `images gate` of the same commit is red. The self-test uses a small program instead of GitHub | First red `images gate` |
 | Scan of the parts lists finds the same as the scan of the real images. For a test image it does (`ci/test-image-scan.sh`) | CD22 |
 | Signature with a hardware key on the machine of the owner, and that `ci/release-verify.sh` accepts it | CD23 |
-| Local CA in the full Chromium, Firefox and WebKit. The headless shell and Node are tested (section 7.1) | CD15, CD25 |
+| Local CA in Firefox and WebKit. Chromium and Node are tested (section 7.1) | CD25 |
 | One-time code only once, and making a second factor through the admin API of Keycloak | CD24 |
 | `COPY --link` on a new base keeps our layers. With the builder of the Docker daemon it does not: each layer got a new ID, also with equal files, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51578566869)). Open: another builder, and fixed times in the layers | CD18 |
 | Time until a mounted file with the version is visible in a running pod. On kind it was 82 s, measured once, 25.12.2026 ([job](https://github.com/artyomsv/scrivener/actions/runs/51789771146/job/160111874478)). `ci/test-cluster.sh` prints it in each run. Open: k3s | E36-10 |
@@ -1204,7 +1244,7 @@ Each slice is one small pull request (mode A: one small set of commits). "Needs"
 | CD11 | Run the frame in CI with the headless shell and the local CA; `report-guard.sh` | CD10 | A planted secret stops the upload, not the result; reports live 7 days | - |
 | CD12 | Mode B: required checks and pull requests | CD06 to CD08 | A direct push to `master` is refused; a red gate cannot be merged; a pull request with only documents is green in under 3 min | - |
 | CD13 | Outputs once on the runner, thin Dockerfiles, bake file for `vault-service` (health path, `/api/public-config`) and `web` (start page), base targets | B02, CD12 | No Dockerfile runs Gradle or npm; the build works while Maven Central is blocked for Docker; one Java image takes under 20 s | build part of B06, B07 |
-| CD14 | `images.yml` on a pull request: build, rules, stack, first browser test, times in the summary | CD11, CD13, B08 | A broken start page turns `images gate` red; no image is an artifact; p50 under 7 min over 10 runs, and the time of one run without a cache is written down | B13 |
+| CD14 | `images.yml` on a pull request: build, rules, stack, first browser test, times in the summary | CD11, CD13, B08 | A broken start page turns `images gate` red; no image is an artifact; p50 under 7:30 min over 10 runs, and the time of one run without a cache is written down | B13 |
 | CD15 | `nightly.yml` with browser, stack, rescan, result and alarm; quarantine rules | CD14 | Two red nights give one issue with an update; a quarantine after its date is red; a red area does not hide a green one; a night without a new candidate runs only the rescan; a typed commit that is not on `master` is refused before the checkout | - |
 | CD16 | `smoke.sh`, run in CI against the stack | CD14 | A wrong version, a missing header and an open internal path each fail; only bash and curl; under 30 s | - |
 | CD17 | Public packages with the workflow token, `push-check.sh` | - | A read without login works for each package; an image with a planted `TEST-` secret or a `TEST-` private file stops the job before the push; a pull request cannot push | - |
