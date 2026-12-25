@@ -210,6 +210,7 @@ test_walls() {
   echo "this machine: core pattern '$(</proc/sys/kernel/core_pattern)', $(grep SwapTotal /proc/meminfo | tr -s ' ')"
   without --read-only
   same "a writable root stops the start" disk_writable "$(refusal_with "${rest[@]}")"
+  # That profile names the pack for tests. The words of test_start name the one of the image instead.
   same "the profile for tests changes nothing" disk_writable "$(refusal_with "${rest[@]}" --env QUARKUS_PROFILE=test)"
   without --tmpfs
   same "a /tmp on the disk stops the start" disk_writable "$(refusal_with "${rest[@]}" --volume /tmp)"
