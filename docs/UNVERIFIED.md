@@ -46,6 +46,7 @@ Source: [section 23](spec/01-keys-and-sessions.md#23-not-verified-and-open).
 | Derivation of 8.5 on the real devices | Spike 1, before K12 |
 | Quarkus 3.40: `sid` in the back-channel event | Slice K15 |
 | Keycloak 26.7: new `auth_time` after `prompt=login` | Slices K06, K15 |
+| Renewal of the login after 5 minutes at the real Keycloak, also with two requests at the same time; a logout after the ID token has ended; `sub` and `sid` in `LoginEnded` | Slice K15 |
 | If the web server writes small raw bodies to disk | Test in K10: search the file system for the unlock key |
 
 ### Part 02: Data model

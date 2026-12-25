@@ -1127,6 +1127,7 @@ New work: everything on the vault code, unlock, vault session, CSRF, fresh check
 | Derivation of 8.5 on the real devices | Spike 1 | K12 |
 | Quarkus 3.40: `sid` in the back-channel event | Slice K15 | K15 |
 | Keycloak 26.7: new `auth_time` after `prompt=login` | Slices K06, K15 | K06, K15 |
+| Renewal of the login after 5 minutes at the real Keycloak, also with two requests at the same time; a logout after the ID token has ended; `sub` and `sid` in `LoginEnded` | Slice K15 | K15 |
 | If the web server writes small raw bodies to disk | Test in K10: search the file system for the unlock key | K10 |
 
 Questions for the external review (NFR-08): hybrid or post-quantum KEM; 160 bits as input for `DeriveKeyPair`; the vault key as AES key and HKDF input; false vault key by a database writer (20.1); signed list of versions; own `DeriveKeyPair` code; an unlock key that is the same at each unlock (8.5).

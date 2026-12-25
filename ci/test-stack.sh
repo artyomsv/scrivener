@@ -207,12 +207,14 @@ test_logs() {
   same "the search looks at the logs" yes "$([[ $(log_lines db-init.sh:) -gt 0 ]] && echo yes || echo no)"
 }
 
-# How many lines of the input have a cookie that a browser got from the app, or a token
+# How many lines of the input have a cookie that a browser got from the app, or a token. A dump shows the
+# bytes of a binary column as hex.
 token_lines() {
   cat >"$work/text"
   {
     grep -nF -f "$local/cookies" "$work/text" || true
     grep -nE 'eyJ[A-Za-z0-9_-]{8,}\.' "$work/text" || true
+    grep -nE '\\x([0-9a-f]{2})*65794a([0-9a-f]{2}){8,}2e' "$work/text" || true
   } | sort -u | wc -l
 }
 
@@ -223,8 +225,9 @@ tables() { # all rows of the database of the app
 
 # After the logins of LoginTest
 test_tokens() {
-  same "the search finds a cookie and a token" 2 \
-    "$({ head -n 1 "$local/cookies" && echo 'TEST eyJTESTTEST.TEST'; } | token_lines)"
+  same "the search finds a cookie, a token and the bytes of a token" 3 \
+    "$({ head -n 1 "$local/cookies" && echo 'TEST eyJTESTTEST.TEST' &&
+      echo '1 \\x5465794a54455354544553542e54'; } | token_lines)"
   same "the search looks at the tables" yes "$([[ $(tables | grep -c '^COPY ') -gt 0 ]] && echo yes || echo no)"
   same "no table holds a cookie or a token of the login" 0 "$(tables | token_lines)"
   same "no log holds a cookie or a token of the login" 0 "$(docker compose logs --no-color 2>&1 | token_lines)"
