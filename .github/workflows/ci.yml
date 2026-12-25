@@ -352,6 +352,9 @@ jobs:
         id: web
         if: ${{ !cancelled() }}
         run: ci/test-web.sh "$RUNNER_TEMP/web"
+      - name: The web server forwards /api and writes no body to a file
+        if: ${{ !cancelled() }}
+        run: ci/test-web-proxy.sh
       # Part 10, section 14.3: a person compares the pictures with the reference.
       - name: Check the pictures of the start page before the upload
         id: web-pictures
