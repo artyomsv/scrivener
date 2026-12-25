@@ -83,6 +83,7 @@ final class Inputs2026 {
                 line("income", who.code(102, 1))
                         .person(who)
                         .paper(SALARY, "net_salary", SIDE_JOB)
+                        .paper(SALARY, "source_tax", SIDE_JOB)
                         .build(),
                 line("income", who.code(140, 1))
                         .person(who)
@@ -112,12 +113,12 @@ final class Inputs2026 {
                                 who.own("travel_reason"))
                         .build(),
                 job(who, 5)
-                        .paper(SALARY, "free_transport")
+                        .paper(SALARY, "free_transport", MAIN_JOB)
                         .answers(who.own("travel_kind"))
                         .lines("job_costs", base + 1, base + 2, base + 4)
                         .build(),
-                job(who, 6).paper(SALARY, "canteen").asks(who.own("meal_days")).build(),
-                job(who, 8).paper(SALARY, "canteen").asks(who.own("meal_days")).build(),
+                job(who, 6).paper(SALARY, "canteen", MAIN_JOB).asks(who.own("meal_days")).build(),
+                job(who, 8).paper(SALARY, "canteen", MAIN_JOB).asks(who.own("meal_days")).build(),
                 job(who, 10).asks(who.own("shift_days")).build(),
                 job(who, 12).paper(SALARY, "net_salary", MAIN_JOB).build(),
                 job(who, 13).entries(who.own("job_costs_actual")).build(),
@@ -184,6 +185,8 @@ final class Inputs2026 {
                 line("deductions", 264)
                         .lines("deductions", 276, 278)
                         .compared("deductions", 260, 261)
+                        .compared("income", 100, 101, 102, 103, 120, 121, 122, 123)
+                        .compared("income", 140, 141, 142, 143)
                         .build(),
                 line("deductions", 270).lines("premiums", 270).build(),
                 line("deductions", 280)
@@ -221,7 +224,10 @@ final class Inputs2026 {
                 .person(who)
                 .answers(who.own("pension_fund"))
                 .lines("deductions", who.code(262, 1))
+                .compared("persons." + who.own("pension_fund"))
                 .compared("income", who.code(100, 1), who.code(102, 1))
+                .compared("income", who.code(120, 1), who.code(122, 1))
+                .compared("income", who.code(140, 1), who.code(142, 1))
                 .build();
     }
 
@@ -236,7 +242,7 @@ final class Inputs2026 {
     private static LineInputs childcare() {
         String paper = "childcare_statement";
         return line("deductions", 376)
-                .answers("shared_custody")
+                .answers("shared_custody", "childcare_allowed")
                 .paper(paper, "costs_total")
                 .paper(paper, "costs_flat")
                 .paper(paper, "meals_part")

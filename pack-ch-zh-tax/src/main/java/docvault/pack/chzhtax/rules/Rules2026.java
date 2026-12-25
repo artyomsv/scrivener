@@ -4,12 +4,8 @@ import docvault.pack.api.YearFacts;
 import java.util.List;
 import java.util.stream.Stream;
 
-/** The tax year 2026. */
+/** The tax year 2026. A line without a formula stays at NEEDS_CHECK. */
 final class Rules2026 implements RuleSet {
-
-    /** One row for each group of rules. */
-    private static final List<Formula> FORMULAS =
-            Stream.of(AssetRules.of(constant("withholding_rate"))).flatMap(List::stream).toList();
 
     @Override
     public List<RuleConstant> constants() {
@@ -38,7 +34,16 @@ final class Rules2026 implements RuleSet {
 
     @Override
     public List<Formula> formulas() {
-        return FORMULAS;
+        // One entry for each group of rules.
+        return Stream.of(
+                        PensionFormulas.of(Constants2026.ALL),
+                        ChildRules2026.FORMULAS,
+                        IncomeRules2026.ALL,
+                        EducationRules2026.ALL,
+                        JobCosts.formulas(2026, Constants2026.ALL),
+                        AssetRules.of(constant("withholding_rate")))
+                .flatMap(List::stream)
+                .toList();
     }
 
     private static RuleConstant constant(String shortId) {
