@@ -58,7 +58,7 @@ for (const [name, label, offered] of [
     async ({ page }) => {
       await open(page, "light", "en");
       const user = part(page, name).getByRole("textbox", { name: "User name" });
-      await expect(user).toHaveValue("Scrivener vault");
+      await expect(user).toHaveValue("TEST app vault");
       await expect(user).toHaveAttribute("autocomplete", "username");
       await expect(user).not.toBeEditable();
 
@@ -250,7 +250,7 @@ test(
     });
     await expect(page).toHaveTitle("TEST sent");
     expect(callsOf(requests)).toEqual([
-      expect.stringMatching(/^POST [^?]*\n.*\nusername=Scrivener\+vault$/),
+      expect.stringMatching(/^POST [^?]*\n.*\nusername=TEST\+app\+vault$/),
     ]);
     expect(await placesOfCode(page, requests, CODE, SECRET)).toEqual([]);
   },

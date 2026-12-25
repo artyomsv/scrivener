@@ -14,7 +14,7 @@ import styles from "./FieldSamples.module.css";
 // No page uses the form yet (E10-18, E11-10). The check starts here without a server, and the unlock key
 // goes the real way, so the browser test sees each request.
 
-const APP_NAME = "Scrivener";
+const APP_NAME = "TEST app";
 const NO_WORK = (): void => undefined;
 const CHECK = {
   checkId: "00000000-0000-4000-8000-000000000009",
