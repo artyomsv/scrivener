@@ -1,0 +1,95 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  {{- include "docvault.metadata" (list . "web" "web") | nindent 2 }}
+spec:
+  replicas: {{ .Values.web.replicas }}
+  selector:
+    matchLabels:
+      {{- include "docvault.selector" (list . "web") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "docvault.selector" (list . "web") | nindent 8 }}
+    spec:
+      {{- include "docvault.podSettings" 101 | nindent 6 }}
+      containers:
+        - name: web
+          image: {{ .Values.web.image }}
+          {{- include "docvault.containerSettings" . | nindent 10 }}
+          env:
+            - name: DOCVAULT_PUBLIC_HOST
+              value: {{ .Values.publicHost | quote }}
+            - name: DOCVAULT_PUBLIC_HOST_PORT
+              value: {{ include "docvault.publicHostPort" . | quote }}
+            # The full name, because nginx does not use the search list of the container.
+            - name: DOCVAULT_UPSTREAM
+              value: vault-service.{{ .Release.Name }}.svc.{{ .Values.clusterDomain }}:8443
+          ports:
+            - containerPort: 8443
+          resources:
+            requests:
+              memory: 128Mi
+            limits:
+              memory: 128Mi
+          # "web" answers 421 to each other host name.
+          readinessProbe:
+            httpGet:
+              scheme: HTTPS
+              path: /
+              port: 8443
+              httpHeaders:
+                - name: Host
+                  value: {{ include "docvault.publicHostPort" . | quote }}
+            periodSeconds: 10
+          livenessProbe:
+            tcpSocket:
+              port: 8443
+            periodSeconds: 10
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+            - name: tls
+              mountPath: /run/tls
+              readOnly: true
+      volumes:
+        {{- include "docvault.tmp" . | nindent 8 }}
+        - name: tls
+          projected:
+            defaultMode: 0440
+            sources:
+              - secret:
+                  name: {{ .Values.secrets.webTls }}
+                  items:
+                    - key: tls.crt
+                      path: tls.crt
+                    - key: tls.key
+                      path: tls.key
+              - secret:
+                  name: {{ .Values.secrets.serviceCa }}
+                  items:
+                    - key: ca.crt
+                      path: ca.crt
+---
+apiVersion: v1
+kind: Service
+metadata:
+  {{- include "docvault.metadata" (list . "web" "web") | nindent 2 }}
+spec:
+  selector:
+    {{- include "docvault.selector" (list . "web") | nindent 4 }}
+  ports:
+    - port: 8443
+---
+# Its name gives the address of each pod of "web", so vault-service knows whose headers it can trust.
+apiVersion: v1
+kind: Service
+metadata:
+  {{- include "docvault.metadata" (list . "web" "web-proxy") | nindent 2 }}
+spec:
+  clusterIP: None
+  publishNotReadyAddresses: true
+  selector:
+    {{- include "docvault.selector" (list . "web") | nindent 4 }}
+  ports:
+    - port: 8443
