@@ -38,6 +38,7 @@ jobs:
       images: ${{ steps.filter.outputs.images }}
       made-files: ${{ steps.filter.outputs.made-files }}
       cluster: ${{ steps.filter.outputs.cluster }}
+      chart-install: ${{ steps.filter.outputs.chart-install }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -464,6 +465,25 @@ jobs:
       - name: The chart keeps its rules and its test finds planted faults
         run: ci/test-chart.sh
 
+  # Also until cluster.yml takes over. It builds our images and pushes nothing.
+  chart-install:
+    needs: changes
+    if: needs.changes.outputs.chart-install == 'true'
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # nosemgrep: yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag an own action of this commit
+      - uses: $/.github/actions/setup-java
+      # nosemgrep: yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag an own action of this commit
+      - uses: $/.github/actions/setup-node
+      - name: Build the images of the chart
+        run: ci/build.sh
+      - name: The chart starts on a cluster, and only the permitted network paths are open
+        run: ci/test-cluster.sh
+
   # The required check. Every other job is in "needs", and there is no other "if".
   # ci/gate-needs.sh checks the list.
   gate:
@@ -480,6 +500,7 @@ jobs:
       - images
       - made-files
       - cluster
+      - chart-install
     if: always()
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 5

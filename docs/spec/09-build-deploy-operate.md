@@ -245,7 +245,7 @@ The settings on GitHub are in part 11, section 5. A person sets them by hand, an
 
 | Workflow | Trigger | Jobs | Time limit (T) |
 |---|---|---|---|
-| `ci.yml` | pull request, push to `master` | `static`, `java-fast`, `java-services`, `dependency-files`, `local-init`, `ui`, `images` until `images.yml` exists, `docproc`, `cluster` until `cluster.yml` exists, `gate` | 20 min |
+| `ci.yml` | pull request, push to `master` | `static`, `java-fast`, `java-services`, `dependency-files`, `local-init`, `ui`, `images` until `images.yml` exists, `docproc`, `cluster` and `chart-install` until `cluster.yml` exists, `gate` | 20 min, `chart-install` 25 min |
 | `security.yml` | pull request, push to `master`, weekly | one job, `security gate`, with one step per scan (part 11, section 4.2) | 10 min |
 | `codeql.yml` | at night, if `master` changed; only while the repository is public (part 11, section 4.8) | `plan`, `analyze` for each language | 30 min |
 | `images.yml` | pull request, push | `build`, `scan`, `stack`, `browser-short`, `gate` | 40 min |
@@ -270,6 +270,7 @@ The settings on GitHub are in part 11, section 5. A person sets them by hand, an
 | `images`, until `images.yml` exists | `ci/build.sh`, `ci/image-rules.sh`, then `ci/test-images.sh` starts `vault-service` with a database and its command `migrate`, `ci/test-web.sh` starts `web`, `ci/test-web-proxy.sh` starts it with a small test service behind it, then `ci/test-image-rules.sh`, `ci/image-scan.sh` and `ci/test-build.sh`. At the end `ci/browser-set.sh` starts the local stack and runs the browser tests `@pr` | An image does not build or start, breaks a rule of step 2 below or has writable files, `web` sends a wrong header, writes a body to a file or forwards a wrong path (section 9), a browser test is red, or a planted fault is not found. A finding of the scan is only a warning here |
 | `docproc` | Install from `requirements.txt` with hashes, Ruff, mypy, pytest | Test, or empty OCR language |
 | `cluster`, until `cluster.yml` exists | `ci/test-chart.sh`: `helm lint`, kubeconform with the schemas in `deploy/helm/schemas`, and the text that Helm renders. It starts no cluster | The chart breaks a rule of section 14.3, takes a wrong value, or a planted fault is not found |
+| `chart-install`, until `cluster.yml` exists | `ci/build.sh`, then `ci/test-cluster.sh`: a cluster of kind with two nodes. First the network rules of the chart with small pods in the place of the services: each path without the rules, then each path with them. Then the whole chart with its bundled services (T-OPS-04) | A path of section 15 is closed, another one is open, or the test does not see it open without the rules. A workload does not become ready |
 
 **`images.yml`**
 
@@ -285,7 +286,7 @@ Steps 1 to 4 run in one job if the image exchange between jobs would need an art
 - `chart`: `helm lint` (not a gate), `deploy/helm/docvault/tests/render.sh` and its `--self-test`, kubeconform with schema files from the repository.
 - `kind-calico`: cluster that enforces network rules. Installs the chart, runs `testKubernetes`, one `SCAN` job from start to end, and the network probe from each namespace.
 - `kind-cilium`: the same on another network plugin.
-- `kind-open`: a cluster that does **not** enforce rules. The runner must refuse to start.
+- `kind-open`: a cluster that does **not** enforce rules. The runner must refuse to start. The own network of kind enforces them (seen with 0.33.0), so this cluster needs another one.
 - gVisor in kind: not verified. The gVisor test runs on the k3s test system by hand until then.
 
 **`ai-quality.yml`** uses the GitHub environment `ai-quality`. It holds the AI key, permits only `master`, and needs the approval of the owner for each run. The job prints only total scores (NFR-43).
@@ -355,7 +356,7 @@ Facts seen in the GitHub documents on 23.12.2026; check again before the change.
 
 Users and memory folders of the three sandbox images follow part 04, section 15.2.
 
-`ops-tools` runs only short jobs: database start-up script, backup, restore, log clean-up. It never opens content and holds no crypto of the vault. Its scripts are in `/ops`: those of `deploy/ops/`, `01-roles.sh` with `passwords.sh` of `deploy/postgres/`, and the realm template of `deploy/keycloak/`. Its base is the Alpine of `deploy/images.lock`; the tools are packages of Alpine, which `apk` checks by their signature. They have no fixed number, as the system packages of the other bases: Alpine deletes old versions, so a number would stop the build one day. The image has no default job.
+`ops-tools` runs only short jobs: database start-up script, backup, restore, log clean-up. It never opens content and holds no crypto of the vault. Its scripts are in `/ops`: those of `deploy/ops/`, `01-roles.sh` with `passwords.sh` of `deploy/postgres/`, and the realm template of `deploy/keycloak/`. For the bundled services of the chart it also holds `pg_hba.conf`, and in `/ops/keycloak` the start script of Keycloak with the list of refused passwords. Its base is the Alpine of `deploy/images.lock`; the tools are packages of Alpine, which `apk` checks by their signature. They have no fixed number, as the system packages of the other bases: Alpine deletes old versions, so a number would stop the build one day. The image has no default job.
 
 The base for `gateway` and `agent` (for example a distroless image with glibc): check when the build starts. A glibc base is safer for `jlink` output from the Temurin JDK than Alpine.
 
@@ -749,7 +750,7 @@ Feature flags for unfinished work (D19): `docvault.features.<name>`, default `fa
 | Password `docvault_logclean` | clean-up job | yearly |
 | Passwords `docvault_backup`, `keycloak_backup` | backup job | yearly |
 | S3 key "app": read, write and list in the buckets `vault`, `corpus`, `control`. It cannot make, delete or change a bucket | `vault-service` | yearly |
-| S3 key "admin": makes the buckets. Only in the local stack | `db-init` | with each new host |
+| S3 key "admin": makes the buckets. Only in the local stack and with the bundled services of the chart | `db-init` | with each new host |
 | S3 key "backup_read": read and list in the buckets `vault`, `corpus`, `control`. It cannot write or delete there | backup job | yearly |
 | S3 key "backup": read, write and list at the backup place and at the place of the copied delete list. It has no right on the live buckets. Two keys, because the backup place is another account | backup job | yearly |
 | S3 key "backup_status": read and write `ops/backup-status.json` in the bucket `control`, and nothing else. An own key, so that the backup job can change no delete list and no object | backup job | yearly |
@@ -853,7 +854,7 @@ One chart, `deploy/helm/docvault`. No kustomize and no rendered files in Git.
 | Namespace | Content | Pod Security level |
 |---|---|---|
 | `<release>` | `web`, `vault-service`, `sandbox-runner`, clean-up and backup jobs | `restricted` |
-| `<release>-data` | PostgreSQL, SeaweedFS, Keycloak, only with `bundled.*: true` | `restricted` (Keycloak and PostgreSQL images: check) |
+| `<release>-data` | PostgreSQL, SeaweedFS, Keycloak, `db-init`, only with `bundled.enabled: true` | `restricted` |
 | `<release>-sandbox` | Units, signature job | `restricted` |
 
 - `<release>` is the name of the Helm release. The chart makes the three namespaces, each with the policy `default-deny`, so they must not exist before. Helm keeps its own record in the namespace of `--namespace`, which must be another one.
@@ -869,7 +870,8 @@ The stages `test` and `owner` are two releases with own namespaces, databases, b
 | `vault-service` | Deployment, strategy `Recreate` | **always 1**; the chart refuses another number | 4 GiB, request = limit | Init container `migrate`. `terminationGracePeriodSeconds: 60` for `IndexSave` |
 | `sandbox-runner` | Deployment, `Recreate` | 1 | 512 MiB | Only pod with an API token, until `vault-service` gets one at the gate step (14.5) |
 | `postgres`, `s3` | StatefulSet | 1 | 1 GiB each | Bundled only |
-| `keycloak` | StatefulSet | 1 | 1 GiB | Normal start mode |
+| `keycloak` | StatefulSet | 1 | 1.5 GiB, as in the local stack | Bundled only. Normal start mode |
+| `db-init` | Job, a new one for each `helm upgrade` | - | 128 MiB | Bundled only. The script of section 10.1; it can run again |
 | `backup` | CronJob, 01:30 UTC; a second one looks for a request every 30 minutes (T) | - | 512 MiB | Section 20 |
 | `log-clean` | CronJob, 02:30 UTC | - | 128 MiB | Role `docvault_logclean`, L70 |
 | `signature-update` | CronJob, every 24 h | - | 4 GiB (T) | In the sandbox namespace |
@@ -879,7 +881,16 @@ The stages `test` and `owner` are two releases with own namespaces, databases, b
 
 **Values.** `values.schema.json` is the list of all values and says which ones a stage must give. It stops the render for an unknown name, for an image without a digest or with a tag, and for another number of replicas of `vault-service`. `examples/production.yaml` shows the values of a stage without a real name. It has no images: they come from `release.json` (part 11, section 11.3).
 
+**Bundled services.** `bundled.enabled: true` starts PostgreSQL, SeaweedFS and Keycloak in `<release>-data`, all three together. This is only for a test cluster: nobody saves their data. `examples/test-cluster.yaml` shows the values.
+
+- They have the images, options and scripts of the local stack (section 10.1). `ci/test-chart.sh` compares them. An init container without a secret copies the shared files from `ops-tools`.
+- All their secrets are in one Secret, `secrets.bundled`, in `<release>-data`. Its keys are the file names of `deploy/local/secrets`. Each pod mounts only its own.
+- PostgreSQL and SeaweedFS have a volume of 10 GiB (T). `helm uninstall` keeps it.
+- The certificates have the names `postgres`, `s3` and `keycloak` with `.<release>-data.svc.<clusterDomain>`. `database.host` and `login.url` have these names. For a browser, a stage gives `login.url` a real name that pods also find. The realm is `docvault`.
+
 **Login.** A stage gives `login.url`, the address of the realm, and the names of two Secrets: `secrets.loginCa` with the CA of Keycloak and `secrets.loginClient` with the secret of the client `docvault-web`. Only the container `vault-service` gets them, as `docvault.login.*` (part 01, section 12).
+
+**Way in.** The chart makes no Ingress. A stage passes TLS through to the Service `web`, and names in `ingress.namespaces` or `ingress.addressRanges` who may do this.
 
 **Names between the services.** `web` and `vault-service` ask the name server without the search list, so the chart writes full names with `clusterDomain`. The certificate of `vault-service` has the name `vault-service.<release>.svc.<clusterDomain>`. The service `web-proxy` has no own address: its name gives the address of each pod of `web`, and `vault-service` trusts the headers only from there (section 13, check 2).
 
@@ -890,7 +901,8 @@ automountServiceAccountToken: false        # true only for sandbox-runner; from 
 enableServiceLinks: false
 securityContext:
   runAsNonRoot: true
-  fsGroup: <group of the image>            # so the process can read its Secrets, which have the mode 0440
+  runAsUser: <user of the image>           # runAsGroup has the same number. The images of PostgreSQL and SeaweedFS name no user
+  fsGroup: <the same number>               # so the process can read its Secrets, which have the mode 0440
   seccompProfile: { type: RuntimeDefault }
 containers:
   - image: <repository>@sha256:<digest>    # a tag alone is refused
@@ -900,7 +912,7 @@ containers:
       capabilities: { drop: [ALL] }
     volumeMounts: [{ name: tmp, mountPath: /tmp }]
 volumes:
-  - { name: tmp, emptyDir: { medium: Memory, sizeLimit: 64Mi } }
+  - { name: tmp, emptyDir: { medium: Memory, sizeLimit: 64Mi } }   # Keycloak: 128Mi
 ```
 
 These are the settings of the common block in `deploy/local/compose.yml`. Two of them have no field in a pod: the core dump limit (section 13, check 10: the chart does not set it yet, E02-13, so until then the node must drop dumps) and the size of the container logs. Runbook R08 checks both on the node.
@@ -939,7 +951,7 @@ From the gate step, `vault-service` gets the right to create `tokenreviews`, and
 
 Each rule has a self-test that breaks the rule and must be found.
 
-1. Every image has a digest. 2. Every pod has the settings of 14.3. 3. Default-deny exists in each namespace. 4. `vault-service` has one replica and `Recreate`. 5. Only the runner has an API token, and from the gate step `vault-service` for `tokenreviews`. 6. The role of the runner is exactly the list of part 04, 16.4. 7. The secret of `docvault_migrate` is only in the init container; the backup secret only in the backup job. 8. No secret value in the output. 9. No port 8444 or 9000 in an Ingress, load balancer or NodePort. 10. No `hostPath`, `hostNetwork`, `hostPID`. 11. A missing required value stops the render with a clear text. 12. `bundled.*` is false in the production example. 13. The sandbox namespace is not the release namespace. 14. The ingress passes TLS through.
+1. Every image has a digest. 2. Every pod has the settings of 14.3. 3. Default-deny exists in each namespace. 4. `vault-service` has one replica and `Recreate`. 5. Only the runner has an API token, and from the gate step `vault-service` for `tokenreviews`. 6. The role of the runner is exactly the list of part 04, 16.4. 7. The secret of `docvault_migrate` is only in the init container; the backup secret only in the backup job. 8. No secret value in the output. 9. No port 8444 or 9000 in an Ingress, load balancer or NodePort. 10. No `hostPath`, `hostNetwork`, `hostPID`. 11. A missing required value stops the render with a clear text. 12. `bundled.enabled` is false in the production example. 13. The sandbox namespace is not the release namespace. 14. The ingress passes TLS through.
 
 ### 14.7 Nodes
 
@@ -961,6 +973,7 @@ Default-deny for incoming and outgoing traffic in every namespace. Then only the
 | `vault-service` | `postgres` / `s3` / `keycloak` | 5432 / S3 port / 8444 | |
 | `keycloak` | `postgres` | 5432 | |
 | `keycloak` | `web` | 8443 | Back-channel logout |
+| `db-init` | `postgres`, `s3` | 5432, S3 port | Bundled only |
 | `sandbox-runner` | `keycloak`, Kubernetes API | 8444, API port | |
 | `vault-service` | Kubernetes API | API port | Only from the gate step (TokenReview) |
 | `backup` | `postgres`, `s3`, backup place | 5432, S3 port, 443 | |
@@ -968,12 +981,15 @@ Default-deny for incoming and outgoing traffic in every namespace. Then only the
 | `signature-update` | internet without private ranges | 443 | |
 | gateway of unit B | AI provider | 443 | Part 04 |
 | Prometheus | `vault-service`, `sandbox-runner` | 9000 | Only with `metrics.enabled` |
-| all pods above | cluster DNS | 53 | |
+| each pod in the column "From" inside the cluster | cluster DNS | 53 | `postgres` and `s3` ask nobody, so they have no rule |
 
 - **No rule lets `vault-service` reach the internet.**
-- If the database or S3 is outside the cluster, the rule names its address range, not "any".
+- If the database, S3 or Keycloak is outside the cluster, the rule names its address range, not "any". The values are `database.addressRanges` and `login.addressRanges`; the chart refuses a range that is larger than /8 (IPv4) or /16 (IPv6). The range of S3 comes with the first function that uses S3.
+- **A row comes into the chart together with its workload.** Today these are the rows with `web`, `vault-service`, `postgres`, `s3`, `keycloak` and `db-init` on both ends, the two rows from the ingress, and DNS. `ci/chart-paths.txt` holds them for the tests.
+- A cluster DNS that asks other name servers is still a narrow way out for each pod that may use it. The rules cannot close it.
+- Kubernetes never stops the traffic between a pod and its own node. On a cluster with one node, the rules may therefore not close the Kubernetes API. `vault-service` has no API token (section 14.3).
 - Some network plugins open a new pod for a short time before the rules work. Services here do not start untrusted code, so this matters only for units; see part 04.
-- Test: from a helper pod in each namespace, all forbidden targets are tried, and one permitted target must answer. Without the permitted target, a broken test looks like a safe network.
+- Test: from a helper pod in each namespace, all forbidden targets are tried, and one permitted target must answer. Without the permitted target, a broken test looks like a safe network. `ci/test-cluster.sh` tries each pair before and after the rules.
 
 ---
 
@@ -1373,7 +1389,7 @@ Not taken: kustomize and rendered manifests, multi-architecture builds, automati
 | PostgreSQL gives up the instance lock of a dead computer after about 25 s, and the old instance stops before that (section 13). The settings are sent, but no test cuts the network | Two pods on two nodes, slice B14 |
 | The steps for Windows from the first to the last: the build in WSL 2, and a browser with the local CA. The stack itself works on Docker Desktop, tried by hand on 25.12.2026 | Follow the steps by hand on Windows |
 | Core dump limit 1 in a pod, and no dump on the host after the crash of a Java process (section 13) | E02-13 |
-| The chart on a real cluster: `vault-service` and `web` start, the probes answer, the group can read the Secrets, and `vault-service` finds the pods of `web` by `web-proxy`. CI only renders the chart and compares it with the schemas of Kubernetes 1.30 | E17-21, E36-10 |
+| The chart on k3s and with gVisor: the network rules, the start of all pods, the way in with TLS passed through. Kind with its own network is tested (`ci/test-cluster.sh`). Also open: `vault-service` trusts only the pods of `web-proxy`, a back-channel logout in a cluster | E36-10, E17-29, first stage |
 | Signature job with `freshclam` and `sigtool` (section 14.4). Loading and checking work in the trial with ClamAV 1.4.6, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51490953600)). Open: ClamAV 1.4.7, the answer 429 of the servers | Slice B17 |
 | `age` and `rclone` as a stream without a disk file: works (`ci/dump-stream-cases.sh`, `ci/backup-cases.sh`). Open: a dump of `keycloak` with real tables of Keycloak, the real backup place, the copy of more than about 100 objects | Slice B15 |
 | GitHub rules and prices for a private repository | Before the change |
