@@ -70,7 +70,10 @@ final class RowRules {
         if (!table.forced()) {
             faults.add(table.name() + " has no FORCE ROW LEVEL SECURITY");
         }
-        List<String> expected = policies(table.name(), code, vaultOnInsert);
+        List<String> expected =
+                code.equals(LOG_ACCESS)
+                        ? LOG_POLICIES
+                        : policies(table.name(), code, vaultOnInsert);
         for (String policy : expected) {
             if (!table.policies().contains(policy)) {
                 faults.add(table.name() + " does not have the policy " + policy);
@@ -84,9 +87,6 @@ final class RowRules {
     }
 
     private static List<String> policies(String table, String code, boolean vaultOnInsert) {
-        if (code.equals(LOG_ACCESS)) {
-            return LOG_POLICIES;
-        }
         String rule = code.startsWith("V") ? MAY_ACCESS : "(sub" + IS_USER;
         if (table.equals("vault.vault")) {
             rule = "(owner_sub" + IS_USER;
