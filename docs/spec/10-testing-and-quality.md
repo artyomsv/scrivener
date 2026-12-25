@@ -407,6 +407,7 @@ The server is the module `fake-ai`. A script file gives one answer per request, 
 | T-PAC-04 | Calculations: table of `TEST-` cases per rule, with the source and page of the rule. Each constant has a `SourceNeed` | 1 |
 | T-PAC-05 | Freeze: the copy never changes after new values; attachments; lists; receipt; each key in the guide has its German text in the copy | 2 |
 | T-PAC-06 | eSteuerauszug: "Import this PDF", the download has the same hash as the upload, totals are shown | 2, 4 |
+| T-PAC-07 | Definitions of the tax pack: document types, fields and official sources are those of part 07, sections 5, 6 and 18.1. No field of 07, section 6.5. A source that ended is not needed for a later year. The title of each source has a text in both languages | 1 |
 | T-PAC-08 | Texts of each pack in the UI: each key of the pack has a text in both languages, and `germanText` is equal to the German messages | 1 |
 
 ---
@@ -673,10 +674,10 @@ Tests that are not in the tables (for example T-ARC-14 or T-SES-08) guard a cont
 | FR-20 | M | 05, 08 | T-UPL-01, T-UIX-01 |
 | FR-21 | M | 05, 09 | T-UPL-02, T-ARC-12 |
 | FR-22 | M | 05 | T-DOC-01, T-JOB-10 |
-| FR-23 | M | 05, 06, 07 | T-QUA-01, T-QUA-06, T-UIX-01 |
+| FR-23 | M | 05, 06, 07 | T-QUA-01, T-QUA-06, T-UIX-01, T-PAC-07 |
 | FR-24 | M | 06, 07 | T-DOC-02, T-QUA-06 |
 | FR-25 | M | 05, 06 | T-DOC-03, T-QUA-06 |
-| FR-26 | M | 05 | T-DOC-04 |
+| FR-26 | M | 05, 07 | T-DOC-04, T-PAC-07 |
 | FR-27 | M | 05, 08 | T-DOC-05, T-A11-07 |
 | FR-28 | M | 05, 08 | T-DOC-01 |
 | FR-29 | S | 05, 07 | T-DOC-14 |
@@ -690,7 +691,7 @@ Tests that are not in the tables (for example T-ARC-14 or T-SES-08) guard a cont
 | FR-41 | M | 05 | T-SRC-03 |
 | FR-42 | M | 05 | T-SRC-01 |
 | FR-43 | S | 05 | later |
-| FR-50 | M | 06, 07 | T-COR-01 |
+| FR-50 | M | 06, 07 | T-COR-01, T-PAC-07 |
 | FR-51 | M | 06 | T-COR-01, T-COR-02 |
 | FR-52 | M | 06, 07 | T-AGT-02, T-PAC-04 |
 | FR-53 | M | 06 | T-COR-01 |

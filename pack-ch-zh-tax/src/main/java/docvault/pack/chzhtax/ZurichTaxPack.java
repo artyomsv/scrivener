@@ -23,8 +23,9 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * The pack of docs/spec/07. It knows its years, but no paper yet. So its lists are empty, and its
- * two instructions say that there is nothing to do.
+ * The pack of docs/spec/07. It knows its years, papers, fields and official sources. It cannot read
+ * a paper or calculate yet: these lists are empty, and its two instructions say that there is
+ * nothing to do.
  */
 public final class ZurichTaxPack implements Pack {
 
@@ -54,17 +55,17 @@ public final class ZurichTaxPack implements Pack {
 
     @Override
     public List<DocumentTypeDef> documentTypes() {
-        return List.of();
+        return DocumentTypes.ALL;
     }
 
     @Override
     public List<FieldDef> fields() {
-        return List.of();
+        return Fields.ALL;
     }
 
     @Override
     public SplitDef split() {
-        return new SplitDef(NO_INSTRUCTIONS, "No kind of paper is known. Do not split the file.");
+        return new SplitDef(NO_INSTRUCTIONS, "There are no rules yet. Do not split the file.");
     }
 
     @Override
@@ -137,6 +138,6 @@ public final class ZurichTaxPack implements Pack {
 
     @Override
     public List<SourceNeed> sources(int year) {
-        return List.of();
+        return yearSupport(year) == YearSupport.NOT_SUPPORTED ? List.of() : Sources.of(year);
     }
 }
