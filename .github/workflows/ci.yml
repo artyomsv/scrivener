@@ -176,7 +176,15 @@ jobs:
       # GitHub keeps the first cache of a key, so a second save changes nothing.
       - name: Stop Gradle before its files are saved
         if: steps.java.outputs.save-key != ''
-        run: ./gradlew --stop
+        # The command ends before the programs do. They still wrote when tar read their files, and
+        # then nothing was saved.
+        run: |
+          ./gradlew --stop
+          for _ in {1..60}; do
+            if ! pgrep -f GradleDaemon >/dev/null; then break; fi
+            sleep 1
+          done
+          pkill -x java || true
       - name: Save the cache of Gradle
         if: steps.java.outputs.save-key != ''
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
