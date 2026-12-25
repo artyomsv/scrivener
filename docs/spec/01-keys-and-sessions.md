@@ -462,7 +462,7 @@ The log gets only the step number. For the right state in step 5: `ENROL_METHOD`
 | Length | Exactly 32 bytes. Else `malformed_request` |
 | Method | Fixed when the check starts: the `ACTIVE` method of the named kind, or the method named in the check for `ENROL_METHOD` and `TEST_METHOD` |
 | Wrong key | Check `FAILED`, `unlock_failed`, +1 for L08. For the purpose `UNLOCK` also `VAULT_UNLOCK_FAILED` in the access log. A new try needs a new check |
-| L08 | Number of rows `FAILED` in `unlock_check` for this `sub` in the last 10 minutes. At 10: `too_many_requests` with `Retry-After`, already at the start of a new check. The sweep keeps ended checks long enough (part 02). This is no protection against guessing, because 160 random bits cannot be guessed. It stops noise, and the alarm of NFR-66 sees it |
+| L08 | Number of rows `FAILED` in `unlock_check` for this `sub` whose `ended_at` is in the last 10 minutes. At 10: `too_many_requests` with `Retry-After`, already at the start of a new check. The sweep keeps ended checks long enough (part 02). This is no protection against guessing, because 160 random bits cannot be guessed. It stops noise, and the alarm of NFR-66 sees it |
 | No memory left (L60, L61) | `vault_capacity_reached`, before a session row is written. The check becomes `USED` |
 
 ### 8.5 Derivation in the browser
@@ -787,7 +787,7 @@ Rules:
 
 ```sql
 UPDATE session.unlock_check
-   SET state = 'USED'
+   SET state = 'USED', ended_at = now()
  WHERE id = :checkId AND sub = :sub AND sid = :sid
    AND purpose = :purpose AND state = 'PASSED' AND now() < expires_at;
 ```

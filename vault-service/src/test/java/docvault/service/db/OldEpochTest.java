@@ -58,20 +58,35 @@ class OldEpochTest {
         run(Role.APP, USER + "DELETE FROM vault.vault; DELETE FROM vault.app_user");
     }
 
-    /** The writer read the epoch before the key change, and writes while the change runs. */
     @Test
     void aSecondConnectionWithTheOldEpochIsRefused() throws Exception {
+        assertWriterIsRefused(addKey(1));
+        assertEquals("0", ask(Role.APP, USER + "SELECT count(*) FROM vault.data_key"));
+    }
+
+    /** So a session of before the key change cannot come back with the old vault key. */
+    @Test
+    void aSessionWithTheOldEpochIsRefusedToo() throws Exception {
+        assertWriterIsRefused(addSession(1));
+        assertEquals("0", ask(Role.APP, USER + "SELECT count(*) FROM session.vault_session"));
+
+        assertEquals(GOOD, faultOf(addSession(2)));
+        assertEquals(OLD_EPOCH, faultOf("UPDATE session.vault_session SET epoch = 1"));
+        assertEquals(GOOD, faultOf("UPDATE session.vault_session SET epoch = 2"));
+    }
+
+    /** The writer read the epoch before the key change, and writes while the change runs. */
+    private static void assertWriterIsRefused(String insert) throws Exception {
         try (Connection change = open();
                 Connection writer = open();
                 ExecutorService thread = Executors.newSingleThreadExecutor()) {
             assertEquals(GOOD, faultOf(change, NEW_EPOCH));
-            Future<String> answer = thread.submit(() -> faultOf(writer, addKey(1)));
+            Future<String> answer = thread.submit(() -> faultOf(writer, insert));
             waitUntilOneWaits();
             change.commit();
 
             assertEquals(OLD_EPOCH, answer.get());
         }
-        assertEquals("0", ask(Role.APP, USER + "SELECT count(*) FROM vault.data_key"));
     }
 
     /** So the key change sees each row that it must lock again. */
@@ -155,6 +170,14 @@ class OldEpochTest {
                 + " '\\x01', "
                 + epoch
                 + " FROM vault.vault";
+    }
+
+    private static String addSession(int epoch) {
+        return "INSERT INTO session.vault_session (lookup_id, id, sub, sid, vault_id, epoch,"
+                + " device_type, locked_vault_key, idle_ends_at, total_ends_at)"
+                + " SELECT sha256('TEST'), gen_random_uuid(), owner_sub, 'TEST-login', id, "
+                + epoch
+                + ", 'OTHER', '\\x01', now(), now() FROM vault.vault";
     }
 
     /** An open transaction of the user. */
