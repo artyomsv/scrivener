@@ -26,6 +26,7 @@ public final class TestBrowser {
     private final HttpClient client;
     private final String address;
     private String cookies = "";
+    private String token = "";
 
     /** The address is only the origin, for example "https://localhost:8443". */
     TestBrowser(HttpClient client, String address) {
@@ -58,11 +59,7 @@ public final class TestBrowser {
         assertTrue(state.find());
         cookies = cookiesOf(toKeycloak);
 
-        String accessToken =
-                person("TEST-other", "TEST-other")
-                        + ", \"realm_access\": {\"roles\": ["
-                        + roles
-                        + "]}";
+        String accessToken = person("TEST-other", "TEST-other") + ", " + rolesOf(roles);
         String code = TestTokenKey.code(idToken, accessToken);
         HttpResponse<String> back = get(CALLBACK + "?code=" + code + "&state=" + state.group(1));
 
@@ -71,6 +68,31 @@ public final class TestBrowser {
         assertEquals(address + CALLBACK, location(back));
         cookies = cookiesOf(back);
         return this;
+    }
+
+    private static String rolesOf(String roles) {
+        return "\"realm_access\": {\"roles\": [" + roles + "]}";
+    }
+
+    /**
+     * Has no cookie, but an access token in the header, as the runner has on its own port. Our test
+     * issuer signed the token, and it even names this person.
+     */
+    public static TestBrowser withToken(String sub, String roles)
+            throws IOException, InterruptedException {
+        TestBrowser browser = open();
+        String issuer = ConfigProvider.getConfig().getValue("docvault.login.url", String.class);
+        String claims = person(sub, "TEST-sid") + ", " + rolesOf(roles);
+        String code = "code=" + TestTokenKey.code(claims, claims);
+        HttpRequest request =
+                HttpRequest.newBuilder(URI.create(issuer + "/token"))
+                        .POST(HttpRequest.BodyPublishers.ofString(code))
+                        .build();
+        HttpResponse<String> tokens =
+                browser.client.send(request, HttpResponse.BodyHandlers.ofString());
+        assertEquals(200, tokens.statusCode());
+        browser.token = new JsonObject(tokens.body()).getString("access_token");
+        return browser;
     }
 
     /** The answer of GET /api/me. */
@@ -102,6 +124,9 @@ public final class TestBrowser {
                                         : HttpRequest.BodyPublishers.ofString(body));
         if (!cookies.isEmpty()) {
             request.header("Cookie", cookies);
+        }
+        if (!token.isEmpty()) {
+            request.header("Authorization", "Bearer " + token);
         }
         if (headers.length > 0) {
             request.headers(headers);

@@ -83,6 +83,7 @@ final class Inputs2026 {
                 line("income", who.code(102, 1))
                         .person(who)
                         .paper(SALARY, "net_salary", SIDE_JOB)
+                        .paper(SALARY, "source_tax", SIDE_JOB)
                         .build(),
                 line("income", who.code(140, 1))
                         .person(who)
@@ -112,12 +113,12 @@ final class Inputs2026 {
                                 who.own("travel_reason"))
                         .build(),
                 job(who, 5)
-                        .paper(SALARY, "free_transport")
+                        .paper(SALARY, "free_transport", MAIN_JOB)
                         .answers(who.own("travel_kind"))
                         .lines("job_costs", base + 1, base + 2, base + 4)
                         .build(),
-                job(who, 6).paper(SALARY, "canteen").asks(who.own("meal_days")).build(),
-                job(who, 8).paper(SALARY, "canteen").asks(who.own("meal_days")).build(),
+                job(who, 6).paper(SALARY, "canteen", MAIN_JOB).asks(who.own("meal_days")).build(),
+                job(who, 8).paper(SALARY, "canteen", MAIN_JOB).asks(who.own("meal_days")).build(),
                 job(who, 10).asks(who.own("shift_days")).build(),
                 job(who, 12).paper(SALARY, "net_salary", MAIN_JOB).build(),
                 job(who, 13).entries(who.own("job_costs_actual")).build(),
