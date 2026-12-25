@@ -227,7 +227,7 @@ tables() { # all rows of the database of the app
 test_tokens() {
   same "the search finds a cookie, a token and the bytes of a token" 3 \
     "$({ head -n 1 "$local/cookies" && echo 'TEST eyJTESTTEST.TEST' &&
-      echo '1 \\x5465794a54455354544553542e54'; } | token_lines)"
+      printf '%s\n' '1 \\x5465794a54455354544553542e54'; } | token_lines)"
   same "the search looks at the tables" yes "$([[ $(tables | grep -c '^COPY ') -gt 0 ]] && echo yes || echo no)"
   same "no table holds a cookie or a token of the login" 0 "$(tables | token_lines)"
   same "no log holds a cookie or a token of the login" 0 "$(docker compose logs --no-color 2>&1 | token_lines)"
