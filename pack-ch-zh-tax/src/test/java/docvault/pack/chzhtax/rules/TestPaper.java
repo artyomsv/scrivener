@@ -28,6 +28,7 @@ final class TestPaper {
         this.issuer = this.name + "-issuer";
     }
 
+    /** An empty text is a paper that names no issuer. */
     TestPaper issuer(String other) {
         issuer = other;
         return this;
@@ -75,6 +76,10 @@ final class TestPaper {
 
     DocumentFact build() {
         return new DocumentFact(
-                TestYear.id(name), type, Optional.of(person), Optional.of(issuer), values);
+                TestYear.id(name),
+                type,
+                Optional.of(person),
+                Optional.of(issuer).filter(known -> !known.isEmpty()),
+                values);
     }
 }
