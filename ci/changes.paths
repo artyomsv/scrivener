@@ -39,6 +39,8 @@ place text-index/                  java-fast java-services images semgrep
 place pack-api/                    java-fast java-services images semgrep
 place pack-ch-zh-tax/              java-fast java-services images semgrep
 place vault-service/               java-fast java-services images semgrep
+# "migrate" of the local stack runs the migrations.
+extra vault-service/src/main/resources/db/migration/  local-init
 place sandbox-api/                 java-fast java-services images semgrep cluster
 place sandbox-docker/              java-fast java-services images semgrep cluster
 place sandbox-k8s/                 java-fast java-services images semgrep cluster

@@ -70,6 +70,16 @@ public final class Suite1 {
         return HEAD_SIZE + AesGcmStream.size(contentSize);
     }
 
+    /** The check value for the vault row, 32 bytes. */
+    public byte[] methodListCheck(KeyBytes vaultKey, MethodList list) {
+        return MethodListCheck.of(vaultKey, list);
+    }
+
+    /** Says if the stored check value belongs to this list. */
+    public boolean isMethodListCheck(KeyBytes vaultKey, MethodList list, byte[] check) {
+        return MethodListCheck.matches(vaultKey, list, check);
+    }
+
     /** Locks max 16 MiB with a new random nonce. */
     public byte[] lock(KeyBytes key, byte[] content, LockContext context) {
         if (content.length > MAX_CONTENT) {
