@@ -304,7 +304,6 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0 # the step for new and changed browser tests compares two commits
           persist-credentials: false
       # nosemgrep: yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag an own action of this commit
       - uses: $/.github/actions/setup-node
@@ -331,11 +330,6 @@ jobs:
           path: e2e/test-results/
           retention-days: 7
           if-no-files-found: error
-      # This job has no stack, so a new test is red here until its pull request moves this step to the
-      # job with the stack.
-      - name: New and changed browser tests pass 10 times
-        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
-        run: ci/repeat-browser-tests.sh "$BASE" "$HEAD"
 
   docproc:
     needs: changes
@@ -354,10 +348,11 @@ jobs:
     needs: changes
     if: needs.changes.outputs.images == 'true'
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 0 # the step for new and changed browser tests compares two commits
           persist-credentials: false
       # nosemgrep: yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag an own action of this commit
       - uses: $/.github/actions/setup-java
@@ -371,27 +366,12 @@ jobs:
       - name: The images hold only the outputs and start
         if: ${{ !cancelled() }}
         run: ci/test-images.sh
-      - name: The web server sends the right headers, and its start page works in a browser
-        id: web
+      - name: The web server sends the right headers
         if: ${{ !cancelled() }}
-        run: ci/test-web.sh "$RUNNER_TEMP/web"
+        run: ci/test-web.sh
       - name: The web server forwards /api and writes no body to a file
         if: ${{ !cancelled() }}
         run: ci/test-web-proxy.sh
-      # Part 10, section 14.3: a person compares the pictures with the reference.
-      - name: Check the pictures of the start page before the upload
-        id: web-pictures
-        if: ${{ !cancelled() && steps.web.outcome != 'skipped' }}
-        continue-on-error: true
-        run: ci/report-guard.sh e2e/start-page/test-results "$RUNNER_TEMP/web/local/secrets"
-      - name: Keep the pictures of the start page
-        if: ${{ !cancelled() && steps.web-pictures.outcome == 'success' }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: start-page-pictures
-          path: e2e/start-page/test-results/
-          retention-days: 7
-          if-no-files-found: error
       - name: The component page works in a browser behind the real web server
         id: component-page
         if: ${{ !cancelled() }}
@@ -421,6 +401,28 @@ jobs:
       - name: The build finds planted faults
         if: ${{ !cancelled() }}
         run: ci/test-build.sh
+      # The last steps, because the stack still runs after them and needs the ports of the steps above.
+      - name: The browser tests are green in the real stack and find planted faults
+        id: browser-set
+        if: ${{ !cancelled() }}
+        run: ci/browser-set.sh "$RUNNER_TEMP/browser-set"
+      # Part 11, section 7.8. Also the pictures of the start page (part 10, section 14.3).
+      - name: Check the reports of the browser tests before the upload
+        id: browser-set-reports
+        if: ${{ !cancelled() && steps.browser-set.outcome != 'skipped' }}
+        continue-on-error: true
+        run: ci/report-guard.sh e2e/test-results "$RUNNER_TEMP/browser-set/deploy/local/secrets"
+      - name: Keep the reports of the browser tests
+        if: ${{ !cancelled() && steps.browser-set-reports.outcome == 'success' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: browser-set-reports
+          path: e2e/test-results/
+          retention-days: 7
+          if-no-files-found: error
+      - name: New and changed browser tests pass 10 times
+        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+        run: ci/repeat-browser-tests.sh "$BASE" "$HEAD" "$RUNNER_TEMP/browser-set/deploy/local/secrets/tls/ca.crt"
 
   # Part 10, section 3. The packages come from pypi.org, so this is no step of a job that always runs.
   made-files:
