@@ -79,11 +79,9 @@ class PortableSchemaTest {
         String schema = "{\"type\": [\"string\", \"null\"], \"enum\": [\"a\"%s]}";
 
         assertEquals(
-                Set.of(" enum"),
-                PortableSchema.faults(ContractFiles.json(schema.formatted(""))));
+                Set.of(" enum"), PortableSchema.faults(ContractFiles.json(schema.formatted(""))));
         assertEquals(
-                Set.of(),
-                PortableSchema.faults(ContractFiles.json(schema.formatted(", null"))));
+                Set.of(), PortableSchema.faults(ContractFiles.json(schema.formatted(", null"))));
     }
 
     @Test
