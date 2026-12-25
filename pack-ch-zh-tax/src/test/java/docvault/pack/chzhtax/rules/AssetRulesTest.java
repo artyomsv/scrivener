@@ -6,7 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import docvault.pack.api.GuideFieldState;
 import docvault.pack.api.Step;
-import docvault.test.Covers;
+import docvault.arch.Covers;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;

@@ -10,7 +10,7 @@ import docvault.pack.api.GuideField;
 import docvault.pack.api.GuideFieldState;
 import docvault.pack.api.Operand;
 import docvault.pack.api.Step;
-import docvault.test.Covers;
+import docvault.arch.Covers;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
