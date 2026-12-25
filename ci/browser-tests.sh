@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Runs the tests of e2e with the headless shell of ci/tools.lock. The browser and Node trust the local
+# Runs the tests of e2e with the headless shell of ci/tools.lock, or with the browser of this file that
+# E2E_BROWSER names. The browser and Node trust the local
 # CA of deploy/local/init.sh, so no test ignores a certificate fault (part 11, section 7.1).
 #
 #   ci/browser-tests.sh <ca.crt> <argument of "playwright test">...
@@ -21,7 +22,7 @@ ca=$(realpath -- "$1")
 shift
 cd "$(dirname "$0")/.."
 
-browsers=$(ci/browser-folder.sh) || exit 2
+browsers=$(ci/browser-folder.sh "${E2E_BROWSER:-chromium-headless-shell}") || exit 2
 home=$(mktemp -d)
 trap 'rm -rf "$home"' EXIT
 # Chromium reads the CAs of a person from the home folder. With an own one, the CA of a test never

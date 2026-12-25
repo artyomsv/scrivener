@@ -197,6 +197,13 @@ export function calculate(input) {
     .map((jobs) => jobs.filter((job) => job.run_attempt === 1).length)
     .filter((count) => count > 0);
   const normalJobs = percentile(jobCounts, 50);
+  // A start by hand must not hide a red night.
+  const nights = runs
+    .filter((run) => run.workflow === "nightly.yml" && run.event === "schedule")
+    .sort((a, b) => (a.created < b.created ? 1 : -1));
+  const green = nights.findIndex((run) => run.result === "success");
+  const redNights = green < 0 ? nights.length : green;
+  const newestGreen = nights[green]?.created.slice(0, 10) ?? null;
   const ends = input.quarantine && [...input.quarantine].sort();
 
   return [
@@ -264,7 +271,14 @@ export function calculate(input) {
       5,
       "more than 5 of 100",
     ),
-    notYet("full-run", "Full runs red in a row", "3 in a row"),
+    one(
+      "full-run",
+      "Full runs red in a row",
+      nights.length === 0 ? null : { red: redNights, newestGreen },
+      `${redNights}, ${newestGreen ? `the newest green one is of ${newestGreen}` : "no green one in this week"}`,
+      "3 in a row",
+      redNights >= 3,
+    ),
     one(
       "quarantine",
       "Tests in quarantine",

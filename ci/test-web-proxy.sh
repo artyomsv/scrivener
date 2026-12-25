@@ -43,24 +43,24 @@ in_part_03() {
   first_block "$part_03" '**Headers on every `/api` answer'
 }
 
-# git writes one part of the file, and the rest after its reader has the block.
-read_slowly() (
+# The file has 200 KB more after its text. A pipe holds only 64 KB, so git always meets a reader that ends
+# early, on a fast and on a busy computer.
+read_long_file() (
   # shellcheck disable=SC2329 # first_block calls it.
-  git() { command git "$@" | { head -c 16384 && sleep 0.5 && cat; }; }
+  git() { command git "$@" | { cat && printf '%200000s\n' ""; }; }
   in_part_03 || echo "exit code $?"
 )
 
-test_slow_git() {
-  local wanted
-  wanted=$(in_part_03)
-  same "a slow git gives the same block" "$wanted" "$(read_slowly)"
+# make_service read the wanted block, before a fault is planted. Here a planted fault could stop the script.
+test_long_file() {
+  same "a long file gives the same block" "$(<"$work/service/own-headers")" "$(read_long_file)"
 }
 
 plant_early_end() {
-  local title="a slow git gives the same block"
+  local title="a long file gives the same block"
   (
     eval "$(declare -f first_block | sed 's/n == 1 { print }/& n == 2 { exit }/')"
-    test_slow_git
+    test_long_file
   ) >"$work/log"
   if ! grep -qxF "FAIL $title" "$work/log"; then
     cat "$work/log"
@@ -358,6 +358,6 @@ docker network create "$network" >/dev/null
 make_certificates
 read_specification
 make_service
-run test_slow_git test_new_address all_cases test_certificate test_stream
+run test_long_file test_new_address all_cases test_certificate test_stream
 test_planted_faults
 echo "All planted faults were found"

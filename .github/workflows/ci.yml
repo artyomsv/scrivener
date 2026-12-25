@@ -96,12 +96,18 @@ jobs:
       - name: The plan of CodeQL finds planted faults
         if: ${{ !cancelled() }}
         run: ci/test-codeql-plan.sh
+      - name: The commit and the result of the full run find planted faults
+        if: ${{ !cancelled() }}
+        run: ci/test-full-run.sh
       - name: The script for checks at the same time finds planted faults
         if: ${{ !cancelled() }}
         run: ci/test-timed.sh
       - name: The check of trusted runs and gates finds planted faults
         if: ${{ !cancelled() }}
         run: ci/test-merge-check.sh
+      - name: The search for a candidate finds planted faults
+        if: ${{ !cancelled() }}
+        run: ci/test-find-candidate.sh
       - name: The daily look at the workflows finds planted faults
         if: ${{ !cancelled() }}
         run: ci/test-watch.sh
