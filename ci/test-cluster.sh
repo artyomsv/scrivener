@@ -222,9 +222,19 @@ difference() { diff "$1" "$2" | grep '^[<>]' || true; } # file with the expected
 
 count() { grep -cE "$1" "$2" || true; } # pattern, file
 
-is_closed() { [[ -z $(open_from paths/other) ]]; }
-reaches() { grep -qxF "$1 > $2" <<<"$(open_from "$1")"; } # place, target
-reaches_not() { ! reaches "$1" "$2"; }
+# A pod that cannot try anything shows no closed path, so then each of these is wrong.
+is_closed() {
+  local open
+  open=$(open_from paths/other) && [[ -z $open ]]
+}
+reaches() { # place, target
+  local open
+  open=$(open_from "$1") && grep -qxF "$1 > $2" <<<"$open"
+}
+reaches_not() { # place, target
+  local open
+  open=$(open_from "$1") && ! grep -qxF "$1 > $2" <<<"$open"
+}
 
 answer() { if "$@"; then echo yes; else echo no; fi; }
 
@@ -346,13 +356,13 @@ test_install() {
   becomes_ready test deployment/web
 }
 
-service_reaches() { # host:port. The image has no bash
-  local out
-  out=$("$kubectl" --namespace test exec deployment/vault-service --container vault-service -- \
-    timeout 4 openssl s_client -connect "$1" </dev/null 2>&1) || true
-  grep -q '^CONNECTED' <<<"$out"
+# Prints "open" or "closed", and nothing if the pod could not try. The image has no bash.
+service_path() { # host:port
+  "$kubectl" --namespace test exec deployment/vault-service --container vault-service -- sh -c \
+    'if timeout 4 openssl s_client -connect "$1" </dev/null 2>&1 | grep -q "^CONNECTED"; then echo open; else echo closed; fi' \
+    sh "$1" || true
 }
-service_reaches_not() { ! service_reaches "$1"; }
+service_path_is() { [[ $(service_path "$1") == "$2" ]]; } # host:port, "open" or "closed"
 
 page() { # path. The status, and where it leads without the question
   curl --silent --max-time 20 --retry 5 --retry-delay 2 --retry-all-errors --cacert "$files/tls_ca" --output "$work/page" \
@@ -362,8 +372,8 @@ page() { # path. The status, and where it leads without the question
 
 test_app() {
   local database=postgres.test-data.svc.cluster.local:5432 internet=${addresses["internet/any"]}:443
-  same "the running vault-service reaches its database and not the internet" "yes no" \
-    "$(answer service_reaches "$database") $(answer service_reaches "$internet")"
+  same "the running vault-service reaches its database and not the internet" "open closed" \
+    "$(service_path "$database") $(service_path "$internet")"
   "$kubectl" --namespace test port-forward service/web 18443:8443 >"$work/forward" 2>&1 &
   forward=$!
   same "web shows the start page" "200 " "$(page /)"
@@ -372,13 +382,14 @@ test_app() {
     "$(page /api/auth/login)"
 
   must "the chart installs again" "$helm" upgrade test "$chart" --namespace test-helm --values "$work/values.yaml"
-  must "db-init runs again and changes nothing" \
+  must "db-init runs again" \
     "$kubectl" --namespace test-data wait --for condition=Complete job/db-init-2 --timeout 300s
   becomes_ready test deployment/vault-service
 
+  same "the running vault-service still reaches its database" open "$(service_path "$database")"
   "$kubectl" --namespace test-data delete networkpolicy vault-service-to-postgres-in >/dev/null
   same "planted fault: without its rule, the running vault-service does not reach its database" yes \
-    "$(answer wait_for 60 service_reaches_not "$database")"
+    "$(answer wait_for 60 service_path_is "$database" closed)"
 }
 
 start_cluster
