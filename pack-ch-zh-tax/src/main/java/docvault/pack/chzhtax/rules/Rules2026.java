@@ -29,6 +29,11 @@ final class Rules2026 implements RuleSet {
     @Override
     public List<Formula> formulas() {
         // One entry for each group of rules.
-        return Stream.of(PensionFormulas.of(Constants2026.ALL)).flatMap(List::stream).toList();
+        return Stream.of(
+                        PensionFormulas.of(Constants2026.ALL),
+                        ChildRules2026.FORMULAS,
+                        PremiumFormulas.of(Constants2026.ALL))
+                .flatMap(List::stream)
+                .toList();
     }
 }

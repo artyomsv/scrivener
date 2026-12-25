@@ -7,7 +7,7 @@ import java.nio.charset.StandardCharsets;
  * A stream of any length that needs no memory. Each block of 16 bytes has its number, so a lost or
  * moved part is seen.
  */
-final class TestText extends InputStream {
+public final class TestText extends InputStream {
 
     private static final int BLOCK = 16;
 
@@ -15,7 +15,7 @@ final class TestText extends InputStream {
     private long place;
     private byte[] block = new byte[0];
 
-    TestText(long length) {
+    public TestText(long length) {
         this.length = length;
     }
 

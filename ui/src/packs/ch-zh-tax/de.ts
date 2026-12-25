@@ -488,13 +488,39 @@ export const de: Record<string, string> = {
   "ch-zh-tax.own.adult_children_in_education":
     "Volljährige Kinder in Erstausbildung",
   "ch-zh-tax.own.children_outside_household": "Kinder ausserhalb des Haushalts",
-  "ch-zh-tax.own.shared_custody": "Geteilte Obhut für ein Kind",
+  "ch-zh-tax.own.shared_custody":
+    "Geteilte Obhut mit einem Elternteil ausserhalb dieser Steuererklärung",
+  "ch-zh-tax.own.childcare_allowed":
+    "Kinderbetreuung nur wegen Arbeit, Ausbildung oder Erwerbsunfähigkeit",
   "ch-zh-tax.own.cash_and_metals": "Wert von Bargeld, Gold und Edelmetallen",
   "ch-zh-tax.own.vehicle_value": "Wert der Motorfahrzeuge",
   "ch-zh-tax.own.other_assets": "Wert der übrigen Vermögenswerte",
   "ch-zh-tax.own.complete_income": "Keine weiteren Einkünfte",
   "ch-zh-tax.own.complete_deductions": "Keine weiteren Abzüge",
   "ch-zh-tax.own.complete_assets": "Keine weiteren Vermögenswerte",
+  "ch-zh-tax.note.childcare_child":
+    "Prüfen: Der Beleg sagt nicht, für welches Kind ein Betrag ist.",
+  "ch-zh-tax.note.childcare_values":
+    "Prüfen: Im Betreuungsbeleg fehlt eine Angabe, oder zwei Angaben passen nicht zusammen.",
+  "ch-zh-tax.note.childcare_age":
+    "Prüfen: Ein Kind erreicht in diesem Jahr die Altersgrenze. Nur die Kosten vor dem Geburtstag zählen.",
+  "ch-zh-tax.note.childcare_flat":
+    "Prüfen: Der Beleg nennt nur eine Pauschale. Für diesen Fall gibt es hier keine Regel.",
+  "ch-zh-tax.note.child_birth_year":
+    "Prüfen: Das Geburtsjahr eines Kindes fehlt oder passt nicht zum Steuerjahr.",
+  "ch-zh-tax.note.adult_children":
+    "Prüfen: Es sind mehr volljährige Kinder in Erstausbildung angegeben als erfasst.",
+  "ch-zh-tax.step.childcare_cost":
+    "Betreuungskosten eines Belegs ohne Verpflegung und Beiträge Dritter",
+  "ch-zh-tax.step.childcare_cost_flat":
+    "Pauschale Betreuungskosten eines Belegs ohne Lebenshaltungskosten",
+  "ch-zh-tax.step.childcare_child":
+    "Betreuungskosten eines Kindes, begrenzt auf den Höchstbetrag",
+  "ch-zh-tax.step.childcare_sum": "Summe der Betreuungskosten aller Kinder",
+  "ch-zh-tax.step.childcare_rounded":
+    "Betreuungskosten, auf ganze Franken gerundet",
+  "ch-zh-tax.step.child_deduction": "Zahl der Kinder mal Kinderabzug",
+  "ch-zh-tax.step.couple_deduction": "Fester Abzug für Ehegatten",
   "ch-zh-tax.note.own_entry_used":
     "Ihre Eingabe gilt. Die Berechnung steht in den Schritten.",
   "ch-zh-tax.note.own_entry_only": "Ihre Eingabe, ohne Berechnung.",
@@ -524,4 +550,22 @@ export const de: Record<string, string> = {
   "ch-zh-tax.step.round": "Auf ganze Franken gerundet",
   "ch-zh-tax.step.pillar3a_full":
     "Ordentlicher Beitrag an die Säule 3a, verglichen mit dem Grenzbetrag",
+  "ch-zh-tax.note.premium_reduction":
+    "Die Prämienverbilligung ist nicht klar: Ihr Betrag fehlt, oder der Beleg sagt nicht, ob sie schon berücksichtigt ist.",
+  "ch-zh-tax.note.premium_reduction_high":
+    "Die Prämienverbilligung ist höher als die bezahlten Prämien.",
+  "ch-zh-tax.note.premium_fund_contradicts":
+    "Prüfen: Ein Beleg zeigt Beiträge an die 2. Säule oder die Säule 3a, Ihre Antwort ist Nein.",
+  "ch-zh-tax.note.premium_children":
+    "Der Kinderabzug passt zu keiner Zahl von Kindern. Davon hängt der maximale Abzug ab.",
+  "ch-zh-tax.note.premium_supported":
+    "Nicht klar, für wie viele Personen der Abzug für unterstützte Personen gilt. Davon hängt der maximale Abzug ab.",
+  "ch-zh-tax.step.subtract": "Differenz",
+  "ch-zh-tax.step.transfer": "Übertrag aus dem Formular",
+  "ch-zh-tax.step.premium_base":
+    "Maximaler Abzug ohne Kinder und unterstützte Personen",
+  "ch-zh-tax.step.premium_child":
+    "Zusätzlicher Abzug im Verhältnis zum Kinderabzug",
+  "ch-zh-tax.step.premium_supported":
+    "Zusätzlicher Abzug für eine unterstützte Person",
 };

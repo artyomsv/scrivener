@@ -42,12 +42,23 @@ final class SubInputs2026 {
                         .paper(paper, "reduction_included")
                         .build(),
                 line(PREMIUMS, 606).lines(PREMIUMS, 607, 605).build(),
-                limit(611).role("PARTNER").answers("pension_fund_p2").build(),
+                limit(611)
+                        .role("PARTNER")
+                        .answers("pension_fund_p2")
+                        .compared("persons.pension_fund_p2")
+                        .build(),
                 limit(612).build(),
-                limit(613).role("CHILD").build(),
-                limit(614).role("OTHER").build(),
-                limit(615).role("OTHER").build(),
-                line(PREMIUMS, 616).lines(PREMIUMS, 611, 612, 613, 614, 615).build(),
+                limit(613)
+                        .role("CHILD")
+                        .entries("children_outside_household")
+                        .compared("income_total", 370, 372)
+                        .build(),
+                limit(614).role("OTHER").compared("income_total", 374).build(),
+                limit(615).role("OTHER").compared("income_total", 374).build(),
+                line(PREMIUMS, 616)
+                        .lines(PREMIUMS, 611, 612, 613, 614, 615)
+                        .compared("income_total", 370, 372, 374)
+                        .build(),
                 line(PREMIUMS, 270).lines(PREMIUMS, 606, 616).build());
     }
 
@@ -55,7 +66,9 @@ final class SubInputs2026 {
     private static LineInputs.Builder limit(int code) {
         LineInputs.Builder line = line(PREMIUMS, code).lines(PREMIUMS, 606);
         if (code <= 612) {
-            line.answers("pension_fund_p1").compared("deductions", 262, 263);
+            line.answers("pension_fund_p1")
+                    .compared("persons.pension_fund_p1")
+                    .compared("deductions", 262, 263, 276, 278);
         }
         return line;
     }

@@ -1,0 +1,84 @@
+package docvault.service.account;
+
+import docvault.service.db.Binder;
+import docvault.service.db.OneConnection;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+
+/** New people for one test class, and their rows in the shared database. */
+final class TestUsers implements AutoCloseable {
+
+    private final OneConnection connection = new OneConnection();
+    private final List<String> subs = new ArrayList<>();
+
+    /** A "sub" that no other test has. The row comes with the first call of the person. */
+    String add() {
+        String sub = "TEST-" + UUID.randomUUID();
+        subs.add(sub);
+        return sub;
+    }
+
+    /** All rows of the user, each as "language state". */
+    List<String> rowsOf(String sub) {
+        return connection.asUser(
+                sub,
+                tx ->
+                        tx.list(
+                                "SELECT language, state FROM vault.app_user",
+                                Binder.NONE,
+                                row -> row.getString(1) + " " + row.getString(2)));
+    }
+
+    String logUserIdOf(String sub) {
+        return connection
+                .asUser(
+                        sub,
+                        tx ->
+                                tx.one(
+                                        "SELECT log_user_id FROM vault.app_user",
+                                        Binder.NONE,
+                                        row -> row.getString(1)))
+                .orElseThrow();
+    }
+
+    void change(String sub, String language, UserState state) {
+        connection.asUser(
+                sub,
+                tx ->
+                        tx.update(
+                                "UPDATE vault.app_user SET language = ?, state = ?",
+                                statement -> {
+                                    statement.setString(1, language);
+                                    statement.setString(2, state.name());
+                                }));
+    }
+
+    /** The two locked values are only there because an active vault needs them. */
+    void addVault(String sub, String state) {
+        connection.asUser(
+                sub,
+                tx ->
+                        tx.update(
+                                """
+                                INSERT INTO vault.vault
+                                  (id, owner_sub, state, method_list_check, locked_content)
+                                VALUES (gen_random_uuid(), ?, ?, ?, ?)
+                                """,
+                                statement -> {
+                                    statement.setString(1, sub);
+                                    statement.setString(2, state);
+                                    statement.setBytes(3, new byte[32]);
+                                    statement.setBytes(4, new byte[32]);
+                                }));
+    }
+
+    @Override
+    public void close() {
+        for (String sub : subs) {
+            connection.asUser(sub, tx -> tx.update("DELETE FROM vault.vault", Binder.NONE));
+            connection.asUser(sub, tx -> tx.update("DELETE FROM vault.app_user", Binder.NONE));
+        }
+        connection.close();
+    }
+}
