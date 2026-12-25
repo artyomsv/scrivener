@@ -232,7 +232,7 @@ test_tls() {
   same "TLS: the S3 client of vault-service works with the real S3" works "$(head -n 1 "$work/tls/s3")"
   if [[ $(head -n 1 "$work/tls/s3") != works ]]; then cat "$work/tls/s3" "$work/tls/s3-messages" >&2; fi
   same "TLS: all addresses of the service were found" yes \
-    "$([[ $(tls_addresses | grep -cE '^(vault-service DOCVAULT_DB_(APP|WORKER)|migrate DOCVAULT_DB_MIGRATE)_URL ') -eq 3 ]] && echo yes || echo no)"
+    "$([[ $(tls_addresses | grep -cE '^(vault-service DOCVAULT_(DB_APP|DB_WORKER|LOGIN)|migrate DOCVAULT_DB_MIGRATE)_URL ') -eq 4 ]] && echo yes || echo no)"
   remove_tls_containers
   echo "the cases of TLS needed $((SECONDS - start)) seconds"
 }
