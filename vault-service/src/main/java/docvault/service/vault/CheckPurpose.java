@@ -4,7 +4,7 @@ package docvault.service.vault;
  * What a check is good for (README, section 9.4), with the table of docs/spec/01, section 14. The
  * method must be in the named state, at the start of the check and when the unlock key comes.
  */
-enum CheckPurpose {
+public enum CheckPurpose {
     UNLOCK(VaultNeed.NONE, MethodState.ACTIVE),
     ENROL_METHOD(VaultNeed.OPEN_OR_NO_KEY_YET, MethodState.UNTESTED),
     TEST_METHOD(VaultNeed.OPEN, MethodState.ENROLLED),
