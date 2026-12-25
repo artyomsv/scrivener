@@ -2,9 +2,9 @@ package docvault.service.vault;
 
 import static docvault.service.vault.VaultCall.PATH;
 import static docvault.service.vault.VaultCall.assertRefused;
-import static docvault.service.vault.VaultCall.create;
 import static docvault.service.vault.VaultCall.logIn;
 import static docvault.service.vault.VaultCall.made;
+import static docvault.service.vault.VaultCall.postBy;
 import static docvault.service.vault.VaultCall.read;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -80,13 +80,13 @@ class VaultReadTest {
     /** The isolation case of both paths. */
     @Test
     void userBGetsAndChangesNothingOfUserA() throws Exception {
-        JsonObject vaultOfA = made(create(browser, "{}"));
+        JsonObject vaultOfA = made(postBy(browser, "{}"));
         String b = users.add();
         TestBrowser browserOfB = logIn(b);
         browserOfB.me();
 
         assertRefused(404, "not_found", browserOfB.get(PATH, "sub", sub, "X-User", sub));
-        JsonObject vaultOfB = made(create(browserOfB, "{}"));
+        JsonObject vaultOfB = made(postBy(browserOfB, "{}"));
 
         assertNotEquals(vaultOfA.getString("id"), vaultOfB.getString("id"));
         assertEquals(vaultOfB, read(browserOfB));
@@ -98,7 +98,7 @@ class VaultReadTest {
     /** The locked label, the public key and the sealed vault key stay in the service. */
     @Test
     void aClosedVaultShowsItsMethodsWithoutLabels() throws Exception {
-        made(create(browser, "{}"));
+        made(postBy(browser, "{}"));
         List<MethodId> ids =
                 List.of(new MethodId(UUID.randomUUID()), new MethodId(UUID.randomUUID()));
         assertTrue(succeeds(tx -> addMethods(tx, ids)));
@@ -121,7 +121,7 @@ class VaultReadTest {
 
     @Test
     void theNewestKeyChangeIsShown() throws Exception {
-        made(create(browser, "{}"));
+        made(postBy(browser, "{}"));
         KeyChangeDao changes = new KeyChangeDao();
         assertTrue(succeeds(tx -> startKeyChange(tx, changes)));
 
@@ -148,9 +148,9 @@ class VaultReadTest {
         List<JsonObject> lines =
                 LogLines.of(() -> {
                     try {
-                        answers.add(create(browser, "{}").body());
-                        answers.add(create(browser, "{\"name\": \"CANARY-body\"}").body());
-                        answers.add(create(browser, "{}").body());
+                        answers.add(postBy(browser, "{}").body());
+                        answers.add(postBy(browser, "{\"name\": \"CANARY-body\"}").body());
+                        answers.add(postBy(browser, "{}").body());
                         answers.add(browser.get(PATH).body());
                     } catch (IOException e) {
                         throw new IllegalStateException(e);

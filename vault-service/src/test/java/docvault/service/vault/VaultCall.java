@@ -26,12 +26,12 @@ final class VaultCall {
         return TestBrowser.open().logIn(claims, "");
     }
 
-    static HttpResponse<String> create(TestBrowser from, String body)
+    static HttpResponse<String> postBy(TestBrowser from, String body)
             throws IOException, InterruptedException {
-        return create(from, body, UUID.randomUUID().toString());
+        return postBy(from, body, UUID.randomUUID().toString());
     }
 
-    static HttpResponse<String> create(TestBrowser from, String body, String key)
+    static HttpResponse<String> postBy(TestBrowser from, String body, String key)
             throws IOException, InterruptedException {
         List<String> headers = new ArrayList<>(fromOurPage());
         headers.addAll(List.of("Idempotency-Key", key));

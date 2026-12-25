@@ -2,10 +2,10 @@ package docvault.service.vault;
 
 import static docvault.service.vault.VaultCall.PATH;
 import static docvault.service.vault.VaultCall.assertRefused;
-import static docvault.service.vault.VaultCall.create;
 import static docvault.service.vault.VaultCall.fromOurPage;
 import static docvault.service.vault.VaultCall.logIn;
 import static docvault.service.vault.VaultCall.made;
+import static docvault.service.vault.VaultCall.postBy;
 import static docvault.service.vault.VaultCall.read;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
@@ -95,7 +95,7 @@ class VaultCreateTest {
         assertEquals("NO_VAULT", browser.me().getString("appState"));
         assertRefused(404, "not_found", browser.get(PATH));
 
-        JsonObject vault = made(create(browser, "{}"));
+        JsonObject vault = made(postBy(browser, "{}"));
 
         String id = vault.getString("id");
         JsonObject expected =
@@ -114,7 +114,7 @@ class VaultCreateTest {
     /** The user row is older, so the question can also say "no". */
     @Test
     void vaultLogLineAndKeyAreOneTransaction() throws Exception {
-        made(create(browser, "{}"));
+        made(postBy(browser, "{}"));
 
         assertEquals(List.of("t t f"), rows(TRANSACTIONS));
     }
@@ -123,9 +123,9 @@ class VaultCreateTest {
     @ParameterizedTest
     @ValueSource(strings = {"{}", "{\"restart\": true}"})
     void aSecondVaultIsRefused(String body) throws Exception {
-        String id = made(create(browser, "{}")).getString("id");
+        String id = made(postBy(browser, "{}")).getString("id");
 
-        assertRefused(409, "vault_exists", create(browser, body));
+        assertRefused(409, "vault_exists", postBy(browser, body));
 
         assertEquals(List.of(id + " SETUP"), rows(VAULTS));
         assertEquals(List.of(id), rows(KEYS));
@@ -137,7 +137,7 @@ class VaultCreateTest {
         users.addVault(sub, "ACTIVE");
         List<String> before = rows(VAULTS);
 
-        assertRefused(409, "vault_exists", create(browser, "{\"restart\": true}"));
+        assertRefused(409, "vault_exists", postBy(browser, "{\"restart\": true}"));
 
         assertEquals(before, rows(VAULTS));
         assertEquals("ACTIVE", read(browser).getString("state"));
@@ -146,7 +146,7 @@ class VaultCreateTest {
 
     @Test
     void aStartAgainWithoutAVaultMakesTheFirstOne() throws Exception {
-        String id = made(create(browser, "{\"restart\": true}")).getString("id");
+        String id = made(postBy(browser, "{\"restart\": true}")).getString("id");
 
         assertEquals(List.of(id + " SETUP"), rows(VAULTS));
     }
@@ -154,11 +154,11 @@ class VaultCreateTest {
     @Test
     void theSameKeyGivesTheSameVault() throws Exception {
         String key = UUID.randomUUID().toString();
-        JsonObject first = made(create(browser, "{}", key));
+        JsonObject first = made(postBy(browser, "{}", key));
 
-        assertEquals(first, made(create(browser, "{}", key)));
+        assertEquals(first, made(postBy(browser, "{}", key)));
 
-        assertRefused(409, "idempotency_conflict", create(browser, "{\"restart\": true}", key));
+        assertRefused(409, "idempotency_conflict", postBy(browser, "{\"restart\": true}", key));
         assertEquals(1, rows(VAULTS).size());
         assertEquals(1, rows(LOG).size());
     }
@@ -173,7 +173,7 @@ class VaultCreateTest {
                 "''; malformed_request"
             })
     void aWrongBodyMakesNothing(String body, String code) throws Exception {
-        assertRefused(400, code, create(browser, body));
+        assertRefused(400, code, postBy(browser, body));
 
         assertEquals(List.of(), rows(VAULTS));
         assertEquals(List.of(), rows(KEYS));
@@ -194,12 +194,12 @@ class VaultCreateTest {
         String unknown = users.add();
         TestBrowser other = logIn(unknown);
 
-        assertRefused(401, "login_required", create(other, "{}"));
+        assertRefused(401, "login_required", postBy(other, "{}"));
 
         assertEquals(List.of(), rows(unknown, VAULTS));
         assertEquals(List.of(), rows(unknown, KEYS));
         assertEquals("NO_VAULT", other.me().getString("appState"));
-        made(create(other, "{}"));
+        made(postBy(other, "{}"));
     }
 
     @Test
@@ -207,7 +207,7 @@ class VaultCreateTest {
         TestBrowser nobody = TestBrowser.open();
 
         assertEquals(401, nobody.get(PATH).statusCode());
-        assertEquals(401, create(nobody, "{}").statusCode());
+        assertEquals(401, postBy(nobody, "{}").statusCode());
     }
 
     /** Two browsers of one user, each with its own key. */
@@ -224,7 +224,7 @@ class VaultCreateTest {
                     answers.add(
                             threads.submit(() -> {
                                 start.await(30, TimeUnit.SECONDS);
-                                return create(one, "{}");
+                                return postBy(one, "{}");
                             }));
                 }
 
