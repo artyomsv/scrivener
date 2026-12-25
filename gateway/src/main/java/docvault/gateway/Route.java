@@ -7,14 +7,14 @@ import java.util.regex.Pattern;
 
 /**
  * The permitted routes (docs/spec/04, section 19.1). A request is compared as raw text, before any
- * decoding, so nobody can read it in another way than this check. There is no route to an AI
- * provider.
+ * decoding, so nobody can read it in another way than this check. AI exists only in a unit B.
  */
 enum Route {
     JOB_KEY("POST", "/job/v1/key"),
     JOB_INPUT("GET", "/job/v1/inputs/(?:0|[1-9][0-9]{0,2})"),
     JOB_OUTPUT("PUT", "/job/v1/outputs/(?:0|[1-9][0-9]{0,2})"),
-    JOB_RESULT("POST", "/job/v1/result");
+    JOB_RESULT("POST", "/job/v1/result"),
+    AI("POST", "/ai/v1/chat/completions");
 
     private final String method;
     private final Pattern target;

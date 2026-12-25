@@ -1,0 +1,25 @@
+.field {
+  display: block;
+  width: 4.5rem;
+  height: 4.5rem;
+  margin-bottom: var(--space-3);
+  fill: none;
+  stroke: var(--color-ink);
+  stroke-dasharray: 8 6;
+  stroke-width: 3;
+}
+
+.large {
+  width: min(22rem, 60vw);
+  height: auto;
+  margin-bottom: 0;
+  stroke: var(--color-line-strong);
+  stroke-dasharray: 5 4;
+  stroke-width: 1.5;
+}
+
+@media (min-width: 64rem) {
+  .large {
+    width: 27rem;
+  }
+}

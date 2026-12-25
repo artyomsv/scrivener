@@ -84,7 +84,7 @@ public final class TestCertificate implements QuarkusTestResourceLifecycleManage
         }
     }
 
-    Path certificate() {
+    public Path certificate() {
         return folder.resolve("tls.crt");
     }
 
