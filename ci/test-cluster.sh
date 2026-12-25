@@ -96,7 +96,7 @@ calico() {
     repository=${row%@*}
     objects=${objects//"image: $repository:v$version"/"image: $row"}
   done
-  if grep -E '^ *image: ' <<<"$objects" | grep -vqE '@sha256:[0-9a-f]{64}$'; then
+  if grep -E '^ *image: ' <<<"$objects" | grep -vE '@sha256:[0-9a-f]{64}$' >&2; then
     echo "an image of Calico has no digest, or deploy/images.lock has another version" >&2
     return 1
   fi
