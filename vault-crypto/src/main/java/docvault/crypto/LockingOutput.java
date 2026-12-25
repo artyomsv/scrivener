@@ -14,7 +14,7 @@ import java.util.Objects;
  */
 public final class LockingOutput extends OutputStream {
 
-    private enum State {
+    private enum Phase {
         OPEN,
         FINISHED,
         BROKEN,
@@ -25,7 +25,7 @@ public final class LockingOutput extends OutputStream {
 
     private final OutputStream locking;
 
-    private State state = State.OPEN;
+    private Phase phase = Phase.OPEN;
 
     LockingOutput(KeyBytes key, OutputStream target, LockContext context) throws IOException {
         this.target = target;
@@ -44,36 +44,36 @@ public final class LockingOutput extends OutputStream {
         Objects.checkFromIndexSize(offset, length, content.length);
         requireOpen();
         // It stays broken when the target fails: nobody knows what the target took.
-        state = State.BROKEN;
+        phase = Phase.BROKEN;
         locking.write(content, offset, length);
-        state = State.OPEN;
+        phase = Phase.OPEN;
     }
 
     /** Writes the last part. The target stays open. */
     public void finish() throws IOException {
         requireOpen();
-        state = State.BROKEN;
+        phase = Phase.BROKEN;
         locking.close();
-        state = State.FINISHED;
+        phase = Phase.FINISHED;
     }
 
     /** Closes the target. Throws when the stream has no end, because it does not open then. */
     @Override
     public void close() throws IOException {
-        if (state == State.CLOSED) {
+        if (phase == Phase.CLOSED) {
             return;
         }
-        State before = state;
-        state = State.CLOSED;
+        Phase before = phase;
+        phase = Phase.CLOSED;
         target.close();
-        if (before != State.FINISHED) {
+        if (before != Phase.FINISHED) {
             throw new IOException("The stream was closed without an end");
         }
     }
 
     private void requireOpen() throws IOException {
-        if (state != State.OPEN) {
-            throw new IOException("The stream takes nothing more: " + state);
+        if (phase != Phase.OPEN) {
+            throw new IOException("The stream takes nothing more: " + phase);
         }
     }
 

@@ -12,7 +12,7 @@ import java.util.Objects;
  */
 public final class OpeningInput extends InputStream {
 
-    private enum State {
+    private enum Phase {
         OPEN,
         COMPLETE,
         BROKEN
@@ -24,7 +24,7 @@ public final class OpeningInput extends InputStream {
 
     private long given;
 
-    private State state = State.OPEN;
+    private Phase phase = Phase.OPEN;
 
     /** Reads the format version and the suite. */
     OpeningInput(KeyBytes key, InputStream source, LockContext context)
@@ -45,7 +45,7 @@ public final class OpeningInput extends InputStream {
      * becomes true.
      */
     public boolean isComplete() {
-        return state == State.COMPLETE;
+        return phase == Phase.COMPLETE;
     }
 
     @Override
@@ -58,33 +58,33 @@ public final class OpeningInput extends InputStream {
     @Override
     public int read(byte[] target, int offset, int length) throws IOException {
         Objects.checkFromIndexSize(offset, length, target.length);
-        if (state == State.BROKEN) {
+        if (phase == Phase.BROKEN) {
             throw new IOException("The stream is closed or had a fault");
         }
         if (length == 0) {
             return 0;
         }
-        if (state == State.COMPLETE) {
+        if (phase == Phase.COMPLETE) {
             return -1;
         }
         // It stays broken after a fault. A second try could read past the missing bytes.
-        state = State.BROKEN;
+        phase = Phase.BROKEN;
         int size = openNext(target, offset, length);
         if (size < 0) {
             requireSizeOfContent();
-            state = State.COMPLETE;
+            phase = Phase.COMPLETE;
             return -1;
         }
         given += size;
-        state = State.OPEN;
+        phase = Phase.OPEN;
         return size;
     }
 
     /** Closes the source. A stream that was not complete stays so. */
     @Override
     public void close() throws IOException {
-        if (state == State.OPEN) {
-            state = State.BROKEN;
+        if (phase == Phase.OPEN) {
+            phase = Phase.BROKEN;
         }
         source.close();
     }
