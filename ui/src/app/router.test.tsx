@@ -192,6 +192,16 @@ describe("the shell", () => {
     expect(navigation()).toEqual([]);
   });
 
+  it("is not around the privacy page while the account is deleted", async () => {
+    user("CLOSING");
+    const router = await open("/settings/account");
+    await heading("Account");
+    await act(() => router.navigate("/privacy"));
+    await heading("Privacy");
+    expect(router.state.location.pathname).toBe("/privacy");
+    expect(navigation()).toEqual([]);
+  });
+
   it("is around a refused page, but marks nothing", async () => {
     user("OPEN");
     await open("/admin/corpus");

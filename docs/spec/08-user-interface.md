@@ -1239,6 +1239,8 @@ States: `DRAFT` without a file: "File is missing" / no earlier version: "First v
 
 **Content:** what the app stores and where (countries); the true sentences of architecture.md 4.2, word by word, also "They can see technical data ..."; what the running server and an AI provider can read; how long data is kept; your rights and the contact of the operator; what the log holds. A lawyer checks the text before the first invited household. It is a static text in both languages with a version and a date. It works without login and in every app state.
 
+**True today and planned:** a sentence about a function that does not work yet has the mark "Planned". The change that finishes the function also changes the mark in `app/privacy/content.ts`, the version and the date of the text. Until a lawyer has read it, a bar above the text says that it is a draft. Without a value from the operator, the countries and the contact are not invented: the page says that they are missing.
+
 ### P32 Not found, `*`
 
 "This page does not exist." Buttons "Home" and "Documents". Same page for a wrong ID in a path and for a missing role. The unknown path is not sent to the server and not shown on the page.
