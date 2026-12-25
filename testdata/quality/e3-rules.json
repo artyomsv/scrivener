@@ -1,0 +1,522 @@
+{
+  "set": "E3",
+  "cases": [
+    {
+      "id": "E3-01",
+      "check": "OPEN",
+      "language": "de",
+      "question": "Wie viel darf ich bei der Staatssteuer höchstens für den Arbeitsweg abziehen?",
+      "places": [
+        {
+          "source": "GUIDE",
+          "page": 13,
+          "place": "Berufsauslagen, 1. Fahrkosten",
+          "words": ["Staatssteuer", "CHF 5’200"]
+        }
+      ],
+      "reading": "State tax: at most CHF 5,200 for travel between home and work."
+    },
+    {
+      "id": "E3-02",
+      "check": "OPEN",
+      "language": "en",
+      "question": "What is the highest deduction for the way to work for the direct federal tax?",
+      "places": [
+        {
+          "source": "LAW",
+          "page": 19,
+          "place": "Art. 26 Abs. 1 Bst. a",
+          "words": ["3300 Franken", "Wohn- und Arbeitsstätte"]
+        },
+        {
+          "source": "GUIDE",
+          "page": 13,
+          "place": "Berufsauslagen, 1. Fahrkosten",
+          "words": ["direkten Bundessteuer", "CHF 3’300"]
+        }
+      ],
+      "reading": "Federal tax: at most CHF 3,300 for travel between home and work."
+    },
+    {
+      "id": "E3-03",
+      "check": "OPEN",
+      "language": "de",
+      "question": "Darf ich für den Arbeitsweg mit dem Auto die Kilometer abziehen?",
+      "places": [
+        {
+          "source": "GUIDE",
+          "page": 13,
+          "place": "Berufsauslagen, 1.3",
+          "words": [
+            "nur ausnahmsweise",
+            "70 Rp. pro Fahrkilometer",
+            "Geschäftsfahrzeug"
+          ]
+        }
+      ],
+      "reading": "Only as an exception: no public transport, more than one hour saved, the employer needs the car during work, or illness. Then 70 centimes per km, up to the limit of the tax. Otherwise only the price of public transport. Nothing with a company car."
+    },
+    {
+      "id": "E3-04",
+      "check": "OPEN",
+      "language": "de",
+      "question": "Mein Arbeitgeber verbilligt das Mittagessen in der Kantine. Was kann ich abziehen?",
+      "places": [
+        {
+          "source": "GUIDE",
+          "page": 13,
+          "place": "Berufsauslagen, 2.1",
+          "words": ["Kantine", "CHF 7.50", "CHF 1’600"]
+        }
+      ],
+      "reading": "CHF 7.50 for each working day and at most CHF 1,600 in the year, if there are still extra costs and the break is too short to go home."
+    },
+    {
+      "id": "E3-05",
+      "check": "OPEN",
+      "language": "en",
+      "question": "How large is the flat deduction for other job costs, such as work clothes and tools?",
+      "places": [
+        {
+          "source": "GUIDE",
+          "page": 14,
+          "place": "Berufsauslagen, 3.",
+          "words": ["3% des Nettolohnes", "CHF 2’000", "CHF 4’000"]
+        },
+        {
+          "source": "GUIDE",
+          "page": 13,
+          "place": "Form, 3.",
+          "words": ["3% des Nettolohnes", "CHF 2’000", "CHF 4’000"]
+        }
+      ],
+      "reading": "3% of the net salary of the salary certificate, at least CHF 2,000 and at most CHF 4,000. Higher real costs need full proof."
+    },
+    {
+      "id": "E3-06",
+      "check": "OPEN",
+      "language": "de",
+      "question": "Welche Pauschale gilt für Auslagen bei einem unselbständigen Nebenerwerb?",
+      "places": [
+        {
+          "source": "GUIDE",
+          "page": 14,
+          "place": "Berufsauslagen, 5.",
+          "words": ["20% der Einkünfte", "CHF 800", "CHF 2’400"]
+        },
+        {
+          "source": "GUIDE",
+          "page": 13,
+          "place": "Form, 5.",
+          "words": ["20% der Einkünfte", "CHF 800", "CHF 2’400"]
+        }
+      ],
+      "reading": "20% of the income from all side jobs, together at least CHF 800 and at most CHF 2,400."
+    },
+    {
+      "id": "E3-07",
+      "check": "OPEN",
+      "language": "de",
+      "question": "Wie viel kann ich in die Säule 3a einzahlen und abziehen, wenn ich eine Pensionskasse habe?",
+      "places": [
+        {
+          "source": "GUIDE",
+          "page": 15,
+          "place": "Ziffer 14",
+          "words": ["CHF 7’258", "tatsächlich im Jahr 2025 bezahlten"]
+        }
+      ],
+      "reading": "At most CHF 7,258, and only what was really paid in 2025."
+    },
+    {
+      "id": "E3-08",
+      "check": "OPEN",
+      "language": "en",
+      "question": "I am employed but have no pension fund. What is my highest deduction for pillar 3a?",
+      "places": [
+        {
+          "source": "GUIDE",
+          "page": 15,
+          "place": "Ziffer 14",
+          "words": ["20% des Erwerbseinkommens", "CHF 36’288"]
+        }
+      ],
+      "reading": "20% of the earned income, but at most CHF 36,288."
+    },
+    {
+      "id": "E3-09",
+      "check": "OPEN",
+      "language": "de",
+      "question": "Wir sind verheiratet und zahlen in die 2. Säule ein. Wie hoch ist der Abzug für Versicherungsprämien und Sparzinsen höchstens?",
+      "places": [
+        {
+          "source": "GUIDE",
+          "page": 15,
+          "place": "Ziffer 15",
+          "words": ["CHF 5’800", "CHF 3’700"]
+        }
+      ],
+      "reading": "State tax at most CHF 5,800, federal tax at most CHF 3,700. An extra amount for each child is possible."
+    },
+    {
+      "id": "E3-10",
+      "check": "OPEN",
+      "language": "de",
+      "question": "Bis zu welchem Betrag sind Kosten für die Kinderbetreuung durch Dritte abziehbar, und bis zu welchem Alter?",
+      "places": [
+        {
+          "source": "GUIDE",
+          "page": 18,
+          "place": "Ziffer 16.6",
+          "words": ["CHF 25’000", "CHF 25’800", "14. Altersjahr"]
+        }
+      ],
+      "reading": "Proven costs up to CHF 25,000 (state tax) and CHF 25,800 (federal tax) for each child who has not finished the 14th year. The child lives in the same household, and the costs are directly linked to work, education or inability to work."
+    },
+    {
+      "id": "E3-11",
+      "check": "OPEN",
+      "language": "en",
+      "question": "How much of the costs for job-related training can I deduct?",
+      "places": [
+        {
+          "source": "GUIDE",
+          "page": 16,
+          "place": "Ziffer 16.2",
+          "words": ["CHF 12’400", "CHF 13’000", "Sekundarstufe II"]
+        }
+      ],
+      "reading": "Costs that I paid myself, up to CHF 12,400 (state tax) and CHF 13,000 (federal tax). There must be a first diploma at upper secondary level, or I am over 20 and it is not the training for this first diploma."
+    },
+    {
+      "id": "E3-12",
+      "check": "OPEN",
+      "language": "de",
+      "question": "Welche Pauschale kann ich für die Verwaltung meiner Wertschriften durch die Bank abziehen?",
+      "places": [
+        {
+          "source": "GUIDE",
+          "page": 16,
+          "place": "Ziffer 16.3",
+          "words": ["3‰ des Steuerwerts", "CHF 6’000"]
+        }
+      ],
+      "reading": "3 per mille of the tax value of the securities that others manage, at most CHF 6,000. Higher real costs need full proof. Costs of buying and selling do not count."
+    },
+    {
+      "id": "E3-13",
+      "check": "OPEN",
+      "language": "de",
+      "question": "Ab wann sind selbst bezahlte Krankheitskosten abziehbar?",
+      "places": [
+        {
+          "source": "GUIDE",
+          "page": 19,
+          "place": "Ziffer 22.1",
+          "words": ["Selbstbehalt von 5% des Nettoeinkommens"]
+        },
+        {
+          "source": "LAW",
+          "page": 24,
+          "place": "Art. 33 Abs. 1 Bst. h",
+          "words": ["Krankheits- und Unfallkosten", "5 Prozent"]
+        }
+      ],
+      "reading": "Only the part of the costs that I paid myself above 5% of the net income (line 21)."
+    },
+    {
+      "id": "E3-14",
+      "check": "OPEN",
+      "language": "en",
+      "question": "Which limits apply to deductions for donations to charities?",
+      "places": [
+        {
+          "source": "GUIDE",
+          "page": 19,
+          "place": "Ziffer 22.2",
+          "words": ["CHF 100", "20% des Nettoeinkommens"]
+        },
+        {
+          "source": "LAW",
+          "page": 26,
+          "place": "Art. 33a",
+          "words": ["100 Franken", "20 Prozent"]
+        }
+      ],
+      "reading": "The donations in the tax year reach CHF 100, and together they count up to 20% of the net income. The receiver is the federation, a canton, a municipality, or a Swiss organisation that is exempt from tax because of its public or charitable purpose."
+    },
+    {
+      "id": "E3-15",
+      "check": "OPEN",
+      "language": "de",
+      "question": "Ich bin ledig. Wie viel kann ich für Beiträge an eine politische Partei abziehen?",
+      "places": [
+        {
+          "source": "GUIDE",
+          "page": 17,
+          "place": "Ziffer 16.5",
+          "words": ["CHF 10’300", "CHF 10’600", "Parteienregister"]
+        }
+      ],
+      "reading": "State tax at most CHF 10,300, federal tax at most CHF 10,600. The party meets one of the three conditions, for example it is in the register of parties."
+    },
+    {
+      "id": "E3-16",
+      "check": "OPEN",
+      "language": "de",
+      "question": "Wie hoch ist der ganze Kinderabzug pro Kind bei Staats- und Bundessteuer?",
+      "places": [
+        {
+          "source": "GUIDE",
+          "page": 21,
+          "place": "Ziffer 24.1",
+          "words": ["CHF 9’300 pro Kind", "CHF 6’800 pro Kind"]
+        },
+        {
+          "source": "GUIDE",
+          "page": 20,
+          "place": "Ziffer 24.1",
+          "words": ["9’300", "6’800"]
+        }
+      ],
+      "reading": "State tax CHF 9,300, federal tax CHF 6,800 for each child. In some cases of separate parents, each gets half of it."
+    },
+    {
+      "id": "E3-17",
+      "check": "OPEN",
+      "language": "en",
+      "question": "We are married and both work. How is the special deduction for the federal tax calculated?",
+      "places": [
+        {
+          "source": "GUIDE",
+          "page": 18,
+          "place": "Ziffer 17",
+          "words": ["50 Prozent", "CHF 8’600", "CHF 14’100"]
+        },
+        {
+          "source": "LAW",
+          "page": 25,
+          "place": "Art. 33 Abs. 2",
+          "words": ["50 Prozent", "8600 Franken", "14 100 Franken"]
+        }
+      ],
+      "reading": "50% of the lower earned income, at least CHF 8,600 and at most CHF 14,100. If the lower income is below CHF 8,600, only this income is deducted."
+    },
+    {
+      "id": "E3-18",
+      "check": "OPEN",
+      "language": "de",
+      "question": "Bis wann muss ich die Steuererklärung 2025 im Kanton Zürich einreichen?",
+      "places": [
+        {
+          "source": "GUIDE",
+          "page": 7,
+          "place": "Frist zur Abgabe der Steuererklärung",
+          "words": ["31. März 2026", "Fristerstreckung"]
+        }
+      ],
+      "reading": "By 31 March 2026. A longer time must be asked for at the municipal tax office before this date."
+    },
+    {
+      "id": "E3-19",
+      "check": "OPEN",
+      "language": "de",
+      "question": "Welche Busse droht, wenn ich die Steuererklärung trotz Mahnung nicht einreiche?",
+      "places": [
+        {
+          "source": "GUIDE",
+          "page": 7,
+          "place": "Was geschieht, wenn Sie die Steuererklärung nicht einreichen?",
+          "words": ["CHF 1’000", "CHF 10’000"]
+        },
+        {
+          "source": "LAW",
+          "page": 85,
+          "place": "Art. 174",
+          "words": ["1000 Franken", "10 000 Franken"]
+        }
+      ],
+      "reading": "A fine of up to CHF 1,000, in serious cases or a repeat up to CHF 10,000. The office also estimates the income."
+    },
+    {
+      "id": "E3-20",
+      "check": "OPEN",
+      "language": "en",
+      "question": "How long do I have to object to an assessment of the direct federal tax?",
+      "places": [
+        {
+          "source": "LAW",
+          "page": 68,
+          "place": "Art. 132 Abs. 1",
+          "words": ["innert 30 Tagen", "Einsprache"]
+        }
+      ],
+      "reading": "30 days after delivery, in writing, to the office that made the assessment."
+    },
+    {
+      "id": "E3-21",
+      "check": "OPEN",
+      "language": "de",
+      "question": "Wie lange muss ich als selbständig erwerbende Person Belege aufbewahren?",
+      "places": [
+        {
+          "source": "GUIDE",
+          "page": 10,
+          "place": "Ziffer 2.1",
+          "words": ["während zehn Jahren aufzubewahren"]
+        },
+        {
+          "source": "LAW",
+          "page": 65,
+          "place": "Art. 126 Abs. 3",
+          "words": ["während zehn Jahren aufbewahren"]
+        }
+      ],
+      "reading": "Ten years."
+    },
+    {
+      "id": "E3-22",
+      "check": "OPEN",
+      "language": "de",
+      "question": "Mit welchem Wert muss ich mein privates Auto als Vermögen angeben?",
+      "places": [
+        {
+          "source": "GUIDE",
+          "page": 22,
+          "place": "Ziffer 30.4",
+          "words": ["Verkehrswert", "40% des Restwertes", "geleaste Fahrzeuge"]
+        }
+      ],
+      "reading": "The market value of today. As a rule, it falls by 40% of the remaining value each year. A leased car is not declared."
+    },
+    {
+      "id": "E3-23",
+      "check": "OPEN",
+      "language": "en",
+      "question": "How do I declare Bitcoin and other cryptocurrencies at the end of the year?",
+      "places": [
+        {
+          "source": "GUIDE",
+          "page": 25,
+          "place": "Wertschriftenverzeichnis, Steuerwert",
+          "words": ["Bitcoin", "Jahresendsteuerkurs", "Wallet"]
+        }
+      ],
+      "reading": "As an asset, at the year-end tax rate of the federal tax administration. If there is no such rate, at the closing price of the usual trading platform. Proof: statement of the wallet at the end of the tax period."
+    },
+    {
+      "id": "E3-24",
+      "check": "OPEN",
+      "language": "de",
+      "question": "Muss ich mein Guthaben der Säule 3a im Wertschriftenverzeichnis aufführen?",
+      "places": [
+        {
+          "source": "GUIDE",
+          "page": 24,
+          "place": "Welche Vermögenswerte und Einkünfte sind wo einzutragen?",
+          "words": [
+            "bis zur Fälligkeit der Leistungen steuerfrei",
+            "nicht im Wertschriftenverzeichnis"
+          ]
+        }
+      ],
+      "reading": "No. It is free of tax until the benefit falls due and is not listed."
+    },
+    {
+      "id": "E3-25",
+      "check": "OPEN",
+      "language": "de",
+      "question": "Gibt es eine Grenze für den Abzug privater Schuldzinsen?",
+      "places": [
+        {
+          "source": "GUIDE",
+          "page": 14,
+          "place": "Ziffer 12",
+          "words": ["weiterer CHF 50’000", "Leasingraten"]
+        },
+        {
+          "source": "LAW",
+          "page": 23,
+          "place": "Art. 33 Abs. 1 Bst. a; repayments: Art. 34 Bst. c",
+          "words": ["weiterer 50 000 Franken"]
+        }
+      ],
+      "reading": "Yes: the income from private assets, plus CHF 50,000. Repayments of a debt and leasing rates do not count."
+    },
+    {
+      "id": "E3-26",
+      "check": "OPEN",
+      "language": "en",
+      "question": "How large is the flat deduction for the upkeep of a home that is mainly private?",
+      "places": [
+        {
+          "source": "GUIDE",
+          "page": 29,
+          "place": "Pauschalabzug bei vorwiegend privat genutzten Liegenschaften",
+          "words": ["20% für jede Liegenschaft"]
+        }
+      ],
+      "reading": "20% of the declared gross rental value for each property. It is not permitted if the property is mainly used for business."
+    },
+    {
+      "id": "E3-27",
+      "check": "OPEN",
+      "language": "de",
+      "question": "Mein Arbeitgeber zahlt direkt in meine Säule 3a ein. Wo wird das bescheinigt?",
+      "places": [
+        {
+          "source": "LEAFLET",
+          "page": 4,
+          "place": "Rz 24",
+          "words": ["Ziffer 7 des Lohnausweises", "Formular 21"]
+        }
+      ],
+      "reading": "The payment is income and stands in number 7 of the salary certificate; the employer may not deduct it there. The pension provider certifies the contribution with form 21."
+    },
+    {
+      "id": "E3-28",
+      "check": "OPEN",
+      "language": "de",
+      "question": "Wie viel darf ich in einem Jahr höchstens als Einkauf in die Säule 3a abziehen?",
+      "places": [
+        {
+          "source": "LEAFLET",
+          "page": 5,
+          "place": "Rz 33",
+          "words": ["der kleine Säule 3a-Abzug", "mehrere Jahre"]
+        }
+      ],
+      "reading": "At most the small pillar 3a deduction in the year of the purchase, also when the purchase covers several years."
+    },
+    {
+      "id": "E3-29",
+      "check": "OPEN",
+      "language": "en",
+      "question": "Can I split the purchase for one missing pillar 3a year between two providers?",
+      "places": [
+        {
+          "source": "LEAFLET",
+          "page": 5,
+          "place": "Rz 28",
+          "words": ["nicht möglich", "nicht mehr als ein Einkauf"]
+        }
+      ],
+      "reading": "No. Only one purchase is permitted for the gap of one year. But one purchase can cover the gaps of several years."
+    },
+    {
+      "id": "E3-30",
+      "check": "OPEN",
+      "language": "de",
+      "question": "Wird die Rückzahlung eines Vorbezugs für Wohneigentum mit dem Formular 21 bescheinigt?",
+      "places": [
+        {
+          "source": "LEAFLET",
+          "page": 3,
+          "place": "Rz 15",
+          "words": ["WEF-Vorbezug", "WEF-Formulars"]
+        }
+      ],
+      "reading": "No. It is reported in the lower part of the separate form for home ownership (WEF) of the federal tax administration."
+    }
+  ]
+}
