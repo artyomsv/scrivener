@@ -15,4 +15,11 @@ public sealed interface SealContext {
      * @param epoch the epoch of the vault key
      */
     record Method(UUID vaultId, UUID methodId, int epoch) implements SealContext {}
+
+    /**
+     * The job packet, sealed to the public key of the sandbox of one attempt.
+     *
+     * @param podUid the pod that proved who it is, or an empty text without such a proof
+     */
+    record JobPacket(UUID vaultId, UUID jobId, int attempt, String podUid) implements SealContext {}
 }

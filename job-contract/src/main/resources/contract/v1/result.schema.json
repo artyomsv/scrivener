@@ -18,7 +18,7 @@
     "contract": { "type": "integer", "const": 1 },
     "jobId": { "$ref": "values.schema.json#/$defs/id" },
     "attempt": { "$ref": "values.schema.json#/$defs/positive" },
-    "type": { "enum": ["SCAN", "OCR"] },
+    "type": { "enum": ["SCAN", "OCR", "QUESTION", "YEAR_ANALYSIS"] },
     "tool": {
       "type": "object",
       "additionalProperties": false,
@@ -56,6 +56,17 @@
             "items": { "properties": { "kind": { "const": "PAGE_IMAGE" } } }
           },
           "body": { "$ref": "ocr-result.schema.json" }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": { "type": { "enum": ["QUESTION", "YEAR_ANALYSIS"] } }
+      },
+      "then": {
+        "properties": {
+          "outputs": { "maxItems": 0 },
+          "body": { "$ref": "agent-result.schema.json" }
         }
       }
     }

@@ -16,7 +16,7 @@ import javax.sql.DataSource;
 public class StartState {
 
     /** The number of the newest file in db/migration. A new file changes it. */
-    public static final String SCHEMA_OF_THIS_BUILD = "2";
+    public static final int SCHEMA_OF_THIS_BUILD = 4;
 
     /** "used" is the role itself and each role that it can become with SET ROLE. */
     private static final String ROLES =
@@ -42,14 +42,15 @@ public class StartState {
              WHERE n.nspname IN ('vault', 'session', 'audit') AND c.relkind IN ('r', 'p')
             """;
 
-    private static final String VERSION =
+    /** A database without the migration that made the function gives an error of the class 42. */
+    private static final String SCHEMA =
             """
-            SELECT version FROM ops.flyway_schema_history
+            SELECT version, ops.oldest_app_schema() FROM ops.flyway_schema_history
              WHERE success AND version IS NOT NULL
              ORDER BY installed_rank DESC LIMIT 1
             """;
 
-    /** The SQLSTATE class of a missing table and of a missing right. */
+    /** The SQLSTATE class of a missing table or function and of a missing right. */
     private static final String NOT_THERE = "42";
 
     private final Pools pools;
@@ -91,16 +92,20 @@ public class StartState {
         }
     }
 
-    /** Empty when the command "migrate" never ran on this database. */
-    public Optional<String> schemaVersion() {
+    /** Empty when the command "migrate" never ran on this database, or only an old one. */
+    public Optional<SchemaAge> schema() {
         try {
-            return ask(pools.worker(), VERSION, row -> row.getString(1)).stream().findFirst();
+            return ask(pools.worker(), SCHEMA, StartState::readAge).stream().findFirst();
         } catch (SQLException e) {
             if (e.getSQLState() != null && e.getSQLState().startsWith(NOT_THERE)) {
                 return Optional.empty();
             }
             throw new DatabaseRefusedException(e);
         }
+    }
+
+    private static SchemaAge readAge(ResultSet row) throws SQLException {
+        return new SchemaAge(row.getString(1), row.getInt(2));
     }
 
     private static <T> List<T> ask(DataSource pool, String sql, Row<T> row) throws SQLException {

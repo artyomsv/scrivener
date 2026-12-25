@@ -9,20 +9,24 @@ import java.security.cert.CertificateFactory;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
 
 /**
  * The start values that are not secret (docs/spec/04, section 22). Each one is required, and an
- * unknown one stops the start. The names of the AI route are unknown until the gateway can call a
- * provider: a gateway that ignores them would look like one of unit B.
+ * unknown one stops the start. The first name of the AI route makes this the gateway of a unit B,
+ * and then all names of {@link AiStart} are required.
+ *
+ * @param ai empty in a unit A
  */
 record StartValues(
         URI jobOrigin,
         List<Certificate> jobCa,
         Subnet listenSubnet,
         Source source,
-        Duration endAfter) {
+        Duration endAfter,
+        Optional<AiStart> ai) {
 
     /** Where the secrets come from: standard input on Docker, files on Kubernetes. */
     enum Source {
@@ -41,33 +45,39 @@ record StartValues(
             Set.of(JOB_ORIGIN, JOB_CA, LISTEN_SUBNET, START, END_AFTER);
 
     static StartValues read(Map<String, String> environment) throws StartRefusedException {
+        boolean withAi = environment.keySet().stream().anyMatch(AiStart.NAMES::contains);
+        Set<String> names = new TreeSet<>(NAMES);
+        if (withAi) {
+            names.addAll(AiStart.NAMES);
+        }
         for (String name : new TreeSet<>(environment.keySet())) {
-            if (name.startsWith(PREFIX) && !NAMES.contains(name)) {
+            if (name.startsWith(PREFIX) && !names.contains(name)) {
                 throw new StartRefusedException(name);
             }
         }
-        for (String name : new TreeSet<>(NAMES)) {
+        for (String name : names) {
             if (environment.getOrDefault(name, "").isBlank()) {
                 throw new StartRefusedException(name);
             }
         }
         return new StartValues(
-                origin(environment.get(JOB_ORIGIN)),
+                origin(JOB_ORIGIN, environment.get(JOB_ORIGIN)),
                 certificates(environment.get(JOB_CA)),
                 subnet(environment.get(LISTEN_SUBNET)),
                 source(environment.get(START)),
-                endAfter(environment.get(END_AFTER)));
+                endAfter(environment.get(END_AFTER)),
+                withAi ? Optional.of(AiStart.read(environment)) : Optional.empty());
     }
 
     /** Only "https://host" or "https://host:port", so the path of a request comes only from us. */
-    private static URI origin(String text) throws StartRefusedException {
+    static URI origin(String name, String text) throws StartRefusedException {
         if (!text.matches("https://[A-Za-z0-9.-]+(?::[0-9]{1,5})?")) {
-            throw new StartRefusedException(JOB_ORIGIN);
+            throw new StartRefusedException(name);
         }
         URI origin = URI.create(text);
         // The host is missing when Java cannot read it, for example "a..b".
         if (origin.getHost() == null) {
-            throw new StartRefusedException(JOB_ORIGIN);
+            throw new StartRefusedException(name);
         }
         return origin;
     }

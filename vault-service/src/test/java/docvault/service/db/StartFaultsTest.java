@@ -96,22 +96,27 @@ class StartFaultsTest {
                         "ALTER TABLE vault.app_user ENABLE ROW LEVEL SECURITY"),
                 arguments(
                         "rls_missing",
+                        "ALTER TABLE vault.vault NO FORCE ROW LEVEL SECURITY",
+                        "ALTER TABLE vault.vault FORCE ROW LEVEL SECURITY"),
+                arguments(
+                        "rls_missing",
                         "CREATE TABLE audit.test_new ()",
                         "DROP TABLE audit.test_new"),
                 arguments(
                         "schema_mismatch",
-                        "INSERT INTO ops.flyway_schema_history SELECT 999, '999', 'TEST', type,"
-                                + " 'V999__TEST.sql', 0, installed_by, now(), 0, true"
-                                + " FROM ops.flyway_schema_history WHERE version = '1'",
-                        "DELETE FROM ops.flyway_schema_history WHERE version = '999'"),
-                arguments(
-                        "schema_mismatch",
-                        "UPDATE " + HISTORY + " SET success = false WHERE version = '2'",
-                        "UPDATE " + HISTORY + " SET success = true WHERE version = '2'"),
+                        "ALTER FUNCTION ops.oldest_app_schema() RENAME TO test_age",
+                        "ALTER FUNCTION ops.test_age() RENAME TO oldest_app_schema"),
+                arguments("schema_mismatch", setNewest(false), setNewest(true)),
                 arguments(
                         "schema_mismatch",
                         "ALTER TABLE ops.flyway_schema_history RENAME TO test_history",
                         "ALTER TABLE ops.test_history RENAME TO flyway_schema_history"));
+    }
+
+    /** The newest migration of this build ended well, or not. */
+    private static String setNewest(boolean success) {
+        return "UPDATE %s SET success = %s WHERE version = '%d'"
+                .formatted(HISTORY, success, StartState.SCHEMA_OF_THIS_BUILD);
     }
 
     @ParameterizedTest
@@ -138,6 +143,8 @@ class StartFaultsTest {
         "java_option_refused, JDK_JAVA_OPTIONS, -XX:+HeapDumpOnOutOfMemoryError",
         "log_level_refused, QUARKUS_LOG_LEVEL, DEBUG",
         "log_level_refused, QUARKUS_LOG_CATEGORY__TEST_LIBRARY__LEVEL, TRACE",
+        "corpus_key_not_valid, DOCVAULT_CORPUS_SIGNING_KEY, /CANARY-key",
+        "corpus_key_not_valid, DOCVAULT_CORPUS_OLD_PUBLIC_KEYS, /CANARY-key",
         "pack_not_valid, DOCVAULT_PACKS_ENABLED, CANARY-pack",
         "database_config_not_valid, DOCVAULT_DB_APP_CA, /CANARY-ca",
         "database_config_not_valid, DOCVAULT_DB_WORKER_PASSWORD_FILE, /CANARY-file",

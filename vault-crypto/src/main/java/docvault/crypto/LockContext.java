@@ -36,6 +36,16 @@ public sealed interface LockContext {
     record ResultSecret(UUID vaultId, UUID jobId, int epoch) implements LockContext {}
 
     /**
+     * The answer of one attempt of a job. The result document is locked with the result key, and
+     * each output is a stream with the output key.
+     *
+     * @param jobType the name of the type in {@code job-contract}
+     * @param number 0 for the result document, 1 and more for the outputs
+     */
+    record Result(UUID vaultId, UUID jobId, int attempt, String jobType, int number)
+            implements LockContext {}
+
+    /**
      * The copy of the vault key in a session row, locked with the session lock key.
      *
      * @param sub the user of the login

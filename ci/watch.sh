@@ -1,18 +1,25 @@
 #!/usr/bin/env bash
 # Looks at the other workflows for watch.yml (part 11, section 4.7), because a workflow that never
-# starts cannot report that it is broken. Four checks:
+# starts cannot report that it is broken. Five checks:
 #
-#   1. each scheduled workflow started by its schedule in the last 48 hours, a weekly one in 8 days
+#   ci/watch.sh [<file for the green workflows>]
+#
+#   1. each scheduled workflow started by its schedule in the last 48 hours, a weekly one in 8 days.
+#      A new or changed schedule has the same time for its first start
 #   2. no workflow failed at its start three times in a row on master
 #   3. the cache of the repository is smaller than 7 GB
 #   4. no entry of ci/exceptions/ or of a quarantine.yaml ends in the next 3 days
+#   5. the last scheduled run of each workflow is green. A run without an end does not count
 #
-# Prints one line for each fault. The lines go into a public issue. So they hold only names from our
-# own files, numbers, days and our own commit IDs, never a text of the answers of GitHub: strangers
-# can choose the name of a branch, a title or a user name.
-# Needs GH_TOKEN with the right actions: read. Exit code 0: no fault. 1: a fault. 2: a check did not run.
+# Prints one line for each fault. The file gets one line for each workflow that is green in check 5:
+# ci/watch-issue.sh needs it to say that a workflow is green again. The lines go into a public issue.
+# So they hold only names from our own files, numbers, days and our own commit IDs, never a text of the
+# answers of GitHub: strangers can choose the name of a branch, a title or a user name.
+# Needs GH_TOKEN with the right actions: read, and the full history of Git.
+# Exit code 0: no fault. 1: a fault. 2: a check did not run.
 set -euo pipefail
 tools=$(cd "$(dirname "$0")" && pwd)
+green=$(realpath -m "${1:-/dev/null}")
 cd "${DOCVAULT_ROOT:-$tools/..}"
 
 repository=artyomsv/scrivener
@@ -30,6 +37,7 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 yq=$("$tools/load-tool.sh" yq) || fail "no yq"
 : >"$work/found"
+: >"$green"
 
 found() {
   echo "$1" >>"$work/found"
@@ -54,19 +62,42 @@ hours_of() { # file
   echo "$hours"
 }
 
-check_schedule() { # workflow, hours, day and time since when GitHub knows the workflow
-  local name=$1 hours=$2 known=$3 last started
+# When the newest change of a line with "cron:" reached master, in seconds. A squash merge has the time of
+# the merge. The age of the file is not enough: an old workflow can get a schedule later.
+schedule_since() { # file
+  local since
+  since=$(git log -1 --first-parent --format=%ct -G'cron:' -- "$1") || fail "cannot read the history of $1"
+  [[ $since =~ ^[0-9]+$ ]] || fail "no commit has the schedule of $1"
+  echo "$since"
+}
+
+check_schedule() { # workflow, hours, time of the schedule in seconds
+  local name=$1 hours=$2 since=$3 last started=0
   get "actions/workflows/$name/runs?event=schedule&per_page=100" "$work/answer"
   "$tools/trusted-runs.sh" --all-results "$name" <"$work/answer" >"$work/runs" 2>/dev/null ||
     fail "cannot read the runs of $name"
   last=$(awk '$4 == "schedule" && !found++ { print $6 }' "$work/runs")
-  # A new workflow has this time for its first start.
-  started=$(date --utc --date "${last:-$known}" +%s) || fail "cannot read a time of $name"
+  if [[ -n $last ]]; then
+    started=$(date --utc --date "$last" +%s) || fail "cannot read a time of $name"
+  fi
+  if [[ $since -gt $started ]]; then started=$since; fi
   [[ $started -lt $(($(date +%s) - hours * 3600)) ]] || return 0
   if [[ -n $last ]]; then
     found "\`$name\` did not start by its schedule for more than $hours hours. Last start: ${last%%T*}"
   else
-    found "\`$name\` never started by its schedule, and it exists for more than $hours hours"
+    found "\`$name\` never started by its schedule, and its schedule exists for more than $hours hours"
+  fi
+}
+
+# Reads the runs that check_schedule got. Each end that is not "success" is red, also a run that was
+# cancelled or had no time left.
+check_result() { # workflow
+  local result run commit time
+  read -r result run _ _ commit time < <(awk '$4 == "schedule" && $1 != "waiting"' "$work/runs") || return 0
+  if [[ $result == success ]]; then
+    echo "\`$1\` is green in its last scheduled run $run of ${time%%T*}" >>"$green"
+  else
+    found "\`$1\` is red in its last scheduled run $run of ${time%%T*}, commit \`$commit\`"
   fi
 }
 
@@ -97,7 +128,8 @@ check_starts() { # workflow
 }
 
 check_workflows() {
-  local files file name row state known hours scheduled=0
+  local files file name state since hours scheduled=0
+  [[ $(git rev-parse --is-shallow-repository) == false ]] || fail "the history of Git is not complete"
   # The address needs --paginate for more than 100 workflows, also old ones without a file.
   gh api --paginate "repos/$repository/actions/workflows?per_page=100" >"$work/workflows" 2>/dev/null ||
     fail "GitHub does not answer: actions/workflows"
@@ -106,12 +138,10 @@ check_workflows() {
   while IFS= read -r file; do
     name=${file##*/}
     [[ $name =~ ^[a-z0-9-]+\.ya?ml$ ]] || fail "a workflow has a name that is not permitted"
-    # GitHub writes this time with an offset. 14 hours more or less do not count here.
-    row=$(jq --slurp --raw-output --arg file "$file" '
+    state=$(jq --slurp --raw-output --arg file "$file" '
       [.[].workflows[] | select(.path == $file)][0] // empty
-      | "\(if .state == "active" then "active" else "off" end) \(.created_at[0:19])Z"' "$work/workflows") ||
+      | if .state == "active" then "active" else "off" end' "$work/workflows") ||
       fail "cannot read the list of workflows"
-    read -r state known <<<"$row"
     if [[ $state != active ]]; then
       found "\`$name\` is switched off, or GitHub does not know it"
       continue
@@ -119,7 +149,9 @@ check_workflows() {
     hours=$(hours_of "$file")
     if [[ -n $hours ]]; then
       scheduled=$((scheduled + 1))
-      check_schedule "$name" "$hours" "$known"
+      since=$(schedule_since "$file")
+      check_schedule "$name" "$hours" "$since"
+      check_result "$name"
     fi
     check_starts "$name"
   done <<<"$files"

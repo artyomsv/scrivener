@@ -42,7 +42,15 @@ export function packRegistry(packs: readonly UiPack[]): PackRegistry {
 }
 
 /** The packs of this app. */
-export const packs = packRegistry([]);
+export const packs = packRegistry([
+  {
+    id: "ch-zh-tax",
+    messages: {
+      de: async () => (await import("./ch-zh-tax/de")).de,
+      en: async () => (await import("./ch-zh-tax/en")).en,
+    },
+  },
+]);
 
 /**
  * Gives the text of a key of a pack. The component waits in the next Suspense until the texts are

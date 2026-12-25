@@ -1,0 +1,2 @@
+# A sample is never changed, so Git never changes its bytes.
+*.bin binary

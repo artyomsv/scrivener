@@ -3,6 +3,7 @@
 import path from "node:path";
 import { CannotCheck } from "./fragments.mjs";
 import { listFiles, readBytes, search } from "./changes.mjs";
+import { classify } from "../migrations/classes.mjs";
 
 const SCHEMA = "deploy/helm/docvault/values.schema.json";
 const MIGRATION = /(?:^|\/)db\/migration\//;
@@ -87,4 +88,16 @@ export function neededUpgrades(root, start, head, changes, isCounted) {
         status === "A" && file.startsWith(FORMATS) && !file.endsWith(".md"),
     ),
   };
+}
+
+/** Each changed Flyway file after which an older version may not work (part 11, section 11.6). */
+export function lossyMigrations(root, head, changes, isCounted) {
+  return changes
+    .filter(({ status, path: file }) => status !== "D" && MIGRATION.test(file))
+    .map((change) => change.path)
+    .filter(isCounted)
+    .filter((file) => {
+      const text = readBytes(root, head, file).toString("utf8");
+      return classify(text).reasons.length > 0;
+    });
 }

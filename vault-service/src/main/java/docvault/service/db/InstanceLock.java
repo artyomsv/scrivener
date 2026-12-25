@@ -37,6 +37,8 @@ public class InstanceLock {
             "-c tcp_keepalives_idle=10 -c tcp_keepalives_interval=5 -c tcp_keepalives_count=3"
                     + " -c tcp_user_timeout=25000";
 
+    private static final String TAKE = "SELECT pg_try_advisory_lock(?)";
+
     private final PoolsConfig config;
 
     /** Null when there is none. */
@@ -80,8 +82,7 @@ public class InstanceLock {
     }
 
     private static boolean take(Connection connection) throws SQLException {
-        try (PreparedStatement statement =
-                connection.prepareStatement("SELECT pg_try_advisory_lock(?)")) {
+        try (PreparedStatement statement = connection.prepareStatement(TAKE)) {
             statement.setLong(1, KEY);
             try (ResultSet result = statement.executeQuery()) {
                 return result.next() && result.getBoolean(1);

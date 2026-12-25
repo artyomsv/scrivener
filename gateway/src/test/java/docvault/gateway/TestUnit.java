@@ -75,9 +75,14 @@ final class TestUnit {
                 .formatted(TOKEN, Base64.getEncoder().encodeToString(keyStore), password);
     }
 
+    /** The same for a unit B. */
+    String startTextWithAiKey() {
+        return startText().replaceFirst("\\{", "{\"aiKey\":\"" + AiSample.KEY + "\",");
+    }
+
     StartSecrets secrets() throws StartRefusedException {
         return StartSecrets.fromText(
-                new ByteArrayInputStream(startText().getBytes(StandardCharsets.UTF_8)));
+                new ByteArrayInputStream(startText().getBytes(StandardCharsets.UTF_8)), false);
     }
 
     Certificate certificate() throws IOException, GeneralSecurityException {
