@@ -24,9 +24,13 @@ const AGE =
 const COLUMN = new RegExp(
   `^add (?:column )?(${NAME}) ${TYPE}((?: not null| default ${VALUE}| check \\(\\))*)$`,
 );
-/** What a check of one column can hold beside the name of this column. */
+/**
+ * What a check of one column can hold beside the name of this column. "is" is not in it: an older
+ * version leaves the column empty, and "a IS NOT NULL" refuses its row. Without "is" an empty
+ * column passes each check.
+ */
 const CHECK_WORD =
-  /^(?:in|between|and|or|not|is|null|true|false|length|octet_length|'s'|[0-9.]+|[(),<>=]|)$/;
+  /^(?:in|between|and|or|not|null|true|false|length|octet_length|'s'|[0-9.]+|[(),<>=]|)$/;
 const REFERENCE = new RegExp(
   `\\breferences (${NAME})(?: \\( [^()]* \\))?((?: on (?:delete|update) (?:cascade|restrict|no action|set null|set default))*)`,
   "g",
