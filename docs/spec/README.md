@@ -890,7 +890,7 @@ Prefix of all own keys: `docvault.` in YAML, `DOCVAULT_` in the environment (`do
 | `docvault.db.app.*`, `docvault.db.worker.*` | Two connection pools: `url`, `ca` and `password-file`. No default | 02 |
 | `docvault.db.migrate.*` | Address, CA and password file. Only for the command `migrate`, never for the running service | 02 |
 | `docvault.login.*` | The login with Keycloak: `url` of the realm, `ca` and `secret-file` of the client `docvault-web`. No default | 01 |
-| `docvault.storage.*` | S3 address, region, buckets, access | 02 |
+| `docvault.storage.*` | S3 address, region, CA, buckets, access | 02 |
 | `docvault.retention.*` | Retention times | 02 |
 | `docvault.web.*` | Paging, idempotency, polling | 03 |
 | `docvault.jobs.*` | Lease, tries, pauses, parallel jobs | 04 |
@@ -1250,6 +1250,6 @@ Later: `MEMBER_INVITED`, `MEMBER_REMOVED`.
 
 - A second HTTPS server with its own port inside one Quarkus service (13.3).
 - Filling of the vault code by password apps on `app.localhost` (13.3).
-- Tink in the product code: import of a key pair made with `DeriveKeyPair`, and equal bytes in Java and Python (17). A trial with both languages passed (01, section 23).
+- Tink in the product code: equal bytes in Java and Python (17). A trial with both languages passed (01, section 23).
 - React Aria Components and Lingui with the strict CSP; openapi-typescript with TypeScript 7 (4).
 - All limits with (T) (14).

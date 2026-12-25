@@ -39,10 +39,14 @@ junit-bom = { module = "org.junit:junit-bom", version.ref = "junit" }
 junit-jupiter = { module = "org.junit.jupiter:junit-jupiter" }
 junit-launcher = { module = "org.junit.platform:junit-platform-launcher" }
 testcontainers = { module = "org.testcontainers:testcontainers", version.ref = "testcontainers" }
-# The versions of agroal-pool, flyway-core and flyway-database-postgresql come from quarkus-bom.
+# The versions of agroal-pool, flyway-core, flyway-database-postgresql and httpclient5 come from
+# quarkus-bom.
 agroal-pool = { module = "io.agroal:agroal-pool" }
 flyway-database-postgresql = { module = "org.flywaydb:flyway-database-postgresql" }
+httpclient5 = { module = "org.apache.httpcomponents.client5:httpclient5" }
 postgresql = { module = "org.postgresql:postgresql", version.ref = "postgresql" }
+aws-s3 = { module = "software.amazon.awssdk:s3", version.ref = "aws-sdk" }
+aws-apache5-client = { module = "software.amazon.awssdk:apache5-client", version.ref = "aws-sdk" }
 json-schema-validator = { module = "com.networknt:json-schema-validator", version.ref = "json-schema-validator" }
 errorprone-core = { module = "com.google.errorprone:error_prone_core", version.ref = "errorprone" }
 jackson-bom = { module = "com.fasterxml.jackson:jackson-bom", version.ref = "jackson-plugins" }

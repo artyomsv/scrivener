@@ -9,7 +9,13 @@ dependencies {
   implementation(project(":pack-api"))
   implementation(project(":text-index"))
   implementation(libs.agroal.pool)
+  implementation(libs.aws.apache5.client)
+  implementation(libs.aws.s3) {
+    // The client for asynchronous calls. We make none, and it brings Netty classes of its own.
+    exclude(group = "software.amazon.awssdk", module = "netty-nio-client")
+  }
   implementation(libs.flyway.database.postgresql)
+  implementation(libs.httpclient5)
   implementation(libs.postgresql)
   implementation(libs.quarkus.config.yaml)
   implementation(libs.quarkus.oidc)
