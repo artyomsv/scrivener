@@ -52,7 +52,7 @@ Contents: 1 Rules. 2 Repository. 3 Gradle. 4 Code style. 5 CI. 6 Security scans.
 │   ├── images/                   Dockerfiles, docker-bake.hcl
 │   ├── images.lock               digests of all foreign images
 │   ├── local/                    compose.yml, init script, .env.example
-│   ├── keycloak/                 realm template
+│   ├── keycloak/                 realm template, list of refused passwords
 │   ├── postgres/                 01-roles.sh (part 02, section 2), pg_hba.conf
 │   ├── helm/docvault/            chart
 │   ├── ops/                      backup, restore, clean-up scripts
@@ -260,7 +260,7 @@ The settings on GitHub are in part 11, section 5. A person sets them by hand, an
 | `java-fast` | `./gradlew build`, which runs `testFast` with `arch`; the tests of `build-logic`; `ci/gradle-base-check.sh` | Test, compiler warning, other bytes in a second build, a fast test that needs Docker |
 | `java-services` | `./gradlew testServices` | Test. Reports are uploaded also after a failure |
 | `dependency-files` | `ci/dependency-files.sh check`, `ci/gradle-base-check.sh dependencies` | A hash or lock file is not the one that the command writes, or a planted wrong hash or missing entry stops nothing |
-| `local-init` | `ci/test-local-init.sh` on Linux and in Git Bash | `deploy/local/init.sh` changes an existing file, prints a secret or makes a wrong certificate |
+| `local-init` | `ci/test-local-init.sh` on Linux and in Git Bash. On Linux also `ci/test-local-stack.sh` and `ci/test-keycloak-realm.sh` | `deploy/local/init.sh` changes an existing file, prints a secret or makes a wrong certificate. The stack breaks a rule of section 10. Keycloak does not take a setting of the realm template, or a login works without the second factor |
 | `ui` | `npm ci`, type check, ESLint, Vitest, production build, size check, `ci/test-browser-frame.sh` | A file is over its budget in part 08, section 20, or a listener of the browser tests misses a planted fault |
 | `images`, until `images.yml` exists | `ci/build.sh`, `ci/image-rules.sh`, then `ci/test-images.sh` starts `vault-service` with a database and its command `migrate`, `ci/test-web.sh` starts `web`, then `ci/test-image-rules.sh`, `ci/image-scan.sh` and `ci/test-build.sh` | An image does not build or start, breaks a rule of step 2 below or has writable files, `web` sends a wrong header (section 9), or a planted fault is not found. A finding of the scan is only a warning here |
 | `docproc` | Install from `requirements.txt` with hashes, Ruff, mypy, pytest | Test, or empty OCR language |
@@ -349,7 +349,7 @@ Facts seen in the GitHub documents on 23.12.2026; check again before the change.
 
 Users and memory folders of the three sandbox images follow part 04, section 15.2.
 
-`ops-tools` runs only short jobs: database start-up script, backup, restore, log clean-up. It never opens content and holds no crypto of the vault. Its scripts are in `/ops`: those of `deploy/ops/`, and `01-roles.sh` with `passwords.sh` of `deploy/postgres/`. Its base is the Alpine of `deploy/images.lock`; the tools are packages of Alpine, which `apk` checks by their signature. They have no fixed number, as the system packages of the other bases: Alpine deletes old versions, so a number would stop the build one day. The image has no default job.
+`ops-tools` runs only short jobs: database start-up script, backup, restore, log clean-up. It never opens content and holds no crypto of the vault. Its scripts are in `/ops`: those of `deploy/ops/`, `01-roles.sh` with `passwords.sh` of `deploy/postgres/`, and the realm template of `deploy/keycloak/`. Its base is the Alpine of `deploy/images.lock`; the tools are packages of Alpine, which `apk` checks by their signature. They have no fixed number, as the system packages of the other bases: Alpine deletes old versions, so a number would stop the build one day. The image has no default job.
 
 The base for `gateway` and `agent` (for example a distroless image with glibc): check when the build starts. A glibc base is safer for `jlink` output from the Temurin JDK than Alpine.
 
@@ -624,7 +624,16 @@ deploy/local/create-user.sh TEST-user-1   # creates a login with a random passwo
 
 ## 11. Keycloak realm
 
-File: `deploy/keycloak/realm-docvault.json`. One template for all stages. It holds placeholders, no user and no secret. `ops-tools` fills the placeholders for local use; for other stages a person or the chart job does it. Test T-ARC-19 checks the file.
+File: `deploy/keycloak/realm-docvault.json`. One template for all stages. It holds placeholders, no user and no secret. `ops-tools` fills the placeholders for local use; for other stages a person or the chart job does it. Test T-ARC-19 checks the file. `ci/test-keycloak-realm.sh` loads it into a real Keycloak, compares each setting and tries the login.
+
+| Placeholder | Value | From |
+|---|---|---|
+| `@PUBLIC_HOST_PORT@` | Address of the app without `https://` | `DOCVAULT_PUBLIC_HOST_PORT` |
+| `@OIDC_WEB@`, `@OIDC_RUNNER@`, `@OIDC_ACCOUNTS@` | Secret of the client, 32 or more letters, digits, `-` or `_` | The secret files `oidc_web`, `oidc_runner`, `oidc_accounts` |
+
+- The script is `deploy/ops/keycloak-realm.sh`. It writes `realm-docvault.json` with the mode 600 into the folder `DOCVAULT_REALM_DIR`. The filled file holds the three secrets, so only Keycloak gets it. A wrong value or an unknown placeholder stops the script, and no file is written.
+- Keycloak loads the file at its start (`--import-realm`), but only when it has no realm `docvault`. A later change of the template does not reach a realm that exists.
+- The password rule needs `deploy/keycloak/refused-passwords.txt` in the folder `data/password-blacklists` of Keycloak.
 
 ### 11.1 Clients
 
@@ -634,6 +643,11 @@ File: `deploy/keycloak/realm-docvault.json`. One template for all stages. It hol
 | `docvault-runner` | confidential, service account only | `/internal` | Role `sandbox-runner`, audience `docvault-internal`, token life 5 min |
 | `docvault-accounts` | confidential, service account only | Delete a Keycloak user (architecture.md 4.13, step 4) | Smallest right that can delete a user. If this is less than `manage-users`: not verified |
 
+- Until B10 finds a smaller right, `docvault-accounts` has `manage-users`.
+- The two service clients get their role from a fixed entry of the client ("hardcoded role"), not from their user in Keycloak. So the template needs no user.
+- The token of a client holds only the roles that its entry in the template names. No client can ask for an offline token: it would live longer than the login.
+- Keycloak makes some clients itself in each realm. `account` is in the template without a login and without rights, so users have no account page: the operator resets a login. `admin-cli` has the password grant by default, so the realm refuses this grant for all clients.
+
 A thief of the `docvault-accounts` secret could reset logins. He still cannot open a vault. This is written in the risk list.
 
 ### 11.2 Realm settings
@@ -641,16 +655,16 @@ A thief of the `docvault-accounts` secret could reset logins. He still cannot op
 | Setting | Value |
 |---|---|
 | Self-registration | off (FR-12) |
-| Second factor | One-time code (TOTP) is a required action for each new user. The login flow requires it. Later: login passkey, on the Keycloak host only |
-| Password rule | min 12 characters, not the user name, blacklist (T) |
-| Brute-force protection | on, 10 failures, then a growing wait (T) |
+| Second factor | One-time code (TOTP) is a required action for each new user. The login flow requires it, also when somebody removed this action from a user. The first login sets it up. Later: login passkey, on the Keycloak host only |
+| Password rule | min 12 characters, not the user name, not in `refused-passwords.txt` (T) |
+| Brute-force protection | on, 10 failures, then a wait that grows from 1 to 15 min (T) |
 | Require TLS | all requests |
 | Access token | 5 min |
 | Login session idle / max | 60 min / 10 h (T). The maximum must be equal to `docvault.session.login-max` (part 01). The vault has its own, shorter limits (L01, L02) |
 | Refresh token | used once, then replaced |
-| Realm roles | `operator`, `corpus-editor`, `sandbox-runner`. No default role with rights |
-| Login event log | kept 30 days (T). It holds user names and addresses, no vault data |
-| Languages | `de`, `en` |
+| Realm roles | `operator`, `corpus-editor`, `sandbox-runner`. No default role with rights: the default role of Keycloak holds no other role. The template also names `offline_access` and `uma_authorization`, because Keycloak gives them to each user when they are missing |
+| Login event log | kept 30 days (T). It holds user names and addresses, no vault data. It is only in the database: no login event goes to the log of the container. When an operator types a password that the rule refuses, Keycloak writes the user name into this log |
+| Languages | `de`, `en`. The browser decides, else `de` |
 | Email | not used in the MVP |
 
 The admin console is not reachable from the internet: in Kubernetes only by port-forward, on local Docker on `127.0.0.1`. The first admin account of Keycloak gets a second factor or is deleted after the set-up.
