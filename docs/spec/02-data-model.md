@@ -1127,7 +1127,7 @@ What a job gets, and one limit: the keys travel per object. The text of a page s
 
 ## 9. Content of locked records
 
-Form: JSON, UTF-8, camelCase, padded by section 11, then locked by part 01. A reader is strict: an unknown field is an error, because each change of the form raises the format version. Common types (`Money`, `Place`, dates) are in README, section 6. `?` marks an optional field.
+Form: JSON, UTF-8, camelCase, padded by section 11, then locked by part 01. A reader is strict: an unknown field, a missing field without `?`, a `null` and a value of another type are errors, because each change of the form raises the format version. Fields without a value are left out. Common types (`Money`, `Place`, dates) are in README, section 6. `?` marks an optional field.
 
 ```ts
 // vault.vault
@@ -1307,7 +1307,7 @@ public interface RecordFormat<T> {
 | Index | Never upgraded. An unknown `indexVersion` deletes the snapshot and builds the index again |
 | Remove a reader | Only when `SELECT count(*) ... WHERE format_version = ?` is 0 in each table, and 35 days (L72) have passed, so no backup needs it |
 
-CI holds one `TEST-` sample of each version of each type, with a fixed test key, and opens it (NFR-56). The files are in `testdata/formats/<record type>/v<n>.bin` (part 09, section 2).
+CI holds one `TEST-` sample of each version of each type, with a fixed test key, and opens it (NFR-56). The files are in `testdata/formats/<record type>/v<n>.bin` (part 09, section 2). `read` and `write` work with the padded content (section 11).
 
 ---
 
@@ -1342,7 +1342,7 @@ static long paddedLength(long length) {              // length = 8 + n
 | 50,000,008 (L11 + 8) | 50,331,648 | 0.7% |
 
 - Each `locked_content` column and each S3 object uses this frame. Keys and secrets have a fixed length and need no padding.
-- The reader checks that the length fits and that all bytes after the content are zero. A difference is an error.
+- The reader checks that the frame has exactly the size that this length gives, and that all bytes after the content are zero. A difference is an error. The code is `docvault.crypto.PaddingFrame`, because `agent` opens padded content too.
 - An upload is a stream: the announced size gives `n` before the first byte. If the stream has another length, the upload fails with `size_mismatch`, and the object is deleted.
 - The checksum in `UploadContentV1.sha256` is made over the real content only.
 

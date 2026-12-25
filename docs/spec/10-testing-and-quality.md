@@ -107,6 +107,8 @@ They read the files of the repository as text, so they see Java, SQL, YAML, Dock
 | T-ARC-34 | Other modules use `fake-ai` only as `testImplementation`, and no file of the product images or of the deployment names it |
 | T-ARC-35 | `pack-api` and each pack are pure (README, section 16): no input or output, clock, log, network, database, thread or random number. The rule has a list of permitted packages and a list of forbidden names inside of them |
 | T-ARC-36 | Each entry of `e2e/quarantine.yaml` has the form of part 11, section 7.7, names exactly one existing test, and ends in max 7 days (T). Each test file in `e2e/tests` ends with `.spec.ts` or `.test.ts`. No entry names a file with the tag `@no-repeat`, and a browser test of isolation, keys, lock or consent has this tag |
+| T-ARC-37 | In `vault-crypto`, `vault-service` and `agent`, no key or secret is a `String`. In a record it is a `KeyBytes`, or the record has an own `toString()` that does not show it. The rule knows a key by its name: it ends in `Key` or `Secret`, or is `vaultCode`; in `vault-crypto` also `key`. Public, locked and sealed keys are no secrets |
+| T-ARC-38 | No public method, type or field of `vault-crypto` names a Tink type |
 
 ---
 
@@ -119,7 +121,7 @@ They read the files of the repository as text, so they see Java, SQL, YAML, Dock
 | T-CRY-03 | Java seals and locks, Python opens; Python locks, Java opens. For the packet, a stream of 0 bytes, 1 byte, one full part (1,048,520 readable bytes), one full part + 1 byte, 1 MiB - 1, 1 MiB, 1 MiB + 1 and 50 MB | 2 |
 | T-CRY-04 | One changed field in the check data (each of them, one after the other) stops the opening. The list of fields comes from the code, so a new field needs no new test | 1 |
 | T-CRY-05 | A stream that is cut, extended, or has two exchanged parts does not open, also if bytes are added after a full last part. No bytes of a wrong part come out. A source that fails in the middle never leaves a stream that opens. In Java and in Python | 1 |
-| T-CRY-06 | The reader opens the stored sample of **each** format version. The writer writes only the newest | 1 |
+| T-CRY-06 | The reader opens the stored sample of **each** format version. The writer writes only the newest. The formats are in `vault-service` | 2 |
 | T-CRY-07 | The same unlock secret gives the same key pair in the browser, Java and after a restart. The same 20 bytes give another unlock key for each kind and each vault. Vault code and recovery key: form, own check group of each kind, letters that are read as digits (`O`, `I`, `L`), lower case, spaces | 1 |
 | T-CRY-08 | Each lock uses a new random value: 100,000 locks have no equal nonce. Key arrays are zero after `close()` | 1 |
 | T-CRY-09 | Padding: only sizes of the padded steps appear; content comes back with its exact size | 1 |
@@ -723,12 +725,12 @@ Tests that are not in the tables (for example T-ARC-14 or T-SES-08) guard a cont
 
 | ID | Parts | Tests |
 |---|---|---|
-| NFR-01 | 01, 02 | T-CPY-01, T-CPY-03, T-ARC-11 |
+| NFR-01 | 01, 02 | T-CPY-01, T-CPY-03, T-ARC-11, T-CRY-09 |
 | NFR-02 | 01 | T-CPY-02, T-SES-03 |
 | NFR-03 | 01, 02 | T-CPY-01, T-CPY-02, T-CPY-05 |
 | NFR-04 | 04 | T-JOB-02, T-JOB-08, T-SBX-05, T-SBX-06 |
 | NFR-05 | 02 | T-ARC-11, T-CPY-04 |
-| NFR-06 | 01 | T-ARC-01, T-ARC-04, T-CRY-01 to T-CRY-05, T-CRY-08 |
+| NFR-06 | 01 | T-ARC-01, T-ARC-04, T-ARC-38, T-CRY-01 to T-CRY-05, T-CRY-08 |
 | NFR-07 | 09, 04 | T-OPS-11, T-OPS-01, T-SBX-11, T-GTW-06, T-GTW-09 |
 | NFR-08 | 01 | document |
 | NFR-09 | 01 | T-KEY-01 to T-KEY-06 |
@@ -773,7 +775,7 @@ Tests that are not in the tables (for example T-ARC-14 or T-SES-08) guard a cont
 | NFR-58 | 02, 09 | T-OPS-08, T-OPS-02 |
 | NFR-60 | 09 | T-OPS-13, T-OPS-06, T-OPS-14, T-ARC-15 |
 | NFR-61 | 09 | T-OPS-01, T-OPS-04 |
-| NFR-62 | 09 | T-CAN-01, T-ARC-06, T-ARC-13, T-ARC-31 to T-ARC-33, T-OPS-01 |
+| NFR-62 | 09 | T-CAN-01, T-ARC-06, T-ARC-13, T-ARC-31 to T-ARC-33, T-ARC-37, T-OPS-01 |
 | NFR-63 | 09 | T-OPS-09, T-ARC-17, T-ARC-27, scans of part 09, section 6 |
 | NFR-64 | 09, 08 | T-UIX-02, T-OPS-10, T-ARC-23 |
 | NFR-65 | 08 | T-A11-01 to T-A11-08, T-UIX-05, T-ARC-24, T-PAC-08 |
