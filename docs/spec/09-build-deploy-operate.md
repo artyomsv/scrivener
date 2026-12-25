@@ -114,6 +114,7 @@ systemProp.org.gradle.internal.repository.max.tentatives=6
 ```
 
 - The last line gives each download six tries. `ci/gradle-base-check.sh retries` checks that Gradle still knows it.
+- If the variable `MAVEN_CENTRAL_COPY` holds an address, both settings files ask it before Maven Central. Only CI sets it (part 11, section 3, rule 8). The hashes of the files stay the same.
 - The configuration cache works with Quarkus 3.40, for `quarkusBuild` and for tests. `ci/gradle-base-check.sh quarkus-cache` checks it.
 - The plugins `net.ltgt.errorprone`, `io.quarkus` and `kotlin-dsl` are not on Maven Central. The settings open the Gradle plugin portal only for their groups, and in the group `io.quarkus` only for the two modules `io.quarkus.gradle.plugin` and `gradle-application-plugin`. All other Quarkus parts are on Maven Central. All libraries of the modules come from Maven Central.
 - `gradle-wrapper.properties` has `distributionSha256Sum`. `ci/wrapper-check.sh` compares the hash of `gradle-wrapper.jar` with a fixed value.
@@ -264,9 +265,9 @@ The settings on GitHub are in part 11, section 5. A person sets them by hand, an
 | `java-fast` | `./gradlew build`, which runs `testFast` with `arch`; the tests of `build-logic`; `ci/gradle-base-check.sh` | Test, compiler warning, other bytes in a second build, a fast test that needs Docker |
 | `java-services` | `./gradlew testServices` | Test. Reports are uploaded also after a failure |
 | `dependency-files` | `ci/dependency-files.sh check`, `ci/gradle-base-check.sh dependencies` | A hash or lock file is not the one that the command writes, or a planted wrong hash or missing entry stops nothing |
-| `local-init` | `ci/test-local-init.sh` on Linux and in Git Bash. On Linux also `ci/test-local-stack.sh`, `ci/test-keycloak-realm.sh` and `ci/test-stack.sh`, which runs `testStack` | `deploy/local/init.sh` changes an existing file, prints a secret or makes a wrong certificate. The stack breaks a rule of section 10. Keycloak does not take a setting of the realm template, or a login works without the second factor. A log names a user |
+| `local-init` | `ci/test-local-init.sh` on Linux and in Git Bash. On Linux also `ci/test-local-stack.sh`, `ci/test-keycloak-realm.sh` and `ci/test-stack.sh`, which runs `testStack`, in two parts (`ci/local-parts.list`) | `deploy/local/init.sh` changes an existing file, prints a secret or makes a wrong certificate. The stack breaks a rule of section 10. A client takes a wrong certificate. Keycloak does not take a setting of the realm template, or a login works without the second factor. A log names a user |
 | `ui` | `npm ci`, type check, ESLint, Vitest, production build, size check, `ci/test-browser-frame.sh` | A file is over its budget in part 08, section 20, or a listener of the browser tests misses a planted fault |
-| `images`, until `images.yml` exists | `ci/build.sh`, `ci/image-rules.sh`, then `ci/test-images.sh` starts `vault-service` with a database and its command `migrate`, `ci/test-web.sh` starts `web`, `ci/test-web-proxy.sh` starts it with a small test service behind it, then `ci/test-image-rules.sh`, `ci/image-scan.sh` and `ci/test-build.sh` | An image does not build or start, breaks a rule of step 2 below or has writable files, `web` sends a wrong header, writes a body to a file or forwards a wrong path (section 9), or a planted fault is not found. A finding of the scan is only a warning here |
+| `images`, until `images.yml` exists | `ci/build.sh`, `ci/image-rules.sh`, then `ci/test-images.sh` starts `vault-service` with a database and its command `migrate`, `ci/test-web.sh` starts `web`, `ci/test-web-proxy.sh` starts it with a small test service behind it, then `ci/test-image-rules.sh`, `ci/image-scan.sh` and `ci/test-build.sh`. At the end `ci/browser-set.sh` starts the local stack and runs the browser tests `@pr` | An image does not build or start, breaks a rule of step 2 below or has writable files, `web` sends a wrong header, writes a body to a file or forwards a wrong path (section 9), a browser test is red, or a planted fault is not found. A finding of the scan is only a warning here |
 | `docproc` | Install from `requirements.txt` with hashes, Ruff, mypy, pytest | Test, or empty OCR language |
 | `cluster`, until `cluster.yml` exists | `ci/test-chart.sh`: `helm lint`, kubeconform with the schemas in `deploy/helm/schemas`, and the text that Helm renders. It starts no cluster | The chart breaks a rule of section 14.3, takes a wrong value, or a planted fault is not found |
 
@@ -409,7 +410,7 @@ Not permitted in any image or stage: `-agentlib:jdwp`, `-javaagent`, `-XX:StartF
 
 ## 8. Certificates and TLS
 
-All connections use TLS (NFR-07). TLS 1.3 is preferred, 1.2 is the minimum.
+All connections use TLS (NFR-07). TLS 1.3 is preferred, 1.2 is the minimum. `vault-service` takes only 1.3 (measured in the local stack).
 
 | Connection | Certificate of | Local | Kubernetes |
 |---|---|---|---|
@@ -533,13 +534,13 @@ Headers of all answers of `web` itself, also of error pages.
 
 `camera` is for the QR scan, `clipboard-write` for the "Copy" buttons (part 08). All others in the list are off. A function that is not in the list keeps the default of the browser: Chromium writes a line to the console for a name that it does not know, for example for `bluetooth`. The app uses no such function.
 
-`form-action 'self'` can block a redirect to Keycloak after a form; the login uses a normal link, so it is not affected. The form of the vault code never leaves the page: a script stops the sending and takes the code out of the field (part 08). Trusted Types works on the start page (`ci/test-web.sh`); for the parts of React Aria see part 08, section 21. If the last directive breaks a library, it is removed in a pull request with a security note; the other directives stay.
+`form-action 'self'` can block a redirect to Keycloak after a form; the login uses a normal link, so it is not affected. The form of the vault code never leaves the page: a script stops the sending and takes the code out of the field (part 08). Trusted Types works on the start page (`ci/browser-set.sh`); for the parts of React Aria see part 08, section 21. If the last directive breaks a library, it is removed in a pull request with a security note; the other directives stay.
 
 ---
 
 ## 10. Local stack
 
-`deploy/local/compose.yml` is the only compose file. All ports bind to `127.0.0.1`.
+`deploy/local/compose.yml` is the only full compose file. `compose.e2e.yml` is a small overlay for the browser tests (part 11, section 7.1). All ports bind to `127.0.0.1`.
 
 ### 10.1 Services
 
@@ -570,7 +571,7 @@ All networks except `edge` and `ai-out` are `internal`. So `vault-service` has n
 
 **`db-init`.** It makes only what is missing, so a second run changes nothing. A new password file replaces the password of its role.
 
-- Databases: `docvault` for the app, and `keycloak`. Buckets: `vault`, `corpus`, `control`, and `backup`. The last one stands for the backup place (section 20.3); only in the local stack it is on the same storage.
+- Databases: `docvault` for the app, and `keycloak`. Buckets: `vault`, `corpus`, `control`, `backup` and `backup-control`. The last two stand for the backup place and for the place of the copied delete list (section 20.3); only in the local stack they are on the same storage.
 - Roles: the five of part [02](02-data-model.md), section 2, by `01-roles.sh`. Two more for Keycloak: `keycloak` owns the database `keycloak`, is no superuser, and cannot connect to `docvault`. `keycloak_backup` is for the backup job: a member of `pg_read_all_data` that cannot connect to `docvault`. The five roles cannot connect to `keycloak`.
 - It connects as the superuser of PostgreSQL and with the S3 key "admin". Only the two storages themselves also get them, and no secret is in its log.
 - `db-init` and `migrate` have no restart. If one fails, the services after it do not start.
@@ -579,7 +580,7 @@ All networks except `edge` and `ai-out` are `internal`. So `vault-service` has n
 **SeaweedFS.** One process holds the master, the volume, the filer and the S3 part. Only the S3 part asks for a key and has TLS. So the others listen only on 127.0.0.1 inside the container. `ci/test-local-stack.sh` checks this and all points here.
 
 - The image works with any user ID. Its folder `/data` belongs to the user 1000, so the volume is mounted at `/var/tmp`, which has the mode 1777 in the image.
-- Three S3 keys (section 12.2). The container makes the file with the keys in memory at the start. Names of the keys: `app`, `backup` and `admin`.
+- Five S3 keys (section 12.2). The container makes the file with the keys in memory at the start. Names of the keys: `app`, `backup`, `backup_read`, `backup_status` and `admin`.
 - Port 8333 is S3. Port 18333 opens with it and cannot be switched off. It wants a client certificate, and `init.sh` makes none, so it refuses every client.
 - curl leads each `*.localhost` name to its own machine and does not ask the network. A script in a container needs its option `--connect-to`. The normal name lookup of the image finds `s3.localhost`.
 - The report of anonymous numbers to the makers of SeaweedFS is off.
@@ -749,7 +750,9 @@ Feature flags for unfinished work (D19): `docvault.features.<name>`, default `fa
 | Passwords `docvault_backup`, `keycloak_backup` | backup job | yearly |
 | S3 key "app": read, write and list in the buckets `vault`, `corpus`, `control`. It cannot make, delete or change a bucket | `vault-service` | yearly |
 | S3 key "admin": makes the buckets. Only in the local stack | `db-init` | with each new host |
-| S3 key "backup": read on the live buckets, write on the backup place. The right to read comes with the copy of the objects | backup job | yearly |
+| S3 key "backup_read": read and list in the buckets `vault`, `corpus`, `control`. It cannot write or delete there | backup job | yearly |
+| S3 key "backup": read, write and list at the backup place and at the place of the copied delete list. It has no right on the live buckets. Two keys, because the backup place is another account | backup job | yearly |
+| S3 key "backup_status": read and write `ops/backup-status.json` in the bucket `control`, and nothing else. An own key, so that the backup job can change no delete list and no object | backup job | yearly |
 | Client secrets `docvault-web`, `docvault-accounts` | `vault-service` | yearly |
 | Client secret `docvault-runner` | runner | yearly |
 | Client secret `docvault-setup`, the first admin account of Keycloak | Keycloak at its first start, and `create-user.sh` | deleted after the set-up; the local stack keeps it (section 11.2) |
@@ -1034,7 +1037,7 @@ Libraries write messages that we do not control: a parser can put a part of a do
 | `web` | Section 9 |
 | PostgreSQL | `log_statement=none`, `log_min_duration_statement=-1`, `log_parameter_max_length=0`, `log_parameter_max_length_on_error=0`, `log_min_error_statement=panic`, `log_error_verbosity=terse`, `log_min_messages=log`. The last one keeps errors of statements out of the log, because the message itself can hold a value: `invalid input syntax for type integer: "..."`. The service logs the SQLSTATE code instead. Start, stop, crash and refused logins stay in the log |
 | JDBC driver | `logServerErrorDetail=false` |
-| Quarkus HTTP access log | off, and start check 15 refuses it. Our filter writes `REQUEST_ENDED` for each request to the public port, also for a refused one. `route` is a constant of the list `Route`: the template, or `none`. A method outside the list is `OTHER`. The health port writes no line |
+| Quarkus HTTP access log | off, and start check 15 refuses it. Our filter writes `REQUEST_ENDED` for each request to the public and to the internal port, also for a refused one. `route` is a constant of the list `Route`: the template, or `none`. A method outside the list is `OTHER`. The health port writes no line |
 | Keycloak | WARN; login events in its database, 30 days (T). Two more settings, because Keycloak would write the name of a user into the log. `org.keycloak.services.resources.admin` is on ERROR: an operator typed a password that the rule refuses. The listener `jboss-logging` writes its events only on DEBUG: a failed login in the realm `master` |
 | SeaweedFS | object names are random; lowest level: `-stderrthreshold=ERROR`, only errors |
 | Sandboxes | no container log, or fixed codes only (part 04) |
@@ -1082,7 +1085,7 @@ Page P30 reads three paths (README 8.6, role `operator`). Part 03, section 14, f
 | `/api/admin/ops/users` | `sub`, cost and reserved cost of the month, padded size of stored objects | Worker role on `vault.stored_object`, `vault.ai_month`, `vault.vault` (`id`, `owner_sub`) |
 | `/api/admin/ops/system` | Version, open vaults, runners (last sign of life, version, signature time, units), index memory, last backup, last object copy, last restore test, oldest waiting deletion | `ops.runner_state`, memory, status file of the backup job |
 
-- **Backup age:** the backup job writes `ops/backup-status.json` into the bucket `control` after each good run: kind, end time, size, count of objects. `vault-service` reads it every 10 minutes (T).
+- **Backup age:** the backup job writes `ops/backup-status.json` into the bucket `control` after each good run: kind, end time, size, count of objects (form: section 20.2). `vault-service` reads it every 10 minutes (T).
 - The class is `OpsReadDao` (part 02) with the worker role.
 - No name, email, document count or type is shown. The email of a `sub` is in the Keycloak admin console.
 
@@ -1151,32 +1154,78 @@ Disk snapshots are not backups: they would copy the session table.
 ### 20.2 Steps of the job
 
 1. Make both dumps. Pipe each through `age` (public key) straight to the backup place. No dump touches a disk. `/ops/backup.sh` of `ops-tools` does this with `/ops/dump-stream.sh`, one database after the other (details below).
-2. **Then** copy new objects. This order matters: a row in the dump always finds its object. An object without a row is harmless.
+2. **Then** copy new objects, and the delete list. This order matters: a row in the dump always finds its object. An object without a row is harmless.
 3. Objects that are gone on the live side move to `removed/<date>/` at the backup place.
-4. If more than 20% (T) of all objects would move in one run, stop and raise the alarm. This stops a fault or an attacker from emptying the copy.
-5. Delete dumps older than 34 days and `removed/` folders older than 33 days. With one run per day nothing is then older than 35 days.
-6. Read the new dump back: size, `age` header, and the hash that was made while writing. The job cannot open it, because the private key is not there.
+4. The job counts before it moves. If more than 20% (T) of all objects in the copy would move in one run, stop and raise the alarm. Then nothing moves. This stops a fault or an attacker from emptying the copy.
+5. Read the new dumps back: size, `age` header, and the hash that was made while writing. The job cannot open them, because the private key is not there.
+6. Delete dumps older than 34 days, `removed/` folders older than 33 days, and copied files of the delete list older than 40 days (L73). With one run per day no dump and no object is then older than 35 days. This step comes after step 5: a run without a good new dump deletes nothing.
 7. Write `ops/backup-status.json`.
 
 **Both dumps of step 1.** `backup.sh` makes one ID per run, the time in UTC, for example `19700101T000000Z`. The objects are `dumps/<run>/docvault.dump.age` and `dumps/<run>/keycloak.dump.age`, each with its `.sha256`. A run is good only if both hash files are there and fit.
 
-- The first fault stops the job with exit code 1, and no later step runs. So the old status file stays. The codes are `docvault_failed` and `keycloak_failed`, after the code of the stream, and `config_not_valid` with the name of the variable or file.
-- Both connections check the certificate and its name: PostgreSQL always with `sslmode=verify-full`, and the backup place must have an `https` address. The variables `PGSSLMODE` and `RCLONE_NO_CHECK_CERTIFICATE` do not change this.
-- Files in `/run/secrets`: `db_backup`, `db_keycloak_backup`, `s3_backup` and `backup_recipient` (the public key).
-- Variables: `PGHOST`, `PGSSLROOTCERT`, `DOCVAULT_BACKUP_S3_ENDPOINT`, `_PROVIDER` (a name of `rclone`), `_KEY_ID` and `_BUCKET`. `RCLONE_CA_CERT` only for an own CA.
-- The log holds the ID of the run, the hashes and the codes. `ci/backup-cases.sh` tests all this with `TEST-` data.
-- Steps 2 to 7 do not exist yet.
+- The first fault stops the job with exit code 1, and no later step runs. So the old status file stays. The codes are `docvault_failed` and `keycloak_failed`, after the code of the stream, `config_not_valid` with the name of the variable or file, and those of steps 2 to 7 below.
+- All connections check the certificate and its name: PostgreSQL always with `sslmode=verify-full`, and the live storage and the backup place must have an `https` address. The variables `PGSSLMODE` and `RCLONE_NO_CHECK_CERTIFICATE` do not change this.
+- Files in `/run/secrets`: `db_backup`, `db_keycloak_backup`, `s3_backup`, `s3_backup_read`, `s3_backup_status` and `backup_recipient` (the public key).
+- Variables: `PGHOST` and `PGSSLROOTCERT`. For the live storage `DOCVAULT_S3_ENDPOINT`, `_PROVIDER` (a name of `rclone`), `_KEY_ID`, `_STATUS_KEY_ID`, `_BUCKET_VAULT`, `_BUCKET_CORPUS` and `_BUCKET_CONTROL`. For the backup place `DOCVAULT_BACKUP_S3_ENDPOINT`, `_PROVIDER`, `_KEY_ID`, `_BUCKET` and `_BUCKET_CONTROL`. `RCLONE_CA_CERT` only for an own CA.
+- The log holds the ID of the run, the hashes, the codes, how many objects were in the copy and are gone, and how many files were deleted. It holds no name of an object. `ci/backup-cases.sh` tests all this with `TEST-` data.
+
+**The objects of steps 2 to 4.** The same script does them after both dumps. `ci/backup-object-cases.sh` tests them.
+
+| At the backup place | Content |
+|---|---|
+| `current/vault/<key>`, `current/corpus/<key>` | The copy of the live objects. The keys are those of part 02, section 12.1 |
+| `removed/<yyyy-mm-dd>/vault/<key>`, and the same for `corpus` | Objects that were gone on this day (UTC) |
+| Other bucket `_BUCKET_CONTROL`: `deleted/<yyyy-mm-dd>/<uuid>.json` | The copy of the delete list. The job refuses the bucket of the dumps here |
+
+- An object with a name that is in the copy is not copied again, because objects never change. So a damaged or replaced live object does not replace the good copy.
+- From the bucket `control` only `deleted/` is copied. A file that is gone on the live side stays in the copy until step 6.
+- The limit counts the objects in `current` before this run, both buckets together. The new objects and the delete list are copied before the job can stop at the limit, because the dumps of the run need them.
+- Codes: `list_failed`, `copy_failed` with `vault`, `corpus` or `control`, `too_many_gone` and `move_failed`. A list that breaks stops the job. It never counts as an empty list.
+- The lists of names are in `/tmp`, in memory. 16 MiB are enough for about 150,000 objects (calculated, not tested).
+- With only a few objects, one deletion is more than 20%. Then each run ends with `too_many_gone` until a person has looked and moved the objects by hand. Whether the limit needs a smallest number is an open decision of the owner.
+
+**Steps 5 to 7.** `backup-keep.sh` holds them, and `backup.sh` reads it. `ci/backup-keep-cases.sh` tests them with a moved time and plants each fault.
+
+- **Two clocks.** The job looks at its own clock and at the time that the backup place gave to the last file of the new dumps. If they are more than one hour apart (T), or if the ID of the run is not from the last 24 hours, the run ends with `clock_wrong` before step 3. The age counts from the earlier clock.
+- **Two witnesses for each file.** A file is old only if its name says so **and** the time that the storage gave it. So a new file with an old name, made while a clock was wrong, stays.
+
+| Below | Age by the name | Age by the storage |
+|---|---|---|
+| `dumps/` | the run is 34 days old | 34 days less one hour, because not each run needs the same time |
+| `removed/` | the end of the day is 33 days old | 33 days |
+| `deleted/` in the bucket `_BUCKET_CONTROL` | the end of the day is 40 days old | 40 days since the copy, and the entry is gone on the live side. Else the next run would copy it again |
+
+- The job deletes only below these three folders. It makes all lists first. A name with another form, or from the future, ends the run with `name_not_known` and nothing is deleted: a person looks, because the job does not know how old the file is.
+- After a run with a wrong clock, a person deletes the dumps that have a name from the future. Until then each daily run ends with `name_not_known`.
+- The dumps of the run itself are never old: their ID is from the last 24 hours, and they were read back well just before. So a good dump is always left.
+- Codes: `read_back_failed` with the name of the database, `clock_wrong`, `name_not_known`, `list_failed`, `delete_failed` and `status_failed`. After each of them the old status file stays, so the alarm "Backup old" comes.
+
+The status file has one entry per line. `count` is the number of dumps or of objects in `current`. The restore test writes its own entry, and the job keeps it:
+
+```json
+[
+{"kind":"restore_test","endedAt":"1970-01-01T00:00:00Z","seconds":1},
+{"kind":"database","endedAt":"1970-01-01T00:00:00Z","bytes":1,"count":2},
+{"kind":"objects","endedAt":"1970-01-01T00:00:00Z","bytes":1,"count":1}
+]
+```
 
 **The stream of step 1.** `dump-stream.sh` gets the public key and the target. It looks at the exit code of each part and ends with one fixed code: `dump_failed`, `encrypt_failed`, `upload_failed` or `hash_failed`. It hides the messages of the tools, because they name hosts and tables. It prints two hashes that were made while writing: of the dump, and of the stored object. **A dump that was cut is stored too:** when `pg_dump` dies, `age` and `rclone` see only the end of their input and finish well. So the script writes `<object>.sha256` last, with the hash of the object. A dump is good only if this file is there and its hash fits the object; nobody restores another one. Only the hash shows a cut dump that replaced a good one of the same name, because the old `.sha256` is then still there. `rclone` uploads parts of 5 MiB from memory, so one dump has max 48 GiB.
 
-**Backup on request.** After each finished replacement of a vault code or recovery key, `vault-service` writes `ops/backup-request.json` (only the time) into the bucket `control`. A second CronJob looks every 30 minutes (T). If the request is newer than the last good database dump, it runs steps 1, 2, 6 and 7. The two jobs never run at the same time. The extra dump replaces the older extra dump of the same day. Reason: a restore of a backup from before the change refuses the old code or key, and if both were replaced, nothing opens the vault (section 21, step 10). A gap of about 30 minutes stays. So the restore uses the newest good dump first.
+**Backup on request.** After each finished replacement of a vault code or recovery key, `vault-service` writes `ops/backup-request.json` into the bucket `control`. It holds only the time: `{"requestedAt":"1970-01-01T00:00:00Z"}`. A second CronJob looks every 30 minutes (T). If the request is newer than the last good database dump, it runs steps 1, 2, 5 and 7. The two jobs never run at the same time: whoever starts them must see to this, the script has no lock. The extra dump replaces the older extra dump of the same day. Reason: a restore of a backup from before the change refuses the old code or key, and if both were replaced, nothing opens the vault (section 21, step 10). A gap of about 30 minutes stays. So the restore uses the newest good dump first.
+
+- The command is `backup.sh request`. Its run has `-extra` at the end of its ID, for example `dumps/19700101T000000Z-extra/`. The dump of the daily run is never replaced, and an extra dump replaces an older one only after it was read back well. Step 6 of the daily run deletes extra dumps by age too.
+- The time of the request is compared with the **start** of the last good run, because its dump holds nothing that came later. The last good run is the newest one with all four files that is not later than the end time in the status file. So a dump that was not read back well does not count.
+- Without a request the job writes `no request` and ends well. A request in another form ends it with `request_not_valid`.
 
 Why `age` when the content is locked: the dump also holds readable technical data and the logins of Keycloak. `age` is a tool for this one job; it is not part of suite 1 and never sees vault keys. `ci/dump-stream-cases.sh` proves the stream with a test key.
 
 ### 20.3 Backup place
 
 - Another account and another building than the live data. From the gate step: in Switzerland, with object lock.
-- The key of the job may write and list. If the storage permits it, only the deletion in step 5 may delete, and only by age.
+- The key of the job may read, write and list. A move in step 3 is a copy and then a deletion in `current`, so the key also deletes there. It deletes nothing else, except by age in step 6 and an older extra dump. If the storage can limit a deletion, its settings say the same.
+- For the status file the job has a third key, `backup_status` (section 12.2).
+- The copied delete list has its own bucket, so that nobody restores it with the objects. Whether it also gets another account is part of the decision below.
 - The place for the first production system of the owner is an open owner decision.
 
 ---
@@ -1326,7 +1375,7 @@ Not taken: kustomize and rendered manifests, multi-architecture builds, automati
 | Core dump limit 1 in a pod, and no dump on the host after the crash of a Java process (section 13) | E02-13 |
 | The chart on a real cluster: `vault-service` and `web` start, the probes answer, the group can read the Secrets, and `vault-service` finds the pods of `web` by `web-proxy`. CI only renders the chart and compares it with the schemas of Kubernetes 1.30 | E17-21, E36-10 |
 | Signature job with `freshclam` and `sigtool` (section 14.4). Loading and checking work in the trial with ClamAV 1.4.6, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51490953600)). Open: ClamAV 1.4.7, the answer 429 of the servers | Slice B17 |
-| `age` and `rclone` as a stream without a disk file: works (`ci/dump-stream-cases.sh`, `ci/backup-cases.sh`). Open: a dump of `keycloak` with real tables of Keycloak, the real backup place | Slice B15 |
+| `age` and `rclone` as a stream without a disk file: works (`ci/dump-stream-cases.sh`, `ci/backup-cases.sh`). Open: a dump of `keycloak` with real tables of Keycloak, the real backup place, the copy of more than about 100 objects | Slice B15 |
 | GitHub rules and prices for a private repository | Before the change |
 | Admission tool for signed images; signature volume on several nodes; passing TLS through the ingress of the chosen host | Before D10 |
 

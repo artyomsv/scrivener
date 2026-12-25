@@ -46,3 +46,10 @@ page-set.schema.json#/$defs/fromSandbox,page-set-short-word.json,minItems /pages
 page-set.schema.json#/$defs/fromSandbox,page-set-place-outside.json,maximum /pages/0/words/1/4
 page-set.schema.json#/$defs/fromSandbox,page-set-control-character.json,not /pages/0/text
 page-set.schema.json#/$defs/fromSandbox,page-set-high-character.json,not /pages/0/text
+corpus-bundle.schema.json,corpus-bundle-good.json,""
+corpus-bundle.schema.json,corpus-bundle-unknown-field-inside.json,additionalProperties /versions/0
+corpus-bundle.schema.json,corpus-bundle-no-text-hash.json,required /versions/1
+corpus-bundle.schema.json,corpus-bundle-need-null.json,type /versions/0/needId
+corpus-bundle.schema.json,corpus-bundle-open-address.json,pattern /versions/0/url
+corpus-bundle.schema.json,corpus-bundle-long-passage.json,maxLength /versions/0/passages/2/text
+corpus-bundle.schema.json,corpus-bundle-old-format.json,const /format

@@ -6,6 +6,7 @@ import io.quarkus.test.Mock;
 import io.vertx.ext.web.Router;
 import jakarta.enterprise.event.Observes;
 import jakarta.inject.Singleton;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /** Opens the paths of TestResource, and adds some paths that no resource answers. */
 @Mock
@@ -22,8 +23,17 @@ class TestPaths extends OpenPaths {
 
     static final String SCRIPT = START + "script";
 
+    /** Counts the requests that reach it, with each method. */
+    static final String CHANGES = START + "changes";
+
     /** It needs a login, and no resource has it. */
     static final String CLOSED = "/api/test-closed";
+
+    private final AtomicInteger changes = new AtomicInteger();
+
+    int changes() {
+        return changes.get();
+    }
 
     @Override
     boolean holds(String path) {
@@ -45,6 +55,11 @@ class TestPaths extends OpenPaths {
         router.route(TO_KEYCLOAK)
                 .handler(
                         context -> context.fail(new AuthenticationRedirectException(302, "/TEST")));
+        router.route(CHANGES)
+                .handler(context -> {
+                    changes.incrementAndGet();
+                    context.response().setStatusCode(204).end();
+                });
         router.route(SCRIPT).handler(context -> context.fail(499));
     }
 }

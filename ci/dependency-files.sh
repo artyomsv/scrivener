@@ -33,6 +33,49 @@ write_files() {
     :build-logic:spotlessKotlin :build-logic:spotlessKotlinGradle
   [ -s gradle/verification-metadata.xml ] || fail "Gradle wrote no hashes"
   [ -s vault-crypto/gradle.lockfile ] || fail "Gradle wrote no lock file"
+  git show HEAD:gradle/verification-metadata.xml >"$work/old.xml"
+  new_hashes "$work/old.xml" gradle/verification-metadata.xml >"$work/new"
+  if ! confirm "$work/new" "${sources[@]}"; then
+    git checkout --quiet HEAD -- gradle/verification-metadata.xml
+    fail "a new hash is not confirmed, so the old file is back"
+  fi
+}
+
+# CI loads from a copy of Maven Central. So the first owner must confirm each new hash.
+sources=(https://repo.maven.apache.org/maven2 https://plugins.gradle.org/m2)
+
+paths_of() { # list of hashes
+  awk -F '"' '
+    /<component / { gsub(/\./, "/", $2); folder = $2 "/" $4 "/" $6 }
+    /<artifact / { file = $2 }
+    /<sha256 / { print folder "/" file, $2 }
+  ' "$1" | sort
+}
+
+# Prints "<path> <SHA-256>" for each file that only the second list holds.
+new_hashes() { # old list, new list
+  comm -13 <(paths_of "$1") <(paths_of "$2")
+}
+
+confirm() { # file with "<path> <SHA-256>", address...
+  local list=$1 path hash source found bad=0
+  shift
+  while read -r path hash; do
+    found=
+    for source in "$@"; do
+      if curl -fsSL --retry 6 --retry-max-time 300 --max-time 120 -o "$work/file" "$source/$path"; then
+        found=$(sha256sum "$work/file" | cut -d ' ' -f 1)
+        break
+      fi
+    done
+    if [ "$found" = "$hash" ]; then
+      echo "confirmed: $path"
+    else
+      echo "NOT CONFIRMED: $path" >&2
+      bad=1
+    fi
+  done <"$list"
+  return "$bad"
 }
 
 # Prints the difference to the last commit. No output means no difference.
@@ -40,8 +83,29 @@ changed_files() {
   dependency_files | xargs -d '\n' git status --porcelain --
 }
 
+# A small list and a folder in the place of the server.
+test_confirm() {
+  local here=$work/server file hash wrong
+  mkdir -p "$here/test/group/TEST-a/1.0"
+  echo TEST- >"$here/test/group/TEST-a/1.0/TEST-a-1.0.jar"
+  hash=$(sha256sum "$here/test/group/TEST-a/1.0/TEST-a-1.0.jar" | cut -d ' ' -f 1)
+  wrong=${hash//[0-9]/a}
+  echo '<components>' >"$work/none.xml"
+  for file in "$hash" "$wrong"; do
+    printf '%s\n' '<component group="test.group" name="TEST-a" version="1.0">' \
+      '<artifact name="TEST-a-1.0.jar">' "<sha256 value=\"$file\" origin=\"TEST\"/>" >"$work/$file.xml"
+  done
+  new_hashes "$work/none.xml" "$work/$hash.xml" >"$work/list"
+  [ "$(<"$work/list")" = "test/group/TEST-a/1.0/TEST-a-1.0.jar $hash" ] || fail "a new hash was not found"
+  confirm "$work/list" "file://$here" || fail "a right hash was not confirmed"
+  new_hashes "$work/$hash.xml" "$work/$wrong.xml" >"$work/list"
+  if confirm "$work/list" "file://$here"; then fail "a wrong hash was confirmed"; fi
+  [ -z "$(new_hashes "$work/$hash.xml" "$work/$hash.xml")" ] || fail "an old hash was new"
+}
+
 check_files() {
   local file
+  test_confirm
   write_files
   if [ -n "$(changed_files)" ]; then
     changed_files
