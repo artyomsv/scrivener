@@ -52,6 +52,56 @@
         }
       }
     },
+    "storage": {
+      "description": "The live S3 storage. Only the backup jobs use it so far.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "endpoint",
+        "provider",
+        "backupReadKeyId",
+        "backupStatusKeyId"
+      ],
+      "properties": {
+        "endpoint": { "$ref": "#/$defs/endpoint" },
+        "provider": { "$ref": "#/$defs/provider" },
+        "backupReadKeyId": { "$ref": "#/$defs/keyId" },
+        "backupStatusKeyId": { "$ref": "#/$defs/keyId" },
+        "buckets": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["vault", "corpus", "control"],
+          "properties": {
+            "vault": { "$ref": "#/$defs/bucket" },
+            "corpus": { "$ref": "#/$defs/bucket" },
+            "control": { "$ref": "#/$defs/bucket" }
+          }
+        },
+        "addressRanges": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/range" }
+        }
+      }
+    },
+    "backup": {
+      "description": "The backup place, another account in another building.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["endpoint", "provider", "keyId", "bucket", "controlBucket"],
+      "properties": {
+        "endpoint": { "$ref": "#/$defs/endpoint" },
+        "provider": { "$ref": "#/$defs/provider" },
+        "keyId": { "$ref": "#/$defs/keyId" },
+        "bucket": { "$ref": "#/$defs/bucket" },
+        "controlBucket": { "$ref": "#/$defs/bucket" },
+        "addressRanges": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/range" }
+        }
+      }
+    },
     "ingress": {
       "description": "Who may reach \"web\" from outside.",
       "type": "object",
@@ -98,6 +148,13 @@
         "databaseApp",
         "databaseWorker",
         "databaseCa",
+        "databaseBackup",
+        "databaseKeycloakBackup",
+        "databaseLogClean",
+        "storageBackupRead",
+        "storageBackupStatus",
+        "backupPlace",
+        "backupRecipient",
         "loginCa",
         "loginClient",
         "corpusSigningKey",
@@ -110,6 +167,14 @@
         "databaseApp": { "$ref": "#/$defs/secret" },
         "databaseWorker": { "$ref": "#/$defs/secret" },
         "databaseCa": { "$ref": "#/$defs/secret" },
+        "databaseBackup": { "$ref": "#/$defs/secret" },
+        "databaseKeycloakBackup": { "$ref": "#/$defs/secret" },
+        "databaseLogClean": { "$ref": "#/$defs/secret" },
+        "storageBackupRead": { "$ref": "#/$defs/secret" },
+        "storageBackupStatus": { "$ref": "#/$defs/secret" },
+        "storageCa": { "$ref": "#/$defs/secret" },
+        "backupPlace": { "$ref": "#/$defs/secret" },
+        "backupRecipient": { "$ref": "#/$defs/secret" },
         "loginCa": { "$ref": "#/$defs/secret" },
         "loginClient": { "$ref": "#/$defs/secret" },
         "corpusSigningKey": { "$ref": "#/$defs/secret" },
@@ -129,7 +194,7 @@
       }
     },
     "opsTools": {
-      "description": "Only for the bundled services.",
+      "description": "The jobs, and the files of the bundled services.",
       "type": "object",
       "additionalProperties": false,
       "required": ["image"],
@@ -153,13 +218,14 @@
     }
   },
   "then": {
-    "required": ["opsTools"],
     "properties": { "secrets": { "required": ["bundled"] } }
   },
   "else": {
     "properties": {
       "database": { "required": ["addressRanges"] },
-      "login": { "required": ["addressRanges"] }
+      "login": { "required": ["addressRanges"] },
+      "storage": { "required": ["addressRanges"] },
+      "backup": { "required": ["addressRanges"] }
     }
   },
   "$defs": {
@@ -178,6 +244,25 @@
       "description": "A digest and no tag.",
       "type": "string",
       "pattern": "^[a-z0-9.-]+(:[0-9]+)?(/[a-z0-9][a-z0-9._-]*)+@sha256:[0-9a-f]{64}$"
+    },
+    "endpoint": {
+      "description": "An S3 address without a path. The backup job refuses one without TLS.",
+      "type": "string",
+      "pattern": "^https://[a-z0-9]+([.-]+[a-z0-9]+)*(:[0-9]{1,5})?$"
+    },
+    "provider": {
+      "description": "The name that rclone has for the maker of the storage.",
+      "type": "string",
+      "pattern": "^[A-Za-z0-9]+$"
+    },
+    "keyId": {
+      "description": "The public half of an S3 key. The secret half is in a Secret.",
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{1,128}$"
+    },
+    "bucket": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$"
     },
     "namespace": {
       "type": "string",

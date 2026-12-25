@@ -128,6 +128,7 @@ flowchart TD
 - A user with a role but no vault can use the admin pages. P02 shows a link to them.
 - A missing role shows "Page not found", not "Forbidden".
 - **Return path.** Before a jump to `/welcome` or `/unlock`, `session/returnPath.ts` stores the wanted path in `sessionStorage` (key `docvault.return`). It is read once and deleted. It is used only if it matches a known route pattern with UUIDs. Anything else is ignored. The home page is not stored. After the login the service always opens `/`; there the app takes the return path, and the guard decides again for this page.
+- **Reason for the welcome page.** The same file stores why the user comes to P01, because a logout is a page load by way of Keycloak: `LOGIN_ENDED`, `LOGGED_OUT` or `ACCOUNT_DELETED` (key `docvault.reason`). P01 reads it once and deletes it. Any other text is ignored. The reason is never in the address: else a foreign link could say "Your account is deleted."
 
 ### 2.4 Code splitting
 
@@ -182,7 +183,7 @@ The list of flags `docvault.features.<name>` comes from `GET /api/public-config`
 | Form input | Component state | yes, the page is removed |
 | Theme, language, width of split panes | `localStorage`, keys `docvault.theme`, `docvault.lang`, `docvault.layout` | no |
 | Files that wait to be sent | `session/pendingFiles.ts`: `File` objects of the device of the user, no vault data | no, but only their number is shown |
-| Return path | `sessionStorage` | no |
+| Return path, reason for the welcome page | `sessionStorage` | no |
 
 There is no global state library. `session` uses `useSyncExternalStore`.
 
@@ -420,7 +421,7 @@ Phone
 
 | Page or state | Around the page |
 |---|---|
-| P01 | Only the name of the app. The footer belongs to the page |
+| P01 | Only the name of the app. Its footer stands after `main` |
 | P02, P31, X1 to X4, X6 | Name of the app, link to P31, language |
 | Any other page as long as nobody knows the user | The same |
 | Any other page with `OPEN` | The whole navigation |
@@ -485,9 +486,9 @@ Each page sheet names only what is special. If a sheet says "common", this table
 **Content, from top to bottom**
 
 1. Name of the app and one sentence: "Keep your documents locked with your own key, find them, and prepare your tax return."
-2. Message area, only if there is a reason: "Your login ended.", "You are logged out.", "Your account is deleted.", or the login service is down.
+2. Message area, only if there is a reason: "Your login ended.", "You are logged out.", "Your account is deleted.", or the login service is down. The first three come from the list of section 2.3. "You are logged out." and "Your account is deleted." are shown only when `GET /api/me` answers `ANONYMOUS`.
 3. Primary button "Log in".
-4. Three short points with the true sentences of architecture.md 4.2: copied data stays closed; we store no key that opens your vault; your vault is open only during your session and for jobs that you started.
+4. Three points with the true sentences of architecture.md 4.2, word by word: `promise.copy`, `promise.no_key`, `promise.session`. Their headings only name the topic and promise nothing.
 5. "You need an account. Accounts are made by the operator." (FR-12)
 6. Footer: language switch, theme switch, Privacy, version.
 
@@ -496,7 +497,8 @@ Each page sheet names only what is special. If a sheet says "common", this table
 | State | Display |
 |---|---|
 | Loading | The page is static. The button works at once |
-| Already logged in | Goes to the return path or to `/` |
+| Already logged in | Goes to the return path or to `/`. Not with the message "Your login ended.": if the service says both, the user would go around in a circle |
+| `GET /api/me` or `GET /api/public-config` fails with another code | The page stays as it is. Without a version, no version is shown |
 | `login_service_unavailable` | "The login service does not answer. Your documents are not affected." Button "Try again" |
 | Unsupported browser | Screen X6 |
 | Locked, waiting, partial, empty | Do not exist here |
@@ -1237,6 +1239,8 @@ States: `DRAFT` without a file: "File is missing" / no earlier version: "First v
 
 **Content:** what the app stores and where (countries); the true sentences of architecture.md 4.2, word by word, also "They can see technical data ..."; what the running server and an AI provider can read; how long data is kept; your rights and the contact of the operator; what the log holds. A lawyer checks the text before the first invited household. It is a static text in both languages with a version and a date. It works without login and in every app state.
 
+**True today and planned:** a sentence about a function that does not work yet has the mark "Planned". The change that finishes the function also changes the mark in `app/privacy/content.ts`, the version and the date of the text. Until a lawyer has read it, a bar above the text says that it is a draft. Without a value from the operator, the countries and the contact are not invented: the page says that they are missing.
+
 ### P32 Not found, `*`
 
 "This page does not exist." Buttons "Home" and "Documents". Same page for a wrong ID in a path and for a missing role. The unknown path is not sent to the server and not shown on the page.
@@ -1336,6 +1340,7 @@ Behaviour from React Aria Components, look from CSS Modules with tokens. No comp
 | `MoneyField` | CHF and other currencies | Own component on a text field. Decimal text, never a JavaScript number |
 | `DateField`, `YearField` | | Typed input first, calendar second |
 | `Select`, `ComboBox`, `MultiSelect` | error, hint, off | `ComboBox`: free text with suggestions. `MultiSelect`: a filter, its button shows the label and the number of chosen values. `Select` and `MultiSelect` are buttons, which have no `aria-invalid`: the error is in their description |
+| `SegmentedButtons` | | Two to four short choices in one row, buttons with `aria-pressed`. Works at once |
 | `Checkbox`, `RadioGroup`, `Switch` | error, hint, off | `Checkbox`: "yes" is orange, "pick" only selects something and is ink. A `Switch` works at once and has no error |
 | `FileDrop` | idle, over, off | Always with a button |
 | `Dialog`, `AlertDialog`, `SidePanel` | `AlertDialog`: `aboveDialogs`, only for `D-LOCK-WARNING` | Name is required by type |
