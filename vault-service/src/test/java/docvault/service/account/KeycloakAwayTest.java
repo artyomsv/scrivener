@@ -1,0 +1,131 @@
+package docvault.service.account;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import docvault.arch.Covers;
+import docvault.service.db.PoolSettings;
+import docvault.service.ops.TestCertificate;
+import io.quarkus.test.common.WithTestResource;
+import io.quarkus.test.junit.QuarkusTest;
+import io.vertx.core.json.JsonObject;
+import java.net.http.HttpResponse;
+import java.nio.file.Path;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Consumer;
+import org.eclipse.microprofile.config.ConfigProvider;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
+
+/**
+ * T-SES-11: a person logs in while Keycloak is away (docs/spec/01, section 12). The browser must
+ * end on a page with the reason. The end of a token without Keycloak is in KeycloakLoginTest.
+ */
+@QuarkusTest
+@WithTestResource(TestKeycloak.class)
+@WithTestResource(PoolSettings.class)
+@Covers({"FR-01", "NFR-11"})
+class KeycloakAwayTest {
+
+    private static final String LOGIN = "/api/auth/login";
+    private static final String ME = "/api/me";
+    private static final Duration LIMIT = Duration.ofSeconds(30);
+
+    private static final Set<String> SECRETS = ConcurrentHashMap.newKeySet();
+
+    private final HeldOutput output = new HeldOutput();
+
+    /** TestKeycloak sets it. It changes who answers at the address of Keycloak. */
+    Consumer<String> wayToKeycloak;
+
+    @BeforeEach
+    void start() {
+        output.start();
+    }
+
+    @AfterEach
+    void noSecretIsInTheOutput() {
+        wayToKeycloak.accept(TestKeycloak.OPEN);
+        String text = output.end();
+
+        assertEquals(0, HeldOutput.secretsIn(text, SECRETS), "no code and no cookie is there");
+        System.out.print(text);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {TestKeycloak.CLOSED, TestKeycloak.WRONG, TestKeycloak.SILENT})
+    void theLoginEndsOnTheWelcomePageWithTheReason(String away) throws Exception {
+        KeycloakBrowser browser = newBrowser();
+        wayToKeycloak.accept(away);
+
+        assertFalse(browser.open(LOGIN));
+
+        assertEquals("/welcome", browser.place());
+        assertReason(browser);
+        // The person presses "Log in" once more: again a page, and one step only.
+        HttpResponse<String> again = browser.get(LOGIN);
+        assertEquals(302, again.statusCode());
+        assertEquals("/welcome", again.headers().firstValue("Location").orElse(""));
+
+        wayToKeycloak.accept(TestKeycloak.OPEN);
+        waitUntilTheReasonIsGone(browser);
+        assertFalse(browser.open(LOGIN));
+        assertTrue(browser.asksFor("password"), "the login works again");
+    }
+
+    /** The person fills the form, and then Keycloak goes away. */
+    @ParameterizedTest
+    @CsvSource({"closed, TEST-user-9", "wrong, TEST-user-10", "silent, TEST-user-11"})
+    void theCallbackEndsOnTheWelcomePageWithTheReason(String away, String name) throws Exception {
+        KeycloakBrowser browser = KeycloakBrowser.atTheSecondFactor(name, SECRETS);
+        browser.atTheCallback(() -> wayToKeycloak.accept(away));
+        String code = OneTimeCode.of(config(TestKeycloak.KEY), 0);
+        SECRETS.add(code);
+
+        boolean isAtTheStartPage = browser.send(Map.of("otp", code));
+
+        assertEquals("/welcome", browser.place());
+        assertFalse(isAtTheStartPage);
+        assertReason(browser);
+
+        wayToKeycloak.accept(TestKeycloak.OPEN);
+        browser.atTheCallback(() -> {});
+        waitUntilTheReasonIsGone(browser);
+        assertTrue(browser.open(LOGIN), "Keycloak still knows the person");
+        assertEquals(200, browser.get(ME).statusCode());
+    }
+
+    private static KeycloakBrowser newBrowser() {
+        Path certificate = Path.of(config("docvault.tls.certificate"));
+        return new KeycloakBrowser(TestCertificate.clientFor(certificate), SECRETS);
+    }
+
+    /** The welcome page asks this path, and shows the reason. */
+    private static void assertReason(KeycloakBrowser browser) throws Exception {
+        HttpResponse<String> answer = browser.getAsScript(ME);
+        assertEquals(503, answer.statusCode());
+        assertEquals(
+                "login_service_unavailable", new JsonObject(answer.body()).getString("code"));
+    }
+
+    /** What "Try again" does. */
+    private static void waitUntilTheReasonIsGone(KeycloakBrowser browser) throws Exception {
+        Instant end = Instant.now().plus(LIMIT);
+        while (browser.getAsScript(ME).statusCode() != 200) {
+            assertTrue(Instant.now().isBefore(end), "the page still shows the reason");
+            Thread.sleep(500);
+        }
+    }
+
+    private static String config(String name) {
+        return ConfigProvider.getConfig().getValue(name, String.class);
+    }
+}

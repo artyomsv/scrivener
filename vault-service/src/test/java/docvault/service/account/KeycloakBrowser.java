@@ -1,5 +1,9 @@
 package docvault.service.account;
 
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import docvault.service.ops.TestCertificate;
 import java.io.IOException;
 import java.net.URI;
 import java.net.URLEncoder;
@@ -9,6 +13,7 @@ import java.net.http.HttpRequest.BodyPublishers;
 import java.net.http.HttpResponse;
 import java.net.http.HttpResponse.BodyHandlers;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
 import java.time.Duration;
 import java.util.HashMap;
 import java.util.Map;
@@ -17,6 +22,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+import org.eclipse.microprofile.config.ConfigProvider;
 
 /**
  * A browser at the app and at the login pages of the real Keycloak. TestBrowser is for the
@@ -43,6 +49,10 @@ final class KeycloakBrowser {
     private final Map<Integer, Map<String, String>> cookies = new ConcurrentHashMap<>();
 
     private String page = "";
+    private String place = "";
+
+    /** Runs when Keycloak sends the browser back, before the app sees the code. */
+    private Runnable atTheCallback = () -> {};
 
     KeycloakBrowser(HttpClient client, Set<String> secrets) {
         this.client = client;
@@ -56,6 +66,34 @@ final class KeycloakBrowser {
         return copy;
     }
 
+    /** A new browser. Its person has given the right password. */
+    static KeycloakBrowser atTheSecondFactor(String name, Set<String> secrets)
+            throws IOException, InterruptedException {
+        KeycloakBrowser browser =
+                new KeycloakBrowser(
+                        TestCertificate.clientFor(Path.of(config("docvault.tls.certificate"))),
+                        secrets);
+        assertFalse(browser.open("/api/auth/login"));
+        assertTrue(browser.asksFor("password"));
+        assertFalse(
+                browser.send(Map.of("username", name, "password", config(TestKeycloak.PASSWORD))));
+        assertTrue(browser.asksFor("otp"), "the password alone is not enough");
+        return browser;
+    }
+
+    private static String config(String name) {
+        return ConfigProvider.getConfig().getValue(name, String.class);
+    }
+
+    void atTheCallback(Runnable step) {
+        atTheCallback = step;
+    }
+
+    /** The path of the app where the last way has ended. "web" has these pages. */
+    String place() {
+        return place;
+    }
+
     /** The person stays logged in at Keycloak. */
     void forgetTheApp() {
         cookies.remove(URI.create(APP).getPort());
@@ -65,6 +103,13 @@ final class KeycloakBrowser {
     HttpResponse<String> get(String path) throws IOException, InterruptedException {
         URI address = URI.create(APP + path);
         return exchange(HttpRequest.newBuilder(address), address);
+    }
+
+    /** As the web app sends it. */
+    HttpResponse<String> getAsScript(String path) throws IOException, InterruptedException {
+        URI address = URI.create(APP + path);
+        return exchange(
+                HttpRequest.newBuilder(address).header("X-Requested-With", "JavaScript"), address);
     }
 
     /** Opens a path of the app. True when the way ends at the start page. */
@@ -104,6 +149,7 @@ final class KeycloakBrowser {
             throws IOException, InterruptedException {
         HttpRequest.Builder request = first;
         URI address = start;
+        place = "";
         for (int step = 0; step < LONGEST_WAY; step++) {
             HttpResponse<String> answer = exchange(request, address);
             page = answer.body();
@@ -115,8 +161,13 @@ final class KeycloakBrowser {
             while (word.find()) {
                 secrets.add(word.group(1));
             }
-            if (address.toString().split("\\?", 2)[0].equals(APP + "/")) {
-                return true;
+            String target = address.toString().split("\\?", 2)[0];
+            if (target.equals(APP + "/") || target.equals(APP + "/welcome")) {
+                place = address.toString().substring(APP.length());
+                return place.equals("/");
+            }
+            if (target.equals(APP + "/api/auth/callback")) {
+                atTheCallback.run();
             }
             request = HttpRequest.newBuilder(address);
         }

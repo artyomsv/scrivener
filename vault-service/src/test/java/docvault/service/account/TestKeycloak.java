@@ -5,6 +5,8 @@ import docvault.service.ops.TestCertificate;
 import io.quarkus.test.common.QuarkusTestResourceLifecycleManager;
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.net.InetAddress;
+import java.net.ServerSocket;
 import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -34,7 +36,7 @@ public final class TestKeycloak implements QuarkusTestResourceLifecycleManager {
     static final String KEY = "test.keycloak.key";
 
     /**
-     * The test gets a switch in the field with this name. It takes one of the three words below.
+     * The test gets a switch in the field with this name. It takes one of the four words below.
      */
     static final String SWITCH = "wayToKeycloak";
 
@@ -44,8 +46,11 @@ public final class TestKeycloak implements QuarkusTestResourceLifecycleManager {
     /** Another server answers with 404, as the entrance of a cluster without a Keycloak does. */
     static final String WRONG = "wrong";
 
+    /** Somebody takes the connection and then says nothing. */
+    static final String SILENT = "silent";
+
     /** Each test has its own person, because Keycloak takes a one-time code only once. */
-    private static final int PEOPLE = 8;
+    private static final int PEOPLE = 11;
 
     private static final Path TEMPLATES = Path.of("../deploy/keycloak");
     private static final String LIFE = "\"accessTokenLifespan\": 300,";
@@ -67,6 +72,7 @@ public final class TestKeycloak implements QuarkusTestResourceLifecycleManager {
     private GenericContainer<?> container;
     private Door door;
     private int wrongTarget;
+    private ServerSocket silent;
 
     @Override
     public Map<String, String> start() {
@@ -80,6 +86,7 @@ public final class TestKeycloak implements QuarkusTestResourceLifecycleManager {
         door = new Door(container.getMappedPort(PORT));
         // The TestIssuer has the same certificate, but not this realm.
         wrongTarget = URI.create(settings.get("docvault.login.url")).getPort();
+        silent = silentPort();
         settings.put("docvault.login.url", "https://localhost:" + door.port() + "/realms/docvault");
         settings.put(PASSWORD, password);
         settings.put(KEY, key);
@@ -97,7 +104,18 @@ public final class TestKeycloak implements QuarkusTestResourceLifecycleManager {
             case OPEN -> door.leadTo(container.getMappedPort(PORT));
             case CLOSED -> door.close();
             case WRONG -> door.leadTo(wrongTarget);
+            case SILENT -> door.leadTo(silent.getLocalPort());
             default -> throw new IllegalArgumentException(way);
+        }
+    }
+
+    /** The system takes the connections, but nobody reads from them. */
+    private static ServerSocket silentPort() {
+        try {
+            // nosemgrep: unencrypted-socket it never sends a byte
+            return new ServerSocket(0, 50, InetAddress.getLoopbackAddress());
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
         }
     }
 
@@ -105,6 +123,9 @@ public final class TestKeycloak implements QuarkusTestResourceLifecycleManager {
     public void stop() {
         if (door != null) {
             door.close();
+        }
+        if (silent != null) {
+            Door.end(silent);
         }
         if (container != null) {
             container.stop();
