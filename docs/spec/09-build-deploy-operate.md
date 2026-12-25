@@ -279,7 +279,7 @@ One job, so no image leaves the machine. This follows rule 4 of section 1.
 2. Rules and scan: `ci/image-scan.sh` (section 6), and `ci/image-rules.sh`: user is not root, no shell in `agent` and `gateway`, no network tools in `docproc`, start options of section 7.3, labels, licence files, no file and no variable with a secret, also in a layer below. Compilers count as network tools. The self-test `ci/test-image-rules.sh` plants a fault for each rule (T-OPS-09).
 3. Start: `ci/test-images.sh` starts `vault-service` with a database and its command `migrate`, `ci/test-web.sh` starts `web`, and `ci/test-web-proxy.sh` starts it with a small test service behind it.
 4. Browser: `ci/component-page.sh`, then `ci/browser-set.sh` starts the local stack and runs the browser tests `@pr`. Later one path: login, first run, upload, read, lock, unlock.
-5. Marker search: `ci/search-stack.sh` stops this stack and searches its logs and disks (part 10, section 8).
+5. Marker search: `ci/search-stack.sh` makes a backup of this stack and searches it (part 10, section 7.2). Then it stops the stack and searches its logs and disks (part 10, section 8).
 
 It is red when an image does not build or start, breaks a rule of step 2 or has writable files, when `web` sends a wrong header, writes a body to a file or forwards a wrong path (section 9), when a browser test is red, when the marker search finds something or could not read a place, or when a planted fault is not found. A finding of the scan is only a warning here. The other tests of `testStack` run in `local-init` of `ci.yml`.
 

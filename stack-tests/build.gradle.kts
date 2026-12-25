@@ -19,6 +19,11 @@ tasks.named<Test>("testStack") {
     if (searchedStack == null) excludeTags("search") else includeTags("search")
   }
   searchedStack?.let { systemProperty("docvault.stack.project", it) }
+  // BackupCopyTest needs the running stack, and StackSearchTest stops it.
+  systemProperty(
+    "junit.jupiter.testclass.order.default",
+    "org.junit.jupiter.api.ClassOrderer\$OrderAnnotation",
+  )
   systemProperty("docvault.stack.folder", stackFolder.get().asFile.path)
   // Java asks the system for each name, and not each system knows the names under "localhost".
   systemProperty("jdk.net.hosts.file", file("hosts").path)
