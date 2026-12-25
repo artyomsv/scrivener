@@ -135,6 +135,8 @@ They read the files of the repository as text, so they see Java, SQL, YAML, Dock
 
 Two users with vaults: **A** (the owner of all data) and **B** (the attacker). A has at least one record of each type of README 6, made through the API. Then B, with an own open vault, attacks. More attackers: B with a locked vault, a user without a vault, a user with role `operator`, one with `corpus-editor`, and the runner token.
 
+Only B gets an open vault, when vault sessions exist. The users with a role have an own vault too, so a request with two IDs reaches the check of each.
+
 ### 6.2 The endpoint test (T-ISO-01)
 
 The test is in tier 2, in the tests of `vault-service`. A test of the running stack sees only addresses: it cannot ask the framework for its routes, read the rows of A, or have a route with a planted fault.
@@ -147,13 +149,13 @@ The test is in tier 2, in the tests of `vault-service`. A test of the running st
 | `ID` | Path has an ID | Each attacker sends the ID of A with a **valid** body. Answer: 404 `not_found` |
 | `BODY_ID` | Body has an ID, for example documents of a run or the receipt of a freeze | 404 `not_found`, nothing is created |
 | `LIST` | Gives many records | No ID, name or count of A |
-| `SELF` | Only the own user | B sees B |
+| `SELF` | Only the own user | B sees B. A and B have a vault, so `vault_exists` is a good answer of the path that makes one |
 | `ROLE` | Admin path | Users without the role: 403 `role_missing` |
 | `PUBLIC` | Anonymous or public data | No user data in the answer |
 
 3. A route without an entry fails. An entry without a route fails. An entry with the wrong class fails: by its state, its path, its body and its answer in the OpenAPI file, or by the answers of the service.
-4. For `ID` and `BODY_ID`, the same request is sent with a random UUID. Status, headers and body must be equal, except `requestId`. So an answer does not tell if an ID exists. A and B must each get an answer for their own IDs, or 404 would prove nothing. A request with more than one ID is sent once for each of them.
-5. After all attacks, the rows and S3 objects of A have the same hashes as before, and A can still open them. The access log of A has no line of B.
+4. For `ID` and `BODY_ID`, the same request is sent with a random UUID. Status, headers and body must be equal, except `requestId`. So an answer does not tell if an ID exists. A and B must each get an answer for their own IDs, or 404 would prove nothing. A request with more than one ID is sent once for each of them. The attacker without a vault has no own IDs and sends only IDs of A.
+5. After all attacks, the rows and S3 objects of A have the same hashes as before, and A can still open them. The access log of A has no line of B. The test compares the rows of A around each request of another user, and the rows of the attacker around refused requests.
 6. For `V+F` routes, B sends a passed check of B; then a check of A.
 
 If B has a locked vault, a `V` route may answer 423 `vault_locked`; it must be the same answer for an ID of A and a random ID.
@@ -421,7 +423,7 @@ The server is the module `fake-ai`. A script file gives one answer per request, 
 | T-PAC-05 | Freeze: the copy never changes after new values; attachments; lists; receipt; each key in the guide has its German text in the copy | 2 |
 | T-PAC-06 | eSteuerauszug: "Import this PDF", the download has the same hash as the upload, totals are shown | 2, 4 |
 | T-PAC-07 | Definitions of the tax pack: document types, fields and official sources are those of part 07, sections 5, 6 and 18.1. No field of 07, section 6.5. The sections and lines of the form of 2026 are those of 07, section 10.2; no ID is there twice, and each line has a name. Each supported line has its names of 07, section 17, or a reason. A source that ended is not needed for a later year. The title of each source has a text in both languages | 1 |
-| T-PAC-08 | Texts of each pack in the UI: each key of the pack has a text in both languages, and `germanText` is equal to the German messages | 1 |
+| T-PAC-08 | Texts of each pack in the UI: each key of the pack has a text in both languages, and `germanText` is equal to the German messages. Each note and step that the code of a rule writes has a German text | 1 |
 | T-PAC-09 | Constants of the tax pack: each one has a source, a place in it, a read date, a value and a unit. No ID is there twice, and each ID fits its year and column. The year is the year of the class of the rule set. A year has a return only with a rule set. ID, column, value, unit, source, place and read date are those of part 07, section 12 | 1 |
 | T-PAC-10 | Instructions of the tax pack: each type with a field has the common rules of 07, section 7.2, and the schema of 06, section 6.3, with only its own fields. Headings, fixed words and topics are those of part 07. Each row of 07, section 7.3, has its rule. The analyst names each topic without support. A changed text without a new version is found | 1 |
 
@@ -543,7 +545,8 @@ Rules:
 | T-OPS-15 | `ci/release-verify.sh` (part 11, section 11.2): each refusal gives its code, also for each wrong form that the schema refuses; a jump over a release with a removed column or a new format gives `restore`. It runs with only the programs that it names | 1 |
 | T-OPS-16 | Way back (part 11, section 11.6): each kind of statement in a Flyway file gives its class; a breaking file that does not replace `ops.oldest_app_schema()` is red; the older build starts after an added column and refuses after a removed one | 1, 2 |
 | T-OPS-17 | Smoke test (part 11, section 11.5): green against the running stack with only bash and curl, under 30 s; each planted fault gives its exit code; no part of an answer is in the output, and no request goes to a foreign address | 3 |
-| T-OPS-18 | AI providers of the configuration (06, section 3.4): each reason to stay off has its code; an empty list is valid; an old price is only a warning; no other provider takes the place of the default; the log has no key and no address | 1, 2 |
+| T-OPS-18 | AI providers of the configuration (06, section 3.4): each reason to stay off has its code; an empty list is valid; an old price is only a warning; no other provider takes the place of the default; the log has no key and no address; `GET /api/ai/providers` gives only the providers that are on, without price and address | 1, 2 |
+| T-OPS-19 | `after-restore.sql` (part 09, section 21): each change of the list, for all users and no more; a second run changes nothing; a missing or wrong AI cost, another role, another database and a fault in the middle change nothing; row-level security stays forced; a new table without a decision is red | 3 |
 
 ---
 
@@ -589,7 +592,7 @@ Systems (without naming a device or a password app of a person): Windows 10 and 
 
 ### 19.2 Spike 2: OCR in a locked sandbox
 
-Questions S2-1 to S2-10, pass marks, set-up, steps and the stop sign are in [04-jobs-and-sandbox.md](04-jobs-and-sandbox.md), section 27. Added here:
+Questions S2-1 to S2-10, pass marks, set-up, steps and the stop sign are in [04-jobs-and-sandbox.md](04-jobs-and-sandbox.md), section 27. **Results so far:** the [record](../spikes/spike-2-ocr.md) answers S2-3, S2-4 for `OCR`, and S2-5. Added here:
 
 | Point | Rule |
 |---|---|
@@ -766,7 +769,7 @@ Tests that are not in the tables (for example T-ARC-14 or T-SES-08) guard a cont
 | NFR-26 | 04 | T-SBX-04, T-SBX-09, T-ISO-09 |
 | NFR-27 | 04 | T-GTW-01, T-GTW-02, T-GTW-04, T-GTW-05, T-JOB-10 |
 | NFR-30 | - | document |
-| NFR-31 | 08, 06 | T-UIX-08, T-ARC-26 |
+| NFR-31 | 08, 06 | T-UIX-08, T-ARC-26, T-OPS-18 |
 | NFR-32 | 08, 06 | T-UIX-08, T-AGT-05 |
 | NFR-33 | 06 | T-OPS-18, document |
 | NFR-34 | 09 | T-MAN-04, document |
@@ -783,7 +786,7 @@ Tests that are not in the tables (for example T-ARC-14 or T-SES-08) guard a cont
 | NFR-51 | 05 | T-PER-01, T-PER-02, T-PER-05, T-SES-10 |
 | NFR-52 | 04, 05 | T-PER-03, T-PER-04, T-JOB-08 |
 | NFR-53 | 09 | T-OPS-05; the number is measured in operation |
-| NFR-54 | 09, 11 | T-OPS-02, T-OPS-03, T-OPS-16, T-MAN-03, T-CPY-05 |
+| NFR-54 | 09, 11 | T-OPS-02, T-OPS-03, T-OPS-16, T-OPS-19, T-MAN-03, T-CPY-05 |
 | NFR-55 | 05, 09 | T-DOC-12, T-DOC-13, T-OPS-02 |
 | NFR-56 | 01, 02 | T-CRY-06, T-SRC-02 |
 | NFR-57 | 05 | T-UPL-01, T-UPL-04 |

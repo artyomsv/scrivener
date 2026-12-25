@@ -104,7 +104,7 @@ The product name can change (D13). So no module, package, table, path or configu
 | `sandbox-probe` | Java program, JDK only | `docvault.probe` | Proves the network walls before the work starts | JDK |
 | `gateway` | Java program, no framework | `docvault.gateway` | AI route and job route | JDK, `job-contract`, Jackson core (JSON reader and writer only). For tests: `fake-ai` |
 | `agent` | Java program | `docvault.agent` | Sandbox B: value reading, split proposal, agent loop, five tools | `vault-crypto`, `job-contract`, `text-index`, LangChain4j |
-| `docproc` | Python program (no Gradle code) | `docproc` | Sandbox A: virus scan, parsing, OCR, page images. Also the offline command `corpus-text` for the corpus editor (06) | Tink for Python, docling, Tesseract, ClamAV |
+| `docproc` | Python program (no Gradle code) | `docproc` | Sandbox A: virus scan, parsing, OCR, page images. Also the offline command `corpus-text` for the corpus editor (06) | Tink for Python, docling, RapidOCR, ClamAV |
 | `ui` | npm project | - | Web app | npm only |
 | `web` | nginx image | - | Serves `ui`, proxies `/api` | output of `ui` |
 | `arch` | Java tests | `docvault.arch` | Architecture tests, read files as text. The annotation `@Covers` for the tests of all modules; the plugin `docvault.test-tier` adds it (10, section 1) | JUnit, SnakeYAML for the workflow files |
@@ -191,7 +191,7 @@ Foreign images: PostgreSQL, Keycloak, SeaweedFS (local, test, k3s), a daily Clam
 | nginx | official image `nginx` 1.30.9, Alpine, slim | Seen |
 | Node | 26 (26.15.0) | Seen |
 | React / TypeScript / Vite | 19.3.1 / 7.0.2 / 8.4.4. TypeScript 7 checks the types. ESLint needs the program interface of TypeScript 6, so 6.0.3 is there only for ESLint and for `openapi-typescript` | Seen |
-| Python, docling, Tesseract, ClamAV | newest stable; German language data in the image. ClamAV: only 1.4.6 was tested, `freshclam` recommends 1.4.7 | Check in spike 2 |
+| Python, docling, RapidOCR, ClamAV | newest stable; the models of RapidOCR in the image. RapidOCR 3.10.1 was measured (spike 2, [record](../spikes/spike-2-ocr.md)). ClamAV: only 1.4.6 was tested, `freshclam` recommends 1.4.7 | Check in spike 2 |
 | React Router / TanStack Query | 8.5.3 / 5.108.7 | Seen |
 | React Aria Components | 1.23.0. Works with the strict CSP after two small changes (08, section 21) | Seen |
 | Lingui (`@lingui/core`) | 6.13.0. Works with the strict CSP. Second choice: i18next | Seen |
@@ -595,7 +595,7 @@ A replacement works the same way for both kinds: the new row goes from `UNTESTED
 | State | Text in the UI (key) | Set by |
 |---|---|---|
 | `MACHINE` | "read by machine" (`value.machine`) | Intake of `EXTRACT` or `STATEMENT_IMPORT` |
-| `UNCLEAR` | "unclear" (`value.unclear`) | Intake: low confidence, no place found, or two readings differ |
+| `UNCLEAR` | "unclear" (`value.unclear`) | Intake: low confidence, a wrong sign in a number, no place found, or two readings differ |
 | `CALCULATED` | "calculated" (`value.calculated`) | Code, from other values. Needs the check state of its inputs |
 | `CHECKED` | "checked by a person" (`value.checked`) | A person confirmed, corrected or added the value |
 
@@ -686,6 +686,7 @@ Each next job is made in the intake, so only while the vault is open.
 | `STARTING` | `RUNNING` | `/job/v1/key` answered with the packet |
 | `STARTING` | `WAITING_UNLOCK` | Vault locked before the packet. Not counted as a try |
 | `STARTING`, `RUNNING` | `QUEUED` or `WAITING_UNLOCK` | Technical error or lost lease, tries left. `tries` + 1, pause before the next claim |
+| `STARTING`, `RUNNING` | `WAITING_UNLOCK` | Restore of a backup (part 09, section 21). Not counted as a try |
 | `STARTING`, `RUNNING` | `FAILED` | Final error, or no tries left |
 | `RUNNING` | `RESULT_STORED` | `/job/v1/result` accepted. The vault may be locked |
 | `RESULT_STORED` | `DONE` | Intake, now or at the next unlock |
@@ -951,7 +952,7 @@ All values are defaults, and all are targets (T), except L66, which was measured
 | L25 | Search text | 200 characters, 10 words | - | `vault-service` |
 | L26 | Life of an export plan | 4 h | `export.plan-ttl` | `vault-service` |
 | L27 | Time for the index save at a lock | 3 s | `index.save-at-lock` | `vault-service` |
-| L28 | OCR confidence below which a value is `UNCLEAR` | 80 of 100 | `upload.min-confidence` | `vault-service` |
+| L28 | OCR confidence below which a value is `UNCLEAR`: amounts (`MONEY`) / all other values | 95 / 80 of 100 | `upload.min-confidence-money`, `upload.min-confidence` | `vault-service` |
 | L29 | Bank statement import | 60 pages, 20 MB unpacked, ratio 200, XML depth 50, 200 values | in the pack and `docproc` | `docproc` |
 | L30 | Pages per OCR job | 40 | `jobs.ocr-pages` | `vault-service` |
 | L31 | Run time of a job | 30 min | `jobs.max-run` | runner, `vault-service` |

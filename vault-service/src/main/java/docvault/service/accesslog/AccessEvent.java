@@ -21,4 +21,9 @@ public record AccessEvent(
             throw new IllegalArgumentException("a lock and its reason belong together");
         }
     }
+
+    /** An action on a record, without a vault session. */
+    public static AccessEvent of(AccessAction action, UUID recordId) {
+        return new AccessEvent(action, Optional.empty(), Optional.of(recordId), Optional.empty());
+    }
 }

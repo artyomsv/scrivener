@@ -6,7 +6,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import docvault.arch.Covers;
 import docvault.service.db.PoolSettings;
-import docvault.service.ops.TestCertificate;
 import io.quarkus.oidc.SecurityEvent;
 import io.quarkus.test.common.WithTestResource;
 import io.quarkus.test.junit.QuarkusTest;
@@ -103,7 +102,7 @@ class KeycloakLoginTest {
 
     @Test
     void thePasswordAloneOpensNothing() throws Exception {
-        KeycloakBrowser browser = atTheSecondFactor("TEST-user-2");
+        KeycloakBrowser browser = KeycloakBrowser.atTheSecondFactor("TEST-user-2", SECRETS);
 
         assertClosed(browser);
         assertFalse(browser.open(LOGIN));
@@ -189,7 +188,9 @@ class KeycloakLoginTest {
                 assertNoLoginService(browser.get(NEEDS + path));
             }
             assertNoLoginService(browser.get(PROBE));
-            assertNoLoginService(browser.get(LOGIN));
+            assertNoLoginService(browser.getAsScript(LOGIN));
+            assertFalse(browser.open(LOGIN));
+            assertEquals("/welcome", browser.place(), "a page does not show JSON");
             wayToKeycloak.accept(TestKeycloak.WRONG);
             assertNoLoginService(browser.get(NEEDS + "login"));
         } finally {
@@ -234,20 +235,8 @@ class KeycloakLoginTest {
     }
 
     private KeycloakBrowser logIn(String name) throws Exception {
-        KeycloakBrowser browser = atTheSecondFactor(name);
+        KeycloakBrowser browser = KeycloakBrowser.atTheSecondFactor(name, SECRETS);
         assertTrue(browser.send(Map.of("otp", code(0))), "both factors open the app");
-        return browser;
-    }
-
-    private static KeycloakBrowser atTheSecondFactor(String name) throws Exception {
-        Path certificate = Path.of(config("docvault.tls.certificate"));
-        KeycloakBrowser browser =
-                new KeycloakBrowser(TestCertificate.clientFor(certificate), SECRETS);
-        assertFalse(browser.open(LOGIN));
-        assertTrue(browser.asksFor("password"));
-        assertFalse(
-                browser.send(Map.of("username", name, "password", config(TestKeycloak.PASSWORD))));
-        assertTrue(browser.asksFor("otp"), "the password alone is not enough");
         return browser;
     }
 

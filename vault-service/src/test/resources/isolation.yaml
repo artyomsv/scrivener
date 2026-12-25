@@ -3,11 +3,13 @@
 #
 #   class   ID, BODY_ID, LIST, SELF, ROLE or PUBLIC (docs/spec/10, section 6.2)
 #   path    a value for each variable of the path. "{document}" stands for the ID of a document
-#   body    a valid body, also with such IDs
+#   body    a valid body, with such an ID in each field for one, also in a field that may be missing
 #
 # IsolationTest makes the records: "{document}" needs its kind "document" there. The attacks come from the
 # class, so an entry holds no user and no expected answer.
 
+aiProviderList:
+  class: PUBLIC
 loginCallback:
   class: PUBLIC
 loginStart:
@@ -16,3 +18,9 @@ meGet:
   class: SELF
 publicConfigGet:
   class: PUBLIC
+# A and B have a vault, so both get vault_exists. VaultCreateTest makes the vaults.
+vaultCreate:
+  class: SELF
+  body: { restart: true }
+vaultGet:
+  class: SELF

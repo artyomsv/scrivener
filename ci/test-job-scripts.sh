@@ -73,6 +73,7 @@ test_paths() {
   same "documents" "java-fast" "$(files pull_request docs/spec/TEST-a.md README.md)"
   same "the lists of codes and tables also test the UI and the database" "java-fast java-services ui" "$(files pull_request docs/spec/README.md)"
   same "the promises and the list of readable fields also test the UI and the database" "java-fast java-services ui" "$(files pull_request docs/architecture.md)"
+  same "the decisions about a restore also test the database" "java-fast java-services" "$(files pull_request docs/spec/09-build-deploy-operate.md)"
   same "the texts of the user interface also test the UI" "java-fast ui images" "$(files pull_request docs/spec/08-user-interface.md)"
   same "the test values of the keys also test the UI" "java-fast java-services ui images semgrep" "$(files pull_request vault-crypto/src/test/vectors/suite-1.json)"
   same "the tokens of the brand also test the UI" "java-fast ui" "$(files pull_request design/brand/tokens.css)"
@@ -100,6 +101,7 @@ test_paths() {
   same "a migration of the database" "java-fast java-services local-init images semgrep" \
     "$(files pull_request vault-service/src/main/resources/db/migration/TEST.sql)"
   same "the scripts of ops-tools" "java-fast local-init images semgrep" "$(files pull_request deploy/ops/TEST.sh)"
+  same "the SQL after a restore" "java-fast java-services local-init images semgrep" "$(files pull_request deploy/ops/TEST.sql)"
   same "the images of the local stack" "java-fast local-init images semgrep" "$(files pull_request deploy/images/TEST.Dockerfile)"
   same "the first start of the local stack" "java-fast local-init ui images semgrep" "$(files pull_request deploy/local/init.sh)"
   same "a made file" "java-fast java-services docproc made-files images" "$(files pull_request testdata/made/TEST-a.pdf)"
@@ -254,6 +256,8 @@ if [[ -z ${SCRIPTS:-} ]]; then
   plant "the database roles" changes.paths '/^extra deploy\/postgres/d'
   plant "the realm of Keycloak" changes.paths '/^extra deploy\/keycloak/d'
   plant "the scripts of ops-tools" changes.paths '/^extra deploy\/ops/d'
+  plant "the decisions about a restore also test the database" changes.paths '/^extra docs\/spec\/09/d'
+  plant "the SQL after a restore" changes.paths '/^extra deploy\/ops\/\*/d'
   plant "the images of the local stack" changes.paths '/^extra deploy\/images\//d'
   plant "the first start of the local stack" changes.paths '/^extra deploy\/local/d'
   plant "a made file" changes.paths '/^extra testdata\/made/d'

@@ -1,8 +1,8 @@
 import type { ReactElement, ReactNode } from "react";
 import type {
+  LockView,
   VaultActions,
   VaultTimes,
-  VaultView,
 } from "../../design/domain/LockState";
 import { NoticeBar } from "../../design/primitives/NoticeBar";
 import { Frame } from "./Frame";
@@ -31,7 +31,7 @@ export interface AppFrameProps {
   children: ReactNode;
 }
 
-function vaultOf({ page, user, times }: ShellFacts): VaultView | undefined {
+function vaultOf({ page, user, times }: ShellFacts): LockView | undefined {
   switch (user.appState) {
     case "OPEN":
       return { state: "open", times };

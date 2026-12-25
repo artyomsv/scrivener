@@ -9,6 +9,11 @@ final class GuideNotes {
     static final String PAPER_TWICE = "ch-zh-tax.note.paper_twice";
 
     static final String PART_YEAR = "ch-zh-tax.note.part_year";
+    static final String CERTIFICATE_UNCLEAR = "ch-zh-tax.note.certificate_unclear";
+    static final String TRAVEL_FREE = "ch-zh-tax.note.travel_free";
+    static final String TRAVEL_TICKET = "ch-zh-tax.note.travel_ticket";
+    static final String TRAVEL_DAYS = "ch-zh-tax.note.travel_days";
+    static final String MEAL_AND_SHIFT = "ch-zh-tax.note.meal_and_shift";
 
     private GuideNotes() {}
 }
