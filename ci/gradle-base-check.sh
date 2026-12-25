@@ -234,9 +234,8 @@ check_quarkus_cache() {
   echo "OK: quarkusBuild and a Quarkus test reuse the configuration cache"
 }
 
-# Asks a server that always answers "503" for a plugin, and prints how often Gradle tried.
-tries_of_gradle() { # folder with gradle.properties
-  local server stopped=yes
+# A server that always answers "503". It writes each request to the file "requests".
+start_server() { # folder. Sets "server", the process
   node -e '
     const fs = require("node:fs");
     const [requests, port] = process.argv.slice(1);
@@ -253,6 +252,12 @@ tries_of_gradle() { # folder with gradle.properties
   server=$!
   # shellcheck disable=SC2016 # the inner shell reads "$0"
   timeout 20 bash -c 'until [ -s "$0" ]; do sleep 0.1; done' "$1/port" || fail "no test server"
+}
+
+# Asks this server for a plugin, and prints how often Gradle tried.
+tries_of_gradle() { # folder with gradle.properties
+  local server stopped=yes
+  start_server "$1"
   cat >"$1/settings.gradle.kts" <<EOF
 pluginManagement {
   repositories {
@@ -295,22 +300,25 @@ check_retries() {
 
 # A small build with our settings, and a plugin that has our name and does not exist.
 asks_for_our_name() { # sed command for the settings, yes or no, title
-  local small=$work/small asked=no
+  local small=$work/small server asked=no
   rm -rf "$small"
   mkdir -p "$small/gradle"
   cp gradlew "$small/"
   cp -R gradle/wrapper "$small/gradle/"
-  sed -n '/^pluginManagement/,/^}/p' settings.gradle.kts | sed '/includeBuild/d' | sed "$1" >"$small/settings.gradle.kts"
+  start_server "$small"
+  sed -n '/^pluginManagement/,/^}/p' settings.gradle.kts |
+    sed -e '/includeBuild/d' -e 's/maven(it) {/& isAllowInsecureProtocol = true;/' -e "$1" >"$small/settings.gradle.kts"
   echo 'plugins { id("docvault.TEST") version "1.0" }' >"$small/build.gradle.kts"
-  if (cd "$small" && DOCVAULT_MAVEN_MIRROR=https://localhost:9/maven2 ./gradlew help --no-configuration-cache \
-    --stacktrace --console=plain -Dorg.gradle.internal.repository.initial.backoff=10) >"$work/log" 2>&1; then
+  if (cd "$small" && MAVEN_CENTRAL_COPY=http://127.0.0.1:$(<port) ./gradlew help --no-configuration-cache \
+    --console=plain -Dorg.gradle.internal.repository.initial.backoff=10) >"$work/log" 2>&1; then
     fail "a plugin that does not exist was found"
   fi
+  kill "$server"
   grep -qF "'docvault.TEST', version: '1.0'] was not found" "$work/log" || {
     cat "$work/log"
     fail "the small build stopped for another reason"
   }
-  if grep -qF 'https://localhost:9/' "$work/log"; then asked=yes; fi
+  if grep -q '/docvault/TEST/' "$small/requests"; then asked=yes; fi
   if [ "$asked" = "$2" ]; then echo "OK: $3"; else note_red "$3"; fi
 }
 
@@ -323,19 +331,20 @@ check_mirror() {
     [ "$(grep -c 'maven(it) { content { excludeGroupByRegex("docvault.*") } }' "$file")" = "$(grep -c '^ *mavenCentral()$' "$file")" ] ||
       note_red "$file does not ask the copy before each mavenCentral()"
   done
-  # An empty home, but with the Gradle program, so each file is loaded. Nothing listens on port 9.
+  # An empty home, but with the Gradle program, so each file is loaded. Nothing listens on port 9:
+  # if Gradle asked Maven Central first, the build would be green.
   mkdir "$home"
   ln -s "${GRADLE_USER_HOME:-$HOME/.gradle}/wrapper" "$home/wrapper"
   GRADLE_USER_HOME=$home plant gradle/verification-metadata.xml \
     '/<artifact name="com.diffplug.spotless.gradle.plugin-/,/<\/artifact>/s/value="[0-9a-f]\{8\}/value="00000000/' \
     "a wrong hash of a file from the copy stops the build" 'Dependency verification failed' \
-    "com.diffplug.spotless.gradle.plugin:8.12.0) in repository 'maven'" help --no-daemon
+    ".gradle.plugin:8.12.0) from repository maven" help --no-daemon
   rm -rf "$home/caches"
-  GRADLE_USER_HOME=$home DOCVAULT_MAVEN_MIRROR=https://localhost:9/maven2 \
-    stops "Gradle asks the copy first" 'was not found in any of the following' 'https://localhost:9/maven2/com/diffplug' \
-    help --no-daemon --stacktrace -Dorg.gradle.internal.repository.initial.backoff=10
+  GRADLE_USER_HOME=$home MAVEN_CENTRAL_COPY=https://localhost:9/maven2 \
+    stops "Gradle asks the copy first, and is red when it stops to answer" 'was not found in any of the following' 'maven(https://localhost:9/maven2)' \
+    help --no-daemon -Dorg.gradle.internal.repository.initial.backoff=10
   asks_for_our_name "" no "our own names are not asked at the copy"
-  asks_for_our_name 's/ { content { .* } }$//' yes "without the filter they are"
+  asks_for_our_name 's/ content { .* } }$/ }/' yes "without the filter they are"
   plant gradle/libs.versions.toml '/^spotless = /s/version = "[^"]*"/version = "0.0.1"/' \
     "a plugin that does not exist stops the build" "'com.diffplug.spotless', version: '0.0.1'" \
     'was not found in any of the following' help

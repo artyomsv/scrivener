@@ -34,7 +34,7 @@ final class TestBuild {
                 """
                 dependencyResolutionManagement {
                   repositories {
-                    System.getenv("DOCVAULT_MAVEN_MIRROR")?.let { maven(it) }
+                    System.getenv("MAVEN_CENTRAL_COPY")?.let { maven(it) }
                     mavenCentral()
                   }
                   versionCatalogs { create("libs") { from(files("%s")) } }
