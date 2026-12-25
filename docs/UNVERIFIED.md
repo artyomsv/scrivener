@@ -140,7 +140,8 @@ Source: [section 23](spec/07-tax-pack-zurich.md#23-open-points).
 |---|---|
 | Full-year guide and forms for 2026 | Forms page of the canton in January 2027 |
 | Year of a medical bill: bill date or payment date | Corpus: ZStB 32.1, federal circular 11; else tax office |
-| Rounding of form lines | Demo of ZHprivateTax; else tax office |
+| Rounding of the lines of the forms 300, 355, 360, 365, 367 and 370. Form 340 says it (part 07, 10.5) | Demo of ZHprivateTax; else tax office |
+| Line 490 with more debts than assets: 0 or an amount below 0 | Demo of ZHprivateTax; else tax office |
 | German names of papers and fields with `-` in "Named in" (07, sections 5 and 6): no official paper names them. Also open: how banks, insurers and day nurseries really name them | Samples of real papers that the owner sees; reading instructions |
 | The instructions of the pack for split, reading and analyst (07, sections 7 and 19) give right answers. No AI provider has read them. Also open: headings of private papers (7.1), and that a form 11 of an unemployment fund is a `daily_allowance` | Spike 3; reading test with official samples; T-QUA-01 to T-QUA-06 |
 | English names of papers and fields are our own translations (07, section 20): no office has confirmed them | The owner reads them on the pages; official papers in English where they exist |

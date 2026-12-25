@@ -116,11 +116,19 @@ class OwnEntryGuideTest {
 
         assertEquals(GuideFieldState.NEEDS_CHECK, guide.get("income.100").state());
         assertEquals(Optional.empty(), guide.get("income.100").amount());
+        Set<String> calculated =
+                new Rules2026()
+                        .formulas().stream()
+                                .map(formula -> formula.lineId().replace("ch-zh-tax.line.", ""))
+                                .collect(Collectors.toSet());
         assertEquals(
                 Set.of("persons.pension_fund_p1", "persons.pension_fund_p2"),
-                guide.entrySet().stream()
-                        .filter(entry -> entry.getValue().state() == GuideFieldState.READY)
-                        .map(Map.Entry::getKey)
+                Form2026.SECTIONS.stream()
+                        .flatMap(section -> section.all().stream())
+                        .map(line -> line.id().replace("ch-zh-tax.line.", ""))
+                        .filter(guide::containsKey)
+                        .filter(id -> guide.get(id).state() == GuideFieldState.READY)
+                        .filter(id -> !calculated.contains(id))
                         .collect(Collectors.toSet()));
         assertEquals(Optional.of("YES"), guide.get("persons.pension_fund_p1").text());
     }

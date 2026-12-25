@@ -278,7 +278,10 @@ final class Inputs2026 {
                         .lines(linesBefore(section, "460"))
                         .build(),
                 line(section, 470).lines("debts", 3200).build(),
-                line(section, 490).lines(section, 460, 470).build());
+                line(section, 490)
+                        .answers("complete_assets", "full_year_zurich")
+                        .lines(section, 460, 470)
+                        .build());
     }
 
     /** Also the lines without a rule: an open one keeps the total from READY. */

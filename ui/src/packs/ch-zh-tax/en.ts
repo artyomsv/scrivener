@@ -322,9 +322,15 @@ export const en: Record<string, string> = {
   "ch-zh-tax.line.securities.150": "Total gross income A+B",
   "ch-zh-tax.line.securities.540":
     "Your claim to withholding tax (Verrechnungssteuer)",
+  "ch-zh-tax.line.securities.tax_value": "Tax value",
+  "ch-zh-tax.line.securities.income_a":
+    "Gross income A, with withholding tax (Verrechnungssteuer)",
+  "ch-zh-tax.line.securities.income_b":
+    "Gross income B, without withholding tax (Verrechnungssteuer)",
   "ch-zh-tax.sec.debts": "Form 355, list of debts",
   "ch-zh-tax.line.debts.3200": "Total private debts",
   "ch-zh-tax.line.debts.3201": "Total private interest paid on debts",
+  "ch-zh-tax.line.debts.debt": "Debt on 31 December",
   "ch-zh-tax.sec.health": "Form 370, list of illness and accident costs",
   "ch-zh-tax.line.health.300":
     "Own share by the statement of the health insurer and other insurers",
@@ -401,6 +407,7 @@ export const en: Record<string, string> = {
   "ch-zh-tax.line.assets.400": "Securities and assets",
   "ch-zh-tax.line.assets.404": "Cash, gold and other precious metals",
   "ch-zh-tax.line.assets.406": "Life and pension insurances",
+  "ch-zh-tax.line.assets.insurance": "Tax value of the insurance",
   "ch-zh-tax.line.assets.412": "Motor vehicles",
   "ch-zh-tax.line.assets.416": "Other assets",
   "ch-zh-tax.line.assets.460": "Total assets",
@@ -479,5 +486,27 @@ export const en: Record<string, string> = {
   "ch-zh-tax.note.answer_missing": "An answer is missing for this line.",
   "ch-zh-tax.note.part_year":
     "Not supported: tax liability in Zurich for only a part of the year.",
+  "ch-zh-tax.note.list_value_missing":
+    "A paper has no amount that this line needs.",
+  "ch-zh-tax.note.list_not_francs":
+    "An amount is not in francs. Please check it.",
+  "ch-zh-tax.note.list_negative":
+    "An amount is negative. Please check if it belongs here.",
+  "ch-zh-tax.note.list_total_twice":
+    "The same total is on the paper more than once. Please check it.",
+  "ch-zh-tax.note.list_tax_unclear":
+    "It is not clear which interest had the withholding tax (Verrechnungssteuer) taken off.",
+  "ch-zh-tax.note.list_other_owner":
+    "This paper may not belong to this return. Please check whose it is.",
+  "ch-zh-tax.note.list_open": "An entry of the list has no clear amount yet.",
+  "ch-zh-tax.note.claim_differs":
+    "The withholding tax (Verrechnungssteuer) on the papers does not fit gross income A. Please check it.",
+  "ch-zh-tax.note.debts_above_assets":
+    "The debts are higher than the assets. Please check what the form asks for here.",
+  "ch-zh-tax.step.add_amounts": "Sum",
+  "ch-zh-tax.step.round_to_francs": "Rounded to whole francs",
+  "ch-zh-tax.step.round_to_five_rappen": "Rounded to 5 Rappen",
+  "ch-zh-tax.step.share_of_income_a": "Share of gross income A",
+  "ch-zh-tax.step.assets_less_debts": "Assets less debts",
   "ch-zh-tax.step.own_entry": "Your entry",
 };

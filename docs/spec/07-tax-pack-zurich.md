@@ -630,7 +630,7 @@ Codes in the order of the form, read on 25.12.2026. "One" and "Two" = columns (1
 - 1.1 (main job) is 100 for person 1 and 101 for person 2. 1.2 (side job) is 102 and 103.
 - `persons` has text only: pension fund yes or no, children, supported persons. Page 1 of the form has no codes.
 - `job_costs`: person 2 has the code of person 1 + 20, except 2861.
-- `securities`: one more line per statement or bank paper comes with the rules C04 and C05.
+- **Entries of a list.** The forms 340 and 355 and line 30.3 list each paper. So the guide has one more line for each amount of a paper, before the totals: `securities.tax_value`, `securities.income_a`, `securities.income_b`, `debts.debt` and `assets.insurance`. The ID ends with the document ID, and with the row if the paper has several accounts or debts. `text` holds the issuer. These lines have no own entry. A column without an amount, for example B of a taxed account, has no line.
 - Not lines, but inputs beside a line: 960 to 967 (amount and percent of the pensions 134 to 137), 1641 (months of 164), 2561 (annuities paid, for 256), and the boxes of line 7 of form 360, which `travel_reason` covers: 2041 to 2044 on the page of person 1, 2241 to 2244 on the page of person 2.
 
 **Lines of a topic (T).** A paper `unsupported_tax_paper` opens these lines by its `topic`. We chose them by the names in form 300. A paper without a known topic opens the lines of all topics, so it is never silent. If it is not clear whose paper it is, it opens the lines of both persons. The own entry `children_outside_household` above 0 opens line 372. T-PAC-03 compares the table with the pack.
@@ -670,9 +670,11 @@ The return is `READY` (README 9.8) when every line that is not `EMPTY` is `READY
 
 ### 10.5 Rounding
 
-The forms ask for "CHF ohne Rappen". Which rounding the canton expects: **not verified**. Rule here (T): calculate with exact decimals; round each form line half up to whole francs; add rounded lines for the totals, as on paper. The step list shows the exact amount and the rounded one. Exception: line 540 (withholding tax) keeps its Rappen, because form 340 has two digits after the point there.
+The forms ask for "CHF ohne Rappen". [Form 340 for 2026, page 4](https://www.zh.ch/content/dam/zhweb/bilder-dokumente/themen/steuern-finanzen/steuern/natuerlichepersonen/2026/est-formulare-uj/340%20WV%20ZH%202026.pdf), and the [guide 2026, page 34](https://www.zh.ch/content/dam/zhweb/bilder-dokumente/themen/steuern-finanzen/steuern/natuerlichepersonen/2026/est-wegleitungen-uj/305%20Wegleitung%20ZH%202026%20UJ%20bf.pdf), both read on 25.12.2026, say for the tax values and the incomes: round half up to whole francs (100.45 = 100, 100.50 = 101). For line 540 they say: with Rappen, rounded half up to 5 Rappen (30.224 = 30.20, 30.875 = 30.90). For the lines of the other forms we use the same rule for whole francs: **not verified**.
 
-"Copy" gives digits only, without `'` and without `CHF`: `0`, or `0.01` for line 540 (T). Which form ZHprivateTax accepts: not verified.
+Rule here: calculate with exact decimals; round each form line and each entry of a list; add rounded amounts for the totals, as on paper. The step list shows the exact amount and the rounded one. An own entry stays as the user typed it, and a total rounds it before it adds. So line 540 shows `0.01` only as an own entry.
+
+"Copy" gives digits only, without `'` and without `CHF`: `0`, or `0.35` for line 540 (T). Which form ZHprivateTax accepts: not verified.
 
 ---
 
@@ -687,8 +689,8 @@ Names: `min`, `max`, `clamp(x, low, high)`. `S` = state column, `F` = federal co
 | C01 | 100, 101 | Per person: sum of `net_salary` of the certificates with `side_job` = no. More than one certificate: `NEEDS_CHECK` with the note "add a list" |
 | C02 | 102, 103 | `net_salary` with `side_job` = yes, per person |
 | C03 | 140 to 143 | Daily and family allowances with `paid_directly` = yes. `UNEMPLOYMENT` goes to 140/141, the rest to 142/143 |
-| C04 | 539, 542, 150 | Column A = sum of `income_a`. Column B = sum of `income_b`. 150 = A + B |
-| C05 | 540 | 35% of column A. Compare with the sum of the claims on the papers |
+| C04 | 539, 542, 150 | Column A = sum of `income_a`. Column B = sum of `income_b`. 150 = A + B. The interest of an account goes to A or B by 6.3 |
+| C05 | 540 | 35% of line 539, rounded by 10.5. Compare with the claims on the papers, see below |
 | C06 | 199 | Sum of income lines |
 | C07 | Travel (204/205) | `PUBLIC`: ticket cost. `BICYCLE`: flat amount. `CAR`, `MOTORCYCLE`: days x km per day x rate, only with a `travel_reason`. Then `min(cost, travel limit S or F)`. More than 240 days: `NEEDS_CHECK`. Box F crossed: 0, with a note |
 | C08 | Meals (206/208) | `min(meal days x day rate, year limit)`. Box G crossed: reduced rate and limit. Else full rate and limit |
@@ -716,12 +718,15 @@ Names: `min`, `max`, `clamp(x, low, high)`. `S` = state column, `F` = federal co
 | C30 | 370 | Children that count x amount. Counts: born in 2009 or later (tax year 2026), or in `adult_children_in_education` |
 | C31 | 365 | Federal only: fixed amount with a `PARTNER` |
 | C32 | 390 | 350 - 370 - 365, not below 0 |
-| C33 | 400 | Sum of `tax_value_total` and `tax_value` |
-| C34 | 470 | Sum of `debt` and `debt_total` |
-| C35 | 460, 490 | Sum of assets; assets - debts |
+| C33 | 400, 406 | 400: sum of `tax_value_total` and of `tax_value` of the interest statements. 406: `tax_value` of the life insurances, which is not in 400. 404, 412 and 416 are the own entries of 4.2, rounded |
+| C34 | 3200, 470 | Sum of `debt` and `debt_total` |
+| C35 | 460, 490 | Sum of assets; assets - debts. Both need `complete_assets`, also if there are only debts. If the debts are higher: `NEEDS_CHECK` |
 
 Notes on hard cases:
 
+- **C04, C05, C33, C34, entries:** an entry has no amount and is `NEEDS_CHECK` if its value is missing on the paper, is not in CHF or is negative, if a total stands twice on one statement, or if several interests without a row are not all taxed or all untaxed. Its total then has no amount too. A statement with neither `debt_total` nor `debt_interest` has no debts.
+- **C04, C33, C34, owner:** the parents declare the assets of a child born in 2009 or later (tax year 2026). An older child has an own return ([guide 2026, page 24](https://www.zh.ch/content/dam/zhweb/bilder-dokumente/themen/steuern-finanzen/steuern/natuerlichepersonen/2026/est-wegleitungen-uj/305%20Wegleitung%20ZH%202026%20UJ%20bf.pdf), read on 25.12.2026). So a paper of an older child or of a supported person is `NEEDS_CHECK`. A paper that names nobody counts, because a couple can have one account together.
+- **C05, comparison:** each paper alone: 35% of its exact column A against its claim, with the differences of 7.3 (statement CHF 1.00, account CHF 0.05). Then line 540 against the sum of the claims; for each paper, half a franc of rounding x 35% may be added. A larger difference, or a missing claim for an income above 0, gives `NEEDS_CHECK`.
 - **C10 and C11, small salary:** if the flat minimum is larger than the salary itself, the line is `NEEDS_CHECK`. The rule for part-time and part-year work comes from the order [ZStB 26.1](https://www.zh.ch/de/steuern-finanzen/steuern/treuhaender/steuerbuch/steuerbuch-definition/zstb-26-1.html): to be taken from the corpus.
 - **C21:** if a statement is imported in the form, ZHprivateTax also imports its costs (13.4). The guide warns against typing them again.
 - **C24:** the guide names "contributions to pillar 3a". If a 3a **purchase** also lowers the rest income: not verified. If the line would change by it, it is `NEEDS_CHECK`.
@@ -1095,7 +1100,7 @@ Not corpus, but tools: [Kursliste of the ESTV](https://www.ictax.admin.ch/extern
 
 ## 20. Texts and page
 
-Text keys: `ch-zh-tax.name`, `.guide.<form>`, `.type.<id>`, `.field.<id>`, `.own.<id>`, `.own.<id>.help`, `.check.<id>`, `.ov.<id>`, `.find.<id>`, `.sec.<id>`, `.line.<section>.<code>` (also for an own entry `line_<code>`), `.att.<id>`, `.src.<id>`, `.note.<id>`, `.step.<operation>`. Files: `ui/src/packs/ch-zh-tax/de.*` and `en.*`. German names of papers and lines are `originalName` and stay German in the English UI.
+Text keys: `ch-zh-tax.name`, `.guide.<form>`, `.type.<id>`, `.field.<id>`, `.own.<id>`, `.own.<id>.help`, `.check.<id>`, `.ov.<id>`, `.find.<id>`, `.sec.<id>`, `.line.<section>.<code>` (for an entry of a list: without the document ID; also for an own entry `line_<code>`), `.att.<id>`, `.src.<id>`, `.note.<id>`, `.step.<operation>`. Files: `ui/src/packs/ch-zh-tax/de.*` and `en.*`. German names of papers and lines are `originalName` and stay German in the English UI.
 
 The German text of a type or field is its `originalName` without the number or letter of the form, for example "Nettolohn" for "11 Nettolohn". So sections 5 and 6 say where each German word comes from, and what is not verified there is not verified here. T-PAC-08 compares them.
 
@@ -1165,7 +1170,9 @@ G1 to G4 and G8 to G11 are settled: README, sections 9.9 and 16, has the change.
 | D7: are these cases the right ones? | Owner, before slice 5 |
 | Full-year guide and forms 2026 | Look at the forms page of the canton in January 2027 |
 | Year of a medical bill: bill date or payment date | Corpus: ZStB 32.1, federal circular 11; else tax office |
-| Rounding of form lines | Demo of ZHprivateTax; else tax office |
+| Rounding of the lines of the forms 300, 355, 360, 365, 367 and 370. Form 340 says it (10.5) | Demo of ZHprivateTax; else tax office |
+| Line 490 with more debts than assets (C35): 0 or an amount below 0 | Demo of ZHprivateTax; else tax office |
+| A paper of an older child or a supported person keeps the totals open (C33). Leave it out instead? | Owner, before the page of the guide is built |
 | Amounts in the lists for childcare and health costs (section 14) | ZStB 34.1, no. 46, and ZStB 32.1; else tax office |
 | Federal part of a flat childcare bill that is not deductible (section 12) | A federal paper in the corpus; else tax office |
 | Part-time and part-year rule for flat job costs | Text of the order behind ZStB 26.1 |
