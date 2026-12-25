@@ -1,5 +1,6 @@
 package docvault.pack.chzhtax.rules;
 
+import docvault.pack.api.DocumentFact;
 import docvault.pack.api.Money;
 import docvault.pack.api.Operand;
 import docvault.pack.api.ValueFact;
@@ -17,15 +18,18 @@ import java.util.stream.Stream;
 record TravelCosts(YearConstants constants, Column column) {
 
     private static final String KIND = "travel_kind";
+    private static final String PASS = "transport_pass";
+
     private static final String TICKET = "travel_ticket_cost";
     private static final String DAYS = "travel_days";
     private static final String KM = "travel_km_per_day";
 
     Result ticket(JobFacts job) {
-        List<ValueFact> passes = job.values("transport_pass", "amount");
+        List<ValueFact> passes = job.values(PASS, "amount");
+        List<DocumentFact> papers = job.papers(PASS);
         Box free = job.box("free_transport");
         if (!isKind(job, "PUBLIC")) {
-            boolean cost = !passes.isEmpty() || job.isGiven(TICKET);
+            boolean cost = !papers.isEmpty() || job.isGiven(TICKET);
             return cost && !(free.crossed() && free.sure())
                     ? JobSteps.nothing(GuideNotes.TRAVEL_TICKET)
                     : JobSteps.nothing();
@@ -34,13 +38,24 @@ record TravelCosts(YearConstants constants, Column column) {
             return freeOfCost(free);
         }
         Optional<Money> own = job.amount(TICKET);
-        if (passes.isEmpty() && own.isEmpty()) {
+        if (papers.isEmpty() && own.isEmpty()) {
             return JobSteps.nothing(GuideNotes.ANSWER_MISSING);
         }
-        if (!areCosts(passes, own)) {
+        // The own entry is for all tickets. Without it, a paper without its cost would be left out.
+        if (!areCosts(passes, own)
+                || (own.isEmpty() && !papers.stream().allMatch(TravelCosts::hasCost))) {
             return JobSteps.nothing(GuideNotes.TRAVEL_TICKET);
         }
-        return ticket(job.who().own(TICKET), passes, own, free.doubt());
+        boolean twice = own.isEmpty() && SamePaper.isAmong(papers, "invoice_number", "valid_from");
+        return ticket(
+                job.who().own(TICKET),
+                passes,
+                own,
+                twice ? Optional.of(GuideNotes.PAPER_TWICE) : free.doubt());
+    }
+
+    private static boolean hasCost(DocumentFact paper) {
+        return !Paper.values(paper, "amount").isEmpty();
     }
 
     /** With a paper and an own entry both numbers stay visible, and the own entry counts. */

@@ -538,6 +538,8 @@ export const en: Record<string, string> = {
     "Your entry counts. The calculation is in the steps.",
   "ch-zh-tax.note.own_entry_only": "Your entry, without a calculation.",
   "ch-zh-tax.note.answer_missing": "An answer is missing for this line.",
+  "ch-zh-tax.note.paper_twice":
+    "Check: two papers of the same issuer can show the same amount, for example for the year and for one month. It would then be counted twice.",
   "ch-zh-tax.note.part_year":
     "Not supported: tax liability in Zurich for only a part of the year.",
   "ch-zh-tax.note.list_value_missing":

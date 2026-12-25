@@ -11,6 +11,8 @@ final class IncomeRules2026 {
 
     private static final String NET_SALARY = "net_salary";
 
+    private static final String PERIOD = "period_from";
+
     static final List<Formula> ALL =
             Stream.of(Who.ONE, Who.TWO).flatMap(IncomeRules2026::lines).toList();
 
@@ -18,10 +20,12 @@ final class IncomeRules2026 {
 
     private static Stream<Formula> lines(Who who) {
         return Stream.of(
-                PaperSum.of("income." + who.code(100, 1), NET_SALARY, IncomeRules2026::mainJob),
-                PaperSum.of("income." + who.code(102, 1), NET_SALARY, IncomeRules2026::sideJob),
-                PaperSum.of("income." + who.code(140, 1), "amount"),
-                PaperSum.of("income." + who.code(142, 1), "amount"));
+                PaperSum.of(
+                        "income." + who.code(100, 1), NET_SALARY, PERIOD, IncomeRules2026::mainJob),
+                PaperSum.of(
+                        "income." + who.code(102, 1), NET_SALARY, PERIOD, IncomeRules2026::sideJob),
+                PaperSum.of("income." + who.code(140, 1), "amount", "kind"),
+                PaperSum.of("income." + who.code(142, 1), "amount", "kind"));
     }
 
     private static Optional<String> mainJob(YearFacts facts, PaperValues papers) {

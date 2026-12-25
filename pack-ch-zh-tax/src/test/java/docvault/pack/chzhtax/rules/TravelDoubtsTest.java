@@ -11,6 +11,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import docvault.arch.Covers;
 import docvault.pack.api.GuideField;
 import docvault.pack.api.GuideFieldState;
+import docvault.pack.api.ValueType;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
@@ -145,6 +146,57 @@ class TravelDoubtsTest {
             assertEquals(francs(new BigDecimal("181")), job.line(4, column).amount());
             assertEquals(GuideFieldState.NEEDS_CHECK, job.line(5, column).state());
         }
+    }
+
+    /** Else the costs would be too low, and nobody would see it. */
+    @Test
+    void aTicketWithoutItsCostIsNotLeftOut() {
+        TestPaper empty = new TestPaper("empty", "transport_pass", TestYear.PRIMARY);
+        assertNoAmount(
+                GuideNotes.TRAVEL_TICKET,
+                withPass("PUBLIC", "CHF").paper(empty).line(1, Column.STATE));
+        assertNoAmount(
+                GuideNotes.TRAVEL_TICKET, by(Who.ONE, "CAR").paper(empty).line(1, Column.STATE));
+
+        // The user looked at all tickets.
+        assertReady(
+                BigDecimal.ONE,
+                by(Who.ONE, "PUBLIC")
+                        .paper(empty)
+                        .amount(TICKET, new BigDecimal("1.00"))
+                        .line(1, Column.STATE));
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "TEST-1, TEST-1, 1970-01-01, 1970-01-01, true",
+        "TEST-1, TEST-2, 1970-01-01, 1970-01-01, false",
+        "'', '', 1970-01-01, 1970-01-02, false"
+    })
+    void twoPapersForOneTicketAreAQuestion(
+            String number, String other, String from, String otherFrom, boolean twice) {
+        GuideField line =
+                by(Who.ONE, "PUBLIC")
+                        .paper(ticket("1", number, from))
+                        .paper(ticket("2", other, otherFrom))
+                        .line(1, Column.STATE);
+        if (twice) {
+            assertCheck(GuideNotes.PAPER_TWICE, line);
+            assertEquals(francs(BigDecimal.ONE), line.amount());
+        } else {
+            assertReady(BigDecimal.ONE, line);
+        }
+    }
+
+    private static TestPaper ticket(String name, String number, String from) {
+        TestPaper paper =
+                new TestPaper(name, "transport_pass", TestYear.PRIMARY)
+                        .issuer("TEST-issuer")
+                        .francs("amount", "0.50")
+                        .word("valid_from", ValueType.DATE, from);
+        return number.isEmpty()
+                ? paper
+                : paper.word("invoice_number", ValueType.IDENTIFIER, number);
     }
 
     private static JobCase withPass(String kind, String currency) {
