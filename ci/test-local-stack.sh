@@ -185,6 +185,7 @@ test_networks() {
 
 refusal() { grep -oE 'no pg_hba.conf entry|no encryption|certificate verify failed|does not match host name|no password supplied|unable to get local issuer certificate|no alternative certificate subject name' | paste -sd ' ' -; }
 
+# T-OPS-11 for a client in the image of PostgreSQL. ci/tls-cases.sh has the clients of the app.
 test_tls() {
   same "a connection with TLS works" t "$(sql <<<'SELECT ssl FROM pg_stat_ssl WHERE pid = pg_backend_pid()')"
   same "a connection without TLS is refused" "no pg_hba.conf entry no encryption" "$(sql sslmode=disable <<<'SELECT 1' | refusal)"
