@@ -155,6 +155,8 @@ class BuiltServiceTest {
                     () -> assertEquals(302, end.statusCode(), end.body()),
                     () -> assertEquals("/welcome", end.headers().firstValue("Location").orElse("")),
                     () -> assertTrue(cookies.contains("q_session=;"), "the cookie is deleted"));
+            HttpResponse<String> nobody = BuiltService.get(client, api + "auth/logout");
+            assertEquals("/welcome", nobody.headers().firstValue("Location").orElse(""));
         }
     }
 

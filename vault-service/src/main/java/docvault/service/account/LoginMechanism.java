@@ -3,6 +3,7 @@ package docvault.service.account;
 import docvault.service.web.ErrorCode;
 import docvault.service.web.Refusal;
 import io.quarkus.oidc.runtime.OidcAuthenticationMechanism;
+import io.quarkus.security.AuthenticationRedirectException;
 import io.quarkus.security.identity.IdentityProviderManager;
 import io.quarkus.security.identity.SecurityIdentity;
 import io.quarkus.security.identity.request.AuthenticationRequest;
@@ -30,6 +31,8 @@ class LoginMechanism implements HttpAuthenticationMechanism {
     /** The only path from which Quarkus sends a browser to Keycloak. */
     private static final String LOGIN = "/api/auth/login";
 
+    private static final String LOGOUT = "/api/auth/logout";
+
     private final OidcAuthenticationMechanism quarkus;
     private final LoginService service;
 
@@ -42,18 +45,39 @@ class LoginMechanism implements HttpAuthenticationMechanism {
     @Override
     public Uni<SecurityIdentity> authenticate(
             RoutingContext context, IdentityProviderManager identities) {
-        return quarkus.authenticate(context, identities).onFailure().recoverWithUni(this::explain);
+        return quarkus.authenticate(context, identities)
+                .onFailure()
+                .recoverWithUni(failure -> explain(context, failure));
     }
 
-    private Uni<SecurityIdentity> explain(Throwable failure) {
+    private Uni<SecurityIdentity> explain(RoutingContext context, Throwable failure) {
+        return isKeycloakAway(context, failure)
+                .chain(away ->
+                        Uni.createFrom().failure(away ? withoutKeycloak(context) : failure));
+    }
+
+    private Uni<Boolean> isKeycloakAway(RoutingContext context, Throwable failure) {
         if (LoginFault.gotNoAnswer(failure)) {
-            return Uni.createFrom().failure(service.gaveNoAnswer());
+            service.gaveNoAnswer();
+            return Uni.createFrom().item(true);
         }
-        if (LoginFault.isUnclear(failure)) {
-            return service.isAway()
-                    .chain(away -> Uni.createFrom().failure(away ? unavailable() : failure));
+        // Quarkus has ended the login on our side and now sends the browser to Keycloak.
+        boolean isLogout = isLogout(context) && failure instanceof AuthenticationRedirectException;
+        return isLogout || LoginFault.isUnclear(failure)
+                ? service.isAway()
+                : Uni.createFrom().item(false);
+    }
+
+    /** A logout always ends the login on our side, also when nobody can check the cookie. */
+    private static Refusal withoutKeycloak(RoutingContext context) {
+        if (isLogout(context)) {
+            LoginCookies.delete(context);
         }
-        return Uni.createFrom().failure(failure);
+        return unavailable();
+    }
+
+    private static boolean isLogout(RoutingContext context) {
+        return LOGOUT.equals(context.request().path());
     }
 
     @Override

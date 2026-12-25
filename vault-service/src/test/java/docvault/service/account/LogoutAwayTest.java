@@ -77,7 +77,8 @@ class LogoutAwayTest {
         assertAll(
                 () -> assertEquals(1, events.ended().size(), "the vault sessions end"),
                 () -> assertEquals(401, after, "the login cookie is deleted"),
-                () -> assertEquals("302 /welcome", endOf(logout)));
+                () -> assertEquals("302 /welcome", endOf(logout)),
+                () -> assertEquals(503, browser.get("/api/me").statusCode(), "the reason"));
     }
 
     private static String endOf(HttpResponse<String> answer) {
