@@ -24,6 +24,9 @@ same() { # title, expected, actual
   fi
 }
 
+# shellcheck source=ci/planted-faults.sh
+. "$(dirname "$self")/planted-faults.sh"
+
 mkdir -p "$work/bin" "$work/tree/ci" "$work/tree/.github/workflows"
 cp "$scripts/trusted-runs.sh" "$scripts/merge-check.sh" "$scripts/required-checks" "$work/tree/ci"
 touch "$work/tree/.github/workflows/"{ci,security}.yml
@@ -207,22 +210,23 @@ test_merge_check() {
   rm "$work/tree/.github/workflows/images.yml"
 }
 
-plant() { # title of the case that must turn red, script, sed command
-  local copy=$work/fault out code=0
-  rm -rf "$copy"
-  mkdir "$copy"
+plant() { fault_later "$1" find_fault "$@"; } # title of the case that must turn red, script, sed command
+
+find_fault() { # as for "plant"
+  local copy out code=0
+  copy=$(mktemp -d "$work/copy.XXXXXX")
   cp "$scripts/trusted-runs.sh" "$scripts/merge-check.sh" "$scripts/required-checks" "$copy"
   sed "$3" "$scripts/$2" >"$copy/new"
   if cmp -s "$copy/new" "$copy/$2"; then
-    same "planted fault: $1" "a changed $2" "the sed command changed nothing"
+    echo "the sed command changed nothing in $2"
     return
   fi
   cat "$copy/new" >"$copy/$2" # keeps the file mode
   out=$(SCRIPTS=$copy "$self" 2>&1) || code=$?
   if [[ $code -eq 1 ]] && grep -qxF "FAIL $1" <<<"$out"; then
-    same "planted fault: $1" found found
+    echo found
   else
-    same "planted fault: $1" found "not found, exit $code"
+    echo "not found, exit $code"
   fi
 }
 
@@ -246,6 +250,7 @@ if [[ -z ${SCRIPTS:-} ]]; then
   plant "a green run with a skipped gate" merge-check.sh 's/.conclusion == "success"/true/'
   plant "--wait: a red gate ends the wait" merge-check.sh 's/$code -ge 2 ]] || break/$code -ge 1 ]] || break/'
   plant "--wait: the gate ends later" merge-check.sh 's/^tries=.*/tries=1/'
+  fault_results
 fi
 
 echo "$cases cases, $red red"
