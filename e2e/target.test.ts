@@ -26,6 +26,16 @@ describe("target of the tests", () => {
     });
   });
 
+  it("takes the folder and the name of the run from the script", () => {
+    expect(
+      targetOf({ E2E_SECRETS_FOLDER: "TEST-folder", E2E_RUN: "TEST-run" }),
+    ).toEqual({
+      ...LOCAL_STACK,
+      secretsFolder: "TEST-folder",
+      run: "TEST-run",
+    });
+  });
+
   it.each([
     ["E2E_BASE_URL", ""],
     ["E2E_BASE_URL", "test-app.localhost"],
