@@ -47,7 +47,7 @@ Contents: 1 Rules. 2 Repository. 3 Gradle. 4 Code style. 5 CI. 6 Security scans.
 │   ├── formats/                  one locked TEST- sample per format version (NFR-56)
 │   └── official/                 official samples with SOURCES.md (source, date, licence, hash)
 ├── ci/                           one script per check
-├── tools/                        small programs: the changelog tool, the script of the made test files
+├── tools/                        small programs: the changelog tool, the writer of release.json, the script of the made test files
 ├── deploy/
 │   ├── images/                   Dockerfiles, docker-bake.hcl
 │   ├── images.lock               digests of all foreign images
@@ -56,6 +56,7 @@ Contents: 1 Rules. 2 Repository. 3 Gradle. 4 Code style. 5 CI. 6 Security scans.
 │   ├── postgres/                 01-roles.sh (part 02, section 2), pg_hba.conf
 │   ├── helm/docvault/            chart
 │   ├── ops/                      backup, restore, clean-up scripts
+│   ├── release/                  JSON schema of release.json (part 11, section 11.2)
 │   └── alarms/                   Prometheus rules
 ├── docs/
 │   ├── spec/                     this specification

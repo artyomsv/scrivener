@@ -103,6 +103,9 @@ jobs:
       - name: The changelog tool finds planted faults
         if: ${{ !cancelled() }}
         run: node --test --test-reporter=spec tools/changelog/test/*.test.mjs
+      - name: The writer of release.json finds planted faults
+        if: ${{ !cancelled() }}
+        run: node --test --test-reporter=spec tools/release/test/*.test.mjs
       - name: The changelog fragments are valid
         if: ${{ !cancelled() }}
         run: node tools/changelog/changelog.mjs validate
