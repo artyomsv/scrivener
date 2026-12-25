@@ -72,7 +72,9 @@ test_paths() {
   same "an empty list switches on everything" "$everything" "$(files pull_request "")"
   same "documents" "java-fast" "$(files pull_request docs/spec/TEST-a.md README.md)"
   same "the lists of codes and tables also test the UI and the database" "java-fast java-services ui" "$(files pull_request docs/spec/README.md)"
-  same "the list of readable fields also tests the database" "java-fast java-services" "$(files pull_request docs/architecture.md)"
+  same "the promises and the list of readable fields also test the UI and the database" "java-fast java-services ui" "$(files pull_request docs/architecture.md)"
+  same "the decisions about a restore also test the database" "java-fast java-services" "$(files pull_request docs/spec/09-build-deploy-operate.md)"
+  same "the texts of the user interface also test the UI" "java-fast ui images" "$(files pull_request docs/spec/08-user-interface.md)"
   same "the test values of the keys also test the UI" "java-fast java-services ui images semgrep" "$(files pull_request vault-crypto/src/test/vectors/suite-1.json)"
   same "the tokens of the brand also test the UI" "java-fast ui" "$(files pull_request design/brand/tokens.css)"
   same "the list of releases gives no work" "" "$(files pull_request releases.json)"
@@ -254,6 +256,7 @@ if [[ -z ${SCRIPTS:-} ]]; then
   plant "the database roles" changes.paths '/^extra deploy\/postgres/d'
   plant "the realm of Keycloak" changes.paths '/^extra deploy\/keycloak/d'
   plant "the scripts of ops-tools" changes.paths '/^extra deploy\/ops/d'
+  plant "the decisions about a restore" changes.paths '/^extra docs\/spec\/09/d'
   plant "the SQL after a restore" changes.paths '/^extra deploy\/ops\/\*/d'
   plant "the images of the local stack" changes.paths '/^extra deploy\/images\//d'
   plant "the first start of the local stack" changes.paths '/^extra deploy\/local/d'

@@ -1,9 +1,7 @@
 # Tests of the trace (part 10, section 21) that nobody has written yet. T-ARC-25 reads this list.
 # The one who writes a test removes its line. Nobody adds a line for a new requirement: it comes
 # with its test.
-T-A11-01
 T-A11-02
-T-A11-03
 T-A11-05
 T-A11-06
 T-AGT-01
@@ -99,7 +97,6 @@ T-SES-06
 T-SES-07
 T-SES-09
 T-SES-10
-T-SES-11
 T-SRC-02
 T-SRC-03
 T-UIX-01

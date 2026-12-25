@@ -26,6 +26,8 @@ export interface AppFrameProps {
   kind: FrameKind;
   /** Undefined as long as nobody knows the user. */
   shell?: ShellFacts | undefined;
+  /** Below a page without navigation. */
+  footer?: ReactNode;
   children: ReactNode;
 }
 
@@ -67,11 +69,15 @@ function ShellNoticeBar({
 export function AppFrame({
   kind,
   shell,
+  footer,
   children,
 }: AppFrameProps): ReactElement {
   if (kind === "welcome" || kind === "public" || shell === undefined) {
     return (
-      <Frame header={kind === "welcome" ? <WelcomeHeader /> : <PublicHeader />}>
+      <Frame
+        header={kind === "welcome" ? <WelcomeHeader /> : <PublicHeader />}
+        after={footer}
+      >
         {children}
       </Frame>
     );

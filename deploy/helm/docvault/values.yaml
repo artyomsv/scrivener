@@ -20,6 +20,18 @@ database:
 # login.url has no default. A Keycloak outside the cluster also needs login.addressRanges.
 login: {}
 
+# The live S3 storage. endpoint, provider (a name of rclone) and the two key IDs have no default. A storage
+# outside the cluster also needs storage.addressRanges. Only the backup jobs use it so far.
+storage:
+  buckets:
+    vault: vault
+    corpus: corpus
+    control: control
+
+# The backup place (part 09, section 20.3): another account in another building. endpoint, provider, keyId,
+# bucket and controlBucket have no default. Outside the cluster it also needs backup.addressRanges.
+backup: {}
+
 # Who may reach "web" from outside: namespaces of the ingress controller, or addressRanges of the load
 # balancer. One of them is required.
 # ingress:
@@ -38,6 +50,9 @@ bundled:
 
 # Names of Secrets that exist already. There is no field for a value of a secret.
 secrets: {}
+
+# The image of the jobs has no default.
+opsTools: {}
 
 vaultService:
   # Always 1: open vaults are only in the memory of this one process.
