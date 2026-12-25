@@ -65,9 +65,7 @@ final class IsolationUsers implements AutoCloseable {
         this.b = person("CANARY-b", Set.of());
         String onlyAName = "\"sid\": \"TEST-sid\", \"preferred_username\": \"CANARY-a\"";
         this.withoutSub =
-                List.of(
-                        TestBrowser.open(),
-                        TestBrowser.open().logIn(onlyAName, inJson(ALL_ROLES)));
+                List.of(TestBrowser.open(), TestBrowser.open().logIn(onlyAName, inJson(ALL_ROLES)));
     }
 
     private Person person(String name, Set<Role> roles) throws IOException, InterruptedException {

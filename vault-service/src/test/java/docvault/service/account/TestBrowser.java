@@ -50,7 +50,8 @@ public final class TestBrowser {
      * The access token always names another person, because only the ID token says who it is. The
      * roles are fields of a JSON list, for example {@code "operator"}.
      */
-    public TestBrowser logIn(String idToken, String roles) throws IOException, InterruptedException {
+    public TestBrowser logIn(String idToken, String roles)
+            throws IOException, InterruptedException {
         HttpResponse<String> toKeycloak = get("/api/auth/login");
         assertEquals(302, toKeycloak.statusCode());
         Matcher state = STATE.matcher(location(toKeycloak));

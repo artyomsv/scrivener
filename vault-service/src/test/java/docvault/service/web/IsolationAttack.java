@@ -183,11 +183,8 @@ final class IsolationAttack {
         String filled =
                 IsolationList.PLACE
                         .matcher(request)
-                        .replaceAll(
-                                place ->
-                                        next.hasNext()
-                                                ? next.next()
-                                                : UUID.randomUUID().toString());
+                        .replaceAll(place ->
+                                next.hasNext() ? next.next() : UUID.randomUUID().toString());
         String[] parts = filled.split("\n", 2);
         return method.equals("GET")
                 ? browser.get(parts[0])

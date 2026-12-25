@@ -124,8 +124,7 @@ class IsolationTest {
                 IsolationUsers users = new IsolationUsers(new Rows(connection))) {
             for (ApiOperation operation : operations) {
                 problems.addAll(
-                        IsolationAttack.problems(
-                                users, operation, entries.get(operation.id())));
+                        IsolationAttack.problems(users, operation, entries.get(operation.id())));
             }
         }
 

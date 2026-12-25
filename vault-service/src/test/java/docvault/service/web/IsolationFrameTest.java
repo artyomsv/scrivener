@@ -121,8 +121,7 @@ class IsolationFrameTest {
         "testSelfGet, testOpenSelfGet, the answer for B holds a text of A",
         "testFactGet, testOpenFactGet, the answer holds a text of the user"
     })
-    void aRouteThatForgetsTheUserIsFound(String good, String bad, String problem)
-            throws Exception {
+    void aRouteThatForgetsTheUserIsFound(String good, String bad, String problem) throws Exception {
         List<String> found = problems(bad, GOOD.get(good));
 
         assertTrue(found.stream().anyMatch(text -> text.contains(problem)), found::toString);
