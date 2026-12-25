@@ -76,7 +76,7 @@ final class CorpusRows implements AutoCloseable {
 
     /** A DRAFT with its file and its text. */
     static SourceVersionId addReady(Tx tx, SourceId source, int year) {
-        SourceVersionId id = addVersion(tx, source, from(year));
+        SourceVersionId id = addVersion(tx, source, validFrom(year));
         assertTrue(VERSIONS.storeFile(tx, id, FILE));
         assertTrue(VERSIONS.storeText(tx, id, FILE.sha256(), TEXT));
         return id;
@@ -88,7 +88,7 @@ final class CorpusRows implements AutoCloseable {
         return id;
     }
 
-    static Validity from(int year) {
+    static Validity validFrom(int year) {
         return new Validity(
                 year,
                 OptionalInt.empty(),

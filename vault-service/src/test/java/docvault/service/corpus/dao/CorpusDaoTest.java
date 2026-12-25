@@ -5,7 +5,7 @@ import static docvault.service.corpus.dao.CorpusRows.SIGNATURE;
 import static docvault.service.corpus.dao.CorpusRows.addSource;
 import static docvault.service.corpus.dao.CorpusRows.addVersion;
 import static docvault.service.corpus.dao.CorpusRows.bytes;
-import static docvault.service.corpus.dao.CorpusRows.from;
+import static docvault.service.corpus.dao.CorpusRows.validFrom;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -86,7 +86,7 @@ class CorpusDaoTest {
         CorpusReleaseId release = new CorpusReleaseId(UUID.randomUUID());
         rows.rolledBack(tx -> {
             SourceId source = addSource(tx).id();
-            SourceVersionId version = addVersion(tx, source, from(1970));
+            SourceVersionId version = addVersion(tx, source, validFrom(1970));
             RELEASES.add(
                     tx,
                     release,

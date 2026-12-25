@@ -9,7 +9,7 @@ import static docvault.service.corpus.dao.CorpusRows.addReady;
 import static docvault.service.corpus.dao.CorpusRows.addSource;
 import static docvault.service.corpus.dao.CorpusRows.addVersion;
 import static docvault.service.corpus.dao.CorpusRows.bytes;
-import static docvault.service.corpus.dao.CorpusRows.from;
+import static docvault.service.corpus.dao.CorpusRows.validFrom;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -63,8 +63,8 @@ class SourceVersionDaoTest {
         rows.rolledBack(tx -> {
             SourceId source = addSource(tx).id();
             SourceVersionId first = addVersion(tx, source, all);
-            SourceVersionId second = addVersion(tx, source, from(1970));
-            SourceVersionId ofOther = addVersion(tx, addSource(tx).id(), from(1970));
+            SourceVersionId second = addVersion(tx, source, validFrom(1970));
+            SourceVersionId ofOther = addVersion(tx, addSource(tx).id(), validFrom(1970));
 
             SourceVersion found = VERSIONS.one(tx, first).orElseThrow();
             assertEquals(source, found.sourceId());
@@ -75,7 +75,7 @@ class SourceVersionDaoTest {
             assertTrue(found.text().isEmpty());
             assertTrue(found.signature().isEmpty());
             assertTrue(found.approvedAt().isEmpty());
-            assertEquals(from(1970), VERSIONS.one(tx, second).orElseThrow().validity());
+            assertEquals(validFrom(1970), VERSIONS.one(tx, second).orElseThrow().validity());
             assertEquals(1, VERSIONS.one(tx, ofOther).orElseThrow().number());
             assertEquals(
                     List.of(second, first),
@@ -85,14 +85,14 @@ class SourceVersionDaoTest {
                             tx,
                             new SourceVersionId(UUID.randomUUID()),
                             new SourceId(UUID.randomUUID()),
-                            from(1970)));
+                            validFrom(1970)));
         });
     }
 
     @Test
     void aTextIsOnlyStoredForItsOwnFile() {
         rows.rolledBack(tx -> {
-            SourceVersionId id = addVersion(tx, addSource(tx).id(), from(1970));
+            SourceVersionId id = addVersion(tx, addSource(tx).id(), validFrom(1970));
 
             assertFalse(VERSIONS.storeText(tx, id, FILE.sha256(), TEXT));
             assertTrue(VERSIONS.storeFile(tx, id, FILE));
