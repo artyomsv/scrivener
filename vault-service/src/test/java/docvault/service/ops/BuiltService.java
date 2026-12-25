@@ -126,8 +126,8 @@ public final class BuiltService implements AutoCloseable {
 
     /**
      * A free port that nobody else takes before the service opens it. The system gives the ports of
-     * its own range to each outgoing connection, so this one is below that range. No caller gets
-     * the port of another one.
+     * its own range to each program that asks for any port, so this one is below that range. No
+     * caller gets the port of another one.
      */
     public static int freePort() {
         for (int port = NEXT_PORT.getAndIncrement();

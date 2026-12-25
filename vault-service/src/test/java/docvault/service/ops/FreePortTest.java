@@ -13,10 +13,12 @@ import org.junit.jupiter.api.Test;
 /** The ports that the tests give to the built service. */
 class FreePortTest {
 
-    /** Else an outgoing connection can take the port before the service opens it. */
+    /** Else another program can take the port before the service opens it. */
     @Test
-    void theSystemDoesNotGiveThePortToAConnection() throws Exception {
-        String range = Files.readString(Path.of("/proc/sys/net/ipv4/ip_local_port_range"));
+    void theSystemDoesNotGiveThePortToAnotherProgram() throws Exception {
+        // Not readString: it reads one character first, and this file gives its text only once.
+        String range =
+                Files.readAllLines(Path.of("/proc/sys/net/ipv4/ip_local_port_range")).getFirst();
         int first = Integer.parseInt(range.substring(0, range.indexOf('\t')));
 
         assertTrue(BuiltService.LAST_PORT < first, range);
