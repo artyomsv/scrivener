@@ -31,6 +31,12 @@ const LAYERS = [
     title: "Change details",
     mock: ["panel", "details"],
   },
+  {
+    id: "leave question",
+    role: "dialog",
+    title: "Leave without saving?",
+    mock: ["dialog", "leave-unsaved"],
+  },
 ] as const;
 type Layer = (typeof LAYERS)[number];
 

@@ -43,6 +43,7 @@ ui/
       pairs.ts            pairs of colours for the contrast test
       fonts/ icons/       own files: WOFF2 and SVG
       primitives/         Button, TextField, Dialog, Table ...
+      forms/              useRecordForm, RecordForm ... props only, no fetch
       domain/             ValueState, MoneyText, PageViewer ... props only, no fetch
     i18n/                 set-up, formatters, locales/en, locales/de
     features/
@@ -1358,15 +1359,15 @@ Token names: [README, section 15](README.md#15-ui-pages). Rules: a component use
 
 ## 16. Forms
 
-No form library. A small hook `useRecordForm` does the same for each form:
+No form library. A small hook `useRecordForm` does the same for each form. It is in `design/forms`, with `RecordForm` (summary, `fieldset`, question of rule 7) and `SaveButton`. The form gives it the limits and the function that sends the call, because `design` does not know `api`:
 
 1. Start values from the record and its `version`. It knows if the input differs ("unsaved").
 2. Checks in the browser: needed, length (L23), format, limits. Limits come from `GET /api/public-config`. The server is still the judge.
-3. Errors show after leaving a field or at submit, not while typing. Each error is below its field, joined with `aria-describedby` and `aria-invalid`.
+3. Errors show after leaving a field or at submit, not while typing. An error goes away when the person changes the field. Each error is below its field, joined with `aria-describedby` and `aria-invalid`.
 4. After a refused submit: a summary at the top with links to the fields gets the focus. The typed input stays.
-5. `invalid_field` from the server goes to the field by `fields[].name`. An unknown name goes to the summary.
-6. While saving: `<fieldset disabled>`, button "Saving...". The request has the version and, for a create call, the idempotency key.
-7. Leaving with unsaved input asks: "Leave without saving?" A lock does not ask.
+5. `invalid_field` from the server goes to the field by `fields[].name`. An unknown name goes to the summary. If no field is marked, the summary says "The server refused an entry."
+6. While saving: `<fieldset disabled>`, button "Saving...". The request has the version and, for a create call, the idempotency key. After a refused or lost call the key stays the same, and after a good answer the form has a new one.
+7. Leaving with unsaved input asks: "Leave without saving?" For a reload or a closed tab, the browser asks with its own words. A lock does not ask.
 
 There is no draft in browser storage. Fields that hold vault data, and the fields of the recovery key, have `autocomplete="off"`, so the browser does not offer them later. This is a request to the browser, not a guarantee. The one exception is the vault code (section 5). Each text field, search field, text area and combo box has `spellcheck="false"`, because the spell check of some browsers sends the typed text to the vendor of the browser.
 
