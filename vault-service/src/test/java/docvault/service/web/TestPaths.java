@@ -29,6 +29,9 @@ class TestPaths extends OpenPaths {
     /** It needs a login, and no resource has it. */
     static final String CLOSED = "/api/test-closed";
 
+    /** The paths of NeedsProbe. They need a login. */
+    static final String NEEDS = "/api/test-needs/";
+
     private final AtomicInteger changes = new AtomicInteger();
 
     int changes() {
@@ -42,7 +45,10 @@ class TestPaths extends OpenPaths {
 
     @Override
     boolean knows(String path) {
-        return path.equals(CLOSED) || path.startsWith(START) || super.knows(path);
+        return path.equals(CLOSED)
+                || path.startsWith(NEEDS)
+                || path.startsWith(START)
+                || super.knows(path);
     }
 
     void addRoute(@Observes Router router) {

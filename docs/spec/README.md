@@ -360,13 +360,13 @@ Base: one origin, prefix `/api`. JSON unless the table says "raw". Part 03 owns 
 
 | Code | Meaning |
 |---|---|
-| A | Anonymous |
-| L | Logged in |
-| S | Logged in, vault exists (state `SETUP` or `ACTIVE`), may be locked |
-| V | Vault open in this browser |
-| V+F | Vault open and a passed fresh check for exactly this action |
-| CE | Logged in with role `corpus-editor` |
-| OP | Logged in with role `operator` |
+| `A` | Anonymous |
+| `L` | Logged in |
+| `S` | Logged in, vault exists (state `SETUP` or `ACTIVE`), may be locked |
+| `V` | Vault open in this browser |
+| `V+F` | Vault open and a passed fresh check for exactly this action |
+| `CE` | Logged in with role `corpus-editor` |
+| `OP` | Logged in with role `operator` |
 
 An ID of another user always gives 404 `not_found`.
 

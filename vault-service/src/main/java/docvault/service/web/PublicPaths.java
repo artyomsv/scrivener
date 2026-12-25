@@ -29,7 +29,9 @@ class PublicPaths {
         String path = context.request().path();
         if (!path.startsWith("/api/")) {
             context.response().setStatusCode(404).end();
-        } else if (!open.knows(path)) {
+        } else if (!open.knows(path) || !path.equals(context.normalizedPath())) {
+            // The resources see the normalized path. The checks before them must not see another
+            // one.
             ErrorMapper.answer(context, new Refusal(ErrorCode.NOT_FOUND));
         } else if (context.request().method().equals(HttpMethod.OPTIONS)) {
             // Quarkus answers 200 to it. No other origin may ask us (docs/spec/03, section 1).

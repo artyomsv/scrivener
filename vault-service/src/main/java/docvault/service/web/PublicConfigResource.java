@@ -26,6 +26,7 @@ public class PublicConfigResource {
     }
 
     @GET
+    @Needs(State.A)
     @Produces(MediaType.APPLICATION_JSON)
     public PublicConfig publicConfig() {
         return new PublicConfig(appName, LANGUAGES, release.current());

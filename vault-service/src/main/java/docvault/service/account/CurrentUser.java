@@ -7,9 +7,9 @@ import io.quarkus.security.AuthenticationException;
 import io.quarkus.security.identity.SecurityIdentity;
 import jakarta.enterprise.context.RequestScoped;
 import jakarta.inject.Inject;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
-import java.util.Set;
 
 /**
  * Who sends this request (docs/spec/01, section 12). All of it comes from the login cookie, which
@@ -17,9 +17,6 @@ import java.util.Set;
  */
 @RequestScoped
 public class CurrentUser implements SignedInUser {
-
-    /** The roles of people. Keycloak has others, for example the one of the runner. */
-    private static final Set<String> ROLES = Set.of("corpus-editor", "operator");
 
     private final SecurityIdentity identity;
 
@@ -46,7 +43,9 @@ public class CurrentUser implements SignedInUser {
     }
 
     /** Only for a request with a login. */
-    List<String> roles() {
-        return identity.getRoles().stream().filter(ROLES::contains).sorted().toList();
+    List<Role> roles() {
+        return Arrays.stream(Role.values())
+                .filter(role -> identity.hasRole(role.keycloakName()))
+                .toList();
     }
 }

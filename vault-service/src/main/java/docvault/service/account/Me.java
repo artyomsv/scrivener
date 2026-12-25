@@ -11,7 +11,7 @@ import java.util.List;
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record Me(
         AppState appState,
-        List<String> roles,
+        List<Role> roles,
         String language,
         String name,
         String email,
