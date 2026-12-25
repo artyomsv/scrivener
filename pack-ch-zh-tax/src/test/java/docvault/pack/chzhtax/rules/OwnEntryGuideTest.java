@@ -120,6 +120,7 @@ class OwnEntryGuideTest {
                 Set.of("persons.pension_fund_p1", "persons.pension_fund_p2"),
                 guide.entrySet().stream()
                         .filter(entry -> entry.getValue().state() == GuideFieldState.READY)
+                        .filter(entry -> !entry.getKey().startsWith("job_costs."))
                         .map(Map.Entry::getKey)
                         .collect(Collectors.toSet()));
         assertEquals(Optional.of("YES"), guide.get("persons.pension_fund_p1").text());

@@ -103,7 +103,8 @@ interface Formula {
     Result result(YearFacts facts, List<OwnEntry> entries, Map<String, Money> otherLines);
     // The last step holds the result. No step = no result, which is not 0.
     // doubt = key of a note, if a person must look, for example because two values contradict
-    record Result(List<Step> steps, Optional<String> doubt) { }
+    // note = key of a note that only explains the result: the line can be READY with it
+    record Result(List<Step> steps, Optional<String> doubt, Optional<String> note) { }
 }
 record RuleConstant(String id, int year, Column column, BigDecimal value, Unit unit,
                     String sourceNeedId, String sourcePlace, LocalDate readOn, Status status) { }
@@ -690,9 +691,9 @@ Names: `min`, `max`, `clamp(x, low, high)`. `S` = state column, `F` = federal co
 | C04 | 539, 542, 150 | Column A = sum of `income_a`. Column B = sum of `income_b`. 150 = A + B |
 | C05 | 540 | 35% of column A. Compare with the sum of the claims on the papers |
 | C06 | 199 | Sum of income lines |
-| C07 | Travel (204/205) | `PUBLIC`: ticket cost. `BICYCLE`: flat amount. `CAR`, `MOTORCYCLE`: days x km per day x rate, only with a `travel_reason`. Then `min(cost, travel limit S or F)`. More than 240 days: `NEEDS_CHECK`. Box F crossed: 0, with a note |
-| C08 | Meals (206/208) | `min(meal days x day rate, year limit)`. Box G crossed: reduced rate and limit. Else full rate and limit |
-| C09 | Shift (210) | `min(shift days x day rate, year limit)`. A day counts for C08 or C09, not for both |
+| C07 | Travel (201/202/204/205) | `PUBLIC`: ticket cost (201). `BICYCLE`: flat amount (202). `CAR`, `MOTORCYCLE`: days x km per day x rate (204), only with a `travel_reason`. 205 = `min(201 + 202 + 204, travel limit S or F)`. More than 240 days: `NEEDS_CHECK`. Box F crossed: 0, with a note, in the line of the `travel_kind` and in 205 |
+| C08 | Meals (206/208) | `min(meal days x day rate, year limit)`. Box G crossed: reduced rate and limit (206). Else full rate and limit (208) |
+| C09 | Shift (210) | `min(shift days x day rate, year limit)`. A day counts for C08 or C09, not for both: see the note below |
 | C10 | Other job costs (212/213) | `clamp(3% x net salary of the main jobs, low, high)`, or the actual cost. The higher one is not chosen by code: the user decides, the guide shows both |
 | C11 | Side job (216/217) | `clamp(20% x side income, low, high)`, or the actual cost |
 | C12 | 220, 240 | C07 + C08 + C09 + C10 + C11, per person and column |
@@ -722,6 +723,11 @@ Names: `min`, `max`, `clamp(x, low, high)`. `S` = state column, `F` = federal co
 
 Notes on hard cases:
 
+- **C07 to C09, only the main job:** the flat amount of the side job covers all its costs, also travel and meals (guide 2026, p. 13, number 5). So the boxes F and G of a certificate with `side_job` = yes do not count.
+- **C07 to C09, boxes F and G:** the AI model returns a box only if it has a cross (7.3). So a missing value can be a cross that nobody saw: the line is `NEEDS_CHECK` until a person checked "yes" or "no". The same holds without a certificate of the main job, and if only some of the certificates have the cross. The note is `ch-zh-tax.note.certificate_unclear`.
+- **C07, ticket:** the sum of the papers `transport_pass`, or `travel_ticket_cost`. If both exist, the own entry counts; if they differ, the line is `NEEDS_CHECK`. A ticket beside another `travel_kind` is `NEEDS_CHECK` too: form 360 takes both, but the pack knows one kind for each person.
+- **C07, noon:** `travel_km_per_day` is one way there and back. A trip home at noon has its own limit and ends the meals of this day (guide 2026, p. 12, number 1). The pack has no rule for it.
+- **C08 and C09, one day in both:** the own entries hold only numbers of days. The [order of the canton](https://www.notes.zh.ch/appl/zhlex_r.nsf/WebView/B51CB244E161A7DBC1258D5C00290E08/$File/631.33.pdf) (number I.2, read on 25.12.2026) says that the two deductions do not add up, and the [federal order](https://www.fedlex.admin.ch/eli/cc/1993/1363_1363_1363/de) (annex, number 1 a) has one amount per year for both. So both lines are `NEEDS_CHECK` if meal days + shift days are more than `travel_days` (without this entry, and with both kinds of days: more than 240), or if both amounts together are more than the limit of one year for shift work (T).
 - **C10 and C11, small salary:** if the flat minimum is larger than the salary itself, the line is `NEEDS_CHECK`. The rule for part-time and part-year work comes from the order [ZStB 26.1](https://www.zh.ch/de/steuern-finanzen/steuern/treuhaender/steuerbuch/steuerbuch-definition/zstb-26-1.html): to be taken from the corpus.
 - **C21:** if a statement is imported in the form, ZHprivateTax also imports its costs (13.4). The guide warns against typing them again.
 - **C24:** the guide names "contributions to pillar 3a". If a 3a **purchase** also lowers the rest income: not verified. If the line would change by it, it is `NEEDS_CHECK`.
@@ -1042,7 +1048,7 @@ The export needs data that the vault does not hold today: AHV number, address, r
 | `zh_form_355` | Steueramt Zürich | [Form 355](https://www.zh.ch/content/dam/zhweb/bilder-dokumente/themen/steuern-finanzen/steuern/natuerlichepersonen/jahrunabhaengig/est-formulare/355_schulden_zh_2020_def.pdf) | from 2020 | Read |
 | `zh_form_370` | Steueramt Zürich | [Form 370](https://www.zh.ch/content/dam/zhweb/bilder-dokumente/themen/steuern-finanzen/steuern/natuerlichepersonen/jahrunabhaengig/est-formulare/370_krankheit_zh_2020_def.pdf) | from 2020 | Read |
 | `zh_tax_law` | Kanton Zürich | [Steuergesetz, LS 631.1](https://www.notes.zh.ch/appl/zhlex_r.nsf/WebView/27A2B2527CE30B98C1258D2A0028E439/$File/631.1_8.6.97_131.pdf), edition 1.1.2026 | from 2026 | Read in part |
-| `zstb_26_1` | Finanzdirektion Zürich | [Berufsauslagen, flat amounts](https://www.zh.ch/de/steuern-finanzen/steuern/treuhaender/steuerbuch/steuerbuch-definition/zstb-26-1.html) | from 2026 | Page read; the order itself is in the law collection, not read |
+| `zstb_26_1` | Finanzdirektion Zürich | [Berufsauslagen, flat amounts](https://www.zh.ch/de/steuern-finanzen/steuern/treuhaender/steuerbuch/steuerbuch-definition/zstb-26-1.html) | from 2026 | Page read, and on 25.12.2026 its order, [LS 631.33](https://www.notes.zh.ch/appl/zhlex_r.nsf/WebView/B51CB244E161A7DBC1258D5C00290E08/$File/631.33.pdf) |
 | `zstb_30_1` | Steueramt Zürich | [Costs of asset management](https://www.zh.ch/de/steuern-finanzen/steuern/treuhaender/steuerbuch/steuerbuch-definition/zstb-30-1.html) | from 2023 | Read |
 | `zstb_31_1` | Steueramt Zürich | [Pillar 3a](https://www.zh.ch/de/steuern-finanzen/steuern/treuhaender/steuerbuch/steuerbuch-definition/zstb-31-1.html) | from 2025 | Read |
 | `zstb_32_1` | Steueramt Zürich | [Health and disability costs](https://www.zh.ch/de/steuern-finanzen/steuern/treuhaender/steuerbuch/steuerbuch-definition/zstb-32-1.html) | 2013 to 2026 | Read |
@@ -1169,6 +1175,7 @@ G1 to G4 and G8 to G11 are settled: README, sections 9.9 and 16, has the change.
 | Amounts in the lists for childcare and health costs (section 14) | ZStB 34.1, no. 46, and ZStB 32.1; else tax office |
 | Federal part of a flat childcare bill that is not deductible (section 12) | A federal paper in the corpus; else tax office |
 | Part-time and part-year rule for flat job costs | Text of the order behind ZStB 26.1 |
+| Meals and shift work in one year: is the limit of one year for both together? (C09) | Tax office or tax expert. Until then `NEEDS_CHECK` |
 | 3a purchase and the two-earner deduction (C24) | Tax office or tax expert |
 | How the user confirms the lines `children` and `supported` (10.3). Without it, the return of a family cannot be `READY` | Owner, before the state of the return is built |
 | One own entry `line_<code>` for both columns (4.2): is it enough for lines where state and federal tax differ? | Owner, before the page of the guide is built |

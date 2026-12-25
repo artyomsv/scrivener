@@ -28,12 +28,17 @@ interface Formula {
      *     not 0
      * @param doubt the key of a note, if a person must look at the line, for example because two
      *     values contradict
+     * @param note the key of a note that only explains the result. The line can be ready with it
      */
     // holds content
-    record Result(List<Step> steps, Optional<String> doubt) {
+    record Result(List<Step> steps, Optional<String> doubt, Optional<String> note) {
 
         public Result {
             steps = List.copyOf(steps);
+        }
+
+        public Result(List<Step> steps, Optional<String> doubt) {
+            this(steps, doubt, Optional.empty());
         }
 
         @Override
