@@ -111,9 +111,7 @@ class PapersTest {
                         || shortId.contains("iban")
                         || shortId.contains("number");
         boolean openNumber =
-                isNumber
-                        && !shortId.endsWith("_last4")
-                        && !OTHER_IDENTIFIERS.contains(shortId);
+                isNumber && !shortId.endsWith("_last4") && !OTHER_IDENTIFIERS.contains(shortId);
         return openNumber
                 || NEVER.matcher(shortId).find()
                 || NEVER.matcher(field.originalName()).find();
