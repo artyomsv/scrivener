@@ -52,7 +52,7 @@ Contents: 1 Rules. 2 Repository. 3 Gradle. 4 Code style. 5 CI. 6 Security scans.
 │   ├── images/                   Dockerfiles, docker-bake.hcl
 │   ├── images.lock               digests of all foreign images
 │   ├── local/                    compose.yml, init script, .env.example
-│   ├── keycloak/                 realm template
+│   ├── keycloak/                 realm template, list of refused passwords
 │   ├── postgres/                 01-roles.sh (part 02, section 2), pg_hba.conf
 │   ├── helm/docvault/            chart
 │   ├── ops/                      backup, restore, clean-up scripts
@@ -260,7 +260,7 @@ The settings on GitHub are in part 11, section 5. A person sets them by hand, an
 | `java-fast` | `./gradlew build`, which runs `testFast` with `arch`; the tests of `build-logic`; `ci/gradle-base-check.sh` | Test, compiler warning, other bytes in a second build, a fast test that needs Docker |
 | `java-services` | `./gradlew testServices` | Test. Reports are uploaded also after a failure |
 | `dependency-files` | `ci/dependency-files.sh check`, `ci/gradle-base-check.sh dependencies` | A hash or lock file is not the one that the command writes, or a planted wrong hash or missing entry stops nothing |
-| `local-init` | `ci/test-local-init.sh` on Linux and in Git Bash | `deploy/local/init.sh` changes an existing file, prints a secret or makes a wrong certificate |
+| `local-init` | `ci/test-local-init.sh` on Linux and in Git Bash. On Linux also `ci/test-local-stack.sh` and `ci/test-keycloak-realm.sh` | `deploy/local/init.sh` changes an existing file, prints a secret or makes a wrong certificate. The stack breaks a rule of section 10. Keycloak does not take a setting of the realm template, or a login works without the second factor |
 | `ui` | `npm ci`, type check, ESLint, Vitest, production build, size check, `ci/test-browser-frame.sh` | A file is over its budget in part 08, section 20, or a listener of the browser tests misses a planted fault |
 | `images`, until `images.yml` exists | `ci/build.sh`, `ci/image-rules.sh`, then `ci/test-images.sh` starts `vault-service` with a database and its command `migrate`, `ci/test-web.sh` starts `web`, then `ci/test-image-rules.sh`, `ci/image-scan.sh` and `ci/test-build.sh` | An image does not build or start, breaks a rule of step 2 below or has writable files, `web` sends a wrong header (section 9), or a planted fault is not found. A finding of the scan is only a warning here |
 | `docproc` | Install from `requirements.txt` with hashes, Ruff, mypy, pytest | Test, or empty OCR language |
@@ -349,7 +349,7 @@ Facts seen in the GitHub documents on 23.12.2026; check again before the change.
 
 Users and memory folders of the three sandbox images follow part 04, section 15.2.
 
-`ops-tools` runs only short jobs: database start-up script, backup, restore, log clean-up. It never opens content and holds no crypto of the vault. Its scripts are in `/ops`: those of `deploy/ops/`, and `01-roles.sh` with `passwords.sh` of `deploy/postgres/`. Its base is the Alpine of `deploy/images.lock`; the tools are packages of Alpine, which `apk` checks by their signature. They have no fixed number, as the system packages of the other bases: Alpine deletes old versions, so a number would stop the build one day. The image has no default job.
+`ops-tools` runs only short jobs: database start-up script, backup, restore, log clean-up. It never opens content and holds no crypto of the vault. Its scripts are in `/ops`: those of `deploy/ops/`, `01-roles.sh` with `passwords.sh` of `deploy/postgres/`, and the realm template of `deploy/keycloak/`. Its base is the Alpine of `deploy/images.lock`; the tools are packages of Alpine, which `apk` checks by their signature. They have no fixed number, as the system packages of the other bases: Alpine deletes old versions, so a number would stop the build one day. The image has no default job.
 
 The base for `gateway` and `agent` (for example a distroless image with glibc): check when the build starts. A glibc base is safer for `jlink` output from the Temurin JDK than Alpine.
 
@@ -624,7 +624,16 @@ deploy/local/create-user.sh TEST-user-1   # creates a login with a random passwo
 
 ## 11. Keycloak realm
 
-File: `deploy/keycloak/realm-docvault.json`. One template for all stages. It holds placeholders, no user and no secret. `ops-tools` fills the placeholders for local use; for other stages a person or the chart job does it. Test T-ARC-19 checks the file.
+File: `deploy/keycloak/realm-docvault.json`. One template for all stages. It holds placeholders, no user and no secret. `ops-tools` fills the placeholders for local use; for other stages a person or the chart job does it. Test T-ARC-19 checks the file. `ci/test-keycloak-realm.sh` loads it into a real Keycloak, compares each setting and tries the login.
+
+| Placeholder | Value | From |
+|---|---|---|
+| `@PUBLIC_HOST_PORT@` | Address of the app without `https://` | `DOCVAULT_PUBLIC_HOST_PORT` |
+| `@OIDC_WEB@`, `@OIDC_RUNNER@`, `@OIDC_ACCOUNTS@` | Secret of the client, 32 or more letters, digits, `-` or `_` | The secret files `oidc_web`, `oidc_runner`, `oidc_accounts` |
+
+- The script is `deploy/ops/keycloak-realm.sh`. It writes `realm-docvault.json` with the mode 600 into the folder `DOCVAULT_REALM_DIR`. The filled file holds the three secrets, so only Keycloak gets it. A wrong value or an unknown placeholder stops the script, and no file is written.
+- Keycloak loads the file at its start (`--import-realm`), but only when it has no realm `docvault`. A later change of the template does not reach a realm that exists.
+- The password rule needs `deploy/keycloak/refused-passwords.txt` in the folder `data/password-blacklists` of Keycloak.
 
 ### 11.1 Clients
 
@@ -634,6 +643,11 @@ File: `deploy/keycloak/realm-docvault.json`. One template for all stages. It hol
 | `docvault-runner` | confidential, service account only | `/internal` | Role `sandbox-runner`, audience `docvault-internal`, token life 5 min |
 | `docvault-accounts` | confidential, service account only | Delete a Keycloak user (architecture.md 4.13, step 4) | Smallest right that can delete a user. If this is less than `manage-users`: not verified |
 
+- Until B10 finds a smaller right, `docvault-accounts` has `manage-users`.
+- The two service clients get their role from a fixed entry of the client ("hardcoded role"), not from their user in Keycloak. So the template needs no user.
+- The token of a client holds only the roles that its entry in the template names. No client can ask for an offline token: it would live longer than the login.
+- Keycloak makes some clients itself in each realm. `account` is in the template without a login and without rights, so users have no account page: the operator resets a login. `admin-cli` has the password grant by default, so the realm refuses this grant for all clients.
+
 A thief of the `docvault-accounts` secret could reset logins. He still cannot open a vault. This is written in the risk list.
 
 ### 11.2 Realm settings
@@ -641,16 +655,16 @@ A thief of the `docvault-accounts` secret could reset logins. He still cannot op
 | Setting | Value |
 |---|---|
 | Self-registration | off (FR-12) |
-| Second factor | One-time code (TOTP) is a required action for each new user. The login flow requires it. Later: login passkey, on the Keycloak host only |
-| Password rule | min 12 characters, not the user name, blacklist (T) |
-| Brute-force protection | on, 10 failures, then a growing wait (T) |
+| Second factor | One-time code (TOTP) is a required action for each new user. The login flow requires it, also when somebody removed this action from a user. The first login sets it up. Later: login passkey, on the Keycloak host only |
+| Password rule | min 12 characters, not the user name, not in `refused-passwords.txt` (T) |
+| Brute-force protection | on, 10 failures, then a wait that grows from 1 to 15 min (T) |
 | Require TLS | all requests |
 | Access token | 5 min |
 | Login session idle / max | 60 min / 10 h (T). The maximum must be equal to `docvault.session.login-max` (part 01). The vault has its own, shorter limits (L01, L02) |
 | Refresh token | used once, then replaced |
-| Realm roles | `operator`, `corpus-editor`, `sandbox-runner`. No default role with rights |
-| Login event log | kept 30 days (T). It holds user names and addresses, no vault data |
-| Languages | `de`, `en` |
+| Realm roles | `operator`, `corpus-editor`, `sandbox-runner`. No default role with rights: the default role of Keycloak holds no other role. The template also names `offline_access` and `uma_authorization`, because Keycloak gives them to each user when they are missing |
+| Login event log | kept 30 days (T). It holds user names and addresses, no vault data. It is only in the database: no login event goes to the log of the container. When an operator types a password that the rule refuses, Keycloak writes the user name into this log |
+| Languages | `de`, `en`. The browser decides, else `de` |
 | Email | not used in the MVP |
 
 The admin console is not reachable from the internet: in Kubernetes only by port-forward, on local Docker on `127.0.0.1`. The first admin account of Keycloak gets a second factor or is deleted after the set-up.
@@ -726,14 +740,14 @@ Class `docvault.service.ops.StartupChecks`. Each check is a pure function with a
 | 3 | `docvault_app` and `docvault_worker` own no table, are no superuser, have no BYPASSRLS, are no member of `docvault_migrate` | `role_too_strong` |
 | 4 | Every table with access V or U (README 7) has row-level security ENABLED and FORCED | `rls_missing` |
 | 5 | The schema version of Flyway is the one of this build | `schema_mismatch` |
-| 6 | No other instance holds the instance lock (below) | waits, then `second_instance` |
+| 6 | No other instance holds the instance lock (below) | `second_instance`. It does not stop the start: the service waits and is not ready |
 | 7 | Real Java options: no debug port, agent, heap dump, flight recording | `java_option_refused` |
 | 8 | `/tmp` is a memory file system; the root file system is not writable | `disk_writable` |
 | 9 | No swap for this process: cgroup swap limit is 0 or the host has none | `swap_active` |
 | 10 | No core dump: the limit is 1, or the core pattern of the host drops dumps. The limit 0 is enough only if the core pattern does not start with `\|`. No limit helps if it starts with `@` | `core_dump_active` |
 | 11 | Log level is not below INFO | `log_level_refused` |
 | 12 | The delete list is readable. All entries whose target still exists are planned again as deletion tasks, and these tasks are done. Exception: `UNLOCK_METHOD` waits for the next unlock (01, section 6.2) | `delete_list_unreadable` |
-| 13 | Enabled packs are found, and their IDs are valid | `pack_not_valid` |
+| 13 | Enabled packs are found, and their IDs and answer schemas are valid (below) | `pack_not_valid` |
 | 14 | Each name under `docvault.features` is in the list of flags (section 12.1) | `feature_unknown` |
 | 15 | The access log of Quarkus is off. It can write real paths into a file, past the log handler (section 16.3) | `access_log_refused` |
 | 16 | The file of `docvault.corpus.signing-key` holds one key pair for P-256, and each file of `docvault.corpus.old-public-keys` holds one public key ([06, section 16.4](06-ai-analyst.md#164-signature)) | `corpus_key_not_valid` |
@@ -745,13 +759,19 @@ The log line is `start_refused` with the code in `failureCode`. A command that i
 | `database_config_not_valid` | An address has a wrong form, or the file of a CA or a password is missing |
 | `database_refused` | No answer: address, certificate, password or server. `errorClass` has the class of the cause |
 
-- The first fault stops the start, so our log has one line with one code. Quarkus then writes its own lines about the failed start. They repeat the code and show places in the code, no value. Order: first the checks of the process and its configuration, then the database. Check 5 runs before check 4, because an empty database has no table to look at.
+- The first fault stops the start, so our log has one line with one code. Quarkus then writes its own lines about the failed start. They repeat the code and show places in the code, no value. Order: first the checks of the process and its configuration, then the database. Check 5 runs before check 4, because an empty database has no table to look at. Check 6 is the last one.
 - **Check 1** wants the spelling of a browser: lower case, no slash at the end, no port 443. The header `Origin` is compared with it byte by byte.
 - **Check 2** reads `quarkus.http.proxy.trusted-proxies`: addresses, ranges or host names. As soon as there is a key of `quarkus.oidc`, `quarkus.oidc.authentication.cookie-force-secure` must be `true`.
 - **Checks 3 and 4** ask the catalogue of PostgreSQL, not a list in the code. All tables with access V or U are in the schemas `vault`, `session` and `audit`, and these have no other table. So a new table is checked at once.
 - **Check 5:** the number is in `docvault.service.db.StartState`. A test fails when a new migration does not change it. A database without migrations gives the same code.
 - **Check 7** refuses each option that starts with `-agentlib:`, `-agentpath:`, `-javaagent:`, `-Xrun`, `-XX:StartFlightRecording`, `-XX:+FlightRecorder`, `-XX:+HeapDump` or `-Dcom.sun.management.`. It reads the arguments of the running process, the variables `JAVA_TOOL_OPTIONS`, `JDK_JAVA_OPTIONS` and `_JAVA_OPTIONS`, and asks the Java machine if a heap dump is on.
 - **Check 11** reads the root level and the level of each category.
+- **Check 13** looks at each pack in `docvault.packs.enabled`:
+  - The pack is on the class path exactly once. A pack that is there but not enabled is not used. The list can be empty only if no pack is there. So a forgotten key does not start a service that knows no paper.
+  - The pack ID has letters, digits and single hyphens. Each ID of a document type or field is the pack ID and one or more parts of `.` and `lower_snake`. No document type and no field is there twice. A type and a field may have the same ID.
+  - A document type names only fields of its pack, and its duplicate fields are some of its own fields.
+  - Each answer schema has the portable form (06, section 8.1).
+  - IDs that depend on a year or on the facts of a user are not known at the start. T-PAC-01 and rule 5 of README 16 look at them.
 
 - **Checks 8 to 10** read what the kernel says about this process. What cannot be read is refused.
   - They are warnings (`start_warned` with the same code) in a test of Quarkus and errors in each image. The build fixes this mode in the program. So `QUARKUS_PROFILE=test` changes nothing in an image.
@@ -763,6 +783,10 @@ The log line is `start_refused` with the code in `failureCode`. A command that i
 - Locally, Compose sets the limit 1. A pod has no field for it: the first process of the container sets it (part 04, section 16.2; not verified, E02-13).
 - Check 12 runs at **every** start, not only after a restore. So nobody can forget it. Most starts have nothing to do, because the targets are gone. Until it ends, the service is not ready. The actions per target type are in part 02, section 14.3.
 - **Instance lock:** `vault-service` takes a PostgreSQL advisory lock on one own connection and keeps it (TD3 and README 3.3: one instance). If this connection breaks, the service is "not ready", drops all open vaults, and tries again. Two pods can exist for a short time when a node fails; only one of them works.
+  - A second instance starts, answers on the live path and waits without an end. It asks again every 5 s (T). The log has one line `instance_lock_waits` with `second_instance`, or with `database_refused` if the database gives no answer. Then `instance_lock_taken` follows.
+  - The holder also asks every 5 s and waits max 5 s for the answer. So it sees a silent break after max 10 s. PostgreSQL gives up the connection of a dead computer after about 25 s (T), so the old instance stops before a new one starts.
+  - A break gives `instance_lock_lost`. First the service is not ready, then it drops the vaults, and only after that it can take the lock again. Who holds open vaults observes the event `InstanceLockLost`. Who opens a vault asks `InstanceGuard.isHeld()` after the vault is in the list.
+  - The lock uses the role `docvault_worker`. It needs a direct connection to PostgreSQL: a proxy that shares connections between clients breaks it.
 - `sandbox-runner` has own checks: Docker Engine is 28 or newer, network rules are enforced, the runtime class exists, no forbidden rights (part 04).
 
 ---
@@ -914,7 +938,7 @@ Not in the log: `sub`, `LogUserId`, vault ID, document ID, address, query, body,
 ### 16.2 `SafeLog`
 
 ```java
-public enum LogEvent { SERVICE_STARTED, START_REFUSED, START_WARNED, MIGRATE_ENDED, MIGRATE_FAILED, RELEASE_FILE_REFUSED, REQUEST_ENDED, JOB_CLAIMED, JOB_ENDED, INTAKE_ENDED, SECURITY_ALARM, LIBRARY /* ... */ }
+public enum LogEvent { SERVICE_STARTED, START_REFUSED, START_WARNED, MIGRATE_ENDED, MIGRATE_FAILED, RELEASE_FILE_REFUSED, INSTANCE_LOCK_WAITS, INSTANCE_LOCK_TAKEN, INSTANCE_LOCK_LOST, REQUEST_ENDED, JOB_CLAIMED, JOB_ENDED, INTAKE_ENDED, SECURITY_ALARM, LIBRARY /* ... */ }
 
 public final class SafeLog {
     public static void info(LogEvent event, Field... fields) { ... }
@@ -1224,6 +1248,7 @@ Not taken: kustomize and rendered manifests, multi-architecture builds, automati
 | Quarkus: reload of certificates, metric labels for unknown paths | Slices B09, B12 |
 | nginx: no temporary file for bodies up to 50 MB in both directions. Works in the trial with the block of section 9, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51478162346)) | Slice B07, upload marker test |
 | Trusted Types with dialogs, lists and fields of React Aria. The start page of the image `web` has no report in Chromium (`ci/test-web.sh`) | Part 08, slice 2 |
+| PostgreSQL gives up the instance lock of a dead computer after about 25 s, and the old instance stops before that (section 13). The settings are sent, but no test cuts the network | Two pods on two nodes, slice B14 |
 | The local stack on Docker Desktop. CI has only Linux, and imitates the file modes there | Start by hand on Windows |
 | Smallest Keycloak right that can delete a user | Slice B10 |
 | Start checks 8 to 10 in a container on Docker Desktop. On Docker on Linux `ci/test-images.sh` tests them | Start by hand on Windows |

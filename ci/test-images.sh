@@ -44,10 +44,10 @@ test_context() {
   local good=(LICENSE NOTICE deploy/images/java.options "build/licences/Maven~TEST~1.txt"
     ui/dist/index.html ui/dist/assets/TEST.js "$app/app/TEST.jar" "$app/lib/boot/TEST.jar"
     "$app/lib/main/TEST.jar" "$app/quarkus-run.jar" "$app/quarkus/TEST.jar" "$app/quarkus/quarkus-application.dat"
-    deploy/ops/TEST.sh deploy/postgres/TEST.sh web/nginx.conf web/start.sh)
+    deploy/keycloak/realm-docvault.json deploy/ops/TEST.sh deploy/postgres/TEST.sh web/nginx.conf web/start.sh)
   local private=(.env TEST-private.txt docs/TEST.md deploy/images/TEST-private.txt
-    deploy/local/secrets/TEST-key deploy/ops/TEST-private.txt deploy/postgres/TEST-private.txt ui/.env ui/TEST.pdf
-    vault-service/.env vault-service/build/TEST-private "$app/.env" "$app/TEST-private.txt" "$app/app/.env"
+    deploy/keycloak/TEST-private.json deploy/local/secrets/TEST-key deploy/ops/TEST-private.txt
+    deploy/postgres/TEST-private.txt ui/.env ui/TEST.pdf vault-service/.env vault-service/build/TEST-private "$app/.env" "$app/TEST-private.txt" "$app/app/.env"
     "$app/lib/main/TEST-key.pem" "$app/quarkus/TEST-private.txt" build/licences/TEST-key.pem build/state/ui
     web/TEST-private.txt)
   for file in "${good[@]}" "${private[@]}"; do
@@ -210,7 +210,9 @@ test_walls() {
   echo "this machine: core pattern '$(</proc/sys/kernel/core_pattern)', $(grep SwapTotal /proc/meminfo | tr -s ' ')"
   without --read-only
   same "a writable root stops the start" disk_writable "$(refusal_with "${rest[@]}")"
-  same "the profile for tests changes nothing" disk_writable "$(refusal_with "${rest[@]}" --env QUARKUS_PROFILE=test)"
+  # That profile names the pack for tests. No image holds it, so check 13 would stop the start first.
+  same "the profile for tests changes nothing" disk_writable \
+    "$(refusal_with "${rest[@]}" --env QUARKUS_PROFILE=test --env DOCVAULT_PACKS_ENABLED=)"
   without --tmpfs
   same "a /tmp on the disk stops the start" disk_writable "$(refusal_with "${rest[@]}" --volume /tmp)"
   without --ulimit
@@ -270,8 +272,8 @@ test_start() {
 
 # The age key is only for this test. Without a network, psql and rclone can only show their version.
 test_ops_tools() {
-  same "ops-tools: root owns the scripts" "755 0:0 /ops/01-roles.sh 755 0:0 /ops/db-init.sh" \
-    "$(in_image ops-tools stat -c '%a %u:%g %n' /ops/01-roles.sh /ops/db-init.sh | xargs)"
+  same "ops-tools: root owns the scripts" "755 0:0 /ops/01-roles.sh 755 0:0 /ops/db-init.sh 644 0:0 /ops/realm-docvault.json" \
+    "$(in_image ops-tools stat -c '%a %u:%g %n' /ops/01-roles.sh /ops/db-init.sh /ops/realm-docvault.json | xargs)"
   same "ops-tools: with a read-only root and any user, its tools work" "PostgreSQL) 18 PostgreSQL) 18 rclone v1 TEST-text" \
     "$(docker run --rm --network none --read-only --tmpfs /tmp:size=16m,mode=1777,noexec,nosuid --cap-drop ALL \
       --security-opt no-new-privileges --user 12345:12345 ops-tools:local bash -euc '
