@@ -7,7 +7,7 @@
 # It also looks inside each ZIP file, whatever its name is. It prints the name of a file and the rule,
 # never the value that it found. The text inside a picture is not read.
 # Exit code 0: the folder can be uploaded. 1: a finding. 2: the check did not run. So a workflow
-# uploads only after 0. Its step has "continue-on-error", so the result of the tests stays the same.
+# uploads only after 0. Its step shows a warning after 1 and 2, so the result of the tests stays the same.
 set -euo pipefail
 export LC_ALL=C # Files can hold any bytes.
 

@@ -72,6 +72,7 @@ ui/
 - The rules are in `ui/eslint.config.js` and `ui/lint/`. `ui/lint/rules.test.ts` holds one planted fault per rule; the fault for the rule that needs types is in `ci/test-npm-projects.sh`. Code in `src` is only `.ts` and `.tsx`, because the rules read no other file. A comment cannot switch a rule off.
 - Only test files import `test`.
 - No tax word (README 3, rule 3) in the code, the paths and the text keys of `src`, except in `packs`. The texts of the translation files may use one, for example "Working paper, not a tax form". `ui/lint/coreWords.test.ts` checks this.
+- A type with the name of an API record is only in `api/generated.ts`. Exception: `i18n/language.ts`, because `i18n` imports nothing; a test compares both types.
 - Only `api` calls `fetch` or `XMLHttpRequest`.
 - Only `session` handles the unlock secret and the unlock key. The components that show or read the recovery key are therefore in `session`, not in `features`.
 - A component that two features need goes to `design/domain`. It gets data through props.
@@ -211,8 +212,10 @@ export interface ApiError {
 
 export type ApiPath = `/api/${string}`;      // as in README 8: '/api/documents/{documentId}'
 
-export interface CallOptions {
-  method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+export type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+
+export interface CallOptions<Name extends Method = Method> {
+  method?: Name;
   ids?: Record<string, string | number>;               // a value for each name in the path
   query?: Record<string, string | number | boolean>;   // only the names of part 03, section 1
   json?: unknown;
@@ -223,10 +226,11 @@ export interface CallOptions {
   idempotencyKey?: string; // needed for creating POST calls
 }
 
-export function apiFetch(path: ApiPath, options: CallOptions): Promise<unknown>;
+export function apiFetch<Path extends ApiPath, Name extends Method = 'GET'>(
+  path: Path, options: CallOptions<Name>): Promise<Answer<Path, Name>>;
 ```
 
-A call names the path as the OpenAPI file writes it, with the IDs apart. So the generated types can later give each call the type of its answer from the path and the method, and no call has to change.
+A call names the path as the OpenAPI file writes it, with the IDs apart. So the generated types give each call the type of its answer from the path and the method (`api/answer.ts`). It is `unknown` as long as the server does not have this path.
 
 Steps of each call:
 
@@ -239,7 +243,7 @@ Steps of each call:
 
 An idempotency key is made once per form opening, not per click. So a double click or a repeat after a lost answer makes one record.
 
-Types come from the OpenAPI file with `openapi-typescript` into `api/generated.ts`. CI fails if the file is old. If an answer holds an unknown state or type, the UI shows the word "Unknown state" with the icon `help` and offers no action for it. An unknown state never looks like success.
+Types come from the OpenAPI file with `openapi-typescript` into `api/generated.ts`. CI fails if the file is old. Nobody writes an API type by hand (part 03, section 16). If an answer holds an unknown state or type, the UI shows the word "Unknown state" with the icon `help` and offers no action for it. An unknown state never looks like success.
 
 ### 3.4 Central reactions
 

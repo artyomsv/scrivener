@@ -316,7 +316,7 @@ test("upgrade.wayBack: a person can only choose a stricter class", () => {
 });
 
 test("upgrade: only the names of new required values and secrets", () => {
-  const chart = (required, secrets) =>
+  const chart = (required, secrets, more = {}) =>
     JSON.stringify({
       required,
       properties: {
@@ -324,6 +324,7 @@ test("upgrade: only the names of new required values and secrets", () => {
         test: { required: ["size"], properties: { size: { const: "CANARY" } } },
         secrets: { required: secrets, properties: {} },
       },
+      ...more,
     });
   const before = { [CHART]: chart(["host"], ["dbApp"]) };
   const files = { [CHART]: chart(["host", "other"], ["dbApp", "s3App"]) };
@@ -337,6 +338,12 @@ test("upgrade: only the names of new required values and secrets", () => {
     "host",
     "test.size",
   ]);
+  const place = { properties: { secrets: { required: ["s3App"] } } };
+  const more = { then: { required: ["other"] }, else: place };
+  const some = { [CHART]: chart(["host"], ["dbApp"], more) };
+  const sometimes = second(some, before).upgrade;
+  assert.deepEqual(sometimes.newRequiredValues, ["other"]);
+  assert.deepEqual(sometimes.newRequiredSecrets, ["secrets.s3App"]);
 });
 
 test("images: a source without an image is refused", () => {

@@ -55,6 +55,11 @@ public class Features {
         return config.getOptionalValue(PREFIX + feature.name(), Boolean.class).orElse(false);
     }
 
+    /** For the UI, which hides the function of each other flag. */
+    public List<String> namesOfThoseOn() {
+        return known.stream().filter(this::isOn).map(Feature::name).toList();
+    }
+
     /** Runs before other observers, so a wrong name stops the start before any work. */
     void check(@Observes @Priority(1) StartupEvent event) {
         Set<String> unknown = unknownNames();
