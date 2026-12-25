@@ -69,7 +69,8 @@ test_stop() {
 test_words() {
   same "nothing to do" "exit 2" "$(run)"
   same "a title without a command" "exit 2" "$(run TEST-a)"
-  same "no check after the last sign" "exit 2" "$(run TEST-a touch "$work/early" --)"
+  same "no check after the last sign" "exit 2" "$(run TEST-a true --)"
+  same "a second title without a command" "exit 2" "$(run TEST-a touch "$work/early" -- TEST-b)"
   same "wrong words start nothing" no "$([[ -e $work/early ]] || echo no)"
 }
 
@@ -106,7 +107,7 @@ if [[ -z ${TIMED:-} ]]; then
   plant "two checks run at the same time" 's|</dev/null &$|</dev/null \& wait $! \|\| true|'
   plant "the late check did its work" 's/^  result "$n" "$code"$/&; exit "$red"/'
   plant "a stop shows the log of an open check" '/^    tail /d'
-  plant "wrong words start nothing" '/-ge 2 ]] || usage/d'
+  plant "wrong words start nothing" 's/-ge 2 ]] || usage/-ge 1 ]] || usage/'
   plant "a long time has a warning" 's/-gt $(($3 \* 60))/-gt 9999/'
 fi
 echo "$cases cases, $red red"

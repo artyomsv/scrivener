@@ -512,7 +512,7 @@ test("the way from a merge to its candidate", () => {
   files["tree/.github/workflows/images.yml"] =
     "jobs:\n  images:\n    name: images gate\n";
   const only = report(makeKit({ runs, jobs }, files), FIRST_DAY);
-  assert.equal(row(only.out, without), "-");
+  assert.equal(row(only.out, without), "-: -");
 });
 
 test("a full cache and an old entry in quarantine are warnings", () => {

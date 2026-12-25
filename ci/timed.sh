@@ -70,11 +70,13 @@ fi
 work=$(mktemp -d)
 declare -A running=()
 # A stop from outside, for example at the time limit of the job: show how far each check came.
+# shellcheck disable=SC2329 # The trap below calls it.
 stop() {
-  local pid
+  local n pid
   for pid in "${!running[@]}"; do
-    echo "stopped: ${words[first[running[$pid]]]}"
-    tail -n 20 "$work/${running[$pid]}"
+    n=${running[$pid]}
+    echo "stopped: ${words[first[n]]}"
+    tail -n 20 "$work/$n"
     kill "$pid" 2>/dev/null || true
   done
   exit 1

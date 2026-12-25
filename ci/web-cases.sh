@@ -37,7 +37,7 @@ make_certificates() {
 }
 
 start_web() { # public host, word for docker run...
-  local host=$1 options=("${web_network[@]}")
+  local end host=$1 options=("${web_network[@]}")
   shift
   if [[ -n $changed ]]; then options+=(--volume "$changed:/app/nginx.conf:ro"); fi
   docker rm --force "$container" >/dev/null 2>&1 || true
@@ -46,11 +46,17 @@ start_web() { # public host, word for docker run...
     --volume "$work/tls:/run/tls:ro" --env "DOCVAULT_PUBLIC_HOST=$host" \
     --env "DOCVAULT_PUBLIC_HOST_PORT=$host:8443" --env DOCVAULT_UPSTREAM=vault-service.localhost:8443 \
     "$@" web:local >/dev/null
-  if ! curl --silent --show-error --output /dev/null --cacert "$ca" "${web_place[@]}" \
-    --retry 20 --retry-delay 1 --retry-all-errors --max-time 5 "$page/"; then
-    docker logs "$container" >&2
-    fail "web does not answer"
-  fi
+  # Not --retry: its shortest pause is 1 s, and web needs less.
+  end=$((SECONDS + 25))
+  until curl --silent --show-error --output /dev/null --cacert "$ca" "${web_place[@]}" \
+    --max-time 5 "$page/" 2>"$work/not-ready"; do
+    if [[ $SECONDS -ge $end ]]; then
+      cat "$work/not-ready" >&2
+      docker logs "$container" >&2
+      fail "web does not answer"
+    fi
+    sleep 0.1
+  done
 }
 
 # "docs" is read from the commit, because ci/build.sh deletes the folder in CI.
