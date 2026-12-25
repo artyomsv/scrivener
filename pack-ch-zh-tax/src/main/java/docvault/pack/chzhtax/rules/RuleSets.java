@@ -1,5 +1,6 @@
 package docvault.pack.chzhtax.rules;
 
+import docvault.pack.api.Attachment;
 import docvault.pack.api.ConstantDef;
 import docvault.pack.api.GuideSection;
 import docvault.pack.api.OwnEntry;
@@ -19,8 +20,8 @@ public final class RuleSets {
 
     /**
      * The German text of each section and line of any year, also of a line without a rule, and of
-     * the own entries, notes and steps. One key has one text in all years, so a name of the form is
-     * here without its year or its amounts.
+     * the own entries, notes, steps and attachments. One key has one text in all years, so a name
+     * of the form is here without its year or its amounts.
      */
     private static final Map<String, String> GERMAN_TEXTS =
             Stream.concat(
@@ -34,7 +35,8 @@ public final class RuleSets {
                                             PensionTexts.GERMAN,
                                             IncomeTexts.GERMAN,
                                             JobTexts.GERMAN,
-                                            AssetTexts.GERMAN)
+                                            AssetTexts.GERMAN,
+                                            AttachmentTexts.GERMAN)
                                     .flatMap(texts -> texts.entrySet().stream()))
                     .collect(Collectors.toUnmodifiableMap(Map.Entry::getKey, Map.Entry::getValue));
 
@@ -65,6 +67,13 @@ public final class RuleSets {
     public static List<GuideSection> guide(YearFacts facts, List<OwnEntry> entries) {
         return of(facts.year())
                 .map(rules -> new GuideBuilder(rules, facts, entries).sections())
+                .orElse(List.of());
+    }
+
+    /** The papers for the canton (docs/spec/07, section 14). */
+    public static List<Attachment> attachments(YearFacts facts, List<GuideSection> guide) {
+        return of(facts.year())
+                .map(rules -> new AttachmentBuilder(rules, facts, guide).attachments())
                 .orElse(List.of());
     }
 

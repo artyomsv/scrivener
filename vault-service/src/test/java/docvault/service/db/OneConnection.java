@@ -10,7 +10,7 @@ import java.util.Map;
 
 /**
  * {@link Sql} over the shared database. Each pool has one connection, so a user always gets the
- * connection of the last one.
+ * connection of the last one. A test with threads asks for more.
  */
 public final class OneConnection implements AutoCloseable {
 
@@ -21,9 +21,14 @@ public final class OneConnection implements AutoCloseable {
     private final AgroalDataSource worker;
 
     public OneConnection() {
+        this(1);
+    }
+
+    /** For uses that run at the same time. */
+    public OneConnection(int connections) {
         Map<String, String> values = settings.start();
-        app = Pools.pool(login(values, "app"), "docvault_app", 1);
-        worker = Pools.pool(login(values, "worker"), "docvault_worker", 1);
+        app = Pools.pool(login(values, "app"), "docvault_app", connections);
+        worker = Pools.pool(login(values, "worker"), "docvault_worker", connections);
     }
 
     private static Login login(Map<String, String> values, String name) {

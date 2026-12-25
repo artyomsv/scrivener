@@ -30,13 +30,13 @@ class BrokenLockTest {
 
     private static final String READY = "https://localhost:9000/q/health/ready";
 
-    /** Stands for the list of open vaults, which does not exist yet. */
+    /** Counts the event. OpenVaultsBeanTest shows that it drops an open vault. */
     @Singleton
-    static class OpenVaults {
+    static class LostLocks {
 
         private final AtomicInteger drops = new AtomicInteger();
 
-        void dropAll(@Observes InstanceLockLost event) {
+        void count(@Observes InstanceLockLost event) {
             drops.incrementAndGet();
         }
 
@@ -45,7 +45,7 @@ class BrokenLockTest {
         }
     }
 
-    @Inject OpenVaults vaults;
+    @Inject LostLocks lost;
 
     @ConfigProperty(name = "docvault.tls.certificate")
     Path certificate;
@@ -54,13 +54,13 @@ class BrokenLockTest {
     void aBrokenConnectionDropsTheVaultsAndTheServiceIsReadyAgainLater() throws Exception {
         HttpClient client = TestCertificate.clientFor(certificate);
         waitFor(client, 200);
-        int before = vaults.drops();
+        int before = lost.drops();
 
         assertEquals("1", InstanceLockTest.breakTheConnection(TestDatabase.shared()));
 
         waitFor(client, 503);
         waitFor(client, 200);
-        assertEquals(before + 1, vaults.drops());
+        assertEquals(before + 1, lost.drops());
     }
 
     private static void waitFor(HttpClient client, int status)
