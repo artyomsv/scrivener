@@ -270,6 +270,13 @@ tables() { # all rows of the database of the app
     "host=postgres.localhost user=postgres dbname=docvault sslmode=verify-full sslrootcert=/run/secrets/tls_ca"
 }
 
+# After the two logins of LoginTest with the same person
+test_user_row() {
+  same "one person has one row after two logins" 1 \
+    "$(tables | sed -n '/^COPY vault\.app_user /,/^\\\.$/p' | grep -c $'\tACTIVE\t' || true)"
+  same "no table holds the name of the login" 0 "$(tables | grep -ciF TEST-user || true)"
+}
+
 # After the logins of LoginTest
 test_tokens() {
   same "the search finds a cookie, a token and the bytes of a token" 3 \
@@ -314,6 +321,7 @@ if [[ $started == yes ]]; then
   test_create_user
   test_with_java
   test_logs
+  test_user_row
   test_tokens
 fi
 if [[ -z ${FAULT:-} && $red -eq 0 ]]; then

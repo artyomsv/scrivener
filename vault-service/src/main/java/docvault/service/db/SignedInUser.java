@@ -1,8 +1,8 @@
 package docvault.service.db;
 
 /**
- * Who sends this request. The feature "account" gives the one bean of it (docs/spec/01, section
- * 12). Without a bean nobody is signed in.
+ * Who sends this request. CurrentUser of the feature "account" is the one bean of it (docs/spec/01,
+ * section 12).
  */
 public interface SignedInUser {
 
