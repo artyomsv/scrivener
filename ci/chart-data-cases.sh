@@ -2,6 +2,7 @@
 # Cases for the bundled data services and the network rules of the chart (part 09, sections 14.2 and 15).
 # ci/test-chart.sh reads this file and has the functions that it uses.
 # shellcheck disable=SC2016 # Variables of jq in single quotes.
+# shellcheck disable=SC2034,SC2154 # Variables that both files use.
 set -euo pipefail
 
 compose() { # question for jq about deploy/local/compose.yml

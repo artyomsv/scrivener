@@ -206,6 +206,7 @@ test_values() {
   required="database.host ingress login.host publicHost secrets.corpusSigningKey secrets.databaseApp secrets.databaseCa"
   required+=" secrets.databaseMigrate secrets.databaseWorker secrets.loginCa secrets.loginClient secrets.serviceCa secrets.vaultServiceTls secrets.webTls vaultService.image web.image"
   # "brand.name" and "bundled.enabled" have a default, and only the bundled services need "opsTools.image".
+  # shellcheck disable=SC2086 # One word for each value.
   same "the list of required values is complete" \
     "$(printf '%s\n' brand.name bundled.enabled opsTools.image $required | LC_ALL=C sort | paste -sd ' ' -)" \
     "$(jq --raw-output '[.required[], (.properties | to_entries[] | .key as $key | .value.required[]? | "\($key).\(.)")]

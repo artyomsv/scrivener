@@ -5,6 +5,7 @@
 # (part 09, section 14.7). Needs Linux with Docker, sudo, bash, curl, jq, openssl and the images of
 # ci/build.sh. It prints no secret.
 # shellcheck disable=SC2016 # Texts for the shell in a pod and variables of jq in single quotes.
+# shellcheck disable=SC2329 # must, answer and wait_for call functions by their name.
 set -euo pipefail
 
 root=$(cd "$(dirname "$0")/.." && pwd)
@@ -83,13 +84,18 @@ image() { awk -v name="$1" '$1 == name { print $3 }' "$root/deploy/images.lock";
 # Two computers: a rule never stops a pod on the way to its own node, and the API is on the other one.
 start_cluster() {
   sudo swapoff --all
-  sudo sysctl --quiet --write 'kernel.core_pattern=|/bin/false'
+  echo "this machine: core pattern '$(core_pattern)'"
   "$kind" create cluster --name "$cluster" --image "$(image kind-node)" --wait 180s --config - <<'YAML'
 kind: Cluster
 apiVersion: kind.x-k8s.io/v1alpha4
 nodes: [{ role: control-plane }, { role: worker }]
 YAML
+  # The nodes share the kernel of this machine and can change this value when they start, so it comes last.
+  echo "with the nodes: core pattern '$(core_pattern)'"
+  sudo sysctl --quiet --write 'kernel.core_pattern=|/bin/false'
 }
+
+core_pattern() { cat /proc/sys/kernel/core_pattern; }
 
 # Prints the name with the digest. No registry has our image, so the worker gets this name for it.
 load_image() { # name
@@ -334,6 +340,7 @@ test_install() {
     "$kubectl" --namespace test-data wait --for condition=Complete job/db-init-1 --timeout 300s
   becomes_ready test-data statefulset/keycloak
   make_app_secrets
+  same "the node drops core dumps" '|/bin/false' "$(docker exec "$cluster-worker" cat /proc/sys/kernel/core_pattern)"
   "$kubectl" --namespace test delete pods --all >/dev/null
   becomes_ready test deployment/vault-service
   becomes_ready test deployment/web
