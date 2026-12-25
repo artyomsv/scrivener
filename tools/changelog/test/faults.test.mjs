@@ -196,6 +196,8 @@ async function redTests(root, suite, title = ".") {
     "--test",
     "--test-reporter=tap",
     `--test-name-pattern=${title}`,
+    // It has a time limit, and here other tests run beside it.
+    "--test-skip-pattern=the hook is fast for a good fragment",
     `changelog/test/${suite}.test.mjs`,
   ]);
   assert.match(out, /^# tests [1-9]/m, out);

@@ -102,7 +102,12 @@ jobs:
         run: ci/test-report-guard.sh
       - name: The changelog tool finds planted faults
         if: ${{ !cancelled() }}
-        run: node --test --test-reporter=spec tools/changelog/test/*.test.mjs
+        # The test with a time limit runs alone: beside the others it would turn red by chance.
+        run: |
+          node --test --test-reporter=spec --test-skip-pattern="$timed" tools/changelog/test/*.test.mjs
+          node --test --test-reporter=spec --test-name-pattern="$timed" tools/changelog/test/hook.test.mjs
+        env:
+          timed: the hook is fast for a good fragment
       - name: The writer and the check of a release find planted faults
         if: ${{ !cancelled() }}
         run: node --test --test-reporter=spec tools/release/test/*.test.mjs
