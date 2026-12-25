@@ -1,0 +1,140 @@
+{{- /*
+The jobs that run each day (part 09, sections 14.2 and 20). All use the image "ops-tools" and the commands
+of the local stack. The second backup job looks for a request of the app.
+*/}}
+{{- $daily := dict "name" "backup" "schedule" "30 1 * * *" "command" (list "/ops/backup.sh")
+      "startWithin" 43200 "endWithin" 43200 "newTries" 2 }}
+{{- $request := dict "name" "backup-request" "schedule" "15,45 * * * *" "command" (list "/ops/backup.sh" "request")
+      "startWithin" 1200 "endWithin" 21600 "newTries" 0 }}
+{{- $clean := dict "name" "log-clean" "schedule" "30 2 * * *" "command" (list "/ops/log-clean.sh")
+      "startWithin" 43200 "endWithin" 3600 "newTries" 2 }}
+{{- range $job := list $daily $request }}
+---
+{{ include "docvault.cronJob" (list $ "backup" $job) }}
+          # The script has no lock. Each node has the same value of this label, so all nodes count as one
+          # place, and a place takes only one pod with the label "backup". The next one waits.
+          nodeSelector:
+            kubernetes.io/os: linux
+          affinity:
+            podAntiAffinity:
+              requiredDuringSchedulingIgnoredDuringExecution:
+                - topologyKey: kubernetes.io/os
+                  labelSelector:
+                    matchLabels:
+                      {{- include "docvault.selector" (list $ "backup") | nindent 22 }}
+          containers:
+            {{- include "docvault.opsContainer" (list $ $job "512Mi") | nindent 12 }}
+                - name: DOCVAULT_S3_ENDPOINT
+                  value: {{ $.Values.storage.endpoint | quote }}
+                - name: DOCVAULT_S3_PROVIDER
+                  value: {{ $.Values.storage.provider | quote }}
+                - name: DOCVAULT_S3_KEY_ID
+                  value: {{ $.Values.storage.backupReadKeyId | quote }}
+                - name: DOCVAULT_S3_STATUS_KEY_ID
+                  value: {{ $.Values.storage.backupStatusKeyId | quote }}
+                - name: DOCVAULT_S3_BUCKET_VAULT
+                  value: {{ $.Values.storage.buckets.vault | quote }}
+                - name: DOCVAULT_S3_BUCKET_CORPUS
+                  value: {{ $.Values.storage.buckets.corpus | quote }}
+                - name: DOCVAULT_S3_BUCKET_CONTROL
+                  value: {{ $.Values.storage.buckets.control | quote }}
+                - name: DOCVAULT_BACKUP_S3_ENDPOINT
+                  value: {{ $.Values.backup.endpoint | quote }}
+                - name: DOCVAULT_BACKUP_S3_PROVIDER
+                  value: {{ $.Values.backup.provider | quote }}
+                - name: DOCVAULT_BACKUP_S3_KEY_ID
+                  value: {{ $.Values.backup.keyId | quote }}
+                - name: DOCVAULT_BACKUP_S3_BUCKET
+                  value: {{ $.Values.backup.bucket | quote }}
+                - name: DOCVAULT_BACKUP_S3_BUCKET_CONTROL
+                  value: {{ $.Values.backup.controlBucket | quote }}
+                {{- if $.Values.secrets.storageCa }}
+                - name: RCLONE_CA_CERT
+                  value: /run/secrets/storage_ca
+                {{- end }}
+          volumes:
+            {{- include "docvault.tmp" $ | nindent 12 }}
+            - name: secrets
+              projected:
+                defaultMode: 0440
+                sources:
+                  {{- with $.Values.secrets }}
+                  {{- include "docvault.secretFile" (list .databaseCa "ca.crt" "tls_ca") | nindent 18 }}
+                  {{- include "docvault.secretFile" (list .databaseBackup "password" "db_backup") | nindent 18 }}
+                  {{- include "docvault.secretFile" (list .databaseKeycloakBackup "password" "db_keycloak_backup") | nindent 18 }}
+                  {{- include "docvault.secretFile" (list .storageBackupRead "secret" "s3_backup_read") | nindent 18 }}
+                  {{- include "docvault.secretFile" (list .storageBackupStatus "secret" "s3_backup_status") | nindent 18 }}
+                  {{- include "docvault.secretFile" (list .backupPlace "secret" "s3_backup") | nindent 18 }}
+                  {{- include "docvault.secretFile" (list .backupRecipient "recipient" "backup_recipient") | nindent 18 }}
+                  {{- if .storageCa }}
+                  {{- include "docvault.secretFile" (list .storageCa "ca.crt" "storage_ca") | nindent 18 }}
+                  {{- end }}
+                  {{- end }}
+{{- end }}
+---
+{{ include "docvault.cronJob" (list $ "log-clean" $clean) }}
+          containers:
+            {{- include "docvault.opsContainer" (list $ $clean "128Mi") | nindent 12 }}
+          volumes:
+            {{- include "docvault.tmp" $ | nindent 12 }}
+            - name: secrets
+              projected:
+                defaultMode: 0440
+                sources:
+                  {{- include "docvault.secretFile" (list .Values.secrets.databaseCa "ca.crt" "tls_ca") | nindent 18 }}
+                  {{- include "docvault.secretFile" (list .Values.secrets.databaseLogClean "password" "db_logclean") | nindent 18 }}
+{{- /*
+The start of a CronJob, up to the settings of its pod. A start that was missed is made up for as long as
+"startWithin" says, and a job that hangs ends after "endWithin" seconds.
+Call: list <root> <component> <job>
+*/}}
+{{- define "docvault.cronJob" -}}
+{{- $job := index . 2 -}}
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  {{- include "docvault.metadata" (list (index . 0) (index . 1) $job.name) | nindent 2 }}
+spec:
+  schedule: {{ $job.schedule | quote }}
+  timeZone: Etc/UTC
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: {{ $job.startWithin }}
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: {{ $job.newTries }}
+      activeDeadlineSeconds: {{ $job.endWithin }}
+      template:
+        metadata:
+          labels:
+            {{- include "docvault.selector" . | nindent 12 }}
+        spec:
+          {{- include "docvault.podSettings" 10012 | nindent 10 }}
+          restartPolicy: Never
+{{- end }}
+{{- /* The variables stand last, so a job can add more. Call: list <root> <job> <memory> */}}
+{{- define "docvault.opsContainer" -}}
+{{- $values := (index . 0).Values -}}
+{{- $job := index . 1 -}}
+- name: {{ $job.name }}
+  image: {{ $values.opsTools.image }}
+  command: {{ toJson $job.command }}
+  {{- include "docvault.containerSettings" . | nindent 2 }}
+  {{- include "docvault.memory" (index . 2) | nindent 2 }}
+  volumeMounts:
+    - name: tmp
+      mountPath: /tmp
+    - name: secrets
+      mountPath: /run/secrets
+      readOnly: true
+  env:
+    - name: PGHOST
+      value: {{ $values.database.host }}
+    - name: PGPORT
+      value: {{ int $values.database.port | quote }}
+    - name: PGCONNECT_TIMEOUT
+      value: "10"
+    - name: PGSSLROOTCERT
+      value: /run/secrets/tls_ca
+{{- end }}
