@@ -19,6 +19,8 @@ export interface ButtonProps {
   /** As wide as its container. */
   block?: boolean;
   type?: "button" | "submit";
+  /** The ID of the form that a submit button belongs to, if it stands outside of it. */
+  form?: string | undefined;
   /** The work of this button runs. A press does nothing, and the button keeps the focus. */
   busy?: boolean;
   /** Why a press does nothing now. The button keeps the focus, and the reason stands beside it. */
@@ -36,6 +38,7 @@ export function Button({
   iconAfter,
   block = false,
   type = "button",
+  form,
   busy = false,
   offReason,
   offReasonId,
@@ -58,6 +61,7 @@ export function Button({
         )}
         type={isOff ? "button" : type}
         isPending={isBusy}
+        {...(form === undefined ? {} : { form })}
         {...(isOff
           ? { "aria-disabled": true, "aria-describedby": offReasonId ?? ownId }
           : {})}
