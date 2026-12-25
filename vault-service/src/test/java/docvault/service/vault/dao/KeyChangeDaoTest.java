@@ -14,12 +14,14 @@ import docvault.service.vault.KeyChange;
 import docvault.service.vault.KeyChangeKind;
 import docvault.service.vault.KeyChangeState;
 import docvault.service.vault.OldVaultKey;
+import docvault.service.web.ErrorCode;
 import docvault.service.web.Refusal;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.function.Executable;
 
 /** T-ISO-06 for a DAO: no key change of another user. Also the states of a key change. */
 @Covers("NFR-12")
@@ -80,7 +82,7 @@ class KeyChangeDaoTest {
         String user = vaults.add();
         start(user, KeyChangeKind.RELOCK);
 
-        assertThrows(Refusal.class, () -> start(user, KeyChangeKind.RELOCK));
+        assertRefused(ErrorCode.KEY_CHANGE_RUNNING, () -> start(user, KeyChangeKind.RELOCK));
         assertEquals(2, vaults.load(user).epoch(), "the refused change left a new epoch");
 
         vaults.with(user, DAO::deleteOldKey);
@@ -126,9 +128,10 @@ class KeyChangeDaoTest {
         String b = vaults.add();
         VaultRef vaultOfA = vaults.asUser(a, TestVaults::raiseEpoch);
 
-        assertThrows(Refusal.class, () -> vaults.asUser(b, tx -> keepOldKey(tx, vaultOfA)));
-        assertThrows(
-                Refusal.class,
+        assertRefused(
+                ErrorCode.INTERNAL_ERROR, () -> vaults.asUser(b, tx -> keepOldKey(tx, vaultOfA)));
+        assertRefused(
+                ErrorCode.INTERNAL_ERROR,
                 () -> vaults.asUser(b, tx -> start(tx, vaultOfA, KeyChangeKind.RELOCK)));
 
         vaults.asUser(a, tx -> start(tx, keepOldKey(tx, vaultOfA), KeyChangeKind.RELOCK));
@@ -159,6 +162,10 @@ class KeyChangeDaoTest {
     private static VaultRef keepOldKey(Tx tx, VaultRef vault) {
         DAO.keepOldKey(tx, vault, OLD_KEY);
         return vault;
+    }
+
+    private static void assertRefused(ErrorCode code, Executable call) {
+        assertEquals(code, assertThrows(Refusal.class, call).code());
     }
 
     private static void assertChange(String user, KeyChangeState state, long doneRows) {
