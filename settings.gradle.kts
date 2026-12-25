@@ -10,8 +10,11 @@ pluginManagement {
         includeModule("io.quarkus", "gradle-application-plugin")
       }
     }
-    // Only CI sets it: a copy of Maven Central, asked first (part 11, section 3, rule 8).
-    System.getenv("DOCVAULT_MAVEN_MIRROR")?.let { maven(it) }
+    // Only CI sets it: a copy of Maven Central, asked first, but not for our own names
+    // (part 11, section 3, rule 8).
+    System.getenv("DOCVAULT_MAVEN_MIRROR")?.let {
+      maven(it) { content { excludeGroupByRegex("docvault.*") } }
+    }
     mavenCentral()
   }
   includeBuild("build-logic")
@@ -20,7 +23,9 @@ pluginManagement {
 dependencyResolutionManagement {
   repositoriesMode = RepositoriesMode.FAIL_ON_PROJECT_REPOS
   repositories {
-    System.getenv("DOCVAULT_MAVEN_MIRROR")?.let { maven(it) }
+    System.getenv("DOCVAULT_MAVEN_MIRROR")?.let {
+      maven(it) { content { excludeGroupByRegex("docvault.*") } }
+    }
     mavenCentral()
   }
 }

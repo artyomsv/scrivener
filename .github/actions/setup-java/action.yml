@@ -28,7 +28,14 @@ runs:
     # tries. This copy of Google has the same files. Gradle compares each one with the hash in Git.
     - name: Gradle asks a copy of Maven Central first
       shell: bash
-      run: echo "DOCVAULT_MAVEN_MIRROR=https://maven-central.storage-download.googleapis.com/maven2" >>"$GITHUB_ENV" # zizmor: ignore[github-env] a fixed text
+      env:
+        COPY: https://maven-central.storage-download.googleapis.com/maven2
+      run: | # zizmor: ignore[github-env] a fixed text
+        if curl -fsS --retry 2 --max-time 10 -o /dev/null "$COPY/junit/junit/4.13.2/junit-4.13.2.pom"; then
+          echo "DOCVAULT_MAVEN_MIRROR=$COPY" >>"$GITHUB_ENV"
+        else
+          echo "::warning::The copy of Maven Central does not answer. Gradle asks only Maven Central."
+        fi
     # It checks the jar of the wrapper. It would also save the cache of a red job, so the cache is ours.
     - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
       with:

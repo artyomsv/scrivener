@@ -293,21 +293,49 @@ check_retries() {
   echo "OK: Gradle tries a download $with times, and $without times without the setting"
 }
 
+# A small build with our settings, and a plugin that has our name and does not exist.
+asks_for_our_name() { # sed command for the settings, yes or no, title
+  local small=$work/small asked=no
+  rm -rf "$small"
+  mkdir -p "$small/gradle"
+  cp gradlew "$small/"
+  cp -R gradle/wrapper "$small/gradle/"
+  sed -n '/^pluginManagement/,/^}/p' settings.gradle.kts | sed '/includeBuild/d' | sed "$1" >"$small/settings.gradle.kts"
+  echo 'plugins { id("docvault.TEST") version "1.0" }' >"$small/build.gradle.kts"
+  if (cd "$small" && DOCVAULT_MAVEN_MIRROR=https://localhost:9/maven2 ./gradlew help --no-configuration-cache \
+    --stacktrace --console=plain -Dorg.gradle.internal.repository.initial.backoff=10) >"$work/log" 2>&1; then
+    fail "a plugin that does not exist was found"
+  fi
+  grep -qF "'docvault.TEST', version: '1.0'] was not found" "$work/log" || {
+    cat "$work/log"
+    fail "the small build stopped for another reason"
+  }
+  if grep -qF 'https://localhost:9/' "$work/log"; then asked=yes; fi
+  if [ "$asked" = "$2" ]; then echo "OK: $3"; else note_red "$3"; fi
+}
+
 # CI asks a copy of Maven Central first. The hashes and a missing plugin still stop the build.
 check_mirror() {
   local file home=$work/home
   copy_of_head "$work/copy"
   cd "$work/copy"
   for file in settings.gradle.kts build-logic/settings.gradle.kts; do
-    [ "$(grep -c 'DOCVAULT_MAVEN_MIRROR")?.let' "$file")" = "$(grep -c '^ *mavenCentral()$' "$file")" ] ||
+    [ "$(grep -c 'maven(it) { content { excludeGroupByRegex("docvault.*") } }' "$file")" = "$(grep -c '^ *mavenCentral()$' "$file")" ] ||
       note_red "$file does not ask the copy before each mavenCentral()"
   done
-  # An empty home, but with the Gradle program. Nothing listens on port 9.
+  # An empty home, but with the Gradle program, so each file is loaded. Nothing listens on port 9.
   mkdir "$home"
   ln -s "${GRADLE_USER_HOME:-$HOME/.gradle}/wrapper" "$home/wrapper"
+  GRADLE_USER_HOME=$home plant gradle/verification-metadata.xml \
+    '/<artifact name="com.diffplug.spotless.gradle.plugin-/,/<\/artifact>/s/value="[0-9a-f]\{8\}/value="00000000/' \
+    "a wrong hash of a file from the copy stops the build" 'Dependency verification failed' \
+    "com.diffplug.spotless.gradle.plugin:8.12.0) in repository 'maven'" help --no-daemon
+  rm -rf "$home/caches"
   GRADLE_USER_HOME=$home DOCVAULT_MAVEN_MIRROR=https://localhost:9/maven2 \
     stops "Gradle asks the copy first" 'was not found in any of the following' 'https://localhost:9/maven2/com/diffplug' \
     help --no-daemon --stacktrace -Dorg.gradle.internal.repository.initial.backoff=10
+  asks_for_our_name "" no "our own names are not asked at the copy"
+  asks_for_our_name 's/ { content { .* } }$//' yes "without the filter they are"
   plant gradle/libs.versions.toml '/^spotless = /s/version = "[^"]*"/version = "0.0.1"/' \
     "a plugin that does not exist stops the build" "'com.diffplug.spotless', version: '0.0.1'" \
     'was not found in any of the following' help
