@@ -125,10 +125,6 @@ function OpenBox({ times, actions, logoutPath }: OpenProps): ReactElement {
         <strong>{text("vault.open")}</strong>
         {times !== undefined && <p>{endText(text, times)}</p>}
       </div>
-      <Menu
-        label={text("vault.menu")}
-        groups={menuOf(text, times, actions, logoutPath)}
-      />
       <div className={styles["buttons"]}>
         {soon && stayOpen !== undefined && (
           <Button kind="primary" size="small" onPress={stayOpen}>
@@ -140,6 +136,10 @@ function OpenBox({ times, actions, logoutPath }: OpenProps): ReactElement {
             {text("action.lock_now")}
           </Button>
         )}
+        <Menu
+          label={text("vault.menu")}
+          groups={menuOf(text, times, actions, logoutPath)}
+        />
       </div>
       {times !== undefined && (
         <div className={styles["minutes"]} aria-hidden="true">

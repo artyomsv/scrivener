@@ -4,7 +4,7 @@
   align-items: center;
   padding: var(--space-3) var(--space-4) var(--space-4);
   gap: var(--space-3) var(--space-4);
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-columns: auto minmax(0, 1fr);
 }
 
 .box strong {
@@ -29,12 +29,12 @@
   grid-column: 1 / -1;
 }
 
-.buttons:empty {
-  display: none;
-}
-
-.buttons :is(button, a) {
+/* The words get the width. The menu has only an icon. */
+.buttons :is(button, a):not([aria-haspopup]) {
+  min-height: 2.75rem;
   flex: 1;
+  padding: 0.35rem var(--space-4);
+  font-size: var(--text-sm);
 }
 
 .minutes {
@@ -84,13 +84,13 @@ span.chip {
   color: var(--brand-on-slab-open);
 }
 
-.open .buttons button {
+.open .buttons button:not([aria-haspopup]) {
   border-color: currentColor;
   background: transparent;
   color: inherit;
 }
 
-.open .buttons button[data-hovered] {
+.open .buttons button[data-hovered]:not([aria-haspopup]) {
   background: var(--brand-slab-locked);
   color: var(--brand-on-slab-locked);
 }
