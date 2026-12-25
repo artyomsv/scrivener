@@ -251,6 +251,9 @@ jobs:
       - name: The local stack keeps its rules and its test finds planted faults
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: ci/test-local-stack.sh
+      - name: Keycloak takes the realm template and wants the second factor
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: ci/test-keycloak-realm.sh
 
   ui:
     needs: changes

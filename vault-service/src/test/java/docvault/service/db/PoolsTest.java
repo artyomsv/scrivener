@@ -24,10 +24,9 @@ import org.junit.jupiter.api.io.TempDir;
 /** Both pools against the shared database, and what the start checks read over them. */
 class PoolsTest {
 
-    private record TestLogin(String url, Path ca, Path passwordFile) implements PoolsConfig.Login {}
+    record TestLogin(String url, Path ca, Path passwordFile) implements PoolsConfig.Login {}
 
-    private record TestConfig(PoolsConfig.Login app, PoolsConfig.Login worker)
-            implements PoolsConfig {}
+    record TestConfig(PoolsConfig.Login app, PoolsConfig.Login worker) implements PoolsConfig {}
 
     @TempDir Path folder;
 
@@ -152,7 +151,7 @@ class PoolsTest {
         }
     }
 
-    private static TestLogin login(Map<String, String> values, String name) {
+    static TestLogin login(Map<String, String> values, String name) {
         String group = "docvault.db." + name;
         Path password = Path.of(values.get(group + ".password-file"));
         assertTrue(Files.isRegularFile(password));
