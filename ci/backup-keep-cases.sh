@@ -221,19 +221,20 @@ test_keep_old() {
     "$(keys backup-control | sed -n 's|^deleted/||p' | xargs)"
 }
 
-# From here on the time is a fixed one of the 44th day, so no run can fall on the next day.
+# From here on the time is a fixed one of the 44th day. The day is read only once, at the start of these
+# cases: the real day can end while they run, and then the next run would be on the 45th day.
+extra_day=0
 clock_44() { # hours
-  local now
-  now=$(date +%s)
-  echo $(((now / day + 44) * day + $1 * hour - now))
+  echo $((extra_day * day + $1 * hour - $(date +%s)))
 }
 time_44() { # minutes and hours, as "12:30"
-  date -u -d "@$(($(date +%s) + 44 * day))" "+%Y-%m-%dT$1:00Z"
+  date -u -d "@$((extra_day * day))" "+%Y-%m-%dT$1:00Z"
 }
 extra_folders() { dump_folders | tr ' ' '\n' | grep -e -extra | xargs; }
 
 test_extra() {
   local before first
+  extra_day=$(($(date +%s) / day + 44))
   before=$(kept)
   same "extra: without a request there is no dump" "exit 0" "$(run_request "$(clock_44 11)")"
   same "extra: the run says so" "no request" "$(cat "$work/dump-out")"

@@ -1,0 +1,1 @@
+- The types of the REST API in the user interface come from the OpenAPI file. A test makes them again, so old types stop a build. `apiFetch` gives each call the type of its answer, and the linter refuses an API type that somebody writes by hand.

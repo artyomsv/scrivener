@@ -31,6 +31,14 @@ class FeaturesTest {
     }
 
     @Test
+    void onlyTheNamesOfFlagsThatAreOnAreGiven() {
+        assertEquals(List.of(), inFile(Map.of()).namesOfThoseOn());
+        assertEquals(
+                List.of("test-flag"),
+                inFile(Map.of("docvault.features.test-flag", "true")).namesOfThoseOn());
+    }
+
+    @Test
     void aFlagThatIsNotInTheListHasNoValue() {
         Feature other = new Feature("test-other", "1970-01-01", "TEST-reason");
 

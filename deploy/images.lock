@@ -15,3 +15,6 @@ semgrep 1.190.0 docker.io/semgrep/semgrep@sha256:7addb2e70ff1a67e571b3b5ace219c6
 nginx 1.30.9-alpine-slim docker.io/library/nginx@sha256:2192246648c6f5e77d39051cc572201eca0eb006a4bad0347eeab4768415b682
 # One version in all stages (README, section 4). ci/test-keycloak-realm.sh loads the realm into it.
 keycloak 26.7.0 quay.io/keycloak/keycloak@sha256:0f198be292568439d700cdbfb893e69a6009bb43a94a06a945b1d3d506c76b13
+# The computers of the test cluster (ci/test-cluster.sh). The digest is the one on the page of the release
+# of kind in ci/tools.lock, not the one of the tag: another release of kind can write the tag again.
+kind-node 1.37.0 docker.io/kindest/node@sha256:a1ed56cfb0e7b93589bdf97c8cd566405a265939e3620fc4f5de89adff580ae5
