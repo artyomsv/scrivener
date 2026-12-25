@@ -39,6 +39,7 @@ class LogoutAwayTest {
     private final HeldOutput output = new HeldOutput();
 
     @Inject LoginEvents events;
+    @Inject LoginService service;
 
     /** TestKeycloak sets it. It changes who answers at the address of Keycloak. */
     Consumer<String> wayToKeycloak;
@@ -52,6 +53,8 @@ class LogoutAwayTest {
     @AfterEach
     void noSecretIsInTheOutput() {
         wayToKeycloak.accept(TestKeycloak.OPEN);
+        // Else the next login gets the reason of this test for some seconds.
+        service.hasAnswered();
         String text = output.end();
 
         assertEquals(0, HeldOutput.secretsIn(text, SECRETS), "no token and no cookie is there");

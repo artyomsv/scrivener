@@ -52,8 +52,7 @@ class LoginMechanism implements HttpAuthenticationMechanism {
 
     private Uni<SecurityIdentity> explain(RoutingContext context, Throwable failure) {
         return isKeycloakAway(context, failure)
-                .chain(away ->
-                        Uni.createFrom().failure(away ? withoutKeycloak(context) : failure));
+                .chain(away -> Uni.createFrom().failure(away ? withoutKeycloak(context) : failure));
     }
 
     private Uni<Boolean> isKeycloakAway(RoutingContext context, Throwable failure) {

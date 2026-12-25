@@ -2,6 +2,7 @@ package docvault.service.account;
 
 import io.vertx.core.http.Cookie;
 import io.vertx.ext.web.RoutingContext;
+import java.util.List;
 
 /** The login cookies of Quarkus. It deletes them itself, but only when it knows Keycloak. */
 final class LoginCookies {
@@ -15,17 +16,15 @@ final class LoginCookies {
     private LoginCookies() {}
 
     static void delete(RoutingContext context) {
-        context.request().cookies().stream()
-                .map(Cookie::getName)
-                .filter(name -> name.startsWith(NAME))
-                .toList()
-                .forEach(name ->
-                        context.response()
-                                .addCookie(
-                                        Cookie.cookie(name, "")
-                                                .setPath(PATH)
-                                                .setMaxAge(0)
-                                                .setSecure(true)
-                                                .setHttpOnly(true)));
+        for (Cookie known : List.copyOf(context.request().cookies())) {
+            if (known.getName().startsWith(NAME)) {
+                Cookie ended = Cookie.cookie(known.getName(), "");
+                ended.setHttpOnly(true);
+                ended.setSecure(true);
+                ended.setPath(PATH);
+                ended.setMaxAge(0);
+                context.response().addCookie(ended);
+            }
+        }
     }
 }
