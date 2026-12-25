@@ -70,7 +70,8 @@ T-OPS-08
 T-OPS-12
 T-OPS-13
 T-PAC-02
-T-PAC-04
+# T-PAC-04 is written only for the rules C01 to C05, C07 to C09, C14, C15, C19, C20, C23, C30, C31 and
+# C33 to C35 (docs/spec/07, section 11). The other rules are open, so this note stays until each has a case.
 T-PAC-05
 T-PAC-06
 T-PER-01

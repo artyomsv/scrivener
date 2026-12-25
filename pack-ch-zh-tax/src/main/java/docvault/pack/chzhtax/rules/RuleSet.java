@@ -1,5 +1,6 @@
 package docvault.pack.chzhtax.rules;
 
+import docvault.pack.api.YearFacts;
 import java.util.List;
 
 /**
@@ -17,6 +18,11 @@ interface RuleSet {
     List<LineInputs> inputs();
 
     OpenRules open();
+
+    /** The entries of the lists in the form, one or more for each paper. */
+    default List<ListEntry> listEntries(YearFacts facts) {
+        return List.of();
+    }
 
     /** The papers for the canton. */
     List<AttachmentRule> attachments();

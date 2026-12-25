@@ -24,14 +24,20 @@ public final class RuleSets {
      * of the form is here without its year or its amounts.
      */
     private static final Map<String, String> GERMAN_TEXTS =
-            Stream.of(
+            Stream.concat(
                             BY_YEAR.values().stream()
                                     .flatMap(rules -> rules.sections().stream())
                                     .flatMap(RuleSets::texts)
                                     .distinct(),
-                            GuideTexts.GERMAN.entrySet().stream(),
-                            AttachmentTexts.GERMAN.entrySet().stream())
-                    .flatMap(texts -> texts)
+                            // One entry for each group of rules.
+                            Stream.of(
+                                            GuideTexts.GERMAN,
+                                            PensionTexts.GERMAN,
+                                            IncomeTexts.GERMAN,
+                                            JobTexts.GERMAN,
+                                            AssetTexts.GERMAN,
+                                            AttachmentTexts.GERMAN)
+                                    .flatMap(texts -> texts.entrySet().stream()))
                     .collect(Collectors.toUnmodifiableMap(Map.Entry::getKey, Map.Entry::getValue));
 
     private RuleSets() {}

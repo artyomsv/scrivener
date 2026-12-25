@@ -26,9 +26,11 @@ class AttachmentsTest {
     /** As long as a line has no formula, it has no amount. */
     private static final TestRules NO_FORMULA = new TestRules(Status.CONFIRMED, line -> null);
 
-    /** An amount that comes from another paper must not change the list. */
+    /**
+     * An amount that comes from another paper must not change the list, also with the real rules.
+     */
     private static final List<RuleSet> WITH_AND_WITHOUT_FORMULA =
-            List.of(NO_FORMULA, TestRules.confirmed());
+            List.of(NO_FORMULA, TestRules.confirmed(), new Rules2026());
 
     private static final List<String> ALL =
             Attachments2026.ALL.stream().map(AttachmentRule::shortId).toList();
