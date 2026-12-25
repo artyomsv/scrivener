@@ -142,6 +142,7 @@ Source: [section 23](spec/07-tax-pack-zurich.md#23-open-points).
 | Year of a medical bill: bill date or payment date | Corpus: ZStB 32.1, federal circular 11; else tax office |
 | Rounding of form lines | Demo of ZHprivateTax; else tax office |
 | German names of papers and fields with `-` in "Named in" (07, sections 5 and 6): no official paper names them. Also open: how banks, insurers and day nurseries really name them | Samples of real papers that the owner sees; reading instructions |
+| English names of papers and fields are our own translations (07, section 20): no office has confirmed them | The owner reads them on the pages; official papers in English where they exist |
 | Amounts in the lists for childcare and health costs (section 14): as printed, and minus the refund | ZStB 34.1, no. 46, and ZStB 32.1; else tax office |
 | Part-time and part-year rule for flat job costs | Text of the order behind ZStB 26.1 |
 | A 3a purchase and the two-earner deduction (C24) | Tax office or tax expert |
@@ -214,7 +215,7 @@ Source: [section 16](spec/11-ci-cd-and-release.md#16-not-verified).
 |---|---|
 | All tools of section 13 in this repository | CD01 |
 | Limit of jobs at the same time and cache limit for this account. GitHub documents 20 jobs for the Free plan. Measured on 24.12.2026, 15:38 to 17:40 UTC, from the times of 571 jobs of 114 runs: max 19 at the same time ([run](https://github.com/artyomsv/scrivener/actions/runs/51622098730)). Up to 43 jobs waited, and at that moment only 7 ran. So the limit is at least 19, and a job can also wait below it. The cache had 8.4 GB. Open: the exact numbers and the reason for this wait, because other repositories of the account share the limit and were not measured | A week with more runs, section 14 |
-| The weekly report of `watch.yml` on GitHub: the token may read the runs, 300 calls fit into the time limit, and `github-actions[bot]` writes both issues. The self-test uses a small program instead of GitHub | First Monday after the merge, and the first warning in two weeks in a row |
+| The weekly report of `pipeline-numbers.yml` on GitHub: the token may read the runs, 300 calls fit into the time limit, and `github-actions[bot]` writes both issues. The self-test uses a small program instead of GitHub | First Monday after the merge, and the first warning in two weeks in a row |
 | The workflow token can create and link each package without a step by hand | CD17 |
 | Dependabot with "pull requests from collaborators only" | CD08 |
 | Dependabot offers patches of Quarkus 3.40, and nothing from 3.41 on, for the BOM and the plugin | First pull request of Dependabot for Gradle after the merge |
@@ -233,7 +234,6 @@ Source: [section 16](spec/11-ci-cd-and-release.md#16-not-verified).
 | All times and sizes with (T) | First 20 runs, section 14 |
 | `watch.yml` on GitHub: the token may read the runs and the cache, and `github-actions[bot]` opens and updates the issue. The self-tests use a small program instead of GitHub | First day after the merge, and the first fault |
 | The local hook needs less than 2 s for a good fragment on Windows. A commit on a CI machine took 0.7 to 0.8 s, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51568652261)). On one Windows computer the secret scan alone took 3.1 s and the check of the fragments 0.7 s | A faster start of the secret scan |
-| Known gap: `watch.yml` has a daily and a weekly start, and GitHub does not say which line started a run. So a missing Monday start is not seen. A red Monday run is in the issue, but the next daily run makes it "Green again", also when the numbers were not written | An own workflow file for the numbers, the next pull request |
 | The weekly run of `security.yml` runs every scan | First Monday after the merge |
 | The weekly run of `official-samples.yml` starts and loads all files. The server of Bern gave no answer to machines of GitHub from 24.12.2026, 13:47 UTC, on ([run](https://github.com/artyomsv/scrivener/actions/runs/51670253063)); if it does later: not known | First Tuesday after the merge |
 | An older version accepts newer Flyway files in the database and changes nothing (section 11.6). It works with one planted row in the history, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51527325367)). Open: with a real older image | T-OPS-06, way back |

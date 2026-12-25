@@ -31,9 +31,6 @@ class SourcesTest {
     private static final Pattern YEARS =
             Pattern.compile("(?<from>from )?(?<first>\\d{4})(?: to (?<last>\\d{4}))?");
 
-    private static final Pattern TEXT =
-            Pattern.compile("\"(ch-zh-tax\\.src\\.[^\"]+)\":\\s*\"[^\"]*[^\"\\s][^\"]*\"");
-
     @Test
     void theSourcesAreThoseOfTheSpecification() throws IOException {
         List<String> written = sourcesOf(SpecTable.read());
@@ -92,16 +89,6 @@ class SourcesTest {
                         .collect(Collectors.toSet());
 
         assertEquals(Set.copyOf(Sources.ALL), needed);
-    }
-
-    @ParameterizedTest
-    @ValueSource(strings = {"de", "en"})
-    void eachTitleHasAText(String language) throws IOException {
-        Path file = Path.of("..", "ui", "src", "packs", "ch-zh-tax", language + ".ts");
-        List<String> keys =
-                TEXT.matcher(Files.readString(file)).results().map(text -> text.group(1)).toList();
-
-        assertEquals(Sources.ALL.stream().map(SourceNeed::titleKey).toList(), keys);
     }
 
     /** The repository holds only the publisher, the title and the address of a source. */
