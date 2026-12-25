@@ -63,6 +63,11 @@ jobs:
       - uses: $/.github/actions/setup-node
       - name: Build the outputs and the images
         run: ci/build.sh
+      # Before the stack, because both need the port 8443. The packages come from Ubuntu.
+      - name: Enter a new vault code in Firefox and WebKit
+        run: |
+          (cd e2e && npm ci --ignore-scripts --no-audit --no-fund && node node_modules/@playwright/test/cli.js install-deps firefox webkit)
+          ci/component-page.sh "$RUNNER_TEMP/component-page" firefox webkit
       - name: Start the stack and run the set of a pull request
         run: ci/browser-set.sh "$RUNNER_TEMP/browser-set"
       - name: Run all browser tests

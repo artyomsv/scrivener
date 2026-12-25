@@ -200,6 +200,15 @@ public final class TestDatabase implements AutoCloseable {
         return result.getStdout().strip();
     }
 
+    /** A program inside the container. The local socket checks no password. */
+    ExecResult inside(String... command) throws IOException, InterruptedException {
+        return container.execInContainer(command);
+    }
+
+    void copyInside(String text, String path) {
+        container.copyFileToContainer(Transferable.of(text), path);
+    }
+
     String log() {
         return container.getLogs();
     }

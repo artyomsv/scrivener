@@ -34,17 +34,22 @@ class LoginPaths {
         if (!permitted) {
             return;
         }
+        if (route == Route.AUTH_LOGOUT) {
+            // Here, so that each logout does it, also one without a login or without Keycloak.
+            VaultCookie.delete(context);
+        }
         if (route == Route.AUTH_CALLBACK || route == Route.AUTH_LOGOUT) {
             context.addHeadersEndHandler(result -> leadToTheStartPage(context.response()));
         }
         context.next();
     }
 
-    /** A person opens the login and the callback as a page. A script says that it is one. */
+    /** A person opens these three paths as a page. A script says that it is one. */
     static boolean isPage(RoutingContext context) {
-        Route route = Route.of(context.request().path());
-        return (route == Route.AUTH_LOGIN || route == Route.AUTH_CALLBACK)
-                && !LoginCheck.isScript(context);
+        return switch (Route.of(context.request().path())) {
+            case AUTH_LOGIN, AUTH_CALLBACK, AUTH_LOGOUT -> !LoginCheck.isScript(context);
+            default -> false;
+        };
     }
 
     /**
