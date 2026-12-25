@@ -3,6 +3,8 @@ package docvault.service.account;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import docvault.arch.Covers;
+import docvault.service.web.ErrorCode;
+import docvault.service.web.Refusal;
 import io.quarkus.oidc.OIDCException;
 import io.quarkus.oidc.runtime.LogoutException;
 import io.quarkus.security.AuthenticationCompletionException;
@@ -28,10 +30,8 @@ class LoginRenewalTest {
         return Stream.of(
                 Arguments.of(true, renewal(new ConnectException("TEST"))),
                 Arguments.of(true, renewal(new NullPointerException("TEST"))),
-                Arguments.of(true, renewal(new OIDCException("<html>TEST</html>"))),
-                Arguments.of(true, renewal(new OIDCException("Error status:503"))),
-                Arguments.of(true, renewal(new OIDCException((String) null))),
-                Arguments.of(false, renewal(new OIDCException("{\"error\":\"invalid_grant\"}"))),
+                Arguments.of(true, renewal(new Refusal(ErrorCode.LOGIN_SERVICE_UNAVAILABLE))),
+                Arguments.of(false, renewal(new OIDCException("TEST"))),
                 Arguments.of(false, renewal(new AuthenticationFailedException("TEST"))),
                 Arguments.of(false, renewal(new LogoutException())),
                 Arguments.of(false, renewal(null)),

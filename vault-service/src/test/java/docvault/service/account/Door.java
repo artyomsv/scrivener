@@ -9,27 +9,26 @@ import java.net.Socket;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
-/** A port that leads to a container. While it is closed, nobody answers there. */
+/** A port that leads to another one. While it is closed, nobody answers there. */
 final class Door implements AutoCloseable {
 
     private static final int WAITING = 50;
 
-    private final int target;
     private final Set<Socket> sockets = ConcurrentHashMap.newKeySet();
     private ServerSocket listener;
 
     Door(int target) {
-        this.target = target;
-        this.listener = listen(0);
+        this.listener = listen(0, target);
     }
 
     int port() {
         return listener.getLocalPort();
     }
 
-    /** Opens the same port again. */
-    void open() {
-        listener = listen(port());
+    /** The same port now leads to another target. */
+    void leadTo(int target) {
+        close();
+        listener = listen(port(), target);
     }
 
     /** Also cuts what is connected. */
@@ -40,18 +39,18 @@ final class Door implements AutoCloseable {
         sockets.clear();
     }
 
-    private ServerSocket listen(int port) {
+    private ServerSocket listen(int port, int target) {
         try {
             // nosemgrep: unencrypted-socket it passes on the bytes of a TLS connection
             ServerSocket opened = new ServerSocket(port, WAITING, InetAddress.getLoopbackAddress());
-            Thread.ofVirtual().start(() -> accept(opened));
+            Thread.ofVirtual().start(() -> accept(opened, target));
             return opened;
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
     }
 
-    private void accept(ServerSocket opened) {
+    private void accept(ServerSocket opened, int target) {
         while (!opened.isClosed()) {
             try {
                 Socket visitor = opened.accept();

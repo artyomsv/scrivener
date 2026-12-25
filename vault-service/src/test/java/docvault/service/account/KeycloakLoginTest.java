@@ -63,8 +63,8 @@ class KeycloakLoginTest {
 
     @Inject LoginEvents events;
 
-    /** TestKeycloak sets it. With false, nobody answers at the address of Keycloak. */
-    Consumer<Boolean> keycloakAnswers;
+    /** TestKeycloak sets it. It changes who answers at the address of Keycloak. */
+    Consumer<String> wayToKeycloak;
 
     @BeforeEach
     void start() throws Exception {
@@ -178,7 +178,7 @@ class KeycloakLoginTest {
     @Test
     void withoutKeycloakAnEndedTokenIsNoLogout() throws Exception {
         KeycloakBrowser browser = logIn("TEST-user-7");
-        keycloakAnswers.accept(false);
+        wayToKeycloak.accept(TestKeycloak.CLOSED);
         try {
             assertOpen(browser);
             waitUntilTheTokenHasEnded();
@@ -187,8 +187,10 @@ class KeycloakLoginTest {
             }
             assertNoLoginService(browser.get(PROBE));
             assertNoLoginService(browser.get(LOGIN));
+            wayToKeycloak.accept(TestKeycloak.WRONG);
+            assertNoLoginService(browser.get(NEEDS + "login"));
         } finally {
-            keycloakAnswers.accept(true);
+            wayToKeycloak.accept(TestKeycloak.OPEN);
         }
 
         assertOpen(browser);

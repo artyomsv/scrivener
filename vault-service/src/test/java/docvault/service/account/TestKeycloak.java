@@ -5,6 +5,7 @@ import docvault.service.ops.TestCertificate;
 import io.quarkus.test.common.QuarkusTestResourceLifecycleManager;
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
@@ -32,8 +33,16 @@ public final class TestKeycloak implements QuarkusTestResourceLifecycleManager {
     static final String PASSWORD = "test.keycloak.password";
     static final String KEY = "test.keycloak.key";
 
-    /** The test gets a switch in the field with this name. The value false closes the door. */
-    static final String SWITCH = "keycloakAnswers";
+    /**
+     * The test gets a switch in the field with this name. It takes one of the three words below.
+     */
+    static final String SWITCH = "wayToKeycloak";
+
+    static final String OPEN = "open";
+    static final String CLOSED = "closed";
+
+    /** Another server answers with 404, as the entrance of a cluster without a Keycloak does. */
+    static final String WRONG = "wrong";
 
     /** Each test has its own person, because Keycloak takes a one-time code only once. */
     private static final int PEOPLE = 8;
@@ -57,6 +66,7 @@ public final class TestKeycloak implements QuarkusTestResourceLifecycleManager {
     private final String key = "CANARY-key-" + UUID.randomUUID();
     private GenericContainer<?> container;
     private Door door;
+    private int wrongTarget;
 
     @Override
     public Map<String, String> start() {
@@ -68,6 +78,8 @@ public final class TestKeycloak implements QuarkusTestResourceLifecycleManager {
         }
         container.start();
         door = new Door(container.getMappedPort(PORT));
+        // The TestIssuer has the same certificate, but not this realm.
+        wrongTarget = URI.create(settings.get("docvault.login.url")).getPort();
         settings.put("docvault.login.url", "https://localhost:" + door.port() + "/realms/docvault");
         settings.put(PASSWORD, password);
         settings.put(KEY, key);
@@ -76,15 +88,16 @@ public final class TestKeycloak implements QuarkusTestResourceLifecycleManager {
 
     @Override
     public void inject(TestInjector fields) {
-        Consumer<Boolean> answers = this::letPass;
-        fields.injectIntoFields(answers, field -> field.getName().equals(SWITCH));
+        Consumer<String> way = this::turn;
+        fields.injectIntoFields(way, field -> field.getName().equals(SWITCH));
     }
 
-    private void letPass(boolean open) {
-        if (open) {
-            door.open();
-        } else {
-            door.close();
+    private void turn(String way) {
+        switch (way) {
+            case OPEN -> door.leadTo(container.getMappedPort(PORT));
+            case CLOSED -> door.close();
+            case WRONG -> door.leadTo(wrongTarget);
+            default -> throw new IllegalArgumentException(way);
         }
     }
 

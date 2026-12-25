@@ -14,12 +14,9 @@ public final class LoginRenewal {
     /** Quarkus adds the old token under this name when it tried to renew the login. */
     private static final String OLD_TOKEN = "id_token";
 
-    /** A field of each refusal of Keycloak (RFC 6749, section 5.2). */
-    private static final String REFUSAL = "\"error\"";
-
     private LoginRenewal() {}
 
-    /** Keycloak has not said no: it did not answer, or something in front of it did. */
+    /** Keycloak has not said no. LoginAnswers finds the answers that are not from Keycloak. */
     public static boolean gotNoAnswer(Throwable failure) {
         if (!(failure instanceof AuthenticationFailedException failed)
                 || !failed.getAttributes().containsKey(OLD_TOKEN)) {
@@ -30,8 +27,7 @@ public final class LoginRenewal {
             // Keycloak gave a new token, but it is not good.
             case AuthenticationException _ -> false;
             case LogoutException _ -> false;
-            case OIDCException answer ->
-                    answer.getMessage() == null || !answer.getMessage().contains(REFUSAL);
+            case OIDCException _ -> false;
             // Not only an IOException: Quarkus loses the cause of some closed connections.
             default -> true;
         };
