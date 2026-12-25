@@ -95,6 +95,14 @@ final class Inputs2026 {
                         .build());
     }
 
+    private static LineInputs assetCosts() {
+        return line("deductions", 283)
+                .paper(BANK, "securities_value")
+                .paper(BANK, "expense_item")
+                .asks(AssetCosts.KIND)
+                .build();
+    }
+
     private static List<LineInputs> deductions() {
         return List.of(
                 line("deductions", 220).lines("job_costs", 220).build(),
@@ -118,11 +126,7 @@ final class Inputs2026 {
                         .paper(SALARY, "pension_fund_purchase")
                         .build(),
                 line("deductions", 292).lines("education", 292).build(),
-                line("deductions", 283)
-                        .paper(BANK, "securities_value")
-                        .paper(BANK, "expense_item")
-                        .asks(AssetCosts.KIND)
-                        .build(),
+                assetCosts(),
                 line("deductions", 284).paper("donation_receipt", "amount", PARTY).build(),
                 childcare(),
                 line("deductions", 290)
