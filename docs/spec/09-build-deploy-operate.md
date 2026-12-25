@@ -556,6 +556,7 @@ Headers of all answers of `web` itself, also of error pages.
 | `db-init` | `ops-tools` | `data` | `deploy/ops/db-init.sh`: databases, roles, buckets. Runs at each `up` and ends. Safe to repeat. Details below |
 | `migrate` | `vault-service`, command `migrate` | `data` | Runs Flyway with the owner role, then ends. Starts after `db-init` |
 | `backup` | `ops-tools` | `data` | **Profile `backup`**, so `up` does not start it. `deploy/ops/backup.sh` (section 20.2). A person makes its public key (`deploy/local/README.md`) |
+| `log-clean` | `ops-tools` | `data` | **Profile `log-clean`**, so `up` does not start it. `deploy/ops/log-clean.sh`. Details below |
 | `vault-service` | own | `app`, `identity`, `data`, `docvault-jobs` (name `vault-service.localhost`) | Starts after `migrate`, `s3` and `keycloak`. The only proxy that it trusts is `web-proxy` |
 | `sandbox-runner` | own | `identity`, `docvault-jobs` | **Profile `sandbox`**. Only service with the Docker socket |
 | `signatures` | ClamAV | `edge` | Profile `sandbox`. Runs `freshclam` once a day. Volume `clam-signatures` |
@@ -579,6 +580,13 @@ All networks except `edge` and `ai-out` are `internal`. So `vault-service` has n
 - It connects as the superuser of PostgreSQL and with the S3 key "admin". Only the two storages themselves also get them, and no secret is in its log.
 - `db-init` and `migrate` have no restart. If one fails, the services after it do not start.
 - The own images are only on this computer, so Compose never looks for them in a registry (`pull_policy: never`).
+
+**`log-clean`.** It deletes the lines of the access log that are older than L70, as the role `docvault_logclean`. The CronJob of the chart runs the same command each day (section 14.2). `ci/log-clean-cases.sh` checks the points here.
+
+- Which lines are old stands only in the policy of the table (part [02](02-data-model.md), section 7.3). The script has no setting for it. It also fixes the role, the database, the check of the certificate and the time zone, so the environment cannot change them.
+- The output is `log-clean.sh: deleted <number>`. It holds no ID and no time of a line.
+- An error is a code and exit code 1: `config_not_valid` with the name of the setting, or `delete_failed`. A message of `psql` is never shown. Nothing is deleted then, because all is one statement.
+- In the local stack nobody starts it each day. `deploy/local/README.md` has the command.
 
 **SeaweedFS.** One process holds the master, the volume, the filer and the S3 part. Only the S3 part asks for a key and has TLS. So the others listen only on 127.0.0.1 inside the container. `ci/test-local-stack.sh` checks this and all points here.
 
@@ -875,7 +883,7 @@ The stages `test` and `owner` are two releases with own namespaces, databases, b
 | `keycloak` | StatefulSet | 1 | 1.5 GiB, as in the local stack | Bundled only. Normal start mode |
 | `db-init` | Job, a new one for each `helm upgrade` | - | 128 MiB | Bundled only. The script of section 10.1; it can run again |
 | `backup` | CronJob, 01:30 UTC; a second one looks for a request every 30 minutes (T) | - | 512 MiB | Section 20 |
-| `log-clean` | CronJob, 02:30 UTC | - | 128 MiB | Role `docvault_logclean`, L70 |
+| `log-clean` | CronJob, 02:30 UTC | - | 128 MiB | `/ops/log-clean.sh` as the role `docvault_logclean`, L70 (section 10.1) |
 | `signature-update` | CronJob, every 24 h | - | 4 GiB (T) | In the sandbox namespace |
 | `access-log-copy` | CronJob, daily | - | 256 MiB | From the gate step, bucket `audit` with object lock |
 

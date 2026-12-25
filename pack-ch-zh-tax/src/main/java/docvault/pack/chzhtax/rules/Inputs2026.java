@@ -184,6 +184,8 @@ final class Inputs2026 {
                 line("deductions", 264)
                         .lines("deductions", 276, 278)
                         .compared("deductions", 260, 261)
+                        .compared("income", 100, 101, 102, 103, 120, 121, 122, 123)
+                        .compared("income", 140, 141, 142, 143)
                         .build(),
                 line("deductions", 270).lines("premiums", 270).build(),
                 line("deductions", 280)
@@ -221,7 +223,10 @@ final class Inputs2026 {
                 .person(who)
                 .answers(who.own("pension_fund"))
                 .lines("deductions", who.code(262, 1))
+                .compared("persons." + who.own("pension_fund"))
                 .compared("income", who.code(100, 1), who.code(102, 1))
+                .compared("income", who.code(120, 1), who.code(122, 1))
+                .compared("income", who.code(140, 1), who.code(142, 1))
                 .build();
     }
 

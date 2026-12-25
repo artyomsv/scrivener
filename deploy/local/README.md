@@ -115,6 +115,16 @@ It prints the ID of the run, the hashes, how many objects the copy had, and how 
 
 For an extra dump, put `/ops/backup.sh request` at the end of the last command. It makes one only if the app asked for it.
 
+## Access log
+
+The job `log-clean` deletes the lines of the access log that are older than 12 months. It runs only when you start it. A stack that somebody uses for a longer time needs it once a day:
+
+```bash
+docker compose -f "$REPOSITORY/deploy/local/compose.yml" run --rm log-clean
+```
+
+It prints how many lines it deleted. The time of 12 months stands in the database, so the job has no setting for it.
+
 ## Add the CA to the browser
 
 Do this by hand, before you open the app the first time. Add only `ca.crt`, never `ca.key`.
