@@ -151,13 +151,7 @@ final class GuideBuilder {
         LineInputs input = inputs.get(line.place());
         PaperValues papers = PaperValues.of(input, facts, household);
         Optional<Money> own = answers.amount(OwnForms.lineEntry(line));
-        List<GuideField> sources =
-                Stream.concat(
-                                listEntries.stream()
-                                        .filter(entry -> entry.column().goesTo(line))
-                                        .map(ListEntry::field),
-                                fields(input.lines(), line.column()).stream())
-                        .toList();
+        List<GuideField> sources = sources(line, input);
         Set<Reason> reasons = EnumSet.noneOf(Reason.class);
         Optional<Result> result = Optional.empty();
         Content content = Content.NOTHING;
@@ -187,6 +181,14 @@ final class GuideBuilder {
                 stepCheck.sources(result),
                 note(own.isPresent(), content, reasons, result),
                 input.text().flatMap(answers::text));
+    }
+
+    private List<GuideField> sources(FormLine line, LineInputs input) {
+        Stream<GuideField> list =
+                listEntries.stream()
+                        .filter(entry -> entry.column().goesTo(line))
+                        .map(ListEntry::field);
+        return Stream.concat(list, fields(input.lines(), line.column()).stream()).toList();
     }
 
     private boolean isUseful(LineInputs input, PaperValues papers, List<GuideField> sources) {

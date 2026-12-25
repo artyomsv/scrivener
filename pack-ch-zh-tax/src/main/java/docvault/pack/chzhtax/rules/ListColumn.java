@@ -20,18 +20,22 @@ enum ListColumn {
     DEBT("debts", "debt", "Schuld am 31. Dezember", "3200", "3200"),
     INSURANCE("assets", "insurance", "Steuerwert der Versicherung", "406", "406");
 
-    private final FormLine line;
+    private final String section;
+    private final String shortId;
+    private final String name;
     private final String total;
     private final String before;
 
     ListColumn(String section, String shortId, String name, String total, String before) {
-        this.line = new FormLine(section, shortId, Column.BOTH, "", name, Kind.NORMAL);
+        this.section = section;
+        this.shortId = shortId;
+        this.name = name;
         this.total = section + "." + total;
         this.before = section + "." + before;
     }
 
     FormLine line() {
-        return line;
+        return new FormLine(section, shortId, Column.BOTH, "", name, Kind.NORMAL);
     }
 
     boolean goesTo(FormLine formLine) {
