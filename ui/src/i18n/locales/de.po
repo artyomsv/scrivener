@@ -1267,3 +1267,67 @@ msgstr "Technisches Protokoll"
 #. js-lingui-explicit-id
 msgid "privacy.kept_technical_time"
 msgstr "Höchstens 14 Tage"
+
+#. js-lingui-explicit-id
+msgid "action.show"
+msgstr "Anzeigen"
+
+#. js-lingui-explicit-id
+msgid "action.hide"
+msgstr "Verbergen"
+
+#. js-lingui-explicit-id
+msgid "vault_code.user_name"
+msgstr "Benutzername"
+
+#. js-lingui-explicit-id
+msgid "vault_code.code"
+msgstr "Tresorcode"
+
+#. js-lingui-explicit-id
+msgid "vault_code.new_code"
+msgstr "Neuer Tresorcode"
+
+#. js-lingui-explicit-id
+msgid "vault_code.show"
+msgstr "Tresorcode anzeigen"
+
+#. js-lingui-explicit-id
+msgid "vault_code.hide"
+msgstr "Tresorcode verbergen"
+
+#. js-lingui-explicit-id
+msgid "vault_code.fill_help"
+msgstr "Lassen Sie Ihre Passwort-App den Code einsetzen. Wenn sie den Code nicht anbietet, prüfen Sie zuerst die Adresse dieser Seite."
+
+#. js-lingui-explicit-id
+msgid "vault_code.save_help"
+msgstr "Ihre Passwort-App kann anbieten, ihn zu speichern, wenn Sie weitergehen. Wenn nicht, kopieren Sie den Code selbst dorthin."
+
+#. js-lingui-explicit-id
+msgid "vault_code.empty"
+msgstr "Geben Sie den Tresorcode ein."
+
+#. js-lingui-explicit-id
+msgid "vault_code.wrong_character"
+msgstr "Gruppe {group} hat ein falsches Zeichen."
+
+#. js-lingui-explicit-id
+msgid "vault_code.no_check_group"
+msgstr "Die Prüfgruppe fehlt: die letzten 4 Zeichen."
+
+#. js-lingui-explicit-id
+msgid "vault_code.too_short"
+msgstr "{count, plural, one {# Zeichen fehlt} other {# Zeichen fehlen}}. Der Code hat 36 Zeichen."
+
+#. js-lingui-explicit-id
+msgid "vault_code.too_long"
+msgstr "{count, plural, one {# Zeichen} other {# Zeichen}} zu viel. Der Code hat 36 Zeichen."
+
+#. js-lingui-explicit-id
+msgid "vault_code.mistake"
+msgstr "Der Code enthält einen Fehler. Vergleichen Sie ihn mit dem, den Sie gespeichert haben."
+
+#. js-lingui-explicit-id
+msgid "vault_code.is_recovery_key"
+msgstr "Das ist Ihr Wiederherstellungsschlüssel, nicht Ihr Tresorcode."

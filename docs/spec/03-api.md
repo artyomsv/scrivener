@@ -538,8 +538,9 @@ Meaning, limits and the answer format: part [06](06-ai-analyst.md).
 
 ```ts
 interface ProviderView {
-  id: string; name: string; modelGroups: { id: string; name: string }[];
-  country: string; retentionClass: string; textVersion: string; isDefault: boolean;
+  id: string; name: string;                                   // name: a text key, `name-key` of part 06, section 3.4
+  modelGroups: { id: string; name: string }[];                // one group; its name is its ID
+  country: string; retentionClass: string; textVersion: string; isDefault: boolean;      // country: of the processing
 }
 interface AiUse {
   month: string;                                              // "1970-01"
@@ -617,7 +618,7 @@ interface SourceView {
 
 | Method and path | State | Request | Answer | Special errors |
 |---|---|---|---|---|
-| GET `/api/ai/providers` | L | - | `Items<ProviderView>` | - |
+| GET `/api/ai/providers` | L | - | `Items<ProviderView>`: only providers that are on and passed the checks (part 06, section 3.4), in the order of the configuration. No price, no address | - |
 | GET `/api/ai/use` | L | - | `AiUse` | - |
 | GET `/api/consents` | L | - | `Items<ConsentView>`, newest first | - |
 | POST `/api/consents` | V, **I**, F `GIVE_CONSENT` | `{ provider, modelGroup, country, retentionClass, textVersion, purpose }` = exactly what the page showed | 201 `ConsentView` | `consent_outdated` (the provider data changed), `state_conflict` (is active) |
@@ -817,19 +818,26 @@ There is no public API for other programs in the MVP. A script login with a bear
 
 ## 18. Isolation test (NFR-14)
 
-The endpoint list for the test is made from the OpenAPI file, so a new path is always in it. The file `stack-tests/src/test/resources/isolation.yaml` holds the test data per operation ID.
+The endpoint list for the test is made from the OpenAPI file, so a new path is always in it. The file `vault-service/src/test/resources/isolation.yaml` has one entry per operation ID.
 
 ```yaml
 documentGet:
-  owner: a
-  path: { documentId: "{a.document}" }
-  as: b
-  expect: 404 not_found
-searchQuery:
-  as: b
-  body: { text: "CANARY-A" }
-  expect: 200, no text "CANARY-"
+  class: ID
+  path: { documentId: "{document}" }
+documentQuery:
+  class: BODY_ID
+  body: { personId: "{person}" }
+uploadList:
+  class: LIST
 ```
+
+| Field | Meaning |
+|---|---|
+| `class` | `ID`, `BODY_ID`, `LIST`, `SELF`, `ROLE` or `PUBLIC` (part 10, section 6.2). It decides which requests are sent and which answers are right |
+| `path` | A value for each variable of the path. `{document}` stands for the ID of a new record of this kind. Not needed for `ROLE` |
+| `body` | A valid body, with such an ID in each field of the type UUID, also in a field that may be missing. Another field with the name of an ID needs a value, for example `documentTypeId` |
+
+No other field is permitted. A body that leaves out an ID fails, and also a route with an ID in its query (section 1). A new route needs its entry, and only a new kind of record needs code: `IsolationTest` makes the records of A and B.
 
 | Check | Expectation |
 |---|---|

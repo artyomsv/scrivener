@@ -104,7 +104,7 @@ The product name can change (D13). So no module, package, table, path or configu
 | `sandbox-probe` | Java program, JDK only | `docvault.probe` | Proves the network walls before the work starts | JDK |
 | `gateway` | Java program, no framework | `docvault.gateway` | AI route and job route | JDK, `job-contract`, Jackson core (JSON reader and writer only). For tests: `fake-ai` |
 | `agent` | Java program | `docvault.agent` | Sandbox B: value reading, split proposal, agent loop, five tools | `vault-crypto`, `job-contract`, `text-index`, LangChain4j |
-| `docproc` | Python program (no Gradle code) | `docproc` | Sandbox A: virus scan, parsing, OCR, page images. Also the offline command `corpus-text` for the corpus editor (06) | Tink for Python, docling, Tesseract, ClamAV |
+| `docproc` | Python program (no Gradle code) | `docproc` | Sandbox A: virus scan, parsing, OCR, page images. Also the offline command `corpus-text` for the corpus editor (06) | Tink for Python, docling, RapidOCR, ClamAV |
 | `ui` | npm project | - | Web app | npm only |
 | `web` | nginx image | - | Serves `ui`, proxies `/api` | output of `ui` |
 | `arch` | Java tests | `docvault.arch` | Architecture tests, read files as text. The annotation `@Covers` for the tests of all modules; the plugin `docvault.test-tier` adds it (10, section 1) | JUnit, SnakeYAML for the workflow files |
@@ -191,12 +191,12 @@ Foreign images: PostgreSQL, Keycloak, SeaweedFS (local, test, k3s), a daily Clam
 | nginx | official image `nginx` 1.30.9, Alpine, slim | Seen |
 | Node | 26 (26.15.0) | Seen |
 | React / TypeScript / Vite | 19.3.1 / 7.0.2 / 8.4.4. TypeScript 7 checks the types. ESLint needs the program interface of TypeScript 6, so 6.0.3 is there only for ESLint and for `openapi-typescript` | Seen |
-| Python, docling, Tesseract, ClamAV | newest stable; German language data in the image. ClamAV: only 1.4.6 was tested, `freshclam` recommends 1.4.7 | Check in spike 2 |
+| Python, docling, RapidOCR, ClamAV | newest stable; the models of RapidOCR in the image. RapidOCR 3.10.1 was measured (spike 2, [record](../spikes/spike-2-ocr.md)). ClamAV: only 1.4.6 was tested, `freshclam` recommends 1.4.7 | Check in spike 2 |
 | React Router / TanStack Query | 8.5.3 / 5.108.7 | Seen |
-| React Aria Components | 1.23.0. Works with the strict CSP: not verified | Seen |
-| Lingui (`@lingui/core`) | 6.13.0. Works with the strict CSP: not verified. Second choice: i18next | Seen |
+| React Aria Components | 1.23.0. Works with the strict CSP after two small changes (08, section 21) | Seen |
+| Lingui (`@lingui/core`) | 6.13.0. Works with the strict CSP. Second choice: i18next | Seen |
 | openapi-typescript | 7.13.0. Does not start with TypeScript 7, so it uses 6.0.3 (part 03, section 16) | Seen |
-| QR code library for the recovery key: draw a code; reading with the camera is optional | newest small one that works with the strict CSP | Check |
+| QR code library for the recovery key: draw a code | uqr 0.1.3, MIT. Works with the strict CSP (spike 1, [record](../spikes/spike-1-vault-code.md)). Reading with the camera is optional; its library is open | Seen |
 | Vitest / Playwright / axe for Playwright | 5.1.2 / 1.66.0 / 4.14.1. Playwright 1.66.1 was younger than 7 days (09, section 6) when `e2e` started | Seen |
 | ESLint / typescript-eslint / Prettier | 10.17.0 / 8.76.0 / 3.10.3 | Seen |
 | Helm, kind, scanners | see part 09 | Check |
@@ -595,7 +595,7 @@ A replacement works the same way for both kinds: the new row goes from `UNTESTED
 | State | Text in the UI (key) | Set by |
 |---|---|---|
 | `MACHINE` | "read by machine" (`value.machine`) | Intake of `EXTRACT` or `STATEMENT_IMPORT` |
-| `UNCLEAR` | "unclear" (`value.unclear`) | Intake: low confidence, no place found, or two readings differ |
+| `UNCLEAR` | "unclear" (`value.unclear`) | Intake: low confidence, a wrong sign in a number, no place found, or two readings differ |
 | `CALCULATED` | "calculated" (`value.calculated`) | Code, from other values. Needs the check state of its inputs |
 | `CHECKED` | "checked by a person" (`value.checked`) | A person confirmed, corrected or added the value |
 
@@ -914,7 +914,7 @@ Prefix of all own keys: `docvault.` in YAML, `DOCVAULT_` in the environment (`do
 | all Java services | 9000 | Health and metrics, never public |
 | gateway | 8443 | Only inside its unit, TLS with a certificate per unit |
 
-Local Docker: app `https://app.localhost:8443`, Keycloak `https://id.localhost:8444`. All ports bind to `127.0.0.1`. If password apps fill in the vault code on `app.localhost`: not verified (spike 1); fallback is `localhost`.
+Local Docker: app `https://app.localhost:8443`, Keycloak `https://id.localhost:8444`. All ports bind to `127.0.0.1`. If password apps fill in the vault code on `app.localhost`: not verified, the test by hand of spike 1 is open ([record](../spikes/spike-1-vault-code.md)); fallback is `localhost`.
 
 ---
 
@@ -951,7 +951,7 @@ All values are defaults, and all are targets (T), except L66, which was measured
 | L25 | Search text | 200 characters, 10 words | - | `vault-service` |
 | L26 | Life of an export plan | 4 h | `export.plan-ttl` | `vault-service` |
 | L27 | Time for the index save at a lock | 3 s | `index.save-at-lock` | `vault-service` |
-| L28 | OCR confidence below which a value is `UNCLEAR` | 80 of 100 | `upload.min-confidence` | `vault-service` |
+| L28 | OCR confidence below which a value is `UNCLEAR`: amounts (`MONEY`) / all other values | 95 / 80 of 100 | `upload.min-confidence-money`, `upload.min-confidence` | `vault-service` |
 | L29 | Bank statement import | 60 pages, 20 MB unpacked, ratio 200, XML depth 50, 200 values | in the pack and `docproc` | `docproc` |
 | L30 | Pages per OCR job | 40 | `jobs.ocr-pages` | `vault-service` |
 | L31 | Run time of a job | 30 min | `jobs.max-run` | runner, `vault-service` |
@@ -1252,5 +1252,4 @@ Later: `MEMBER_INVITED`, `MEMBER_REMOVED`.
 - A second HTTPS server with its own port inside one Quarkus service (13.3).
 - Filling of the vault code by password apps on `app.localhost` (13.3).
 - Tink in the product code: equal bytes in Java and Python (17). A trial with both languages passed (01, section 23).
-- React Aria Components and Lingui with the strict CSP (4).
 - All limits with (T) (14).

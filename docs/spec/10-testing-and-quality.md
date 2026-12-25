@@ -80,7 +80,7 @@ They read the files of the repository as text, so they see Java, SQL, YAML, Dock
 | T-ARC-05 | SQL text, `java.sql` and `javax.sql` only in `dao` packages and `docvault.service.db`. No SQL text is joined with a value: SQL is a private constant of its class, made only from texts and constants of this class, and goes unchanged into a call |
 | T-ARC-06 | Loggers and `System.out` only in `SafeLog`, and in `GatewayLog` of `gateway`. No `getMessage()` of an exception goes into a log or an answer |
 | T-ARC-07 | A feature package does not use the `dao` of another feature. A REST class does not use a `dao`. Exception: `VaultRef` (02, section 5), but not in a REST class. Only `OpenVault` and `DeletionTask` implement `KnownUser` (02, section 4) |
-| T-ARC-08 | Each REST method names its minimum state or role with `@Needs`, and it is the one of README, section 8. The path is a plain text in `@Path`. T-ISO-01 finds a method without an entry in the isolation list |
+| T-ARC-08 | Each REST method names its minimum state or role with `@Needs`, and it is the one of README, section 8. The path is a plain text in `@Path`. Its operation ID has an entry in the isolation list `isolation.yaml` (section 6.2) |
 | T-ARC-09 | All GET methods are in the list `arch/src/test/resources/get-methods.txt` with "no effect", "access log line" or "logout". No other entry kind exists, and only the logout has the last one |
 | T-ARC-10 | Each table with access V or U has ENABLE, FORCE and exactly the policies of part 02, section 7, in the migrated database. No role of the service owns a table, has BYPASSRLS or may TRUNCATE. Runs in tier 2 against the catalog of a real database |
 | T-ARC-11 | The list in architecture.md 4.9 and the readable columns of the migrated database are equal. Runs in tier 2 against a real database. The file `columns.csv` of part 02, section 16.1, joins column and list entry; a column without an entry fails |
@@ -135,7 +135,11 @@ They read the files of the repository as text, so they see Java, SQL, YAML, Dock
 
 Two users with vaults: **A** (the owner of all data) and **B** (the attacker). A has at least one record of each type of README 6, made through the API. Then B, with an own open vault, attacks. More attackers: B with a locked vault, a user without a vault, a user with role `operator`, one with `corpus-editor`, and the runner token.
 
+Only B gets an open vault, when vault sessions exist. The users with a role have an own vault too, so a request with two IDs reaches the check of each.
+
 ### 6.2 The endpoint test (T-ISO-01)
+
+The test is in tier 2, in the tests of `vault-service`. A test of the running stack sees only addresses: it cannot ask the framework for its routes, read the rows of A, or have a route with a planted fault.
 
 1. The test reads all routes of the running `vault-service` from the OpenAPI file of part 03, and compares it with the routes that the framework registered. A difference fails.
 2. Each route has one entry in `isolation.yaml`, by operation ID (format: part 03, section 18). It belongs to one of these classes:
@@ -149,9 +153,9 @@ Two users with vaults: **A** (the owner of all data) and **B** (the attacker). A
 | `ROLE` | Admin path | Users without the role: 403 `role_missing` |
 | `PUBLIC` | Anonymous or public data | No user data in the answer |
 
-3. A route without an entry fails. An entry without a route fails.
-4. For `ID` and `BODY_ID`, the same request is sent with a random UUID. Status, headers and body must be equal, except `requestId`. So an answer does not tell if an ID exists.
-5. After all attacks, the rows and S3 objects of A have the same hashes as before, and A can still open them. The access log of A has no line of B.
+3. A route without an entry fails. An entry without a route fails. An entry with the wrong class fails: by its state, its path, its body and its answer in the OpenAPI file, or by the answers of the service.
+4. For `ID` and `BODY_ID`, the same request is sent with a random UUID. Status, headers and body must be equal, except `requestId`. So an answer does not tell if an ID exists. A and B must each get an answer for their own IDs, or 404 would prove nothing. A request with more than one ID is sent once for each of them. The attacker without a vault has no own IDs and sends only IDs of A.
+5. After all attacks, the rows and S3 objects of A have the same hashes as before, and A can still open them. The access log of A has no line of B. The test compares the rows of A around each request of another user, and the rows of the attacker around refused requests.
 6. For `V+F` routes, B sends a passed check of B; then a check of A.
 
 If B has a locked vault, a `V` route may answer 423 `vault_locked`; it must be the same answer for an ID of A and a random ID.
@@ -454,6 +458,8 @@ The server is the module `fake-ai`. A script file gives one answer per request, 
 | T-A11-07 | Screen reader by hand: NVDA with Firefox, VoiceOver with Safari. The value review and the marks "read by machine", "unclear", "calculated", "checked" are clear without colour | By hand, before a release that changes these pages |
 | T-A11-08 | The component page (08, section 15.2): axe finds no violation in both themes and languages, also with an open menu, tooltip and toast. There is one polite and one assertive region, and loading is announced once. With reduced motion nothing moves, and the text still says what runs | Playwright, `ci/component-page.sh` |
 
+T-A11-01, T-A11-03 and T-A11-05 of a page are one call: `pageFaults(page, "P01")` of `e2e/fixtures/accessibility.ts`. It looks at the open page at 320 px, the width of 400% zoom, in both themes, and also goes over it with the Tab key: each control is reached, visible and has a focus ring. The test of the page opens each state in both languages. `e2e/pages.ts` names the spec file of each finished page, and a page without an entry makes `e2e/pages.test.ts` red. Forced colours: the test proves that the focus ring is an outline, which stays there, and that no word is cut. The Chromium of CI does not replace the colours, so a person must look at the rest.
+
 An automatic tool finds only a part of the faults. T-A11-07 is not optional at the gate.
 
 ### 14.3 Comparison with the reference design
@@ -539,7 +545,7 @@ Rules:
 | T-OPS-15 | `ci/release-verify.sh` (part 11, section 11.2): each refusal gives its code, also for each wrong form that the schema refuses; a jump over a release with a removed column or a new format gives `restore`. It runs with only the programs that it names | 1 |
 | T-OPS-16 | Way back (part 11, section 11.6): each kind of statement in a Flyway file gives its class; a breaking file that does not replace `ops.oldest_app_schema()` is red; the older build starts after an added column and refuses after a removed one | 1, 2 |
 | T-OPS-17 | Smoke test (part 11, section 11.5): green against the running stack with only bash and curl, under 30 s; each planted fault gives its exit code; no part of an answer is in the output, and no request goes to a foreign address | 3 |
-| T-OPS-18 | AI providers of the configuration (06, section 3.4): each reason to stay off has its code; an empty list is valid; an old price is only a warning; no other provider takes the place of the default; the log has no key and no address | 1, 2 |
+| T-OPS-18 | AI providers of the configuration (06, section 3.4): each reason to stay off has its code; an empty list is valid; an old price is only a warning; no other provider takes the place of the default; the log has no key and no address; `GET /api/ai/providers` gives only the providers that are on, without price and address | 1, 2 |
 
 ---
 
@@ -577,14 +583,7 @@ A spike is throwaway code in a folder that is not merged. The result is a page i
 | 7 | Real key derivation: the browser and Java make the same unlock key and the same public key from one `TEST-` code | Yes or no, for each browser |
 | 8 | Recovery key from paper: type it, and read the printed QR code with the camera on a phone and a laptop | Works, time |
 
-Proven on 23.12.2026, with a static test page and a code of this form:
-
-| System and browser | Password app filled the code | Pasted by hand |
-|---|---|---|
-| Windows 10, Chrome | works | not tested |
-| Phone, Safari | works (told by the tester, no result text) | works |
-
-The test page used the check group text of the recovery key, because the vault code did not have its own yet. This does not change the filling. Not proven: steps 2 and 4 to 8, and step 3 with **the same** code on both devices.
+**Results:** the [record](../spikes/spike-1-vault-code.md) of 25.12.2026. Step 1 passed on a computer and on a phone, step 6 passed, and steps 5 and 7 passed in CI. Open by hand: steps 2, 3, 4 and 8, step 5 with an extension, and step 7 on a phone.
 
 Systems (without naming a device or a password app of a person): Windows 10 and 11, macOS, iOS, Android; Chrome, Edge, Firefox, Safari where they exist.
 
@@ -592,7 +591,7 @@ Systems (without naming a device or a password app of a person): Windows 10 and 
 
 ### 19.2 Spike 2: OCR in a locked sandbox
 
-Questions S2-1 to S2-10, pass marks, set-up, steps and the stop sign are in [04-jobs-and-sandbox.md](04-jobs-and-sandbox.md), section 27. Added here:
+Questions S2-1 to S2-10, pass marks, set-up, steps and the stop sign are in [04-jobs-and-sandbox.md](04-jobs-and-sandbox.md), section 27. **Results so far:** the [record](../spikes/spike-2-ocr.md) answers S2-3, S2-4 for `OCR`, and S2-5. Added here:
 
 | Point | Rule |
 |---|---|
@@ -724,8 +723,8 @@ Tests that are not in the tables (for example T-ARC-14 or T-SES-08) guard a cont
 | FR-69 | C | 06 | later |
 | FR-70 | M | 04, 06, 07 | T-AGT-04, T-QUA-05, T-PAC-10 |
 | FR-71 | M | 06 | T-JOB-07, T-VCO-09 |
-| FR-80 | M | 07, 08 | T-PAC-03, T-PAC-07, T-PAC-09, T-MAN-06, T-MAN-02 |
-| FR-81 | M | 07 | T-PAC-03 |
+| FR-80 | M | 07, 08 | T-PAC-03, T-PAC-04, T-PAC-07, T-PAC-09, T-MAN-06, T-MAN-02 |
+| FR-81 | M | 07 | T-PAC-03, T-PAC-04 |
 | FR-82 | M | 07 | T-PAC-05 |
 | FR-83 | M | 07 | T-PAC-05, T-PAC-08 |
 | FR-84 | C | 07 | later; T-PAC-07 keeps the way open |
@@ -769,7 +768,7 @@ Tests that are not in the tables (for example T-ARC-14 or T-SES-08) guard a cont
 | NFR-26 | 04 | T-SBX-04, T-SBX-09, T-ISO-09 |
 | NFR-27 | 04 | T-GTW-01, T-GTW-02, T-GTW-04, T-GTW-05, T-JOB-10 |
 | NFR-30 | - | document |
-| NFR-31 | 08, 06 | T-UIX-08, T-ARC-26 |
+| NFR-31 | 08, 06 | T-UIX-08, T-ARC-26, T-OPS-18 |
 | NFR-32 | 08, 06 | T-UIX-08, T-AGT-05 |
 | NFR-33 | 06 | T-OPS-18, document |
 | NFR-34 | 09 | T-MAN-04, document |
@@ -807,8 +806,8 @@ Tests that are not in the tables (for example T-ARC-14 or T-SES-08) guard a cont
 
 | Point | Closed by |
 |---|---|
-| Filling of the vault code by other password apps, in Firefox and on Android; on `app.localhost` | Spike 1, steps 2 and 4 |
-| Same unlock key in the browser and in Java. `ci/component-page.sh` finds the values V1 and V2 of 01, section 21.2 in Chromium, and the Java tests find the same ones (T-CRY-07). Open: Firefox, Safari and the devices of D15 | Spike 1, step 7 |
+| Filling of the vault code by other password apps, in Firefox and on Android; on `app.localhost`. No result yet: tests by hand are open ([record](../spikes/spike-1-vault-code.md)) | Spike 1, steps 2 and 4 |
+| Same unlock key in the browser and in Java. `ci/component-page.sh` finds the values V1 and V2 of 01, section 21.2 in Chromium, and the Java tests find the same ones (T-CRY-07). The spike code also passed in Firefox and in WebKit on Linux ([record](../spikes/spike-1-vault-code.md)). Open: the product code in these two, and the devices of D15 | Spike 1, step 7 |
 | Test identities with a `sub` claim in Quarkus 3.40 | Slice Q03 |
 | Reading all registered routes at test time in Quarkus | Slice Q03. Second way: the OpenAPI file alone |
 | Access to container layers and the daemon folder on a CI machine | Slice Q08 |

@@ -2,7 +2,6 @@
 # The one who writes a test removes its line. Nobody adds a line for a new requirement: it comes
 # with its test.
 T-A11-02
-T-A11-05
 T-A11-06
 T-AGT-01
 T-AGT-02
@@ -40,8 +39,6 @@ T-DOC-12
 T-DOC-13
 T-DOC-14
 T-GTW-04
-T-ISO-01
-T-ISO-03
 T-ISO-07
 T-JOB-01
 T-JOB-02
@@ -54,7 +51,6 @@ T-KEY-01
 T-KEY-02
 T-KEY-03
 T-KEY-04
-T-KEY-05
 T-KEY-06
 T-OPS-02
 T-OPS-03
@@ -65,8 +61,8 @@ T-OPS-08
 T-OPS-12
 T-OPS-13
 T-PAC-02
-# T-PAC-04 is written only for the rules C14, C15, C19, C23, C30 and C31 (docs/spec/07, section 11).
-# The cases of the other rules are open, so this note stays until each rule has one.
+# T-PAC-04 is written only for the rules C01 to C03, C07 to C09, C14, C15, C19, C20, C23, C30 and C31
+# (docs/spec/07, section 11). The other rules are open, so this note stays until each rule has one case.
 T-PAC-05
 T-PAC-06
 T-PER-01
@@ -113,11 +109,8 @@ T-UPL-05
 T-VCO-01
 T-VCO-02
 T-VCO-03
-T-VCO-04
 T-VCO-05
 T-VCO-06
-T-VCO-07
 T-VCO-08
 T-VCO-09
 T-VCO-10
-T-VCO-12
