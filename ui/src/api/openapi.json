@@ -578,8 +578,8 @@
         },
         "x-errors": [
           "not_found",
-          "vault_locked",
-          "state_conflict"
+          "state_conflict",
+          "vault_locked"
         ],
         "x-needs": "S"
       }

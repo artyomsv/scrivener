@@ -125,9 +125,8 @@ class CheckStartTest {
                         otherKind)) {
             assertRefused(ErrorCode.STATE_CONFLICT, start(request, METHODS));
         }
-        assertRefused(
-                ErrorCode.STATE_CONFLICT,
-                start(named(CheckPurpose.UNLOCK, CODE), List.of(NEW_CODE, KEY)));
+        Request unlock = new Request(CheckPurpose.UNLOCK, CODE.kind(), Optional.empty());
+        assertRefused(ErrorCode.STATE_CONFLICT, start(unlock, List.of(NEW_CODE, KEY)));
     }
 
     /** Before the state of the vault, and also for a purpose that does not take the named one. */
