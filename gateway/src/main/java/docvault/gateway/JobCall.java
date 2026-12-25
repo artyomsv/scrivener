@@ -63,6 +63,7 @@ record JobCall(Route route, String target, long length, Map<String, String> head
                             END, Pattern.compile("[a-z_]{1,64}"),
                             OUTPUTS, Pattern.compile("[0-9]{1,2}"));
             case JOB_INPUT, JOB_OUTPUT -> Map.of();
+            case AI -> throw new IllegalArgumentException("Not a job route");
         };
     }
 
@@ -73,6 +74,7 @@ record JobCall(Route route, String target, long length, Map<String, String> head
             case JOB_INPUT -> length == 0;
             case JOB_OUTPUT -> outputs.take(number(), length);
             case JOB_RESULT -> length <= JobLimits.MAX_RESULT_BODY_BYTES;
+            case AI -> false;
         };
     }
 
