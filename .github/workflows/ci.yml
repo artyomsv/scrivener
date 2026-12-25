@@ -272,7 +272,7 @@ jobs:
         run: ci/gradle-base-check.sh mirror
 
   # deploy/local/init.sh is for the computers of people, so it is tested on Linux and in Git Bash.
-  # deploy/local/compose.yml is tested on Linux, in two parts at the same time. ci/local-parts.list says
+  # deploy/local/compose.yml is tested on Linux, in three parts at the same time. ci/local-parts.list says
   # which script is in which part.
   local-init:
     needs: changes
@@ -284,6 +284,8 @@ jobs:
           - part: rules
             runner: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
           - part: runs
+            runner: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
+          - part: stack
             runner: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
           - part: windows
             runner: windows-2025
