@@ -56,12 +56,7 @@ record RealmTemplate(YamlNode root) {
 
     /** The client "account" is here so that Keycloak does not make its own with more rights. */
     private static final Set<String> CLIENTS =
-            Set.of(
-                    "docvault-web",
-                    "docvault-runner",
-                    "docvault-accounts",
-                    "account",
-                    PERMISSIONS);
+            Set.of("docvault-web", "docvault-runner", "docvault-accounts", "account", PERMISSIONS);
 
     private static final String APP = "https://@PUBLIC_HOST_PORT@";
 
