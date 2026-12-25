@@ -1,0 +1,38 @@
+.summary {
+  --ground: var(--color-danger-soft);
+
+  display: grid;
+  padding: var(--space-4);
+  background: var(--color-danger-soft);
+  gap: var(--space-3);
+  grid-template-columns: 1.5rem minmax(0, 1fr);
+  line-height: 1.45;
+}
+
+.summary > svg {
+  color: var(--color-danger);
+}
+
+.content {
+  display: grid;
+  gap: var(--space-2);
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.title {
+  font-weight: 600;
+}
+
+/* The name of a field that the form does not know can be long. */
+.content li,
+.details {
+  overflow-wrap: anywhere;
+}
+
+.content li {
+  padding-block: var(--space-1);
+}
+
+.details {
+  font-size: var(--text-sm);
+}
