@@ -509,7 +509,11 @@ export const de: Record<string, string> = {
     "Ein Lohnausweis hat mehr als einen Nettolohn.",
   "ch-zh-tax.note.side_job_source_tax":
     "Der Lohnausweis zeigt eine Quellensteuer. Prüfen: Einkommen mit einer Quellensteuer gemäss dem Bundesgesetz gegen die Schwarzarbeit gehört nicht in diese Zeile.",
+  "ch-zh-tax.note.education_paid_by_others":
+    "Der Beitrag anderer ist höher als die Kosten.",
   "ch-zh-tax.step.own_entry": "Ihre Eingabe",
   "ch-zh-tax.step.sum": "Summe",
+  "ch-zh-tax.step.subtract": "Differenz",
+  "ch-zh-tax.step.min": "Der kleinste dieser Beträge",
   "ch-zh-tax.step.round": "Auf ganze Franken gerundet",
 };

@@ -487,7 +487,11 @@ export const en: Record<string, string> = {
     "A salary certificate has more than one net salary.",
   "ch-zh-tax.note.side_job_source_tax":
     "The salary certificate shows a tax at source (Quellensteuer). Check: income with a tax at source by the federal law against undeclared work does not belong in this line.",
+  "ch-zh-tax.note.education_paid_by_others":
+    "The amount paid by others is higher than the costs.",
   "ch-zh-tax.step.own_entry": "Your entry",
   "ch-zh-tax.step.sum": "Sum",
+  "ch-zh-tax.step.subtract": "Difference",
+  "ch-zh-tax.step.min": "The smallest of these amounts",
   "ch-zh-tax.step.round": "Rounded to whole francs",
 };

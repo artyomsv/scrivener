@@ -73,6 +73,7 @@ final class GuideTexts {
                                     + " Zürich."),
                     text("step.own_entry", "Ihre Eingabe"),
                     text("step.sum", "Summe"),
+                    text("step.min", "Der kleinste dieser Beträge"),
                     text("step.round", "Auf ganze Franken gerundet"));
 
     private GuideTexts() {}

@@ -23,7 +23,9 @@ record Paper(String type, String field, List<Choice> choices) {
             Set.of(
                     "salary_certificate.net_salary",
                     "daily_allowance.amount",
-                    "family_allowance.amount");
+                    "family_allowance.amount",
+                    "education_cost.amount",
+                    "education_cost.paid_by_others");
 
     Paper {
         choices = List.copyOf(choices);

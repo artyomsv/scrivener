@@ -658,7 +658,7 @@ Codes in the order of the form, read on 25.12.2026. "One" and "Two" = columns (1
 
 - The class `LineInputs` says for each line which values, own entries and other lines it uses, by the rules of section 11. The state comes from there and from the operands of the steps. So a formula cannot forget a value that nobody checked.
 - An answer that is missing, or a text that the pack cannot read, gives the note `ch-zh-tax.note.answer_missing`. The same note stands at a line if a paper does not say what the pack must know: whose it is (`person1`, person of the paper), or one of the fields `side_job`, `paid_directly`, `in_insurer_overview` or of 6.6 that choose the line. Such a paper stands at each line that it can belong to.
-- Each paper of these types must have these values: `net_salary` of a salary certificate, `amount` of an allowance. If one is missing, its line is `NEEDS_CHECK` with the note of a missing answer and without an amount. Else the line would leave out the paper in silence.
+- Each paper of these types must have these values: `net_salary` of a salary certificate, `amount` of an allowance, `amount` and `paid_by_others` of an education cost. If one is missing, its line is `NEEDS_CHECK` with the note of a missing answer and without an amount. Else the line would leave out the paper in silence.
 - A field that chooses the line does so only if it is checked. Else a wrong reading "not paid directly" would hide an amount.
 - A `CALCULATED` value counts as not checked: the pack does not see its inputs in `ValueFact`. This changes with the first calculated value of the pack.
 - `children` and `supported` in `persons` are `NEEDS_CHECK` if the household has such a person. No own entry says that a person looked at them (section 23).
@@ -704,7 +704,7 @@ Names: `min`, `max`, `clamp(x, low, high)`. `S` = state column, `F` = federal co
 | C17 | 616 | Base limit by couple or single and by "pays into 2nd pillar or 3a", + children x extra + supported persons x extra |
 | C18 | 270 | `min(C16, C17)` per column |
 | C19 | 280 | `pension_fund_purchase.amount` that is not in a salary certificate. A certificate with line 10.2 above 0 for the same person gives `NEEDS_CHECK` (double count) |
-| C20 | 292 | Per person: `min(costs - paid by others, limit)`. Only with `education_allowed` = yes |
+| C20 | 292 | Per person: `min(costs - paid by others, limit)`. Only with `education_allowed` = yes; with no the line is `EMPTY`. Each paper needs `paid_by_others`, 0.00 if nobody paid a part. If it is larger than the costs: `NEEDS_CHECK` without an amount |
 | C21 | 283 | Flat: `min(3 per mille x managed securities, 6'000)`. Or actual: sum of `expense_item`. Never both. The guide shows both; the user decides |
 | C22 | 284 | Party donations: `min(sum, limit)`. Other content: own entry |
 | C23 | 376 | Per child: `min(allowed cost, limit)`. Allowed cost = `costs_total` - `meals_part` - `subsidy`. If `costs_flat` = yes, S: `costs_total` less `childcare_flat_part`; F: `NEEDS_CHECK`, no source yet (section 12). Child in its 14th year: `NEEDS_CHECK`, only costs before the birthday count |
@@ -723,7 +723,7 @@ Names: `min`, `max`, `clamp(x, low, high)`. `S` = state column, `F` = federal co
 
 Notes on hard cases:
 
-- **C01 to C03, amounts:** an amount below 0, in another currency or without a number is not counted. The line is `NEEDS_CHECK` without an amount.
+- **C01 to C03, C20, amounts:** an amount below 0, in another currency or without a number is not counted. The line is `NEEDS_CHECK` without an amount.
 - **C10 and C11, small salary:** if the flat minimum is larger than the salary itself, the line is `NEEDS_CHECK`. The rule for part-time and part-year work comes from the order [ZStB 26.1](https://www.zh.ch/de/steuern-finanzen/steuern/treuhaender/steuerbuch/steuerbuch-definition/zstb-26-1.html): to be taken from the corpus.
 - **C21:** if a statement is imported in the form, ZHprivateTax also imports its costs (13.4). The guide warns against typing them again.
 - **C24:** the guide names "contributions to pillar 3a". If a 3a **purchase** also lowers the rest income: not verified. If the line would change by it, it is `NEEDS_CHECK`.
