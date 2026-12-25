@@ -5,8 +5,10 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.StreamReadFeature;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.databind.json.JsonMapper;
 import com.fasterxml.jackson.datatype.jdk8.Jdk8Module;
+import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import docvault.crypto.NotOpened;
 import docvault.crypto.PaddingFrame;
 import java.io.IOException;
@@ -16,7 +18,8 @@ public final class PaddedJson {
 
     private static final JsonMapper JSON =
             JsonMapper.builder()
-                    .addModule(new Jdk8Module())
+                    .addModules(new Jdk8Module(), new JavaTimeModule())
+                    .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS)
                     .enable(StreamReadFeature.STRICT_DUPLICATE_DETECTION)
                     .enable(
                             DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES,
