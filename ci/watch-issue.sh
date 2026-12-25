@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
 # Writes the faults that ci/watch.sh found into one issue (part 11, section 4.7).
 #
-#   ci/watch-issue.sh <file with one fault per line>
+#   ci/watch-issue.sh [--numbers] <file with one fault per line>
+#
+#   --numbers  the lines are warnings of ci/pipeline-report.mjs in two weeks in a row (section 14).
+#              They have an own issue, "Pipeline warning"
 #
 # The first fault opens the issue. Each later day writes the new state and the day into the same
 # issue, and a comment when the faults changed. Without a fault the issue says so, and a person closes
@@ -11,6 +14,14 @@ set -euo pipefail
 
 repository=artyomsv/scrivener
 title="Pipeline watch"
+# shellcheck disable=SC2016 # The marks are Markdown.
+about='`watch.yml` looks at the other workflows each day (part 11, section 4.7).'
+if [[ ${1:-} == --numbers ]]; then
+  shift
+  title="Pipeline warning"
+  # shellcheck disable=SC2016 # The marks are Markdown.
+  about='`watch.yml` writes here each number with a warning in two weeks in a row (part 11, section 14).'
+fi
 # A stranger can open an issue with the same title, but not as this user.
 author="github-actions[bot]"
 
@@ -19,7 +30,7 @@ fail() {
   exit 2
 }
 
-[[ $# -eq 1 && -f $1 ]] || fail "usage: $0 <file with one fault per line>"
+[[ $# -eq 1 && -f $1 ]] || fail "usage: $0 [--numbers] <file with one fault per line>"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
@@ -49,8 +60,7 @@ if [[ -n $points ]]; then
 else
   state="No fault is left. A person closes this issue."
 fi
-# shellcheck disable=SC2016 # The marks are Markdown.
-text=$(printf '`watch.yml` looks at the other workflows each day (part 11, section 4.7). Last look: %s.\n\n%s\n' "$today" "$state")
+text=$(printf '%s Last look: %s.\n\n%s\n' "$about" "$today" "$state")
 
 if [[ -z $issue ]]; then
   if [[ -z $points ]]; then
