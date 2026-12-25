@@ -5,6 +5,7 @@ import docvault.service.web.Refusal;
 import io.quarkus.tls.TlsConfigurationRegistry;
 import io.quarkus.tls.runtime.config.TlsConfigUtils;
 import io.smallrye.mutiny.Uni;
+import io.vertx.core.Context;
 import io.vertx.core.Future;
 import io.vertx.core.Vertx;
 import io.vertx.core.http.HttpClient;
@@ -41,11 +42,14 @@ class LoginService {
      */
     private static final Duration PAUSE = Duration.ofSeconds(5);
 
-    private static final int CONNECTIONS = 20;
     private static final int OKAY = 200;
 
+    private final Vertx vertx;
     private final HttpClient client;
-    private final RequestOptions question;
+    private final RequestOptions request;
+
+    /** Anybody can cause a question. If each had its own, many of them would look like a fault. */
+    private final SharedQuestion<Boolean> question = new SharedQuestion<>(this::ask);
 
     /**
      * When Keycloak last gave no answer, by System.nanoTime(). Empty when it has answered since.
@@ -54,17 +58,17 @@ class LoginService {
 
     @Inject
     LoginService(Vertx vertx, TlsConfigurationRegistry certificates, LoginConfig config) {
+        this.vertx = vertx;
         HttpClientOptions options = new HttpClientOptions();
         TlsConfigUtils.configure(options, certificates.get(TRUST).orElseThrow());
         // A kept connection could be closed at the other end, and that would look like a fault.
         this.client =
                 vertx.createHttpClient(
                         options.setKeepAlive(false)
-                                .setMaxPoolSize(CONNECTIONS)
                                 .setConnectTimeout((int) LIMIT.toMillis())
                                 .setSslHandshakeTimeout(LIMIT.toMillis())
                                 .setSslHandshakeTimeoutUnit(TimeUnit.MILLISECONDS));
-        this.question =
+        this.request =
                 new RequestOptions()
                         .setAbsoluteURI(config.url() + DOCUMENT)
                         .setTimeout(LIMIT.toMillis());
@@ -84,7 +88,11 @@ class LoginService {
         if (fault.get().filter(LoginService::isFresh).isPresent()) {
             return Uni.createFrom().item(true);
         }
-        return Uni.createFrom().completionStage(() -> ask().toCompletionStage());
+        // The answer can come on the thread of another request, and each request keeps its own.
+        Context caller = vertx.getOrCreateContext();
+        return Uni.createFrom()
+                .completionStage(() -> question.ask().toCompletionStage())
+                .emitOn(step -> caller.runOnContext(_ -> step.run()));
     }
 
     /**
@@ -95,7 +103,7 @@ class LoginService {
     }
 
     private Future<Boolean> ask() {
-        return client.request(question)
+        return client.request(request)
                 .compose(HttpClientRequest::send)
                 .compose(answer -> answer.body().map(answer.statusCode() == OKAY))
                 .timeout(LIMIT.toMillis(), TimeUnit.MILLISECONDS)

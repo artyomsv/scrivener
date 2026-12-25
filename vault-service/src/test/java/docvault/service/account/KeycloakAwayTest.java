@@ -14,13 +14,20 @@ import java.net.http.HttpResponse;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.function.Consumer;
 import org.eclipse.microprofile.config.ConfigProvider;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -38,6 +45,8 @@ class KeycloakAwayTest {
     private static final String LOGIN = "/api/auth/login";
     private static final String ME = "/api/me";
     private static final Duration LIMIT = Duration.ofSeconds(30);
+
+    private static final int MANY = 100;
 
     private static final Set<String> SECRETS = ConcurrentHashMap.newKeySet();
 
@@ -79,6 +88,28 @@ class KeycloakAwayTest {
         waitUntilTheReasonIsGone(browser);
         assertFalse(browser.open(LOGIN));
         assertTrue(browser.asksFor("password"), "the login works again");
+    }
+
+    /** Keycloak is well, so many logins must not make the reason appear for all people. */
+    @Test
+    void manyLoginsAtTheSameTimeAllReachKeycloak() throws Exception {
+        KeycloakBrowser browser = newBrowser();
+        CyclicBarrier start = new CyclicBarrier(MANY);
+        try (ExecutorService threads = Executors.newVirtualThreadPerTaskExecutor()) {
+            List<Future<HttpResponse<String>>> answers = new ArrayList<>();
+            for (int login = 0; login < MANY; login++) {
+                answers.add(
+                        threads.submit(() -> {
+                            start.await();
+                            return browser.copy().get(LOGIN);
+                        }));
+            }
+            for (Future<HttpResponse<String>> answer : answers) {
+                String target = answer.get().headers().firstValue("Location").orElse("");
+                assertTrue(target.startsWith(config("docvault.login.url")), "it is Keycloak");
+            }
+        }
+        assertEquals(200, browser.get(ME).statusCode());
     }
 
     /** The person fills the form, and then Keycloak goes away. */
