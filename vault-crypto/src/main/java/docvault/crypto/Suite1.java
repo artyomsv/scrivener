@@ -6,6 +6,7 @@ import java.io.OutputStream;
 import java.nio.ByteBuffer;
 import java.security.GeneralSecurityException;
 import java.util.Arrays;
+import java.util.UUID;
 
 /** Suite 1 of part 01, section 3. */
 public final class Suite1 {
@@ -62,13 +63,55 @@ public final class Suite1 {
         return HEAD_SIZE + AesGcmStream.size(contentSize);
     }
 
+    /** The key pair of an unlock method. The same unlock key always gives the same pair. */
+    public SealKeyPair methodKeyPair(KeyBytes unlockKey, UUID vaultId, UUID methodId) {
+        try (KeyBytes input = Derivations.methodKeyPairInput(unlockKey, vaultId, methodId)) {
+            return DeriveKeyPair.of(input);
+        }
+    }
+
     /** Locks max 16 MiB with a new random nonce. */
     public byte[] lock(KeyBytes key, byte[] content, LockContext context) {
         if (content.length > MAX_CONTENT) {
             throw new IllegalArgumentException(
                     "A locked value has max " + MAX_CONTENT + " bytes and not " + content.length);
         }
-        byte[] body = AesGcm.lock(key, content, CheckData.of(context));
+        return envelope(AesGcm.lock(key, content, CheckData.of(context)));
+    }
+
+    /** Opens a value of {@link #lock}. The key and all values of the context must be the same. */
+    public byte[] open(KeyBytes key, byte[] envelope, LockContext context) throws NotOpened {
+        if (envelope.length > MAX_ENVELOPE) {
+            throw new NotOpened(NotOpened.Reason.NOT_OPENED);
+        }
+        byte[] body = body(envelope);
+        try {
+            return AesGcm.open(key, body, CheckData.of(context));
+        } catch (GeneralSecurityException e) {
+            throw new NotOpened(NotOpened.Reason.NOT_OPENED);
+        }
+    }
+
+    /**
+     * Encrypts to a public key. Only the owner of the private key can open it, and nobody can see
+     * who sealed it. A public key without 32 bytes, or one that Tink refuses, is an illegal
+     * argument.
+     */
+    public byte[] seal(byte[] publicKey, byte[] content, SealContext context) {
+        return envelope(Hpke.seal(publicKey, content, SealInfo.of(context)));
+    }
+
+    /** Opens a value of {@link #seal}. All values of the context must be the same. */
+    public byte[] unseal(SealKeyPair pair, byte[] envelope, SealContext context) throws NotOpened {
+        byte[] body = body(envelope);
+        try {
+            return Hpke.unseal(pair, body, SealInfo.of(context));
+        } catch (GeneralSecurityException e) {
+            throw new NotOpened(NotOpened.Reason.NOT_OPENED);
+        }
+    }
+
+    private static byte[] envelope(byte[] body) {
         return ByteBuffer.allocate(HEAD_SIZE + body.length)
                 .put((byte) FORMAT_VERSION)
                 .put((byte) SUITE)
@@ -76,19 +119,13 @@ public final class Suite1 {
                 .array();
     }
 
-    /** Opens a value of {@link #lock}. The key and all values of the context must be the same. */
-    public byte[] open(KeyBytes key, byte[] envelope, LockContext context) throws NotOpened {
-        if (envelope.length < HEAD_SIZE || envelope.length > MAX_ENVELOPE) {
+    private static byte[] body(byte[] envelope) throws NotOpened {
+        if (envelope.length < HEAD_SIZE) {
             throw new NotOpened(NotOpened.Reason.NOT_OPENED);
         }
         if (envelope[0] != FORMAT_VERSION || envelope[1] != SUITE) {
             throw new NotOpened(NotOpened.Reason.UNKNOWN_FORMAT);
         }
-        byte[] body = Arrays.copyOfRange(envelope, HEAD_SIZE, envelope.length);
-        try {
-            return AesGcm.open(key, body, CheckData.of(context));
-        } catch (GeneralSecurityException e) {
-            throw new NotOpened(NotOpened.Reason.NOT_OPENED);
-        }
+        return Arrays.copyOfRange(envelope, HEAD_SIZE, envelope.length);
     }
 }

@@ -1222,6 +1222,6 @@ Later: `MEMBER_INVITED`, `MEMBER_REMOVED`.
 
 - A second HTTPS server with its own port inside one Quarkus service (13.3).
 - Filling of the vault code by password apps on `app.localhost` (13.3).
-- Tink in the product code: import of a key pair made with `DeriveKeyPair`, and equal bytes in Java and Python (17). A trial with both languages passed (01, section 23).
+- Tink in the product code: equal bytes in Java and Python (17). A trial with both languages passed (01, section 23).
 - React Aria Components and Lingui with the strict CSP; openapi-typescript with TypeScript 7 (4).
 - All limits with (T) (14).
