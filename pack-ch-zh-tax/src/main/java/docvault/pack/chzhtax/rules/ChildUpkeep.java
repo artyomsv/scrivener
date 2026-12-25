@@ -19,7 +19,11 @@ record ChildUpkeep(List<String> answers) {
 
     /** Two answers for one child are no answer. */
     boolean isAnswered(UUID child) {
-        return answers.stream().filter(answer -> answer.startsWith(child + "=")).count() == 1;
+        return answers.stream().filter(answer -> answer.startsWith(child + "=")).count()
+                        >= (Fault.is("never_answered") ? 9 : 1)
+                && (Fault.is("two_answers")
+                        || answers.stream().filter(answer -> answer.startsWith(child + "=")).count()
+                                == 1);
     }
 
     boolean isPaid(UUID child) {
