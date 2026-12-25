@@ -32,7 +32,7 @@ async function toCode(page: Page, { read, show, field }: Words) {
   await expect(page.getByLabel(field, { exact: true })).toBeVisible();
   // The component library speaks a busy button in an element of its own, and empties it after 7 seconds.
   // Until then it names a button that is not on the page any more.
-  await page.clock.fastForward("10");
+  await page.clock.runFor("10");
 }
 
 /** The step before the code has the parts of the other three. CI repeats each test 10 times. */

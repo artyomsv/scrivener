@@ -134,9 +134,11 @@ export function useNewCode(): NewCode {
           await makeCode(hasVault);
         } catch (error) {
           const isElsewhere =
-            error instanceof ApiFault && error.code === "vault_exists";
+            error instanceof ApiFault &&
+            ["vault_exists", "state_conflict"].includes(error.code);
           if (!isElsewhere) throw error;
-          // Another tab has made the vault, and maybe it shows a code.
+          // Another tab has made the vault, and maybe it shows a code. "Start again" is a new request.
+          vaultKey.current = newKey();
           setPart("AGAIN");
         }
       }),

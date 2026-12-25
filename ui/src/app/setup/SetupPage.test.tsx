@@ -204,6 +204,19 @@ it("another tab has made the vault", async () => {
   press("I have read this");
   press("Show my vault code");
   await heading(GONE);
+  answers["POST /api/vault"] = vaultWith();
+  press("Start again");
+  await heading(SAVE);
+  // The service refuses the same key with another body.
+  expect(calls[1]?.key).not.toBe(calls[0]?.key);
+});
+
+it("another tab has made the method", async () => {
+  answers["POST /api/vault/methods"] = "state_conflict";
+  await open();
+  press("I have read this");
+  press("Show my vault code");
+  await heading(GONE);
 });
 
 it("another tab has started again", async () => {
