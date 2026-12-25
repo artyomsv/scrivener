@@ -75,6 +75,18 @@ class PortableSchemaTest {
     }
 
     @Test
+    void aListOfAPropertyThatCanBeMissingHasNull() {
+        String schema = "{\"type\": [\"string\", \"null\"], \"enum\": [\"a\"%s]}";
+
+        assertEquals(
+                Set.of(" enum"),
+                PortableSchema.faults(ContractFiles.json(schema.formatted(""))));
+        assertEquals(
+                Set.of(),
+                PortableSchema.faults(ContractFiles.json(schema.formatted(", null"))));
+    }
+
+    @Test
     void aMissingPartIsRefused() {
         assertEquals(
                 Set.of(" additionalProperties", "/a no object", "/b/items no object", "/c type"),

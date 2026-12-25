@@ -1,4 +1,5 @@
 import type { ReactElement, ReactNode } from "react";
+import { EmptyField } from "./EmptyField";
 import styles from "./EmptyState.module.css";
 import { StatePanel } from "./StatePanel";
 
@@ -9,16 +10,6 @@ export interface EmptyStateProps {
   /** One button for the next step. */
   action?: ReactNode;
   level?: 2 | 3;
-}
-
-/** An empty field with an empty source: both lines are dashed. */
-function EmptyField(): ReactElement {
-  return (
-    <svg viewBox="0 0 96 96" className={styles["field"]} aria-hidden="true">
-      <path d="M2 2H48V48H94V94H2Z" />
-      <path d="M63 2H94V33H63Z" />
-    </svg>
-  );
 }
 
 export function EmptyState({

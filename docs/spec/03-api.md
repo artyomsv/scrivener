@@ -183,7 +183,7 @@ The endpoint tables name only the **special** codes. These are always possible:
 | Path | Limit | Answer |
 |---|---|---|
 | All, with login | L24: 20 per second per user | 429 |
-| `/api/public-config`, `/api/me` | 50 per second for all clients together (T), in `web`. Not per address: behind the ingress all clients can have the same address (part 09, section 9) | 429 without body |
+| `/api/public-config`, `/api/me` | 50 per second for all clients together (T), in `web`. Not per address: behind the ingress all clients can have the same address (part 09, section 9) | 429 without body, `Retry-After: 1` |
 | `PUT .../unlock-key` | L08: 10 failed in 10 min | 429, `Retry-After: 600` |
 | `PUT /api/uploads/{uploadId}/content` | L14: 3 at the same time | 429, `Retry-After: 5` |
 | `POST /api/uploads` | L13: 100 announced and not finished | 422 `too_many_files` |
@@ -756,7 +756,7 @@ One direction only: Java records make the OpenAPI file, the file makes the TypeS
 | 1 | The Quarkus extension `quarkus-smallrye-openapi` writes the file during the build of `vault-service` | build folder |
 | 2 | A Gradle task sorts the keys and copies the file | `ui/src/api/openapi.json`, in Git |
 | 3 | `openapi-typescript` makes the types | `ui/src/api/generated.ts`, in Git |
-| 4 | Small client on `fetch`: adds the headers of README, section 5, reads errors, ends the opened state after `vault_locked` | `ui/src/api/client.ts` (part [08](08-user-interface.md)) |
+| 4 | Small client on `fetch`: adds the headers of README, section 5, reads errors, ends the opened state after `vault_locked` | `ui/src/api/apiFetch.ts` (part [08](08-user-interface.md)) |
 | 5 | CI makes both files again. A difference fails the build | CI (part 09) |
 
 Rules for the Java side:

@@ -49,6 +49,9 @@ final class PortableSchema {
         if (!isPortable(types)) {
             faults.add(place + " type");
         }
+        if (types.contains("null") && isWithoutNull(schema.path("enum"))) {
+            faults.add(place + " enum");
+        }
         if (types.contains("object")) {
             checkObject(schema, place, faults);
         }
@@ -81,6 +84,11 @@ final class PortableSchema {
         return !types.isEmpty()
                 && TYPES.contains(types.getFirst())
                 && (types.size() == 1 || types.subList(1, types.size()).equals(List.of("null")));
+    }
+
+    /** A provider that follows the list would never permit "not given". */
+    private static boolean isWithoutNull(JsonNode list) {
+        return list.isArray() && list.valueStream().noneMatch(JsonNode::isNull);
     }
 
     private static List<String> typesOf(JsonNode type) {
