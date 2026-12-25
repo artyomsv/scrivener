@@ -196,9 +196,9 @@ test_logs() {
   same "Keycloak refuses a password of the list" "Keycloak answers 400" \
     "$(within keycloak java -Xmx128m /docvault/keycloak/LocalClient.java create-user \
       <<<'{"username": "CANARY-refused", "credentials": [{"type": "password", "value": "passwordpassword"}]}' | tail -n 1)"
-  same "a person gets no token in the realm of the operator" 401 \
-    "$(curl -sS --max-time 20 --cacert "$ca" -o /dev/null -w '%{http_code}' -d client_id=admin-cli -d grant_type=password \
-      -d username=CANARY-master -d password=CANARY-word "$login/realms/master/protocol/openid-connect/token")"
+  same "a person gets no token in the realm of the operator" invalid_grant \
+    "$(curl -sS --max-time 20 --cacert "$ca" -d client_id=admin-cli -d grant_type=password \
+      -d username=CANARY-master -d password=CANARY-word "$login/realms/master/protocol/openid-connect/token" | jq -r .error)"
   same "no log names a user after a refused password" 0 "$(log_lines CANARY-refused)"
   same "no log names a user after a failed login in the realm of the operator" 0 "$(log_lines CANARY-master)"
   same "no log holds a typed password" 0 "$(log_lines CANARY-word)"
