@@ -131,7 +131,7 @@ For comparison, measured in the model project: a normal pull request 9.9 min (p5
 | `images.yml`, `master` | `packages: write` in the job `build` only; `actions: read` in the job `candidate` | none |
 | `bases.yml` | `packages: write` | none |
 | `nightly.yml` | `actions: read` in the job that finds the candidate; `issues: write` in the job `alarm` only | none |
-| `watch.yml` | `issues: write`, `actions: read` | none |
+| `watch.yml`, `pipeline-numbers.yml` | `issues: write`, `actions: read` | none |
 | `ai-quality.yml` | none | `ai-quality` (09, section 5.2) |
 | `release.yml` | `actions: read`; `contents: write` in the job `publish` only | `release` in the job `publish` only |
 
@@ -169,7 +169,8 @@ For each environment the option "Allow administrators to bypass" is off (GitHub 
 | `codeql.yml` | At night, if `master` changed; only while public | `master` | no | 30 min | - |
 | `bases.yml` | Weekly; change of a base file; by hand (also after a scan finding) | one group | no | 45 min | 10 min |
 | `nightly.yml` | Nightly; by hand for one commit | At night one group; by hand the typed commit, so a release never waits for the night of another commit | no | 90 min | 30 min, later 45 min; one job per area |
-| `watch.yml` | Daily; the report weekly | one group | no | 10 min | 2 min |
+| `watch.yml` | Daily | one group | no | 10 min | 2 min |
+| `pipeline-numbers.yml` | Weekly, Monday 06:41 UTC | one group | no | 10 min | 2 min |
 | `official-samples.yml` | Pull request that changes the list or its script, weekly, by hand | Pull request number, else the commit | Pull request only | 15 min | 1 min |
 | `ai-quality.yml` | By hand | one group | no | 120 min | - |
 | `release.yml` | Tag `v*`; by hand (always a dry run) | Tags: one group, `queue: max`. Dry runs: an own group | no | 25 min | 3 min plus approval |
@@ -185,9 +186,9 @@ A normal pull request starts at most 10 jobs: seven in `ci.yml` and one in each 
 | `changes` | `ci/changes.sh`: prints which jobs have work. An unknown path switches on **all** jobs | always |
 | `static` | Format, lint, wrapper check, self-tests of the scripts in `ci/` (those of the scans are in `security.yml`), `changelog` (section 8.4), question sets (part 06, section 18.1), consistency of the documents | always |
 | `java-fast` | Build of all modules, `testFast` with `arch`, tests of `build-logic`, equal bytes of two builds, OpenAPI check | All Java modules, `arch/`, `stack-tests/`, `fake-ai/`, `build-logic/`, `gradle/`, the Gradle files at the top level; and what `arch` reads: `docs/`, `design/`, `changelog.d/`, `*.md`, `ui/`, `e2e/`, `web/`, `docproc/`, `tools/`, `testdata/`, `deploy/`, `ci/`, `.github/`, `.gitignore`, `.dockerignore`, `LICENSE`, `NOTICE` |
-| `java-services` | `testServices` | All Java modules, `arch/`, `stack-tests/`, `fake-ai/`, `build-logic/`, `gradle/`, the Gradle files at the top level, `testdata/`, `deploy/postgres/`, `deploy/keycloak/`, `deploy/images.lock`, `ci/`, `.github/actions/`, `ci.yml` |
+| `java-services` | `testServices` | All Java modules, `arch/`, `stack-tests/`, `fake-ai/`, `build-logic/`, `gradle/`, the Gradle files at the top level, `testdata/`, `deploy/postgres/`, `deploy/keycloak/`, `deploy/images.lock`, `docs/architecture.md`, `docs/spec/README.md` and `docs/spec/02-data-model.md` (their lists of tables, columns and rights), `ci/`, `.github/actions/`, `ci.yml` |
 | `dependency-files` | Writes `gradle/verification-metadata.xml` and all Gradle lock files again with an empty Gradle home. Red if one is different; the new files are then an artifact. Planted wrong hashes and missing lock entries | `gradle/`, `build-logic/`, `gradle.properties`, each `build.gradle.kts`, `settings.gradle.kts` and Gradle lock file, `ci/`, `.github/actions/`, `ci.yml` |
-| `local-init` | `ci/test-local-init.sh` on Linux with Docker, and in Git Bash on Windows, where a small program stands for Docker. On Linux also `ci/test-local-stack.sh`: builds our images with `ci/build.sh`, starts `compose.yml` and checks users, rights, secrets, networks, TLS, the logs, a second run of `db-init` and `migrate`, the keys, versions and locks of the S3 storage, and with `ci/dump-stream-cases.sh` that a dump goes locked to S3 without a file. Then `ci/test-keycloak-realm.sh`: fills the realm template, loads it into Keycloak and tries the login. Then `ci/test-stack.sh`: starts all services, makes a user, runs `testStack` and looks for names and passwords in the logs | `deploy/local/`, `deploy/images/`, `deploy/ops/`, `stack-tests/`, `deploy/postgres/`, `deploy/keycloak/`, `deploy/images.lock`, `.gitignore`, `.github/actions/`, `ci/test-local-init.sh`, `ci/test-local-stack.sh`, `ci/dump-stream-cases.sh`, `ci/test-keycloak-realm.sh`, `ci/test-stack.sh`, `ci/build.sh`, `ci/changes.sh`, `ci/changes.paths`, `ci/gate.sh`, `ci.yml` |
+| `local-init` | `ci/test-local-init.sh` on Linux with Docker, and in Git Bash on Windows, where a small program stands for Docker. On Linux also `ci/test-local-stack.sh`: builds our images with `ci/build.sh`, starts `compose.yml` and checks users, rights, secrets, networks, TLS, the logs, a second run of `db-init` and `migrate`, the keys, versions and locks of the S3 storage, and with `ci/dump-stream-cases.sh` and `ci/backup-cases.sh` that the dumps of both databases go locked to S3 without a file. Then `ci/test-keycloak-realm.sh`: fills the realm template, loads it into Keycloak and tries the login. Then `ci/test-stack.sh`: starts all services, makes a user, runs `testStack` and looks for names and passwords in the logs | `deploy/local/`, `deploy/images/`, `deploy/ops/`, `stack-tests/`, `vault-service/src/main/resources/db/migration/`, `deploy/postgres/`, `deploy/keycloak/`, `deploy/images.lock`, `.gitignore`, `.github/actions/`, `ci/test-local-init.sh`, `ci/test-local-stack.sh`, `ci/dump-stream-cases.sh`, `ci/backup-cases.sh`, `ci/test-keycloak-realm.sh`, `ci/test-stack.sh`, `ci/build.sh`, `ci/changes.sh`, `ci/changes.paths`, `ci/gate.sh`, `ci.yml` |
 | `ui` | For each npm project that exists (`ui`, `e2e`), `ci/npm-projects.sh`: `npm ci --ignore-scripts`, then the npm scripts `typecheck`, `lint`, `test` and `build`. `e2e` has nothing to build: there `build` loads the configuration and lists the tests of each project, without a browser. Size check. An install script runs only if `ci/npm-install-scripts.allowed` names its package. Then `ci/test-browser-frame.sh` tests the frame of `e2e` with a real browser and the local CA (sections 7.1, 7.2 and 7.7), and on a pull request `ci/repeat-browser-tests.sh` looks for new and changed browser tests (section 7.7) | `ui/` with the OpenAPI file, `e2e/`, `docs/spec/README.md` (its lists of codes), `vault-crypto/src/test/vectors/suite-1.json` (its test values), `design/brand/tokens.css`, `deploy/images.lock`, `deploy/local/init.sh`, `ci/`, `.github/actions/`, `ci.yml` |
 | `made-files` | `ci/made-files.sh`: `tools/test-files` writes the files of `testdata/made/` again, byte by byte. Red if one is different; the new files are then an artifact. Ruff and the self-test of the script | `testdata/made/`, `tools/test-files/`, `ci/made-files.sh`, `ci/tools.lock`, `ci/changes.sh`, `ci/changes.paths`, `ci/gate.sh`, `.github/actions/`, `ci.yml` |
 | `images`, until `images.yml` exists | `ci/build.sh` builds all outputs and images and pushes nothing. `ci/image-rules.sh` checks the rules of each image, and `ci/test-image-rules.sh` plants a fault for each. `ci/test-images.sh` starts `vault-service` with a database and the tools of `ops-tools`. `ci/test-web.sh` tests the headers of `web` and opens its start page in a real browser; its pictures are a file of the run. `ci/test-web-proxy.sh` tests how `web` forwards `/api` to a small test service, and that no body reaches a file. `ci/component-page.sh` puts the component page into `web` in the place of the start page, opens it in the browser, and keeps the pictures as the artifact `component-pictures` (08, section 15.2). It also makes the unlock key there (01, section 8.5). `ci/image-scan.sh` scans the images and writes the parts lists. Its finding is only a warning, because the merge does not wait for it; a scan that did not run is red. `ci/test-build.sh` plants a use of a document | Each image input (section 9.3), `docs/spec/08-user-interface.md` (the CSP), `design/mocks/` |
@@ -289,16 +290,17 @@ It takes the newest candidate, or the commit that a person names, and pulls its 
 
 A workflow that never starts cannot report that it is broken. So a second one looks at it, daily:
 
-1. Each scheduled workflow was started by its schedule in the last 48 hours (weekly ones: 8 days), and is not switched off. GitHub can delay, drop or switch off a schedule. The list comes from the files. Only daily and weekly schedules are permitted; with another one the check stops.
+1. Each scheduled workflow was started by its schedule in the last 48 hours (weekly ones: 8 days), and is not switched off. A new or changed schedule has the same time for its first start, from the day on which it reached `master`. GitHub can delay, drop or switch off a schedule. The list comes from the files. Only daily and weekly schedules are permitted; with another one the check stops. A workflow with a daily **and** a weekly schedule is a fault: GitHub does not say which line started a run, so a missing or red weekly run would hide behind the daily ones. Such work gets two files.
 2. No workflow failed at its start three times in a row on `master`. Such a run has the result `startup_failure`, or it is red and has no job.
 3. The cache of the repository is below 7 GB (T); the GitHub limit is 10 GB.
 4. No quarantine entry (7.7) or exception of 09, section 6 ends in the next 3 days. Without this warning, the day after the end date stops **every** pull request, also an urgent repair.
+5. The last scheduled run of each workflow is green. Each other end is a fault, also a cancelled run. A run by a push or by hand does not count, and a run without an end does not hide a red one. After a repair the fault ends when the red run is started again and is green, or with the next scheduled run.
 
 An issue text holds only names of our workflows, numbers, days and our own commit IDs, and for check 4 the file, ID and place of the entry from our own files. Never a branch name, a title or a user name: strangers can choose these texts.
 
-`ci/watch.sh` runs the checks, and `ci/watch-issue.sh` opens or updates one issue, "Pipeline watch". Each day it writes the new state there, with a comment when the faults changed. An issue of a stranger with the same title is not used. When no fault is left, the issue says so, and a person closes it. The run stays green after a fault, and is red when a check could not run.
+`ci/watch.sh` runs the checks, and `ci/watch-issue.sh` opens or updates one issue, "Pipeline watch". Each day it writes the new state there, with a comment when the faults changed. When a red workflow is green again, the comment says so. An issue of a stranger with the same title is not used. When no fault is left, the issue says so, and a person closes it. The run stays green after a fault, and is red when a check could not run.
 
-Each Monday a second start of the same job writes the report of section 14 instead.
+The weekly report of section 14 has its own workflow, `pipeline-numbers.yml`. So this check sees when the report did not start or is red.
 
 ### 4.8 `codeql.yml`
 
@@ -342,7 +344,7 @@ A pull request from a fork can read caches of `master` (GitHub rule). So no secr
 - A wrong hash is red in each run that loads the row. A server without an answer is red too, with its own words: "no answer from the server" and not "different SHA-256". One fault does not hide the others: each row is loaded and named.
 - No row can be left out by hand, and there is no list of exceptions.
 - **What a pull request does not see:** an office changed a file, and its row stayed the same. Only the weekly run finds this, up to 7 days later.
-- `watch.yml` opens an issue when the weekly run did not start. It does not look at the result of a run (section 4.7), so a red weekly run opens no issue. A person must look at it.
+- `watch.yml` opens or updates its issue when the weekly run did not start or is red (section 4.7), up to a day later.
 
 ---
 
@@ -651,7 +653,7 @@ The gate also compares the fragment with the change:
 
 | Change in the pull request | The added fragments must have |
 |---|---|
-| File in `db/migration/` | `upgrade: migration` |
+| File in `db/migration/` | `upgrade: migration`. If the file breaks older versions (11.6), the body also has the word "restore" |
 | New required value in the values schema of the chart, or a new secret name | `upgrade: config` |
 | New format sample in `testdata/formats/` | `upgrade: format` |
 
@@ -736,7 +738,7 @@ Why it matters: a release that changes only the UI then does not restart `vault-
 | Signature | - | - | Only `release.json` is signed. It holds every digest |
 
 - **One signature is enough until the gate step**, because the deployment checks this one file and then uses only its digests. Signatures on the images themselves come with the admission check of the cluster (09, section 23). Then `release.yml` signs all digests in parallel.
-- Tool: cosign with an own key, `sign-blob`, **without an entry in a public log**. The right switches in the current version: not verified (CD23). Second way: `ssh-keygen -Y sign`.
+- **Tool: `ssh-keygen -Y sign`** with an own Ed25519 key and the purpose (namespace) `docvault-release`. A signature with the same key for another purpose is refused. Reasons against cosign: it is one more program to load on the side of the deployment, and by default it writes into a public log. `ssh-keygen` comes with OpenSSH, writes into no log, and can use a key in hardware (OQ10).
 - No GitHub attestations: for a public repository they go into a public list for ever.
 
 ### 9.6 Registry and visibility (D16)
@@ -865,7 +867,7 @@ All values are placeholders. The JSON schema is `deploy/release/release-v1.schem
     "emptyDatabaseOnly": false
   },
   "formats": {
-    "lockedRecord": { "writes": 1, "reads": 1 },
+    "lockedRecords": [{ "type": "<record type>", "writes": 1, "reads": 1 }],
     "backup": { "writes": 1, "reads": 1 },
     "jobContract": { "writes": 1, "reads": 1 }
   },
@@ -889,21 +891,40 @@ All values are placeholders. The JSON schema is `deploy/release/release-v1.schem
 | `images[].repository`, `foreignImages[].repository` | Only a public registry that the schema names (`docker.io`, `ghcr.io`, `quay.io`), so the address of a running system does not fit |
 | `foreignImages` | The rows of `deploy/images.lock` that the local stack or the chart starts: tested together with this version. Not the bases and the tools of the checks. An image of a stack without a row is refused |
 | `files` | Name and SHA-256 of every release file, except `release.json` and its signature |
-| `database` | Calculated from the Flyway files of this and the last release. Nobody writes it by hand. `emptyDatabaseOnly` is `true` when an old migration was rewritten (permitted until the first real document, README 5). `oldestAppSchema` is equal to `schemaAfter` until `ops.oldest_app_schema()` exists (11.6, rule 3) |
+| `database` | Calculated from the Flyway files of this and the last release. Nobody writes it by hand. `emptyDatabaseOnly` is `true` when an old migration was rewritten (permitted until the first real document, README 5). `oldestAppSchema` is the number that `ops.oldest_app_schema()` returns after the newest file (11.6, rule 3) |
 | `formats` | Read from the code. `writes` and `reads` are the newest version that this release writes and can read; 0: there is no such format yet |
-| `formats.lockedRecord` | The highest number of the samples `testdata/formats/<record type>/v<n>.bin`. The number counts per record type (02, section 10), so a new sample of any type also gives the class `restore` |
+| `formats.lockedRecords` | One entry per record type, with the highest number of its samples `testdata/formats/<record type>/v<n>.bin`. The number counts per type (02, section 10), so one number for all types would hide a new version of one of them |
 | `formats.backup` | The line `backup_format=<n>` in the script `deploy/ops/backup*` |
 | `formats.jobContract` | The highest folder `contract/v<n>` of `job-contract` |
 | `packs` | Read from the code: ID and version in the `PackInfo` of each module `pack-*`. Both are plain texts there. A pack has its own version of two or three numbers (07, section 3.3) |
 | `upgrade.from` | Oldest version from which a direct update is tested |
 | `upgrade.kinds` | From the entry in `releases.json`, joined with `upgrade` of the late fragments (10.1): their changes are in the images too |
-| `upgrade.wayBack` | Section 11.6. Until `ci/migration-check` exists, each new Flyway file gives `restore`. **It is only true for an update from the release directly before.** For an older running version, `release-verify.sh` calculates it again |
+| `upgrade.wayBack` | Section 11.6: `restore` if the last release is older than `oldestAppSchema`, if an old migration was rewritten, or if the last release cannot read a format that this one writes. **It is only true for an update from the release directly before.** For an older running version, `release-verify.sh` calculates it again |
 | `newRequiredValues`, `newRequiredSecrets` | Names only, from the values schema of the chart: what it requires now and did not require in the last release. The values under `secrets` are names of secrets |
 | `proof` | Numbers of the two runs. **0 is only in the output of a dry run**, where an input is missing; then its digests and hashes are zeros too |
 
-`ci/release-verify.sh <folder> <public key>` refuses: a wrong key, a changed byte in any file, an unknown manifest version, a tag instead of a digest, a commit ID that has not 64 characters, a run 0 in `proof`, and a version that is not greater than the one in `--running <release.json of the running version>`, without `--way-back`. The last rule stops somebody from offering an old, signed, weak version.
+**`ci/release-verify.sh <folder> <public key>`** checks the files of one release. The folder holds all of them and nothing else. The public key is a file with one line, `ssh-ed25519 <key>` or `sk-ssh-ed25519@openssh.com <key>`. The script is one file and needs only bash, jq, `ssh-keygen` and the core programs of Linux: no network, no Git, no clone. It holds the rules of the schema itself, and T-OPS-15 compares both.
 
-With `--running` it also prints the class of the way back for **this** update. It is `previous-images` only if the running `schemaAfter` is not below the new `oldestAppSchema`, **and** the running version can read each format that the new one writes. Else it is `restore`. Example: a stage jumps over one release. The new release alone changes nothing important, but the one between removed a column. Without this rule the stage would believe that it can go back without a restore.
+It checks in this order and stops at the first fault: signature, form, files, version. Exit code 0: it prints `version <X.Y.Z>`. 1: it prints `refused <code>` to the error output. 2: wrong use, or a program is missing; that says nothing about the release.
+
+| Code | Refused |
+|---|---|
+| `file_missing` | A file of the release is not there, or it is a link |
+| `signature_not_valid` | A wrong key, another purpose, or a changed byte in `release.json` |
+| `manifest_version_unknown` | `manifestVersion` is not 1 |
+| `commit_not_full` | A commit ID that has not 64 characters |
+| `image_not_by_digest` | An image with a tag, or without a full digest |
+| `run_missing` | A run 0 in `proof`: the output of a dry run |
+| `form_not_valid` | Each other form that the schema refuses, or two parts that do not agree: the chart and its hash in `files`, an SBOM that is not in `files`, a name twice |
+| `file_unknown` | The folder holds a file that `release.json` does not name |
+| `file_changed` | A changed byte in another file |
+| `running_not_valid` | The file after `--running` has a wrong form |
+| `version_not_newer` | The version is not greater than the running one, and `--way-back` is not there. So nobody can offer an old, signed, weak version |
+| `version_not_older` | `--way-back` is there, but the version is not older. So a script that always gives this option does not turn the rule off |
+
+**`--running <release.json of the running version>`** also prints `way_back <class>`: the class of the way back between these two versions. With `--way-back` the running version is the newer one of the two. The older version needs no restore only if its `schemaAfter` is not below the `oldestAppSchema` of the newer one, **and** it can read each format that the newer one writes, for each record type. Else the class is `restore`. It is never weaker than `upgrade.wayBack` of the newer version. Example: a stage jumps over one release. The new release alone changes nothing important, but the one between removed a column. Without this rule the stage would believe that it can go back without a restore.
+
+Limit: a class that a person chose for a release between the two is not in either file, and also not that such a release rewrote an old migration (`emptyDatabaseOnly`). Who jumps over a release reads its text too.
 
 ### 11.3 What our side expects of a deployment
 
@@ -973,8 +994,8 @@ CI calculates `previous-images` or `restore`. A person may only choose a stricte
 Rules for migrations, added to 02, section 15:
 
 1. First add, then use, then remove, in **different releases**.
-2. `ci/migration-check` reads each new file. `DROP`, `RENAME`, a changed column type and `SET NOT NULL` on an old column give the class `restore`, and the body of the fragment must say it. An unknown statement counts as `restore`.
-3. **The schema check accepts a compatible newer schema.** Today check 5 of 09, section 13 wants exactly the schema of the build; then even an added column blocks the older version. New rule: the function `ops.oldest_app_schema()` gives the oldest schema number whose app still works. A migration that breaks older versions replaces this function in the same file. A build starts when its number is equal to the schema, or when the schema is newer and the build is not older than this function says.
+2. **`ci/migration-check.sh`** reads each Flyway file of the commit. It has a list of additions: a new schema, table or function; a new index that is not unique; a new column with a known type that may be empty or has a fixed default, also with a check of this column alone and without `IS`; rights; and each rule for a table of the same file. **Everything else gives the class `restore`**, also a statement that it does not know. So `DROP`, `RENAME`, a changed column type, `SET NOT NULL`, a new rule for the rows of an older table, and a reference to an older table without `ON DELETE CASCADE` or `SET NULL`: the older version does not know the new rows and could not delete the old ones. The body of the fragment must say "restore" (8.4).
+3. **The schema check accepts a compatible newer schema.** The function `ops.oldest_app_schema()` gives the oldest schema number whose app still works (02, section 15). A migration that breaks older versions replaces this function in the same file and returns its own number, else `ci/migration-check.sh` is red. A build starts when its number is equal to the schema, or when the schema is newer and the build is not older than this function says. A build from before the function accepts only its own schema.
 4. A migration never touches a locked value. A new locked format is written only one release after the version that can read it.
 5. If a file fails, PostgreSQL undoes this file, but files before it stay. An index that was built `CONCURRENTLY` can stay broken; R10 has a step for it.
 6. After a restore the delete list is applied before anybody logs in (09, section 21). Else deleted data comes back.
@@ -1032,7 +1053,7 @@ GitHub offers SHA-256 repositories as a public preview since 03.12.2026, and it 
 
 ## 14. Numbers that the pipeline keeps about itself
 
-`ci/pipeline-report.mjs` reads the runs through the GitHub API. `watch.yml` runs it weekly: a table in the job summary, one JSON file as an artifact (90 days), and one line in the issue "Pipeline report". It needs no secret and holds no name of a person, a branch or a title.
+`ci/pipeline-report.mjs` reads the runs through the GitHub API. `pipeline-numbers.yml` runs it each Monday: a table in the job summary, one JSON file as an artifact (90 days), and one line in the issue "Pipeline report". It needs no secret and holds no name of a person, a branch or a title.
 
 - **Week:** the 7 days (UTC) before the day of the report, and only ended runs of our own workflows.
 - **Limit of calls:** GitHub needs one call for the jobs of one run and permits 1,000 calls in an hour (by its documents). The report makes max 300 (T). It reads all runs, but the jobs only of whole pull requests, chosen by a hash, until the limit. The summary says how many.
@@ -1084,7 +1105,7 @@ A warning in two weeks in a row opens or updates one issue, "Pipeline warning". 
 |---|---|
 | All tools of section 13 in this repository | CD01 |
 | Limit of jobs at the same time and cache limit for this account. GitHub documents 20 jobs for the Free plan. Measured on 24.12.2026, 15:38 to 17:40 UTC, from the times of 571 jobs of 114 runs: max 19 at the same time ([run](https://github.com/artyomsv/scrivener/actions/runs/51622098730)). Up to 43 jobs waited, and at that moment only 7 ran. So the limit is at least 19, and a job can also wait below it. The cache had 8.4 GB. Open: the exact numbers and the reason for this wait, because other repositories of the account share the limit and were not measured | A week with more runs, section 14 |
-| The weekly report of `watch.yml` on GitHub: the token may read the runs, 300 calls fit into the time limit, and `github-actions[bot]` writes both issues. The self-test uses a small program instead of GitHub | First Monday after the merge, and the first warning in two weeks in a row |
+| The weekly report of `pipeline-numbers.yml` on GitHub: the token may read the runs, 300 calls fit into the time limit, and `github-actions[bot]` writes both issues. The self-test uses a small program instead of GitHub | First Monday after the merge, and the first warning in two weeks in a row |
 | The workflow token can create and link each package without a step by hand | CD17 |
 | Dependabot with "pull requests from collaborators only" | CD08 |
 | Dependabot offers patches of Quarkus 3.40, and nothing from 3.41 on, for the BOM and the plugin | First pull request of Dependabot for Gradle after the merge |
@@ -1092,8 +1113,7 @@ A warning in two weeks in a row opens or updates one issue, "Pipeline warning". 
 | Gradle compares files from a restored cache with the hashes in Git | CD18 |
 | Why Maven Central sometimes gives no plugin to a CI machine: Gradle does not write the reason in its log | The next red job of this kind |
 | Scan of the parts lists finds the same as the scan of the real images. For a test image it does (`ci/test-image-scan.sh`) | CD22 |
-| Signature with a hardware key on the machine of the owner | CD23 |
-| cosign with an own key and without a public log entry | CD23 |
+| Signature with a hardware key on the machine of the owner, and that `ci/release-verify.sh` accepts it | CD23 |
 | Local CA in the full Chromium, Firefox and WebKit. The headless shell and Node are tested (section 7.1) | CD15, CD25 |
 | One-time code only once, and making a second factor through the admin API of Keycloak | CD24 |
 | `COPY --link` on a new base keeps our layers. With the builder of the Docker daemon it does not: each layer got a new ID, also with equal files, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51578566869)). Open: another builder, and fixed times in the layers | CD18 |
@@ -1104,7 +1124,7 @@ A warning in two weeks in a row opens or updates one issue, "Pipeline warning". 
 | `watch.yml` on GitHub: the token may read the runs and the cache, and `github-actions[bot]` opens and updates the issue. The self-tests use a small program instead of GitHub | First day after the merge, and the first fault |
 | The local hook needs less than 2 s for a good fragment on Windows. A commit on a CI machine took 0.7 to 0.8 s, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51568652261)). On one Windows computer the secret scan alone took 3.1 s and the check of the fragments 0.7 s | A faster start of the secret scan |
 | The weekly run of `security.yml` runs every scan | First Monday after the merge |
-| The weekly run of `official-samples.yml` starts and loads all files. The server of Bern gave no answer to machines of GitHub from 24.12.2026, 13:47 UTC, on; if it does later: not known. A red weekly run opens no issue (section 4.11) | First Tuesday after the merge |
+| The weekly run of `official-samples.yml` starts and loads all files. The server of Bern gave no answer to machines of GitHub from 24.12.2026, 13:47 UTC, on; if it does later: not known | First Tuesday after the merge |
 | All times and sizes with (T) | First 20 runs, section 14 |
 
 ---

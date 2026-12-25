@@ -2,6 +2,7 @@ package docvault.service.ops;
 
 import docvault.service.db.RoleRights;
 import docvault.service.db.RowSecurity;
+import docvault.service.db.SchemaAge;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
@@ -36,6 +37,9 @@ final class StartRules {
     /** A list of the good ones, so a number or a new name is refused. */
     private static final Set<String> LOG_LEVELS =
             Set.of("OFF", "FATAL", "SEVERE", "ERROR", "WARNING", "WARN", "INFO", "INHERIT");
+
+    /** The number of a file in db/migration. Another spelling is not from us. */
+    private static final Pattern SCHEMA = Pattern.compile("[1-9][0-9]{0,8}");
 
     private static final Set<String> ROLES = Set.of("docvault_app", "docvault_worker");
 
@@ -78,6 +82,19 @@ final class StartRules {
     static boolean areRolesWeak(List<RoleRights> roles) {
         return roles.stream().map(RoleRights::role).collect(Collectors.toSet()).equals(ROLES)
                 && roles.stream().noneMatch(RoleRights::areTooStrong);
+    }
+
+    /**
+     * An older build starts on a newer schema when the database says that it still works there
+     * (docs/spec/11, section 11.6). So the version before comes back without a restore.
+     */
+    static boolean doesSchemaFit(int build, SchemaAge schema) {
+        if (!SCHEMA.matcher(schema.version()).matches()) {
+            return false;
+        }
+        int version = Integer.parseInt(schema.version());
+        return version == build
+                || (version > build && schema.oldestApp() > 0 && schema.oldestApp() <= build);
     }
 
     /** An answer without a table proves nothing, so it is refused. */

@@ -9,6 +9,7 @@ testTier { services() }
 dependencies {
   implementation(project(":job-contract"))
   implementation(libs.jackson.core)
+  testImplementation(project(":fake-ai"))
 }
 
 application { mainClass = "docvault.gateway.Gateway" }

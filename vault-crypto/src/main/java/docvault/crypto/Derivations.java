@@ -31,6 +31,21 @@ final class Derivations {
         return key(sessionSecret, Encoding.of(Label.SESSION_LOCK));
     }
 
+    /** The key of the result document of one attempt. */
+    static KeyBytes resultKey(KeyBytes resultSecret, UUID jobId, int attempt) {
+        return answerKey(resultSecret, jobId, attempt, "RESULT");
+    }
+
+    /** The key of the output streams of one attempt. */
+    static KeyBytes outputKey(KeyBytes resultSecret, UUID jobId, int attempt) {
+        return answerKey(resultSecret, jobId, attempt, "OUTPUT");
+    }
+
+    private static KeyBytes answerKey(KeyBytes resultSecret, UUID jobId, int attempt, String use) {
+        return key(
+                resultSecret, Encoding.of(Label.RESULT_KEY).id(jobId).integer(attempt).text(use));
+    }
+
     private static KeyBytes key(KeyBytes input, Encoding info) {
         byte[] output = derive(input, info);
         try {

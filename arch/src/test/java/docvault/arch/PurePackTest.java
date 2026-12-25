@@ -97,6 +97,10 @@ class PurePackTest extends ArchitectureTest {
                     code("static { Collections.shuffle(b); }"),
                     // The core is no input of a pack
                     fault("import docvault.service.period.PeriodService;"),
+                    // A package inside of the pack
+                    new PlantedFault(
+                            "pack-ch-zh-tax/src/main/java/docvault/pack/chzhtax/rules/A.java",
+                            "import java.time.Clock;\n"),
                     // The interface itself and a later pack
                     new PlantedFault(
                             "pack-api/src/main/java/docvault/pack/api/A.java",
