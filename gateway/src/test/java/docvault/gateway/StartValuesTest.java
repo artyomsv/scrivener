@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import docvault.arch.Covers;
 import docvault.gateway.StartValues.Source;
+import docvault.job.contract.ToolSet;
 import java.net.InetAddress;
 import java.net.URI;
 import java.time.Duration;
@@ -13,6 +14,7 @@ import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -42,6 +44,43 @@ class StartValuesTest {
                                 "2040",
                                 "PATH",
                                 "/TEST-path"));
+    }
+
+    private void addAi() {
+        environment.putAll(
+                Map.of(
+                        AiStart.ORIGIN, "https://ai.example.invalid",
+                        AiStart.PATH, "/1/TEST-id/v1/chat/completions",
+                        AiStart.AUTH, "BEARER",
+                        AiStart.MODEL, "TEST-maker/TEST-model:1.0",
+                        AiStart.TOOLS, "AGENT",
+                        AiStart.MAX_OUTPUT_PER_CALL, "4096"));
+    }
+
+    @Test
+    void theValuesOfAUnitBAreRead() throws Exception {
+        assertEquals(Optional.empty(), StartValues.read(environment).ai());
+
+        addAi();
+
+        assertEquals(
+                Optional.of(
+                        new AiStart(
+                                URI.create(
+                                        "https://ai.example.invalid/1/TEST-id/v1/chat/completions"),
+                                new AiJob("TEST-maker/TEST-model:1.0", ToolSet.AGENT, 4096))),
+                StartValues.read(environment).ai());
+    }
+
+    /** One name alone makes a unit B. Without the others it does not start. */
+    @Test
+    void aUnitBNeedsAllItsNames() {
+        addAi();
+        for (String name : AiStart.NAMES) {
+            String value = environment.remove(name);
+            assertEquals(name, refused());
+            environment.put(name, value);
+        }
     }
 
     @Test
@@ -80,8 +119,9 @@ class StartValuesTest {
             strings = {
                 "DOCVAULT_GATEWAY_TEST",
                 "DOCVAULT_TEST",
-                // This gateway cannot call a provider yet, so it cannot be one of unit B.
-                "DOCVAULT_GATEWAY_AI_ORIGIN",
+                // This gateway does not count yet, so it refuses a budget that it would ignore.
+                "DOCVAULT_GATEWAY_AI_MAX_CALLS",
+                "DOCVAULT_GATEWAY_AI_TEST",
             })
     void anUnknownNameStopsTheStart(String name) {
         environment.put(name, "CANARY-value");
@@ -110,8 +150,29 @@ class StartValuesTest {
         "END_AFTER, 34m",
         "END_AFTER, 86401",
         "END_AFTER, 99999999999999999999",
+        "AI_ORIGIN, http://ai.example.invalid",
+        "AI_ORIGIN, https://ai.example.invalid/v1",
+        "AI_PATH, v1/chat/completions",
+        "AI_PATH, /",
+        "AI_PATH, /v1/",
+        "AI_PATH, //v1",
+        "AI_PATH, /v1/../files",
+        "AI_PATH, /v1?a=b",
+        "AI_PATH, /v1%2e",
+        "AI_PATH, @other.example.invalid",
+        "AI_AUTH, bearer",
+        "AI_AUTH, NONE",
+        "AI_MODEL, TEST model",
+        "AI_TOOLS, ALL",
+        "AI_TOOLS, agent",
+        "AI_MAX_OUTPUT_PER_CALL, 0",
+        "AI_MAX_OUTPUT_PER_CALL, 1000000",
+        "AI_MAX_OUTPUT_PER_CALL, 4096.0",
     })
     void aWrongValueStopsTheStart(String name, String value) {
+        if (name.startsWith("AI_")) {
+            addAi();
+        }
         environment.put("DOCVAULT_GATEWAY_" + name, value);
 
         StartRefusedException refused =

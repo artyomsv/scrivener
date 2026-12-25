@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# Starts deploy/local/compose.yml from a copy of the committed files and looks at the running
-# containers. Needs Linux with Docker, bash, git, jq and sudo, and the images of ci/build.sh. Not as
-# root. Then planted faults in compose.yml and pg_hba.conf must turn the named cases red.
+# Starts the storages and the jobs of deploy/local/compose.yml from a copy of the committed files and
+# looks at the running containers. ci/test-stack.sh has the other services. Needs Linux with Docker, bash,
+# git, jq and sudo, and the images of ci/build.sh. Not as root. Then planted faults in compose.yml and
+# pg_hba.conf must turn the named cases red.
 # shellcheck disable=SC2016 # Texts for the shell in the container and for the templates of Docker.
 set -euo pipefail
 
@@ -51,8 +52,9 @@ copy_files() {
   if [[ -n ${FAULT:-} ]]; then
     sed -i "$FAULT" "$local/compose.yml" "$work/deploy/postgres/pg_hba.conf"
   fi
-  # Compose makes only networks that a service uses. The other services come later. One of them needs
-  # the jobs, as vault-service will: without it, "up --wait" does not accept that a job ends.
+  # Compose makes only networks that a started service uses. The others do not
+  # start here. One service needs the jobs, as vault-service does: without it,
+  # "up --wait" does not accept that a job ends.
   cat >"$work/networks.yml" <<YML
 services:
   test-networks:
@@ -87,7 +89,7 @@ all_healthy() {
 start() { # prints yes when the storages are healthy and the jobs ended well
   local seconds=120
   if [[ -n ${FAULT:-} ]]; then seconds=60; fi
-  if timeout --kill-after 10 "$seconds" docker compose up --detach --wait >"$work/up" 2>&1 && all_healthy; then
+  if timeout --kill-after 10 "$seconds" docker compose up --detach --wait test-networks test-client >"$work/up" 2>&1 && all_healthy; then
     echo yes
   else
     echo no
@@ -259,12 +261,13 @@ as_role() { # role, database, SQL
   run_again db-init bash -c 'PGPASSWORD=$(cat "/run/secrets/db_$1") exec psql -X -q -w -At -U "$1" -d "$2" -c "$3"' psql "$@"
 }
 
+# An empty line would be found in every log.
 secret_lines() {
   local file
   for file in "$local"/secrets/*_*; do
     cat "$file"
     echo
-  done
+  done | grep .
 }
 
 test_db_init() {

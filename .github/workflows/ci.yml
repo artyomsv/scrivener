@@ -103,6 +103,15 @@ jobs:
       - name: The changelog tool finds planted faults
         if: ${{ !cancelled() }}
         run: node --test --test-reporter=spec tools/changelog/test/*.test.mjs
+      - name: The writer and the check of a release find planted faults
+        if: ${{ !cancelled() }}
+        run: node --test --test-reporter=spec tools/release/test/*.test.mjs
+      - name: The reader of Flyway files finds planted faults
+        if: ${{ !cancelled() }}
+        run: node --test --test-reporter=spec tools/migrations/test/*.test.mjs
+      - name: Each Flyway file says whether older versions still work
+        if: ${{ !cancelled() }}
+        run: ci/migration-check.sh
       - name: The changelog fragments are valid
         if: ${{ !cancelled() }}
         run: node tools/changelog/changelog.mjs validate
@@ -223,7 +232,7 @@ jobs:
           - ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
           - windows-2025
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -248,6 +257,9 @@ jobs:
       - name: Keycloak takes the realm template and wants the second factor
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: ci/test-keycloak-realm.sh
+      - name: The whole stack starts and a person logs in with a second factor
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: ci/test-stack.sh
 
   ui:
     needs: changes

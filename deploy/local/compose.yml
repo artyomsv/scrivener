@@ -233,6 +233,131 @@ services:
     depends_on:
       db-init: { condition: service_completed_successfully }
 
+  # Part 09, section 11. The first start makes the tables of Keycloak and loads the realm.
+  keycloak:
+    <<: *hard
+    image: quay.io/keycloak/keycloak@sha256:0f198be292568439d700cdbfb893e69a6009bb43a94a06a945b1d3d506c76b13
+    entrypoint: [bash, /docvault/keycloak/start.sh]
+    mem_limit: 1536m
+    memswap_limit: 1536m
+    ports: ["127.0.0.1:8444:8444"]
+    environment:
+      KC_HOSTNAME: ${KC_HOSTNAME:?delete .env and run init.sh}
+      DOCVAULT_PUBLIC_HOST_PORT: ${DOCVAULT_PUBLIC_HOST_PORT:?delete .env and run init.sh}
+      # /tmp and the health check need a part of the memory too.
+      JAVA_OPTS_KC_HEAP: -Xms64m -Xmx768m
+    secrets:
+      - db_keycloak
+      - keycloak_admin
+      - oidc_web
+      - oidc_runner
+      - oidc_accounts
+      - tls_ca
+      - tls_keycloak_crt
+      - tls_keycloak_key
+    volumes:
+      - ../keycloak:/docvault/keycloak:ro
+      - ../ops/keycloak-realm.sh:/docvault/ops/keycloak-realm.sh:ro
+    tmpfs:
+      - /tmp:size=128m,mode=1777,noexec,nosuid
+    networks:
+      edge: {}
+      identity: { aliases: [id.localhost] }
+      data: {}
+    depends_on:
+      db-init: { condition: service_completed_successfully }
+    # Also checks the certificate. The image has no curl, but its Java can start a source file.
+    healthcheck:
+      test: [CMD, java, -Xmx128m, /docvault/keycloak/LocalClient.java, health]
+      interval: 30s
+      timeout: 15s
+      retries: 3
+      start_period: 180s
+      start_interval: 5s
+
+  vault-service:
+    <<: *hard
+    image: vault-service:local
+    pull_policy: never
+    # The two are equal, so there is no swap (start check 9).
+    mem_limit: 4g
+    memswap_limit: 4g
+    environment:
+      DOCVAULT_BRAND_NAME: Scrivener
+      DOCVAULT_PUBLIC_ORIGIN: ${DOCVAULT_PUBLIC_ORIGIN:?delete .env and run init.sh}
+      DOCVAULT_TLS_CERTIFICATE: /run/secrets/tls_vault_service_crt
+      DOCVAULT_TLS_KEY: /run/secrets/tls_vault_service_key
+      DOCVAULT_DB_APP_URL: jdbc:postgresql://postgres.localhost:5432/docvault
+      DOCVAULT_DB_APP_CA: /run/secrets/tls_ca
+      DOCVAULT_DB_APP_PASSWORD_FILE: /run/secrets/db_app
+      DOCVAULT_DB_WORKER_URL: jdbc:postgresql://postgres.localhost:5432/docvault
+      DOCVAULT_DB_WORKER_CA: /run/secrets/tls_ca
+      DOCVAULT_DB_WORKER_PASSWORD_FILE: /run/secrets/db_worker
+      DOCVAULT_PACKS_ENABLED: ch-zh-tax
+      DOCVAULT_CORPUS_SIGNING_KEY: /run/secrets/corpus_signing_key
+      # The name of "web" that only the network app knows
+      QUARKUS_HTTP_PROXY_TRUSTED_PROXIES: web-proxy
+    # Only what the code reads today. s3_app, oidc_web and oidc_accounts come with their functions.
+    secrets:
+      - corpus_signing_key
+      - db_app
+      - db_worker
+      - tls_ca
+      - tls_vault_service_crt
+      - tls_vault_service_key
+    tmpfs:
+      - /tmp:size=64m,mode=1777,noexec,nosuid
+    networks:
+      app: { aliases: [vault-service.localhost] }
+      identity: {}
+      data: {}
+      jobs: { aliases: [vault-service.localhost] }
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      s3: { condition: service_healthy }
+      keycloak: { condition: service_healthy }
+    # Also checks the certificate. The wget of this image cannot do that.
+    healthcheck:
+      test:
+        - CMD
+        - sh
+        - -c
+        - >-
+          printf 'GET /q/health/ready HTTP/1.0\r\nHost: vault-service.localhost:9000\r\n\r\n' |
+          openssl s_client -quiet -connect 127.0.0.1:9000 -servername vault-service.localhost
+          -verify_hostname vault-service.localhost -verify_return_error -CAfile /run/secrets/tls_ca
+          2>/dev/null | grep -q '^HTTP/1[.][01] 200 '
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+      start_interval: 1s
+
+  # It would also start without the service. It waits, so "up" ends when the app is ready.
+  web:
+    <<: *hard
+    image: web:local
+    pull_policy: never
+    mem_limit: 256m
+    memswap_limit: 256m
+    ports: ["127.0.0.1:8443:8443"]
+    environment:
+      DOCVAULT_PUBLIC_HOST: ${DOCVAULT_PUBLIC_HOST:?delete .env and run init.sh}
+      DOCVAULT_PUBLIC_HOST_PORT: ${DOCVAULT_PUBLIC_HOST_PORT:?delete .env and run init.sh}
+      DOCVAULT_UPSTREAM: vault-service.localhost:8443
+    secrets:
+      - { source: tls_ca, target: /run/tls/ca.crt }
+      - { source: tls_web_crt, target: /run/tls/tls.crt }
+      - { source: tls_web_key, target: /run/tls/tls.key }
+    tmpfs:
+      - /tmp:size=64m,mode=1777,noexec,nosuid
+    networks:
+      edge: {}
+      app: { aliases: [web-proxy] }
+      identity: { aliases: [app.localhost] }
+    depends_on:
+      vault-service: { condition: service_healthy }
+
 volumes:
   postgres-data: {}
   s3-data: {}
@@ -263,8 +388,19 @@ secrets:
   s3_backup: { file: ./secrets/s3_backup }
   # Not secret. Only the owner of the backup has the private key (section 12.2).
   backup_recipient: { file: ./secrets/backup_recipient }
+  keycloak_admin: { file: ./secrets/keycloak_admin }
+  oidc_web: { file: ./secrets/oidc_web }
+  oidc_runner: { file: ./secrets/oidc_runner }
+  oidc_accounts: { file: ./secrets/oidc_accounts }
+  corpus_signing_key: { file: ./secrets/corpus_signing_key }
   tls_ca: { file: ./secrets/tls/ca.crt }
+  tls_keycloak_crt: { file: ./secrets/tls/keycloak.crt }
+  tls_keycloak_key: { file: ./secrets/tls/keycloak.key }
   tls_postgres_crt: { file: ./secrets/tls/postgres.crt }
   tls_postgres_key: { file: ./secrets/tls/postgres.key }
   tls_s3_crt: { file: ./secrets/tls/s3.crt }
   tls_s3_key: { file: ./secrets/tls/s3.key }
+  tls_vault_service_crt: { file: ./secrets/tls/vault-service.crt }
+  tls_vault_service_key: { file: ./secrets/tls/vault-service.key }
+  tls_web_crt: { file: ./secrets/tls/web.crt }
+  tls_web_key: { file: ./secrets/tls/web.key }

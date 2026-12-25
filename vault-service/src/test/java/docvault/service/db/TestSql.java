@@ -8,11 +8,14 @@ import java.sql.Connection;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.util.ArrayList;
+import java.util.List;
 
 /** Raw SQL in the shared database as one of the five roles. Each call has its own connection. */
 final class TestSql {
 
-    private static final String REFUSED = "42501";
+    /** The state of a missing right, and of a row that a policy refuses. */
+    static final String REFUSED = "42501";
 
     private TestSql() {}
 
@@ -39,6 +42,24 @@ final class TestSql {
                 result.next();
                 return result.getString(1);
             }
+        }
+    }
+
+    /** All rows of one question, each value as text. */
+    static List<List<String>> rows(Role role, String sql) throws SQLException {
+        try (Connection connection = TestDatabase.shared().connect(role);
+                Statement statement = connection.createStatement();
+                ResultSet result = statement.executeQuery(sql)) {
+            int width = result.getMetaData().getColumnCount();
+            List<List<String>> rows = new ArrayList<>();
+            while (result.next()) {
+                List<String> row = new ArrayList<>();
+                for (int column = 1; column <= width; column++) {
+                    row.add(result.getString(column));
+                }
+                rows.add(row);
+            }
+            return rows;
         }
     }
 
