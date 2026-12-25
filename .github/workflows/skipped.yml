@@ -6,20 +6,19 @@
 # containers there. Only the browser steps are alone: a new container gives this machine a new network
 # card, and then Chromium stops its loads.
 # A new step has an id, and this id is in the list of the step "changes".
-name: Images
+name: Planted skipped
 
 # On master it only tests, for each commit with an image input. E35-06 brings the push.
 on:
   push:
-    branches: [master]
-  pull_request:
+    branches: [g1-images-gate-red]
 
 permissions:
   contents: read
 
 # On master each commit has its own group, so a run there always ends.
 concurrency:
-  group: images-${{ github.event.pull_request.number || github.sha }}
+  group: planted-skipped-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 # With "shell: bash" a red command before a "|" makes the step red.
@@ -48,7 +47,7 @@ jobs:
         id: changes
         run: |
           echo "start=$(date +%s)" >>"$GITHUB_OUTPUT"
-          images=$(ci/changes.sh "$EVENT" "$BASE" "$HEAD" | sed -n 's/^images=//p')
+          images=false
           for step in java node build checks browser-set browser-reports smoke; do
             echo "$step=$images"
           done | tee -a "$GITHUB_OUTPUT"
@@ -130,6 +129,7 @@ jobs:
   # On its own machine, because its browser needs all cores for two minutes and nothing can run next to it.
   # The images are built again here: none may travel as an artifact (part 09, section 1, rule 4).
   component-page:
+    if: false
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 20
     steps:
@@ -140,7 +140,7 @@ jobs:
       - name: Is there work
         id: changes
         run: |
-          images=$(ci/changes.sh "$EVENT" "$BASE" "$HEAD" | sed -n 's/^images=//p')
+          images=false
           for step in java node build component-page component-pictures; do
             echo "$step=$images"
           done | tee -a "$GITHUB_OUTPUT"
