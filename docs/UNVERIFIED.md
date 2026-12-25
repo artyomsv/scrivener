@@ -44,8 +44,9 @@ Source: [section 23](spec/01-keys-and-sessions.md#23-not-verified-and-open).
 | Tink for Python: import of raw keys for AES-GCM, streaming and HPKE; export of the raw public key. Works in the trial with 1.16.1 and a small helper, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51494358072)). Open: the product code `docproc/crypto.py`, and with it the Python half of T-CRY-05. The Java half passes in CI, so the list of open tests no longer names T-CRY-05 | Slice K18, step 3a |
 | Vault code form of 8.1 with other password apps, in Firefox and on Android; the user name text; what each app does when a new code is saved for the same user name (section 15) | Spike 1, with D15, before K10 |
 | Derivation of 8.5 on the real devices | Spike 1, before K12 |
-| Quarkus 3.40: `sid` in the back-channel event, `prompt` through `forward-params`, a filter before the logout path | Slices K06, K15 |
-| Keycloak 26.7: `sid` and `auth_time` in the ID token; new `auth_time` after `prompt=login` | Slices K06, K15 |
+| Quarkus 3.40: `sid` in the back-channel event | Slice K15 |
+| Keycloak 26.7: new `auth_time` after `prompt=login` | Slices K06, K15 |
+| Renewal of the login after 5 minutes at the real Keycloak, also with two requests at the same time; a logout after the ID token has ended; `sub` and `sid` in `LoginEnded` | Slice K15 |
 | If the web server writes small raw bodies to disk | Test in K10: search the file system for the unlock key |
 
 ### Part 02: Data model
@@ -68,7 +69,6 @@ Source: [section 19](spec/03-api.md#19-not-verified).
 | Point | Closed by |
 |---|---|
 | Quarkus gives a raw body as a stream and writes nothing to disk. Works in the trial with 50 MB, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51478162346)) | Test in slice AP9 |
-| Order of the Quarkus login check before our filters, and 499 for script requests, with 3.40 | Slice AP3 |
 | Two ports with different paths in one service | Part 04 |
 | `quarkus-smallrye-openapi` keeps our `x-` fields; the file is the same in each build | Slice AP2 |
 | `openapi-typescript` 7.13.0 with TypeScript 7 | Slice AP2 |
@@ -178,7 +178,6 @@ Source: [section 26](spec/09-build-deploy-operate.md#26-not-verified-and-open).
 | Browser with a local CA | Spike 1, slice B08 |
 | SeaweedFS 4.58, checked by `ci/test-local-stack.sh`, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51523895153)). **TLS:** works with `-s3.cert.file` and `-s3.key.file`; 1.2 and 1.3 work, 1.1 is refused; the inner parts have no TLS and stay on 127.0.0.1. **Versioning:** works; off by default; a deletion of each version leaves nothing. **Object lock:** works, only for a bucket that was made with it. With `COMPLIANCE` also the key with all rights cannot delete a version or make its time shorter. With `GOVERNANCE` it can. Open: the lock stops S3 clients, not a person who can reach the volume or the inner parts; object lock at the final host of the storage | Before the gate |
 | Quarkus: reload of certificates, metric labels for unknown paths | Slices B09, B12 |
-| Start check 2 with a real login: the extension `quarkus-oidc` is not there yet, so only the key is checked | Slice K06 |
 | The steps for Windows in `deploy/local/README.md` from the first to the last: the build in Ubuntu under WSL 2, and a browser with the local CA. The stack itself works on Docker Desktop, tried by hand with Docker 29.8.0 on 25.12.2026: `init.sh` in Git Bash, start, names, ports only on this computer, login with password and one-time code | Follow the steps by hand on Windows |
 | Which proxy `vault-service` trusts in the local stack. It has the name `web-proxy`, and nothing reads the address of the client yet | First function that uses this address |
 | No file with a body of 50 MB in `vault-service` behind `web`. `web` alone is tested in both directions with a small test service (`ci/test-web-proxy.sh`) | Upload path of `vault-service`, second part of T-UPL-02 |
