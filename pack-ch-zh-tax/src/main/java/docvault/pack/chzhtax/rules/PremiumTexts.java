@@ -27,8 +27,6 @@ final class PremiumTexts {
                     SUPPORTED,
                     "Nicht klar, für wie viele Personen der Abzug für unterstützte Personen gilt."
                             + " Davon hängt der maximale Abzug ab.",
-                    "ch-zh-tax.step.subtract",
-                    "Differenz",
                     "ch-zh-tax.step.transfer",
                     "Übertrag aus dem Formular",
                     "ch-zh-tax.step.premium_base",
