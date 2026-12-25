@@ -12,12 +12,12 @@ Contents: 1 Request rules. 2 Order of checks. 3 CSRF. 4 Paging. 5 Idempotency. 6
 
 | Topic | Rule |
 |---|---|
-| Body | `application/json`, UTF-8, max 1 MiB (L20). Exceptions: the unlock key and the two file uploads are `application/octet-stream` |
+| Body | `application/json`, UTF-8, max 1 MiB (L20), else 413 `file_too_large` before the rest is read. Exceptions: the unlock key and the two file uploads are `application/octet-stream` |
 | Unknown JSON field, double field, wrong JSON type | 400 `malformed_request`. The answer never repeats the name or the value, because both come from the client |
-| Known field with a bad value | 400 `invalid_field` with `fields` |
+| Known field with a bad value | 400 `invalid_field` with `fields`. A word that is not in its list is `not_allowed`; another form of an ID, a day or a time is `wrong_format` |
 | Missing value | The field is left out. In `PATCH`, a missing field means "no change" and `null` means "remove the value" |
 | Text | Trimmed, Unicode NFC, no control characters except line feed in notes and questions. Empty after the trim = missing |
-| Query parameters | Only `offset`, `limit`, `after`, `active` and `confirm`; for the login path `prompt=login`, and the fields of Keycloak at the callback. An unknown one is 400 `malformed_request` |
+| Query parameters | Only `offset`, `limit`, `after`, `active` and `confirm`; for the login path `prompt=login`, and the fields of Keycloak at the callback. An unknown or double one, an empty value, or a value with an encoded character, is 400 `malformed_request` |
 | Compression | No compression of answers. A mix of secret and chosen text in one compressed answer can leak by its size |
 | Other origins | No CORS headers. A preflight `OPTIONS` gets 405 |
 | Request rate | Max 20 requests per second per user, short peak 60 (L24). Then 429 with `Retry-After`. Section 7.3 lists the other limits |
@@ -153,14 +153,15 @@ Format: README, section 11. One class `ErrorMapper` in `docvault.service.web` ma
 
 | Cause | Answer |
 |---|---|
-| `Refusal(code)` from our code | Status of the code. `Refusal` has a code and field codes, no free text |
+| `Refusal(code)` from our code | Status of the code. `Refusal` has a code, field codes with the names of our fields, and a waiting time. No free text |
 | Fault in reading JSON | 400 `malformed_request` |
 | Unknown path, bad UUID in the path | 404 `not_found` |
+| Another fault that Quarkus finds | 401 `login_required`, 403 `role_missing`, 405 `method_not_allowed`, 413 `file_too_large`, 415 `media_type_refused`, 503 `service_unavailable`. All others from 400 to 499, for example a wrong `Accept`: 400 `malformed_request` |
 | SQL and S3 faults | Table in [02, section 4](02-data-model.md); S3 not reachable: 503 `service_unavailable` |
 | Keycloak not reachable | 503 `login_service_unavailable` |
-| Everything else | 500 `internal_error`. The log gets request ID, class name and route name, no message text |
+| Everything else | 500 `internal_error`. The log gets `REQUEST_FAILED` with request ID, class name and route name, no message text |
 
-- `Retry-After` is in seconds and is on each 429 and on 503 `service_unavailable`.
+- `Retry-After` is in whole seconds, rounded up, and is on each 429 and on 503 `service_unavailable`. Without a value in section 7.3 it is 1 for `too_many_requests`, 3600 for `ai_limit_reached` and 5 for `service_unavailable` (T).
 - 499 comes from Quarkus and can have no body. The browser handles the status, not the body.
 - After headers of a raw answer are sent, no error body is possible. The connection is closed.
 
@@ -306,8 +307,8 @@ interface NewMethod {
 
 | Method and path | State | Request | Answer | Special errors |
 |---|---|---|---|---|
-| POST `/api/vault/checks` | S | `StartCheck`. `methodId` is required for `ENROL_METHOD` and `TEST_METHOD`; for all other purposes the service takes the `ACTIVE` method of this kind | 201 `CheckView` | `state_conflict` |
-| PUT `/api/vault/checks/{checkId}/unlock-key` | S | Raw, exactly 32 bytes | `CheckView`, state `PASSED` or `USED`. `UNLOCK`, and the first `ENROL_METHOD` in `SETUP`, also set the vault cookie. A passed `TEST_METHOD` of a replacement also starts `RELOCK` and ends all other vault sessions | `check_expired`, `unlock_failed`, `method_test_failed`, `key_change_running`, `method_list_damaged`, `vault_capacity_reached`, `state_conflict` |
+| POST `/api/vault/checks` | S | `StartCheck`. `methodId` is required for `ENROL_METHOD` and `TEST_METHOD`; for all other purposes the service takes the `ACTIVE` method of this kind | 201 `CheckView` | `vault_locked` (the purpose needs an open vault), `state_conflict` (no method of this kind has the right state) |
+| PUT `/api/vault/checks/{checkId}/unlock-key` | S | Raw, exactly 32 bytes | `CheckView`, state `PASSED` or `USED`. `UNLOCK`, and the first `ENROL_METHOD` in `SETUP`, also set the vault cookie. A passed `TEST_METHOD` of a replacement also starts `RELOCK` and ends all other vault sessions | `check_expired`, `vault_locked`, `unlock_failed`, `method_test_failed`, `key_change_running`, `method_list_damaged`, `vault_capacity_reached`, `state_conflict` |
 | POST `/api/vault/methods` | S in `SETUP`, else V with F `REPLACE_VAULT_CODE` or `REPLACE_RECOVERY_KEY`, by `kind`; **I** | `NewMethod` | 201 `MethodView`, `UNTESTED` | `key_change_running`, `method_list_damaged`, `state_conflict` (`replaces` is missing or names a wrong method) |
 | PATCH `/api/vault/methods/{methodId}` | V | `{ label }` | `MethodView` | - |
 
@@ -641,7 +642,7 @@ Corpus editor (state CE). No path here can reach a vault.
 
 ## 14. Periods, returns, access log, administration
 
-Content: part [07](07-tax-pack-zurich.md). `ChecklistItem`, `OverviewSection`, `Finding`, `Guide`, `Attachment` are the records of README, section 16, as JSON. An empty `Optional` is a missing field.
+Content: part [07](07-tax-pack-zurich.md). `ChecklistItem`, `OverviewSection`, `Finding`, `Guide`, `Attachment`, `ListRow` are the records of README, section 16, as JSON. An empty `Optional` is a missing field.
 
 ```ts
 interface PeriodView {
@@ -667,14 +668,20 @@ interface FilingView {
   id: Uuid; periodId: Uuid; version: number; state: 'DRAFT' | 'READY' | 'FROZEN'; packVersion: string;
   entries: OwnEntry[]; frozen: { id: Uuid; filedOn: IsoDate; createdAt: Instant }[];
 }
+interface AttachmentView extends Attachment { total?: Money }  // sum of the amounts in rows; missing without an amount
 interface FrozenView {
   id: Uuid; filingId: Uuid; year: number; filedOn: IsoDate; receiptDocumentId?: Uuid; packVersion: string;
-  corpusReleaseId?: Uuid; guide: Guide; ownEntries: OwnEntry[]; createdAt: Instant;
-  values: { valueId: Uuid; documentId: Uuid; documentName: string; documentExists: boolean;
+  corpusReleaseId?: Uuid; sourceVersionIds: Uuid[]; createdAt: Instant;
+  persons: { personId: Uuid; name: string; role: string }[];
+  guide: Guide; texts: Record<string, string>;                // German text of each key in guide
+  ownEntries: (OwnEntry & { name: string })[];
+  values: { valueId: Uuid; name: string; documentId: Uuid; documentName: string; documentExists: boolean;
             place?: Place; text: string; money?: Money }[];
-  constants: { id: string; value: string; sourceVersionId?: Uuid; page?: number }[];
+  constants: { id: string; value: string; sourceVersionId?: Uuid; place: string }[];
   filedReturnDiffers?: { fieldId: string; frozen?: Money; filed?: Money }[];      // part 07, section 15; calculated, not frozen
-  attachments: { id: string; name: string; documentId: Uuid; firstPage: number; lastPage: number; sha256: string }[];
+  attachments: { id: string; name: string; documentId: Uuid; documentName: string;
+                 firstPage: number; lastPage: number; sha256: string }[];
+  lists: { id: string; name: string; total?: Money; rows: FrozenListRow[] }[];    // FrozenListRow: 02, section 9
 }
 interface AccessLogEntry { id: number; at: Instant; action: string; reason?: string; recordId?: Uuid; sessionId?: Uuid }
 ```
@@ -692,15 +699,16 @@ interface AccessLogEntry { id: number; at: Instant; action: string; reason?: str
 | POST `/api/periods/{periodId}/filing` | V, **I** | `{}` | 201 `FilingView` | `year_not_supported`, `state_conflict` (is there) |
 | GET `/api/filings/{filingId}` | V | - | `FilingView` | - |
 | PATCH `/api/filings/{filingId}` | V | `{ version, set?: OwnEntry[], remove?: string[] }` | `FilingView` | - |
-| GET `/api/filings/{filingId}/guide` | V | - | `Guide & { version: number; openDuplicates: number }` | - |
-| GET `/api/filings/{filingId}/attachments` | V | - | `Items<Attachment>` | - |
+| GET `/api/filings/{filingId}/guide` | V | - | `Guide & { version: number; openDuplicates: number; constants: { id: string; sourceVersionId?: Uuid; place: string }[] }` | - |
+| GET `/api/filings/{filingId}/attachments` | V | - | `Items<AttachmentView>` | - |
 | POST `/api/filings/{filingId}/freeze` | V, **I** | `{ version, filedOn, receiptDocumentId? }` | 201 `FrozenView` | `values_not_checked` (also with an open duplicate question of this year), `state_conflict` (not `READY`) |
 | GET `/api/frozen-filings/{frozenFilingId}` | V | - | `FrozenView` | - |
 | DELETE `/api/frozen-filings/{frozenFilingId}` | V | - | 204 | - |
 | GET `/api/access-log` | L | `offset`, `limit` | `Page<AccessLogEntry>`, newest first | - |
 
 - The `null` in `CompareView` is the one exception of "a missing value is left out": a list needs its place.
-- `freeze` calculates the guide again on the server. If a value changed since the page was loaded, the `version` of the return may still be the same; so `freeze` also checks that all used values are checked at this moment.
+- `freeze` calculates the guide again on the server. If a value changed since the page was loaded, the `version` of the return may still be the same; so `freeze` also checks that all used values, also those of a list row, are checked at this moment.
+- All labels of the copy come from the server (README, section 16). The body of `freeze` has no field for a text.
 - `filedOn` must not be in the future.
 - **Own entries.** `set` adds an entry or replaces the one with the same `fieldId`. A `fieldId` that is not in `Pack.ownEntries(year)` for the year of the return is 400 `invalid_field` with `fieldId` / `not_allowed`. An entry of money needs `amount` (`required`) and refuses `text` (`not_allowed`); all others need `text` and refuse `amount`. `remove` takes each ID that the return holds, also one that the pack dropped; another ID is `remove` / `not_allowed`. One wrong entry refuses the whole request.
 
@@ -756,7 +764,7 @@ One direction only: Java records make the OpenAPI file, the file makes the TypeS
 | 1 | The Quarkus extension `quarkus-smallrye-openapi` writes the file during the build of `vault-service` | build folder |
 | 2 | A Gradle task sorts the keys and copies the file | `ui/src/api/openapi.json`, in Git |
 | 3 | `openapi-typescript` makes the types | `ui/src/api/generated.ts`, in Git |
-| 4 | Small client on `fetch`: adds the headers of README, section 5, reads errors, ends the opened state after `vault_locked` | `ui/src/api/client.ts` (part [08](08-user-interface.md)) |
+| 4 | Small client on `fetch`: adds the headers of README, section 5, reads errors, ends the opened state after `vault_locked` | `ui/src/api/apiFetch.ts` (part [08](08-user-interface.md)) |
 | 5 | CI makes both files again. A difference fails the build | CI (part 09) |
 
 Rules for the Java side:

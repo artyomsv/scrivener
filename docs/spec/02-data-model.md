@@ -140,7 +140,7 @@ public class Sql {
                 connection.commit();
                 return result;
             } catch (Throwable failure) {
-                connection.rollback();
+                rollback(connection, failure);   // keeps the first failure
                 throw failure;
             }
         } catch (SQLException failure) {
@@ -160,6 +160,8 @@ public class Sql {
 }
 ```
 
+`currentUser` is the interface `SignedInUser` of `docvault.service.db`, so that this package knows no feature; `CurrentUser` of `account` is its one bean. Without a bean, `asUser` refuses with `login_required`. The one repeat of the table below is left out here.
+
 `Tx` has four methods: `update(sql, binder)`, `one(sql, binder, mapper)`, `list(sql, binder, mapper)` and `batch(sql, items, binder)`. The idea of a small `Binder` comes from `ReviewRestartStore` in [code-spire](https://github.com/artyomsv/code-spire); the code is written new.
 
 Rules:
@@ -170,6 +172,9 @@ Rules:
 4. SQL is a constant text block with `?` only. No text is joined into SQL, except fixed column lists of the same class.
 5. Nested calls are refused. A service method that needs several DAO calls opens one `asUser` block and hands the `Tx` to each DAO.
 6. One request has at most one open transaction. No streaming answer keeps a connection.
+7. A block can run twice, so it changes nothing but the database.
+8. `Tx` gives a fault of the database as an unchecked exception that only `Sql` catches. So no service names a class of `java.sql`.
+9. A connection that the server closed leaves the pool with its first error. Without this, a restart of PostgreSQL would leave only dead connections.
 
 SQL errors:
 
@@ -180,8 +185,8 @@ SQL errors:
 | `23505` on `idempotency_key_pk` | Second request with the same key | Replay, see [03, section 5](03-api.md) |
 | `23505` on `unlock_method_one_new_uq` | Two replacements of the same kind at the same time | `state_conflict` |
 | `57014`, `55P03` | Time limit, lock limit | `service_unavailable` |
-| `08xxx`, `53300` | No connection | `service_unavailable` |
-| all other | Fault in our code | `internal_error`. The log gets only the SQLSTATE and the constraint name |
+| `08xxx`, `53300`, `57P01` to `57P03` | No connection: also none within 5 seconds, and a server that stops or starts | `service_unavailable` |
+| all other | Fault in our code | `internal_error`. The log gets the event `database_fault` with only the SQLSTATE and the constraint name |
 
 ---
 
@@ -204,7 +209,7 @@ public record LockedRecord(UUID id, int version, byte[] lockedContent, byte[] lo
 ```
 
 - `VaultDao.mine(tx)` loads the vault with `WHERE owner_sub = current_setting('docvault.sub')`. It returns `Optional<VaultRef>`.
-- Every DAO method of a V table takes a `VaultRef`. So a child row cannot be read before its vault (DAO principle).
+- Every DAO method of a V table takes a `VaultRef`. It is the one type of a `dao` package that the DAOs and services of other features may name (T-ARC-07). So a child row cannot be read before its vault (DAO principle).
 - "Not found" and "belongs to another user" give the same empty answer.
 - A DAO never opens a lock. It moves bytes. The service opens them with the open vault.
 - `create` of a U table writes the `sub` of the transaction, not an argument.
@@ -1122,7 +1127,7 @@ What a job gets, and one limit: the keys travel per object. The text of a page s
 
 ## 9. Content of locked records
 
-Form: JSON, UTF-8, camelCase, padded by section 11, then locked by part 01. A reader is strict: an unknown field is an error, because each change of the form raises the format version. Common types (`Money`, `Place`, dates) are in README, section 6. `?` marks an optional field.
+Form: JSON, UTF-8, camelCase, padded by section 11, then locked by part 01. A reader is strict: an unknown field, a missing field without `?`, a `null` and a value of another type are errors, because each change of the form raises the format version. Fields without a value are left out. Common types (`Money`, `Place`, dates) are in README, section 6. `?` marks an optional field.
 
 ```ts
 // vault.vault
@@ -1246,12 +1251,19 @@ interface FrozenFilingContentV1 {
   corpusReleaseId?: string; sourceVersionIds: string[];
   filedOn: string; receiptDocumentId?: string;
   persons: { personId: string; name: string; role: string }[];
-  guide: unknown;                              // full Guide of README, section 16, with its German label texts
-  values: { valueId: string; valueSetVersion: number; documentId: string; documentName: string;
+  guide: Guide;                                // full Guide of README, section 16
+  texts: Record<string, string>;               // German text of each key in guide
+  values: { valueId: string; valueSetVersion: number; name: string; documentId: string; documentName: string;
             place?: Place; text: string; money?: Money }[];
-  constants: { id: string; value: string; sourceVersionId?: string; page?: number }[];
-  ownEntries: { fieldId: string; amount?: Money; text?: string; note?: string }[];
-  attachments: { id: string; name: string; documentId: string; firstPage: number; lastPage: number; sha256: string }[];
+  constants: { id: string; value: string; sourceVersionId?: string; place: string }[];  // README, section 16, rule 22
+  ownEntries: { fieldId: string; name: string; amount?: Money; text?: string; note?: string }[];
+  attachments: { id: string; name: string; documentId: string; documentName: string;
+                 firstPage: number; lastPage: number; sha256: string }[];
+  lists: { id: string; name: string; total?: Money; rows: FrozenListRow[] }[];    // attachments with rows
+}
+interface FrozenListRow {
+  date?: string; receiver?: string; name?: string; amount?: Money;
+  documentId?: string; documentName?: string; valueIds: string[];
 }
 ```
 
@@ -1261,6 +1273,7 @@ Notes:
 - The text of a page set is one S3 object, not part of the row. So the database stays small, and a job gets it like a file.
 - `recordVersions` in the index snapshot shows a stale index at unlock: the service calculates the same hash over the readable IDs and versions of `upload`, `document`, `page_set` and `value_set`. A difference means: index only the changed records, or build all again (part [05](05-documents-and-search.md)).
 - A failed or cancelled run gets its `outcome` at the next unlock (`IntakeRun`). If the job row was purged before that, the run shows `FAILED` without a code.
+- Each `name` in a frozen copy, but not the one of a person, is a German label. README, section 16, says where it comes from.
 - A frozen copy holds its own texts, so it stays complete when a used document is deleted later. The file itself is then gone.
 
 ---
@@ -1294,7 +1307,7 @@ public interface RecordFormat<T> {
 | Index | Never upgraded. An unknown `indexVersion` deletes the snapshot and builds the index again |
 | Remove a reader | Only when `SELECT count(*) ... WHERE format_version = ?` is 0 in each table, and 35 days (L72) have passed, so no backup needs it |
 
-CI holds one `TEST-` sample of each version of each type, with a fixed test key, and opens it (NFR-56). The files are in `testdata/formats/<record type>/v<n>.bin` (part 09, section 2).
+CI holds one `TEST-` sample of each version of each type, with a fixed test key, and opens it (NFR-56). The files are in `testdata/formats/<record type>/v<n>.bin` (part 09, section 2). `read` and `write` work with the padded content (section 11).
 
 ---
 
@@ -1329,7 +1342,7 @@ static long paddedLength(long length) {              // length = 8 + n
 | 50,000,008 (L11 + 8) | 50,331,648 | 0.7% |
 
 - Each `locked_content` column and each S3 object uses this frame. Keys and secrets have a fixed length and need no padding.
-- The reader checks that the length fits and that all bytes after the content are zero. A difference is an error.
+- The reader checks that the frame has exactly the size that this length gives, and that all bytes after the content are zero. A difference is an error. The code is `docvault.crypto.PaddingFrame`, because `agent` opens padded content too.
 - An upload is a stream: the announced size gives `n` before the first byte. If the stream has another length, the upload fails with `size_mismatch`, and the object is deleted.
 - The checksum in `UploadContentV1.sha256` is made over the real content only.
 
@@ -1615,7 +1628,7 @@ Rules:
 
 ```sql
 CREATE FUNCTION ops.oldest_app_schema() RETURNS integer LANGUAGE sql STABLE
-  RETURN 3;
+  RETURN 4;
 ```
 
 ---
@@ -1635,9 +1648,10 @@ vault.upload,locked_content,LOCKED,Upload,Name
 vault.stored_object,delete_after,READABLE,Stored object,times
 ```
 
-1. The columns of the migrated database and the file are the same set.
-2. For each line, the row exists in the table of architecture.md 4.9, and the words stand in its cell "Readable" or "Locked".
+1. The columns of the migrated database and the file are the same set, with the columns of views. Only `ops.flyway_schema_history` is not in the file: Flyway owns it, and it holds nothing of a user.
+2. For each line, the row exists in the table of architecture.md 4.9, and the words stand in its cell "Readable" or "Locked", the one of the class. The words are one complete part between two commas of the cell, without backticks. Only a `sealed_` column can also stand in "Readable", as in the row "Unlock method". A name with a comma stands in quotes in the file.
 3. A `LOCKED` column has type `BYTEA` and the right prefix. A `BYTEA` column without the prefix must be on a short list: hashes, public keys, `lookup_id`, `method_list_check`, `body_check`, `signature`.
+4. Each part of the cell "Readable" has a column, for each row that the file names.
 
 Columns that are easy to forget in the file:
 
@@ -1651,14 +1665,16 @@ Columns that are easy to forget in the file:
 
 ### 16.2 Other tests
 
+The tests of the wall take the tables from the catalog. A new table needs one row in `WallRows` of the test code; without it the test is red.
+
 | Test | Proof |
 |---|---|
-| Policy test, from the catalog | Each table in `vault`, `session` and `audit` has `relrowsecurity` and `relforcerowsecurity`, and exactly the policies of section 7 |
-| Forgotten filter | Raw `SELECT` on each table as `docvault_app`: without a user 0 rows; with user A only rows of A |
+| Policy test, from the catalog (T-ARC-10) | Each table in `vault`, `session` and `audit` has `relrowsecurity` and `relforcerowsecurity`, and exactly the policies of section 7 |
+| Forgotten filter (T-ISO-04) | Raw `SELECT` on each table as `docvault_app`: without a user 0 rows; with user A only rows of A |
 | Pool test | One connection: user A, commit, then a query without a user gives 0 rows |
-| Write test | User A cannot insert a row with the `vault_id` of B (refused by the policy) |
+| Write test (T-ISO-06) | User A cannot insert a row with the `vault_id` of B (refused by the policy) |
 | Foreign key test | A document of vault A cannot name an upload of vault B |
-| Worker test | `SELECT locked_content FROM vault.job` as `docvault_worker` is refused. Same for each `locked_` and `sealed_` column |
+| Worker test (T-ISO-08) | `SELECT locked_content FROM vault.job` as `docvault_worker` is refused. Same for each `locked_` and `sealed_` column. Its rights are exactly the table of section 7.2 |
 | Log test | `UPDATE`, `DELETE` and `TRUNCATE` on the access log are refused for `docvault_app`. `docvault_logclean` deletes only old lines |
 | Epoch test | A second connection writes a data key with the old epoch after a key change: `DV001` |
 | Plan test | `EXPLAIN` of statement 13.3 and of a list by upload uses the primary key or the named index with row-level security on |
@@ -1703,9 +1719,10 @@ What this means:
 | Point | How to close it |
 |---|---|
 | All SQL of this file on PostgreSQL 18 | Slices DM1 to DM19 |
+| The part of T-ISO-08 for the access log: its table does not exist yet | Slice DM8 |
+| The part of T-ISO-06 for the DAO: no DAO writes a row with a `vault_id` yet | Slice DM6 |
 | Index use with a policy function that reads another table | Plan test, slice DM11 |
 | `--no-unlogged-table-data` together with `pg_read_all_data` and row-level security | Restore test, part 09 |
-| `PutObject` with a stream of known length through the adapted client on SeaweedFS | Slice DM9 |
 | Size assumptions of section 17. Only the index is measured: 142.3 MiB of locked files for 25,000 pages, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51478162346)) | Spike 2 |
 
 ---
