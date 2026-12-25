@@ -110,6 +110,7 @@ extra ci/test-local-stack.sh       local-init
 extra ci/backup-cases.sh           local-init
 extra ci/backup-object-cases.sh    local-init
 extra ci/backup-keep-cases.sh      local-init
+extra ci/log-clean-cases.sh        local-init
 extra ci/test-keycloak-realm.sh    local-init
 extra ci/accounts-right-cases.sh   local-init
 extra ci/test-stack.sh             local-init
