@@ -156,7 +156,7 @@ second_run() { # change of run 8, which a person started for the image commit. I
   candidate 8
   artifact 8
 }
-find() { # commit. Prints the exit code and all lines
+answer_of() { # commit. Prints the exit code and all lines
   local out code=0
   out=$(PATH="$work/bin:$PATH" TEST_ANSWERS=$answers "$repo/ci/find-candidate.sh" "$@" 2>/dev/null) || code=$?
   echo "$code $out"
@@ -169,33 +169,33 @@ found() { # run
 test_walk() {
   local long
   start
-  same "a release commit finds the digests of its parent" "$(found 7)" "$(find "$release")"
-  same "the image commit finds its own digests" "$(found 7)" "$(find "$image")"
-  same "a changed product file finds none" "1 no_candidate" "$(find "$product")"
-  same "a changed Markdown file inside a module finds none" "1 no_candidate" "$(find "$module_text")"
-  same "documents after a changed product file find none" "1 no_candidate" "$(find "$last")"
-  same "the first commit of all is an image commit" "1 no_candidate" "$(find "$first")"
-  same "a commit of a fork" "1 not_on_master" "$(find "$foreign")"
-  same "a commit of a merged branch was never master" "1 not_on_master" "$(find "$side")"
-  same "a commit that does not exist" "1 not_on_master" "$(find "$(printf '1%.0s' {1..64})")"
-  same "a short commit ID" "2 bad_commit_id" "$(find "${release:0:40}")"
-  same "a name instead of a commit" "2 bad_commit_id" "$(find master)"
-  same "an option instead of a commit" "2 bad_commit_id" "$(find --all)"
-  same "no commit" "2 bad_commit_id" "$(find)"
+  same "a release commit finds the digests of its parent" "$(found 7)" "$(answer_of "$release")"
+  same "the image commit finds its own digests" "$(found 7)" "$(answer_of "$image")"
+  same "a changed product file finds none" "1 no_candidate" "$(answer_of "$product")"
+  same "a changed Markdown file inside a module finds none" "1 no_candidate" "$(answer_of "$module_text")"
+  same "documents after a changed product file find none" "1 no_candidate" "$(answer_of "$last")"
+  same "the first commit of all is an image commit" "1 no_candidate" "$(answer_of "$first")"
+  same "a commit of a fork" "1 not_on_master" "$(answer_of "$foreign")"
+  same "a commit of a merged branch was never master" "1 not_on_master" "$(answer_of "$side")"
+  same "a commit that does not exist" "1 not_on_master" "$(answer_of "$(printf '1%.0s' {1..64})")"
+  same "a short commit ID" "2 bad_commit_id" "$(answer_of "${release:0:40}")"
+  same "a name instead of a commit" "2 bad_commit_id" "$(answer_of master)"
+  same "an option instead of a commit" "2 bad_commit_id" "$(answer_of --all)"
+  same "no commit" "2 bad_commit_id" "$(answer_of)"
   long=$(documents 100 "$image")
   master_is "$long"
-  same "99 commits with documents are not too many" "$(found 7)" "$(find "$(git -C "$repo" rev-parse "$long^")")"
-  same "100 commits with documents are too many" "1 no_image_commit" "$(find "$long")"
+  same "99 commits with documents are not too many" "$(found 7)" "$(answer_of "$(git -C "$repo" rev-parse "$long^")")"
+  same "100 commits with documents are too many" "1 no_image_commit" "$(answer_of "$long")"
   master_is "$merged"
   git -C "$repo" update-ref refs/replace/"$product" "$release"
-  same "a planted replacement of a commit changes nothing" "1 no_candidate" "$(find "$product")"
+  same "a planted replacement of a commit changes nothing" "1 no_candidate" "$(answer_of "$product")"
   git -C "$repo" update-ref -d refs/replace/"$product"
   echo "$image" >"$repo/.git/shallow"
-  same "a folder with a part of the history" "2 history_incomplete" "$(find "$release")"
+  same "a folder with a part of the history" "2 history_incomplete" "$(answer_of "$release")"
   rm "$repo/.git/shallow"
   git -C "$repo" update-ref -d refs/remotes/origin/master
   git -C "$repo" tag origin/master "$merged"
-  same "a tag with the name origin/master is not master" "2 history_incomplete" "$(find "$release")"
+  same "a tag with the name origin/master is not master" "2 history_incomplete" "$(answer_of "$release")"
   git -C "$repo" tag -d origin/master >/dev/null
   master_is "$merged"
 }
@@ -203,7 +203,7 @@ test_walk() {
 foreign_run() { # title, change
   start
   run_is "$2"
-  same "$1 is no proof" "1 foreign_run" "$(find "$release")"
+  same "$1 is no proof" "1 foreign_run" "$(answer_of "$release")"
 }
 
 test_runs() {
@@ -214,78 +214,78 @@ test_runs() {
   foreign_run "a run of another branch" '.head_branch = "TEST-branch"'
   start
   run_is '.conclusion = "cancelled"'
-  same "a cancelled run with an artifact" "1 run_cancelled" "$(find "$release")"
+  same "a cancelled run with an artifact" "1 run_cancelled" "$(answer_of "$release")"
   rm "$answers/artifacts.$image"
-  same "a cancelled run" "1 run_cancelled" "$(find "$release")"
+  same "a cancelled run" "1 run_cancelled" "$(answer_of "$release")"
   run_is '.conclusion = "failure"'
-  same "a red run" "1 run_failed" "$(find "$release")"
+  same "a red run" "1 run_failed" "$(answer_of "$release")"
   start
   run_is '.conclusion = "failure"'
-  same "a red run with an artifact" "1 run_failed" "$(find "$release")"
+  same "a red run with an artifact" "1 run_failed" "$(answer_of "$release")"
   run_is '.status = "in_progress" | .conclusion = null'
-  same "a run without an end" "3 build_runs" "$(find "$release")"
+  same "a run without an end" "3 build_runs" "$(answer_of "$release")"
   start
   runs "runs.$image"
   run 7 '.status = "in_progress" | .conclusion = null' >"$answers/run.7"
-  same "a run that starts again after the first question" "3 build_runs" "$(find "$release")"
+  same "a run that starts again after the first question" "3 build_runs" "$(answer_of "$release")"
   start
   run_is ".head_sha = \"$product\""
-  same "a run of the push of another commit" "1 wrong_commit" "$(find "$release")"
+  same "a run of the push of another commit" "1 wrong_commit" "$(answer_of "$release")"
 }
 
 test_second_run() {
   start
   second_run .
-  same "two green runs of one commit" "1 two_candidates" "$(find "$release")"
+  same "two green runs of one commit" "1 two_candidates" "$(answer_of "$release")"
   run_is '.conclusion = "cancelled"'
-  same "a start by hand after a cancelled run" "$(found 8)" "$(find "$release")"
+  same "a start by hand after a cancelled run" "$(found 8)" "$(answer_of "$release")"
   second_run '.head_repository.full_name = "TEST/scrivener"'
-  same "a run by hand in a fork does not hide the reason" "1 run_cancelled" "$(find "$release")"
+  same "a run by hand in a fork does not hide the reason" "1 run_cancelled" "$(answer_of "$release")"
   second_run '.status = "queued" | .conclusion = null'
   rm "$answers/artifact.8" "$answers/artifacts.$image"
-  same "a start by hand without an end" "3 build_runs" "$(find "$release")"
+  same "a start by hand without an end" "3 build_runs" "$(answer_of "$release")"
   start
   second_run .
   run_is '.conclusion = "cancelled"'
   candidate 8 ".commit = \"$product\""
   artifact 8
-  same "a start by hand for another commit" "1 wrong_commit" "$(find "$release")"
+  same "a start by hand for another commit" "1 wrong_commit" "$(answer_of "$release")"
   start
   run_is '.run_attempt = 2'
-  same "a candidate of an older attempt" "1 wrong_attempt" "$(find "$release")"
+  same "a candidate of an older attempt" "1 wrong_attempt" "$(answer_of "$release")"
 }
 
 changed() { # title, expected code, change
   start
   candidate 7 "$3"
   artifact 7
-  same "candidate.json: $1" "1 $2" "$(find "$release")"
+  same "candidate.json: $1" "1 $2" "$(answer_of "$release")"
 }
 
 test_artifact() {
   start
   artifact 7 '.expired = true'
-  same "an artifact that GitHub deleted" "1 artifact_too_old" "$(find "$release")"
+  same "an artifact that GitHub deleted" "1 artifact_too_old" "$(answer_of "$release")"
   artifact 7 '.expires_at = "1970-01-01T00:00:00Z"'
-  same "an artifact at the end of its time" "1 artifact_too_old" "$(find "$release")"
+  same "an artifact at the end of its time" "1 artifact_too_old" "$(answer_of "$release")"
   artifact 7 '.name = "candidate-TEST"'
-  same "an artifact with another name" "1 no_candidate" "$(find "$release")"
+  same "an artifact with another name" "1 no_candidate" "$(answer_of "$release")"
   artifact 7 ".digest = \"$(digest 0)\""
-  same "a changed download" "1 candidate_changed" "$(find "$release")"
+  same "a changed download" "1 candidate_changed" "$(answer_of "$release")"
   artifact 7 '.digest = null'
-  same "a download without a hash" "1 candidate_changed" "$(find "$release")"
+  same "a download without a hash" "1 candidate_changed" "$(answer_of "$release")"
   artifact 7 '.size_in_bytes = 1048577'
-  same "an artifact that is too big" "1 candidate_invalid" "$(find "$release")"
+  same "an artifact that is too big" "1 candidate_invalid" "$(answer_of "$release")"
   { cat "$work/candidate.json" && head -c 1048576 /dev/zero | tr '\0' ' '; } >"$work/big"
   mkdir -p "$work/other"
   mv "$work/big" "$work/other/candidate.json"
   artifact 7 . "$work/other/candidate.json"
-  same "a small ZIP file with a big candidate.json" "1 candidate_invalid" "$(find "$release")"
+  same "a small ZIP file with a big candidate.json" "1 candidate_invalid" "$(answer_of "$release")"
   echo TEST >"$work/other/TEST.sh"
   artifact 7 . "$work/candidate.json" "$work/other/TEST.sh"
-  same "one more file in the ZIP file" "1 candidate_invalid" "$(find "$release")"
+  same "one more file in the ZIP file" "1 candidate_invalid" "$(answer_of "$release")"
   artifact 7 . "$work/other/TEST.sh"
-  same "no candidate.json in the ZIP file" "1 candidate_invalid" "$(find "$release")"
+  same "no candidate.json in the ZIP file" "1 candidate_invalid" "$(answer_of "$release")"
   changed "another commit" wrong_commit ".commit = \"$product\""
   changed "another run" wrong_run '.run = 8'
   changed "another attempt" wrong_attempt '.attempt = 2'
@@ -306,21 +306,21 @@ test_artifact() {
 test_no_answer() {
   start
   echo '{"message": "TEST"}' >"$answers/runs.$image"
-  same "GitHub gives no runs" "2 not_readable" "$(find "$release")"
+  same "GitHub gives no runs" "2 not_readable" "$(answer_of "$release")"
   start
   echo '{"message": "TEST"}' >"$answers/artifacts.$image"
-  same "GitHub gives no artifacts" "2 not_readable" "$(find "$release")"
+  same "GitHub gives no artifacts" "2 not_readable" "$(answer_of "$release")"
   : >"$answers/artifacts.$image"
-  same "an empty answer" "2 not_readable" "$(find "$release")"
+  same "an empty answer" "2 not_readable" "$(answer_of "$release")"
   start
   rm "$answers/run.7"
-  same "GitHub does not give the run" "2 not_readable" "$(find "$release")"
+  same "GitHub does not give the run" "2 not_readable" "$(answer_of "$release")"
   start
   rm "$answers/zip.70"
-  same "GitHub does not give the download" "2 not_readable" "$(find "$release")"
+  same "GitHub does not give the download" "2 not_readable" "$(answer_of "$release")"
   rm "$answers/artifacts.$image"
   echo '{"message": "TEST"}' >"$answers/by-hand"
-  same "GitHub does not give the starts by hand" "2 not_readable" "$(find "$release")"
+  same "GitHub does not give the starts by hand" "2 not_readable" "$(answer_of "$release")"
 }
 
 # Name of the test, title of the case in it that must turn red, script, sed command
