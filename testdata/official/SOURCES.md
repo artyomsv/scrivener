@@ -2,7 +2,7 @@
 
 Papers of Swiss tax offices for the quality set and spike 3 ([part 06, sections 18.1 and 19](../../docs/spec/06-ai-analyst.md#181-sets), [part 10, section 3](../../docs/spec/10-testing-and-quality.md#3-test-data)).
 
-**No file of this list is in Git.** No office gives a clear permission. `ci/official-samples.sh load <folder>` loads the files and stops when a hash is different.
+**No file of this list is in Git.** No office gives a clear permission. `ci/official-samples.sh load <folder>` loads the files and is red when a hash is different.
 
 ## Files
 
@@ -20,7 +20,7 @@ Papers of Swiss tax offices for the quality set and spike 3 ([part 06, sections 
 | `estv-leaflet-form-21-2025.pdf` | 0 | 2026-12-23 | no | `df3961460e44fb8ac8093cbe67d487252907f35387521c3c3047e80991082720` | <https://www.estv.admin.ch/dam/de/sd-web/bwQT3vUiDRc1/dbst-mb-21edp-2025-de.pdf> |
 | `ch-dbg-2025.pdf` | 0 | 2026-12-24 | no | `d8004e1a4baadb44cba60bffa4c7ff28c3bb9ab59aa0814dd32ad3eb3dabb6cc` | <https://www.fedlex.admin.ch/filestore/fedlex.data.admin.ch/eli/cc/1991/1184_1184_1184/20250101/de/pdf-a/fedlex-data-admin-ch-eli-cc-1991-1184_1184_1184-20250101-de-pdf-a-9.pdf> |
 
-- The address of the Bern file has no year. The office will put the next year there, and then the loader stops.
+- The address of the Bern file has no year. The office will put the next year there, and then the loader is red.
 - The federal papers have no filled amounts. They are sources for the question sets in [testdata/quality](../quality/README.md).
 
 ## Key amounts: 41, fewer than 50
