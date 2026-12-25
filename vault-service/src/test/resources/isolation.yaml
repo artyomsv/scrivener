@@ -8,6 +8,8 @@
 # IsolationTest makes the records: "{document}" needs its kind "document" there. The attacks come from the
 # class, so an entry holds no user and no expected answer.
 
+aiProviderList:
+  class: PUBLIC
 loginCallback:
   class: PUBLIC
 loginStart:
