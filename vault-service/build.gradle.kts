@@ -7,6 +7,7 @@ testTier { services() }
 
 dependencies {
   implementation(project(":pack-api"))
+  implementation(project(":text-index"))
   implementation(libs.agroal.pool)
   implementation(libs.flyway.database.postgresql)
   implementation(libs.postgresql)
