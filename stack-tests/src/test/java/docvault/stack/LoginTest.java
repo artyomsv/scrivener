@@ -26,13 +26,27 @@ import java.util.regex.Pattern;
 import org.junit.jupiter.api.Test;
 
 /**
- * The first login of a new person and the one after it. The app has no login yet, so this test does
- * what the app will do with the code. The file "login" is the output of create-user.sh.
+ * The first login of a new person, a logout, and the next login. All go through the app. The file
+ * "login" is the output of create-user.sh.
  */
-@Covers({"FR-12", "NFR-16"})
+@Covers({"FR-01", "FR-12", "NFR-11", "NFR-16", "NFR-17"})
 class LoginTest {
 
+    private static final String AUTH = "/protocol/openid-connect/auth";
+
+    private static final String[] FOREIGN = {
+        "Referer", "https://canary.localhost/", "X-Forwarded-Host", "canary.localhost"
+    };
+
+    private static final Pattern APP_STATE = Pattern.compile("\"appState\":\"(\\w+)\"");
+
     private static final String CALLBACK = Stack.APP + "/api/auth/callback";
+
+    private static final String LOGIN = "/api/auth/login";
+
+    private static final String LOGOUT = "/api/auth/logout";
+
+    private static final String SESSION = "q_session";
 
     private static final String VERIFIER = "TEST-verifier-".repeat(4);
 
@@ -51,38 +65,50 @@ class LoginTest {
         request.keySet().removeIf(name -> name.startsWith("code_challenge"));
 
         try (Browser browser = new Browser()) {
-            assertEquals(
-                    Page.BACK_AT_THE_APP, browser.open("/protocol/openid-connect/auth", request));
+            assertEquals(Page.BACK_WITH_A_CODE, browser.openKeycloak(AUTH, request));
             assertEquals("invalid_request", browser.word("error"));
         }
     }
 
+    /**
+     * A foreign address in the request changes nothing: the browser is on the start page after the
+     * login and after the logout. ci/test-stack.sh searches the values of the cookies later.
+     */
     @Test
     void onlyPasswordAndOneTimeCodeTogetherOpenTheApp() throws Exception {
         String name = ofLogin("Name");
         String password = ofLogin("Password");
 
-        String key;
-        String user;
         try (Browser browser = new Browser()) {
-            assertEquals(Page.PASSWORD, login(browser));
+            assertEquals(Page.PASSWORD, browser.openApp(LOGIN, FOREIGN));
+            assertFalse(isLoggedIn(browser));
             assertEquals(Page.PASSWORD, enter(browser, name, "TEST-wrong"));
             assertEquals(Page.SET_UP_OF_SECOND_FACTOR, enter(browser, name, password));
-            key = browser.field("totpSecret");
+            String key = browser.field("totpSecret");
             Map<String, String> setUp =
                     Map.of("totpSecret", key, "totp", OneTimeCode.of(key, 0), "userLabel", "TEST");
-            assertEquals(Page.BACK_AT_THE_APP, browser.send(setUp));
-            user = userOf(browser.word("code"));
-        }
+            assertEquals(Page.START_OF_THE_APP, browser.send(setUp));
+            assertTrue(isLoggedIn(browser));
+            Stack.write("cookies", String.join("\n", browser.cookiesOfTheApp().values()) + "\n");
+            assertEquals("NO_VAULT", appStateOf(browser));
+            String user = userOf(browser);
 
-        try (Browser browser = new Browser()) {
-            assertEquals(Page.PASSWORD, login(browser));
+            assertEquals(Page.ANOTHER, browser.openApp(LOGOUT, "Sec-Fetch-Site", "cross-site"));
+            assertEquals(Page.START_OF_THE_APP, browser.openApp(LOGIN), "the login goes on");
+            assertEquals(Page.START_OF_THE_APP, browser.openApp(LOGOUT, FOREIGN));
+            assertFalse(isLoggedIn(browser));
+            assertEquals("ANONYMOUS", appStateOf(browser));
+
+            // The session at Keycloak is over too, so the password is asked again.
+            assertEquals(Page.PASSWORD, browser.openApp(LOGIN));
             assertEquals(Page.ONE_TIME_CODE, enter(browser, name, password));
             assertEquals(Page.ONE_TIME_CODE, browser.send(Map.of("otp", wrongCode(key))));
             // Each code works once. Keycloak also takes the next one, so nobody waits 30 seconds.
             String next = OneTimeCode.of(key, 1);
-            assertEquals(Page.BACK_AT_THE_APP, browser.send(Map.of("otp", next)));
-            assertEquals(user, userOf(browser.word("code")), "the same person has the same ID");
+            assertEquals(Page.START_OF_THE_APP, browser.send(Map.of("otp", next)));
+            assertTrue(isLoggedIn(browser));
+            assertEquals("NO_VAULT", appStateOf(browser));
+            assertEquals(user, userOf(browser), "the same person has the same ID");
         }
     }
 
@@ -96,16 +122,22 @@ class LoginTest {
         request.put("client_id", "docvault-web");
         request.put("response_type", "code");
         request.put("scope", "openid");
-        request.put("state", "TEST-state");
+        request.put("state", Browser.STATE);
         request.put("redirect_uri", CALLBACK);
         request.put("code_challenge", Base64.getUrlEncoder().withoutPadding().encodeToString(hash));
         request.put("code_challenge_method", "S256");
         return request;
     }
 
-    private static Page login(Browser browser)
-            throws IOException, InterruptedException, GeneralSecurityException {
-        return browser.open("/protocol/openid-connect/auth", request());
+    /** A large cookie comes in parts, with a number behind the name. */
+    private static boolean isLoggedIn(Browser browser) {
+        return browser.cookiesOfTheApp().keySet().stream()
+                .anyMatch(name -> name.startsWith(SESSION));
+    }
+
+    private static String appStateOf(Browser browser) throws IOException, InterruptedException {
+        browser.openApp("/api/me");
+        return group(APP_STATE, browser.text());
     }
 
     private static Page enter(Browser browser, String name, String password)
@@ -127,8 +159,27 @@ class LoginTest {
         throw new AssertionError("four codes cannot be five");
     }
 
-    /** Changes the code into a token, as the app will do, and reads the ID of the person. */
-    private static String userOf(String code)
+    /**
+     * The app has no path that shows the ID of the person yet. This asks Keycloak with the login of
+     * this browser for one more code, and changes it into a token as the app does.
+     */
+    private static String userOf(Browser browser)
+            throws IOException, InterruptedException, GeneralSecurityException {
+        assertEquals(Page.BACK_WITH_A_CODE, browser.openKeycloak(AUTH, request()));
+        String claims = claimsOf(browser.word("code"));
+        String user = group(Pattern.compile("\"sub\":\"([^\"]+)\""), claims);
+        assertAll(
+                () -> assertTrue(claims.contains("\"iss\":\"" + Stack.REALM + "\"")),
+                () -> assertTrue(claims.contains("\"aud\":\"docvault-web\"")),
+                // The service ends a login by its "sid" and asks how old it is.
+                () -> assertTrue(claims.contains("\"sid\":\"")),
+                () -> assertTrue(claims.contains("\"auth_time\":")),
+                () -> assertFalse(user.isBlank()));
+        return user;
+    }
+
+    /** What the ID token for this code says. */
+    private static String claimsOf(String code)
             throws IOException, InterruptedException, GeneralSecurityException {
         Map<String, String> fields =
                 Map.of(
@@ -158,13 +209,7 @@ class LoginTest {
 
         Pattern middle = Pattern.compile("\"id_token\":\"[^.\"]+\\.([^.\"]+)\\.");
         String token = group(middle, answer.body());
-        String claims = new String(Base64.getUrlDecoder().decode(token), UTF_8);
-        String user = group(Pattern.compile("\"sub\":\"([^\"]+)\""), claims);
-        assertAll(
-                () -> assertTrue(claims.contains("\"iss\":\"" + Stack.REALM + "\"")),
-                () -> assertTrue(claims.contains("\"aud\":\"docvault-web\"")),
-                () -> assertFalse(user.isBlank()));
-        return user;
+        return new String(Base64.getUrlDecoder().decode(token), UTF_8);
     }
 
     private static String group(Pattern pattern, String text) {

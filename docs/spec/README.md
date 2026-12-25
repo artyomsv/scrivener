@@ -890,10 +890,11 @@ Prefix of all own keys: `docvault.` in YAML, `DOCVAULT_` in the environment (`do
 | `docvault.build.commit` | Full commit ID, set by the build of the image. Only for the start log | 11 |
 | `docvault.db.app.*`, `docvault.db.worker.*` | Two connection pools: `url`, `ca` and `password-file`. No default | 02 |
 | `docvault.db.migrate.*` | Address, CA and password file. Only for the command `migrate`, never for the running service | 02 |
+| `docvault.login.*` | The login with Keycloak: `url` of the realm, `ca` and `secret-file` of the client `docvault-web`. No default | 01 |
 | `docvault.storage.*` | S3 address, region, CA, buckets, access | 02 |
 | `docvault.retention.*` | Retention times | 02 |
 | `docvault.web.*` | Paging, idempotency, polling | 03 |
-| `docvault.jobs.*` | Lease, tries, pauses, parallel jobs | 04 |
+| `docvault.jobs.*` | Internal port, lease, tries, pauses, parallel jobs | 04 |
 | `docvault.runner.*` | Arm (`docker` or `kubernetes`), images by digest, namespace, runtime class, resources | 04 |
 | `docvault.gateway.*` | AI address, path, key, body and token limits | 04 |
 | `docvault.upload.*`, `docvault.index.*`, `docvault.export.*` | Limits of files, index and export | 05 |
@@ -909,7 +910,7 @@ Prefix of all own keys: `docvault.` in YAML, `DOCVAULT_` in the environment (`do
 |---|---|---|
 | `web` | 8443 | The only public port, TLS |
 | `vault-service` | 8443 | `/api`, TLS, reached only by `web` |
-| `vault-service` | 8444 | `/internal`, `/job`, TLS, reached only by runner and gateways. A second Vert.x HTTPS server inside the same service (04, section 6, also with the fallback); not verified |
+| `vault-service` | 8444 | `/internal`, `/job`, TLS, reached only by runner and gateways. A second Vert.x HTTPS server inside the same service (04, section 6) |
 | all Java services | 9000 | Health and metrics, never public |
 | gateway | 8443 | Only inside its unit, TLS with a certificate per unit |
 

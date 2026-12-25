@@ -95,18 +95,25 @@ place ci/                          java-fast java-services dependency-files ui d
 extra ci/changes.sh                all
 extra ci/changes.paths             all
 extra ci/gate.sh                   all
+extra ci/local-parts.sh            local-init
+extra ci/local-parts.list          local-init
 extra ci/test-local-init.sh        local-init
 extra ci/test-local-stack.sh       local-init
 extra ci/backup-cases.sh           local-init
+extra ci/backup-object-cases.sh    local-init
 extra ci/test-keycloak-realm.sh    local-init
+extra ci/accounts-right-cases.sh   local-init
 extra ci/test-stack.sh             local-init
 extra ci/dump-stream-cases.sh      local-init
+extra ci/tls-cases.sh              local-init
+extra ci/tls/                      local-init
 extra ci/build.sh                  local-init
 extra ci/made-files.sh             made-files
-extra ci/tools.lock                made-files
+extra ci/tools.lock                made-files cluster
+extra ci/test-chart.sh             cluster
 place .github/                     java-fast images semgrep private-mode-check
 extra .github/actions/             all
-extra .github/workflows/ci.yml     java-services dependency-files local-init ui docproc made-files
+extra .github/workflows/ci.yml     java-services dependency-files local-init ui docproc made-files cluster
 extra .github/workflows/cluster.yml   cluster
 extra .github/workflows/security.yml  dependency-scan licence-check scan-tests
 

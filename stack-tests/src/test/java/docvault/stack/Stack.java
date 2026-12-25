@@ -32,8 +32,17 @@ final class Stack {
         return Files.readString(FOLDER.resolve(name));
     }
 
+    /** For ci/test-stack.sh, which reads the file after the tests. */
+    static void write(String name, String content) throws IOException {
+        Files.writeString(FOLDER.resolve(name), content);
+    }
+
     /** Trusts only the CA of the stack, as a browser does that has no other one. */
     static HttpClient client() throws IOException, GeneralSecurityException {
+        return HttpClient.newBuilder().sslContext(context()).connectTimeout(LIMIT).build();
+    }
+
+    static SSLContext context() throws IOException, GeneralSecurityException {
         KeyStore trusted = KeyStore.getInstance("PKCS12");
         trusted.load(null, null);
         try (InputStream ca = Files.newInputStream(FOLDER.resolve("secrets/tls/ca.crt"))) {
@@ -45,6 +54,6 @@ final class Stack {
         trust.init(trusted);
         SSLContext context = SSLContext.getInstance("TLSv1.3");
         context.init(null, trust.getTrustManagers(), null);
-        return HttpClient.newBuilder().sslContext(context).connectTimeout(LIMIT).build();
+        return context;
     }
 }
