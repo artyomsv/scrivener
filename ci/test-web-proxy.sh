@@ -158,15 +158,21 @@ test_limits() {
 # The limit is 50 per second and 100 at once, for both paths together, also with a slash at the end. So
 # the number of good answers depends on the time. With two counters it would be two times as large.
 test_open_paths() {
-  local start=${EPOCHREALTIME/./} passed most together
+  local start=${EPOCHREALTIME/./} passed most together crowd
   curl --silent --cacert "$ca" "${web_place[@]}" --max-time 15 --parallel --parallel-max 20 --output /dev/null --write-out '%{http_code}\n' \
     "$page/api/{me,public-config,me/}?[1-300]" >"$work/codes"
   most=$((103 + (${EPOCHREALTIME/./} - start) / 20000))
-  # Each 20 ms one request is good again, and this can be the last one of a round.
-  for _ in 1 2 3 4 5; do
-    ask "/api/me?[1-60]" app.localhost
+  # Each 20 ms one request is good again, and on a busy computer one request after the other is not
+  # faster than that. So a crowd keeps the limit full while this one asks.
+  curl --silent --cacert "$ca" "${web_place[@]}" --max-time 15 --parallel --parallel-max 20 --output /dev/null \
+    "$page/api/me?[1-100000]" &
+  crowd=$!
+  for _ in {1..50}; do
+    ask /api/me app.localhost
     if [[ $status == 429 ]]; then break; fi
   done
+  kill "$crowd" 2>/dev/null || true
+  wait "$crowd" 2>/dev/null || true
   check_answer "too many requests to the open paths" 429 "$no_store" ""
   no_body "too many requests to the open paths"
   same "429 says when to try again" "Retry-After: 1" "$(grep -i '^retry-after:' "$work/headers" || true)"
