@@ -6,6 +6,7 @@ plugins {
 testTier { services() }
 
 dependencies {
+  implementation(project(":job-contract"))
   implementation(project(":pack-api"))
   implementation(project(":text-index"))
   implementation(project(":vault-crypto"))
