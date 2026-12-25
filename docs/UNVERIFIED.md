@@ -68,8 +68,6 @@ Source: [section 19](spec/03-api.md#19-not-verified).
 | Point | Closed by |
 |---|---|
 | Quarkus gives a raw body as a stream and writes nothing to disk. Works in the trial with 50 MB, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51478162346)) | Test in slice AP9 |
-| `quarkus-smallrye-openapi` keeps our `x-` fields; the file is the same in each build | Slice AP2 |
-| `openapi-typescript` 7.13.0 with TypeScript 7 | Slice AP2 |
 | All limits with (T) in section 1, 7.3 and 15 | Load test, part 10 |
 
 ### Part 04: Jobs and sandbox
@@ -224,7 +222,6 @@ Source: [section 16](spec/11-ci-cd-and-release.md#16-not-verified).
 | Dependabot offers patches of Quarkus 3.40. That it leaves out 4.0.2 for the BOM and the plugin was seen on 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51644914552)) | First patch of 3.40 after this day |
 | The changelog gate skips the run on `master` after the merge of a pull request of Dependabot: GitHub names `dependabot[bot]` as the author of the squash commit. For the pull request itself this was seen on 24.12.2026 ([job](https://github.com/artyomsv/scrivener/actions/runs/51642725101/job/159629112037)) | First merge of a pull request of Dependabot |
 | Gradle compares files from a restored cache with the hashes in Git | CD18 |
-| A green `java-fast` on `master` saves the cache of Gradle, and a job of a pull request takes it (section 4.10) | First run on `master` after the merge |
 | `images gate` needs less than 7 minutes in half of the runs (section 4.3). Two runs without a cache of Gradle needed 10:06 and 9:46, 25.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51765621842), [run](https://github.com/artyomsv/scrivener/actions/runs/51767441755)). Open: 10 runs with a full cache | First 10 pull requests with an image input after the merge |
 | A pull request with only documents ends `images gate` in less than 1 minute | First such pull request after the merge |
 | `ci gate` is red when `images gate` of the same commit is red. The self-test uses a small program instead of GitHub | First red `images gate` |

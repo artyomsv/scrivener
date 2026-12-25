@@ -261,8 +261,8 @@ The settings on GitHub are in part 11, section 5. A person sets them by hand, an
 
 | Job | Runs | Fails when |
 |---|---|---|
-| `static` | `ci/format.sh`, `ci/lint.sh`, `ci/wrapper-check.sh`, `ci/migration-check.sh`, the self-tests `ci/test-*.sh` (those of the scans are in `security.yml`), `ci/openapi-check.sh` | Format, lint, changed wrapper, a planted fault that is not found, OpenAPI file is not the one that the code makes |
-| `java-fast` | `./gradlew build`, which runs `testFast` with `arch`; the tests of `build-logic`; `ci/gradle-base-check.sh` | Test, compiler warning, other bytes in a second build, a fast test that needs Docker |
+| `static` | `ci/format.sh`, `ci/lint.sh`, `ci/wrapper-check.sh`, `ci/migration-check.sh`, the self-tests `ci/test-*.sh` (those of the scans are in `security.yml`) | Format, lint, changed wrapper, a planted fault that is not found |
+| `java-fast` | `./gradlew build`, which runs `testFast` with `arch`; the tests of `build-logic`; `ci/openapi-check.sh`; `ci/gradle-base-check.sh` | Test, compiler warning, an OpenAPI file that is not the one that the code makes, other bytes in a second build, a fast test that needs Docker |
 | `java-services` | `./gradlew testServices` | Test. Reports are uploaded also after a failure |
 | `dependency-files` | `ci/dependency-files.sh check`, `ci/gradle-base-check.sh dependencies` | A hash or lock file is not the one that the command writes, or a planted wrong hash or missing entry stops nothing |
 | `local-init` | `ci/test-local-init.sh` on Linux and in Git Bash. On Linux also `ci/test-local-stack.sh`, `ci/test-keycloak-realm.sh` and `ci/test-stack.sh`, which runs `testStack`, in three parts (`ci/local-parts.list`) | `deploy/local/init.sh` changes an existing file, prints a secret or makes a wrong certificate. The stack breaks a rule of section 10. A client takes a wrong certificate. Keycloak does not take a setting of the realm template, or a login works without the second factor. A log names a user |
@@ -284,7 +284,7 @@ It is red when an image does not build or start, breaks a rule of step 2 or has 
 
 **`cluster.yml`**
 
-- `chart`: `helm lint` (not a gate), `deploy/helm/docvault/tests/render.sh` and its `--self-test`, kubeconform with schema files from the repository.
+- `chart`: `ci/test-chart.sh`: `helm lint`, kubeconform with schema files from the repository, and the rules of section 14.6 with their planted faults.
 - `kind-calico`: cluster that enforces network rules. Installs the chart, runs `testKubernetes`, one `SCAN` job from start to end, and the network probe from each namespace.
 - `kind-cilium`: the same on another network plugin.
 - `kind-open`: a cluster that does **not** enforce rules. The runner must refuse to start. The own network of kind enforces them (seen with 0.33.0), so this cluster needs another one.
@@ -320,7 +320,7 @@ Facts seen in the GitHub documents on 23.12.2026; check again before the change.
 | Images | `ci/image-scan.sh` | Trivy, exit code 1 | HIGH or CRITICAL with a fixed version. It stops the candidate and the release, not the merge: there, `ci/image-scan.sh warn` makes a finding a warning. A database that does not load, a scan that stops, a missing parts list and a bad exception are red there too | `ci/exceptions/images.yaml` |
 | Workflows | `ci/workflow-lint.sh` | actionlint, zizmor, own rules in `ci/workflow-rules.jq` | any finding | zizmor: comment with reason beside the line. The own rules have none, and a settings file of a tool is refused |
 | Licences | `ci/licence-check.sh` | osv-scanner and deps.dev for Java, npm and Python; later the list of the models | a licence that is not in `ci/licences/permitted`, or a library without a known licence | `ci/exceptions/licences.yaml` |
-| Chart | `render.sh`, Trivy config scan | - | rule of section 14.6 | comment in the chart |
+| Chart | `ci/test-chart.sh`, Trivy config scan | - | rule of section 14.6 | comment in the chart |
 
 **Exceptions have an end date**, max 90 days (T). Only an exception of the secret scan has none, because the value stays in the history:
 
@@ -942,17 +942,32 @@ The sandbox needs signatures that are max 7 days old (L40) and has no internet.
 
 ### 14.5 Rights of the runner
 
-One Role in the sandbox namespace, no ClusterRole. The table of rights is in part 04, section 16.4; the chart copies it exactly, and `render.sh` compares it. The runner refuses to work if it has more rights than that.
+One Role in the sandbox namespace, no ClusterRole. The table of rights is in part 04, section 16.4; the chart copies it exactly, and `ci/test-chart.sh` compares it. The runner refuses to work if it has more rights than that.
 
 The chart also makes: the fixed service accounts `sandbox-work` and `sandbox-gateway` without rights, the fixed network policies of part 04, section 17.2, the resource quota with all keys set, and the Secret *name* `ai-<providerId>`.
 
 From the gate step, `vault-service` gets the right to create `tokenreviews`, and the chart installs the admission policies (content: part 04, section 18). The runner has no right on admission policies.
 
-### 14.6 Chart rules, checked by `tests/render.sh`
+### 14.6 Chart rules, checked by `ci/test-chart.sh`
 
-Each rule has a self-test that breaks the rule and must be found.
+The script renders the chart with the production example and with the values of the test cluster. Each rule has a case and a planted fault that breaks it and must be found. `ci/chart-rule-cases.sh` names the case of each rule, and the script is red when one is missing.
 
-1. Every image has a digest. 2. Every pod has the settings of 14.3. 3. Default-deny exists in each namespace. 4. `vault-service` has one replica and `Recreate`. 5. Only the runner has an API token, and from the gate step `vault-service` for `tokenreviews`. 6. The role of the runner is exactly the list of part 04, 16.4. 7. The secret of `docvault_migrate` is only in the init container; the backup secret only in the backup job. 8. No secret value in the output. 9. No port 8444 or 9000 in an Ingress, load balancer or NodePort. 10. No `hostPath`, `hostNetwork`, `hostPID`. 11. A missing required value stops the render with a clear text. 12. `bundled.enabled` is false in the production example. 13. The sandbox namespace is not the release namespace. 14. The ingress passes TLS through.
+| Rule | Text | Not in the chart yet |
+|---|---|---|
+| 1 | Every image has a digest | |
+| 2 | Every pod has the settings of 14.3 | |
+| 3 | Default-deny exists in each namespace | |
+| 4 | `vault-service` has one replica and `Recreate` | |
+| 5 | Only the runner has an API token, and from the gate step `vault-service` for `tokenreviews` | The runner. Until then no pod has a token |
+| 6 | The role of the runner is exactly the list of part 04, 16.4 | The runner. Until then no Role and no service account exists |
+| 7 | The secret of `docvault_migrate` is only in the init container; the backup secret only in the backup job | The backup job |
+| 8 | No secret value in the output: no Secret, no variable with a value from one, no password in an address | |
+| 9 | No port 8444 or 9000 in an Ingress, load balancer or NodePort | |
+| 10 | No `hostPath`, `hostNetwork`, `hostPID` | |
+| 11 | A missing required value stops the render with a clear text | |
+| 12 | `bundled.enabled` is false in the production example | |
+| 13 | The sandbox namespace is not the release namespace | |
+| 14 | The ingress passes TLS through. The chart itself makes no Ingress, no Gateway and no route | |
 
 ### 14.7 Nodes
 
@@ -1369,7 +1384,7 @@ Source: [code-spire](https://github.com/artyomsv/code-spire), commit `992eb3a`. 
 | nginx: names found at request time, headers on one level, buffers for the login cookie | `spire-ui/nginx/default.conf.template` | No buffering, security headers, required host, TLS to the service |
 | Compose habits: `:?`, health order, socket only in a profile | `deploy/compose.yml` | TLS, secret files, internal networks |
 | Sandbox namespace, quota, role of the runner | `deploy/helm/spire/templates/run-namespace.yaml`, `run-worker-rbac.yaml` | Fewer rights, admission policy |
-| Rule test with self-test | `deploy/helm/spire/tests/render.sh` | Rules of 14.6 |
+| Rule test with self-test | `deploy/helm/spire/tests/render.sh` | Rules of 14.6, here in `ci/test-chart.sh` |
 | Realm template test | `spire-arch`, `ProductionRealmTemplateIsSafeTest` | One template |
 | Changelog tool, release with a dry run | `tools/changelog`, `release.yml` | Later |
 
@@ -1417,7 +1432,7 @@ Each slice is one small pull request. "Needs" names slices of this part, or a pa
 | B11 | `SafeLog`, log handler for libraries, PostgreSQL log settings | B09 | A planted exception with `CANARY-` text in its message leaves no trace in any log |
 | B12 | Metrics and operator data | B11, part 03 | Unknown paths give `UNKNOWN`; the three paths refuse a user without the role |
 | B13 | `images.yml` with stack test. Slice Q06 of part 10 adds the short browser path | B07 to B10, part 01 (K06) | A pull request that breaks the login turns `gate` red; no image is an artifact |
-| B14 | Chart: namespaces, default-deny, `web`, `vault-service`, bundled data services, `render.sh` | B09 | Self-test finds each broken rule; install on kind is ready; a forbidden path is blocked, a permitted one answers |
+| B14 | Chart: namespaces, default-deny, `web`, `vault-service`, bundled data services, `ci/test-chart.sh` | B09 | Self-test finds each broken rule; install on kind is ready; a forbidden path is blocked, a permitted one answers |
 | B15 | Backup job with order, `age`, retention and status file | B08, B14 | Backup of a `TEST-` stack; a dump holds no session row; a request makes one extra dump, and no request makes none; time moved by 35 days leaves no old file |
 | B16 | Restore script, delete list at start, restore test in `nightly.yml` | B15, parts 02 and 05 | A document deleted after the backup is not there after the restore; a replaced method is refused and forces a key change; consents are ended |
 | B17 | Runner, sandbox namespace, role, signature job in the chart; `cluster.yml` | B14, part 04 (slices 10 and 18) | `SCAN` job runs on kind; the runner refuses the cluster without network rules |

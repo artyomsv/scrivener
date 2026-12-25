@@ -54,6 +54,7 @@ case "$method $address" in
   "GET actions/workflows/"*"/runs?branch=master"*) name=${address#*/*/} && cat "${name%%/*}.master" ;;
   "GET actions/runs/"*"/jobs?"*) run=${address#*/*/} && cat "jobs.${run%%/*}" ;;
   "GET actions/cache/usage") cat cache ;;
+  "GET actions/caches?ref=refs/heads/master&key=gradle-&"*) cat gradle ;;
   "GET issues?state=open"*) cat issues ;;
   "POST issues")
     jq --slurpfile old issues '$old[0] + [. + {number: 7, user: {login: "github-actions[bot]"}}]' "$body" >new
@@ -120,6 +121,7 @@ start() { # Nothing is wrong
   list weekly.yml.master "$(run 2 weekly.yml 191)"
   list push.yml.master
   echo '{"active_caches_size_in_bytes": 6999999999}' >"$answers/cache"
+  echo '{"total_count": 1, "actions_caches": [{"key": "TEST-stranger"}]}' >"$answers/gradle"
   echo '[]' >"$answers/issues"
 }
 
@@ -272,6 +274,13 @@ test_cache_and_entries() {
   same "a cache of 7 GB" "exit 1, The cache of the repository has 7000 MB. The limit is 7000 MB" "$(watch)"
   echo '{"message": "TEST"}' >"$answers/cache"
   same "an answer without the size of the cache" "exit 2" "$(watch)"
+  start
+  echo '{"total_count": 0, "actions_caches": []}' >"$answers/gradle"
+  same "master without a cache of Gradle" \
+    'exit 1, `master` has no cache of Gradle, so each job loads all libraries again. The job java-fast saves it' "$(watch)"
+  same "a missing cache of Gradle opens one issue" "exit 0, POST issues" "$(issue)"
+  echo '{"message": "TEST"}' >"$answers/gradle"
+  same "an answer without the number of caches" "exit 2" "$(watch)"
   start
   local entry='`ci/exceptions/TEST.yaml`: the entry `TEST-ADVISORY-0000` for `TEST-folder`'
   write ci/exceptions/TEST.yaml "$(entry 2)"
@@ -448,6 +457,7 @@ if [[ -z ${SCRIPTS:-} ]]; then
   plant "two faults at the start" watch.sh 's/$count -eq 3/$count -eq 2/'
   plant "a red run with a job is no fault at the start" watch.sh 's/$jobs -eq 0/$jobs -ge 0/'
   plant "a cache of 7 GB" watch.sh 's/$size -ge $cache_limit/$size -gt $cache_limit/'
+  plant "master without a cache of Gradle" watch.sh '/^check_gradle_cache$/d'
   plant "an exception that ends in 3 days" watch.sh 's/^warn_days=.*/warn_days=2/'
   plant "an exception that ends in 4 days" watch.sh 's/^warn_days=.*/warn_days=4/'
   plant "a test in quarantine" watch.sh "s| ':(glob)\*\*/quarantine.yaml'||"

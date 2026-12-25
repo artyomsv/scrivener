@@ -39,9 +39,12 @@ class PublicConfigTest {
         client = TestCertificate.clientFor(Path.of(certificate));
     }
 
-    /** The whole answer, so a new field is seen here. It never holds a commit or an address. */
+    /**
+     * The whole answer, so a new field is seen here. It never holds a secret, a commit, an address
+     * or something of a person.
+     */
     @Test
-    void theAnswerHasOnlyNameLanguagesAndVersion() throws Exception {
+    void theAnswerHasOnlyWhatEverybodyMayKnow() throws Exception {
         HttpResponse<String> response = send("GET", PATH);
 
         assertEquals(200, response.statusCode());
@@ -51,7 +54,21 @@ class PublicConfigTest {
         assertEquals(
                 new JsonObject(
                         """
-                        {"appName": "TEST-app", "languages": ["de", "en"], "version": "local"}
+                        {
+                          "appName": "TEST-app",
+                          "languages": ["de", "en"],
+                          "version": "local",
+                          "features": [],
+                          "limits": {
+                            "fileBytes": 50000000,
+                            "filePages": 200,
+                            "filesPerUpload": 100,
+                            "parallelUploads": 3,
+                            "idleSeconds": 900,
+                            "totalSeconds": 3600,
+                            "warningSeconds": 120
+                          }
+                        }
                         """),
                 new JsonObject(response.body()));
     }
