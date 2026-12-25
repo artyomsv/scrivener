@@ -17,6 +17,9 @@ import java.util.Set;
 /** The places of containers that the command "docker" can read. */
 final class Docker {
 
+    /** The kinds of places that a container has. */
+    static final Set<Kind> KINDS = Set.of(Kind.LOG, Kind.LAYER, Kind.VOLUME, Kind.SETTINGS);
+
     private static final String MOUNTS =
             "{{range .Mounts}}{{println .Type \"|\" .Name \"|\" .Destination}}{{end}}";
 
@@ -146,14 +149,14 @@ final class Docker {
         return run(words.toArray(String[]::new));
     }
 
-    private static String run(String... words) throws IOException {
+    static String run(String... words) throws IOException {
         try (InputStream output = open(false, words)) {
             return new String(output.readAllBytes(), UTF_8);
         }
     }
 
     /** The output of the command. Its end throws when the command was not successful. */
-    private static InputStream open(boolean withErrors, String... words) throws IOException {
+    static InputStream open(boolean withErrors, String... words) throws IOException {
         List<String> command = new ArrayList<>(List.of(words));
         command.addFirst("docker");
         // nosemgrep: command-injection-process-builder the words are our own, and there is no shell

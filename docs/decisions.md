@@ -55,7 +55,7 @@
 | gVisor or Kata on the Kubernetes of the chosen host (Exoscale, DOKS) | Before D10 is decided: support of the host, or a test node. Fallback: k3s on virtual machines of the host |
 | Quality and price of Swiss-hosted AI models | Spike 3. Ask the provider in writing: Beta terms, rate limits, notice time before a model is removed |
 | Filling of the vault code by other password apps, and in Firefox and on Android. No result yet ([record](spikes/spike-1-vault-code.md)) | Spike 1 |
-| OCR time and memory with scanned papers; virus scan and temporary files of the tools on the target host and with gVisor. First results: [UNVERIFIED.md](UNVERIFIED.md) | Spike 2 |
+| OCR time, virus scan and temporary files of the tools on the target host and with gVisor. OCR with scanned papers is measured on a local machine: [record](spikes/spike-2-ocr.md). Other results: [UNVERIFIED.md](UNVERIFIED.md) | Spike 2 |
 | Tink: import of a key pair made with `DeriveKeyPair`, and the same bytes in Java and Python. Works in the trial ([run](https://github.com/artyomsv/scrivener/actions/runs/51494358072)) | Tests of the product code: part 01, slices K03 and K18 |
 | Large raw request bodies in Quarkus and in the proxy: no temporary file on disk | Test in step 2d |
 | Author history of each file that we copy from code-spire | `git shortlog` on the full history, before the copy |

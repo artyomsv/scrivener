@@ -56,7 +56,7 @@ Source: [section 18](spec/02-data-model.md#18-not-verified).
 | All SQL of this file on PostgreSQL 18 | Slices DM1 to DM19 |
 | Index use with a policy function that reads another table | Plan test, slice DM11 |
 | `--no-unlogged-table-data` together with `pg_read_all_data` and row-level security | Restore test, part 09 |
-| Size assumptions of section 17. Only the index is measured: 142.3 MiB of locked files for 25,000 pages, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51478162346)) | Spike 2 |
+| Size assumptions of section 17. Page images and text are measured with 40 scanned pages ([record](spikes/spike-2-ocr.md)), and the index: 142.3 MiB of locked files for 25,000 pages, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51478162346)) | Spike 2 |
 
 ### Part 03: API
 
@@ -77,7 +77,7 @@ Source: [section 29](spec/04-jobs-and-sandbox.md#29-not-verified).
 | The part of T-ISO-09 for good tokens: a user token on `/internal`, a runner token on `/api`, a job token with the inputs of another job. Today the internal port refuses each token | Slices 4 and 9 |
 | Standard input with docker-java on Docker Desktop | Slice 6 |
 | `keytool` as a child process in the runner image | Slice 6 |
-| docling, Tesseract and ClamAV with read-only root, `noexec` and no temporary files on disk. Works on Docker with 5 clean pages, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51482966641)). A search for a marker found nothing on the host after a normal run, a killed run and, with core limit 1, a crashed worker ([run](https://github.com/artyomsv/scrivener/actions/runs/51500228295)). Open: 40 pages, hostile files, Kubernetes, gVisor, Docker Desktop | Spike 2 |
+| docling, RapidOCR and ClamAV with read-only root, `noexec` and no temporary files on disk. Works on Docker with 5 clean pages, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51482966641)). A search for a marker found nothing on the host after a normal run, a killed run and, with core limit 1, a crashed worker ([run](https://github.com/artyomsv/scrivener/actions/runs/51500228295)). Open: 40 pages, hostile files, Kubernetes, gVisor, Docker Desktop | Spike 2 |
 | Core dump limit 1: no page content on the host disk after a crash. Works on Docker, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51500228295)). Open: a pod, where the first process sets the limit; how a Java program in an image without a shell sets it; the crash of a Java process | E02-13; slices 6 and 18 |
 | `clamscan` with the command of section 20.4 on the target host and with gVisor; with 40 pages and real hostile files; ClamAV 1.4.7. With 1.4.6 and the official signatures it works on GitHub machines, 24.12.2026: max 23.4 s for 50 MB ([run](https://github.com/artyomsv/scrivener/actions/runs/51495349840)) | E02-13; slice 10 |
 | The test port of the runner on the first address of each unit network, when the runner is a container (section 17.3) | Slice 7 |
@@ -88,7 +88,7 @@ Source: [section 29](spec/04-jobs-and-sandbox.md#29-not-verified).
 | Admission policy on sub-paths of pods, and optional CEL fields on the chosen cluster | Slice 20 |
 | Name lookups in an `internal` Docker network fail. They failed in all 100 rounds of the trial with Docker 28.0.4, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51468600946)). Open: the probe in Java | Slice 7 |
 | The probe sees a wall that opens late or not at all. Works on Docker in 20 of 20 starts per case, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51468600946)). Open: k3s and gVisor | Spike 2, E02-13 |
-| gVisor with memory volumes: speed and memory accounting | Spike 2 |
+| gVisor with memory volumes: speed and memory accounting, also for RapidOCR with 40 pages. Without gVisor: [record](spikes/spike-2-ocr.md) | Spike 2 |
 | Signature claim that many nodes can read on the chosen cluster | Part 09 |
 | Field names of the pod name and pod UID in the answer of the Kubernetes token check (section 9) | Slice 20 |
 
@@ -98,7 +98,10 @@ Source: [section 22](spec/05-documents-and-search.md#22-not-verified).
 
 | Point | Closed by |
 |---|---|
-| Speed, memory and quality of the OCR engines on scanned papers. First numbers with 5 clean pages, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51482966641)). ClamAV, docling and Tesseract wrote no file outside of the memory folders there | Spike 2 |
+| RapidOCR on other scans. Measured with 40 made pages, scanned with a phone at about 220 to 245 dpi ([record](spikes/spike-2-ocr.md)). Open: a flat scanner at 300 and 400 dpi, a plain photo, real papers with other fonts, stamps or handwriting | The owner scans the pages again; official samples |
+| L46 (120 s per page) on a host with much other work. On an empty GitHub machine RapidOCR needs 7.21 s per page and max 11.11 s for one page, with made pictures ([run](https://github.com/artyomsv/scrivener/actions/runs/51848870998)). On a busy local machine one page took 153.5 s ([record](spikes/spike-2-ocr.md)). Likely cause: the load | Slice 9; T-PER-03 on the target host |
+| Two `OCR` units at the same time, and the target host | T-PER-03 |
+| A whole page that is turned. RapidOCR runs without its step for turned lines, so another step must make the page upright first (section 6.2) | Slice 9, with a `TEST-` page turned by 90, 180 and 270 degrees |
 | Memory and opening time of a full index on the target host; L63 with S3, the queries of the catch-up and the check of the vault code. On GitHub machines, 24.12.2026: with blocks of max 256 KiB an index at rest has max 181.1 MiB, so L60 fits; with default blocks it has 314.5 MiB after changes. Opening from the disk took max 2.60 s for the measured part ([run](https://github.com/artyomsv/scrivener/actions/runs/51482848129)) | Slices 13 and 14; T-PER-01 and T-PER-05 |
 | L66 (320 MiB) for a rebuild and for merges. Measured on GitHub machines, 24.12.2026: rebuild 320 MiB ([run](https://github.com/artyomsv/scrivener/actions/runs/51478162346)), largest sample during merges 303.5 MiB ([run](https://github.com/artyomsv/scrivener/actions/runs/51482848129)). Open: the target host; many changes in one go, where the whole process needed 640 MiB; what happens when a merge, or a rebuild that is found only after the opening, has no room in the sum of all indexes | Slice 14 |
 | Document list with 5,000 entries in less than 50 ms (section 13). Not reached: median 71 ms ([run](https://github.com/artyomsv/scrivener/actions/runs/51478162346)) and 138.5 ms on another machine ([run](https://github.com/artyomsv/scrivener/actions/runs/51482848129)), code not tuned. L62 passes | Slice 15 |
@@ -106,10 +109,11 @@ Source: [section 22](spec/05-documents-and-search.md#22-not-verified).
 | Lucene writes no temporary file with `ByteBuffersDirectory` | Test in slice 12 |
 | Upload stream through nginx and Quarkus without a file on disk. Works in the trial with 50 MB in both directions, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51478162346)) | Test in slice 2 |
 | S3 PUT of a stream with a known length, without a repeat, on the final host. Works on SeaweedFS 4.58 with 50 MB and a heap of 64 MB, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51674540667)) | The tests of slice 1 against the final host |
-| Values of 6.1 (text layer) and the confidence limit of 80 | Spike 2 with official samples |
+| The limit of 95 for amounts (L28). Preliminary: spike 2 had only six wrong amounts with the first setting and two with the chosen one | More scans, T-QUA-01 |
+| Text layers of real programs with faults. Spike 2 used planted faults, 12 pages of official forms and made pages (section 6.1) | Official samples |
+| A second OCR of the amounts against a PDF that shows one number and holds another (section 6.1). The time is known: 0.57 s per page. Open: the decision, and a test with such a PDF | Owner; slice 9 |
 | Phone browsers and HEIC | Test with real phones |
 | Number of value set versions in real use | Count on the owner system |
-| Time for a second OCR of the key amounts, against a PDF that shows one number and holds another (section 6) | Spike 2 |
 
 ### Part 06: AI analyst
 
@@ -134,7 +138,8 @@ Source: [section 23](spec/07-tax-pack-zurich.md#23-open-points).
 |---|---|
 | Full-year guide and forms for 2026 | Forms page of the canton in January 2027 |
 | Year of a medical bill: bill date or payment date | Corpus: ZStB 32.1, federal circular 11; else tax office |
-| Rounding of form lines | Demo of ZHprivateTax; else tax office |
+| Rounding of the lines of the forms 300, 355, 360, 365, 367 and 370. Form 340 says it (part 07, 10.5) | Demo of ZHprivateTax; else tax office |
+| Line 490 with more debts than assets: 0 or an amount below 0 | Demo of ZHprivateTax; else tax office |
 | German names of papers and fields with `-` in "Named in" (07, sections 5 and 6): no official paper names them. Also open: how banks, insurers and day nurseries really name them | Samples of real papers that the owner sees; reading instructions |
 | The instructions of the pack for split, reading and analyst (07, sections 7 and 19) give right answers. No AI provider has read them. Also open: headings of private papers (7.1), and that a form 11 of an unemployment fund is a `daily_allowance` | Spike 3; reading test with official samples; T-QUA-01 to T-QUA-06 |
 | English names of papers and fields are our own translations (07, section 20): no office has confirmed them | The owner reads them on the pages; official papers in English where they exist |
@@ -186,7 +191,7 @@ Source: [section 26](spec/09-build-deploy-operate.md#26-not-verified-and-open).
 | Core dump limit 1 in a pod, and no dump on the host after the crash of a Java process (section 13). With limit 0, a crashed Python worker left page content on the host, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51500228295)). Also open: a core pattern with `@` ignores each limit. This is only read in the source of Linux, so start check 10 refuses it | E02-13 |
 | The chart on k3s and with gVisor (sections 14 and 15): the network rules, the start of all pods, core dumps and swap of the node, the way in with TLS passed through, and public names that pods also find. `ci/test-cluster.sh` tests kind with its own network. Also open: `vault-service` trusts only the pods of `web-proxy`, and a back-channel logout in a cluster | E36-10, E17-29, first stage |
 | Signature job with `freshclam` and `sigtool` (section 14.4). Loading and checking work in the trial with ClamAV 1.4.6, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51490953600)). Open: ClamAV 1.4.7, the answer 429 of the servers | Slice B17 |
-| `pg_dump`, `age` and `rclone` as a stream without a disk file. Works with a `TEST-` dump of `docvault` and the local S3 (`ci/dump-stream-cases.sh`), 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51664658537)). The object opens with a test key and has the same hash. While the three programs ran, no file in memory, no open file and no changed file of Docker held the marker; the same search found a planted copy in each place. When `pg_dump` dies, a cut dump is stored without its `.sha256`. The job `backup.sh` does the same for `docvault` and `keycloak` in one run (`ci/backup-cases.sh`), 25.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51706477604)). Open: a dump with the real tables of Keycloak, the real backup place, the copy of more than about 100 objects. Reading back, deletion by age and the extra dump work with a moved clock (`ci/backup-keep-cases.sh`), 25.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51752238499)); open: a deletion after real 34 days, and a storage that keeps versions or has object lock. The tests do not look at swap | Slice B15 |
+| `pg_dump`, `age` and `rclone` as a stream without a disk file. Works with a `TEST-` dump of `docvault` and the local S3 (`ci/dump-stream-cases.sh`), 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51664658537)). The object opens with a test key and has the same hash. While the three programs ran, no file in memory, no open file and no changed file of Docker held the marker; the same search found a planted copy in each place. When `pg_dump` dies, a cut dump is stored without its `.sha256`. The job `backup.sh` does the same for `docvault` and `keycloak` in one run (`ci/backup-cases.sh`), 25.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51706477604)). A backup of the whole stack, with the real tables of Keycloak and an open session, holds no marker and no session row, and opens only with the offline key (`BackupCopyTest`), 25.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51845414577)). Open: the same after a real flow with documents, the real backup place, the copy of more than about 100 objects. Reading back, deletion by age and the extra dump work with a moved clock (`ci/backup-keep-cases.sh`), 25.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51752238499)); open: a deletion after real 34 days, and a storage that keeps versions or has object lock. The tests do not look at swap | Slice B15 |
 | GitHub rules and prices for a private repository | Before the change |
 | Admission tool for signed images; signature volume on several nodes; passing TLS through the ingress of the chosen host | Before D10 |
 | A password app fills in the vault code on a page with a certificate warning (section 8). No result yet ([record](spikes/spike-1-vault-code.md)). The runbook installs the CA first | Spike 1 |
