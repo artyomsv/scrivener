@@ -101,7 +101,7 @@ test("a change that refuses a row of an older version gives restore", () => {
     "ALTER TABLE vault.test ADD COLUMN a text CHECK (a IS NOT NULL);",
     "ALTER TABLE vault.test ADD COLUMN a text CHECK (NOT (a IS NULL));",
     "ALTER TABLE vault.test ADD COLUMN a integer CHECK (a > b);",
-    'ALTER TABLE vault.test ADD COLUMN a text CHECK (a = 'A' OR "B" = 0);',
+    'ALTER TABLE vault.test ADD COLUMN a text CHECK (a = 0 OR "B" = 0);',
     "ALTER TABLE vault.test ADD COLUMN a uuid REFERENCES vault.other (id);",
     "ALTER TABLE vault.test ADD CONSTRAINT a_ck CHECK (a > 0);",
     "ALTER TABLE vault.test ENABLE ROW LEVEL SECURITY;",
