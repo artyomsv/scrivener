@@ -20,7 +20,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.ObjectNode;
 
 /** T-JOB-10: the samples of packets, results and stored files against the schemas. */
-@Covers({"FR-22", "FR-51", "NFR-24"})
+@Covers({"FR-22", "NFR-24"})
 class ContractSamplesTest {
 
     private static final String SAMPLES = "/samples/samples.csv";
