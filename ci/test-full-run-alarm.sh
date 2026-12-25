@@ -134,9 +134,9 @@ test_no_result() {
   start
   same "a run without a commit is red" "exit 0, POST issues" "$(alarm 20 1 "" "" "$(needs failure failure)")"
   same "the issue names the job commit" '- `commit`: failure' "$(line '- `')"
-  same "a run without a commit has no commit in the issue" yes "$(line "- First red run" | grep -q ', no commit$' && echo yes)"
+  same "a run without a commit has no commit in the issue" 1 "$(line "- First red run" | grep -c ', no commit$')"
   same "a first run without a commit is read again" "exit 0, $update" "$(red_run 21 "$one")"
-  same "the first red run stays without a commit" yes "$(line "- First red run: [run 20]" | grep -q ', no commit$' && echo yes)"
+  same "the first red run stays without a commit" 1 "$(line "- First red run: [run 20]" | grep -c ', no commit$')"
   start
   same "green areas with a red result are red" "exit 0, POST issues" \
     "$(alarm 22 1 "" "$(full 22 "$one" "$(areas success success success)")" "$(needs success failure)")"
