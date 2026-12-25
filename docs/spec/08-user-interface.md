@@ -152,7 +152,9 @@ P04 is in `start`, because it is the first page after each unlock. When a chunk 
 | Route | Error in one page | The shell stays. "This page cannot be shown." Buttons: "Try again", "Home" |
 | Panel | Error in one part: page viewer, values, answer, one home card | The other parts stay. "This part cannot be shown." Button: "Try again" |
 
-`createRoot` gets its own `onCaughtError`, `onUncaughtError` and `onRecoverableError`. They write nothing to the console, because an error message can hold content. They keep only the error class name and the page ID in memory for the screen "Details for support".
+`createRoot` gets its own `onCaughtError`, `onUncaughtError` and `onRecoverableError`. They write nothing to the console, because an error message can hold content. They keep only the error class name and the page ID in memory for the part "Details" of screen X4. A boundary keeps the class name and the request ID, never the error itself.
+
+A page of its own chunk is loaded with `lazyPage` (`app/errors/missingFile.ts`). So a boundary knows a missing file from another error, and shows X5.
 
 ### 2.6 Feature flags
 
@@ -191,7 +193,7 @@ export const keys = {
 };
 ```
 
-The second part is the `kind` of `/api/changes`. So one notice can mark all queries of its kind as old. A test reads the endpoint table: each path with state V or V+F must use a key that starts with `open`.
+The second part is the `kind` of `/api/changes`. So one notice can mark all queries of its kind as old. The table `READS` in `api/queryKeys.ts` has the start of the key for each path that a page reads. A test reads the endpoint table: each path with state V or V+F must use a key that starts with `open`. `/api/vault` needs only S, but its key starts with `open` too, because it holds names while the vault is open.
 
 Defaults: `staleTime` 30 s (T), `gcTime` 5 min (T), no refetch on window focus (polling does this), `retry` only for GET with a network error or 503: 2 times, with the pause of `Retry-After`. Changes are never repeated automatically. Each read passes `signal`.
 
@@ -206,8 +208,12 @@ export interface ApiError {
   fields?: { name: string; code: string }[];
 }
 
+export type ApiPath = `/api/${string}`;      // as in README 8: '/api/documents/{documentId}'
+
 export interface CallOptions {
   method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+  ids?: Record<string, string | number>;               // a value for each name in the path
+  query?: Record<string, string | number | boolean>;   // only the names of part 03, section 1
   json?: unknown;
   raw?: Uint8Array | Blob;
   signal?: AbortSignal;
@@ -215,16 +221,20 @@ export interface CallOptions {
   checkId?: string;        // X-Docvault-Check
   idempotencyKey?: string; // needed for creating POST calls
 }
+
+export function apiFetch(path: ApiPath, options: CallOptions): Promise<unknown>;
 ```
+
+A call names the path as the OpenAPI file writes it, with the IDs apart. So the generated types can later give each call the type of its answer from the path and the method, and no call has to change.
 
 Steps of each call:
 
 1. Take the abort signal of the current open period (section 4) and join it with `signal`.
 2. Set `X-Requested-With: JavaScript`. For POST, PUT, PATCH, DELETE also `X-Docvault-Request: 1`. If `userAction` is true, also `X-Docvault-Activity: user`.
 3. Send with `cache: 'no-store'`, `credentials: 'same-origin'`, `redirect: 'error'`.
-4. If the open period changed while the call ran, throw the answer away.
-5. On an error, read `application/problem+json`. Status 401 or 499, also with an empty body, becomes `login_required`. An answer that is not readable becomes `internal_error`.
-6. Run the central reaction (3.4), then throw `ApiError`.
+4. If the open period changed while the call ran, throw the answer away, also an error. The call ends with an `AbortError`.
+5. On an error, read `application/problem+json`. Status 401 or 499, also with an empty body, becomes `login_required`. An answer that is not readable becomes `internal_error`. An error without a JSON body gets its code from the status (14.7).
+6. Run the central reaction (3.4), then throw `ApiFault`: an `Error` with the fields of `ApiError` and the method. Its message is fixed and holds no text of the server.
 
 An idempotency key is made once per form opening, not per click. So a double click or a repeat after a lost answer makes one record.
 
@@ -242,6 +252,8 @@ Types come from the OpenAPI file with `openapi-typescript` into `api/generated.t
 | `consent_required`, `consent_outdated` | Open `D-AI-CONSENT` |
 | `fresh_check_required`, `check_expired` | Open `D-FRESH-CHECK` again, once per action |
 | all others | The page decides. Texts: section 18 |
+
+`app` and `session` register the handlers at the start (`registerReactions`). A page can register its own while it is there, for example with a comparison for `D-CONFLICT`. The newest one wins.
 
 ### 3.5 Uploads
 
@@ -1284,7 +1296,9 @@ They have no own path. They replace the page and never show content.
 | X5 | New version, old files are gone | "A new version is available." Load again |
 | X6 | Browser without the needed functions (WebCrypto, `BroadcastChannel`) | List of what is missing in plain words, link to P31 |
 
-`web` answers errors of its own (502, 413) with the same format or an empty body; the UI maps them to X2 or `file_too_large`. Unknown `/api` paths must never answer with `index.html` (see 09).
+`web` answers errors of its own with the same format or without a JSON body. Then the status gives the code: 413 `file_too_large`, 429 `too_many_requests`, 502, 503 and 504 `service_unavailable` (X2), all others `internal_error`.
+
+The pause of X1 is 5, 10, 20, 40 and then 60 seconds (T). X2 waits for the longer one of this pause and `Retry-After`. An error of the program that comes before the first page has no screen: without the texts there is nothing to show. Unknown `/api` paths must never answer with `index.html` (see 09).
 
 ---
 

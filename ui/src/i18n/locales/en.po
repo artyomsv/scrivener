@@ -535,3 +535,119 @@ msgstr "This entry is not possible here."
 #. js-lingui-explicit-id
 msgid "value.unknown_name"
 msgstr "Name not known"
+
+#. js-lingui-explicit-id
+msgid "screen.no_connection"
+msgstr "The app cannot reach the server."
+
+#. js-lingui-explicit-id
+msgid "screen.no_connection_lead"
+msgstr "Check your connection. Your documents are not affected."
+
+#. js-lingui-explicit-id
+msgid "screen.no_connection_wait"
+msgstr "The app tries again by itself in {seconds, plural, one {<0>#</0> second} other {<0>#</0> seconds}}."
+
+#. js-lingui-explicit-id
+msgid "screen.not_ready"
+msgstr "The service is not ready."
+
+#. js-lingui-explicit-id
+msgid "screen.not_ready_lead"
+msgstr "Your data is not lost."
+
+#. js-lingui-explicit-id
+msgid "screen.not_ready_wait"
+msgstr "The app tries again in {seconds, plural, one {<0>#</0> second} other {<0>#</0> seconds}}."
+
+#. js-lingui-explicit-id
+msgid "screen.tries_now"
+msgstr "The app tries again now."
+
+#. js-lingui-explicit-id
+msgid "screen.no_login_service_lead"
+msgstr "You cannot log in at the moment. Your documents are not affected."
+
+#. js-lingui-explicit-id
+msgid "screen.program_error"
+msgstr "Something went wrong in this page."
+
+#. js-lingui-explicit-id
+msgid "screen.program_error_lead"
+msgstr "Your documents are not affected. Input that was not saved is lost."
+
+#. js-lingui-explicit-id
+msgid "screen.lock_failed"
+msgstr "Your vault could not be locked."
+
+#. js-lingui-explicit-id
+msgid "screen.lock_failed_help"
+msgstr "It can stay open until its time is over. Try again."
+
+#. js-lingui-explicit-id
+msgid "screen.new_version"
+msgstr "A new version is available."
+
+#. js-lingui-explicit-id
+msgid "screen.new_version_lead"
+msgstr "Load the app again to go on. Your documents are not affected."
+
+#. js-lingui-explicit-id
+msgid "screen.old_browser"
+msgstr "This browser cannot open your vault."
+
+#. js-lingui-explicit-id
+msgid "screen.old_browser_lead"
+msgstr "These parts are missing:"
+
+#. js-lingui-explicit-id
+msgid "screen.old_browser_help"
+msgstr "Use a newer browser, or another device."
+
+#. js-lingui-explicit-id
+msgid "screen.missing_encryption"
+msgstr "Encryption in the browser"
+
+#. js-lingui-explicit-id
+msgid "screen.missing_encryption_why"
+msgstr "The browser cannot lock or open a key."
+
+#. js-lingui-explicit-id
+msgid "screen.missing_tab_messages"
+msgstr "Messages between tabs"
+
+#. js-lingui-explicit-id
+msgid "screen.missing_tab_messages_why"
+msgstr "A lock in one tab would not reach the others."
+
+#. js-lingui-explicit-id
+msgid "screen.read_privacy"
+msgstr "Read the privacy page"
+
+#. js-lingui-explicit-id
+msgid "screen.page_failed"
+msgstr "This page cannot be shown."
+
+#. js-lingui-explicit-id
+msgid "screen.page_failed_lead"
+msgstr "The other pages still work. Input that was not saved is lost."
+
+#. js-lingui-explicit-id
+msgid "screen.part_failed"
+msgstr "This part cannot be shown."
+
+#. js-lingui-explicit-id
+msgid "support.page"
+msgstr "Page"
+
+#. js-lingui-explicit-id
+msgid "support.request"
+msgstr "Request"
+
+#. js-lingui-explicit-id
+msgid "support.version"
+msgstr "Version"
+
+#. js-lingui-explicit-id
+msgid "support.error"
+msgstr "Kind of error"
