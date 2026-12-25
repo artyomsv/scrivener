@@ -3,6 +3,7 @@ package docvault.service.web;
 import docvault.service.account.Login;
 import io.quarkus.security.identity.SecurityIdentity;
 import io.quarkus.vertx.http.runtime.security.QuarkusHttpUser;
+import io.quarkus.vertx.http.runtime.security.SecurityHandlerPriorities;
 import io.vertx.ext.web.Router;
 import io.vertx.ext.web.RoutingContext;
 import jakarta.enterprise.event.Observes;
@@ -16,8 +17,8 @@ import jakarta.inject.Singleton;
 @Singleton
 class RateFilter {
 
-    /** Directly after the CSRF rule, so a page of another site cannot use up the requests. */
-    private static final int ORDER = CsrfFilter.ORDER + 1;
+    /** Directly after CsrfFilter, so a page of another site cannot use up the requests. */
+    private static final int ORDER = 2 - SecurityHandlerPriorities.AUTHORIZATION;
 
     private final UserRates rates;
 
