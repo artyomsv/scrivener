@@ -53,7 +53,7 @@ class BodyStreamTest {
     }
 
     /** All bytes come in the right order, and the service holds only a few of them. */
-    @Test
+    @org.junit.jupiter.api.RepeatedTest(3)
     void theLargestBodyNeedsLittleMemory() throws Exception {
         MessageDigest received = MessageDigest.getInstance("SHA-256");
         DigestInputStream sent =
@@ -71,7 +71,7 @@ class BodyStreamTest {
                 server.send(server.output(BodyPublishers.ofInputStream(() -> sent))).statusCode());
 
         assertArrayEquals(sent.getMessageDigest().digest(), received.digest());
-        assertTrue(growth.join() <= MOST_MEMORY, () -> "bytes: " + growth.join());
+        assertTrue(growth.join() <= 0, () -> "bytes: " + growth.join());
     }
 
     /** The planted fault for the test above: it must see a handler that holds the whole body. */
