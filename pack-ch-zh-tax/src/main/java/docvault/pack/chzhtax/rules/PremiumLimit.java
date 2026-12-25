@@ -41,7 +41,7 @@ record PremiumLimit(String lineId, boolean couple, Limits limits) implements For
         if (paid) {
             return limit(limits.withPension());
         }
-        if (funds.isEmpty()) {
+        if (funds.contains(Optional.<String>empty())) {
             return new Result(List.of(), Optional.of(GuideNotes.ANSWER_MISSING));
         }
         if (isContributionPossible(data)) {

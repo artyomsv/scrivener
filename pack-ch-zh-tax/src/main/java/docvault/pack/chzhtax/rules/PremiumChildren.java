@@ -41,7 +41,7 @@ record PremiumChildren(
             }
             BigDecimal[] halves =
                     deduction.amount().multiply(TWO).divideAndRemainder(whole.value());
-            if (!Steps.isUsable(Optional.of(deduction)) || halves[1].signum() < 0) {
+            if (!Steps.isUsable(Optional.of(deduction)) || halves[1].signum() != 0) {
                 return new Result(List.of(), Optional.of(PremiumTexts.CHILDREN));
             }
             List<Operand> operands =

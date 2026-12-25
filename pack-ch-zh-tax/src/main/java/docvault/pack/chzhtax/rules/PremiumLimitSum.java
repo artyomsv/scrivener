@@ -44,7 +44,7 @@ record PremiumLimitSum(String lineId, String couple, String single, Extra childr
         if (children.line().isEmpty()) {
             return new Result(List.of(), Optional.of(PremiumTexts.CHILDREN));
         }
-        if (supported.line().isEmpty()) {
+        if (supported.isForgotten(otherLines)) {
             return new Result(List.of(), Optional.of(PremiumTexts.SUPPORTED));
         }
         if (!LineSum.areUsable(parts(facts), otherLines)) {
