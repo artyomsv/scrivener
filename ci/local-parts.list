@@ -3,16 +3,17 @@
 #
 #   <part> <script in ci/> [<word>...]
 #
-#   rules    the settings of the storages, of their jobs and of the realm
-#   runs     what somebody starts: the first start, the log clean-up, the dumps, the whole stack with a login
+#   rules    the settings of the storages and of their jobs
+#   runs     what somebody starts: the first start, the log clean-up and the dumps
+#   stack    the realm, and the whole stack with a login
 #   windows  what works in Git Bash without a Linux container
 #
 # A new script gets one row here and one "local-init" row in ci/changes.paths. New cases in a script that
-# is here need no row. When a part needs more than 9 minutes, move a row to the other part.
+# is here need no row. When a part needs more than 9 minutes, move a row to another part.
 
 rules    test-local-stack.sh rules
-rules    test-keycloak-realm.sh
 runs     test-local-init.sh
 runs     test-local-stack.sh dumps
-runs     test-stack.sh
+stack    test-keycloak-realm.sh
+stack    test-stack.sh
 windows  test-local-init.sh

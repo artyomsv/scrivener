@@ -65,7 +65,11 @@ class HealthPathsTest {
                 "/q/health/live/TEST-",
                 "/q/health-ui",
                 "/q/openapi",
+                "/q/openapi.json",
+                "/q/openapi.yaml",
                 "/q/swagger-ui",
+                "/q/swagger-ui/",
+                "/q/swagger-ui/index.html",
                 "/q/dev-ui",
                 "/q/info",
                 "/q/metrics"
@@ -88,7 +92,11 @@ class HealthPathsTest {
                 "/q/health/live",
                 "/q/health-ui",
                 "/q/openapi",
+                "/q/openapi.json",
+                "/q/openapi.yaml",
                 "/q/swagger-ui",
+                "/q/swagger-ui/",
+                "/q/swagger-ui/index.html",
                 "/q/dev-ui",
                 "/q/info",
                 "/q/metrics"
