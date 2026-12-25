@@ -131,7 +131,7 @@ For comparison, measured in the model project: a normal pull request 9.9 min (p5
 | `images.yml`, pull request | none. The base images are public | none |
 | `images.yml`, `master` | `packages: write` in the job `build` only; `actions: read` in the job `candidate` | none |
 | `bases.yml` | `packages: write` | none |
-| `nightly.yml` | `actions: read` in the job that finds the candidate; `issues: write` in the job `alarm` only | none |
+| `nightly.yml` | none. From E35-07 `actions: read` in the job `commit`, which finds the candidate; from E33-08 `issues: write` in the job `alarm` only | none |
 | `watch.yml`, `pipeline-numbers.yml` | `issues: write`, `actions: read` | none |
 | `ai-quality.yml` | none | `ai-quality` (09, section 5.2) |
 | `release.yml` | `actions: read`; `contents: write` in the job `publish` only | `release` in the job `publish` only |
@@ -283,18 +283,37 @@ This is the slowest check: in the model project the cluster tests alone need 19 
 
 It takes the newest candidate, or the commit that a person names, and pulls its digests. The artifact names the full commit; the run belongs to the newest `master`, so its own commit ID says nothing. **If the newest candidate already has a green full run, only `image-rescan` runs.**
 
+**Until E35-07 there is no candidate.** Then it takes the newest commit of `master`, or the typed one. Each area builds the images of this commit itself with `ci/build.sh`, because no image may travel as an artifact (09, section 1, rule 4). All areas run each night, `image-rescan` scans these images, and `images` in `full-run.json` is `null`. So no such run can prove a release (section 10.2).
+
 | Job | Content | From step |
 |---|---|---|
-| `browser-full` | All browser tests, section 7.6 | 2a |
+| `commit` | `ci/full-run-commit.sh`: the commit of the run. A typed one is refused before its checkout if it is not a full ID on `master` | 2a |
+| `browser-full` | First `ci/browser-set.sh` as on a pull request, then all browser tests with `ci/full-browser-set.sh`, section 7.6. Until E33-11 only in the full Chromium | 2a |
 | `stack-full` | Full `testStack` set, `crash`, `canary`, `stolen-copy` | 2a, grows |
 | `restore` | Restore test T-OPS-03 | 2f |
 | `cluster` | Update from the last release and way back (T-OPS-06); from step 3a Cilium and the open cluster | 2f |
 | `size-and-speed` | Numbers of 10, section 15. Reports only | 3b |
 | `image-rescan` | Scan of the digests of the last release and the newest candidate | 2a |
-| `result` | Writes `full-run.json`: full commit ID, all digests, result per area, tests that passed only the second time | 2a |
+| `result` | `ci/full-run-result.sh` writes `full-run.json`: full commit ID, all digests, result per area, tests that passed only the second time. `ci/gate.sh` makes the run red when an area is not green | 2a |
 | `alarm` | `if: always()`. Opens or updates one issue "Full run is red" with the areas and the first red commit. After a green night it writes "green again"; a person closes the issue | 2a |
 
 - One area is one job. A red area never hides another.
+- `ci/test-full-run.sh` tests the choice of the commit and the result in `static`. `ci/test-browser-frame.sh` tests the repeat.
+
+`full-run.json` is a workflow artifact with the name `full-run` (90 days, T). A result is a word of GitHub: `success`, `failure`, `cancelled` or `skipped`. `unstable` is `null` when the browser tests did not end.
+
+```json
+{
+  "fullRunVersion": 1,
+  "commit": "<64 hex characters>",
+  "run": 0,
+  "attempt": 1,
+  "images": null,
+  "areas": { "browser-full": "failure", "stack-full": "success", "image-rescan": "success" },
+  "unstable": [{ "file": "start/startPage.spec.ts", "title": "<title of the test>" }]
+}
+```
+
 - The real start of a GitHub schedule can be hours late (measured: planned 03:17, median 12:44 UTC). So no rule depends on the time.
 - A CRITICAL finding of `image-rescan` with a fixed version starts `bases.yml` by hand on the same day.
 
@@ -337,7 +356,7 @@ The job `plan` runs `ci/codeql-plan.sh`: it asks GitHub for the visibility of th
 | Gradle | Dependencies and build cache. `actions/cache` in `.github/actions/setup-java`. The cache of `setup-gradle` is off: it saves after a red job too, and its faster one is only a free preview for private repositories. The job that writes takes only a cache with the same build files, else it starts empty. Each other job takes the newest one of `master` then, and Gradle loads only what is missing. **Only a green `java-fast` saves:** the cache of a red one had 135 MB and not 591 MB, and all later jobs took it because it was the newest | `master` only | 0.5 GB |
 | npm | Download cache | `master` only | 0.2 GB |
 | Scanner database | **Not cached.** To restore it takes as long as to load it (section 1) | - | - |
-| Test browsers | **Not cached.** Only the headless shell of Chromium is loaded on a pull request. Playwright checks no hash of a browser, so `ci/tools.lock` has one, and `ci/browser-folder.sh` loads the file. A new Playwright version needs a new row there | - | - |
+| Test browsers | **Not cached.** Only the headless shell of Chromium is loaded on a pull request, and for the self-tests of the job `ui` also the full Chromium. Playwright checks no hash of a browser, so `ci/tools.lock` has one, and `ci/browser-folder.sh` loads the file. A new Playwright version needs a new row there | - | - |
 | Layers of the light images | **Not cached** | - | - |
 | Layers of the base images | Registry cache, only in `bases.yml` | `bases.yml` | - |
 
@@ -449,7 +468,7 @@ The cases are in part 10. This section fixes how they run.
 - The production images. No switch for tests in the product.
 - `docker compose up --wait`, then the tests. No fixed waiting time. After a start, the script waits until each network card has its address, because Chromium stops a load when an address changes.
 - On a CI machine the stack is not stopped at the end. The machine is thrown away.
-- The stack uses the local CA, and no test ignores a certificate fault. `ci/browser-tests.sh <ca.crt> ...` starts Playwright and gives the CA to the headless shell of Chromium (a certificate store in an own home folder, made with `certutil`) and to Node (`NODE_EXTRA_CA_CERTS`). `ci/test-browser-frame.sh` proves both, and that another CA is refused. The full Chromium, Firefox and WebKit: not verified.
+- The stack uses the local CA, and no test ignores a certificate fault. `ci/browser-tests.sh <ca.crt> ...` starts Playwright and gives the CA to the headless shell of Chromium (a certificate store in an own home folder, made with `certutil`) and to Node (`NODE_EXTRA_CA_CERTS`). `ci/test-browser-frame.sh` proves both, and that another CA is refused. With `E2E_BROWSER=chromium` it starts the full Chromium of `ci/tools.lock` in the same way, and the same script proves this too. Firefox and WebKit: not verified.
 
 ### 7.2 Project `e2e`
 
@@ -1106,7 +1125,7 @@ GitHub offers SHA-256 repositories as a public preview since 03.12.2026, and it 
 - **Wait** of a job: from the moment when the jobs before it are done until it has a runner. **Work:** the longest way through the `needs` of the workflow without any wait. For a commit, the slowest gate counts.
 - The time to the last check comes from the first attempt. Before a repeat, a person thinks.
 - **Red without a change:** a red run that a repeat of the same commit made green. The reason stands only in the log.
-- **A number without data is a dash, never 0.** Without `images.yml`, `release.yml` and `nightly.yml` these rows are a dash: merge to candidate, commits without a candidate, release, steps of `images gate`, full runs, image sizes. The first two start with the job `candidate` in `images.yml` (E35-06). The pull request that brings the data of another one also adds its calculation.
+- **A number without data is a dash, never 0.** Without their data these rows are a dash: merge to candidate, commits without a candidate, release, steps of `images gate`, image sizes. **Full runs** counts only the nights of the week, because a start by hand must not hide a red night. The first two start with the job `candidate` in `images.yml` (E35-06). The pull request that brings the data of another one also adds its calculation.
 
 | Number | Warning when (T) |
 |---|---|
@@ -1162,7 +1181,7 @@ A warning in two weeks in a row opens or updates one issue, "Pipeline warning". 
 | `ci gate` is red when `images gate` of the same commit is red. The self-test uses a small program instead of GitHub | First red `images gate` |
 | Scan of the parts lists finds the same as the scan of the real images. For a test image it does (`ci/test-image-scan.sh`) | CD22 |
 | Signature with a hardware key on the machine of the owner, and that `ci/release-verify.sh` accepts it | CD23 |
-| Local CA in the full Chromium, Firefox and WebKit. The headless shell and Node are tested (section 7.1) | CD15, CD25 |
+| Local CA in Firefox and WebKit. Chromium and Node are tested (section 7.1) | CD25 |
 | One-time code only once, and making a second factor through the admin API of Keycloak | CD24 |
 | `COPY --link` on a new base keeps our layers. With the builder of the Docker daemon it does not: each layer got a new ID, also with equal files, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51578566869)). Open: another builder, and fixed times in the layers | CD18 |
 | Time until a mounted file with the version is visible in a running pod | CD27 |
