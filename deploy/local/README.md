@@ -111,7 +111,9 @@ grep -o 'age1.*' TEST-backup-key >"$REPOSITORY/deploy/local/secrets/backup_recip
 docker compose -f "$REPOSITORY/deploy/local/compose.yml" run --rm backup
 ```
 
-It prints the ID of the run, the hashes, how many objects the copy had, and how many of them are gone on the live side. If more than 20% are gone, it moves nothing and ends with `too_many_gone`. Without the file `TEST-backup-key` nobody can open the dumps.
+It prints the ID of the run, the hashes, how many objects the copy had, and how many of them are gone on the live side. If more than 20% are gone, it moves nothing and ends with `too_many_gone`. Then it reads the dumps back, deletes what is older than 34 days, and writes `ops/backup-status.json` into the bucket `control`. Without the file `TEST-backup-key` nobody can open the dumps.
+
+For an extra dump, put `/ops/backup.sh request` at the end of the last command. It makes one only if the app asked for it.
 
 ## Add the CA to the browser
 

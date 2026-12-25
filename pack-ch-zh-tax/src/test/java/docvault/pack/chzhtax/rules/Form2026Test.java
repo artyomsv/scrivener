@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import docvault.arch.Covers;
 import docvault.pack.api.GuideField;
 import docvault.pack.api.GuideFieldState;
+import docvault.pack.api.YearFacts;
 import docvault.pack.chzhtax.SpecTable;
 import java.io.IOException;
 import java.util.ArrayList;
@@ -15,6 +16,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.MatchResult;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
@@ -99,9 +102,35 @@ class Form2026Test {
         assertEquals("Kinder in Ihrem Haushalt", names.get("ch-zh-tax.line.persons.children"));
     }
 
-    /** A line without a rule is not in the guide, and no line says that it is empty or ready. */
+    /** docs/spec/07, 10.4. */
     @Test
-    void theGuideHasOnlyLinesWithARuleAndNoneIsDone() {
+    void theTotalsAreThoseOfTheSpecification() throws IOException {
+        String sentence =
+                SpecTable.read()
+                        .lines()
+                        .filter(line -> line.startsWith("Lines ") && line.contains(" are totals."))
+                        .findFirst()
+                        .orElseThrow();
+        Set<String> written =
+                Pattern.compile("\\d{3}")
+                        .matcher(sentence.substring(0, sentence.indexOf(" are totals.")))
+                        .results()
+                        .map(MatchResult::group)
+                        .collect(Collectors.toSet());
+
+        assertEquals(7, written.size());
+        assertEquals(
+                written,
+                SECTIONS.stream()
+                        .flatMap(section -> section.all().stream())
+                        .filter(line -> line.kind() == FormLine.Kind.TOTAL)
+                        .map(FormLine::code)
+                        .collect(Collectors.toSet()));
+    }
+
+    /** A line without a rule is not in the guide if nothing points to it. */
+    @Test
+    void theGuideOfAnEmptyYearHasOnlyLinesWithARule() {
         assertEquals(
                 SECTIONS.stream()
                         .flatMap(section -> section.lines().stream())
@@ -109,13 +138,14 @@ class Form2026Test {
                         .toList(),
                 fields(2026).map(GuideField::id).toList());
         assertEquals(
-                Set.of(GuideFieldState.NEEDS_CHECK),
+                Set.of(GuideFieldState.EMPTY),
                 fields(2026).map(GuideField::state).collect(Collectors.toSet()));
         assertEquals(0, fields(2025).count());
     }
 
     private static Stream<GuideField> fields(int year) {
-        return RuleSets.sections(year).stream().flatMap(section -> section.fields().stream());
+        return RuleSets.guide(new YearFacts(year, List.of(), List.of()), List.of()).stream()
+                .flatMap(section -> section.fields().stream());
     }
 
     private static List<List<String>> table(String text) {

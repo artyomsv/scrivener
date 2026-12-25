@@ -44,7 +44,8 @@ test_context() {
   local good=(LICENSE NOTICE deploy/images/java.options "build/licences/Maven~TEST~1.txt"
     ui/dist/index.html ui/dist/assets/TEST.js "$app/app/TEST.jar" "$app/lib/boot/TEST.jar"
     "$app/lib/main/TEST.jar" "$app/quarkus-run.jar" "$app/quarkus/TEST.jar" "$app/quarkus/quarkus-application.dat"
-    deploy/keycloak/realm-docvault.json deploy/ops/TEST.sh deploy/postgres/TEST.sh web/nginx.conf web/start.sh)
+    deploy/keycloak/realm-docvault.json deploy/keycloak/refused-passwords.txt deploy/keycloak/start.sh
+    deploy/ops/TEST.sh deploy/postgres/TEST.sh deploy/postgres/pg_hba.conf web/nginx.conf web/start.sh)
   local private=(.env TEST-private.txt docs/TEST.md deploy/images/TEST-private.txt
     deploy/keycloak/TEST-private.json deploy/local/secrets/TEST-key deploy/ops/TEST-private.txt
     deploy/postgres/TEST-private.txt ui/.env ui/TEST.pdf vault-service/.env vault-service/build/TEST-private "$app/.env" "$app/TEST-private.txt" "$app/app/.env"
@@ -276,8 +277,8 @@ test_start() {
 
 # The age key is only for this test. Without a network, psql and rclone can only show their version.
 test_ops_tools() {
-  same "ops-tools: root owns the scripts" "755 0:0 /ops/01-roles.sh 755 0:0 /ops/backup.sh 755 0:0 /ops/db-init.sh 755 0:0 /ops/dump-stream.sh 644 0:0 /ops/realm-docvault.json" \
-    "$(in_image ops-tools stat -c '%a %u:%g %n' /ops/01-roles.sh /ops/backup.sh /ops/db-init.sh /ops/dump-stream.sh /ops/realm-docvault.json | xargs)"
+  same "ops-tools: root owns the scripts" "755 0:0 /ops/01-roles.sh 755 0:0 /ops/backup.sh 755 0:0 /ops/backup-keep.sh 755 0:0 /ops/db-init.sh 755 0:0 /ops/dump-stream.sh 644 0:0 /ops/realm-docvault.json" \
+    "$(in_image ops-tools stat -c '%a %u:%g %n' /ops/01-roles.sh /ops/backup.sh /ops/backup-keep.sh /ops/db-init.sh /ops/dump-stream.sh /ops/realm-docvault.json | xargs)"
   same "ops-tools: with a read-only root and any user, its tools work" "PostgreSQL) 18 PostgreSQL) 18 rclone v1 TEST-text" \
     "$(docker run --rm --network none --read-only --tmpfs /tmp:size=16m,mode=1777,noexec,nosuid --cap-drop ALL \
       --security-opt no-new-privileges --user 12345:12345 ops-tools:local bash -euc '
