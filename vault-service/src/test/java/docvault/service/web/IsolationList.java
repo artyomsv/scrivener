@@ -142,7 +142,8 @@ final class IsolationList {
                     problems.add("the path has a variable, so it is not " + entry.attackClass());
                 }
             }
-            case ROLE, PUBLIC -> {}
+            case PUBLIC -> problems.addAll(openVariables(operation, entry));
+            case ROLE -> {}
         }
         return problems;
     }

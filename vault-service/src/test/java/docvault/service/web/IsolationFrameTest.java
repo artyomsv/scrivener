@@ -13,6 +13,7 @@ import docvault.service.web.IsolationList.Entry;
 import docvault.service.web.IsolationUsers.Records;
 import io.quarkus.test.common.WithTestResource;
 import io.quarkus.test.junit.QuarkusTest;
+import io.vertx.core.json.JsonObject;
 import jakarta.inject.Inject;
 import java.util.List;
 import java.util.Map;
@@ -127,6 +128,44 @@ class IsolationFrameTest {
         assertTrue(found.stream().anyMatch(text -> text.contains(problem)), found::toString);
     }
 
+    /** The filter knows the real state, so here the file claims another one. */
+    @ParameterizedTest
+    @CsvSource({
+        "publicConfigGet, PUBLIC, L, without a sub the answer is 200",
+        "testFactGet, PUBLIC, A, without a sub the answer is 401",
+        "testFactGet, ROLE, OP, without the role the answer is 200",
+        "testStaffGet, SELF, L, the own request of a user gets 403"
+    })
+    void aWrongStateIsFound(String id, AttackClass type, State claimed, String problem)
+            throws Exception {
+        ApiOperation operation = operation(id).claiming(claimed);
+
+        List<String> found =
+                IsolationAttack.problems(users, operation, new Entry(type, Map.of(), Map.of()));
+
+        assertTrue(found.stream().anyMatch(text -> text.contains(problem)), found::toString);
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "{'format': 'uuid'}",
+                "{'properties': {'recordId': {}}}",
+                "{'items': {'format': 'uuid'}}",
+                "{'additionalProperties': {'format': 'uuid'}}",
+                "{'properties': {'text': {'anyOf': [{'format': 'uuid'}]}}}"
+            })
+    void anIdDeepInTheBodyIsFound(String schema) {
+        assertFalse(withBody("{'properties': {'text': {}}}").takesAnId());
+        assertTrue(withBody(schema).takesAnId());
+    }
+
+    private static ApiOperation withBody(String schema) {
+        String body = "{'requestBody': {'content': {'application/json': {'schema': %s}}}}";
+        JsonObject content = new JsonObject(body.formatted(schema).replace('\'', '"'));
+        return new ApiOperation("testBody", "POST", "/api/test", content, new JsonObject());
+    }
+
     @ParameterizedTest
     @ValueSource(
             strings = {
@@ -144,6 +183,7 @@ class IsolationFrameTest {
     @ValueSource(
             strings = {
                 "{ class: ID }",
+                "{ class: PUBLIC }",
                 "{ class: ID, path: { recordId: TEST-fixed } }",
                 "{ class: ID, path: { otherId: '{testRecord}' } }"
             })

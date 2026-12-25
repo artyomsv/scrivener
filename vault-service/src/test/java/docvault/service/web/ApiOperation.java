@@ -1,5 +1,6 @@
 package docvault.service.web;
 
+import io.vertx.core.json.JsonArray;
 import io.vertx.core.json.JsonObject;
 import java.io.IOException;
 import java.io.InputStream;
@@ -56,6 +57,12 @@ record ApiOperation(String id, String method, String path, JsonObject content, J
         return State.valueOf(content.getString("x-needs"));
     }
 
+    /** The same operation, but its file claims another state. */
+    ApiOperation claiming(State state) {
+        JsonObject changed = content.copy().put("x-needs", state.name());
+        return new ApiOperation(id, method, path, changed, schemas);
+    }
+
     /** The names of the variables of the path. */
     List<String> variables() {
         return VARIABLE.matcher(path).results().map(found -> found.group(1)).toList();
@@ -102,10 +109,13 @@ record ApiOperation(String id, String method, String path, JsonObject content, J
                         .anyMatch(field -> holdsAnId(field, seen));
     }
 
-    /** The items of a list, and the values of a map. */
+    /** The items of a list, the values of a map, and the parts of a joined schema. */
     private static Stream<JsonObject> inner(JsonObject schema) {
-        return Stream.of("items", "additionalProperties")
-                .map(schema::getValue)
+        Stream<Object> joined =
+                Stream.of("allOf", "anyOf", "oneOf")
+                        .flatMap(name -> schema.getJsonArray(name, new JsonArray()).stream());
+        Stream<Object> single = Stream.of("items", "additionalProperties").map(schema::getValue);
+        return Stream.concat(single, joined)
                 .filter(JsonObject.class::isInstance)
                 .map(JsonObject.class::cast);
     }
