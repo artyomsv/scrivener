@@ -16,6 +16,9 @@ clusterDomain: cluster.local
 database:
   port: 5432
 
+# login.url has no default.
+login: {}
+
 # Names of Secrets that exist already. There is no field for a value of a secret.
 secrets: {}
 

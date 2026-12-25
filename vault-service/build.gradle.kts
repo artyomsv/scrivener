@@ -6,6 +6,7 @@ plugins {
 testTier { services() }
 
 dependencies {
+  implementation(project(":job-contract"))
   implementation(project(":pack-api"))
   implementation(project(":text-index"))
   implementation(project(":vault-crypto"))
@@ -19,6 +20,7 @@ dependencies {
   implementation(libs.httpclient5)
   implementation(libs.postgresql)
   implementation(libs.quarkus.config.yaml)
+  implementation(libs.quarkus.oidc)
   implementation(libs.quarkus.rest.jackson)
   implementation(libs.quarkus.smallrye.health)
 

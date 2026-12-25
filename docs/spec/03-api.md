@@ -46,7 +46,7 @@ One request passes these steps. The first fault answers.
 | Step | Check | Fault |
 |---|---|---|
 | 1 | Port and path: `/api` only on the public port | 404 without body |
-| 2 | Login (Quarkus OIDC), except state A | 499 for script requests, 401 else |
+| 2 | Login (Quarkus OIDC), except state A. An unknown path is 404 before that | 499 for script requests, 401 else. Only `/api/auth/login` sends a browser to Keycloak |
 | 3 | CSRF rule (section 3) | 403 `origin_refused` |
 | 4 | Request rate | 429 `too_many_requests` |
 | 5 | Role for CE and OP | 403 `role_missing` |
@@ -162,7 +162,7 @@ Format: README, section 11. One class `ErrorMapper` in `docvault.service.web` ma
 | Everything else | 500 `internal_error`. The log gets `REQUEST_FAILED` with request ID, class name and route name, no message text |
 
 - `Retry-After` is in whole seconds, rounded up, and is on each 429 and on 503 `service_unavailable`. Without a value in section 7.3 it is 1 for `too_many_requests`, 3600 for `ai_limit_reached` and 5 for `service_unavailable` (T).
-- 499 comes from Quarkus and can have no body. The browser handles the status, not the body.
+- 499, and 401 of the login check, come from Quarkus and have no body. The browser handles the status, not the body.
 - After headers of a raw answer are sent, no error body is possible. The connection is closed.
 
 ### 7.2 Common codes
@@ -832,8 +832,6 @@ An ID in a request body that does not exist for this user also gives 404 `not_fo
 | Point | How to close it |
 |---|---|
 | Quarkus gives a raw body as a stream and writes nothing to disk. Works in the trial with 50 MB, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51478162346)) | Test in slice AP9 |
-| Order of the Quarkus login check before our filters, and 499 for script requests, with 3.40 | Slice AP3 |
-| Two ports with different paths in one service | Part 04 |
 | `quarkus-smallrye-openapi` keeps our `x-` fields; the file is the same in each build | Slice AP2 |
 | `openapi-typescript` 7.13.0 with TypeScript 7 | Slice AP2 |
 | All limits with (T) in section 1, 7.3 and 15 | Load test, part 10 |
