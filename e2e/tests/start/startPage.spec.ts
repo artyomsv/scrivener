@@ -34,11 +34,6 @@ for (const { name, theme, width, height } of VIEWS) {
             () => document.documentElement.lang,
           );
           expect(shown).toBe(language);
-          await page.evaluate(() => document.fonts.ready.then(() => null));
-          // For a person (part 10, section 14.3).
-          await page.screenshot({
-            path: `test-results/pictures/start-${name}-${language}.png`,
-          });
         },
       );
     });

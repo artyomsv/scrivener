@@ -528,4 +528,26 @@ export const de: Record<string, string> = {
   "ch-zh-tax.note.part_year":
     "Nicht unterstützt: Steuerpflicht nur für einen Teil des Jahres in Zürich.",
   "ch-zh-tax.step.own_entry": "Ihre Eingabe",
+  "ch-zh-tax.note.pension_amount_unusable":
+    "Ein Betrag fehlt, ist negativ oder nicht in Franken.",
+  "ch-zh-tax.note.pillar3a_fund_contradicts":
+    "Widerspruch: Der Lohnausweis zeigt Beiträge an die 2. Säule, Ihre Antwort ist Nein.",
+  "ch-zh-tax.note.pillar3a_income_unclear":
+    "Das Erwerbseinkommen ist nicht klar. Davon hängt der Abzug für die Säule 3a ab.",
+  "ch-zh-tax.note.pillar3a_not_fully_paid":
+    "Kein Abzug für den Einkauf: Der ordentliche Beitrag erreicht den Grenzbetrag nicht.",
+  "ch-zh-tax.note.pillar3a_purchase_year":
+    "Das Jahr der Beitragslücke fehlt oder passt nicht. Ein Einkauf gilt für ein früheres Jahr ab 2025.",
+  "ch-zh-tax.note.pillar3a_gap_not_proven":
+    "Nicht geprüft: Höhe der Beitragslücke, Einkommen in jenem Jahr und kein Bezug von Altersleistungen.",
+  "ch-zh-tax.note.pension_purchase_twice":
+    "Möglicherweise doppelt: Auch der Lohnausweis zeigt einen Einkauf (Ziffer 10.2).",
+  "ch-zh-tax.note.pension_purchase_withdrawal":
+    "Nicht geprüft: Ein Kapitalbezug innerhalb von drei Jahren schliesst den Abzug aus.",
+  "ch-zh-tax.step.sum": "Summe",
+  "ch-zh-tax.step.percent": "Anteil in Prozent",
+  "ch-zh-tax.step.min": "Der kleinste dieser Beträge",
+  "ch-zh-tax.step.round": "Auf ganze Franken gerundet",
+  "ch-zh-tax.step.pillar3a_full":
+    "Ordentlicher Beitrag an die Säule 3a, verglichen mit dem Grenzbetrag",
 };

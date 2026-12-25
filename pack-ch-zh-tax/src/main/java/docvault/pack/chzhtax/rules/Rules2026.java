@@ -1,8 +1,9 @@
 package docvault.pack.chzhtax.rules;
 
 import java.util.List;
+import java.util.stream.Stream;
 
-/** The tax year 2026. */
+/** The tax year 2026. A line without a formula stays at NEEDS_CHECK. */
 final class Rules2026 implements RuleSet {
 
     @Override
@@ -27,6 +28,9 @@ final class Rules2026 implements RuleSet {
 
     @Override
     public List<Formula> formulas() {
-        return ChildRules2026.FORMULAS;
+        // One entry for each group of rules.
+        return Stream.of(PensionFormulas.of(Constants2026.ALL), ChildRules2026.FORMULAS)
+                .flatMap(List::stream)
+                .toList();
     }
 }
