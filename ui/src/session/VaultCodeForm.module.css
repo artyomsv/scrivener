@@ -1,0 +1,20 @@
+/* The sizes of design/reference, pages p02 and p03. */
+.form {
+  display: grid;
+  max-width: 37rem;
+  gap: var(--space-5);
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.fields {
+  display: grid;
+  gap: var(--space-4);
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
