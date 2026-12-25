@@ -1,0 +1,157 @@
+package docvault.service.account;
+
+import java.io.IOException;
+import java.net.URI;
+import java.net.URLEncoder;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpRequest.BodyPublishers;
+import java.net.http.HttpResponse;
+import java.net.http.HttpResponse.BodyHandlers;
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
+
+/**
+ * A browser at the app and at the login pages of the real Keycloak. TestBrowser is for the
+ * TestIssuer. It remembers each secret that it sees, and no message of it names an address, because
+ * an address can hold a code or a token.
+ */
+final class KeycloakBrowser {
+
+    private static final String APP = "https://localhost:8443";
+    private static final Duration LIMIT = Duration.ofSeconds(30);
+    private static final int LONGEST_WAY = 8;
+
+    /** A shorter value of a cookie is no secret, for example a name of a language. */
+    private static final int SHORTEST_SECRET = 16;
+
+    private static final Pattern FORM = Pattern.compile("<form [^>]*action=\"([^\"]+)\"");
+    private static final Pattern SECRET_WORD =
+            Pattern.compile("[?&](?:code|id_token_hint)=([^&]+)");
+
+    private final HttpClient client;
+    private final Set<String> secrets;
+
+    /** The cookies of the app and those of Keycloak, by the port. */
+    private final Map<Integer, Map<String, String>> cookies = new ConcurrentHashMap<>();
+
+    private String page = "";
+
+    KeycloakBrowser(HttpClient client, Set<String> secrets) {
+        this.client = client;
+        this.secrets = secrets;
+    }
+
+    /** Another browser with the same cookies, for example the one of a thief. */
+    KeycloakBrowser copy() {
+        KeycloakBrowser copy = new KeycloakBrowser(client, secrets);
+        cookies.forEach((port, known) -> copy.cookies.put(port, new HashMap<>(known)));
+        return copy;
+    }
+
+    /** The person stays logged in at Keycloak. */
+    void forgetTheApp() {
+        cookies.remove(URI.create(APP).getPort());
+    }
+
+    /** One request to the app, without a redirect. */
+    HttpResponse<String> get(String path) throws IOException, InterruptedException {
+        URI address = URI.create(APP + path);
+        return exchange(HttpRequest.newBuilder(address), address);
+    }
+
+    /** Opens a path of the app. True when the way ends at the start page. */
+    boolean open(String path) throws IOException, InterruptedException {
+        URI address = URI.create(APP + path);
+        return follow(HttpRequest.newBuilder(address), address);
+    }
+
+    /** Fills the form of this page and sends it. True when the way ends at the start page. */
+    boolean send(Map<String, String> fields) throws IOException, InterruptedException {
+        Matcher form = FORM.matcher(page);
+        if (!form.find()) {
+            throw new AssertionError("the page has no form");
+        }
+        URI address = URI.create(form.group(1).replace("&amp;", "&"));
+        String body =
+                fields.entrySet().stream()
+                        .map(field -> field.getKey() + "=" + encode(field.getValue()))
+                        .collect(Collectors.joining("&"));
+        return follow(
+                HttpRequest.newBuilder(address)
+                        .header("Content-Type", "application/x-www-form-urlencoded")
+                        .POST(BodyPublishers.ofString(body)),
+                address);
+    }
+
+    boolean asksFor(String field) {
+        return page.contains("name=\"" + field + "\"");
+    }
+
+    private static String encode(String text) {
+        return URLEncoder.encode(text, StandardCharsets.UTF_8);
+    }
+
+    /** The service has no start page. "web" has it, so the way ends before it. */
+    private boolean follow(HttpRequest.Builder first, URI start)
+            throws IOException, InterruptedException {
+        HttpRequest.Builder request = first;
+        URI address = start;
+        for (int step = 0; step < LONGEST_WAY; step++) {
+            HttpResponse<String> answer = exchange(request, address);
+            page = answer.body();
+            if (answer.statusCode() / 100 != 3) {
+                return false;
+            }
+            address = address.resolve(answer.headers().firstValue("Location").orElseThrow());
+            Matcher word = SECRET_WORD.matcher(address.toString());
+            while (word.find()) {
+                secrets.add(word.group(1));
+            }
+            if (address.toString().split("\\?", 2)[0].equals(APP + "/")) {
+                return true;
+            }
+            request = HttpRequest.newBuilder(address);
+        }
+        throw new AssertionError("too many redirects");
+    }
+
+    private HttpResponse<String> exchange(HttpRequest.Builder request, URI address)
+            throws IOException, InterruptedException {
+        Map<String, String> known =
+                cookies.computeIfAbsent(address.getPort(), port -> new HashMap<>());
+        if (!known.isEmpty()) {
+            String header =
+                    known.entrySet().stream()
+                            .map(cookie -> cookie.getKey() + "=" + cookie.getValue())
+                            .collect(Collectors.joining("; "));
+            request.header("Cookie", header);
+        }
+        HttpResponse<String> answer =
+                client.send(request.timeout(LIMIT).build(), BodyHandlers.ofString());
+        answer.headers().allValues("Set-Cookie").forEach(cookie -> keep(known, cookie));
+        return answer;
+    }
+
+    private void keep(Map<String, String> known, String cookie) {
+        String pair = cookie.split(";", 2)[0];
+        int middle = pair.indexOf('=');
+        String name = pair.substring(0, middle);
+        String value = pair.substring(middle + 1);
+        if (value.isEmpty() || cookie.contains("Max-Age=0")) {
+            known.remove(name);
+        } else {
+            known.put(name, value);
+        }
+        if (value.length() >= SHORTEST_SECRET) {
+            secrets.add(value);
+        }
+    }
+}

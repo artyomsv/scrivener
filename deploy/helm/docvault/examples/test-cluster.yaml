@@ -1,6 +1,5 @@
 # Example for a test cluster with the bundled data services. ci/test-cluster.sh installs it on kind with
-# the name "test" for the release. The images are not here, as in production.yaml. One more is needed:
-#   opsTools.image      <repository>@sha256:<digest>
+# the name "test" for the release. The release is not here, as in production.yaml.
 #
 # The names below hold the name of the release. Only pods find them. For a browser, a stage gives
 # publicHost and login.url real names that also pods find.
@@ -13,6 +12,20 @@ database:
 login:
   # The bundled Keycloak has the realm "docvault".
   url: https://keycloak.test-data.svc.cluster.local:8444/realms/docvault
+
+# The backup lies on the same storage, so it is only a trial of the job.
+storage:
+  endpoint: https://s3.test-data.svc.cluster.local:8333
+  provider: SeaweedFS
+  backupReadKeyId: backup_read
+  backupStatusKeyId: backup_status
+
+backup:
+  endpoint: https://s3.test-data.svc.cluster.local:8333
+  provider: SeaweedFS
+  keyId: backup
+  bucket: backup
+  controlBucket: backup-control
 
 ingress:
   namespaces: [ingress]
@@ -30,6 +43,14 @@ secrets:
   databaseMigrate: docvault-db-migrate
   databaseApp: docvault-db-app
   databaseWorker: docvault-db-worker
+  databaseBackup: docvault-db-backup
+  databaseKeycloakBackup: docvault-db-keycloak-backup
+  databaseLogClean: docvault-db-logclean
+  storageBackupRead: docvault-s3-backup-read
+  storageBackupStatus: docvault-s3-backup-status
+  backupPlace: docvault-s3-backup
+  backupRecipient: docvault-backup-recipient
+  storageCa: docvault-storage-ca
   loginClient: docvault-login-client
   corpusSigningKey: docvault-corpus-signing-key
   databaseCa: docvault-db-ca
