@@ -11,6 +11,13 @@
         ],
         "type": "string"
       },
+      "Instant": {
+        "examples": [
+          "2022-03-10T16:15:50Z"
+        ],
+        "format": "date-time",
+        "type": "string"
+      },
       "ItemsProviderView": {
         "properties": {
           "items": {
@@ -22,6 +29,54 @@
         },
         "required": [
           "items"
+        ],
+        "type": "object"
+      },
+      "KeyChangeKind": {
+        "enum": [
+          "RELOCK",
+          "REENCRYPT"
+        ],
+        "type": "string"
+      },
+      "KeyChangeState": {
+        "enum": [
+          "KEY_CHANGED",
+          "RELOCKING",
+          "REENCRYPTING",
+          "DONE"
+        ],
+        "type": "string"
+      },
+      "KeyChangeView": {
+        "properties": {
+          "doneRows": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "finishedAt": {
+            "$ref": "#/components/schemas/Instant"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/KeyChangeKind"
+          },
+          "startedAt": {
+            "$ref": "#/components/schemas/Instant"
+          },
+          "state": {
+            "$ref": "#/components/schemas/KeyChangeState"
+          },
+          "totalRows": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "kind",
+          "state",
+          "doneRows",
+          "totalRows",
+          "startedAt"
         ],
         "type": "object"
       },
@@ -63,6 +118,47 @@
         ],
         "type": "object"
       },
+      "MethodKind": {
+        "enum": [
+          "VAULT_CODE",
+          "RECOVERY_KEY"
+        ],
+        "type": "string"
+      },
+      "MethodState": {
+        "enum": [
+          "UNTESTED",
+          "ENROLLED",
+          "ACTIVE"
+        ],
+        "type": "string"
+      },
+      "MethodView": {
+        "properties": {
+          "createdAt": {
+            "$ref": "#/components/schemas/Instant"
+          },
+          "id": {
+            "$ref": "#/components/schemas/UUID"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/MethodKind"
+          },
+          "lastUsedAt": {
+            "$ref": "#/components/schemas/Instant"
+          },
+          "state": {
+            "$ref": "#/components/schemas/MethodState"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "state",
+          "createdAt"
+        ],
+        "type": "object"
+      },
       "ModelGroup": {
         "properties": {
           "id": {
@@ -76,6 +172,14 @@
           "id",
           "name"
         ],
+        "type": "object"
+      },
+      "NewVault": {
+        "properties": {
+          "restart": {
+            "type": "boolean"
+          }
+        },
         "type": "object"
       },
       "ProviderView": {
@@ -197,6 +301,49 @@
           "operator"
         ],
         "type": "string"
+      },
+      "UUID": {
+        "format": "uuid",
+        "pattern": "[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{12}",
+        "type": "string"
+      },
+      "VaultState": {
+        "enum": [
+          "SETUP",
+          "ACTIVE",
+          "CLOSING"
+        ],
+        "type": "string"
+      },
+      "VaultView": {
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/UUID"
+          },
+          "keyChange": {
+            "$ref": "#/components/schemas/KeyChangeView"
+          },
+          "methods": {
+            "items": {
+              "$ref": "#/components/schemas/MethodView"
+            },
+            "type": "array"
+          },
+          "state": {
+            "$ref": "#/components/schemas/VaultState"
+          },
+          "version": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "state",
+          "version",
+          "methods"
+        ],
+        "type": "object"
       }
     }
   },
@@ -280,6 +427,54 @@
           }
         },
         "x-needs": "A"
+      }
+    },
+    "/api/vault": {
+      "get": {
+        "operationId": "vaultGet",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VaultView"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "x-needs": "S"
+      },
+      "post": {
+        "operationId": "vaultCreate",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewVault"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VaultView"
+                }
+              }
+            },
+            "description": "Created"
+          }
+        },
+        "x-errors": [
+          "vault_exists"
+        ],
+        "x-idempotent": true,
+        "x-needs": "L"
       }
     }
   }

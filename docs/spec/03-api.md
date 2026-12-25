@@ -65,7 +65,7 @@ Steps 5 to 8 are one filter. It reads the annotation `@Needs` of the REST method
 
 Step 8 stands before step 11: a locked vault answers the same for each ID, real or not.
 
-A new user row (`app_user`) is made at the first `GET /api/me` after the login. This is part of the login, not a change by GET that another site could use: it holds only the `sub`, a random `LogUserId` and default values. Two first calls at the same time make one row.
+A new user row (`app_user`) is made at the first `GET /api/me` after the login. This is part of the login, not a change by GET that another site could use: it holds only the `sub`, a random `LogUserId` and default values. Two first calls at the same time make one row. `POST /api/vault` makes no user row. Without one it answers 401 `login_required`, and the page starts again with `GET /api/me`.
 
 After an account deletion, the login cookie of the browser can still be valid for a short time. The service keeps the `sub` in memory for 10 minutes (T, longer than the 5 minutes of the access token). In this time it makes no new row for it, ends the local login and answers as `ANONYMOUS`. After that, a renewal fails, because the Keycloak user is gone.
 

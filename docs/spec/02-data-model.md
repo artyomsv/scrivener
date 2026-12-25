@@ -183,6 +183,7 @@ SQL errors:
 | `DV001` | Old epoch (own code, section 6.3) | Read the epoch again and repeat once. Then `key_change_running` |
 | `40001`, `40P01` | Serialisation fault, deadlock | Repeat the whole block once. Then `service_unavailable` |
 | none on `idempotency_key_pk` | Second request with the same key. The `INSERT` has `ON CONFLICT DO NOTHING`: it waits for the first transaction and then adds no row | Replay, see [03, section 5](03-api.md) |
+| none on `vault_owner_uq` | Two `POST /api/vault` of one user at the same time. The `INSERT` has `ON CONFLICT DO NOTHING`, as above | `vault_exists` for the second one |
 | `23505` on `unlock_method_one_new_uq` | Two replacements of the same kind at the same time | `state_conflict` |
 | `23505` on `key_change_one_running_uq` | A second key change while one runs | `key_change_running` |
 | `57014`, `55P03` | Time limit, lock limit | `service_unavailable` |

@@ -149,7 +149,7 @@ The test is in tier 2, in the tests of `vault-service`. A test of the running st
 | `ID` | Path has an ID | Each attacker sends the ID of A with a **valid** body. Answer: 404 `not_found` |
 | `BODY_ID` | Body has an ID, for example documents of a run or the receipt of a freeze | 404 `not_found`, nothing is created |
 | `LIST` | Gives many records | No ID, name or count of A |
-| `SELF` | Only the own user | B sees B |
+| `SELF` | Only the own user | B sees B. A and B have a vault, so `vault_exists` is a good answer of the path that makes one |
 | `ROLE` | Admin path | Users without the role: 403 `role_missing` |
 | `PUBLIC` | Anonymous or public data | No user data in the answer |
 
