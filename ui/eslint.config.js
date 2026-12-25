@@ -157,6 +157,11 @@ export default defineConfig(
     files: ["src/session/returnPath{,.test}.ts"],
     rules: globalsExcept("sessionStorage"),
   },
+  {
+    // Tests look with it if the code writes a line.
+    files: ["src/test/watchConsole.ts"],
+    rules: globalsExcept("console"),
+  },
   // Tests show TEST- texts, and only developers read the component page.
   {
     files: [...TESTS, "src/app/componentPage/**"],

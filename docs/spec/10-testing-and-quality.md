@@ -513,7 +513,7 @@ Rules:
 | T-OPS-07 | Operator page: only technical data; T-CAN markers are not there; users without the role get 403 | 2, 4 |
 | T-OPS-08 | Log clean-up deletes only lines older than L70; the write-once copy cannot be deleted before its time (gate step) | 2 |
 | T-OPS-09 | Image rules: user, no shell in `agent` and `gateway`, no network tools, no secret, options, model hashes, licence list | 3 |
-| T-OPS-10 | Security headers on `/`, a hashed file, `/api`, 404, 413, 421 and 502 | 3 |
+| T-OPS-10 | Security headers on `/`, a hashed file, `/api`, 404, 413, 421, 429 and 502 | 3 |
 | T-OPS-11 | TLS: each connection of part 09, section 8, refuses a certificate of another CA and a wrong name. PostgreSQL refuses a connection without TLS | 3 |
 | T-OPS-12 | Access log: each action of README 18 writes exactly one line with the right record ID and no text; the user sees only own lines | 2 |
 | T-OPS-13 | The same image digests run in Docker and in kind | 5 |
@@ -707,7 +707,7 @@ Tests that are not in the tables (for example T-ARC-14 or T-SES-08) guard a cont
 | FR-83 | M | 07 | T-PAC-05 |
 | FR-84 | C | 07 | later |
 | FR-85 | C | 07 | later |
-| FR-86 | C | 07 | later; T-ARC-03, T-ARC-35 and T-PAC-01 keep the way open |
+| FR-86 | C | 07 | later; T-ARC-03, T-ARC-35, T-OPS-01 and T-PAC-01 keep the way open |
 | FR-87 | M | 07, 08 | T-PAC-02 |
 | FR-88 | S | 07 | later |
 | FR-89 | M | 07, 08 | T-PAC-06 |
@@ -769,7 +769,7 @@ Tests that are not in the tables (for example T-ARC-14 or T-SES-08) guard a cont
 | NFR-57 | 05 | T-UPL-01, T-UPL-04 |
 | NFR-58 | 02, 09 | T-OPS-08, T-OPS-02 |
 | NFR-60 | 09 | T-OPS-13, T-OPS-06, T-ARC-15 |
-| NFR-61 | 09 | T-OPS-04 |
+| NFR-61 | 09 | T-OPS-01, T-OPS-04 |
 | NFR-62 | 09 | T-CAN-01, T-ARC-06, T-ARC-13, T-ARC-31 to T-ARC-33, T-OPS-01 |
 | NFR-63 | 09 | T-OPS-09, T-ARC-17, T-ARC-27, scans of part 09, section 6 |
 | NFR-64 | 09, 08 | T-UIX-02, T-OPS-10, T-ARC-23 |
