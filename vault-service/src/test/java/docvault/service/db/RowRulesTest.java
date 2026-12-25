@@ -22,6 +22,7 @@ import org.junit.jupiter.api.Test;
 class RowRulesTest {
 
     private static final String PLANTED = "vault.test_planted";
+    private static final String LOG = "audit.access_log";
     private static final String CREATE =
             "CREATE TABLE vault.test_planted (sub TEXT, vault_id UUID); ";
     private static final String ENABLE =
@@ -66,10 +67,9 @@ class RowRulesTest {
     void eachTableHasTheRulesOfTheSpecification() throws SQLException {
         List<String> names = Catalog.tables().stream().map(Catalog.Table::name).toList();
 
-        assertTrue(names.containsAll(List.of("vault.app_user", "vault.vault")), names::toString);
-        assertEquals(
-                List.of(),
-                RowRules.faults(Catalog.tables(), SpecLists.access(), SpecLists.vaultOnInsert()));
+        assertTrue(
+                names.containsAll(List.of("vault.app_user", "vault.vault", LOG)), names::toString);
+        assertEquals(List.of(), faultsOfTheDatabase());
     }
 
     @Test
@@ -145,17 +145,39 @@ class RowRulesTest {
     }
 
     @Test
+    void aWrongPolicyOfTheAccessLogIsFound() throws SQLException {
+        assertEquals(
+                List.of(
+                        LOG
+                                + " has the wrong policy more PERMISSIVE UPDATE {public} USING true"
+                                + " CHECK -"),
+                MigratedDatabase.whileChanged(
+                        "CREATE POLICY more ON audit.access_log FOR UPDATE USING (true)",
+                        "DROP POLICY more ON audit.access_log",
+                        RowRulesTest::faultsOfTheDatabase));
+        assertEquals(
+                List.of(
+                        LOG
+                                + " does not have the policy old_rows PERMISSIVE ALL"
+                                + " {docvault_logclean} USING (at < (now() - '1 year'::interval))"
+                                + " CHECK -",
+                        LOG
+                                + " has the wrong policy old_rows PERMISSIVE ALL"
+                                + " {docvault_logclean} USING (at < (now() - '1 mon'::interval))"
+                                + " CHECK -"),
+                MigratedDatabase.whileChanged(
+                        "ALTER POLICY old_rows ON audit.access_log"
+                                + " USING (at < now() - interval '1 month')",
+                        "ALTER POLICY old_rows ON audit.access_log"
+                                + " USING (at < now() - interval '12 months')",
+                        RowRulesTest::faultsOfTheDatabase));
+    }
+
+    @Test
     void aTableThatTheSpecificationDoesNotKnowIsFound() throws SQLException {
         assertEquals(
                 List.of(PLANTED + " is not in README, section 7"),
-                MigratedDatabase.whileChanged(
-                        CREATE,
-                        DROP,
-                        () ->
-                                RowRules.faults(
-                                        Catalog.tables(),
-                                        SpecLists.access(),
-                                        SpecLists.vaultOnInsert())));
+                MigratedDatabase.whileChanged(CREATE, DROP, RowRulesTest::faultsOfTheDatabase));
         assertEquals(List.of(PLANTED + " has the access P in a schema of users"), faults("P", ""));
         assertEquals(
                 List.of(PLANTED + " has an access that this test does not know: U by TEST"),
@@ -172,6 +194,10 @@ class RowRulesTest {
                                         "ops.test", "docvault_app", false, false, List.of())),
                         Map.of("ops.test", "S"),
                         Set.of()));
+    }
+
+    private static List<String> faultsOfTheDatabase() throws SQLException {
+        return RowRules.faults(Catalog.tables(), SpecLists.access(), SpecLists.vaultOnInsert());
     }
 
     private static List<String> faults(String access, String rules) throws SQLException {

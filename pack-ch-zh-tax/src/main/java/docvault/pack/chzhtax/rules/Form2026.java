@@ -82,7 +82,7 @@ final class Form2026 {
                 .openOne("5.4", "163", "Weitere Einkünfte")
                 .openOne("5.5", "164", "Kapitalabfindungen für wiederkehrende Leistungen")
                 .openOne("6", "188", "Nettoertrag aus Liegenschaften")
-                .one("7", "199", INCOME_TOTAL)
+                .totalOne("7", "199", INCOME_TOTAL)
                 .build();
     }
 
@@ -117,23 +117,23 @@ final class Form2026 {
                 .two("16.5", "284", "Weitere Abzüge (z.B. Beiträge an politische Parteien)")
                 .two("16.6", "376", "Abzug für fremdbetreute Kinder")
                 .two("17", "290", "Sonderabzug bei Erwerbstätigkeit beider Ehegatten/Partn.")
-                .two("18", "299", DEDUCTIONS_TOTAL)
+                .totalTwo("18", "299", DEDUCTIONS_TOTAL)
                 .build();
     }
 
     private static FormSection incomeTotal() {
         return new SectionBuilder("income_total", "Einkommensberechnung")
-                .two("19", "199", INCOME_TOTAL)
-                .two("20", "299", DEDUCTIONS_TOTAL)
-                .two("21", "310", "Nettoeinkommen")
+                .totalTwo("19", "199", INCOME_TOTAL)
+                .totalTwo("20", "299", DEDUCTIONS_TOTAL)
+                .totalTwo("21", "310", "Nettoeinkommen")
                 .two("22.1", "320", "Krankheits- und Unfallkosten")
                 .two("22.2", "324", "Gemeinnützige Zuwendungen")
-                .two("23", "350", "Reineinkommen")
+                .totalTwo("23", "350", "Reineinkommen")
                 .two("24.1", "370", "Abzug für Kinder in Ihrem Haushalt")
                 .openTwo("24.1", "372", "Abzug für Kinder ausserhalb Ihres Haushaltes")
                 .openTwo("24.2", "374", "Abzug für unterstützte Personen")
                 .only(Column.FEDERAL, "24.3", "365", "Abzug für Ehegatten / Partn.")
-                .two("25", "390", "Steuerbares Einkommen gesamt")
+                .totalTwo("25", "390", "Steuerbares Einkommen gesamt")
                 .openOnly(
                         Column.STATE, "26.1", "394", "Auf steuerbare Einkünfte in anderen Kantonen")
                 .openTwo("26.2", "396", "Auf steuerbare Einkünfte im Ausland")
@@ -158,9 +158,9 @@ final class Form2026 {
                         "32",
                         "430",
                         "Eigenkapital Selbständigerwerbender ohne Geschäftswertschriften")
-                .one("33", "460", "Total der Vermögenswerte")
+                .totalOne("33", "460", "Total der Vermögenswerte")
                 .one("34", "470", "Schulden")
-                .one("35", "490", "Steuerbares Vermögen gesamt")
+                .totalOne("35", "490", "Steuerbares Vermögen gesamt")
                 .openOne("36.1", "494", "Auf steuerbare Vermögenswerte in anderen Kantonen")
                 .openOne("36.2", "496", "Auf steuerbare Vermögenswerte im Ausland")
                 .openOne("37", "498", "Steuerbares Vermögen im Kanton Zürich")

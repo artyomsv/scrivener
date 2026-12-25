@@ -1,0 +1,41 @@
+package docvault.service.account;
+
+import docvault.service.ops.ReleaseVersion;
+import jakarta.inject.Inject;
+import jakarta.ws.rs.GET;
+import jakarta.ws.rs.Path;
+import jakarta.ws.rs.Produces;
+import jakarta.ws.rs.core.MediaType;
+
+/** GET /api/me. It is open for everybody, and it never makes a session longer. */
+@Path("/api/me")
+public class MeResource {
+
+    private final CurrentUser user;
+    private final Users users;
+    private final ReleaseVersion release;
+
+    @Inject
+    MeResource(CurrentUser user, Users users, ReleaseVersion release) {
+        this.user = user;
+        this.users = users;
+        this.release = release;
+    }
+
+    @GET
+    @Produces(MediaType.APPLICATION_JSON)
+    public Me me() {
+        return user.login().map(this::known).orElseGet(() -> Me.anonymous(release.current()));
+    }
+
+    private Me known(Login login) {
+        Users.Stored stored = users.readOrCreate();
+        return new Me(
+                stored.appState(),
+                user.roles(),
+                stored.language(),
+                login.name(),
+                login.email(),
+                release.current());
+    }
+}

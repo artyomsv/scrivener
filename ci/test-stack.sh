@@ -2,6 +2,7 @@
 # Starts the whole local stack as a person does (part 09, section 10.2), from a copy of the committed
 # files. It looks at web, vault-service and Keycloak, makes a login with create-user.sh and runs the
 # tests of the module stack-tests. Then planted faults must turn the named cases red.
+# ci/tls-cases.sh has the cases of the certificates inside the stack.
 # ci/test-local-stack.sh has the cases of the storages and the jobs. Needs Linux with Docker, bash, curl,
 # git, jq, the JDK and the images of ci/build.sh. Not as root. It prints no password.
 # shellcheck disable=SC2016 # Texts for the shell in the container.
@@ -20,10 +21,14 @@ cases=0
 red=0
 
 clean_up() {
+  remove_tls_containers
   if [[ -f $local/.env ]]; then docker compose down --volumes >/dev/null 2>&1 || true; fi
   rm -rf "$work"
 }
 trap clean_up EXIT
+
+# shellcheck source=ci/tls-cases.sh
+. "$root/ci/tls-cases.sh"
 
 same() { # title, expected, actual
   cases=$((cases + 1))
@@ -214,7 +219,7 @@ test_with_java() {
   local class results=$root/stack-tests/build/test-results/testStack
   rm -rf "$results"
   (cd "$root" && ./gradlew :stack-tests:testStack "-PstackFolder=$local" --console=plain) >"$work/gradle" 2>&1 || true
-  for class in AppTest LoginTest; do
+  for class in AppTest LoginTest TlsTest; do
     same "stack-tests: $class" passed \
       "$(grep -qE '<testsuite .*tests="[1-9][0-9]*" skipped="0" failures="0" errors="0"' "$results/TEST-docvault.stack.$class.xml" 2>/dev/null && echo passed || echo failed)"
   done
@@ -265,6 +270,13 @@ tables() { # all rows of the database of the app
     "host=postgres.localhost user=postgres dbname=docvault sslmode=verify-full sslrootcert=/run/secrets/tls_ca"
 }
 
+# After the two logins of LoginTest with the same person
+test_user_row() {
+  same "one person has one row after two logins" 1 \
+    "$(tables | sed -n '/^COPY vault\.app_user /,/^\\\.$/p' | grep -c $'\tACTIVE\t' || true)"
+  same "no table holds the name of the login" 0 "$(tables | grep -ciF TEST-user || true)"
+}
+
 # After the logins of LoginTest
 test_tokens() {
   same "the search finds a cookie, a token and the bytes of a token" 3 \
@@ -304,9 +316,12 @@ if [[ $started == yes ]]; then
   test_health_checks
   test_internal_port
   test_issuer
+  # Its faults are planted in its own cases, not in compose.yml.
+  if [[ -z ${FAULT:-} ]]; then test_tls; fi
   test_create_user
   test_with_java
   test_logs
+  test_user_row
   test_tokens
 fi
 if [[ -z ${FAULT:-} && $red -eq 0 ]]; then
