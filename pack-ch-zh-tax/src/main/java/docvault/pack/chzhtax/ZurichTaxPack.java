@@ -19,7 +19,6 @@ import docvault.pack.api.SourceNeed;
 import docvault.pack.api.SplitDef;
 import docvault.pack.api.YearFacts;
 import docvault.pack.api.YearSupport;
-
 import java.util.List;
 import java.util.Optional;
 

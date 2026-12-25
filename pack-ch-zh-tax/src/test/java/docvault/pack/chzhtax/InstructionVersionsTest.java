@@ -8,9 +8,6 @@ import docvault.pack.api.AgentDef;
 import docvault.pack.api.DocumentTypeDef;
 import docvault.pack.api.ExtractionDef;
 import docvault.pack.api.SplitDef;
-
-import org.junit.jupiter.api.Test;
-
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -24,6 +21,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
+import org.junit.jupiter.api.Test;
 
 /**
  * T-PAC-10: a changed instruction has a new version. Each stored value and answer names the

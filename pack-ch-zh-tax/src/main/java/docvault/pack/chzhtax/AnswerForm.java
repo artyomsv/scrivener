@@ -34,7 +34,7 @@ final class AnswerForm {
                     "required": ["fieldId", "page", "quote", "amount", "currency", "text",
                                  "unsure"],
                     "properties": {
-                      "fieldId": { "type": "string", "enum": [%1$s] },
+                      "fieldId": { "type": "string", "enum": [FIELD_IDS] },
                       "page": { "type": "integer" },
                       "quote": {
                         "type": "string",
@@ -55,7 +55,7 @@ final class AnswerForm {
                 },
                 "notFound": {
                   "type": "array",
-                  "items": { "type": "string", "enum": [%1$s] },
+                  "items": { "type": "string", "enum": [FIELD_IDS] },
                   "description": "field IDs that are not on the paper"
                 }
               }
@@ -65,7 +65,8 @@ final class AnswerForm {
     private AnswerForm() {}
 
     static String of(List<String> fieldIds) {
-        return SCHEMA.formatted(
-                fieldIds.stream().map(id -> "\"" + id + "\"").collect(Collectors.joining(", ")));
+        String ids =
+                fieldIds.stream().map(id -> "\"" + id + "\"").collect(Collectors.joining(", "));
+        return SCHEMA.replace("FIELD_IDS", ids);
     }
 }

@@ -3,7 +3,6 @@ package docvault.service.pack;
 import static docvault.service.pack.SmallPack.OTHER;
 import static docvault.service.pack.SmallPack.field;
 import static docvault.service.pack.SmallPack.type;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -15,14 +14,12 @@ import docvault.pack.api.FieldDef;
 import docvault.pack.api.Pack;
 import docvault.pack.api.PackInfo;
 import docvault.pack.api.YearSupport;
-
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
-
 import java.util.List;
 import java.util.Optional;
 import java.util.ServiceConfigurationError;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /** T-OPS-01: start check 13. The two packs for tests are in META-INF/services. */
 @Covers("FR-86")

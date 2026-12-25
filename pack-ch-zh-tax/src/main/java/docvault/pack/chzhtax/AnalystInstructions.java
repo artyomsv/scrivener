@@ -1,7 +1,6 @@
 package docvault.pack.chzhtax;
 
 import docvault.pack.api.AgentDef;
-
 import java.util.List;
 
 /**

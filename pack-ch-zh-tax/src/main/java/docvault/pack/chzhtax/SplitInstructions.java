@@ -2,7 +2,6 @@ package docvault.pack.chzhtax;
 
 import docvault.pack.api.DocumentTypeDef;
 import docvault.pack.api.SplitDef;
-
 import java.util.List;
 import java.util.stream.Collectors;
 
