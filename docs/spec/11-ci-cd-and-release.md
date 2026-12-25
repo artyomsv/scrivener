@@ -111,7 +111,7 @@ For comparison, measured in the model project: a normal pull request 9.9 min (p5
 2. **Cancel:** an older run is cancelled only on pull requests. On `master` a running run always ends.
 3. **Names of the required checks are unique.** GitHub compares only the name of the job. So the jobs are called `ci gate`, `security gate`, `images gate`, `cluster gate`, not four times `gate`.
 4. **Every job of a workflow is in the `needs` list of its gate job.** The gate runs with `if: always()`. It accepts `skipped` only for a job that the job `changes` switched off by name. `ci/gate-needs.sh` compares the list of `ci.yml` with its jobs. A workflow with one job uses this job as the gate. The gate has no other `if`, because GitHub counts a skipped required check as passed.
-5. **A required check always starts.** No path filter on a `pull_request` trigger. A job without work ends green in seconds.
+5. **A required check always starts.** No path filter on a `pull_request` trigger. Exception: `official-samples.yml`, which is no required check (section 4.11). A job without work ends green in seconds.
 6. **A test that needs a container, a stack or a cluster never comes from the build cache** (`outputs.cacheIf { false }`). Else a new version of the environment shows an old green result.
 7. A test that fails writes its full message into the job log, not only into an artifact.
 8. Each job has a time limit. Each download has three tries with a pause; Gradle has six (`gradle.properties`). Maven Central also refuses some CI machines for longer than six tries, with "429 Too Many Requests" (read in the logs of 24 and 25.12.2026). So in CI, `.github/actions/setup-java` sets `MAVEN_CENTRAL_COPY`, and Gradle asks a copy of Maven Central at Google first, then Maven Central. The copy is never asked for a group that starts with `docvault`. If it does not answer at the start of a job, the job uses only Maven Central and shows a warning. If it stops to answer later, the job is red after six tries. Gradle compares each file with the hash in Git as before, and a file that nobody has stops the build. `ci/gradle-base-check.sh mirror` checks all of this except the question at the start. A new hash must be confirmed by Maven Central or the plugin portal itself: `ci/dependency-files.sh` loads the file from there and compares. No test has an automatic repeat, except at night (section 7.7).
@@ -372,7 +372,7 @@ A pull request from a fork can read caches of `master` (GitHub rule). So no secr
 
 The proof of the SHA-256 tool chain (CD01) uses a real pull request already in mode A.
 
-Rules on GitHub, set by hand by the owner, and checked by `ci/repo-settings-check.sh A` or `B`, for the mode. The exact values are in `ci/repo-settings.expected`; this table and that file change together. The required checks come from the workflows that run on pull requests. An environment may be missing until its workflow exists. A setting that cannot be read is a fault. The owner runs this script on his machine, because reading the settings needs a strong token, and such a token never goes into a workflow:
+Rules on GitHub, set by hand by the owner, and checked by `ci/repo-settings-check.sh A` or `B`, for the mode. The exact values are in `ci/repo-settings.expected`; this table and that file change together. The required checks come from the workflows that run on pull requests. A workflow with a path filter on `pull_request` gives none, because a required check that does not start blocks each other pull request. The script prints it with the word `skip`. Today this is only `official-samples.yml` (section 4.11); T-ARC-27 refuses a path filter in each other workflow. An environment may be missing until its workflow exists. A setting that cannot be read is a fault. The owner runs this script on his machine, because reading the settings needs a strong token, and such a token never goes into a workflow:
 
 | Rule | Mode A | Mode B |
 |---|---|---|
@@ -384,7 +384,7 @@ Rules on GitHub, set by hand by the owner, and checked by `ci/repo-settings-chec
 | Branch must be up to date before the merge | - | no. `master` tests each merge; this saves one more run per pull request |
 | Bypass | - | nobody. In an emergency the owner changes the rule by hand; GitHub keeps a record |
 | Tags `v*` | Only the owner makes them. Nobody moves or deletes them | same |
-| Pull requests | Only from people with access to the repository ("Collaborators only"). This agrees with the rule "no outside contributions". That Dependabot still works then: not verified | same |
+| Pull requests | Only from people with access to the repository ("Collaborators only"). This agrees with the rule "no outside contributions". Dependabot still opens pull requests then (seen on 24.12.2026) | same |
 | Runs of outside people | Need an approval, for **all** outside people. The GitHub default asks only for the first one | same |
 | Foreign actions | Only those of `actions`, `github` and `gradle/actions`, and GitHub refuses one without a full commit ID | same |
 | Default token | read only; it cannot approve a pull request | same |
@@ -1115,9 +1115,9 @@ A warning in two weeks in a row opens or updates one issue, "Pipeline warning". 
 | Limit of jobs at the same time and cache limit for this account. GitHub documents 20 jobs for the Free plan. Measured on 24.12.2026, 15:38 to 17:40 UTC, from the times of 571 jobs of 114 runs: max 19 at the same time ([run](https://github.com/artyomsv/scrivener/actions/runs/51622098730)). Up to 43 jobs waited, and at that moment only 7 ran. So the limit is at least 19, and a job can also wait below it. The cache had 8.4 GB. Open: the exact numbers and the reason for this wait, because other repositories of the account share the limit and were not measured | A week with more runs, section 14 |
 | The weekly report of `pipeline-numbers.yml` on GitHub: the token may read the runs, 300 calls fit into the time limit, and `github-actions[bot]` writes both issues. The self-test uses a small program instead of GitHub | First Monday after the merge, and the first warning in two weeks in a row |
 | The workflow token can create and link each package without a step by hand | CD17 |
-| Dependabot with "pull requests from collaborators only" | CD08 |
-| Dependabot offers patches of Quarkus 3.40, and nothing from 3.41 on, for the BOM and the plugin | First pull request of Dependabot for Gradle after the merge |
-| The changelog gate skips a real pull request of Dependabot, and the run on `master` after its merge: GitHub names `dependabot[bot]` as the author of the squash commit | First pull request of Dependabot |
+| Dependabot updates npm: its run of 24.12.2026 stopped at the time limit of 55 minutes. The last command, `npm install typescript@7.0.2 --force`, wrote nothing more after some seconds. The cause is not known ([run](https://github.com/artyomsv/scrivener/actions/runs/51644916537)) | Next run on a Wednesday |
+| Dependabot offers patches of Quarkus 3.40. That it leaves out 4.0.2 for the BOM and the plugin was seen on 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51644914552)) | First patch of 3.40 after this day |
+| The changelog gate skips the run on `master` after the merge of a pull request of Dependabot: GitHub names `dependabot[bot]` as the author of the squash commit. For the pull request itself this was seen on 24.12.2026 ([job](https://github.com/artyomsv/scrivener/actions/runs/51642725101/job/159629112037)) | First merge of a pull request of Dependabot |
 | Gradle compares files from a restored cache with the hashes in Git | CD18 |
 | A green `java-fast` on `master` saves the cache of Gradle, and a job of a pull request takes it (section 4.10) | First run on `master` after the merge |
 | Scan of the parts lists finds the same as the scan of the real images. For a test image it does (`ci/test-image-scan.sh`) | CD22 |

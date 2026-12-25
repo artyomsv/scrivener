@@ -235,12 +235,32 @@ test_workflows() {
   printf 'on:\n  pull_request:\njobs:\n  TEST-a:\n    steps: []\n  TEST-b:\n    steps: []\n' >"$folder/TEST-bad.yml"
   run B
   same "a workflow with several jobs and no gate" "WEAKER 1" "$(result TEST-bad.yml)"
+  test_paths "$folder/TEST-bad.yml"
   rm "${folder:?}"/*
   run B
   same "no workflow with a check is a fault" 2 "$code"
-  cp "$(dirname "$self")"/../.github/workflows/{ci,security}.yml "$folder"
+  cp "$(dirname "$self")"/../.github/workflows/{ci,security,official-samples}.yml "$folder"
   run B
   same "the real workflows give their two checks" 2 "$(grep -cE '^WEAKER Required check "(ci|security) gate": ' "$work/log")"
+  same "the real workflow with paths gives no check" "skip 1" "$(result official-samples.yml)"
+}
+
+test_paths() { # workflow file
+  local jobs='jobs:\n  TEST-a:\n    steps: []\n  TEST-b:\n    steps: []\n' key
+  for key in paths paths-ignore; do
+    printf '%b' "on:\n  push:\n  pull_request:\n    $key:\n      - TEST/**\n$jobs" >"$1"
+    run B
+    same "a pull request with $key needs no gate" "skip 0" "$(result TEST-bad.yml)"
+    printf '%b' "on:\n  pull_request:\n  push:\n    $key:\n      - TEST/**\n$jobs" >"$1"
+    run B
+    same "a push with $key still needs a gate" "WEAKER 1" "$(result TEST-bad.yml)"
+  done
+  printf '%b' "on:\n  pull_request: { paths: [TEST/**] }\n$jobs" >"$1"
+  run B
+  same "paths in one line need no gate" "skip 0" "$(result TEST-bad.yml)"
+  printf 'on:\n  pull_request:\n    paths: [TEST/**]\njobs:\n  TEST-paths:\n    steps: []\n' >"$1"
+  run B
+  same "the only job of a workflow with paths is not required" "0 0" "$code $(grep -c 'Required check "TEST-paths"' "$work/log")"
 }
 
 test_calls() {
@@ -290,6 +310,8 @@ if [[ -z ${SCRIPTS:-} ]]; then
   plant "no log shows a token" $check "s/grep -oE 'HTTP .*error\"/cat \"\$work\/error\"/" test_not_read test_calls
   plant "a hidden list of people is a fault" repo-settings.jq 's/^def bypass_of_master:$/def bypass_of_master: []; def unused:/' test_not_read
   plant "each row has a case with a weaker setting" repo-settings.expected '/^AB | No force push/s/$/\nAB | TEST | TEST | repository | "TEST" | "TEST"/'
+  plant "a pull request with paths needs no gate" $check 's/ filtered = 1$/ filtered = 0/' test_workflows
+  plant "a push with paths still needs a gate" $check 's/event == "pull_request" && //' test_workflows
   fault_results
 fi
 
