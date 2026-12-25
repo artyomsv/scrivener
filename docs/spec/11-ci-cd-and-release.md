@@ -974,7 +974,7 @@ This is the contract for the chart, the scripts and runbook R10. The other side 
 - The chart puts the label `app.kubernetes.io/component` on each object, so that a staged apply is possible: `kubectl apply --selector 'app.kubernetes.io/component!=sandbox-runner'` is step 5, and the same with `=` is step 7. The three namespaces and their `default-deny` have the component `base`; before the first start they come first, then the Secrets.
 - The chart can take a pull secret by name for each namespace that has pods. Our public images need none; a copy in another registry can.
 - **The chart has no hook and nothing that goes back by itself.**
-- The version is **not** a value of the pod template. It comes from a mounted file that the service reads again. So a release that does not change `vault-service` does not restart it. The time until a running pod sees the new file: section 14.
+- The version is **not** a value of the pod template. It comes from a mounted file that the service reads again. So a release that does not change `vault-service` does not restart it. A running pod saw the new file after 82 s on kind (section 16).
 - The file holds only the version `X.Y.Z` and at most one line end. Its path is `docvault.release.version-file`. The service reads max 64 bytes, and again when a question comes and the last reading is older than 10 s (T).
 - Without the file the answer is the text `local`. A file with another form, or one that cannot be read, never changes the answer: the last good version stays, and the log gets `release_file_refused` with the code `release_file_not_valid` or `release_file_unreadable`. The smoke test then sees the wrong version.
 - The build of the image sets `DOCVAULT_BUILD_COMMIT` to the full commit ID. The start log shows its first 12 characters.
@@ -1132,7 +1132,7 @@ A warning in two weeks in a row opens or updates one issue, "Pipeline warning". 
 | Local CA in the full Chromium, Firefox and WebKit. The headless shell and Node are tested (section 7.1) | CD15, CD25 |
 | One-time code only once, and making a second factor through the admin API of Keycloak | CD24 |
 | `COPY --link` on a new base keeps our layers. With the builder of the Docker daemon it does not: each layer got a new ID, also with equal files, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51578566869)). Open: another builder, and fixed times in the layers | CD18 |
-| Time until a mounted file with the version is visible in a running pod | CD27 |
+| Time until a mounted file with the version is visible in a running pod. On kind it was 82 s, measured once, 25.12.2026 ([job](https://github.com/artyomsv/scrivener/actions/runs/51789771146/job/160111874478)). `ci/test-cluster.sh` prints it in each run. Open: k3s | E36-10 |
 | ClamAV with a very small signature file. An own signature works without the age option, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51482966641)). Open: a signature for the EICAR text, and the age check without a dated file | Step 3a |
 | Size of `docproc`, and time to load it. The trial image with three OCR engines has 2,730,924,562 bytes, not compressed, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51482966641)). Open: the compressed size and the time | Spike 2 |
 | GitHub rules and prices for a private repository | Before the change |
