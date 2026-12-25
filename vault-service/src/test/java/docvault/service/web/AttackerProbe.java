@@ -84,6 +84,17 @@ public class AttackerProbe {
         return new Page<>(items, items.size(), 0, 50);
     }
 
+    /** The records are right, but the number counts those of all users. */
+    @GET
+    @Needs(State.L)
+    @Path("/operator-counts")
+    @Operation(operationId = "testOperatorCountList")
+    public Page<UUID> countForOperators() {
+        List<UUID> own = records.recordsOf(user.requireSub());
+        int total = has(Role.OPERATOR) ? records.owners().size() : own.size();
+        return new Page<>(own, total, 0, 50);
+    }
+
     @GET
     @Needs(State.OP)
     @Path("/open-staff")

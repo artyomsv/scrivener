@@ -115,6 +115,7 @@ class IsolationFrameTest {
         "testRecordGet, testEditorRecordGet, corpus-editor sends the ID of A and gets 200",
         "testRecordGet, testNoVaultRecordGet, no-vault sends the ID of A and gets 200",
         "testRecordList, testOperatorRecordList, the answer for operator holds a text of A",
+        "testRecordList, testOperatorCountList, the list of operator changes with a new record",
         "testStaffGet, testOpenStaffGet, the answer for operator holds a text of A",
         "testFactGet, testChangingFactGet, B changed a record of A",
         "testSelectionCreate, testMakingSelectionCreate, a refused request changed a row of B"

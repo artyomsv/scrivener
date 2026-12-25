@@ -146,13 +146,25 @@ final class IsolationAttack {
 
     private void readTheList() throws IOException, InterruptedException {
         askAsEachAttacker();
-        HttpResponse<String> before = mustAnswer(b, List.of());
-        expect(b.hasARecordIn(before), "the list of B holds no record of B");
+        expect(b.hasARecordIn(mustAnswer(b, List.of())), "the list of B holds no record of B");
+        // A number can count the records of A, also only for a role.
+        List<String> before = listsOfTheAttackers();
         users.addOneOfEachKind(a);
-        HttpResponse<String> after = mustAnswer(b, List.of());
-        expect(
-                withoutRequestId(before).equals(withoutRequestId(after)),
-                "the list of B changes with a new record of A");
+        List<String> after = listsOfTheAttackers();
+        for (int place = 0; place < before.size(); place++) {
+            String name = users.attackers().get(place).name();
+            expect(
+                    before.get(place).equals(after.get(place)),
+                    "the list of " + name + " changes with a new record of A");
+        }
+    }
+
+    private List<String> listsOfTheAttackers() throws IOException, InterruptedException {
+        List<String> lists = new ArrayList<>();
+        for (Person attacker : users.attackers()) {
+            lists.add(withoutRequestId(attack(attacker, List.of())));
+        }
+        return lists;
     }
 
     private void readTheOwnUser() throws IOException, InterruptedException {
