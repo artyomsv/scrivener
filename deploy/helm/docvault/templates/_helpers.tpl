@@ -3,6 +3,11 @@
 {{ .Values.publicHost }}{{ if ne (int .Values.publicPort) 443 }}:{{ int .Values.publicPort }}{{ end }}
 {{- end }}
 
+{{/* The address of the login. The browser and vault-service use the same one. */}}
+{{- define "docvault.loginOrigin" -}}
+https://{{ .Values.login.host }}{{ if ne (int .Values.login.port) 443 }}:{{ int .Values.login.port }}{{ end }}
+{{- end }}
+
 {{/* What a Service or a Deployment selects. Call: list <root> <component> */}}
 {{- define "docvault.selector" -}}
 app.kubernetes.io/instance: {{ (index . 0).Release.Name }}
@@ -10,12 +15,13 @@ app.kubernetes.io/component: {{ index . 1 }}
 {{- end }}
 
 {{/*
-Name and labels of an object in the first namespace. The version is not a label: a release that does
-not change a pod does not restart it (part 11, section 11.4). Call: list <root> <component> <name>
+Name and labels of an object. The version is not a label: a release that does not change a pod does not
+restart it (part 11, section 11.4). Without the last word it is in the first namespace.
+Call: list <root> <component> <name> ["-data"]
 */}}
 {{- define "docvault.metadata" -}}
 name: {{ index . 2 }}
-namespace: {{ (index . 0).Release.Name }}
+namespace: {{ (index . 0).Release.Name }}{{ if gt (len .) 3 }}{{ index . 3 }}{{ end }}
 labels:
   app.kubernetes.io/name: docvault
   {{- include "docvault.selector" . | nindent 2 }}
@@ -23,13 +29,15 @@ labels:
 
 {{/*
 Part 09, section 14.3: the same for every pod. The group can read the files of the Secrets.
-Call: the number of the group of the image.
+Call: the number of the user of the image. Its group has the same number.
 */}}
 {{- define "docvault.podSettings" -}}
 automountServiceAccountToken: false
 enableServiceLinks: false
 securityContext:
   runAsNonRoot: true
+  runAsUser: {{ . }}
+  runAsGroup: {{ . }}
   fsGroup: {{ . }}
   seccompProfile:
     type: RuntimeDefault
@@ -50,4 +58,29 @@ securityContext:
   emptyDir:
     medium: Memory
     sizeLimit: 64Mi
+{{- end }}
+
+{{/* Memory: request = limit. Call: the size */}}
+{{- define "docvault.memory" -}}
+resources:
+  requests:
+    memory: {{ . }}
+  limits:
+    memory: {{ . }}
+{{- end }}
+
+{{/*
+The secret files of a bundled service. All are in one Secret with the names of deploy/local/secrets, and
+each pod gets only its own. Call: list <root> <name>...
+*/}}
+{{- define "docvault.bundledSecrets" -}}
+- name: secrets
+  secret:
+    secretName: {{ (index . 0).Values.secrets.bundled }}
+    defaultMode: 0440
+    items:
+      {{- range rest . }}
+      - key: {{ . }}
+        path: {{ . }}
+      {{- end }}
 {{- end }}

@@ -14,6 +14,17 @@ database:
   # The certificate of the server must have this name. The database, its roles and their passwords
   # exist before the first start (part 02, section 2).
   host: postgres.invalid
+  # Its addresses. vault-service reaches no others outside the cluster.
+  addressRanges: [192.0.2.10/32]
+
+# The host of Keycloak, as the browser and vault-service see it
+login:
+  host: id.invalid
+  addressRanges: [192.0.2.20/32]
+
+# The namespace of the ingress controller, which passes TLS through
+ingress:
+  namespaces: [ingress]
 
 secrets:
   # Key "password". Only the init container gets the first one.
@@ -22,8 +33,11 @@ secrets:
   databaseWorker: docvault-db-worker
   # Key "key.pem": the private and the public key that sign the official sources (part 09, section 12.2)
   corpusSigningKey: docvault-corpus-signing-key
-  # Key "ca.crt": the CA of the database, and the CA of vault-service
+  # Key "secret": the secret of the client docvault-web in Keycloak
+  loginClient: docvault-login-client
+  # Key "ca.crt": the CA of the database, of Keycloak and of vault-service
   databaseCa: docvault-db-ca
+  loginCa: docvault-login-ca
   serviceCa: docvault-service-ca
   # Keys "tls.crt" and "tls.key". The first certificate has the name
   # vault-service.<release>.svc.<clusterDomain>, the second one the name of publicHost.

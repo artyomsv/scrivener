@@ -1,0 +1,105 @@
+{{- /* Only for a test cluster. Keycloak starts as in the local stack (deploy/keycloak/start.sh). */}}
+{{- if .Values.bundled.enabled }}
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  {{- include "docvault.metadata" (list . "keycloak" "keycloak" "-data") | nindent 2 }}
+spec:
+  replicas: 1
+  serviceName: keycloak
+  selector:
+    matchLabels:
+      {{- include "docvault.selector" (list . "keycloak") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "docvault.selector" (list . "keycloak") | nindent 8 }}
+    spec:
+      {{- include "docvault.podSettings" 1000 | nindent 6 }}
+      # The start script and the realm template have one home, deploy/, and the image holds them. The
+      # folders are those of the repository. This container gets no secret.
+      initContainers:
+        - name: files
+          image: {{ .Values.opsTools.image }}
+          command:
+            - bash
+            - -euc
+            - |
+              mkdir /files/ops
+              cp -R /ops/keycloak /files/
+              cp /ops/keycloak-realm.sh /ops/realm-docvault.json /files/ops/
+          {{- include "docvault.containerSettings" . | nindent 10 }}
+          {{- include "docvault.memory" "64Mi" | nindent 10 }}
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+            - name: files
+              mountPath: /files
+      containers:
+        - name: keycloak
+          image: {{ .Values.bundled.images.keycloak }}
+          command: [bash, /docvault/keycloak/start.sh]
+          {{- include "docvault.containerSettings" . | nindent 10 }}
+          env:
+            - name: KC_HOSTNAME
+              value: {{ include "docvault.loginOrigin" . }}
+            - name: DOCVAULT_PUBLIC_HOST_PORT
+              value: {{ include "docvault.publicHostPort" . | quote }}
+            - name: DOCVAULT_DB_ADDRESS
+              value: {{ .Values.database.host }}:{{ int .Values.database.port }}
+            - name: JAVA_OPTS_KC_HEAP
+              value: -Xms64m -Xmx768m
+          ports:
+            - containerPort: 8444
+          {{- include "docvault.memory" "1536Mi" | nindent 10 }}
+          # The first start makes all tables. Max 10 minutes.
+          startupProbe:
+            httpGet:
+              scheme: HTTPS
+              path: /realms/docvault
+              port: 8444
+            periodSeconds: 5
+            timeoutSeconds: 5
+            failureThreshold: 120
+          readinessProbe:
+            httpGet:
+              scheme: HTTPS
+              path: /realms/docvault
+              port: 8444
+            periodSeconds: 10
+            timeoutSeconds: 5
+          livenessProbe:
+            tcpSocket:
+              port: 8444
+            periodSeconds: 10
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+            - name: files
+              mountPath: /docvault
+              readOnly: true
+            - name: secrets
+              mountPath: /run/secrets
+              readOnly: true
+      volumes:
+        # Keycloak writes its program again at each start.
+        - name: tmp
+          emptyDir:
+            medium: Memory
+            sizeLimit: 128Mi
+        - name: files
+          emptyDir:
+            medium: Memory
+            sizeLimit: 1Mi
+        {{- include "docvault.bundledSecrets" (list . "db_keycloak" "keycloak_admin" "oidc_web" "oidc_runner" "oidc_accounts" "tls_ca" "tls_keycloak_crt" "tls_keycloak_key") | nindent 8 }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  {{- include "docvault.metadata" (list . "keycloak" "keycloak" "-data") | nindent 2 }}
+spec:
+  selector:
+    {{- include "docvault.selector" (list . "keycloak") | nindent 4 }}
+  ports:
+    - port: 8444
+{{- end }}

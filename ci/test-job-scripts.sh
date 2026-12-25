@@ -55,7 +55,7 @@ gate() { # JSON
   echo "exit $code"
 }
 
-everything="java-fast java-services dependency-files local-init ui docproc made-files images cluster semgrep dependency-scan licence-check private-mode-check scan-tests"
+everything="java-fast java-services dependency-files local-init ui docproc made-files images cluster chart-install semgrep dependency-scan licence-check private-mode-check scan-tests"
 
 test_paths() {
   same "each name is printed once" "$(wc -w <<<"$everything" | tr -d ' ')" \
@@ -86,9 +86,10 @@ test_paths() {
   same "the UI" "java-fast ui images semgrep" "$(files pull_request ui/src/TEST.ts)"
   same "the browser tests" "java-fast ui images semgrep" "$(files pull_request e2e/tests/TEST.spec.ts)"
   same "a lock file adds two scans" "java-fast ui images semgrep dependency-scan licence-check" "$(files pull_request ui/package-lock.json)"
-  same "the chart" "java-fast images cluster semgrep" "$(files pull_request deploy/helm/docvault/values.yaml)"
+  same "the chart" "java-fast images cluster chart-install semgrep" "$(files pull_request deploy/helm/docvault/values.yaml)"
+  same "a schema for the chart starts no cluster" "java-fast images cluster semgrep" "$(files pull_request deploy/helm/schemas/TEST.json)"
   same "the gateway needs the cluster" "java-fast java-services images cluster semgrep" "$(files pull_request gateway/src/TEST.java)"
-  same "the list of foreign images" "java-fast java-services local-init ui images cluster semgrep scan-tests" "$(files pull_request deploy/images.lock)"
+  same "the list of foreign images" "java-fast java-services local-init ui images cluster chart-install semgrep scan-tests" "$(files pull_request deploy/images.lock)"
   same "the database roles" "java-fast java-services local-init images semgrep" "$(files pull_request deploy/postgres/TEST.sh)"
   same "the realm of Keycloak" "java-fast java-services local-init images semgrep" "$(files pull_request deploy/keycloak/TEST.json)"
   same "a migration of the database" "java-fast java-services local-init images semgrep" \
@@ -239,6 +240,7 @@ if [[ -z ${SCRIPTS:-} ]]; then
   plant "a schedule switches on everything" changes.sh 's/everything "a run by the clock"/fail TEST/'
   plant "the rules of the secret scan start the tests of the scans" changes.paths '/^place .gitleaks.toml/s/ scan-tests//'
   plant "a sandbox module needs the cluster" changes.paths '/^place sandbox-k8s/s/ cluster//'
+  plant "the chart" changes.paths '/^extra deploy\/helm\/docvault/d'
   plant "the gateway needs the cluster" changes.paths '/^place gateway/d'
   plant "the lock file of the plugins in the settings" changes.paths '/^extra .*settings-gradle.lockfile  dependency-scan/d'
   plant "the list of foreign images" changes.paths '/^extra deploy\/images.lock/d'

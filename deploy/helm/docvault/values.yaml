@@ -12,9 +12,31 @@ packs: [ch-zh-tax]
 # The DNS domain of the cluster. "web" and "vault-service" need full names.
 clusterDomain: cluster.local
 
-# database.host has no default.
+# database.host has no default. A database outside the cluster also needs database.addressRanges: only
+# these addresses are open for vault-service.
 database:
   port: 5432
+
+# The host of Keycloak, as the browser and vault-service see it. login.host has no default, and a
+# Keycloak outside the cluster also needs login.addressRanges.
+login:
+  port: 443
+
+# Who may reach "web" from outside: namespaces of the ingress controller, or addressRanges of the load
+# balancer. One of them is required.
+# ingress:
+#   namespaces: []
+#   addressRanges: []
+
+# PostgreSQL, SeaweedFS and Keycloak in the namespace <release>-data. Only for a test cluster: nobody
+# saves their data. See examples/test-cluster.yaml.
+bundled:
+  enabled: false
+  # The same as in deploy/images.lock. ci/test-chart.sh compares them.
+  images:
+    postgres: docker.io/library/postgres@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579
+    s3: docker.io/chrislusf/seaweedfs@sha256:f26673b1a6c7545d8b68f70513ebe07b71d2c5d1173357039e5b679bcb5ea168
+    keycloak: quay.io/keycloak/keycloak@sha256:0f198be292568439d700cdbfb893e69a6009bb43a94a06a945b1d3d506c76b13
 
 # Names of Secrets that exist already. There is no field for a value of a secret.
 secrets: {}
