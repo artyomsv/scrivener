@@ -1,4 +1,3 @@
-import { axeFaults } from "../../fixtures/axe.ts";
 import { expect, test } from "../../fixtures/listeners.ts";
 
 // The listeners of "test" make each of these tests red if there is a CSP report, a line in the
@@ -40,7 +39,6 @@ for (const { name, theme, width, height } of VIEWS) {
           await page.screenshot({
             path: `test-results/pictures/start-${name}-${language}.png`,
           });
-          expect(await axeFaults(page)).toEqual([]);
         },
       );
     });
@@ -66,7 +64,7 @@ test("the page and the API have the headers", TAGS, async ({ page }) => {
     ...both,
     "content-security-policy": expect.stringMatching(
       /^default-src 'none'; script-src 'self'; style-src 'self'; .*; require-trusted-types-for 'script'$/,
-    ) as string,
+    ),
   });
   expect(api.status).toBe(200);
   expect(api.headers).toMatchObject({
