@@ -641,7 +641,7 @@ Corpus editor (state CE). No path here can reach a vault.
 
 ## 14. Periods, returns, access log, administration
 
-Content: part [07](07-tax-pack-zurich.md). `ChecklistItem`, `OverviewSection`, `Finding`, `Guide`, `Attachment` are the records of README, section 16, as JSON. An empty `Optional` is a missing field.
+Content: part [07](07-tax-pack-zurich.md). `ChecklistItem`, `OverviewSection`, `Finding`, `Guide`, `Attachment`, `ListRow` are the records of README, section 16, as JSON. An empty `Optional` is a missing field.
 
 ```ts
 interface PeriodView {
@@ -667,14 +667,20 @@ interface FilingView {
   id: Uuid; periodId: Uuid; version: number; state: 'DRAFT' | 'READY' | 'FROZEN'; packVersion: string;
   entries: OwnEntry[]; frozen: { id: Uuid; filedOn: IsoDate; createdAt: Instant }[];
 }
+interface AttachmentView extends Attachment { total?: Money }  // sum of the amounts in rows; missing without an amount
 interface FrozenView {
   id: Uuid; filingId: Uuid; year: number; filedOn: IsoDate; receiptDocumentId?: Uuid; packVersion: string;
-  corpusReleaseId?: Uuid; guide: Guide; ownEntries: OwnEntry[]; createdAt: Instant;
-  values: { valueId: Uuid; documentId: Uuid; documentName: string; documentExists: boolean;
+  corpusReleaseId?: Uuid; sourceVersionIds: Uuid[]; createdAt: Instant;
+  persons: { personId: Uuid; name: string; role: string }[];
+  guide: Guide; texts: Record<string, string>;                // German text of each key in guide
+  ownEntries: (OwnEntry & { name: string })[];
+  values: { valueId: Uuid; name: string; documentId: Uuid; documentName: string; documentExists: boolean;
             place?: Place; text: string; money?: Money }[];
-  constants: { id: string; value: string; sourceVersionId?: Uuid; page?: number }[];
+  constants: { id: string; value: string; sourceVersionId?: Uuid; place: string }[];
   filedReturnDiffers?: { fieldId: string; frozen?: Money; filed?: Money }[];      // part 07, section 15; calculated, not frozen
-  attachments: { id: string; name: string; documentId: Uuid; firstPage: number; lastPage: number; sha256: string }[];
+  attachments: { id: string; name: string; documentId: Uuid; documentName: string;
+                 firstPage: number; lastPage: number; sha256: string }[];
+  lists: { id: string; name: string; total?: Money; rows: FrozenListRow[] }[];    // FrozenListRow: 02, section 9
 }
 interface AccessLogEntry { id: number; at: Instant; action: string; reason?: string; recordId?: Uuid; sessionId?: Uuid }
 ```
@@ -692,15 +698,16 @@ interface AccessLogEntry { id: number; at: Instant; action: string; reason?: str
 | POST `/api/periods/{periodId}/filing` | V, **I** | `{}` | 201 `FilingView` | `year_not_supported`, `state_conflict` (is there) |
 | GET `/api/filings/{filingId}` | V | - | `FilingView` | - |
 | PATCH `/api/filings/{filingId}` | V | `{ version, set?: OwnEntry[], remove?: string[] }` | `FilingView` | - |
-| GET `/api/filings/{filingId}/guide` | V | - | `Guide & { version: number; openDuplicates: number }` | - |
-| GET `/api/filings/{filingId}/attachments` | V | - | `Items<Attachment>` | - |
+| GET `/api/filings/{filingId}/guide` | V | - | `Guide & { version: number; openDuplicates: number; constants: { id: string; sourceVersionId?: Uuid; place: string }[] }` | - |
+| GET `/api/filings/{filingId}/attachments` | V | - | `Items<AttachmentView>` | - |
 | POST `/api/filings/{filingId}/freeze` | V, **I** | `{ version, filedOn, receiptDocumentId? }` | 201 `FrozenView` | `values_not_checked` (also with an open duplicate question of this year), `state_conflict` (not `READY`) |
 | GET `/api/frozen-filings/{frozenFilingId}` | V | - | `FrozenView` | - |
 | DELETE `/api/frozen-filings/{frozenFilingId}` | V | - | 204 | - |
 | GET `/api/access-log` | L | `offset`, `limit` | `Page<AccessLogEntry>`, newest first | - |
 
 - The `null` in `CompareView` is the one exception of "a missing value is left out": a list needs its place.
-- `freeze` calculates the guide again on the server. If a value changed since the page was loaded, the `version` of the return may still be the same; so `freeze` also checks that all used values are checked at this moment.
+- `freeze` calculates the guide again on the server. If a value changed since the page was loaded, the `version` of the return may still be the same; so `freeze` also checks that all used values, also those of a list row, are checked at this moment.
+- All labels of the copy come from the server (README, section 16). The body of `freeze` has no field for a text.
 - `filedOn` must not be in the future.
 - **Own entries.** `set` adds an entry or replaces the one with the same `fieldId`. A `fieldId` that is not in `Pack.ownEntries(year)` for the year of the return is 400 `invalid_field` with `fieldId` / `not_allowed`. An entry of money needs `amount` (`required`) and refuses `text` (`not_allowed`); all others need `text` and refuse `amount`. `remove` takes each ID that the return holds, also one that the pack dropped; another ID is `remove` / `not_allowed`. One wrong entry refuses the whole request.
 
