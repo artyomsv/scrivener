@@ -496,7 +496,7 @@ export const en: Record<string, string> = {
   "ch-zh-tax.own.adult_children_in_education":
     "Adult children in their first education",
   "ch-zh-tax.own.child_upkeep":
-    "Your own or adopted child: do you pay most of its living costs? Under 18, parental care or custody is enough.",
+    "Your own or adopted child. Under 18: do you have parental care or custody, and do you provide for the child? From 18: do you pay most of its living costs, because it cannot pay them itself?",
   "ch-zh-tax.own.children_outside_household": "Children outside the household",
   "ch-zh-tax.own.shared_custody":
     "Custody shared with a parent outside this tax return",

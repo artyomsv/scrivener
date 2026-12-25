@@ -11,8 +11,10 @@ final class UpkeepTexts {
     static final Map<String, String> GERMAN =
             Map.of(
                     "ch-zh-tax.own.child_upkeep",
-                    "Eigenes oder adoptiertes Kind: Zahlen Sie seinen Unterhalt zur Hauptsache?"
-                            + " Unter 18 Jahren genügt die elterliche Sorge oder Obhut.",
+                    "Eigenes oder adoptiertes Kind. Unter 18 Jahren: Haben Sie die elterliche"
+                            + " Sorge oder Obhut, und sorgen Sie für seinen Unterhalt? Ab 18 Jahren:"
+                            + " Zahlen Sie seinen Unterhalt zur Hauptsache, weil es ihn nicht selbst"
+                            + " zahlen kann?",
                     WHICH_ADULT,
                     "Prüfen: Nicht alle volljährigen Kinder sind in Erstausbildung, und Sie zahlen"
                             + " nicht für alle. Es ist offen, für welches Kind der Abzug gilt.",
