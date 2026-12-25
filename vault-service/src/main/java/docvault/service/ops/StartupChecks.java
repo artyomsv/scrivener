@@ -6,6 +6,7 @@ import docvault.service.db.StartState;
 import docvault.service.log.CodeField;
 import docvault.service.log.LogEvent;
 import docvault.service.log.SafeLog;
+import docvault.service.pack.Packs;
 import io.quarkus.runtime.LaunchMode;
 import io.quarkus.runtime.StartupEvent;
 import jakarta.annotation.Priority;
@@ -27,27 +28,34 @@ import org.eclipse.microprofile.config.Config;
 class StartupChecks {
 
     private final StartConfig config;
+    private final Packs packs;
     private final Pools pools;
     private final StartState database;
+    private final InstanceGuard instance;
 
     /** The start goes on when "good" gives true. */
     record Check(StartFault fault, BooleanSupplier good) {}
 
     @Inject
-    StartupChecks(Config config, Pools pools, StartState database) {
+    StartupChecks(
+            Config config, Packs packs, Pools pools, StartState database, InstanceGuard instance) {
         this.config = new StartConfig(config);
+        this.packs = packs;
         this.pools = pools;
         this.database = database;
+        this.instance = instance;
     }
 
     /**
      * Runs before other observers and before a port is open. No connection is made before the
-     * process itself is good.
+     * process itself is good. The instance lock comes last, because it does not stop the start: a
+     * second instance waits and is not ready.
      */
     void run(@Observes @Priority(1) StartupEvent event) {
         run(checksOfTheProcess());
         runOnHost(checksOfTheHost(HostState.below(Path.of("/"))), LaunchMode.current());
         run(checksOfTheDatabase());
+        instance.start();
     }
 
     private List<Check> checksOfTheProcess() {
@@ -63,7 +71,8 @@ class StartupChecks {
                         () -> StartRules.areOptionsPermitted(JavaOptions.ofThisProcess())),
                 new Check(
                         StartFault.LOG_LEVEL_REFUSED,
-                        () -> StartRules.areLogLevelsPermitted(config.logLevels())));
+                        () -> StartRules.areLogLevelsPermitted(config.logLevels())),
+                new Check(StartFault.PACK_NOT_VALID, packs::open));
     }
 
     static List<Check> checksOfTheHost(HostState host) {

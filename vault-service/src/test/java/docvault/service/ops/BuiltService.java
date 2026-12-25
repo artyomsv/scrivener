@@ -2,9 +2,15 @@ package docvault.service.ops;
 
 import docvault.service.db.TestDatabase;
 import java.io.IOException;
+import java.net.ServerSocket;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -110,12 +116,42 @@ public final class BuiltService implements AutoCloseable {
         return System.getProperty("docvault.service.jar");
     }
 
+    public static int freePort() throws IOException {
+        // nosemgrep: unencrypted-socket it only finds a free port, no data goes over it
+        try (ServerSocket socket = new ServerSocket(0)) {
+            return socket.getLocalPort();
+        }
+    }
+
+    public static HttpResponse<String> get(HttpClient client, String address)
+            throws IOException, InterruptedException {
+        HttpRequest request = HttpRequest.newBuilder(URI.create(address)).build();
+        return client.send(request, HttpResponse.BodyHandlers.ofString());
+    }
+
+    /** Waits until the address answers with this status. */
+    public void waitFor(HttpClient client, String address, int status)
+            throws IOException, InterruptedException {
+        Instant end = Instant.now().plus(LIMIT);
+        while (Instant.now().isBefore(end) && isAlive()) {
+            try {
+                if (get(client, address).statusCode() == status) {
+                    return;
+                }
+            } catch (IOException e) {
+                // The port is not open yet.
+            }
+            Thread.sleep(200);
+        }
+        throw new AssertionError("No answer " + status + " from the service: " + allOutput());
+    }
+
     boolean isAlive() {
         return process.isAlive();
     }
 
     /** Docker gives the signal to the service. */
-    void askToStop() {
+    public void askToStop() {
         process.destroy();
     }
 
