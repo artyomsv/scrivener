@@ -80,8 +80,8 @@ They read the files of the repository as text, so they see Java, SQL, YAML, Dock
 | T-ARC-05 | SQL text, `java.sql` and `javax.sql` only in `dao` packages and `docvault.service.db`. No SQL text is joined with a value: SQL is a private constant of its class, made only from texts and constants of this class, and goes unchanged into a call |
 | T-ARC-06 | Loggers and `System.out` only in `SafeLog`, and in `GatewayLog` of `gateway`. No `getMessage()` of an exception goes into a log or an answer |
 | T-ARC-07 | A feature package does not use the `dao` of another feature. A REST class does not use a `dao`. Exception: `VaultRef` (02, section 5), but not in a REST class. Only `OpenVault` and `DeletionTask` implement `KnownUser` (02, section 4) |
-| T-ARC-08 | Each REST method names its minimum state and role, and has an entry in the isolation list |
-| T-ARC-09 | All GET methods are in a list with "no effect", "access log line" or "logout". No other entry kind exists |
+| T-ARC-08 | Each REST method names its minimum state or role with `@Needs`, and it is the one of README, section 8. The path is a plain text in `@Path`. T-ISO-01 finds a method without an entry in the isolation list |
+| T-ARC-09 | All GET methods are in the list `arch/src/test/resources/get-methods.txt` with "no effect", "access log line" or "logout". No other entry kind exists, and only the logout has the last one |
 | T-ARC-10 | Each table with access V or U has ENABLE, FORCE and exactly the policies of part 02, section 7, in the migrated database. No role of the service owns a table, has BYPASSRLS or may TRUNCATE. Runs in tier 2 against the catalog of a real database |
 | T-ARC-11 | The list in architecture.md 4.9 and the readable columns of the migrated database are equal. Runs in tier 2 against a real database. The file `columns.csv` of part 02, section 16.1, joins column and list entry; a column without an entry fails |
 | T-ARC-12 | `vault-service` has no multipart, `@RestForm`, `FileUpload`, `createTempFile`, `FileOutputStream` or `Files.write` |
@@ -95,7 +95,7 @@ They read the files of the repository as text, so they see Java, SQL, YAML, Dock
 | T-ARC-20 | Feature flags are `false` by default and younger than 90 days (T). No file of the product or under `deploy/` turns one on, and each has a reason |
 | T-ARC-21 | Only known names exist at the top level of the repository. `AGENTS.md` has max 150 lines |
 | T-ARC-22 | Compose: all ports bind to `127.0.0.1`; only `sandbox-runner` has the Docker socket and it is in a profile; no secret has a default. Each variable has the form `${NAME:?text}`, no password is a value in the environment, and each secret is a file in `./secrets/` |
-| T-ARC-23 | UI (as ESLint rules with own tests): only `api` calls `fetch`; only `session` touches the unlock secret; a feature does not import another feature; no raw HTML; no `localStorage` except theme and language; no text outside the translation files |
+| T-ARC-23 | UI (as ESLint rules with own tests): only `api` calls `fetch`; only `session` touches the unlock secret; a feature does not import another feature; no raw HTML; no `localStorage` except theme and language; no `sessionStorage` except the return path of part 08, section 2.3; no text outside the translation files; no API type written by hand |
 | T-ARC-24 | Both languages have the same text keys. Each error code and failure code has a text in both |
 | T-ARC-25 | Each requirement ID of both requirement files is in section 21. Each test ID there exists in code or in section 18. IDs without a test need the word "later" or "document". A test that nobody has written yet stands in `arch/src/test/resources/open-tests.txt`. This list only gets shorter: an entry whose test exists fails. A mark of rule 9 in section 1 names a requirement of section 21, and its row names a test of the same file |
 | T-ARC-26 | No document or text in the UI says one of the forbidden promises of architecture.md 4.2 and README 2, except in the lists that forbid them. It reads Markdown, HTML, the translation files, message files and the code of the UI, for English and German words. An exception is one line of a file, never a whole file |
@@ -518,7 +518,7 @@ Rules:
 | T-OPS-05 | Alarm rules with sample numbers; each names an existing runbook. Each security alarm kind is raised once | 1, 2 |
 | T-OPS-06 | Update from the last release to this one with data and a session; way back without a migration | 5 |
 | T-OPS-07 | Operator page: only technical data; T-CAN markers are not there; users without the role get 403 | 2, 4 |
-| T-OPS-08 | Log clean-up deletes only lines older than L70; the write-once copy cannot be deleted before its time (gate step) | 2 |
+| T-OPS-08 | Log clean-up deletes only lines older than L70, and its role can do nothing else (`ci/log-clean-cases.sh`); the write-once copy cannot be deleted before its time (gate step) | 2 |
 | T-OPS-09 | Image rules: user, no shell in `agent` and `gateway`, no network tools, no secret, options, model hashes, licence list | 3 |
 | T-OPS-10 | Security headers on `/`, a hashed file, `/api`, 404, 413, 421, 429 and 502 | 3 |
 | T-OPS-11 | TLS: each connection of part 09, section 8, refuses a certificate of another CA and a wrong name. PostgreSQL refuses a connection without TLS. TLS 1.1 is refused. Inside the stack, `ci/tls-cases.sh` leads the real images to a server with a wrong certificate, and this server says if the client sent data. The connections of the runner and the gateway come with them | 3 |
@@ -746,7 +746,7 @@ Tests that are not in the tables (for example T-ARC-14 or T-SES-08) guard a cont
 | NFR-14 | 03 | T-ISO-01, T-ISO-02, T-ISO-03, T-ARC-08 |
 | NFR-15 | 02, 09 | T-ISO-08, T-OPS-08 |
 | NFR-16 | 09 | T-SES-11, T-ARC-19; from the gate: document |
-| NFR-17 | 01, 03 | T-SES-05, T-SES-06, T-SES-07, T-SES-01, T-OPS-01 |
+| NFR-17 | 01, 03 | T-SES-05, T-SES-06, T-SES-07, T-SES-01, T-OPS-01, T-ARC-09 |
 | NFR-20 | 04 | T-SBX-01, T-SBX-05 |
 | NFR-21 | 04, 09 | T-SBX-02, T-SBX-06, T-CAN-02, T-OPS-01 |
 | NFR-22 | 04 | T-SBX-03, T-GTW-05, T-GTW-07, T-GTW-09, T-SBX-08 |

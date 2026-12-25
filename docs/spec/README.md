@@ -190,12 +190,12 @@ Foreign images: PostgreSQL, Keycloak, SeaweedFS (local, test, k3s), a daily Clam
 | SeaweedFS | 4.58 | Seen; TLS, versioning and object lock work |
 | nginx | official image `nginx` 1.30.9, Alpine, slim | Seen |
 | Node | 26 (26.15.0) | Seen |
-| React / TypeScript / Vite | 19.3.1 / 7.0.2 / 8.4.4. TypeScript 7 checks the types. ESLint needs the program interface of TypeScript 6, so 6.0.3 is there only for ESLint | Seen |
+| React / TypeScript / Vite | 19.3.1 / 7.0.2 / 8.4.4. TypeScript 7 checks the types. ESLint needs the program interface of TypeScript 6, so 6.0.3 is there only for ESLint and for `openapi-typescript` | Seen |
 | Python, docling, Tesseract, ClamAV | newest stable; German language data in the image. ClamAV: only 1.4.6 was tested, `freshclam` recommends 1.4.7 | Check in spike 2 |
 | React Router / TanStack Query | 8.5.3 / 5.108.7 | Seen |
 | React Aria Components | 1.23.0. Works with the strict CSP: not verified | Seen |
 | Lingui (`@lingui/core`) | 6.13.0. Works with the strict CSP: not verified. Second choice: i18next | Seen |
-| openapi-typescript | 7.13.0. Support for TypeScript 7: not verified | Seen |
+| openapi-typescript | 7.13.0. Does not start with TypeScript 7, so it uses 6.0.3 (part 03, section 16) | Seen |
 | QR code library for the recovery key: draw a code; reading with the camera is optional | newest small one that works with the strict CSP | Check |
 | Vitest / Playwright / axe for Playwright | 5.1.2 / 1.66.0 / 4.14.1. Playwright 1.66.1 was younger than 7 days (09, section 6) when `e2e` started | Seen |
 | ESLint / typescript-eslint / Prettier | 10.17.0 / 8.76.0 / 3.10.3 | Seen |
@@ -360,13 +360,13 @@ Base: one origin, prefix `/api`. JSON unless the table says "raw". Part 03 owns 
 
 | Code | Meaning |
 |---|---|
-| A | Anonymous |
-| L | Logged in |
-| S | Logged in, vault exists (state `SETUP` or `ACTIVE`), may be locked |
-| V | Vault open in this browser |
-| V+F | Vault open and a passed fresh check for exactly this action |
-| CE | Logged in with role `corpus-editor` |
-| OP | Logged in with role `operator` |
+| `A` | Anonymous |
+| `L` | Logged in |
+| `S` | Logged in, vault exists (state `SETUP` or `ACTIVE`), may be locked |
+| `V` | Vault open in this browser |
+| `V+F` | Vault open and a passed fresh check for exactly this action |
+| `CE` | Logged in with role `corpus-editor` |
+| `OP` | Logged in with role `operator` |
 
 An ID of another user always gives 404 `not_found`.
 
@@ -1252,5 +1252,5 @@ Later: `MEMBER_INVITED`, `MEMBER_REMOVED`.
 - A second HTTPS server with its own port inside one Quarkus service (13.3).
 - Filling of the vault code by password apps on `app.localhost` (13.3).
 - Tink in the product code: equal bytes in Java and Python (17). A trial with both languages passed (01, section 23).
-- React Aria Components and Lingui with the strict CSP; openapi-typescript with TypeScript 7 (4).
+- React Aria Components and Lingui with the strict CSP (4).
 - All limits with (T) (14).

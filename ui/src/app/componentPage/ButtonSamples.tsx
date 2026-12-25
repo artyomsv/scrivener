@@ -1,5 +1,6 @@
 import type { ReactElement } from "react";
 import { Button, type ButtonKind } from "../../design/primitives/Button";
+import { ButtonLink } from "../../design/primitives/ButtonLink";
 import { ExternalLink } from "../../design/primitives/ExternalLink";
 import { IconButton } from "../../design/primitives/IconButton";
 import { Link } from "../../design/primitives/Link";
@@ -36,6 +37,12 @@ export function ButtonSamples(): ReactElement {
         </div>
         <div>
           <Button offReason={reason}>{text("action.save")}</Button>
+        </div>
+        <div className={styles["row"]}>
+          <ButtonLink kind="primary" href="/">
+            {text("nav.home")}
+          </ButtonLink>
+          <ButtonLink href="/">{text("nav.documents")}</ButtonLink>
         </div>
         <p>
           <Link href="#TEST-link">{text("nav.sources")}</Link>{" "}

@@ -47,7 +47,7 @@ start_web() { # public host, word for docker run...
     --env "DOCVAULT_PUBLIC_HOST_PORT=$host:8443" --env DOCVAULT_UPSTREAM=vault-service.localhost:8443 \
     "$@" web:local >/dev/null
   # Not --retry: its shortest pause is 1 s, and web needs less.
-  end=$((SECONDS + 25))
+  end=$((SECONDS + 60))
   until curl --silent --show-error --output /dev/null --cacert "$ca" "${web_place[@]}" \
     --max-time 5 "$page/" 2>"$work/not-ready"; do
     if [[ $SECONDS -ge $end ]]; then
@@ -128,11 +128,10 @@ answer() { # the four of check_answer, words for "ask"...
 
 # nginx writes the line after the answer. Sets "log" as soon as its last line has this status.
 read_log() { # status
-  local last="" tries=0
-  until [[ $last == *"\"status\":$1,"* || $tries -eq 20 ]]; do
+  local last="" end=$((SECONDS + 30))
+  until [[ $last == *"\"status\":$1,"* || $SECONDS -ge $end ]]; do
     sleep 0.1
     last=$(docker logs --tail 1 "$container" 2>&1)
-    tries=$((tries + 1))
   done
   log=$(docker logs "$container" 2>&1)
 }

@@ -15,7 +15,6 @@ T-AGT-06
 T-AGT-07
 T-AGT-08
 T-AGT-09
-T-ARC-08
 T-ARC-12
 T-CAN-01
 T-CAN-02
@@ -69,7 +68,8 @@ T-OPS-08
 T-OPS-12
 T-OPS-13
 T-PAC-02
-T-PAC-04
+# T-PAC-04 is written only for the rules C14, C15 and C19 (docs/spec/07, section 11). The cases of the
+# other rules are open, so this note stays until each rule has one.
 T-PAC-05
 T-PAC-06
 T-PER-01
