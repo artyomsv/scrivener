@@ -15,6 +15,10 @@ database:
   # exist before the first start (part 02, section 2).
   host: postgres.invalid
 
+login:
+  # The realm in Keycloak, with the address that the browser uses (part 01, section 12)
+  url: https://id.invalid/realms/docvault
+
 secrets:
   # Key "password". Only the init container gets the first one.
   databaseMigrate: docvault-db-migrate
@@ -22,8 +26,11 @@ secrets:
   databaseWorker: docvault-db-worker
   # Key "key.pem": the private and the public key that sign the official sources (part 09, section 12.2)
   corpusSigningKey: docvault-corpus-signing-key
-  # Key "ca.crt": the CA of the database, and the CA of vault-service
+  # Key "secret": the secret of the client "docvault-web", 32 or more characters
+  loginClient: docvault-login-client
+  # Key "ca.crt": the CA of the database, the CA of Keycloak, and the CA of vault-service
   databaseCa: docvault-db-ca
+  loginCa: docvault-login-ca
   serviceCa: docvault-service-ca
   # Keys "tls.crt" and "tls.key". The first certificate has the name
   # vault-service.<release>.svc.<clusterDomain>, the second one the name of publicHost.
