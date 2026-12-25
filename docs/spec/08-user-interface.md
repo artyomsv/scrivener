@@ -1580,7 +1580,7 @@ require-trusted-types-for 'script'
 - A part of React Aria adds a `<style>` element at run time, which this policy blocks. The rule goes into our CSS. The policy is not made weaker.
 - `index.html` has the element `<meta id="react-aria-pressable-style">`. If an element with this ID exists, React Aria does not add its style; the same rule is in `ui/src/design/base.css`. The ID is internal to the library, so `ui/src/design/reactAria.test.tsx` checks both at each update.
 - On an iPhone, React Aria adds one more `<style>` element while a dialog, a list or a menu is open. `ui/scripts/scrollStyle.ts` takes it out of the build, and the rule is in `base.css`. If an update of the library changes this place, the build is red.
-- Trusted Types works with React, Lingui and the buttons, links, fields, lists, dialogs, menus, tabs and tooltips of React Aria: `ci/component-page.sh` and `ci/test-web.sh` find no report in Chromium. Other components of React Aria: not verified until their samples are on the component page. Only this last directive may be removed, with a note in the pull request.
+- Trusted Types works with React, Lingui and the buttons, links, fields, lists, dialogs, menus, tabs and tooltips of React Aria: `ci/component-page.sh` and `ci/browser-set.sh` find no report in Chromium. Other components of React Aria: not verified until their samples are on the component page. Only this last directive may be removed, with a note in the pull request.
 - No service worker, no analytics, no error service, no CDN, no source maps on the server.
 - Vite in development needs a weaker policy. So browser tests run against the production image.
 
