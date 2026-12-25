@@ -142,6 +142,8 @@ class StartFaultsTest {
         "java_option_refused, JDK_JAVA_OPTIONS, -XX:+HeapDumpOnOutOfMemoryError",
         "log_level_refused, QUARKUS_LOG_LEVEL, DEBUG",
         "log_level_refused, QUARKUS_LOG_CATEGORY__TEST_LIBRARY__LEVEL, TRACE",
+        "corpus_key_not_valid, DOCVAULT_CORPUS_SIGNING_KEY, /CANARY-key",
+        "corpus_key_not_valid, DOCVAULT_CORPUS_OLD_PUBLIC_KEYS, /CANARY-key",
         "pack_not_valid, DOCVAULT_PACKS_ENABLED, CANARY-pack",
         "database_config_not_valid, DOCVAULT_DB_APP_CA, /CANARY-ca",
         "database_config_not_valid, DOCVAULT_DB_WORKER_PASSWORD_FILE, /CANARY-file",

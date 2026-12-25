@@ -898,7 +898,7 @@ Prefix of all own keys: `docvault.` in YAML, `DOCVAULT_` in the environment (`do
 | `docvault.gateway.*` | AI address, path, key, body and token limits | 04 |
 | `docvault.upload.*`, `docvault.index.*`, `docvault.export.*` | Limits of files, index and export | 05 |
 | `docvault.ai.*` | Providers, models, prices with source and date, default provider (empty until D3), `job-budget.*` per job type, `call-timeout` | 06 |
-| `docvault.corpus.*` | Signing key | 06 |
+| `docvault.corpus.*` | `signing-key`: path of the PEM file with the key pair. No default. `old-public-keys`: paths of the old public keys, optional | 06 |
 | `docvault.packs.enabled` | List of pack IDs. MVP: `ch-zh-tax`. Required as soon as the image holds a pack (09, section 13) | 07 |
 | `docvault.log.*`, `docvault.metrics.*` | Logs and metrics | 09 |
 | `docvault.tls.*` | Paths of the PEM files `certificate` and `key` of the service. No default | 09 |
@@ -1217,7 +1217,7 @@ Part 01 owns formats and labels. These names are fixed for all parts:
 | Part in check data | `content` (file, text, layout), `values`, `key`, `result`, `session` |
 | HKDF label form | `docvault/v1/<purpose>`. Purposes: `unlock-key`, `method-key-pair`, `method-list`, `session-lookup`, `session-lock`, `result-key` |
 | HPKE `info` form | `docvault/v1/seal/method` or `docvault/v1/seal/job-packet`, followed by the bound IDs in the fixed encoding |
-| Corpus signature | ECDSA P-256 with SHA-256. Labels `docvault/v1/sign/corpus-version` and `docvault/v1/sign/corpus-release`. The signed fields and their order are in 06, section 16.4 |
+| Corpus signature | ECDSA P-256 with SHA-256, 64 bytes (`r` and `s`). Labels `docvault/v1/sign/corpus-version` and `docvault/v1/sign/corpus-release`. The signed fields and their order are in 06, section 16.4 |
 
 A sandbox never gets the vault key, a method key or a session secret. It gets data keys, and one result key and one output key for its attempt. Both come from the result secret with the purpose `result-key`; a bound field says `RESULT` or `OUTPUT`.
 

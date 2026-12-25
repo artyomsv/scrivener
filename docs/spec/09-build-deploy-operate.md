@@ -611,7 +611,8 @@ services:
     environment:                 # and the addresses, certificates and password files
       DOCVAULT_PUBLIC_ORIGIN: ${DOCVAULT_PUBLIC_ORIGIN:?delete .env and run init.sh}
       DOCVAULT_PACKS_ENABLED: ch-zh-tax
-    secrets: [db_app, db_worker, tls_ca, tls_vault_service_crt, tls_vault_service_key]
+      DOCVAULT_CORPUS_SIGNING_KEY: /run/secrets/corpus_signing_key
+    secrets: [corpus_signing_key, db_app, db_worker, tls_ca, tls_vault_service_crt, tls_vault_service_key]
     networks: [app, identity, data, jobs]
     depends_on:
       migrate: { condition: service_completed_successfully }
@@ -633,7 +634,7 @@ networks:
   ai-out: { name: docvault-ai-out }
 ```
 
-- A service gets a secret when its code reads it. `s3_app`, `oidc_web`, `oidc_accounts` and `corpus_signing_key` come with their functions.
+- A service gets a secret when its code reads it. `s3_app`, `oidc_web` and `oidc_accounts` come with their functions.
 - The health check asks `/q/health/ready` on port 9000 with `openssl s_client` and wants our CA and the right name. The small `wget` of the image cannot check a CA.
 - `web` has no health check: its image has no client for TLS. It starts last, so `up` ends when the app is ready.
 
@@ -754,6 +755,16 @@ Rules:
 4. Kubernetes stores Secrets readable in etcd by default. The cluster needs encryption at rest for Secrets (k3s: `--secrets-encryption`); the runbook checks it.
 5. After a leak: runbook R06.
 
+**Corpus signing key.** One file with both halves, private key first:
+
+```bash
+openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -out private.pem
+openssl pkey -in private.pem -pubout -out public.pem
+cat private.pem public.pem    # the content of the secret corpus_signing_key
+```
+
+To change the key: make a new pair, add the old `public.pem` to `docvault.corpus.old-public-keys`, and delete the old private key. A file of an old key that holds a private key stops the start. After a leak of the private key, its public key must not stay in this list: whoever has the key can sign with it.
+
 ---
 
 ## 13. Start-up checks
@@ -777,6 +788,7 @@ Class `docvault.service.ops.StartupChecks`. Each check is a pure function with a
 | 13 | Enabled packs are found, and their IDs and answer schemas are valid (below) | `pack_not_valid` |
 | 14 | Each name under `docvault.features` is in the list of flags (section 12.1) | `feature_unknown` |
 | 15 | The access log of Quarkus is off. It can write real paths into a file, past the log handler (section 16.3) | `access_log_refused` |
+| 16 | The file of `docvault.corpus.signing-key` holds one key pair for P-256, and each file of `docvault.corpus.old-public-keys` holds one public key ([06, section 16.4](06-ai-analyst.md#164-signature)) | `corpus_key_not_valid` |
 
 The log line is `start_refused` with the code in `failureCode`. A command that is not `migrate` also gives it, with the code `command_unknown`. Two more codes come from the two pools (02, section 2):
 
