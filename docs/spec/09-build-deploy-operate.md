@@ -549,6 +549,7 @@ Headers of all answers of `web` itself, also of error pages.
 | `s3` | SeaweedFS 4.58 | `data` (name `s3.localhost`) | TLS, a client without a key is refused. Volume. No port on the host. Details below |
 | `db-init` | `ops-tools` | `data` | `deploy/ops/db-init.sh`: databases, roles, buckets. Runs at each `up` and ends. Safe to repeat. Details below |
 | `migrate` | `vault-service`, command `migrate` | `data` | Runs Flyway with the owner role, then ends. Starts after `db-init` |
+| `backup` | `ops-tools` | `data` | **Profile `backup`**, so `up` does not start it. `deploy/ops/backup.sh` (section 20.2). A person makes its public key (`deploy/local/README.md`) |
 | `vault-service` | own | `app`, `identity`, `data`, `docvault-jobs` (name `vault-service.localhost`) | Starts after `migrate`, `s3` and `keycloak`. The only proxy that it trusts is `web-proxy` |
 | `sandbox-runner` | own | `identity`, `docvault-jobs` | **Profile `sandbox`**. Only service with the Docker socket |
 | `signatures` | ClamAV | `edge` | Profile `sandbox`. Runs `freshclam` once a day. Volume `clam-signatures` |
@@ -567,8 +568,8 @@ All networks except `edge` and `ai-out` are `internal`. So `vault-service` has n
 
 **`db-init`.** It makes only what is missing, so a second run changes nothing. A new password file replaces the password of its role.
 
-- Databases: `docvault` for the app, and `keycloak`. Buckets: `vault`, `corpus`, `control`.
-- Roles: the five of part [02](02-data-model.md), section 2, by `01-roles.sh`. One more for Keycloak: `keycloak` owns the database `keycloak`, is no superuser, and cannot connect to `docvault`. The five roles cannot connect to `keycloak`.
+- Databases: `docvault` for the app, and `keycloak`. Buckets: `vault`, `corpus`, `control`, and `backup`. The last one stands for the backup place (section 20.3); only in the local stack it is on the same storage.
+- Roles: the five of part [02](02-data-model.md), section 2, by `01-roles.sh`. Two more for Keycloak: `keycloak` owns the database `keycloak`, is no superuser, and cannot connect to `docvault`. `keycloak_backup` is for the backup job: a member of `pg_read_all_data` that cannot connect to `docvault`. The five roles cannot connect to `keycloak`.
 - It connects as the superuser of PostgreSQL and with the S3 key "admin". Only the two storages themselves also get them, and no secret is in its log.
 - `db-init` and `migrate` have no restart. If one fails, the services after it do not start.
 - The own images are only on this computer, so Compose never looks for them in a registry (`pull_policy: never`).
@@ -576,7 +577,7 @@ All networks except `edge` and `ai-out` are `internal`. So `vault-service` has n
 **SeaweedFS.** One process holds the master, the volume, the filer and the S3 part. Only the S3 part asks for a key and has TLS. So the others listen only on 127.0.0.1 inside the container. `ci/test-local-stack.sh` checks this and all points here.
 
 - The image works with any user ID. Its folder `/data` belongs to the user 1000, so the volume is mounted at `/var/tmp`, which has the mode 1777 in the image.
-- Two S3 keys (section 12.2). The container makes the file with the keys in memory at the start. Names of the keys: `app` and `admin`.
+- Three S3 keys (section 12.2). The container makes the file with the keys in memory at the start. Names of the keys: `app`, `backup` and `admin`.
 - Port 8333 is S3. Port 18333 opens with it and cannot be switched off. It wants a client certificate, and `init.sh` makes none, so it refuses every client.
 - curl leads each `*.localhost` name to its own machine and does not ask the network. A script in a container needs its option `--connect-to`. The normal name lookup of the image finds `s3.localhost`.
 - The report of anonymous numbers to the makers of SeaweedFS is off.
@@ -735,10 +736,10 @@ Feature flags for unfinished work (D19): `docvault.features.<name>`, default `fa
 | Password of the database role `keycloak` | Keycloak | yearly |
 | Passwords `docvault_app`, `docvault_worker` | `vault-service` | yearly, or at once after a leak |
 | Password `docvault_logclean` | clean-up job | yearly |
-| Password `docvault_backup`, backup role of Keycloak | backup job | yearly |
+| Passwords `docvault_backup`, `keycloak_backup` | backup job | yearly |
 | S3 key "app": read, write and list in the buckets `vault`, `corpus`, `control`. It cannot make, delete or change a bucket | `vault-service` | yearly |
 | S3 key "admin": makes the buckets. Only in the local stack | `db-init` | with each new host |
-| S3 key "backup": read on the live buckets, write on the backup place | backup job | yearly |
+| S3 key "backup": read on the live buckets, write on the backup place. The right to read comes with the copy of the objects | backup job | yearly |
 | Client secrets `docvault-web`, `docvault-accounts` | `vault-service` | yearly |
 | Client secret `docvault-runner` | runner | yearly |
 | AI provider key | gateway of unit B. Kubernetes: Secret `ai-<providerId>` in the sandbox namespace, which the runner cannot read. Docker: the runner hands it over (part 04) | every 90 days (T) |
@@ -1116,7 +1117,7 @@ Targets: each day, lose max 24 hours, restore in max 8 hours (T), nothing older 
 | Data | How | Not saved |
 |---|---|---|
 | Database `docvault` | `pg_dump --format=custom --no-unlogged-table-data`, role `docvault_backup` | Rows of the schema `session`. The **table definitions** stay in the dump, or a restore would lack them |
-| Database `keycloak` | the same with its own role | - |
+| Database `keycloak` | the same, role `keycloak_backup` | - |
 | Bucket `vault` | Copy of new objects. Objects never change, a new version is a new object | - |
 | Bucket `corpus` | same | - |
 | Bucket `control` (delete list) | Own copy to a **separate** place | Never in the normal backup: a restore must not bring back an old list |
@@ -1126,13 +1127,22 @@ Disk snapshots are not backups: they would copy the session table.
 
 ### 20.2 Steps of the job
 
-1. Make both dumps. Pipe each through `age` (public key) straight to the backup place. No dump touches a disk. `/ops/dump-stream.sh` of `ops-tools` does this for one database (details below).
+1. Make both dumps. Pipe each through `age` (public key) straight to the backup place. No dump touches a disk. `/ops/backup.sh` of `ops-tools` does this with `/ops/dump-stream.sh`, one database after the other (details below).
 2. **Then** copy new objects. This order matters: a row in the dump always finds its object. An object without a row is harmless.
 3. Objects that are gone on the live side move to `removed/<date>/` at the backup place.
 4. If more than 20% (T) of all objects would move in one run, stop and raise the alarm. This stops a fault or an attacker from emptying the copy.
 5. Delete dumps older than 34 days and `removed/` folders older than 33 days. With one run per day nothing is then older than 35 days.
 6. Read the new dump back: size, `age` header, and the hash that was made while writing. The job cannot open it, because the private key is not there.
 7. Write `ops/backup-status.json`.
+
+**Both dumps of step 1.** `backup.sh` makes one ID per run, the time in UTC, for example `19700101T000000Z`. The objects are `dumps/<run>/docvault.dump.age` and `dumps/<run>/keycloak.dump.age`, each with its `.sha256`. A run is good only if both hash files are there and fit.
+
+- The first fault stops the job with exit code 1, and no later step runs. So the old status file stays. The codes are `docvault_failed` and `keycloak_failed`, after the code of the stream, and `config_not_valid` with the name of the variable or file.
+- Both connections check the certificate and its name: PostgreSQL always with `sslmode=verify-full`, and the backup place must have an `https` address. The variables `PGSSLMODE` and `RCLONE_NO_CHECK_CERTIFICATE` do not change this.
+- Files in `/run/secrets`: `db_backup`, `db_keycloak_backup`, `s3_backup` and `backup_recipient` (the public key).
+- Variables: `PGHOST`, `PGSSLROOTCERT`, `DOCVAULT_BACKUP_S3_ENDPOINT`, `_PROVIDER` (a name of `rclone`), `_KEY_ID` and `_BUCKET`. `RCLONE_CA_CERT` only for an own CA.
+- The log holds the ID of the run, the hashes and the codes. `ci/backup-cases.sh` tests all this with `TEST-` data.
+- Steps 2 to 7 do not exist yet.
 
 **The stream of step 1.** `dump-stream.sh` gets the public key and the target. It looks at the exit code of each part and ends with one fixed code: `dump_failed`, `encrypt_failed`, `upload_failed` or `hash_failed`. It hides the messages of the tools, because they name hosts and tables. It prints two hashes that were made while writing: of the dump, and of the stored object. **A dump that was cut is stored too:** when `pg_dump` dies, `age` and `rclone` see only the end of their input and finish well. So the script writes `<object>.sha256` last, with the hash of the object. A dump is good only if this file is there and its hash fits the object; nobody restores another one. Only the hash shows a cut dump that replaced a good one of the same name, because the old `.sha256` is then still there. `rclone` uploads parts of 5 MiB from memory, so one dump has max 48 GiB.
 
@@ -1294,7 +1304,7 @@ Not taken: kustomize and rendered manifests, multi-architecture builds, automati
 | Start checks 8 to 10 in a container on Docker Desktop. On Docker on Linux `ci/test-images.sh` tests them | Start by hand on Windows |
 | Core dump limit 1 in a pod, and no dump on the host after the crash of a Java process (section 13) | E02-13 |
 | Signature job with `freshclam` and `sigtool` (section 14.4). Loading and checking work in the trial with ClamAV 1.4.6, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51490953600)). Open: ClamAV 1.4.7, the answer 429 of the servers | Slice B17 |
-| `age` and `rclone` as a stream without a disk file: works (`ci/dump-stream-cases.sh`). Open: the dump of `keycloak`, the real backup place | Slice B15 |
+| `age` and `rclone` as a stream without a disk file: works (`ci/dump-stream-cases.sh`, `ci/backup-cases.sh`). Open: a dump of `keycloak` with real tables of Keycloak, the real backup place | Slice B15 |
 | GitHub rules and prices for a private repository | Before the change |
 | Admission tool for signed images; signature volume on several nodes; passing TLS through the ingress of the chosen host | Before D10 |
 
