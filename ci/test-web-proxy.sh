@@ -8,7 +8,8 @@
 #   ci/test-web-proxy.sh
 #
 # A small Java program stands for the service (ci/web/TestService.java). Needs the images of
-# ci/build.sh, a JDK and the tools of ci/web-cases.sh. Port 8443 must be free.
+# ci/build.sh, a JDK and the tools of ci/web-cases.sh. Port 18443 must be free. It is not 8443, so
+# ci/test-web.sh can run at the same time.
 # shellcheck disable=SC2016 # Texts for sed, nginx and the shell in the container.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -16,6 +17,7 @@ cd "$(dirname "$0")/.."
 work=$(mktemp -d)
 stack=$work/stack
 network=docvault-test-web-proxy
+container=docvault-test-web-proxy
 services=()
 # After a stop in the middle, the finished cases show the place.
 clean_up() {
@@ -25,7 +27,9 @@ clean_up() {
   docker network rm "$network" >/dev/null 2>&1 || true
   rm -rf "$work"
 }
-web_network=(--network "$network" --publish 127.0.0.1:8443:8443)
+web_network=(--network "$network" --publish 127.0.0.1:18443:8443)
+# The address in each request stays the one with port 8443.
+web_place=(--connect-to app.localhost:8443:127.0.0.1:18443)
 # shellcheck source=ci/web-cases.sh
 . ci/web-cases.sh
 trap clean_up EXIT
@@ -144,7 +148,7 @@ test_limits() {
 # the number of good answers depends on the time. With two counters it would be two times as large.
 test_open_paths() {
   local start=${EPOCHREALTIME/./} passed most together
-  curl --silent --cacert "$ca" --max-time 15 --parallel --parallel-max 20 --output /dev/null --write-out '%{http_code}\n' \
+  curl --silent --cacert "$ca" "${web_place[@]}" --max-time 15 --parallel --parallel-max 20 --output /dev/null --write-out '%{http_code}\n' \
     "$page/api/{me,public-config,me/}?[1-300]" >"$work/codes"
   most=$((103 + (${EPOCHREALTIME/./} - start) / 20000))
   # Each 20 ms one request is good again, and this can be the last one of a round.
@@ -278,13 +282,13 @@ test_planted_faults() {
   plant "50 MB to the service: no file while it runs" 's/proxy_request_buffering off/proxy_request_buffering on/' test_stream
   plant "50 MB from the service: no file while it runs" \
     's/proxy_buffering off/proxy_buffering on/; /proxy_max_temp_file_size/d' test_stream
-  plant "a service with another name" 's/proxy_ssl_verify on/proxy_ssl_verify off/' test_certificate
-  plant "a service with a certificate of another CA" 's/proxy_ssl_verify on/proxy_ssl_verify off/' test_certificate
+  plant $'a service with another name\na service with a certificate of another CA' \
+    's/proxy_ssl_verify on/proxy_ssl_verify off/' test_certificate
   plant "a service with another name" 's/proxy_ssl_name \$proxy_host/proxy_ssl_name app.localhost/' test_certificate
   plant "a service with another name: no body" '/error_page 413/d' test_certificate
   plant "web finds the new address of the service" 's/ valid=10s//' test_new_address
-  plant "one byte over the limit" 's/client_max_body_size 50000000/client_max_body_size 50000001/' all_cases
-  plant "one byte over the limit without a length" 's/client_max_body_size 50000000/client_max_body_size 50000001/' all_cases
+  plant $'one byte over the limit\none byte over the limit without a length' \
+    's/client_max_body_size 50000000/client_max_body_size 50000001/' all_cases
   plant "a login cookie of 20,000 characters" '/large_client_header_buffers/d' all_cases
   plant "the service keeps its own headers" 's/(X-Content-Type-Options) \S+/\1 nosniff/' all_cases
   plant "an answer without own headers" 's/"" "same-origin";/"" "";/' all_cases
