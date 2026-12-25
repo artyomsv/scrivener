@@ -15,10 +15,10 @@ spec:
       labels:
         {{- include "docvault.selector" (list . "s3") | nindent 8 }}
     spec:
-      {{- include "docvault.podSettings" (list . 1000) | nindent 6 }}
+      {{- include "docvault.podSettings" 1000 | nindent 6 }}
       containers:
         - name: s3
-          image: {{ include "docvault.fromRegistry" (list . .Values.bundled.images.s3) }}
+          image: {{ .Values.bundled.images.s3 }}
           # SeaweedFS reads its keys from one JSON file, so it is made here, in memory.
           command:
             - sh

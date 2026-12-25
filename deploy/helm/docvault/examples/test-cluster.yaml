@@ -1,5 +1,5 @@
 # Example for a test cluster with the bundled data services. ci/test-cluster.sh installs it on kind with
-# the name "test" for the release. The release is not here, as in production.yaml.
+# the name "test" for the release. The images are not here, as in production.yaml.
 #
 # The names below hold the name of the release. Only pods find them. For a browser, a stage gives
 # publicHost and login.url real names that also pods find.
