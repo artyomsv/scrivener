@@ -17,7 +17,7 @@ class FreePortTest {
     @Test
     void theSystemDoesNotGiveThePortToAConnection() throws Exception {
         String range = Files.readString(Path.of("/proc/sys/net/ipv4/ip_local_port_range"));
-        int first = Integer.parseInt(range.strip().split("\\s+")[0]);
+        int first = Integer.parseInt(range.substring(0, range.indexOf('\t')));
 
         assertTrue(BuiltService.LAST_PORT < first, range);
     }
