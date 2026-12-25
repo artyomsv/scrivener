@@ -1,10 +1,11 @@
+import path from "node:path";
 import type { Locator, Page } from "@playwright/test";
 import { expect } from "../fixtures/listeners.ts";
 
 // What the tests of the component page share. Each group of components has its own spec file.
 
-/** The internal page with all components. Its build is ui/build/components. */
-const PAGE = "/component-page/components.html";
+/** The internal page with all components. ci/component-page.sh puts it in the place of the start page. */
+const PAGE = "/";
 export const PICTURES = "component-page/test-results/pictures";
 
 // The sizes of design/reference/index.json
@@ -59,8 +60,24 @@ export async function pictureOfPart(page: Page, title: string, name?: string) {
   });
 }
 
+/**
+ * The files of the mock-up come from a folder that ci/component-page.sh makes, and not from the
+ * server: its policy blocks the inline styles of the mock-up. All other answers stay as they are.
+ */
+export async function serveMock(page: Page) {
+  await page.route("**/mock/**", (route) =>
+    route.fulfill({
+      path: path.join(
+        import.meta.dirname,
+        new URL(route.request().url()).pathname,
+      ),
+    }),
+  );
+}
+
 /** The mock-up with the font of the app. */
 export async function openMock(page: Page, theme: string) {
+  await serveMock(page);
   await page.goto("/mock/demo.html");
   await page.evaluate((value) => {
     document.documentElement.setAttribute("data-theme", value);
