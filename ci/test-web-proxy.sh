@@ -304,6 +304,25 @@ docker network create "$network" >/dev/null
 make_certificates
 read_specification
 make_service
+# Only for one measurement: how often is the fault not seen?
+measure() { # function that starts web
+  local seen=0 missed=0
+  for _ in {1..12}; do
+    docker rm --force "${services[@]}" >/dev/null 2>&1 || true
+    "$1" app.localhost
+    ask /api/TEST app.localhost
+    start_service "$network-1"
+    service_answers 30 || fail "the first service does not answer"
+    start_service "$network-2"
+    docker rm --force "$network-1" >/dev/null
+    if service_answers 8; then missed=$((missed + 1)); else seen=$((seen + 1)); fi
+  done
+  echo "MEASURED $1: workers $(docker top "$container" | grep -c 'worker process'), fault seen $seen, not seen $missed"
+}
+change 's/ valid=10s//'
+measure start_web
+measure start_one_worker
+changed=""
 run test_new_address all_cases test_certificate test_stream
 test_planted_faults
 echo "All planted faults were found"
