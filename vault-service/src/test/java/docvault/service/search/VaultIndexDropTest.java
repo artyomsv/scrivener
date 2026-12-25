@@ -36,8 +36,11 @@ class VaultIndexDropTest {
 
         index.drop();
 
-        TestIndexes.until(() -> TestIndexes.areGone(inside));
-        Reference.reachabilityFence(index);
+        try {
+            TestIndexes.until(() -> TestIndexes.areGone(inside));
+        } finally {
+            Reference.reachabilityFence(index);
+        }
     }
 
     /** Two documents, a page and a search. So the buffers of this thread hold a text too. */

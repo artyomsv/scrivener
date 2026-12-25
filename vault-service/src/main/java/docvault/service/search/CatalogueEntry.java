@@ -21,7 +21,8 @@ import java.util.UUID;
  * @param type the ID of the document type
  * @param problem a failure code
  * @param sha256 of the file, in hex
- * @param compareKey equal for two documents that can be the same paper (section 11.2)
+ * @param compareText the compare key of section 11.2: equal for two documents that can be the same
+ *     paper
  */
 // holds content
 public record CatalogueEntry(
@@ -43,7 +44,7 @@ public record CatalogueEntry(
         Optional<String> sha256,
         Instant uploadedAt,
         Optional<Duplicate> duplicate,
-        Optional<String> compareKey,
+        Optional<String> compareText,
         ReviewState reviewState) {
 
     /** A property with its state. CHECKED without a value: a person said that there is none. */
@@ -132,7 +133,7 @@ public record CatalogueEntry(
         Objects.requireNonNull(sha256);
         Objects.requireNonNull(uploadedAt);
         Objects.requireNonNull(duplicate);
-        Objects.requireNonNull(compareKey);
+        Objects.requireNonNull(compareText);
         Objects.requireNonNull(reviewState);
     }
 

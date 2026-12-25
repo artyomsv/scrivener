@@ -62,49 +62,50 @@ class CatalogueEntryTest {
                     Optional.of("CANARY-key"),
                     ReviewState.TO_CHECK);
 
+    private static final String STORED =
+            """
+            {
+              "documentId": {"value": "00000000-0000-4000-8000-000000000001"},
+              "documentVersion": 3,
+              "uploadId": {"value": "00000000-0000-4000-8000-000000000002"},
+              "uploadVersion": 2,
+              "valueSetVersion": 5,
+              "firstPage": 1,
+              "lastPage": 4,
+              "name": "CANARY-name",
+              "type": {"value": "CANARY-type", "state": "MACHINE"},
+              "year": {"state": "CHECKED"},
+              "person": {"value": "00000000-0000-4000-8000-000000000003", "state": "UNCLEAR"},
+              "issuer": {"value": "CANARY-issuer", "state": "MACHINE"},
+              "values": [
+                {
+                  "fieldId": "CANARY-field",
+                  "text": "0.01",
+                  "money": {"amount": 0.01, "currency": "CHF"},
+                  "state": "CALCULATED",
+                  "dismissed": true
+                }
+              ],
+              "readingState": "READ",
+              "problem": "CANARY-problem",
+              "sha256": "CANARY-hash",
+              "uploadedAt": "1970-01-01T00:00:00Z",
+              "duplicate": {
+                "kind": "SAME_PAPER",
+                "otherDocumentId": {"value": "00000000-0000-4000-8000-000000000004"},
+                "decision": "DIFFERENT"
+              },
+              "compareText": "CANARY-key",
+              "reviewState": "TO_CHECK"
+            }
+            """;
+
     /** A stored index is read with this form. A change needs a new number of the index. */
     @Test
     void theStoredFormHoldsEachField() throws JsonProcessingException {
-        String stored =
-                """
-                {
-                  "documentId": {"value": "00000000-0000-4000-8000-000000000001"},
-                  "documentVersion": 3,
-                  "uploadId": {"value": "00000000-0000-4000-8000-000000000002"},
-                  "uploadVersion": 2,
-                  "valueSetVersion": 5,
-                  "firstPage": 1,
-                  "lastPage": 4,
-                  "name": "CANARY-name",
-                  "type": {"value": "CANARY-type", "state": "MACHINE"},
-                  "year": {"state": "CHECKED"},
-                  "person": {"value": "00000000-0000-4000-8000-000000000003", "state": "UNCLEAR"},
-                  "issuer": {"value": "CANARY-issuer", "state": "MACHINE"},
-                  "values": [
-                    {
-                      "fieldId": "CANARY-field",
-                      "text": "0.01",
-                      "money": {"amount": 0.01, "currency": "CHF"},
-                      "state": "CALCULATED",
-                      "dismissed": true
-                    }
-                  ],
-                  "readingState": "READ",
-                  "problem": "CANARY-problem",
-                  "sha256": "CANARY-hash",
-                  "uploadedAt": "1970-01-01T00:00:00Z",
-                  "duplicate": {
-                    "kind": "SAME_PAPER",
-                    "otherDocumentId": {"value": "00000000-0000-4000-8000-000000000004"},
-                    "decision": "DIFFERENT"
-                  },
-                  "compareKey": "CANARY-key",
-                  "reviewState": "TO_CHECK"
-                }
-                """;
         ObjectMapper json = new ObjectMapper();
 
-        assertEquals(json.readTree(stored), json.readTree(CatalogueJson.write(FULL)));
+        assertEquals(json.readTree(STORED), json.readTree(CatalogueJson.write(FULL)));
     }
 
     /** One of the records of T-ARC-13. The rule there reads the code, and this test the text. */
