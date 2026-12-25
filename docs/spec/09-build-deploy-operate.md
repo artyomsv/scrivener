@@ -244,7 +244,7 @@ The settings on GitHub are in part 11, section 5. A person sets them by hand, an
 
 | Workflow | Trigger | Jobs | Time limit (T) |
 |---|---|---|---|
-| `ci.yml` | pull request, push to `master` | `static`, `java-fast`, `java-services`, `dependency-files`, `local-init`, `ui`, `images` until `images.yml` exists, `docproc`, `gate` | 20 min |
+| `ci.yml` | pull request, push to `master` | `static`, `java-fast`, `java-services`, `dependency-files`, `local-init`, `ui`, `images` until `images.yml` exists, `docproc`, `cluster` until `cluster.yml` exists, `gate` | 20 min |
 | `security.yml` | pull request, push to `master`, weekly | one job, `security gate`, with one step per scan (part 11, section 4.2) | 10 min |
 | `codeql.yml` | at night, if `master` changed; only while the repository is public (part 11, section 4.8) | `plan`, `analyze` for each language | 30 min |
 | `images.yml` | pull request, push | `build`, `scan`, `stack`, `browser-short`, `gate` | 40 min |
@@ -268,6 +268,7 @@ The settings on GitHub are in part 11, section 5. A person sets them by hand, an
 | `ui` | `npm ci`, type check, ESLint, Vitest, production build, size check, `ci/test-browser-frame.sh` | A file is over its budget in part 08, section 20, or a listener of the browser tests misses a planted fault |
 | `images`, until `images.yml` exists | `ci/build.sh`, `ci/image-rules.sh`, then `ci/test-images.sh` starts `vault-service` with a database and its command `migrate`, `ci/test-web.sh` starts `web`, `ci/test-web-proxy.sh` starts it with a small test service behind it, then `ci/test-image-rules.sh`, `ci/image-scan.sh` and `ci/test-build.sh` | An image does not build or start, breaks a rule of step 2 below or has writable files, `web` sends a wrong header, writes a body to a file or forwards a wrong path (section 9), or a planted fault is not found. A finding of the scan is only a warning here |
 | `docproc` | Install from `requirements.txt` with hashes, Ruff, mypy, pytest | Test, or empty OCR language |
+| `cluster`, until `cluster.yml` exists | `ci/test-chart.sh`: `helm lint`, kubeconform with the schemas in `deploy/helm/schemas`, and the text that Helm renders. It starts no cluster | The chart breaks a rule of section 14.3, takes a wrong value, or a planted fault is not found |
 
 **`images.yml`**
 
@@ -844,6 +845,9 @@ One chart, `deploy/helm/docvault`. No kustomize and no rendered files in Git.
 | `<release>-data` | PostgreSQL, SeaweedFS, Keycloak, only with `bundled.*: true` | `restricted` (Keycloak and PostgreSQL images: check) |
 | `<release>-sandbox` | Units, signature job | `restricted` |
 
+- `<release>` is the name of the Helm release. The chart makes the three namespaces, each with the policy `default-deny`, so they must not exist before. Helm keeps its own record in the namespace of `--namespace`, which must be another one.
+- `helm uninstall` keeps the namespaces (`helm.sh/resource-policy: keep`), because one of them can hold the data.
+
 The stages `test` and `owner` are two releases with own namespaces, databases, buckets and secrets (architecture.md 4.10).
 
 ### 14.2 Workloads
@@ -862,6 +866,10 @@ The stages `test` and `owner` are two releases with own namespaces, databases, b
 
 **Migration in an init container.** Only this container has the password of `docvault_migrate`. `Recreate` guarantees that the old pod is gone before the migration starts. A Helm hook would run while the old version still works.
 
+**Values.** `values.schema.json` is the list of all values and says which ones a stage must give. It stops the render for an unknown name, for an image without a digest or with a tag, and for another number of replicas of `vault-service`. `examples/production.yaml` shows the values of a stage without a real name. It has no images: they come from `release.json` (part 11, section 11.3).
+
+**Names between the services.** `web` and `vault-service` ask the name server without the search list, so the chart writes full names with `clusterDomain`. The certificate of `vault-service` has the name `vault-service.<release>.svc.<clusterDomain>`. The service `web-proxy` has no own address: its name gives the address of each pod of `web`, and `vault-service` trusts the headers only from there (section 13, check 2).
+
 ### 14.3 Settings of every pod
 
 ```yaml
@@ -869,6 +877,7 @@ automountServiceAccountToken: false        # true only for sandbox-runner; from 
 enableServiceLinks: false
 securityContext:
   runAsNonRoot: true
+  fsGroup: <group of the image>            # so the process can read its Secrets, which have the mode 0440
   seccompProfile: { type: RuntimeDefault }
 containers:
   - image: <repository>@sha256:<digest>    # a tag alone is refused
@@ -881,7 +890,9 @@ volumes:
   - { name: tmp, emptyDir: { medium: Memory, sizeLimit: 64Mi } }
 ```
 
-Probes on port 9000 with HTTPS. Each other path of this port answers 404 (`ManagementPaths` in `vault-service`):
+These are the settings of the common block in `deploy/local/compose.yml`. Two of them have no field in a pod: the core dump limit (section 13, check 10: the chart does not set it yet, E02-13, so until then the node must drop dumps) and the size of the container logs. Runbook R08 checks both on the node.
+
+Probes of `vault-service` on port 9000 with HTTPS. `web` has only port 8443: its ready probe asks for the start page with the public host name, because `web` answers 421 to each other name, and its live probe opens the port. Each other path of port 9000 answers 404 (`ManagementPaths` in `vault-service`):
 
 | Probe | Path | Checks |
 |---|---|---|
@@ -1304,6 +1315,7 @@ Not taken: kustomize and rendered manifests, multi-architecture builds, automati
 | The steps for Windows from the first to the last: the build in WSL 2, and a browser with the local CA. The stack itself works on Docker Desktop, tried by hand on 25.12.2026 | Follow the steps by hand on Windows |
 | Smallest Keycloak right that can delete a user | Slice B10 |
 | Core dump limit 1 in a pod, and no dump on the host after the crash of a Java process (section 13) | E02-13 |
+| The chart on a real cluster: `vault-service` and `web` start, the probes answer, the group can read the Secrets, and `vault-service` finds the pods of `web` by `web-proxy`. CI only renders the chart and compares it with the schemas of Kubernetes 1.30 | E17-21, E36-10 |
 | Signature job with `freshclam` and `sigtool` (section 14.4). Loading and checking work in the trial with ClamAV 1.4.6, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51490953600)). Open: ClamAV 1.4.7, the answer 429 of the servers | Slice B17 |
 | `age` and `rclone` as a stream without a disk file: works (`ci/dump-stream-cases.sh`, `ci/backup-cases.sh`). Open: a dump of `keycloak` with real tables of Keycloak, the real backup place | Slice B15 |
 | GitHub rules and prices for a private repository | Before the change |
