@@ -4,7 +4,7 @@ import { RouterProvider as LinkProvider } from "react-aria-components";
 import { useLocation, useMatches, useNavigate } from "react-router";
 import { useText } from "../i18n/useText";
 import { missingFunctions } from "../session/browserFunctions";
-import { isPathOf } from "../session/returnPath";
+import { isPathOf, keepStartReason } from "../session/returnPath";
 import { loadAgain, openPath } from "./browserPage";
 import { RouteBoundary } from "./errors/boundaries";
 import { OldBrowserScreen } from "./errors/startScreens";
@@ -14,8 +14,10 @@ import { HOME, NOT_FOUND, type Page, PAGES } from "./pages";
 import { RequireState } from "./RequireState";
 import { AppFrame, type ShellFacts } from "./shell/AppFrame";
 import { frameOf } from "./shell/frameOf";
+import { LOGOUT_PATH } from "./shell/navigation";
 import { useShellNotices } from "./shell/useShellNotices";
 import { useVaultActions } from "./shell/useVaultActions";
+import { WelcomeFooter } from "./shell/WelcomeFooter";
 import { meQuery, publicConfigQuery } from "./startQueries";
 import { usePageStart } from "./usePageStart";
 
@@ -85,17 +87,20 @@ export function AppLayout({ flags }: { flags: Flags }): ReactElement {
 
   function open(path: string): void {
     // The login and the logout are pages of the service.
+    if (path === LOGOUT_PATH) keepStartReason("LOGGED_OUT");
     if (isServerPath(path)) openPath(path);
     else void navigate(path);
   }
 
   // Screen X6 has a button to the privacy page, so that page stays open in an old browser.
   const isOld = missing.length > 0 && page.path !== PRIVACY;
+  const kind = isOld ? "public" : frameOf(page, shell?.user.appState);
   return (
     <LinkProvider navigate={open}>
       <AppFrame
-        kind={isOld ? "public" : frameOf(page, shell?.user.appState)}
+        kind={kind}
         shell={shell}
+        footer={kind === "welcome" && <WelcomeFooter />}
       >
         {isOld ? (
           <OldBrowserScreen

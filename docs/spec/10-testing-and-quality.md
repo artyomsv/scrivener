@@ -60,7 +60,7 @@ Rules for tier 2:
 | Large vault | 5,000 documents, 25,000 pages. Text = sentences from approved official sources in random order, names `TEST-...` | made at run time |
 | Real papers | None for now (decision of 24.12.2026, part 06, section 18.1). Else only with written consent, encrypted, on the owner system. Never in Git, CI or the `test` stage (NFR-40) | outside the repository |
 
-- `TEST-` rows in the `owner` stage are not permitted. The smoke test after an update uses an own `TEST-` user with an own vault, and deletes its document.
+- `TEST-` rows in the `owner` stage are not permitted. So the smoke test after an update has no login and no data (part 11, section 11.5). A smoke test with an own `TEST-` user and vault runs only on the stage `test`, and deletes its document.
 - The words "salary", "tax" and similar in a made file are fine. A made file must never look like a paper of a real company, bank or office: no real logo, name or number.
 - `ci/made-files.sh` writes the made files again and compares each byte with `testdata/made/`. It looks for the TEST line on each page, also on a scan and a photo, and refuses each other number. The rules for a new file are in [testdata/README.md](../../testdata/README.md).
 - Clean-up of a shared test system: `docker compose down --volumes`, or delete the namespace.
@@ -95,11 +95,12 @@ They read the files of the repository as text, so they see Java, SQL, YAML, Dock
 | T-ARC-20 | Feature flags are `false` by default and younger than 90 days (T). No file of the product or under `deploy/` turns one on, and each has a reason |
 | T-ARC-21 | Only known names exist at the top level of the repository. `AGENTS.md` has max 150 lines |
 | T-ARC-22 | Compose: all ports bind to `127.0.0.1`; only `sandbox-runner` has the Docker socket and it is in a profile; no secret has a default. Each variable has the form `${NAME:?text}`, no password is a value in the environment, and each secret is a file in `./secrets/` |
-| T-ARC-23 | UI (as ESLint rules with own tests): only `api` calls `fetch`; only `session` touches the unlock secret; a feature does not import another feature; no raw HTML; no `localStorage` except theme and language; no `sessionStorage` except the return path of part 08, section 2.3; no text outside the translation files; no API type written by hand |
+| T-ARC-23 | UI (as ESLint rules with own tests): only `api` calls `fetch`; only `session` touches the unlock secret; a feature does not import another feature; no raw HTML; no `localStorage` except theme and language; no `sessionStorage` except the return path and the reason of part 08, section 2.3; no text outside the translation files; no API type written by hand |
 | T-ARC-24 | Both languages have the same text keys. Each error code and failure code has a text in both |
 | T-ARC-25 | Each requirement ID of both requirement files is in section 21. Each test ID there exists in code or in section 18. IDs without a test need the word "later" or "document". A test that nobody has written yet stands in `arch/src/test/resources/open-tests.txt`. This list only gets shorter: an entry whose test exists fails. A mark of rule 9 in section 1 names a requirement of section 21, and its row names a test of the same file |
 | T-ARC-26 | No document or text in the UI says one of the forbidden promises of architecture.md 4.2 and README 2, except in the lists that forbid them. It reads Markdown, HTML, the translation files, message files and the code of the UI, for English and German words. An exception is one line of a file, never a whole file |
 | T-ARC-27 | The workflow files keep the rules of part 11, section 3: each job is in the `needs` of the gate, the gate always runs and its name is unique; rights, environments and secrets as in the table there; permitted triggers, no path filter on a pull request; cancel, queue and time limits; scheduled jobs and jobs with a secret only in this repository |
+| T-ARC-29 | The list of paths that no image needs is the same in part 11, section 9.3, and in `ci/no-image-input`, and `ci/build.sh` deletes this list. No `.dockerignore` permits a path of it. The `push` trigger of `images.yml` ignores exactly this list, when it has a path filter |
 | T-ARC-30 | No Gradle file reads Git: no `ratchetFrom`, no line endings from Git, no JGit, no Git plugin (part 11, section 13) |
 | T-ARC-31 | Java has no `var` and no Lombok |
 | T-ARC-32 | A Java class has max 300 lines, a method max 40 (T), counted from the line of its name to its last bracket |
@@ -218,6 +219,16 @@ Also after a killed sandbox, a job at its memory limit, and a timeout. The swap 
 **T-CAN-03, browser.** After the flow and a lock: page content, title, history, all browser storage, HTTP cache folder of the browser profile, console, other tabs. See T-UIX-03.
 
 **T-CAN-04, positive control.** Before each search, the test writes a control marker into each *kind* of place (a log line of a helper container, a file in a volume, a Kubernetes object). The search must find each one.
+
+**The search program** (`MarkerSearch` in `stack-tests`) makes all forms of 7.2, step 3, from the text of a marker, also Base64 with the two other letters of URLs, and Base64 and hexadecimal of UTF-16.
+
+- It reads a place as a stream and keeps only the last bytes, so a form on the border of two parts is found.
+- It opens each ZIP, gzip and zlib part, wherever it starts in the bytes. At most 6 parts inside each other and 1 GiB of unpacked bytes for one place (T). More is a fault.
+- Fault, and never "nothing found": a place that cannot be read to its end, a damaged or cut ZIP or gzip part, a ZIP part with a password or an unknown packing, a passed limit, and a kind of place without a found control marker.
+- A zlib part starts with only two bytes, which also come by chance. So a damaged one is no fault; what it gave before is searched.
+- Not found: deflate data without any header outside of a ZIP file, Base64 or hexadecimal text with line breaks inside of the marker, a packed part that is written as Base64, and other packings such as those of large values in PostgreSQL.
+
+`ci/search-stack.sh` uses it in `images gate`, after the browser tests. It sends markers to `web`, `vault-service` and Keycloak without a login: path, query, headers, cookie, body, name and password. Then it stops the stack and searches the log, the own files, the volumes and the `docker inspect` of each container. The flow and the other places of T-CAN-01 are not in it yet.
 
 ---
 
@@ -527,6 +538,8 @@ Rules:
 | T-OPS-14 | `release.json`: each field comes from its source (part 11, section 11.2); an unknown field, a tag, a short commit ID, a secret and an address are refused | 1 |
 | T-OPS-15 | `ci/release-verify.sh` (part 11, section 11.2): each refusal gives its code, also for each wrong form that the schema refuses; a jump over a release with a removed column or a new format gives `restore`. It runs with only the programs that it names | 1 |
 | T-OPS-16 | Way back (part 11, section 11.6): each kind of statement in a Flyway file gives its class; a breaking file that does not replace `ops.oldest_app_schema()` is red; the older build starts after an added column and refuses after a removed one | 1, 2 |
+| T-OPS-17 | Smoke test (part 11, section 11.5): green against the running stack with only bash and curl, under 30 s; each planted fault gives its exit code; no part of an answer is in the output, and no request goes to a foreign address | 3 |
+| T-OPS-18 | AI providers of the configuration (06, section 3.4): each reason to stay off has its code; an empty list is valid; an old price is only a warning; no other provider takes the place of the default; the log has no key and no address | 1, 2 |
 
 ---
 
@@ -723,7 +736,7 @@ Tests that are not in the tables (for example T-ARC-14 or T-SES-08) guard a cont
 | FR-89 | M | 07, 08 | T-PAC-06 |
 | FR-90 | M | 02, 08 | T-OPS-12 |
 | FR-91 | M | 09 | T-OPS-07 |
-| FR-92 | M | 06, 04 | T-JOB-06, T-GTW-04 |
+| FR-92 | M | 06, 04 | T-JOB-06, T-GTW-04, T-OPS-18 |
 | FR-93 | S | 02, 09 | later |
 
 ### 21.2 Non-functional requirements
@@ -732,7 +745,7 @@ Tests that are not in the tables (for example T-ARC-14 or T-SES-08) guard a cont
 |---|---|---|
 | NFR-01 | 01, 02 | T-CPY-01, T-CPY-03, T-ARC-11, T-CRY-09 |
 | NFR-02 | 01 | T-CPY-02, T-SES-03 |
-| NFR-03 | 01, 02 | T-CPY-01, T-CPY-02, T-CPY-05 |
+| NFR-03 | 01, 02 | T-CPY-01, T-CPY-02, T-CPY-05, T-CAN-04 |
 | NFR-04 | 04 | T-JOB-02, T-JOB-08, T-SBX-05, T-SBX-06 |
 | NFR-05 | 02 | T-ARC-11, T-CPY-04 |
 | NFR-06 | 01 | T-ARC-01, T-ARC-04, T-ARC-38, T-CRY-01 to T-CRY-05, T-CRY-08 |
@@ -758,9 +771,9 @@ Tests that are not in the tables (for example T-ARC-14 or T-SES-08) guard a cont
 | NFR-30 | - | document |
 | NFR-31 | 08, 06 | T-UIX-08, T-ARC-26 |
 | NFR-32 | 08, 06 | T-UIX-08, T-AGT-05 |
-| NFR-33 | 06 | document |
+| NFR-33 | 06 | T-OPS-18, document |
 | NFR-34 | 09 | T-MAN-04, document |
-| NFR-35 | 06 | document |
+| NFR-35 | 06 | T-OPS-18, document |
 | NFR-36 | - | document (note only) |
 | NFR-37 | - | document (questions for the lawyer) |
 | NFR-38 | 09 | T-ARC-26 (no false claim), document |
@@ -778,11 +791,11 @@ Tests that are not in the tables (for example T-ARC-14 or T-SES-08) guard a cont
 | NFR-56 | 01, 02 | T-CRY-06, T-SRC-02 |
 | NFR-57 | 05 | T-UPL-01, T-UPL-04 |
 | NFR-58 | 02, 09 | T-OPS-08, T-OPS-02 |
-| NFR-60 | 09 | T-OPS-13, T-OPS-06, T-OPS-14, T-ARC-15 |
+| NFR-60 | 09 | T-OPS-13, T-OPS-06, T-OPS-14, T-OPS-17, T-ARC-15, T-ARC-29 |
 | NFR-61 | 09 | T-OPS-01, T-OPS-04 |
-| NFR-62 | 09 | T-CAN-01, T-ARC-06, T-ARC-13, T-ARC-31 to T-ARC-33, T-ARC-37, T-OPS-01 |
+| NFR-62 | 09 | T-CAN-01, T-ARC-06, T-ARC-13, T-ARC-31 to T-ARC-33, T-ARC-37, T-OPS-01, T-CAN-04 |
 | NFR-63 | 09, 11 | T-OPS-09, T-OPS-15, T-ARC-17, T-ARC-27, scans of part 09, section 6 |
-| NFR-64 | 09, 08 | T-UIX-02, T-OPS-10, T-ARC-23 |
+| NFR-64 | 09, 08 | T-UIX-02, T-OPS-10, T-OPS-17, T-ARC-23 |
 | NFR-65 | 08 | T-A11-01 to T-A11-08, T-UIX-05, T-ARC-24, T-PAC-08, T-REF-01 |
 | NFR-66 | 09 | T-CAN-01, T-ARC-06, T-OPS-05 |
 | NFR-67 | 08 | T-UIX-03, T-UIX-04, T-CAN-03, T-VCO-12 |
