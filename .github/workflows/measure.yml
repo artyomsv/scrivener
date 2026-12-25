@@ -1,0 +1,90 @@
+# Only a measurement for part 11, section 4.3. This branch never goes to master.
+name: Measure
+on:
+  push:
+    branches: [g1-measure-images]
+permissions:
+  contents: read
+defaults:
+  run:
+    shell: bash
+jobs:
+  first:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ./.github/actions/setup-java
+      - uses: ./.github/actions/setup-node
+      - run: ci/timed.sh "Build" ci/build.sh
+      - name: Pack
+        run: |
+          nproc; grep -m1 'model name' /proc/cpuinfo
+          docker image ls
+          time docker save vault-service:local web:local ops-tools:local -o "$RUNNER_TEMP/images.tar"
+          ls -l "$RUNNER_TEMP/images.tar"
+          time zstd -q -3 -T0 "$RUNNER_TEMP/images.tar" -o "$RUNNER_TEMP/images.tar.zst"
+          time zstd -q -1 -T0 "$RUNNER_TEMP/images.tar" -o "$RUNNER_TEMP/one.zst"
+          ls -l "$RUNNER_TEMP"/*.zst
+          docker image inspect -f '{{.Id}}' vault-service:local web:local ops-tools:local
+          mkdir "$RUNNER_TEMP/share"
+          mv "$RUNNER_TEMP/images.tar.zst" "$RUNNER_TEMP/share/"
+          tar -C ui/build -czf "$RUNNER_TEMP/share/components.tgz" components
+          ls -l "$RUNNER_TEMP/share"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: images
+          path: ${{ runner.temp }}/share
+          retention-days: 1
+          compression-level: 0
+      - name: Component page with 3, 4 and 6 workers
+        run: |
+          now() { awk '/^cpu /{print $2+$3+$4+$7+$8+$9, $5+$6}' /proc/stat; }
+          sed -i 's|reporter: "list"|reporter: [["list"], ["./stepTimes.ts"]]|' e2e/component-page/playwright.config.ts
+          for n in 3 4 6; do
+            sed -i -E "s/workers: [0-9]+/workers: $n/" e2e/component-page/playwright.config.ts
+            read -r busy idle < <(now)
+            ci/timed.sh "component page, $n workers" ci/component-page.sh "$RUNNER_TEMP/page-$n"
+            read -r busy2 idle2 < <(now)
+            echo "CPU $n workers: $((100 * (busy2 - busy) / (busy2 - busy + idle2 - idle))) % busy"
+          done
+      - name: CPU during the checks without a browser
+        if: ${{ !cancelled() }}
+        run: |
+          vmstat -t 5 >"$RUNNER_TEMP/vmstat" & 
+          ci/timed.sh \
+            "image-rules" ci/image-rules.sh -- \
+            "test-images" ci/test-images.sh -- \
+            "test-web" ci/test-web.sh -- \
+            "test-web-proxy" ci/test-web-proxy.sh -- \
+            "test-image-rules" ci/test-image-rules.sh -- \
+            "image-scan" ci/image-scan.sh warn -- \
+            "test-build" ci/test-build.sh
+          kill %1; cat "$RUNNER_TEMP/vmstat"
+  second:
+    needs: first
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-node
+      - name: Get the images
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          time gh run download "$GITHUB_RUN_ID" -R "$GITHUB_REPOSITORY" -n images -D "$RUNNER_TEMP/share"
+          time (zstd -dc "$RUNNER_TEMP/share/images.tar.zst" | docker load)
+          docker image inspect -f '{{.Id}}' vault-service:local web:local ops-tools:local
+          mkdir -p ui/build
+          tar -C ui/build -xzf "$RUNNER_TEMP/share/components.tgz"
+      - run: ci/timed.sh "component page" ci/component-page.sh "$RUNNER_TEMP/page"
+      - if: ${{ !cancelled() }}
+        run: ci/timed.sh "browser set" ci/browser-set.sh "$RUNNER_TEMP/browser-set"
