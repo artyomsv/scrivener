@@ -678,14 +678,21 @@ File: `deploy/keycloak/realm-docvault.json`. One template for all stages. It hol
 |---|---|---|---|
 | `docvault-web` | confidential, code flow, PKCE S256 required | Login of people | Redirect URI exactly `https://<app host>/api/auth/callback`; return after logout exactly `https://<app host>/`; back-channel logout URL `https://<app host>/api/auth/backchannel-logout` with `sid` required; no password grant, no implicit flow |
 | `docvault-runner` | confidential, service account only | `/internal` | Role `sandbox-runner`, audience `docvault-internal`, token life 5 min |
-| `docvault-accounts` | confidential, service account only | Delete a Keycloak user (architecture.md 4.13, step 4) | Smallest right that can delete a user. If this is less than `manage-users`: not verified |
+| `docvault-accounts` | confidential, service account only | Delete a Keycloak user (architecture.md 4.13, step 4) | No role. One permission of the realm: `manage` for all users, only for tokens of this client |
 
-- Until B10 finds a smaller right, `docvault-accounts` has `manage-users`.
-- The two service clients get their role from a fixed entry of the client ("hardcoded role"), not from their user in Keycloak. So the template needs no user.
+- `docvault-runner` gets its role from a fixed entry of the client ("hardcoded role"), not from its user in Keycloak. So the template needs no user.
 - The token of a client holds only the roles that its entry in the template names. No client can ask for an offline token: it would live longer than the login.
 - Keycloak makes some clients itself in each realm. `account` is in the template without a login and without rights, so users have no account page: the operator resets a login. `admin-cli` has the password grant by default, so the realm refuses this grant for all clients.
 
-A thief of the `docvault-accounts` secret could reset logins. He still cannot open a vault. This is written in the risk list.
+**The right of `docvault-accounts`.** Measured with Keycloak 26.7.0 (`ci/accounts-right-cases.sh`):
+
+- Of all roles of Keycloak, only `manage-users` can delete a user. This role also reads all users and can make a user an operator. So the client does not have it.
+- The realm has `adminPermissionsEnabled`. The client `admin-permissions`, which Keycloak makes itself, holds the permission `manage` for the type `Users` and gives it only to `docvault-accounts`. Nobody gets a token of `admin-permissions`. The template holds only its permissions.
+- This client can delete, make and block a user, set a password, end the logins of a user, and end the wait after wrong passwords. It cannot list, count or read users, give a role, act as a user, or read the realm, its clients or its events.
+- Keycloak cannot separate the deletion from a new password. A second permission that refuses `reset-password` also stops the deletion ([measurement](https://github.com/artyomsv/scrivener/actions/runs/51727443136), no test).
+- After the deletion, Keycloak answers 403 for this ID, not 404, because the client must not learn which IDs exist. The role `query-users` would give 404, but as a fixed entry of the client it also lists all users (same measurement). So the service sends `POST /admin/realms/docvault/users` with the body `{}` after a 403: 400 means that the right is there, so the user is gone and the step is done. 403 means that the right is missing, so the step failed. This request makes no user.
+
+A thief of the `docvault-accounts` secret who knows the ID of a user can delete this login, or take it over with a new password and an own second factor. He still cannot open a vault. This is written in the [risk list](../policies/README.md#risk-list).
 
 ### 11.2 Realm settings
 
@@ -1277,7 +1284,6 @@ Not taken: kustomize and rendered manifests, multi-architecture builds, automati
 | No file with a body of 50 MB in `vault-service` behind `web`. `web` alone is tested in both directions with a small test service (`ci/test-web-proxy.sh`) | Upload path of `vault-service`, second part of T-UPL-02 |
 | PostgreSQL gives up the instance lock of a dead computer after about 25 s, and the old instance stops before that (section 13). The settings are sent, but no test cuts the network | Two pods on two nodes, slice B14 |
 | The local stack on Docker Desktop. CI has only Linux, and imitates the file modes there | Start by hand on Windows |
-| Smallest Keycloak right that can delete a user | Slice B10 |
 | Start checks 8 to 10 in a container on Docker Desktop. On Docker on Linux `ci/test-images.sh` tests them | Start by hand on Windows |
 | Core dump limit 1 in a pod, and no dump on the host after the crash of a Java process (section 13) | E02-13 |
 | Signature job with `freshclam` and `sigtool` (section 14.4). Loading and checking work in the trial with ClamAV 1.4.6, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51490953600)). Open: ClamAV 1.4.7, the answer 429 of the servers | Slice B17 |

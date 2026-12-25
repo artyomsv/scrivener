@@ -33,6 +33,9 @@ class RealmTemplateTest extends ArchitectureTest {
 
     private static final String TLS_ONLY = "\"sslRequired\": \"all\"";
 
+    private static final String RIGHT =
+            "docvault-accounts must have the right to manage users, and nobody more";
+
     /** A change of the template, and the words that the rule must find for it. */
     private record Fault(String from, String to, String finding) {}
 
@@ -95,9 +98,22 @@ class RealmTemplateTest extends ArchitectureTest {
                             "\"clientId\": \"TEST\"",
                             "the realm has other clients"),
                     new Fault(
-                            "realm-management.manage-users",
-                            "realm-management.realm-admin",
-                            "docvault-accounts: other roles in its token"),
+                            "\"role\": \"sandbox-runner\"",
+                            "\"role\": \"realm-management.manage-users\"",
+                            "docvault-runner: other roles in its token"),
+                    new Fault("[\\\"manage\\\"]", "[\\\"manage\\\", \\\"view\\\"]", RIGHT),
+                    new Fault(
+                            "\"clients\": \"[\\\"docvault-accounts\\\"]\"",
+                            "\"clients\": \"[\\\"docvault-web\\\"]\"",
+                            RIGHT),
+                    new Fault(
+                            "\"type\": \"client\"",
+                            "\"type\": \"client\", \"logic\": \"NEGATIVE\"",
+                            RIGHT),
+                    new Fault(
+                            "\"adminPermissionsEnabled\": true",
+                            "\"adminPermissionsEnabled\": false",
+                            RIGHT),
                     new Fault(
                             "\"fullScopeAllowed\": false",
                             "\"fullScopeAllowed\": true",

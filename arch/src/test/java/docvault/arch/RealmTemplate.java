@@ -40,9 +40,28 @@ record RealmTemplate(YamlNode root) {
                     "offline_access",
                     "uma_authorization");
 
+    /** Keycloak makes this client itself and reads from the file only its permissions. */
+    private static final String PERMISSIONS = "admin-permissions";
+
+    /** The only right in the realm, and the only client that has it (part 09, section 11.1). */
+    private static final List<Map<String, String>> RIGHTS =
+            List.of(
+                    Map.of("type", "client", "clients", "[\"docvault-accounts\"]"),
+                    Map.of(
+                            "type", "scope",
+                            "defaultResourceType", "Users",
+                            "resources", "[\"Users\"]",
+                            "scopes", "[\"manage\"]",
+                            "applyPolicies", "[\"docvault-accounts\"]"));
+
     /** The client "account" is here so that Keycloak does not make its own with more rights. */
     private static final Set<String> CLIENTS =
-            Set.of("docvault-web", "docvault-runner", "docvault-accounts", "account");
+            Set.of(
+                    "docvault-web",
+                    "docvault-runner",
+                    "docvault-accounts",
+                    "account",
+                    PERMISSIONS);
 
     private static final String APP = "https://@PUBLIC_HOST_PORT@";
 
@@ -62,6 +81,7 @@ record RealmTemplate(YamlNode root) {
         checkSecondFactor(problems);
         checkRoles(problems);
         checkClients(problems);
+        checkPermissions(problems);
         return problems;
     }
 
@@ -151,10 +171,36 @@ record RealmTemplate(YamlNode root) {
         }
         for (YamlNode client : clients.parts()) {
             String name = client.at("clientId").text();
+            if (name.equals(PERMISSIONS)) {
+                continue;
+            }
             for (String problem : problemsOf(client, name)) {
                 problems.add(name + ": " + problem);
             }
         }
+    }
+
+    private void checkPermissions(List<String> problems) {
+        List<Map<String, String>> rights =
+                named(root.at("clients"), "clientId", PERMISSIONS)
+                        .at("authorizationSettings")
+                        .at("policies")
+                        .parts()
+                        .stream()
+                        .map(RealmTemplate::settingsOf)
+                        .toList();
+        if (!root.has("adminPermissionsEnabled", "true") || !rights.equals(RIGHTS)) {
+            problems.add("docvault-accounts must have the right to manage users, and nobody more");
+        }
+    }
+
+    /** All settings of a policy that change its result. Its name must fit to "applyPolicies". */
+    private static Map<String, String> settingsOf(YamlNode policy) {
+        Map<String, String> settings = new TreeMap<>();
+        policy.entries().forEach((key, value) -> settings.put(key, value.text()));
+        policy.at("config").entries().forEach((key, value) -> settings.put(key, value.text()));
+        settings.keySet().removeAll(Set.of("name", "description", "config"));
+        return settings;
     }
 
     private static List<String> problemsOf(YamlNode client, String name) {
@@ -229,11 +275,7 @@ record RealmTemplate(YamlNode root) {
     }
 
     private static List<String> rolesOf(String client) {
-        return switch (client) {
-            case "docvault-runner" -> List.of("sandbox-runner");
-            case "docvault-accounts" -> List.of("realm-management.manage-users");
-            default -> List.of();
-        };
+        return client.equals("docvault-runner") ? List.of("sandbox-runner") : List.of();
     }
 
     private static List<YamlNode> mappers(YamlNode client, String type) {
