@@ -44,13 +44,27 @@ export function formatDate(date: string): string {
   return `${day}.${month}.${year}`;
 }
 
-/** A UTC time as `31.12.2026, 14:05` in the time zone of the device. */
-export function formatTime(time: string): string {
+function twoDigits(part: number): string {
+  return String(part).padStart(2, "0");
+}
+
+function localTime(time: string): Date {
   const local = new Date(time);
   if (Number.isNaN(local.getTime())) throw new RangeError("This is no time");
-  const two = (part: number): string => String(part).padStart(2, "0");
-  const date = `${two(local.getDate())}.${two(local.getMonth() + 1)}.${String(local.getFullYear())}`;
-  return `${date}, ${two(local.getHours())}:${two(local.getMinutes())}`;
+  return local;
+}
+
+/** A UTC time as `14:05` in the time zone of the device. For a time of the next hours. */
+export function formatClock(time: string): string {
+  const local = localTime(time);
+  return `${twoDigits(local.getHours())}:${twoDigits(local.getMinutes())}`;
+}
+
+/** A UTC time as `31.12.2026, 14:05` in the time zone of the device. */
+export function formatTime(time: string): string {
+  const local = localTime(time);
+  const date = `${twoDigits(local.getDate())}.${twoDigits(local.getMonth() + 1)}.${String(local.getFullYear())}`;
+  return `${date}, ${formatClock(time)}`;
 }
 
 /** `1234567` gives `1.2 MB`. Below 1 MB in whole kB, below 1 kB in bytes. */

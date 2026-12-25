@@ -1,0 +1,123 @@
+{{- /*
+The permitted paths of part 09, section 15. All others are closed by "default-deny" in namespaces.yaml.
+A row is: from <namespace> <component>, to <namespace> <component>, port of the pod. A new workload adds
+its rows here and in the table of the specification.
+*/}}
+{{- $first := .Release.Name }}
+{{- $data := printf "%s-data" .Release.Name }}
+{{- $rows := list (list $first "web" $first "vault-service" 8443) }}
+{{- $outside := list }}
+{{- $public := list (list $first "web" 8443) }}
+{{- $askNames := list (list $first (list "web" "vault-service")) }}
+{{- if .Values.bundled.enabled }}
+{{- $rows = concat $rows (list
+      (list $first "vault-service" $data "postgres" 5432)
+      (list $first "vault-service" $data "s3" 8333)
+      (list $first "vault-service" $data "keycloak" 8444)
+      (list $data "keycloak" $data "postgres" 5432)
+      (list $data "keycloak" $first "web" 8443)
+      (list $data "db-init" $data "postgres" 5432)
+      (list $data "db-init" $data "s3" 8333)) }}
+{{- $public = append $public (list $data "keycloak" 8444) }}
+{{- $askNames = append $askNames (list $data (list "keycloak" "db-init")) }}
+{{- else }}
+{{- $outside = list
+      (list "database" .Values.database.addressRanges .Values.database.port)
+      (list "login" .Values.login.addressRanges (include "docvault.loginPort" .)) }}
+{{- end }}
+{{- range $row := $rows }}
+{{- $name := printf "%s-to-%s" (index $row 1) (index $row 3) }}
+---
+{{ include "docvault.networkPolicy" (list $ (printf "%s-out" $name) (index $row 0) (index $row 1) "Egress") }}
+  egress:
+    - to:
+        {{- include "docvault.podsIn" (list $ (index $row 2) (index $row 3)) | nindent 8 }}
+      ports:
+        - port: {{ index $row 4 }}
+          protocol: TCP
+---
+{{ include "docvault.networkPolicy" (list $ (printf "%s-in" $name) (index $row 2) (index $row 3) "Ingress") }}
+  ingress:
+    - from:
+        {{- include "docvault.podsIn" (list $ (index $row 0) (index $row 1)) | nindent 8 }}
+      ports:
+        - port: {{ index $row 4 }}
+          protocol: TCP
+{{- end }}
+{{- range $row := $outside }}
+---
+# Outside the cluster: only the named ranges, never "any".
+{{ include "docvault.networkPolicy" (list $ (printf "vault-service-to-%s-out" (index $row 0)) $first "vault-service" "Egress") }}
+  egress:
+    - to:
+        {{- range index $row 1 }}
+        - ipBlock:
+            cidr: {{ . | quote }}
+        {{- end }}
+      ports:
+        - port: {{ int (index $row 2) }}
+          protocol: TCP
+{{- end }}
+{{- range $row := $public }}
+---
+# The ingress controller or the load balancer. It passes TLS through (section 8).
+{{ include "docvault.networkPolicy" (list $ (printf "public-to-%s-in" (index $row 1)) (index $row 0) (index $row 1) "Ingress") }}
+  ingress:
+    - from:
+        {{- range $.Values.ingress.namespaces }}
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ . }}
+        {{- end }}
+        {{- range $.Values.ingress.addressRanges }}
+        - ipBlock:
+            cidr: {{ . | quote }}
+        {{- end }}
+      ports:
+        - port: {{ index $row 2 }}
+          protocol: TCP
+{{- end }}
+{{- range $row := $askNames }}
+{{- range $component := index $row 1 }}
+---
+{{ include "docvault.networkPolicy" (list $ (printf "%s-to-dns-out" $component) (index $row 0) $component "Egress") }}
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - port: 53
+          protocol: UDP
+        - port: 53
+          protocol: TCP
+{{- end }}
+{{- end }}
+{{- /* The head of a policy. Call: list <root> <name> <namespace> <component> <direction> */}}
+{{- define "docvault.networkPolicy" -}}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ index . 1 }}
+  namespace: {{ index . 2 }}
+  labels:
+    app.kubernetes.io/name: docvault
+    app.kubernetes.io/instance: {{ (index . 0).Release.Name }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "docvault.selector" (list (index . 0) (index . 3)) | nindent 6 }}
+  policyTypes: [{{ index . 4 }}]
+{{- end }}
+{{- /* Pods of one component in one namespace. Call: list <root> <namespace> <component> */}}
+{{- define "docvault.podsIn" -}}
+- namespaceSelector:
+    matchLabels:
+      kubernetes.io/metadata.name: {{ index . 1 }}
+  podSelector:
+    matchLabels:
+      {{- include "docvault.selector" (list (index . 0) (index . 2)) | nindent 6 }}
+{{- end }}
