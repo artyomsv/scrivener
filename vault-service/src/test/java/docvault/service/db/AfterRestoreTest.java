@@ -238,8 +238,7 @@ class AfterRestoreTest {
     }
 
     private static Set<String> changedTables(String sql) {
-        return CHANGED
-                .matcher(sql)
+        return CHANGED.matcher(sql)
                 .results()
                 .map(result -> result.group(1))
                 .collect(Collectors.toSet());
