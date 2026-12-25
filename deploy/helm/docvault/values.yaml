@@ -12,15 +12,47 @@ packs: [ch-zh-tax]
 # The DNS domain of the cluster. "web" and "vault-service" need full names.
 clusterDomain: cluster.local
 
-# database.host has no default.
+# database.host has no default. A database outside the cluster also needs database.addressRanges: only
+# these addresses are open for vault-service.
 database:
   port: 5432
 
-# login.url has no default.
+# login.url has no default. A Keycloak outside the cluster also needs login.addressRanges.
 login: {}
+
+# The live S3 storage. endpoint, provider (a name of rclone) and the two key IDs have no default. A storage
+# outside the cluster also needs storage.addressRanges. Only the backup jobs use it so far.
+storage:
+  buckets:
+    vault: vault
+    corpus: corpus
+    control: control
+
+# The backup place (part 09, section 20.3): another account in another building. endpoint, provider, keyId,
+# bucket and controlBucket have no default. Outside the cluster it also needs backup.addressRanges.
+backup: {}
+
+# Who may reach "web" from outside: namespaces of the ingress controller, or addressRanges of the load
+# balancer. One of them is required.
+# ingress:
+#   namespaces: []
+#   addressRanges: []
+
+# PostgreSQL, SeaweedFS and Keycloak in the namespace <release>-data. Only for a test cluster: nobody
+# saves their data. See examples/test-cluster.yaml.
+bundled:
+  enabled: false
+  # The same as in deploy/images.lock. ci/test-chart.sh compares them.
+  images:
+    postgres: docker.io/library/postgres@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579
+    s3: docker.io/chrislusf/seaweedfs@sha256:f26673b1a6c7545d8b68f70513ebe07b71d2c5d1173357039e5b679bcb5ea168
+    keycloak: quay.io/keycloak/keycloak@sha256:0f198be292568439d700cdbfb893e69a6009bb43a94a06a945b1d3d506c76b13
 
 # Names of Secrets that exist already. There is no field for a value of a secret.
 secrets: {}
+
+# The image of the jobs has no default.
+opsTools: {}
 
 vaultService:
   # Always 1: open vaults are only in the memory of this one process.

@@ -466,13 +466,40 @@ export const en: Record<string, string> = {
   "ch-zh-tax.own.adult_children_in_education":
     "Adult children in their first education",
   "ch-zh-tax.own.children_outside_household": "Children outside the household",
-  "ch-zh-tax.own.shared_custody": "Shared custody of a child",
+  "ch-zh-tax.own.shared_custody":
+    "Custody shared with a parent outside this tax return",
+  "ch-zh-tax.own.childcare_allowed":
+    "Childcare only because of work, education or inability to work",
   "ch-zh-tax.own.cash_and_metals": "Value of cash, gold and precious metals",
   "ch-zh-tax.own.vehicle_value": "Value of motor vehicles",
   "ch-zh-tax.own.other_assets": "Value of other assets",
   "ch-zh-tax.own.complete_income": "No other income",
   "ch-zh-tax.own.complete_deductions": "No other deductions",
   "ch-zh-tax.own.complete_assets": "No other assets",
+  "ch-zh-tax.note.childcare_child":
+    "To check: the paper does not say which child an amount is for.",
+  "ch-zh-tax.note.childcare_values":
+    "To check: the childcare paper lacks a fact, or two of its facts do not fit.",
+  "ch-zh-tax.note.childcare_age":
+    "To check: a child reaches the age limit this year. Only the costs before the birthday count.",
+  "ch-zh-tax.note.childcare_flat":
+    "To check: the paper shows only a flat amount. There is no rule for this case here.",
+  "ch-zh-tax.note.child_birth_year":
+    "To check: the year of birth of a child is missing or does not fit the tax year.",
+  "ch-zh-tax.note.adult_children":
+    "To check: more adult children in first education are stated than recorded.",
+  "ch-zh-tax.step.childcare_cost":
+    "Childcare costs of a paper without meals and contributions of others",
+  "ch-zh-tax.step.childcare_cost_flat":
+    "Flat childcare costs of a paper without living costs",
+  "ch-zh-tax.step.childcare_child":
+    "Childcare costs of one child, limited to the maximum",
+  "ch-zh-tax.step.childcare_sum": "Sum of the childcare costs of all children",
+  "ch-zh-tax.step.childcare_rounded":
+    "Childcare costs, rounded to whole francs",
+  "ch-zh-tax.step.child_deduction":
+    "Number of children times the child deduction",
+  "ch-zh-tax.step.couple_deduction": "Fixed deduction for a couple",
   "ch-zh-tax.note.own_entry_used":
     "Your entry counts. The calculation is in the steps.",
   "ch-zh-tax.note.own_entry_only": "Your entry, without a calculation.",
@@ -480,4 +507,26 @@ export const en: Record<string, string> = {
   "ch-zh-tax.note.part_year":
     "Not supported: tax liability in Zurich for only a part of the year.",
   "ch-zh-tax.step.own_entry": "Your entry",
+  "ch-zh-tax.note.pension_amount_unusable":
+    "An amount is missing, below zero or not in Swiss francs.",
+  "ch-zh-tax.note.pillar3a_fund_contradicts":
+    "Contradiction: the salary certificate shows contributions to the pension fund (2nd pillar), your answer is no.",
+  "ch-zh-tax.note.pillar3a_income_unclear":
+    "The earned income is not clear. The deduction for pillar 3a depends on it.",
+  "ch-zh-tax.note.pillar3a_not_fully_paid":
+    "No deduction for the purchase: the ordinary contribution does not reach its limit.",
+  "ch-zh-tax.note.pillar3a_purchase_year":
+    "The year of the gap is missing or does not fit. A purchase is for an earlier year from 2025 on.",
+  "ch-zh-tax.note.pillar3a_gap_not_proven":
+    "Not checked: the size of the gap, the income in that year and that no retirement benefit was paid out.",
+  "ch-zh-tax.note.pension_purchase_twice":
+    "Possibly counted twice: the salary certificate shows a purchase too (number 10.2).",
+  "ch-zh-tax.note.pension_purchase_withdrawal":
+    "Not checked: a withdrawal of capital within three years ends this deduction.",
+  "ch-zh-tax.step.sum": "Sum",
+  "ch-zh-tax.step.percent": "Part in percent",
+  "ch-zh-tax.step.min": "The smallest of these amounts",
+  "ch-zh-tax.step.round": "Rounded to whole francs",
+  "ch-zh-tax.step.pillar3a_full":
+    "Ordinary contribution to pillar 3a, compared with its limit",
 };

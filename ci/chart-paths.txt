@@ -1,0 +1,22 @@
+# The permitted network paths of the chart with its bundled services, as in part 09, section 15.
+# ci/test-chart.sh compares the rendered rules with them, ci/test-cluster.sh tries them and all others.
+# "test" is the name of the release. "ingress/*" is each pod in the namespace of the ingress controller.
+ingress/* > test-data/keycloak:8444
+ingress/* > test/web:8443
+test-data/db-init > kube-system/kube-dns:53
+test-data/db-init > test-data/postgres:5432
+test-data/db-init > test-data/s3:8333
+test-data/keycloak > kube-system/kube-dns:53
+test-data/keycloak > test-data/postgres:5432
+test-data/keycloak > test/web:8443
+test/backup > kube-system/kube-dns:53
+test/backup > test-data/postgres:5432
+test/backup > test-data/s3:8333
+test/log-clean > kube-system/kube-dns:53
+test/log-clean > test-data/postgres:5432
+test/vault-service > kube-system/kube-dns:53
+test/vault-service > test-data/keycloak:8444
+test/vault-service > test-data/postgres:5432
+test/vault-service > test-data/s3:8333
+test/web > kube-system/kube-dns:53
+test/web > test/vault-service:8443

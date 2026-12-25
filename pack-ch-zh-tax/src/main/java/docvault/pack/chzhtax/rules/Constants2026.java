@@ -99,6 +99,8 @@ final class Constants2026 {
                     both("donation_rate", "20", Unit.PERCENT, GUIDE, DONATIONS),
                     state("child_deduction", "9400", Unit.CHF, GUIDE, CHILDREN),
                     federal("child_deduction", "6800", Unit.CHF, GUIDE, CHILDREN),
+                    state("child_age", "18", Unit.YEARS, "zstb_34_1", "Rz 6"),
+                    federal("child_age", "18", Unit.YEARS, GUIDE, CHILDREN),
                     federal(
                             "couple_deduction",
                             "2800",

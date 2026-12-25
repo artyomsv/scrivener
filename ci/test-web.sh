@@ -18,6 +18,8 @@ work=$(mktemp -d)
 stack=$work/stack
 # The network of this machine, so the address of the client is the one that test_log looks for.
 web_network=(--network host)
+web_place=()
+container=docvault-test-web
 # shellcheck source=ci/web-cases.sh
 . ci/web-cases.sh
 clean_up() {
@@ -130,9 +132,7 @@ test_planted_faults() {
 }
 
 policy_of_part_08() {
-  git show "HEAD:$part_08" |
-    awk '/^## 21\. / { on = 1 } on && /^```/ { n++; next } on && n == 1 { print } n == 2 { exit }' |
-    paste -sd ' ' -
+  first_block "$part_08" "## 21. " | paste -sd ' ' -
 }
 
 make_certificates
