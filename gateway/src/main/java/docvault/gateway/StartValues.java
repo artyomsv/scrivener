@@ -14,8 +14,8 @@ import java.util.TreeSet;
 
 /**
  * The start values that are not secret (docs/spec/04, section 22). Each one is required, and an
- * unknown one stops the start. The names of the AI route are unknown until this route exists: a
- * gateway that ignores them would look like one of unit B.
+ * unknown one stops the start. The names of the AI route are unknown until the gateway can call a
+ * provider: a gateway that ignores them would look like one of unit B.
  */
 record StartValues(
         URI jobOrigin,

@@ -140,7 +140,7 @@ public class Sql {
                 connection.commit();
                 return result;
             } catch (Throwable failure) {
-                connection.rollback();
+                rollback(connection, failure);   // keeps the first failure
                 throw failure;
             }
         } catch (SQLException failure) {
@@ -160,6 +160,8 @@ public class Sql {
 }
 ```
 
+`currentUser` is the interface `SignedInUser` of `docvault.service.db`, so that this package knows no feature; `CurrentUser` of `account` is its one bean. Without a bean, `asUser` refuses with `login_required`. The one repeat of the table below is left out here.
+
 `Tx` has four methods: `update(sql, binder)`, `one(sql, binder, mapper)`, `list(sql, binder, mapper)` and `batch(sql, items, binder)`. The idea of a small `Binder` comes from `ReviewRestartStore` in [code-spire](https://github.com/artyomsv/code-spire); the code is written new.
 
 Rules:
@@ -170,6 +172,9 @@ Rules:
 4. SQL is a constant text block with `?` only. No text is joined into SQL, except fixed column lists of the same class.
 5. Nested calls are refused. A service method that needs several DAO calls opens one `asUser` block and hands the `Tx` to each DAO.
 6. One request has at most one open transaction. No streaming answer keeps a connection.
+7. A block can run twice, so it changes nothing but the database.
+8. `Tx` gives a fault of the database as an unchecked exception that only `Sql` catches. So no service names a class of `java.sql`.
+9. A connection that the server closed leaves the pool with its first error. Without this, a restart of PostgreSQL would leave only dead connections.
 
 SQL errors:
 
@@ -180,8 +185,8 @@ SQL errors:
 | `23505` on `idempotency_key_pk` | Second request with the same key | Replay, see [03, section 5](03-api.md) |
 | `23505` on `unlock_method_one_new_uq` | Two replacements of the same kind at the same time | `state_conflict` |
 | `57014`, `55P03` | Time limit, lock limit | `service_unavailable` |
-| `08xxx`, `53300` | No connection | `service_unavailable` |
-| all other | Fault in our code | `internal_error`. The log gets only the SQLSTATE and the constraint name |
+| `08xxx`, `53300`, `57P01` to `57P03` | No connection: also none within 5 seconds, and a server that stops or starts | `service_unavailable` |
+| all other | Fault in our code | `internal_error`. The log gets the event `database_fault` with only the SQLSTATE and the constraint name |
 
 ---
 
@@ -204,7 +209,7 @@ public record LockedRecord(UUID id, int version, byte[] lockedContent, byte[] lo
 ```
 
 - `VaultDao.mine(tx)` loads the vault with `WHERE owner_sub = current_setting('docvault.sub')`. It returns `Optional<VaultRef>`.
-- Every DAO method of a V table takes a `VaultRef`. So a child row cannot be read before its vault (DAO principle).
+- Every DAO method of a V table takes a `VaultRef`. It is the one type of a `dao` package that the DAOs and services of other features may name (T-ARC-07). So a child row cannot be read before its vault (DAO principle).
 - "Not found" and "belongs to another user" give the same empty answer.
 - A DAO never opens a lock. It moves bytes. The service opens them with the open vault.
 - `create` of a U table writes the `sub` of the transaction, not an argument.
@@ -1246,12 +1251,19 @@ interface FrozenFilingContentV1 {
   corpusReleaseId?: string; sourceVersionIds: string[];
   filedOn: string; receiptDocumentId?: string;
   persons: { personId: string; name: string; role: string }[];
-  guide: unknown;                              // full Guide of README, section 16, with its German label texts
-  values: { valueId: string; valueSetVersion: number; documentId: string; documentName: string;
+  guide: Guide;                                // full Guide of README, section 16
+  texts: Record<string, string>;               // German text of each key in guide
+  values: { valueId: string; valueSetVersion: number; name: string; documentId: string; documentName: string;
             place?: Place; text: string; money?: Money }[];
-  constants: { id: string; value: string; sourceVersionId?: string; page?: number }[];
-  ownEntries: { fieldId: string; amount?: Money; text?: string; note?: string }[];
-  attachments: { id: string; name: string; documentId: string; firstPage: number; lastPage: number; sha256: string }[];
+  constants: { id: string; value: string; sourceVersionId?: string; place: string }[];  // README, section 16, rule 22
+  ownEntries: { fieldId: string; name: string; amount?: Money; text?: string; note?: string }[];
+  attachments: { id: string; name: string; documentId: string; documentName: string;
+                 firstPage: number; lastPage: number; sha256: string }[];
+  lists: { id: string; name: string; total?: Money; rows: FrozenListRow[] }[];    // attachments with rows
+}
+interface FrozenListRow {
+  date?: string; receiver?: string; name?: string; amount?: Money;
+  documentId?: string; documentName?: string; valueIds: string[];
 }
 ```
 
@@ -1261,6 +1273,7 @@ Notes:
 - The text of a page set is one S3 object, not part of the row. So the database stays small, and a job gets it like a file.
 - `recordVersions` in the index snapshot shows a stale index at unlock: the service calculates the same hash over the readable IDs and versions of `upload`, `document`, `page_set` and `value_set`. A difference means: index only the changed records, or build all again (part [05](05-documents-and-search.md)).
 - A failed or cancelled run gets its `outcome` at the next unlock (`IntakeRun`). If the job row was purged before that, the run shows `FAILED` without a code.
+- Each `name` in a frozen copy, but not the one of a person, is a German label. README, section 16, says where it comes from.
 - A frozen copy holds its own texts, so it stays complete when a used document is deleted later. The file itself is then gone.
 
 ---
@@ -1699,7 +1712,6 @@ What this means:
 | All SQL of this file on PostgreSQL 18 | Slices DM1 to DM19 |
 | Index use with a policy function that reads another table | Plan test, slice DM11 |
 | `--no-unlogged-table-data` together with `pg_read_all_data` and row-level security | Restore test, part 09 |
-| `PutObject` with a stream of known length through the adapted client on SeaweedFS | Slice DM9 |
 | Size assumptions of section 17. Only the index is measured: 142.3 MiB of locked files for 25,000 pages, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51478162346)) | Spike 2 |
 
 ---

@@ -53,6 +53,7 @@ final class JobAnswer {
                     Replies.unavailable(exchange);
                 }
             }
+            case AI -> throw new IllegalArgumentException("Not a job route");
         }
     }
 
