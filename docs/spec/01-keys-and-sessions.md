@@ -398,15 +398,15 @@ A password app must be able to save the code and to fill it in. So the page uses
 | User name field | `autocomplete="username"`, read-only, visible. One fixed text: the product name (`appName` of the public settings) + ` vault`, not translated. The same at the first save, at each unlock and in a replacement. No vault ID and no user data | Password apps save a pair. The name that the user gave the vault is locked, so the unlock page cannot show it. Limit: two users of the app with the same password app get two entries with the same text, and must tell them apart by an own note |
 | Code field, first save and replacement | `type="password"`, `autocomplete="new-password"` | The password app offers to save |
 | Code field, unlock, test and fresh check | `type="password"`, `autocomplete="current-password"` | The password app offers to fill |
-| Other attributes of the code field | `spellcheck="false"`, `autocapitalize="characters"`, no `maxlength` | No text goes to a spelling service. The code may have `-` or not |
+| Other attributes of the code field | `spellcheck="false"`, `autocapitalize="characters"`, no `maxlength`, no `name` | No text goes to a spelling service. The code may have `-` or not. A password app can send a form without any script (`form.submit()`), and the browser then leaves out a field without a name |
 | "Show" button | Changes the type to `text` and back. It changes back before the submit | For typing from paper |
 | Paste | Permitted | Not each password app can fill |
 
 - The page says once, beside the field: "Let your password app fill in the code. If it does not offer the code, check the address of this page first." A password app fills only on the host that it knows. This is the best wall against a false website, and pasting by hand goes around it.
 - The code is saved for the exact host of `docvault.public-origin`. No other page of ours uses this host.
-- After the submit, the script reads the field, clears it, and derives the key (8.5).
+- After the submit, the script reads the field once, clears it, checks the text (7.2) and derives the key (8.5). It clears the field also when the text has a mistake.
 
-Proven on 23.12.2026: a password app filled in a code of this form on a computer and on a phone, and pasting by hand worked on the phone. Java and three browser engines make the same keys (spike 1, [record](../spikes/spike-1-vault-code.md)). Not verified: other password apps, Firefox, Android, the key derivation on a real phone, and this user name text.
+Proven on 23.12.2026: a password app filled in a code of this form on a computer and on a phone, and pasting by hand worked on the phone. The code field of that page had a `name`. Java and three browser engines make the same keys (spike 1, [record](../spikes/spike-1-vault-code.md)). Not verified: other password apps, Firefox, Android, a code field without a `name`, the key derivation on a real phone, and this user name text.
 
 ### 8.2 Sequence
 

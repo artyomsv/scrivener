@@ -14,6 +14,7 @@ public enum Route {
     ME("/api/me"),
     PUBLIC_CONFIG("/api/public-config"),
     VAULT("/api/vault"),
+    AI_PROVIDERS("/api/ai/providers"),
 
     INTERNAL_CLAIM("/internal/jobs/claim"),
     INTERNAL_HEARTBEAT("/internal/jobs/{jobId}/attempts/{attempt}/heartbeat"),

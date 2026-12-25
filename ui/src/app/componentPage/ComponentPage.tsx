@@ -19,6 +19,7 @@ import { IconSamples } from "./IconSamples";
 import { NoticeSamples } from "./NoticeSamples";
 import { Sample } from "./Sample";
 import { TableSamples } from "./TableSamples";
+import { VaultCodeSamples } from "./VaultCodeSamples";
 
 /**
  * Each component with all its states, in both themes and languages (part 08, section 15.2). Only
@@ -76,6 +77,7 @@ export function ComponentPage(): ReactElement {
       <ButtonSamples />
       <FieldSamples />
       <FormSamples />
+      <VaultCodeSamples />
       <TableSamples />
       <DialogSamples />
       <NoticeSamples />

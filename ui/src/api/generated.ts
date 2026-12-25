@@ -2,6 +2,22 @@
 // (part 03, section 16).
 
 export interface paths {
+    "/api/ai/providers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["aiProviderList"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/callback": {
         parameters: {
             query?: never;
@@ -93,6 +109,9 @@ export interface components {
          * @example 2022-03-10T16:15:50Z
          */
         Instant: string;
+        ItemsProviderView: {
+            items: components["schemas"]["ProviderView"][];
+        };
         /** @enum {string} */
         KeyChangeKind: "RELOCK" | "REENCRYPT";
         /** @enum {string} */
@@ -128,8 +147,21 @@ export interface components {
             lastUsedAt?: components["schemas"]["Instant"];
             state: components["schemas"]["MethodState"];
         };
+        ModelGroup: {
+            id: string;
+            name: string;
+        };
         NewVault: {
             restart?: boolean;
+        };
+        ProviderView: {
+            country: string;
+            id: string;
+            isDefault: boolean;
+            modelGroups: components["schemas"]["ModelGroup"][];
+            name: string;
+            retentionClass: string;
+            textVersion: string;
         };
         PublicConfig: {
             appName: string;
@@ -177,6 +209,7 @@ export interface components {
 }
 export type AppState = components['schemas']['AppState'];
 export type Instant = components['schemas']['Instant'];
+export type ItemsProviderView = components['schemas']['ItemsProviderView'];
 export type KeyChangeKind = components['schemas']['KeyChangeKind'];
 export type KeyChangeState = components['schemas']['KeyChangeState'];
 export type KeyChangeView = components['schemas']['KeyChangeView'];
@@ -185,7 +218,9 @@ export type Me = components['schemas']['Me'];
 export type MethodKind = components['schemas']['MethodKind'];
 export type MethodState = components['schemas']['MethodState'];
 export type MethodView = components['schemas']['MethodView'];
+export type ModelGroup = components['schemas']['ModelGroup'];
 export type NewVault = components['schemas']['NewVault'];
+export type ProviderView = components['schemas']['ProviderView'];
 export type PublicConfig = components['schemas']['PublicConfig'];
 export type PublicLimits = components['schemas']['PublicLimits'];
 export type Role = components['schemas']['Role'];
@@ -194,6 +229,26 @@ export type VaultState = components['schemas']['VaultState'];
 export type VaultView = components['schemas']['VaultView'];
 export type $defs = Record<string, never>;
 export interface operations {
+    aiProviderList: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemsProviderView"];
+                };
+            };
+        };
+    };
     loginCallback: {
         parameters: {
             query?: never;

@@ -11,6 +11,7 @@
 /api/me              no effect
 /api/public-config   no effect
 /api/vault           no effect
+/api/ai/providers    no effect
 
 # Quarkus answers these requests or leads them to Keycloak.
 /api/auth/callback   no effect

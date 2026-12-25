@@ -28,8 +28,9 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 /**
- * T-ISO-01: each route is attacked by another user, with a real login and the real database. The
- * file isolation.yaml says how. IsolationFrameTest shows that a fault is found.
+ * T-ISO-01 and T-ISO-03: each route is attacked by other users, also by an operator and an editor,
+ * with a real login and the real database. The file isolation.yaml says how. IsolationFrameTest and
+ * IsolationDaoTest show that a fault is found.
  */
 @QuarkusTest
 @WithTestResource(TestCertificate.class)
@@ -152,7 +153,13 @@ class IsolationTest {
             assertNotEquals(nothing, before);
             assertEquals(before, rows.rowsOf(a));
             users.addVault(a, "SETUP");
-            assertNotEquals(before, rows.rowsOf(a));
+            String withVault = rows.rowsOf(a);
+            assertNotEquals(before, withVault);
+
+            users.addLogLine(b);
+            assertEquals(withVault, rows.rowsOf(a));
+            users.addLogLine(a);
+            assertNotEquals(withVault, rows.rowsOf(a));
         }
     }
 }
