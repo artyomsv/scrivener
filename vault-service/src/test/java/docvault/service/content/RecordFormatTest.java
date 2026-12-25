@@ -1,0 +1,177 @@
+package docvault.service.content;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+
+import docvault.crypto.NotOpened;
+import docvault.crypto.PaddingFrame;
+import docvault.service.content.ContentRefusedException.Reason;
+import docvault.service.content.TestContents.Case;
+import docvault.service.document.UploadContentV1;
+import docvault.service.document.UploadContentV1.MediaType;
+import docvault.service.document.UploadContentV1.Page;
+import docvault.service.document.UploadContentV1.ReadingState;
+import docvault.service.document.UploadFormat;
+import docvault.service.vault.UnlockMethodContentV1;
+import docvault.service.vault.VaultContentV1;
+import docvault.service.vault.VaultContentV1.Person;
+import docvault.service.vault.VaultContentV1.Role;
+import docvault.service.vault.VaultFormat;
+import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
+import java.util.List;
+import java.util.Optional;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
+
+/** The strict reader of the locked content (part 02, sections 9 and 10). */
+class RecordFormatTest {
+
+    private static final String SMALLEST_UPLOAD =
+            "{\"name\":\"TEST-a.png\",\"mediaType\":\"image/png\",\"trueBytes\":1,"
+                    + "\"readingState\":\"RECEIVING\",\"jobIds\":[]}";
+
+    private static final UploadContentV1 SMALLEST =
+            new UploadContentV1(
+                    "TEST-a.png",
+                    MediaType.PNG,
+                    1,
+                    Optional.empty(),
+                    Optional.empty(),
+                    ReadingState.RECEIVING,
+                    Optional.empty(),
+                    Optional.empty(),
+                    Optional.empty(),
+                    Optional.empty(),
+                    Optional.empty(),
+                    List.of());
+
+    static List<Case<?>> cases() {
+        return TestContents.all();
+    }
+
+    @Test
+    void aFieldWithoutAValueIsNotWritten() throws NotOpened {
+        byte[] json = PaddingFrame.unwrap(new UploadFormat().write(SMALLEST));
+
+        assertEquals(SMALLEST_UPLOAD, new String(json, StandardCharsets.UTF_8));
+        assertEquals(SMALLEST, upload(SMALLEST_UPLOAD));
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "",
+                "null",
+                "[]",
+                "{}",
+                "TEST",
+                "{\"persons\":[]",
+                "{\"persons\":[]} {}",
+                "{\"persons\":null}",
+                "{\"persons\":[null]}",
+                "{\"persons\":[],\"persons\":[]}",
+                "{\"persons\":[],\"CANARY\":1}",
+                "{\"persons\":[],\"name\":null}",
+                "{\"persons\":[],\"name\":1}",
+                "{\"name\":\"CANARY\"}"
+            })
+    void aVaultContentInAnotherFormIsRefused(String json) {
+        assertEquals(Reason.DAMAGED, refusal(new VaultFormat(), 1, frame(json)));
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "\"trueBytes\":1,|",
+                "\"trueBytes\":1|\"trueBytes\":\"1\"",
+                "\"trueBytes\":1|\"trueBytes\":1.0",
+                "\"trueBytes\":1|\"trueBytes\":null",
+                "\"RECEIVING\"|\"CANARY\"",
+                "\"RECEIVING\"|0",
+                "image/png|IMAGE/PNG",
+                "\"jobIds\":[]|\"jobIds\":[\"CANARY\"]",
+                "\"jobIds\":[]|\"jobIds\":[\"F0000000-0000-4000-8000-000000000004\"]",
+                "\"jobIds\":[]|\"jobIds\":[],\"pageCount\":\"1\"",
+                "\"jobIds\":[]|\"jobIds\":[],\"pages\":[{\"page\":1,\"width\":1,\"height\":1}]"
+            })
+    void anUploadContentWithOneWrongFieldIsRefused(String change) {
+        String[] parts = change.split("\\|", -1);
+        String json = SMALLEST_UPLOAD.replace(parts[0], parts[1]);
+        assertNotEquals(SMALLEST_UPLOAD, json, "the change changes nothing");
+
+        assertEquals(Reason.DAMAGED, refusal(new UploadFormat(), 1, frame(json)));
+    }
+
+    @Test
+    void aWrongFrameIsRefused() {
+        byte[] frame = frame(SMALLEST_UPLOAD);
+        frame[frame.length - 1] = 1;
+
+        assertEquals(Reason.DAMAGED, refusal(new UploadFormat(), 1, frame));
+        assertEquals(
+                Reason.DAMAGED,
+                refusal(new UploadFormat(), 1, SMALLEST_UPLOAD.getBytes(StandardCharsets.UTF_8)));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("cases")
+    void anUnknownVersionIsRefused(Case<?> entry) {
+        for (int version : new int[] {-1, 0, entry.format().newest() + 1}) {
+            assertEquals(Reason.UNKNOWN_VERSION, refusal(entry.format(), version, entry.write()));
+        }
+    }
+
+    @Test
+    void theTextOfARecordShowsNoContent() {
+        Person person = new Person(TestContents.id(7), "CANARY", Role.CHILD, Optional.of(1970));
+        BigDecimal size = new BigDecimal(1970);
+        List<Object> contents =
+                List.of(
+                        person,
+                        new Page(1970, true, size, size),
+                        new VaultContentV1(
+                                Optional.of("CANARY"), Optional.of("CANARY"), List.of(person)),
+                        new UnlockMethodContentV1("CANARY", Optional.of(1970)),
+                        new UploadContentV1(
+                                "CANARY",
+                                MediaType.PDF,
+                                1,
+                                Optional.of("CANARY"),
+                                Optional.empty(),
+                                ReadingState.STORED,
+                                Optional.of(1970),
+                                Optional.empty(),
+                                Optional.of("CANARY"),
+                                Optional.empty(),
+                                Optional.empty(),
+                                List.of()));
+
+        for (Object content : contents) {
+            String text = content.toString();
+            assertFalse(text.contains("CANARY") || text.contains("1970"), text);
+        }
+    }
+
+    private static UploadContentV1 upload(String json) {
+        return new UploadFormat().read(1, frame(json));
+    }
+
+    /** The refusal shows nothing of the content. */
+    private static Reason refusal(RecordFormat<?> format, int version, byte[] opened) {
+        ContentRefusedException refusal =
+                assertThrows(ContentRefusedException.class, () -> format.read(version, opened));
+        assertEquals(refusal.reason().name(), refusal.getMessage());
+        assertNull(refusal.getCause());
+        return refusal.reason();
+    }
+
+    private static byte[] frame(String json) {
+        return PaddingFrame.wrap(json.getBytes(StandardCharsets.UTF_8));
+    }
+}

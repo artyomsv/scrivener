@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# Starts deploy/local/compose.yml from a copy of the committed files and looks at the running
-# containers. Needs Linux with Docker, bash, git, jq and sudo, and the images of ci/build.sh. Not as
-# root. Then planted faults in compose.yml and pg_hba.conf must turn the named cases red.
+# Starts the storages and the jobs of deploy/local/compose.yml from a copy of the committed files and
+# looks at the running containers. ci/test-stack.sh has the other services. Needs Linux with Docker, bash,
+# git, jq and sudo, and the images of ci/build.sh. Not as root. Then planted faults in compose.yml and
+# pg_hba.conf must turn the named cases red.
 # shellcheck disable=SC2016 # Texts for the shell in the container and for the templates of Docker.
 set -euo pipefail
 
@@ -20,6 +21,9 @@ clean_up() {
   rm -rf "$work"
 }
 trap clean_up EXIT
+
+# shellcheck source=ci/dump-stream-cases.sh
+. "$root/ci/dump-stream-cases.sh"
 
 same() { # title, expected, actual
   cases=$((cases + 1))
@@ -46,8 +50,9 @@ copy_files() {
   if [[ -n ${FAULT:-} ]]; then
     sed -i "$FAULT" "$local/compose.yml" "$work/deploy/postgres/pg_hba.conf"
   fi
-  # Compose makes only networks that a service uses. The other services come later. One of them needs
-  # the jobs, as vault-service will: without it, "up --wait" does not accept that a job ends.
+  # Compose makes only networks that a started service uses. The others do not
+  # start here. One service needs the jobs, as vault-service does: without it,
+  # "up --wait" does not accept that a job ends.
   cat >"$work/networks.yml" <<YML
 services:
   test-networks:
@@ -82,7 +87,7 @@ all_healthy() {
 start() { # prints yes when the storages are healthy and the jobs ended well
   local seconds=120
   if [[ -n ${FAULT:-} ]]; then seconds=60; fi
-  if timeout --kill-after 10 "$seconds" docker compose up --detach --wait >"$work/up" 2>&1 && all_healthy; then
+  if timeout --kill-after 10 "$seconds" docker compose up --detach --wait test-networks test-client >"$work/up" 2>&1 && all_healthy; then
     echo yes
   else
     echo no
@@ -254,12 +259,13 @@ as_keycloak() { # database, SQL
   run_again db-init bash -c 'PGPASSWORD=$(cat /run/secrets/db_keycloak) exec psql -X -q -w -At -U keycloak -d "$1" -c "$2"' psql "$1" "$2"
 }
 
+# An empty line would be found in every log.
 secret_lines() {
   local file
   for file in "$local"/secrets/*_*; do
     cat "$file"
     echo
-  done
+  done | grep .
 }
 
 test_db_init() {
@@ -507,6 +513,8 @@ if [[ $red -eq 0 ]]; then
   test_s3_versions
   test_s3_lock
   test_s3_log
+  # Its faults are planted in its own cases, not in compose.yml.
+  if [[ -z ${FAULT:-} ]]; then test_dump; fi
   test_docker_desktop
 fi
 if [[ -z ${FAULT:-} && $red -eq 0 ]]; then

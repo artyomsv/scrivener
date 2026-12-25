@@ -16,7 +16,7 @@ import javax.sql.DataSource;
 public class StartState {
 
     /** The number of the newest file in db/migration. A new file changes it. */
-    public static final String SCHEMA_OF_THIS_BUILD = "2";
+    public static final String SCHEMA_OF_THIS_BUILD = "3";
 
     /** "used" is the role itself and each role that it can become with SET ROLE. */
     private static final String ROLES =

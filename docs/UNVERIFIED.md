@@ -41,8 +41,7 @@ Source: [section 23](spec/01-keys-and-sessions.md#23-not-verified-and-open).
 
 | Point | Closed by |
 |---|---|
-| Tink opens a value sealed to a key pair from `DeriveKeyPair`. V4 opened in the trial in Java and Python, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51494358072)). Open: the product code | Slice K03, before K10 |
-| Tink for Python: import of raw keys for AES-GCM, streaming and HPKE; export of the raw public key. Works in the trial with 1.16.1 and a small helper, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51494358072)). Open: the product code `docproc/crypto.py` | Slice K18, step 3a |
+| Tink for Python: import of raw keys for AES-GCM, streaming and HPKE; export of the raw public key. Works in the trial with 1.16.1 and a small helper, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51494358072)). Open: the product code `docproc/crypto.py`, and with it the Python half of T-CRY-05. The Java half passes in CI, so the list of open tests no longer names T-CRY-05 | Slice K18, step 3a |
 | Vault code form of 8.1 with other password apps, in Firefox and on Android; the user name text; what each app does when a new code is saved for the same user name (section 15) | Spike 1, with D15, before K10 |
 | Derivation of 8.5 on the real devices | Spike 1, before K12 |
 | Quarkus 3.40: `sid` in the back-channel event, `prompt` through `forward-params`, a filter before the logout path | Slices K06, K15 |
@@ -56,9 +55,10 @@ Source: [section 18](spec/02-data-model.md#18-not-verified).
 | Point | Closed by |
 |---|---|
 | All SQL of this file on PostgreSQL 18 | Slices DM1 to DM19 |
+| The part of T-ISO-08 for the access log: its table does not exist yet | Slice DM8 |
+| The part of T-ISO-06 for the DAO: no DAO writes a row with a `vault_id` yet | Slice DM6 |
 | Index use with a policy function that reads another table | Plan test, slice DM11 |
 | `--no-unlogged-table-data` together with `pg_read_all_data` and row-level security | Restore test, part 09 |
-| `PutObject` with a stream of known length through the adapted client on SeaweedFS | Slice DM9 |
 | Size assumptions of section 17. Only the index is measured: 142.3 MiB of locked files for 25,000 pages, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51478162346)) | Spike 2 |
 
 ### Part 03: API
@@ -88,7 +88,8 @@ Source: [section 29](spec/04-jobs-and-sandbox.md#29-not-verified).
 | `clamscan` with the command of section 20.4 on the target host and with gVisor; with 40 pages and real hostile files; ClamAV 1.4.7. With 1.4.6 and the official signatures it works on GitHub machines, 24.12.2026: max 23.4 s for 50 MB ([run](https://github.com/artyomsv/scrivener/actions/runs/51495349840)) | E02-13; slice 10 |
 | The test port of the runner on the first address of each unit network, when the runner is a container (section 17.3) | Slice 7 |
 | Tink for Python in the product: HPKE and streaming with the same bytes as Java. Works in the trial with Tink 1.16.1 for Python and 1.24.0 for Java, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51494358072)). Open: the product code, the real packet, other processors than x86-64 | Test T4 of part 01, slice 9 |
-| Memory of the gateway with an 8 MiB request; memory of the agent with 50 documents | Slices 14 and 17 |
+| Memory of the gateway with an 8 MiB request in its real container of 192 MiB (L39). The installed program without a container stays under it (T-GTW-02) | The first gateway image |
+| Memory of the agent with 50 documents | Slice 17 |
 | `usage` numbers, answer format and tool calls of the Swiss provider | Spike 3 |
 | Admission policy on sub-paths of pods, and optional CEL fields on the chosen cluster | Slice 20 |
 | Name lookups in an `internal` Docker network fail. They failed in all 100 rounds of the trial with Docker 28.0.4, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51468600946)). Open: the probe in Java | Slice 7 |
@@ -110,7 +111,7 @@ Source: [section 22](spec/05-documents-and-search.md#22-not-verified).
 | L12 with scans: a clean grey page with 300 dpi has about 556 KB ([run](https://github.com/artyomsv/scrivener/actions/runs/51467829995)), so such a scan reaches the 50 MB of L11 at about 90 pages and never the 200 pages of L12 | Decision about L11 and L12; real scans |
 | Lucene writes no temporary file with `ByteBuffersDirectory` | Test in slice 12 |
 | Upload stream through nginx and Quarkus without a file on disk. Works in the trial with 50 MB in both directions, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51478162346)) | Test in slice 2 |
-| S3 PUT of a stream with a known length, without a repeat, on SeaweedFS and on the final host | Test in slice 1 |
+| S3 PUT of a stream with a known length, without a repeat, on the final host. Works on SeaweedFS 4.58 with 50 MB and a heap of 64 MB, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51674540667)) | The tests of slice 1 against the final host |
 | Values of 6.1 (text layer) and the confidence limit of 80 | Spike 2 with official samples |
 | Phone browsers and HEIC | Test with real phones |
 | Number of value set versions in real use | Count on the owner system |
@@ -127,7 +128,8 @@ Source: [section 21](spec/06-ai-analyst.md#21-open-points).
 | Output cap for models that think. Swiss models: 4,096 (L53) | Spike 3 |
 | Characters per token in German for each model: 3.0 (T) | Spike 3 |
 | Text order of tables in official PDFs | The editor compares pages with tables |
-| Enough official samples with filled amounts exist (section 18). Search of 24.12.2026 for tax year 2025: no, 41 key amounts by a first count, 50 are needed ([list](../testdata/official/SOURCES.md)) | Decision of the owner about real papers, E03-06; two people check the count, E03-07 |
+| Enough official samples with filled amounts exist (section 18). Search of 24.12.2026 for tax year 2025: no, 41 key amounts by a first count, 50 were asked for ([list](../testdata/official/SOURCES.md)). Decision of the owner of 24.12.2026: only these official amounts, no real papers. So 98% stays without a proof | Two people check the count, E03-07 |
+| The questions, sources, pages and readings of [E3 and E4](../testdata/quality/README.md) are right, and E5 is fair. A script found the words on the named pages on 24.12.2026, not in CI | A second person sets each case to `CONFIRMED`, E03-08 |
 | Copies of official guides, liability for hints, consent texts | Lawyer |
 
 ### Part 07: Tax pack Zurich
@@ -169,11 +171,12 @@ Source: [section 26](spec/09-build-deploy-operate.md#26-not-verified-and-open).
 |---|---|
 | GitHub Actions, Dependabot, CodeQL and scanners with a SHA-256 repository | Slice B01 |
 | `jlink` base image for Java 25 | Slice B06 |
-| `*.localhost` names inside the image of Keycloak; browser with a local CA | Spike 1, slice B08 |
+| Browser with a local CA | Spike 1, slice B08 |
 | SeaweedFS 4.58, checked by `ci/test-local-stack.sh`, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51523895153)). **TLS:** works with `-s3.cert.file` and `-s3.key.file`; 1.2 and 1.3 work, 1.1 is refused; the inner parts have no TLS and stay on 127.0.0.1. **Versioning:** works; off by default; a deletion of each version leaves nothing. **Object lock:** works, only for a bucket that was made with it. With `COMPLIANCE` also the key with all rights cannot delete a version or make its time shorter. With `GOVERNANCE` it can. Open: the lock stops S3 clients, not a person who can reach the volume or the inner parts; object lock at the final host of the storage | Before the gate |
 | Quarkus: reload of certificates, metric labels for unknown paths | Slices B09, B12 |
 | Start check 2 with a real login: the extension `quarkus-oidc` is not there yet, so only the key is checked | Slice K06 |
-| Start checks 1 to 5 and 7 to 11 in the local stack. The faults of 1 to 5, 7 and 11 are tested without an image. `ci/test-images.sh` starts the image with a good database | Compose service `vault-service` |
+| The local stack with `web`, `vault-service` and Keycloak on Docker Desktop, with the steps of `deploy/local/README.md`. `ci/test-stack.sh` starts it on Linux | Start by hand on Windows |
+| Which proxy `vault-service` trusts in the local stack. It has the name `web-proxy`, and nothing reads the address of the client yet | First function that uses this address |
 | No file with a body of 50 MB in `vault-service` behind `web`. `web` alone is tested in both directions with a small test service (`ci/test-web-proxy.sh`) | Upload path of `vault-service`, second part of T-UPL-02 |
 | PostgreSQL gives up the instance lock of a dead computer after about 25 s, and the old instance stops before that (section 13). The settings are sent, but no test cuts the network | Two pods on two nodes, slice B14 |
 | The local stack on Docker Desktop: files of the host, names, start. CI has only Linux, and imitates the file modes (`ci/test-local-stack.sh`) | Start by hand on Windows |
@@ -181,11 +184,10 @@ Source: [section 26](spec/09-build-deploy-operate.md#26-not-verified-and-open).
 | Start checks 8 to 10 (disk, swap, core dump) in a container on Docker Desktop. Nobody has tried it: CI has only Linux, and there `ci/test-images.sh` tests them, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51654788089)). To look at: the version of the cgroup, `memory.swap.max`, the core pattern of its virtual machine | Start the image by hand on Windows with the common block of Compose |
 | Core dump limit 1 in a pod, and no dump on the host after the crash of a Java process (section 13). With limit 0, a crashed Python worker left page content on the host, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51500228295)). Also open: a core pattern with `@` ignores each limit. This is only read in the source of Linux, so start check 10 refuses it | E02-13 |
 | Signature job with `freshclam` and `sigtool` (section 14.4). Loading and checking work in the trial with ClamAV 1.4.6, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51490953600)). Open: ClamAV 1.4.7, the answer 429 of the servers | Slice B17 |
-| `age` and `rclone` as a stream without a disk file | Slice B15 |
+| `pg_dump`, `age` and `rclone` as a stream without a disk file. Works with a `TEST-` dump of `docvault` and the local S3 (`ci/dump-stream-cases.sh`), 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51664658537)). The object opens with a test key and has the same hash. While the three programs ran, no file in memory, no open file and no changed file of Docker held the marker; the same search found a planted copy in each place. When `pg_dump` dies, a cut dump is stored without its `.sha256`. Open: the dump of `keycloak`, the real backup place, the job itself. The test does not look at swap | Slice B15 |
 | GitHub rules and prices for a private repository | Before the change |
 | Admission tool for signed images; signature volume on several nodes; passing TLS through the ingress of the chosen host | Before D10 |
 | A password app fills in the vault code on a page with a certificate warning (section 8). The runbook installs the CA first | Spike 1 |
-| Options of the small `wget` in Alpine for an own CA (section 10) | Slice B08 |
 | Support of google-java-format for Java 25 (section 4) | Slice B02 |
 
 ### Part 10: Testing and quality
@@ -195,7 +197,7 @@ Source: [section 22](spec/10-testing-and-quality.md#22-not-verified).
 | Point | Closed by |
 |---|---|
 | Filling of the vault code by other password apps, in Firefox and on Android; on `app.localhost` | Spike 1, steps 2 and 4 |
-| Same unlock key in the browser and in Java | Spike 1, step 7; then T-CRY-07 |
+| Same unlock key in the browser and in Java. `ci/component-page.sh` finds the values V1 and V2 of 01, section 21.2 in Chromium, and the Java tests find the same ones (T-CRY-07). Open: Firefox, Safari and the devices of D15 | Spike 1, step 7 |
 | Test identities with a `sub` claim in Quarkus 3.40 | Slice Q03 |
 | Reading all registered routes at test time in Quarkus | Slice Q03. Second way: the OpenAPI file alone |
 | Access to container layers and the daemon folder on a CI machine | Slice Q08 |
@@ -231,7 +233,9 @@ Source: [section 16](spec/11-ci-cd-and-release.md#16-not-verified).
 | All times and sizes with (T) | First 20 runs, section 14 |
 | `watch.yml` on GitHub: the token may read the runs and the cache, and `github-actions[bot]` opens and updates the issue. The self-tests use a small program instead of GitHub | First day after the merge, and the first fault |
 | The local hook needs less than 2 s for a good fragment on Windows. A commit on a CI machine took 0.7 to 0.8 s, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51568652261)). On one Windows computer the secret scan alone took 3.1 s and the check of the fragments 0.7 s | A faster start of the secret scan |
+| Known gap: `watch.yml` has a daily and a weekly start, and GitHub does not say which line started a run. So a missing Monday start is not seen. A red Monday run is in the issue, but the next daily run makes it "Green again", also when the numbers were not written | An own workflow file for the numbers, the next pull request |
 | The weekly run of `security.yml` runs every scan | First Monday after the merge |
+| The weekly run of `official-samples.yml` starts and loads all files. The server of Bern gave no answer to machines of GitHub from 24.12.2026, 13:47 UTC, on ([run](https://github.com/artyomsv/scrivener/actions/runs/51670253063)); if it does later: not known | First Tuesday after the merge |
 | An older version accepts newer Flyway files in the database and changes nothing (section 11.6). It works with one planted row in the history, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51527325367)). Open: with a real older image | T-OPS-06, way back |
 
 ### Outside the parts

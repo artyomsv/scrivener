@@ -103,9 +103,18 @@ jobs:
       - name: The changelog tool finds planted faults
         if: ${{ !cancelled() }}
         run: node --test --test-reporter=spec tools/changelog/test/*.test.mjs
+      - name: The writer of release.json finds planted faults
+        if: ${{ !cancelled() }}
+        run: node --test --test-reporter=spec tools/release/test/*.test.mjs
       - name: The changelog fragments are valid
         if: ${{ !cancelled() }}
         run: node tools/changelog/changelog.mjs validate
+      - name: The check of the question sets finds planted faults
+        if: ${{ !cancelled() }}
+        run: node --test --test-reporter=spec tools/quality/test/*.test.mjs
+      - name: The question sets are valid
+        if: ${{ !cancelled() }}
+        run: node tools/quality/quality.mjs check
       # The author of the pull request, not the person who started the run. On master it is the author
       # of the squash commit, which GitHub takes from the pull request.
       - name: Changed product files have a changelog fragment
@@ -223,7 +232,7 @@ jobs:
           - ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
           - windows-2025
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -248,6 +257,9 @@ jobs:
       - name: Keycloak takes the realm template and wants the second factor
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: ci/test-keycloak-realm.sh
+      - name: The whole stack starts and a person logs in with a second factor
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: ci/test-stack.sh
 
   ui:
     needs: changes

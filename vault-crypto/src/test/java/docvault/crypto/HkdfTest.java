@@ -3,6 +3,7 @@ package docvault.crypto;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import docvault.arch.Covers;
 import java.security.GeneralSecurityException;
 import java.util.Arrays;
 import javax.crypto.KDF;
@@ -13,9 +14,10 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
 /**
- * The HKDF part of T-CRY-02. The values are the test cases 1 to 3 of <a
+ * T-CRY-02: the HKDF part. The values are the test cases 1 to 3 of <a
  * href="https://www.rfc-editor.org/rfc/rfc5869.html#appendix-A">RFC 5869, appendix A</a>.
  */
+@Covers("NFR-06")
 class HkdfTest {
 
     /** Test case 3: no salt and no info, as in suite 1. */

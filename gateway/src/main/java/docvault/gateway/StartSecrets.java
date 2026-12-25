@@ -14,21 +14,25 @@ import java.security.GeneralSecurityException;
 import java.security.KeyStore;
 import java.util.Base64;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
+import java.util.regex.Pattern;
 import javax.net.ssl.KeyManagerFactory;
 import javax.net.ssl.SSLContext;
 
 /**
  * The secret start values (docs/spec/04, section 15.3): the job token, and key and certificate of
- * this unit as a PKCS12 file with its password. It is a class and not a record, because a record
- * shows its values.
+ * this unit as a PKCS12 file with its password, and in a unit B also the AI key. It is a class and
+ * not a record, because a record shows its values.
  */
 final class StartSecrets {
 
     static final String JOB_TOKEN = "jobToken";
     static final String KEY_STORE = "keyStore";
     static final String KEY_STORE_PASSWORD = "keyStorePassword";
+    static final String AI_KEY = "aiKey";
     static final String STANDARD_INPUT = "standard_input";
 
     private static final Set<String> NAMES = Set.of(JOB_TOKEN, KEY_STORE, KEY_STORE_PASSWORD);
@@ -36,21 +40,33 @@ final class StartSecrets {
     private static final JsonFactory JSON =
             JsonFactory.builder().enable(StreamReadFeature.STRICT_DUPLICATE_DETECTION).build();
 
+    /** An AI answer is searched for the key. A very short one would be found in good texts. */
+    private static final Pattern AI_KEY_FORM = Pattern.compile("[A-Za-z0-9._~+/=-]{16,4096}");
+
     private final String jobToken;
+    private final Optional<String> aiKey;
     private final SSLContext serverTls;
 
-    private StartSecrets(String jobToken, byte[] keyStore, String password)
+    private StartSecrets(String jobToken, byte[] keyStore, String password, Optional<String> aiKey)
             throws StartRefusedException {
         // The token goes into a header, so a line break in it would add a header.
         if (!jobToken.matches("[A-Za-z0-9._~+/=-]+")) {
             throw new StartRefusedException(JOB_TOKEN);
         }
+        if (aiKey.isPresent() && !AI_KEY_FORM.matcher(aiKey.get()).matches()) {
+            throw new StartRefusedException(AI_KEY);
+        }
         this.jobToken = jobToken;
+        this.aiKey = aiKey;
         this.serverTls = serverTls(keyStore, password.toCharArray());
     }
 
-    /** One JSON object with three texts, up to the end of the input. The PKCS12 file is base64. */
-    static StartSecrets fromText(InputStream input) throws StartRefusedException {
+    /**
+     * One JSON object with only texts, up to the end of the input. The PKCS12 file is base64.
+     *
+     * @param withAi a unit B must get the AI key, and a unit A must not
+     */
+    static StartSecrets fromText(InputStream input, boolean withAi) throws StartRefusedException {
         Map<String, String> values = new HashMap<>();
         try {
             byte[] text = input.readNBytes(MAX_BYTES + 1);
@@ -60,7 +76,11 @@ final class StartSecrets {
         } catch (IOException e) {
             throw new StartRefusedException(STANDARD_INPUT);
         }
-        if (!values.keySet().equals(NAMES)) {
+        Set<String> names = new HashSet<>(NAMES);
+        if (withAi) {
+            names.add(AI_KEY);
+        }
+        if (!values.keySet().equals(names)) {
             throw new StartRefusedException(STANDARD_INPUT);
         }
         byte[] keyStore;
@@ -69,20 +89,39 @@ final class StartSecrets {
         } catch (IllegalArgumentException e) {
             throw new StartRefusedException(KEY_STORE);
         }
-        return new StartSecrets(values.get(JOB_TOKEN), keyStore, values.get(KEY_STORE_PASSWORD));
+        return new StartSecrets(
+                values.get(JOB_TOKEN),
+                keyStore,
+                values.get(KEY_STORE_PASSWORD),
+                Optional.ofNullable(values.get(AI_KEY)));
     }
 
-    /** One file per value, with the same names. The PKCS12 file is not base64. */
-    static StartSecrets fromFiles(Path folder) throws StartRefusedException {
+    /**
+     * One file per value, with the same names. The PKCS12 file is not base64.
+     *
+     * @param aiFolder of the AI key, which lives longer than a unit. Empty in a unit A
+     */
+    static StartSecrets fromFiles(Path folder, Optional<Path> aiFolder)
+            throws StartRefusedException {
+        Optional<String> aiKey = Optional.empty();
+        if (aiFolder.isPresent()) {
+            aiKey = Optional.of(new String(file(aiFolder.get(), AI_KEY), StandardCharsets.UTF_8));
+        }
         return new StartSecrets(
                 new String(file(folder, JOB_TOKEN), StandardCharsets.UTF_8),
                 file(folder, KEY_STORE),
-                new String(file(folder, KEY_STORE_PASSWORD), StandardCharsets.UTF_8));
+                new String(file(folder, KEY_STORE_PASSWORD), StandardCharsets.UTF_8),
+                aiKey);
     }
 
     /** For the header of the calls to the service. */
     String jobToken() {
         return jobToken;
+    }
+
+    /** For the header of the calls to the provider. Empty in a unit A. */
+    Optional<String> aiKey() {
+        return aiKey;
     }
 
     SSLContext serverTls() {
@@ -91,7 +130,7 @@ final class StartSecrets {
 
     @Override
     public String toString() {
-        return "StartSecrets[jobToken, serverTls]";
+        return "StartSecrets[jobToken, serverTls, aiKey]";
     }
 
     private static byte[] file(Path folder, String name) throws StartRefusedException {
