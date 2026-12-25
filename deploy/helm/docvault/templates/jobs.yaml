@@ -110,7 +110,7 @@ spec:
           labels:
             {{- include "docvault.selector" . | nindent 12 }}
         spec:
-          {{- include "docvault.podSettings" 10012 | nindent 10 }}
+          {{- include "docvault.podSettings" (list (index . 0) 10012) | nindent 10 }}
           restartPolicy: Never
 {{- end }}
 {{- /* The variables stand last, so a job can add more. Call: list <root> <job> <memory> */}}
@@ -118,7 +118,7 @@ spec:
 {{- $values := (index . 0).Values -}}
 {{- $job := index . 1 -}}
 - name: {{ $job.name }}
-  image: {{ $values.opsTools.image }}
+  image: {{ include "docvault.image" (list (index . 0) "ops-tools") }}
   command: {{ toJson $job.command }}
   {{- include "docvault.containerSettings" . | nindent 2 }}
   {{- include "docvault.memory" (index . 2) | nindent 2 }}
