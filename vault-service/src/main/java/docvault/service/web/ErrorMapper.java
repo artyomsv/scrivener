@@ -27,8 +27,8 @@ import jakarta.ws.rs.ext.Provider;
 import org.jboss.resteasy.reactive.server.ServerExceptionMapper;
 
 /**
- * Makes all error answers of /api (docs/spec/03, section 7.1). An answer holds only codes, the
- * request ID and names of our fields, never the text of an exception.
+ * Makes all error answers of both ports (docs/spec/03, section 7.1). An answer holds only codes,
+ * the request ID and names of our fields, never the text of an exception.
  */
 @Provider
 public class ErrorMapper implements ExceptionMapper<Throwable> {
@@ -80,7 +80,8 @@ public class ErrorMapper implements ExceptionMapper<Throwable> {
         router.route().order(Integer.MIN_VALUE).failureHandler(ErrorMapper::failed);
     }
 
-    private static void failed(RoutingContext context) {
+    /** Answers the fault of this request. The router of the internal port uses it too. */
+    public static void failed(RoutingContext context) {
         Throwable failure = context.failure();
         if (failure instanceof AuthenticationException) {
             // Quarkus has set the answer: a way to Keycloak, or 401 with its header.
@@ -96,7 +97,7 @@ public class ErrorMapper implements ExceptionMapper<Throwable> {
     }
 
     /** For a filter that runs before the resources. */
-    static void answer(RoutingContext context, Refusal refusal) {
+    public static void answer(RoutingContext context, Refusal refusal) {
         HttpServerResponse response = context.response();
         if (response.headWritten()) {
             // A part of another answer is on its way. Only a cut shows that it is not complete.
@@ -181,8 +182,13 @@ public class ErrorMapper implements ExceptionMapper<Throwable> {
         if ((refusal.code() == ErrorCode.FILE_TOO_LARGE
                         || refusal.code() == ErrorCode.ORIGIN_REFUSED)
                 && context.request().version() != HttpVersion.HTTP_2) {
-            context.response().putHeader(HttpHeaders.CONNECTION, HttpHeaders.CLOSE);
-            context.addEndHandler(result -> context.request().connection().close());
+            closeAfterAnswer(context);
         }
+    }
+
+    /** For an HTTP/1 request with a body that nobody reads to its end. */
+    public static void closeAfterAnswer(RoutingContext context) {
+        context.response().putHeader(HttpHeaders.CONNECTION, HttpHeaders.CLOSE);
+        context.addEndHandler(result -> context.request().connection().close());
     }
 }

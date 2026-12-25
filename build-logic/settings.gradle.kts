@@ -9,6 +9,11 @@ pluginManagement {
         includeGroup("net.ltgt.gradle")
       }
     }
+    // Only CI sets it: a copy of Maven Central, asked first, but not for our own names
+    // (part 11, section 3, rule 8).
+    System.getenv("MAVEN_CENTRAL_COPY")?.let {
+      maven(it) { content { excludeGroupByRegex("docvault.*") } }
+    }
     mavenCentral()
   }
 }
@@ -30,6 +35,9 @@ dependencyResolutionManagement {
         includeModule("io.quarkus", "io.quarkus.gradle.plugin")
         includeModule("io.quarkus", "gradle-application-plugin")
       }
+    }
+    System.getenv("MAVEN_CENTRAL_COPY")?.let {
+      maven(it) { content { excludeGroupByRegex("docvault.*") } }
     }
     mavenCentral()
   }

@@ -24,6 +24,9 @@ same() { # title, expected, actual
   fi
 }
 
+# shellcheck source=ci/planted-faults.sh
+. "$(dirname "$self")/planted-faults.sh"
+
 # Refuses every call that is not a GET. A path without an answer is an HTTP 403. The error of a
 # real gh could hold a token, so this one always does.
 make_gh() {
@@ -245,23 +248,24 @@ test_calls() {
   same "no log shows a token" 0 "$(grep -c TEST-token "$work/all-logs")"
 }
 
-plant() { # title of the case that must turn red, file, sed command, more tests that the copy runs
-  local copy=$work/fault out code=0
-  rm -rf "$copy"
-  mkdir -p "$copy"
+plant() { fault_later "$1" find_fault "$@"; } # title of the case that must turn red, file, sed command, more tests that the copy runs
+
+find_fault() { # as for "plant"
+  local copy out code=0
+  copy=$(mktemp -d "$work/copy.XXXXXX")
   cp "$scripts"/repo-settings* "$copy"
-  sed "$3" "$copy/$2" >"$work/new"
-  if cmp -s "$work/new" "$copy/$2"; then
-    same "planted fault: $1" "a changed $2" "the sed command changed nothing"
+  sed "$3" "$copy/$2" >"$copy/new"
+  if cmp -s "$copy/new" "$copy/$2"; then
+    echo "the sed command changed nothing in $2"
     return
   fi
-  cat "$work/new" >"$copy/$2" # keeps the file mode
+  cat "$copy/new" >"$copy/$2" # keeps the file mode
   out=$(SCRIPTS=$copy "$self" "${@:4}" 2>&1) || code=$?
   # The second case shows that the copy still works: a fault that only breaks the script proves nothing.
   if [[ $code -eq 1 ]] && grep -qxF "FAIL $1" <<<"$out" && grep -qxF "ok   mode A asks for no pull request" <<<"$out"; then
-    same "planted fault: $1" found found
+    echo found
   else
-    same "planted fault: $1" found "not found, exit $code"
+    echo "not found, exit $code"
   fi
 }
 
@@ -286,6 +290,7 @@ if [[ -z ${SCRIPTS:-} ]]; then
   plant "no log shows a token" $check "s/grep -oE 'HTTP .*error\"/cat \"\$work\/error\"/" test_not_read test_calls
   plant "a hidden list of people is a fault" repo-settings.jq 's/^def bypass_of_master:$/def bypass_of_master: []; def unused:/' test_not_read
   plant "each row has a case with a weaker setting" repo-settings.expected '/^AB | No force push/s/$/\nAB | TEST | TEST | repository | "TEST" | "TEST"/'
+  fault_results
 fi
 
 echo "$cases cases, $red red"

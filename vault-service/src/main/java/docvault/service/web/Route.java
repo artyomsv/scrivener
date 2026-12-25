@@ -3,14 +3,25 @@ package docvault.service.web;
 import java.util.regex.Pattern;
 
 /**
- * The templates of all paths under /api, for the log. A line names only a constant of this list, so
- * no part of a real path can come into the log. RouteTest compares the list with the resources.
+ * The templates of all paths, for the log. A line names only a constant of this list, so no part of
+ * a real path can come into the log. RouteTest compares the paths under /api with the resources.
+ * The others exist only on the internal port, and docvault.service.job gives them their rules.
  */
-enum Route {
+public enum Route {
     AUTH_LOGIN("/api/auth/login"),
     AUTH_CALLBACK("/api/auth/callback"),
     AUTH_LOGOUT("/api/auth/logout"),
+    ME("/api/me"),
     PUBLIC_CONFIG("/api/public-config"),
+
+    INTERNAL_CLAIM("/internal/jobs/claim"),
+    INTERNAL_HEARTBEAT("/internal/jobs/{jobId}/attempts/{attempt}/heartbeat"),
+    INTERNAL_END("/internal/jobs/{jobId}/attempts/{attempt}/end"),
+    INTERNAL_RUNNER("/internal/runners/heartbeat"),
+    JOB_KEY("/job/v1/key"),
+    JOB_INPUT("/job/v1/inputs/{number}"),
+    JOB_OUTPUT("/job/v1/outputs/{number}"),
+    JOB_RESULT("/job/v1/result"),
 
     /** Each path without a template. */
     NONE("none");
