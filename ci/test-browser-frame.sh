@@ -302,6 +302,7 @@ test_reports
 test_local_ca
 test_switched_off
 test_hidden_output
-test_repeat
 test_full_set
+# The last one, because a stopped run can still write into the copy.
+test_repeat
 echo "All planted faults were found"
