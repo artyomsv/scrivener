@@ -64,6 +64,11 @@ final class JobCase {
         return this;
     }
 
+    JobCase paper(TestPaper paper) {
+        year.document(paper.build());
+        return this;
+    }
+
     JobCase pass(String name, BigDecimal amount, String currency) {
         ValueFact cost =
                 new ValueFact(
@@ -80,7 +85,7 @@ final class JobCase {
                         TestYear.id("TEST-pass-" + name),
                         "ch-zh-tax.transport_pass",
                         Optional.of(person()),
-                        Optional.empty(),
+                        Optional.of("TEST-" + name + "-issuer"),
                         List.of(cost)));
         return this;
     }

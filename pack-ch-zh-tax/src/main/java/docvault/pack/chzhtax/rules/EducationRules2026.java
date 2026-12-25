@@ -30,8 +30,8 @@ final class EducationRules2026 {
         String paid = LINE + who.code(2902, 3);
         String allowed = LINE + who.code(2920, 1);
         return Stream.of(
-                PaperSum.of("education." + costs, "amount"),
-                PaperSum.of("education." + others, "paid_by_others"),
+                PaperSum.of("education." + costs, "amount", "invoice_number"),
+                PaperSum.of("education." + others, "paid_by_others", "invoice_number"),
                 new SelfPaid(paid, LINE + costs, LINE + others),
                 new Allowed(allowed + ".state", paid, who, limit(".state")),
                 new Allowed(allowed + ".federal", paid, who, limit(".federal")));
