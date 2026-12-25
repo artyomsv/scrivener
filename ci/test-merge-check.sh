@@ -208,6 +208,15 @@ test_merge_check() {
   touch "$work/tree/.github/workflows/images.yml"
   same "a pull request needs each check" "exit 1, ok ci, ok security, RED images" "$(merge --pull-request "$commit")"
   rm "$work/tree/.github/workflows/images.yml"
+
+  start
+  same "--only: a check that no other call needs on master" "exit 1, RED images" "$(merge --only "images gate" "$commit")"
+  jobs 3 "images gate" success
+  answer 1 "$(run 1 ci.yml '.conclusion = "failure"')" "$(run 3 images.yml)"
+  same "--only: the other checks do not count" "exit 0, ok images" "$(merge --only "images gate" "$commit")"
+  answer 1 "$ci" "$security" "$(run 3 images.yml '.conclusion = "failure"')"
+  same "--only: the check is red" "exit 1, RED images" "$(merge --only "images gate" "$commit")"
+  same "--only: an unknown check" "exit 2" "$(merge --only "TEST gate" "$commit")"
 }
 
 plant() { fault_later "$1" find_fault "$@"; } # title of the case that must turn red, script, sed command
@@ -250,6 +259,7 @@ if [[ -z ${SCRIPTS:-} ]]; then
   plant "a green run with a skipped gate" merge-check.sh 's/.conclusion == "success"/true/'
   plant "--wait: a red gate ends the wait" merge-check.sh 's/$code -ge 2 ]] || break/$code -ge 1 ]] || break/'
   plant "--wait: the gate ends later" merge-check.sh 's/^tries=.*/tries=1/'
+  plant "--only: the other checks do not count" merge-check.sh 's/\[\[ $check == "$only" \]\] ||/true ||/'
   fault_results
 fi
 

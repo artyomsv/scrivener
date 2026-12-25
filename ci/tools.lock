@@ -7,6 +7,8 @@
 #   node       the file SHASUMS256.txt beside the archive
 #   helm       the file .sha256sum beside the archive, and the page of the release on GitHub
 #   kubeconform  the file CHECKSUMS of the release
+#   kind       the file .sha256sum beside the program, and the page of the release on GitHub
+#   kubectl    the file .sha256 beside the program. Its version is the one of kind-node in deploy/images.lock
 #   chromium-headless-shell  nowhere. The hash is of the file seen on 2026-12-24. The address of
 #              Playwright leads to storage.googleapis.com, so this is one source, not two.
 #              ci/browser-folder.sh compares the version
@@ -30,3 +32,5 @@ chromium-headless-shell 0809928b7d89fff5fbb0f135afd93b950be8d4260631eda83f9ab7bd
 python f047c0214cc4e037b2189b0d48be9e499bb51d8342fe981d4584b2e1414f9740 python/bin/python3.13 https://github.com/astral-sh/python-build-standalone/releases/download/20261215/cpython-3.13.18%2B20261215-x86_64-unknown-linux-gnu-install_only.tar.gz
 helm 6cdf79e68da335e67f615c89c9ff090ff4733dbfef5ee8fd5f93ffbdd7460656 linux-amd64/helm https://get.helm.sh/helm-v4.3.3-linux-amd64.tar.gz
 kubeconform 9bc2bffbf71f261128533edaf912153948b7ff238f9a531ae6d34466ec287883 kubeconform https://github.com/yannh/kubeconform/releases/download/v0.8.0/kubeconform-linux-amd64.tar.gz
+kind aee6151561422756b764a4ae28e7f44cda5af5a9eead3cc9985112b1de8d8e0d - https://github.com/kubernetes-sigs/kind/releases/download/v0.33.0/kind-linux-amd64
+kubectl 6129359f4e1f3848a5572ccb0b26cf28b8ca08cef38c95a765b2f64a2c961a2f - https://dl.k8s.io/release/v1.37.0/bin/linux/amd64/kubectl

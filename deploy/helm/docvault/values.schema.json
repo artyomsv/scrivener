@@ -4,7 +4,7 @@
   "description": "Part 09, section 14. A new required value needs a changelog fragment with upgrade: config.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["publicHost"],
+  "required": ["publicHost", "ingress"],
   "properties": {
     "brand": {
       "type": "object",
@@ -27,7 +27,12 @@
       "required": ["host"],
       "properties": {
         "host": { "$ref": "#/$defs/host" },
-        "port": { "$ref": "#/$defs/port" }
+        "port": { "$ref": "#/$defs/port" },
+        "addressRanges": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/range" }
+        }
       }
     },
     "login": {
@@ -39,6 +44,48 @@
           "description": "The address of the realm in Keycloak. The browser uses the same one.",
           "type": "string",
           "pattern": "^https://[a-z0-9]+([.-]+[a-z0-9]+)*(:[0-9]{1,5})?/realms/[a-z0-9]+(-[a-z0-9]+)*$"
+        },
+        "addressRanges": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/range" }
+        }
+      }
+    },
+    "ingress": {
+      "description": "Who may reach \"web\" from outside.",
+      "type": "object",
+      "additionalProperties": false,
+      "minProperties": 1,
+      "properties": {
+        "namespaces": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/namespace" }
+        },
+        "addressRanges": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/source" }
+        }
+      }
+    },
+    "bundled": {
+      "description": "Data services for a test cluster.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["enabled"],
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "images": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["postgres", "s3", "keycloak"],
+          "properties": {
+            "postgres": { "$ref": "#/$defs/image" },
+            "s3": { "$ref": "#/$defs/image" },
+            "keycloak": { "$ref": "#/$defs/image" }
+          }
         }
       }
     },
@@ -68,7 +115,8 @@
         "corpusSigningKey": { "$ref": "#/$defs/secret" },
         "serviceCa": { "$ref": "#/$defs/secret" },
         "vaultServiceTls": { "$ref": "#/$defs/secret" },
-        "webTls": { "$ref": "#/$defs/secret" }
+        "webTls": { "$ref": "#/$defs/secret" },
+        "bundled": { "$ref": "#/$defs/secret" }
       }
     },
     "vaultService": {
@@ -80,6 +128,13 @@
         "replicas": { "const": 1 }
       }
     },
+    "opsTools": {
+      "description": "Only for the bundled services.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["image"],
+      "properties": { "image": { "$ref": "#/$defs/image" } }
+    },
     "web": {
       "type": "object",
       "additionalProperties": false,
@@ -88,6 +143,23 @@
         "image": { "$ref": "#/$defs/image" },
         "replicas": { "type": "integer", "minimum": 1 }
       }
+    }
+  },
+  "if": {
+    "properties": {
+      "bundled": {
+        "properties": { "enabled": { "const": true } }
+      }
+    }
+  },
+  "then": {
+    "required": ["opsTools"],
+    "properties": { "secrets": { "required": ["bundled"] } }
+  },
+  "else": {
+    "properties": {
+      "database": { "required": ["addressRanges"] },
+      "login": { "required": ["addressRanges"] }
     }
   },
   "$defs": {
@@ -106,6 +178,28 @@
       "description": "A digest and no tag.",
       "type": "string",
       "pattern": "^[a-z0-9.-]+(:[0-9]+)?(/[a-z0-9][a-z0-9._-]*)+@sha256:[0-9a-f]{64}$"
+    },
+    "namespace": {
+      "type": "string",
+      "maxLength": 63,
+      "pattern": "^[a-z0-9]([a-z0-9-]*[a-z0-9])?$"
+    },
+    "range": {
+      "description": "A small part of the internet, never all of it.",
+      "type": "string",
+      "anyOf": [
+        {
+          "pattern": "^[0-9]{1,3}([.][0-9]{1,3}){3}/([89]|[12][0-9]|3[0-2])$"
+        },
+        {
+          "pattern": "^[0-9a-f]*:[0-9a-f:]+/(1[6-9]|[2-9][0-9]|1[01][0-9]|12[0-8])$"
+        }
+      ]
+    },
+    "source": {
+      "description": "Browsers can come from everywhere.",
+      "type": "string",
+      "pattern": "^[0-9a-f.:]+/[0-9]{1,3}$"
     }
   }
 }
