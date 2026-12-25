@@ -20,6 +20,8 @@ place docs/                        java-fast
 place *.md                         java-fast
 # The UI tests read the lists of codes.
 extra docs/spec/README.md          ui
+# They also read the test values of the unlock key.
+extra vault-crypto/src/test/vectors/suite-1.json  ui
 # ci/test-web.sh compares the CSP with the one of the server.
 extra docs/spec/08-user-interface.md  images
 place design/                      java-fast
@@ -46,6 +48,7 @@ place gateway/                     java-fast java-services images semgrep cluste
 place agent/                       java-fast java-services images semgrep
 place arch/                        java-fast java-services images semgrep
 place stack-tests/                 java-fast java-services images semgrep
+extra stack-tests/                 local-init
 place fake-ai/                     java-fast java-services images semgrep
 place build-logic/                 java-fast java-services images semgrep
 place gradle/                      java-fast java-services images semgrep dependency-scan licence-check
@@ -87,6 +90,8 @@ extra ci/gate.sh                   all
 extra ci/test-local-init.sh        local-init
 extra ci/test-local-stack.sh       local-init
 extra ci/test-keycloak-realm.sh    local-init
+extra ci/test-stack.sh             local-init
+extra ci/dump-stream-cases.sh      local-init
 extra ci/build.sh                  local-init
 extra ci/made-files.sh             made-files
 extra ci/tools.lock                made-files

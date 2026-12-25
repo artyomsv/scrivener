@@ -84,19 +84,30 @@ If a paper covers two years, the reading gives no year. The user decides.
 
 ### 3.3 Rule set
 
-One Java class per tax year: `docvault.pack.chzhtax.rules.Rules2026`. It implements the package-internal interface `RuleSet` with three parts: constants, form lines, formulas. A later year is a **new class**, never an `if (year >= ...)` in an old one. Formulas that did not change are called from the new class.
+One Java class per tax year: `docvault.pack.chzhtax.rules.Rules2026`. It implements the package-internal interface `RuleSet` with three parts: constants, form lines, formulas. A later year is a **new class**, never an `if (year >= ...)` in an old one. Formulas that did not change are called from the new class. `RuleSets` finds the class of a year; the rest of the pack sees only `RuleSets`.
 
 ```java
+interface RuleSet {
+    List<RuleConstant> constants();
+    List<FormLine> formLines();          // in the order of the form
+    List<Formula> formulas();            // in the order of section 11
+}
+record FormLine(String id, String originalName) { }     // section 10.1
+interface Formula {
+    String lineId();
+    // The last step holds the result. No step = no result, which is not 0
+    List<Step> steps(YearFacts facts, List<OwnEntry> entries, Map<String, Money> linesAbove);
+}
 record RuleConstant(String id, int year, Column column, BigDecimal value, Unit unit,
                     String sourceNeedId, String sourcePlace, LocalDate readOn, Status status) { }
 enum Column { STATE, FEDERAL, BOTH }     // Staatssteuer, Bundessteuer
-enum Unit { CHF, PERCENT, PER_MILLE, CHF_PER_DAY, CHF_PER_KM, YEARS }
+enum Unit { CHF, PERCENT, PER_MILLE, CHF_PER_DAY, CHF_PER_KM, DAYS, YEARS }
 enum Status { PRELIMINARY, CONFIRMED }
 ```
 
 Rules:
 
-1. A constant without `sourceNeedId`, `sourcePlace` and `readOn` does not pass the pack test. `constants(year)` gives the ID, `sourceNeedId` and `sourcePlace` to the core. No ID is twice in a rule set: a constant with another value or place per column is two constants with the endings `.state` and `.federal`, like the lines of 10.1. Else a frozen copy has two values for one ID.
+1. A constant without `sourceNeedId`, `sourcePlace` and `readOn` does not pass the pack test T-PAC-09. `constants(year)` gives the ID, `sourceNeedId` and `sourcePlace` to the core. No ID is twice in a rule set: a constant with another value or place per column is two constants with the endings `.state` and `.federal`, like the lines of 10.1. Else a frozen copy has two values for one ID.
 2. `PRELIMINARY` = the source is official, but not the final document of this year. Calculations with it give at most `NEEDS_CHECK`.
 3. The pack version is `<tax year of the newest rule set>.<number>`, for example `2026.1`. Each change of a constant or a formula raises the number. `2026.0` = no constant and no formula yet.
 4. An old rule set stays in the code as long as a return of its year can be a draft. A frozen return does not need it (section 15).
@@ -977,7 +988,7 @@ Part 10 owns the levels. Rules for this pack:
 
 | Test | Content |
 |---|---|
-| Constants | Each has a source, a place, a date. IDs are unique. The year is the year of its class |
+| Constants | T-PAC-09: each has a source, a place, a date. IDs are unique. The year is the year of its class |
 | Limits | Inputs come from the constants, not from plausible figures: limit - 0.01, limit, limit + 0.01, 0.00, 0.01. So no test looks like a real household |
 | States | For each line: one unchecked value gives never `READY`. Generated for all lines |
 | Missing is not 0 | A year without papers has no line `READY` and no total |
