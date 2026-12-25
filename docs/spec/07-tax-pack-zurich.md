@@ -205,7 +205,7 @@ ID = `ch-zh-tax.` + short ID. "Dup." = `duplicateFieldIds`: fields that find a d
 
 ID = `ch-zh-tax.` + short ID. "Key" = `keyAmount`: it goes to the return and to the quality measure of NFR-41. "Per" = `perPerson`: the value can count for one person or one child, so a page can offer the person (G2 in section 22). A field may appear more than once in a document, for example one `tax_value` per account.
 
-Several types can hold the same field, for example `amount`. It is one field with one ID, so its original name, value type and marks are the same everywhere. The document type says what the amount is for. "Named in" as in section 5: `-` = the name is ours or usual on such papers, and **not verified**.
+Several types can hold the same field, for example `amount`. It is one field with one ID, so its original name, value type and marks are the same everywhere. The document type says what the amount is for. "Named in" as in section 5: `-` = the name is ours or usual on such papers, and **not verified**. `Betrag`, a name with "Art" and the name of a `YES_NO` field can be our short words. Then "Named in" says which paper asks for this fact, not that it prints these words.
 
 ### 6.1 `salary_certificate`
 

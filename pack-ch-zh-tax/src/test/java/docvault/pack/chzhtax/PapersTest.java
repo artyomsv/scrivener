@@ -97,6 +97,7 @@ class PapersTest {
         }
         for (String shortId : List.of("iban", "contract_number", "client_number")) {
             assertTrue(isForbidden(field(shortId, "TEST-Name", ValueType.IDENTIFIER)), shortId);
+            assertTrue(isForbidden(field(shortId, "TEST-Name", ValueType.TEXT)), shortId);
         }
         assertTrue(isForbidden(field("test_a", "AHV-Versichertennummer", ValueType.TEXT)));
         assertTrue(isForbidden(field("test_a", "Konfession", ValueType.TEXT)));
@@ -105,8 +106,12 @@ class PapersTest {
 
     private static boolean isForbidden(FieldDef field) {
         String shortId = shortId(field.id());
-        boolean openNumber =
+        boolean isNumber =
                 field.type() == ValueType.IDENTIFIER
+                        || shortId.contains("iban")
+                        || shortId.contains("number");
+        boolean openNumber =
+                isNumber
                         && !shortId.endsWith("_last4")
                         && !OTHER_IDENTIFIERS.contains(shortId);
         return openNumber
