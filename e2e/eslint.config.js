@@ -86,6 +86,8 @@ export default defineConfig(
     plugins: { docvault: { rules: { "by-role": byRole } } },
     rules: {
       "docvault/by-role": "error",
+      // Playwright wants "{}" as the first parameter of a fixture that uses no other one.
+      "no-empty-pattern": ["error", { allowObjectPatternsAsParameters: true }],
       "no-restricted-syntax": ["error", ...RESTRICTED_CODE],
       "no-restricted-properties": [
         "error",

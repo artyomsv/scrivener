@@ -14,7 +14,8 @@ import java.util.stream.Collectors;
  * The names that README.md permits. All words and codes are in upper case, as in an enum.
  *
  * @param tables with their schema
- * @param words one set for each row, table and line of README, sections 9 and 10
+ * @param words one set for each row, table and line of README, sections 9 and 10, and one for the
+ *     minimum states of section 8
  * @param enums the permitted constants of the enums with a fixed name
  */
 record NameLists(Set<String> tables, List<Set<String>> words, Map<String, Set<String>> enums) {
@@ -31,6 +32,7 @@ record NameLists(Set<String> tables, List<Set<String>> words, Map<String, Set<St
         errors.addAll(column(repository, "### 11.3 ", 1, CODE));
         List<Set<String>> words = new ArrayList<>(words(repository, "## 9. "));
         words.addAll(words(repository, "## 10. "));
+        words.add(column(repository, "## 8. ", 0, WORD));
         return new NameLists(
                 column(repository, "## 7. ", 0, TABLE),
                 words,

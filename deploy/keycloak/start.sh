@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Starts Keycloak in the local stack (docs/spec/09-build-deploy-operate.md, section 11). It runs in the
-# image of Keycloak. All that this script writes is in /tmp, which is in memory.
+# image of Keycloak. All that this script writes is in /tmp, which is in memory. The chart also uses it
+# and gives the address of its database in DOCVAULT_DB_ADDRESS.
 set -euo pipefail
 umask 077
 
@@ -8,6 +9,7 @@ folder=$(dirname "${BASH_SOURCE[0]}")
 secrets=/run/secrets
 image=/opt/keycloak
 home=/tmp/keycloak
+database=${DOCVAULT_DB_ADDRESS:-postgres.localhost:5432}
 
 # At the start, Keycloak writes its program again for the settings below. The root is read-only, and
 # the user can have any ID. So this part is a copy, and the large libraries are only links.
@@ -28,7 +30,7 @@ DOCVAULT_REALM_DIR=$home/data/import bash "$folder/../ops/keycloak-realm.sh"
 # and after a failed login in the realm "master".
 cat >"$home/conf/keycloak.conf" <<CONF
 db=postgres
-db-url=jdbc:postgresql://postgres.localhost:5432/keycloak?sslmode=verify-full&sslrootcert=$secrets/tls_ca
+db-url=jdbc:postgresql://$database/keycloak?sslmode=verify-full&sslrootcert=$secrets/tls_ca
 db-username=keycloak
 db-password=$(<"$secrets/db_keycloak")
 db-pool-max-size=20

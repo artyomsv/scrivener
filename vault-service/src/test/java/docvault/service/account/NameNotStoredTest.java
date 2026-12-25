@@ -3,6 +3,7 @@ package docvault.service.account;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
 
 import docvault.arch.Covers;
 import docvault.service.db.AllRows;
@@ -17,6 +18,7 @@ import org.junit.jupiter.api.Test;
 
 /**
  * Name and email of the login are in no table and no log. The built service writes the real log.
+ * The "sub" is in no log, also not when the user sends too many requests.
  */
 @Covers({"NFR-17", "NFR-62"})
 class NameNotStoredTest {
@@ -39,6 +41,8 @@ class NameNotStoredTest {
         Map<String, String> environment =
                 BuiltService.environment(certificate.start(), pools.start());
         environment.put("QUARKUS_HTTP_SSL_PORT", Integer.toString(port));
+        // The peak is then 3 requests.
+        environment.put("DOCVAULT_WEB_MAX_RATE", "1");
         String address = "https://localhost:" + port;
         HttpClient client = TestCertificate.clientFor(certificate.certificate());
 
@@ -46,14 +50,17 @@ class NameNotStoredTest {
                 BuiltService service = BuiltService.start(environment)) {
             String sub = users.add();
             service.waitFor(client, address + "/api/public-config", 200);
-            JsonObject me = new TestBrowser(client, address).logIn(claims(sub), "").me();
+            TestBrowser browser = new TestBrowser(client, address).logIn(claims(sub), "");
+            JsonObject me = browser.me();
             assertEquals(NAME, me.getString("name"));
             assertEquals(EMAIL, me.getString("email"));
+            sendUntilTheRefusal(browser);
             service.askToStop();
             service.exitCode();
 
             String log = service.allOutput();
             assertTrue(log.contains("\"route\":\"/api/me\""), log);
+            assertTrue(log.contains("\"status\":429"), log);
             assertFalse(log.contains("CANARY-"), log);
             assertFalse(log.contains(sub), log);
             String rows = AllRows.text();
@@ -61,6 +68,15 @@ class NameNotStoredTest {
             assertTrue(rows.contains(sub));
             assertFalse(rows.contains("CANARY-"));
         }
+    }
+
+    private static void sendUntilTheRefusal(TestBrowser browser) throws Exception {
+        for (int request = 0; request < 100; request++) {
+            if (browser.get("/api/me").statusCode() == 429) {
+                return;
+            }
+        }
+        fail("no request was refused");
     }
 
     private static String claims(String sub) {

@@ -173,6 +173,9 @@ export function readForeignImages(root, commit) {
   return images;
 }
 
+/** Steps on the way through a schema that are no part of the name of a value. */
+const STEPS = ["properties", "then", "else"];
+
 /** Names of required values of the chart that the last release did not require. */
 export function readNewSettings(root, previous, commit) {
   const before = previous === null ? [] : [...requiredValues(root, previous)];
@@ -182,7 +185,7 @@ export function readNewSettings(root, previous, commit) {
       name
         .slice(name.indexOf(": ") + 2)
         .split("/")
-        .filter((part) => part !== "properties")
+        .filter((part) => !STEPS.includes(part))
         .join("."),
     )
     .sort();

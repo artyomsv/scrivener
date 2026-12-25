@@ -1,0 +1,105 @@
+{{- /* Only for a test cluster. The settings are those of deploy/local/compose.yml. */}}
+{{- if .Values.bundled.enabled }}
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  {{- include "docvault.metadata" (list . "postgres" "postgres" "-data") | nindent 2 }}
+spec:
+  replicas: 1
+  serviceName: postgres
+  selector:
+    matchLabels:
+      {{- include "docvault.selector" (list . "postgres") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "docvault.selector" (list . "postgres") | nindent 8 }}
+    spec:
+      {{- include "docvault.podSettings" 999 | nindent 6 }}
+      # The list of who may connect has one home, deploy/postgres, and the image holds it.
+      initContainers:
+        - name: files
+          image: {{ .Values.opsTools.image }}
+          command: [cp, /ops/pg_hba.conf, /files/]
+          {{- include "docvault.containerSettings" . | nindent 10 }}
+          {{- include "docvault.memory" "64Mi" | nindent 10 }}
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+            - name: files
+              mountPath: /files
+      containers:
+        - name: postgres
+          image: {{ .Values.bundled.images.postgres }}
+          # The key belongs to root and only the group can read it, so PostgreSQL takes it.
+          args:
+            - postgres
+            - -chba_file=/etc/postgresql/pg_hba.conf
+            - -cssl=on
+            - -cssl_cert_file=/run/secrets/tls_postgres_crt
+            - -cssl_key_file=/run/secrets/tls_postgres_key
+            - -clog_statement=none
+            - -clog_min_duration_statement=-1
+            - -clog_parameter_max_length=0
+            - -clog_parameter_max_length_on_error=0
+            - -clog_min_error_statement=panic
+            - -clog_error_verbosity=terse
+            - -clog_min_messages=log
+          {{- include "docvault.containerSettings" . | nindent 10 }}
+          env:
+            - name: POSTGRES_PASSWORD_FILE
+              value: /run/secrets/db_superuser
+          ports:
+            - containerPort: 5432
+          {{- include "docvault.memory" "1Gi" | nindent 10 }}
+          readinessProbe:
+            exec:
+              command:
+                - pg_isready
+                - -d
+                - host={{ .Values.database.host }} hostaddr=127.0.0.1 user=postgres dbname=postgres sslmode=verify-full sslrootcert=/run/secrets/tls_ca
+            periodSeconds: 5
+            timeoutSeconds: 5
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+            - name: socket
+              mountPath: /run/postgresql
+            - name: files
+              mountPath: /etc/postgresql
+              readOnly: true
+            - name: secrets
+              mountPath: /run/secrets
+              readOnly: true
+            - name: data
+              mountPath: /var/lib/postgresql
+      volumes:
+        {{- include "docvault.tmp" . | nindent 8 }}
+        - name: socket
+          emptyDir:
+            medium: Memory
+            sizeLimit: 1Mi
+        - name: files
+          emptyDir:
+            medium: Memory
+            sizeLimit: 1Mi
+        {{- include "docvault.bundledSecrets" (list . "db_superuser" "tls_ca" "tls_postgres_crt" "tls_postgres_key") | nindent 8 }}
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources:
+          requests:
+            storage: 10Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  {{- include "docvault.metadata" (list . "postgres" "postgres" "-data") | nindent 2 }}
+spec:
+  selector:
+    {{- include "docvault.selector" (list . "postgres") | nindent 4 }}
+  ports:
+    - port: 5432
+{{- end }}

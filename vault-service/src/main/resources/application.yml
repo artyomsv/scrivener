@@ -40,6 +40,22 @@ quarkus:
     port: 9000
     tls-configuration-name: service
 
+  # The build makes the OpenAPI file, and nobody can load it from the service (docs/spec/03, section
+  # 16). Quarkus would add addresses and texts of its own, and a version that changes.
+  smallrye-openapi:
+    enabled: false
+    info-title: docvault
+    info-version: "0"
+    auto-add-bad-request-response: false
+    auto-add-operation-summary: false
+    auto-add-security: false
+    auto-add-security-requirement: false
+    auto-add-server: false
+    auto-add-tags: false
+  swagger-ui:
+    always-include: false
+    enabled: false
+
   # The login with Keycloak (docs/spec/01, section 12). LoginCheck says which paths need it.
   oidc:
     auth-server-url: ${docvault.login.url}
