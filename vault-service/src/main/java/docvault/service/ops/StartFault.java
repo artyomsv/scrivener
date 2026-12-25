@@ -2,7 +2,7 @@ package docvault.service.ops;
 
 import java.util.Locale;
 
-/** Why the service does not start (docs/spec/09, section 13). */
+/** Why the service does not start, or waits: SECOND_INSTANCE (docs/spec/09, section 13). */
 public enum StartFault {
     COMMAND_UNKNOWN,
     FEATURE_UNKNOWN,
@@ -10,12 +10,17 @@ public enum StartFault {
     ORIGIN_NOT_VALID,
     PROXY_NOT_VALID,
     JAVA_OPTION_REFUSED,
+    DISK_WRITABLE,
+    SWAP_ACTIVE,
+    CORE_DUMP_ACTIVE,
     LOG_LEVEL_REFUSED,
+    PACK_NOT_VALID,
     DATABASE_CONFIG_NOT_VALID,
     DATABASE_REFUSED,
     ROLE_TOO_STRONG,
     SCHEMA_MISMATCH,
-    RLS_MISSING;
+    RLS_MISSING,
+    SECOND_INSTANCE;
 
     @Override
     public String toString() {

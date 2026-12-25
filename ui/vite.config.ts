@@ -12,7 +12,6 @@ const COMPONENT_PAGE = {
 };
 
 export default defineConfig(({ mode }) => ({
-  base: mode === "components" ? "/component-page/" : "/",
   plugins: [
     lingui({ failOnMissing: true, failOnCompileError: true }),
     noScrollStyle(),

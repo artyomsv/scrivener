@@ -24,7 +24,8 @@ same() { # title, expected, actual
   fi
 }
 
-# The answer of a server is the file with the last part of the address as its name.
+# The answer of a server is the file with the last part of the address as its name. A server without the
+# file gives an error, and the address "silent.pdf" gives no answer. The addresses go into a log.
 mkdir "$work/bin" "$work/server"
 cat >"$work/bin/curl" <<'STUB'
 #!/usr/bin/env bash
@@ -33,6 +34,9 @@ while [[ $# -gt 1 ]]; do
   if [[ $1 == --output ]]; then out=$2; fi
   shift
 done
+echo "${1##*/}" >>"$SERVER/log"
+[[ $1 != */silent.pdf ]] || exit 28
+[[ -f $SERVER/${1##*/} ]] || exit 22
 cp "$SERVER/${1##*/}" "$out"
 STUB
 chmod +x "$work/bin/curl"
@@ -46,14 +50,19 @@ hash_of() {
 hash_a=$(hash_of "$work/server/a.pdf")
 hash_b=$(hash_of "$work/server/b.pdf")
 good_a="| \`a.pdf\` | 2 | 1970-01-01 | no | \`$hash_a\` | <https://test.invalid/a.pdf> |"
+silent_a=${good_a/a.pdf>/silent.pdf>}
 good_b="| \`b.pdf\` | 3 | 1970-01-01 | no | \`$hash_b\` | <https://test.invalid/b.pdf> |"
 
 repo=$work/repo
 list() { # row...; makes a new repository with this list
   rm -rf "$repo" "$work/out"
-  mkdir -p "$repo/ci" "$repo/testdata/official"
+  mkdir -p "$repo/ci" "$repo/testdata/official" "$repo/.github/workflows"
   git init -q "$repo"
   cp "$script" "$repo/ci/official-samples.sh"
+  echo "# TEST" >"$repo/.github/workflows/official-samples.yml"
+  rows "$@"
+}
+rows() { # row...; the list of now
   {
     printf '# TEST\n\n| File | Key amounts |\n|---|---|\n'
     [[ $# -eq 0 ]] || printf '%s\n' "$@"
@@ -63,10 +72,23 @@ store() { # name; puts a file into Git
   echo TEST >"$repo/testdata/official/$1"
   git -C "$repo" add "testdata/official/$1"
 }
-run() { # argument...; prints the exit code and the last line
+commit() { # prints its ID
+  git -C "$repo" add -A
+  git -C "$repo" -c user.name=TEST -c user.email=test@test.invalid commit -q -m TEST
+  git -C "$repo" rev-parse HEAD
+}
+run() { # argument...; prints the exit code and the last line. The whole output is in the file "all"
   local out code=0
+  rm -f "$work/server/log"
   out=$(PATH="$work/bin:$PATH" SERVER="$work/server" bash "$repo/ci/official-samples.sh" "$@" 2>&1) || code=$?
+  echo "$out" >"$work/all"
   echo "$code ${out##*$'\n'}"
+}
+asked() { # the files that were asked for
+  [[ ! -f $work/server/log ]] || paste -sd ' ' "$work/server/log"
+}
+says() { # title, line that the output must hold
+  same "$1" "$2" "$(grep -xF -- "$2" "$work/all" || cat "$work/all")"
 }
 loaded() {
   local file names=""
@@ -111,16 +133,69 @@ test_git() {
 
 test_load() {
   list "$good_a" "$good_b"
-  same "all files are loaded" "0 ok   b.pdf" "$(run load "$work/out")"
+  same "all files are loaded" "0 ok   2 files loaded, 0 not loaded" "$(run load "$work/out")"
   same "the files are in the folder" "a.pdf b.pdf " "$(loaded)"
   list "${good_a/$hash_a/$hash_b}" "$good_b"
-  same "a different hash stops the loader" \
-    "1 official-samples: a.pdf: different SHA-256, expected $hash_b, actual $hash_a" "$(run load "$work/out")"
-  same "nothing stays after a different hash" "" "$(loaded)"
+  same "a different hash is red" "1 official-samples: 1 of 2 files have a fault" "$(run load "$work/out")"
+  says "a different hash is named" "official-samples: a.pdf: different SHA-256, expected $hash_b, actual $hash_a"
+  same "only the good file stays" "b.pdf " "$(loaded)"
   list "${good_a/a.pdf>/TEST-missing.pdf>}" "$good_b"
-  same "a file that the server does not have stops the loader" "1 official-samples: a.pdf: cannot load it" "$(run load "$work/out")"
+  same "a file that the server does not have is red" "1 official-samples: 1 of 2 files have a fault" "$(run load "$work/out")"
+  says "a file that the server does not have is named" "official-samples: a.pdf: the server answers, but does not give the file"
+  list "$silent_a" "${good_b/$hash_b/$hash_a}"
+  same "a silent server is red" "1 official-samples: 2 of 2 files have a fault" "$(run load "$work/out")"
+  says "a silent server is no wrong hash" \
+    "official-samples: a.pdf: no answer from the server (curl 28), so the hash was not compared"
+  says "a silent server does not hide a wrong hash" \
+    "official-samples: b.pdf: different SHA-256, expected $hash_a, actual $hash_b"
   same "a wrong command is refused" "2" "$(run TEST | cut -c1)"
   same "a load without a folder is refused" "2" "$(run load | cut -c1)"
+}
+
+# What a pull request loads. In the base the server of a.pdf is silent.
+test_base() {
+  local base
+  list "$silent_a" "$good_b"
+  base=$(commit)
+  same "an unchanged list loads nothing" "0 ok   0 files loaded, 2 not loaded" "$(run load "$work/out" "$base")"
+  says "a row that is not loaded is named" "not loaded: a.pdf, its row is the same as in the base"
+  same "without a base the same list is red" "1 official-samples: 1 of 2 files have a fault" "$(run load "$work/out" "")"
+  same "without a base each row is loaded" "silent.pdf b.pdf" "$(asked)"
+
+  rows "$silent_a" "${good_b/$hash_b/$hash_a}"
+  same "a changed hash is red" "1 official-samples: 1 of 1 files have a fault" "$(run load "$work/out" "$base")"
+  says "a changed hash is named" "official-samples: b.pdf: different SHA-256, expected $hash_a, actual $hash_b"
+  rows "$silent_a" "$good_b" "${good_a/a.pdf\`/c.pdf\`}"
+  same "a new row is loaded" "0 ok   1 files loaded, 2 not loaded" "$(run load "$work/out" "$base")"
+  rows "$silent_a" "$good_b" "${silent_a/a.pdf\`/c.pdf\`}"
+  same "a new row without an answer is red" "1 official-samples: 1 of 1 files have a fault" "$(run load "$work/out" "$base")"
+  says "a new row without an answer is named" \
+    "official-samples: c.pdf: no answer from the server (curl 28), so the hash was not compared"
+}
+
+# Each case must ask the silent server too.
+test_all_rows() {
+  local base
+  list "$silent_a" "$good_b"
+  base=$(commit)
+  run load "$work/out" "${base//[0-9a-f]/0}" >/dev/null
+  same "an unknown base loads all rows" "silent.pdf b.pdf" "$(asked)"
+  says "an unknown base is named" "all rows are loaded: the base is not in this repository"
+  echo "# TEST" >>"$repo/ci/official-samples.sh"
+  run load "$work/out" "$base" >/dev/null
+  same "a changed script loads all rows" "silent.pdf b.pdf" "$(asked)"
+  git -C "$repo" checkout -q -- ci
+  echo "# TEST" >>"$repo/.github/workflows/official-samples.yml"
+  run load "$work/out" "$base" >/dev/null
+  same "a changed workflow loads all rows" "silent.pdf b.pdf" "$(asked)"
+  git -C "$repo" checkout -q -- .github
+  sed -i 's/^| File | Key amounts/| File | TEST/' "$repo/testdata/official/SOURCES.md"
+  run load "$work/out" "$base" >/dev/null
+  same "other columns load all rows" "silent.pdf b.pdf" "$(asked)"
+  git -C "$repo" rm -q --cached testdata/official/SOURCES.md
+  git -C "$repo" -c user.name=TEST -c user.email=test@test.invalid commit -q -m TEST
+  run load "$work/out" "$(git -C "$repo" rev-parse HEAD)" >/dev/null
+  same "a base without a list loads all rows" "silent.pdf b.pdf" "$(asked)"
 }
 
 plant() { # title of the case that must turn red, sed command
@@ -141,10 +216,26 @@ plant() { # title of the case that must turn red, sed command
 test_list
 test_git
 test_load
+test_base
+test_all_rows
 if [[ -z ${SCRIPT:-} ]]; then
-  plant "a different hash stops the loader" 's/\$actual != /$actual == TEST \&\& $actual != /'
-  plant "nothing stays after a different hash" 's/rm -f "\$file.part"/true/'
-  plant "a file that the server does not have stops the loader" 's/if ! curl/if false \&\& ! curl/'
+  plant "a different hash is red" 's/\$actual != /$actual == TEST \&\& $actual != /'
+  plant "a changed hash is red" 's/\$actual != /$actual == TEST \&\& $actual != /'
+  plant "only the good file stays" 's/rm -f "\$file.part"/true/'
+  plant "a file that the server does not have is red" 's/ || code=\$?$/ || return 0/'
+  plant "a silent server is no wrong hash" 's/^      5 | 6 .*) echo.*/      28) echo "$name: different SHA-256" ;;/'
+  plant "a silent server does not hide a wrong hash" 's/^      faults=.*/&; break/'
+  plant "without a base the same list is red" 's/^      faults=.*/      true/'
+  plant "a new row without an answer is red" 's/^      faults=.*/      true/'
+  plant "a new row is loaded" 's/ \&\& grep -qxF .*; then/; then/'
+  plant "an unchanged list loads nothing" 's/if \[\[ -z \$why \]\] \&\&/if false \&\&/'
+  plant "a row that is not loaded is named" '/echo "not loaded: /d'
+  plant "without a base each row is loaded" 's/^    echo "there is no base.*/    cp "$list" "$2"/'
+  plant "an unknown base loads all rows" 's/^    echo "the base is not in.*/    git -C "$root" show "HEAD:$place\/SOURCES.md" >"$2"/'
+  plant "a changed script loads all rows" 's/^rules=(ci[^ ]* /rules=(/'
+  plant "a changed workflow loads all rows" 's/^\(rules=(ci[^ ]*\) .*/\1)/'
+  plant "other columns load all rows" 's/^    echo "the columns.*/    true/'
+  plant "a base without a list loads all rows" 's/^    echo "the base has no list"/    cp "$list" "$2"/'
   plant "a row without all columns is refused" 's/|| stop 1 "a row is not complete.*/|| continue/'
   plant "a file without permission in Git is refused" 's/== yes \]\] || stop 1 .*/== yes ]] || true/'
   plant "a file in Git must be in the list" 's/|| stop 1 "\$name is in Git, but.*/|| continue/'
