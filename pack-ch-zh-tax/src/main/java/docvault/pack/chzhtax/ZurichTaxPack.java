@@ -19,6 +19,7 @@ import docvault.pack.api.SourceNeed;
 import docvault.pack.api.SplitDef;
 import docvault.pack.api.YearFacts;
 import docvault.pack.api.YearSupport;
+import docvault.pack.chzhtax.rules.RuleSets;
 import java.util.List;
 import java.util.Optional;
 
@@ -38,9 +39,6 @@ public final class ZurichTaxPack implements Pack {
     private static final int FIRST_YEAR = 2000;
 
     private static final int LAST_YEAR = 2100;
-
-    /** The only year with a rule set. */
-    private static final int FULL_YEAR = 2026;
 
     /** The release command reads the ID and the version here, so both are plain texts. */
     @Override
@@ -76,7 +74,7 @@ public final class ZurichTaxPack implements Pack {
 
     @Override
     public YearSupport yearSupport(int year) {
-        if (year == FULL_YEAR) {
+        if (RuleSets.exists(year)) {
             return YearSupport.FULL;
         }
         return year >= FIRST_YEAR && year <= LAST_YEAR
@@ -104,10 +102,9 @@ public final class ZurichTaxPack implements Pack {
         return List.of();
     }
 
-    /** The rule set of the year brings them. */
     @Override
     public List<ConstantDef> constants(int year) {
-        return List.of();
+        return RuleSets.constants(year);
     }
 
     @Override

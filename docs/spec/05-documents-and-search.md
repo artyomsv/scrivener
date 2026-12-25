@@ -233,7 +233,11 @@ public interface ObjectStore {
 - Object names are random (README, section 6). They hold no vault ID.
 - Each page image is bound to its page: the page set holds its object ID, size and SHA-256. After opening, the service compares the hash. So two locked images of one page set cannot change places without notice. A difference gives `internal_error` and `SECURITY_ALARM`.
 - Job outputs are locked with the key of the attempt. The intake opens each image, locks it with a new data key and stores it as a new object. One image at a time is in memory.
-- Faults have fixed names without the text of the server. All of them become `service_unavailable` for the browser.
+- Faults have fixed names without the text of the server (`StoreFault`). All of them become `service_unavailable` for the browser. Exception: `source_broken` says that the stream of the caller broke or had another length, so the caller gives its own code (3.4). S3 never gets a complete request for such a stream, so no object is made.
+- Each request is sent once. Time limits: connect 5 s, each wait for an answer 10 s, a whole call 15 s, a whole `put` 30 min (T). The browser sends the bytes of a `put` at the same time, and L18 is longer.
+- Only TLS. `docvault.storage.ca` names the file with the CA of the server; without it the public CAs of the image count. The bucket is in the path, not in the host name.
+- `open` refuses an object above `maxBytes` before the first byte, and an answer without a length. An early `close` cuts the connection and does not load the rest.
+- `deleteAllVersions` asks for the versions again after the deletion. It ends only when the list is empty.
 
 **A download waits for each write.** The code reads one part of max 64 KiB, writes it, waits until this write is complete, and only then reads the next part. A REST method never returns an `InputStream`: Quarkus REST then reads faster than the client takes, and the bodies fill the memory. This rule is for originals and export parts, and also for the inputs that `vault-service` sends to a sandbox (04).
 
@@ -1109,7 +1113,7 @@ Copied and adapted, with source path and commit in the file header. After a chec
 |---|---|
 | `ObjectStore`: one call, one time limit, fixed faults, max size of a read | `put` and `get` use a full `byte[]` today. New: streams with a known length, `list`, delete of all versions |
 | `StoreFault` and `StoreFaults`: no server text leaves the module | None |
-| `AddressGuard`, `NetworkAddresses`, `StoreAddressCheck` | They refuse loopback addresses. Local Docker uses the container name, so the rule can stay |
+| `AddressGuard`, `NetworkAddresses` | They refuse loopback addresses at each connect. Local Docker uses the container name, so the rule can stay. `NetworkAddresses` comes from `spire-secrets`. `StoreAddressCheck` is not taken: it helps a person who types an address, and here nobody does |
 | Test helper `S3TestServer` (SeaweedFS, pinned) | Tests for streams and versions |
 | Signed links | Not taken. The browser never talks to S3 |
 
@@ -1128,7 +1132,7 @@ All else in this part is new. code-spire has no file upload, no Lucene index and
 | L12 with scans: a clean grey page with 300 dpi has about 556 KB ([run](https://github.com/artyomsv/scrivener/actions/runs/51467829995)), so such a scan reaches L11 at about 90 pages and never the 200 pages of L12 | Decision about L11 and L12; real scans |
 | Lucene writes no temporary file with `ByteBuffersDirectory` | Test in slice 12 |
 | Upload stream through nginx and Quarkus without a file on disk. Works in the trial with 50 MB in both directions, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51478162346)) | Test in slice 2 |
-| S3 PUT of a stream with a known length, without a repeat, on SeaweedFS and on the final host | Test in slice 1 |
+| S3 PUT of a stream with a known length, without a repeat, on the final host. Works on SeaweedFS 4.58 with 50 MB and a heap of 64 MB, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51674540667)) | The tests of slice 1 against the final host |
 | Values of 6.1 (text layer) and the confidence limit of 80 | Spike 2 with official samples |
 | Phone browsers and HEIC | Test with real phones |
 | Number of value set versions in real use | Count on the owner system |
