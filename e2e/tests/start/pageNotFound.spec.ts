@@ -52,9 +52,10 @@ test(
     const heading = page.getByRole("heading", { level: 1 });
     await expect(heading).toBeFocused();
     await page.keyboard.press("Tab");
-    await expect(page.getByRole("link", { name: "Home" })).toBeFocused();
+    const main = page.getByRole("main");
+    await expect(main.getByRole("link", { name: "Home" })).toBeFocused();
     await page.keyboard.press("Tab");
-    await expect(page.getByRole("link", { name: "Documents" })).toBeFocused();
+    await expect(main.getByRole("link", { name: "Documents" })).toBeFocused();
     await page.keyboard.press("Enter");
     // Nobody is logged in.
     await expect(page).toHaveURL(/\/welcome$/);
