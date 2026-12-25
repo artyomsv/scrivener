@@ -456,6 +456,8 @@ The server is the module `fake-ai`. A script file gives one answer per request, 
 | T-A11-07 | Screen reader by hand: NVDA with Firefox, VoiceOver with Safari. The value review and the marks "read by machine", "unclear", "calculated", "checked" are clear without colour | By hand, before a release that changes these pages |
 | T-A11-08 | The component page (08, section 15.2): axe finds no violation in both themes and languages, also with an open menu, tooltip and toast. There is one polite and one assertive region, and loading is announced once. With reduced motion nothing moves, and the text still says what runs | Playwright, `ci/component-page.sh` |
 
+T-A11-01, T-A11-03 and T-A11-05 of a page are one call: `pageFaults(page, "P01")` of `e2e/fixtures/accessibility.ts`. It looks at the open page at 320 px, the width of 400% zoom, in both themes, and also goes over it with the Tab key: each control is reached, visible and has a focus ring. The test of the page opens each state in both languages. `e2e/pages.ts` names the spec file of each finished page, and a page without an entry makes `e2e/pages.test.ts` red. Forced colours: the test proves that the focus ring is an outline, which stays there, and that no word is cut. The Chromium of CI does not replace the colours, so a person must look at the rest.
+
 An automatic tool finds only a part of the faults. T-A11-07 is not optional at the gate.
 
 ### 14.3 Comparison with the reference design
