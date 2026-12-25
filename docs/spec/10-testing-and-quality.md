@@ -410,6 +410,7 @@ The server is the module `fake-ai`. A script file gives one answer per request, 
 | T-PAC-07 | Definitions of the tax pack: document types, fields and official sources are those of part 07, sections 5, 6 and 18.1. No field of 07, section 6.5. A source that ended is not needed for a later year. The title of each source has a text in both languages | 1 |
 | T-PAC-08 | Texts of each pack in the UI: each key of the pack has a text in both languages, and `germanText` is equal to the German messages | 1 |
 | T-PAC-09 | Constants of the tax pack: each one has a source, a place in it, a read date, a value and a unit. No ID is there twice, and each ID fits its year and column. The year is the year of the class of the rule set. A year has a return only with a rule set | 1 |
+| T-PAC-10 | Instructions of the tax pack: each type with a field has the common rules of 07, section 7.2, and the schema of 06, section 6.3, with only its own fields. Headings, fixed words and topics are those of part 07. Each row of 07, section 7.3, has its rule. The analyst names each topic without support. A changed text without a new version is found | 1 |
 
 ---
 
@@ -675,9 +676,9 @@ Tests that are not in the tables (for example T-ARC-14 or T-SES-08) guard a cont
 | FR-20 | M | 05, 08 | T-UPL-01, T-UIX-01 |
 | FR-21 | M | 05, 09 | T-UPL-02, T-ARC-12 |
 | FR-22 | M | 05 | T-DOC-01, T-JOB-10 |
-| FR-23 | M | 05, 06, 07 | T-QUA-01, T-QUA-06, T-UIX-01, T-PAC-07 |
-| FR-24 | M | 06, 07 | T-DOC-02, T-QUA-06 |
-| FR-25 | M | 05, 06 | T-DOC-03, T-QUA-06 |
+| FR-23 | M | 05, 06, 07 | T-QUA-01, T-QUA-06, T-UIX-01, T-PAC-07, T-PAC-10 |
+| FR-24 | M | 06, 07 | T-DOC-02, T-QUA-06, T-PAC-10 |
+| FR-25 | M | 05, 06, 07 | T-DOC-03, T-QUA-06, T-PAC-10 |
 | FR-26 | M | 05, 07 | T-DOC-04, T-PAC-07 |
 | FR-27 | M | 05, 08 | T-DOC-05, T-A11-07 |
 | FR-28 | M | 05, 08 | T-DOC-01 |
@@ -698,9 +699,9 @@ Tests that are not in the tables (for example T-ARC-14 or T-SES-08) guard a cont
 | FR-53 | M | 06 | T-COR-01 |
 | FR-54 | S | 06 | later |
 | FR-55 | M | 06, 08 | T-COR-01, T-COR-03 |
-| FR-60 | M | 06 | T-UIX-01, T-AGT-01, T-JOB-10 |
+| FR-60 | M | 06, 07 | T-UIX-01, T-AGT-01, T-JOB-10, T-PAC-10 |
 | FR-61 | M | 06 | T-AGT-02, T-QUA-02 |
-| FR-62 | M | 06 | T-AGT-03, T-QUA-04 |
+| FR-62 | M | 06, 07 | T-AGT-03, T-QUA-04, T-PAC-10 |
 | FR-63 | M | 06 | T-AGT-02, T-AGT-09 |
 | FR-64 | M | 06, 08 | T-AGT-05, T-JOB-07 |
 | FR-65 | M | 06 | T-AGT-06, T-AGT-04 |
@@ -708,7 +709,7 @@ Tests that are not in the tables (for example T-ARC-14 or T-SES-08) guard a cont
 | FR-67 | M | 06 | T-AGT-08 |
 | FR-68 | S | 06, 07 | later |
 | FR-69 | C | 06 | later |
-| FR-70 | M | 06, 04 | T-AGT-04, T-QUA-05 |
+| FR-70 | M | 04, 06, 07 | T-AGT-04, T-QUA-05, T-PAC-10 |
 | FR-71 | M | 06 | T-JOB-07, T-VCO-09 |
 | FR-80 | M | 07, 08 | T-PAC-03, T-PAC-09, T-MAN-06, T-MAN-02 |
 | FR-81 | M | 07 | T-PAC-03 |
