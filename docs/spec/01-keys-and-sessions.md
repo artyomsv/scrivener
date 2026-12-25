@@ -398,15 +398,15 @@ A password app must be able to save the code and to fill it in. So the page uses
 | User name field | `autocomplete="username"`, read-only, visible. One fixed text: the product name (`appName` of the public settings) + ` vault`, not translated. The same at the first save, at each unlock and in a replacement. No vault ID and no user data | Password apps save a pair. The name that the user gave the vault is locked, so the unlock page cannot show it. Limit: two users of the app with the same password app get two entries with the same text, and must tell them apart by an own note |
 | Code field, first save and replacement | `type="password"`, `autocomplete="new-password"` | The password app offers to save |
 | Code field, unlock, test and fresh check | `type="password"`, `autocomplete="current-password"` | The password app offers to fill |
-| Other attributes of the code field | `spellcheck="false"`, `autocapitalize="characters"`, no `maxlength` | No text goes to a spelling service. The code may have `-` or not |
+| Other attributes of the code field | `spellcheck="false"`, `autocapitalize="characters"`, no `maxlength`, no `name` | No text goes to a spelling service. The code may have `-` or not. A password app can send a form without any script (`form.submit()`), and the browser then leaves out a field without a name |
 | "Show" button | Changes the type to `text` and back. It changes back before the submit | For typing from paper |
 | Paste | Permitted | Not each password app can fill |
 
 - The page says once, beside the field: "Let your password app fill in the code. If it does not offer the code, check the address of this page first." A password app fills only on the host that it knows. This is the best wall against a false website, and pasting by hand goes around it.
 - The code is saved for the exact host of `docvault.public-origin`. No other page of ours uses this host.
-- After the submit, the script reads the field, clears it, and derives the key (8.5).
+- After the submit, the script reads the field once, clears it, checks the text (7.2) and derives the key (8.5). It clears the field also when the text has a mistake.
 
-Proven on 23.12.2026: a password app filled in a code of this form on a computer and on a phone, and pasting by hand worked on the phone. Java and three browser engines make the same keys (spike 1, [record](../spikes/spike-1-vault-code.md)). Not verified: other password apps, Firefox, Android, the key derivation on a real phone, and this user name text.
+Proven on 23.12.2026: a password app filled in a code of this form on a computer and on a phone, and pasting by hand worked on the phone. The code field of that page had a `name`. Java and three browser engines make the same keys (spike 1, [record](../spikes/spike-1-vault-code.md)). Not verified: other password apps, Firefox, Android, a code field without a `name`, the key derivation on a real phone, and this user name text.
 
 ### 8.2 Sequence
 
@@ -462,7 +462,7 @@ The log gets only the step number. For the right state in step 5: `ENROL_METHOD`
 | Length | Exactly 32 bytes. Else `malformed_request` |
 | Method | Fixed when the check starts: the `ACTIVE` method of the named kind, or the method named in the check for `ENROL_METHOD` and `TEST_METHOD` |
 | Wrong key | Check `FAILED`, `unlock_failed`, +1 for L08. For the purpose `UNLOCK` also `VAULT_UNLOCK_FAILED` in the access log. A new try needs a new check |
-| L08 | Number of rows `FAILED` in `unlock_check` for this `sub` in the last 10 minutes. At 10: `too_many_requests` with `Retry-After`, already at the start of a new check. The sweep keeps ended checks long enough (part 02). This is no protection against guessing, because 160 random bits cannot be guessed. It stops noise, and the alarm of NFR-66 sees it |
+| L08 | Number of rows `FAILED` in `unlock_check` for this `sub` whose `ended_at` is in the last 10 minutes. At 10: `too_many_requests` with `Retry-After`, already at the start of a new check. The sweep keeps ended checks long enough (part 02). This is no protection against guessing, because 160 random bits cannot be guessed. It stops noise, and the alarm of NFR-66 sees it |
 | No memory left (L60, L61) | `vault_capacity_reached`, before a session row is written. The check becomes `USED` |
 
 ### 8.5 Derivation in the browser
@@ -710,6 +710,8 @@ Setup: Quarkus OIDC, code flow, one confidential client. Values taken from code-
 
 The address of the realm, the CA of Keycloak and the file with the secret of the client are in `docvault.login.*` and have no default. The secret has at least 32 characters, because Quarkus makes the key of the cookie from it; else the service does not start. If Keycloak does not answer at the start, the service starts and tries again at the next login. If it does not answer later, a login works until its token ends. Then each request that needs the login gets 503 `login_service_unavailable`. The login cookie stays, so the person is still logged in when Keycloak is back. Only a refusal of Keycloak ends the login.
 
+The login and its callback do not show this 503 as JSON to a person. Before the service sends a browser to Keycloak, it asks Keycloak with a limit of 2 seconds. All who come while this question is open share it. If GET `/api/auth/login` or GET `/api/auth/callback` gets no answer of Keycloak, the browser goes to `/welcome`. A script (`X-Requested-With: JavaScript`) still gets the 503. The address holds no reason, because a foreign link could set one. The service remembers the fault for all people: `GET /api/me` without a login then answers 503 `login_service_unavailable`, for 5 seconds without a question and after that until Keycloak answers again. So the welcome page (P01) shows the reason, and "Try again" is true.
+
 The runner uses a separate bearer login on the internal port (part 04). Tokens stay in the encrypted login cookie of Quarkus. No table holds them.
 
 **Identity.** `CurrentUser` (request scope, package `account`) reads `sub`, `sid` and `auth_time` from the ID token through the public interface `JsonWebToken`. A missing `sub` or `sid` means: not logged in, on each path. The login check of the package `web` and `CurrentUser` ask the same record `Login`. A missing `auth_time` counts as a very old login. The user name is only shown, never used as a key.
@@ -717,7 +719,7 @@ The runner uses a separate bearer login on the internal port (part 04). Tokens s
 ### 12.1 Login and logout
 
 - GET `/api/auth/login` needs a login, so Quarkus sends the browser to Keycloak and back. Then it answers with a redirect to `/`. It takes no target address from the request: the query is empty or `prompt=login`, else 400.
-- GET `/api/auth/callback`: Quarkus changes the code into tokens and opens the same path again without a query. Then our code redirects to `/`. An old callback, or a code that Keycloak refuses, also ends with a redirect to `/`, without a login.
+- GET `/api/auth/callback`: Quarkus changes the code into tokens and opens the same path again without a query. Then our code redirects to `/`. An old callback, or a code that Keycloak refuses, also ends with a redirect to `/`, without a login. If Keycloak does not answer: `/welcome` (section 12).
 - GET `/api/auth/logout`: before Quarkus acts, a filter refuses `Sec-Fetch-Site: cross-site` with `origin_refused`. Then: end all vault sessions with this `sub` and `sid`, log `LOGOUT`, end the Keycloak session. Quarkus does the last step, so our code observes its event: class `Logout` in the package `account` tells it as `LoginEnded`. Without a login: redirect to `/`.
 - POST `/api/auth/backchannel-logout`: Quarkus checks the signature. Our observer of the event `OIDC_BACKCHANNEL_LOGOUT_INITIATED` ends the vault sessions. Quarkus itself clears the login cookie only at the next request of the browser, so we must not wait for the event `..._COMPLETED`. If the first event gives no `sid` (not verified), we end all vault sessions of the `sub`.
 - `GET /api/me` has no side effect on any session.
@@ -785,7 +787,7 @@ Rules:
 
 ```sql
 UPDATE session.unlock_check
-   SET state = 'USED'
+   SET state = 'USED', ended_at = now()
  WHERE id = :checkId AND sub = :sub AND sid = :sid
    AND purpose = :purpose AND state = 'PASSED' AND now() < expires_at;
 ```

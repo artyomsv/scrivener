@@ -1,5 +1,13 @@
 import { expect, test } from "../fixtures/listeners.ts";
-import { compareWithMock, open, PICTURES, shownChoice, VIEWS } from "./page.ts";
+import {
+  clickChoice,
+  compareWithMock,
+  open,
+  PAGE,
+  PICTURES,
+  shownChoice,
+  VIEWS,
+} from "./page.ts";
 
 for (const { name, theme, width, height } of VIEWS) {
   for (const language of ["en", "de"]) {
@@ -48,7 +56,17 @@ test("a button that is off gets the focus and says its reason", async ({
 });
 
 test("the page keeps only its fixed names in the browser", async ({ page }) => {
-  await open(page, "dark", "de");
+  await page.goto(PAGE);
+  for (const [theme, language] of [
+    ["dark", "de"],
+    ["light", "en"],
+    ["dark", "de"],
+  ] as const) {
+    await clickChoice(page, theme, language);
+    await expect(shownChoice(page)).toHaveText(
+      `Theme: ${theme}. Language: ${language}.`,
+    );
+  }
   await page.reload();
   await expect(shownChoice(page)).toHaveText("Theme: dark. Language: de.");
   const names = await page.evaluate(() => [

@@ -164,7 +164,7 @@ Format: README, section 11. One class `ErrorMapper` in `docvault.service.web` ma
 | Unknown path, bad UUID in the path | 404 `not_found` |
 | Another fault that Quarkus finds | 401 `login_required`, 403 `role_missing`, 405 `method_not_allowed`, 413 `file_too_large`, 415 `media_type_refused`, 503 `service_unavailable`. All others from 400 to 499, for example a wrong `Accept`: 400 `malformed_request` |
 | SQL and S3 faults | Table in [02, section 4](02-data-model.md); S3 not reachable: 503 `service_unavailable` |
-| Keycloak not reachable, also when it must renew a login | 503 `login_service_unavailable` |
+| Keycloak not reachable, also when it must renew a login | 503 `login_service_unavailable`. For the login and the callback as a page: 302 to `/welcome` (01, section 12) |
 | Everything else | 500 `internal_error`. The log gets `REQUEST_FAILED` with request ID, class name and route name, no message text |
 
 - `Retry-After` is in whole seconds, rounded up, and is on each 429 and on 503 `service_unavailable`. Without a value in section 7.3 it is 1 for `too_many_requests`, 3600 for `ai_limit_reached` and 5 for `service_unavailable` (T).
@@ -282,9 +282,9 @@ interface SessionView {
 | Method and path | State | Request | Answer | Special errors |
 |---|---|---|---|---|
 | GET `/api/public-config` | A | - | `PublicConfig` | - |
-| GET `/api/me` | A | - | `Me`. Without login: `ANONYMOUS`, no other data than `version` and `roles: []`. A broken or old login cookie is no login | - |
-| GET `/api/auth/login` | A | `prompt=login` for a fresh login | 302 to Keycloak. After the login always to `/`. No target parameter, so no open redirect | - |
-| GET `/api/auth/callback` | A | Query of Keycloak | 302 to `/`. Also for an old callback | - |
+| GET `/api/me` | A | - | `Me`. Without login: `ANONYMOUS`, no other data than `version` and `roles: []`. A broken or old login cookie is no login | `login_service_unavailable`, also without a login, after a login that Keycloak did not answer |
+| GET `/api/auth/login` | A | `prompt=login` for a fresh login | 302 to Keycloak. After the login always to `/`. Without Keycloak to `/welcome`. No target parameter, so no open redirect | - |
+| GET `/api/auth/callback` | A | Query of Keycloak | 302 to `/`. Also for an old callback. Without Keycloak to `/welcome` | - |
 | GET `/api/auth/logout` | A | - | 302 to Keycloak, then `/`, which shows `/welcome`. Ends all vault sessions of this login first | `origin_refused` |
 | POST `/api/auth/backchannel-logout` | A | Form field `logout_token` | 200 without body. Bad token: 400 | - |
 | GET `/api/account` | L | - | `AccountView` | - |
@@ -538,8 +538,9 @@ Meaning, limits and the answer format: part [06](06-ai-analyst.md).
 
 ```ts
 interface ProviderView {
-  id: string; name: string; modelGroups: { id: string; name: string }[];
-  country: string; retentionClass: string; textVersion: string; isDefault: boolean;
+  id: string; name: string;                                   // name: a text key, `name-key` of part 06, section 3.4
+  modelGroups: { id: string; name: string }[];                // one group; its name is its ID
+  country: string; retentionClass: string; textVersion: string; isDefault: boolean;      // country: of the processing
 }
 interface AiUse {
   month: string;                                              // "1970-01"
@@ -617,7 +618,7 @@ interface SourceView {
 
 | Method and path | State | Request | Answer | Special errors |
 |---|---|---|---|---|
-| GET `/api/ai/providers` | L | - | `Items<ProviderView>` | - |
+| GET `/api/ai/providers` | L | - | `Items<ProviderView>`: only providers that are on and passed the checks (part 06, section 3.4), in the order of the configuration. No price, no address | - |
 | GET `/api/ai/use` | L | - | `AiUse` | - |
 | GET `/api/consents` | L | - | `Items<ConsentView>`, newest first | - |
 | POST `/api/consents` | V, **I**, F `GIVE_CONSENT` | `{ provider, modelGroup, country, retentionClass, textVersion, purpose }` = exactly what the page showed | 201 `ConsentView` | `consent_outdated` (the provider data changed), `state_conflict` (is active) |
@@ -834,9 +835,9 @@ uploadList:
 |---|---|
 | `class` | `ID`, `BODY_ID`, `LIST`, `SELF`, `ROLE` or `PUBLIC` (part 10, section 6.2). It decides which requests are sent and which answers are right |
 | `path` | A value for each variable of the path. `{document}` stands for the ID of a new record of this kind. Not needed for `ROLE` |
-| `body` | A valid body, also with such IDs |
+| `body` | A valid body, with such an ID in each field of the type UUID, also in a field that may be missing. Another field with the name of an ID needs a value, for example `documentTypeId` |
 
-No other field is permitted. A new route needs its entry, and only a new kind of record needs code: `IsolationTest` makes the records of A and B.
+No other field is permitted. A body that leaves out an ID fails, and also a route with an ID in its query (section 1). A new route needs its entry, and only a new kind of record needs code: `IsolationTest` makes the records of A and B.
 
 | Check | Expectation |
 |---|---|

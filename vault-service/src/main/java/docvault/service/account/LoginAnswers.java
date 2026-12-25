@@ -6,6 +6,7 @@ import io.quarkus.arc.Unremovable;
 import io.quarkus.oidc.common.OidcEndpoint;
 import io.quarkus.oidc.common.OidcResponseFilter;
 import io.smallrye.mutiny.Uni;
+import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
 import java.util.Set;
 
@@ -21,10 +22,19 @@ class LoginAnswers implements OidcResponseFilter {
 
     private static final Set<Integer> OF_KEYCLOAK = Set.of(200, 400, 401);
 
+    private final LoginService service;
+
+    @Inject
+    LoginAnswers(LoginService service) {
+        this.service = service;
+    }
+
     @Override
     public Uni<Void> filter(OidcResponseFilterContext answer) {
-        return OF_KEYCLOAK.contains(answer.statusCode())
-                ? Uni.createFrom().voidItem()
-                : Uni.createFrom().failure(new Refusal(ErrorCode.LOGIN_SERVICE_UNAVAILABLE));
+        if (!OF_KEYCLOAK.contains(answer.statusCode())) {
+            return Uni.createFrom().failure(new Refusal(ErrorCode.LOGIN_SERVICE_UNAVAILABLE));
+        }
+        service.hasAnswered();
+        return Uni.createFrom().voidItem();
     }
 }

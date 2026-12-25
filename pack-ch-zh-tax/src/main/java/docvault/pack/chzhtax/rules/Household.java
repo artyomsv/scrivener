@@ -1,6 +1,7 @@
 package docvault.pack.chzhtax.rules;
 
 import docvault.pack.api.DocumentFact;
+import docvault.pack.api.OwnEntry;
 import docvault.pack.api.PersonFact;
 import docvault.pack.api.ValueFact;
 import docvault.pack.api.YearFacts;
@@ -24,6 +25,11 @@ record Household(List<UUID> adults, Optional<UUID> person1) {
                 .filter(person -> ADULTS.contains(person.role()))
                 .map(PersonFact::personId)
                 .toList();
+    }
+
+    static Household of(YearFacts facts, List<OwnEntry> entries) {
+        List<UUID> adults = adults(facts);
+        return new Household(adults, new OwnAnswers(entries, adults).person1());
     }
 
     Match owns(Who who, DocumentFact document) {
