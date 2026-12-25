@@ -25,6 +25,18 @@ final class Replies {
         problem(exchange, 413, "file_too_large", Optional.empty());
     }
 
+    static void aiRequestTooLarge(HttpExchange exchange) throws IOException {
+        problem(exchange, 413, "ai_request_too_large", Optional.empty());
+    }
+
+    static void aiFieldRefused(HttpExchange exchange) throws IOException {
+        problem(exchange, 422, "ai_field_refused", Optional.empty());
+    }
+
+    static void aiModelRefused(HttpExchange exchange) throws IOException {
+        problem(exchange, 422, "ai_model_refused", Optional.empty());
+    }
+
     static void unavailable(HttpExchange exchange) throws IOException {
         problem(exchange, 503, "service_unavailable", Optional.of("1"));
     }
