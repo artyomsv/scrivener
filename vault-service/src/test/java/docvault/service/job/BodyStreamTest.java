@@ -72,7 +72,6 @@ class BodyStreamTest {
 
         assertArrayEquals(sent.getMessageDigest().digest(), received.digest());
         assertTrue(growth.join() <= MOST_MEMORY, () -> "bytes: " + growth.join());
-        System.out.println("TEST-memory for a body of 200 MB, in bytes: " + growth.join());
     }
 
     /** The planted fault for the test above: it must see a handler that holds the whole body. */
