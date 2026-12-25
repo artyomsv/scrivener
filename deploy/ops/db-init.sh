@@ -10,7 +10,8 @@ umask 077
 : "${PGHOST:?}" "${PGUSER:?}" "${DOCVAULT_S3_ENDPOINT:?}"
 secrets=${DOCVAULT_SECRETS:-/run/secrets}
 folder=$(dirname "${BASH_SOURCE[0]}")
-buckets=(vault corpus control)
+# "backup" is the backup place, only here on the same storage (section 20.3).
+buckets=(vault corpus control backup)
 
 fail() {
   echo "db-init.sh: $*" >&2
@@ -36,13 +37,17 @@ CONF
 }
 
 # Keycloak owns its database and cannot connect to docvault: 01-roles.sh takes that right from PUBLIC.
+# So its backup role, which may read all data, reads only the database keycloak.
 make_databases() {
   PGDATABASE=postgres run_sql <<'SQL'
 SET client_min_messages = warning;
-SELECT 'CREATE ROLE keycloak'
- WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'keycloak')
+SELECT format('CREATE ROLE %I', name)
+  FROM unnest(ARRAY['keycloak', 'keycloak_backup']) AS name
+ WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = name)
 \gexec
-ALTER ROLE keycloak LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS;
+ALTER ROLE keycloak        LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS;
+ALTER ROLE keycloak_backup LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS;
+GRANT pg_read_all_data TO keycloak_backup;
 SELECT 'CREATE DATABASE docvault'
  WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'docvault')
 \gexec
@@ -50,6 +55,7 @@ SELECT 'CREATE DATABASE keycloak OWNER keycloak'
  WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'keycloak')
 \gexec
 REVOKE ALL ON DATABASE keycloak FROM PUBLIC;
+GRANT CONNECT ON DATABASE keycloak TO keycloak_backup;
 SQL
 }
 
@@ -63,12 +69,13 @@ make_buckets() {
   done
 }
 
-for name in db_superuser db_keycloak s3_admin; do
+for name in db_superuser db_keycloak db_keycloak_backup s3_admin; do
   [[ -s $secrets/$name ]] || fail "$secrets/$name is missing or empty"
 done
 write_logins
 make_databases
 PGDATABASE=docvault "$folder/01-roles.sh"
 PGDATABASE=keycloak ensure_password keycloak "$secrets/db_keycloak"
+PGDATABASE=keycloak ensure_password keycloak_backup "$secrets/db_keycloak_backup"
 make_buckets
 echo "db-init.sh: the databases, roles and buckets are ready"

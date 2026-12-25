@@ -35,7 +35,21 @@ At the moment `up` starts PostgreSQL and the S3 storage (SeaweedFS). They have n
 
 The password of the superuser is set at the first start. If you delete `secrets/db_superuser`, delete the volume too. For the password of another database role, delete its file, then run `init.sh` and `up` again: `db-init` sets the new one.
 
-The S3 keys are read at each start. After a change of `secrets/s3_app` or `secrets/s3_admin`, restart the container `s3`. If Compose says that `secrets/s3_admin` is missing, run `init.sh` again.
+The S3 keys are read at each start. After a change of `secrets/s3_app` or `secrets/s3_admin`, restart the container `s3`. If Compose says that a file in `secrets/` is missing, run `init.sh` again.
+
+## Backup of the databases
+
+The job `backup` runs only when you start it. It sends a locked dump of `docvault` and one of `keycloak` into the bucket `backup` of the local S3 storage. So this is a trial of the job and no real backup: it lies on the same disk.
+
+Make a key pair once, after `ci/build.sh`, in a folder outside the repository. Then copy only the public key, the text that starts with `age1`:
+
+```bash
+(umask 077 && docker run --rm --log-driver none --network none ops-tools:local age-keygen >TEST-backup-key)
+grep -o 'age1.*' TEST-backup-key >"$REPOSITORY/deploy/local/secrets/backup_recipient"
+docker compose -f "$REPOSITORY/deploy/local/compose.yml" run --rm backup
+```
+
+It prints the ID of the run and the hashes. Without the file `TEST-backup-key` nobody can open the dumps.
 
 ## Add the CA to the browser
 
