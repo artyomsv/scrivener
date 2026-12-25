@@ -466,8 +466,8 @@ interface UnlockKeyInput {
 }
 
 async function deriveUnlockKey(secret: Uint8Array<ArrayBuffer>, input: UnlockKeyInput): Promise<Uint8Array<ArrayBuffer>> {
-  const info = encodeFields('docvault/v1/unlock-key', input.vaultId, utf8(input.kind));
   try {
+    const info = encodeFields('docvault/v1/unlock-key', input.vaultId, utf8(input.kind));
     const key = await crypto.subtle.importKey('raw', secret, 'HKDF', false, ['deriveBits']);
     const params = { name: 'HKDF', hash: 'SHA-256', salt: new Uint8Array(0), info };
     return new Uint8Array(await crypto.subtle.deriveBits(params, key, 256));
