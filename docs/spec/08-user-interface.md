@@ -922,7 +922,7 @@ Desktop
 
 - The field name is the official German name first, with an explanation in the UI language below.
 - **Calculation** (`CalculationView`): each step on one line: name, numbers, sign, result. Each number is a link to its value or to the constant with its source.
-- **Source:** publisher, title, page, year. Opens P20 at the page.
+- **Source:** publisher, title, year, and the place of the constant in it (`place`, for example a printed page number). Opens P20 at the start of the source (README, section 16, rule 22).
 - **My entry:** amount or text and a note (max 4,000 characters). It is marked "Your entry" and shows the calculated number beside it. `PATCH /api/filings/{filingId}`.
 - **Two columns:** some lines have an amount for state tax and one for federal tax. They stand side by side with the words above them; on a phone one below the other. So the pack brings its own return page (07, section 20).
 - **Questions without a paper** (07, section 4.2), for example the way to work: a block at the top of each section with yes/no, number, money and choice fields. Each question has a help text. A missing answer keeps its lines at `NEEDS_CHECK` with the link "Answer 0 questions". "I have nothing else to declare here" is a checkbox at the end of a part; without it, the total of this part shows `—`.
@@ -948,13 +948,13 @@ If the pack brings a `returnPage`, this page is replaced by it. It must show the
 
 ### P13 Attachments, `/years/:periodId/return/attachments` (FR-82)
 
-**Content:** list of papers that the canton asks for: name, needed or optional, documents as links, state "here" or "missing". Each document: "Download original". Text: "Hand in the original files. The app does not send anything. ZHprivateTax decides which papers it needs." Lists that the form asks for (for example childcare) are shown as a table with date, receiver, amount and document, with "Print" and the note "Working paper". **Call:** `GET /api/filings/{filingId}/attachments`.
+**Content:** list of papers that the canton asks for: name, needed or optional, documents as links, state "here" or "missing". Each document: "Download original". Text: "Hand in the original files. The app does not send anything. ZHprivateTax decides which papers it needs." Lists that the form asks for (for example childcare) are shown as a table with date, receiver, amount and document, the total, "Print" and the note "Working paper". The rows are `rows` of the attachment. A row without a receiver shows the text of its `nameKey` there; what is missing shows `—`. Below the table: "0 amounts in this list are not checked", counted from `needsCheck`. **Call:** `GET /api/filings/{filingId}/attachments`.
 
 States: "No attachment is needed." / missing needed papers at the top with "Upload" / common.
 
 ### P14 Frozen return, `/frozen/:frozenFilingId` (FR-83, FR-10)
 
-**Content:** bar "Frozen copy, filed on 1970-01-01. It never changes."; receipt document; the fields as in P12 but without actions, with the amounts, calculations and sources of that day; version of the pack; if the filed return is a document of the vault: a list of amounts that differ from it; menu "Delete this frozen copy". **Calls:** `GET` and `DELETE /api/frozen-filings/{frozenFilingId}`.
+**Content:** bar "Frozen copy, filed on 1970-01-01. It never changes."; receipt document; the fields as in P12 but without actions, with the amounts, calculations and sources of that day; version of the pack; if the filed return is a document of the vault: a list of amounts that differ from it; menu "Delete this frozen copy". The names of fields, steps, notes and own entries come only from the copy (`originalName`, `texts`, `name`). They are German in both UI languages, and the page never asks the pack for a text. The source of a constant shows its `place` from the copy. **Calls:** `GET` and `DELETE /api/frozen-filings/{frozenFilingId}`.
 
 States: a document that was deleted later shows "The document was deleted. The value stays in this copy." / common.
 
@@ -1675,6 +1675,6 @@ Each pull request brings its texts in both languages, light and dark, phone and 
 | 17 | P07 and the duplicate bar | 16 | 3f | A cut can be set and removed with the keyboard. The sent ranges cover all pages once |
 | 18 | P19, P20, then P28, P29 | 4 | 4a | Without the role, the admin paths show P32. "Approve" is off until all four points are set. P20 opens at a page and marks a quote |
 | 19 | P16 with `D-RUN-APPROVAL`, then P17, then P18 | 16, 18 | 4b, 4d | No run starts without the approval dialog. An answer with HTML, an image or a link in its text shows plain text. A withdrawn source shows the warning |
-| 20 | P09, P10, P11 with the pack registry and pack texts, then P12, P13, P14; P15 last (S) | 16, 18 | 4c, 5a to 5c | A field with an unchecked value has no Copy button and is not "ready". Unchecked values are not in a total. A test finds no tax word in the core folders |
+| 20 | P09, P10, P11 with the pack registry and pack texts, then P12, P13, P14; P15 last (S) | 16, 18 | 4c, 5a to 5c | A field with an unchecked value has no Copy button and is not "ready". Unchecked values are not in a total of P10; a list of P13 counts them below its total. A test finds no tax word in the core folders |
 
 Slices 9, 10, 18, 19 and 20 are made of several pull requests, one per page, in the order of the table. Each one has the acceptance check for its page.
