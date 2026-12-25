@@ -3,8 +3,21 @@
 # looks at the running containers. ci/test-stack.sh has the other services. Needs Linux with Docker, bash,
 # git, jq and sudo, and the images of ci/build.sh. Not as root. Then planted faults in compose.yml and
 # pg_hba.conf must turn the named cases red.
+#
+#   ci/test-local-stack.sh [rules | dumps]
+#
+#   rules  the settings, the jobs of the start and the storages, with the planted faults
+#   dumps  the dumps and the backup job. Their faults are planted in their own cases
+#
+# Without a word it does both. CI does them at the same time, see ci/local-parts.list.
 # shellcheck disable=SC2016 # Texts for the shell in the container and for the templates of Docker.
 set -euo pipefail
+
+what=${1:-all}
+if [[ $# -gt 1 || ! $what =~ ^(all|rules|dumps)$ ]]; then
+  echo "usage: $0 [rules | dumps]" >&2
+  exit 2
+fi
 
 self=$(cd "$(dirname "$0")" && pwd)/$(basename "$0")
 root=$(dirname "$(dirname "$self")")
@@ -191,6 +204,7 @@ test_networks() {
 
 refusal() { grep -oE 'no pg_hba.conf entry|no encryption|certificate verify failed|does not match host name|no password supplied|unable to get local issuer certificate|no alternative certificate subject name' | paste -sd ' ' -; }
 
+# T-OPS-11 for a client in the image of PostgreSQL. ci/tls-cases.sh has the clients of the app.
 test_tls() {
   same "a connection with TLS works" t "$(sql <<<'SELECT ssl FROM pg_stat_ssl WHERE pid = pg_backend_pid()')"
   same "a connection without TLS is refused" "no pg_hba.conf entry no encryption" "$(sql sslmode=disable <<<'SELECT 1' | refusal)"
@@ -517,7 +531,7 @@ test_docker_desktop() {
 
 plant() { # sed commands, titles of all cases that must turn red
   local out code=0 title
-  out=$(FAULT=$1 "$self" 2>&1) || code=$?
+  out=$(FAULT=$1 "$self" rules 2>&1) || code=$?
   shift
   for title in "$@"; do
     if [[ $code -eq 1 ]] && grep -qxF "FAIL $title" <<<"$out"; then
@@ -529,10 +543,7 @@ plant() { # sed commands, titles of all cases that must turn red
   done
 }
 
-copy_files
-"$local/init.sh" >/dev/null
-same "the stack starts" yes "$(start)"
-if [[ $red -eq 0 ]]; then
+test_rules() {
   test_secrets
   test_container postgres "db_superuser tls_ca tls_postgres_crt tls_postgres_key"
   test_container s3 "s3_admin s3_app s3_backup s3_backup_read s3_backup_status tls_ca tls_s3_crt tls_s3_key"
@@ -552,14 +563,24 @@ if [[ $red -eq 0 ]]; then
   test_s3_versions
   test_s3_lock
   test_s3_log
-  # Its faults are planted in its own cases, not in compose.yml.
-  if [[ -z ${FAULT:-} ]]; then
-    test_dump
-    test_backup
-  fi
-  test_docker_desktop
+}
+
+test_dumps() {
+  # SeaweedFS reads its keys some seconds after its start.
+  wait_for 60 is_status 200 backup -X PUT --data-binary TEST-object backup/TEST-1 || true
+  test_dump
+  test_backup
+}
+
+copy_files
+"$local/init.sh" >/dev/null
+same "the stack starts" yes "$(start)"
+if [[ $red -eq 0 ]]; then
+  if [[ $what != dumps ]]; then test_rules; fi
+  if [[ $what != rules ]]; then test_dumps; fi
+  if [[ $what != dumps ]]; then test_docker_desktop; fi
 fi
-if [[ -z ${FAULT:-} && $red -eq 0 ]]; then
+if [[ $what != dumps && -z ${FAULT:-} && $red -eq 0 ]]; then
   docker compose down --volumes >/dev/null 2>&1
   plant 's/^  user: .*/  user: "999:999"/' "the stack starts"
   # A good pair, but for another name: only the health check can see it.

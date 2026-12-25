@@ -2,17 +2,27 @@ package docvault.pack.chzhtax.rules;
 
 import java.util.List;
 
-/** The tax year 2026. It has no rule yet. */
+/** The tax year 2026. It has no formula yet. */
 final class Rules2026 implements RuleSet {
 
     @Override
     public List<RuleConstant> constants() {
-        return List.of();
+        return Constants2026.ALL;
     }
 
     @Override
-    public List<FormLine> formLines() {
-        return List.of();
+    public List<FormSection> sections() {
+        return Form2026.SECTIONS;
+    }
+
+    @Override
+    public List<LineInputs> inputs() {
+        return Inputs2026.ALL;
+    }
+
+    @Override
+    public OpenRules open() {
+        return Open2026.RULES;
     }
 
     @Override

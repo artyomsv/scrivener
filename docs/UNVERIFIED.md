@@ -44,8 +44,9 @@ Source: [section 23](spec/01-keys-and-sessions.md#23-not-verified-and-open).
 | Tink for Python: import of raw keys for AES-GCM, streaming and HPKE; export of the raw public key. Works in the trial with 1.16.1 and a small helper, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51494358072)). Open: the product code `docproc/crypto.py`, and with it the Python half of T-CRY-05. The Java half passes in CI, so the list of open tests no longer names T-CRY-05 | Slice K18, step 3a |
 | Vault code form of 8.1 with other password apps, in Firefox and on Android; the user name text; what each app does when a new code is saved for the same user name (section 15) | Spike 1, with D15, before K10 |
 | Derivation of 8.5 on the real devices | Spike 1, before K12 |
-| Quarkus 3.40: `sid` in the back-channel event, `prompt` through `forward-params`, a filter before the logout path | Slices K06, K15 |
-| Keycloak 26.7: `sid` and `auth_time` in the ID token; new `auth_time` after `prompt=login` | Slices K06, K15 |
+| Quarkus 3.40: `sid` in the back-channel event | Slice K15 |
+| Keycloak 26.7: new `auth_time` after `prompt=login` | Slices K06, K15 |
+| Renewal of the login after 5 minutes at the real Keycloak, also with two requests at the same time; a logout after the ID token has ended; `sub` and `sid` in `LoginEnded` | Slice K15 |
 | If the web server writes small raw bodies to disk | Test in K10: search the file system for the unlock key |
 
 ### Part 02: Data model
@@ -55,7 +56,6 @@ Source: [section 18](spec/02-data-model.md#18-not-verified).
 | Point | Closed by |
 |---|---|
 | All SQL of this file on PostgreSQL 18 | Slices DM1 to DM19 |
-| The part of T-ISO-08 for the access log: its table does not exist yet | Slice DM8 |
 | The part of T-ISO-06 for the DAO: no DAO writes a row with a `vault_id` yet | Slice DM6 |
 | Index use with a policy function that reads another table | Plan test, slice DM11 |
 | `--no-unlogged-table-data` together with `pg_read_all_data` and row-level security | Restore test, part 09 |
@@ -68,8 +68,6 @@ Source: [section 19](spec/03-api.md#19-not-verified).
 | Point | Closed by |
 |---|---|
 | Quarkus gives a raw body as a stream and writes nothing to disk. Works in the trial with 50 MB, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51478162346)) | Test in slice AP9 |
-| Order of the Quarkus login check before our filters, and 499 for script requests, with 3.40 | Slice AP3 |
-| Two ports with different paths in one service | Part 04 |
 | `quarkus-smallrye-openapi` keeps our `x-` fields; the file is the same in each build | Slice AP2 |
 | `openapi-typescript` 7.13.0 with TypeScript 7 | Slice AP2 |
 | All limits with (T) in section 1, 7.3 and 15 | Load test, part 10 |
@@ -80,7 +78,8 @@ Source: [section 29](spec/04-jobs-and-sandbox.md#29-not-verified).
 
 | Point | Closed by |
 |---|---|
-| Second Vert.x HTTPS server inside Quarkus 3.40 with own router and virtual threads | Slice 4 |
+| Memory of the internal listener with the real handlers, S3 and more than one stream. With a test handler, one stream of 200 MB raised the held memory by max 0.09 MB in 3 runs, 25.12.2026: heap after a clean-up and network buffers, looked at ten times during the stream ([job](https://github.com/artyomsv/scrivener/actions/runs/51737861206/job/159941693463), red on purpose to show the numbers). The limit of 32 MiB is a test in CI | Slice 9 |
+| The part of T-ISO-09 for good tokens: a user token on `/internal`, a runner token on `/api`, a job token with the inputs of another job. Today the internal port refuses each token | Slices 4 and 9 |
 | Standard input with docker-java on Docker Desktop | Slice 6 |
 | `keytool` as a child process in the runner image | Slice 6 |
 | docling, Tesseract and ClamAV with read-only root, `noexec` and no temporary files on disk. Works on Docker with 5 clean pages, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51482966641)). A search for a marker found nothing on the host after a normal run, a killed run and, with core limit 1, a crashed worker ([run](https://github.com/artyomsv/scrivener/actions/runs/51500228295)). Open: 40 pages, hostile files, Kubernetes, gVisor, Docker Desktop | Spike 2 |
@@ -145,6 +144,9 @@ Source: [section 23](spec/07-tax-pack-zurich.md#23-open-points).
 | The instructions of the pack for split, reading and analyst (07, sections 7 and 19) give right answers. No AI provider has read them. Also open: headings of private papers (7.1), and that a form 11 of an unemployment fund is a `daily_allowance` | Spike 3; reading test with official samples; T-QUA-01 to T-QUA-06 |
 | English names of papers and fields are our own translations (07, section 20): no office has confirmed them | The owner reads them on the pages; official papers in English where they exist |
 | Amounts in the lists for childcare and health costs (section 14): as printed, and minus the refund | ZStB 34.1, no. 46, and ZStB 32.1; else tax office |
+| Federal part of a flat childcare bill that is not deductible (07, section 12): no federal source was read, so the pack has no constant for it | A federal paper in the corpus; else tax office |
+| Which lines of form 300 a paper without support opens, by its topic (07, section 10.2). Chosen by the names of the lines | Tax office or tax expert |
+| Pairs of a guide line with eCH-0278 and eCH-0119 (07, section 17) were compared by name only. Also open: the element for the lines 284, 390, 404, 406, 412, 416, 460 and 540 | Text of both standards, before the export is built |
 | Part-time and part-year rule for flat job costs | Text of the order behind ZStB 26.1 |
 | A 3a purchase and the two-earner deduction (C24) | Tax office or tax expert |
 | Names and order of the fields in ZHprivateTax 2026, accepted file types and sizes, accepted number format for "Copy" | Demo, when the 2026 version is online |
@@ -159,7 +161,7 @@ Source: [section 24](spec/08-user-interface.md#24-open-points).
 
 | Point | Closed by |
 |---|---|
-| React Aria and Trusted Types work with the strict CSP. For buttons, links, fields, lists, dialogs, the side panel, menus, tabs, tooltips and Lingui, `ci/component-page.sh` finds no report in Chromium behind the image `web`, also when the browser says that it is an iPhone. Open: a list and a dialog in Safari on a real iPhone, also with its keyboard open | Slice 2 |
+| React Aria and Trusted Types work with the strict CSP. For buttons, links, fields, lists, dialogs, the side panel, menus, tabs, tooltips and Lingui, `ci/component-page.sh` finds no report in Chromium behind the image `web`, also when the browser says that it is an iPhone. `ci/browser-set.sh` finds none on the start page in the real stack. Open: a list and a dialog in Safari on a real iPhone, also with its keyboard open | Slice 2 |
 | Form fields and their lists keep borders, focus and icons in the high contrast mode of the system (08, section 16). They are drawn with borders for this, but Chromium in CI did not replace the colours, so nobody has seen it | Slice 2 |
 | Filling of the vault code by other password apps, in Firefox and on Android | Spike 1. Pasting and typing always work |
 | QR code: a small library that draws and reads it, passes the CSP and the licence check. Reading without a library in each browser | Slice 7 |
@@ -177,12 +179,11 @@ Source: [section 26](spec/09-build-deploy-operate.md#26-not-verified-and-open).
 | Browser with a local CA | Spike 1, slice B08 |
 | SeaweedFS 4.58, checked by `ci/test-local-stack.sh`, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51523895153)). **TLS:** works with `-s3.cert.file` and `-s3.key.file`; 1.2 and 1.3 work, 1.1 is refused; the inner parts have no TLS and stay on 127.0.0.1. **Versioning:** works; off by default; a deletion of each version leaves nothing. **Object lock:** works, only for a bucket that was made with it. With `COMPLIANCE` also the key with all rights cannot delete a version or make its time shorter. With `GOVERNANCE` it can. Open: the lock stops S3 clients, not a person who can reach the volume or the inner parts; object lock at the final host of the storage | Before the gate |
 | Quarkus: reload of certificates, metric labels for unknown paths | Slices B09, B12 |
-| Start check 2 with a real login: the extension `quarkus-oidc` is not there yet, so only the key is checked | Slice K06 |
 | The steps for Windows in `deploy/local/README.md` from the first to the last: the build in Ubuntu under WSL 2, and a browser with the local CA. The stack itself works on Docker Desktop, tried by hand with Docker 29.8.0 on 25.12.2026: `init.sh` in Git Bash, start, names, ports only on this computer, login with password and one-time code | Follow the steps by hand on Windows |
 | Which proxy `vault-service` trusts in the local stack. It has the name `web-proxy`, and nothing reads the address of the client yet | First function that uses this address |
 | No file with a body of 50 MB in `vault-service` behind `web`. `web` alone is tested in both directions with a small test service (`ci/test-web-proxy.sh`) | Upload path of `vault-service`, second part of T-UPL-02 |
 | PostgreSQL gives up the instance lock of a dead computer after about 25 s, and the old instance stops before that (section 13). The settings are sent, but no test cuts the network | Two pods on two nodes, slice B14 |
-| Smallest Keycloak right that can delete a user | Slice B10 |
+| Smallest Keycloak right that can delete a user. Found with Keycloak 26.7.0, 25.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51728638061)): the permission `manage` for users, only for `docvault-accounts`. It reads no user and gives no role. It can also set a password: Keycloak has no smaller right ([part 09, section 11.1](spec/09-build-deploy-operate.md#111-clients)). Open: the code that uses it | E14-10 |
 | Core dump limit 1 in a pod, and no dump on the host after the crash of a Java process (section 13). With limit 0, a crashed Python worker left page content on the host, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51500228295)). Also open: a core pattern with `@` ignores each limit. This is only read in the source of Linux, so start check 10 refuses it | E02-13 |
 | The chart on a real cluster (section 14): `vault-service` and `web` start, the probes answer, the group can read the Secrets, and `vault-service` finds the pods of `web` by `web-proxy`. `ci/test-chart.sh` only renders the chart and compares it with the schemas of Kubernetes 1.30 | E17-21, E36-10 |
 | Signature job with `freshclam` and `sigtool` (section 14.4). Loading and checking work in the trial with ClamAV 1.4.6, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51490953600)). Open: ClamAV 1.4.7, the answer 429 of the servers | Slice B17 |
@@ -223,7 +224,7 @@ Source: [section 16](spec/11-ci-cd-and-release.md#16-not-verified).
 | Dependabot offers patches of Quarkus 3.40, and nothing from 3.41 on, for the BOM and the plugin | First pull request of Dependabot for Gradle after the merge |
 | The changelog gate skips a real pull request of Dependabot, and the run on `master` after its merge: GitHub names `dependabot[bot]` as the author of the squash commit | First pull request of Dependabot |
 | Gradle compares files from a restored cache with the hashes in Git | CD18 |
-| Why Maven Central sometimes gives no plugin to a CI machine: Gradle does not write the reason in its log | The next red job of this kind |
+| A green `java-fast` on `master` saves the cache of Gradle, and a job of a pull request takes it (section 4.10) | First run on `master` after the merge |
 | Scan of the parts lists finds the same as the scan of the real images. For a test image it does (`ci/test-image-scan.sh`) | CD22 |
 | Signature with a hardware key on the machine of the owner, and that `ci/release-verify.sh` accepts it | CD23 |
 | Local CA in the test browsers. Works in the headless shell of Chromium on a CI machine with a certificate store in the home folder, and another CA is refused, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51560346827)). Node finds `*.localhost` there and accepts the CA with `NODE_EXTRA_CA_CERTS`. `ci/test-browser-frame.sh` tests both in each run of the job `ui`. Open: the full Chromium, Firefox and WebKit | CD15, CD25 |

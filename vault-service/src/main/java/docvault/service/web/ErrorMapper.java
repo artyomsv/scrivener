@@ -6,6 +6,8 @@ import docvault.service.log.CodeField;
 import docvault.service.log.IdField;
 import docvault.service.log.LogEvent;
 import docvault.service.log.SafeLog;
+import io.quarkus.oidc.OIDCException;
+import io.quarkus.security.AuthenticationException;
 import io.quarkus.security.ForbiddenException;
 import io.quarkus.vertx.http.runtime.CurrentVertxRequest;
 import io.vertx.core.http.HttpHeaders;
@@ -25,8 +27,8 @@ import jakarta.ws.rs.ext.Provider;
 import org.jboss.resteasy.reactive.server.ServerExceptionMapper;
 
 /**
- * Makes all error answers of /api (docs/spec/03, section 7.1). An answer holds only codes, the
- * request ID and names of our fields, never the text of an exception.
+ * Makes all error answers of both ports (docs/spec/03, section 7.1). An answer holds only codes,
+ * the request ID and names of our fields, never the text of an exception.
  */
 @Provider
 public class ErrorMapper implements ExceptionMapper<Throwable> {
@@ -51,7 +53,7 @@ public class ErrorMapper implements ExceptionMapper<Throwable> {
         }
         Refusal refusal = refusalOf(failure);
         logOwnFault(context, refusal, failure);
-        closeWhenTooLarge(context, refusal);
+        closeBeforeTheBody(context, refusal);
         Response.ResponseBuilder answer =
                 Response.status(refusal.code().status())
                         .type(MEDIA_TYPE)
@@ -78,15 +80,24 @@ public class ErrorMapper implements ExceptionMapper<Throwable> {
         router.route().order(Integer.MIN_VALUE).failureHandler(ErrorMapper::failed);
     }
 
-    private static void failed(RoutingContext context) {
+    /** Answers the fault of this request. The router of the internal port uses it too. */
+    public static void failed(RoutingContext context) {
+        Throwable failure = context.failure();
+        if (failure instanceof AuthenticationException) {
+            // Quarkus has set the answer: a way to Keycloak, or 401 with its header.
+            context.next();
+            return;
+        }
         Refusal refusal =
-                context.failure() instanceof Refusal own ? own : refusalFor(context.statusCode());
-        logOwnFault(context, refusal, context.failure());
+                failure instanceof Refusal || failure instanceof OIDCException
+                        ? refusalOf(failure)
+                        : refusalFor(context.statusCode());
+        logOwnFault(context, refusal, failure);
         answer(context, refusal);
     }
 
     /** For a filter that runs before the resources. */
-    static void answer(RoutingContext context, Refusal refusal) {
+    public static void answer(RoutingContext context, Refusal refusal) {
         HttpServerResponse response = context.response();
         if (response.headWritten()) {
             // A part of another answer is on its way. Only a cut shows that it is not complete.
@@ -94,7 +105,7 @@ public class ErrorMapper implements ExceptionMapper<Throwable> {
             return;
         }
         String body = body(context, refusal);
-        closeWhenTooLarge(context, refusal);
+        closeBeforeTheBody(context, refusal);
         response.setStatusCode(refusal.code().status())
                 .putHeader(HttpHeaders.CONTENT_TYPE, MEDIA_TYPE);
         refusal.retryAfter()
@@ -112,6 +123,7 @@ public class ErrorMapper implements ExceptionMapper<Throwable> {
             case Refusal own -> own;
             case WebApplicationException found -> refusalFor(found.getResponse().getStatus());
             case ForbiddenException _ -> new Refusal(ErrorCode.ROLE_MISSING);
+            case OIDCException _ -> new Refusal(ErrorCode.LOGIN_SERVICE_UNAVAILABLE);
             default -> new Refusal(ErrorCode.INTERNAL_ERROR);
         };
     }
@@ -120,7 +132,8 @@ public class ErrorMapper implements ExceptionMapper<Throwable> {
     private static Refusal refusalFor(int status) {
         return new Refusal(
                 switch (status) {
-                    case 401 -> ErrorCode.LOGIN_REQUIRED;
+                    // 499: Quarkus found no login of a script.
+                    case 401, 499 -> ErrorCode.LOGIN_REQUIRED;
                     case 403 -> ErrorCode.ROLE_MISSING;
                     case 404 -> ErrorCode.NOT_FOUND;
                     case 405 -> ErrorCode.METHOD_NOT_ALLOWED;
@@ -165,11 +178,17 @@ public class ErrorMapper implements ExceptionMapper<Throwable> {
     }
 
     /** Else the service would read the rest of the body, only to drop it. */
-    private static void closeWhenTooLarge(RoutingContext context, Refusal refusal) {
-        if (refusal.code() == ErrorCode.FILE_TOO_LARGE
+    private static void closeBeforeTheBody(RoutingContext context, Refusal refusal) {
+        if ((refusal.code() == ErrorCode.FILE_TOO_LARGE
+                        || refusal.code() == ErrorCode.ORIGIN_REFUSED)
                 && context.request().version() != HttpVersion.HTTP_2) {
-            context.response().putHeader(HttpHeaders.CONNECTION, HttpHeaders.CLOSE);
-            context.addEndHandler(result -> context.request().connection().close());
+            closeAfterAnswer(context);
         }
+    }
+
+    /** For an HTTP/1 request with a body that nobody reads to its end. */
+    public static void closeAfterAnswer(RoutingContext context) {
+        context.response().putHeader(HttpHeaders.CONNECTION, HttpHeaders.CLOSE);
+        context.addEndHandler(result -> context.request().connection().close());
     }
 }

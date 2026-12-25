@@ -10,32 +10,37 @@ import java.net.http.HttpResponse;
 import java.net.http.HttpResponse.BodyHandlers;
 import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
-/** What a person sees on the login pages of Keycloak. It keeps cookies, as a browser does. */
+/** What a person sees during a login. It keeps the cookies of each host, as a browser does. */
 final class Browser implements AutoCloseable {
 
     enum Page {
         PASSWORD,
         SET_UP_OF_SECOND_FACTOR,
         ONE_TIME_CODE,
-        BACK_AT_THE_APP,
+        START_OF_THE_APP,
+        BACK_WITH_A_CODE,
         ANOTHER
     }
+
+    /** An own request of a test has this state. The app would refuse it, so it does not get it. */
+    static final String STATE = "TEST-state";
 
     private static final String CALLBACK = Stack.APP + "/api/auth/callback?";
 
     private static final Pattern FORM = Pattern.compile("<form [^>]*action=\"([^\"]+)\"");
 
-    private static final int LONGEST_WAY = 5;
+    private static final int LONGEST_WAY = 8;
 
     private final HttpClient client = Stack.client();
 
-    private final Map<String, String> cookies = new LinkedHashMap<>();
+    private final Map<String, Map<String, String>> cookies = new HashMap<>();
 
     private URI address = URI.create(Stack.REALM);
 
@@ -53,9 +58,26 @@ final class Browser implements AutoCloseable {
         return URLEncoder.encode(text, StandardCharsets.UTF_8);
     }
 
-    Page open(String path, Map<String, String> query) throws IOException, InterruptedException {
+    /** Asks Keycloak itself, without the app. */
+    Page openKeycloak(String path, Map<String, String> query)
+            throws IOException, InterruptedException {
         URI target = URI.create(Stack.REALM + path + "?" + form(query));
         return follow(HttpRequest.newBuilder(target));
+    }
+
+    /** Opens a path of the app. The headers are pairs of a name and a value. */
+    Page openApp(String path, String... headers) throws IOException, InterruptedException {
+        HttpRequest.Builder request = HttpRequest.newBuilder(URI.create(Stack.APP + path));
+        return follow(headers.length == 0 ? request : request.headers(headers));
+    }
+
+    /** The cookies that the app gave to this browser, by their names. */
+    Map<String, String> cookiesOfTheApp() {
+        return Map.copyOf(cookiesOf(URI.create(Stack.APP)));
+    }
+
+    private Map<String, String> cookiesOf(URI target) {
+        return cookies.computeIfAbsent(target.getHost(), host -> new LinkedHashMap<>());
     }
 
     /** Fills the form of this page and sends it. */
@@ -65,6 +87,11 @@ final class Browser implements AutoCloseable {
                 HttpRequest.newBuilder(URI.create(action))
                         .header("Content-Type", "application/x-www-form-urlencoded")
                         .POST(BodyPublishers.ofString(form(fields))));
+    }
+
+    /** What the last answer holds. */
+    String text() {
+        return page;
     }
 
     /** The value of a field that the page brings with it. */
@@ -85,18 +112,18 @@ final class Browser implements AutoCloseable {
         return matcher.group(1);
     }
 
-    /** It stops before the callback, because the app does not have it yet. */
     private Page follow(HttpRequest.Builder first) throws IOException, InterruptedException {
         HttpRequest.Builder request = first;
         for (int step = 0; step < LONGEST_WAY; step++) {
             HttpResponse<String> answer = exchange(request);
+            address = answer.uri();
             page = answer.body();
             if (answer.statusCode() / 100 != 3) {
                 return seen(answer.statusCode());
             }
-            address = answer.uri().resolve(answer.headers().firstValue("Location").orElseThrow());
-            if (address.toString().startsWith(CALLBACK)) {
-                return Page.BACK_AT_THE_APP;
+            address = address.resolve(answer.headers().firstValue("Location").orElseThrow());
+            if (address.toString().startsWith(CALLBACK) && word("state").equals(STATE)) {
+                return Page.BACK_WITH_A_CODE;
             }
             request = HttpRequest.newBuilder(address);
         }
@@ -105,35 +132,39 @@ final class Browser implements AutoCloseable {
 
     private HttpResponse<String> exchange(HttpRequest.Builder request)
             throws IOException, InterruptedException {
-        if (!cookies.isEmpty()) {
+        HttpRequest target = request.timeout(Stack.LIMIT).build();
+        Map<String, String> known = cookiesOf(target.uri());
+        if (!known.isEmpty()) {
             String header =
-                    cookies.entrySet().stream()
+                    known.entrySet().stream()
                             .map(cookie -> cookie.getKey() + "=" + cookie.getValue())
                             .collect(Collectors.joining("; "));
             request.setHeader("Cookie", header);
         }
-        HttpResponse<String> answer =
-                client.send(request.timeout(Stack.LIMIT).build(), BodyHandlers.ofString());
+        HttpResponse<String> answer = client.send(request.build(), BodyHandlers.ofString());
         for (String cookie : answer.headers().allValues("Set-Cookie")) {
-            keep(cookie);
+            keep(known, cookie);
         }
         return answer;
     }
 
-    private void keep(String cookie) {
+    private static void keep(Map<String, String> known, String cookie) {
         String pair = cookie.split(";", 2)[0];
         int middle = pair.indexOf('=');
         String value = pair.substring(middle + 1);
         if (value.isEmpty() || cookie.contains("Max-Age=0")) {
-            cookies.remove(pair.substring(0, middle));
+            known.remove(pair.substring(0, middle));
         } else {
-            cookies.put(pair.substring(0, middle), value);
+            known.put(pair.substring(0, middle), value);
         }
     }
 
     private Page seen(int status) {
         if (status != 200) {
             return Page.ANOTHER;
+        }
+        if (address.toString().split("\\?", 2)[0].equals(Stack.APP + "/")) {
+            return Page.START_OF_THE_APP;
         }
         if (page.contains("name=\"totpSecret\"")) {
             return Page.SET_UP_OF_SECOND_FACTOR;

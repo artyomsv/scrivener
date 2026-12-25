@@ -187,4 +187,319 @@ export const de: Record<string, string> = {
   "ch-zh-tax.src.ch_job_costs": "Berufskostenverordnung (SR 642.118.1)",
   "ch-zh-tax.src.estv_remedies":
     "Rechtsmittel gegen Einkommens- und Vermögenssteuerveranlagungen",
+  "ch-zh-tax.sec.persons": "Personalien",
+  "ch-zh-tax.line.persons.pension_fund_p1":
+    "Ordentliche Beiträge an die Pensionskasse (2. Säule)? - Person 1",
+  "ch-zh-tax.line.persons.pension_fund_p2":
+    "Ordentliche Beiträge an die Pensionskasse (2. Säule)? - Person 2",
+  "ch-zh-tax.line.persons.children": "Kinder in Ihrem Haushalt",
+  "ch-zh-tax.line.persons.supported":
+    "Erwerbsunfähige oder beschränkt erwerbsfähige Personen",
+  "ch-zh-tax.sec.income": "Einkünfte im In- und Ausland",
+  "ch-zh-tax.line.income.100": "Haupterwerb - Person 1",
+  "ch-zh-tax.line.income.101": "Haupterwerb - Person 2",
+  "ch-zh-tax.line.income.102": "Nebenerwerb - Person 1",
+  "ch-zh-tax.line.income.103": "Nebenerwerb - Person 2",
+  "ch-zh-tax.line.income.140":
+    "Erwerbsausfallentschädigungen aus Arbeitslosenversicherung - Person 1",
+  "ch-zh-tax.line.income.141":
+    "Erwerbsausfallentschädigungen aus Arbeitslosenversicherung - Person 2",
+  "ch-zh-tax.line.income.142":
+    "Kinder- und Familienzulagen, Mutterschaftsentschädigungen, Taggelder - Person 1",
+  "ch-zh-tax.line.income.143":
+    "Kinder- und Familienzulagen, Mutterschaftsentschädigungen, Taggelder - Person 2",
+  "ch-zh-tax.line.income.150":
+    "Ertrag aus Wertschriften, Guthaben und Lotterien",
+  "ch-zh-tax.line.income.199": "Total der Einkünfte",
+  "ch-zh-tax.line.income.120":
+    "Einkünfte aus selbständiger Erwerbstätigkeit, Haupterwerb - Person 1",
+  "ch-zh-tax.line.income.121":
+    "Einkünfte aus selbständiger Erwerbstätigkeit, Haupterwerb - Person 2",
+  "ch-zh-tax.line.income.122":
+    "Einkünfte aus selbständiger Erwerbstätigkeit, Nebenerwerb - Person 1",
+  "ch-zh-tax.line.income.123":
+    "Einkünfte aus selbständiger Erwerbstätigkeit, Nebenerwerb - Person 2",
+  "ch-zh-tax.line.income.130": "AHV- / IV-Renten (100%) - Person 1",
+  "ch-zh-tax.line.income.131": "AHV- / IV-Renten (100%) - Person 2",
+  "ch-zh-tax.line.income.134": "Renten / Pensionen - Person 1",
+  "ch-zh-tax.line.income.135": "Renten / Pensionen - Person 1",
+  "ch-zh-tax.line.income.136": "Renten / Pensionen - Person 2",
+  "ch-zh-tax.line.income.137": "Renten / Pensionen - Person 2",
+  "ch-zh-tax.line.income.151": "Davon aus qualifizierten Beteiligungen",
+  "ch-zh-tax.line.income.160":
+    "Unterhaltsbeiträge vom geschiedenen / getrennten Ehegatten / Partn.",
+  "ch-zh-tax.line.income.161": "Unterhaltsbeiträge für minderjährige Kinder",
+  "ch-zh-tax.line.income.162": "Ertrag aus Geschäfts- und Korporationsanteilen",
+  "ch-zh-tax.line.income.163": "Weitere Einkünfte",
+  "ch-zh-tax.line.income.164":
+    "Kapitalabfindungen für wiederkehrende Leistungen",
+  "ch-zh-tax.line.income.188": "Nettoertrag aus Liegenschaften",
+  "ch-zh-tax.sec.job_costs": "Formular 360 Berufsauslagen",
+  "ch-zh-tax.line.job_costs.201":
+    "Abonnementkosten für öffentliche Verkehrsmittel - Person 1",
+  "ch-zh-tax.line.job_costs.202":
+    "Fahrrad, Kleinmotorrad (gelbes Kontrollschild) - Person 1",
+  "ch-zh-tax.line.job_costs.204":
+    "Auto, Motorrad (weisses Kontrollschild) - Person 1",
+  "ch-zh-tax.line.job_costs.205":
+    "Fahrkosten zwischen Wohn- und Arbeitsstätte, Zwischentotal - Person 1",
+  "ch-zh-tax.line.job_costs.206":
+    "Mehrkosten der Verpflegung, durch den Arbeitgeber verbilligt - Person 1",
+  "ch-zh-tax.line.job_costs.208":
+    "Mehrkosten der Verpflegung, voll zu Lasten des Arbeitnehmers - Person 1",
+  "ch-zh-tax.line.job_costs.210":
+    "Mehrkosten der Verpflegung, Schicht- / Nachtarbeit - Person 1",
+  "ch-zh-tax.line.job_costs.212":
+    "Übrige für die Ausübung des Berufes erforderliche Kosten, pauschal - Person 1",
+  "ch-zh-tax.line.job_costs.213":
+    "Übrige für die Ausübung des Berufes erforderliche Kosten, effektiv - Person 1",
+  "ch-zh-tax.line.job_costs.216":
+    "Auslagen bei Nebenerwerb, pauschal - Person 1",
+  "ch-zh-tax.line.job_costs.217":
+    "Auslagen bei Nebenerwerb, effektiv - Person 1",
+  "ch-zh-tax.line.job_costs.220": "Total der Berufsauslagen - Person 1",
+  "ch-zh-tax.line.job_costs.221":
+    "Abonnementkosten für öffentliche Verkehrsmittel - Person 2",
+  "ch-zh-tax.line.job_costs.222":
+    "Fahrrad, Kleinmotorrad (gelbes Kontrollschild) - Person 2",
+  "ch-zh-tax.line.job_costs.224":
+    "Auto, Motorrad (weisses Kontrollschild) - Person 2",
+  "ch-zh-tax.line.job_costs.225":
+    "Fahrkosten zwischen Wohn- und Arbeitsstätte, Zwischentotal - Person 2",
+  "ch-zh-tax.line.job_costs.226":
+    "Mehrkosten der Verpflegung, durch den Arbeitgeber verbilligt - Person 2",
+  "ch-zh-tax.line.job_costs.228":
+    "Mehrkosten der Verpflegung, voll zu Lasten des Arbeitnehmers - Person 2",
+  "ch-zh-tax.line.job_costs.230":
+    "Mehrkosten der Verpflegung, Schicht- / Nachtarbeit - Person 2",
+  "ch-zh-tax.line.job_costs.232":
+    "Übrige für die Ausübung des Berufes erforderliche Kosten, pauschal - Person 2",
+  "ch-zh-tax.line.job_costs.233":
+    "Übrige für die Ausübung des Berufes erforderliche Kosten, effektiv - Person 2",
+  "ch-zh-tax.line.job_costs.236":
+    "Auslagen bei Nebenerwerb, pauschal - Person 2",
+  "ch-zh-tax.line.job_costs.237":
+    "Auslagen bei Nebenerwerb, effektiv - Person 2",
+  "ch-zh-tax.line.job_costs.240": "Total der Berufsauslagen - Person 2",
+  "ch-zh-tax.line.job_costs.2860":
+    "Mehrkosten bei auswärtigem Wochenaufenthalt - Person 1",
+  "ch-zh-tax.line.job_costs.2861":
+    "Mehrkosten bei auswärtigem Wochenaufenthalt - Person 2",
+  "ch-zh-tax.sec.premiums": "Formular 365 Versicherungsprämien",
+  "ch-zh-tax.line.premiums.601": "Private Krankenversicherungsprämien",
+  "ch-zh-tax.line.premiums.602": "Private Unfallversicherungsprämien",
+  "ch-zh-tax.line.premiums.603":
+    "Private Lebens- und Rentenversicherungsprämien",
+  "ch-zh-tax.line.premiums.604": "Zinsen von Sparkapitalien",
+  "ch-zh-tax.line.premiums.607": "Zwischentotal",
+  "ch-zh-tax.line.premiums.605": "Abzüglich erhaltene Prämienverbilligungen",
+  "ch-zh-tax.line.premiums.606":
+    "Total bezahlte Versicherungsprämien und Zinsen von Sparkapitalien",
+  "ch-zh-tax.line.premiums.611": "Maximaler Abzug für Verheiratete",
+  "ch-zh-tax.line.premiums.612": "Maximaler Abzug, übrige Steuerpflichtige",
+  "ch-zh-tax.line.premiums.613": "Zusätzlicher Abzug für jedes Kind",
+  "ch-zh-tax.line.premiums.614":
+    "Zusätzlicher Abzug für jede unterstützungsbed. Person",
+  "ch-zh-tax.line.premiums.615":
+    "Zusätzlicher Abzug für jede unterstützungsbed. Person",
+  "ch-zh-tax.line.premiums.616":
+    "Total der Abzüge für Versicherungsprämien und Zinsen von Sparkapitalien",
+  "ch-zh-tax.line.premiums.270": "Abzug, der niedrigere Betrag: (A) oder (B)",
+  "ch-zh-tax.sec.education":
+    "Formular 367 Berufsorientierte Aus- und Weiterbildungskosten",
+  "ch-zh-tax.line.education.2900": "Total der Kosten - Person 1",
+  "ch-zh-tax.line.education.2903": "Total der Kosten - Person 2",
+  "ch-zh-tax.line.education.2901":
+    "Beitrag Arbeitgeber oder weiterer Stellen - Person 1",
+  "ch-zh-tax.line.education.2904":
+    "Beitrag Arbeitgeber oder weiterer Stellen - Person 2",
+  "ch-zh-tax.line.education.2902": "Selbstgetragene Kosten - Person 1",
+  "ch-zh-tax.line.education.2905": "Selbstgetragene Kosten - Person 2",
+  "ch-zh-tax.line.education.2920": "Zulässiger Abzug - Person 1",
+  "ch-zh-tax.line.education.2921": "Zulässiger Abzug - Person 2",
+  "ch-zh-tax.line.education.292":
+    "Zulässiger Abzug, zu übertragen in die Steuererklärung",
+  "ch-zh-tax.sec.securities":
+    "Formular 340 Wertschriften- und Guthabenverzeichnis",
+  "ch-zh-tax.line.securities.400": "Total Steuerwert",
+  "ch-zh-tax.line.securities.539":
+    "Zwischentotal Bruttoerträge A, Werte mit Verrechnungssteuerabzug",
+  "ch-zh-tax.line.securities.542":
+    "Zwischentotal Bruttoerträge B, Werte ohne Verrechnungssteuerabzug",
+  "ch-zh-tax.line.securities.150": "Total Bruttoertrag A+B",
+  "ch-zh-tax.line.securities.540": "Ihr Verrechnungssteueranspruch",
+  "ch-zh-tax.sec.debts": "Formular 355 Schuldenverzeichnis",
+  "ch-zh-tax.line.debts.3200": "Total Privatschulden",
+  "ch-zh-tax.line.debts.3201": "Total private Schuldzinsen",
+  "ch-zh-tax.sec.health":
+    "Formular 370 Aufstellung über Krankheits- und Unfallkosten",
+  "ch-zh-tax.line.health.300":
+    "Selbstbehalt gemäss Abrechnung Krankenkasse und Versicherung",
+  "ch-zh-tax.line.health.301": "Arzt und vom Arzt verordnete Medikamente",
+  "ch-zh-tax.line.health.302": "Zahnarztkosten",
+  "ch-zh-tax.line.health.303":
+    "Pflegepersonal (entgeltliche Leistungen von Drittpersonen)",
+  "ch-zh-tax.line.health.304":
+    "Kosten für Aufenthalt in Spitälern und Heilstätten usw.",
+  "ch-zh-tax.line.health.305":
+    "Ärztlich verordnete Therapien, Kuraufenthalte usw.",
+  "ch-zh-tax.line.health.307": "Weitere Aufwendungen",
+  "ch-zh-tax.line.health.317": "Total der Aufwendungen",
+  "ch-zh-tax.line.health.308":
+    "Vergütungen Dritter: Krankenkasse / Versicherungen",
+  "ch-zh-tax.line.health.318": "Total der Vergütungen Dritter",
+  "ch-zh-tax.line.health.314": "Total der Auslagen",
+  "ch-zh-tax.line.health.313": "Total der Auslagen (C und/oder D)",
+  "ch-zh-tax.line.health.319": "Abzüglich Selbstbehalt",
+  "ch-zh-tax.line.health.320": "Abzug",
+  "ch-zh-tax.line.health.311": "Anteil Lebenshaltungskosten (z.B. Ernährung)",
+  "ch-zh-tax.line.health.312": "Vergütungen Dritter",
+  "ch-zh-tax.line.health.315": "Pauschale",
+  "ch-zh-tax.sec.deductions": "Abzüge",
+  "ch-zh-tax.line.deductions.220":
+    "Berufsauslagen bei unselbständiger Erwerbstätigkeit - Person 1",
+  "ch-zh-tax.line.deductions.240":
+    "Berufsauslagen bei unselbständiger Erwerbstätigkeit - Person 2",
+  "ch-zh-tax.line.deductions.250": "Schuldzinsen",
+  "ch-zh-tax.line.deductions.262":
+    "Beiträge an anerkannte Formen der geb. Selbstvorsorge (3. Säule a), eff. - Person 1",
+  "ch-zh-tax.line.deductions.260":
+    "Beiträge an anerkannte Formen der geb. Selbstvorsorge (3. Säule a) - Person 1",
+  "ch-zh-tax.line.deductions.263":
+    "Beiträge an anerkannte Formen der geb. Selbstvorsorge (3. Säule a), eff. - Person 2",
+  "ch-zh-tax.line.deductions.261":
+    "Beiträge an anerkannte Formen der geb. Selbstvorsorge (3. Säule a) - Person 2",
+  "ch-zh-tax.line.deductions.276":
+    "Beiträge an anerkannte Formen der geb. Selbstvorsorge (3. Säule a), Einkauf - Person 1",
+  "ch-zh-tax.line.deductions.278":
+    "Beiträge an anerkannte Formen der geb. Selbstvorsorge (3. Säule a), Einkauf - Person 2",
+  "ch-zh-tax.line.deductions.264":
+    "Beiträge an anerkannte Formen der geb. Selbstvorsorge (3. Säule a), Einkauf",
+  "ch-zh-tax.line.deductions.270":
+    "Versicherungsprämien, Zinsen von Sparkapitalien",
+  "ch-zh-tax.line.deductions.280":
+    "Beiträge an die AHV, IV und 2. Säule, sofern nicht unter Ziff. 1 und 2 abgezogen",
+  "ch-zh-tax.line.deductions.292":
+    "Berufsorientierte Aus- und Weiterbildungskosten",
+  "ch-zh-tax.line.deductions.283":
+    "Kosten für die Verwaltung des beweglichen Privatvermögens",
+  "ch-zh-tax.line.deductions.284":
+    "Weitere Abzüge (z.B. Beiträge an politische Parteien)",
+  "ch-zh-tax.line.deductions.376": "Abzug für fremdbetreute Kinder",
+  "ch-zh-tax.line.deductions.290":
+    "Sonderabzug bei Erwerbstätigkeit beider Ehegatten/Partn.",
+  "ch-zh-tax.line.deductions.299": "Total der Abzüge",
+  "ch-zh-tax.line.deductions.254":
+    "Unterhaltsbeiträge an den geschiedenen oder getrennt lebenden Ehegatten / Partn.",
+  "ch-zh-tax.line.deductions.255":
+    "Unterhaltsbeiträge für minderjährige Kinder",
+  "ch-zh-tax.line.deductions.256":
+    "Rentenleistungen, abzugsfähig: Ertragsanteil",
+  "ch-zh-tax.line.deductions.3160": "Behinderungsbedingte Kosten",
+  "ch-zh-tax.sec.income_total": "Einkommensberechnung",
+  "ch-zh-tax.line.income_total.199": "Total der Einkünfte",
+  "ch-zh-tax.line.income_total.299": "Total der Abzüge",
+  "ch-zh-tax.line.income_total.310": "Nettoeinkommen",
+  "ch-zh-tax.line.income_total.320": "Krankheits- und Unfallkosten",
+  "ch-zh-tax.line.income_total.324": "Gemeinnützige Zuwendungen",
+  "ch-zh-tax.line.income_total.350": "Reineinkommen",
+  "ch-zh-tax.line.income_total.370": "Abzug für Kinder in Ihrem Haushalt",
+  "ch-zh-tax.line.income_total.365": "Abzug für Ehegatten / Partn.",
+  "ch-zh-tax.line.income_total.390": "Steuerbares Einkommen gesamt",
+  "ch-zh-tax.line.income_total.372":
+    "Abzug für Kinder ausserhalb Ihres Haushaltes",
+  "ch-zh-tax.line.income_total.374": "Abzug für unterstützte Personen",
+  "ch-zh-tax.line.income_total.394":
+    "Auf steuerbare Einkünfte in anderen Kantonen",
+  "ch-zh-tax.line.income_total.396": "Auf steuerbare Einkünfte im Ausland",
+  "ch-zh-tax.line.income_total.398":
+    "Steuerbares Einkommen im Kanton Zürich bzw. in der Schweiz",
+  "ch-zh-tax.sec.assets": "Vermögen im In- und Ausland",
+  "ch-zh-tax.line.assets.400": "Wertschriften und Guthaben",
+  "ch-zh-tax.line.assets.404": "Bargeld, Gold und andere Edelmetalle",
+  "ch-zh-tax.line.assets.406": "Lebens- und Rentenversicherungen",
+  "ch-zh-tax.line.assets.412": "Motorfahrzeuge",
+  "ch-zh-tax.line.assets.416": "Übrige Vermögenswerte",
+  "ch-zh-tax.line.assets.460": "Total der Vermögenswerte",
+  "ch-zh-tax.line.assets.470": "Schulden",
+  "ch-zh-tax.line.assets.490": "Steuerbares Vermögen gesamt",
+  "ch-zh-tax.line.assets.414": "Geschäfts-/Korporationsanteile",
+  "ch-zh-tax.line.assets.421": "Liegenschaften, zum Verkehrswert besteuert",
+  "ch-zh-tax.line.assets.422":
+    "Liegenschaften, zum Ertragswert besteuert (Land- oder Forstwirtschaft)",
+  "ch-zh-tax.line.assets.430":
+    "Eigenkapital Selbständigerwerbender ohne Geschäftswertschriften",
+  "ch-zh-tax.line.assets.494":
+    "Auf steuerbare Vermögenswerte in anderen Kantonen",
+  "ch-zh-tax.line.assets.496": "Auf steuerbare Vermögenswerte im Ausland",
+  "ch-zh-tax.line.assets.498": "Steuerbares Vermögen im Kanton Zürich",
+  "ch-zh-tax.line.assets.510": "Kapitalleistungen",
+  "ch-zh-tax.line.assets.516":
+    "Schenkungen, Erbvorbezug, Erbschaften, Beteiligung an Erbengemeinschaften, erhalten",
+  "ch-zh-tax.line.assets.519":
+    "Schenkungen, Erbvorbezug, Erbschaften, Beteiligung an Erbengemeinschaften, ausgerichtet",
+  "ch-zh-tax.own.person1": "Person 1 der Steuererklärung",
+  "ch-zh-tax.own.full_year_zurich":
+    "Das ganze Jahr im Kanton Zürich steuerpflichtig",
+  "ch-zh-tax.own.pension_fund_p1": "Zahlt Beiträge an die 2. Säule (Person 1)",
+  "ch-zh-tax.own.pension_fund_p2": "Zahlt Beiträge an die 2. Säule (Person 2)",
+  "ch-zh-tax.own.travel_kind_p1":
+    "Verkehrsmittel für den Arbeitsweg (Person 1)",
+  "ch-zh-tax.own.travel_kind_p2":
+    "Verkehrsmittel für den Arbeitsweg (Person 2)",
+  "ch-zh-tax.own.travel_ticket_cost_p1":
+    "Kosten des Abonnements für den Arbeitsweg (Person 1)",
+  "ch-zh-tax.own.travel_ticket_cost_p2":
+    "Kosten des Abonnements für den Arbeitsweg (Person 2)",
+  "ch-zh-tax.own.travel_days_p1":
+    "Tage mit Arbeitsweg, ohne Homeoffice (Person 1)",
+  "ch-zh-tax.own.travel_days_p2":
+    "Tage mit Arbeitsweg, ohne Homeoffice (Person 2)",
+  "ch-zh-tax.own.travel_km_per_day_p1":
+    "Kilometer pro Tag, hin und zurück (Person 1)",
+  "ch-zh-tax.own.travel_km_per_day_p2":
+    "Kilometer pro Tag, hin und zurück (Person 2)",
+  "ch-zh-tax.own.travel_reason_p1":
+    "Grund für das private Motorfahrzeug (Person 1)",
+  "ch-zh-tax.own.travel_reason_p2":
+    "Grund für das private Motorfahrzeug (Person 2)",
+  "ch-zh-tax.own.meal_days_p1": "Tage mit auswärtiger Verpflegung (Person 1)",
+  "ch-zh-tax.own.meal_days_p2": "Tage mit auswärtiger Verpflegung (Person 2)",
+  "ch-zh-tax.own.shift_days_p1":
+    "Tage mit Schicht- oder Nachtarbeit (Person 1)",
+  "ch-zh-tax.own.shift_days_p2":
+    "Tage mit Schicht- oder Nachtarbeit (Person 2)",
+  "ch-zh-tax.own.job_costs_actual_p1":
+    "Effektive übrige Berufskosten (Person 1)",
+  "ch-zh-tax.own.job_costs_actual_p2":
+    "Effektive übrige Berufskosten (Person 2)",
+  "ch-zh-tax.own.side_job_costs_actual_p1":
+    "Effektive Kosten des Nebenerwerbs (Person 1)",
+  "ch-zh-tax.own.side_job_costs_actual_p2":
+    "Effektive Kosten des Nebenerwerbs (Person 2)",
+  "ch-zh-tax.own.earned_income_other_p1":
+    "Erwerbseinkommen ohne Lohnausweis (Person 1)",
+  "ch-zh-tax.own.earned_income_other_p2":
+    "Erwerbseinkommen ohne Lohnausweis (Person 2)",
+  "ch-zh-tax.own.education_allowed_p1":
+    "Bedingungen für den Abzug der Weiterbildung erfüllt (Person 1)",
+  "ch-zh-tax.own.education_allowed_p2":
+    "Bedingungen für den Abzug der Weiterbildung erfüllt (Person 2)",
+  "ch-zh-tax.own.adult_children_in_education":
+    "Volljährige Kinder in Erstausbildung",
+  "ch-zh-tax.own.children_outside_household": "Kinder ausserhalb des Haushalts",
+  "ch-zh-tax.own.shared_custody": "Geteilte Obhut für ein Kind",
+  "ch-zh-tax.own.cash_and_metals": "Wert von Bargeld, Gold und Edelmetallen",
+  "ch-zh-tax.own.vehicle_value": "Wert der Motorfahrzeuge",
+  "ch-zh-tax.own.other_assets": "Wert der übrigen Vermögenswerte",
+  "ch-zh-tax.own.complete_income": "Keine weiteren Einkünfte",
+  "ch-zh-tax.own.complete_deductions": "Keine weiteren Abzüge",
+  "ch-zh-tax.own.complete_assets": "Keine weiteren Vermögenswerte",
+  "ch-zh-tax.note.own_entry_used":
+    "Ihre Eingabe gilt. Die Berechnung steht in den Schritten.",
+  "ch-zh-tax.note.own_entry_only": "Ihre Eingabe, ohne Berechnung.",
+  "ch-zh-tax.note.answer_missing": "Für diese Zeile fehlt eine Antwort.",
+  "ch-zh-tax.note.part_year":
+    "Nicht unterstützt: Steuerpflicht nur für einen Teil des Jahres in Zürich.",
+  "ch-zh-tax.step.own_entry": "Ihre Eingabe",
 };

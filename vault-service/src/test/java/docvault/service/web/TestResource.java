@@ -4,6 +4,7 @@ import com.fasterxml.jackson.core.JsonParser;
 import com.fasterxml.jackson.databind.exc.InvalidDefinitionException;
 import com.fasterxml.jackson.databind.exc.InvalidFormatException;
 import com.fasterxml.jackson.databind.type.TypeFactory;
+import io.quarkus.oidc.OIDCException;
 import io.quarkus.security.ForbiddenException;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.Consumes;
@@ -91,6 +92,13 @@ public class TestResource {
     public String fail() {
         throw new IllegalStateException(
                 "CANARY-message", new IllegalArgumentException("CANARY-cause"));
+    }
+
+    /** A resource asks Quarkus for a new token, and Keycloak does not answer. */
+    @GET
+    @Path("/tokens")
+    public String failWithoutKeycloak() {
+        throw new OIDCException("CANARY-message");
     }
 
     /** Our own code reads wrong JSON, for example from a store. */

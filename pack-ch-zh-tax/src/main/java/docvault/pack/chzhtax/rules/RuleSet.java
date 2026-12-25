@@ -11,7 +11,12 @@ interface RuleSet {
     List<RuleConstant> constants();
 
     /** In the order of the form. */
-    List<FormLine> formLines();
+    List<FormSection> sections();
+
+    /** One for each line that has a rule. */
+    List<LineInputs> inputs();
+
+    OpenRules open();
 
     /** In the order of the calculation: a formula uses only the lines above its own. */
     List<Formula> formulas();

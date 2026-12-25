@@ -84,19 +84,26 @@ If a paper covers two years, the reading gives no year. The user decides.
 
 ### 3.3 Rule set
 
-One Java class per tax year: `docvault.pack.chzhtax.rules.Rules2026`. It implements the package-internal interface `RuleSet` with three parts: constants, form lines, formulas. A later year is a **new class**, never an `if (year >= ...)` in an old one. Formulas that did not change are called from the new class. `RuleSets` finds the class of a year; the rest of the pack sees only `RuleSets`.
+One Java class per tax year: `docvault.pack.chzhtax.rules.Rules2026`. It implements the package-internal interface `RuleSet`: constants, sections of the form with their lines, inputs of each line, lines without support, formulas. A later year is a **new class**, never an `if (year >= ...)` in an old one. Formulas that did not change are called from the new class. `RuleSets` finds the class of a year; the rest of the pack sees only `RuleSets`.
 
 ```java
 interface RuleSet {
     List<RuleConstant> constants();
-    List<FormLine> formLines();          // in the order of the form
+    List<FormSection> sections();        // in the order of the form
+    List<LineInputs> inputs();           // values, own entries and other lines of each line (10.3)
+    OpenRules open();                    // topics and own entries that give NOT_SUPPORTED (10.2)
     List<Formula> formulas();            // in the order of section 11
 }
-record FormLine(String id, String originalName) { }     // section 10.1
+record FormSection(String shortId, String originalName, List<FormLine> all) { }  // section 10.2
+// Gives the ID, the text key and the original name of section 10.1
+record FormLine(String section, String code, Column column, String number, String name,
+                Kind kind) { }           // NORMAL, TOTAL (10.4) or OPEN = no rule
 interface Formula {
     String lineId();
-    // The last step holds the result. No step = no result, which is not 0
-    List<Step> steps(YearFacts facts, List<OwnEntry> entries, Map<String, Money> linesAbove);
+    Result result(YearFacts facts, List<OwnEntry> entries, Map<String, Money> otherLines);
+    // The last step holds the result. No step = no result, which is not 0.
+    // doubt = key of a note, if a person must look, for example because two values contradict
+    record Result(List<Step> steps, Optional<String> doubt) { }
 }
 record RuleConstant(String id, int year, Column column, BigDecimal value, Unit unit,
                     String sourceNeedId, String sourcePlace, LocalDate readOn, Status status) { }
@@ -149,12 +156,12 @@ The form has "Person 1" and "Person 2". The form text says: Person 1 is the sing
 
 Own entries are facts that no paper has. They are stored in the return (`PATCH /api/filings/{filingId}`). An own entry is typed by a person, so it counts as checked. IDs start with `ch-zh-tax.own.`. `OwnEntry` holds only money and text, so numbers, dates and codes are text.
 
-The rule set of the year gives this list to the core with `ownEntries(year)` (README 16, rule 16). `money` is true for the form "Money" and for `line_<form code>`. Each `line_` entry is in the list with its full ID, one for each line of 10.2 that has a form code and is no total (10.4). Supported lines are in it too: a line can become `NOT_SUPPORTED` through another entry (370, 376), and an entry can stand beside a calculated line. A year that is `ARCHIVE_ONLY` has an empty list. The core refuses each other ID: `invalid_field` in the API, `proposal_field_unknown` for a proposal.
+The rule set of the year gives this list to the core with `ownEntries(year)` (README 16, rule 16). `money` is true for the form "Money" and for `line_<form code>`. Each `line_` entry is in the list with its full ID, one for each line of 10.2 that has a form code and is no total (10.4). Supported lines are in it too: a line can become `NOT_SUPPORTED` through another entry (370, 376), and an entry can stand beside a calculated line. Lines with the same code hold the same amount, so they share one entry: `line_220` is for form 360 and for line 11.1. It has the text key of the first of these lines. It also counts for both columns; another amount for each column is not possible. A year that is `ARCHIVE_ONLY` has an empty list. The core refuses each other ID: `invalid_field` in the API, `proposal_field_unknown` for a proposal.
 
 | ID (short) | Form | Used for |
 |---|---|---|
 | `person1` | Person ID | Order of the lines |
-| `full_year_zurich` | `YES`, `NO` | `NO`: whole guide gets the note "not supported", no totals |
+| `full_year_zurich` | `YES`, `NO` | `NO`: each line is `NOT_SUPPORTED` with the note `ch-zh-tax.note.part_year`, no totals. Without an answer no total is `READY` |
 | `pension_fund_p1`, `_p2` | `YES`, `NO` | Upper limit of pillar 3a and premiums. Page 1 of the form asks the same. Proposed from line 10.1 of the salary certificate |
 | `travel_kind_p1`, `_p2` | `NONE`, `PUBLIC`, `BICYCLE`, `CAR`, `MOTORCYCLE` | Line 220 / 240 |
 | `travel_ticket_cost_p1`, `_p2` | Money | Cost of the public transport pass |
@@ -169,12 +176,12 @@ The rule set of the year gives this list to the core with `ownEntries(year)` (RE
 | `education_allowed_p1`, `_p2` | `YES`, `NO` | Condition of line 292 |
 | `adult_children_in_education` | Whole number | Line 370 |
 | `children_outside_household` | Whole number | Line 372: `NOT_SUPPORTED` if more than 0 |
-| `shared_custody` | `YES`, `NO` | `YES`: lines 370 and 376 are `NOT_SUPPORTED` |
+| `shared_custody` | `YES`, `NO` | `YES`: lines 370 and 376 are `NOT_SUPPORTED`. Without an answer they are not `READY` |
 | `cash_and_metals`, `vehicle_value`, `other_assets` | Money | Lines 404, 412, 416 |
 | `complete_income`, `complete_deductions`, `complete_assets` | `YES` | "I have nothing else to declare here". Needed for totals (10.4) |
 | `line_<form code>` | Money, and note | Own amount for a line, above all for one that the pack does not support |
 
-An own entry never replaces a calculated line silently. If both exist, the guide shows both, uses the own entry, and shows the note `ch-zh-tax.note.own_entry_used`.
+An own entry never replaces a calculated line silently. If both exist, the guide shows both, uses the own entry, and shows the note `ch-zh-tax.note.own_entry_used`. The own entry is then the last step, after those of the calculation. It never makes a line `READY` that has an unchecked value or another reason of 10.3.
 
 ---
 
@@ -596,37 +603,64 @@ A finding is a question, not advice: "Did you pay into pillar 3a?" The text neve
 
 Each page of the guide shows: "Working paper, not a tax form" (FR-80).
 
-**Two columns.** From line 11 on, the form has one column for state tax and one for federal tax. `GuideField` has one amount. So such a line is two fields with the endings `.state` and `.federal`. The page draws them side by side.
+**Two columns.** The deductions, the calculation of the income and most results of the forms 360, 365, 367 and 370 have one column for state tax and one for federal tax. `GuideField` has one amount. So such a line is two fields with the endings `.state` and `.federal`. The page draws them side by side. The incomes, the assets, the lists and the amounts really paid (262, 263, 276, 278) have one column, and one field without an ending.
 
-`originalName` holds the line number, the name and the code: `11.1 Person 1 - Berufsauslagen (220)`.
+The ID of a line is `ch-zh-tax.line.<section>.<code>` with its ending. The section is needed, because the form has the same code in two places, for example 220 in `job_costs` and in `deductions`. A line without a code has a short ID.
+
+`originalName` holds the line number, the name and the code: `11.1 Berufsauslagen bei unselbständiger Erwerbstätigkeit - Person 1 (220)`. A line that prints only "Person 1" gets the words of its heading. Amounts, rates and dates in a name of the form are left out: they change each year.
 
 ### 10.2 Sections and lines
 
-| Section `ch-zh-tax.sec.` | Original name | Lines (code) in the MVP |
-|---|---|---|
-| `persons` | Personalien, Berufs- und Familienverhältnisse | Text only: pension fund yes or no, children, supported persons |
-| `income` | Einkünfte im In- und Ausland | 1.1 (100 to 103), 1.2, 3.3 (140, 141), 3.4 (142, 143), 4.1 (150), 7 (199) |
-| `job_costs` | Form 360 Berufsauslagen | Person 1: 201, 202, 204, 205, 206, 208, 210, 212, 213, 216, 217, 220. Person 2: 221, 222, 224, 225, 226, 228, 230, 232, 233, 236, 237, 240 |
-| `premiums` | Form 365 Versicherungsprämien | 601 to 607, 611 to 616, 270 |
-| `education` | Form 367 Aus- und Weiterbildungskosten | 2900 to 2905, 2920, 2921, 292 |
-| `securities` | Form 340 Wertschriften- und Guthabenverzeichnis | One line per statement or bank paper; 400, 539, 542, 150, 540 |
-| `debts` | Form 355 Schuldenverzeichnis | 3200, 3201 |
-| `health` | Form 370 Krankheits- und Unfallkosten | 300 to 305, 307, 317, 318, 314, 313, 319, 320 |
-| `deductions` | Abzüge | 220, 240, 250, 260 to 264, 276, 278, 270, 280, 292, 283, 284, 376, 290, 299 |
-| `income_total` | Einkommensberechnung | 199, 299, 310, 320, 324, 350, 370, 365, 390 |
-| `assets` | Vermögen im In- und Ausland | 400, 404, 406, 412, 416, 460, 470, 490 |
+Codes in the order of the form, read on 25.12.2026. "One" and "Two" = columns (10.1). "Open" = the pack knows the line, but has no rule for it: it is `NOT_SUPPORTED` and shown only if a paper or an own entry points to it. T-PAC-07 compares the table with the pack.
 
-Recognised but `NOT_SUPPORTED`: lines 2 (120 to 123), 3.1 (130, 131), 3.2 (134 to 137), 4.2 (151), 5 (160 to 164), 6 (188), 13 (254 to 256), 16.4 (3160), 372, 374, 26 (394, 396), 31 (421, 422), 32 (430), 414, 36 (494, 496), 40 (510), 50 (516, 519). They are shown only if a paper or an own entry points to them.
+| Section `ch-zh-tax.sec.` | Original name | One | Two | Open, one | Open, two |
+|---|---|---|---|---|---|
+| `persons` | Personalien | `pension_fund_p1`, `pension_fund_p2`, `children`, `supported` | - | - | - |
+| `income` | Einkünfte im In- und Ausland | 100, 101, 102, 103, 140, 141, 142, 143, 150, 199 | - | 120, 121, 122, 123, 130, 131, 134, 135, 136, 137, 151, 160, 161, 162, 163, 164, 188 | - |
+| `job_costs` | Formular 360 Berufsauslagen | - | 201, 202, 204, 205, 206, 208, 210, 212, 213, 216, 217, 220, 221, 222, 224, 225, 226, 228, 230, 232, 233, 236, 237, 240 | - | 2860, 2861 |
+| `premiums` | Formular 365 Versicherungsprämien | 601, 602, 603, 604, 607, 605, 606 | 611, 612, 613, 614 (state), 615 (federal), 616, 270 | - | - |
+| `education` | Formular 367 Berufsorientierte Aus- und Weiterbildungskosten | 2900, 2903, 2901, 2904, 2902, 2905 | 2920, 2921, 292 | - | - |
+| `securities` | Formular 340 Wertschriften- und Guthabenverzeichnis | 400, 539, 542, 150, 540 | - | - | - |
+| `debts` | Formular 355 Schuldenverzeichnis | 3200, 3201 | - | - | - |
+| `health` | Formular 370 Aufstellung über Krankheits- und Unfallkosten | 300, 301, 302, 303, 304, 305, 307, 317, 308, 318, 314 | 313, 319, 320 | 311, 312, 315 | - |
+| `deductions` | Abzüge | 262, 263, 276, 278 | 220, 240, 250, 260, 261, 264, 270, 280, 292, 283, 284, 376, 290, 299 | - | 254, 255, 256, 3160 |
+| `income_total` | Einkommensberechnung | - | 199, 299, 310, 320, 324, 350, 370, 365 (federal), 390 | - | 372, 374, 394 (state), 396, 398 |
+| `assets` | Vermögen im In- und Ausland | 400, 404, 406, 412, 416, 460, 470, 490 | - | 414, 421, 422, 430, 494, 496, 498, 510, 516, 519 | - |
+
+- 1.1 (main job) is 100 for person 1 and 101 for person 2. 1.2 (side job) is 102 and 103.
+- `persons` has text only: pension fund yes or no, children, supported persons. Page 1 of the form has no codes.
+- `job_costs`: person 2 has the code of person 1 + 20, except 2861.
+- `securities`: one more line per statement or bank paper comes with the rules C04 and C05.
+- Not lines, but inputs beside a line: 960 to 967 (amount and percent of the pensions 134 to 137), 1641 (months of 164), 2561 (annuities paid, for 256), and the boxes of line 7 of form 360, which `travel_reason` covers: 2041 to 2044 on the page of person 1, 2241 to 2244 on the page of person 2.
+
+**Lines of a topic (T).** A paper `unsupported_tax_paper` opens these lines by its `topic`. We chose them by the names in form 300. A paper without a known topic opens the lines of all topics, so it is never silent. If it is not clear whose paper it is, it opens the lines of both persons. The own entry `children_outside_household` above 0 opens line 372. T-PAC-03 compares the table with the pack.
+
+| Topic | Person 1 | Person 2 |
+|---|---|---|
+| `PENSION` | `income.130`, `income.134` | `income.131`, `income.136` |
+| `REAL_ESTATE` | `income.188`, `assets.421`, `assets.422` | `income.188`, `assets.421`, `assets.422` |
+| `ALIMONY` | `income.160`, `income.161`, `deductions.254`, `deductions.255` | `income.160`, `income.161`, `deductions.254`, `deductions.255` |
+| `SELF_EMPLOYMENT` | `income.120`, `income.122`, `assets.430` | `income.121`, `income.123`, `assets.430` |
+| `INHERITANCE` | `assets.516`, `assets.519` | `assets.516`, `assets.519` |
+| `DISABILITY` | `deductions.3160` | `deductions.3160` |
+| `FOREIGN` | `income_total.396`, `assets.496` | `income_total.396`, `assets.496` |
+| `CAPITAL_BENEFIT` | `assets.510` | `assets.510` |
 
 ### 10.3 State of a line
 
 | State | Rule |
 |---|---|
-| `EMPTY` | No value and no own entry |
-| `NEEDS_CHECK` | A value is not checked; or a constant is `PRELIMINARY`; or a needed own entry is missing; or two values contradict; or no source is approved (section 2) |
+| `EMPTY` | No value, no own entry and no other line that goes to it; or the formula finds nothing to write |
+| `NEEDS_CHECK` | A value is not checked; or a constant is `PRELIMINARY`; or a needed own entry is missing; or two values contradict; or another line that it uses is not `READY` or `EMPTY`; or the line has no formula yet; or no source is approved (section 2) |
 | `READY` | All values count as checked, all needed own entries exist, all constants are confirmed |
 | `IMPORT_IN_FORM` | The line of an eSteuerauszug in section `securities` |
-| `NOT_SUPPORTED` | The pack has no rule. With an own entry `line_<code>` it becomes `READY` with the note "own entry, no calculation" |
+| `NOT_SUPPORTED` | The pack has no rule. With an own entry `line_<code>` it becomes `READY` with the note "own entry, no calculation" (`ch-zh-tax.note.own_entry_only`) |
+
+- The class `LineInputs` says for each line which values, own entries and other lines it uses, by the rules of section 11. The state comes from there and from the operands of the steps. So a formula cannot forget a value that nobody checked.
+- An answer that is missing, or a text that the pack cannot read, gives the note `ch-zh-tax.note.answer_missing`. The same note stands at a line if a paper does not say what the pack must know: whose it is (`person1`, person of the paper), or one of the fields `side_job`, `paid_directly`, `in_insurer_overview` or of 6.6 that choose the line. Such a paper stands at each line that it can belong to.
+- A field that chooses the line does so only if it is checked. Else a wrong reading "not paid directly" would hide an amount.
+- A `CALCULATED` value counts as not checked: the pack does not see its inputs in `ValueFact`. This changes with the first calculated value of the pack.
+- `children` and `supported` in `persons` are `NEEDS_CHECK` if the household has such a person. No own entry says that a person looked at them (section 23).
 
 ### 10.4 Totals
 
@@ -650,8 +684,8 @@ Names: `min`, `max`, `clamp(x, low, high)`. `S` = state column, `F` = federal co
 
 | No. | Line | Rule |
 |---|---|---|
-| C01 | 100 to 103 | `net_salary`, one line per certificate with `side_job` = no. More than 2 per person: `NEEDS_CHECK` with the note "add a list" |
-| C02 | 1.2 | `net_salary` with `side_job` = yes, per person |
+| C01 | 100, 101 | Per person: sum of `net_salary` of the certificates with `side_job` = no. More than one certificate: `NEEDS_CHECK` with the note "add a list" |
+| C02 | 102, 103 | `net_salary` with `side_job` = yes, per person |
 | C03 | 140 to 143 | Daily and family allowances with `paid_directly` = yes. `UNEMPLOYMENT` goes to 140/141, the rest to 142/143 |
 | C04 | 539, 542, 150 | Column A = sum of `income_a`. Column B = sum of `income_b`. 150 = A + B |
 | C05 | 540 | 35% of column A. Compare with the sum of the claims on the papers |
@@ -672,7 +706,7 @@ Names: `min`, `max`, `clamp(x, low, high)`. `S` = state column, `F` = federal co
 | C20 | 292 | Per person: `min(costs - paid by others, limit)`. Only with `education_allowed` = yes |
 | C21 | 283 | Flat: `min(3 per mille x managed securities, 6'000)`. Or actual: sum of `expense_item`. Never both. The guide shows both; the user decides |
 | C22 | 284 | Party donations: `min(sum, limit)`. Other content: own entry |
-| C23 | 376 | Per child: `min(allowed cost, limit)`. Allowed cost = `costs_total` - `meals_part` - `subsidy`. If `costs_flat` = yes, 80% of `costs_total`. Child in its 14th year: `NEEDS_CHECK`, only costs before the birthday count |
+| C23 | 376 | Per child: `min(allowed cost, limit)`. Allowed cost = `costs_total` - `meals_part` - `subsidy`. If `costs_flat` = yes, S: `costs_total` less `childcare_flat_part`; F: `NEEDS_CHECK`, no source yet (section 12). Child in its 14th year: `NEEDS_CHECK`, only costs before the birthday count |
 | C24 | 290 | Only with a `PARTNER` and two earned incomes. Rest income of a person = earned income - job costs - 3a - purchase 2nd pillar. `L` = the lower rest income. S: `min(L, 6'200)`. F: `L <= 0`: 0. `L < 8'600`: `L`. Else `clamp(50% x L, 8'600, 14'100)` |
 | C25 | 299 | Sum of the deduction lines per column |
 | C26 | 310 | 199 - 299 |
@@ -698,40 +732,73 @@ Notes on hard cases:
 
 ## 12. Constants for 2026
 
-Read on 23.12.2026 in the official files linked in section 18. ID = `ch-zh-tax.2026.` + short ID, and the ending of the column if the two columns differ (3.3, rule 1), for example `ch-zh-tax.2026.travel_limit.state`. All `PRELIMINARY` until slice 19. "Guide" = Zurich guide 2026 (part-year edition), page number as printed.
+Read on 25.12.2026, each one, in the official files linked in section 18. All `PRELIMINARY` until slice 19. T-PAC-09 compares each row with the pack.
 
-| Constant | State | Federal | Place |
-|---|---|---|---|
-| `travel_limit` | CHF 5'200 | CHF 3'300 | Guide p. 12; form 360 |
-| `travel_bicycle` | CHF 700 | CHF 700 | Form 360, line 1.2 |
-| `travel_car_km`, `travel_motorcycle_km` | CHF 0.75, CHF 0.40 | same | Form 360, line 1.3 |
-| `travel_days_usual` | 240 days | same | Form 360, line 1.3 |
-| `meal_day_full`, `meal_year_full` | CHF 15, CHF 3'200 | same | Form 360, line 2.1 |
-| `meal_day_reduced`, `meal_year_reduced` | CHF 7.50, CHF 1'600 | same | Form 360, line 2.1 |
-| `shift_day`, `shift_year` | CHF 15, CHF 3'200 | same | Form 360, line 2.2 |
-| `job_costs_rate`, `_min`, `_max` | 3%, CHF 2'000, CHF 4'000 | same | Form 360, line 3 |
-| `side_job_rate`, `_min`, `_max` | 20%, CHF 800, CHF 2'400 | same | Form 360, line 5 |
-| `pillar3a_small` | CHF 7'258 | CHF 7'258 | Guide p. 14; ZStB 31.1 |
-| `pillar3a_rate`, `pillar3a_large` | 20%, CHF 36'288 | same | Guide p. 14; ZStB 31.1 |
-| `pillar3a_purchase` | CHF 7'258 | same | Guide p. 14 |
-| `premium_couple` / without 2nd pillar and 3a | CHF 5'800 / 8'700 | CHF 3'700 / 5'550 | Guide p. 14; form 365 |
-| `premium_single` / without | CHF 2'900 / 4'350 | CHF 1'800 / 2'700 | same |
-| `premium_child`, `premium_supported` | CHF 1'300 | CHF 700 | Form 365, line B3 |
-| `education_limit` | CHF 12'600 | CHF 13'000 | Guide p. 15; form 367 |
-| `asset_cost_rate`, `asset_cost_limit` | 3 per mille, CHF 6'000 | same | Guide p. 16; ZStB 30.1 |
-| `party_couple`, `party_single` | CHF 21'000, CHF 10'500 | CHF 10'600 for both | Guide p. 16 |
-| `childcare_limit`, age | CHF 25'300, under 14 | CHF 25'800, under 14 | Guide p. 17 |
-| `childcare_flat_part` | 20% not deductible | to be taken from the corpus | ZStB 34.1, no. 44 |
-| `two_earners` | max. CHF 6'200 | 50%, min. CHF 8'600, max. CHF 14'100 | Guide p. 17 |
-| `health_own_share` | 5% of line 21 | 5% of line 21 | Guide p. 18 |
-| `diet_flat` | CHF 2'500 | see the federal circular | Guide p. 18; ZStB 32.1 |
-| `donation_min`, `donation_rate` | CHF 100, 20% of line 21 | same | Guide p. 18 |
-| `child_deduction` | CHF 9'400 | CHF 6'800 | Guide p. 19; form 300 |
-| `couple_deduction` | none | CHF 2'800 | Guide p. 20; form 300 |
-| `debt_interest_extra` | CHF 50'000 | same | Guide p. 13 |
-| `withholding_rate` | 35% | - | Form 340 |
+- ID = `ch-zh-tax.2026.` + short ID. With one value for both columns (`same`) it has no ending. Else each column has its own constant with the ending `.state` or `.federal` (3.3, rule 1), for example `ch-zh-tax.2026.travel_limit.state`. `-` = this row gives no constant for the column.
+- "Source" is the short ID of 18.1, "Place" the `sourcePlace` in German. "S." is the printed page.
+- "Also read in" = a second paper with the same number. It can cover only one of the two columns: "law" (§ 26, 31, 32, 34 of the [tax law](https://www.notes.zh.ch/appl/zhlex_r.nsf/WebView/27A2B2527CE30B98C1258D2A0028E439/$File/631.1_8.6.97_131.pdf), edition of 1.1.2026) holds state limits, "letter 220" (its [2026 column](https://www.estv.admin.ch/dam/de/sd-web/sqbIsYvx0tZg/2-220-D-2026-de.pdf)) federal ones. Slice 19 needs two sources for each constant where two exist.
+- `_no_pension` = no contributions to the 2nd pillar and pillar 3a.
 
-Second source: most state limits are also in the [tax law of Zurich](https://www.notes.zh.ch/appl/zhlex_r.nsf/WebView/27A2B2527CE30B98C1258D2A0028E439/$File/631.1_8.6.97_131.pdf) (edition of 1.1.2026, § 31 and § 34), most federal limits in the 2026 column of [circular letter 220](https://www.estv.admin.ch/dam/de/sd-web/sqbIsYvx0tZg/2-220-D-2026-de.pdf). Slice 19 needs two sources for each constant where two exist.
+| Constant | State | Federal | Source | Place | Also read in |
+|---|---|---|---|---|---|
+| `travel_limit` | CHF 5'200 | CHF 3'300 | `zh_guide_2026_part` | S. 12, Berufsauslagen, Ziffer 1 | Form 360; law § 26; letter 220 |
+| `travel_bicycle` | CHF 700 | same | `zh_guide_2026_part` | S. 12, Berufsauslagen, Ziffer 1 | Form 360, 1.2; letter 220 |
+| `travel_car_km` | CHF 0.75 per km | same | `zh_guide_2026_part` | S. 12, Berufsauslagen, Ziffer 1 | Form 360, 1.3; letter 220 |
+| `travel_motorcycle_km` | CHF 0.40 per km | same | `zh_guide_2026_part` | S. 12, Berufsauslagen, Ziffer 1 | Form 360, 1.3; letter 220 |
+| `travel_days_usual` | 240 days | same | `zh_form_360_2026` | Ziffer 1.3 | - |
+| `meal_day_full` | CHF 15 per day | same | `zh_guide_2026_part` | S. 12, Berufsauslagen, Ziffer 2.1 | Form 360, 208; letter 220 |
+| `meal_year_full` | CHF 3'200 | same | `zh_guide_2026_part` | S. 12, Berufsauslagen, Ziffer 2.1 | Form 360, 208; letter 220 |
+| `meal_day_reduced` | CHF 7.50 per day | same | `zh_guide_2026_part` | S. 12, Berufsauslagen, Ziffer 2.1 | Form 360, 206; letter 220 |
+| `meal_year_reduced` | CHF 1'600 | same | `zh_guide_2026_part` | S. 12, Berufsauslagen, Ziffer 2.1 | Form 360, 206; letter 220 |
+| `shift_day` | CHF 15 per day | same | `zh_guide_2026_part` | S. 12, Berufsauslagen, Ziffer 2.2 | Form 360, 210 |
+| `shift_year` | CHF 3'200 | same | `zh_guide_2026_part` | S. 12, Berufsauslagen, Ziffer 2.2 | Form 360, 210 |
+| `job_costs_rate` | 3% | same | `zh_guide_2026_part` | S. 13, Berufsauslagen, Ziffer 3 | Form 360, 212 |
+| `job_costs_min` | CHF 2'000 | same | `zh_guide_2026_part` | S. 13, Berufsauslagen, Ziffer 3 | Form 360, 212; letter 220 |
+| `job_costs_max` | CHF 4'000 | same | `zh_guide_2026_part` | S. 13, Berufsauslagen, Ziffer 3 | Form 360, 212; letter 220 |
+| `side_job_rate` | 20% | same | `zh_guide_2026_part` | S. 13, Berufsauslagen, Ziffer 5 | Form 360, 216 |
+| `side_job_min` | CHF 800 | same | `zh_guide_2026_part` | S. 13, Berufsauslagen, Ziffer 5 | Form 360, 216; letter 220 |
+| `side_job_max` | CHF 2'400 | same | `zh_guide_2026_part` | S. 13, Berufsauslagen, Ziffer 5 | Form 360, 216; letter 220 |
+| `pillar3a_small` | CHF 7'258 | same | `zh_guide_2026_part` | S. 14, Beiträge an die 3. Säule a, Ziffer 14 | ZStB 31.1, row 2025/2026 |
+| `pillar3a_rate` | 20% | same | `zh_guide_2026_part` | S. 14, Beiträge an die 3. Säule a, Ziffer 14 | ZStB 31.1 |
+| `pillar3a_large` | CHF 36'288 | same | `zh_guide_2026_part` | S. 14, Beiträge an die 3. Säule a, Ziffer 14 | ZStB 31.1, row 2025/2026 |
+| `pillar3a_purchase` | CHF 7'258 | same | `zh_guide_2026_part` | S. 14, Beiträge an die 3. Säule a, Ziffer 14 | - |
+| `premium_couple` | CHF 5'800 | CHF 3'700 | `zh_form_365_2026` | Teil B, Ziffer 1, Code 611 | Guide p. 14, 15; law § 31; letter 220 |
+| `premium_couple_no_pension` | CHF 8'700 | CHF 5'550 | `zh_form_365_2026` | Teil B, Ziffer 1, Code 611 | Guide p. 14, 15; letter 220 |
+| `premium_single` | CHF 2'900 | CHF 1'800 | `zh_form_365_2026` | Teil B, Ziffer 2, Code 612 | Guide p. 15; law § 31; letter 220 |
+| `premium_single_no_pension` | CHF 4'350 | CHF 2'700 | `zh_form_365_2026` | Teil B, Ziffer 2, Code 612 | Guide p. 15; letter 220 |
+| `premium_child` | CHF 1'300 | CHF 700 | `zh_form_365_2026` | Teil B, Code 613 | Guide p. 15; law § 31; letter 220 |
+| `premium_supported` | CHF 1'300 | - | `zh_form_365_2026` | Teil B, Code 614 | Guide p. 15; law § 31 |
+| `premium_supported` | - | CHF 700 | `zh_form_365_2026` | Teil B, Code 615 | Guide p. 15; letter 220 |
+| `education_limit` | CHF 12'600 | CHF 13'000 | `zh_form_367_2026` | Zulässiger Abzug, Codes 2920 und 2921 | Guide p. 15; law § 31; letter 220 |
+| `asset_cost_rate` | 3 per mille | same | `zh_guide_2026_part` | S. 16, Pauschale zu Ziffer 16.3 | ZStB 30.1, D.I |
+| `asset_cost_limit` | CHF 6'000 | same | `zh_guide_2026_part` | S. 16, Pauschale zu Ziffer 16.3 | ZStB 30.1, D.I |
+| `party_couple` | CHF 21'000 | CHF 10'600 | `zh_guide_2026_part` | S. 16, Beiträge an politische Parteien, Ziffer 16.5 | Law § 31; letter 220 |
+| `party_single` | CHF 10'500 | CHF 10'600 | `zh_guide_2026_part` | S. 16, Beiträge an politische Parteien, Ziffer 16.5 | Law § 31; letter 220 |
+| `childcare_limit` | CHF 25'300 | CHF 25'800 | `zh_guide_2026_part` | S. 17, Abzug für fremdbetreute Kinder, Ziffer 16.6 | Form 300, 376; law § 31; letter 220 |
+| `childcare_age` | 14 years | same | `zh_guide_2026_part` | S. 17, Abzug für fremdbetreute Kinder, Ziffer 16.6 | Law § 31; ZStB 34.1, no. 42 |
+| `childcare_flat_part` | 20% | - | `zstb_34_1` | Rz 44 | - |
+| `two_earners_rate` | - | 50% | `zh_guide_2026_part` | S. 17, Sonderabzug, Ziffer 17 | - |
+| `two_earners_min` | - | CHF 8'600 | `zh_guide_2026_part` | S. 17, Sonderabzug, Ziffer 17 | Letter 220 |
+| `two_earners_max` | CHF 6'200 | CHF 14'100 | `zh_guide_2026_part` | S. 17, Sonderabzug, Ziffer 17 | Law § 31; letter 220 |
+| `health_own_share` | 5% | same | `zh_guide_2026_part` | S. 18, Krankheits- und Unfallkosten, Ziffer 22.1 | Form 370, 319; ZStB 32.1, no. 1 |
+| `diet_flat` | CHF 2'500 | - | `zstb_32_1` | Ziffer 2 b | Form 370 |
+| `diet_flat` | - | CHF 2'500 | `estv_circular_11` | Ziffer 3.2.10 | Form 370 |
+| `donation_min` | CHF 100 | same | `zh_guide_2026_part` | S. 18, Gemeinnützige Zuwendungen, Ziffer 22.2 | Law § 32; letter 220 |
+| `donation_rate` | 20% | same | `zh_guide_2026_part` | S. 18, Gemeinnützige Zuwendungen, Ziffer 22.2 | Law § 32 |
+| `child_deduction` | CHF 9'400 | CHF 6'800 | `zh_guide_2026_part` | S. 19, Kinderabzug, Ziffer 24.1 | Form 300, 370; law § 34; letter 220 |
+| `couple_deduction` | - | CHF 2'800 | `zh_guide_2026_part` | S. 20, Abzug für Ehegatten, Ziffer 24.3 | Form 300, 365; letter 220 |
+| `debt_interest_extra` | CHF 50'000 | same | `zh_guide_2026_part` | S. 13, Schuldzinsen, Ziffer 12 | Law § 31 |
+| `withholding_rate` | 35% | same | `zh_form_340_2026` | Code 540 | - |
+
+What the number means, where the short ID does not say it:
+
+- `travel_days_usual`: the form says "in der Regel begrenzt auf 240 Tage". It is no hard limit.
+- `childcare_age`: the child has not completed its 14th year.
+- `donation_min`: the donations of the year **reach** CHF 100. `donation_rate` and `health_own_share` count from line 21 of the same column.
+- `diet_flat`: only for a lasting diet that is necessary for life, not for diabetes at the federal tax. No rule of section 11 uses it, because line 315 is not supported (10.2).
+- `withholding_rate`: line 540 has one column, so the constant has no ending.
+
+**No constant, because no source was read:** the federal part of a flat childcare bill that is not deductible (`childcare_flat_part.federal`). The rule of 20% is an order of the canton for its own tax. Until a federal source is found, C23 gives no federal result for a bill with `costs_flat` = yes (section 23).
 
 Tariffs and tax multipliers are not in the pack.
 
@@ -903,12 +970,12 @@ The app does **not** calculate a last day. It does not know the day of delivery,
 
 Not built until the tax office confirms a receiver. The leaflet [109c.3](https://www.zh.ch/de/steuern-finanzen/steuern/treuhaender/steuerbuch/steuerbuch-definition/zstb-109c-3.html) names the web service of registered makers, with valid XML, Zurich tax logic and the attachment rules. No automatic right to access exists. An import of such a file by a private person: not found, not verified.
 
-What we do now, so that it stays possible: each guide line has a row in a mapping table (class `EchMapping`, test: every supported line has one). Names below exist in the schemas of [eCH-0119 V4.0.0](https://www.ech.ch/de/ech/ech-0119/4.0.0) and [eCH-0278 V1.0.0](https://www.ech.ch/de/ech/ech-0278/1.0.0).
+What we do now, so that it stays possible: each guide line has a row in a mapping table (class `EchMapping`), or a reason why it has none. T-PAC-07 compares both tables with the pack. Names below exist in the schemas of [eCH-0119 V4.0.0](https://www.ech.ch/de/ech/ech-0119/4.0.0) and [eCH-0278 V1.0.0](https://www.ech.ch/de/ech/ech-0278/1.0.0).
 
 | Code | eCH-0278 | eCH-0119 |
 |---|---|---|
-| 100 to 103 | `dependentEmployment` / `employedRevenue` | `employedMainRevenue` |
-| 1.2 | `employedRevenue` with `isSidelineRevenue` | `employedSidelineRevenue` |
+| 100, 101 | `dependentEmployment` / `employedRevenue` | `employedMainRevenue` |
+| 102, 103 | `employedRevenue` with `isSidelineRevenue` | `employedSidelineRevenue` |
 | 140, 141 | `unemploymentInsurance` | `unemploymentInsurance` |
 | 142, 143 | `childAndFamilyAllowances` | `childAllowances` |
 | 150 | `capitalIncome` | `securitiesRevenue` |
@@ -928,7 +995,29 @@ What we do now, so that it stays possible: each guide line has a row in a mappin
 | 370, 365 | `homeChild`, `partner` | `socialDeductionHomeChild`, `socialDeductionPartner` |
 | 400, 470, 490 | `assets`, `liabilities`, `netAssets` | `movablePropertySecuritiesAndAssets`, `totalAmountLiabilities`, `totalAmountFiscalAssets` |
 
-The meaning of each pair was compared by name only: check it with the text of both standards before the export is built. Line 264 shows the risk: eCH-0119 is from 2021, the 3a purchase is from 2026.
+**Supported lines without a pair.** `all others` = each line of the section whose code is not in the table above.
+
+| Section | Codes | Reason |
+|---|---|---|
+| `persons` | all others | `PERSONAL_DATA` |
+| `job_costs` | all others | `SUB_FORM` |
+| `premiums` | all others | `SUB_FORM` |
+| `education` | all others | `SUB_FORM` |
+| `securities` | 539, 542 | `SUB_FORM` |
+| `securities` | 540 | `NOT_LOOKED_FOR` |
+| `debts` | all others | `SUB_FORM` |
+| `health` | all others | `SUB_FORM` |
+| `deductions` | 262, 263, 276, 278 | `PAID_AMOUNT` |
+| `deductions` | 284 | `NOT_LOOKED_FOR` |
+| `income_total` | 390 | `NOT_LOOKED_FOR` |
+| `assets` | 404, 406, 412, 416, 460 | `NOT_LOOKED_FOR` |
+
+- `SUB_FORM`: the result of the line is in a line of the return. That the standards have no element for the line itself is not verified.
+- `PAID_AMOUNT`: the amount really paid. The deduction is in another line.
+- `PERSONAL_DATA`: the line has no amount, and the vault does not hold what the export needs.
+- `NOT_LOOKED_FOR`: nobody has looked for the element in the two standards yet.
+
+Each pair is `NOT_VERIFIED` in the pack. The meaning of each pair was compared by name only: check it with the text of both standards before the export is built. Line 264 shows the risk: eCH-0119 is from 2021, the 3a purchase is from 2026.
 
 The export needs data that the vault does not hold today: AHV number, address, religion. It would ask for them at the export and not store them.
 
@@ -1006,7 +1095,7 @@ Not corpus, but tools: [Kursliste of the ESTV](https://www.ictax.admin.ch/extern
 
 ## 20. Texts and page
 
-Text keys: `ch-zh-tax.name`, `.guide.<form>`, `.type.<id>`, `.field.<id>`, `.own.<id>`, `.own.<id>.help`, `.check.<id>`, `.ov.<id>`, `.find.<id>`, `.sec.<id>`, `.line.<code>`, `.att.<id>`, `.src.<id>`, `.note.<id>`, `.step.<operation>`. Files: `ui/src/packs/ch-zh-tax/de.*` and `en.*`. German names of papers and lines are `originalName` and stay German in the English UI.
+Text keys: `ch-zh-tax.name`, `.guide.<form>`, `.type.<id>`, `.field.<id>`, `.own.<id>`, `.own.<id>.help`, `.check.<id>`, `.ov.<id>`, `.find.<id>`, `.sec.<id>`, `.line.<section>.<code>` (also for an own entry `line_<code>`), `.att.<id>`, `.src.<id>`, `.note.<id>`, `.step.<operation>`. Files: `ui/src/packs/ch-zh-tax/de.*` and `en.*`. German names of papers and lines are `originalName` and stay German in the English UI.
 
 The German text of a type or field is its `originalName` without the number or letter of the form, for example "Nettolohn" for "11 Nettolohn". So sections 5 and 6 say where each German word comes from, and what is not verified there is not verified here. T-PAC-08 compares them.
 
@@ -1078,8 +1167,12 @@ G1 to G4 and G8 to G11 are settled: README, sections 9.9 and 16, has the change.
 | Year of a medical bill: bill date or payment date | Corpus: ZStB 32.1, federal circular 11; else tax office |
 | Rounding of form lines | Demo of ZHprivateTax; else tax office |
 | Amounts in the lists for childcare and health costs (section 14) | ZStB 34.1, no. 46, and ZStB 32.1; else tax office |
+| Federal part of a flat childcare bill that is not deductible (section 12) | A federal paper in the corpus; else tax office |
 | Part-time and part-year rule for flat job costs | Text of the order behind ZStB 26.1 |
 | 3a purchase and the two-earner deduction (C24) | Tax office or tax expert |
+| How the user confirms the lines `children` and `supported` (10.3). Without it, the return of a family cannot be `READY` | Owner, before the state of the return is built |
+| One own entry `line_<code>` for both columns (4.2): is it enough for lines where state and federal tax differ? | Owner, before the page of the guide is built |
+| Lines of a topic without support (10.2) | Tax office or tax expert |
 | Names and order in ZHprivateTax 2026, accepted file types | Demo, when the 2026 version is online |
 | Review of rules C01 to C35 by a tax expert | Owner decides (see D8). Until then the owner checks them |
 | Liability for a wrong guide | Lawyer (NFR-37) |

@@ -30,6 +30,18 @@
         "port": { "$ref": "#/$defs/port" }
       }
     },
+    "login": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["url"],
+      "properties": {
+        "url": {
+          "description": "The address of the realm in Keycloak. The browser uses the same one.",
+          "type": "string",
+          "pattern": "^https://[a-z0-9]+([.-]+[a-z0-9]+)*(:[0-9]{1,5})?/realms/[a-z0-9]+(-[a-z0-9]+)*$"
+        }
+      }
+    },
     "secrets": {
       "description": "Names of Secrets that exist already, never a value.",
       "type": "object",
@@ -39,6 +51,8 @@
         "databaseApp",
         "databaseWorker",
         "databaseCa",
+        "loginCa",
+        "loginClient",
         "corpusSigningKey",
         "serviceCa",
         "vaultServiceTls",
@@ -49,6 +63,8 @@
         "databaseApp": { "$ref": "#/$defs/secret" },
         "databaseWorker": { "$ref": "#/$defs/secret" },
         "databaseCa": { "$ref": "#/$defs/secret" },
+        "loginCa": { "$ref": "#/$defs/secret" },
+        "loginClient": { "$ref": "#/$defs/secret" },
         "corpusSigningKey": { "$ref": "#/$defs/secret" },
         "serviceCa": { "$ref": "#/$defs/secret" },
         "vaultServiceTls": { "$ref": "#/$defs/secret" },

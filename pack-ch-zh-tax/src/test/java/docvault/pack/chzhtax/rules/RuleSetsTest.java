@@ -12,6 +12,8 @@ import docvault.pack.chzhtax.ZurichTaxPack;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
@@ -40,8 +42,18 @@ class RuleSetsTest {
     private record Rules1970(List<RuleConstant> constants) implements RuleSet {
 
         @Override
-        public List<FormLine> formLines() {
+        public List<FormSection> sections() {
             return List.of();
+        }
+
+        @Override
+        public List<LineInputs> inputs() {
+            return List.of();
+        }
+
+        @Override
+        public OpenRules open() {
+            return new OpenRules(List.of(), Map.of(), Set.of());
         }
 
         @Override
