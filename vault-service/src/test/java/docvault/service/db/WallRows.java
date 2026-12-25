@@ -29,7 +29,11 @@ final class WallRows {
 
         /** What the column of the owner holds in a row of this user. */
         String key(String column) {
-            return column.equals("vault_id") ? vault.toString() : sub;
+            return switch (column) {
+                case "vault_id" -> vault.toString();
+                case "log_user_id" -> id.toString();
+                default -> sub;
+            };
         }
     }
 
@@ -51,6 +55,9 @@ final class WallRows {
         inserts.put(
                 "vault.vault",
                 "INSERT INTO vault.vault (id, owner_sub) VALUES ('{vault}', '{sub}')");
+        inserts.put(
+                "audit.access_log",
+                "INSERT INTO audit.access_log (log_user_id, action) VALUES ('{id}', 'LOGIN')");
         return inserts;
     }
 
@@ -84,7 +91,7 @@ final class WallRows {
 
     /** The column that names the owner of a row. Empty when no column does. */
     static String keyColumn(List<String> columns) {
-        for (String key : List.of("sub", "owner_sub", "vault_id")) {
+        for (String key : List.of("sub", "owner_sub", "vault_id", "log_user_id")) {
             if (columns.contains(key)) {
                 return key;
             }
