@@ -8,9 +8,15 @@ import docvault.crypto.ContentPart;
 import docvault.crypto.KeyBytes;
 import docvault.crypto.LockContext;
 import docvault.crypto.NotOpened;
+import docvault.crypto.OpeningInput;
+import docvault.crypto.PaddingFrame;
+import docvault.crypto.StreamNotOpened;
 import docvault.crypto.Suite1;
 import docvault.service.content.TestContents.Case;
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HexFormat;
@@ -32,6 +38,9 @@ class FormatSamplesTest {
 
     private static final Path SAMPLES = Path.of("../testdata/formats");
 
+    /** A file in S3 is a stream, and it has no class for its content. */
+    private static final String STORED_FILE = "stored_object";
+
     private final Suite1 suite = new Suite1();
 
     static List<Case<?>> cases() {
@@ -41,7 +50,7 @@ class FormatSamplesTest {
     /** Also the other way round: a sample without a format is found. */
     @Test
     void eachVersionOfEachTypeHasASample() throws IOException {
-        Set<String> expected = new TreeSet<>();
+        Set<String> expected = new TreeSet<>(Set.of(STORED_FILE + "/v1.bin"));
         for (Case<?> entry : cases()) {
             for (int version = 1; version <= entry.format().newest(); version++) {
                 expected.add(entry.format().recordType() + "/v" + version + ".bin");
@@ -72,6 +81,27 @@ class FormatSamplesTest {
         assertThrows(NotOpened.class, () -> open(envelope, "document"));
         envelope[envelope.length - 1]++;
         assertThrows(NotOpened.class, () -> open(envelope, type));
+    }
+
+    @Test
+    void theSampleOfAStoredFileOpensAsAStream() throws IOException, NotOpened {
+        byte[] envelope = Files.readAllBytes(SAMPLES.resolve(STORED_FILE + "/v1.bin"));
+
+        assertEquals(1, envelope[0]);
+        assertEquals("TEST-content of a stored file", openFile(envelope));
+
+        envelope[envelope.length - 1]++;
+        assertThrows(StreamNotOpened.class, () -> openFile(envelope));
+    }
+
+    private String openFile(byte[] envelope) throws IOException, NotOpened {
+        try (KeyBytes key = key();
+                OpeningInput frame =
+                        suite.openStream(
+                                key, new ByteArrayInputStream(envelope), context(STORED_FILE));
+                InputStream content = PaddingFrame.unwrap(frame, 256)) {
+            return new String(content.readAllBytes(), StandardCharsets.UTF_8);
+        }
     }
 
     @ParameterizedTest(name = "{0}")

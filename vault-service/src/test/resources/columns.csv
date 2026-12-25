@@ -146,3 +146,15 @@ vault.frozen_filing,filing_id,READABLE,Frozen return,return ID
 vault.frozen_filing,locked_content,LOCKED,Frozen return,Frozen copy
 vault.frozen_filing,format_version,READABLE,Frozen return,format version
 vault.frozen_filing,created_at,READABLE,Frozen return,time
+vault.stored_object,id,READABLE,Stored object,ID
+vault.stored_object,vault_id,READABLE,Stored object,vault ID
+vault.stored_object,object_name,READABLE,Stored object,random object name
+vault.stored_object,owner_type,READABLE,Stored object,owner record type and ID
+vault.stored_object,owner_id,READABLE,Stored object,owner record type and ID
+vault.stored_object,kind,READABLE,Stored object,kind
+vault.stored_object,padded_bytes,READABLE,Stored object,padded size
+vault.stored_object,format_version,READABLE,Stored object,format version
+vault.stored_object,state,READABLE,Stored object,state
+vault.stored_object,created_at,READABLE,Stored object,times
+vault.stored_object,stored_at,READABLE,Stored object,times
+vault.stored_object,delete_after,READABLE,Stored object,times
