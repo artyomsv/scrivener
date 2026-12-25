@@ -5,8 +5,6 @@ import styles from "./Screen.module.css";
 
 export interface ScreenProps {
   title: string;
-  /** The name of the page in the title of the window, if it is not the heading. */
-  pageTitle?: string;
   /** What this means for the data, or what to do. */
   lead: string;
   /** Stands between the lead and the buttons. */
@@ -18,7 +16,6 @@ export interface ScreenProps {
 /** Takes the place of a page, inside the shell or in a ScreenFrame. It never shows content. */
 export function Screen({
   title,
-  pageTitle = title,
   lead,
   children,
   actions,
@@ -32,7 +29,7 @@ export function Screen({
   }, []);
   return (
     <section className={styles["screen"]}>
-      <title>{`${pageTitle} - ${text("app.name")}`}</title>
+      <title>{`${title} - ${text("app.name")}`}</title>
       <div className={styles["art"]}>
         <EmptyField large />
       </div>
