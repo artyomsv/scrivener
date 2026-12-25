@@ -140,6 +140,7 @@ Each feature package holds its REST resource, service and records. Its SQL is in
 | `document` | Uploads, page sets, documents, values, split, duplicates | 05 |
 | `search` | Index in memory, index snapshot, queries | 05 |
 | `export` | Vault export | 05 |
+| `pack` | Enabled packs: gives a pack, document type or field by its ID. Check of the answer schemas | 07 |
 | `job` | Job engine, intake, `/internal` and `/job` endpoints | 04 |
 | `ai` | Consents, provider list, prices, monthly use | 06 |
 | `agent` | Runs, checker, proposals, open questions | 06 |
@@ -897,7 +898,7 @@ Prefix of all own keys: `docvault.` in YAML, `DOCVAULT_` in the environment (`do
 | `docvault.upload.*`, `docvault.index.*`, `docvault.export.*` | Limits of files, index and export | 05 |
 | `docvault.ai.*` | Providers, models, prices with source and date, default provider (empty until D3), `job-budget.*` per job type, `call-timeout` | 06 |
 | `docvault.corpus.*` | Signing key | 06 |
-| `docvault.packs.enabled` | List of pack IDs. MVP: `ch-zh-tax` | 07 |
+| `docvault.packs.enabled` | List of pack IDs. MVP: `ch-zh-tax`. Required as soon as the image holds a pack (09, section 13) | 07 |
 | `docvault.log.*`, `docvault.metrics.*` | Logs and metrics | 09 |
 | `docvault.tls.*` | Paths of the PEM files `certificate` and `key` of the service. No default | 09 |
 
