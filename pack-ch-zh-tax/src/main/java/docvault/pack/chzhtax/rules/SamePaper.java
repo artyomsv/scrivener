@@ -5,7 +5,6 @@ import docvault.pack.api.ValueFact;
 import docvault.pack.api.ValueType;
 import java.util.Collection;
 import java.util.List;
-import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -49,17 +48,10 @@ final class SamePaper {
 
     /** What a paper does not say can be the same as on the other one. */
     static boolean isPossible(DocumentFact one, DocumentFact other, String... fields) {
-        return isOneIssuer(one.issuer(), other.issuer())
+        return IssuerName.canBeOne(one.issuer().orElse(""), other.issuer().orElse(""))
                 && meet(owners(one), owners(other))
                 && Stream.of(fields)
                         .allMatch(field -> meet(texts(one, field), texts(other, field)));
-    }
-
-    /** "TEST-bank" and "TEST-Bank AG" are one issuer. */
-    private static boolean isOneIssuer(Optional<String> one, Optional<String> other) {
-        String first = one.orElse("").strip().toLowerCase(Locale.ROOT);
-        String second = other.orElse("").strip().toLowerCase(Locale.ROOT);
-        return first.startsWith(second) || second.startsWith(first);
     }
 
     private static boolean meet(Collection<?> one, Collection<?> other) {

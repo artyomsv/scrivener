@@ -558,7 +558,7 @@ export const en: Record<string, string> = {
   "ch-zh-tax.note.own_entry_only": "Your entry, without a calculation.",
   "ch-zh-tax.note.answer_missing": "An answer is missing for this line.",
   "ch-zh-tax.note.paper_twice":
-    "Check: two papers of the same issuer, or two amounts on one paper, can show the same money, for example for the year and for one month. It would then be counted twice.",
+    "Check: two papers of the same issuer, or two amounts on one paper, can show the same money, for example for the year and for one month. It would then be counted twice. Two similar names or a short form can be the same bank or insurer.",
   "ch-zh-tax.note.part_missing":
     "Another line that is needed here has no amount yet.",
   "ch-zh-tax.note.part_year":
