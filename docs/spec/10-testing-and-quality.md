@@ -60,7 +60,7 @@ Rules for tier 2:
 | Large vault | 5,000 documents, 25,000 pages. Text = sentences from approved official sources in random order, names `TEST-...` | made at run time |
 | Real papers | None for now (decision of 24.12.2026, part 06, section 18.1). Else only with written consent, encrypted, on the owner system. Never in Git, CI or the `test` stage (NFR-40) | outside the repository |
 
-- `TEST-` rows in the `owner` stage are not permitted. The smoke test after an update uses an own `TEST-` user with an own vault, and deletes its document.
+- `TEST-` rows in the `owner` stage are not permitted. So the smoke test after an update has no login and no data (part 11, section 11.5). A smoke test with an own `TEST-` user and vault runs only on the stage `test`, and deletes its document.
 - The words "salary", "tax" and similar in a made file are fine. A made file must never look like a paper of a real company, bank or office: no real logo, name or number.
 - `ci/made-files.sh` writes the made files again and compares each byte with `testdata/made/`. It looks for the TEST line on each page, also on a scan and a photo, and refuses each other number. The rules for a new file are in [testdata/README.md](../../testdata/README.md).
 - Clean-up of a shared test system: `docker compose down --volumes`, or delete the namespace.
@@ -100,6 +100,7 @@ They read the files of the repository as text, so they see Java, SQL, YAML, Dock
 | T-ARC-25 | Each requirement ID of both requirement files is in section 21. Each test ID there exists in code or in section 18. IDs without a test need the word "later" or "document". A test that nobody has written yet stands in `arch/src/test/resources/open-tests.txt`. This list only gets shorter: an entry whose test exists fails. A mark of rule 9 in section 1 names a requirement of section 21, and its row names a test of the same file |
 | T-ARC-26 | No document or text in the UI says one of the forbidden promises of architecture.md 4.2 and README 2, except in the lists that forbid them. It reads Markdown, HTML, the translation files, message files and the code of the UI, for English and German words. An exception is one line of a file, never a whole file |
 | T-ARC-27 | The workflow files keep the rules of part 11, section 3: each job is in the `needs` of the gate, the gate always runs and its name is unique; rights, environments and secrets as in the table there; permitted triggers, no path filter on a pull request; cancel, queue and time limits; scheduled jobs and jobs with a secret only in this repository |
+| T-ARC-29 | The list of paths that no image needs is the same in part 11, section 9.3, and in `ci/no-image-input`, and `ci/build.sh` deletes this list. No `.dockerignore` permits a path of it. The `push` trigger of `images.yml` ignores exactly this list, when it has a path filter |
 | T-ARC-30 | No Gradle file reads Git: no `ratchetFrom`, no line endings from Git, no JGit, no Git plugin (part 11, section 13) |
 | T-ARC-31 | Java has no `var` and no Lombok |
 | T-ARC-32 | A Java class has max 300 lines, a method max 40 (T), counted from the line of its name to its last bracket |
@@ -527,6 +528,7 @@ Rules:
 | T-OPS-14 | `release.json`: each field comes from its source (part 11, section 11.2); an unknown field, a tag, a short commit ID, a secret and an address are refused | 1 |
 | T-OPS-15 | `ci/release-verify.sh` (part 11, section 11.2): each refusal gives its code, also for each wrong form that the schema refuses; a jump over a release with a removed column or a new format gives `restore`. It runs with only the programs that it names | 1 |
 | T-OPS-16 | Way back (part 11, section 11.6): each kind of statement in a Flyway file gives its class; a breaking file that does not replace `ops.oldest_app_schema()` is red; the older build starts after an added column and refuses after a removed one | 1, 2 |
+| T-OPS-17 | Smoke test (part 11, section 11.5): green against the running stack with only bash and curl, under 30 s; each planted fault gives its exit code; no part of an answer is in the output, and no request goes to a foreign address | 3 |
 
 ---
 
@@ -778,11 +780,11 @@ Tests that are not in the tables (for example T-ARC-14 or T-SES-08) guard a cont
 | NFR-56 | 01, 02 | T-CRY-06, T-SRC-02 |
 | NFR-57 | 05 | T-UPL-01, T-UPL-04 |
 | NFR-58 | 02, 09 | T-OPS-08, T-OPS-02 |
-| NFR-60 | 09 | T-OPS-13, T-OPS-06, T-OPS-14, T-ARC-15 |
+| NFR-60 | 09 | T-OPS-13, T-OPS-06, T-OPS-14, T-OPS-17, T-ARC-15, T-ARC-29 |
 | NFR-61 | 09 | T-OPS-01, T-OPS-04 |
 | NFR-62 | 09 | T-CAN-01, T-ARC-06, T-ARC-13, T-ARC-31 to T-ARC-33, T-ARC-37, T-OPS-01 |
 | NFR-63 | 09, 11 | T-OPS-09, T-OPS-15, T-ARC-17, T-ARC-27, scans of part 09, section 6 |
-| NFR-64 | 09, 08 | T-UIX-02, T-OPS-10, T-ARC-23 |
+| NFR-64 | 09, 08 | T-UIX-02, T-OPS-10, T-OPS-17, T-ARC-23 |
 | NFR-65 | 08 | T-A11-01 to T-A11-08, T-UIX-05, T-ARC-24, T-PAC-08, T-REF-01 |
 | NFR-66 | 09 | T-CAN-01, T-ARC-06, T-OPS-05 |
 | NFR-67 | 08 | T-UIX-03, T-UIX-04, T-CAN-03, T-VCO-12 |
