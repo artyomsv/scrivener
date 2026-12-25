@@ -104,3 +104,24 @@ vault.idempotency_key,route,READABLE,Idempotency key,route name
 vault.idempotency_key,body_check,READABLE,Idempotency key,check value of the request
 vault.idempotency_key,record_id,READABLE,Idempotency key,record ID
 vault.idempotency_key,expires_at,READABLE,Idempotency key,end time
+session.vault_session,lookup_id,READABLE,Vault session,Lookup ID
+session.vault_session,id,READABLE,Vault session,session ID
+session.vault_session,sub,READABLE,Vault session,sub
+session.vault_session,sid,READABLE,Vault session,Keycloak session ID
+session.vault_session,vault_id,READABLE,Vault session,vault ID
+session.vault_session,epoch,READABLE,Vault session,epoch
+session.vault_session,device_type,READABLE,Vault session,device type
+session.vault_session,locked_vault_key,LOCKED,Vault session,Vault key
+session.vault_session,created_at,READABLE,Vault session,times
+session.vault_session,last_active_at,READABLE,Vault session,times
+session.vault_session,idle_ends_at,READABLE,Vault session,times
+session.vault_session,total_ends_at,READABLE,Vault session,times
+session.unlock_check,id,READABLE,Unlock check,ID
+session.unlock_check,sub,READABLE,Unlock check,sub
+session.unlock_check,sid,READABLE,Unlock check,Keycloak session ID
+session.unlock_check,vault_id,READABLE,Unlock check,vault ID
+session.unlock_check,purpose,READABLE,Unlock check,purpose
+session.unlock_check,method_id,READABLE,Unlock check,method ID
+session.unlock_check,state,READABLE,Unlock check,state
+session.unlock_check,expires_at,READABLE,Unlock check,times
+session.unlock_check,ended_at,READABLE,Unlock check,times

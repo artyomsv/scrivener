@@ -335,7 +335,7 @@ Rules for the second wall:
 | Old vault key, key change | Vault ID, epochs, kind, state, progress, place where it continues, times | The old key |
 | Data key | ID, vault ID, record type, record ID, part, record version, epoch, format version | The key |
 | Vault session | Lookup ID, session ID, `sub`, Keycloak session ID, vault ID, epoch, times, device type | Vault key |
-| Unlock check | ID, `sub`, Keycloak session ID, vault ID, purpose, method ID, state, end time | (nothing) |
+| Unlock check | ID, `sub`, Keycloak session ID, vault ID, purpose, method ID, state, times | (nothing) |
 | Stored object | ID, vault ID, random object name, owner record type and ID, kind, padded size, format version, state, times | The file |
 | Upload | ID, vault ID, version, format version, times | Name, type, page count, file hash, reading state |
 | Page set | ID, vault ID, upload ID, number, version, format version, times | Text, layout, list of page images |
