@@ -54,7 +54,7 @@ Rules for tier 2:
 | Made files | Written by our own script `tools/test-files` from templates: a PDF with a text layer, a scan, a photo, a file with several papers. Names start with `TEST-`, amounts CHF 0.00 or 0.01, dates 1970-01-01, text "TEST PAPER, NOT A REAL DOCUMENT" on each page | `testdata/made/` |
 | Leak markers | `CANARY-<area>-<16 random characters>`, new for each run | only in the running test |
 | Format samples | One locked record per format version, with the `TEST-` key beside it | `testdata/formats/` |
-| Official samples | Unchanged files of an authority, with address, date, hash and the permission to store them. If the permission is not clear, the file is not in Git; a script loads it and checks the hash | `testdata/official/` |
+| Official samples | Unchanged files of an authority, with address, date, hash and the permission to store them. If the permission is not clear, the file is not in Git; a script loads it and checks the hash. A pull request loads only new and changed rows of the list, the weekly run all (part 11, section 4.11) | `testdata/official/` |
 | Hostile files | Made by our script at test time. For the virus test the EICAR test text. No real virus | made at run time |
 | Large vault | 5,000 documents, 25,000 pages. Text = sentences from approved official sources in random order, names `TEST-...` | made at run time |
 | Real papers | Only with written consent, encrypted, on the owner system. Never in Git, CI or the `test` stage (NFR-40) | outside the repository |
@@ -85,7 +85,7 @@ They read the files of the repository as text, so they see Java, SQL, YAML, Dock
 | T-ARC-11 | The list in architecture.md 4.9 and the readable columns of the migrated database are equal. Runs in tier 2 against a real database. The file `columns.csv` of part 02, section 16.1, joins column and list entry; a column without an entry fails |
 | T-ARC-12 | `vault-service` has no multipart, `@RestForm`, `FileUpload`, `createTempFile`, `FileOutputStream` or `Files.write` |
 | T-ARC-13 | Records with content have their own `toString()` with only IDs and sizes. The line `// holds content` before the record marks it. The rule cannot find a record without this line, so the second reader looks for it |
-| T-ARC-14 | Names in code are the names in README: tables, states, job types, failure codes, error codes, access log actions, limits and their defaults. The product name is only in `app.name` and `docvault.brand.name`. An enum of states has a name that ends in `State`; the other enums are `JobType`, `FailureCode`, `NormalEnd`, `ErrorCode` and `AccessAction`. The constant of a limit stands below a comment that starts with its number (`// L31`). A key of `application.yml`, `@ConfigProperty` or `@ConfigMapping` is in README 13.2 or 14; the profile `%test` may use other values. A name that no code uses yet is no fault |
+| T-ARC-14 | Names in code are the names in README: tables, states, job types, failure codes, error codes, access log actions, limits and their defaults. The product name is only in `app.name` and `docvault.brand.name`. An enum of states has a name that ends in `State`; the other enums are `JobType`, `FailureCode`, `NormalEnd`, `ErrorCode` and `AccessAction`. The constant of a limit stands below a comment that starts with its number (`// L31`). A key of `application.yml`, `@ConfigProperty` or `@ConfigMapping` is in README 13.2 or 14; the profile `%test` may use other values. A name that no code uses yet is no fault, but `ErrorCode` of `vault-service` has all codes of README 11.2 with their status, and `FieldCode` all field codes |
 | T-ARC-15 | The bake file, the image list and the chart name the same images. No Dockerfile runs Gradle or npm |
 | T-ARC-16 | Each module with tests has one tier |
 | T-ARC-17 | Versions are fixed numbers. Foreign images have a digest. Forced versions have a reason and are not older than 180 days (T). The version of a library in the catalogue is in a lock file, or the library is in none |
@@ -93,7 +93,7 @@ They read the files of the repository as text, so they see Java, SQL, YAML, Dock
 | T-ARC-19 | The realm template has no user, no secret, no `http://`, no wildcard, no password grant; PKCE is required; the audience is set |
 | T-ARC-20 | Feature flags are `false` by default and younger than 90 days (T). No file of the product or under `deploy/` turns one on, and each has a reason |
 | T-ARC-21 | Only known names exist at the top level of the repository. `AGENTS.md` has max 150 lines |
-| T-ARC-22 | Compose: all ports bind to `127.0.0.1`; only `sandbox-runner` has the Docker socket and it is in a profile; no secret has a default |
+| T-ARC-22 | Compose: all ports bind to `127.0.0.1`; only `sandbox-runner` has the Docker socket and it is in a profile; no secret has a default. Each variable has the form `${NAME:?text}`, no password is a value in the environment, and each secret is a file in `./secrets/` |
 | T-ARC-23 | UI (as ESLint rules with own tests): only `api` calls `fetch`; only `session` touches the unlock secret; a feature does not import another feature; no raw HTML; no `localStorage` except theme and language; no text outside the translation files |
 | T-ARC-24 | Both languages have the same text keys. Each error code and failure code has a text in both |
 | T-ARC-25 | Each requirement ID of both requirement files is in section 21. Each test ID there exists in code or in section 18. IDs without a test need the word "later" or "document". A test that nobody has written yet stands in `arch/src/test/resources/open-tests.txt`. This list only gets shorter: an entry whose test exists fails. A mark of rule 9 in section 1 names a requirement of section 21, and its row names a test of the same file |
@@ -398,12 +398,13 @@ The server is the module `fake-ai`. A script file gives one answer per request, 
 | T-COR-01 | Upload, compare, approve, withdraw; each step is logged; only `corpus-editor`. An unapproved version is never in a packet | 2 |
 | T-COR-02 | A changed file, tax year or canton in the database breaks the signature: the release is refused in service and sandbox, alarm | 2 |
 | T-COR-03 | Withdrawal: earlier answers with this source show the warning | 2, 4 |
-| T-PAC-01 | Contract test for each pack: IDs start with the pack ID, all texts in both languages, `germanText` equal to the German messages of the UI and there for each key of a guide, an attachment, a list row and an own entry, all fields known, no own entry twice or with the ID of a field, no constant twice and none in a step that is not in `constants(year)`, no clock, file or network, same input gives same output | 1 |
+| T-PAC-01 | Contract test for each pack: IDs and text keys start with the pack ID, `germanText` has a text for each key of a guide, an attachment, a list row and an own entry, all fields known, no own entry twice or with the ID of a field, no constant twice, none in a step that is not in `constants(year)` and none without a source of `sources(year)`, no clock, file or network, same input gives same output. A year without a return has no own entry | 1 |
 | T-PAC-02 | Checklist and overview: with, without and with half of an earlier year. Unchecked values are marked and not in the totals | 1 |
 | T-PAC-03 | Guide: a field is never `READY` with an unchecked value; the core refuses a pack that says so. Every field has value, steps and source | 1, 2 |
 | T-PAC-04 | Calculations: table of `TEST-` cases per rule, with the source and page of the rule. Each constant has a `SourceNeed` | 1 |
 | T-PAC-05 | Freeze: the copy never changes after new values; attachments; lists; receipt; each key in the guide has its German text in the copy | 2 |
 | T-PAC-06 | eSteuerauszug: "Import this PDF", the download has the same hash as the upload, totals are shown | 2, 4 |
+| T-PAC-08 | Texts of each pack in the UI: each key of the pack has a text in both languages, and `germanText` is equal to the German messages | 1 |
 
 ---
 
@@ -517,6 +518,7 @@ Rules:
 | T-OPS-11 | TLS: each connection of part 09, section 8, refuses a certificate of another CA and a wrong name. PostgreSQL refuses a connection without TLS | 3 |
 | T-OPS-12 | Access log: each action of README 18 writes exactly one line with the right record ID and no text; the user sees only own lines | 2 |
 | T-OPS-13 | The same image digests run in Docker and in kind | 5 |
+| T-OPS-14 | `release.json`: each field comes from its source (part 11, section 11.2); an unknown field, a tag, a short commit ID, a secret and an address are refused | 1 |
 
 ---
 
@@ -676,7 +678,7 @@ Tests that are not in the tables (for example T-ARC-14 or T-SES-08) guard a cont
 | FR-30 | M | 07 | T-PAC-02 |
 | FR-31 | C | 05 | later |
 | FR-32 | M | 04, 05, 08 | T-DOC-10, T-UPL-03, T-UPL-05, T-JOB-01, T-JOB-03, T-JOB-05 |
-| FR-33 | M | 05, 07 | T-DOC-08 |
+| FR-33 | M | 05, 07 | T-DOC-08, T-PAC-01 |
 | FR-34 | M | 04, 08 | T-DOC-09, T-JOB-02 |
 | FR-35 | M | 05, 03 | T-DOC-07 |
 | FR-40 | M | 05 | T-SRC-01 |
@@ -704,7 +706,7 @@ Tests that are not in the tables (for example T-ARC-14 or T-SES-08) guard a cont
 | FR-80 | M | 07, 08 | T-PAC-03, T-MAN-06, T-MAN-02 |
 | FR-81 | M | 07 | T-PAC-03 |
 | FR-82 | M | 07 | T-PAC-05 |
-| FR-83 | M | 07 | T-PAC-05 |
+| FR-83 | M | 07 | T-PAC-05, T-PAC-08 |
 | FR-84 | C | 07 | later |
 | FR-85 | C | 07 | later |
 | FR-86 | C | 07 | later; T-ARC-03, T-ARC-35, T-OPS-01 and T-PAC-01 keep the way open |
@@ -768,12 +770,12 @@ Tests that are not in the tables (for example T-ARC-14 or T-SES-08) guard a cont
 | NFR-56 | 01, 02 | T-CRY-06, T-SRC-02 |
 | NFR-57 | 05 | T-UPL-01, T-UPL-04 |
 | NFR-58 | 02, 09 | T-OPS-08, T-OPS-02 |
-| NFR-60 | 09 | T-OPS-13, T-OPS-06, T-ARC-15 |
+| NFR-60 | 09 | T-OPS-13, T-OPS-06, T-OPS-14, T-ARC-15 |
 | NFR-61 | 09 | T-OPS-01, T-OPS-04 |
 | NFR-62 | 09 | T-CAN-01, T-ARC-06, T-ARC-13, T-ARC-31 to T-ARC-33, T-OPS-01 |
 | NFR-63 | 09 | T-OPS-09, T-ARC-17, T-ARC-27, scans of part 09, section 6 |
 | NFR-64 | 09, 08 | T-UIX-02, T-OPS-10, T-ARC-23 |
-| NFR-65 | 08 | T-A11-01 to T-A11-08, T-UIX-05, T-ARC-24 |
+| NFR-65 | 08 | T-A11-01 to T-A11-08, T-UIX-05, T-ARC-24, T-PAC-08 |
 | NFR-66 | 09 | T-CAN-01, T-ARC-06, T-OPS-05 |
 | NFR-67 | 08 | T-UIX-03, T-UIX-04, T-CAN-03, T-VCO-12 |
 | NFR-68 | 03 | T-UIX-06, T-ARC-24, T-CAN-01 |
@@ -785,7 +787,7 @@ Tests that are not in the tables (for example T-ARC-14 or T-SES-08) guard a cont
 | Point | Closed by |
 |---|---|
 | Filling of the vault code by other password apps, in Firefox and on Android; on `app.localhost` | Spike 1, steps 2 and 4 |
-| Same unlock key in the browser and in Java | Spike 1, step 7; then T-CRY-07 |
+| Same unlock key in the browser and in Java. `ci/component-page.sh` finds the values V1 and V2 of 01, section 21.2 in Chromium, and the Java tests find the same ones (T-CRY-07). Open: Firefox, Safari and the devices of D15 | Spike 1, step 7 |
 | Test identities with a `sub` claim in Quarkus 3.40 | Slice Q03 |
 | Reading all registered routes at test time in Quarkus | Slice Q03. Second way: the OpenAPI file alone |
 | Access to container layers and the daemon folder on a CI machine | Slice Q08 |

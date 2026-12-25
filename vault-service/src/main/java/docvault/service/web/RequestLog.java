@@ -18,12 +18,10 @@ import java.util.UUID;
 
 /**
  * Writes REQUEST_ENDED for each request on the public port, also for a refused one (docs/spec/09,
- * section 16.4). The answer holds the same request ID in its header.
+ * section 16.4). It is the first filter, so it also sets the headers of the answer.
  */
 @Singleton
 class RequestLog {
-
-    private static final String HEADER = "X-Request-Id";
 
     private final EndOfStart endOfStart;
 
@@ -40,8 +38,7 @@ class RequestLog {
     private void start(RoutingContext context) {
         endOfStart.reach();
         long start = System.nanoTime();
-        UUID id = UUID.randomUUID();
-        context.response().putHeader(HEADER, id.toString());
+        UUID id = ResponseHeaders.requestId(context);
         context.addEndHandler(result -> write(context, id, start));
         context.next();
     }

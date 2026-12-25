@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Fills the placeholders of the realm template (docs/spec/09-build-deploy-operate.md, section 11) and
 # writes realm-docvault.json with the mode 600 into the folder DOCVAULT_REALM_DIR. The file holds three
-# client secrets, so only Keycloak may get it. It runs in the image ops-tools.
+# client secrets, so only Keycloak may get it. It runs in the image ops-tools, and in
+# the local stack in the image of Keycloak (deploy/keycloak/start.sh).
 # DOCVAULT_PUBLIC_HOST_PORT is the address of the app, for example app.localhost:8443. The secrets are
 # files in the folder DOCVAULT_SECRETS. It prints names, never a value.
 set -euo pipefail
