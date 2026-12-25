@@ -56,6 +56,23 @@ final class WallRows {
                 "vault.vault",
                 "INSERT INTO vault.vault (id, owner_sub) VALUES ('{vault}', '{sub}')");
         inserts.put(
+                "vault.unlock_method",
+                "INSERT INTO vault.unlock_method (id, vault_id, kind)"
+                        + " VALUES ('{id}', '{vault}', 'VAULT_CODE')");
+        inserts.put(
+                "vault.data_key",
+                "INSERT INTO vault.data_key (id, vault_id, record_type, record_id, part, version,"
+                        + " epoch, locked_key) VALUES ('{id}', '{vault}', 'vault', '{vault}',"
+                        + " 'content', 1, 1, '\\x01')");
+        inserts.put(
+                "vault.old_vault_key",
+                "INSERT INTO vault.old_vault_key (vault_id, old_epoch, new_epoch, locked_key)"
+                        + " VALUES ('{vault}', 1, 2, '\\x01')");
+        inserts.put(
+                "vault.key_change",
+                "INSERT INTO vault.key_change (vault_id, new_epoch, kind, total_rows)"
+                        + " VALUES ('{vault}', 2, 'RELOCK', 0)");
+        inserts.put(
                 "vault.idempotency_key",
                 """
                 INSERT INTO vault.idempotency_key

@@ -74,7 +74,7 @@ public final class TestBrowser {
     }
 
     /** The answer of GET /api/me. */
-    JsonObject me() throws IOException, InterruptedException {
+    public JsonObject me() throws IOException, InterruptedException {
         return new JsonObject(okay(get("/api/me")));
     }
 
@@ -91,7 +91,7 @@ public final class TestBrowser {
         return send("GET", path, "", headers);
     }
 
-    HttpResponse<String> send(String method, String path, String body, String... headers)
+    public HttpResponse<String> send(String method, String path, String body, String... headers)
             throws IOException, InterruptedException {
         HttpRequest.Builder request =
                 HttpRequest.newBuilder(URI.create(address + path))

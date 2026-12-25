@@ -818,19 +818,26 @@ There is no public API for other programs in the MVP. A script login with a bear
 
 ## 18. Isolation test (NFR-14)
 
-The endpoint list for the test is made from the OpenAPI file, so a new path is always in it. The file `stack-tests/src/test/resources/isolation.yaml` holds the test data per operation ID.
+The endpoint list for the test is made from the OpenAPI file, so a new path is always in it. The file `vault-service/src/test/resources/isolation.yaml` has one entry per operation ID.
 
 ```yaml
 documentGet:
-  owner: a
-  path: { documentId: "{a.document}" }
-  as: b
-  expect: 404 not_found
-searchQuery:
-  as: b
-  body: { text: "CANARY-A" }
-  expect: 200, no text "CANARY-"
+  class: ID
+  path: { documentId: "{document}" }
+documentQuery:
+  class: BODY_ID
+  body: { personId: "{person}" }
+uploadList:
+  class: LIST
 ```
+
+| Field | Meaning |
+|---|---|
+| `class` | `ID`, `BODY_ID`, `LIST`, `SELF`, `ROLE` or `PUBLIC` (part 10, section 6.2). It decides which requests are sent and which answers are right |
+| `path` | A value for each variable of the path. `{document}` stands for the ID of a new record of this kind. Not needed for `ROLE` |
+| `body` | A valid body, also with such IDs |
+
+No other field is permitted. A new route needs its entry, and only a new kind of record needs code: `IsolationTest` makes the records of A and B.
 
 | Check | Expectation |
 |---|---|
