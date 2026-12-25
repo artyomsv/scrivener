@@ -48,12 +48,12 @@ record FlatJobCosts(String lineId, JobFlat flat, Optional<Who> mainJob, List<Str
                         || (Fault.is("federal_silent") && !sources.isEmpty());
         boolean lower =
                 Fault.is("asks_side")
-                        || !silent
+                        || (!silent
                                 && mainJob.map(who -> JobFacts.of(who, facts, entries))
                                         .filter(job ->
                                                 (!Fault.is("whole_year") && !job.isWholeYear())
                                                         || !job.isFullTime())
-                                        .isPresent();
+                                        .isPresent());
         Optional<String> doubt =
                 !Fault.is("above_salary_flat") && flat.low().value().compareTo(salary.amount()) > 0
                         ? Optional.of(OtherCostTexts.ABOVE_SALARY)
