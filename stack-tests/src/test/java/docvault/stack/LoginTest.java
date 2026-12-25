@@ -156,6 +156,21 @@ class LoginTest {
     private static String userOf(Browser browser)
             throws IOException, InterruptedException, GeneralSecurityException {
         assertEquals(Page.BACK_WITH_A_CODE, browser.openKeycloak(AUTH, request()));
+        String claims = claimsOf(browser.word("code"));
+        String user = group(Pattern.compile("\"sub\":\"([^\"]+)\""), claims);
+        assertAll(
+                () -> assertTrue(claims.contains("\"iss\":\"" + Stack.REALM + "\"")),
+                () -> assertTrue(claims.contains("\"aud\":\"docvault-web\"")),
+                // The service ends a login by its "sid" and asks how old it is.
+                () -> assertTrue(claims.contains("\"sid\":\"")),
+                () -> assertTrue(claims.contains("\"auth_time\":")),
+                () -> assertFalse(user.isBlank()));
+        return user;
+    }
+
+    /** What the ID token for this code says. */
+    private static String claimsOf(String code)
+            throws IOException, InterruptedException, GeneralSecurityException {
         Map<String, String> fields =
                 Map.of(
                         "grant_type",
@@ -169,7 +184,7 @@ class LoginTest {
                         "code_verifier",
                         VERIFIER,
                         "code",
-                        browser.word("code"));
+                        code);
         HttpRequest request =
                 HttpRequest.newBuilder(URI.create(Stack.REALM + "/protocol/openid-connect/token"))
                         .timeout(Stack.LIMIT)
@@ -184,16 +199,7 @@ class LoginTest {
 
         Pattern middle = Pattern.compile("\"id_token\":\"[^.\"]+\\.([^.\"]+)\\.");
         String token = group(middle, answer.body());
-        String claims = new String(Base64.getUrlDecoder().decode(token), UTF_8);
-        String user = group(Pattern.compile("\"sub\":\"([^\"]+)\""), claims);
-        assertAll(
-                () -> assertTrue(claims.contains("\"iss\":\"" + Stack.REALM + "\"")),
-                () -> assertTrue(claims.contains("\"aud\":\"docvault-web\"")),
-                // The service ends a login by its "sid" and asks how old it is.
-                () -> assertTrue(claims.contains("\"sid\":\"")),
-                () -> assertTrue(claims.contains("\"auth_time\":")),
-                () -> assertFalse(user.isBlank()));
-        return user;
+        return new String(Base64.getUrlDecoder().decode(token), UTF_8);
     }
 
     private static String group(Pattern pattern, String text) {

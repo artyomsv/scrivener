@@ -213,7 +213,7 @@ class LoginPathsTest {
         URI address = URI.create(TestApi.header(response, "Location"));
         String issuer = ConfigProvider.getConfig().getValue("docvault.login.url", String.class);
         assertEquals(issuer + "/auth", address.toString().split("\\?", 2)[0]);
-        return Arrays.stream(address.getRawQuery().split("&"))
+        return Arrays.stream(address.getRawQuery().split("&", -1))
                 .map(part -> part.split("=", 2))
                 .collect(
                         Collectors.toMap(

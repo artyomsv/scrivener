@@ -50,7 +50,8 @@ class Logout {
      * its signature.
      */
     static LoginEnded ofExpired(String token) {
-        byte[] claims = Base64.getUrlDecoder().decode(token.split("\\.")[1]);
+        String middle = token.substring(token.indexOf('.') + 1, token.lastIndexOf('.'));
+        byte[] claims = Base64.getUrlDecoder().decode(middle);
         JsonObject person = new JsonObject(Buffer.buffer(claims));
         return new LoginEnded(person.getString("sub"), person.getString(SID));
     }
