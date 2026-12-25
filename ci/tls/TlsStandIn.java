@@ -54,7 +54,7 @@ public final class TlsStandIn {
         KeyManagerFactory keys =
                 KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm());
         keys.init(store, word.toCharArray());
-        SSLContext context = SSLContext.getInstance("TLS");
+        SSLContext context = SSLContext.getInstance("TLSv1.3");
         context.init(keys.getKeyManagers(), null, null);
         return context;
     }
@@ -109,7 +109,6 @@ public final class TlsStandIn {
 
     private static boolean sendsData(Socket socket, InputStream before, SSLContext context)
             throws IOException {
-        // nosemgrep: unencrypted-socket this is the TLS socket
         Socket secured = context.getSocketFactory().createSocket(socket, before, true);
         try (SSLSocket tls = (SSLSocket) secured) {
             return tls.getInputStream().read() >= 0;

@@ -406,7 +406,7 @@ Not permitted in any image or stage: `-agentlib:jdwp`, `-javaagent`, `-XX:StartF
 
 ## 8. Certificates and TLS
 
-All connections use TLS (NFR-07). TLS 1.3 is preferred, 1.2 is the minimum.
+All connections use TLS (NFR-07). TLS 1.3 is preferred, 1.2 is the minimum. `vault-service` takes only 1.3 (measured in the local stack).
 
 | Connection | Certificate of | Local | Kubernetes |
 |---|---|---|---|

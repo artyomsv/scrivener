@@ -66,7 +66,7 @@ start_tls_server() {
   tls_wait 20 tls_server_is_ready || docker logs "$tls_server" >&2
 }
 
-tls_server_is_ready() { docker logs "$tls_server" 2>&1 | grep -qx ready; }
+tls_server_is_ready() { [[ $(docker logs "$tls_server" 2>&1) == *ready* ]]; }
 
 tls_wait() { # seconds, command that ends with 0 when it is there
   local end=$((SECONDS + $1))
@@ -119,7 +119,7 @@ start_s3_client() {
   docker compose run --rm --no-deps -T --name docvault-tls-s3 --entrypoint java \
     --volume "$work/tls/probe:/probe:ro" --volume "$local/secrets/s3_app:/run/secrets/s3_app:ro" vault-service \
     @/app/java.options -cp '/probe:/app/app/*:/app/lib/main/*' S3Probe "${addresses[@]}" \
-    >"$work/tls/s3" 2>&1 </dev/null &
+    >"$work/tls/s3" 2>"$work/tls/s3-messages" </dev/null &
 }
 
 start_web_clients() { # title, option for "docker compose run"...
@@ -165,13 +165,14 @@ tls_versions() { # address, name, more words for openssl
     done' sh "$@" | xargs
 }
 
+# The TLS registry of Quarkus gives vault-service only 1.3. The others also take 1.2.
 test_tls_versions() {
   local server name
   for server in app.localhost:8443 id.localhost:8444 vault-service.localhost:8443 postgres.localhost:5432 s3.localhost:8333; do
     name=${server%:*}
     if [[ $name == postgres.localhost ]]; then set -- -starttls postgres; else set --; fi
-    same "TLS: $name has the right certificate, takes 1.2 and 1.3 and refuses 1.1" \
-      "alert protocol version TLSv1.2 TLSv1.3" "$(tls_versions "$server" "$name" "$@")"
+    same "TLS: $name has the right certificate, takes 1.3 and refuses 1.1" \
+      "alert protocol version $([[ $name == vault-service.localhost ]] && echo alert protocol version || echo TLSv1.2) TLSv1.3" "$(tls_versions "$server" "$name" "$@")"
   done
 }
 
@@ -229,6 +230,7 @@ test_tls() {
   done
   wait
   same "TLS: the S3 client of vault-service works with the real S3" works "$(head -n 1 "$work/tls/s3")"
+  if [[ $(head -n 1 "$work/tls/s3") != works ]]; then cat "$work/tls/s3" "$work/tls/s3-messages" >&2; fi
   same "TLS: all addresses of the service were found" yes \
     "$([[ $(tls_addresses | grep -cE '^(vault-service DOCVAULT_DB_(APP|WORKER)|migrate DOCVAULT_DB_MIGRATE)_URL ') -eq 3 ]] && echo yes || echo no)"
   remove_tls_containers
