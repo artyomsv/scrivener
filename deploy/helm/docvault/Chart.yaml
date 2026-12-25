@@ -1,0 +1,8 @@
+apiVersion: v2
+name: docvault
+description: Vault for tax documents, for one stage on Kubernetes
+type: application
+# A release sets both numbers when it packs the chart (part 11, section 10).
+version: 0.0.0
+appVersion: 0.0.0
+kubeVersion: ">=1.30.0-0"

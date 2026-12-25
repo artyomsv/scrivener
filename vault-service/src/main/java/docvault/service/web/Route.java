@@ -7,6 +7,9 @@ import java.util.regex.Pattern;
  * no part of a real path can come into the log. RouteTest compares the list with the resources.
  */
 enum Route {
+    AUTH_LOGIN("/api/auth/login"),
+    AUTH_CALLBACK("/api/auth/callback"),
+    AUTH_LOGOUT("/api/auth/logout"),
     PUBLIC_CONFIG("/api/public-config"),
 
     /** Each path without a template. */

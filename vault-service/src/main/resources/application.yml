@@ -16,6 +16,11 @@ quarkus:
           service:
             cert: ${docvault.tls.certificate}
             key: ${docvault.tls.key}
+    # Keycloak is trusted only through this CA.
+    login:
+      trust-store:
+        pem:
+          certs: ${docvault.login.ca}
 
   # The port for "web".
   http:
@@ -25,12 +30,50 @@ quarkus:
     access-log:
       enabled: false
     tls-configuration-name: service
+    # Only a path that needs a login reads the cookie.
+    auth:
+      proactive: false
 
   # Health, never public. ManagementPaths holds the list of paths.
   management:
     enabled: true
     port: 9000
     tls-configuration-name: service
+
+  # The login with Keycloak (docs/spec/01, section 12). LoginCheck says which paths need it.
+  oidc:
+    auth-server-url: ${docvault.login.url}
+    client-id: docvault-web
+    application-type: web-app
+    credentials:
+      client-secret:
+        provider:
+          name: login-secret
+          key: secret
+    tls:
+      tls-configuration-name: login
+    authentication:
+      pkce-required: true
+      cookie-path: /api
+      redirect-path: /api/auth/callback
+      java-script-auto-redirect: false
+      cookie-same-site: lax
+      cookie-force-secure: true
+      forward-params: prompt
+      session-age-extension: 60M
+    roles:
+      source: accesstoken
+    token:
+      refresh-expired: true
+      refresh-token-time-skew: 60S
+      # Keycloak takes a refresh token once. Requests that come at the same time share the answer.
+      refresh-token-cache-time-to-live: 10S
+    logout:
+      path: /api/auth/logout
+      post-logout-path: /
+      backchannel:
+        path: /api/auth/backchannel-logout
+        token-cache-size: 1000
 
 # The tests use the real ports.
 "%test":

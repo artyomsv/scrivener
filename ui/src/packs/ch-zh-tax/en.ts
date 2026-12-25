@@ -189,4 +189,235 @@ export const en: Record<string, string> = {
     "Order on job costs for the federal tax (Berufskostenverordnung, SR 642.118.1)",
   "ch-zh-tax.src.estv_remedies":
     "Objection and appeal against a tax decision (Rechtsmittel)",
+  "ch-zh-tax.sec.persons": "Personal details",
+  "ch-zh-tax.line.persons.pension_fund_p1":
+    "Regular contributions to the pension fund (2nd pillar), person 1",
+  "ch-zh-tax.line.persons.pension_fund_p2":
+    "Regular contributions to the pension fund (2nd pillar), person 2",
+  "ch-zh-tax.line.persons.children": "Children in your household",
+  "ch-zh-tax.line.persons.supported":
+    "People who cannot work or can work only in part",
+  "ch-zh-tax.sec.income": "Income in Switzerland and abroad",
+  "ch-zh-tax.line.income.100": "Main job, person 1",
+  "ch-zh-tax.line.income.101": "Main job, person 2",
+  "ch-zh-tax.line.income.102": "Side job, person 1",
+  "ch-zh-tax.line.income.103": "Side job, person 2",
+  "ch-zh-tax.line.income.140":
+    "Income replacement from unemployment insurance, person 1",
+  "ch-zh-tax.line.income.141":
+    "Income replacement from unemployment insurance, person 2",
+  "ch-zh-tax.line.income.142":
+    "Child and family allowances, maternity pay, daily allowances, person 1",
+  "ch-zh-tax.line.income.143":
+    "Child and family allowances, maternity pay, daily allowances, person 2",
+  "ch-zh-tax.line.income.150": "Income from securities, assets and lotteries",
+  "ch-zh-tax.line.income.199": "Total income",
+  "ch-zh-tax.line.income.120":
+    "Income from self-employment, main work, person 1",
+  "ch-zh-tax.line.income.121":
+    "Income from self-employment, main work, person 2",
+  "ch-zh-tax.line.income.122":
+    "Income from self-employment, side work, person 1",
+  "ch-zh-tax.line.income.123":
+    "Income from self-employment, side work, person 2",
+  "ch-zh-tax.line.income.130": "AHV / IV pensions (100%), person 1",
+  "ch-zh-tax.line.income.131": "AHV / IV pensions (100%), person 2",
+  "ch-zh-tax.line.income.134": "Pensions, first line, person 1",
+  "ch-zh-tax.line.income.135": "Pensions, second line, person 1",
+  "ch-zh-tax.line.income.136": "Pensions, first line, person 2",
+  "ch-zh-tax.line.income.137": "Pensions, second line, person 2",
+  "ch-zh-tax.line.income.151": "Of which from qualified shareholdings",
+  "ch-zh-tax.line.income.160":
+    "Maintenance from a divorced or separated spouse or partner",
+  "ch-zh-tax.line.income.161": "Maintenance for children under 18",
+  "ch-zh-tax.line.income.162":
+    "Income from shares in businesses and corporations",
+  "ch-zh-tax.line.income.163": "Other income",
+  "ch-zh-tax.line.income.164": "Lump sums for recurring payments",
+  "ch-zh-tax.line.income.188": "Net income from real estate",
+  "ch-zh-tax.sec.job_costs": "Form 360, job costs",
+  "ch-zh-tax.line.job_costs.201":
+    "Travel passes for public transport, person 1",
+  "ch-zh-tax.line.job_costs.202":
+    "Bicycle, small motorcycle (yellow number plate), person 1",
+  "ch-zh-tax.line.job_costs.204":
+    "Car, motorcycle (white number plate), person 1",
+  "ch-zh-tax.line.job_costs.205":
+    "Travel between home and work, subtotal, person 1",
+  "ch-zh-tax.line.job_costs.206":
+    "Extra cost of meals, with a discount from the employer, person 1",
+  "ch-zh-tax.line.job_costs.208":
+    "Extra cost of meals, paid in full by the employee, person 1",
+  "ch-zh-tax.line.job_costs.210":
+    "Extra cost of meals, shift or night work, person 1",
+  "ch-zh-tax.line.job_costs.212":
+    "Other costs needed for the job, flat amount, person 1",
+  "ch-zh-tax.line.job_costs.213":
+    "Other costs needed for the job, actual costs, person 1",
+  "ch-zh-tax.line.job_costs.216": "Costs of a side job, flat amount, person 1",
+  "ch-zh-tax.line.job_costs.217": "Costs of a side job, actual costs, person 1",
+  "ch-zh-tax.line.job_costs.220": "Total job costs, person 1",
+  "ch-zh-tax.line.job_costs.221":
+    "Travel passes for public transport, person 2",
+  "ch-zh-tax.line.job_costs.222":
+    "Bicycle, small motorcycle (yellow number plate), person 2",
+  "ch-zh-tax.line.job_costs.224":
+    "Car, motorcycle (white number plate), person 2",
+  "ch-zh-tax.line.job_costs.225":
+    "Travel between home and work, subtotal, person 2",
+  "ch-zh-tax.line.job_costs.226":
+    "Extra cost of meals, with a discount from the employer, person 2",
+  "ch-zh-tax.line.job_costs.228":
+    "Extra cost of meals, paid in full by the employee, person 2",
+  "ch-zh-tax.line.job_costs.230":
+    "Extra cost of meals, shift or night work, person 2",
+  "ch-zh-tax.line.job_costs.232":
+    "Other costs needed for the job, flat amount, person 2",
+  "ch-zh-tax.line.job_costs.233":
+    "Other costs needed for the job, actual costs, person 2",
+  "ch-zh-tax.line.job_costs.236": "Costs of a side job, flat amount, person 2",
+  "ch-zh-tax.line.job_costs.237": "Costs of a side job, actual costs, person 2",
+  "ch-zh-tax.line.job_costs.240": "Total job costs, person 2",
+  "ch-zh-tax.line.job_costs.2860":
+    "Extra costs of a weekly stay away from home, person 1",
+  "ch-zh-tax.line.job_costs.2861":
+    "Extra costs of a weekly stay away from home, person 2",
+  "ch-zh-tax.sec.premiums": "Form 365, insurance premiums",
+  "ch-zh-tax.line.premiums.601": "Private health insurance premiums",
+  "ch-zh-tax.line.premiums.602": "Private accident insurance premiums",
+  "ch-zh-tax.line.premiums.603": "Private life and pension insurance premiums",
+  "ch-zh-tax.line.premiums.604": "Interest on savings",
+  "ch-zh-tax.line.premiums.607": "Subtotal",
+  "ch-zh-tax.line.premiums.605": "Less premium reductions received",
+  "ch-zh-tax.line.premiums.606":
+    "Total insurance premiums paid and interest on savings",
+  "ch-zh-tax.line.premiums.611": "Maximum deduction for married couples",
+  "ch-zh-tax.line.premiums.612": "Maximum deduction, other taxpayers",
+  "ch-zh-tax.line.premiums.613": "Extra deduction for each child",
+  "ch-zh-tax.line.premiums.614":
+    "Extra deduction for each person who needs support",
+  "ch-zh-tax.line.premiums.615":
+    "Extra deduction for each person who needs support",
+  "ch-zh-tax.line.premiums.616":
+    "Total deductions for insurance premiums and interest on savings",
+  "ch-zh-tax.line.premiums.270": "Deduction, the lower amount: (A) or (B)",
+  "ch-zh-tax.sec.education":
+    "Form 367, job-related education and training costs",
+  "ch-zh-tax.line.education.2900": "Total costs, person 1",
+  "ch-zh-tax.line.education.2903": "Total costs, person 2",
+  "ch-zh-tax.line.education.2901": "Paid by the employer or others, person 1",
+  "ch-zh-tax.line.education.2904": "Paid by the employer or others, person 2",
+  "ch-zh-tax.line.education.2902": "Costs paid by yourself, person 1",
+  "ch-zh-tax.line.education.2905": "Costs paid by yourself, person 2",
+  "ch-zh-tax.line.education.2920": "Permitted deduction, person 1",
+  "ch-zh-tax.line.education.2921": "Permitted deduction, person 2",
+  "ch-zh-tax.line.education.292":
+    "Permitted deduction, to carry over to the tax return",
+  "ch-zh-tax.sec.securities": "Form 340, list of securities and assets",
+  "ch-zh-tax.line.securities.400": "Total tax value",
+  "ch-zh-tax.line.securities.539":
+    "Subtotal gross income A, with withholding tax (Verrechnungssteuer)",
+  "ch-zh-tax.line.securities.542":
+    "Subtotal gross income B, without withholding tax (Verrechnungssteuer)",
+  "ch-zh-tax.line.securities.150": "Total gross income A+B",
+  "ch-zh-tax.line.securities.540":
+    "Your claim to withholding tax (Verrechnungssteuer)",
+  "ch-zh-tax.sec.debts": "Form 355, list of debts",
+  "ch-zh-tax.line.debts.3200": "Total private debts",
+  "ch-zh-tax.line.debts.3201": "Total private interest paid on debts",
+  "ch-zh-tax.sec.health": "Form 370, list of illness and accident costs",
+  "ch-zh-tax.line.health.300":
+    "Own share by the statement of the health insurer and other insurers",
+  "ch-zh-tax.line.health.301": "Doctor, and medicines prescribed by a doctor",
+  "ch-zh-tax.line.health.302": "Dental costs",
+  "ch-zh-tax.line.health.303": "Nursing staff (paid services of other people)",
+  "ch-zh-tax.line.health.304": "Costs of stays in hospitals and clinics",
+  "ch-zh-tax.line.health.305": "Therapies and cures prescribed by a doctor",
+  "ch-zh-tax.line.health.307": "Other expenses",
+  "ch-zh-tax.line.health.317": "Total expenses",
+  "ch-zh-tax.line.health.308": "Paid by others: health insurer, insurances",
+  "ch-zh-tax.line.health.318": "Total paid by others",
+  "ch-zh-tax.line.health.314": "Total costs",
+  "ch-zh-tax.line.health.313": "Total costs (C and/or D)",
+  "ch-zh-tax.line.health.319": "Less own share",
+  "ch-zh-tax.line.health.320": "Deduction",
+  "ch-zh-tax.line.health.311": "Part for living costs (for example food)",
+  "ch-zh-tax.line.health.312": "Paid by others",
+  "ch-zh-tax.line.health.315": "Flat amount",
+  "ch-zh-tax.sec.deductions": "Deductions",
+  "ch-zh-tax.line.deductions.220": "Job costs of employees, person 1",
+  "ch-zh-tax.line.deductions.240": "Job costs of employees, person 2",
+  "ch-zh-tax.line.deductions.250": "Interest paid on debts",
+  "ch-zh-tax.line.deductions.262":
+    "Contributions to recognised private pension plans (pillar 3a), actual amount, person 1",
+  "ch-zh-tax.line.deductions.260":
+    "Contributions to recognised private pension plans (pillar 3a), person 1",
+  "ch-zh-tax.line.deductions.263":
+    "Contributions to recognised private pension plans (pillar 3a), actual amount, person 2",
+  "ch-zh-tax.line.deductions.261":
+    "Contributions to recognised private pension plans (pillar 3a), person 2",
+  "ch-zh-tax.line.deductions.276":
+    "Contributions to recognised private pension plans (pillar 3a), purchase, person 1",
+  "ch-zh-tax.line.deductions.278":
+    "Contributions to recognised private pension plans (pillar 3a), purchase, person 2",
+  "ch-zh-tax.line.deductions.264":
+    "Contributions to recognised private pension plans (pillar 3a), purchase",
+  "ch-zh-tax.line.deductions.270": "Insurance premiums, interest on savings",
+  "ch-zh-tax.line.deductions.280":
+    "Contributions to AHV, IV and the pension fund (2nd pillar), if not deducted in lines 1 and 2",
+  "ch-zh-tax.line.deductions.292": "Job-related education and training costs",
+  "ch-zh-tax.line.deductions.283": "Costs of managing movable private assets",
+  "ch-zh-tax.line.deductions.284":
+    "Other deductions (for example contributions to political parties)",
+  "ch-zh-tax.line.deductions.376":
+    "Deduction for children in the care of others",
+  "ch-zh-tax.line.deductions.290":
+    "Special deduction if both spouses or partners work",
+  "ch-zh-tax.line.deductions.299": "Total deductions",
+  "ch-zh-tax.line.deductions.254":
+    "Maintenance to a divorced or separated spouse or partner",
+  "ch-zh-tax.line.deductions.255": "Maintenance for children under 18",
+  "ch-zh-tax.line.deductions.256":
+    "Annuity payments, deductible: the income part",
+  "ch-zh-tax.line.deductions.3160": "Costs of a disability",
+  "ch-zh-tax.sec.income_total": "Calculation of income",
+  "ch-zh-tax.line.income_total.199": "Total income",
+  "ch-zh-tax.line.income_total.299": "Total deductions",
+  "ch-zh-tax.line.income_total.310": "Net income (line 21)",
+  "ch-zh-tax.line.income_total.320": "Illness and accident costs",
+  "ch-zh-tax.line.income_total.324": "Donations to charities",
+  "ch-zh-tax.line.income_total.350": "Adjusted net income (line 23)",
+  "ch-zh-tax.line.income_total.370": "Deduction for children in your household",
+  "ch-zh-tax.line.income_total.365": "Deduction for spouses or partners",
+  "ch-zh-tax.line.income_total.390": "Total taxable income",
+  "ch-zh-tax.line.income_total.372":
+    "Deduction for children outside your household",
+  "ch-zh-tax.line.income_total.374": "Deduction for supported people",
+  "ch-zh-tax.line.income_total.394": "Part for taxable income in other cantons",
+  "ch-zh-tax.line.income_total.396": "Part for taxable income abroad",
+  "ch-zh-tax.line.income_total.398":
+    "Taxable income in the canton of Zurich or in Switzerland",
+  "ch-zh-tax.sec.assets": "Assets in Switzerland and abroad",
+  "ch-zh-tax.line.assets.400": "Securities and assets",
+  "ch-zh-tax.line.assets.404": "Cash, gold and other precious metals",
+  "ch-zh-tax.line.assets.406": "Life and pension insurances",
+  "ch-zh-tax.line.assets.412": "Motor vehicles",
+  "ch-zh-tax.line.assets.416": "Other assets",
+  "ch-zh-tax.line.assets.460": "Total assets",
+  "ch-zh-tax.line.assets.470": "Debts",
+  "ch-zh-tax.line.assets.490": "Total taxable assets",
+  "ch-zh-tax.line.assets.414": "Shares in businesses and corporations",
+  "ch-zh-tax.line.assets.421": "Real estate, taxed at market value",
+  "ch-zh-tax.line.assets.422":
+    "Real estate, taxed at income value (farming or forestry)",
+  "ch-zh-tax.line.assets.430":
+    "Equity of self-employed people without business securities",
+  "ch-zh-tax.line.assets.494": "Part for taxable assets in other cantons",
+  "ch-zh-tax.line.assets.496": "Part for taxable assets abroad",
+  "ch-zh-tax.line.assets.498": "Taxable assets in the canton of Zurich",
+  "ch-zh-tax.line.assets.510": "Lump-sum benefits",
+  "ch-zh-tax.line.assets.516":
+    "Gifts, advance inheritance, inheritances, shares in estates, received",
+  "ch-zh-tax.line.assets.519":
+    "Gifts, advance inheritance, inheritances, shares in estates, given",
 };
