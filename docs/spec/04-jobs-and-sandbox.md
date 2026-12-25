@@ -494,6 +494,7 @@ The packet is one JSON text in UTF-8, sealed as a whole, max 4 MiB (T). This is 
 | `<type>-work.schema.json` | `work` of one type, for example `scan-work` |
 | `<type>-result.schema.json` | `body` of one type, for example `scan-result`. Both agent types share `agent-result` |
 | `page-set.schema.json` | Content of a page set ([05, section 6.4](05-documents-and-search.md)). It is output 1 of `OCR` and an input of later jobs |
+| `corpus-bundle.schema.json` | JSON text of the bundle of a corpus release ([06, section 16.5](06-ai-analyst.md#165-release)). It is an input of the agent |
 
 - The first two files permit a type only together with its own file. Now these are `SCAN` and `OCR`, and in the result also `QUESTION` and `YEAR_ANALYSIS`.
 - Two more files go to an AI provider: `tools.json` and `agent-answer.json` ([06, sections 8.1 and 11.1](06-ai-analyst.md)). They have the portable form, so they have no `$schema` and no `$id`.

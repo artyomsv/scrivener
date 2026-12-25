@@ -4,17 +4,21 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 
 import com.networknt.schema.Schema;
+
 import docvault.arch.Covers;
-import java.io.IOException;
-import java.util.List;
-import java.util.Set;
-import java.util.TreeSet;
+
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
+
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.ObjectNode;
+
+import java.io.IOException;
+import java.util.List;
+import java.util.Set;
+import java.util.TreeSet;
 
 /** T-JOB-10: the rules that the samples do not show, and the names of part 04. */
 @Covers("NFR-24")
@@ -80,6 +84,8 @@ class ContractRulesTest {
         "hash, 0",
         "time, 1970-01-01T00:00:00+00:00",
         "time, 1970-01-01",
+        "date, 1970-01-01T00:00:00Z",
+        "date, 1970-1-1",
         "language, DEU",
         "language, de",
     })
@@ -91,7 +97,7 @@ class ContractRulesTest {
 
     /** In Python, "$" also fits before a line end. So the length refuses it too. */
     @ParameterizedTest
-    @CsvSource({"id, 36", "key, 43", "hash, 64", "time, 20", "language, 3"})
+    @CsvSource({"id, 36", "key, 43", "hash, 64", "time, 20", "date, 10", "language, 3"})
     void eachPatternHasALength(String form, int length) throws IOException {
         JsonNode schema = ContractFiles.schemaText("values.schema.json").at("/$defs/" + form);
 
@@ -121,6 +127,23 @@ class ContractRulesTest {
         List<List<String>> works = SpecTable.rows(spec, "### 10.3 Work", "| Type |");
         assertEquals(codesOf(row(works, "SCAN").get(1)), fields("scan-work", "/properties"));
         assertEquals(codesOf(row(works, "OCR").get(1)), fields("ocr-work", "/properties"));
+    }
+
+    /** The signed fields of a source version are all in the bundle. */
+    @Test
+    void theFieldsOfTheCorpusBundleAreThoseOfTheSpecification() throws IOException {
+        String spec = SpecTable.read("06-ai-analyst.md");
+        List<List<String>> objects =
+                SpecTable.rows(spec, "### 16.5 Release", "| Object of the bundle |");
+
+        assertEquals(
+                codesOf(row(objects, "bundle").get(1)), fields("corpus-bundle", "/properties"));
+        assertEquals(
+                codesOf(row(objects, "version").get(1)),
+                fields("corpus-bundle", "/$defs/version/properties"));
+        assertEquals(
+                codesOf(row(objects, "passage").get(1)),
+                fields("corpus-bundle", "/$defs/passage/properties"));
     }
 
     @Test

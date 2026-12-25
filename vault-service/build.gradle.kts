@@ -47,6 +47,15 @@ tasks.named<Test>("testServices") {
     .dir(layout.settingsDirectory.dir("testdata/formats"))
     .withPropertyName("formatSamples")
     .withPathSensitivity(PathSensitivity.RELATIVE)
+  // The writer of the corpus bundle makes the sample that job-contract tests against the schema.
+  inputs
+    .file(
+      layout.settingsDirectory.file(
+        "job-contract/src/test/resources/samples/corpus-bundle-good.json"
+      )
+    )
+    .withPropertyName("corpusBundleSample")
+    .withPathSensitivity(PathSensitivity.RELATIVE)
   dependsOn(tasks.named("quarkusBuild"))
   val jar = layout.buildDirectory.file("quarkus-app/quarkus-run.jar")
   systemProperty("docvault.service.jar", jar.get().asFile.path)
