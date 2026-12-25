@@ -4,12 +4,19 @@
 
 const KEY = "docvault.return";
 
-const LOWER_CASE_UUID = "[\\da-f]{8}(?:-[\\da-f]{4}){3}-[\\da-f]{12}";
+const LOWER_CASE_UUID = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/;
 
 /** The whole path must fit. The pattern "/documents/:documentId" takes only a lower-case UUID as the ID. */
 export function isPathOf(pattern: string, path: string): boolean {
-  const expression = pattern.replaceAll(/:\w+/g, LOWER_CASE_UUID);
-  return new RegExp(`^${expression}$`).test(path);
+  const given = path.split("/");
+  const wanted = pattern.split("/");
+  return (
+    wanted.length === given.length &&
+    wanted.every((part, index) => {
+      const text = given[index] ?? "";
+      return part.startsWith(":") ? LOWER_CASE_UUID.test(text) : text === part;
+    })
+  );
 }
 
 function isOneOf(patterns: readonly string[], path: string): boolean {

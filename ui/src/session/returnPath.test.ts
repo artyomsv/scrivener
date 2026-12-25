@@ -38,6 +38,7 @@ const FOREIGN = [
   `/documents/%2F${ID}`,
   `/documents/${ID.toUpperCase()}`,
   `/documents/${ID}/`,
+  `/documents/${ID}\n`,
   `/documents/${ID}/../..`,
   "/documents/..",
   "/documents/CANARY-name",
