@@ -6,4 +6,5 @@ package docvault.service.web;
  *
  * @param route for example "POST /api/uploads", never the real path
  */
+@SuppressWarnings("ArrayRecordComponent") // Nobody compares these records, and nobody writes here.
 public record RequestKey(byte[] keyHash, String route, byte[] bodyCheck) {}
