@@ -18,10 +18,17 @@ import javax.net.ssl.SSLContext;
 /** Listens with TLS, checks route and limits, and gives each permitted call to its target. */
 final class GatewayServer implements AutoCloseable {
 
+    /**
+     * What a gateway needs to start.
+     *
+     * @param jobs gets the calls of the job routes
+     * @param ai empty in a unit A: there, the AI path does not exist
+     */
     record Settings(
             InetSocketAddress address,
             SSLContext tls,
-            Target target,
+            Target jobs,
+            Optional<Target> ai,
             Limits limits,
             GatewayLog log) {}
 
@@ -97,17 +104,23 @@ final class GatewayServer implements AutoCloseable {
             if (route.get().carriesFile()) {
                 clock.stop();
             }
-            settings.target().handle(route.get(), exchange, clock.watch(exchange.getRequestBody()));
+            Target target = targetOf(route.get()).orElseThrow();
+            target.handle(route.get(), exchange, clock.watch(exchange.getRequestBody()));
         } finally {
             places.release();
         }
     }
 
     /** The text of the URI is the text of the request line. Java decodes only its parts. */
-    private static Optional<Route> routeOf(HttpExchange exchange) {
+    private Optional<Route> routeOf(HttpExchange exchange) {
         if (exchange.getRequestHeaders().containsKey("Upgrade")) {
             return Optional.empty();
         }
-        return Route.of(exchange.getRequestMethod(), exchange.getRequestURI().toString());
+        return Route.of(exchange.getRequestMethod(), exchange.getRequestURI().toString())
+                .filter(route -> targetOf(route).isPresent());
+    }
+
+    private Optional<Target> targetOf(Route route) {
+        return route == Route.AI ? settings.ai() : Optional.of(settings.jobs());
     }
 }

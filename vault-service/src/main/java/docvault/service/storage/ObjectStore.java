@@ -1,0 +1,31 @@
+package docvault.service.storage;
+
+import java.io.InputStream;
+import java.util.List;
+import java.util.Optional;
+
+/**
+ * The locked files in S3 (docs/spec/05, section 4). Each fault is an {@link ObjectStoreException}
+ * with a fixed name. No call is repeated here.
+ */
+public interface ObjectStore {
+
+    /**
+     * Writes one new file. The stream is read once and stays open. When it breaks, or is shorter or
+     * longer than the length, no file is made and the fault is {@link StoreFault#SOURCE_BROKEN}.
+     */
+    void put(ObjectName name, long length, InputStream locked);
+
+    /**
+     * Opens a file. One with more than maxBytes is refused before the first byte. The caller closes
+     * the stream; an early close does not load the rest. A fault while reading is an {@link
+     * ObjectStoreException} too and no IOException, so nobody takes it for a damaged file.
+     */
+    InputStream open(ObjectName name, long maxBytes);
+
+    /** Returns when S3 confirmed that no version is left. A file that is not there is no fault. */
+    void deleteAllVersions(ObjectName name);
+
+    /** The next names in the order of their text, not more than max. An empty list is the end. */
+    List<ObjectName> list(Optional<ObjectName> after, int max);
+}

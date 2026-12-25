@@ -6,9 +6,16 @@ import java.util.Locale;
 public enum LogEvent {
     SERVICE_STARTED,
     START_REFUSED,
+
+    /** Only in a test of Quarkus: an image would not start here. */
+    START_WARNED,
+
     MIGRATE_ENDED,
     MIGRATE_FAILED,
     RELEASE_FILE_REFUSED,
+    INSTANCE_LOCK_WAITS,
+    INSTANCE_LOCK_TAKEN,
+    INSTANCE_LOCK_LOST,
     REQUEST_ENDED,
     JOB_CLAIMED,
     JOB_ENDED,

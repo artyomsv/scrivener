@@ -9,7 +9,6 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import docvault.service.db.TestDatabase.Role;
 import java.sql.Connection;
-import java.sql.DriverManager;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.Properties;
@@ -163,10 +162,7 @@ class DatabaseRolesTest {
     }
 
     private static void assertLoginFails(String state, Properties properties) {
-        SQLException error =
-                assertThrows(
-                        SQLException.class,
-                        () -> DriverManager.getConnection(DATABASE.url(), properties));
+        SQLException error = assertThrows(SQLException.class, () -> DATABASE.connect(properties));
         assertEquals(state, error.getSQLState());
     }
 }
