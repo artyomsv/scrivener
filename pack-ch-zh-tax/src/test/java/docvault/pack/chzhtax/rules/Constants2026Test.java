@@ -30,7 +30,7 @@ class Constants2026Test {
     void theConstantsAreThoseOfTheSpecification() throws IOException {
         List<String> constants = constantsOf(SpecTable.read());
 
-        assertEquals(60, constants.size());
+        assertEquals(62, constants.size());
         assertEquals(constants, WRITTEN);
     }
 
