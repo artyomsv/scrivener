@@ -476,6 +476,33 @@ export const en: Record<string, string> = {
   "ch-zh-tax.own.complete_income": "No other income",
   "ch-zh-tax.own.complete_deductions": "No other deductions",
   "ch-zh-tax.own.complete_assets": "No other assets",
+  "ch-zh-tax.note.certificate_unclear":
+    "The salary certificate of the main job is missing or not clear. Check the person, the side job and the boxes F and G.",
+  "ch-zh-tax.note.travel_free":
+    "Box F of the salary certificate is crossed: no deduction for travel costs.",
+  "ch-zh-tax.note.travel_ticket":
+    "Check the cost of the public transport pass: the paper and your entries do not fit, or the amount cannot be used.",
+  "ch-zh-tax.note.travel_days":
+    "More work days than usual. Check the number of days.",
+  "ch-zh-tax.note.meal_and_shift":
+    "A day counts only once: for meals or for shift work. Check the days.",
+  "ch-zh-tax.step.travel_ticket":
+    "Cost of the public transport pass from the papers",
+  "ch-zh-tax.step.travel_ticket_own":
+    "Cost of the public transport pass from your entry",
+  "ch-zh-tax.step.travel_bicycle":
+    "Flat amount for a bicycle or small motorcycle",
+  "ch-zh-tax.step.travel_by_km":
+    "Work days x kilometres per day x rate, with the usual number of days to compare",
+  "ch-zh-tax.step.travel_free":
+    "Box F of the salary certificate: no travel costs",
+  "ch-zh-tax.step.travel_sum": "Sum of the travel costs",
+  "ch-zh-tax.step.meal_days": "Days with a meal outside x rate per day",
+  "ch-zh-tax.step.shift_days": "Days with shift or night work x rate per day",
+  "ch-zh-tax.step.meal_and_shift":
+    "Meals and shift work together, to compare with the work days and the limit of the year",
+  "ch-zh-tax.step.year_limit": "At most the deduction for one year",
+  "ch-zh-tax.step.round_francs": "Rounded to whole francs",
   "ch-zh-tax.note.childcare_child":
     "To check: the paper does not say which child an amount is for.",
   "ch-zh-tax.note.childcare_values":
