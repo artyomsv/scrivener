@@ -48,7 +48,7 @@ jobs:
         run: |
           echo "start=$(date +%s)" >>"$GITHUB_OUTPUT"
           images=$(ci/changes.sh "$EVENT" "$BASE" "$HEAD" | sed -n 's/^images=//p')
-          for step in java node build checks component-page component-pictures browser-set browser-reports; do
+          for step in java node build checks component-page component-pictures browser-set browser-reports search-stack; do
             echo "$step=$images"
           done | tee -a "$GITHUB_OUTPUT"
           if [[ $EVENT != pull_request ]]; then images=false; fi
@@ -137,6 +137,13 @@ jobs:
         run: >-
           ci/timed.sh "New and changed browser tests pass 10 times"
           ci/repeat-browser-tests.sh "$BASE" "$HEAD" "$RUNNER_TEMP/browser-set/deploy/local/secrets/tls/ca.crt"
+      # The last use of the stack: it stops the stack and reads its logs and disks.
+      - name: No marker is in the logs and on the disks of the stack
+        id: search-stack
+        if: ${{ !cancelled() && steps.browser-set.outcome == 'success' }}
+        run: >-
+          ci/timed.sh "No marker is in the logs and on the disks of the stack"
+          ci/search-stack.sh "$RUNNER_TEMP/browser-set"
       - name: Result of all steps
         if: always()
         env:
