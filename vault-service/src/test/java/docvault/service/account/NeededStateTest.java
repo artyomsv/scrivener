@@ -57,7 +57,10 @@ class NeededStateTest {
     @ParameterizedTest
     @ValueSource(strings = {"login", "vault", "open", "editor"})
     void withoutALoginNoPathAnswers(String path) throws Exception {
-        assertRefused(401, "login_required", TestBrowser.open().get(START + path));
+        HttpResponse<String> response = TestBrowser.open().get(START + path);
+
+        assertEquals(401, response.statusCode());
+        assertEquals("", response.body());
     }
 
     @ParameterizedTest

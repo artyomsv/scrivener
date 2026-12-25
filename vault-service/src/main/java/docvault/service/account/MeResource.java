@@ -1,6 +1,7 @@
 package docvault.service.account;
 
 import docvault.service.ops.ReleaseVersion;
+import docvault.service.web.Language;
 import docvault.service.web.Needs;
 import docvault.service.web.State;
 import jakarta.inject.Inject;
@@ -38,7 +39,7 @@ public class MeResource {
         return new Me(
                 stored.appState(),
                 user.roles(),
-                stored.language(),
+                Language.of(stored.language()),
                 login.name(),
                 login.email(),
                 release.current());

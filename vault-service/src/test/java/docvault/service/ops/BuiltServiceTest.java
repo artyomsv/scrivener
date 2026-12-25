@@ -67,7 +67,8 @@ class BuiltServiceTest {
                 assertFalse(all.contains(line), "a line of the corpus key");
             }
             List<JsonObject> lines = linesOf(service);
-            assertEquals(2, lines.size(), all);
+            // The start, three requests for the OpenAPI file and one for the configuration.
+            assertEquals(5, lines.size(), all);
             assertEquals("request_ended", lines.getLast().getString("event"));
             assertEquals("service_started", lines.getFirst().getString("event"));
             assertEquals("0.0.0-local", lines.getFirst().getString("version"));

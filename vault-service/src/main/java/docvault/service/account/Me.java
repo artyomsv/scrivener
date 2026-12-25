@@ -15,7 +15,7 @@ import org.eclipse.microprofile.openapi.annotations.media.Schema;
 public record Me(
         AppState appState,
         List<Role> roles,
-        @Schema(implementation = Language.class) String language,
+        Language language,
         String name,
         String email,
         String version) {
