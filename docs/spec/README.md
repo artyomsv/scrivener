@@ -91,8 +91,8 @@ The product name can change (D13). So no module, package, table, path or configu
 
 | Module (folder) | Kind | Package | Job | May depend on |
 |---|---|---|---|---|
-| `vault-crypto` | Java library, no framework | `docvault.crypto` | All crypto: suites, HPKE, locks, streaming, HKDF, check data | JDK, Tink |
-| `job-contract` | Java library, no framework | `docvault.job.contract` | Job types, failure codes, limits, JSON Schemas of packet and results (`contract/v1/*.schema.json`), also read by `docproc`. The pure `Calculator` (`docvault.job.contract.calc`), used by `agent` and by the checker | JDK |
+| `vault-crypto` | Java library, no framework | `docvault.crypto` | All crypto: suites, HPKE, locks, streaming, HKDF, check data. The padding frame (02, section 11) | JDK, Tink |
+| `job-contract` | Java library, no framework | `docvault.job.contract` | Job types, failure codes, limits, JSON Schemas of packet and results (`contract/v1/*.schema.json`), also read by `docproc`. The five tools and the answer schema of the agent (`contract/v1/tools.json`, `agent-answer.json`). The pure `Calculator` (`docvault.job.contract.calc`), used by `agent` and by the checker | JDK |
 | `pack-api` | Java library, no framework | `docvault.pack.api` | Interface between core and pack (section 16) | JDK |
 | `pack-ch-zh-tax` | Java library, no framework | `docvault.pack.chzhtax` | Pack "Swiss tax, Zurich" | `pack-api` |
 | `text-index` | Java library, no framework | `docvault.text` | Lucene analyser rules, index and query building, `QuoteNormaliser`, `PassageSplitter` | JDK, Lucene |
@@ -102,7 +102,7 @@ The product name can change (D13). So no module, package, table, path or configu
 | `sandbox-k8s` | Java library | `docvault.sandbox.k8s` | Kubernetes arm and cluster check | `sandbox-api`, fabric8 client |
 | `sandbox-runner` | Quarkus service | `docvault.runner` | Asks for jobs, runs units, reports | `sandbox-api`, `sandbox-docker`, `sandbox-k8s`, `job-contract` |
 | `sandbox-probe` | Java program, JDK only | `docvault.probe` | Proves the network walls before the work starts | JDK |
-| `gateway` | Java program, no framework | `docvault.gateway` | AI route and job route | JDK, `job-contract`, Jackson core (JSON reader only) |
+| `gateway` | Java program, no framework | `docvault.gateway` | AI route and job route | JDK, `job-contract`, Jackson core (JSON reader and writer only). For tests: `fake-ai` |
 | `agent` | Java program | `docvault.agent` | Sandbox B: value reading, split proposal, agent loop, five tools | `vault-crypto`, `job-contract`, `text-index`, LangChain4j |
 | `docproc` | Python program (no Gradle code) | `docproc` | Sandbox A: virus scan, parsing, OCR, page images. Also the offline command `corpus-text` for the corpus editor (06) | Tink for Python, docling, Tesseract, ClamAV |
 | `ui` | npm project | - | Web app | npm only |
@@ -126,12 +126,13 @@ Hard rules, each with a test in `arch`:
 
 ### 3.2 Packages of `vault-service`
 
-Each feature package holds its REST resource, service and records. Its SQL is in the sub-package `dao`. A feature may call the service of another feature, never its `dao`.
+Each feature package holds its REST resource, service and records. Its SQL is in the sub-package `dao`. A feature may call the service of another feature, never its `dao`. The one type of a `dao` that all may name is `VaultRef` (02, section 5).
 
 | Package `docvault.service.` | Job | Owner part |
 |---|---|---|
 | `web` | Error mapper, headers, CSRF filter, idempotency, paging, polling feed | 03 |
 | `db` | `Sql` helper, transaction user, roles, migrations | 02 |
+| `content` | `RecordFormat` and the padded JSON of locked records. The form of each record is in its feature package | 02 |
 | `log` | `SafeLog`, request ID | 09 |
 | `account` | User row, settings, `CurrentUser`, account deletion request | 01 |
 | `session` | Login events, vault session, open vaults, lock | 01 |
@@ -336,7 +337,7 @@ Database roles:
 | `docvault_logclean` | Only DELETE on `audit.access_log` older than the retention time. Used by a separate clean-up job |
 | `docvault_backup` | Read only, with BYPASSRLS, for `pg_dump`. Used only by the backup job, never by the application |
 
-The role `keycloak` owns the database `keycloak` and has no right in ours (part 09, section 10.1).
+The role `keycloak` owns the database `keycloak` and has no right in ours. `keycloak_backup` may read that database, but not ours, for the backup job (part 09, section 10.1).
 
 Names for row-level security: setting `docvault.sub` (set with `set_config(..., true)` in each transaction), function `vault.may_access(vault_id uuid)`. Two kinds of work run without a request of the user and still set `docvault.sub`: work for an open vault (job packet, intake, key change, index save) takes it from the open vault in memory, and a deletion takes it from its `deletion_task` row. No other code may do this.
 
@@ -897,7 +898,7 @@ Prefix of all own keys: `docvault.` in YAML, `DOCVAULT_` in the environment (`do
 | `docvault.gateway.*` | AI address, path, key, body and token limits | 04 |
 | `docvault.upload.*`, `docvault.index.*`, `docvault.export.*` | Limits of files, index and export | 05 |
 | `docvault.ai.*` | Providers, models, prices with source and date, default provider (empty until D3), `job-budget.*` per job type, `call-timeout` | 06 |
-| `docvault.corpus.*` | Signing key | 06 |
+| `docvault.corpus.*` | `signing-key`: path of the PEM file with the key pair. No default. `old-public-keys`: paths of the old public keys, optional | 06 |
 | `docvault.packs.enabled` | List of pack IDs. MVP: `ch-zh-tax`. Required as soon as the image holds a pack (09, section 13) | 07 |
 | `docvault.log.*`, `docvault.metrics.*` | Logs and metrics | 09 |
 | `docvault.tls.*` | Paths of the PEM files `certificate` and `key` of the service. No default | 09 |
@@ -979,7 +980,7 @@ All values are defaults, and all are targets (T), except L66, which was measured
 | L55 | AI cost per user and month | CHF 20.00 | `ai.month-limit` | `vault-service` |
 | L56 | Warning of the AI cost | 80% | `ai.month-warning` | `vault-service` |
 | L57 | Large change between years | more than 20% and more than CHF 500 | in the pack | pack |
-| L58 | Answer of a run: statements / proposals / characters of a quote | 25 / 20 / 20 to 500 | fixed in the answer schema | `agent`, checker |
+| L58 | Answer of a run: statements / proposals / characters of a quote | 25 / 20 / 20 to 500 | fixed in the schema of `agent-result` | `agent`, checker |
 | L59 | AI calls per job: `SPLIT`, `EXTRACT` / agent run | 3 / 30 | `ai.max-calls` | gateway |
 | L60 | Memory of one open index at rest / all open indexes | 256 MiB / 1 GiB | `index.max-vault`, `index.max-total` | `vault-service` |
 | L61 | Open vaults at the same time | 8 | `index.max-open-vaults` | `vault-service` |
@@ -1216,7 +1217,7 @@ Part 01 owns formats and labels. These names are fixed for all parts:
 | Part in check data | `content` (file, text, layout), `values`, `key`, `result`, `session` |
 | HKDF label form | `docvault/v1/<purpose>`. Purposes: `unlock-key`, `method-key-pair`, `method-list`, `session-lookup`, `session-lock`, `result-key` |
 | HPKE `info` form | `docvault/v1/seal/method` or `docvault/v1/seal/job-packet`, followed by the bound IDs in the fixed encoding |
-| Corpus signature | ECDSA P-256 with SHA-256. Labels `docvault/v1/sign/corpus-version` and `docvault/v1/sign/corpus-release`. The signed fields and their order are in 06, section 16.4 |
+| Corpus signature | ECDSA P-256 with SHA-256, 64 bytes (`r` and `s`). Labels `docvault/v1/sign/corpus-version` and `docvault/v1/sign/corpus-release`. The signed fields and their order are in 06, section 16.4 |
 
 A sandbox never gets the vault key, a method key or a session secret. It gets data keys, and one result key and one output key for its attempt. Both come from the result secret with the purpose `result-key`; a bound field says `RESULT` or `OUTPUT`.
 

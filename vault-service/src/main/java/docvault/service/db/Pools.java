@@ -3,6 +3,7 @@ package docvault.service.db;
 import io.agroal.api.AgroalDataSource;
 import io.agroal.api.configuration.supplier.AgroalConnectionFactoryConfigurationSupplier;
 import io.agroal.api.configuration.supplier.AgroalDataSourceConfigurationSupplier;
+import io.agroal.api.exceptionsorter.PostgreSQLExceptionSorter;
 import io.agroal.api.security.NamePrincipal;
 import io.agroal.api.security.SimplePassword;
 import jakarta.annotation.PreDestroy;
@@ -76,12 +77,13 @@ public class Pools {
                 && Files.isReadable(login.passwordFile());
     }
 
-    private static AgroalDataSource pool(PoolsConfig.Login login, String role, int size) {
+    static AgroalDataSource pool(PoolsConfig.Login login, String role, int size) {
         AgroalDataSourceConfigurationSupplier configuration =
                 new AgroalDataSourceConfigurationSupplier()
                         .connectionPoolConfiguration(pool ->
                                 pool.maxSize(size)
                                         .acquisitionTimeout(WAIT)
+                                        .exceptionSorter(new PostgreSQLExceptionSorter())
                                         .connectionFactoryConfiguration(
                                                 factory -> login(factory, login, role)));
         try {

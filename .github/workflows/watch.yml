@@ -37,16 +37,17 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 0 # the script reads since when a schedule exists
           persist-credentials: false
-      - name: Look at the schedules, the starts, the cache and the end dates
+      - name: Look at the schedules, the starts, the results, the cache and the end dates
         if: env.WEEKLY == 'false'
         # Exit code 1 without a line is a broken script, not "no fault".
         run: |
-          ci/watch.sh | tee "$RUNNER_TEMP/faults" ||
+          ci/watch.sh "$RUNNER_TEMP/green" | tee "$RUNNER_TEMP/faults" ||
             [[ ${PIPESTATUS[0]} -eq 1 && -s $RUNNER_TEMP/faults ]]
       - name: Open or update the issue
         if: env.WEEKLY == 'false'
-        run: ci/watch-issue.sh "$RUNNER_TEMP/faults"
+        run: ci/watch-issue.sh "$RUNNER_TEMP/faults" "$RUNNER_TEMP/green"
       - name: Write the numbers of the last 7 days
         if: env.WEEKLY == 'true'
         run: node ci/pipeline-report.mjs "$RUNNER_TEMP/numbers" | tee -a "$GITHUB_STEP_SUMMARY"
