@@ -80,11 +80,27 @@ final class WallRows {
                 VALUES ('{sub}', sha256('TEST-key'), 'POST /api/test', sha256('TEST-body'), '{id}',
                         now() + interval '1 day')
                 """);
+        addPeriodRows(inserts);
         addSessionRows(inserts);
         inserts.put(
                 "audit.access_log",
                 "INSERT INTO audit.access_log (log_user_id, action) VALUES ('{id}', 'LOGIN')");
         return inserts;
+    }
+
+    private static void addPeriodRows(Map<String, String> inserts) {
+        inserts.put(
+                "vault.period",
+                "INSERT INTO vault.period (id, vault_id, locked_content)"
+                        + " VALUES ('{id}', '{vault}', '\\x01')");
+        inserts.put(
+                "vault.filing",
+                "INSERT INTO vault.filing (id, vault_id, period_id, locked_content)"
+                        + " VALUES ('{id}', '{vault}', '{id}', '\\x01')");
+        inserts.put(
+                "vault.frozen_filing",
+                "INSERT INTO vault.frozen_filing (id, vault_id, filing_id, locked_content)"
+                        + " VALUES ('{id}', '{vault}', '{id}', '\\x01')");
     }
 
     private static void addSessionRows(Map<String, String> inserts) {

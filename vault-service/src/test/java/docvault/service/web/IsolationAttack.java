@@ -17,7 +17,11 @@ import java.util.UUID;
 /** Sends the requests of T-ISO-01 and T-ISO-03 to one route. The class of its entry says which. */
 final class IsolationAttack {
 
+    /** The only operation with this code. Both users have a vault, so it is their own answer. */
+    private static final String CREATES_THE_VAULT = "vaultCreate";
+
     private final IsolationUsers users;
+    private final String operation;
     private final Person a;
     private final Person b;
     private final State needs;
@@ -31,6 +35,7 @@ final class IsolationAttack {
 
     private IsolationAttack(IsolationUsers users, ApiOperation operation, Entry entry) {
         this.users = users;
+        this.operation = operation.id();
         this.a = users.a();
         this.b = users.b();
         this.needs = operation.needs();
@@ -222,7 +227,9 @@ final class IsolationAttack {
         HttpResponse<String> answer =
                 person.equals(a) ? send(a.browser(), ids) : attack(person, ids);
         int status = answer.statusCode();
-        expect(status < 400, "the own request of a user gets " + status);
+        boolean hasAVault =
+                operation.equals(CREATES_THE_VAULT) && isRefused(answer, ErrorCode.VAULT_EXISTS);
+        expect(status < 400 || hasAVault, "the own request of a user gets " + status);
         return answer;
     }
 
