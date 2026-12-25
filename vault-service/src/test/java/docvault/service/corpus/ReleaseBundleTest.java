@@ -9,13 +9,11 @@ import docvault.service.corpus.ReleaseBundle.PagePassage;
 import docvault.service.corpus.ReleaseBundle.SourceText;
 import docvault.service.corpus.ReleaseBundle.Version;
 import docvault.text.PassageSplitter;
-
+import java.util.List;
+import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
-
-import java.util.List;
-import java.util.stream.Collectors;
 
 /** What is in a bundle, and what cannot come into one. */
 @Covers({"FR-51", "FR-61"})

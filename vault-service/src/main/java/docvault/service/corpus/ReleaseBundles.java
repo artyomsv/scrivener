@@ -2,7 +2,6 @@ package docvault.service.corpus;
 
 import docvault.service.storage.ObjectName;
 import docvault.service.storage.ObjectStore;
-
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;

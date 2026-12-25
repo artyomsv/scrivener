@@ -3,7 +3,6 @@ package docvault.service.corpus;
 import docvault.text.Passage;
 import docvault.text.PassageSplitter;
 import docvault.text.TextSpan;
-
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;

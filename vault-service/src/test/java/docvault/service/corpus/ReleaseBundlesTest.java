@@ -9,9 +9,6 @@ import docvault.arch.Covers;
 import docvault.service.corpus.ReleaseBundles.Stored;
 import docvault.service.storage.ObjectName;
 import docvault.service.storage.ObjectStore;
-
-import org.junit.jupiter.api.Test;
-
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -20,6 +17,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import org.junit.jupiter.api.Test;
 
 /** The bundles in their bucket. */
 @Covers({"FR-51", "FR-61"})
