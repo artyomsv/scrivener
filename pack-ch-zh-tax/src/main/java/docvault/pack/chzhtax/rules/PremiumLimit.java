@@ -72,7 +72,7 @@ record PremiumLimit(String lineId, boolean couple, Limits limits) implements For
                                 data.values(Who.ANY, "pillar3a_certificate", "paid_purchase"))
                         .flatMap(List::stream);
         return values.anyMatch(value ->
-                value.state() == null || ReturnFacts.isMoreThanZero(value))
+                value.fieldId().isEmpty() || ReturnFacts.isMoreThanZero(value))
                 || data.answers()
                         .amount("line_280")
                         .filter(own -> own.amount().signum() != 0)
