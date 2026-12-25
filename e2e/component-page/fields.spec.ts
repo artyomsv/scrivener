@@ -121,10 +121,15 @@ test("the browser offers no text of a field later and does not check it", async 
     const fields = await page.getByRole(role).all();
     expect(fields.length).toBeGreaterThan(0);
     for (const field of fields) {
-      // The one exception: a password app finds the vault code with it (part 08, section 16).
-      const isUserName = (await field.getAttribute("name")) === "username";
-      const offered = isUserName ? "username" : "off";
-      await expect(field).toHaveAttribute("autocomplete", offered);
+      // The one exception is the form of the vault code (part 08, section 16), see vaultCode.spec.ts.
+      const isForPasswordApp = await field.evaluate(
+        (input) =>
+          input instanceof HTMLInputElement && input.form?.method === "post",
+      );
+      await expect(field).toHaveAttribute(
+        "autocomplete",
+        isForPasswordApp ? /^(username|(current|new)-password)$/ : "off",
+      );
       await expect(field).toHaveAttribute("spellcheck", "false");
     }
   }

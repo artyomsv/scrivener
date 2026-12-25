@@ -29,7 +29,6 @@ function part(page: Page, name: string) {
   return page.getByRole("region", { name, exact: true });
 }
 
-/** A password field has no role. */
 function codeField(page: Page, name = UNLOCK) {
   const label = name === SAVE ? "New vault code" : "Vault code";
   return part(page, name).getByLabel(label, { exact: true });
