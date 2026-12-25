@@ -42,7 +42,7 @@ Source: [section 23](spec/01-keys-and-sessions.md#23-not-verified-and-open).
 | Point | Closed by |
 |---|---|
 | Tink for Python: import of raw keys for AES-GCM, streaming and HPKE; export of the raw public key. Works in the trial with 1.16.1 and a small helper, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51494358072)). Open: the product code `docproc/crypto.py`, and with it the Python half of T-CRY-05. The Java half passes in CI, so the list of open tests no longer names T-CRY-05 | Slice K18, step 3a |
-| Vault code form of 8.1 with other password apps, in Firefox and on Android; the user name text; what each app does when a new code is saved for the same user name (section 15) | Spike 1, with D15, before K10 |
+| Vault code form of 8.1 with other password apps, in Firefox and on Android; with the code field of the app, which has no `name` (the field of the first test had one); the user name text; what each app does when a new code is saved for the same user name (section 15) | Spike 1, with D15, before K10 |
 | Derivation of 8.5 on the real devices | Spike 1, before K12 |
 | Quarkus 3.40: `sid` in the back-channel event | Slice K15 |
 | Keycloak 26.7: new `auth_time` after `prompt=login` | Slices K06, K15 |

@@ -121,7 +121,10 @@ test("the browser offers no text of a field later and does not check it", async 
     const fields = await page.getByRole(role).all();
     expect(fields.length).toBeGreaterThan(0);
     for (const field of fields) {
-      await expect(field).toHaveAttribute("autocomplete", "off");
+      // The one exception: a password app finds the vault code with it (part 08, section 16).
+      const isUserName = (await field.getAttribute("name")) === "username";
+      const offered = isUserName ? "username" : "off";
+      await expect(field).toHaveAttribute("autocomplete", offered);
       await expect(field).toHaveAttribute("spellcheck", "false");
     }
   }

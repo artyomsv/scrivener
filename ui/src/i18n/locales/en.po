@@ -1199,3 +1199,67 @@ msgstr "Technical log"
 #. js-lingui-explicit-id
 msgid "privacy.kept_technical_time"
 msgstr "Max 14 days"
+
+#. js-lingui-explicit-id
+msgid "action.show"
+msgstr "Show"
+
+#. js-lingui-explicit-id
+msgid "action.hide"
+msgstr "Hide"
+
+#. js-lingui-explicit-id
+msgid "vault_code.user_name"
+msgstr "User name"
+
+#. js-lingui-explicit-id
+msgid "vault_code.code"
+msgstr "Vault code"
+
+#. js-lingui-explicit-id
+msgid "vault_code.new_code"
+msgstr "New vault code"
+
+#. js-lingui-explicit-id
+msgid "vault_code.show"
+msgstr "Show the vault code"
+
+#. js-lingui-explicit-id
+msgid "vault_code.hide"
+msgstr "Hide the vault code"
+
+#. js-lingui-explicit-id
+msgid "vault_code.fill_help"
+msgstr "Let your password app fill in the code. If it does not offer the code, check the address of this page first."
+
+#. js-lingui-explicit-id
+msgid "vault_code.save_help"
+msgstr "Your password app can offer to save it when you go on. If it does not, copy the code there yourself."
+
+#. js-lingui-explicit-id
+msgid "vault_code.empty"
+msgstr "Enter the vault code."
+
+#. js-lingui-explicit-id
+msgid "vault_code.wrong_character"
+msgstr "Group {group} has a wrong character."
+
+#. js-lingui-explicit-id
+msgid "vault_code.no_check_group"
+msgstr "The check group is missing: the last 4 characters."
+
+#. js-lingui-explicit-id
+msgid "vault_code.too_short"
+msgstr "{count, plural, one {# character is} other {# characters are}} missing. The code has 36 characters."
+
+#. js-lingui-explicit-id
+msgid "vault_code.too_long"
+msgstr "{count, plural, one {# character} other {# characters}} too many. The code has 36 characters."
+
+#. js-lingui-explicit-id
+msgid "vault_code.mistake"
+msgstr "There is a mistake in the code. Compare it with the one that you saved."
+
+#. js-lingui-explicit-id
+msgid "vault_code.is_recovery_key"
+msgstr "This is your recovery key, not your vault code."
