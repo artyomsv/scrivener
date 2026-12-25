@@ -3,7 +3,7 @@ import { compareWithReference } from "../../fixtures/reference.ts";
 
 // P32. The listeners make a test red if the browser or the router writes the path to the console.
 
-const TAGS = { tag: ["@pr", "@NFR-65", "@NFR-67"] };
+const TAGS = { tag: ["@pr", "@NFR-65"] };
 const HEADING = "This page does not exist.";
 
 test("T-REF-01 page not found beside the reference", TAGS, async ({ page }) => {
