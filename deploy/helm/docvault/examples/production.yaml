@@ -1,10 +1,14 @@
 # Example for a stage. It holds no real name: the real file stays outside this repository.
 #
-# The three images are not here. They come from release.json (part 11, section 11.3), always with a
-# digest and without a tag:
-#   vaultService.image  <repository>@sha256:<digest>
-#   web.image           <repository>@sha256:<digest>
-#   opsTools.image      <repository>@sha256:<digest>
+# The images, the version and the commit are not here. They come from release.json, which nobody changes
+# (part 11, section 11.3). Give it to Helm as one more file with values:
+#   jq '{release: .}' release.json >release-values.json
+#   helm template <release> docvault-<version>.tgz --values <this file> --values release-values.json
+#
+# Our images are public. If you keep copies in another registry, also give:
+#   registry:
+#     address: registry.invalid/copies  # takes the place of "ghcr.io", "docker.io" and "quay.io"
+#     pullSecret: docvault-pull         # a Secret in each namespace that has pods
 #
 # The name of the release is the name of the first namespace. The chart makes its three namespaces,
 # so they must not exist before, and "helm --namespace" needs another one for the record of Helm.
