@@ -403,7 +403,7 @@ CREATE TRIGGER unlock_method_epoch_tr BEFORE INSERT OR UPDATE OF epoch ON vault.
 
 `FOR SHARE` lets normal writers work side by side. The first transaction of a key change updates the vault row, so it waits for running writers, and later writers wait for it and then see the new epoch.
 
-### 6.4 `V4__session_tables.sql`
+### 6.4 `V5__session_tables.sql`
 
 ```sql
 CREATE UNLOGGED TABLE session.vault_session (
@@ -453,7 +453,7 @@ CREATE INDEX unlock_check_sub_ix ON session.unlock_check (sub, expires_at);
 - After a database crash both tables are empty. The user unlocks again. Backups hold the empty tables only (section 14.4).
 - Failed unlocks for L08 are counted from rows with `state = 'FAILED'`. The sweep deletes a check 20 minutes (T) after `expires_at`, so the window of 10 minutes is always there.
 
-### 6.5 `V5__accesslog_table.sql`
+### 6.5 `V6__accesslog_table.sql`
 
 ```sql
 CREATE TABLE audit.access_log (
@@ -477,7 +477,7 @@ There is no foreign key to `app_user`: the log stays when the account goes. The 
 
 The log line is written in the **same transaction** as the action. For an action without a database write (for example `EXPORT_STARTED`), the log line is written first; if this fails, the action does not start. One gap: a session that ended by time after a restart, before the vault was opened again, has no `VAULT_LOCKED` line, because nobody holds its user then.
 
-### 6.6 `V6__storage_object.sql`
+### 6.6 `V7__storage_object.sql`
 
 ```sql
 CREATE TABLE vault.stored_object (
@@ -511,7 +511,7 @@ CREATE INDEX stored_object_delete_ix  ON vault.stored_object (delete_after) WHER
 CREATE INDEX stored_object_writing_ix ON vault.stored_object (created_at) WHERE state = 'WRITING';
 ```
 
-### 6.7 `V7__document_upload.sql`
+### 6.7 `V8__document_upload.sql`
 
 ```sql
 CREATE TABLE vault.upload (
@@ -546,7 +546,7 @@ CREATE INDEX document_upload_ix ON vault.document (vault_id, upload_id);
 
 The primary key starts with `vault_id`, because each read names the vault. IDs are random, so an ID is unique in practice over all vaults.
 
-### 6.8 `V8__web_idempotency.sql`, `V9__deletion_task.sql`
+### 6.8 `V9__web_idempotency.sql`, `V10__deletion_task.sql`
 
 ```sql
 CREATE TABLE vault.idempotency_key (
@@ -589,7 +589,7 @@ CREATE INDEX deletion_task_due_ix ON vault.deletion_task (due_at) WHERE state IN
 
 `body_check`: a request body can be short and easy to guess (a year, for example), so a plain hash would show it to a thief. The HMAC key is the idempotency key, 122 random bits, and the database holds only its hash.
 
-### 6.9 `V10__ai_consent_and_month.sql`
+### 6.9 `V11__ai_consent_and_month.sql`
 
 ```sql
 CREATE TABLE vault.consent (
@@ -629,7 +629,7 @@ CREATE TABLE vault.ai_month (
 
 The state `ACTIVE`, `WITHDRAWN` or `OUTDATED` of a consent is calculated: `withdrawn_at`, and a comparison with the provider list of the configuration. A new consent for the same purpose closes the older row, also of another provider, in the same transaction.
 
-### 6.10 `V11__job_tables.sql`, `V12__ops_runner_state.sql`
+### 6.10 `V12__job_tables.sql`, `V13__ops_runner_state.sql`
 
 ```sql
 CREATE TABLE vault.job (
@@ -731,10 +731,10 @@ CREATE TABLE ops.runner_state (
 - The result itself is an S3 object (`RESULT`), not a column. A result can arrive after the lock. Then only the worker role can store it, and this role never touches a `locked_` column.
 - `job.epoch` belongs to the result secret. The key of `locked_content` is a normal data key with its own epoch.
 
-### 6.11 `V13` to `V16`: page sets, index, values, split
+### 6.11 `V14` to `V17`: page sets, index, values, split
 
 ```sql
--- V13__document_page_set.sql
+-- V14__document_page_set.sql
 CREATE TABLE vault.page_set (
   id              UUID NOT NULL,
   vault_id        UUID NOT NULL,
@@ -753,7 +753,7 @@ CREATE TABLE vault.page_set (
   CONSTRAINT page_set_format_ck  CHECK (format_version >= 1)
 );
 
--- V14__search_index_snapshot.sql
+-- V15__search_index_snapshot.sql
 CREATE TABLE vault.index_snapshot (
   vault_id        UUID PRIMARY KEY REFERENCES vault.vault (id) ON DELETE CASCADE,
   version         INT    NOT NULL DEFAULT 1,
@@ -764,7 +764,7 @@ CREATE TABLE vault.index_snapshot (
   CONSTRAINT index_snapshot_numbers_ck CHECK (version >= 1 AND padded_bytes >= 0 AND format_version >= 1)
 );
 
--- V15__document_value_set.sql
+-- V16__document_value_set.sql
 CREATE TABLE vault.value_set (
   id              UUID NOT NULL,
   vault_id        UUID NOT NULL,
@@ -779,7 +779,7 @@ CREATE TABLE vault.value_set (
   CONSTRAINT value_set_numbers_ck  CHECK (version >= 1 AND format_version >= 1)
 );
 
--- V16__document_split_plan.sql
+-- V17__document_split_plan.sql
 CREATE TABLE vault.split_plan (
   id              UUID NOT NULL,
   vault_id        UUID NOT NULL,
@@ -798,7 +798,7 @@ CREATE TABLE vault.split_plan (
 
 Two writers of values: both insert `version = n + 1`. The unique constraint `value_set_version_uq` lets one win; the other gets `version_conflict`.
 
-### 6.12 `V17__corpus_tables.sql`
+### 6.12 `V18__corpus_tables.sql`
 
 ```sql
 CREATE TABLE corpus.source (
@@ -876,7 +876,7 @@ CREATE INDEX corpus_event_source_ix ON corpus.corpus_event (source_id, id DESC);
 
 An array holds the versions of a release, because the release is signed as one fixed list and never changes. The service checks that each ID exists.
 
-### 6.13 `V18__agent_tables.sql`, `V19__period_tables.sql`
+### 6.13 `V19__agent_tables.sql`, `V20__period_tables.sql`
 
 ```sql
 CREATE TABLE vault.agent_run (
@@ -1624,6 +1624,12 @@ Rules:
 5. The owner role also sees no rows, because row-level security is forced. A migration that must fill a **readable** column turns `FORCE` off and on again inside its own transaction. The review of such a file is by hand.
 6. No `ALTER DEFAULT PRIVILEGES`. Each right is written out.
 7. An index on a table with real data uses `CREATE INDEX CONCURRENTLY` in an own file without a transaction.
+8. `V4__ops_oldest_app_schema.sql` makes the function `ops.oldest_app_schema()`. It returns the number of the oldest schema whose version of the app still works. A file that breaks older versions replaces it with `CREATE OR REPLACE FUNCTION` and returns its own number. Only `docvault_worker` may call it: start-up check 5 (09, section 13) asks it. `ci/migration-check.sh` reads each file and is red when such a file does not replace it (11, section 11.6).
+
+```sql
+CREATE FUNCTION ops.oldest_app_schema() RETURNS integer LANGUAGE sql STABLE
+  RETURN 4;
+```
 
 ---
 
@@ -1723,7 +1729,7 @@ What this means:
 
 ## 19. Build slices
 
-Each slice is one small pull request. "Needs" names slices of this file, or a part. The file numbers show the final order. A slice can come before a lower number (`V8` in DM8), so until the first real document the files are renumbered and test databases are made new (section 15, rule 2).
+Each slice is one small pull request. "Needs" names slices of this file, or a part. The file numbers show the final order. A slice can come before a lower number (`V9` in DM8), so until the first real document the files are renumbered and test databases are made new (section 15, rule 2).
 
 | No. | Slice | Needs | Done when |
 |---|---|---|---|
@@ -1733,17 +1739,17 @@ Each slice is one small pull request. "Needs" names slices of this file, or a pa
 | DM4 | `V3` table `vault`, `may_access`, first policies, `VaultDao`, `VaultRef` | DM3 | Two `TEST-` users: each sees only its vault, also with raw SQL |
 | DM5 | Column list test and policy test | DM4 | A new column without a line in the file makes the test red |
 | DM6 | Rest of `V3`: methods, data keys, key change, epoch trigger | DM4 | Epoch test with two connections passes |
-| DM7 | `V4` session tables and `SessionSweep` SQL | DM6 | An ended session gives 0 rows; the sweep deletes it with the worker role |
-| DM8 | `V5` access log, `AccessLogDao`, clean-up role; `V8` idempotency keys | DM4 | Log test passes; the same key twice for one `sub` gives one row |
-| DM9 | `V6` stored objects, S3 client, write in three steps | DM6, 01: stream format | A stop between the steps leaves no row in `STORED` without an object |
+| DM7 | `V5` session tables and `SessionSweep` SQL | DM6 | An ended session gives 0 rows; the sweep deletes it with the worker role |
+| DM8 | `V6` access log, `AccessLogDao`, clean-up role; `V9` idempotency keys | DM4 | Log test passes; the same key twice for one `sub` gives one row |
+| DM9 | `V7` stored objects, S3 client, write in three steps | DM6, 01: stream format | A stop between the steps leaves no row in `STORED` without an object |
 | DM10 | Padding frame and `RecordFormat` with one type (`upload`) | DM6 | Padding test passes; the `TEST-` sample `v1.bin` opens |
-| DM11 | `V7` upload and document, their DAOs | DM9, DM10 | Foreign key test passes; statement 13.3 gives a conflict for an old version |
-| DM12 | `V9`: deletion tasks | DM11 | Deleting a document passes the orphan test, also after a stop before the S3 step |
+| DM11 | `V8` upload and document, their DAOs | DM9, DM10 | Foreign key test passes; statement 13.3 gives a conflict for an old version |
+| DM12 | `V10`: deletion tasks | DM11 | Deleting a document passes the orphan test, also after a stop before the S3 step |
 | DM13 | Account deletion steps and the delete list | DM12, DM8 | After a stop at each step the task finishes; no row with the `sub` is left |
-| DM14 | `V10` to `V12`: consent, AI month, jobs, attempts, results, runner state | DM6, DM9 | Worker test passes; two claims at the same time give one attempt |
+| DM14 | `V11` to `V13`: consent, AI month, jobs, attempts, results, runner state | DM6, DM9 | Worker test passes; two claims at the same time give one attempt |
 | DM15 | Cost reservation and settlement | DM14 | Two parallel reservations cannot pass the limit; a repeated end message changes nothing |
-| DM16 | `V13`, `V14`: page sets and index snapshot | DM14 | A result of 40 pages is stored and deleted without an orphan |
-| DM17 | `V15`, `V16`: value sets and split plans | DM16 | Two writers with the same version: one gets a conflict |
-| DM18 | `V17`: corpus | DM2 | A second approved version for the same source and year is refused |
-| DM19 | `V18`, `V19`: agent runs, proposals, questions, periods, returns, frozen returns | DM14, DM17 | Purging a job keeps the run; deleting a period removes its return |
+| DM16 | `V14`, `V15`: page sets and index snapshot | DM14 | A result of 40 pages is stored and deleted without an orphan |
+| DM17 | `V16`, `V17`: value sets and split plans | DM16 | Two writers with the same version: one gets a conflict |
+| DM18 | `V18`: corpus | DM2 | A second approved version for the same source and year is refused |
+| DM19 | `V19`, `V20`: agent runs, proposals, questions, periods, returns, frozen returns | DM14, DM17 | Purging a job keeps the run; deleting a period removes its return |
 | DM20 | Garbage list of the bucket with its brake | DM9 | An extra object is deleted after 24 hours; 2% extra objects stop the run and raise the alarm |
