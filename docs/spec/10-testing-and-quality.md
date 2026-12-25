@@ -220,6 +220,16 @@ Also after a killed sandbox, a job at its memory limit, and a timeout. The swap 
 
 **T-CAN-04, positive control.** Before each search, the test writes a control marker into each *kind* of place (a log line of a helper container, a file in a volume, a Kubernetes object). The search must find each one.
 
+**The search program** (`MarkerSearch` in `stack-tests`) makes all forms of 7.2, step 3, from the text of a marker, also Base64 with the two other letters of URLs, and Base64 and hexadecimal of UTF-16.
+
+- It reads a place as a stream and keeps only the last bytes, so a form on the border of two parts is found.
+- It opens each ZIP, gzip and zlib part, wherever it starts in the bytes. At most 6 parts inside each other and 1 GiB of unpacked bytes for one place (T). More is a fault.
+- Fault, and never "nothing found": a place that cannot be read to its end, a damaged or cut ZIP or gzip part, a ZIP part with a password or an unknown packing, a passed limit, and a kind of place without a found control marker.
+- A zlib part starts with only two bytes, which also come by chance. So a damaged one is no fault; what it gave before is searched.
+- Not found: deflate data without any header outside of a ZIP file, Base64 or hexadecimal text with line breaks inside of the marker, a packed part that is written as Base64, and other packings such as those of large values in PostgreSQL.
+
+`ci/search-stack.sh` uses it in `images gate`, after the browser tests. It sends markers to `web`, `vault-service` and Keycloak without a login: path, query, headers, cookie, body, name and password. Then it stops the stack and searches the log, the own files, the volumes and the `docker inspect` of each container. The flow and the other places of T-CAN-01 are not in it yet.
+
 ---
 
 ## 9. Key change and crashes (NFR-09)
@@ -735,7 +745,7 @@ Tests that are not in the tables (for example T-ARC-14 or T-SES-08) guard a cont
 |---|---|---|
 | NFR-01 | 01, 02 | T-CPY-01, T-CPY-03, T-ARC-11, T-CRY-09 |
 | NFR-02 | 01 | T-CPY-02, T-SES-03 |
-| NFR-03 | 01, 02 | T-CPY-01, T-CPY-02, T-CPY-05 |
+| NFR-03 | 01, 02 | T-CPY-01, T-CPY-02, T-CPY-05, T-CAN-04 |
 | NFR-04 | 04 | T-JOB-02, T-JOB-08, T-SBX-05, T-SBX-06 |
 | NFR-05 | 02 | T-ARC-11, T-CPY-04 |
 | NFR-06 | 01 | T-ARC-01, T-ARC-04, T-ARC-38, T-CRY-01 to T-CRY-05, T-CRY-08 |
@@ -783,7 +793,7 @@ Tests that are not in the tables (for example T-ARC-14 or T-SES-08) guard a cont
 | NFR-58 | 02, 09 | T-OPS-08, T-OPS-02 |
 | NFR-60 | 09 | T-OPS-13, T-OPS-06, T-OPS-14, T-OPS-17, T-ARC-15, T-ARC-29 |
 | NFR-61 | 09 | T-OPS-01, T-OPS-04 |
-| NFR-62 | 09 | T-CAN-01, T-ARC-06, T-ARC-13, T-ARC-31 to T-ARC-33, T-ARC-37, T-OPS-01 |
+| NFR-62 | 09 | T-CAN-01, T-ARC-06, T-ARC-13, T-ARC-31 to T-ARC-33, T-ARC-37, T-OPS-01, T-CAN-04 |
 | NFR-63 | 09, 11 | T-OPS-09, T-OPS-15, T-ARC-17, T-ARC-27, scans of part 09, section 6 |
 | NFR-64 | 09, 08 | T-UIX-02, T-OPS-10, T-OPS-17, T-ARC-23 |
 | NFR-65 | 08 | T-A11-01 to T-A11-08, T-UIX-05, T-ARC-24, T-PAC-08, T-REF-01 |

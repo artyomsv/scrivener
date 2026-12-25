@@ -245,7 +245,7 @@ The settings on GitHub are in part 11, section 5. A person sets them by hand, an
 
 | Workflow | Trigger | Jobs | Time limit (T) |
 |---|---|---|---|
-| `ci.yml` | pull request, push to `master` | `static`, `java-fast`, `java-services`, `dependency-files`, `local-init`, `ui`, `docproc`, `cluster` and `chart-install` until `cluster.yml` exists, `gate` | 20 min, `chart-install` 25 min |
+| `ci.yml` | pull request, push to `master` | `static`, `java-fast`, `java-services`, `dependency-files`, `local-init`, `ui`, `docproc`, `cluster` and `chart-install` until `cluster.yml` exists, `gate` | 20 min, `chart-install` and `dependency-files` 25 min |
 | `security.yml` | pull request, push to `master`, weekly | one job, `security gate`, with one step per scan (part 11, section 4.2) | 10 min |
 | `codeql.yml` | at night, if `master` changed; only while the repository is public (part 11, section 4.8) | `plan`, `analyze` for each language | 30 min |
 | `images.yml` | pull request, push to `master` | one job, `images gate` (part 11, section 4.3). From E35-06 on `master`: `build`, `scan`, `stack`, `candidate` | 20 min |
@@ -279,8 +279,9 @@ One job, so no image leaves the machine. This follows rule 4 of section 1.
 2. Rules and scan: `ci/image-scan.sh` (section 6), and `ci/image-rules.sh`: user is not root, no shell in `agent` and `gateway`, no network tools in `docproc`, start options of section 7.3, labels, licence files, no file and no variable with a secret, also in a layer below. Compilers count as network tools. The self-test `ci/test-image-rules.sh` plants a fault for each rule (T-OPS-09).
 3. Start: `ci/test-images.sh` starts `vault-service` with a database and its command `migrate`, `ci/test-web.sh` starts `web`, and `ci/test-web-proxy.sh` starts it with a small test service behind it.
 4. Browser: `ci/component-page.sh`, then `ci/browser-set.sh` starts the local stack and runs the browser tests `@pr`. Later one path: login, first run, upload, read, lock, unlock.
+5. Marker search: `ci/search-stack.sh` stops this stack and searches its logs and disks (part 10, section 8).
 
-It is red when an image does not build or start, breaks a rule of step 2 or has writable files, when `web` sends a wrong header, writes a body to a file or forwards a wrong path (section 9), when a browser test is red, or when a planted fault is not found. A finding of the scan is only a warning here. `testStack` runs in `local-init` of `ci.yml`.
+It is red when an image does not build or start, breaks a rule of step 2 or has writable files, when `web` sends a wrong header, writes a body to a file or forwards a wrong path (section 9), when a browser test is red, when the marker search finds something or could not read a place, or when a planted fault is not found. A finding of the scan is only a warning here. The other tests of `testStack` run in `local-init` of `ci.yml`.
 
 **`cluster.yml`**
 
@@ -1053,7 +1054,7 @@ Not in the log: `sub`, `LogUserId`, vault ID, document ID, address, query, body,
 ### 16.2 `SafeLog`
 
 ```java
-public enum LogEvent { SERVICE_STARTED, START_REFUSED, START_WARNED, MIGRATE_ENDED, MIGRATE_FAILED, RELEASE_FILE_REFUSED, INSTANCE_LOCK_WAITS, INSTANCE_LOCK_TAKEN, INSTANCE_LOCK_LOST, REQUEST_ENDED, REQUEST_FAILED, JOB_CLAIMED, JOB_ENDED, INTAKE_ENDED, SECURITY_ALARM, DATABASE_FAULT, IDEMPOTENCY_PURGE_FAILED, AI_PROVIDER_OFF, AI_PROVIDER_WARNED, LIBRARY /* ... */ }
+public enum LogEvent { SERVICE_STARTED, START_REFUSED, START_WARNED, MIGRATE_ENDED, MIGRATE_FAILED, RELEASE_FILE_REFUSED, INSTANCE_LOCK_WAITS, INSTANCE_LOCK_TAKEN, INSTANCE_LOCK_LOST, REQUEST_ENDED, REQUEST_FAILED, JOB_CLAIMED, JOB_ENDED, INTAKE_ENDED, SECURITY_ALARM, DATABASE_FAULT, AI_PROVIDER_OFF, AI_PROVIDER_WARNED, IDEMPOTENCY_PURGE_FAILED, LIBRARY /* ... */ }
 
 public final class SafeLog {
     public static void info(LogEvent event, Field... fields) { ... }
