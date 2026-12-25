@@ -36,6 +36,24 @@ export async function expectStartPage(page: Page): Promise<void> {
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
 }
 
+/** The start page after a login. The cookies are secret values of the user. */
+export async function expectSignedIn(
+  page: Page,
+  user: TestUser,
+): Promise<void> {
+  await expectStartPage(page);
+  addCookies(user, await page.context().cookies());
+}
+
+function addCookies(user: TestUser, cookies: Cookie[]): void {
+  user.secrets.add(
+    // A shorter value is no secret, and it would be found everywhere.
+    ...cookies
+      .map(({ value }) => value.replaceAll('"', ""))
+      .filter((value) => value.length >= 16),
+  );
+}
+
 /** The log of a red "fill" shows the value. This log does not. */
 async function enter(field: Locator, value: string): Promise<void> {
   await expect(field).toBeEditable();
@@ -80,7 +98,7 @@ export async function sendCode(page: Page, code: string): Promise<void> {
 export async function signIn(page: Page, user: TestUser): Promise<void> {
   await sendPassword(page, user);
   await sendCode(page, codeOf(user));
-  await expectStartPage(page);
+  await expectSignedIn(page, user);
 }
 
 /** What the picture on the page holds for the authenticator app. No text of the page shows it. */
@@ -122,12 +140,7 @@ export async function me(page: Page): Promise<Me> {
 
 async function keep(page: Page, login: StoredLogin): Promise<void> {
   login.cookies = await page.context().cookies();
-  login.user.secrets.add(
-    // A shorter value is no secret, and it would be found everywhere.
-    ...login.cookies
-      .map(({ value }) => value.replaceAll('"', ""))
-      .filter((value) => value.length >= 16),
-  );
+  addCookies(login.user, login.cookies);
 }
 
 export const test = base.extend<OfTheTest, OfTheWorker>({

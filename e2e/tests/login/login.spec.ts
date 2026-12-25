@@ -2,6 +2,7 @@ import {
   codeField,
   codeOf,
   expect,
+  expectSignedIn,
   expectStartPage,
   me,
   passwordField,
@@ -24,7 +25,7 @@ test(
     const user = await makeUser("is missing");
     await sendPassword(page, user);
     await setUpSecondFactor(page, user);
-    await expectStartPage(page);
+    await expectSignedIn(page, user);
     expect((await me(page)).appState).toBe("NO_VAULT");
 
     await page.goto("/api/auth/logout");
@@ -76,7 +77,7 @@ test("a one-time code works only once", TAGS, async ({ page, makeUser }) => {
   const code = codeOf(user);
   await sendPassword(page, user);
   await sendCode(page, code);
-  await expectStartPage(page);
+  await expectSignedIn(page, user);
 
   await page.goto("/api/auth/logout");
   await sendPassword(page, user);

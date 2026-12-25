@@ -559,7 +559,7 @@ A Playwright trace holds page content, cookies and every typed text, also a vaul
 |---|---|
 | File types | Only those that Playwright writes: `trace.zip`, pictures, `error-context.md`, `.last-run.json`, and in a trace its known folders. No link. The HTML report is not permitted: it holds many foreign addresses |
 | Size | Folder max 50 MB (T), unpacked max 200 MB (T) |
-| Secrets | No line of a file in the secrets folder of the stack. A secret with less than 8 characters stops the check |
+| Secrets | No line of a file in the secrets folder of the stack. A secret with less than 8 characters stops the check. A line of 6 digits is a one-time code: it is searched only as a whole word in `error-context.md`, because the numbers of a trace can hold the same digits |
 | Addresses | Only `*.localhost`, also when the address is written in JSON or in a query. Three fixed texts are permitted, because they are in pages and scripts: `http://www.w3.org` (names of XML languages), `https://react.dev` (error texts of React) and the error page of Chromium |
 
 **Tests with a login have no trace and no screenshot**, because these hold each cookie, typed text and the picture for the second factor. `ci/browser-set.sh` runs a red test with a login: its reports hold no secret, and with the trace switched on the guard finds one.

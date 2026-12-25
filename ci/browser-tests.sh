@@ -49,7 +49,7 @@ export E2E_RUN E2E_SECRETS_FOLDER=$secrets
 code=0
 playwright "$@" >"$home/output" 2>&1 || code=$?
 if ! ci/hide-secrets.sh "$secrets" <"$home/output"; then
-  echo "browser-tests: the output had a secret of the stack or of a user" >&2
+  echo "browser-tests: the output had a secret of the stack or of a user, or the check did not run" >&2
   if [[ $code -eq 0 ]]; then code=1; fi
 fi
 exit "$code"
