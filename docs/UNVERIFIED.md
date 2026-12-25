@@ -185,6 +185,8 @@ Source: [section 26](spec/09-build-deploy-operate.md#26-not-verified-and-open).
 | Admission tool for signed images; signature volume on several nodes; passing TLS through the ingress of the chosen host | Before D10 |
 | A password app fills in the vault code on a page with a certificate warning (section 8). The runbook installs the CA first | Spike 1 |
 | Support of google-java-format for Java 25 (section 4) | Slice B02 |
+| Runbooks R06 and R09: the ways to change a secret, and the reset of a login in the admin console of Keycloak. Only `create-user.sh` runs in CI | By hand on a `TEST-` stack, then T-MAN-04 |
+| The report to the FDPIC in R06 is our own reading of the law and of the guidelines, 25.12.2026 | Lawyer (E31-24) |
 
 ### Part 10: Testing and quality
 
