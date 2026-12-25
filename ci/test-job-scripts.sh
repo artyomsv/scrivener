@@ -99,6 +99,7 @@ test_paths() {
   same "a migration of the database" "java-fast java-services local-init images semgrep" \
     "$(files pull_request vault-service/src/main/resources/db/migration/TEST.sql)"
   same "the scripts of ops-tools" "java-fast local-init images semgrep" "$(files pull_request deploy/ops/TEST.sh)"
+  same "the SQL after a restore" "java-fast java-services local-init images semgrep" "$(files pull_request deploy/ops/TEST.sql)"
   same "the images of the local stack" "java-fast local-init images semgrep" "$(files pull_request deploy/images/TEST.Dockerfile)"
   same "the first start of the local stack" "java-fast local-init ui images semgrep" "$(files pull_request deploy/local/init.sh)"
   same "a made file" "java-fast java-services docproc made-files images" "$(files pull_request testdata/made/TEST-a.pdf)"
@@ -253,6 +254,7 @@ if [[ -z ${SCRIPTS:-} ]]; then
   plant "the database roles" changes.paths '/^extra deploy\/postgres/d'
   plant "the realm of Keycloak" changes.paths '/^extra deploy\/keycloak/d'
   plant "the scripts of ops-tools" changes.paths '/^extra deploy\/ops/d'
+  plant "the SQL after a restore" changes.paths '/^extra deploy\/ops\/\*/d'
   plant "the images of the local stack" changes.paths '/^extra deploy\/images\//d'
   plant "the first start of the local stack" changes.paths '/^extra deploy\/local/d'
   plant "a made file" changes.paths '/^extra testdata\/made/d'

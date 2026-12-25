@@ -1281,7 +1281,7 @@ Runbook R03. Time target 8 hours (T). The restore test of CI follows the same sc
 | 3 | The owner opens the dumps with the offline backup key, on the restore machine, as a stream |
 | 4 | `pg_restore` for `keycloak`, then for `docvault`, both from the **same** run |
 | 5 | Copy objects back: `current`, plus those from `removed/` that the restored rows name |
-| 6 | Run `deploy/ops/after-restore.sql` as the PostgreSQL superuser of the new server (below). `docvault_migrate` would see no row, because row-level security is forced |
+| 6 | Run `psql -X -d docvault -v ai_cost=0.01 -f deploy/ops/after-restore.sql` with the real AI bill as the PostgreSQL superuser of the new server (below). `docvault_migrate` would see no row, because row-level security is forced |
 | 7 | Take the newest delete list from its separate place. If it cannot be found, stop: the owner decides, and all users are told |
 | 8 | Start `vault-service`. `migrate` brings the schema up. Check 12 of section 13 runs the command of part 02, section 14.3, and applies the delete list before the service is ready. Keycloak must run for the deletion of accounts, but its public path stays closed |
 | 9 | Run `deploy/ops/restore-check.sh`: counts, objects without row, rows without object, no session row, no deleted ID |
@@ -1290,12 +1290,21 @@ Runbook R03. Time target 8 hours (T). The restore test of CI follows the same sc
 
 What `after-restore.sql` does, and why:
 
-| Change | Reason |
-|---|---|
-| End all consents | A consent that a user took back after the backup would be active again. Users must agree again |
-| Set jobs that were `STARTING` or `RUNNING` back to a try | Their sandboxes are gone |
-| Empty `idempotency_key` (and `mail_outbox`, when it exists) | No old answers, no old mail |
-| Set `ai_month` of the current month to the highest of the restored value and the provider bill | The limit must not start again at a lower number. A person enters the number |
+| Table | Change | Reason |
+|---|---|---|
+| `vault.idempotency_key` | Empty | No old answers |
+| `vault.mail_outbox` | Empty | No old mail |
+| `vault.consent` | End all consents | A consent that a user took back after the backup would be active again. Users must agree again |
+| `vault.job_attempt` | End each open attempt with `vault_locked` | Its job token must not work again. `LeaseSweep` charges its full reservation (part 04, section 5.2) |
+| `vault.job` | `STARTING` and `RUNNING` go back to `WAITING_UNLOCK`, due now, without a lease. `tries` stays | Their sandboxes are gone, and this is no fault of the job |
+| `vault.ai_month` | Current month (UTC), each user: the highest of the restored value and the provider bill. A missing row is made | The limit must not start again at a lower number |
+
+All other tables stay as they are: `vault.app_user`, `vault.vault`, `vault.unlock_method`, `vault.old_vault_key`, `vault.key_change`, `vault.data_key`, `vault.stored_object`, `vault.upload`, `vault.page_set`, `vault.document`, `vault.value_set`, `vault.split_plan`, `vault.index_snapshot`, `vault.job_result`, `vault.agent_run`, `vault.proposal`, `vault.open_question`, `vault.period`, `vault.filing`, `vault.frozen_filing`, `vault.deletion_task`, `session.vault_session`, `session.unlock_check`, `corpus.source`, `corpus.source_version`, `corpus.corpus_release`, `corpus.corpus_event`, `audit.access_log`, `ops.runner_state`, `ops.flyway_schema_history`.
+
+- Each table of README, section 7, is in the table above or in this list, and the script changes exactly the tables above. `AfterRestoreTest` compares the three. So a new table needs a decision here.
+- `ai_cost` is the bill of the AI provider for this month in CHF. It is required: only digits, and a point before one or two decimals; 0 when there was no AI call. A person converts another currency and rounds up. With a missing or wrong value the script stops before the first change.
+- The bill is one number for all users and names none of them. So it counts for each user. With more than one user, some reach their limit earlier in this month; nobody gets a higher one.
+- The script is one transaction, and a second run changes nothing more. It leaves out a table that does not exist yet. It stops when another role than a superuser runs it, or in another database.
 
 Limits that the owner must know:
 
