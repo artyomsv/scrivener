@@ -74,7 +74,7 @@ start_dump() { # as for launch_dump
 
 # Where the marker is while the job stands still: "memory" is a folder in memory, "open" a file that
 # has no name any more, "disk" a file of Docker that changed since the start: volumes, layers and
-# logs. Only the volume of PostgreSQL may hold it.
+# logs. Only the volume of PostgreSQL may hold it. The names of these files are then in dump-found.
 dump_traces() {
   local first ids id docker_folder postgres_folder folder
   first=$(docker inspect -f '{{.State.Pid}}' "$dump_name")
@@ -89,14 +89,15 @@ dump_traces() {
     if sudo test -d "$folder"; then
       sudo find "$folder/" -xdev -path "$postgres_folder" -prune -o -type f -newer "$work/dump-start" -print0
     fi
-  done | sudo xargs -0 -r grep -lsaF -e "$dump_marker" | sed 's/.*/disk/' | sort -u || true
+  done | sudo xargs -0 -r grep -lsaF -e "$dump_marker" | tee "$work/dump-found" | sed 's/.*/disk/' | sort -u || true
 }
 
-# The program age is replaced by one that leaves a readable copy in each place.
+# The program age is replaced by one that leaves a readable copy in each place. It sends only locked parts:
+# a readable one would stay in the volume of S3, and the next search would find it there.
 test_dump_search() {
   local tool
   tool=$(planted_tool age 'exec 9>/tmp/TEST-gone && rm /tmp/TEST-gone
-exec tee /tmp/TEST-copy /var/tmp/TEST-copy /proc/self/fd/9')
+tee /tmp/TEST-copy /var/tmp/TEST-copy /proc/self/fd/9 | /usr/bin/age "$@"')
   start_dump test-dump/TEST-planted -v "$tool" -v /var/tmp
   docker pause "$dump_name" >/dev/null || true
   same "dump: the search finds a planted copy in each place" "memory open disk" "$(dump_traces | xargs)"
@@ -113,6 +114,7 @@ test_dump_run() {
   same "dump: the search looks while all three programs run" "age pg_dump rclone" \
     "$(docker top "$dump_name" -eo pid,comm | awk '{ print $2 }' | grep -xE 'age|pg_dump|rclone' | LC_ALL=C sort -u | xargs)"
   same "dump: no readable part is in a file" "" "$(dump_traces | xargs)"
+  sed 's/^/  found in: /' "$work/dump-found"
   docker unpause "$dump_name" >/dev/null || true
   same "dump: the job ends well" "exit 0" "$(end_dump)"
 }
