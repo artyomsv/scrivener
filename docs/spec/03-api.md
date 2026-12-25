@@ -65,7 +65,7 @@ Steps 5 to 8 are one filter. It reads the annotation `@Needs` of the REST method
 
 Step 8 stands before step 11: a locked vault answers the same for each ID, real or not.
 
-A new user row (`app_user`) is made at the first `GET /api/me` after the login. This is part of the login, not a change by GET that another site could use: it holds only the `sub`, a random `LogUserId` and default values. Two first calls at the same time make one row.
+A new user row (`app_user`) is made at the first `GET /api/me` after the login. This is part of the login, not a change by GET that another site could use: it holds only the `sub`, a random `LogUserId` and default values. Two first calls at the same time make one row. `POST /api/vault` makes no user row. Without one it answers 401 `login_required`, and the page starts again with `GET /api/me`.
 
 After an account deletion, the login cookie of the browser can still be valid for a short time. The service keeps the `sub` in memory for 10 minutes (T, longer than the 5 minutes of the access token). In this time it makes no new row for it, ends the local login and answers as `ANONYMOUS`. After that, a renewal fails, because the Keycloak user is gone.
 
@@ -164,7 +164,7 @@ Format: README, section 11. One class `ErrorMapper` in `docvault.service.web` ma
 | Unknown path, bad UUID in the path | 404 `not_found` |
 | Another fault that Quarkus finds | 401 `login_required`, 403 `role_missing`, 405 `method_not_allowed`, 413 `file_too_large`, 415 `media_type_refused`, 503 `service_unavailable`. All others from 400 to 499, for example a wrong `Accept`: 400 `malformed_request` |
 | SQL and S3 faults | Table in [02, section 4](02-data-model.md); S3 not reachable: 503 `service_unavailable` |
-| Keycloak not reachable, also when it must renew a login | 503 `login_service_unavailable`. For the login and the callback as a page: 302 to `/welcome` (01, section 12) |
+| Keycloak not reachable, also when it must renew a login | 503 `login_service_unavailable`. For the login, the callback and the logout as a page: 302 to `/welcome` (01, section 12) |
 | Everything else | 500 `internal_error`. The log gets `REQUEST_FAILED` with request ID, class name and route name, no message text |
 
 - `Retry-After` is in whole seconds, rounded up, and is on each 429 and on 503 `service_unavailable`. Without a value in section 7.3 it is 1 for `too_many_requests`, 3600 for `ai_limit_reached` and 5 for `service_unavailable` (T).
@@ -285,7 +285,7 @@ interface SessionView {
 | GET `/api/me` | A | - | `Me`. Without login: `ANONYMOUS`, no other data than `version` and `roles: []`. A broken or old login cookie is no login | `login_service_unavailable`, also without a login, after a login that Keycloak did not answer |
 | GET `/api/auth/login` | A | `prompt=login` for a fresh login | 302 to Keycloak. After the login always to `/`. Without Keycloak to `/welcome`. No target parameter, so no open redirect | - |
 | GET `/api/auth/callback` | A | Query of Keycloak | 302 to `/`. Also for an old callback. Without Keycloak to `/welcome` | - |
-| GET `/api/auth/logout` | A | - | 302 to Keycloak, then `/`, which shows `/welcome`. Ends all vault sessions of this login first | `origin_refused` |
+| GET `/api/auth/logout` | A | - | 302 to Keycloak, then `/`, which shows `/welcome`. Without Keycloak directly to `/welcome`. Ends all vault sessions of this login first | `origin_refused` |
 | POST `/api/auth/backchannel-logout` | A | Form field `logout_token` | 200 without body. Bad token: 400 | - |
 | GET `/api/account` | L | - | `AccountView` | - |
 | PATCH `/api/account` | L | `{ language?, monthLimitMicros? }`. The limit is 0 to the maximum of the operator (L55); `null` = default | `AccountView` | - |

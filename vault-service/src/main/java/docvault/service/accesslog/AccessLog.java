@@ -1,0 +1,23 @@
+package docvault.service.accesslog;
+
+import docvault.service.accesslog.dao.AccessLogDao;
+import docvault.service.db.Tx;
+import jakarta.inject.Inject;
+import jakarta.inject.Singleton;
+
+/** Where the other features write what happened (docs/spec/README, section 18). */
+@Singleton
+public class AccessLog {
+
+    private final AccessLogDao dao;
+
+    @Inject
+    AccessLog(AccessLogDao dao) {
+        this.dao = dao;
+    }
+
+    /** Adds a line in the transaction of the action, so none of the two is there alone. */
+    public void add(Tx tx, AccessEvent event) {
+        dao.add(tx, event);
+    }
+}
