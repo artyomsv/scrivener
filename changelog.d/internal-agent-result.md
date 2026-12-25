@@ -1,0 +1,1 @@
+- The answer schema of the analyst and the form of its result are fixed. No program sends or reads them yet.

@@ -7,6 +7,7 @@ import path from "node:path";
 import { test } from "node:test";
 import { commit, runGit } from "../../changelog/test/kit.mjs";
 import {
+  ageOf,
   CHART,
   CONTRACT,
   digest,
@@ -91,7 +92,7 @@ test("the first release as a dry run", () => {
       emptyDatabaseOnly: false,
     },
     formats: {
-      lockedRecord: { writes: 0, reads: 0 },
+      lockedRecords: [],
       backup: { writes: 0, reads: 0 },
       jobContract: { writes: 1, reads: 1 },
     },
@@ -160,6 +161,7 @@ test("the sources of this repository can be read", () => {
   const found = write(root, "0.0.1");
   const count = fs.readdirSync(path.join(root, MIGRATIONS)).length;
   assert.equal(found.database.schemaAfter, count);
+  assert.ok(found.database.oldestAppSchema >= 3);
   assert.ok(found.images.some(({ name }) => name === "vault-service"));
   const foreign = found.foreignImages.map(({ name }) => name);
   assert.ok(foreign.includes("postgres"));
@@ -179,30 +181,43 @@ test("database: a release without a new migration", () => {
   assert.equal(upgrade.from, "0.0.1");
 });
 
-test("database: a new migration gives the class restore", () => {
+test("database: only additions keep the way back to the last images", () => {
   const { database, upgrade } = second({
-    [`${MIGRATIONS}/V2__test_b.sql`]: "SELECT 0;\n",
-    [`${MIGRATIONS}/V10__test_c.sql`]: "SELECT 0;\n",
+    [`${MIGRATIONS}/V2__test_b.sql`]: "CREATE SCHEMA test;\n",
+    [`${MIGRATIONS}/V10__test_c.sql`]: "CREATE TABLE test.a (b text);\n",
   });
   assert.deepEqual(database, {
     schemaBefore: 1,
     schemaAfter: 10,
-    oldestAppSchema: 10,
+    oldestAppSchema: 1,
+    emptyDatabaseOnly: false,
+  });
+  assert.equal(upgrade.wayBack, "previous-images");
+});
+
+test("database: a migration that breaks older versions gives the class restore", () => {
+  const { database, upgrade } = second({
+    [`${MIGRATIONS}/V2__test_b.sql`]: `DROP TABLE test.a;\n${ageOf(2)}`,
+    [`${MIGRATIONS}/V10__test_c.sql`]: "CREATE SCHEMA test;\n",
+  });
+  assert.deepEqual(database, {
+    schemaBefore: 1,
+    schemaAfter: 10,
+    oldestAppSchema: 2,
     emptyDatabaseOnly: false,
   });
   assert.equal(upgrade.wayBack, "restore");
 });
 
 test("database: a changed, renamed or deleted old migration needs an empty database", () => {
-  const old = `${MIGRATIONS}/V1__test_a.sql`;
-  const other = `${MIGRATIONS}/V2__test_b.sql`;
+  const old = `${MIGRATIONS}/V2__test_b.sql`;
   const cases = [
-    { [old]: "SELECT 1;\n" },
-    { [old]: null, [`${MIGRATIONS}/V1__test_z.sql`]: "SELECT 0;\n" },
+    { [old]: "CREATE SCHEMA test_b;\n" },
+    { [old]: null, [`${MIGRATIONS}/V2__test_z.sql`]: "CREATE SCHEMA test;\n" },
     { [old]: null },
   ];
   for (const files of cases) {
-    const found = second(files, { [other]: "SELECT 0;\n" });
+    const found = second(files, { [old]: "CREATE SCHEMA test;\n" });
     assert.equal(found.database.emptyDatabaseOnly, true);
     assert.equal(found.upgrade.wayBack, "restore");
   }
@@ -214,6 +229,8 @@ test("database: a wrong Flyway file is refused", () => {
     [{ [`${MIGRATIONS}/TEST.sql`]: "" }, /the name of a Flyway file/],
     [{ [`${MIGRATIONS}/V1__test_b.sql`]: "" }, /a number used twice/],
     [{ [`${MIGRATIONS}/V1__test_a.sql`]: null }, /no Flyway file/],
+    [{ [`${MIGRATIONS}/V1__test_a.sql`]: "SELECT 0;\n" }, /no file makes/],
+    [{ [`${MIGRATIONS}/V2__test_b.sql`]: "SELECT 0;\n" }, /must replace/],
   ];
   for (const [files, reason] of cases) isRefused(first(files), reason);
 
@@ -227,7 +244,6 @@ test("database: a wrong Flyway file is refused", () => {
 test("formats: each number comes from its source, and a new one gives restore", () => {
   const cases = [
     ["jobContract", 2, { [`${CONTRACT}/v2/TEST.schema.json`]: "{}\n" }],
-    ["lockedRecord", 1, { "testdata/formats/test_a/v1.bin": "TEST" }],
     ["backup", 1, { "deploy/ops/backup.sh": "# TEST\nbackup_format=1\n" }],
   ];
   for (const [name, number, files] of cases) {
@@ -245,8 +261,13 @@ test("formats: a new version of one record type gives restore, also below the hi
   };
   const files = { "testdata/formats/test_b/v2.bin": "TEST" };
   const { formats, upgrade } = second(files, before);
-  assert.equal(formats.lockedRecord.writes, 2);
+  assert.deepEqual(formats.lockedRecords, [
+    { type: "test_a", writes: 2, reads: 2 },
+    { type: "test_b", writes: 2, reads: 2 },
+  ]);
   assert.equal(upgrade.wayBack, "restore");
+  const type = { "testdata/formats/test_c/v1.bin": "TEST" };
+  assert.equal(second(type, before).upgrade.wayBack, "restore");
   assert.equal(second({}, before).upgrade.wayBack, "previous-images");
 });
 
@@ -281,7 +302,7 @@ test("upgrade.kinds joins the entry with the late fragments", () => {
 
 test("upgrade.wayBack: a person can only choose a stricter class", () => {
   const choose = (name) => ["--way-back", name, "--reason", "TEST"];
-  const migration = { [`${MIGRATIONS}/V2__test_b.sql`]: "SELECT 0;\n" };
+  const migration = { [`${MIGRATIONS}/V2__test_b.sql`]: ageOf(2) };
   const cases = [
     [{}, "restore", "restore"],
     [{}, "forward-only", "forward-only"],
