@@ -3,18 +3,20 @@ package docvault.crypto;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
+import docvault.arch.Covers;
 import java.security.GeneralSecurityException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
 /**
- * The AES-256-GCM part of T-CRY-02. The values are from the file gcmDecrypt256.rsp of the <a
+ * T-CRY-02: the AES-256-GCM part. The values are from the file gcmDecrypt256.rsp of the <a
  * href="https://csrc.nist.gov/projects/cryptographic-algorithm-validation-program/cavp-testing-block-cipher-modes">GCM
  * test vectors of NIST</a> (CAVS 14.0): for seven pairs of sizes, the first value that opens and
  * the first one that does not. All have a nonce of 96 bits and a tag of 128 bits. The order is key,
  * nonce, check data, ciphertext, tag and text.
  */
+@Covers("NFR-06")
 class AesGcmTest {
 
     @ParameterizedTest

@@ -10,6 +10,7 @@ import docvault.gateway.AiRequest.ToolChoice;
 import docvault.gateway.AiRequest.ToolRule;
 import docvault.job.contract.ToolSet;
 import java.io.IOException;
+import java.io.InputStream;
 import java.math.BigInteger;
 import java.util.ArrayList;
 import java.util.EnumSet;
@@ -45,11 +46,12 @@ final class AiRequestReader {
         this.messageReader = new AiMessageReader(json);
     }
 
-    static AiRequest read(byte[] body, AiJob job) throws AiRefusedException {
+    static AiRequest read(InputStream body, AiJob job) throws AiRefusedException {
         try (StrictJson json = new StrictJson(body)) {
             return new AiRequestReader(job, json).request();
         } catch (IOException e) {
             // No JSON, a double key or too deep. The message can hold a part of the request.
+            // A broken connection comes here too. The route finds it when it reads the rest.
             throw AiRefusedException.field();
         }
     }

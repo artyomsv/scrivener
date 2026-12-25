@@ -1,0 +1,222 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://docvault.invalid/release/release-v1.schema.json",
+  "title": "Release",
+  "description": "Part 11, section 11.2. tools/release/release-json.mjs writes such a file. Every text has a pattern. Names come only from names in our sources, never from a value.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "manifestVersion",
+    "product",
+    "version",
+    "commit",
+    "imageCommit",
+    "createdAt",
+    "platform",
+    "images",
+    "foreignImages",
+    "chart",
+    "files",
+    "database",
+    "formats",
+    "packs",
+    "upgrade",
+    "proof"
+  ],
+  "properties": {
+    "manifestVersion": { "const": 1 },
+    "product": { "const": "docvault" },
+    "version": { "$ref": "#/$defs/version" },
+    "commit": { "$ref": "#/$defs/hash" },
+    "imageCommit": { "$ref": "#/$defs/hash" },
+    "createdAt": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$"
+    },
+    "platform": { "const": "linux/amd64" },
+    "images": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "repository", "digest", "sbom"],
+        "properties": {
+          "name": { "$ref": "#/$defs/name" },
+          "repository": { "$ref": "#/$defs/repository" },
+          "digest": { "$ref": "#/$defs/digest" },
+          "sbom": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]*\\.cdx\\.json$"
+          }
+        }
+      }
+    },
+    "foreignImages": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "repository", "digest"],
+        "properties": {
+          "name": { "$ref": "#/$defs/name" },
+          "repository": { "$ref": "#/$defs/repository" },
+          "digest": { "$ref": "#/$defs/digest" }
+        }
+      }
+    },
+    "chart": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["file", "version", "sha256"],
+      "properties": {
+        "file": {
+          "type": "string",
+          "pattern": "^docvault-(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.tgz$"
+        },
+        "version": { "$ref": "#/$defs/version" },
+        "sha256": { "$ref": "#/$defs/hash" }
+      }
+    },
+    "files": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "sha256"],
+        "properties": {
+          "name": {
+            "type": "string",
+            "pattern": "^(smoke\\.sh|docvault-[0-9]+\\.[0-9]+\\.[0-9]+\\.tgz|[a-z][a-z0-9-]*\\.cdx\\.json)$"
+          },
+          "sha256": { "$ref": "#/$defs/hash" }
+        }
+      }
+    },
+    "database": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schemaBefore",
+        "schemaAfter",
+        "oldestAppSchema",
+        "emptyDatabaseOnly"
+      ],
+      "properties": {
+        "schemaBefore": { "$ref": "#/$defs/number" },
+        "schemaAfter": { "$ref": "#/$defs/number" },
+        "oldestAppSchema": { "$ref": "#/$defs/number" },
+        "emptyDatabaseOnly": { "type": "boolean" }
+      }
+    },
+    "formats": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["lockedRecord", "backup", "jobContract"],
+      "properties": {
+        "lockedRecord": { "$ref": "#/$defs/format" },
+        "backup": { "$ref": "#/$defs/format" },
+        "jobContract": { "$ref": "#/$defs/format" }
+      }
+    },
+    "packs": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "version"],
+        "properties": {
+          "id": { "$ref": "#/$defs/name" },
+          "version": {
+            "description": "A pack has its own form, for example year and number.",
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]*)(\\.(0|[1-9][0-9]*)){1,2}$"
+          }
+        }
+      }
+    },
+    "upgrade": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "from",
+        "kinds",
+        "wayBack",
+        "newRequiredValues",
+        "newRequiredSecrets"
+      ],
+      "properties": {
+        "from": { "$ref": "#/$defs/version" },
+        "kinds": {
+          "anyOf": [
+            { "const": ["none"] },
+            {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": { "enum": ["config", "migration", "format"] }
+            }
+          ]
+        },
+        "wayBack": { "enum": ["previous-images", "restore", "forward-only"] },
+        "newRequiredValues": { "$ref": "#/$defs/settings" },
+        "newRequiredSecrets": { "$ref": "#/$defs/settings" }
+      }
+    },
+    "proof": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["candidateRun", "fullRun"],
+      "properties": {
+        "candidateRun": { "$ref": "#/$defs/number" },
+        "fullRun": { "$ref": "#/$defs/number" }
+      }
+    }
+  },
+  "$defs": {
+    "number": { "type": "integer", "minimum": 0 },
+    "name": {
+      "type": "string",
+      "maxLength": 100,
+      "pattern": "^[a-z][a-z0-9-]*$"
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$"
+    },
+    "hash": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "digest": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" },
+    "repository": {
+      "description": "Only public registries, and no tag. A new registry is a change of this file.",
+      "type": "string",
+      "maxLength": 200,
+      "pattern": "^(docker\\.io|ghcr\\.io|quay\\.io)(/[a-z0-9][a-z0-9._-]*)+$"
+    },
+    "format": {
+      "description": "0: this release has no such format yet.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["writes", "reads"],
+      "properties": {
+        "writes": { "$ref": "#/$defs/number" },
+        "reads": { "$ref": "#/$defs/number" }
+      }
+    },
+    "settings": {
+      "description": "Names of values of the chart, never a value.",
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "maxLength": 100,
+        "pattern": "^[A-Za-z][A-Za-z0-9_-]*(\\.[A-Za-z0-9_-]+)*$"
+      }
+    }
+  }
+}

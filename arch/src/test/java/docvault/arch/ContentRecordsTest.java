@@ -152,7 +152,7 @@ class ContentRecordsTest extends ArchitectureTest {
     }
 
     /** Type and name of each value. A comma inside of "<>" or "()" does not divide two values. */
-    private static List<String> fields(String parameters) {
+    static List<String> fields(String parameters) {
         List<String> fields = new ArrayList<>();
         int open = 0;
         int start = 0;
