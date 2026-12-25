@@ -27,6 +27,7 @@ public enum LogEvent {
     DATABASE_FAULT,
     AI_PROVIDER_OFF,
     AI_PROVIDER_WARNED,
+    IDEMPOTENCY_PURGE_FAILED,
 
     /** A record of a library. Only LibraryLog writes it. */
     LIBRARY;

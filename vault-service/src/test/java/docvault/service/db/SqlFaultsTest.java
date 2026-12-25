@@ -51,12 +51,18 @@ class SqlFaultsTest {
     }
 
     @Test
-    void onlyTheIndexOfNewMethodsMakesAStateConflict() {
+    void onlyTwoIndexesHaveACodeOfTheirOwn() {
         assertEquals(
                 List.of(),
                 LogLines.of(() ->
                         assertCode(
                                 ErrorCode.STATE_CONFLICT, notUnique("unlock_method_one_new_uq"))));
+        assertEquals(
+                List.of(),
+                LogLines.of(() ->
+                        assertCode(
+                                ErrorCode.KEY_CHANGE_RUNNING,
+                                notUnique("key_change_one_running_uq"))));
 
         JsonObject line =
                 onlyLine(() -> assertCode(ErrorCode.INTERNAL_ERROR, notUnique("test_uq")));
