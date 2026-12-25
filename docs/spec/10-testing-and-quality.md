@@ -362,8 +362,8 @@ The old test IDs of the passkey (group `PRF`) are not used again.
 
 | ID | Test |
 |---|---|
-| T-GTW-01 | Request schema: one request per permitted field works. Refused: each unknown field on each level, `mcp_servers`, tools that run at the provider, a sixth tool, image by URL, stored conversation, another model, larger output cap, double JSON keys, very deep JSON, 8 MiB + 1, streaming. A changed definition of one of our tools: the provider gets our own definition |
-| T-GTW-02 | The new request holds only known fields and headers. Query string and unknown headers never arrive at the fake provider |
+| T-GTW-01 | Request schema: one request per permitted field works. Refused: each unknown field on each level, `mcp_servers`, tools that run at the provider, a sixth tool, image by URL, stored conversation, another model, larger output cap, double JSON keys, very deep JSON, 8 MiB + 1, streaming. Of a changed definition of one of our tools only the name is read |
+| T-GTW-02 | The new request holds only known fields and headers. Query string and unknown headers never arrive at the fake provider. A changed definition of one of our tools: the provider gets our own definition |
 | T-GTW-03 | The AI key is in no answer, error, log or metric, also when the provider sends it back |
 | T-GTW-04 | Token counting, broken answer, missing numbers. Stop at the budget **before** the call |
 | T-GTW-05 | Only the two routes exist; all others give `route_refused`. In unit A the AI route does not exist |

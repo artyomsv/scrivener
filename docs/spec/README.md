@@ -941,7 +941,7 @@ All values are defaults, and all are targets (T), except L66, which was measured
 | L16 | Documents and pages per vault | 5,000 and 25,000 | `upload.max-documents`, `upload.max-vault-pages` | `vault-service` |
 | L17 | Part size of the file encryption | 1 MiB | fixed in suite 1 | `vault-crypto` |
 | L18 | Unfinished upload is deleted after | 1 h | `upload.unfinished` | `vault-service` |
-| L19 | Page image | longest side 2,000 px, max 2 MB | `upload.image-side` | `docproc` |
+| L19 | Page image | longest side 2,000 px, max 2 MB | `upload.image-side` | `docproc`; gateway: only the 2 MB |
 | L20 | JSON request body | 1 MiB | `web.max-json` | `vault-service` |
 | L21 | Page size of lists | 50, max 200 | `web.page-size` | `vault-service` |
 | L22 | Idempotency key is kept | 24 h | `web.idempotency` | `vault-service` |

@@ -13,7 +13,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
-/** T-GTW-05: only the job routes exist. All else gives route_refused and never gets through. */
+/** T-GTW-05: unit A has only the job routes. All else gives route_refused, and nothing arrives. */
 @Covers({"NFR-22", "NFR-27"})
 class RoutesTest {
 
@@ -64,7 +64,7 @@ class RoutesTest {
     @ParameterizedTest
     @ValueSource(
             strings = {
-                // The AI path does not exist
+                // The AI path exists only in unit B
                 "POST /ai/v1/chat/completions",
                 "POST /ai/v1/models",
                 // Other paths
