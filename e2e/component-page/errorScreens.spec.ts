@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 import { axeFaults } from "../fixtures/axe.ts";
 import { expect, test } from "../fixtures/listeners.ts";
-import { PAGE, saveComparison, serveMock, VIEWS } from "./page.ts";
+import { openScreen, saveComparison, serveMock, VIEWS } from "./page.ts";
 
 // The error screens X1 to X6 and the error boundaries (part 08, sections 2.5 and 14.7). The listeners
 // of "test" make a test red if one line is in the console, so also if an error is written there.
@@ -18,25 +18,6 @@ const SCREENS = [
 ] as const;
 /** No picture in design/reference. */
 const ROUTE = ["route", "This page cannot be shown."] as const;
-
-async function openScreen(
-  page: Page,
-  id: string,
-  { theme = "light", language = "en" } = {},
-) {
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.goto(`${PAGE}#${id}`);
-  await page.evaluate(
-    ([chosenTheme, chosenLanguage]) => {
-      localStorage.setItem("docvault.theme", chosenTheme);
-      localStorage.setItem("docvault.lang", chosenLanguage);
-    },
-    [theme, language] as const,
-  );
-  await page.reload();
-  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-  await page.evaluate(() => document.fonts.ready.then(() => null));
-}
 
 for (const { name, theme, width, height } of VIEWS) {
   for (const [id, title] of SCREENS) {
