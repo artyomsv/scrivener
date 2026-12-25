@@ -1,0 +1,91 @@
+package docvault.service.account;
+
+import java.io.Closeable;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.net.InetAddress;
+import java.net.ServerSocket;
+import java.net.Socket;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+
+/** A port that leads to a container. While it is closed, nobody answers there. */
+final class Door implements AutoCloseable {
+
+    private static final int WAITING = 50;
+
+    private final int target;
+    private final Set<Socket> sockets = ConcurrentHashMap.newKeySet();
+    private ServerSocket listener;
+
+    Door(int target) {
+        this.target = target;
+        this.listener = listen(0);
+    }
+
+    int port() {
+        return listener.getLocalPort();
+    }
+
+    /** Opens the same port again. */
+    void open() {
+        listener = listen(port());
+    }
+
+    /** Also cuts what is connected. */
+    @Override
+    public void close() {
+        end(listener);
+        sockets.forEach(Door::end);
+        sockets.clear();
+    }
+
+    private ServerSocket listen(int port) {
+        try {
+            // nosemgrep: unencrypted-socket it passes on the bytes of a TLS connection
+            ServerSocket opened = new ServerSocket(port, WAITING, InetAddress.getLoopbackAddress());
+            Thread.ofVirtual().start(() -> accept(opened));
+            return opened;
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    private void accept(ServerSocket opened) {
+        while (!opened.isClosed()) {
+            try {
+                Socket visitor = opened.accept();
+                sockets.add(visitor);
+                // nosemgrep: unencrypted-socket it passes on the bytes of a TLS connection
+                Socket inside = new Socket(InetAddress.getLoopbackAddress(), target);
+                sockets.add(inside);
+                Thread.ofVirtual().start(() -> pass(visitor, inside));
+                Thread.ofVirtual().start(() -> pass(inside, visitor));
+                if (opened.isClosed()) {
+                    close();
+                }
+            } catch (IOException e) {
+                // The door was closed, or the container has ended. The test then sees no answer.
+            }
+        }
+    }
+
+    private void pass(Socket from, Socket to) {
+        try (from;
+                to) {
+            from.getInputStream().transferTo(to.getOutputStream());
+        } catch (IOException e) {
+            // One side has ended the connection.
+        } finally {
+            sockets.remove(from);
+        }
+    }
+
+    private static void end(Closeable part) {
+        try {
+            part.close();
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+}

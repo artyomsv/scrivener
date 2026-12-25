@@ -724,7 +724,7 @@ The runner uses a separate bearer login on the internal port (part 04). Tokens s
 
 Only for account deletion without an unlock (FR-16, L06). The rule: `now - auth_time <= 5 min`. Else `fresh_login_required`.
 
-The UI then opens GET `/api/auth/login?prompt=login`. If `auth_time` is older than L06, the service ends the local login with `OidcSession.logout()` and redirects to the same path. Now there is no login, so Quarkus sends the browser to Keycloak and passes `prompt=login`. After the return, `auth_time` is fresh and the service redirects to `/`. That Keycloak 26.7 sets a new `auth_time` and keeps the `sid`: not verified. If the `sid` changes, the vault session ends with `LOGIN_CHANGED`, which is safe.
+The UI then opens GET `/api/auth/login?prompt=login`. If `auth_time` is older than L06, the service ends the local login with `OidcSession.logout()` and redirects to the same path. Now there is no login, so Quarkus sends the browser to Keycloak and passes `prompt=login`. After the return, `auth_time` is fresh and the service redirects to `/`. Keycloak 26.7 sets a new `auth_time` and keeps the `sid` (T-SES-11). If the `sid` changes, the vault session ends with `LOGIN_CHANGED`, which is safe.
 
 ---
 
@@ -1135,8 +1135,6 @@ New work: everything on the vault code, unlock, vault session, CSRF, fresh check
 | Vault code form of 8.1 with other password apps, in Firefox and on Android; the user name text; what each app does when a new code is saved for the same user name (section 15) | Spike 1, with D15 | K10 |
 | Derivation of 8.5 on the real devices | Spike 1 | K12 |
 | Quarkus 3.40: `sid` in the back-channel event | Slice K15 | K15 |
-| Keycloak 26.7: new `auth_time` after `prompt=login` | Slices K06, K15 | K06, K15 |
-| Renewal of the login after 5 minutes at the real Keycloak, also with two requests at the same time; a logout after the ID token has ended; `sub` and `sid` in `LoginEnded` | Slice K15 | K15 |
 | If the web server writes small raw bodies to disk | Test in K10: search the file system for the unlock key | K10 |
 
 Questions for the external review (NFR-08): hybrid or post-quantum KEM; 160 bits as input for `DeriveKeyPair`; the vault key as AES key and HKDF input; false vault key by a database writer (20.1); signed list of versions; own `DeriveKeyPair` code; an unlock key that is the same at each unlock (8.5).
