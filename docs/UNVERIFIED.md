@@ -185,7 +185,6 @@ Source: [section 26](spec/09-build-deploy-operate.md#26-not-verified-and-open).
 | GitHub rules and prices for a private repository | Before the change |
 | Admission tool for signed images; signature volume on several nodes; passing TLS through the ingress of the chosen host | Before D10 |
 | A password app fills in the vault code on a page with a certificate warning (section 8). The runbook installs the CA first | Spike 1 |
-| Options of the small `wget` in Alpine for an own CA (section 10) | Slice B08 |
 | Support of google-java-format for Java 25 (section 4) | Slice B02 |
 
 ### Part 10: Testing and quality
