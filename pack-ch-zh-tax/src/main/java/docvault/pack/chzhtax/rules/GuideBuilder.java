@@ -186,6 +186,7 @@ final class GuideBuilder {
         return hasRole
                 && (onlyRole
                         || !papers.values().isEmpty()
+                        || papers.open()
                         || sources.stream()
                                 .anyMatch(field -> field.state() != GuideFieldState.EMPTY));
     }

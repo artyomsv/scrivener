@@ -25,8 +25,8 @@ import java.util.Optional;
 
 /**
  * The pack of docs/spec/07. It knows its years, papers, fields and official sources, how to read a
- * paper, and the lines of the form with their state. It cannot calculate yet, so the guide has only
- * the amounts that the user typed.
+ * paper, and the lines of the form with their state. It calculates a part of the lines. For the
+ * others the guide has only the amounts that the user typed.
  */
 public final class ZurichTaxPack implements Pack {
 
@@ -45,7 +45,7 @@ public final class ZurichTaxPack implements Pack {
     @Override
     public PackInfo info() {
         return new PackInfo(
-                "ch-zh-tax", "2026.2", ID + ".name", "CHF", List.of("de"), JURISDICTIONS);
+                "ch-zh-tax", "2026.5", ID + ".name", "CHF", List.of("de"), JURISDICTIONS);
     }
 
     @Override

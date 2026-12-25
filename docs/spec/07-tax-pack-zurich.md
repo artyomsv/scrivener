@@ -103,7 +103,8 @@ interface Formula {
     Result result(YearFacts facts, List<OwnEntry> entries, Map<String, Money> otherLines);
     // The last step holds the result. No step = no result, which is not 0.
     // doubt = key of a note, if a person must look, for example because two values contradict
-    // note = key of a note that only explains the result: the line can be READY with it
+    // note = key of a note that changes no state: what the pack cannot check. It never hides a
+    // doubt, and it is only for what no rule of section 11 sends to a check
     record Result(List<Step> steps, Optional<String> doubt, Optional<String> note) { }
 }
 record RuleConstant(String id, int year, Column column, BigDecimal value, Unit unit,
@@ -177,7 +178,8 @@ The rule set of the year gives this list to the core with `ownEntries(year)` (RE
 | `education_allowed_p1`, `_p2` | `YES`, `NO` | Condition of line 292 |
 | `adult_children_in_education` | Whole number | Line 370 |
 | `children_outside_household` | Whole number | Line 372: `NOT_SUPPORTED` if more than 0 |
-| `shared_custody` | `YES`, `NO` | `YES`: lines 370 and 376 are `NOT_SUPPORTED`. Without an answer they are not `READY` |
+| `shared_custody` | `YES`, `NO` | `YES`: lines 370 and 376 are `NOT_SUPPORTED`. Without an answer they are not `READY`. `YES` also for parents who are not taxed together and live with the child in one home (ZStB 34.1, no. 4 and 51) |
+| `childcare_allowed` | `YES`, `NO` | Condition of line 376: the care was only needed because each parent works, is in education, or cannot work and cannot care (guide p. 17; ZStB 34.1, no. 44, 48 and 49). `NO`: the line is `EMPTY` |
 | `cash_and_metals`, `vehicle_value`, `other_assets` | Money | Lines 404, 412, 416 |
 | `complete_income`, `complete_deductions`, `complete_assets` | `YES` | "I have nothing else to declare here". Needed for totals (10.4) |
 | `line_<form code>` | Money, and note | Own amount for a line, above all for one that the pack does not support |
@@ -659,6 +661,7 @@ Codes in the order of the form, read on 25.12.2026. "One" and "Two" = columns (1
 
 - The class `LineInputs` says for each line which values, own entries and other lines it uses, by the rules of section 11. The state comes from there and from the operands of the steps. So a formula cannot forget a value that nobody checked.
 - An answer that is missing, or a text that the pack cannot read, gives the note `ch-zh-tax.note.answer_missing`. The same note stands at a line if a paper does not say what the pack must know: whose it is (`person1`, person of the paper), or one of the fields `side_job`, `paid_directly`, `in_insurer_overview` or of 6.6 that choose the line. Such a paper stands at each line that it can belong to.
+- Each paper of these types must have these values: `net_salary` of a salary certificate, `amount` of an allowance, `amount` and `paid_by_others` of an education cost. If one is missing, its line is `NEEDS_CHECK` with the note of a missing answer and without an amount. Else the line would leave out the paper in silence.
 - A field that chooses the line does so only if it is checked. Else a wrong reading "not paid directly" would hide an amount.
 - A `CALCULATED` value counts as not checked: the pack does not see its inputs in `ValueFact`. This changes with the first calculated value of the pack.
 - `children` and `supported` in `persons` are `NEEDS_CHECK` if the household has such a person. No own entry says that a person looked at them (section 23).
@@ -679,15 +682,15 @@ The forms ask for "CHF ohne Rappen". Which rounding the canton expects: **not ve
 
 ## 11. Calculations
 
-All in `BigDecimal`. A division gives 10 decimal places, `HALF_UP`. The AI model never calculates here. Each result has its `Step` list: operation, operands with value ID or constant ID, result.
+All in `BigDecimal`. A division gives 10 decimal places, `HALF_UP`. The AI model never calculates here. Each result has its `Step` list: operation, operands with value ID or constant ID, result. An operand can also be another line, or the result of the step before: then it has only the amount.
 
 Names: `min`, `max`, `clamp(x, low, high)`. `S` = state column, `F` = federal column. Constants are in section 12. The order matters: a line uses only lines above it.
 
 | No. | Line | Rule |
 |---|---|---|
-| C01 | 100, 101 | Per person: sum of `net_salary` of the certificates with `side_job` = no. More than one certificate: `NEEDS_CHECK` with the note "add a list" |
-| C02 | 102, 103 | `net_salary` with `side_job` = yes, per person |
-| C03 | 140 to 143 | Daily and family allowances with `paid_directly` = yes. `UNEMPLOYMENT` goes to 140/141, the rest to 142/143 |
+| C01 | 100, 101 | Per person: sum of `net_salary` of the certificates with `side_job` = no. More than one certificate: `NEEDS_CHECK` with the note "add a list". Two net salaries of one person on one certificate: `NEEDS_CHECK` |
+| C02 | 102, 103 | Sum of `net_salary` with `side_job` = yes, per person. Two net salaries of one person on one certificate, or a `source_tax` that is not 0: `NEEDS_CHECK`. The code cannot see if the source tax is that of the law against undeclared work; such income is not for the return ([guide 2026](https://www.zh.ch/content/dam/zhweb/bilder-dokumente/themen/steuern-finanzen/steuern/natuerlichepersonen/2026/est-wegleitungen-uj/305%20Wegleitung%20ZH%202026%20UJ%20bf.pdf), number 1.2, read on 25.12.2026) |
+| C03 | 140 to 143 | Daily and family allowances with `paid_directly` = yes. `UNEMPLOYMENT` goes to 140/141, the rest to 142/143. A family allowance belongs to the person of its paper, also if the value names a `CHILD`: the form has a line for each parent and none for a child. If the paper itself is of a child, the user gives it to the parent who gets the money |
 | C04 | 539, 542, 150 | Column A = sum of `income_a`. Column B = sum of `income_b`. 150 = A + B |
 | C05 | 540 | 35% of column A. Compare with the sum of the claims on the papers |
 | C06 | 199 | Sum of income lines |
@@ -698,23 +701,23 @@ Names: `min`, `max`, `clamp(x, low, high)`. `S` = state column, `F` = federal co
 | C11 | Side job (216/217) | `clamp(20% x side income, low, high)`, or the actual cost |
 | C12 | 220, 240 | C07 + C08 + C09 + C10 + C11, per person and column |
 | C13 | 250 | Sum of `interest` and `debt_interest`. If it is larger than the income from assets + CHF 50'000: `NEEDS_CHECK` |
-| C14 | 260, 261 | `min(paid_ordinary, 3a limit)`. With pension fund: small limit. Without: `min(20% x earned income, large limit)`. The form also asks for the amount really paid (262, 263) |
-| C15 | 264 (276, 278) | `min(paid_purchase, small limit)`, only if the ordinary payment reached its limit and `purchase_for_year` is 2025 or later. Else `NEEDS_CHECK`. The code cannot prove the gap of the earlier year; a note says so |
+| C14 | 260, 261 | `min(paid_ordinary, 3a limit)`. With pension fund: small limit. Without: `min(20% x earned income, large limit)`. The form also asks for the amount really paid (262, 263): the sum of `paid_ordinary` |
+| C15 | 264 (276, 278) | Per person `min(paid_purchase, purchase limit)`, only if the ordinary payment reached its limit and each `purchase_for_year` is 2025 or later and before the tax year. Else `NEEDS_CHECK` without an amount. The code cannot prove the gap of the earlier year; a note says so |
 | C16 | 606 | Health + accident + life premiums + savings interest - reduction (only if not already included) |
 | C17 | 616 | Base limit by couple or single and by "pays into 2nd pillar or 3a", + children x extra + supported persons x extra |
 | C18 | 270 | `min(C16, C17)` per column |
 | C19 | 280 | `pension_fund_purchase.amount` that is not in a salary certificate. A certificate with line 10.2 above 0 for the same person gives `NEEDS_CHECK` (double count) |
-| C20 | 292 | Per person: `min(costs - paid by others, limit)`. Only with `education_allowed` = yes |
+| C20 | 292 | Per person: `min(costs - paid by others, limit)`. Only with `education_allowed` = yes; with no the line is `EMPTY`. Each paper needs `paid_by_others`, 0.00 if nobody paid a part. If it is larger than the costs: `NEEDS_CHECK` without an amount |
 | C21 | 283 | Flat: `min(3 per mille x managed securities, 6'000)`. Or actual: sum of `expense_item`. Never both. The guide shows both; the user decides |
 | C22 | 284 | Party donations: `min(sum, limit)`. Other content: own entry |
-| C23 | 376 | Per child: `min(allowed cost, limit)`. Allowed cost = `costs_total` - `meals_part` - `subsidy`. If `costs_flat` = yes, S: `costs_total` less `childcare_flat_part`; F: `NEEDS_CHECK`, no source yet (section 12). Child in its 14th year: `NEEDS_CHECK`, only costs before the birthday count |
+| C23 | 376 | Per child: `min(allowed cost, limit)`. Allowed cost = `costs_total` - `meals_part` - `subsidy`. If `costs_flat` = yes, S: `costs_total` less `childcare_flat_part`; F: `NEEDS_CHECK`, no source yet (section 12). Child in its 14th year: `NEEDS_CHECK`, only costs before the birthday count. Older: its costs do not count. Only with `childcare_allowed` = yes |
 | C24 | 290 | Only with a `PARTNER` and two earned incomes. Rest income of a person = earned income - job costs - 3a - purchase 2nd pillar. `L` = the lower rest income. S: `min(L, 6'200)`. F: `L <= 0`: 0. `L < 8'600`: `L`. Else `clamp(50% x L, 8'600, 14'100)` |
 | C25 | 299 | Sum of the deduction lines per column |
 | C26 | 310 | 199 - 299 |
 | C27 | 320 | Own health costs - 5% x 310, not below 0, per column. Own health costs = `own_share_total` + `not_covered` + bills with `in_insurer_overview` = no, minus reimbursement |
 | C28 | 324 | Charity donations: 0 if the year sum is below CHF 100, else `min(sum, 20% x 310)` |
 | C29 | 350 | 310 - 320 - 324 |
-| C30 | 370 | Children that count x amount. Counts: born in 2009 or later (tax year 2026), or in `adult_children_in_education` |
+| C30 | 370 | Children that count x amount. Counts: not yet `child_age` at the end of the year (born in 2009 or later for the tax year 2026), or in `adult_children_in_education` |
 | C31 | 365 | Federal only: fixed amount with a `PARTNER` |
 | C32 | 390 | 350 - 370 - 365, not below 0 |
 | C33 | 400 | Sum of `tax_value_total` and `tax_value` |
@@ -723,16 +726,23 @@ Names: `min`, `max`, `clamp(x, low, high)`. `S` = state column, `F` = federal co
 
 Notes on hard cases:
 
+- **C01 to C03, C20, amounts:** an amount below 0, in another currency or without a number is not counted. The line is `NEEDS_CHECK` without an amount.
 - **C07 to C09, only the main job:** the flat amount of the side job covers all its costs, also travel and meals (guide 2026, p. 13, number 5). So the boxes F and G of a certificate with `side_job` = yes do not count.
 - **C07 to C09, boxes F and G:** the AI model returns a box only if it has a cross (7.3). So a missing value can be a cross that nobody saw: the line is `NEEDS_CHECK` until a person checked "yes" or "no". The same holds without a certificate of the main job, and if only some of the certificates have the cross. The note is `ch-zh-tax.note.certificate_unclear`.
 - **C07, ticket:** the sum of the papers `transport_pass`, or `travel_ticket_cost`. If both exist, the own entry counts; if they differ, the line is `NEEDS_CHECK`. A ticket beside another `travel_kind` is `NEEDS_CHECK` too: form 360 takes both, but the pack knows one kind for each person.
 - **C07, noon:** `travel_km_per_day` is one way there and back. A trip home at noon has its own limit and ends the meals of this day (guide 2026, p. 12, number 1). The pack has no rule for it.
 - **C08 and C09, one day in both:** the own entries hold only numbers of days. The [order of the canton](https://www.notes.zh.ch/appl/zhlex_r.nsf/WebView/B51CB244E161A7DBC1258D5C00290E08/$File/631.33.pdf) (number I.2, read on 25.12.2026) says that the two deductions do not add up, and the [federal order](https://www.fedlex.admin.ch/eli/cc/1993/1363_1363_1363/de) (annex, number 1 a) has one amount per year for both. So both lines are `NEEDS_CHECK` if meal days + shift days are more than `travel_days` (without this entry, and with both kinds of days: more than 240), or if both amounts together are more than the limit of one year for shift work (T).
 - **C10 and C11, small salary:** if the flat minimum is larger than the salary itself, the line is `NEEDS_CHECK`. The rule for part-time and part-year work comes from the order [ZStB 26.1](https://www.zh.ch/de/steuern-finanzen/steuern/treuhaender/steuerbuch/steuerbuch-definition/zstb-26-1.html): to be taken from the corpus.
+- **C14, earned income:** the sum of the lines 100, 102, 120 and 122 of the person (101, 103, 121 and 123). Without a pension fund the net salary is the gross salary less the contributions to AHV, IV, EO and ALV, as [circular letter 18a of the ESTV](https://www.estv.admin.ch/dam/de/sd-web/yQgKmvu80LEr/dbst-ks-2025-1-018a-dv-de.pdf), no. 5.5, asks (22.12.2025, read on 25.12.2026). Without an earned income above 0 there is no deduction: `NEEDS_CHECK` without an amount. A daily allowance (140 to 143) or `earned_income_other` can make the 20% higher. The circular letter does not say how. So the line is `NEEDS_CHECK` if the payment reaches the 20% and such an income exists.
+- **C14, pension fund:** the answer `NO` and a line 10.1 above 0 contradict: `NEEDS_CHECK`. A person who changed between employment and self-employment in the year can have a higher limit (circular letter 18a, no. 5.7 g). The pack does not calculate it: the answer `YES` gives the small limit, and the user can type an own amount.
+- **C15:** the conditions are those of [BVV 3, art. 7a](https://fedlex.data.admin.ch/filestore/fedlex.data.admin.ch/eli/cc/1985/1778_1778_1778/20250101/de/pdf-a/fedlex-data-admin-ch-eli-cc-1985-1778_1778_1778-20250101-de-pdf-a.pdf) (edition of 1.1.2025, read on 25.12.2026) and of the guide 2026, page 14, number 14. `purchase_for_year` is the year of the gap, not of the payment (form 21, field t). It is at most 10 years before the tax year. One gap has only one purchase, so a year that is there twice gives `NEEDS_CHECK`. The payment is compared with the limit before it is rounded: one Rappen less is not enough. If the purchase of one person is not clear, line 264 has no amount, because it is one line for both. Not checked, and the note says so: the size of the gap, the income in that year, and that no retirement benefit was paid out.
+- **C19:** the employer writes a purchase that he took from the salary into line 10.2, and the pension fund certifies only what the person paid itself (form 21, notes 12 and 13). So both can be right, and a person must look. If a paper does not say whose it is, it counts as one of the same person. Not checked, and the note says so: a withdrawal of capital within three years ends the deduction (guide 2026, page 15, number 16.1). Not in the line: contributions to the AHV and IV and ordinary contributions that a person paid itself. No field holds them; the user types an own amount.
+- **C14, C15, C19, amounts:** an amount below 0, in another currency or without a number is not counted. The line is `NEEDS_CHECK` without an amount.
 - **C21:** if a statement is imported in the form, ZHprivateTax also imports its costs (13.4). The guide warns against typing them again.
+- **C23:** "in its 14th year" = tax year - year of birth is `childcare_age`: born in 2012 for the tax year 2026. A child has its costs from the person at the value, else at the paper. `NEEDS_CHECK` without an amount: the person is no `CHILD`; a paper has two `costs_total` for one child; `costs_total` or `costs_flat` is missing; the parts are larger than the total; `costs_flat` = yes with an amount for meals; `costs_flat` = yes with a `subsidy`, because no source says which one comes off first; the year of birth is missing or after the tax year. The limit counts for the sum of all papers of a child.
 - **C24:** the guide names "contributions to pillar 3a". If a 3a **purchase** also lowers the rest income: not verified. If the line would change by it, it is `NEEDS_CHECK`.
 - **C27:** the 5% uses line 310 of the same column. So the state and the federal result differ.
-- **C30:** income or assets of an adult child can end the deduction ([ZStB 34.1](https://www.zh.ch/de/steuern-finanzen/steuern/treuhaender/steuerbuch/steuerbuch-definition/zstb-34-1.html), no. 12). The guide shows the citation, not a decision.
+- **C30:** income or assets of an adult child can end the deduction ([ZStB 34.1](https://www.zh.ch/de/steuern-finanzen/steuern/treuhaender/steuerbuch/steuerbuch-definition/zstb-34-1.html), no. 12). The guide shows the citation, not a decision. An adult `CHILD` without the own entry, more children in the entry than adult children, or a missing year of birth gives `NEEDS_CHECK` without an amount.
 
 ---
 
@@ -792,6 +802,8 @@ Read on 25.12.2026, each one, in the official files linked in section 18. All `P
 | `donation_min` | CHF 100 | same | `zh_guide_2026_part` | S. 18, Gemeinnützige Zuwendungen, Ziffer 22.2 | Law § 32; letter 220 |
 | `donation_rate` | 20% | same | `zh_guide_2026_part` | S. 18, Gemeinnützige Zuwendungen, Ziffer 22.2 | Law § 32 |
 | `child_deduction` | CHF 9'400 | CHF 6'800 | `zh_guide_2026_part` | S. 19, Kinderabzug, Ziffer 24.1 | Form 300, 370; law § 34; letter 220 |
+| `child_age` | 18 years | - | `zstb_34_1` | Rz 6 | Guide p. 19; form 300, p. 1 |
+| `child_age` | - | 18 years | `zh_guide_2026_part` | S. 19, Kinderabzug, Ziffer 24.1 | Form 300, p. 1; form 2a, p. 1 |
 | `couple_deduction` | - | CHF 2'800 | `zh_guide_2026_part` | S. 20, Abzug für Ehegatten, Ziffer 24.3 | Form 300, 365; letter 220 |
 | `debt_interest_extra` | CHF 50'000 | same | `zh_guide_2026_part` | S. 13, Schuldzinsen, Ziffer 12 | Law § 31 |
 | `withholding_rate` | 35% | same | `zh_form_340_2026` | Code 540 | - |
@@ -800,11 +812,12 @@ What the number means, where the short ID does not say it:
 
 - `travel_days_usual`: the form says "in der Regel begrenzt auf 240 Tage". It is no hard limit.
 - `childcare_age`: the child has not completed its 14th year.
+- `child_age`: a child that has completed its 18th year on 31 December is an adult.
 - `donation_min`: the donations of the year **reach** CHF 100. `donation_rate` and `health_own_share` count from line 21 of the same column.
 - `diet_flat`: only for a lasting diet that is necessary for life, not for diabetes at the federal tax. No rule of section 11 uses it, because line 315 is not supported (10.2).
 - `withholding_rate`: line 540 has one column, so the constant has no ending.
 
-**No constant, because no source was read:** the federal part of a flat childcare bill that is not deductible (`childcare_flat_part.federal`). The rule of 20% is an order of the canton for its own tax. Until a federal source is found, C23 gives no federal result for a bill with `costs_flat` = yes (section 23).
+**No constant, because no source was read:** the federal part of a flat childcare bill that is not deductible (`childcare_flat_part.federal`). The rule of 20% is an order of the canton for its own tax. The federal [circular 30](https://www.estv2.admin.ch/dvs/kreisschreiben/dbst-ks-2010-1-030-d-de.pdf), 8.5 (read on 25.12.2026), says that meals do not count, but names no percentage. Until a federal source is found, C23 gives no federal result for a bill with `costs_flat` = yes (section 23).
 
 Tariffs and tax multipliers are not in the pack.
 
@@ -1174,13 +1187,18 @@ G1 to G4 and G8 to G11 are settled: README, sections 9.9 and 16, has the change.
 | Rounding of form lines | Demo of ZHprivateTax; else tax office |
 | Amounts in the lists for childcare and health costs (section 14) | ZStB 34.1, no. 46, and ZStB 32.1; else tax office |
 | Federal part of a flat childcare bill that is not deductible (section 12) | A federal paper in the corpus; else tax office |
+| Flat childcare bill with a contribution of others: does the 20% count before or after the contribution (C23) | Tax office or tax expert |
 | Part-time and part-year rule for flat job costs | Text of the order behind ZStB 26.1 |
 | Meals and shift work in one year: is the limit of one year for both together? (C09) | Tax office or tax expert. Until then `NEEDS_CHECK` |
 | 3a purchase and the two-earner deduction (C24) | Tax office or tax expert |
+| Daily allowances in the 20% for pillar 3a without a pension fund (C14) | Tax office or tax expert |
 | How the user confirms the lines `children` and `supported` (10.3). Without it, the return of a family cannot be `READY` | Owner, before the state of the return is built |
 | One own entry `line_<code>` for both columns (4.2): is it enough for lines where state and federal tax differ? | Owner, before the page of the guide is built |
 | Lines of a topic without support (10.2) | Tax office or tax expert |
 | Names and order in ZHprivateTax 2026, accepted file types | Demo, when the 2026 version is online |
+| Line 292 has the amount of one person and no note as long as the amount of the other person is missing. The state is right: `NEEDS_CHECK` | Clean-up after the last tax branch |
+| Line 205 with a crossed box F and a missing answer says that an answer is missing, and not that the travel is free. The state is right: `NEEDS_CHECK` | Clean-up after the last tax branch |
+| How the user says that a sum with a doubt is right: several main certificates (C01), a source tax on a side job (C02). Until then the line stays `NEEDS_CHECK`, also with an own entry | Owner, before the state of the return is built |
 | Review of rules C01 to C35 by a tax expert | Owner decides (see D8). Until then the owner checks them |
 | Liability for a wrong guide | Lawyer (NFR-37) |
 

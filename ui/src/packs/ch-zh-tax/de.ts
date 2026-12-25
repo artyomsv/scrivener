@@ -488,7 +488,10 @@ export const de: Record<string, string> = {
   "ch-zh-tax.own.adult_children_in_education":
     "Volljährige Kinder in Erstausbildung",
   "ch-zh-tax.own.children_outside_household": "Kinder ausserhalb des Haushalts",
-  "ch-zh-tax.own.shared_custody": "Geteilte Obhut für ein Kind",
+  "ch-zh-tax.own.shared_custody":
+    "Geteilte Obhut mit einem Elternteil ausserhalb dieser Steuererklärung",
+  "ch-zh-tax.own.childcare_allowed":
+    "Kinderbetreuung nur wegen Arbeit, Ausbildung oder Erwerbsunfähigkeit",
   "ch-zh-tax.own.cash_and_metals": "Wert von Bargeld, Gold und Edelmetallen",
   "ch-zh-tax.own.vehicle_value": "Wert der Motorfahrzeuge",
   "ch-zh-tax.own.other_assets": "Wert der übrigen Vermögenswerte",
@@ -521,11 +524,67 @@ export const de: Record<string, string> = {
     "Verpflegung und Schichtarbeit zusammen, zum Vergleich mit den Arbeitstagen und der Jahresgrenze",
   "ch-zh-tax.step.year_limit": "Höchstens der Abzug für ein Jahr",
   "ch-zh-tax.step.round_francs": "Auf ganze Franken gerundet",
+  "ch-zh-tax.note.childcare_child":
+    "Prüfen: Der Beleg sagt nicht, für welches Kind ein Betrag ist.",
+  "ch-zh-tax.note.childcare_values":
+    "Prüfen: Im Betreuungsbeleg fehlt eine Angabe, oder zwei Angaben passen nicht zusammen.",
+  "ch-zh-tax.note.childcare_age":
+    "Prüfen: Ein Kind erreicht in diesem Jahr die Altersgrenze. Nur die Kosten vor dem Geburtstag zählen.",
+  "ch-zh-tax.note.childcare_flat":
+    "Prüfen: Der Beleg nennt nur eine Pauschale. Für diesen Fall gibt es hier keine Regel.",
+  "ch-zh-tax.note.child_birth_year":
+    "Prüfen: Das Geburtsjahr eines Kindes fehlt oder passt nicht zum Steuerjahr.",
+  "ch-zh-tax.note.adult_children":
+    "Prüfen: Es sind mehr volljährige Kinder in Erstausbildung angegeben als erfasst.",
+  "ch-zh-tax.step.childcare_cost":
+    "Betreuungskosten eines Belegs ohne Verpflegung und Beiträge Dritter",
+  "ch-zh-tax.step.childcare_cost_flat":
+    "Pauschale Betreuungskosten eines Belegs ohne Lebenshaltungskosten",
+  "ch-zh-tax.step.childcare_child":
+    "Betreuungskosten eines Kindes, begrenzt auf den Höchstbetrag",
+  "ch-zh-tax.step.childcare_sum": "Summe der Betreuungskosten aller Kinder",
+  "ch-zh-tax.step.childcare_rounded":
+    "Betreuungskosten, auf ganze Franken gerundet",
+  "ch-zh-tax.step.child_deduction": "Zahl der Kinder mal Kinderabzug",
+  "ch-zh-tax.step.couple_deduction": "Fester Abzug für Ehegatten",
   "ch-zh-tax.note.own_entry_used":
     "Ihre Eingabe gilt. Die Berechnung steht in den Schritten.",
   "ch-zh-tax.note.own_entry_only": "Ihre Eingabe, ohne Berechnung.",
   "ch-zh-tax.note.answer_missing": "Für diese Zeile fehlt eine Antwort.",
   "ch-zh-tax.note.part_year":
     "Nicht unterstützt: Steuerpflicht nur für einen Teil des Jahres in Zürich.",
+  "ch-zh-tax.note.income_amount_unusable":
+    "Ein Betrag ist negativ, nicht lesbar oder nicht in Franken.",
+  "ch-zh-tax.note.salary_add_list":
+    "Mehr als ein Lohnausweis im Haupterwerb: Summe prüfen und eine Liste beilegen.",
+  "ch-zh-tax.note.salary_twice_on_paper":
+    "Ein Lohnausweis hat mehr als einen Nettolohn.",
+  "ch-zh-tax.note.side_job_source_tax":
+    "Der Lohnausweis zeigt eine Quellensteuer. Prüfen: Einkommen mit einer Quellensteuer gemäss dem Bundesgesetz gegen die Schwarzarbeit gehört nicht in diese Zeile.",
+  "ch-zh-tax.note.education_paid_by_others":
+    "Der Beitrag anderer ist höher als die Kosten.",
   "ch-zh-tax.step.own_entry": "Ihre Eingabe",
+  "ch-zh-tax.step.sum": "Summe",
+  "ch-zh-tax.step.subtract": "Differenz",
+  "ch-zh-tax.step.min": "Der kleinste dieser Beträge",
+  "ch-zh-tax.step.round": "Auf ganze Franken gerundet",
+  "ch-zh-tax.note.pension_amount_unusable":
+    "Ein Betrag fehlt, ist negativ oder nicht in Franken.",
+  "ch-zh-tax.note.pillar3a_fund_contradicts":
+    "Widerspruch: Der Lohnausweis zeigt Beiträge an die 2. Säule, Ihre Antwort ist Nein.",
+  "ch-zh-tax.note.pillar3a_income_unclear":
+    "Das Erwerbseinkommen ist nicht klar. Davon hängt der Abzug für die Säule 3a ab.",
+  "ch-zh-tax.note.pillar3a_not_fully_paid":
+    "Kein Abzug für den Einkauf: Der ordentliche Beitrag erreicht den Grenzbetrag nicht.",
+  "ch-zh-tax.note.pillar3a_purchase_year":
+    "Das Jahr der Beitragslücke fehlt oder passt nicht. Ein Einkauf gilt für ein früheres Jahr ab 2025.",
+  "ch-zh-tax.note.pillar3a_gap_not_proven":
+    "Nicht geprüft: Höhe der Beitragslücke, Einkommen in jenem Jahr und kein Bezug von Altersleistungen.",
+  "ch-zh-tax.note.pension_purchase_twice":
+    "Möglicherweise doppelt: Auch der Lohnausweis zeigt einen Einkauf (Ziffer 10.2).",
+  "ch-zh-tax.note.pension_purchase_withdrawal":
+    "Nicht geprüft: Ein Kapitalbezug innerhalb von drei Jahren schliesst den Abzug aus.",
+  "ch-zh-tax.step.percent": "Anteil in Prozent",
+  "ch-zh-tax.step.pillar3a_full":
+    "Ordentlicher Beitrag an die Säule 3a, verglichen mit dem Grenzbetrag",
 };

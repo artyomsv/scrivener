@@ -9,13 +9,7 @@ import docvault.service.db.PoolSettings;
 import docvault.service.ops.TestCertificate;
 import io.quarkus.test.common.WithTestResource;
 import io.quarkus.test.junit.QuarkusTest;
-import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.OutputStream;
-import java.net.Socket;
-import java.net.SocketException;
-import java.nio.charset.StandardCharsets;
-import javax.net.ssl.SSLException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -161,29 +155,14 @@ class JsonBodyTest {
         assertFalse(answer.contains("CANARY-"), answer);
     }
 
-    /** Reads up to the end of the connection, so the service must close it. */
-    private String answerTo(String header, String body) throws IOException {
-        try (Socket socket =
-                api.client()
-                        .sslContext()
-                        .getSocketFactory()
-                        .createSocket("localhost", TestApi.PORT)) {
-            socket.setSoTimeout(20_000);
-            String head =
-                    "POST %s HTTP/1.1\r\nHost: localhost:%d\r\n".formatted(BODIES, TestApi.PORT)
-                            + "Content-Type: application/json\r\n"
-                            + header
-                            + "\r\n\r\n";
-            OutputStream output = socket.getOutputStream();
-            output.write((head + body).getBytes(StandardCharsets.UTF_8));
-            output.flush();
-            ByteArrayOutputStream answer = new ByteArrayOutputStream();
-            try {
-                socket.getInputStream().transferTo(answer);
-            } catch (SocketException | SSLException e) {
-                // The service cuts a connection with an unread rest. A time limit is another fault.
-            }
-            return answer.toString(StandardCharsets.UTF_8);
-        }
+    private String answerTo(String length, String body) throws IOException {
+        String head =
+                TestApi.head(
+                        BODIES,
+                        "Content-Type: application/json",
+                        "X-Docvault-Request: 1",
+                        "Origin: " + TestApi.ORIGIN,
+                        length);
+        return api.answerUntilTheEnd(head + body);
     }
 }

@@ -41,6 +41,8 @@ trap clean_up EXIT
 . "$root/ci/backup-cases.sh"
 # shellcheck source=ci/backup-object-cases.sh
 . "$root/ci/backup-object-cases.sh"
+# shellcheck source=ci/backup-keep-cases.sh
+. "$root/ci/backup-keep-cases.sh"
 
 same() { # title, expected, actual
   cases=$((cases + 1))
@@ -407,6 +409,15 @@ test_s3_keys() {
   same "s3: after that the object is the same" "TEST-object 200" "$(s3 app vault/TEST-kept)"
   same "s3: the key backup_read cannot reach the backup place" "403 403" \
     "$(status backup_read backup/TEST-1) $(status backup_read -X PUT --data-binary TEST-object backup/TEST-1)"
+  same "s3: the key backup_status writes and reads the status file" "200 TEST-status 200" \
+    "$(status backup_status -X PUT --data-binary TEST-status control/ops/backup-status.json) $(s3 backup_status control/ops/backup-status.json)"
+  same "s3: the key backup_status cannot write or delete anything else" "403 403 403 403 403 403 403 403" \
+    "$(for bucket in control/ops/backup-request.json control/deleted/1970-01-01/TEST-1 vault/TEST-kept backup/TEST-1; do
+      status backup_status -X PUT --data-binary TEST-object "$bucket"
+      status backup_status -X DELETE "$bucket"
+    done | xargs)"
+  same "s3: the key backup_status cannot read or list anything else" "403 403 403" \
+    "$(for bucket in vault/TEST-kept 'control?list-type=2' backup/TEST-1; do status backup_status "$bucket"; done | xargs)"
   same "s3: a client without a key is refused" "403 403" \
     "$(client https://s3.localhost:8333/vault/TEST-kept | tail -c 3) $(client -X PUT --data-binary TEST-object https://s3.localhost:8333/vault/TEST-1 | tail -c 3)"
   same "s3: a client with a wrong secret is refused" 403 \
@@ -504,7 +515,7 @@ test_s3_log() {
   docker compose logs --no-color s3 >"$work/s3-log" 2>&1
   same "s3: the log holds only errors" 0 "$(grep -cE '\| [IW][0-9]{4} ' "$work/s3-log" || true)"
   same "s3: the log holds no secret" 0 \
-    "$(grep -cF -e "$(cat "$local/secrets/s3_app")" -e "$(cat "$local/secrets/s3_backup")" -e "$(cat "$local/secrets/s3_backup_read")" -e "$(cat "$local/secrets/s3_admin")" "$work/s3-log" || true)"
+    "$(grep -cF -e "$(cat "$local/secrets/s3_app")" -e "$(cat "$local/secrets/s3_backup")" -e "$(cat "$local/secrets/s3_backup_read")" -e "$(cat "$local/secrets/s3_backup_status")" -e "$(cat "$local/secrets/s3_admin")" "$work/s3-log" || true)"
 }
 
 # Docker Desktop shows each file of the host as a file of root with the mode 777.
@@ -535,7 +546,7 @@ plant() { # sed commands, titles of all cases that must turn red
 test_rules() {
   test_secrets
   test_container postgres "db_superuser tls_ca tls_postgres_crt tls_postgres_key"
-  test_container s3 "s3_admin s3_app s3_backup s3_backup_read tls_ca tls_s3_crt tls_s3_key"
+  test_container s3 "s3_admin s3_app s3_backup s3_backup_read s3_backup_status tls_ca tls_s3_crt tls_s3_key"
   test_job db-init "db_app db_backup db_keycloak db_keycloak_backup db_logclean db_migrate db_superuser db_worker s3_admin tls_ca"
   test_job migrate "db_migrate tls_ca"
   # Also a service of a later change must not get this password.
@@ -589,6 +600,7 @@ if [[ $what != dumps && -z ${FAULT:-} && $red -eq 0 ]]; then
     s/"Write:vault"/"Write", "Read", "PutBucketVersioning"/
     s/"Write:backup"/"Write"/
     s/"Read:control", "List:control"/"Write", &/
+    s/"Write:control\/ops\/backup-status.json\*"/"Write", "Read", "List"/
     s/^        umask 077/&; set -x/
     s/stderrthreshold=ERROR/stderrthreshold=INFO/
     s/^      - s3_backup_read$/&\n      - db_migrate/
@@ -637,6 +649,8 @@ if [[ $what != dumps && -z ${FAULT:-} && $red -eq 0 ]]; then
     "s3: the key app cannot reach the backup place" \
     "s3: the key backup cannot write into a live bucket or delete there" \
     "s3: the key backup_read cannot write into a live bucket or delete there" \
+    "s3: the key backup_status cannot write or delete anything else" \
+    "s3: the key backup_status cannot read or list anything else" \
     "s3: the log holds only errors" \
     "s3: the log holds no secret" \
     "the network app: internal or not" \

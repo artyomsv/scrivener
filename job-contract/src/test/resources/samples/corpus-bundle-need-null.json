@@ -1,0 +1,53 @@
+{
+  "format": 1,
+  "splitterVersion": 1,
+  "versions": [
+    {
+      "versionId": "00000000-0000-4000-8000-000000000001",
+      "sourceId": "00000000-0000-4000-8000-000000000002",
+      "publisher": "TEST-publisher",
+      "title": "TEST-title",
+      "url": "https://test.invalid/a",
+      "jurisdiction": "CH-ZH",
+      "validFromYear": 1970,
+      "validToYear": 1971,
+      "validFrom": "1970-01-01",
+      "validTo": "1970-01-02",
+      "downloadedOn": "1970-01-03",
+      "needId": null,
+      "fileSha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "fileBytes": 1,
+      "pageCount": 3,
+      "textSha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "passages": [
+        {
+          "page": 1,
+          "text": "TEST-heading\n\nTEST Müller\tCHF 0.01\n\n"
+        },
+        {
+          "page": 1,
+          "text": "TEST-heading 2\n\nTEST €"
+        },
+        {
+          "page": 3,
+          "text": "TEST-end"
+        }
+      ]
+    },
+    {
+      "versionId": "f0000000-0000-4000-8000-000000000001",
+      "sourceId": "00000000-0000-4000-8000-000000000002",
+      "publisher": "TEST-publisher",
+      "title": "TEST-title",
+      "url": "https://test.invalid/a",
+      "jurisdiction": "CH",
+      "validFromYear": 1972,
+      "downloadedOn": "1970-01-01",
+      "fileSha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "fileBytes": 1,
+      "pageCount": 1,
+      "textSha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "passages": []
+    }
+  ]
+}
