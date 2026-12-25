@@ -7,6 +7,7 @@ testTier { services() }
 
 dependencies {
   implementation(project(":pack-api"))
+  implementation(project(":text-index"))
   implementation(project(":vault-crypto"))
   implementation(libs.agroal.pool)
   implementation(libs.aws.apache5.client)
