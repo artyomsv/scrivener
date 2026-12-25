@@ -66,7 +66,6 @@ Source: [section 19](spec/03-api.md#19-not-verified).
 | Point | Closed by |
 |---|---|
 | Quarkus gives a raw body as a stream and writes nothing to disk. Works in the trial with 50 MB, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51478162346)) | Test in slice AP9 |
-| `openapi-typescript` 7.13.0 with TypeScript 7 | Slice AP2 |
 | All limits with (T) in section 1, 7.3 and 15 | Load test, part 10 |
 
 ### Part 04: Jobs and sandbox
@@ -227,7 +226,7 @@ Source: [section 16](spec/11-ci-cd-and-release.md#16-not-verified).
 | Scan of the parts lists finds the same as the scan of the real images. For a test image it does (`ci/test-image-scan.sh`) | CD22 |
 | Signature with a hardware key on the machine of the owner, and that `ci/release-verify.sh` accepts it | CD23 |
 | Local CA in the test browsers. Works in the headless shell of Chromium on a CI machine with a certificate store in the home folder, and another CA is refused, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51560346827)). Node finds `*.localhost` there and accepts the CA with `NODE_EXTRA_CA_CERTS`. `ci/test-browser-frame.sh` tests both in each run of the job `ui`. Open: the full Chromium, Firefox and WebKit | CD15, CD25 |
-| One-time code only once, and making a second factor through the admin API of Keycloak | CD24 |
+| One-time code only once, and making a second factor through the admin API of Keycloak. Both work with Keycloak 26.7.0, 25.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51787928948)): the request that makes a user can hold a known key, and a second request takes away the task to set one up. A second login with the same code is refused in the browser. The login tests passed 20 times in a row. `ci/browser-set.sh` runs them for each image input. Open: a user without a role is refused, because no path needs a role yet | First path that needs a role |
 | `COPY --link` on a new base keeps our layers. With the builder of the Docker daemon it does not: each layer got a new ID, also with equal files, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51578566869)). Open: another builder, and fixed times in the layers | CD18 |
 | Time until a mounted file with the version is visible in a running pod | CD27 |
 | ClamAV with a very small signature file. An own signature works without the age option, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51482966641)). Open: a signature for the EICAR text, and the age check without a dated file | Step 3a |

@@ -3,6 +3,9 @@ export interface Target {
   baseUrl: string;
   loginUrl: string;
   userSource: UserSource;
+  /** Only ci/browser-tests.sh gives these two. A test with a user stops without them. */
+  secretsFolder?: string | undefined;
+  run?: string | undefined;
 }
 
 type Environment = Readonly<Record<string, string | undefined>>;
@@ -48,6 +51,8 @@ export function targetOf(environment: Environment): Target {
       "https://id.localhost:8444",
     ),
     userSource: userSourceOf(environment),
+    secretsFolder: environment["E2E_SECRETS_FOLDER"],
+    run: environment["E2E_RUN"],
   };
 }
 

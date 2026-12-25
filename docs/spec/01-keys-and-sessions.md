@@ -91,6 +91,7 @@ Rules:
 5. One vault key locks less than 2^32 values with random nonces. A vault has far fewer (L16). `vault-crypto` does not count.
 6. `lock` takes max 16 MiB. Larger data uses `stream`. This is a fixed bound of the format, not a setting. `seal` takes max 4 MiB, also as a fixed bound: the largest sealed value is a job packet (L41). `open` and `unseal` refuse a larger envelope with `NOT_OPENED` before they work on it.
 7. A new suite gets a new number. A reader accepts the suites that real data uses; a writer uses only the newest (NFR-56).
+8. The check value of a create request (02, section 6.8) is the one HMAC without a key of the vault. Its key is the idempotency key of the browser. It protects no vault content.
 
 **Which one is used where**
 

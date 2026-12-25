@@ -671,3 +671,211 @@ msgstr "Ihre Eingaben auf dieser Seite gehen verloren."
 #. js-lingui-explicit-id
 msgid "form.entry_refused"
 msgstr "Der Server hat eine Angabe abgelehnt."
+
+#. js-lingui-explicit-id
+msgid "page.welcome.title"
+msgstr "Willkommen"
+
+#. js-lingui-explicit-id
+msgid "page.setup.title"
+msgstr "Tresor einrichten"
+
+#. js-lingui-explicit-id
+msgid "page.unlock.title"
+msgstr "Entsperren"
+
+#. js-lingui-explicit-id
+msgid "page.home.title"
+msgstr "Start"
+
+#. js-lingui-explicit-id
+msgid "page.documents.title"
+msgstr "Dokumente"
+
+#. js-lingui-explicit-id
+msgid "page.document.title"
+msgstr "Dokument"
+
+#. js-lingui-explicit-id
+msgid "page.split.title"
+msgstr "Diesen Scan aufteilen"
+
+#. js-lingui-explicit-id
+msgid "page.search.title"
+msgstr "Suche"
+
+#. js-lingui-explicit-id
+msgid "page.years.title"
+msgstr "Jahre"
+
+#. js-lingui-explicit-id
+msgid "page.year.title"
+msgstr "Jahr"
+
+#. js-lingui-explicit-id
+msgid "page.checklist.title"
+msgstr "Checkliste"
+
+#. js-lingui-explicit-id
+msgid "page.guide.title"
+msgstr "Ausfüllhilfe"
+
+#. js-lingui-explicit-id
+msgid "page.attachments.title"
+msgstr "Beilagen"
+
+#. js-lingui-explicit-id
+msgid "page.frozen.title"
+msgstr "Eingefrorene Steuererklärung"
+
+#. js-lingui-explicit-id
+msgid "page.compare.title"
+msgstr "Jahre vergleichen"
+
+#. js-lingui-explicit-id
+msgid "page.analyst.title"
+msgstr "KI-Analyst"
+
+#. js-lingui-explicit-id
+msgid "page.answer.title"
+msgstr "Antwort"
+
+#. js-lingui-explicit-id
+msgid "page.questions.title"
+msgstr "Offene Fragen"
+
+#. js-lingui-explicit-id
+msgid "page.sources.title"
+msgstr "Amtliche Quellen"
+
+#. js-lingui-explicit-id
+msgid "page.source.title"
+msgstr "Quelle"
+
+#. js-lingui-explicit-id
+msgid "page.activity.title"
+msgstr "Aktivität"
+
+#. js-lingui-explicit-id
+msgid "page.general.title"
+msgstr "Allgemeine Einstellungen"
+
+#. js-lingui-explicit-id
+msgid "page.keys.title"
+msgstr "Schlüssel"
+
+#. js-lingui-explicit-id
+msgid "page.sessions.title"
+msgstr "Sitzungen"
+
+#. js-lingui-explicit-id
+msgid "page.ai.title"
+msgstr "KI"
+
+#. js-lingui-explicit-id
+msgid "page.export.title"
+msgstr "Export"
+
+#. js-lingui-explicit-id
+msgid "page.account.title"
+msgstr "Konto"
+
+#. js-lingui-explicit-id
+msgid "page.corpus_sources.title"
+msgstr "Verwaltung: Quellen"
+
+#. js-lingui-explicit-id
+msgid "page.corpus_source.title"
+msgstr "Verwaltung: eine Quelle"
+
+#. js-lingui-explicit-id
+msgid "page.operations.title"
+msgstr "Verwaltung: Betrieb"
+
+#. js-lingui-explicit-id
+msgid "page.privacy.title"
+msgstr "Datenschutz"
+
+#. js-lingui-explicit-id
+msgid "page.not_found.title"
+msgstr "Seite nicht gefunden"
+
+#. js-lingui-explicit-id
+msgid "page.not_ready"
+msgstr "Diese Seite ist noch nicht bereit."
+
+#. js-lingui-explicit-id
+msgid "screen.not_found_lead"
+msgstr "Die Adresse ist falsch, oder die Sache wurde gelöscht. Ihre Dokumente sind nicht betroffen."
+
+#. js-lingui-explicit-id
+msgid "nav.logo"
+msgstr "{name}, Startseite"
+
+#. js-lingui-explicit-id
+msgid "language.title"
+msgstr "Sprache"
+
+#. js-lingui-explicit-id
+msgid "language.en"
+msgstr "English"
+
+#. js-lingui-explicit-id
+msgid "language.de"
+msgstr "Deutsch"
+
+#. js-lingui-explicit-id
+msgid "nav.main"
+msgstr "Hauptnavigation"
+
+#. js-lingui-explicit-id
+msgid "vault.title"
+msgstr "Tresor"
+
+#. js-lingui-explicit-id
+msgid "vault.menu"
+msgstr "Tresor: weitere Aktionen"
+
+#. js-lingui-explicit-id
+msgid "vault.open"
+msgstr "Tresor offen"
+
+#. js-lingui-explicit-id
+msgid "vault.open_word"
+msgstr "Offen"
+
+#. js-lingui-explicit-id
+msgid "vault.open_minutes"
+msgstr "Offen, {minutes} Min."
+
+#. js-lingui-explicit-id
+msgid "vault.locks_in"
+msgstr "Wird in {minutes, plural, one {# Minute} other {# Minuten}} gesperrt, wenn Sie nichts tun"
+
+#. js-lingui-explicit-id
+msgid "vault.ends_in"
+msgstr "Wird in {minutes, plural, one {# Minute} other {# Minuten}} auf jeden Fall gesperrt"
+
+#. js-lingui-explicit-id
+msgid "vault.ends"
+msgstr "Wird ohne Aktivität um {idle} gesperrt. Endet auf jeden Fall um {total}."
+
+#. js-lingui-explicit-id
+msgid "vault.locked"
+msgstr "Tresor gesperrt"
+
+#. js-lingui-explicit-id
+msgid "vault.locked_word"
+msgstr "Gesperrt"
+
+#. js-lingui-explicit-id
+msgid "vault.locked_help"
+msgstr "Ihre Anmeldung reicht nicht. Der Tresorcode öffnet ihn."
+
+#. js-lingui-explicit-id
+msgid "notice.no_connection"
+msgstr "Keine Verbindung."
+
+#. js-lingui-explicit-id
+msgid "notice.no_connection_help"
+msgstr "Die Seite zeigt den letzten Stand, den die App kennt."

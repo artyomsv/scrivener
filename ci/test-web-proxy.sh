@@ -40,8 +40,33 @@ max_bytes=50000000 # L11
 
 # The headers that the service sets itself. They are read from the commit, as those of part 09.
 in_part_03() {
-  git show "HEAD:$part_03" |
-    awk '/^\*\*Headers on every `\/api` answer/ { on = 1 } on && /^```/ { n++; next } on && n == 1 { print } n == 2 { exit }'
+  first_block "$part_03" '**Headers on every `/api` answer'
+}
+
+# git writes one part of the file, and the rest after its reader has the block.
+read_slowly() (
+  # shellcheck disable=SC2329 # first_block calls it.
+  git() { command git "$@" | { head -c 16384 && sleep 0.5 && cat; }; }
+  in_part_03 || echo "exit code $?"
+)
+
+test_slow_git() {
+  local wanted
+  wanted=$(in_part_03)
+  same "a slow git gives the same block" "$wanted" "$(read_slowly)"
+}
+
+plant_early_end() {
+  local title="a slow git gives the same block"
+  (
+    eval "$(declare -f first_block | sed 's/n == 1 { print }/& n == 2 { exit }/')"
+    test_slow_git
+  ) >"$work/log"
+  if ! grep -qxF "FAIL $title" "$work/log"; then
+    cat "$work/log"
+    fail "a planted fault was not found: $title"
+  fi
+  echo "ok   planted fault: $title"
 }
 
 key_file() { # name, certificate, key
@@ -65,13 +90,23 @@ make_service() {
   chmod -R a+rX "$work/service"
 }
 
+# Ends when the service listens. So the time of its start never counts for a case about web.
 start_service() { # name of the container
+  local end
   services+=("$1")
   docker run --detach --name "$1" --network "$network" --network-alias vault-service.localhost --read-only \
     --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges --volume "$work/service:/service:ro" \
     "$(awk '$1 == "temurin-jre" { print $3 }' deploy/images.lock)" \
     java -Dsun.net.httpserver.nodelay=true -cp /service TestService TEST-word /service/own-headers 8443=/service/right.p12 \
     8444=/service/other-name.p12 8445=/service/other-ca.p12 >/dev/null
+  end=$((SECONDS + 60))
+  until [[ $(docker logs "$1" 2>&1) == *ready* ]]; do
+    if [[ $SECONDS -ge $end ]]; then
+      docker logs "$1" >&2
+      fail "the test service does not start"
+    fi
+    sleep 0.1
+  done
 }
 
 # True as soon as the service answers through web
@@ -236,6 +271,7 @@ test_new_address() {
 # Reads each open file and each file in /tmp of the container, again and again. nginx deletes the name
 # of a temporary file at once, so a search by name is not enough. "-f" leaves out pipes and sockets.
 search='
+  touch /tmp/TEST-started
   until [ -e /tmp/TEST-stop ]; do
     for file in /proc/[0-9]*/fd/* $(find /tmp -type f); do
       if [ -f "$file" ] && grep -qF CANARY- "$file" 2>/dev/null; then readlink "$file" || echo "$file"; fi
@@ -243,11 +279,17 @@ search='
   done | sort -u'
 
 watched() { # title, command...
-  local title=$1 pid
+  local title=$1 pid end
   shift
-  docker exec "$container" rm -f /tmp/TEST-stop
+  docker exec "$container" rm -f /tmp/TEST-started /tmp/TEST-stop
   docker exec "$container" sh -c "$search" >"$work/found" &
   pid=$!
+  # Without this the body can be through before the first look, and then the case says nothing.
+  end=$((SECONDS + 60))
+  until docker exec "$container" test -e /tmp/TEST-started; do
+    [[ $SECONDS -lt $end ]] || fail "the search for files does not start"
+    sleep 0.1
+  done
   "$@"
   docker exec "$container" touch /tmp/TEST-stop
   wait "$pid" || fail "the search for files stopped"
@@ -286,6 +328,7 @@ run() { # function...
 }
 
 test_planted_faults() {
+  plant_early_end
   plant "50 MB to the service: no file while it runs" 's/proxy_request_buffering off/proxy_request_buffering on/' test_stream
   plant "50 MB from the service: no file while it runs" \
     's/proxy_buffering off/proxy_buffering on/; /proxy_max_temp_file_size/d' test_stream
@@ -315,6 +358,6 @@ docker network create "$network" >/dev/null
 make_certificates
 read_specification
 make_service
-run test_new_address all_cases test_certificate test_stream
+run test_slow_git test_new_address all_cases test_certificate test_stream
 test_planted_faults
 echo "All planted faults were found"

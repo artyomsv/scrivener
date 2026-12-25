@@ -1,0 +1,200 @@
+/* .v1-side, .v1-nl and .v1-find of design/reference/css/shell.css */
+.header {
+  position: sticky;
+  z-index: var(--z-sticky);
+  top: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-2) var(--space-4);
+  border-bottom: 2px solid var(--color-ink);
+  background: var(--color-bg);
+  gap: var(--space-3);
+}
+
+.nav,
+.box {
+  display: none;
+}
+
+.chip {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.link,
+.search {
+  display: flex;
+  align-items: center;
+  color: var(--color-ink);
+  text-decoration: none;
+}
+
+.link {
+  width: 100%;
+  font-weight: 600;
+}
+
+.link[data-hovered] {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+}
+
+.link small {
+  margin-left: auto;
+  font-size: var(--text-sm);
+  font-stretch: var(--brand-width-narrow);
+  font-weight: 400;
+  white-space: nowrap;
+}
+
+.link[aria-current],
+.search[aria-current] {
+  --ground: var(--color-ink);
+
+  background: var(--color-ink);
+  color: var(--color-bg);
+}
+
+.nav :focus-visible {
+  outline-offset: -3px;
+}
+
+.nav [aria-current]:focus-visible {
+  outline-color: currentColor;
+  outline-offset: -5px;
+}
+
+@media (min-width: 40rem) {
+  .header {
+    height: 100dvh;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: flex-start;
+    padding: var(--space-3) 0 0;
+    border-right: 2px solid var(--color-ink);
+    border-bottom: 0;
+    gap: var(--space-2);
+    overflow-y: auto;
+    scrollbar-width: thin;
+  }
+
+  .header > :first-child {
+    flex: none;
+    justify-content: center;
+  }
+
+  .nav {
+    display: block;
+    flex: 1 0 auto;
+  }
+
+  .nav ul + ul {
+    padding-top: var(--space-2);
+    border-top: 1px solid var(--color-line-strong);
+    margin-top: var(--space-2);
+  }
+
+  .chip {
+    flex: none;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+  }
+
+  .chip > button:not(:first-child) {
+    width: 100%;
+  }
+
+  .link,
+  .search {
+    min-height: 3.25rem;
+    flex-direction: column;
+    justify-content: center;
+    padding: 0.3rem 0.2rem;
+    font-size: var(--text-sm);
+    font-stretch: var(--brand-width-narrow);
+    font-weight: 600;
+    gap: 0.15rem;
+    line-height: 1.1;
+    overflow-wrap: anywhere;
+    text-align: center;
+  }
+
+  .link small {
+    display: none;
+  }
+}
+
+@media (min-width: 64rem) {
+  .header > :first-child {
+    justify-content: flex-start;
+    padding-inline: var(--space-4);
+  }
+
+  .nav {
+    overflow: auto;
+    min-height: 0;
+    flex: 1;
+    scrollbar-width: thin;
+  }
+
+  .search {
+    --ground: var(--color-surface);
+
+    min-height: 2.5rem;
+    flex-direction: row;
+    justify-content: flex-start;
+    padding: 0 var(--space-2);
+    border: 2px solid var(--color-line-strong);
+    margin: 0 var(--space-3) var(--space-3);
+    background: var(--color-surface);
+    font-size: var(--text-base);
+    font-stretch: 100%;
+    font-weight: 400;
+    gap: var(--space-2);
+  }
+
+  .search[data-hovered] {
+    border-color: var(--color-ink);
+  }
+
+  .link {
+    min-height: 2.375rem;
+    flex-direction: row;
+    justify-content: flex-start;
+    padding: 0.2rem var(--space-4);
+    font-size: var(--text-base);
+    font-stretch: 100%;
+    gap: var(--space-3);
+    line-height: 1.2;
+    text-align: left;
+  }
+
+  .link small {
+    display: inline;
+  }
+
+  .chip {
+    display: none;
+  }
+
+  .box {
+    display: block;
+    flex: none;
+  }
+}
+
+@media (min-width: 64rem) and (pointer: coarse) {
+  .link {
+    min-height: 2.75rem;
+  }
+}
+
+@media (forced-colors: active) {
+  .nav [aria-current] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}
