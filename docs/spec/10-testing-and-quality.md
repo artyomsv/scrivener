@@ -518,7 +518,7 @@ Rules:
 | T-OPS-05 | Alarm rules with sample numbers; each names an existing runbook. Each security alarm kind is raised once | 1, 2 |
 | T-OPS-06 | Update from the last release to this one with data and a session; way back without a migration | 5 |
 | T-OPS-07 | Operator page: only technical data; T-CAN markers are not there; users without the role get 403 | 2, 4 |
-| T-OPS-08 | Log clean-up deletes only lines older than L70; the write-once copy cannot be deleted before its time (gate step) | 2 |
+| T-OPS-08 | Log clean-up deletes only lines older than L70, and its role can do nothing else (`ci/log-clean-cases.sh`); the write-once copy cannot be deleted before its time (gate step) | 2 |
 | T-OPS-09 | Image rules: user, no shell in `agent` and `gateway`, no network tools, no secret, options, model hashes, licence list | 3 |
 | T-OPS-10 | Security headers on `/`, a hashed file, `/api`, 404, 413, 421, 429 and 502 | 3 |
 | T-OPS-11 | TLS: each connection of part 09, section 8, refuses a certificate of another CA and a wrong name. PostgreSQL refuses a connection without TLS. TLS 1.1 is refused. Inside the stack, `ci/tls-cases.sh` leads the real images to a server with a wrong certificate, and this server says if the client sent data. The connections of the runner and the gateway come with them | 3 |
