@@ -2,7 +2,6 @@ package docvault.service.job;
 
 import docvault.job.contract.JobLimits;
 import docvault.service.web.Route;
-import io.vertx.core.http.HttpMethod;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.regex.Matcher;
@@ -13,14 +12,14 @@ import java.util.regex.Pattern;
  * path does not exist there.
  */
 enum InternalRoute {
-    CLAIM(Route.INTERNAL_CLAIM, HttpMethod.POST, Caller.RUNNER, Limits.JSON),
-    HEARTBEAT(Route.INTERNAL_HEARTBEAT, HttpMethod.POST, Caller.RUNNER, Limits.JSON),
-    END(Route.INTERNAL_END, HttpMethod.POST, Caller.RUNNER, Limits.JSON),
-    RUNNER_HEARTBEAT(Route.INTERNAL_RUNNER, HttpMethod.POST, Caller.RUNNER, Limits.JSON),
-    KEY(Route.JOB_KEY, HttpMethod.POST, Caller.SANDBOX, Limits.KEY),
-    INPUT(Route.JOB_INPUT, HttpMethod.GET, Caller.SANDBOX, 0),
-    OUTPUT(Route.JOB_OUTPUT, HttpMethod.PUT, Caller.SANDBOX, JobLimits.MAX_RESULT_BYTES),
-    RESULT(Route.JOB_RESULT, HttpMethod.POST, Caller.SANDBOX, JobLimits.MAX_RESULT_BODY_BYTES);
+    CLAIM(Route.INTERNAL_CLAIM, "POST", Caller.RUNNER, Limits.JSON),
+    HEARTBEAT(Route.INTERNAL_HEARTBEAT, "POST", Caller.RUNNER, Limits.JSON),
+    END(Route.INTERNAL_END, "POST", Caller.RUNNER, Limits.JSON),
+    RUNNER_HEARTBEAT(Route.INTERNAL_RUNNER, "POST", Caller.RUNNER, Limits.JSON),
+    KEY(Route.JOB_KEY, "POST", Caller.SANDBOX, Limits.KEY),
+    INPUT(Route.JOB_INPUT, "GET", Caller.SANDBOX, 0),
+    OUTPUT(Route.JOB_OUTPUT, "PUT", Caller.SANDBOX, JobLimits.MAX_RESULT_BYTES),
+    RESULT(Route.JOB_RESULT, "POST", Caller.SANDBOX, JobLimits.MAX_RESULT_BODY_BYTES);
 
     /** Bytes of a JSON body (docs/spec/03, section 15). */
     private static final class Limits {
@@ -31,13 +30,13 @@ enum InternalRoute {
     /** A path that fits. The ID is empty when the template has none. */
     record Match(InternalRoute route, Optional<UUID> jobId) {}
 
-    private final HttpMethod method;
+    private final String method;
     private final Caller caller;
     private final long maxBytes;
     private final boolean namesJob;
     private final Pattern path;
 
-    InternalRoute(Route template, HttpMethod method, Caller caller, long maxBytes) {
+    InternalRoute(Route template, String method, Caller caller, long maxBytes) {
         this.method = method;
         this.caller = caller;
         this.maxBytes = maxBytes;
@@ -45,7 +44,7 @@ enum InternalRoute {
         this.path = patternOf(template.toString());
     }
 
-    HttpMethod method() {
+    String method() {
         return method;
     }
 

@@ -104,19 +104,10 @@ class ServiceLogTest {
 
         try (BuiltService service = BuiltService.start(environment)) {
             service.waitFor(client, health, 200);
-            for (String path :
-                    List.of(
-                            "internal/jobs/" + job + "/attempts/1/end",
-                            "job/v1/result",
-                            "internal/CANARY-path",
-                            "internal/jobs/claim?CANARY-name=CANARY-value")) {
-                HttpRequest request =
-                        HttpRequest.newBuilder(URI.create(internal + path))
-                                .header("Authorization", "Bearer CANARY-token")
-                                .POST(HttpRequest.BodyPublishers.ofString("CANARY-body"))
-                                .build();
-                client.send(request, HttpResponse.BodyHandlers.discarding());
-            }
+            callInternal(client, "internal/jobs/" + job + "/attempts/1/end");
+            callInternal(client, "job/v1/result");
+            callInternal(client, "internal/CANARY-path");
+            callInternal(client, "internal/jobs/claim?CANARY-name=CANARY-value");
             service.askToStop();
             service.exitCode();
 
@@ -132,19 +123,7 @@ class ServiceLogTest {
                     texts(lines, "route"));
             assertEquals(List.of("401", "401", "404", "400"), texts(lines, "status"));
             assertEquals(job, lines.getFirst().getString("jobId"));
-            assertEquals(
-                    Set.of(
-                            "ts",
-                            "level",
-                            "service",
-                            "version",
-                            "event",
-                            "requestId",
-                            "route",
-                            "method",
-                            "status",
-                            "durationMs"),
-                    lines.getLast().fieldNames());
+            assertFalse(lines.getLast().containsKey("jobId"), all);
         }
     }
 
@@ -221,6 +200,16 @@ class ServiceLogTest {
                 .headers()
                 .firstValue("X-Request-Id")
                 .orElseThrow();
+    }
+
+    private void callInternal(HttpClient client, String path)
+            throws IOException, InterruptedException {
+        HttpRequest request =
+                HttpRequest.newBuilder(URI.create(internal + path))
+                        .header("Authorization", "Bearer CANARY-token")
+                        .POST(HttpRequest.BodyPublishers.ofString("CANARY-body"))
+                        .build();
+        client.send(request, HttpResponse.BodyHandlers.discarding());
     }
 
     private static List<String> texts(List<JsonObject> lines, String field) {

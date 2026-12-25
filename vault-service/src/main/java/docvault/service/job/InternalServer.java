@@ -91,7 +91,7 @@ final class InternalServer implements AutoCloseable {
         InternalRoute route = match.get().route();
         match.get().jobId().ifPresent(jobId -> RequestLog.nameJob(context, jobId));
         String query = context.request().query();
-        if (!route.method().equals(context.request().method())) {
+        if (!route.method().equals(context.request().method().name())) {
             ErrorMapper.answer(context, new Refusal(ErrorCode.METHOD_NOT_ALLOWED));
         } else if (query != null && !query.isEmpty()) {
             ErrorMapper.answer(context, new Refusal(ErrorCode.MALFORMED_REQUEST));

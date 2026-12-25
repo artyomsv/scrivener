@@ -221,7 +221,9 @@ class BodyStreamTest {
 
     private static void await(CountDownLatch latch) {
         try {
-            latch.await(120, TimeUnit.SECONDS);
+            if (!latch.await(120, TimeUnit.SECONDS)) {
+                throw new IllegalStateException("The test did not let the handler read");
+            }
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
         }

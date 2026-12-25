@@ -25,17 +25,25 @@ final class BodyStream extends InputStream {
     /** An unread rest up to this size is dropped. For a larger one the connection is closed. */
     private static final long SMALL_REST = 64 * 1024;
 
-    private static final Buffer END = Buffer.buffer();
-    private static final Buffer BROKEN = Buffer.buffer();
+    private enum Kind {
+        DATA,
+        END,
+        BROKEN
+    }
+
+    /** What the network gave. Only DATA has bytes. */
+    private record Part(Kind kind, Buffer bytes) {}
+
+    private static final Buffer NOTHING = Buffer.buffer();
 
     private final HttpServerRequest request;
     private final long limit;
     private final long announced;
 
     /** Holds max one part and the end, because each part is asked for. */
-    private final BlockingQueue<Buffer> parts = new LinkedBlockingQueue<>();
+    private final BlockingQueue<Part> parts = new LinkedBlockingQueue<>();
 
-    private Buffer part = END;
+    private Buffer part = NOTHING;
     private int place;
     private long total;
     private boolean ended;
@@ -47,9 +55,9 @@ final class BodyStream extends InputStream {
         this.limit = limit;
         this.announced = announced(request);
         request.pause();
-        request.handler(parts::add);
-        request.endHandler(end -> parts.add(END));
-        request.exceptionHandler(fault -> parts.add(BROKEN));
+        request.handler(bytes -> parts.add(new Part(Kind.DATA, bytes)));
+        request.endHandler(end -> parts.add(new Part(Kind.END, NOTHING)));
+        request.exceptionHandler(fault -> parts.add(new Part(Kind.BROKEN, NOTHING)));
     }
 
     /** Vert.x refuses a length that is no number before this. */
@@ -97,27 +105,31 @@ final class BodyStream extends InputStream {
             throw new Refusal(ErrorCode.MALFORMED_REQUEST);
         }
         request.fetch(1);
-        Buffer got = take();
-        if (got == END) {
-            ended = true;
-            return;
+        Part got = take();
+        switch (got.kind()) {
+            case DATA -> use(got.bytes());
+            case END -> ended = true;
+            case BROKEN -> {
+                broken = true;
+                throw new Refusal(ErrorCode.MALFORMED_REQUEST);
+            }
         }
-        if (got == null || got == BROKEN) {
-            broken = true;
-            throw new Refusal(ErrorCode.MALFORMED_REQUEST);
-        }
-        total += got.length();
+    }
+
+    private void use(Buffer bytes) {
+        total += bytes.length();
         if (total > limit) {
             throw new Refusal(ErrorCode.FILE_TOO_LARGE);
         }
-        part = got;
+        part = bytes;
         place = 0;
     }
 
-    /** Null when nothing came. The thread is interrupted when the service stops. */
-    private Buffer take() {
+    /** A long silence counts as a broken body. The thread is interrupted when the service stops. */
+    private Part take() {
         try {
-            return parts.poll(MAX_SILENCE.toSeconds(), TimeUnit.SECONDS);
+            Part got = parts.poll(MAX_SILENCE.toSeconds(), TimeUnit.SECONDS);
+            return got == null ? new Part(Kind.BROKEN, NOTHING) : got;
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new Refusal(ErrorCode.SERVICE_UNAVAILABLE);
