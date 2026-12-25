@@ -60,16 +60,16 @@ A secret in a Git commit, a log or a chat has leaked, also when you deleted it a
 | Password of the role `keycloak` | Read and change all logins: names, password hashes, keys of the second factors, signing keys of the realm, client secrets. Log in as any user | A, then D, F for all three clients, and C |
 | Passwords `docvault_app`, `docvault_worker` | `docvault_app`: read the readable fields, change or delete rows of all users. `docvault_worker`: only the columns for background work | A |
 | Password `docvault_logclean` | See the times in the access log, and delete lines that are older than 12 months | A |
-| Password `docvault_backup`, backup role of Keycloak | Read all rows of all tables, with the logins of Keycloak. The content of vaults stays locked | A for `docvault_backup`. The backup role of Keycloak comes later ([E15-03](https://github.com/artyomsv/scrivener/issues/320)). If Keycloak was read: also D, F for all three clients, and C |
+| Passwords `docvault_backup`, `keycloak_backup` | `docvault_backup`: read all rows of all tables of `docvault`. `keycloak_backup`: read all rows of Keycloak, with the logins. The content of vaults stays locked | A. If Keycloak was read: also D, F for all three clients, and C |
 | S3 key "app" | Load all locked files. Replace or delete them, and change the delete list in the bucket `control` | E. Then compare the objects and the delete list with the backup |
 | S3 key "admin" | The same, and delete the buckets. Only in the local stack | E |
-| S3 key "backup" | Load all locked files, and write false files to the backup place | Later ([E15-03](https://github.com/artyomsv/scrivener/issues/320)): a new key at the storage and at the backup place. Then a new backup, and a restore test before you trust it |
+| S3 key "backup" | Load and delete the locked backups, and write false files to the backup place | Local: E. Other stages: a new key at the backup place. Then a new backup, and a restore test before you trust it |
 | Client secret `docvault-web` | Pretend to be the app at the login. Useful only with a stolen login code | F |
 | Client secret `docvault-accounts` | Change, reset and **delete** all logins. A deleted login does not come back, and its vault finds no owner | F. Then compare the users with the last backup, delete users that nobody knows, and do C |
 | Client secret `docvault-runner` | Ask `vault-service` for jobs as a false runner, and disturb them | F |
 | Client secret `docvault-setup` (file `keycloak_admin`) | Everything in Keycloak | Local: B. In other stages this client is deleted after the set-up. If it is still there, delete it. Look for admin accounts and clients that nobody knows. Then D, F for all three clients, and C |
 | AI provider key | Use AI at our cost, and see what the account of the provider shows. The provider keeps requests by its own rules | **First** block the key at the provider, then make a new one. Read the bill. Its place comes later ([E20-15](https://github.com/artyomsv/scrivener/issues/440)) |
-| Corpus signing key | Sign false tax rules, if he can also write to the database | Later ([E23-07](https://github.com/artyomsv/scrivener/issues/492)): new key pair, stop to trust the old public key, check and sign each release again |
+| Corpus signing key | Sign false tax rules, if he can also write to the database | H. Then check each release and sign it again: later ([E23-09](https://github.com/artyomsv/scrivener/issues/494)) |
 | Private keys of certificates | Pretend to be this service. With the key of `web`: a false page that takes vault codes | G. For a public certificate, also revoke it at the CA. With the key of `web`: tell the users, section 5 |
 | Public backup key | Nothing. It is not secret | No change |
 | Private backup key | Open each backup dump that he also has: readable fields and logins. The content of vaults stays locked | Later ([E15-01](https://github.com/artyomsv/scrivener/issues/318)): new key pair, new backup. Keep the old key offline until the old backups are gone (35 days). If somebody has a dump of Keycloak: also D, F for all three clients, and C |
@@ -83,7 +83,7 @@ Two more secrets:
 
 ### Ways to change it
 
-**A. Password of a database role.** The files are `db_migrate`, `db_app`, `db_worker`, `db_logclean`, `db_backup`, `db_keycloak`. `db-init` sets the new password at the next start. The data stays.
+**A. Password of a database role.** The files are `db_migrate`, `db_app`, `db_worker`, `db_logclean`, `db_backup`, `db_keycloak`, `db_keycloak_backup`. `db-init` sets the new password at the next start. The data stays.
 
 ```bash
 docker compose -f deploy/local/compose.yml down
@@ -105,11 +105,13 @@ docker compose -f deploy/local/compose.yml up -d
 
 **D. Signing keys of the realm.** They are in the database of Keycloak. Realm settings > Keys > Providers > "Add provider": a new key with a higher priority. Then delete the old one at once. Do this before you sign out the users.
 
-**E. S3 key.** As A, with the file `s3_app` or `s3_admin`.
+**E. S3 key.** As A, with the file `s3_app`, `s3_admin` or `s3_backup`.
 
 **F. Client secret.** Keycloak keeps these secrets readable in its database, so who read the database has them too. The console: Clients > the client > Credentials > "Regenerate". Put the new value into the secret of the service, then restart the service. On the local stack, Keycloak reads the files `oidc_*` only at the first start, so use B with this file.
 
 **G. Certificate.** As A, but delete `<service>.crt` and `<service>.key` in `deploy/local/secrets/tls`. For a new CA delete the whole folder `tls`, then add the new CA to the browser ([local stack](../../deploy/local/README.md#add-the-ca-to-the-browser)).
+
+**H. Corpus signing key.** As A, with the file `corpus_signing_key`. `init.sh` makes a new key pair. Do not put the old public key into `docvault.corpus.old-public-keys`: a thief can still sign with the old key ([part 09, section 12.2](../spec/09-build-deploy-operate.md#122-secrets)). From then on the old signatures are not valid.
 
 For C, D and F you need an account for the admin console. The repository has no command that makes one, and nobody has tried these three ways here. The names of the buttons are from the [Keycloak guide](https://www.keycloak.org/docs/latest/server_admin/index.html), read on 25 December 2026.
 
