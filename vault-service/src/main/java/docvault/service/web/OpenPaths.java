@@ -10,7 +10,7 @@ import java.util.Set;
 @Singleton
 class OpenPaths {
 
-    private static final Set<String> WITHOUT_LOGIN = Set.of("/api/public-config");
+    private static final Set<String> WITHOUT_LOGIN = Set.of("/api/public-config", "/api/me");
 
     /** A path that needs no login. */
     boolean holds(String path) {

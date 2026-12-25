@@ -1,28 +1,22 @@
 #!/usr/bin/env bash
 # T-OPS-10: the image "web" sends the headers of part 09, section 9, with each static answer and each
 # error page. Also: another host name gets 421, the log holds no path, and a wrong public host stops
-# the start. Then a real browser opens the start page: no CSP report, no line in the console, no request
-# to another origin. Planted faults in web/nginx.conf must turn the named cases red.
+# the start. Planted faults in web/nginx.conf must turn the named cases red.
 #
-#   ci/test-web.sh <new folder>
+#   ci/test-web.sh
 #
-# The new folder keeps the secrets of the page in local/secrets for ci/report-guard.sh. The pictures
-# (part 10, section 14.3) are in e2e/start-page/test-results. Needs the image of ci/build.sh, Linux with
-# Docker, Node, certutil and the tools of ci/web-cases.sh. Port 8443 must be free.
-# ci/test-web-proxy.sh has the cases of /api.
+# Needs the image of ci/build.sh, Linux with Docker and the tools of ci/web-cases.sh. Port 8443 must be
+# free. ci/test-web-proxy.sh has the cases of /api, and ci/browser-set.sh opens the start page in a
+# browser.
 # shellcheck disable=SC2016 # Texts for sed and nginx.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 part_08=docs/spec/08-user-interface.md
 one_year="max-age=31536000, immutable"
-[[ $# -eq 1 ]] || {
-  echo "usage: $0 <new folder>" >&2
-  exit 2
-}
-stack=$1
 work=$(mktemp -d)
-# The network of this machine, because the network card of a new container makes Chromium stop a load.
+stack=$work/stack
+# The network of this machine, so the address of the client is the one that test_log looks for.
 web_network=(--network host)
 # shellcheck source=ci/web-cases.sh
 . ci/web-cases.sh
@@ -135,27 +129,6 @@ test_planted_faults() {
   plant "the log holds no path, query, cookie or address" 's/"method":"\$request_method"/"method":"$request_uri"/' all_cases
 }
 
-open_in_browser() { # word for Playwright...
-  ci/browser-tests.sh "$ca" --config start-page/playwright.config.ts "$@"
-}
-
-# The planted fault comes first, because each run deletes the pictures of the one before.
-test_browser() {
-  [[ -d e2e/node_modules ]] || (cd e2e && npm ci --ignore-scripts --no-audit --no-fund)
-  change "s/script-src 'self'/script-src 'none'/"
-  start_web app.localhost
-  if open_in_browser --grep "desktop-light en" >"$work/log" 2>&1 ||
-    ! grep -q 'finding: CSP at / "script-src' "$work/log"; then
-    cat "$work/log"
-    fail "the browser does not report a script that the policy blocks"
-  fi
-  echo "ok   planted fault: the browser reports a script that the policy blocks"
-  changed=""
-  start_web app.localhost
-  open_in_browser || fail "the start page has a fault in the browser"
-  echo "ok   the start page opens in both languages without a finding"
-}
-
 policy_of_part_08() {
   git show "HEAD:$part_08" |
     awk '/^## 21\. / { on = 1 } on && /^```/ { n++; next } on && n == 1 { print } n == 2 { exit }' |
@@ -174,5 +147,4 @@ no_red "$work/log"
 test_public_host
 test_refused_start
 test_planted_faults
-test_browser
 echo "All planted faults were found"

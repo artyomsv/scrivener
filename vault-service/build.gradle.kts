@@ -6,6 +6,7 @@ plugins {
 testTier { services() }
 
 dependencies {
+  implementation(project(":job-contract"))
   implementation(project(":pack-api"))
   implementation(project(":text-index"))
   implementation(project(":vault-crypto"))
@@ -47,6 +48,15 @@ tasks.named<Test>("testServices") {
   inputs
     .dir(layout.settingsDirectory.dir("testdata/formats"))
     .withPropertyName("formatSamples")
+    .withPathSensitivity(PathSensitivity.RELATIVE)
+  // The writer of the corpus bundle makes the sample that job-contract tests against the schema.
+  inputs
+    .file(
+      layout.settingsDirectory.file(
+        "job-contract/src/test/resources/samples/corpus-bundle-good.json"
+      )
+    )
+    .withPropertyName("corpusBundleSample")
     .withPathSensitivity(PathSensitivity.RELATIVE)
   dependsOn(tasks.named("quarkusBuild"))
   val jar = layout.buildDirectory.file("quarkus-app/quarkus-run.jar")

@@ -1224,10 +1224,25 @@ Approve and withdraw make a new release in one transaction:
 1. Take a database lock for the corpus, so that two editors work one after the other.
 2. Check the state: `DRAFT` for approve, `APPROVED` or `REPLACED` for withdraw. Else `state_conflict`.
 3. Approve: an approved version of the same source with the same `validFromYear` becomes `REPLACED`. A version with another first year stays, because old years still need it (12.3).
-4. Write the bundle with a new random object name: one compressed file with all approved versions, their fields and their text as passages. Max 30 MB (T).
+4. Write the bundle with a new random object name: one compressed file with all approved versions, their fields and their text as passages (form below). Max 30 MB (T).
 5. Sign, insert `corpus_release` with the next number, write the event, commit.
 
 A release never changes. A run keeps the release that was newest when the run was created. A release stays as long as a stored run can name it; since runs are locked, the MVP deletes no release.
+
+**Form of the bundle.** One gzip file in the bucket `corpus`. It holds one JSON text in UTF-8. Schema: `contract/v1/corpus-bundle.schema.json` of `job-contract`.
+
+| Object of the bundle | Fields in this order |
+|---|---|
+| `bundle` | `format` (now 1), `splitterVersion` (16.6), `versions` |
+| `version` | `versionId`, `sourceId`, `publisher`, `title`, `url`, `jurisdiction`, `validFromYear`, `validToYear`, `validFrom`, `validTo`, `downloadedOn`, `needId`, `fileSha256`, `fileBytes`, `pageCount`, `textSha256`, `passages` |
+| `passage` | `page`, `text` |
+
+- The same approved versions give the same bytes. The versions are sorted by ID as unsigned bytes, the passages by page and place. The bundle holds no time, no state, no random value and no name of an object. The head of the gzip file has no time and no file name. The level of the compression is fixed.
+- Another release of Java can compress in another way. This changes no release: its hash belongs to the stored file, and nobody makes a bundle a second time.
+- A missing optional field is missing in the JSON, never `null`. The signatures of the versions are not in the bundle: they are in the run context (section 7.2).
+- A version that is not `APPROVED`, or whose number of pages is not `pageCount`, is refused. After the last source was withdrawn, `versions` is empty.
+- 30 MB are 30,000,000 bytes of the compressed file. The JSON text has max 150,000,000 bytes (T), so a small file cannot fill the memory of its reader. The writer checks both limits, so each stored bundle can be read.
+- The reader checks the hash before it unpacks. It stops at the first byte over the limit, and it refuses an unknown field, another `format`, versions or pages in another order, and an ID that is there twice.
 
 ### 16.6 Passages and search
 

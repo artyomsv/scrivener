@@ -38,6 +38,8 @@ class LoginTest {
         "Referer", "https://canary.localhost/", "X-Forwarded-Host", "canary.localhost"
     };
 
+    private static final Pattern APP_STATE = Pattern.compile("\"appState\":\"(\\w+)\"");
+
     private static final String CALLBACK = Stack.APP + "/api/auth/callback";
 
     private static final String LOGIN = "/api/auth/login";
@@ -88,12 +90,14 @@ class LoginTest {
             assertEquals(Page.START_OF_THE_APP, browser.send(setUp));
             assertTrue(isLoggedIn(browser));
             Stack.write("cookies", String.join("\n", browser.cookiesOfTheApp().values()) + "\n");
+            assertEquals("NO_VAULT", appStateOf(browser));
             String user = userOf(browser);
 
             assertEquals(Page.ANOTHER, browser.openApp(LOGOUT, "Sec-Fetch-Site", "cross-site"));
             assertEquals(Page.START_OF_THE_APP, browser.openApp(LOGIN), "the login goes on");
             assertEquals(Page.START_OF_THE_APP, browser.openApp(LOGOUT, FOREIGN));
             assertFalse(isLoggedIn(browser));
+            assertEquals("ANONYMOUS", appStateOf(browser));
 
             // The session at Keycloak is over too, so the password is asked again.
             assertEquals(Page.PASSWORD, browser.openApp(LOGIN));
@@ -103,6 +107,7 @@ class LoginTest {
             String next = OneTimeCode.of(key, 1);
             assertEquals(Page.START_OF_THE_APP, browser.send(Map.of("otp", next)));
             assertTrue(isLoggedIn(browser));
+            assertEquals("NO_VAULT", appStateOf(browser));
             assertEquals(user, userOf(browser), "the same person has the same ID");
         }
     }
@@ -128,6 +133,11 @@ class LoginTest {
     private static boolean isLoggedIn(Browser browser) {
         return browser.cookiesOfTheApp().keySet().stream()
                 .anyMatch(name -> name.startsWith(SESSION));
+    }
+
+    private static String appStateOf(Browser browser) throws IOException, InterruptedException {
+        browser.openApp("/api/me");
+        return group(APP_STATE, browser.text());
     }
 
     private static Page enter(Browser browser, String name, String password)

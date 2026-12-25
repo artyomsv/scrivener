@@ -1,9 +1,6 @@
 package docvault.service.db;
 
-import docvault.service.web.ErrorCode;
-import docvault.service.web.Refusal;
 import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -30,8 +27,8 @@ public class Sql {
 
     /** The start checks open the pools later, so they are asked for at each block. */
     @Inject
-    Sql(Pools pools, Instance<SignedInUser> signedIn) {
-        this(pools::app, pools::worker, () -> requireSub(signedIn));
+    Sql(Pools pools, SignedInUser signedIn) {
+        this(pools::app, pools::worker, signedIn);
     }
 
     Sql(Supplier<DataSource> app, Supplier<DataSource> worker, SignedInUser signedIn) {
@@ -53,13 +50,6 @@ public class Sql {
     /** Background work: no user, second pool, named columns only. */
     public <T> T asWorker(Work<T> work) {
         return run(worker, null, work);
-    }
-
-    private static String requireSub(Instance<SignedInUser> signedIn) {
-        if (signedIn.isUnsatisfied()) {
-            throw new Refusal(ErrorCode.LOGIN_REQUIRED);
-        }
-        return signedIn.get().requireSub();
     }
 
     private static String checked(String sub) {

@@ -212,7 +212,7 @@ class AttachmentRowsTest {
                 marked);
     }
 
-    /** docs/spec/07, 10.3: the step of the line names the own entry. */
+    /** docs/spec/07, section 14: the step of the line names the own entry. */
     @ParameterizedTest
     @CsvSource({
         "213, job_costs_actual_p1",

@@ -77,6 +77,12 @@ jobs:
       - name: The gate needs every job
         if: ${{ !cancelled() }}
         run: ci/gate-needs.sh
+      - name: The check of the parts of local-init finds planted faults
+        if: ${{ !cancelled() }}
+        run: ci/test-local-parts.sh
+      - name: Each part of local-init has a job, and each script a part
+        if: ${{ !cancelled() }}
+        run: ci/local-parts.sh check
       - name: The check of the GitHub settings finds planted faults
         if: ${{ !cancelled() }}
         run: ci/test-repo-settings-check.sh
@@ -103,7 +109,12 @@ jobs:
         run: ci/test-report-guard.sh
       - name: The changelog tool finds planted faults
         if: ${{ !cancelled() }}
-        run: node --test --test-reporter=spec tools/changelog/test/*.test.mjs
+        # The test with a time limit runs alone: beside the others it would turn red by chance.
+        run: |
+          node --test --test-reporter=spec --test-skip-pattern="$timed" tools/changelog/test/*.test.mjs
+          node --test --test-reporter=spec --test-name-pattern="$timed" tools/changelog/test/hook.test.mjs
+        env:
+          timed: the hook is fast for a good fragment
       - name: The writer and the check of a release find planted faults
         if: ${{ !cancelled() }}
         run: node --test --test-reporter=spec tools/release/test/*.test.mjs
@@ -140,6 +151,7 @@ jobs:
         with:
           persist-credentials: false
       - uses: $/.github/actions/setup-java
+        id: java
         with:
           write-cache: "true"
       - name: Gradle starts on a clean clone
@@ -158,6 +170,27 @@ jobs:
         run: sudo systemctl stop docker.socket docker.service
       - name: The fast tests run without Docker
         run: ci/gradle-base-check.sh no-docker
+      # Only after green steps: a cache without most libraries makes all later jobs load them again.
+      # GitHub keeps the first cache of a key, so a second save changes nothing.
+      - name: Stop Gradle before its files are saved
+        if: steps.java.outputs.save-key != ''
+        # The command ends before the programs do. They still wrote when tar read their files, and
+        # then nothing was saved.
+        run: |
+          ./gradlew --stop
+          for _ in {1..60}; do
+            if ! pgrep -f GradleDaemon >/dev/null; then break; fi
+            sleep 1
+          done
+          pkill -x java || true
+      - name: Save the cache of Gradle
+        if: steps.java.outputs.save-key != ''
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ${{ steps.java.outputs.save-key }}
       - name: Keep the test reports
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -226,47 +259,47 @@ jobs:
       - name: Gradle repeats a failed download
         if: ${{ !cancelled() }}
         run: ci/gradle-base-check.sh retries
+      - name: Gradle asks the copy of Maven Central first
+        if: ${{ !cancelled() }}
+        run: ci/gradle-base-check.sh mirror
 
   # deploy/local/init.sh is for the computers of people, so it is tested on Linux and in Git Bash.
-  # deploy/local/compose.yml is tested on Linux.
+  # deploy/local/compose.yml is tested on Linux, in two parts at the same time. ci/local-parts.list says
+  # which script is in which part.
   local-init:
     needs: changes
     if: needs.changes.outputs.local-init == 'true'
     strategy:
       fail-fast: false
       matrix:
-        runner:
-          - ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
-          - windows-2025
+        include:
+          - part: rules
+            runner: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
+          - part: runs
+            runner: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
+          - part: windows
+            runner: windows-2025
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 25
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: init.sh works and its test finds planted faults
-        run: ci/test-local-init.sh
       # The machine with Windows starts no Linux container. The jobs of the stack use our images.
       # nosemgrep: yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag an own action of this commit
       - uses: $/.github/actions/setup-java
-        if: ${{ !cancelled() && runner.os == 'Linux' }}
+        if: matrix.part != 'windows'
       # nosemgrep: yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag an own action of this commit
       - uses: $/.github/actions/setup-node
-        if: ${{ !cancelled() && runner.os == 'Linux' }}
+        if: matrix.part != 'windows'
       # Deletes docs/ and other paths of this folder, see ci/no-image-input.
       - name: Build the images of the local stack
-        id: build
-        if: ${{ !cancelled() && runner.os == 'Linux' }}
+        if: matrix.part != 'windows'
         run: ci/build.sh
-      - name: The local stack keeps its rules and its test finds planted faults
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
-        run: ci/test-local-stack.sh
-      - name: Keycloak takes the realm template and wants the second factor
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
-        run: ci/test-keycloak-realm.sh
-      - name: The whole stack starts and a person logs in with a second factor
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
-        run: ci/test-stack.sh
+      - name: The tests of this part are green and find planted faults
+        env:
+          PART: ${{ matrix.part }}
+        run: ci/local-parts.sh run "$PART"
 
   ui:
     needs: changes
@@ -276,7 +309,6 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0 # the step for new and changed browser tests compares two commits
           persist-credentials: false
       # nosemgrep: yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag an own action of this commit
       - uses: $/.github/actions/setup-node
@@ -303,11 +335,6 @@ jobs:
           path: e2e/test-results/
           retention-days: 7
           if-no-files-found: error
-      # This job has no stack, so a new test is red here until its pull request moves this step to the
-      # job with the stack.
-      - name: New and changed browser tests pass 10 times
-        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
-        run: ci/repeat-browser-tests.sh "$BASE" "$HEAD"
 
   docproc:
     needs: changes
@@ -326,10 +353,11 @@ jobs:
     needs: changes
     if: needs.changes.outputs.images == 'true'
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 0 # the step for new and changed browser tests compares two commits
           persist-credentials: false
       # nosemgrep: yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag an own action of this commit
       - uses: $/.github/actions/setup-java
@@ -343,27 +371,12 @@ jobs:
       - name: The images hold only the outputs and start
         if: ${{ !cancelled() }}
         run: ci/test-images.sh
-      - name: The web server sends the right headers, and its start page works in a browser
-        id: web
+      - name: The web server sends the right headers
         if: ${{ !cancelled() }}
-        run: ci/test-web.sh "$RUNNER_TEMP/web"
+        run: ci/test-web.sh
       - name: The web server forwards /api and writes no body to a file
         if: ${{ !cancelled() }}
         run: ci/test-web-proxy.sh
-      # Part 10, section 14.3: a person compares the pictures with the reference.
-      - name: Check the pictures of the start page before the upload
-        id: web-pictures
-        if: ${{ !cancelled() && steps.web.outcome != 'skipped' }}
-        continue-on-error: true
-        run: ci/report-guard.sh e2e/start-page/test-results "$RUNNER_TEMP/web/local/secrets"
-      - name: Keep the pictures of the start page
-        if: ${{ !cancelled() && steps.web-pictures.outcome == 'success' }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: start-page-pictures
-          path: e2e/start-page/test-results/
-          retention-days: 7
-          if-no-files-found: error
       - name: The component page works in a browser behind the real web server
         id: component-page
         if: ${{ !cancelled() }}
@@ -393,6 +406,28 @@ jobs:
       - name: The build finds planted faults
         if: ${{ !cancelled() }}
         run: ci/test-build.sh
+      # The last steps, because the stack still runs after them and needs the ports of the steps above.
+      - name: The browser tests are green in the real stack and find planted faults
+        id: browser-set
+        if: ${{ !cancelled() }}
+        run: ci/browser-set.sh "$RUNNER_TEMP/browser-set"
+      # Part 11, section 7.8. Also the pictures of the start page (part 10, section 14.3).
+      - name: Check the reports of the browser tests before the upload
+        id: browser-set-reports
+        if: ${{ !cancelled() && steps.browser-set.outcome != 'skipped' }}
+        continue-on-error: true
+        run: ci/report-guard.sh e2e/test-results "$RUNNER_TEMP/browser-set/deploy/local/secrets"
+      - name: Keep the reports of the browser tests
+        if: ${{ !cancelled() && steps.browser-set-reports.outcome == 'success' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: browser-set-reports
+          path: e2e/test-results/
+          retention-days: 7
+          if-no-files-found: error
+      - name: New and changed browser tests pass 10 times
+        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+        run: ci/repeat-browser-tests.sh "$BASE" "$HEAD" "$RUNNER_TEMP/browser-set/deploy/local/secrets/tls/ca.crt"
 
   # Part 10, section 3. The packages come from pypi.org, so this is no step of a job that always runs.
   made-files:

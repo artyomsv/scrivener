@@ -15,3 +15,52 @@ vault.vault,method_list_check,READABLE,Vault,check value of the method list
 vault.vault,locked_content,LOCKED,Vault,Name
 vault.vault,created_at,READABLE,Vault,times
 vault.vault,updated_at,READABLE,Vault,times
+corpus.source,id,READABLE,Corpus,All: it is public. Also who approved and when
+corpus.source,publisher,READABLE,Corpus,All: it is public. Also who approved and when
+corpus.source,title,READABLE,Corpus,All: it is public. Also who approved and when
+corpus.source,url,READABLE,Corpus,All: it is public. Also who approved and when
+corpus.source,jurisdiction,READABLE,Corpus,All: it is public. Also who approved and when
+corpus.source,version,READABLE,Corpus,All: it is public. Also who approved and when
+corpus.source,created_at,READABLE,Corpus,All: it is public. Also who approved and when
+corpus.source,updated_at,READABLE,Corpus,All: it is public. Also who approved and when
+corpus.source_version,id,READABLE,Corpus,All: it is public. Also who approved and when
+corpus.source_version,source_id,READABLE,Corpus,All: it is public. Also who approved and when
+corpus.source_version,number,READABLE,Corpus,All: it is public. Also who approved and when
+corpus.source_version,state,READABLE,Corpus,All: it is public. Also who approved and when
+corpus.source_version,valid_from_year,READABLE,Corpus,All: it is public. Also who approved and when
+corpus.source_version,valid_to_year,READABLE,Corpus,All: it is public. Also who approved and when
+corpus.source_version,valid_from,READABLE,Corpus,All: it is public. Also who approved and when
+corpus.source_version,valid_to,READABLE,Corpus,All: it is public. Also who approved and when
+corpus.source_version,downloaded_on,READABLE,Corpus,All: it is public. Also who approved and when
+corpus.source_version,need_id,READABLE,Corpus,All: it is public. Also who approved and when
+corpus.source_version,media_type,READABLE,Corpus,All: it is public. Also who approved and when
+corpus.source_version,file_bytes,READABLE,Corpus,All: it is public. Also who approved and when
+corpus.source_version,file_sha256,READABLE,Corpus,All: it is public. Also who approved and when
+corpus.source_version,text_sha256,READABLE,Corpus,All: it is public. Also who approved and when
+corpus.source_version,page_count,READABLE,Corpus,All: it is public. Also who approved and when
+corpus.source_version,file_object,READABLE,Corpus,All: it is public. Also who approved and when
+corpus.source_version,text_object,READABLE,Corpus,All: it is public. Also who approved and when
+corpus.source_version,signature,READABLE,Corpus,All: it is public. Also who approved and when
+corpus.source_version,created_at,READABLE,Corpus,All: it is public. Also who approved and when
+corpus.source_version,approved_at,READABLE,Corpus,All: it is public. Also who approved and when
+corpus.corpus_release,id,READABLE,Corpus,All: it is public. Also who approved and when
+corpus.corpus_release,number,READABLE,Corpus,All: it is public. Also who approved and when
+corpus.corpus_release,version_ids,READABLE,Corpus,All: it is public. Also who approved and when
+corpus.corpus_release,bundle_object,READABLE,Corpus,All: it is public. Also who approved and when
+corpus.corpus_release,bundle_sha256,READABLE,Corpus,All: it is public. Also who approved and when
+corpus.corpus_release,signature,READABLE,Corpus,All: it is public. Also who approved and when
+corpus.corpus_release,created_at,READABLE,Corpus,All: it is public. Also who approved and when
+corpus.corpus_event,id,READABLE,Corpus,All: it is public. Also who approved and when
+corpus.corpus_event,at,READABLE,Corpus,All: it is public. Also who approved and when
+corpus.corpus_event,editor_sub,READABLE,Corpus,All: it is public. Also who approved and when
+corpus.corpus_event,action,READABLE,Corpus,All: it is public. Also who approved and when
+corpus.corpus_event,source_id,READABLE,Corpus,All: it is public. Also who approved and when
+corpus.corpus_event,version_id,READABLE,Corpus,All: it is public. Also who approved and when
+corpus.corpus_event,release_id,READABLE,Corpus,All: it is public. Also who approved and when
+audit.access_log,id,READABLE,Access log,Number
+audit.access_log,at,READABLE,Access log,time
+audit.access_log,log_user_id,READABLE,Access log,random log ID of the user
+audit.access_log,action,READABLE,Access log,action
+audit.access_log,reason,READABLE,Access log,reason of a lock
+audit.access_log,record_id,READABLE,Access log,record ID
+audit.access_log,session_id,READABLE,Access log,session ID
