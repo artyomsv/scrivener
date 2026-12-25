@@ -13,6 +13,7 @@ tasks.named<Test>("testFast") {
     .files(
       layout.settingsDirectory.file("docs/spec/01-keys-and-sessions.md"),
       layout.projectDirectory.file("src/test/vectors/suite-1.json"),
+      layout.projectDirectory.file("src/test/vectors/corpus-signature.json"),
     )
     .withPropertyName("specification")
     .withPathSensitivity(PathSensitivity.RELATIVE)

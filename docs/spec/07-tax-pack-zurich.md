@@ -944,6 +944,7 @@ Not corpus, but tools: [Kursliste of the ESTV](https://www.ictax.admin.ch/extern
 3. A page that changes its content under the same URL (ZStB pages) gets a new version when its number, date or text changes.
 4. A leaflet that ends gets "valid to". Example: `zstb_32_1`, 31.12.2026.
 5. The right to store copies of official guides: open legal task (NFR-37).
+6. Fedlex can publish a new file for the same edition of a law. The first file of the DBG edition of 1.1.2025 has the old amounts of 2023 (Art. 26: 3200 instead of 3300 francs). Take the file that the page of the edition offers now, and compare its amounts with the guide of the year.
 
 ---
 

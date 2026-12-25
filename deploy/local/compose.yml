@@ -261,10 +261,12 @@ services:
       DOCVAULT_DB_WORKER_CA: /run/secrets/tls_ca
       DOCVAULT_DB_WORKER_PASSWORD_FILE: /run/secrets/db_worker
       DOCVAULT_PACKS_ENABLED: ch-zh-tax
+      DOCVAULT_CORPUS_SIGNING_KEY: /run/secrets/corpus_signing_key
       # The name of "web" that only the network app knows
       QUARKUS_HTTP_PROXY_TRUSTED_PROXIES: web-proxy
     # Only what the code reads today. s3_app, oidc_web and oidc_accounts come with their functions.
     secrets:
+      - corpus_signing_key
       - db_app
       - db_worker
       - tls_ca
@@ -353,6 +355,7 @@ secrets:
   oidc_web: { file: ./secrets/oidc_web }
   oidc_runner: { file: ./secrets/oidc_runner }
   oidc_accounts: { file: ./secrets/oidc_accounts }
+  corpus_signing_key: { file: ./secrets/corpus_signing_key }
   tls_ca: { file: ./secrets/tls/ca.crt }
   tls_keycloak_crt: { file: ./secrets/tls/keycloak.crt }
   tls_keycloak_key: { file: ./secrets/tls/keycloak.key }

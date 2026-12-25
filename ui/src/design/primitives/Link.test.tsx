@@ -1,5 +1,5 @@
-import { render, screen } from "@testing-library/react";
-import { expect, it } from "vitest";
+import { fireEvent, render, screen } from "@testing-library/react";
+import { expect, it, vi } from "vitest";
 import { renderWithText } from "../../test/renderWithText";
 import { ExternalLink } from "./ExternalLink";
 import { Icon } from "./Icon";
@@ -10,6 +10,19 @@ it("a link in the app stays in its tab", () => {
   const link = screen.getByRole("link", { name: "TEST link" });
   expect(link.getAttribute("href")).toBe("/documents");
   expect(link.hasAttribute("target")).toBe(false);
+});
+
+it("a link that works in the page leaves the address as it is", () => {
+  const onFollow = vi.fn();
+  render(
+    <Link href="#TEST-id" onFollow={onFollow}>
+      TEST link
+    </Link>,
+  );
+  // False: the default action was prevented.
+  expect(fireEvent.click(screen.getByRole("link"))).toBe(false);
+  expect(onFollow).toHaveBeenCalledOnce();
+  expect(window.location.hash).toBe("");
 });
 
 it.each([

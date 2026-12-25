@@ -1,0 +1,2 @@
+- A test compares each column of the database with the list of readable fields.
+- Tests with raw SQL prove that a user reaches no row of another user, and that the background role reads only its named columns.
