@@ -337,7 +337,7 @@ Database roles:
 | `docvault_logclean` | Only DELETE on `audit.access_log` older than the retention time. Used by a separate clean-up job |
 | `docvault_backup` | Read only, with BYPASSRLS, for `pg_dump`. Used only by the backup job, never by the application |
 
-The role `keycloak` owns the database `keycloak` and has no right in ours (part 09, section 10.1).
+The role `keycloak` owns the database `keycloak` and has no right in ours. `keycloak_backup` may read that database, but not ours, for the backup job (part 09, section 10.1).
 
 Names for row-level security: setting `docvault.sub` (set with `set_config(..., true)` in each transaction), function `vault.may_access(vault_id uuid)`. Two kinds of work run without a request of the user and still set `docvault.sub`: work for an open vault (job packet, intake, key change, index save) takes it from the open vault in memory, and a deletion takes it from its `deletion_task` row. No other code may do this.
 
