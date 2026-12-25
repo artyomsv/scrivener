@@ -879,3 +879,75 @@ msgstr "Dunkel"
 #. js-lingui-explicit-id
 msgid "value.theme_system"
 msgstr "System"
+
+#. js-lingui-explicit-id
+msgid "nav.logo"
+msgstr "{name}, Startseite"
+
+#. js-lingui-explicit-id
+msgid "language.title"
+msgstr "Sprache"
+
+#. js-lingui-explicit-id
+msgid "language.en"
+msgstr "English"
+
+#. js-lingui-explicit-id
+msgid "language.de"
+msgstr "Deutsch"
+
+#. js-lingui-explicit-id
+msgid "nav.main"
+msgstr "Hauptnavigation"
+
+#. js-lingui-explicit-id
+msgid "vault.title"
+msgstr "Tresor"
+
+#. js-lingui-explicit-id
+msgid "vault.menu"
+msgstr "Tresor: weitere Aktionen"
+
+#. js-lingui-explicit-id
+msgid "vault.open"
+msgstr "Tresor offen"
+
+#. js-lingui-explicit-id
+msgid "vault.open_word"
+msgstr "Offen"
+
+#. js-lingui-explicit-id
+msgid "vault.open_minutes"
+msgstr "Offen, {minutes} Min."
+
+#. js-lingui-explicit-id
+msgid "vault.locks_in"
+msgstr "Wird in {minutes, plural, one {# Minute} other {# Minuten}} gesperrt, wenn Sie nichts tun"
+
+#. js-lingui-explicit-id
+msgid "vault.ends_in"
+msgstr "Wird in {minutes, plural, one {# Minute} other {# Minuten}} auf jeden Fall gesperrt"
+
+#. js-lingui-explicit-id
+msgid "vault.ends"
+msgstr "Wird ohne Aktivität um {idle} gesperrt. Endet auf jeden Fall um {total}."
+
+#. js-lingui-explicit-id
+msgid "vault.locked"
+msgstr "Tresor gesperrt"
+
+#. js-lingui-explicit-id
+msgid "vault.locked_word"
+msgstr "Gesperrt"
+
+#. js-lingui-explicit-id
+msgid "vault.locked_help"
+msgstr "Ihre Anmeldung reicht nicht. Der Tresorcode öffnet ihn."
+
+#. js-lingui-explicit-id
+msgid "notice.no_connection"
+msgstr "Keine Verbindung."
+
+#. js-lingui-explicit-id
+msgid "notice.no_connection_help"
+msgstr "Die Seite zeigt den letzten Stand, den die App kennt."

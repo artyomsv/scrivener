@@ -1,0 +1,81 @@
+/* The sizes of design/reference/css/shell.css. */
+.frame {
+  display: grid;
+  min-height: 100dvh;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+}
+
+.skip {
+  position: fixed;
+  z-index: var(--z-toast);
+  top: var(--space-3);
+  left: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+  font-weight: 600;
+}
+
+/* Not "display: none": then the keyboard could not come to it. */
+.skip:not(:focus) {
+  transform: translateY(-200%);
+}
+
+.main {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+}
+
+/* The skip link moves the focus here. A ring around the whole page would look like a control. */
+.main:focus {
+  outline: 0;
+}
+
+.content {
+  display: grid;
+  flex: 1 0 auto;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.notice {
+  border-bottom: 2px solid var(--color-ink);
+}
+
+.side {
+  grid-template-rows: auto minmax(0, 1fr) auto;
+}
+
+/* On a phone the bars lie over the page. Without this, the focus could be behind one. */
+@media (max-width: 39.99rem) {
+  html:has(.side) {
+    scroll-padding-block: 4.5rem 5rem;
+  }
+}
+
+@media (min-width: 40rem) {
+  .side {
+    grid-template-columns: 6rem minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+  }
+}
+
+/* The window is large enough: only the page scrolls. usePageStart knows both ways. */
+@media (min-width: 40rem) and (min-height: 32rem) {
+  .side {
+    overflow: hidden;
+    height: 100dvh;
+  }
+
+  .side > .main {
+    overflow: auto;
+    min-height: 0;
+  }
+}
+
+@media (min-width: 64rem) {
+  .side {
+    grid-template-columns: 15rem minmax(0, 1fr);
+  }
+}

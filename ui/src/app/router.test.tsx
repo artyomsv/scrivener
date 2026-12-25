@@ -1,5 +1,11 @@
 import { QueryClientProvider } from "@tanstack/react-query";
-import { act, fireEvent, screen, waitFor } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { StrictMode } from "react";
 import { createMemoryRouter } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -58,13 +64,13 @@ async function open(path: string, flags: Flags = {}) {
   });
   await renderWithText(
     <StrictMode>
-      <LiveRegions>
-        <RootBoundary onLoadAgain={vi.fn()} onLock={() => Promise.resolve()}>
-          <QueryClientProvider client={makeQueryClient()}>
+      <RootBoundary onLoadAgain={vi.fn()} onLock={() => Promise.resolve()}>
+        <QueryClientProvider client={makeQueryClient()}>
+          <LiveRegions>
             <AppPages router={router} />
-          </QueryClientProvider>
-        </RootBoundary>
-      </LiveRegions>
+          </LiveRegions>
+        </QueryClientProvider>
+      </RootBoundary>
     </StrictMode>,
     "en",
   );
@@ -153,6 +159,55 @@ describe("the guard", () => {
   });
 });
 
+describe("the shell", () => {
+  function navigation(): HTMLElement[] {
+    return screen.queryAllByRole("navigation", { name: "Main" });
+  }
+
+  it("comes with the user and stays at a change of the page", async () => {
+    user("OPEN");
+    const router = await open("/documents");
+    const main = screen.getByRole("main");
+    await heading("Documents");
+    const [side] = navigation();
+    expect(side?.querySelector("[aria-current]")?.textContent).toBe(
+      "Documents",
+    );
+    await act(() => router.navigate("/years"));
+    await heading("Years");
+    expect(navigation()[0]).toBe(side);
+    expect(screen.getByRole("main")).toBe(main);
+    expect(side?.querySelector("[aria-current]")?.textContent).toBe("Years");
+    expect(calls).toEqual(["/api/me"]);
+  });
+
+  it("is not around the pages for everybody and the error screens", async () => {
+    await open("/privacy");
+    await heading("Privacy");
+    expect(navigation()).toEqual([]);
+  });
+
+  it("is around a refused page, but marks nothing", async () => {
+    user("OPEN");
+    await open("/admin/corpus");
+    await heading(NOT_FOUND);
+    expect(navigation()).toHaveLength(2);
+    expect(
+      document.querySelector("[aria-current], [href*='admin']"),
+    ).toBeNull();
+  });
+
+  it("Lock now says when the service did not lock", async () => {
+    user("OPEN");
+    await open("/documents");
+    await heading("Documents");
+    const [button] = screen.getAllByRole("button", { name: "Lock now" });
+    if (button !== undefined) fireEvent.click(button);
+    await screen.findByText("Your vault could not be locked.");
+    expect(calls).toContain("/api/vault/lock");
+  });
+});
+
 describe("page not found", () => {
   it.each([
     "/CANARY-path",
@@ -169,7 +224,7 @@ describe("page not found", () => {
     expect(document.title).toBe(`Page not found - ${appName()}`);
     expect(calls).toEqual([]);
     expect(lines).toEqual([]);
-    const links = screen.getAllByRole("link");
+    const links = within(screen.getByRole("main")).getAllByRole("link");
     expect(links.map((link) => link.getAttribute("href"))).toEqual([
       "/",
       "/documents",
@@ -306,7 +361,8 @@ describe("a change of the page", () => {
   it("a link does not load the app again", async () => {
     user("OPEN");
     const router = await open("/TEST-unknown");
-    fireEvent.click(await screen.findByRole("link", { name: "Documents" }));
+    const page = within(screen.getByRole("main"));
+    fireEvent.click(await page.findByRole("link", { name: "Documents" }));
     await heading("Documents");
     expect(router.state.location.pathname).toBe("/documents");
     expect(router.state.location.state).toBeNull();

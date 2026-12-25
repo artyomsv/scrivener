@@ -879,3 +879,75 @@ msgstr "Dark"
 #. js-lingui-explicit-id
 msgid "value.theme_system"
 msgstr "System"
+
+#. js-lingui-explicit-id
+msgid "nav.logo"
+msgstr "{name}, home"
+
+#. js-lingui-explicit-id
+msgid "language.title"
+msgstr "Language"
+
+#. js-lingui-explicit-id
+msgid "language.en"
+msgstr "English"
+
+#. js-lingui-explicit-id
+msgid "language.de"
+msgstr "Deutsch"
+
+#. js-lingui-explicit-id
+msgid "nav.main"
+msgstr "Main"
+
+#. js-lingui-explicit-id
+msgid "vault.title"
+msgstr "Vault"
+
+#. js-lingui-explicit-id
+msgid "vault.menu"
+msgstr "Vault: more actions"
+
+#. js-lingui-explicit-id
+msgid "vault.open"
+msgstr "Vault open"
+
+#. js-lingui-explicit-id
+msgid "vault.open_word"
+msgstr "Open"
+
+#. js-lingui-explicit-id
+msgid "vault.open_minutes"
+msgstr "Open, {minutes} min"
+
+#. js-lingui-explicit-id
+msgid "vault.locks_in"
+msgstr "Locks in {minutes, plural, one {# minute} other {# minutes}} if you do nothing"
+
+#. js-lingui-explicit-id
+msgid "vault.ends_in"
+msgstr "Locks in {minutes, plural, one {# minute} other {# minutes}} in any case"
+
+#. js-lingui-explicit-id
+msgid "vault.ends"
+msgstr "Locks at {idle} without activity. Ends at {total} in any case."
+
+#. js-lingui-explicit-id
+msgid "vault.locked"
+msgstr "Vault locked"
+
+#. js-lingui-explicit-id
+msgid "vault.locked_word"
+msgstr "Locked"
+
+#. js-lingui-explicit-id
+msgid "vault.locked_help"
+msgstr "Your login is not enough. The vault code opens it."
+
+#. js-lingui-explicit-id
+msgid "notice.no_connection"
+msgstr "No connection."
+
+#. js-lingui-explicit-id
+msgid "notice.no_connection_help"
+msgstr "The page shows the last state that the app knows."
