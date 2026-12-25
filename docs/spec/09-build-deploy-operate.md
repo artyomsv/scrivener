@@ -45,7 +45,8 @@ Contents: 1 Rules. 2 Repository. 3 Gradle. 4 Code style. 5 CI. 6 Security scans.
 ├── testdata/
 │   ├── made/                     TEST- files made by our own script
 │   ├── formats/                  one locked TEST- sample per format version (NFR-56)
-│   └── official/                 official samples with SOURCES.md (source, date, licence, hash)
+│   ├── official/                 official samples with SOURCES.md (source, date, licence, hash)
+│   └── quality/                  question sets E3 to E5 for the AI (part 06, section 18.1)
 ├── ci/                           one script per check
 ├── tools/                        small programs: the changelog tool, the writer of release.json, the script of the made test files
 ├── deploy/
@@ -258,7 +259,7 @@ The settings on GitHub are in part 11, section 5. A person sets them by hand, an
 
 | Job | Runs | Fails when |
 |---|---|---|
-| `static` | `ci/format.sh`, `ci/lint.sh`, `ci/wrapper-check.sh`, the self-tests `ci/test-*.sh` (those of the scans are in `security.yml`), `ci/openapi-check.sh` | Format, lint, changed wrapper, a planted fault that is not found, OpenAPI file is not the one that the code makes |
+| `static` | `ci/format.sh`, `ci/lint.sh`, `ci/wrapper-check.sh`, `ci/migration-check.sh`, the self-tests `ci/test-*.sh` (those of the scans are in `security.yml`), `ci/openapi-check.sh` | Format, lint, changed wrapper, a planted fault that is not found, OpenAPI file is not the one that the code makes |
 | `java-fast` | `./gradlew build`, which runs `testFast` with `arch`; the tests of `build-logic`; `ci/gradle-base-check.sh` | Test, compiler warning, other bytes in a second build, a fast test that needs Docker |
 | `java-services` | `./gradlew testServices` | Test. Reports are uploaded also after a failure |
 | `dependency-files` | `ci/dependency-files.sh check`, `ci/gradle-base-check.sh dependencies` | A hash or lock file is not the one that the command writes, or a planted wrong hash or missing entry stops nothing |
@@ -400,7 +401,7 @@ The file is `deploy/images/java.options` (section 7.3). Files in `/app` belong t
 
 Not permitted in any image or stage: `-agentlib:jdwp`, `-javaagent`, `-XX:StartFlightRecording`, `-XX:+HeapDumpOnOutOfMemoryError`, `com.sun.management.jmxremote`. The variables `JAVA_TOOL_OPTIONS` and `JDK_JAVA_OPTIONS` can add options from outside. So the start-up check reads the real options of the running process (section 13), not only the file.
 
-`agent` and `gateway` use the same list with other memory values (L39).
+`agent` and `gateway` use the same list with other memory values (L39). `gateway` has `-Xmx72m` in place of the first line: below about 250 MiB, Java ignores `MaxRAMPercentage` and takes half of the memory, and with 96 MiB of heap the program can need more than its 192 MiB.
 
 ---
 
@@ -548,6 +549,7 @@ Headers of all answers of `web` itself, also of error pages.
 | `s3` | SeaweedFS 4.58 | `data` (name `s3.localhost`) | TLS, a client without a key is refused. Volume. No port on the host. Details below |
 | `db-init` | `ops-tools` | `data` | `deploy/ops/db-init.sh`: databases, roles, buckets. Runs at each `up` and ends. Safe to repeat. Details below |
 | `migrate` | `vault-service`, command `migrate` | `data` | Runs Flyway with the owner role, then ends. Starts after `db-init` |
+| `backup` | `ops-tools` | `data` | **Profile `backup`**, so `up` does not start it. `deploy/ops/backup.sh` (section 20.2). A person makes its public key (`deploy/local/README.md`) |
 | `vault-service` | own | `app`, `identity`, `data`, `docvault-jobs` (name `vault-service.localhost`) | Starts after `migrate`, `s3` and `keycloak`. The only proxy that it trusts is `web-proxy` |
 | `sandbox-runner` | own | `identity`, `docvault-jobs` | **Profile `sandbox`**. Only service with the Docker socket |
 | `signatures` | ClamAV | `edge` | Profile `sandbox`. Runs `freshclam` once a day. Volume `clam-signatures` |
@@ -566,8 +568,8 @@ All networks except `edge` and `ai-out` are `internal`. So `vault-service` has n
 
 **`db-init`.** It makes only what is missing, so a second run changes nothing. A new password file replaces the password of its role.
 
-- Databases: `docvault` for the app, and `keycloak`. Buckets: `vault`, `corpus`, `control`.
-- Roles: the five of part [02](02-data-model.md), section 2, by `01-roles.sh`. One more for Keycloak: `keycloak` owns the database `keycloak`, is no superuser, and cannot connect to `docvault`. The five roles cannot connect to `keycloak`.
+- Databases: `docvault` for the app, and `keycloak`. Buckets: `vault`, `corpus`, `control`, and `backup`. The last one stands for the backup place (section 20.3); only in the local stack it is on the same storage.
+- Roles: the five of part [02](02-data-model.md), section 2, by `01-roles.sh`. Two more for Keycloak: `keycloak` owns the database `keycloak`, is no superuser, and cannot connect to `docvault`. `keycloak_backup` is for the backup job: a member of `pg_read_all_data` that cannot connect to `docvault`. The five roles cannot connect to `keycloak`.
 - It connects as the superuser of PostgreSQL and with the S3 key "admin". Only the two storages themselves also get them, and no secret is in its log.
 - `db-init` and `migrate` have no restart. If one fails, the services after it do not start.
 - The own images are only on this computer, so Compose never looks for them in a registry (`pull_policy: never`).
@@ -575,7 +577,7 @@ All networks except `edge` and `ai-out` are `internal`. So `vault-service` has n
 **SeaweedFS.** One process holds the master, the volume, the filer and the S3 part. Only the S3 part asks for a key and has TLS. So the others listen only on 127.0.0.1 inside the container. `ci/test-local-stack.sh` checks this and all points here.
 
 - The image works with any user ID. Its folder `/data` belongs to the user 1000, so the volume is mounted at `/var/tmp`, which has the mode 1777 in the image.
-- Two S3 keys (section 12.2). The container makes the file with the keys in memory at the start. Names of the keys: `app` and `admin`.
+- Three S3 keys (section 12.2). The container makes the file with the keys in memory at the start. Names of the keys: `app`, `backup` and `admin`.
 - Port 8333 is S3. Port 18333 opens with it and cannot be switched off. It wants a client certificate, and `init.sh` makes none, so it refuses every client.
 - curl leads each `*.localhost` name to its own machine and does not ask the network. A script in a container needs its option `--connect-to`. The normal name lookup of the image finds `s3.localhost`.
 - The report of anonymous numbers to the makers of SeaweedFS is off.
@@ -610,7 +612,8 @@ services:
     environment:                 # and the addresses, certificates and password files
       DOCVAULT_PUBLIC_ORIGIN: ${DOCVAULT_PUBLIC_ORIGIN:?delete .env and run init.sh}
       DOCVAULT_PACKS_ENABLED: ch-zh-tax
-    secrets: [db_app, db_worker, tls_ca, tls_vault_service_crt, tls_vault_service_key]
+      DOCVAULT_CORPUS_SIGNING_KEY: /run/secrets/corpus_signing_key
+    secrets: [corpus_signing_key, db_app, db_worker, tls_ca, tls_vault_service_crt, tls_vault_service_key]
     networks: [app, identity, data, jobs]
     depends_on:
       migrate: { condition: service_completed_successfully }
@@ -632,7 +635,7 @@ networks:
   ai-out: { name: docvault-ai-out }
 ```
 
-- A service gets a secret when its code reads it. `s3_app`, `oidc_web`, `oidc_accounts` and `corpus_signing_key` come with their functions.
+- A service gets a secret when its code reads it. `s3_app`, `oidc_web` and `oidc_accounts` come with their functions.
 - The health check asks `/q/health/ready` on port 9000 with `openssl s_client` and wants our CA and the right name. The small `wget` of the image cannot check a CA.
 - `web` has no health check: its image has no client for TLS. It starts last, so `up` ends when the app is ready.
 
@@ -733,10 +736,10 @@ Feature flags for unfinished work (D19): `docvault.features.<name>`, default `fa
 | Password of the database role `keycloak` | Keycloak | yearly |
 | Passwords `docvault_app`, `docvault_worker` | `vault-service` | yearly, or at once after a leak |
 | Password `docvault_logclean` | clean-up job | yearly |
-| Password `docvault_backup`, backup role of Keycloak | backup job | yearly |
+| Passwords `docvault_backup`, `keycloak_backup` | backup job | yearly |
 | S3 key "app": read, write and list in the buckets `vault`, `corpus`, `control`. It cannot make, delete or change a bucket | `vault-service` | yearly |
 | S3 key "admin": makes the buckets. Only in the local stack | `db-init` | with each new host |
-| S3 key "backup": read on the live buckets, write on the backup place | backup job | yearly |
+| S3 key "backup": read on the live buckets, write on the backup place. The right to read comes with the copy of the objects | backup job | yearly |
 | Client secrets `docvault-web`, `docvault-accounts` | `vault-service` | yearly |
 | Client secret `docvault-runner` | runner | yearly |
 | AI provider key | gateway of unit B. Kubernetes: Secret `ai-<providerId>` in the sandbox namespace, which the runner cannot read. Docker: the runner hands it over (part 04) | every 90 days (T) |
@@ -753,6 +756,16 @@ Rules:
 4. Kubernetes stores Secrets readable in etcd by default. The cluster needs encryption at rest for Secrets (k3s: `--secrets-encryption`); the runbook checks it.
 5. After a leak: runbook R06.
 
+**Corpus signing key.** One file with both halves, private key first:
+
+```bash
+openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -out private.pem
+openssl pkey -in private.pem -pubout -out public.pem
+cat private.pem public.pem    # the content of the secret corpus_signing_key
+```
+
+To change the key: make a new pair, add the old `public.pem` to `docvault.corpus.old-public-keys`, and delete the old private key. A file of an old key that holds a private key stops the start. After a leak of the private key, its public key must not stay in this list: whoever has the key can sign with it.
+
 ---
 
 ## 13. Start-up checks
@@ -765,7 +778,7 @@ Class `docvault.service.ops.StartupChecks`. Each check is a pure function with a
 | 2 | The login cookie is forced to `Secure`; the list of trusted proxies is set and has no `/0` range | `proxy_not_valid` |
 | 3 | `docvault_app` and `docvault_worker` own no table, are no superuser, have no BYPASSRLS, are no member of `docvault_migrate` | `role_too_strong` |
 | 4 | Every table with access V or U (README 7) has row-level security ENABLED and FORCED | `rls_missing` |
-| 5 | The schema version of Flyway is the one of this build | `schema_mismatch` |
+| 5 | The schema of the database is the one of this build, or a newer one on which this build still works | `schema_mismatch` |
 | 6 | No other instance holds the instance lock (below) | `second_instance`. It does not stop the start: the service waits and is not ready |
 | 7 | Real Java options: no debug port, agent, heap dump, flight recording | `java_option_refused` |
 | 8 | `/tmp` is a memory file system; the root file system is not writable | `disk_writable` |
@@ -776,6 +789,7 @@ Class `docvault.service.ops.StartupChecks`. Each check is a pure function with a
 | 13 | Enabled packs are found, and their IDs and answer schemas are valid (below) | `pack_not_valid` |
 | 14 | Each name under `docvault.features` is in the list of flags (section 12.1) | `feature_unknown` |
 | 15 | The access log of Quarkus is off. It can write real paths into a file, past the log handler (section 16.3) | `access_log_refused` |
+| 16 | The file of `docvault.corpus.signing-key` holds one key pair for P-256, and each file of `docvault.corpus.old-public-keys` holds one public key ([06, section 16.4](06-ai-analyst.md#164-signature)) | `corpus_key_not_valid` |
 
 The log line is `start_refused` with the code in `failureCode`. A command that is not `migrate` also gives it, with the code `command_unknown`. Two more codes come from the two pools (02, section 2):
 
@@ -788,7 +802,7 @@ The log line is `start_refused` with the code in `failureCode`. A command that i
 - **Check 1** wants the spelling of a browser: lower case, no slash at the end, no port 443. The header `Origin` is compared with it byte by byte.
 - **Check 2** reads `quarkus.http.proxy.trusted-proxies`: addresses, ranges or host names. As soon as there is a key of `quarkus.oidc`, `quarkus.oidc.authentication.cookie-force-secure` must be `true`.
 - **Checks 3 and 4** ask the catalogue of PostgreSQL, not a list in the code. All tables with access V or U are in the schemas `vault`, `session` and `audit`, and these have no other table. So a new table is checked at once.
-- **Check 5:** the number is in `docvault.service.db.StartState`. A test fails when a new migration does not change it. A database without migrations gives the same code.
+- **Check 5:** the number of the build is in `docvault.service.db.StartState`. A test fails when a new migration does not change it. On a newer schema the build starts only if its number is not below the one of `ops.oldest_app_schema()` (part 02, section 15). An older schema, a database without migrations or without this function, and a number that nobody can read give `schema_mismatch`.
 - **Check 7** refuses each option that starts with `-agentlib:`, `-agentpath:`, `-javaagent:`, `-Xrun`, `-XX:StartFlightRecording`, `-XX:+FlightRecorder`, `-XX:+HeapDump` or `-Dcom.sun.management.`. It reads the arguments of the running process, the variables `JAVA_TOOL_OPTIONS`, `JDK_JAVA_OPTIONS` and `_JAVA_OPTIONS`, and asks the Java machine if a heap dump is on.
 - **Check 11** reads the root level and the level of each category.
 - **Check 13** looks at each pack in `docvault.packs.enabled`:
@@ -955,6 +969,7 @@ One JSON object per line to standard output. **Only** these fields:
 | `jobType`, `jobState`, `attempt`, `failureCode` | README 10. `failureCode` also holds the fixed codes of section 13, of `migrate` (02, section 15) and of the release file (11, section 11.4) | |
 | `commit` | first 12 characters of the commit ID, only in `service_started` of an image | `000000000000` |
 | `logger` | name of the logger, only with the event `library`. `other` if it does not have the form of a class name | `io.quarkus` |
+| `sqlState`, `constraint` | SQLSTATE and name of the constraint, only with the event `database_fault` | `23505` |
 | `errorClass`, `errorAt` | class name; own class and line number | Missing when an error has no cause |
 | `count`, `bytes` | number | |
 
@@ -963,7 +978,7 @@ Not in the log: `sub`, `LogUserId`, vault ID, document ID, address, query, body,
 ### 16.2 `SafeLog`
 
 ```java
-public enum LogEvent { SERVICE_STARTED, START_REFUSED, START_WARNED, MIGRATE_ENDED, MIGRATE_FAILED, RELEASE_FILE_REFUSED, INSTANCE_LOCK_WAITS, INSTANCE_LOCK_TAKEN, INSTANCE_LOCK_LOST, REQUEST_ENDED, REQUEST_FAILED, JOB_CLAIMED, JOB_ENDED, INTAKE_ENDED, SECURITY_ALARM, LIBRARY /* ... */ }
+public enum LogEvent { SERVICE_STARTED, START_REFUSED, START_WARNED, MIGRATE_ENDED, MIGRATE_FAILED, RELEASE_FILE_REFUSED, INSTANCE_LOCK_WAITS, INSTANCE_LOCK_TAKEN, INSTANCE_LOCK_LOST, REQUEST_ENDED, REQUEST_FAILED, JOB_CLAIMED, JOB_ENDED, INTAKE_ENDED, SECURITY_ALARM, DATABASE_FAULT, LIBRARY /* ... */ }
 
 public final class SafeLog {
     public static void info(LogEvent event, Field... fields) { ... }
@@ -971,10 +986,10 @@ public final class SafeLog {
     public static void error(LogEvent event, Throwable cause, Field... fields) { ... }  // class names only
 }
 
-public sealed interface Field permits IdField, CodeField, NumberField, TimeField, CommitField { }
+public sealed interface Field permits IdField, CodeField, NumberField, TimeField, CommitField, SqlField { }
 ```
 
-There is no method that takes a free text. `CodeField` takes only an enum and writes its `toString()`, so an enum of routes can give the template. `CommitField` takes only a full commit ID. `TimeField` is `durationMs`; `ts` comes from `SafeLog`. The name of a field is a constant of its type, so another name cannot be made. `agent` has a small copy (README 3.1, rule 6). `gateway`, `sandbox-runner` and `docproc` use the same fields and the same idea.
+There is no method that takes a free text. `CodeField` takes only an enum and writes its `toString()`, so an enum of routes can give the template. `CommitField` takes only a full commit ID, and `SqlField` only a SQLSTATE or the name of a constraint. `TimeField` is `durationMs`; `ts` comes from `SafeLog`. The name of a field is a constant of its type, so another name cannot be made. `agent` has a small copy (README 3.1, rule 6). `gateway`, `sandbox-runner` and `docproc` use the same fields and the same idea.
 
 ### 16.3 Logs of foreign libraries
 
@@ -1102,7 +1117,7 @@ Targets: each day, lose max 24 hours, restore in max 8 hours (T), nothing older 
 | Data | How | Not saved |
 |---|---|---|
 | Database `docvault` | `pg_dump --format=custom --no-unlogged-table-data`, role `docvault_backup` | Rows of the schema `session`. The **table definitions** stay in the dump, or a restore would lack them |
-| Database `keycloak` | the same with its own role | - |
+| Database `keycloak` | the same, role `keycloak_backup` | - |
 | Bucket `vault` | Copy of new objects. Objects never change, a new version is a new object | - |
 | Bucket `corpus` | same | - |
 | Bucket `control` (delete list) | Own copy to a **separate** place | Never in the normal backup: a restore must not bring back an old list |
@@ -1112,13 +1127,22 @@ Disk snapshots are not backups: they would copy the session table.
 
 ### 20.2 Steps of the job
 
-1. Make both dumps. Pipe each through `age` (public key) straight to the backup place. No dump touches a disk. `/ops/dump-stream.sh` of `ops-tools` does this for one database (details below).
+1. Make both dumps. Pipe each through `age` (public key) straight to the backup place. No dump touches a disk. `/ops/backup.sh` of `ops-tools` does this with `/ops/dump-stream.sh`, one database after the other (details below).
 2. **Then** copy new objects. This order matters: a row in the dump always finds its object. An object without a row is harmless.
 3. Objects that are gone on the live side move to `removed/<date>/` at the backup place.
 4. If more than 20% (T) of all objects would move in one run, stop and raise the alarm. This stops a fault or an attacker from emptying the copy.
 5. Delete dumps older than 34 days and `removed/` folders older than 33 days. With one run per day nothing is then older than 35 days.
 6. Read the new dump back: size, `age` header, and the hash that was made while writing. The job cannot open it, because the private key is not there.
 7. Write `ops/backup-status.json`.
+
+**Both dumps of step 1.** `backup.sh` makes one ID per run, the time in UTC, for example `19700101T000000Z`. The objects are `dumps/<run>/docvault.dump.age` and `dumps/<run>/keycloak.dump.age`, each with its `.sha256`. A run is good only if both hash files are there and fit.
+
+- The first fault stops the job with exit code 1, and no later step runs. So the old status file stays. The codes are `docvault_failed` and `keycloak_failed`, after the code of the stream, and `config_not_valid` with the name of the variable or file.
+- Both connections check the certificate and its name: PostgreSQL always with `sslmode=verify-full`, and the backup place must have an `https` address. The variables `PGSSLMODE` and `RCLONE_NO_CHECK_CERTIFICATE` do not change this.
+- Files in `/run/secrets`: `db_backup`, `db_keycloak_backup`, `s3_backup` and `backup_recipient` (the public key).
+- Variables: `PGHOST`, `PGSSLROOTCERT`, `DOCVAULT_BACKUP_S3_ENDPOINT`, `_PROVIDER` (a name of `rclone`), `_KEY_ID` and `_BUCKET`. `RCLONE_CA_CERT` only for an own CA.
+- The log holds the ID of the run, the hashes and the codes. `ci/backup-cases.sh` tests all this with `TEST-` data.
+- Steps 2 to 7 do not exist yet.
 
 **The stream of step 1.** `dump-stream.sh` gets the public key and the target. It looks at the exit code of each part and ends with one fixed code: `dump_failed`, `encrypt_failed`, `upload_failed` or `hash_failed`. It hides the messages of the tools, because they name hosts and tables. It prints two hashes that were made while writing: of the dump, and of the stored object. **A dump that was cut is stored too:** when `pg_dump` dies, `age` and `rclone` see only the end of their input and finish well. So the script writes `<object>.sha256` last, with the hash of the object. A dump is good only if this file is there and its hash fits the object; nobody restores another one. Only the hash shows a cut dump that replaced a good one of the same name, because the old `.sha256` is then still there. `rclone` uploads parts of 5 MiB from memory, so one dump has max 48 GiB.
 
@@ -1177,7 +1201,7 @@ A restore of **one** user or one document is not offered. The export (FR-09) is 
 Versions of the app, one instance, short stop (about 1 to 2 minutes, T).
 
 1. Read the release notes: migration yes or no, new required values, change of a data format.
-2. `ci/release-verify.sh <version>`: signature and digests (section 23).
+2. `ci/release-verify.sh <folder> <public key> --running <release.json of the running version>`: signature, form, hashes, version and the class of the way back (part 11, section 11.2).
 3. Run the backup job by hand, wait for the good end.
 4. Set the runner to 0. Running units may end; the lease time is the maximum wait. Or skip the wait: jobs go back to the queue.
 5. `helm upgrade --atomic`. `Recreate` stops the old `vault-service`: it saves the index, then ends. The init container migrates. The new one starts.
@@ -1185,7 +1209,7 @@ Versions of the app, one instance, short stop (about 1 to 2 minutes, T).
 
 - Vault sessions stay in the database (state `DORMANT`) and open again with the next request. PostgreSQL itself may restart in a planned way without loss of the unlogged tables; after a crash they are empty, and users unlock again.
 - From the first real document on, each migration works with the running and the next version (part 02, section 15).
-- **Way back:** without a migration, `helm rollback`. After a migration there is no automatic way back: fix forward, or restore. So a migration that removes or renames something comes one release later than the code that stops using it.
+- **Way back:** by the class of part 11, section 11.6. After a migration that only adds something, the older version starts again. After one that removes or changes something: fix forward, or restore. So such a migration comes one release later than the code that stops using the old form.
 - Until the first real document is stored, migrations may be rewritten (README 5). `docs/UNVERIFIED.md` and `AGENTS.md` name the day when this ended.
 - Locked content never changes in a migration (NFR-56).
 - PostgreSQL and Keycloak: minor versions in the normal way. A new main version of PostgreSQL uses dump and restore, which is also a restore test. Keycloak changes its database by itself; make a backup first.
@@ -1211,7 +1235,7 @@ Version `0.N.P` until the gate step. Tag `vX.Y.Z`. The version is in `/api/publi
 | 9. GitHub release with notes, SBOM, `release.json`. **No image file** | no | yes |
 
 - **Local test:** a local stack may use images that were built on the same machine. Two builds of the same commit are not always equal, because system packages change; so digests of CI and of the machine can differ. A stage uses only released digests.
-- **Signature:** cosign with an own key (T). The key-free way of cosign writes the name of the repository into a public list for ever. The private key is in the GitHub environment `release`, which needs the approval of the owner.
+- **Signature:** `ssh-keygen -Y sign` with an own Ed25519 key (part 11, section 9.5). Nothing goes into a public list. The private key is in the GitHub environment `release`, which needs the approval of the owner.
 - **A signature that nobody checks protects nothing.** `ci/release-verify.sh` runs before each deployment. From the gate step, the cluster refuses unsigned images with an admission tool; which tool: not verified.
 - Architecture: `linux/amd64` only, until a target needs another one.
 - Changelog: from the first deployed version. One small file per change in `changelog.d/`, joined at the release. It is also the change record for ISO control 8.32.
@@ -1280,7 +1304,7 @@ Not taken: kustomize and rendered manifests, multi-architecture builds, automati
 | Start checks 8 to 10 in a container on Docker Desktop. On Docker on Linux `ci/test-images.sh` tests them | Start by hand on Windows |
 | Core dump limit 1 in a pod, and no dump on the host after the crash of a Java process (section 13) | E02-13 |
 | Signature job with `freshclam` and `sigtool` (section 14.4). Loading and checking work in the trial with ClamAV 1.4.6, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51490953600)). Open: ClamAV 1.4.7, the answer 429 of the servers | Slice B17 |
-| `age` and `rclone` as a stream without a disk file: works (`ci/dump-stream-cases.sh`). Open: the dump of `keycloak`, the real backup place | Slice B15 |
+| `age` and `rclone` as a stream without a disk file: works (`ci/dump-stream-cases.sh`, `ci/backup-cases.sh`). Open: a dump of `keycloak` with real tables of Keycloak, the real backup place | Slice B15 |
 | GitHub rules and prices for a private repository | Before the change |
 | Admission tool for signed images; signature volume on several nodes; passing TLS through the ingress of the chosen host | Before D10 |
 

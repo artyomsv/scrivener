@@ -1,0 +1,138 @@
+package docvault.service.db;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import docvault.arch.Covers;
+import docvault.service.db.WallRows.User;
+import java.sql.SQLException;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+
+/**
+ * T-ISO-04 and T-ISO-06: the wall in the database alone. User B and nobody reach no row of user A,
+ * and make no row with the vault of A. The tables come from the catalog.
+ */
+@Covers("NFR-12")
+class WallAttackTest {
+
+    private static final User A = User.named("TEST-wall-a");
+    private static final User B = User.named("TEST-wall-b");
+
+    private static final String INSERT =
+            "INSERT INTO vault.test_planted (sub, vault_id) VALUES ('{sub}', '{vault}')";
+    private static final String CREATE =
+            "CREATE TABLE vault.test_planted (sub TEXT, vault_id UUID); "
+                    + "GRANT SELECT, INSERT, UPDATE, DELETE ON vault.test_planted"
+                    + " TO docvault_app; "
+                    + A.fill(INSERT)
+                    + "; "
+                    + B.fill(INSERT)
+                    + "; ";
+    private static final String DROP = "DROP TABLE vault.test_planted";
+
+    /** FORCE is not here, because T-ARC-10 looks for it. The app does not own the table. */
+    private static final String ENABLE =
+            "ALTER TABLE vault.test_planted ENABLE ROW LEVEL SECURITY; ";
+
+    private static final String USER_ROWS =
+            "CREATE POLICY user_rows ON vault.test_planted FOR ALL TO docvault_app"
+                    + " USING (sub = current_setting('docvault.sub', true))"
+                    + " WITH CHECK (sub = current_setting('docvault.sub', true)); ";
+
+    private static final String OWN_VAULT =
+            "CREATE POLICY own_vault ON vault.test_planted AS RESTRICTIVE FOR INSERT"
+                    + " TO docvault_app WITH CHECK (vault.may_access(vault_id)); ";
+
+    @BeforeAll
+    static void addBothUsers() throws SQLException {
+        MigratedDatabase.prepare();
+        WallRows.add(A);
+        WallRows.add(B);
+    }
+
+    @AfterAll
+    static void removeBothUsers() throws Exception {
+        WallRows.remove(A);
+        WallRows.remove(B);
+    }
+
+    @Test
+    void nobodyReachesARowOfAnotherUser() throws SQLException {
+        assertTrue(
+                WallRows.columns().keySet().containsAll(List.of("vault.app_user", "vault.vault")));
+
+        assertEquals(List.of(), WallAttack.faults(WallRows.INSERTS, A, B));
+    }
+
+    @Test
+    void aTableWithoutPoliciesIsFound() throws SQLException {
+        assertEquals(
+                List.of(
+                        "vault.test_planted: SELECT as B gives 2",
+                        "vault.test_planted: UPDATE as B gives 2",
+                        "vault.test_planted: DELETE as B gives 1",
+                        "vault.test_planted: SELECT as an empty user gives 2",
+                        "vault.test_planted: UPDATE as an empty user gives 2",
+                        "vault.test_planted: DELETE as an empty user gives 2",
+                        "vault.test_planted: SELECT as nobody gives 2",
+                        "vault.test_planted: UPDATE as nobody gives 2",
+                        "vault.test_planted: DELETE as nobody gives 2",
+                        "vault.test_planted: INSERT as B gives 1",
+                        "vault.test_planted: INSERT as an empty user gives 1",
+                        "vault.test_planted: INSERT as nobody gives 1",
+                        "vault.test_planted: INSERT with the vault of A as B gives 1"),
+                faultsWith(""));
+    }
+
+    @Test
+    void aRowWithTheVaultOfAnotherUserIsFound() throws SQLException {
+        assertEquals(
+                List.of("vault.test_planted: INSERT with the vault of A as B gives 1"),
+                faultsWith(ENABLE + USER_ROWS));
+        assertEquals(List.of(), faultsWith(ENABLE + USER_ROWS + OWN_VAULT));
+    }
+
+    /** Only the policy for UPDATE is wrong. A statement with WHERE would not see it. */
+    @Test
+    void aWrongPolicyForOneStatementIsFound() throws SQLException {
+        assertEquals(
+                List.of(
+                        "vault.test_planted: UPDATE as B gives 2",
+                        "vault.test_planted: UPDATE as an empty user gives 2",
+                        "vault.test_planted: UPDATE as nobody gives 2"),
+                faultsWith(
+                        ENABLE
+                                + USER_ROWS
+                                + OWN_VAULT
+                                + "CREATE POLICY more ON vault.test_planted FOR UPDATE"
+                                + " USING (true) WITH CHECK (true); "));
+    }
+
+    @Test
+    void aNewTableNeedsARow() throws SQLException {
+        assertEquals(
+                List.of("vault.test_planted has no row in WallRows"),
+                MigratedDatabase.whileChanged(
+                        CREATE, DROP, () -> WallAttack.faults(WallRows.INSERTS, A, B)));
+        Map<String, String> inserts = new HashMap<>(WallRows.INSERTS);
+        inserts.put("vault.test_planted", "TEST");
+        assertEquals(
+                List.of("vault.test_planted has no column of its owner"),
+                MigratedDatabase.whileChanged(
+                        "CREATE TABLE vault.test_planted (id UUID)",
+                        DROP,
+                        () -> WallAttack.faults(inserts, A, B)));
+    }
+
+    private static List<String> faultsWith(String rules) throws SQLException {
+        Map<String, String> inserts = new HashMap<>(WallRows.INSERTS);
+        inserts.put("vault.test_planted", INSERT);
+        return MigratedDatabase.whileChanged(
+                CREATE + rules, DROP, () -> WallAttack.faults(inserts, A, B));
+    }
+}

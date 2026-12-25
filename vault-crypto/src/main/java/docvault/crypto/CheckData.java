@@ -42,8 +42,17 @@ final class CheckData {
                     head(Label.LOCK_RESULT_SECRET, secret.vaultId(), "job", secret.jobId(), "key")
                             .integer(secret.epoch())
                             .toBytes();
+            case LockContext.Result result -> of(result);
             case LockContext.Session session -> of(session);
         };
+    }
+
+    private static byte[] of(LockContext.Result result) {
+        return head(Label.LOCK_RESULT, result.vaultId(), "job_result", result.jobId(), "result")
+                .integer(result.attempt())
+                .text(result.jobType())
+                .integer(result.number())
+                .toBytes();
     }
 
     private static byte[] of(LockContext.Session session) {

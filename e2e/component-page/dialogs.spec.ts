@@ -31,6 +31,13 @@ const LAYERS = [
     title: "Change details",
     mock: ["panel", "details"],
   },
+  {
+    id: "leave question",
+    role: "dialog",
+    // Its words are in the translation files, and some tests are in German.
+    title: /^(Leave without saving|Ohne Speichern verlassen)\?$/,
+    mock: ["dialog", "leave-unsaved"],
+  },
 ] as const;
 type Layer = (typeof LAYERS)[number];
 

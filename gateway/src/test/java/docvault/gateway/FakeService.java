@@ -25,7 +25,8 @@ final class FakeService implements AutoCloseable {
     private final HttpsServer server;
     private volatile HttpHandler answer = exchange -> exchange.sendResponseHeaders(204, -1);
 
-    FakeService(TestUnit certificate) throws IOException, StartRefusedException {
+    FakeService(TestUnit certificate) throws Exception {
+        TestGateway.setServerLimits();
         server = HttpsServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
         server.setHttpsConfigurator(new HttpsConfigurator(certificate.secrets().serverTls()));
         server.setExecutor(threads);
