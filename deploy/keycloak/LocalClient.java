@@ -6,12 +6,14 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpRequest.BodyPublishers;
 import java.net.http.HttpResponse;
 import java.net.http.HttpResponse.BodyHandlers;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.GeneralSecurityException;
 import java.security.KeyStore;
 import java.security.cert.CertificateFactory;
 import java.time.Duration;
+import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import javax.net.ssl.SSLContext;
@@ -22,11 +24,13 @@ import javax.net.ssl.TrustManagerFactory;
  * has no curl. Java starts this file as it is. It trusts only the local CA.
  *
  * <pre>
- * java LocalClient.java health        is green when the realm answers
- * java LocalClient.java create-user   reads the user as JSON from the standard input
+ * java LocalClient.java health              is green when the realm answers
+ * java LocalClient.java create-user BYTES   reads the user as JSON from the standard input
  * </pre>
  *
- * It prints only the status of an answer that is not good, never a part of a user.
+ * BYTES is the length of the input. When fewer bytes arrive, Keycloak gets no request. Of an answer
+ * that is not good, it prints which request got it, the status and the key of the error, never a
+ * part of a user.
  */
 public final class LocalClient {
 
@@ -34,6 +38,8 @@ public final class LocalClient {
     private static final Path SECRETS = Path.of("/run/secrets");
     private static final Duration LIMIT = Duration.ofSeconds(10);
     private static final Pattern TOKEN = Pattern.compile("\"access_token\"\\s*:\\s*\"([^\"]+)\"");
+    private static final Pattern ERROR_KEY =
+            Pattern.compile("\"error(?:Message)?\"\\s*:\\s*\"([A-Za-z_-]{1,64})\"");
 
     private final HttpClient client;
 
@@ -44,14 +50,17 @@ public final class LocalClient {
     public static void main(String[] words)
             throws IOException, InterruptedException, GeneralSecurityException {
         LocalClient keycloak = new LocalClient();
-        int status =
-                switch (words.length == 1 ? words[0] : "") {
+        String problem =
+                switch (words.length == 0 ? "" : words[0]) {
                     case "health" -> keycloak.health();
-                    case "create-user" -> keycloak.createUser(System.in.readAllBytes());
-                    default -> throw new IllegalArgumentException("health or create-user");
+                    case "create-user" ->
+                            keycloak.createUser(
+                                    System.in.readAllBytes(), Integer.parseInt(words[1]));
+                    default ->
+                            throw new IllegalArgumentException("health or create-user BYTES");
                 };
-        if (status != 200 && status != 201) {
-            System.err.println("Keycloak answers " + status);
+        if (!problem.isEmpty()) {
+            System.err.println(problem);
             System.exit(1);
         }
     }
@@ -71,11 +80,14 @@ public final class LocalClient {
         return context;
     }
 
-    private int health() throws IOException, InterruptedException {
-        return send(request("/realms/docvault")).statusCode();
+    private String health() throws IOException, InterruptedException {
+        return problem("realm", 200, send(request("/realms/docvault")), "");
     }
 
-    private int createUser(byte[] user) throws IOException, InterruptedException {
+    private String createUser(byte[] user, int expected) throws IOException, InterruptedException {
+        if (user.length != expected) {
+            return "Only " + user.length + " of " + expected + " bytes of the user arrived";
+        }
         String secret = Files.readString(SECRETS.resolve("keycloak_admin"));
         HttpResponse<String> login =
                 send(
@@ -88,14 +100,34 @@ public final class LocalClient {
                                                         + "&client_secret="
                                                         + secret)));
         Matcher token = TOKEN.matcher(login.body());
-        if (!token.find()) {
-            return login.statusCode() == 200 ? 0 : login.statusCode();
+        if (login.statusCode() != 200 || !token.find()) {
+            return problem("token", 0, login, secret);
         }
-        return send(request("/admin/realms/docvault/users")
-                        .header("Authorization", "Bearer " + token.group(1))
-                        .header("Content-Type", "application/json")
-                        .POST(BodyPublishers.ofByteArray(user)))
-                .statusCode();
+        HttpResponse<String> made =
+                send(
+                        request("/admin/realms/docvault/users")
+                                .header("Authorization", "Bearer " + token.group(1))
+                                .header("Content-Type", "application/json")
+                                .POST(BodyPublishers.ofByteArray(user)));
+        return problem("user", 201, made, new String(user, StandardCharsets.UTF_8));
+    }
+
+    /** Empty for the good status. A key that is also in the sent text could be a part of a user. */
+    private static String problem(
+            String request, int good, HttpResponse<String> answer, String sent) {
+        if (answer.statusCode() == good) {
+            return "";
+        }
+        Matcher key = ERROR_KEY.matcher(answer.body());
+        boolean safe =
+                key.find()
+                        && !sent.toLowerCase(Locale.ROOT)
+                                .contains(key.group(1).toLowerCase(Locale.ROOT));
+        return "Request for the "
+                + request
+                + ": Keycloak answers "
+                + answer.statusCode()
+                + (safe ? " " + key.group(1) : "");
     }
 
     private static HttpRequest.Builder request(String path) {
