@@ -251,7 +251,7 @@ if [[ -z ${FAULT:-} && $red -eq 0 ]]; then
     s/-verify_return_error//
     s/^log-level=.*/log-level=WARN/
     /^spi-events-listener/d
-    s/^echo "Name:/echo "$password" >TEST-file; &/
+    s/^echo "Name:/echo "$password" >>TEST-file; &/
     s/"pkce.code.challenge.method"/"TEST"/' \
     "without KC_HOSTNAME nothing starts, and the message has this name" \
     "only web and Keycloak have a port, and only on 127.0.0.1" \
