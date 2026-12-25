@@ -578,7 +578,7 @@ All networks except `edge` and `ai-out` are `internal`. So `vault-service` has n
 **SeaweedFS.** One process holds the master, the volume, the filer and the S3 part. Only the S3 part asks for a key and has TLS. So the others listen only on 127.0.0.1 inside the container. `ci/test-local-stack.sh` checks this and all points here.
 
 - The image works with any user ID. Its folder `/data` belongs to the user 1000, so the volume is mounted at `/var/tmp`, which has the mode 1777 in the image.
-- Four S3 keys (section 12.2). The container makes the file with the keys in memory at the start. Names of the keys: `app`, `backup`, `backup_read` and `admin`.
+- Five S3 keys (section 12.2). The container makes the file with the keys in memory at the start. Names of the keys: `app`, `backup`, `backup_read`, `backup_status` and `admin`.
 - Port 8333 is S3. Port 18333 opens with it and cannot be switched off. It wants a client certificate, and `init.sh` makes none, so it refuses every client.
 - curl leads each `*.localhost` name to its own machine and does not ask the network. A script in a container needs its option `--connect-to`. The normal name lookup of the image finds `s3.localhost`.
 - The report of anonymous numbers to the makers of SeaweedFS is off.
@@ -742,6 +742,7 @@ Feature flags for unfinished work (D19): `docvault.features.<name>`, default `fa
 | S3 key "admin": makes the buckets. Only in the local stack | `db-init` | with each new host |
 | S3 key "backup_read": read and list in the buckets `vault`, `corpus`, `control`. It cannot write or delete there | backup job | yearly |
 | S3 key "backup": read, write and list at the backup place and at the place of the copied delete list. It has no right on the live buckets. Two keys, because the backup place is another account | backup job | yearly |
+| S3 key "backup_status": read and write `ops/backup-status.json` in the bucket `control`, and nothing else. An own key, so that the backup job can change no delete list and no object | backup job | yearly |
 | Client secrets `docvault-web`, `docvault-accounts` | `vault-service` | yearly |
 | Client secret `docvault-runner` | runner | yearly |
 | AI provider key | gateway of unit B. Kubernetes: Secret `ai-<providerId>` in the sandbox namespace, which the runner cannot read. Docker: the runner hands it over (part 04) | every 90 days (T) |
@@ -1061,7 +1062,7 @@ Page P30 reads three paths (README 8.6, role `operator`). Part 03, section 14, f
 | `/api/admin/ops/users` | `sub`, cost and reserved cost of the month, padded size of stored objects | Worker role on `vault.stored_object`, `vault.ai_month`, `vault.vault` (`id`, `owner_sub`) |
 | `/api/admin/ops/system` | Version, open vaults, runners (last sign of life, version, signature time, units), index memory, last backup, last object copy, last restore test, oldest waiting deletion | `ops.runner_state`, memory, status file of the backup job |
 
-- **Backup age:** the backup job writes `ops/backup-status.json` into the bucket `control` after each good run: kind, end time, size, count of objects. `vault-service` reads it every 10 minutes (T).
+- **Backup age:** the backup job writes `ops/backup-status.json` into the bucket `control` after each good run: kind, end time, size, count of objects (form: section 20.2). `vault-service` reads it every 10 minutes (T).
 - The class is `OpsReadDao` (part 02) with the worker role.
 - No name, email, document count or type is shown. The email of a `sub` is in the Keycloak admin console.
 
@@ -1133,18 +1134,17 @@ Disk snapshots are not backups: they would copy the session table.
 2. **Then** copy new objects, and the delete list. This order matters: a row in the dump always finds its object. An object without a row is harmless.
 3. Objects that are gone on the live side move to `removed/<date>/` at the backup place.
 4. The job counts before it moves. If more than 20% (T) of all objects in the copy would move in one run, stop and raise the alarm. Then nothing moves. This stops a fault or an attacker from emptying the copy.
-5. Delete dumps older than 34 days, `removed/` folders older than 33 days, and copied files of the delete list older than 40 days (L73). With one run per day no dump and no object is then older than 35 days.
-6. Read the new dump back: size, `age` header, and the hash that was made while writing. The job cannot open it, because the private key is not there.
+5. Read the new dumps back: size, `age` header, and the hash that was made while writing. The job cannot open them, because the private key is not there.
+6. Delete dumps older than 34 days, `removed/` folders older than 33 days, and copied files of the delete list older than 40 days (L73). With one run per day no dump and no object is then older than 35 days. This step comes after step 5: a run without a good new dump deletes nothing.
 7. Write `ops/backup-status.json`.
 
 **Both dumps of step 1.** `backup.sh` makes one ID per run, the time in UTC, for example `19700101T000000Z`. The objects are `dumps/<run>/docvault.dump.age` and `dumps/<run>/keycloak.dump.age`, each with its `.sha256`. A run is good only if both hash files are there and fit.
 
-- The first fault stops the job with exit code 1, and no later step runs. So the old status file stays. The codes are `docvault_failed` and `keycloak_failed`, after the code of the stream, `config_not_valid` with the name of the variable or file, and those of steps 2 to 4 below.
+- The first fault stops the job with exit code 1, and no later step runs. So the old status file stays. The codes are `docvault_failed` and `keycloak_failed`, after the code of the stream, `config_not_valid` with the name of the variable or file, and those of steps 2 to 7 below.
 - All connections check the certificate and its name: PostgreSQL always with `sslmode=verify-full`, and the live storage and the backup place must have an `https` address. The variables `PGSSLMODE` and `RCLONE_NO_CHECK_CERTIFICATE` do not change this.
-- Files in `/run/secrets`: `db_backup`, `db_keycloak_backup`, `s3_backup`, `s3_backup_read` and `backup_recipient` (the public key).
-- Variables: `PGHOST` and `PGSSLROOTCERT`. For the live storage `DOCVAULT_S3_ENDPOINT`, `_PROVIDER` (a name of `rclone`), `_KEY_ID`, `_BUCKET_VAULT`, `_BUCKET_CORPUS` and `_BUCKET_CONTROL`. For the backup place `DOCVAULT_BACKUP_S3_ENDPOINT`, `_PROVIDER`, `_KEY_ID`, `_BUCKET` and `_BUCKET_CONTROL`. `RCLONE_CA_CERT` only for an own CA.
-- The log holds the ID of the run, the hashes, the codes, and how many objects were in the copy and are gone. It holds no name of an object. `ci/backup-cases.sh` tests all this with `TEST-` data.
-- Steps 5 to 7 do not exist yet.
+- Files in `/run/secrets`: `db_backup`, `db_keycloak_backup`, `s3_backup`, `s3_backup_read`, `s3_backup_status` and `backup_recipient` (the public key).
+- Variables: `PGHOST` and `PGSSLROOTCERT`. For the live storage `DOCVAULT_S3_ENDPOINT`, `_PROVIDER` (a name of `rclone`), `_KEY_ID`, `_STATUS_KEY_ID`, `_BUCKET_VAULT`, `_BUCKET_CORPUS` and `_BUCKET_CONTROL`. For the backup place `DOCVAULT_BACKUP_S3_ENDPOINT`, `_PROVIDER`, `_KEY_ID`, `_BUCKET` and `_BUCKET_CONTROL`. `RCLONE_CA_CERT` only for an own CA.
+- The log holds the ID of the run, the hashes, the codes, how many objects were in the copy and are gone, and how many files were deleted. It holds no name of an object. `ci/backup-cases.sh` tests all this with `TEST-` data.
 
 **The objects of steps 2 to 4.** The same script does them after both dumps. `ci/backup-object-cases.sh` tests them.
 
@@ -1155,22 +1155,53 @@ Disk snapshots are not backups: they would copy the session table.
 | Other bucket `_BUCKET_CONTROL`: `deleted/<yyyy-mm-dd>/<uuid>.json` | The copy of the delete list. The job refuses the bucket of the dumps here |
 
 - An object with a name that is in the copy is not copied again, because objects never change. So a damaged or replaced live object does not replace the good copy.
-- From the bucket `control` only `deleted/` is copied. A file that is gone on the live side stays in the copy until step 5.
+- From the bucket `control` only `deleted/` is copied. A file that is gone on the live side stays in the copy until step 6.
 - The limit counts the objects in `current` before this run, both buckets together. The new objects and the delete list are copied before the job can stop at the limit, because the dumps of the run need them.
 - Codes: `list_failed`, `copy_failed` with `vault`, `corpus` or `control`, `too_many_gone` and `move_failed`. A list that breaks stops the job. It never counts as an empty list.
 - The lists of names are in `/tmp`, in memory. 16 MiB are enough for about 150,000 objects (calculated, not tested).
 - With only a few objects, one deletion is more than 20%. Then each run ends with `too_many_gone` until a person has looked and moved the objects by hand. Whether the limit needs a smallest number is an open decision of the owner.
 
+**Steps 5 to 7.** `backup-keep.sh` holds them, and `backup.sh` reads it. `ci/backup-keep-cases.sh` tests them with a moved time and plants each fault.
+
+- **Two clocks.** The job looks at its own clock and at the time that the backup place gave to the last file of the new dumps. If they are more than one hour apart (T), or if the ID of the run is not from the last 24 hours, the run ends with `clock_wrong` before step 3. The age counts from the earlier clock.
+- **Two witnesses for each file.** A file is old only if its name says so **and** the time that the storage gave it. So a new file with an old name, made while a clock was wrong, stays.
+
+| Below | Age by the name | Age by the storage |
+|---|---|---|
+| `dumps/` | the run is 34 days old | 34 days less one hour, because not each run needs the same time |
+| `removed/` | the end of the day is 33 days old | 33 days |
+| `deleted/` in the bucket `_BUCKET_CONTROL` | the end of the day is 40 days old | 40 days since the copy, and the entry is gone on the live side. Else the next run would copy it again |
+
+- The job deletes only below these three folders. It makes all lists first. A name with another form, or from the future, ends the run with `name_not_known` and nothing is deleted: a person looks, because the job does not know how old the file is.
+- After a run with a wrong clock, a person deletes the dumps that have a name from the future. Until then each daily run ends with `name_not_known`.
+- The dumps of the run itself are never old: their ID is from the last 24 hours, and they were read back well just before. So a good dump is always left.
+- Codes: `read_back_failed` with the name of the database, `clock_wrong`, `name_not_known`, `list_failed`, `delete_failed` and `status_failed`. After each of them the old status file stays, so the alarm "Backup old" comes.
+
+The status file has one entry per line. `count` is the number of dumps or of objects in `current`. The restore test writes its own entry, and the job keeps it:
+
+```json
+[
+{"kind":"restore_test","endedAt":"1970-01-01T00:00:00Z","seconds":1},
+{"kind":"database","endedAt":"1970-01-01T00:00:00Z","bytes":1,"count":2},
+{"kind":"objects","endedAt":"1970-01-01T00:00:00Z","bytes":1,"count":1}
+]
+```
+
 **The stream of step 1.** `dump-stream.sh` gets the public key and the target. It looks at the exit code of each part and ends with one fixed code: `dump_failed`, `encrypt_failed`, `upload_failed` or `hash_failed`. It hides the messages of the tools, because they name hosts and tables. It prints two hashes that were made while writing: of the dump, and of the stored object. **A dump that was cut is stored too:** when `pg_dump` dies, `age` and `rclone` see only the end of their input and finish well. So the script writes `<object>.sha256` last, with the hash of the object. A dump is good only if this file is there and its hash fits the object; nobody restores another one. Only the hash shows a cut dump that replaced a good one of the same name, because the old `.sha256` is then still there. `rclone` uploads parts of 5 MiB from memory, so one dump has max 48 GiB.
 
-**Backup on request.** After each finished replacement of a vault code or recovery key, `vault-service` writes `ops/backup-request.json` (only the time) into the bucket `control`. A second CronJob looks every 30 minutes (T). If the request is newer than the last good database dump, it runs steps 1, 2, 6 and 7. The two jobs never run at the same time. The extra dump replaces the older extra dump of the same day. Reason: a restore of a backup from before the change refuses the old code or key, and if both were replaced, nothing opens the vault (section 21, step 10). A gap of about 30 minutes stays. So the restore uses the newest good dump first.
+**Backup on request.** After each finished replacement of a vault code or recovery key, `vault-service` writes `ops/backup-request.json` into the bucket `control`. It holds only the time: `{"requestedAt":"1970-01-01T00:00:00Z"}`. A second CronJob looks every 30 minutes (T). If the request is newer than the last good database dump, it runs steps 1, 2, 5 and 7. The two jobs never run at the same time: whoever starts them must see to this, the script has no lock. The extra dump replaces the older extra dump of the same day. Reason: a restore of a backup from before the change refuses the old code or key, and if both were replaced, nothing opens the vault (section 21, step 10). A gap of about 30 minutes stays. So the restore uses the newest good dump first.
+
+- The command is `backup.sh request`. Its run has `-extra` at the end of its ID, for example `dumps/19700101T000000Z-extra/`. The dump of the daily run is never replaced, and an extra dump replaces an older one only after it was read back well. Step 6 of the daily run deletes extra dumps by age too.
+- The time of the request is compared with the **start** of the last good run, because its dump holds nothing that came later. The last good run is the newest one with all four files that is not later than the end time in the status file. So a dump that was not read back well does not count.
+- Without a request the job writes `no request` and ends well. A request in another form ends it with `request_not_valid`.
 
 Why `age` when the content is locked: the dump also holds readable technical data and the logins of Keycloak. `age` is a tool for this one job; it is not part of suite 1 and never sees vault keys. `ci/dump-stream-cases.sh` proves the stream with a test key.
 
 ### 20.3 Backup place
 
 - Another account and another building than the live data. From the gate step: in Switzerland, with object lock.
-- The key of the job may read, write and list. A move in step 3 is a copy and then a deletion in `current`, so the key also deletes there. If the storage permits it, it deletes nothing else, except by age in step 5.
+- The key of the job may read, write and list. A move in step 3 is a copy and then a deletion in `current`, so the key also deletes there. It deletes nothing else, except by age in step 6 and an older extra dump. If the storage can limit a deletion, its settings say the same.
+- For the status file the job has a third key, `backup_status` (section 12.2).
 - The copied delete list has its own bucket, so that nobody restores it with the objects. Whether it also gets another account is part of the decision below.
 - The place for the first production system of the owner is an open owner decision.
 

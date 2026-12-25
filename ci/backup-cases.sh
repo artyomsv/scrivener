@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Cases for deploy/ops/backup.sh: step 1 of the backup job with both databases. Steps 2 to 4 are in
-# ci/backup-object-cases.sh, the rest comes with the other steps (E15-06). ci/test-local-stack.sh reads this file after
+# ci/backup-object-cases.sh, steps 5 to 7 and the extra dump in ci/backup-keep-cases.sh. ci/test-local-stack.sh reads this file after
 # ci/dump-stream-cases.sh and uses the search, the planted programs and the test key of that file.
 # The job is the service "backup" of compose.yml.
 # shellcheck disable=SC2016 # Texts for the shell in the container and for the templates of Docker.
@@ -32,12 +32,19 @@ prepare_backup() {
     backup_table
     echo "ALTER TABLE test_backup OWNER TO keycloak;"
   } | sql dbname=keycloak >/dev/null
-  same "backup: there is an old status file" 200 \
-    "$(status admin -X PUT --data-binary TEST-status control/ops/backup-status.json)"
 }
 
+# A mark, so a run that writes the status file cannot hide
+plant_status() { # start of the title
+  same "$1: there is an old status file" 200 "$(status admin -X PUT --data-binary TEST-status control/ops/backup-status.json)"
+}
+status_stays() { # start of the title
+  same "$1: the old status file is still there" "TEST-status 200" "$(s3 admin control/ops/backup-status.json)"
+}
+
+job_words=() # the command, when it is not the one of compose.yml
 launch_backup() { # option of "docker compose run"...
-  docker compose run --detach --no-deps -T --name "$dump_name" "$@" backup >"$work/launch" 2>&1 </dev/null ||
+  docker compose run --detach --no-deps -T --name "$dump_name" "$@" backup "${job_words[@]}" >"$work/launch" 2>&1 </dev/null ||
     cat "$work/launch" >&2
 }
 
@@ -57,7 +64,7 @@ run_backup() { # as for launch_backup
 # Starts a slow upload and waits until a part of the first dump is sent.
 start_backup() { # as for launch_backup
   touch "$work/dump-start"
-  launch_backup -e RCLONE_BWLIMIT=1M -e RCLONE_S3_UPLOAD_CONCURRENCY=1 "$@"
+  launch_backup -e RCLONE_BWLIMIT=1M:off -e RCLONE_S3_UPLOAD_CONCURRENCY=1 "$@"
   wait_for 60 dump_sends || true
 }
 
@@ -95,7 +102,7 @@ test_backup_run() {
   same "backup: no capability, no new rights, and it is only in the network data" \
     "$(id -u):$(id -g) [ALL] [no-new-privileges:true] ${COMPOSE_PROJECT_NAME}_data" \
     "$(docker inspect -f '{{.Config.User}} {{.HostConfig.CapDrop}} {{.HostConfig.SecurityOpt}} {{range $name, $net := .NetworkSettings.Networks}}{{$name}} {{end}}' "$dump_name" | xargs)"
-  same "backup: the job gets only its secrets" "backup_recipient db_backup db_keycloak_backup s3_backup s3_backup_read tls_ca" \
+  same "backup: the job gets only its secrets" "backup_recipient db_backup db_keycloak_backup s3_backup s3_backup_read s3_backup_status tls_ca" \
     "$(docker inspect -f '{{range .Mounts}}{{println .Destination}}{{end}}' "$dump_name" | sed -n 's|^/run/secrets/||p' | LC_ALL=C sort | xargs)"
   search_backup docvault
   same "backup: an object comes while the job sends the first dump" 200 \
@@ -160,7 +167,7 @@ log_leaks() { # file
   if grep -qE "$dump_marker|CANARY|TEST-|test_" "$1"; then echo content; fi
 }
 
-# A pg_dump that also takes the session rows, and a date that writes into the log of the job
+# A pg_dump that also takes the session rows, and a date that also writes into the log of the job
 test_backup_planted() {
   local dump date
   dump=$(planted_tool pg_dump 'for word; do
@@ -171,7 +178,8 @@ export PATH=/usr/bin:/bin
 exec pg_dump "$@"')
   date=$(planted_tool date "cat /tmp/pgpass >&2
 echo \"\$PGHOST $dump_marker\" >&2
-echo 19700101T000000Z")
+export PATH=/usr/bin:/bin
+exec date \"\$@\"")
   launch_backup -v "$dump" -v "$date"
   same "backup: a planted run with session rows ends well" "exit 0" "$(end_dump)"
   restore_backup docvault
@@ -181,6 +189,7 @@ echo 19700101T000000Z")
 }
 
 test_backup_failures() {
+  plant_status backup
   sql <<<'REVOKE CONNECT ON DATABASE docvault FROM docvault_backup' >/dev/null
   same "backup: without the dump of docvault the job ends with a code" "dump_failed docvault_failed exit 1" "$(run_backup)"
   same "backup: then nothing of keycloak is sent, and the cut dump has no hash" docvault.dump.age "$(backup_objects)"
@@ -218,10 +227,11 @@ test_backup() {
   test_backup_planted
   test_backup_failures
   test_backup_tls
+  status_stays "backup, after these faults"
   sql dbname=docvault <<<'DROP TABLE test_backup, session.test_session' >/dev/null
   sql dbname=keycloak <<<'DROP TABLE test_backup' >/dev/null
   test_backup_copy
-  same "backup: the old status file is still there" "TEST-status 200" "$(s3 admin control/ops/backup-status.json)"
+  test_backup_keep
   same "backup: the log of the runs is there" yes "$([[ $(grep -c '^run ' "$work/backup-log") -ge 5 ]] && echo yes || echo no)"
   same "backup: no secret, address or table content is in the log" "" "$(log_leaks "$work/backup-log" | xargs)"
 }
