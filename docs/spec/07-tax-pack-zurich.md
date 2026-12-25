@@ -726,6 +726,7 @@ Names: `min`, `max`, `clamp(x, low, high)`. `S` = state column, `F` = federal co
 
 Notes on hard cases:
 
+- **Two papers, one amount:** two papers of one type, one issuer and one person can show the same money, for example a certificate of the year and a bill of one month. The line then shows the sum and is `NEEDS_CHECK` with `ch-zh-tax.note.paper_twice`. A missing issuer or person counts as the same one. Two papers are different if a checked field says so: `invoice_number` (C20), `period_from` (C02), `kind` (C03). C01 asks for each second certificate.
 - **C01 to C03, C20, amounts:** an amount below 0, in another currency or without a number is not counted. The line is `NEEDS_CHECK` without an amount.
 - **C07 to C09, only the main job:** the flat amount of the side job covers all its costs, also travel and meals (guide 2026, p. 13, number 5). So the boxes F and G of a certificate with `side_job` = yes do not count.
 - **C07 to C09, boxes F and G:** the AI model returns a box only if it has a cross (7.3). So a missing value can be a cross that nobody saw: the line is `NEEDS_CHECK` until a person checked "yes" or "no". The same holds without a certificate of the main job, and if only some of the certificates have the cross. The note is `ch-zh-tax.note.certificate_unclear`.
