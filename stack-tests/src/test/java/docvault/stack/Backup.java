@@ -107,7 +107,7 @@ final class Backup {
     String runWithPgDump(String script) throws IOException {
         Path program = folder.resolve("pg_dump");
         Files.writeString(program, script);
-        Files.setPosixFilePermissions(program, PosixFilePermissions.fromString("rwxr-xr-x"));
+        Files.setPosixFilePermissions(program, PosixFilePermissions.fromString("rwx------"));
         return run(List.of("--volume", program + ":/usr/local/bin/pg_dump:ro"));
     }
 
