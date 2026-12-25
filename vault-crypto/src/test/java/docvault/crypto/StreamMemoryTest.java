@@ -8,6 +8,7 @@ import docvault.crypto.StreamMemoryProgram.Use;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.concurrent.TimeUnit;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -66,19 +67,19 @@ class StreamMemoryTest {
 
     private Result run(Use use) throws IOException, InterruptedException {
         Path output = folder.resolve("TEST-" + use + ".txt");
-        Process process =
-                new ProcessBuilder(
-                                Path.of(System.getProperty("java.home"), "bin", "java").toString(),
-                                "-Xmx64m",
-                                "-XX:-UsePerfData",
-                                "-cp",
-                                System.getProperty("java.class.path"),
-                                StreamMemoryProgram.class.getName(),
-                                use.name(),
-                                folder.toString())
-                        .redirectErrorStream(true)
-                        .redirectOutput(output.toFile())
-                        .start();
+        List<String> command =
+                List.of(
+                        Path.of(System.getProperty("java.home"), "bin", "java").toString(),
+                        "-Xmx64m",
+                        "-XX:-UsePerfData",
+                        "-cp",
+                        System.getProperty("java.class.path"),
+                        StreamMemoryProgram.class.getName(),
+                        use.name(),
+                        folder.toString());
+        // nosemgrep: command-injection-process-builder a test starts our own class without a shell
+        ProcessBuilder builder = new ProcessBuilder(command);
+        Process process = builder.redirectErrorStream(true).redirectOutput(output.toFile()).start();
         try {
             assertTrue(process.waitFor(2, TimeUnit.MINUTES), "the program does not end");
         } finally {
