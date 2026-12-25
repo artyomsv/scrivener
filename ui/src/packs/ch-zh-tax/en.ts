@@ -558,7 +558,7 @@ export const en: Record<string, string> = {
   "ch-zh-tax.note.own_entry_only": "Your entry, without a calculation.",
   "ch-zh-tax.note.answer_missing": "An answer is missing for this line.",
   "ch-zh-tax.note.paper_twice":
-    "Check: two papers of the same issuer can show the same amount, for example for the year and for one month. It would then be counted twice.",
+    "Check: two papers of the same issuer, or two amounts on one paper, can show the same money, for example for the year and for one month. It would then be counted twice. Two similar names or a short form can be the same bank or insurer.",
   "ch-zh-tax.note.part_missing":
     "Another line that is needed here has no amount yet.",
   "ch-zh-tax.note.part_year":
@@ -603,7 +603,7 @@ export const en: Record<string, string> = {
   "ch-zh-tax.note.pension_amount_unusable":
     "An amount is missing, below zero or not in Swiss francs.",
   "ch-zh-tax.note.pillar3a_fund_contradicts":
-    "Contradiction: the salary certificate shows contributions to the pension fund (2nd pillar), your answer is no.",
+    "Contradiction: a paper or your own entry shows contributions to the pension fund (2nd pillar), your answer is no.",
   "ch-zh-tax.note.pillar3a_income_unclear":
     "The earned income is not clear. The deduction for pillar 3a depends on it.",
   "ch-zh-tax.note.pillar3a_not_fully_paid":
@@ -632,7 +632,7 @@ export const en: Record<string, string> = {
   "ch-zh-tax.note.premium_person":
     "To check: a paper names a person who is not in this tax return, or for whom there is no deduction.",
   "ch-zh-tax.note.premium_interest":
-    "A bank paper shows income, but not how much of it is interest from savings. Please check it and enter the amount yourself.",
+    "A bank paper or your own entry shows income, but not how much of it is interest from savings. Please check it and enter the amount yourself.",
   "ch-zh-tax.note.premium_children":
     "The child deduction fits no number of children. The maximum deduction depends on it.",
   "ch-zh-tax.note.premium_supported":
@@ -640,7 +640,6 @@ export const en: Record<string, string> = {
   "ch-zh-tax.step.transfer": "Carried over from the form",
   "ch-zh-tax.step.premium_base":
     "Maximum deduction without children and supported people",
-  "ch-zh-tax.note.test_only_ui": "TEST",
   "ch-zh-tax.step.premium_child":
     "Additional deduction in proportion to the child deduction",
   "ch-zh-tax.step.premium_supported":

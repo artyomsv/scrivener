@@ -5,6 +5,8 @@
 #   ci/merge-check.sh --pull-request <commit>        the last commit of a pull request, before a
 #                                                    merge, when GitHub does not enforce the checks
 #
+#   ci/merge-check.sh --only <check> ...            one check of the list, as in "images gate"
+#
 # The checks are in ci/required-checks. ci/trusted-runs.sh decides which run counts; the newest one
 # decides about the result. A pull request brings its own checks, so a person reads its changes in
 # .github, ci and arch first (part 11, section 5).
@@ -26,6 +28,7 @@ fail() {
 }
 
 minutes=0
+only=""
 place=master
 while [[ ${1:-} == --* ]]; do
   case $1 in
@@ -35,6 +38,11 @@ while [[ ${1:-} == --* ]]; do
       shift
       ;;
     --pull-request) place=pull-request ;;
+    --only)
+      only=${2:-}
+      [[ -n $only ]] || fail "--only needs the name of a check"
+      shift
+      ;;
     *) fail "unknown option" ;;
   esac
   shift
@@ -46,7 +54,9 @@ commit=$1
 rows=$(
   sed -e 's/\r$//' -e '/^#/d' -e '/^ *$/d' -e 's/ *| */|/g' "$here/required-checks" |
     while IFS='|' read -r check workflow on_master _; do
-      if [[ $place == master ]]; then
+      if [[ -n $only ]]; then
+        [[ $check == "$only" ]] || continue
+      elif [[ $place == master ]]; then
         [[ $on_master == master ]] || continue
       else
         # A check whose workflow does not exist yet. ci/private-mode-check.sh names it.

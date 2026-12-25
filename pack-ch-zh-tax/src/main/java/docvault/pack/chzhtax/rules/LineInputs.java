@@ -38,10 +38,19 @@ record LineInputs(
         return all.stream().filter(inputs -> inputs.line().equals(line)).findFirst().orElseThrow();
     }
 
-    /** The formula then says what is missing on the paper. */
-    boolean hasPaper(YearFacts facts) {
+    /** Not a paper of the other person. The formula then says what is missing on the paper. */
+    boolean hasPaper(YearFacts facts, Household household) {
         return facts.documents().stream()
-                .anyMatch(paper -> types.stream().anyMatch(type -> PaperPart.isOf(paper, type)));
+                .filter(paper ->
+                        Fault.is("paper_of_the_other") || household.owns(who, paper) != Match.NO)
+                .anyMatch(paper ->
+                        types.stream()
+                                .anyMatch(type ->
+                                        !(type.equals("transport_pass")
+                                                        && Fault.is("ticket_always"))
+                                                && !(type.equals("childcare_statement")
+                                                        && Fault.is("childcare_always"))
+                                                && PaperPart.isOf(paper, type)));
     }
 
     static Builder line(String section, int code) {

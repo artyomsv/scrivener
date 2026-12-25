@@ -113,9 +113,11 @@ final class GuideTexts {
                     text("note.answer_missing", "Für diese Zeile fehlt eine Antwort."),
                     text(
                             "note.paper_twice",
-                            "Prüfen: Zwei Belege desselben Ausstellers können denselben Betrag"
-                                    + " zeigen, zum Beispiel für das Jahr und für einen Monat."
-                                    + " Er wäre dann doppelt gezählt."),
+                            "Prüfen: Zwei Belege desselben Ausstellers oder zwei Beträge auf einem"
+                                    + " Beleg können dasselbe Geld zeigen, zum Beispiel für das Jahr"
+                                    + " und für einen Monat. Es wäre dann doppelt gezählt. Zwei"
+                                    + " ähnliche Namen oder eine Abkürzung können dieselbe Bank oder"
+                                    + " Versicherung sein."),
                     text(
                             "note.part_missing",
                             "Eine andere Zeile, die es hier braucht, hat noch keinen Betrag."),

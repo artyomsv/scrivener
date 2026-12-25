@@ -28,6 +28,11 @@ record TravelCosts(YearConstants constants, Column column) {
         List<ValueFact> passes = job.values(PASS, "amount");
         List<DocumentFact> papers = job.papers(PASS);
         Box free = job.box("free_transport");
+        boolean foreign =
+                papers.stream().anyMatch(paper -> !Household.isOfAdults(job.facts(), paper));
+        if (foreign && !Fault.is("foreign_ticket") && !free.crossed() && !job.isGiven(TICKET)) {
+            return JobSteps.nothing(AssetTexts.OTHER_OWNER);
+        }
         if (!isKind(job, "PUBLIC")) {
             boolean cost = !papers.isEmpty() || job.isGiven(TICKET);
             return cost && !(free.crossed() && free.sure())
@@ -43,11 +48,10 @@ record TravelCosts(YearConstants constants, Column column) {
         }
         // The own entry is for all tickets. Without it, a paper without its cost would be left out.
         if (!areCosts(passes, own)
-                || (own.isPresent() && !papers.stream().allMatch(TravelCosts::hasCost))) {
+                || (own.isEmpty() && !papers.stream().allMatch(TravelCosts::hasCost))) {
             return JobSteps.nothing(GuideNotes.TRAVEL_TICKET);
         }
-        boolean twice =
-                own.isPresent() && SamePaper.isAmong(papers, "invoice_number", "valid_from");
+        boolean twice = own.isEmpty() && SamePaper.isAmong(papers, "invoice_number", "valid_from");
         return ticket(
                 job.who().own(TICKET),
                 passes,
@@ -146,6 +150,12 @@ record TravelCosts(YearConstants constants, Column column) {
         if (free.crossed()) {
             return free(free).limit(limit).round(free.doubt(), Optional.of(GuideNotes.TRAVEL_FREE));
         }
+        Optional<String> open =
+                open(job, 1, ticket(job), otherLines)
+                        .or(() -> open(job, 4, motorVehicle(job), otherLines));
+        if (open.isPresent() && !Fault.is("travel_part")) {
+            return JobSteps.nothing(open.get());
+        }
         if (otherLines.isEmpty()) {
             return JobSteps.nothing();
         }
@@ -156,6 +166,15 @@ record TravelCosts(YearConstants constants, Column column) {
             sum = sum.add(line.getValue().amount());
         }
         return new JobSteps().add("travel_sum", sum, operands).limit(limit).round(free.doubt());
+    }
+
+    /** The note of a line that has no amount yet. A sum without it would look complete. */
+    private Optional<String> open(
+            JobFacts job, int line, Result result, Map<String, Money> otherLines) {
+        boolean known =
+                !result.steps().isEmpty()
+                        || otherLines.containsKey(JobCosts.lineId(job.who(), column, line));
+        return known ? Optional.empty() : result.doubt();
     }
 
     private static Result freeOfCost(Box box) {

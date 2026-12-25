@@ -3,12 +3,18 @@ package docvault.pack.chzhtax.rules;
 import static docvault.pack.chzhtax.rules.PensionAsserts.assertAmount;
 import static docvault.pack.chzhtax.rules.PensionAsserts.assertDoubt;
 import static docvault.pack.chzhtax.rules.PensionAsserts.assertReady;
+import static docvault.pack.chzhtax.rules.PensionAsserts.salary;
+import static docvault.pack.chzhtax.rules.PensionAsserts.withoutFund;
+import static docvault.pack.chzhtax.rules.PensionCase.CENT;
+import static docvault.pack.chzhtax.rules.PensionCase.INCOME;
+import static docvault.pack.chzhtax.rules.PensionCase.SMALL;
 import static docvault.pack.chzhtax.rules.PensionCase.money;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import docvault.arch.Covers;
 import docvault.pack.api.GuideField;
 import docvault.pack.api.GuideFieldState;
+import docvault.pack.api.ValueType;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
@@ -109,6 +115,91 @@ class PensionPapersTest {
             known.paper(PURCHASE, person, Map.of("amount", money(ONE)));
             assertOpen(AssetTexts.OTHER_OWNER, known.line(LINE_280));
         }
+    }
+
+    /** Else both adults would get the deduction. */
+    @Test
+    void aCertificateOfAnotherPersonCountsForNobody() {
+        for (UUID person : List.of(TestYear.CHILD, TestYear.id("TEST-unknown"))) {
+            PensionCase known = PensionCase.couple().ordinary(ONE);
+            known.paper(CERTIFICATE, person, Map.of("paid_ordinary", money(ONE)));
+            for (String line : List.of("262", "263", "260.state", "261.federal")) {
+                assertOpen(AssetTexts.OTHER_OWNER, known.line("deductions." + line));
+            }
+            assertEquals(GuideFieldState.EMPTY, known.line("deductions.276").state());
+
+            known.paper(
+                    CERTIFICATE,
+                    person,
+                    Map.of("paid_purchase", money(ONE), "purchase_for_year", "2025"));
+            for (String line : List.of("276", "278", "264.state")) {
+                assertOpen(AssetTexts.OTHER_OWNER, known.line("deductions." + line));
+            }
+        }
+    }
+
+    /** For example a part and the total. A purchase for each of two years is no question. */
+    @Test
+    void twoAmountsOnOneCertificateAreAQuestion() {
+        PensionCase ordinary =
+                PensionCase.single()
+                        .paper(
+                                certificate()
+                                        .francs("paid_ordinary", "1")
+                                        .francs("paid_ordinary", "1"));
+        assertDoubt(GuideNotes.PAPER_TWICE, ordinary.line("deductions.262"));
+        assertAmount(TWO, ordinary.line("deductions.262"));
+
+        for (String year : List.of("2024", "2025")) {
+            GuideField line =
+                    PensionCase.single()
+                            .paper(
+                                    certificate()
+                                            .francs("paid_purchase", "1")
+                                            .francs("paid_purchase", "1")
+                                            .word("purchase_for_year", ValueType.YEAR, "2025")
+                                            .word("purchase_for_year", ValueType.YEAR, year))
+                            .line("deductions.276");
+            if (year.equals("2025")) {
+                assertDoubt(GuideNotes.PAPER_TWICE, line);
+                assertAmount(TWO, line);
+            } else {
+                assertReady(TWO, line);
+            }
+        }
+    }
+
+    /** A purchase is a contribution to a pension fund too. */
+    @Test
+    void aPurchaseAgainstTheAnswerIsFound() {
+        List<PensionCase> contradictions =
+                List.of(
+                        withoutFund(SMALL, INCOME).fundPurchase(CENT),
+                        withoutFund(SMALL, INCOME)
+                                .paper("pension_fund_purchase", TestYear.PRIMARY, Map.of()),
+                        withoutFund(SMALL, INCOME).own("line_280", CENT),
+                        salary(withoutFund(SMALL, INCOME), "pension_fund_purchase", CENT));
+        for (PensionCase known : contradictions) {
+            assertDoubt(PensionTexts.FUND_CONTRADICTS, known.line("deductions.260.state"));
+        }
+
+        assertReady(
+                SMALL,
+                withoutFund(SMALL, INCOME)
+                        .fundPurchase(BigDecimal.ZERO)
+                        .own("line_280", BigDecimal.ZERO)
+                        .line("deductions.260.state"));
+        // The amount can be of the other person, who has a pension fund.
+        PensionCase both =
+                PensionCase.couple()
+                        .says("pension_fund_p1", "NO")
+                        .ordinary(SMALL)
+                        .own("line_280", CENT);
+        assertReady(SMALL, both.line("deductions.260.state"));
+    }
+
+    private static TestPaper certificate() {
+        return new TestPaper("certificate", CERTIFICATE, TestYear.PRIMARY);
     }
 
     @Test

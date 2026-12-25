@@ -54,7 +54,7 @@ record PremiumLimit(String lineId, boolean couple, Limits limits) implements For
                                 .anyMatch(amount -> amount.amount().signum() > 0)
                         || CLAIMED.stream()
                                 .flatMap(entry -> data.answers().amount(entry).stream())
-                                .anyMatch(amount -> amount.amount().signum() < 0);
+                                .anyMatch(amount -> amount.amount().signum() > 0);
         if (paid) {
             return limit(limits.withPension());
         }
@@ -97,7 +97,7 @@ record PremiumLimit(String lineId, boolean couple, Limits limits) implements For
                 fields.stream()
                         .flatMap(field -> data.values(Who.ANY, paper, field).stream())
                         .toList();
-        return amounts.stream().anyMatch(PremiumLimit::isPaidOrUnread);
+        return amounts.isEmpty() || amounts.stream().anyMatch(PremiumLimit::isPaidOrUnread);
     }
 
     private static boolean isPaidOrUnread(ValueFact value) {

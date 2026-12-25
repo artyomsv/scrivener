@@ -3,7 +3,6 @@ package docvault.pack.chzhtax.rules;
 import docvault.pack.api.Money;
 import docvault.pack.api.OwnEntry;
 import docvault.pack.api.YearFacts;
-import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -31,11 +30,7 @@ record PremiumDeduction(String lineId, String paid, String limit) implements For
                 steps.min(
                         List.of(
                                 Steps.reference(paid, otherLines.get(paid)),
-                                Steps.reference(
-                                        limit,
-                                        new Money(
-                                                otherLines.get(limit).amount().add(BigDecimal.ONE),
-                                                "CHF")))));
+                                Steps.reference(limit, otherLines.get(limit)))));
         return new Result(steps.all(), Optional.empty());
     }
 }

@@ -3,6 +3,7 @@ import {
   formatAiCost,
   formatDate,
   formatFileSize,
+  formatClock,
   formatMoney,
   formatPercent,
   formatTime,
@@ -58,6 +59,11 @@ it("formatDate turns the parts around and refuses other forms", () => {
   expect(formatDate("2026-12-31")).toBe("31.12.2026");
   expect(formatDate("1970-01-01")).toBe("01.01.1970");
   expect(() => formatDate("1970-01-01T00:00:00Z")).toThrow(/^This is no date$/);
+});
+
+it("formatClock shows only the hours and minutes of the device", () => {
+  expect(formatClock(new Date(1970, 0, 1, 4, 7).toISOString())).toBe("04:07");
+  expect(() => formatClock("TEST")).toThrow(/^This is no time$/);
 });
 
 it("formatTime shows the time zone of the device with 24 hours", () => {

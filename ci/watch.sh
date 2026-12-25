@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Looks at the other workflows for watch.yml (part 11, section 4.7), because a workflow that never
-# starts cannot report that it is broken. Five checks:
+# starts cannot report that it is broken. Six checks:
 #
 #   ci/watch.sh [<file for the green workflows>]
 #
@@ -11,6 +11,7 @@
 #   3. the cache of the repository is smaller than 7 GB
 #   4. no entry of ci/exceptions/ or of a quarantine.yaml ends in the next 3 days
 #   5. the last scheduled run of each workflow is green. A run without an end does not count
+#   6. master has a cache of Gradle. java-fast stays green when it cannot save one
 #
 # Prints one line for each fault. The file gets one line for each workflow that is green in check 5:
 # ci/watch-issue.sh needs it to say that a workflow is green again. The lines go into a public issue.
@@ -175,6 +176,17 @@ check_cache() {
   fi
 }
 
+# Without it each job with Java loads all libraries again, and only a warning in one log says why.
+check_gradle_cache() {
+  local count
+  get "actions/caches?ref=refs/heads/master&key=gradle-&per_page=1" "$work/answer"
+  count=$(jq '.total_count | numbers' "$work/answer") || fail "cannot read the list of caches"
+  [[ $count =~ ^[0-9]+$ ]] || fail "cannot read the list of caches"
+  if [[ $count -eq 0 ]]; then
+    found "\`master\` has no cache of Gradle, so each job loads all libraries again. The job java-fast saves it"
+  fi
+}
+
 # On the day after its end an entry stops each pull request.
 check_entries() {
   local files file entries
@@ -201,6 +213,7 @@ check_entries() {
 
 check_workflows
 check_cache
+check_gradle_cache
 check_entries
 cat "$work/found"
 [[ ! -s $work/found ]]

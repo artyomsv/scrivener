@@ -83,7 +83,9 @@ start() { # prints yes when all services work
 
 states() { docker compose ps --all --format '{{.Service}} {{.State}} {{.Health}} {{.ExitCode}}' | LC_ALL=C sort; }
 
-within() { docker compose exec -T "$@" 2>&1; } # service, command
+# Service, command. Without the number, Compose 2.38.2 takes a container of "docker compose run" first, and
+# it can end at any moment.
+within() { docker compose exec --index 1 -T "$@" 2>&1; }
 
 inspect() { # service, template
   docker inspect -f "$2" "$(docker compose ps --all --quiet "$1")"

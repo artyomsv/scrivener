@@ -4,11 +4,13 @@ import docvault.pack.api.Money;
 import docvault.pack.api.Operand;
 import docvault.pack.api.Step;
 import docvault.pack.api.ValueFact;
+import docvault.pack.api.ValueState;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.stream.IntStream;
+import java.util.stream.Stream;
 
 /**
  * The most that one person can deduct as ordinary contributions to pillar 3a (docs/spec/07, rule
@@ -23,6 +25,7 @@ import java.util.stream.IntStream;
 record Pillar3aLimit(List<Step> steps, List<Operand> operands, Optional<String> doubt) {
 
     private static final String INCOME = "ch-zh-tax.line.income.";
+    private static final String PURCHASE = "pension_fund_purchase";
 
     /** Salaries and self-employment, by the codes of person 1. */
     private static final int[] EARNED = {100, 102, 120, 122};
@@ -58,7 +61,7 @@ record Pillar3aLimit(List<Step> steps, List<Operand> operands, Optional<String> 
         }
         BigDecimal share = steps.percent(earned, constants.rate());
         Optional<String> doubt = Optional.empty();
-        if (hasFundOnPaper(who, data)) {
+        if (hasFund(who, data)) {
             doubt = Optional.of(PensionTexts.FUND_CONTRADICTS);
         } else if (share.compareTo(constants.large().value()) < 0
                 && paid.compareTo(share) >= 0
@@ -90,10 +93,39 @@ record Pillar3aLimit(List<Step> steps, List<Operand> operands, Optional<String> 
         return new Pillar3aLimit(List.of(), List.of(), Optional.of(note));
     }
 
-    private static boolean hasFundOnPaper(Who who, ReturnFacts data) {
-        List<ValueFact> contributions =
-                data.values(who, "salary_certificate", "pension_fund_ordinary");
-        return contributions.stream().anyMatch(ReturnFacts::isMoreThanZero);
+    /** A salary certificate, a purchase, or an own amount for the purchases. */
+    private static boolean hasFund(Who who, ReturnFacts data) {
+        boolean salary =
+                Stream.of("pension_fund_ordinary", PURCHASE)
+                        .filter(field -> !(field.equals(PURCHASE) && Fault.is("fund_salary")))
+                        .flatMap(field -> data.values(who, "salary_certificate", field).stream())
+                        .anyMatch(Pillar3aLimit::isPaidOrUnread);
+        boolean bought =
+                data.papers(who, PURCHASE).stream()
+                                .anyMatch(paper ->
+                                        !Fault.is("fund_empty")
+                                                && Paper.values(paper, "amount").isEmpty())
+                        || data.values(who, PURCHASE, "amount").stream()
+                                .filter(value -> !Fault.is("fund_paper"))
+                                .anyMatch(Pillar3aLimit::isPaidOrUnread);
+        return salary || bought || hasOwnPurchase(data);
+    }
+
+    private static boolean isPaidOrUnread(ValueFact value) {
+        return value.state() != ValueState.CHECKED || ReturnFacts.isMoreThanZero(value);
+    }
+
+    /** Line 280 is for both persons. It says nothing if one of them has a pension fund. */
+    private static boolean hasOwnPurchase(ReturnFacts data) {
+        boolean known =
+                Stream.of(Who.ONE, Who.TWO)
+                        .anyMatch(who -> data.answers().says(who.own("pension_fund"), "YES"));
+        return (!known || Fault.is("fund_of_the_other"))
+                && !Fault.is("fund_own")
+                && data.answers()
+                        .amount("line_280")
+                        .filter(own -> own.amount().signum() != 0)
+                        .isPresent();
     }
 
     private static boolean hasOtherIncome(Who who, ReturnFacts data, Map<String, Money> lines) {

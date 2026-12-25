@@ -202,7 +202,12 @@ final class GuideBuilder {
                 .filter(field -> parts.contains(field.id()))
                 .filter(field -> field.amount().isEmpty() && !SETTLED.contains(field.state()))
                 .findFirst()
-                .map(field -> field.noteKey().orElse(GuideNotes.PART_MISSING))
+                .map(field ->
+                        field.noteKey()
+                                .orElse(
+                                        Fault.is("part_note")
+                                                ? GuideNotes.ANSWER_MISSING
+                                                : GuideNotes.PART_MISSING))
                 .map(note -> new Result(List.of(), Optional.empty(), Optional.of(note)));
     }
 
@@ -220,7 +225,7 @@ final class GuideBuilder {
                 && (onlyRole
                         || !papers.values().isEmpty()
                         || papers.open()
-                        || input.hasPaper(facts)
+                        || input.hasPaper(facts, household)
                         || sources.stream()
                                 .anyMatch(field -> field.state() != GuideFieldState.EMPTY));
     }
@@ -257,9 +262,15 @@ final class GuideBuilder {
                             ? GuideNotes.OWN_ENTRY_USED
                             : GuideNotes.OWN_ENTRY_ONLY);
         }
-        return reasons.contains(Reason.ANSWER_MISSING)
+        Optional<String> doubt = result.flatMap(Result::doubt);
+        // No answer helps if the paper is of a person outside the return.
+        boolean missing =
+                reasons.contains(Reason.ANSWER_MISSING)
+                        && (Fault.is("foreign_note")
+                                || !doubt.equals(Optional.of(AssetTexts.OTHER_OWNER)));
+        return missing
                 ? Optional.of(GuideNotes.ANSWER_MISSING)
-                : result.flatMap(found -> found.doubt().or(found::note));
+                : doubt.or(() -> result.flatMap(Result::note));
     }
 
     /** The fields of other lines. The state tax never uses an amount of the federal tax. */

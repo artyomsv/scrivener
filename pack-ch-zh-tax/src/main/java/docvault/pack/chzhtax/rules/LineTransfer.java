@@ -23,7 +23,7 @@ record LineTransfer(String lineId, String from) implements Formula {
             return new Result(List.of(), Optional.empty());
         }
         Steps steps = new Steps();
-        steps.add("test_without_text", List.of(Steps.reference(from, amount)), amount.amount());
+        steps.add("transfer", List.of(Steps.reference(from, amount)), amount.amount());
         return new Result(steps.all(), Optional.empty());
     }
 }

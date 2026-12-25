@@ -35,7 +35,7 @@ record PremiumLimitSum(String lineId, String couple, String single, Extra childr
     public Set<String> parts(YearFacts facts) {
         return Stream.of(
                         amounts(facts).stream(),
-                        children.deductions().stream().limit(0),
+                        children.deductions().stream().filter(line -> !Fault.is("child_part")),
                         supported.deductions().stream())
                 .flatMap(lines -> lines)
                 .collect(Collectors.toSet());

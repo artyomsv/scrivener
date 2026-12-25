@@ -23,8 +23,8 @@ final class PensionTexts {
                     AMOUNT_UNUSABLE,
                     "Ein Betrag fehlt, ist negativ oder nicht in Franken.",
                     FUND_CONTRADICTS,
-                    "Widerspruch: Der Lohnausweis zeigt Beiträge an die 2. Säule, Ihre Antwort ist"
-                            + " Nein.",
+                    "Widerspruch: Ein Beleg oder Ihre Eingabe zeigt Beiträge an die 2. Säule, Ihre"
+                            + " Antwort ist Nein.",
                     INCOME_UNCLEAR,
                     "Das Erwerbseinkommen ist nicht klar. Davon hängt der Abzug für die Säule 3a"
                             + " ab.",

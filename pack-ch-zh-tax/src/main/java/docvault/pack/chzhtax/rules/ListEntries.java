@@ -143,13 +143,14 @@ final class ListEntries {
     private static boolean hasColumn(DocumentFact paper, ListColumn column) {
         boolean statement = PaperPart.isOf(paper, "bank_tax_statement");
         return switch (column) {
-            case TAX_VALUE, INCOME_A, INCOME_B -> PaperPart.isOf(paper, "bank_interest_statement");
+            case TAX_VALUE, INCOME_A, INCOME_B ->
+                    statement || PaperPart.isOf(paper, "bank_interest_statement");
             case DEBT ->
                     PaperPart.isOf(paper, "debt_statement")
                             || (statement
                                     && Paper.values(paper, "debt_total").stream()
-                                            .noneMatch(ReturnFacts::isMoreThanZero));
-            case INSURANCE -> PaperPart.isOf(paper, "debt_statement");
+                                            .anyMatch(ReturnFacts::isMoreThanZero));
+            case INSURANCE -> PaperPart.isOf(paper, "life_insurance_value");
         };
     }
 }

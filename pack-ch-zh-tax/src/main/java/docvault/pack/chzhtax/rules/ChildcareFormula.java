@@ -59,7 +59,7 @@ record ChildcareFormula(
 
     /** A bill of one month and the statement of the year. The pack cannot see their months. */
     private static Optional<String> twice(YearFacts facts) {
-        return SamePaper.isAmong(ChildcarePapers.documents(facts).subList(0, 1))
+        return SamePaper.isAmong(ChildcarePapers.documents(facts))
                 ? Optional.of(GuideNotes.PAPER_TWICE)
                 : Optional.empty();
     }

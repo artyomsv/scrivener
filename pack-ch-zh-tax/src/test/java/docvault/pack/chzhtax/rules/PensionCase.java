@@ -116,6 +116,12 @@ final class PensionCase {
         return this;
     }
 
+    /** For a paper that has a field twice. */
+    PensionCase paper(TestPaper paper) {
+        year.document(paper.build());
+        return this;
+    }
+
     private static ValueFact value(String paper, String field, String text) {
         Optional<Money> money =
                 text.matches("[A-Z]{3} .*")
