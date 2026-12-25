@@ -157,9 +157,7 @@ Source: [section 24](spec/08-user-interface.md#24-open-points).
 | Point | Closed by |
 |---|---|
 | React Aria and Trusted Types work with the strict CSP. For buttons, links, fields, lists, dialogs, the side panel, menus, tabs, tooltips and Lingui, `ci/component-page.sh` finds no report in Chromium behind the image `web`, also when the browser says that it is an iPhone. `ci/browser-set.sh` finds none on the start page in the real stack. Open: a list and a dialog in Safari on a real iPhone, also with its keyboard open | Slice 2 |
-| All finished pages (`e2e/pages.ts`), form fields and their lists keep borders, focus and icons in the high contrast mode of the system (08, sections 16 and 19). They are drawn with borders for this. The tests prove that the focus ring is an outline and that no word is cut, but Chromium in CI did not replace the colours, so nobody has seen it | Slice 2, a person with this mode switched on |
-| The Tab key reaches a radio group in which nothing is chosen. The shared check of the pages (10, section 14.2) does not ask for it | A test of the first page with such a group |
-| The finished pages are accessible in Firefox and Safari, and with a real screen reader. The shared check runs only in Chromium | Full run in Firefox and WebKit; T-A11-07 by hand |
+| Form fields and their lists keep borders, focus and icons in the high contrast mode of the system (08, section 16). They are drawn with borders for this, but Chromium in CI did not replace the colours, so nobody has seen it | Slice 2 |
 | Filling of the vault code by other password apps, in Firefox and on Android. No result yet ([record](spikes/spike-1-vault-code.md)) | Spike 1. Pasting and typing always work |
 | QR code: uqr 0.1.3 draws it and passes the CSP ([record](spikes/spike-1-vault-code.md)). Open: the library that reads it, and paper with a real camera | Slice 7 |
 | The privacy page (P31) names no contact of the operator and no countries, because nobody has given them. A lawyer has not read its text, so it is marked as a draft | The operator and a lawyer, before the first invited household (E31-24) |

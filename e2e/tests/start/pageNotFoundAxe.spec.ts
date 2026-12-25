@@ -1,4 +1,4 @@
-import { pageFaults } from "../../fixtures/accessibility.ts";
+import { axeFaults } from "../../fixtures/axe.ts";
 import { expect, test } from "../../fixtures/listeners.ts";
 
 // See startPageAxe.spec.ts.
@@ -10,21 +10,32 @@ const HEADING = {
   de: "Diese Seite gibt es nicht.",
 };
 
-for (const locale of ["en-GB", "de-CH"]) {
-  test.describe(() => {
-    test.use({ locale });
+for (const theme of ["light", "dark"] as const) {
+  for (const locale of ["en-GB", "de-CH"]) {
+    test.describe(() => {
+      test.use({
+        locale,
+        colorScheme: theme,
+        viewport: { width: 320, height: 568 },
+      });
 
-    test(
-      `T-A11-01, T-A11-03 and T-A11-05 on page not found: ${locale}`,
-      TAGS,
-      async ({ page }) => {
-        await page.goto("/TEST-unknown");
-        const heading = page.getByRole("heading", { level: 1 });
-        await expect(heading).toHaveText(
-          locale === "de-CH" ? HEADING.de : HEADING.en,
-        );
-        expect(await pageFaults(page, "P32")).toEqual([]);
-      },
-    );
-  });
+      test(
+        `axe finds nothing on page not found at 320 px: ${theme} ${locale}`,
+        TAGS,
+        async ({ page }) => {
+          await page.goto("/TEST-unknown");
+          const heading = page.getByRole("heading", { level: 1 });
+          await expect(heading).toHaveText(
+            locale === "de-CH" ? HEADING.de : HEADING.en,
+          );
+          const tooWide = await page.evaluate(() => {
+            const { scrollWidth, clientWidth } = document.documentElement;
+            return scrollWidth - clientWidth;
+          });
+          expect(tooWide).toBe(0);
+          expect(await axeFaults(page)).toEqual([]);
+        },
+      );
+    });
+  }
 }

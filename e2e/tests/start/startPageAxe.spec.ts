@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { pageFaults } from "../../fixtures/accessibility.ts";
+import { axeFaults } from "../../fixtures/axe.ts";
 import { expect, test } from "../../fixtures/listeners.ts";
 import { breakLoginService, openWithReason, SENTENCE } from "./welcome.ts";
 
@@ -25,6 +25,21 @@ const BUTTONS = {
   de: { login: "Anmelden", again: "Erneut versuchen" },
 };
 
+/** How many parts are wider than the page. The page cuts the drawing, so look at the words too. */
+async function tooWide(page: Page): Promise<number> {
+  const cut = await page
+    .getByRole("heading")
+    .evaluateAll(
+      (headings) =>
+        headings.filter((each) => each.scrollWidth > each.clientWidth).length,
+    );
+  const isWide = await page.evaluate(() => {
+    const { scrollWidth, clientWidth } = document.documentElement;
+    return scrollWidth > clientWidth;
+  });
+  return cut + Number(isWide);
+}
+
 for (const [state, open] of Object.entries(STATES)) {
   for (const language of ["en", "de"] as const) {
     test.describe(() => {
@@ -35,7 +50,7 @@ for (const [state, open] of Object.entries(STATES)) {
       });
 
       test(
-        `T-A11-01, T-A11-03 and T-A11-05 on the start page: ${state} ${language}`,
+        `T-A11-01 and T-A11-03 at 320 x 568 px: ${state} ${language}`,
         { tag: ["@pr", "@NFR-65"] },
         async ({ page }) => {
           // Else axe can see half a change of a colour.
@@ -55,7 +70,10 @@ for (const [state, open] of Object.entries(STATES)) {
           );
           await page.evaluate(() => document.fonts.ready.then(() => null));
           await expect(button).toBeInViewport({ ratio: 1 });
-          expect(await pageFaults(page, "P01")).toEqual([]);
+          expect(await tooWide(page)).toBe(0);
+          expect(await axeFaults(page)).toEqual([]);
+          await page.emulateMedia({ colorScheme: "dark" });
+          expect(await axeFaults(page)).toEqual([]);
         },
       );
     });

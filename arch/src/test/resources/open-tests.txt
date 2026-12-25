@@ -2,6 +2,7 @@
 # The one who writes a test removes its line. Nobody adds a line for a new requirement: it comes
 # with its test.
 T-A11-02
+T-A11-05
 T-A11-06
 T-AGT-01
 T-AGT-02
