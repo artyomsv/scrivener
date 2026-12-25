@@ -303,6 +303,7 @@ A workflow that never starts cannot report that it is broken. So a second one lo
 3. The cache of the repository is below 7 GB (T); the GitHub limit is 10 GB.
 4. No quarantine entry (7.7) or exception of 09, section 6 ends in the next 3 days. Without this warning, the day after the end date stops **every** pull request, also an urgent repair.
 5. The last scheduled run of each workflow is green. Each other end is a fault, also a cancelled run. A run by a push or by hand does not count, and a run without an end does not hide a red one. After a repair the fault ends when the red run is started again and is green, or with the next scheduled run.
+6. `master` has a cache of Gradle (4.10). `java-fast` stays green when it cannot save one, because a fault of the cache service must not stop `master`. Without the cache each job with Java needs 1 to 2 minutes more.
 
 An issue text holds only names of our workflows, numbers, days and our own commit IDs, and for check 4 the file, ID and place of the entry from our own files. Never a branch name, a title or a user name: strangers can choose these texts.
 
