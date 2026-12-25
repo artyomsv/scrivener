@@ -96,6 +96,10 @@ class StartFaultsTest {
                         "ALTER TABLE vault.app_user ENABLE ROW LEVEL SECURITY"),
                 arguments(
                         "rls_missing",
+                        "ALTER TABLE vault.vault NO FORCE ROW LEVEL SECURITY",
+                        "ALTER TABLE vault.vault FORCE ROW LEVEL SECURITY"),
+                arguments(
+                        "rls_missing",
                         "CREATE TABLE audit.test_new ()",
                         "DROP TABLE audit.test_new"),
                 arguments(
@@ -106,8 +110,8 @@ class StartFaultsTest {
                         "DELETE FROM ops.flyway_schema_history WHERE version = '999'"),
                 arguments(
                         "schema_mismatch",
-                        "UPDATE " + HISTORY + " SET success = false WHERE version = '2'",
-                        "UPDATE " + HISTORY + " SET success = true WHERE version = '2'"),
+                        "UPDATE " + HISTORY + " SET success = false WHERE version = '3'",
+                        "UPDATE " + HISTORY + " SET success = true WHERE version = '3'"),
                 arguments(
                         "schema_mismatch",
                         "ALTER TABLE ops.flyway_schema_history RENAME TO test_history",
