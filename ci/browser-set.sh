@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # T-UIX-02 in the real stack: starts deploy/local/compose.yml with the overlay compose.e2e.yml and runs
-# the browser tests with the tag @pr (part 11, sections 7.1 and 7.6). Before that, two planted faults in
+# the browser tests with the tags @serial and @pr (part 11, sections 7.1 and 7.6). Before that, two planted faults in
 # the image "web", a page that does not start and an inline script, must make the set red. And a red test
 # with a login must leave no secret in the reports; with the trace switched on, the guard must find one.
 #
@@ -149,6 +149,8 @@ plant "a start page that does not start" 's/id="root"/id="TEST"/' "getByRole('he
 plant "an inline script in the start page" 's|</head>|<script>"TEST"</script>&|' 'finding: CSP at / "script-src-elem blocked inline"'
 start --no-deps web
 test_login_reports
+# It pauses Keycloak, so it runs alone (part 11, section 7.3).
+ci/browser-tests.sh "$ca" --project serial --reporter list || fail "a browser test that runs alone is red"
 # At the end, because each run deletes the pictures and reports of the one before.
 browser_set || fail "a browser test is red"
 echo "ok   the browser tests are green, $SECONDS s for all"

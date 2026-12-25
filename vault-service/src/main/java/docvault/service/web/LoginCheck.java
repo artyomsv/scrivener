@@ -56,7 +56,7 @@ class LoginCheck implements HttpSecurityPolicy, JavaScriptRequestChecker {
         return new ChallengeData(status, "WWW-Authenticate", "OIDC");
     }
 
-    private static boolean isScript(RoutingContext context) {
+    static boolean isScript(RoutingContext context) {
         return "JavaScript".equals(context.request().getHeader("X-Requested-With"));
     }
 }
