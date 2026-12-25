@@ -29,7 +29,7 @@ class SqlBeanTest {
                 sql.asWorker(tx -> tx.one(ROLE, Binder.NONE, row -> row.getString(1))));
     }
 
-    /** No bean says who is signed in, so nobody is. */
+    /** This thread has no request with a login. */
     @Test
     void withoutALoginTheUserIsRefused() {
         Refusal refusal = assertThrows(Refusal.class, () -> sql.asUser(tx -> 0));
