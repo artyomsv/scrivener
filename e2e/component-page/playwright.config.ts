@@ -7,7 +7,9 @@ export default defineConfig({
   testDir: ".",
   outputDir: "test-results",
   forbidOnly: true,
-  workers: 2,
+  // This page keeps nothing, so also the tests of one file can run at the same time.
+  fullyParallel: true,
+  workers: 3,
   retries: 0,
   reporter: "list",
   use: {

@@ -1,0 +1,82 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { isPathOf, keepReturnPath, takeReturnPath } from "./returnPath";
+
+const ID = "00000000-0000-4000-8000-00000000000a";
+const PATTERNS = ["/documents", "/documents/:documentId", "/years/:id/return"];
+const KEY = "docvault.return";
+
+beforeEach(() => {
+  sessionStorage.clear();
+});
+
+it("gives the path back once", () => {
+  keepReturnPath(`/documents/${ID}`, PATTERNS);
+  expect(Object.keys(sessionStorage)).toEqual([KEY]);
+  expect(takeReturnPath(PATTERNS)).toBe(`/documents/${ID}`);
+  expect(sessionStorage).toHaveLength(0);
+  expect(takeReturnPath(PATTERNS)).toBeNull();
+});
+
+const FOREIGN = [
+  "",
+  "/",
+  "//evil.test",
+  "//evil.test/documents",
+  "/\\evil.test",
+  "\\\\evil.test",
+  "https://evil.test/documents",
+  ["javascript", "alert(1)"].join(":"),
+  "/documents?text=CANARY-query",
+  "/documents#CANARY-fragment",
+  "/documents/",
+  "/documents\n",
+  " /documents",
+  "/Documents",
+  "/%64ocuments",
+  "/documents%2F",
+  `/documents%2F${ID}`,
+  `/documents/%2F${ID}`,
+  `/documents/${ID.toUpperCase()}`,
+  `/documents/${ID}/`,
+  `/documents/${ID}\n`,
+  `/documents/${ID}/../..`,
+  "/documents/..",
+  "/documents/CANARY-name",
+  "/api/auth/logout",
+  "/TEST-unknown",
+];
+
+describe("a path that is not ours", () => {
+  it.each(FOREIGN)("is not kept: %j", (path) => {
+    keepReturnPath(path, PATTERNS);
+    expect(sessionStorage).toHaveLength(0);
+  });
+
+  it.each(FOREIGN)("is deleted and not used: %j", (path) => {
+    sessionStorage.setItem(KEY, path);
+    expect(takeReturnPath(PATTERNS)).toBeNull();
+    expect(sessionStorage).toHaveLength(0);
+  });
+});
+
+it("a pattern takes the whole path only", () => {
+  expect(isPathOf("/years/:id/return", `/years/${ID}/return`)).toBe(true);
+  expect(isPathOf("/years/:id/return", `/years/${ID}`)).toBe(false);
+  expect(isPathOf("/", "/")).toBe(true);
+  expect(isPathOf("/", "/documents")).toBe(false);
+});
+
+it("works in a browser that refuses the storage", () => {
+  const refuse = (): never => {
+    throw new Error("TEST");
+  };
+  vi.stubGlobal("sessionStorage", {
+    getItem: refuse,
+    setItem: refuse,
+    removeItem: refuse,
+  });
+  expect(() => {
+    keepReturnPath("/documents", PATTERNS);
+  }).not.toThrow();
+  expect(takeReturnPath(PATTERNS)).toBeNull();
+});
