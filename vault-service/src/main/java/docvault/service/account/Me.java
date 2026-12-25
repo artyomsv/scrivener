@@ -1,7 +1,9 @@
 package docvault.service.account;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
+import docvault.service.web.Language;
 import java.util.List;
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
 
 /**
  * The answer of GET /api/me (docs/spec/03, section 9). A field without a value is not in the JSON.
@@ -9,10 +11,11 @@ import java.util.List;
  */
 // holds content
 @JsonInclude(JsonInclude.Include.NON_NULL)
+@Schema(requiredProperties = {"appState", "roles", "version"})
 public record Me(
         AppState appState,
-        List<String> roles,
-        String language,
+        List<Role> roles,
+        Language language,
         String name,
         String email,
         String version) {

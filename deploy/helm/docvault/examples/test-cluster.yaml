@@ -1,0 +1,39 @@
+# Example for a test cluster with the bundled data services. ci/test-cluster.sh installs it on kind with
+# the name "test" for the release. The images are not here, as in production.yaml. One more is needed:
+#   opsTools.image      <repository>@sha256:<digest>
+#
+# The names below hold the name of the release. Only pods find them. For a browser, a stage gives
+# publicHost and login.url real names that also pods find.
+publicHost: web.test.svc.cluster.local
+publicPort: 8443
+
+database:
+  host: postgres.test-data.svc.cluster.local
+
+login:
+  # The bundled Keycloak has the realm "docvault".
+  url: https://keycloak.test-data.svc.cluster.local:8444/realms/docvault
+
+ingress:
+  namespaces: [ingress]
+
+bundled:
+  enabled: true
+
+secrets:
+  # In the namespace <release>-data. Its keys are the names of the files that deploy/local/init.sh
+  # makes: db_superuser, db_migrate, db_app, db_worker, db_logclean, db_backup, db_keycloak,
+  # db_keycloak_backup, s3_admin, s3_app, s3_backup, s3_backup_read, s3_backup_status, keycloak_admin,
+  # oidc_web, oidc_runner, oidc_accounts, tls_ca, and tls_postgres_crt, tls_postgres_key and the same for s3 and keycloak.
+  bundled: docvault-bundled
+  # In the first namespace, with the keys of production.yaml
+  databaseMigrate: docvault-db-migrate
+  databaseApp: docvault-db-app
+  databaseWorker: docvault-db-worker
+  loginClient: docvault-login-client
+  corpusSigningKey: docvault-corpus-signing-key
+  databaseCa: docvault-db-ca
+  loginCa: docvault-login-ca
+  serviceCa: docvault-service-ca
+  vaultServiceTls: docvault-vault-service-tls
+  webTls: docvault-web-tls

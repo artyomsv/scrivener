@@ -43,6 +43,8 @@ export interface MenuProps {
   /** "icon" shows only an icon, with the name in its tooltip. */
   look?: "icon" | "text";
   icon?: IconName;
+  /** A button of React Aria that opens the menu, in place of the two looks. */
+  trigger?: ReactElement;
 }
 
 function MenuEntryRow({ entry }: { entry: MenuEntry }): ReactElement {
@@ -66,16 +68,18 @@ export function Menu({
   groups,
   look = "icon",
   icon = "more",
+  trigger,
 }: MenuProps): ReactElement {
   return (
     <MenuTrigger>
-      {look === "icon" ? (
-        <IconButton icon={icon} label={label} />
-      ) : (
-        <Button size="small" iconAfter="down">
-          {label}
-        </Button>
-      )}
+      {trigger ??
+        (look === "icon" ? (
+          <IconButton icon={icon} label={label} />
+        ) : (
+          <Button size="small" iconAfter="down">
+            {label}
+          </Button>
+        ))}
       <Popover
         className={styles["popover"] ?? ""}
         placement="bottom end"

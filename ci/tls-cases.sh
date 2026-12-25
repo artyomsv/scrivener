@@ -84,9 +84,19 @@ tls_answer() { # port
 tls_has_answer() { [[ -n $(tls_answer "$1") ]]; }
 
 # In the background: the service can stay when only the login fails.
-run_tls_client() { # port, word for "docker compose run"..., service
+run_tls_client() { # port or name, word for "docker compose run"..., service, command or nothing
   docker compose run --detach --no-deps -T --name "docvault-tls-$1" "${@:2}" \
     >"$work/tls/run-$1" 2>&1 </dev/null || cat "$work/tls/run-$1" >&2
+}
+
+# One more container of vault-service that surely runs. The cases must ask from the service itself.
+test_right_container() {
+  local id
+  run_tls_client other --entrypoint sleep vault-service 120
+  id=$(docker compose ps --quiet vault-service)
+  same "TLS: the questions come from the running service, also beside other containers of it" "true ${id:0:12}" \
+    "$(docker inspect -f '{{.State.Running}}' docvault-tls-other) $(within vault-service cat /proc/sys/kernel/hostname)"
+  docker rm --force docvault-tls-other >/dev/null
 }
 
 # Each address in the settings of vault-service and of "migrate", also one that comes later. The public
@@ -213,6 +223,7 @@ test_tls() {
   local start=$SECONDS row
   make_tls_files
   start_tls_server
+  test_right_container
   start_vault_service_clients
   start_s3_client
   start_web_clients "web to vault-service"

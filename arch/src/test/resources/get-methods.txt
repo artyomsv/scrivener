@@ -1,0 +1,17 @@
+# All paths with GET. Another site can start a GET with the login of a person, so it must change nothing
+# (docs/spec/README.md, section 8.8). T-ARC-09 compares this list with the REST methods. A new line needs
+# a review. The first word is the path. After it stands one of these texts:
+#
+#   no effect         changes no record and no session
+#   access log line   the same, but the access log gets a line
+#   logout            only the logout. It is refused when another site starts it
+
+# The first call after the first login makes the user row. This is a part of the login (docs/spec/03,
+# section 2).
+/api/me              no effect
+/api/public-config   no effect
+
+# Quarkus answers these requests or leads them to Keycloak.
+/api/auth/callback   no effect
+/api/auth/login      no effect
+/api/auth/logout     logout

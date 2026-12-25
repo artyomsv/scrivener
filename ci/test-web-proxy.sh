@@ -8,7 +8,8 @@
 #   ci/test-web-proxy.sh
 #
 # A small Java program stands for the service (ci/web/TestService.java). Needs the images of
-# ci/build.sh, a JDK and the tools of ci/web-cases.sh. Port 8443 must be free.
+# ci/build.sh, a JDK and the tools of ci/web-cases.sh. Port 18443 must be free. It is not 8443, so
+# ci/test-web.sh can run at the same time.
 # shellcheck disable=SC2016 # Texts for sed, nginx and the shell in the container.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -16,6 +17,7 @@ cd "$(dirname "$0")/.."
 work=$(mktemp -d)
 stack=$work/stack
 network=docvault-test-web-proxy
+container=docvault-test-web-proxy
 services=()
 # After a stop in the middle, the finished cases show the place.
 clean_up() {
@@ -25,7 +27,9 @@ clean_up() {
   docker network rm "$network" >/dev/null 2>&1 || true
   rm -rf "$work"
 }
-web_network=(--network "$network" --publish 127.0.0.1:8443:8443)
+web_network=(--network "$network" --publish 127.0.0.1:18443:8443)
+# The address in each request stays the one with port 8443.
+web_place=(--connect-to app.localhost:8443:127.0.0.1:18443)
 # shellcheck source=ci/web-cases.sh
 . ci/web-cases.sh
 trap clean_up EXIT
@@ -61,20 +65,31 @@ make_service() {
   chmod -R a+rX "$work/service"
 }
 
+# Ends when the service listens. So the time of its start never counts for a case about web.
 start_service() { # name of the container
+  local end
   services+=("$1")
   docker run --detach --name "$1" --network "$network" --network-alias vault-service.localhost --read-only \
     --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges --volume "$work/service:/service:ro" \
     "$(awk '$1 == "temurin-jre" { print $3 }' deploy/images.lock)" \
     java -Dsun.net.httpserver.nodelay=true -cp /service TestService TEST-word /service/own-headers 8443=/service/right.p12 \
     8444=/service/other-name.p12 8445=/service/other-ca.p12 >/dev/null
+  end=$((SECONDS + 60))
+  until [[ $(docker logs "$1" 2>&1) == *ready* ]]; do
+    if [[ $SECONDS -ge $end ]]; then
+      docker logs "$1" >&2
+      fail "the test service does not start"
+    fi
+    sleep 0.1
+  done
 }
 
 # True as soon as the service answers through web
 service_answers() { # seconds
   local end=$((SECONDS + $1))
   while [[ $SECONDS -lt $end ]]; do
-    ask /api/TEST app.localhost
+    # An old address gives no answer at all, so do not wait long for one.
+    ask /api/TEST app.localhost --max-time 3
     if [[ $status == 200 ]]; then return 0; fi
     sleep 0.5
   done
@@ -143,15 +158,21 @@ test_limits() {
 # The limit is 50 per second and 100 at once, for both paths together, also with a slash at the end. So
 # the number of good answers depends on the time. With two counters it would be two times as large.
 test_open_paths() {
-  local start=${EPOCHREALTIME/./} passed most together
-  curl --silent --cacert "$ca" --max-time 15 --parallel --parallel-max 20 --output /dev/null --write-out '%{http_code}\n' \
+  local start=${EPOCHREALTIME/./} passed most together crowd
+  curl --silent --cacert "$ca" "${web_place[@]}" --max-time 15 --parallel --parallel-max 20 --output /dev/null --write-out '%{http_code}\n' \
     "$page/api/{me,public-config,me/}?[1-300]" >"$work/codes"
   most=$((103 + (${EPOCHREALTIME/./} - start) / 20000))
-  # Each 20 ms one request is good again, and this can be the last one of a round.
-  for _ in 1 2 3 4 5; do
-    ask "/api/me?[1-60]" app.localhost
+  # Each 20 ms one request is good again, and on a busy computer one request after the other is not
+  # faster than that. So a crowd keeps the limit full while this one asks.
+  curl --silent --cacert "$ca" "${web_place[@]}" --max-time 15 --parallel --parallel-max 20 --output /dev/null \
+    "$page/api/me?[1-100000]" &
+  crowd=$!
+  for _ in {1..50}; do
+    ask /api/me app.localhost
     if [[ $status == 429 ]]; then break; fi
   done
+  kill "$crowd" 2>/dev/null || true
+  wait "$crowd" 2>/dev/null || true
   check_answer "too many requests to the open paths" 429 "$no_store" ""
   no_body "too many requests to the open paths"
   same "429 says when to try again" "Retry-After: 1" "$(grep -i '^retry-after:' "$work/headers" || true)"
@@ -225,6 +246,7 @@ test_new_address() {
 # Reads each open file and each file in /tmp of the container, again and again. nginx deletes the name
 # of a temporary file at once, so a search by name is not enough. "-f" leaves out pipes and sockets.
 search='
+  touch /tmp/TEST-started
   until [ -e /tmp/TEST-stop ]; do
     for file in /proc/[0-9]*/fd/* $(find /tmp -type f); do
       if [ -f "$file" ] && grep -qF CANARY- "$file" 2>/dev/null; then readlink "$file" || echo "$file"; fi
@@ -232,11 +254,17 @@ search='
   done | sort -u'
 
 watched() { # title, command...
-  local title=$1 pid
+  local title=$1 pid end
   shift
-  docker exec "$container" rm -f /tmp/TEST-stop
+  docker exec "$container" rm -f /tmp/TEST-started /tmp/TEST-stop
   docker exec "$container" sh -c "$search" >"$work/found" &
   pid=$!
+  # Without this the body can be through before the first look, and then the case says nothing.
+  end=$((SECONDS + 60))
+  until docker exec "$container" test -e /tmp/TEST-started; do
+    [[ $SECONDS -lt $end ]] || fail "the search for files does not start"
+    sleep 0.1
+  done
   "$@"
   docker exec "$container" touch /tmp/TEST-stop
   wait "$pid" || fail "the search for files stopped"
@@ -278,13 +306,13 @@ test_planted_faults() {
   plant "50 MB to the service: no file while it runs" 's/proxy_request_buffering off/proxy_request_buffering on/' test_stream
   plant "50 MB from the service: no file while it runs" \
     's/proxy_buffering off/proxy_buffering on/; /proxy_max_temp_file_size/d' test_stream
-  plant "a service with another name" 's/proxy_ssl_verify on/proxy_ssl_verify off/' test_certificate
-  plant "a service with a certificate of another CA" 's/proxy_ssl_verify on/proxy_ssl_verify off/' test_certificate
+  plant $'a service with another name\na service with a certificate of another CA' \
+    's/proxy_ssl_verify on/proxy_ssl_verify off/' test_certificate
   plant "a service with another name" 's/proxy_ssl_name \$proxy_host/proxy_ssl_name app.localhost/' test_certificate
   plant "a service with another name: no body" '/error_page 413/d' test_certificate
   plant "web finds the new address of the service" 's/ valid=10s//' test_new_address
-  plant "one byte over the limit" 's/client_max_body_size 50000000/client_max_body_size 50000001/' all_cases
-  plant "one byte over the limit without a length" 's/client_max_body_size 50000000/client_max_body_size 50000001/' all_cases
+  plant $'one byte over the limit\none byte over the limit without a length' \
+    's/client_max_body_size 50000000/client_max_body_size 50000001/' all_cases
   plant "a login cookie of 20,000 characters" '/large_client_header_buffers/d' all_cases
   plant "the service keeps its own headers" 's/(X-Content-Type-Options) \S+/\1 nosniff/' all_cases
   plant "an answer without own headers" 's/"" "same-origin";/"" "";/' all_cases

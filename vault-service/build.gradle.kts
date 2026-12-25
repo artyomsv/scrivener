@@ -1,3 +1,7 @@
+import groovy.json.JsonOutput
+import groovy.json.JsonSlurper
+import java.util.zip.ZipFile
+
 plugins {
   id("docvault.quarkus-service")
   id("docvault.test-tier")
@@ -23,6 +27,7 @@ dependencies {
   implementation(libs.quarkus.oidc)
   implementation(libs.quarkus.rest.jackson)
   implementation(libs.quarkus.smallrye.health)
+  implementation(libs.quarkus.smallrye.openapi)
 
   // Only at run time: the core finds a pack by its ID and never names it (README, section 3.1).
   runtimeOnly(project(":pack-ch-zh-tax"))
@@ -62,4 +67,42 @@ tasks.named<Test>("testServices") {
   val jar = layout.buildDirectory.file("quarkus-app/quarkus-run.jar")
   systemProperty("docvault.service.jar", jar.get().asFile.path)
   systemProperty("java.io.tmpdir", temporaryDir.path)
+}
+
+/** Takes the OpenAPI file out of the built service and sorts its keys (docs/spec/03, section 16). */
+abstract class OpenApiFile : DefaultTask() {
+  @get:InputFile
+  @get:PathSensitive(PathSensitivity.NONE)
+  abstract val archive: RegularFileProperty
+
+  @get:OutputFile abstract val file: RegularFileProperty
+
+  @TaskAction
+  fun write() {
+    val made =
+      ZipFile(archive.get().asFile).use { zip ->
+        val entry = zip.getEntry("META-INF/quarkus-generated-openapi-doc.JSON")
+        checkNotNull(entry) { "The built service holds no OpenAPI file" }
+        zip.getInputStream(entry).use { it.readBytes().decodeToString() }
+      }
+    val text = JsonOutput.prettyPrint(JsonOutput.toJson(sorted(JsonSlurper().parseText(made))))
+    // Two spaces for each level, as in our other JSON files.
+    val lines = text.lines().map { it.drop(it.takeWhile { sign -> sign == ' ' }.length / 2) }
+    file.get().asFile.writeText(lines.joinToString("\n", postfix = "\n"))
+  }
+
+  /** The order in a list has a meaning, so it stays. */
+  private fun sorted(value: Any?): Any? =
+    when (value) {
+      is Map<*, *> -> value.entries.associate { "${it.key}" to sorted(it.value) }.toSortedMap()
+      is List<*> -> value.map { sorted(it) }
+      else -> value
+    }
+}
+
+// ui/ makes its types from this file. ci/openapi-check.sh stops the build when it is old.
+tasks.register<OpenApiFile>("openApiFile") {
+  dependsOn(tasks.named("quarkusBuild"))
+  archive = layout.buildDirectory.file("quarkus-app/quarkus/generated-bytecode.jar")
+  file = layout.settingsDirectory.file("ui/src/api/openapi.json")
 }
