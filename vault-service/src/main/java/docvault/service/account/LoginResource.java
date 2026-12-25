@@ -1,5 +1,7 @@
 package docvault.service.account;
 
+import docvault.service.web.Needs;
+import docvault.service.web.State;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.core.HttpHeaders;
@@ -14,6 +16,7 @@ import jakarta.ws.rs.core.Response;
 public class LoginResource {
 
     @GET
+    @Needs(State.A)
     @Path("/login")
     public Response login() {
         return toTheStartPage();
@@ -21,6 +24,7 @@ public class LoginResource {
 
     /** Quarkus has changed the code into tokens, or an old address was opened again. */
     @GET
+    @Needs(State.A)
     @Path("/callback")
     public Response callback() {
         return toTheStartPage();

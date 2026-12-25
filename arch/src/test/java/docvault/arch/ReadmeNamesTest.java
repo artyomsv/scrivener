@@ -14,8 +14,9 @@ import org.junit.jupiter.api.Test;
 
 /**
  * T-ARC-14: tables, states, job types, failure codes, error codes and access log actions in code
- * are names of the README. A name of the README that no code uses yet is no fault. SQL is read for
- * tables and states only: the database checks only the form of a code and of an action.
+ * are names of the README, and so are the minimum states of its section 8. A name of the README
+ * that no code uses yet is no fault. SQL is read for tables and states only: the database checks
+ * only the form of a code and of an action.
  */
 class ReadmeNamesTest extends ArchitectureTest {
 
@@ -57,6 +58,7 @@ class ReadmeNamesTest extends ArchitectureTest {
                         sql("state TEXT NOT NULL DEFAULT 'TEST_STATE'"),
                         sql("SELECT 0 WHERE kind <> 'TEST_KIND';"),
                         java("enum VaultState { SETUP, TEST_STATE }"),
+                        java("enum State { A, TEST_STATE }"),
                         java("enum JobState { QUEUED, TEST_STATE; }"),
                         java("enum JobType { SCAN, TEST_TYPE }"),
                         java("enum FailureCode { VIRUS_FOUND(0), TEST_CODE(1); }"),

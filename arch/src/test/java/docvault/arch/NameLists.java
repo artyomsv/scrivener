@@ -35,6 +35,8 @@ record NameLists(Set<String> tables, List<Set<String>> words, Map<String, Set<St
                 column(repository, "## 7. ", 0, TABLE),
                 words,
                 Map.of(
+                        "State",
+                        column(repository, "## 8. ", 0, WORD),
                         "JobType",
                         column(repository, "### 10.1 ", 0, WORD),
                         "JobState",

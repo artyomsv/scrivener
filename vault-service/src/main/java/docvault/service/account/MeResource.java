@@ -1,6 +1,8 @@
 package docvault.service.account;
 
 import docvault.service.ops.ReleaseVersion;
+import docvault.service.web.Needs;
+import docvault.service.web.State;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.Path;
@@ -23,6 +25,7 @@ public class MeResource {
     }
 
     @GET
+    @Needs(State.A)
     @Produces(MediaType.APPLICATION_JSON)
     public Me me() {
         return user.login().map(this::known).orElseGet(() -> Me.anonymous(release.current()));
