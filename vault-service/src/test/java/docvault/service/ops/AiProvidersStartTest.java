@@ -13,7 +13,7 @@ import java.util.Map;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
-/** T-OPS-17: the built service runs with a bad provider, and its log holds no value of it. */
+/** T-OPS-18: the built service runs with a bad provider, and its log holds no value of it. */
 @Covers("FR-92")
 class AiProvidersStartTest {
 

@@ -11,7 +11,7 @@ import java.util.Locale;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
 
-/** T-OPS-17: the alarm for the operator holds only the ID of the provider and a code. */
+/** T-OPS-18: the alarm for the operator holds only the ID of the provider and a code. */
 @Covers("FR-92")
 class AiProviderAlarmTest {
 

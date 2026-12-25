@@ -15,7 +15,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
-/** T-OPS-17: which AI provider is on, and the code of each reason why one stays off. */
+/** T-OPS-18: which AI provider is on, and the code of each reason why one stays off. */
 @Covers({"FR-92", "NFR-33", "NFR-35"})
 class AiProvidersTest {
 
