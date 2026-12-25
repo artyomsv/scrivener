@@ -480,4 +480,8 @@ export const en: Record<string, string> = {
   "ch-zh-tax.note.part_year":
     "Not supported: tax liability in Zurich for only a part of the year.",
   "ch-zh-tax.step.own_entry": "Your entry",
+  "ch-zh-tax.step.sum": "Sum",
+  "ch-zh-tax.step.percent": "Part in percent",
+  "ch-zh-tax.step.min": "The smallest of these amounts",
+  "ch-zh-tax.step.round": "Rounded to whole francs",
 };
