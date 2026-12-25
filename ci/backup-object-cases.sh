@@ -92,7 +92,9 @@ test_copy_limit() {
     echo TEST-changed >/tmp/live/vault/o/TEST-160
     rclone copy /tmp/live/vault/ s3:vault/
     echo "{}" | rclone rcat s3:control/deleted/1970-01-02/TEST-entry-2.json')"
+  plant_status limit
   same "limit: with 21% gone the job ends with an error" "too_many_gone exit 1" "$(run_backup)"
+  status_stays limit
   same "limit: it counted before" "objects 100 gone 21" "$(job_objects)"
   same "limit: nothing moved" "" "$(moved_keys | xargs)"
   same "limit: the copy has all old objects and the 5 new ones" \
@@ -124,6 +126,7 @@ test_copy_failures() {
   local before folder tool
   same "copy: one object goes" 204 "$(status app -X DELETE vault/o/TEST-201)"
   before=$(keys backup | grep -v '^dumps/')
+  plant_status copy
   same "copy: a live bucket that is not there" "copy_failed corpus exit 1" \
     "$(run_backup -e DOCVAULT_S3_BUCKET_CORPUS=test-none -e RCLONE_RETRIES=1)"
   # Not only the last list: the error of an earlier one must not get lost.
@@ -140,6 +143,7 @@ export PATH=/usr/bin:/bin
 exec rclone "$@"')
   same "copy: a move that fails" "move_failed exit 1" "$(run_backup -v "$tool")"
   same "copy: after these runs the copy is the same" "$before" "$(keys backup | grep -v '^dumps/')"
+  status_stays copy
 }
 
 test_backup_copy() {

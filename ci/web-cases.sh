@@ -3,7 +3,9 @@
 # ci/test-web-proxy.sh read this file. They set:
 #   stack        new folder for the secrets of deploy/local/init.sh
 #   work         empty folder of the test
-#   web_network  words for docker run, so that web answers on port 8443 of this machine
+#   web_network  words for docker run, so that this machine reaches port 8443 of web
+#   web_place    words for curl when this is another port of this machine, else empty
+#   container    name of the container
 # Needs Linux with Docker, curl, git, jq and openssl.
 # shellcheck disable=SC2034,SC2154 # The scripts and this file set variables for each other.
 set -euo pipefail
@@ -11,7 +13,6 @@ set -euo pipefail
 part_03=docs/spec/03-api.md
 part_09=docs/spec/09-build-deploy-operate.md
 page=https://app.localhost:8443
-container=docvault-test-web
 no_store="no-store"
 ca=$stack/local/secrets/tls/ca.crt
 changed="" # A configuration with a planted fault
@@ -36,7 +37,7 @@ make_certificates() {
 }
 
 start_web() { # public host, word for docker run...
-  local host=$1 options=("${web_network[@]}")
+  local end host=$1 options=("${web_network[@]}")
   shift
   if [[ -n $changed ]]; then options+=(--volume "$changed:/app/nginx.conf:ro"); fi
   docker rm --force "$container" >/dev/null 2>&1 || true
@@ -45,11 +46,17 @@ start_web() { # public host, word for docker run...
     --volume "$work/tls:/run/tls:ro" --env "DOCVAULT_PUBLIC_HOST=$host" \
     --env "DOCVAULT_PUBLIC_HOST_PORT=$host:8443" --env DOCVAULT_UPSTREAM=vault-service.localhost:8443 \
     "$@" web:local >/dev/null
-  if ! curl --silent --show-error --output /dev/null --cacert "$ca" --retry 20 --retry-delay 1 \
-    --retry-all-errors --max-time 5 "$page/"; then
-    docker logs "$container" >&2
-    fail "web does not answer"
-  fi
+  # Not --retry: its shortest pause is 1 s, and web needs less.
+  end=$((SECONDS + 25))
+  until curl --silent --show-error --output /dev/null --cacert "$ca" "${web_place[@]}" \
+    --max-time 5 "$page/" 2>"$work/not-ready"; do
+    if [[ $SECONDS -ge $end ]]; then
+      cat "$work/not-ready" >&2
+      docker logs "$container" >&2
+      fail "web does not answer"
+    fi
+    sleep 0.1
+  done
 }
 
 # "docs" is read from the commit, because ci/build.sh deletes the folder in CI.
@@ -78,7 +85,7 @@ ask() {
   local path=$1 host=$2
   shift 2
   : >"$work/body" # curl can leave the old one if the new one is empty
-  status=$(curl --silent --show-error --cacert "$ca" --max-time 15 --header "Host: $host" \
+  status=$(curl --silent --show-error --cacert "$ca" "${web_place[@]}" --max-time 15 --header "Host: $host" \
     --dump-header "$work/all-headers" --output "$work/body" --write-out '%{http_code}' "$@" "$page$path")
   status=${status: -3}
   tr -d '\r' <"$work/all-headers" |
@@ -148,13 +155,18 @@ change() { # sed command for the configuration
   ! cmp -s web/nginx.conf "$changed" || fail "the sed command changed nothing: $1"
 }
 
-plant() { # title of the case that must turn red, sed command, function that starts web and runs the case
+# Title of the case that must turn red, sed command, function that starts web and runs the case. More
+# titles, each on its own line, are for one fault that must turn all of them red.
+plant() {
+  local title
   change "$2"
   "$3" >"$work/log"
   changed=""
-  if ! grep -qxF "FAIL $1" "$work/log"; then
-    cat "$work/log"
-    fail "a planted fault was not found: $1"
-  fi
-  echo "ok   planted fault: $1"
+  while IFS= read -r title; do
+    if ! grep -qxF "FAIL $title" "$work/log"; then
+      cat "$work/log"
+      fail "a planted fault was not found: $title"
+    fi
+    echo "ok   planted fault: $title"
+  done <<<"$1"
 }
