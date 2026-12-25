@@ -115,7 +115,7 @@ record JobFacts(Who who, YearFacts facts, OwnAnswers answers, Household househol
                         .filter(salary::isOf)
                         .filter(document -> jobOf(document, salary.values(document)) != Match.NO)
                         .toList();
-        return !papers.isEmpty()
+        return (Fault.is("no_certificate") || !papers.isEmpty())
                 && papers.stream()
                         .allMatch(document ->
                                 isDate(document, "period_from", facts.year() + "-01-01")
@@ -125,7 +125,7 @@ record JobFacts(Who who, YearFacts facts, OwnAnswers answers, Household househol
     private static boolean isDate(DocumentFact document, String field, String date) {
         List<ValueFact> values = Paper.values(document, field);
         return values.size() == 1
-                && StepCheck.areChecked(values)
+                && (Fault.is("date_unchecked") || StepCheck.areChecked(values))
                 && values.getFirst().text().equals(date);
     }
 

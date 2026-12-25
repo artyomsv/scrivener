@@ -41,12 +41,18 @@ record FlatJobCosts(String lineId, JobFlat flat, Optional<Who> mainJob, List<Str
         steps.round(exact);
         // No paper says the part of the time, and no order says the part of the amount.
         Optional<String> partTime = mainJob.map(who -> OtherCostTexts.PART_TIME);
+        boolean silent =
+                Fault.is("whole_year")
+                        || (Fault.is("state_silent") && sources.isEmpty())
+                        || (Fault.is("federal_silent") && !sources.isEmpty());
         boolean partYear =
-                mainJob.filter(who -> !JobFacts.of(who, facts, entries).isWholeYear()).isPresent();
+                !silent
+                        && mainJob.filter(who -> !JobFacts.of(who, facts, entries).isWholeYear())
+                                .isPresent();
         Optional<String> doubt =
-                flat.low().value().compareTo(salary.amount()) > 0
+                !Fault.is("above_salary_flat") && flat.low().value().compareTo(salary.amount()) > 0
                         ? Optional.of(OtherCostTexts.ABOVE_SALARY)
                         : partTime.filter(note -> partYear);
-        return new Result(steps.all(), doubt, partTime);
+        return new Result(steps.all(), doubt, Fault.is("no_note") ? Optional.empty() : partTime);
     }
 }
