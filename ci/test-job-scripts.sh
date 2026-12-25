@@ -73,6 +73,7 @@ test_paths() {
   same "the tokens of the brand also test the UI" "java-fast ui" "$(files pull_request design/brand/tokens.css)"
   same "the list of releases gives no work" "" "$(files pull_request releases.json)"
   same "a page of the design is a document" "java-fast" "$(files pull_request design/reference/TEST/a.html)"
+  same "the list of the reference pictures also makes pictures" "java-fast ui images" "$(files pull_request design/reference/index.json)"
   same "a changelog fragment is a document" "java-fast" "$(files pull_request changelog.d/none-TEST.md)"
   same "a Java module" "java-fast java-services images semgrep" "$(files pull_request vault-service/src/TEST.java)"
   same "a Markdown file inside a module is an image input" "java-fast java-services images semgrep" "$(files pull_request agent/TEST.md)"

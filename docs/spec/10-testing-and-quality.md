@@ -448,7 +448,7 @@ The target is the chosen layout (D20) in [design/reference](../../design/referen
 
 | ID | Test | How |
 |---|---|---|
-| T-REF-01 | For each page, state and dialog that the pull request touches, one picture shows the reference on the left and the built page on the right: desktop light, and for the normal state also desktop dark and phone light | Playwright makes the pictures with the sizes of `design/reference/index.json`. CI keeps them as a file of the run |
+| T-REF-01 | For each page, state and dialog that the pull request touches, one picture shows the reference on the left and the built page on the right: desktop light, and for the normal state also desktop dark and phone light | `compareWithReference(page, "p01", "ready")` of `e2e/fixtures/reference.ts` makes the pictures with the sizes of `design/reference/index.json`. A name that is not there is an error. A dialog has the state `dialog`. The test of each page in `e2e/tests` calls it. CI keeps the pictures in the artifact `browser-set-reports` of the run |
 
 1. The author opens each picture and the HTML file of the reference. The author checks: order and place of the parts, sizes and spacing, type sizes, icons, colours by meaning, the one primary button, all states.
 2. Each difference is repaired, or it is named in the pull request with a reason. The reviewer looks at the same pictures.
@@ -778,7 +778,7 @@ Tests that are not in the tables (for example T-ARC-14 or T-SES-08) guard a cont
 | NFR-62 | 09 | T-CAN-01, T-ARC-06, T-ARC-13, T-ARC-31 to T-ARC-33, T-ARC-37, T-OPS-01 |
 | NFR-63 | 09 | T-OPS-09, T-ARC-17, T-ARC-27, scans of part 09, section 6 |
 | NFR-64 | 09, 08 | T-UIX-02, T-OPS-10, T-ARC-23 |
-| NFR-65 | 08 | T-A11-01 to T-A11-08, T-UIX-05, T-ARC-24, T-PAC-08 |
+| NFR-65 | 08 | T-A11-01 to T-A11-08, T-UIX-05, T-ARC-24, T-PAC-08, T-REF-01 |
 | NFR-66 | 09 | T-CAN-01, T-ARC-06, T-OPS-05 |
 | NFR-67 | 08 | T-UIX-03, T-UIX-04, T-CAN-03, T-VCO-12 |
 | NFR-68 | 03 | T-UIX-06, T-ARC-24, T-CAN-01 |
