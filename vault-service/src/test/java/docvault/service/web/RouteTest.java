@@ -24,13 +24,14 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 class RouteTest {
 
-    /** Without its constant, a new path would be "none" in the log. */
+    /** Without its constant, a new path would be "none" in the log. No resource is internal. */
     @Test
     void theListHasEachPathOfTheResources() throws Exception {
         Set<String> listed =
                 Arrays.stream(Route.values())
                         .filter(route -> route != Route.NONE)
                         .map(Route::toString)
+                        .filter(path -> path.startsWith("/api/"))
                         .collect(Collectors.toCollection(TreeSet::new));
 
         Set<String> paths = new TreeSet<>();

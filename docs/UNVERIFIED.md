@@ -68,7 +68,6 @@ Source: [section 19](spec/03-api.md#19-not-verified).
 | Point | Closed by |
 |---|---|
 | Quarkus gives a raw body as a stream and writes nothing to disk. Works in the trial with 50 MB, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51478162346)) | Test in slice AP9 |
-| Two ports with different paths in one service | Part 04 |
 | `quarkus-smallrye-openapi` keeps our `x-` fields; the file is the same in each build | Slice AP2 |
 | `openapi-typescript` 7.13.0 with TypeScript 7 | Slice AP2 |
 | All limits with (T) in section 1, 7.3 and 15 | Load test, part 10 |
@@ -79,7 +78,8 @@ Source: [section 29](spec/04-jobs-and-sandbox.md#29-not-verified).
 
 | Point | Closed by |
 |---|---|
-| Second Vert.x HTTPS server inside Quarkus 3.40 with own router and virtual threads | Slice 4 |
+| Memory of the internal listener with the real handlers, S3 and more than one stream. With a test handler, one stream of 200 MB raised the held memory by max 0.09 MB in 3 runs, 25.12.2026: heap after a clean-up and network buffers, looked at ten times during the stream ([job](https://github.com/artyomsv/scrivener/actions/runs/51737861206/job/159941693463), red on purpose to show the numbers). The limit of 32 MiB is a test in CI | Slice 9 |
+| The part of T-ISO-09 for good tokens: a user token on `/internal`, a runner token on `/api`, a job token with the inputs of another job. Today the internal port refuses each token | Slices 4 and 9 |
 | Standard input with docker-java on Docker Desktop | Slice 6 |
 | `keytool` as a child process in the runner image | Slice 6 |
 | docling, Tesseract and ClamAV with read-only root, `noexec` and no temporary files on disk. Works on Docker with 5 clean pages, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51482966641)). A search for a marker found nothing on the host after a normal run, a killed run and, with core limit 1, a crashed worker ([run](https://github.com/artyomsv/scrivener/actions/runs/51500228295)). Open: 40 pages, hostile files, Kubernetes, gVisor, Docker Desktop | Spike 2 |

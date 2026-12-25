@@ -36,16 +36,20 @@ class ServiceLogTest {
     private Map<String, String> environment;
     private String health;
     private String api;
+    private String internal;
 
     @BeforeEach
     void chooseThePorts() throws IOException {
         int healthPort = BuiltService.freePort();
         int publicPort = BuiltService.freePort();
+        int internalPort = BuiltService.freePort();
         environment = BuiltServiceTest.environment(certificate, pools);
         environment.put("QUARKUS_MANAGEMENT_PORT", Integer.toString(healthPort));
         environment.put("QUARKUS_HTTP_SSL_PORT", Integer.toString(publicPort));
+        environment.put("DOCVAULT_JOBS_PORT", Integer.toString(internalPort));
         health = "https://localhost:" + healthPort + "/q/health/live";
         api = "https://localhost:" + publicPort + "/api/";
+        internal = "https://localhost:" + internalPort + "/";
     }
 
     @AfterEach
@@ -92,6 +96,37 @@ class ServiceLogTest {
         }
     }
 
+    /** Only the ID of the job is more than in a line of the public port. */
+    @Test
+    void aRequestToTheInternalPortIsLoggedWithTheIdOfItsJob() throws Exception {
+        HttpClient client = TestCertificate.clientFor(certificate.certificate());
+        String job = "00000000-0000-4000-8000-000000000001";
+
+        try (BuiltService service = BuiltService.start(environment)) {
+            service.waitFor(client, health, 200);
+            callInternal(client, "internal/jobs/" + job + "/attempts/1/end");
+            callInternal(client, "job/v1/result");
+            callInternal(client, "internal/CANARY-path");
+            callInternal(client, "internal/jobs/claim?CANARY-name=CANARY-value");
+            service.askToStop();
+            service.exitCode();
+
+            String all = service.allOutput();
+            assertFalse(all.contains("CANARY-"), all);
+            List<JsonObject> lines = requests(service);
+            assertEquals(
+                    List.of(
+                            "/internal/jobs/{jobId}/attempts/{attempt}/end",
+                            "/job/v1/result",
+                            "none",
+                            "/internal/jobs/claim"),
+                    texts(lines, "route"));
+            assertEquals(List.of("401", "401", "404", "400"), texts(lines, "status"));
+            assertEquals(job, lines.getFirst().getString("jobId"));
+            assertFalse(lines.getLast().containsKey("jobId"), all);
+        }
+    }
+
     /**
      * Quarkus writes "stopped in" at its end. No request comes to the public port, so only the open
      * ports can end the start. The configuration asks for more messages and for a file.
@@ -119,7 +154,8 @@ class ServiceLogTest {
 
     /** The health port opens at the same time as the public port, so its fault can come later. */
     @ParameterizedTest
-    @ValueSource(strings = {"QUARKUS_HTTP_SSL_PORT", "QUARKUS_MANAGEMENT_PORT"})
+    @ValueSource(
+            strings = {"QUARKUS_HTTP_SSL_PORT", "QUARKUS_MANAGEMENT_PORT", "DOCVAULT_JOBS_PORT"})
     void aFaultOfTheConfigurationIsReadable(String key) throws Exception {
         // nosemgrep: unencrypted-socket it only holds the port, no data goes over it
         try (ServerSocket used = new ServerSocket(0)) {
@@ -164,6 +200,16 @@ class ServiceLogTest {
                 .headers()
                 .firstValue("X-Request-Id")
                 .orElseThrow();
+    }
+
+    private void callInternal(HttpClient client, String path)
+            throws IOException, InterruptedException {
+        HttpRequest request =
+                HttpRequest.newBuilder(URI.create(internal + path))
+                        .header("Authorization", "Bearer CANARY-token")
+                        .POST(HttpRequest.BodyPublishers.ofString("CANARY-body"))
+                        .build();
+        client.send(request, HttpResponse.BodyHandlers.discarding());
     }
 
     private static List<String> texts(List<JsonObject> lines, String field) {

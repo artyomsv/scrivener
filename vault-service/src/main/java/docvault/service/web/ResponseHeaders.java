@@ -4,7 +4,7 @@ import io.vertx.ext.web.RoutingContext;
 import java.util.Map;
 import java.util.UUID;
 
-/** The headers of every answer of the public port, also of an error (docs/spec/03, section 1). */
+/** The headers of every answer of both ports, also of an error (docs/spec/03, section 1). */
 final class ResponseHeaders {
 
     static final String REQUEST_ID = "X-Request-Id";
