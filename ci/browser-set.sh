@@ -85,7 +85,7 @@ plant() { # title, sed command for the start page, text that the log must have
     <<<$'FROM web:local\nCOPY --chown=0:0 --chmod=644 index.html /srv/ui/index.html'
   COMPOSE_FILE=$COMPOSE_FILE:$work/image.yml start --no-deps web
   # Only this file, else a red test of another page can come first and stop the run.
-  browser_set --max-failures 1 tests/start/ >"$work/log" 2>&1 || code=$?
+  browser_set --max-failures 1 tests/start/startPage.spec.ts >"$work/log" 2>&1 || code=$?
   if [[ $code -ne 1 ]] || ! grep -qF -- "$3" "$work/log"; then
     cat "$work/log"
     fail "planted fault: $1: exit code $code, or another reason"

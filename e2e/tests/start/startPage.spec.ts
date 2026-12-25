@@ -12,6 +12,9 @@ const VIEWS = [
   { name: "phone-light", theme: "light", width: 390, height: 844 },
 ] as const;
 
+// Nobody is logged in, so the home page leads to the welcome page.
+const TITLE: Record<string, string> = { en: "Welcome", de: "Willkommen" };
+
 const GROUND = { light: "rgb(212, 237, 247)", dark: "rgb(7, 33, 49)" };
 
 for (const { name, theme, width, height } of VIEWS) {
@@ -29,7 +32,10 @@ for (const { name, theme, width, height } of VIEWS) {
           await expect(heading).toHaveText(/./);
           // Without its text, the page would show the key.
           await expect(heading).not.toHaveText("app.name");
-          await expect(page).toHaveTitle((await heading.textContent()) ?? "");
+          await expect(page).toHaveTitle(
+            `${TITLE[language] ?? ""} - ${(await heading.textContent()) ?? ""}`,
+          );
+          await expect(page).toHaveURL(/\/welcome$/);
           const shown = await page.evaluate(
             () => document.documentElement.lang,
           );

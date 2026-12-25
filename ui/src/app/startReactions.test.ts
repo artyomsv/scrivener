@@ -2,7 +2,7 @@ import type { QueryClient } from "@tanstack/react-query";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { apiFetch } from "../api/apiFetch";
 import { makeQueryClient } from "../api/queryClient";
-import { keys } from "../api/queryKeys";
+import { keys, READS } from "../api/queryKeys";
 import { connectSession } from "../api/sessionPort";
 import { openPeriod } from "../session/openPeriod";
 import { registerStartReactions } from "./startReactions";
@@ -17,6 +17,7 @@ beforeEach(() => {
   client = makeQueryClient();
   client.setQueryData(keys.document("TEST"), "CANARY-1");
   client.setQueryData(keys.jobs(), "TEST");
+  client.setQueryData(READS["/api/me"], "TEST");
   end = registerStartReactions(client, openPage);
 });
 
@@ -40,6 +41,8 @@ it("vault_locked drops the opened data and opens /unlock", async () => {
   expect(client.getQueryData(keys.document("TEST"))).toBeUndefined();
   expect(client.getQueryData(keys.jobs())).toBe("TEST");
   expect(openPage.mock.calls).toEqual([["/unlock"]]);
+  // The app asks again for the state of the user.
+  expect(client.getQueryState(READS["/api/me"])?.isInvalidated).toBe(true);
 });
 
 it("login_required drops all data and opens /welcome", async () => {
