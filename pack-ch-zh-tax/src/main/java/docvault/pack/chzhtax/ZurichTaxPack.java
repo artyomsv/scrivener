@@ -24,8 +24,8 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * The pack of docs/spec/07. It knows its years, papers, fields and official sources, and how to
- * read a paper. It cannot calculate yet: these lists are empty.
+ * The pack of docs/spec/07. It knows its years, papers, fields and official sources, how to read a
+ * paper, and the lines of the form. It cannot calculate yet, so the guide has no amount.
  */
 public final class ZurichTaxPack implements Pack {
 
@@ -44,7 +44,7 @@ public final class ZurichTaxPack implements Pack {
     @Override
     public PackInfo info() {
         return new PackInfo(
-                "ch-zh-tax", "2026.0", ID + ".name", "CHF", List.of("de"), JURISDICTIONS);
+                "ch-zh-tax", "2026.1", ID + ".name", "CHF", List.of("de"), JURISDICTIONS);
     }
 
     @Override
@@ -109,7 +109,7 @@ public final class ZurichTaxPack implements Pack {
 
     @Override
     public Guide guide(YearFacts facts, List<OwnEntry> entries) {
-        return new Guide(FORM, List.of());
+        return new Guide(FORM, RuleSets.sections(facts.year()));
     }
 
     @Override
@@ -117,10 +117,12 @@ public final class ZurichTaxPack implements Pack {
         return List.of();
     }
 
-    /** The guide has no line yet, so the name of the form is the only text of a frozen copy. */
+    /** The texts of a frozen copy: so far the form with its sections and lines. */
     @Override
     public Optional<String> germanText(String key) {
-        return key.equals(FORM) ? Optional.of("Formular 300") : Optional.empty();
+        return key.equals(FORM)
+                ? Optional.of("Formular 300")
+                : Optional.ofNullable(RuleSets.germanTexts().get(key));
     }
 
     @Override

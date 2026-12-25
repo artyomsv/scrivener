@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Cases for deploy/ops/backup.sh: step 1 of the backup job with both databases. The rest of the backup
-# test comes with the other steps (E15-06). ci/test-local-stack.sh reads this file after
+# Cases for deploy/ops/backup.sh: step 1 of the backup job with both databases. Steps 2 to 4 are in
+# ci/backup-object-cases.sh, the rest comes with the other steps (E15-06). ci/test-local-stack.sh reads this file after
 # ci/dump-stream-cases.sh and uses the search, the planted programs and the test key of that file.
 # The job is the service "backup" of compose.yml.
 # shellcheck disable=SC2016 # Texts for the shell in the container and for the templates of Docker.
@@ -95,9 +95,11 @@ test_backup_run() {
   same "backup: no capability, no new rights, and it is only in the network data" \
     "$(id -u):$(id -g) [ALL] [no-new-privileges:true] ${COMPOSE_PROJECT_NAME}_data" \
     "$(docker inspect -f '{{.Config.User}} {{.HostConfig.CapDrop}} {{.HostConfig.SecurityOpt}} {{range $name, $net := .NetworkSettings.Networks}}{{$name}} {{end}}' "$dump_name" | xargs)"
-  same "backup: the job gets only its secrets" "backup_recipient db_backup db_keycloak_backup s3_backup tls_ca" \
+  same "backup: the job gets only its secrets" "backup_recipient db_backup db_keycloak_backup s3_backup s3_backup_read tls_ca" \
     "$(docker inspect -f '{{range .Mounts}}{{println .Destination}}{{end}}' "$dump_name" | sed -n 's|^/run/secrets/||p' | LC_ALL=C sort | xargs)"
   search_backup docvault
+  same "backup: an object comes while the job sends the first dump" 200 \
+    "$(status app -X PUT --data-binary TEST-late vault/o/TEST-late)"
   wait_for 90 dumps_keycloak || true
   # Then a part of the second dump is on its way too.
   sleep 3
@@ -105,6 +107,8 @@ test_backup_run() {
   same "backup: the job ends well" "exit 0" "$(end_backup)"
   same "backup: both dumps and their hashes have the ID of this run" \
     "docvault.dump.age docvault.dump.age.sha256 keycloak.dump.age keycloak.dump.age.sha256" "$(backup_objects)"
+  same "backup: the job copies after the dumps, so this object is in the copy" "TEST-late 200" \
+    "$(s3 admin backup/current/vault/o/TEST-late)"
 }
 
 backup_folder() { echo "dumps/$(sed -n 's/^run //p' "$work/dump-out")"; }
@@ -153,7 +157,7 @@ test_backup_rows() {
 log_leaks() { # file
   if grep -qF -f <(secret_lines) "$1"; then echo secret; fi
   if grep -qE 'localhost|:[0-9]{4}|([0-9]{1,3}\.){3}[0-9]{1,3}' "$1"; then echo address; fi
-  if grep -qE "$dump_marker|CANARY|test_" "$1"; then echo content; fi
+  if grep -qE "$dump_marker|CANARY|TEST-|test_" "$1"; then echo content; fi
 }
 
 # A pg_dump that also takes the session rows, and a date that writes into the log of the job
@@ -214,9 +218,10 @@ test_backup() {
   test_backup_planted
   test_backup_failures
   test_backup_tls
+  sql dbname=docvault <<<'DROP TABLE test_backup, session.test_session' >/dev/null
+  sql dbname=keycloak <<<'DROP TABLE test_backup' >/dev/null
+  test_backup_copy
   same "backup: the old status file is still there" "TEST-status 200" "$(s3 admin control/ops/backup-status.json)"
   same "backup: the log of the runs is there" yes "$([[ $(grep -c '^run ' "$work/backup-log") -ge 5 ]] && echo yes || echo no)"
   same "backup: no secret, address or table content is in the log" "" "$(log_leaks "$work/backup-log" | xargs)"
-  sql dbname=docvault <<<'DROP TABLE test_backup, session.test_session' >/dev/null
-  sql dbname=keycloak <<<'DROP TABLE test_backup' >/dev/null
 }

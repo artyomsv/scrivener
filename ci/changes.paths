@@ -98,10 +98,14 @@ place ci/                          java-fast java-services dependency-files ui d
 extra ci/changes.sh                all
 extra ci/changes.paths             all
 extra ci/gate.sh                   all
+extra ci/local-parts.sh            local-init
+extra ci/local-parts.list          local-init
 extra ci/test-local-init.sh        local-init
 extra ci/test-local-stack.sh       local-init
 extra ci/backup-cases.sh           local-init
+extra ci/backup-object-cases.sh    local-init
 extra ci/test-keycloak-realm.sh    local-init
+extra ci/accounts-right-cases.sh   local-init
 extra ci/test-stack.sh             local-init
 extra ci/dump-stream-cases.sh      local-init
 extra ci/build.sh                  local-init

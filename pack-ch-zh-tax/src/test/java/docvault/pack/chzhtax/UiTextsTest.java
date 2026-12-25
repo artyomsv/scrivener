@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import docvault.arch.Covers;
+import docvault.pack.chzhtax.rules.RuleSets;
 import docvault.pack.contract.PackContract;
 import java.io.IOException;
 import java.util.HashMap;
@@ -14,6 +15,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -25,11 +27,16 @@ class UiTextsTest {
 
     private static final ZurichTaxPack PACK = new ZurichTaxPack();
 
-    private static final Set<String> KEYS = PackContract.textKeys(PACK);
+    /** With the lines that have no rule: the guide shows them only for some facts. */
+    private static final Set<String> KEYS =
+            Stream.concat(
+                            PackContract.textKeys(PACK).stream(),
+                            RuleSets.germanTexts().keySet().stream())
+                    .collect(Collectors.toUnmodifiableSet());
 
     /** Their keys never depend on the facts of a user, so a text without its key is a leftover. */
     private static final Pattern FIXED =
-            Pattern.compile("ch-zh-tax\\.(?:name|(?:type|field|src)\\..+)");
+            Pattern.compile("ch-zh-tax\\.(?:name|(?:type|field|src|sec|line)\\..+)");
 
     /** A number or letter of the form. The official name below the text still has it. */
     private static final Pattern FORM_NUMBER = Pattern.compile("^(?:[A-G]|\\d+(?:\\.\\d+)?) ");

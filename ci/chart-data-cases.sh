@@ -57,7 +57,7 @@ test_bundled() {
   same "bundled: a Service has only the port of its program, inside the cluster" \
     "keycloak=8444 postgres=5432 s3=8333 vault-service=8443 web-proxy=8443 web=8443" "$(services)"
   same "bundled: each data service gets only its secrets" \
-    "db-init=db_superuser,db_migrate,db_app,db_worker,db_logclean,db_backup,db_keycloak,db_keycloak_backup,s3_admin,tls_ca keycloak=db_keycloak,keycloak_admin,oidc_web,oidc_runner,oidc_accounts,tls_ca,tls_keycloak_crt,tls_keycloak_key postgres=db_superuser,tls_ca,tls_postgres_crt,tls_postgres_key s3=s3_admin,s3_app,s3_backup,tls_ca,tls_s3_crt,tls_s3_key" \
+    "db-init=db_superuser,db_migrate,db_app,db_worker,db_logclean,db_backup,db_keycloak,db_keycloak_backup,s3_admin,tls_ca keycloak=db_keycloak,keycloak_admin,oidc_web,oidc_runner,oidc_accounts,tls_ca,tls_keycloak_crt,tls_keycloak_key postgres=db_superuser,tls_ca,tls_postgres_crt,tls_postgres_key s3=s3_admin,s3_app,s3_backup,s3_backup_read,tls_ca,tls_s3_crt,tls_s3_key" \
     "$(ask '[.[] | .spec.template? | select(. != null) | .metadata.labels["app.kubernetes.io/component"] as $name
       | .spec.volumes[] | select(.secret) | "\($name)=\([.secret.items[].path] | join(","))"] | sort[]')"
   same "bundled: only the services themselves mount the secrets, not their init containers" \
