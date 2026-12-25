@@ -420,6 +420,23 @@ export const en: Record<string, string> = {
     "Gifts, advance inheritance, inheritances, shares in estates, received",
   "ch-zh-tax.line.assets.519":
     "Gifts, advance inheritance, inheritances, shares in estates, given",
+  "ch-zh-tax.att.salary": "Salary certificates",
+  "ch-zh-tax.att.allowances":
+    "Certificates of daily allowances and family allowances",
+  "ch-zh-tax.att.pillar3a": "Certificates of payments to pillar 3a",
+  "ch-zh-tax.att.pension_fund":
+    "Certificates of payments to the pension fund (2nd pillar)",
+  "ch-zh-tax.att.bank": "Electronic tax statement of the bank for the import",
+  "ch-zh-tax.att.bank_other": "Other bank papers",
+  "ch-zh-tax.att.childcare_list": "List of childcare costs",
+  "ch-zh-tax.att.health_list": "List of health and accident costs",
+  "ch-zh-tax.att.education": "Papers about education costs",
+  "ch-zh-tax.att.donations_list": "List of donations",
+  "ch-zh-tax.att.job_costs_list": "List of actual job costs",
+  "ch-zh-tax.att.debts": "Papers about debts",
+  "ch-zh-tax.att.life_insurance": "Certificates of life insurance",
+  "ch-zh-tax.note.attachments":
+    "This list can be incomplete. ZHprivateTax decides which papers it needs.",
   "ch-zh-tax.own.person1": "Person 1 of the tax return",
   "ch-zh-tax.own.full_year_zurich":
     "Liable for tax in the canton of Zurich for the whole year",

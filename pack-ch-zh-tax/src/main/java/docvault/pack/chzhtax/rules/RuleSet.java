@@ -18,6 +18,9 @@ interface RuleSet {
 
     OpenRules open();
 
+    /** The papers for the canton. */
+    List<AttachmentRule> attachments();
+
     /** In the order of the calculation: a formula uses only the lines above its own. */
     List<Formula> formulas();
 }

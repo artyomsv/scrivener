@@ -868,23 +868,31 @@ The numbers n are the cost types that the canton [lists as deductible actual cos
 
 ## 14. Attachments
 
-`attachments(facts, guide)` gives the list of papers for the canton (FR-82). ZHprivateTax marks each upload field as mandatory or voluntary, and a return cannot be sent without the mandatory ones ([canton, "Pflichtbelege"](https://www.zh.ch/de/steuern-finanzen/steuern/steuern-natuerliche-personen/steuererklaerung-natuerliche-personen.html)). Our `required` follows the list "Beilagen" in the guide 2026, p. 31. ZHprivateTax decides in the end.
+`attachments(facts, guide)` gives the list of papers for the canton (FR-82). ZHprivateTax marks each upload field as mandatory or voluntary, and a return cannot be sent without the mandatory ones ([canton, "Pflichtbelege"](https://www.zh.ch/de/steuern-finanzen/steuern/steuern-natuerliche-personen/steuererklaerung-natuerliche-personen.html)). Our "Required" follows the list "Beilagen zur Steuererklärung" in the [guide 2026](https://www.zh.ch/content/dam/zhweb/bilder-dokumente/themen/steuern-finanzen/steuern/natuerlichepersonen/2026/est-wegleitungen-uj/305%20Wegleitung%20ZH%202026%20UJ%20bf.pdf), p. 31 and 32, read on 25.12.2026. ZHprivateTax decides in the end. The text `ch-zh-tax.note.attachments` says so, and that the list can be incomplete. Page P13 shows it.
 
-| Attachment `ch-zh-tax.att.` | Documents | `required` if |
-|---|---|---|
-| `salary` | `salary_certificate` | Line 1.1 or 1.2 used |
-| `allowances` | `daily_allowance`, `family_allowance` | Line 140 to 143 used |
-| `pillar3a` | `pillar3a_certificate` | Line 260, 261 or 264 used |
-| `pension_fund` | `pension_fund_purchase` | Line 280 used |
-| `bank` | `bank_tax_statement` with `e_statement` = yes | Always: it is the import file |
-| `bank_other` | Other bank papers | `false`; the form decides |
-| `childcare_list` | `childcare_statement` | Line 376 used. ZStB 34.1, no. 46 asks for a list with the receivers |
-| `health_list` | `health_costs_overview`, `medical_bill` | Line 320 used |
-| `education` | `education_cost` | Line 292 used |
-| `donations_list` | `donation_receipt` | Line 324 used |
-| `job_costs_list` | - (own list) | Actual costs in 213 or 217 |
-| `debts` | `debt_statement` | Line 470 used |
-| `life_insurance` | `life_insurance_value` | Line 406 used |
+Lines are section and code as in 10.2. T-PAC-11 compares the table with the pack.
+
+| Attachment `ch-zh-tax.att.` | Documents | Lines | Required |
+|---|---|---|---|
+| `salary` | `salary_certificate` | `income.100`, `income.101`, `income.102`, `income.103` | If used |
+| `allowances` | `daily_allowance`, `family_allowance` | `income.140`, `income.141`, `income.142`, `income.143` | If used |
+| `pillar3a` | `pillar3a_certificate` | `deductions.260`, `deductions.261`, `deductions.264` | If used |
+| `pension_fund` | `pension_fund_purchase` | `deductions.280` | If used |
+| `bank` | `bank_tax_statement` with `e_statement` = yes: the import file | - | Always, if there is one |
+| `bank_other` | `bank_tax_statement` with `e_statement` = no, `bank_interest_statement` | - | No |
+| `childcare_list` | `childcare_statement` | `deductions.376` | If used |
+| `health_list` | `health_costs_overview`, `medical_bill` | `income_total.320` | If used |
+| `education` | `education_cost` | `deductions.292` | No |
+| `donations_list` | `donation_receipt` | `income_total.324` | If used |
+| `job_costs_list` | - (own list) | `job_costs.213`, `job_costs.217`, `job_costs.233`, `job_costs.237` | If used |
+| `debts` | `debt_statement` | `assets.470` | No |
+| `life_insurance` | `life_insurance_value` | `assets.406` | If used |
+
+- **In the list** is an attachment with a document or with a used line. So a line that the user typed without a paper can show "missing". A year without papers and own amounts has an empty list.
+- **Used** is a line that is not `EMPTY` and has an amount, or a value of one of these documents, or an own entry of its calculation, or that uses another line for which this is true. The state alone does not say it: if `full_year_zurich` = `NO`, each line is `NOT_SUPPORTED`. A line with the amount 0 is used (T). A value of another paper does not count: number 10.2 of a salary certificate is an input of line 280, but the canton asks for a certificate of the pension fund only "soweit nicht im Lohnausweis enthalten".
+- **Not checked:** a bank statement whose `e_statement` nobody checked, or that has none, stands in `bank` and in `bank_other`.
+- **`education` and `debts` are not required:** p. 31 names forms 367 and 355, and p. 32 says that the papers behind a form or list go in only if this is asked for expressly. Neither form asks. Form 370 asks for the papers ("Die Belege sind geordnet beizulegen"), so `health_list` is required with them. In `childcare_list` and `donations_list` the list is what the canton asks for ([ZStB 34.1](https://www.zh.ch/de/steuern-finanzen/steuern/treuhaender/steuerbuch/steuerbuch-definition/zstb-34-1.html), no. 46, and guide p. 18); it asks for the receipts later, if it wants them.
+- **Not in our list, but in the guide:** papers of the topics without support (10.2), certificates about shares of the employer, payments to the AHV that are not in a salary certificate, support of other persons, and the confirmation of the employer or doctor for a car (p. 12). Form 300 also prints "Aufstellung" at line 284 (gifts to parties). See section 23.
 
 `childcare_list`, `health_list`, `donations_list` and `job_costs_list` are lists that the form asks for. The page shows them as a table that the user can print: date, receiver, amount, document. No PDF is made on the server in the MVP. The print page carries "Working paper".
 
@@ -896,9 +904,11 @@ The pack gives the table as `rows` of the attachment (README, section 16, rules 
 | `health_list` | `own_share_total` and `not_covered` of a `health_costs_overview` | - | Issuer | The value |
 | | `medical_bill` with `in_insurer_overview` = no | `invoice_date` | Issuer | `amount_total` - `amount_reimbursed` |
 | `donations_list` | `donation_receipt` with `receiver_kind` = `CHARITY` | `date` | Issuer | `amount` |
-| `job_costs_list` | Person and kind of job with actual costs in 213 or 217 | - | None. `nameKey` names the kind of cost and the person | The own entry, from the step in the guide that names it with `refId` |
+| `job_costs_list` | Person and kind of job with actual costs in 213, 217, 233 or 237 | - | None. `nameKey` names the kind of cost and the person | The own entry, from the step in the guide that names it with `refId` |
 
-A date comes only from a date field of the paper, never from the year or the day of the upload. So "-" in the table above is `—` on the page. `health_list` never holds `cost_group` or another word about the illness. If the canton wants exactly these amounts in the lists: **not verified** (section 23).
+A paper without an amount still has one row, without an amount and with `needsCheck`. An amount in another currency than CHF is left out in the same way, because the pack changes no currency. A bill with a result below 0 has `needsCheck`. A row of `job_costs_list` has it as long as its line is not `READY`. The rows stand in the order of their dates, those without a date at the end.
+
+If a paper has more than one date, a row takes the date with the same `row` as its amount, else none. A date comes only from a date field of the paper, never from the year or the day of the upload. So "-" in the table above is `—` on the page. `health_list` never holds `cost_group` or another word about the illness. If the canton wants exactly these amounts in the lists: **not verified** (section 23).
 
 The user downloads one paper after the other. Accepted file types and sizes of ZHprivateTax: not verified.
 
@@ -1167,6 +1177,8 @@ G1 to G4 and G8 to G11 are settled: README, sections 9.9 and 16, has the change.
 | Year of a medical bill: bill date or payment date | Corpus: ZStB 32.1, federal circular 11; else tax office |
 | Rounding of form lines | Demo of ZHprivateTax; else tax office |
 | Amounts in the lists for childcare and health costs (section 14) | ZStB 34.1, no. 46, and ZStB 32.1; else tax office |
+| Papers of the guide that have no attachment (section 14): a list for line 284, and the confirmation of the employer or doctor for a car | Owner: more attachments, or a text on the page |
+| Which upload fields are mandatory in ZHprivateTax, above all for `education` and `debts` (section 14) | Demo, when the 2026 version is online |
 | Federal part of a flat childcare bill that is not deductible (section 12) | A federal paper in the corpus; else tax office |
 | Part-time and part-year rule for flat job costs | Text of the order behind ZStB 26.1 |
 | 3a purchase and the two-earner deduction (C24) | Tax office or tax expert |

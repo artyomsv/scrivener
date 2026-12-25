@@ -26,6 +26,11 @@ final class Rules2026 implements RuleSet {
     }
 
     @Override
+    public List<AttachmentRule> attachments() {
+        return Attachments2026.ALL;
+    }
+
+    @Override
     public List<Formula> formulas() {
         return List.of();
     }

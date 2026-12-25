@@ -438,6 +438,22 @@ export const de: Record<string, string> = {
     "Schenkungen, Erbvorbezug, Erbschaften, Beteiligung an Erbengemeinschaften, erhalten",
   "ch-zh-tax.line.assets.519":
     "Schenkungen, Erbvorbezug, Erbschaften, Beteiligung an Erbengemeinschaften, ausgerichtet",
+  "ch-zh-tax.att.salary": "Lohnausweise",
+  "ch-zh-tax.att.allowances":
+    "Bescheinigungen über Taggelder und Familienzulagen",
+  "ch-zh-tax.att.pillar3a": "Bescheinigungen über Beiträge an die Säule 3a",
+  "ch-zh-tax.att.pension_fund": "Bescheinigungen über Beiträge an die 2. Säule",
+  "ch-zh-tax.att.bank": "eSteuerauszug der Bank für den Import",
+  "ch-zh-tax.att.bank_other": "Weitere Bankbelege",
+  "ch-zh-tax.att.childcare_list": "Aufstellung der Kinderbetreuungskosten",
+  "ch-zh-tax.att.health_list": "Aufstellung der Krankheits- und Unfallkosten",
+  "ch-zh-tax.att.education": "Belege zu Aus- und Weiterbildungskosten",
+  "ch-zh-tax.att.donations_list": "Aufstellung der Zuwendungen",
+  "ch-zh-tax.att.job_costs_list": "Aufstellung der effektiven Berufskosten",
+  "ch-zh-tax.att.debts": "Belege zu den Schulden",
+  "ch-zh-tax.att.life_insurance": "Bescheinigungen über Lebensversicherungen",
+  "ch-zh-tax.note.attachments":
+    "Diese Liste kann unvollständig sein. ZHprivateTax entscheidet, welche Belege nötig sind.",
   "ch-zh-tax.own.person1": "Person 1 der Steuererklärung",
   "ch-zh-tax.own.full_year_zurich":
     "Das ganze Jahr im Kanton Zürich steuerpflichtig",

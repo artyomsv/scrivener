@@ -115,10 +115,12 @@ public final class ZurichTaxPack implements Pack {
 
     @Override
     public List<Attachment> attachments(YearFacts facts, Guide guide) {
-        return List.of();
+        return RuleSets.attachments(facts, guide.sections());
     }
 
-    /** The texts of a frozen copy: the form with its lines, the own entries, notes and steps. */
+    /**
+     * The texts of a frozen copy: the form with its lines, own entries, notes, steps and papers.
+     */
     @Override
     public Optional<String> germanText(String key) {
         return key.equals(FORM)
