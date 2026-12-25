@@ -18,10 +18,11 @@ password=$(od -An -v -N16 -tx1 /dev/urandom | tr -d ' \n')
 
 # The standard input, because other processes can see the words of a command. "printf" is a part of Bash.
 # Without MSYS_NO_PATHCONV, Git Bash makes a path of Windows from the path in the container.
-printf '{"username": "%s", "enabled": true, "credentials": [{"type": "password", "value": "%s", "temporary": false}]}' \
-  "$1" "$password" |
+printf -v user '{"username": "%s", "enabled": true, "credentials": [{"type": "password", "value": "%s", "temporary": false}]}' \
+  "$1" "$password"
+printf '%s' "$user" |
   MSYS_NO_PATHCONV=1 docker compose exec -T keycloak \
-    java -Xmx128m /docvault/keycloak/LocalClient.java create-user ||
+    java -Xmx128m /docvault/keycloak/LocalClient.java create-user "${#user}" ||
   fail "no login was made. 409 means: the name exists already"
 
 echo "Name:     $1"

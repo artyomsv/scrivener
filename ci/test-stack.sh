@@ -193,9 +193,10 @@ secret_lines() {
 }
 
 test_logs() {
-  same "Keycloak refuses a password of the list" "Keycloak answers 400" \
-    "$(within keycloak java -Xmx128m /docvault/keycloak/LocalClient.java create-user \
-      <<<'{"username": "CANARY-refused", "credentials": [{"type": "password", "value": "passwordpassword"}]}' | tail -n 1)"
+  local refused='{"username": "CANARY-refused", "credentials": [{"type": "password", "value": "passwordpassword"}]}'
+  same "Keycloak refuses a password of the list" "Keycloak answers 400 invalidPasswordBlacklistedMessage" \
+    "$(printf '%s' "$refused" | within keycloak java -Xmx128m /docvault/keycloak/LocalClient.java create-user "${#refused}" |
+      grep -oE 'Keycloak answers .*')"
   same "a person gets no token in the realm of the operator" invalid_grant \
     "$(curl -sS --max-time 20 --cacert "$ca" -d client_id=admin-cli -d grant_type=password \
       -d username=CANARY-master -d password=CANARY-word "$login/realms/master/protocol/openid-connect/token" | jq -r .error)"
