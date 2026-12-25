@@ -260,7 +260,7 @@ The settings on GitHub are in part 11, section 5. A person sets them by hand, an
 | `java-fast` | `./gradlew build`, which runs `testFast` with `arch`; the tests of `build-logic`; `ci/gradle-base-check.sh` | Test, compiler warning, other bytes in a second build, a fast test that needs Docker |
 | `java-services` | `./gradlew testServices` | Test. Reports are uploaded also after a failure |
 | `dependency-files` | `ci/dependency-files.sh check`, `ci/gradle-base-check.sh dependencies` | A hash or lock file is not the one that the command writes, or a planted wrong hash or missing entry stops nothing |
-| `local-init` | `ci/test-local-init.sh` on Linux and in Git Bash. On Linux also `ci/test-local-stack.sh` and `ci/test-keycloak-realm.sh` | `deploy/local/init.sh` changes an existing file, prints a secret or makes a wrong certificate. The stack breaks a rule of section 10. Keycloak does not take a setting of the realm template, or a login works without the second factor |
+| `local-init` | `ci/test-local-init.sh` on Linux and in Git Bash. On Linux also `ci/test-local-stack.sh`, `ci/test-keycloak-realm.sh` and `ci/test-stack.sh`, which runs `testStack` | `deploy/local/init.sh` changes an existing file, prints a secret or makes a wrong certificate. The stack breaks a rule of section 10. Keycloak does not take a setting of the realm template, or a login works without the second factor. A log names a user |
 | `ui` | `npm ci`, type check, ESLint, Vitest, production build, size check, `ci/test-browser-frame.sh` | A file is over its budget in part 08, section 20, or a listener of the browser tests misses a planted fault |
 | `images`, until `images.yml` exists | `ci/build.sh`, `ci/image-rules.sh`, then `ci/test-images.sh` starts `vault-service` with a database and its command `migrate`, `ci/test-web.sh` starts `web`, `ci/test-web-proxy.sh` starts it with a small test service behind it, then `ci/test-image-rules.sh`, `ci/image-scan.sh` and `ci/test-build.sh` | An image does not build or start, breaks a rule of step 2 below or has writable files, `web` sends a wrong header, writes a body to a file or forwards a wrong path (section 9), or a planted fault is not found. A finding of the scan is only a warning here |
 | `docproc` | Install from `requirements.txt` with hashes, Ruff, mypy, pytest | Test, or empty OCR language |
@@ -540,13 +540,13 @@ Headers of all answers of `web` itself, also of error pages.
 
 | Service | Image | Networks | Notes |
 |---|---|---|---|
-| `web` | own | `edge`, `app`, `identity` (name `app.localhost`) | Port 8443 |
-| `keycloak` | Keycloak 26.7.0, normal start mode, not `start-dev` | `edge`, `identity` (name `id.localhost`), `data` | Port 8444, own database `keycloak` |
+| `web` | own | `edge`, `app` (name `web-proxy`), `identity` (name `app.localhost`) | Port 8443. Starts after `vault-service` |
+| `keycloak` | Keycloak 26.7.0, normal start mode, not `start-dev` | `edge`, `identity` (name `id.localhost`), `data` | Port 8444, own database `keycloak`. Starts after `db-init`. Details below |
 | `postgres` | PostgreSQL 18 | `data` (name `postgres.localhost`) | TLS on, a connection without TLS is refused (`deploy/postgres/pg_hba.conf`). Volume. No port on the host |
 | `s3` | SeaweedFS 4.58 | `data` (name `s3.localhost`) | TLS, a client without a key is refused. Volume. No port on the host. Details below |
 | `db-init` | `ops-tools` | `data` | `deploy/ops/db-init.sh`: databases, roles, buckets. Runs at each `up` and ends. Safe to repeat. Details below |
 | `migrate` | `vault-service`, command `migrate` | `data` | Runs Flyway with the owner role, then ends. Starts after `db-init` |
-| `vault-service` | own | `app`, `identity`, `data`, `docvault-jobs` (name `vault-service.localhost`) | Starts after `migrate` |
+| `vault-service` | own | `app`, `identity`, `data`, `docvault-jobs` (name `vault-service.localhost`) | Starts after `migrate`, `s3` and `keycloak`. The only proxy that it trusts is `web-proxy` |
 | `sandbox-runner` | own | `identity`, `docvault-jobs` | **Profile `sandbox`**. Only service with the Docker socket |
 | `signatures` | ClamAV | `edge` | Profile `sandbox`. Runs `freshclam` once a day. Volume `clam-signatures` |
 
@@ -578,6 +578,14 @@ All networks except `edge` and `ai-out` are `internal`. So `vault-service` has n
 - curl leads each `*.localhost` name to its own machine and does not ask the network. A script in a container needs its option `--connect-to`. The normal name lookup of the image finds `s3.localhost`.
 - The report of anonymous numbers to the makers of SeaweedFS is off.
 
+**Keycloak.** `deploy/keycloak/start.sh` runs in the image of Keycloak. `ci/test-stack.sh` checks the points here.
+
+- Keycloak writes its own program again when its settings change. The root is read-only, so a copy of this part is in `/tmp`, in memory. Each start needs about a minute.
+- The script fills the realm template with `deploy/ops/keycloak-realm.sh` at each start, in memory. So the secrets of the clients reach no volume.
+- The first account in the realm `master` is a client, `docvault-setup`, with the secret `keycloak_admin`. It is no person, because a person would need a second factor. `create-user.sh` uses it. For the admin console, an operator makes an account for himself with a second factor.
+- Keycloak reads this secret and the realm file only when its database is empty.
+- The image has no curl. The small client `deploy/keycloak/LocalClient.java` does the health check and makes a user. It trusts only the local CA.
+
 ```yaml
 name: docvault
 
@@ -597,20 +605,17 @@ services:
     mem_limit: 4g
     memswap_limit: 4g            # equal to mem_limit = no swap
     tmpfs: ["/tmp:size=64m,mode=1777,noexec,nosuid"]
-    environment:
-      DOCVAULT_PUBLIC_ORIGIN: ${DOCVAULT_PUBLIC_ORIGIN:?set in .env}
+    environment:                 # and the addresses, certificates and password files
+      DOCVAULT_PUBLIC_ORIGIN: ${DOCVAULT_PUBLIC_ORIGIN:?delete .env and run init.sh}
       DOCVAULT_PACKS_ENABLED: ch-zh-tax
-    secrets: [db_app, db_worker, s3_app, oidc_web, oidc_accounts, corpus_signing_key, tls_vault]
+    secrets: [db_app, db_worker, tls_ca, tls_vault_service_crt, tls_vault_service_key]
     networks: [app, identity, data, jobs]
     depends_on:
       migrate: { condition: service_completed_successfully }
       s3: { condition: service_healthy }
       keycloak: { condition: service_healthy }
     healthcheck:
-      test: ["CMD", "wget", "-q", "-O", "/dev/null", "--ca-certificate=/run/tls/ca.crt",
-             "https://localhost:9000/q/health/ready"]
-      interval: 10s
-      retries: 12
+      test: [CMD, sh, -c, "..."]   # below
 
 networks:
   edge: {}
@@ -625,16 +630,20 @@ networks:
   ai-out: { name: docvault-ai-out }
 ```
 
-The options of the small `wget` in Alpine for an own CA are not verified. The other way is a one-class Java health client in the image.
+- A service gets a secret when its code reads it. `s3_app`, `oidc_web`, `oidc_accounts` and `corpus_signing_key` come with their functions.
+- The health check asks `/q/health/ready` on port 9000 with `openssl s_client` and wants our CA and the right name. The small `wget` of the image cannot check a CA.
+- `web` has no health check: its image has no client for TLS. It starts last, so `up` ends when the app is ready.
 
 ### 10.2 First start
 
 ```bash
 deploy/local/init.sh          # CA, certificates, random secrets, .env; never overwrites
 ci/build.sh                   # our images, only on this computer
-docker compose -f deploy/local/compose.yml --profile sandbox up -d
+docker compose -f deploy/local/compose.yml up -d   # with "--profile sandbox" also the runner
 deploy/local/create-user.sh TEST-user-1   # creates a login with a random password
 ```
+
+- `create-user.sh` shows the password once. It writes it to no file and no log, and gives it to Keycloak through the standard input. The first login sets up the second factor.
 
 - `init.sh` makes random passwords in `deploy/local/secrets/` (file mode 600, folder in `.gitignore`). There is no default password in the repository. Windows has no such modes: the repository must be in a folder that only its user can read.
 - `.env.example` lists all names without values. `:?` stops the start when a value is missing.
@@ -649,7 +658,7 @@ deploy/local/create-user.sh TEST-user-1   # creates a login with a random passwo
 
 ## 11. Keycloak realm
 
-File: `deploy/keycloak/realm-docvault.json`. One template for all stages. It holds placeholders, no user and no secret. `ops-tools` fills the placeholders for local use; for other stages a person or the chart job does it. Test T-ARC-19 checks the file. `ci/test-keycloak-realm.sh` loads it into a real Keycloak, compares each setting and tries the login.
+File: `deploy/keycloak/realm-docvault.json`. One template for all stages. It holds placeholders, no user and no secret. On the local stack, the container of Keycloak fills the placeholders at its start (section 10.1); for other stages a person or the chart job does it. Test T-ARC-19 checks the file. `ci/test-keycloak-realm.sh` loads it into a real Keycloak, compares each setting and tries the login.
 
 | Placeholder | Value | From |
 |---|---|---|
@@ -688,11 +697,11 @@ A thief of the `docvault-accounts` secret could reset logins. He still cannot op
 | Login session idle / max | 60 min / 10 h (T). The maximum must be equal to `docvault.session.login-max` (part 01). The vault has its own, shorter limits (L01, L02) |
 | Refresh token | used once, then replaced |
 | Realm roles | `operator`, `corpus-editor`, `sandbox-runner`. No default role with rights: the default role of Keycloak holds no other role. The template also names `offline_access` and `uma_authorization`, because Keycloak gives them to each user when they are missing |
-| Login event log | kept 30 days (T). It holds user names and addresses, no vault data. It is only in the database: no login event goes to the log of the container. When an operator types a password that the rule refuses, Keycloak writes the user name into this log |
+| Login event log | kept 30 days (T). It holds user names and addresses, no vault data. It is only in the database: no login event goes to the log of the container. Two settings of section 16.4 keep the names of users out of this log |
 | Languages | `de`, `en`. The browser decides, else `de` |
 | Email | not used in the MVP |
 
-The admin console is not reachable from the internet: in Kubernetes only by port-forward, on local Docker on `127.0.0.1`. The first admin account of Keycloak gets a second factor or is deleted after the set-up.
+The admin console is not reachable from the internet: in Kubernetes only by port-forward, on local Docker on `127.0.0.1`. The first admin account of Keycloak is a client and no person. In other stages it is deleted after the set-up.
 
 **The Keycloak database is as important as the vault database.** The `sub` is the only link between a person and the vault. If the realm is made new, each user gets another `sub`, and no login finds its vault. So both databases are backed up in the same run (section 20).
 
@@ -986,7 +995,7 @@ Libraries write messages that we do not control: a parser can put a part of a do
 | PostgreSQL | `log_statement=none`, `log_min_duration_statement=-1`, `log_parameter_max_length=0`, `log_parameter_max_length_on_error=0`, `log_min_error_statement=panic`, `log_error_verbosity=terse`, `log_min_messages=log`. The last one keeps errors of statements out of the log, because the message itself can hold a value: `invalid input syntax for type integer: "..."`. The service logs the SQLSTATE code instead. Start, stop, crash and refused logins stay in the log |
 | JDBC driver | `logServerErrorDetail=false` |
 | Quarkus HTTP access log | off, and start check 15 refuses it. Our filter writes `REQUEST_ENDED` for each request to the public port, also for a refused one. `route` is a constant of the list `Route`: the template, or `none`. A method outside the list is `OTHER`. The health port writes no line |
-| Keycloak | WARN; login events in its database, 30 days (T) |
+| Keycloak | WARN; login events in its database, 30 days (T). Two more settings, because Keycloak would write the name of a user into the log. `org.keycloak.services.resources.admin` is on ERROR: an operator typed a password that the rule refuses. The listener `jboss-logging` writes its events only on DEBUG: a failed login in the realm `master` |
 | SeaweedFS | object names are random; lowest level: `-stderrthreshold=ERROR`, only errors |
 | Sandboxes | no container log, or fixed codes only (part 04) |
 | Traces | none in the MVP |
@@ -1257,7 +1266,7 @@ Not taken: kustomize and rendered manifests, multi-architecture builds, automati
 |---|---|
 | GitHub Actions, Dependabot, CodeQL and scanners with a SHA-256 repository | Slice B01 |
 | `jlink` base image for Java 25 | Slice B06 |
-| `*.localhost` names inside the image of Keycloak; browser with a local CA | Spike 1, slice B08 |
+| Browser with a local CA | Spike 1, slice B08 |
 | SeaweedFS: TLS, versioning and object lock work (`ci/test-local-stack.sh`). Open: object lock at the final host of the storage | Before the gate |
 | Quarkus: reload of certificates, metric labels for unknown paths | Slices B09, B12 |
 | No file with a body of 50 MB in `vault-service` behind `web`. `web` alone is tested in both directions with a small test service (`ci/test-web-proxy.sh`) | Upload path of `vault-service`, second part of T-UPL-02 |
