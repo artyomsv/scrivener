@@ -53,10 +53,10 @@ record PremiumReduction(String lineId) implements Formula {
             }
         }
         // The papers of the health and of the accident premium can both show the same reduction.
-        return PremiumPapers.sum(
-                open,
-                twice
-                        || (!Fault.is("reduction_twice")
-                                && SamePaper.isAmong(papers, "invoice_number")));
+        return PremiumPapers.sum(open, twice || isAgain(papers));
+    }
+
+    private static boolean isAgain(List<DocumentFact> papers) {
+        return !Fault.is("reduction_twice") && SamePaper.isAmong(papers, "invoice_number");
     }
 }

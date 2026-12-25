@@ -2,7 +2,6 @@ package docvault.pack.chzhtax.rules;
 
 import docvault.arch.Covers;
 import java.util.List;
-import java.util.Optional;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.DynamicTest;
 import org.junit.jupiter.api.TestFactory;
@@ -19,20 +18,21 @@ class FaultsTest {
 
     @TestFactory
     Stream<DynamicTest> eachFaultIsFound() {
-        return Stream.concat(first().stream(), second().stream())
+        return Stream.of(one(), two(), three(), four(), five(), six())
+                .flatMap(List::stream)
                 .map(planted -> DynamicTest.dynamicTest(planted.fault(), () -> run(planted)));
     }
 
     private static void run(Planted planted) throws Throwable {
-        Fault.NOW.set(Optional.of(planted.fault()));
+        Fault.ACTIVE.add(planted.fault());
         try {
             planted.test().execute();
         } finally {
-            Fault.NOW.remove();
+            Fault.ACTIVE.clear();
         }
     }
 
-    private static List<Planted> first() {
+    private static List<Planted> one() {
         return List.of(
                 new Planted(
                         "fund_missing",
@@ -59,7 +59,11 @@ class FaultsTest {
                         () -> new PremiumDoubtsTest().anOwnIncomeCanHoldAnInterestToo("line_542")),
                 new Planted(
                         "reduction_twice",
-                        () -> new PremiumTwiceTest().oneReductionOnTwoPapersIsAQuestion()),
+                        () -> new PremiumTwiceTest().oneReductionOnTwoPapersIsAQuestion()));
+    }
+
+    private static List<Planted> two() {
+        return List.of(
                 new Planted(
                         "reduction_two_amounts",
                         () -> new PremiumTwiceTest().twoReductionsOnOnePaperAreAQuestion()),
@@ -86,7 +90,11 @@ class FaultsTest {
                         () -> new AssetRulesTest().aTotalWithAnOpenPartHasNoAmount()),
                 new Planted(
                         "ticket_always",
-                        () -> new TravelDoubtsTest().aTicketWithoutItsCostAsksForTheWayOfTravel()),
+                        () -> new TravelDoubtsTest().aTicketWithoutItsCostAsksForTheWayOfTravel()));
+    }
+
+    private static List<Planted> three() {
+        return List.of(
                 new Planted(
                         "paper_of_the_other",
                         () -> new TravelDoubtsTest().aTicketWithoutItsCostAsksForTheWayOfTravel()),
@@ -100,17 +108,17 @@ class FaultsTest {
                         () -> new PensionPapersTest().aCertificateOfAnotherPersonCountsForNobody()),
                 new Planted(
                         "foreign_ticket",
-                        () -> new TravelDoubtsTest().aTicketOfAnotherPersonIsAQuestion()));
-    }
-
-    private static List<Planted> second() {
-        return List.of(
+                        () -> new TravelDoubtsTest().aTicketOfAnotherPersonIsAQuestion()),
                 new Planted(
                         "foreign_note",
                         () -> new TravelDoubtsTest().aTicketOfAnotherPersonIsAQuestion()),
                 new Planted(
                         "travel_part",
-                        () -> new TravelDoubtsTest().aTotalWithAnOpenPartHasNoAmount()),
+                        () -> new TravelDoubtsTest().aTotalWithAnOpenPartHasNoAmount()));
+    }
+
+    private static List<Planted> four() {
+        return List.of(
                 new Planted(
                         "pillar_part",
                         () -> new PensionPapersTest().aCertificateOfAnotherPersonCountsForNobody()),
@@ -128,7 +136,11 @@ class FaultsTest {
                         () -> new PensionPapersTest().aPurchaseAgainstTheAnswerIsFound()),
                 new Planted(
                         "fund_paper",
-                        () -> new PensionPapersTest().aPurchaseAgainstTheAnswerIsFound()),
+                        () -> new PensionPapersTest().aPurchaseAgainstTheAnswerIsFound()));
+    }
+
+    private static List<Planted> five() {
+        return List.of(
                 new Planted(
                         "fund_empty",
                         () -> new PensionPapersTest().aPurchaseAgainstTheAnswerIsFound()),
@@ -154,7 +166,11 @@ class FaultsTest {
                         () ->
                                 new IssuerNameTest()
                                         .twoSpellingsCanBeOneIssuer(
-                                                "Bank TEST", "TEST-bank", true)),
+                                                "Bank TEST", "TEST-bank", true)));
+    }
+
+    private static List<Planted> six() {
+        return List.of(
                 new Planted(
                         "bill_reimbursed",
                         () -> new MedicalBillTest().aBillWithoutTheReimbursedAmountIsAQuestion()),

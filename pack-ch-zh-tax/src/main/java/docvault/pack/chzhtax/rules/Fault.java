@@ -1,15 +1,17 @@
 package docvault.pack.chzhtax.rules;
 
-import java.util.Optional;
+import java.util.HashSet;
+import java.util.Set;
 
 /** A test run, not for merge: one planted fault at a time, only while FaultsTest names it. */
 final class Fault {
 
-    static final ThreadLocal<Optional<String>> NOW = ThreadLocal.withInitial(Optional::empty);
+    /** Only a test writes to it, and the tests of a module run one after the other. */
+    static final Set<String> ACTIVE = new HashSet<>();
 
     private Fault() {}
 
     static boolean is(String name) {
-        return NOW.get().equals(Optional.of(name));
+        return ACTIVE.contains(name);
     }
 }
