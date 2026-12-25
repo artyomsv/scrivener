@@ -342,7 +342,7 @@ Rules:
 | Part | Rule |
 |---|---|
 | User name | Read-only and visible. One fixed text: `appName` of `GET /api/public-config` + ` vault`, not translated. It is the same at the first save, at each unlock and in a replacement. No vault ID and no user data. The name that the user gave the vault is locked, so the unlock page does not know it |
-| Vault code | `type="password"`. `autocomplete="new-password"` where a new code is saved, else `current-password`. No `maxlength`: the code may have hyphens or not. No `name`. A new code is only to read: nobody can choose an own code |
+| Vault code | `type="password"`. `autocomplete="new-password"` where a new code is saved, else `current-password`. No `maxlength`: the code may have hyphens or not. No `name`. A new code is only to read: nobody can choose an own code. A password app can still write into such a field, for example the old code. So the form compares the field with the code that the page put there, and stops if it is another one |
 | "Show" | Changes the type to `text` and back. It changes back before the submit |
 | Pasting | Permitted |
 | Help text where a new code is saved | "Your password app can offer to save it when you go on. If it does not, copy the code there yourself." |
@@ -356,7 +356,7 @@ Rules:
 | Wrong character | "Group 3 has a wrong character." |
 | 32 characters | "The check group is missing: the last 4 characters." |
 | Another length | "0 characters are missing. The code has 36 characters." or "0 characters too many. The code has 36 characters." |
-| Wrong check group | "There is a mistake in the code. Compare it with the one that you saved." |
+| Wrong check group, or another text in the field of a new code | "There is a mistake in the code. Compare it with the one that you saved." |
 | The other kind, at an unlock or a fresh check | No text. The browser goes on with this kind (01, section 7.2) |
 | The other kind, in the test of a new code or key (P02, P23) | "This is your recovery key, not your vault code." or "This is your vault code, not your recovery key." The page stops |
 

@@ -18,6 +18,7 @@ import {
   type StartCheck,
   VAULT_CODE_USES,
   type VaultCodeProblem,
+  type VaultCodeResult,
   type VaultCodeUse,
   vaultUserName,
 } from "./vaultCode";
@@ -54,6 +55,18 @@ type UseProps =
   | { use: Exclude<VaultCodeUse, "SAVE">; codeRef?: undefined };
 
 export type VaultCodeFormProps = CommonProps & UseProps;
+
+interface TakenText {
+  entered: string;
+  /** The form for saving holds another text than the new code. */
+  isForeign: boolean;
+}
+
+/**
+ * The code that the app put into a field, as long as it stands there. "readonly" stops a person, but a
+ * password app can still write an old code into the field. It is in no ref, because React keeps refs.
+ */
+const PUT_CODES = new WeakMap<HTMLInputElement, string>();
 
 /** The sentences of part 08, section 5. None of them holds a part of the code. */
 function problemText(
@@ -109,7 +122,9 @@ export function VaultCodeForm({
     codeRef,
     () => ({
       put: (code) => {
-        if (field.current !== null) field.current.value = code;
+        if (field.current === null) return;
+        field.current.value = code;
+        PUT_CODES.set(field.current, code);
       },
     }),
     [],
@@ -120,8 +135,10 @@ export function VaultCodeForm({
     if (problem !== null) field.current?.focus();
   }, [problem]);
 
-  async function check(entered: string): Promise<void> {
-    const result = await sendVaultCode(entered, use, startCheck);
+  async function check({ entered, isForeign }: TakenText): Promise<void> {
+    const result: VaultCodeResult = isForeign
+      ? { problem: { mistake: "WRONG_CHECK_GROUP" } }
+      : await sendVaultCode(entered, use, startCheck);
     setBusy(false);
     setProblem(result.problem);
     if (result.problem === null) onPassed(result.kind, result.answer);
@@ -129,14 +146,17 @@ export function VaultCodeForm({
   }
 
   /** Gives the text to the caller only, and leaves an empty field that shows no text. */
-  function takeText(): string {
+  function takeText(): TakenText {
     const input = field.current;
-    if (input === null) return "";
+    if (input === null) return { entered: "", isForeign: false };
     input.type = "password";
     setShown(false);
     const entered = input.value;
     input.value = "";
-    return entered;
+    const isForeign =
+      use === "SAVE" && entered !== "" && entered !== PUT_CODES.get(input);
+    PUT_CODES.delete(input);
+    return { entered, isForeign };
   }
 
   return (
