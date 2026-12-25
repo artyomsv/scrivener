@@ -1009,7 +1009,10 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON
   TO docvault_app;
 
 GRANT SELECT, INSERT, UPDATE ON corpus.source, corpus.source_version TO docvault_app;
-GRANT SELECT, INSERT ON corpus.corpus_release, corpus.corpus_event, audit.access_log TO docvault_app;
+GRANT SELECT, INSERT ON corpus.corpus_release, corpus.corpus_event TO docvault_app;
+-- The database sets "at" and "id", so the app cannot add a line with a false date or in another place.
+GRANT SELECT ON audit.access_log TO docvault_app;
+GRANT INSERT (log_user_id, action, reason, record_id, session_id) ON audit.access_log TO docvault_app;
 ```
 
 The policies, in each migration for its own tables:

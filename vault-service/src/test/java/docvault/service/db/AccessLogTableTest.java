@@ -23,7 +23,8 @@ import org.postgresql.util.PSQLException;
 
 /**
  * T-ISO-08 for the access log, with raw SQL (docs/spec/02, sections 6.5, 7.1 and 7.3). The app
- * cannot change or delete a line, and the clean-up role deletes only old ones.
+ * cannot change or delete a line or choose its time or number, and the clean-up role deletes only
+ * old ones.
  */
 @Covers("NFR-15")
 class AccessLogTableTest {
@@ -38,6 +39,15 @@ class AccessLogTableTest {
                     "UPDATE audit.access_log SET action = 'LOGOUT'",
                     "DELETE FROM audit.access_log",
                     "TRUNCATE audit.access_log");
+
+    /** A line with a false date, and one with a number of its own. */
+    private static final List<String> FALSE_LINES =
+            List.of(
+                    line("LOGIN", "now() - interval '2 years'"),
+                    "INSERT INTO audit.access_log (id, log_user_id, action)"
+                            + " OVERRIDING SYSTEM VALUE VALUES (-1, '"
+                            + LOG_ID_OF_A
+                            + "', 'LOGIN')");
 
     private static final String DELETE_ALL = "DELETE FROM audit.access_log";
 
@@ -58,12 +68,17 @@ class AccessLogTableTest {
     }
 
     @BeforeEach
-    void addTwoUsersAndThreeLines() throws SQLException {
+    void addTwoUsersAndThreeLines() throws IOException, InterruptedException, SQLException {
         run(Role.APP, actAs(A) + user(A, LOG_ID_OF_A));
         run(Role.APP, actAs(B) + user(B, LOG_ID_OF_B));
-        run(Role.APP, actAs(A) + line("LOGIN", TOO_OLD));
-        run(Role.APP, actAs(A) + line("VAULT_CREATED", NOT_OLD));
-        run(Role.APP, actAs(A) + line("LOGOUT", "now()"));
+        // As the superuser, because the app cannot choose the time of a line.
+        TestDatabase.shared()
+                .asSuperuser(
+                        String.join(
+                                "; ",
+                                line("LOGIN", TOO_OLD),
+                                line("VAULT_CREATED", NOT_OLD),
+                                line("LOGOUT", "now()")));
     }
 
     /** As the superuser, because no role of the app may delete a new line. */
@@ -80,14 +95,30 @@ class AccessLogTableTest {
 
     @Test
     void theAppCannotChangeOrDeleteALine() throws SQLException {
-        assertEquals(List.of(), permittedChanges());
+        assertEquals(List.of(), permitted(CHANGES));
 
         assertEquals(
                 CHANGES,
                 MigratedDatabase.whileChanged(
                         "GRANT UPDATE, DELETE, TRUNCATE ON audit.access_log TO docvault_app",
                         "REVOKE UPDATE, DELETE, TRUNCATE ON audit.access_log FROM docvault_app",
-                        AccessLogTableTest::permittedChanges));
+                        () -> permitted(CHANGES)));
+    }
+
+    /** The right on the whole table is the planted fault. To take it back takes the columns too. */
+    @Test
+    void theAppCannotChooseTheTimeOrTheNumberOfALine() throws SQLException {
+        assertEquals(List.of(), permitted(FALSE_LINES));
+
+        assertEquals(
+                FALSE_LINES,
+                MigratedDatabase.whileChanged(
+                        "GRANT INSERT ON audit.access_log TO docvault_app",
+                        "REVOKE INSERT ON audit.access_log FROM docvault_app; GRANT INSERT"
+                                + " (log_user_id, action, reason, record_id, session_id)"
+                                + " ON audit.access_log TO docvault_app",
+                        () -> permitted(FALSE_LINES)));
+        assertEquals(List.of(), permitted(FALSE_LINES));
     }
 
     @Test
@@ -127,8 +158,9 @@ class AccessLogTableTest {
         assertEquals("LOGIN VAULT_CREATED LOGOUT", ask(Role.APP, actAs(A) + LINES_OF_A));
         assertEquals("", ask(Role.APP, actAs(B) + LINES_OF_A));
         assertEquals("", ask(Role.APP, LINES_OF_A));
-        assertRefused(Role.APP, actAs(B) + line("LOGIN", "now()"));
-        assertRefused(Role.APP, line("LOGIN", "now()"));
+        assertRefused(Role.APP, actAs(B) + event("LOGIN", "NULL"));
+        assertRefused(Role.APP, event("LOGIN", "NULL"));
+        run(Role.APP, "BEGIN; " + actAs(A) + event("LOGIN", "NULL") + "; ROLLBACK");
 
         assertEquals(
                 "LOGIN VAULT_CREATED LOGOUT",
@@ -175,10 +207,10 @@ class AccessLogTableTest {
         run(Role.APP, actAs(A) + event("VAULT_LOCKED", "'IDLE'"));
     }
 
-    /** The changes that no missing right stops. Each one is taken back. */
-    private static List<String> permittedChanges() throws SQLException {
+    /** The statements of user A that no missing right stops. Each one is taken back. */
+    private static List<String> permitted(List<String> statements) throws SQLException {
         List<String> permitted = new ArrayList<>();
-        for (String change : CHANGES) {
+        for (String change : statements) {
             try {
                 run(Role.APP, "BEGIN; " + actAs(A) + change + "; ROLLBACK");
                 permitted.add(change);
@@ -196,7 +228,7 @@ class AccessLogTableTest {
                 .formatted(sub, logUserId);
     }
 
-    /** A line of user A. */
+    /** A line of user A with a chosen time. */
     private static String line(String action, String at) {
         return "INSERT INTO audit.access_log (log_user_id, action, at) VALUES ('%s', '%s', %s)"
                 .formatted(LOG_ID_OF_A, action, at);

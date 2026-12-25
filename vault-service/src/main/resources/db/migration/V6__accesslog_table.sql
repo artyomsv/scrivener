@@ -18,8 +18,10 @@ CREATE INDEX access_log_at_ix   ON audit.access_log (at);
 ALTER TABLE audit.access_log ENABLE ROW LEVEL SECURITY;
 ALTER TABLE audit.access_log FORCE ROW LEVEL SECURITY;
 
--- No right to change or delete a line: the app can only make the log longer.
-GRANT SELECT, INSERT ON audit.access_log TO docvault_app;
+-- No right to change or delete a line: the app can only make the log longer. The database sets the
+-- time and the number, so the app cannot add a line with a false date or in another place.
+GRANT SELECT ON audit.access_log TO docvault_app;
+GRANT INSERT (log_user_id, action, reason, record_id, session_id) ON audit.access_log TO docvault_app;
 CREATE POLICY user_read ON audit.access_log FOR SELECT TO docvault_app
   USING (log_user_id = (SELECT u.log_user_id FROM vault.app_user u
                          WHERE u.sub = current_setting('docvault.sub', true)));
