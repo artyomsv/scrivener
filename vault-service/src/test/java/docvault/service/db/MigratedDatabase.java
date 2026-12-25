@@ -5,6 +5,7 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.sql.SQLException;
 import java.util.Map;
 import java.util.Properties;
 
@@ -20,6 +21,22 @@ final class MigratedDatabase {
     static void prepare() {
         if (!FAULT.isEmpty()) {
             throw new IllegalStateException("The migrations failed: " + FAULT);
+        }
+    }
+
+    /** A question to the database. */
+    interface Question<T> {
+        T ask() throws SQLException;
+    }
+
+    /** The answer while a planted fault is in the database. The second statement removes it. */
+    static <T> T whileChanged(String change, String undo, Question<T> question)
+            throws SQLException {
+        TestSql.run(TestDatabase.Role.MIGRATE, change);
+        try {
+            return question.ask();
+        } finally {
+            TestSql.run(TestDatabase.Role.MIGRATE, undo);
         }
     }
 

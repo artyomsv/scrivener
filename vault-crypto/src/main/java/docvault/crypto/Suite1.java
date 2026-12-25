@@ -43,6 +43,13 @@ public final class Suite1 {
         return Derivations.sessionLockKey(sessionSecret);
     }
 
+    /** The key pair of an unlock method. The same unlock key always gives the same pair. */
+    public SealKeyPair methodKeyPair(KeyBytes unlockKey, UUID vaultId, UUID methodId) {
+        try (KeyBytes input = Derivations.methodKeyPairInput(unlockKey, vaultId, methodId)) {
+            return DeriveKeyPair.of(input);
+        }
+    }
+
     /**
      * Locks content of any size while the caller writes it to the result. The caller must call
      * {@link LockingOutput#finish()} at the end. The memory does not grow with the content.
@@ -68,13 +75,6 @@ public final class Suite1 {
         return HEAD_SIZE + AesGcmStream.size(contentSize);
     }
 
-    /** The key pair of an unlock method. The same unlock key always gives the same pair. */
-    public SealKeyPair methodKeyPair(KeyBytes unlockKey, UUID vaultId, UUID methodId) {
-        try (KeyBytes input = Derivations.methodKeyPairInput(unlockKey, vaultId, methodId)) {
-            return DeriveKeyPair.of(input);
-        }
-    }
-
     /** A new random key pair for one attempt of a job. The private key never leaves the sandbox. */
     public SealKeyPair newJobKeyPair() {
         KeyBytes privateKey = KeyBytes.random();
@@ -92,6 +92,16 @@ public final class Suite1 {
      */
     public KeyBytes outputKey(KeyBytes resultSecret, UUID jobId, int attempt) {
         return Derivations.outputKey(resultSecret, jobId, attempt);
+    }
+
+    /** The check value for the vault row, 32 bytes. */
+    public byte[] methodListCheck(KeyBytes vaultKey, MethodList list) {
+        return MethodListCheck.of(vaultKey, list);
+    }
+
+    /** Says if the stored check value belongs to this list. */
+    public boolean isMethodListCheck(KeyBytes vaultKey, MethodList list, byte[] check) {
+        return MethodListCheck.matches(vaultKey, list, check);
     }
 
     /** Locks max 16 MiB with a new random nonce. */

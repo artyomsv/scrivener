@@ -13,6 +13,7 @@ import docvault.pack.api.ExtractionDef;
 import docvault.pack.api.FieldDef;
 import docvault.pack.api.Pack;
 import docvault.pack.api.PackInfo;
+import docvault.pack.api.YearSupport;
 import java.util.List;
 import java.util.Optional;
 import java.util.ServiceConfigurationError;
@@ -20,7 +21,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
-/** T-OPS-01: start check 13. The two packs of the class path are in META-INF/services. */
+/** T-OPS-01: start check 13. The two packs for tests are in META-INF/services. */
 @Covers("FR-86")
 class PacksTest {
 
@@ -53,6 +54,21 @@ class PacksTest {
         assertEquals(2, packs.all().size());
         assertTrue(packs.field(OTHER + ".amount").isPresent());
         assertTrue(packs.field(ReadingPack.AMOUNT).isPresent());
+    }
+
+    /** 2026 is the first year with a return. */
+    @Test
+    void thePackOfTheProductIsFoundByItsId() {
+        String id = ProductPacks.ids();
+        Packs packs = new Packs(new Config(Optional.of(List.of(id))));
+
+        assertTrue(packs.open());
+
+        Pack pack = packs.pack(id).orElseThrow();
+        assertEquals(List.of(pack), packs.all());
+        assertEquals(YearSupport.FULL, pack.yearSupport(2026));
+        assertEquals(YearSupport.ARCHIVE_ONLY, pack.yearSupport(2025));
+        assertEquals(YearSupport.NOT_SUPPORTED, pack.yearSupport(1990));
     }
 
     @Test

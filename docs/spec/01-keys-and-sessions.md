@@ -84,7 +84,7 @@ Facts that were read in the source of Tink on 23.12.2026: `HpkePrivateKey.create
 
 Rules:
 
-1. All of this code is in `vault-crypto`. No other module sees a Tink type. The interface takes and returns `byte[]`, streams and own records.
+1. All of this code is in `vault-crypto`. No other module sees a Tink type (T-ARC-38). The interface takes and returns `byte[]`, streams and own records.
 2. `DeriveKeyPair` input is used for nothing else. RFC 9180, 9.2.3 forbids another use. So the method key pair has its own HKDF label, and the unlock key is never the direct input.
 3. The vault code and the recovery key have 160 random bits each. RFC 9180, 7.1.3 says that the input *should* have 256 bits of entropy. We accept 160: nobody can guess it, and X25519 itself gives about 128 bits. The external review confirms this (NFR-08).
 4. The vault key is used as an AES key and as HKDF input for the check value of the method list. The two uses have different inputs. This is a point for the external review.
@@ -229,6 +229,7 @@ public final class Suite1 {
     public KeyBytes resultKey(KeyBytes resultSecret, UUID jobId, int attempt);
     public KeyBytes outputKey(KeyBytes resultSecret, UUID jobId, int attempt);
     public byte[] methodListCheck(KeyBytes vaultKey, MethodList list);
+    public boolean isMethodListCheck(KeyBytes vaultKey, MethodList list, byte[] check);  // constant time
     public byte[] sessionLookupId(KeyBytes sessionSecret);
     public KeyBytes sessionLockKey(KeyBytes sessionSecret);
 }
@@ -448,7 +449,7 @@ The server does these steps in this order:
 | 7 | The check value of the method list is right (6.2). Only the first `ENROL_METHOD` in `SETUP` has none yet | Check `FAILED`, `method_list_damaged` |
 | 8 | If the vault is open in this browser: the opened vault key is equal to the one in memory, compared in constant time | Check `FAILED`, `method_list_damaged` |
 
-After step 3, a `TEST_METHOD` that would end a replacement while another key change runs gives `key_change_running`, and the check stays `STARTED`.
+After step 3, a check whose purpose needs an open vault (section 14) gives `vault_locked` if the vault is not open in this browser. The same holds at the start of the check. The check stays `STARTED`. Also after step 3, a `TEST_METHOD` that would end a replacement while another key change runs gives `key_change_running`, and the check stays `STARTED`.
 
 The log gets only the step number. For the right state in step 5: `ENROL_METHOD` needs `UNTESTED`, `TEST_METHOD` needs `ENROLLED`, all others need `ACTIVE`.
 
@@ -474,8 +475,8 @@ interface UnlockKeyInput {
 }
 
 async function deriveUnlockKey(secret: Uint8Array<ArrayBuffer>, input: UnlockKeyInput): Promise<Uint8Array<ArrayBuffer>> {
-  const info = encodeFields('docvault/v1/unlock-key', input.vaultId, utf8(input.kind));
   try {
+    const info = encodeFields('docvault/v1/unlock-key', input.vaultId, utf8(input.kind));
     const key = await crypto.subtle.importKey('raw', secret, 'HKDF', false, ['deriveBits']);
     const params = { name: 'HKDF', hash: 'SHA-256', salt: new Uint8Array(0), info };
     return new Uint8Array(await crypto.subtle.deriveBits(params, key, 256));
@@ -991,7 +992,7 @@ HPKE base mode does not prove who sealed a packet. A false packet can make a san
 
 | Rule | Check |
 |---|---|
-| Keys are `byte[]` in `KeyBytes`, never `String`, never in a record with a normal `toString()` | Architecture test |
+| Keys are `byte[]` in `KeyBytes`, never `String`, never in a record with a normal `toString()` | Architecture test T-ARC-37 |
 | A key lives in a `try` block, except in `OpenVault` | Code review |
 | No key, unlock key, session secret, cookie, vault code, recovery key or packet in a log, trace, metric or error text | `SafeLog`, canary test (part 10) |
 | The unlock key arrives as a raw body, not as JSON | API test |
@@ -1055,6 +1056,7 @@ These limits do not touch the goal of the owner, which is protection against the
 | T1 HPKE | [Test vectors of RFC 9180](https://github.com/cfrg/draft-irtf-cfrg-hpke/blob/5f503c564da00b0687b3de75f1dfbdfc4079ad31/test-vectors.json): mode 0, KEM 32, KDF 1, AEAD 2. The text of the RFC has no example with X25519 and AES-256-GCM, so use this file. Tink takes no check data, so test the key pair, `enc` and the shared steps, and use T3 for a full opening | Java |
 | T2 HKDF, AES-GCM, HMAC | RFC 5869, NIST, RFC 4231 | Java, TypeScript (HKDF), Python (AES-GCM) |
 | T3 Own vectors | File `vault-crypto/src/test/vectors/suite-1.json`, one entry per label of section 4. Values of 21.2 | Java, TypeScript (V1, V2, V10, V12), Python (job packet, stream, result) |
+| Corpus signature | [RFC 6979, A.2.5](https://www.rfc-editor.org/rfc/rfc6979.html#appendix-A.2.5): P-256 with SHA-256. Own values for both labels of 4.4: `vault-crypto/src/test/vectors/corpus-signature.json`, made with `node:crypto` on 24.12.2026 | Java |
 | T4 Cross tests | Java seals and Python opens; Python locks a result and Java opens it; both with streams of 0 bytes, 1 byte, 1 part, 1 part + 1 byte, 3 parts. "1 part" is 1,048,520 readable bytes (section 5) | CI job with both languages |
 | T5 Negative | For each label: change each field, one after the other. Opening must fail. Also: cut the last stream part, add bytes after the last part (also after a full one), swap two parts, change byte 0 or 1, use the key of another record. Import a public key of another pair | Java, Python (job packet, stream, result, import) |
 | T6 Old formats | One `TEST-` value of each format version and suite, stored in the repository, never made again | Java |
