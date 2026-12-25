@@ -171,6 +171,11 @@ test_schedules() {
   list weekly.yml.schedule "$(run 2 weekly.yml 193)"
   same "a weekly workflow that did not start for 8 days" "exit 1" "$(watch | cut -d, -f1)"
   start
+  write .github/workflows/daily.yml $'on:\n  schedule:\n    - cron: "1 2 * * *"\n    - cron: "3 4 * * 1"'
+  list daily.yml.schedule "$(run 1 daily.yml 49)"
+  same "a daily and a weekly line have the shorter time" \
+    "exit 1, \`daily.yml\` did not start by its schedule for more than 48 hours. Last start: $(ago 49 | cut -c1-10)" "$(watch)"
+  start
   write .github/workflows/TEST-new.yml $'on:\n  schedule:\n    - cron: "1 2 * * *"'
   same "a name of a workflow that is not permitted" "exit 2" "$(watch)"
   mv "$tree/.github/workflows/TEST-new.yml" "$tree/.github/workflows/new.yml"
@@ -388,6 +393,7 @@ test_strangers
 if [[ -z ${SCRIPTS:-} ]]; then
   plant "a daily workflow that did not start for 49 hours" watch.sh 's/^daily_hours=.*/daily_hours=50/'
   plant "a weekly workflow that did not start for 8 days" watch.sh 's/^weekly_hours=.*/weekly_hours=194/'
+  plant "a daily and a weekly line have the shorter time" watch.sh 's/${hours:-$weekly_hours}/$weekly_hours/'
   plant "a start by a push does not count" watch.sh 's/$4 == "schedule" && //'
   plant "a new schedule in an old workflow has time for its first start" watch.sh 's/$since -gt $started/-n ""/'
   plant "a new schedule without a start in its time" watch.sh 's/^  echo "$since"/  date +%s/'
