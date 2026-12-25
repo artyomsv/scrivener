@@ -1,0 +1,27 @@
+{{- /* Part 09, section 14.1. An uninstall keeps them, because one of them can hold the data. */}}
+{{- range $end := list "" "-data" "-sandbox" }}
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: {{ $.Release.Name }}{{ $end }}
+  labels:
+    app.kubernetes.io/name: docvault
+    app.kubernetes.io/instance: {{ $.Release.Name }}
+    pod-security.kubernetes.io/enforce: restricted
+  annotations:
+    helm.sh/resource-policy: keep
+---
+# Part 09, section 15: nothing goes in or out. Another policy opens each permitted path.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny
+  namespace: {{ $.Release.Name }}{{ $end }}
+  labels:
+    app.kubernetes.io/name: docvault
+    app.kubernetes.io/instance: {{ $.Release.Name }}
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+{{- end }}
