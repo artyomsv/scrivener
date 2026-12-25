@@ -39,6 +39,8 @@ trap clean_up EXIT
 . "$root/ci/dump-stream-cases.sh"
 # shellcheck source=ci/backup-cases.sh
 . "$root/ci/backup-cases.sh"
+# shellcheck source=ci/backup-object-cases.sh
+. "$root/ci/backup-object-cases.sh"
 
 same() { # title, expected, actual
   cases=$((cases + 1))
@@ -291,7 +293,7 @@ test_db_init() {
   same "db-init: the five roles and the two of Keycloak exist" \
     "docvault_app docvault_backup docvault_logclean docvault_migrate docvault_worker keycloak keycloak_backup postgres" \
     "$(sql <<<"SELECT string_agg(rolname, ' ' ORDER BY rolname) FROM pg_roles WHERE rolcanlogin")"
-  same "db-init: the buckets exist" "backup control corpus vault" \
+  same "db-init: the buckets exist" "backup backup-control control corpus vault" \
     "$(s3 admin "" | grep -oE '<Name>[^<]+' | cut -d '>' -f 2 | LC_ALL=C sort | xargs)"
   same "db-init: Keycloak can make a table in its database" "keycloak exit 0" \
     "$(as_role keycloak keycloak 'CREATE TABLE test_own (); DROP TABLE test_own; SELECT current_user' | grep -xE 'keycloak|exit 0' | xargs)"
@@ -385,12 +387,26 @@ test_s3_keys() {
     "$(for bucket in 'corpus?versioning=' 'corpus?policy=' 'corpus?object-lock='; do status app -X PUT --data-binary "$versioning" "$bucket"; done | xargs)"
   same "s3: the key app cannot copy from another bucket" "200 403" \
     "$(status admin -X PUT --data-binary TEST-object test-other/TEST-2) $(status app -X PUT -H 'x-amz-copy-source: /test-other/TEST-2' corpus/TEST-2)"
-  same "s3: the key app cannot reach the backup place" "403 403" \
-    "$(status app backup/TEST-1) $(status app -X PUT --data-binary TEST-object backup/TEST-1)"
+  same "s3: the key app cannot reach the backup place" "403 403 403 403" \
+    "$(for bucket in backup backup-control; do status app "$bucket/TEST-1" && status app -X PUT --data-binary TEST-object "$bucket/TEST-1"; done | xargs)"
   same "s3: the key backup writes into the backup place and reads it" "200 TEST-object 200" \
     "$(wait_for 60 is_status 200 backup -X PUT --data-binary TEST-object backup/TEST-1 && echo 200 || echo no) $(s3 backup backup/TEST-1)"
-  same "s3: the key backup cannot write into a live bucket" "403 403 403" \
-    "$(for bucket in vault corpus control; do status backup -X PUT --data-binary TEST-object "$bucket/TEST-2"; done | xargs)"
+  same "s3: the key backup cannot write into a live bucket or delete there" "403 403 403 403 403 403" \
+    "$(for bucket in vault corpus control; do
+      status backup -X PUT --data-binary TEST-object "$bucket/TEST-2"
+      status backup -X DELETE "$bucket/TEST-2"
+    done | xargs)"
+  same "s3: the key backup cannot read a live bucket" 403 "$(status backup vault/TEST-kept)"
+  same "s3: the key backup_read reads and lists a live bucket" "TEST-object 200 <Key>TEST-kept" \
+    "$(s3 backup_read vault/TEST-kept) $(s3 backup_read 'vault?list-type=2' | grep -oE '<Key>TEST-kept')"
+  same "s3: the key backup_read cannot write into a live bucket or delete there" "403 403 403 403 403 403" \
+    "$(for bucket in vault corpus control; do
+      status backup_read -X PUT --data-binary TEST-changed "$bucket/TEST-kept"
+      status backup_read -X DELETE "$bucket/TEST-kept"
+    done | xargs)"
+  same "s3: after that the object is the same" "TEST-object 200" "$(s3 app vault/TEST-kept)"
+  same "s3: the key backup_read cannot reach the backup place" "403 403" \
+    "$(status backup_read backup/TEST-1) $(status backup_read -X PUT --data-binary TEST-object backup/TEST-1)"
   same "s3: a client without a key is refused" "403 403" \
     "$(client https://s3.localhost:8333/vault/TEST-kept | tail -c 3) $(client -X PUT --data-binary TEST-object https://s3.localhost:8333/vault/TEST-1 | tail -c 3)"
   same "s3: a client with a wrong secret is refused" 403 \
@@ -488,7 +504,7 @@ test_s3_log() {
   docker compose logs --no-color s3 >"$work/s3-log" 2>&1
   same "s3: the log holds only errors" 0 "$(grep -cE '\| [IW][0-9]{4} ' "$work/s3-log" || true)"
   same "s3: the log holds no secret" 0 \
-    "$(grep -cF -e "$(cat "$local/secrets/s3_app")" -e "$(cat "$local/secrets/s3_backup")" -e "$(cat "$local/secrets/s3_admin")" "$work/s3-log" || true)"
+    "$(grep -cF -e "$(cat "$local/secrets/s3_app")" -e "$(cat "$local/secrets/s3_backup")" -e "$(cat "$local/secrets/s3_backup_read")" -e "$(cat "$local/secrets/s3_admin")" "$work/s3-log" || true)"
 }
 
 # Docker Desktop shows each file of the host as a file of root with the mode 777.
@@ -519,7 +535,7 @@ plant() { # sed commands, titles of all cases that must turn red
 test_rules() {
   test_secrets
   test_container postgres "db_superuser tls_ca tls_postgres_crt tls_postgres_key"
-  test_container s3 "s3_admin s3_app s3_backup tls_ca tls_s3_crt tls_s3_key"
+  test_container s3 "s3_admin s3_app s3_backup s3_backup_read tls_ca tls_s3_crt tls_s3_key"
   test_job db-init "db_app db_backup db_keycloak db_keycloak_backup db_logclean db_migrate db_superuser db_worker s3_admin tls_ca"
   test_job migrate "db_migrate tls_ca"
   # Also a service of a later change must not get this password.
@@ -572,9 +588,10 @@ if [[ $what != dumps && -z ${FAULT:-} && $red -eq 0 ]]; then
     /target: \/data/d
     s/"Write:vault"/"Write", "Read", "PutBucketVersioning"/
     s/"Write:backup"/"Write"/
+    s/"Read:control", "List:control"/"Write", &/
     s/^        umask 077/&; set -x/
     s/stderrthreshold=ERROR/stderrthreshold=INFO/
-    s/secrets: \[s3_admin, /&db_migrate, /
+    s/^      - s3_backup_read$/&\n      - db_migrate/
     s/^    secrets: \[db_migrate, /&db_app, /
     s/restart: "no"/restart: on-failure/
     s/command: \[\/ops\/db-init.sh\]/command: [bash, -xc, ". \/ops\/db-init.sh; name=test$$(date +%s); echo CREATE DATABASE $$name | psql -Xq postgres; echo CREATE ROLE $$name LOGIN | psql -Xq postgres; echo GRANT CONNECT ON DATABASE docvault, keycloak TO PUBLIC | psql -Xq postgres; rclone mkdir s3:$$name"]/
@@ -618,7 +635,8 @@ if [[ $what != dumps && -z ${FAULT:-} && $red -eq 0 ]]; then
     "s3: the key app cannot change its bucket" \
     "s3: the key app cannot copy from another bucket" \
     "s3: the key app cannot reach the backup place" \
-    "s3: the key backup cannot write into a live bucket" \
+    "s3: the key backup cannot write into a live bucket or delete there" \
+    "s3: the key backup_read cannot write into a live bucket or delete there" \
     "s3: the log holds only errors" \
     "s3: the log holds no secret" \
     "the network app: internal or not" \
