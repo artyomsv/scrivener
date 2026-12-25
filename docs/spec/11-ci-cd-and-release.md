@@ -231,11 +231,12 @@ One job, `images gate`. No push, no artifact with an image, no secret. It has wo
 | Browser set | `ci/browser-set.sh` starts the whole stack and runs the browser tests `@pr` (section 7.1); their reports and pictures are a file of the run | 80 s |
 | Smoke test | `ci/test-smoke.sh` runs `deploy/smoke.sh` against the stack of the browser set, and plants a fault for each of its exit codes (section 11.5) | 30 s |
 | Repeat, only on a pull request | `ci/repeat-browser-tests.sh` runs new and changed browser tests 10 times (section 7.7) | 60 s, max 180 s |
+| Marker search | `ci/search-stack.sh` sends markers to the stack, stops it and searches its logs and disks (part 10, section 8). It also tests the search program. Measured: 17 s | 30 s |
 
 - `ci/timed.sh` writes the time of each step and check into the summary, and a warning when all took more than 9 minutes. The aim is 7 minutes for half of the runs. Measured on 25.12.2026 without a cache of Gradle: 9:46 and 10:06, with 151 and 158 s for the build. The job before it did one check after the other and needed 11:44 to 12:10 with a cache.
 - **A new check without a browser** is one more line in the workflow. It needs own ports, folders and names of containers, because all of them run at the same time. They also slow each other down. So a case waits for a sign, for example a line in a log, and never for a fixed time. Its longest wait is far above the normal time.
-- **The browser steps run alone.** A new container gives the machine a new network card, and Chromium stops its loads then. The stack of the browser set is the last one, because it keeps running for the repeat.
-- **`testStack` is not here.** It runs with its own stack in `local-init` (4.1), also for changes that touch no image.
+- **The browser steps run alone.** A new container gives the machine a new network card, and Chromium stops its loads then. The stack of the browser set is the last one, because it keeps running for the repeat and the marker search, which stops it.
+- **Of `testStack` only the marker search is here**, the tests with the tag `search`. All others run with their own stack in `local-init` (4.1), also for changes that touch no image.
 - **From step 3b this budget needs the ready base images.** They are public, so each pull request can pull them. Without them it would build `docproc-base` again: 5 to 10 min more (T).
 - The scan stays here until the job `scan` on `master` exists (4.4).
 - **Until the owner makes `images gate` a required check on GitHub**, `ci gate` waits for it with `ci/merge-check.sh --only "images gate"` and is red when it is red. This needs the right `actions: read`. After the change of the settings, this step and its right go away. When only `images gate` runs again, `ci gate` must run again too.
