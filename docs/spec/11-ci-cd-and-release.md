@@ -176,7 +176,7 @@ For each environment the option "Allow administrators to bypass" is off (GitHub 
 | `ai-quality.yml` | By hand | one group | no | 120 min | - |
 | `release.yml` | Tag `v*`; by hand (always a dry run) | Tags: one group, `queue: max`. Dry runs: an own group | no | 25 min | 3 min plus approval |
 
-A normal pull request starts at most 11 jobs: eight in `ci.yml` and one in each of the other three. A merge starts at most 13: eight, one, and four in `images.yml`. Until E35-06, `images.yml` has one job on `master` too. Five jobs come on top, and most changes give them no work: `dependency-files` when a build file, a lock file or the pipeline changed, `local-init` (four machines) when the local stack changed, `made-files` when the made test files changed, and until `cluster.yml` exists `cluster` when the chart, a sandbox module or the gateway changed, and `chart-install` when the chart changed. All repositories of the account share one limit (20 jobs on the Free plan, by the GitHub documents; measured: max 19). **So two pull requests at the same time already fill it**, and the wait is then longer than the work.
+A normal pull request starts at most 13 jobs: eight in `ci.yml`, three in `images.yml` and one in each of the other two. A merge starts at most 13: eight, one, and four in `images.yml`. Until E35-06, `images.yml` has its three jobs on `master` too. Five jobs come on top, and most changes give them no work: `dependency-files` when a build file, a lock file or the pipeline changed, `local-init` (four machines) when the local stack changed, `made-files` when the made test files changed, and until `cluster.yml` exists `cluster` when the chart, a sandbox module or the gateway changed, and `chart-install` when the chart changed. All repositories of the account share one limit (20 jobs on the Free plan, by the GitHub documents; measured: max 19). **So two pull requests at the same time already fill it**, and the wait is then longer than the work.
 
 **Why `queue: max`:** without it GitHub keeps only the newest waiting run of a group and cancels the others. A release that waits for its approval holds its group for up to 30 days; a second tag would wait, and a third one, or a dry run, would cancel the second without a message.
 
@@ -221,14 +221,14 @@ The step `scan-tests` runs the self-tests of the scans, `ci/test-scans.sh`. It h
 
 ### 4.3 `images.yml` on a pull request
 
-One job, `images gate`. No push, no artifact with an image, no secret. It has work for each image input (section 9.3), `docs/spec/08-user-interface.md` (the CSP), `design/mocks/` and `design/reference/index.json`. For all other changes it ends in seconds.
+Three jobs: `image-checks` and `component-page` at the same time, then `images gate`. The last one is the required check. It is red when one of the two others is red, cancelled or skipped: both always start, and without work they skip only their steps. No push, no artifact with an image, no secret. It has work for each image input (section 9.3), `docs/spec/08-user-interface.md` (the CSP), `design/mocks/` and `design/reference/index.json`. For all other changes it ends in seconds.
 
 | Step | Work | Budget (T) |
 |---|---|---|
 | Machine, checkout, JDK, Node, Gradle cache | | 30 s |
 | Build | `ci/build.sh` builds all outputs and images and pushes nothing | 75 s |
-| Checks without a browser, all at the same time | `ci/image-rules.sh` checks the rules of each image, and `ci/test-image-rules.sh` plants a fault for each. `ci/test-images.sh` starts `vault-service` with a database and the tools of `ops-tools`. `ci/test-web.sh` tests the headers of `web`. `ci/test-web-proxy.sh` tests how `web` forwards `/api` to a small test service, and that no body reaches a file. `ci/image-scan.sh` scans the images and writes the parts lists. Its finding is only a warning, because the merge does not wait for it; a scan that did not run is red. The planted faults of the image rules and of `/api` run in two halves each | 170 s |
-| Component page | `ci/component-page.sh` puts the component page into `web` in the place of the start page, opens it in the browser, and keeps the pictures as the artifact `component-pictures` (08, section 15.2). It also makes the unlock key there (01, section 8.5) | 120 s |
+| Checks without a browser, all at the same time | `ci/image-rules.sh` checks the rules of each image, and `ci/test-image-rules.sh` plants a fault for each. `ci/test-images.sh` starts `vault-service` with a database and the tools of `ops-tools`. `ci/test-web.sh` tests the headers of `web`. `ci/test-web-proxy.sh` tests how `web` forwards `/api` to a small test service, and that no body reaches a file. `ci/image-scan.sh` scans the images and writes the parts lists. Its finding is only a warning, because the merge does not wait for it; a scan that did not run is red. | 170 s |
+| Component page, in its own job after its own build | `ci/component-page.sh` puts the component page into `web` in the place of the start page, opens it in the browser, and keeps the pictures as the artifact `component-pictures` (08, section 15.2). It also makes the unlock key there (01, section 8.5) | 120 s |
 | Browser set | `ci/browser-set.sh` starts the whole stack and runs the browser tests `@pr` (section 7.1); their reports and pictures are a file of the run | 80 s |
 | Smoke test | `ci/test-smoke.sh` runs `deploy/smoke.sh` against the stack of the browser set, and plants a fault for each of its exit codes (section 11.5) | 30 s |
 | Repeat, only on a pull request | `ci/repeat-browser-tests.sh` runs new and changed browser tests 10 times (section 7.7) | 60 s, max 180 s |
@@ -236,12 +236,13 @@ One job, `images gate`. No push, no artifact with an image, no secret. It has wo
 - `ci/timed.sh` writes the time of each step and check into the summary, and a warning when all took more than 9 minutes. The aim is 7 minutes for half of the runs. Measured on 25.12.2026 without a cache of Gradle: 9:46 and 10:06, with 151 and 158 s for the build. The job before it did one check after the other and needed 11:44 to 12:10 with a cache.
 - **A new check without a browser** is one more line in the workflow. It needs own ports, folders and names of containers, because all of them run at the same time. They also slow each other down. So a case waits for a sign, for example a line in a log, and never for a fixed time. Its longest wait is far above the normal time.
 - **`ci/test-build.sh` is not here.** It builds in its own copy of the commit and needs no image, but much of the machine. So it is the job `build-test` of `ci.yml` (4.1), next to this one.
-- **The browser steps run alone.** The component page has four browser tests at the same time, one for each core. A new container gives the machine a new network card, and Chromium stops its loads then. The stack of the browser set is the last one, because it keeps running for the repeat.
+- **The component page has its own machine.** It has four browser tests at the same time, one for each core, so nothing can run next to it. With all steps on one machine, two runs of 25.12.2026 needed 7:57 and 8:31, and the component page 2:04 of it. The job `component-page` builds the images of the same commit again, with the same `ci/build.sh` and the same fixed versions, because no image may travel as an artifact (09, section 1, rule 4). The other checks of `web` run on the images of `image-checks`. The cost: about 3:30 more machine time per run (estimated).
+- **The browser steps run alone.** A new container gives the machine a new network card, and Chromium stops its loads then. The stack of the browser set is the last one, because it keeps running for the repeat.
 - **`testStack` is not here.** It runs with its own stack in `local-init` (4.1), also for changes that touch no image.
 - **From step 3b this budget needs the ready base images.** They are public, so each pull request can pull them. Without them it would build `docproc-base` again: 5 to 10 min more (T).
 - The scan stays here until the job `scan` on `master` exists (4.4).
 - **Until the owner makes `images gate` a required check on GitHub**, `ci gate` waits for it with `ci/merge-check.sh --only "images gate"` and is red when it is red. This needs the right `actions: read`. After the change of the settings, this step and its right go away. When only `images gate` runs again, `ci gate` must run again too.
-- Until E35-06 the same job also runs for each commit on `master`, as the job `images` of `ci.yml` did before. It pushes nothing there either.
+- Until E35-06 the same jobs also run for each commit on `master`, as the job `images` of `ci.yml` did before. They push nothing there either.
 
 ### 4.4 `images.yml` on `master`
 
@@ -1111,7 +1112,7 @@ GitHub offers SHA-256 repositories as a public preview since 03.12.2026, and it 
 | Merge to candidate, p50 and p90, with the queue | p50 over 12 min |
 | Tag to published release, without the approval | over 5 min |
 | Runs with an attempt above 1, per workflow | more than 5% in one workflow |
-| Runner minutes per pull request; number of jobs per commit of a pull request | p50 over 10 jobs |
+| Runner minutes per pull request; number of jobs per commit of a pull request | p50 over 13 jobs |
 | Time of each step in `images gate` | over its budget for two weeks |
 | Red runs without a change in the code: download, start of a container, unstable test | more than 5% |
 | Full runs red in a row; age of the newest green one | 3 in a row |
