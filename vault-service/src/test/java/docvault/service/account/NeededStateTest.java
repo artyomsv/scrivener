@@ -134,6 +134,8 @@ class NeededStateTest {
 
         assertRefused(405, "method_not_allowed", post(browser, "login"));
         assertRefused(404, "not_found", browser.get(START + "nothing"));
+        assertAnswer(200, null, browser.get(START + "parts/other"));
+        assertRefused(423, "vault_locked", browser.get(START + "parts/open"));
         assertEquals(423, browser.send("HEAD", START + "open", "").statusCode());
         assertEquals(200, browser.send("HEAD", START + "login", "").statusCode());
     }
@@ -147,7 +149,10 @@ class NeededStateTest {
                 "/api/test/../test-needs/open",
                 "/api/test/%2e%2e/test-needs/open",
                 "/api/test-needs//open",
-                "/api/test-needs/ope%6E"
+                "/api/test-needs/ope%6E",
+                "/api/test-needs/parts/open;a=b",
+                "/api/test-needs/parts/ope%6E",
+                "/api/test-needs/parts;a=b/open"
             })
     void aPathInAnotherFormIsNotFound(String path) throws Exception {
         assertRefused(404, "not_found", logIn(users.add(), "").get(path));
