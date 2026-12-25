@@ -13,6 +13,7 @@ work=$(mktemp -d)
 local=$work/deploy/local
 ca=$local/secrets/tls/ca.crt
 login=https://id.localhost:8444
+refused_word=00000000000000000000000000000000
 export COMPOSE_PROJECT_NAME=docvault-stack
 export COMPOSE_FILE=$local/compose.yml
 cases=0
@@ -37,8 +38,10 @@ same() { # title, expected, actual
 copy_files() {
   git -C "$root" archive HEAD deploy | tar -x -C "$work"
   if [[ -n ${FAULT:-} ]]; then
-    sed -i "$FAULT" "$local/compose.yml" "$local/create-user.sh" "$work"/deploy/keycloak/{start.sh,realm-docvault.json}
+    sed -i "$FAULT" "$local/compose.yml" "$local/create-user.sh" "$work"/deploy/keycloak/{start.sh,realm-docvault.json,LocalClient.java}
   fi
+  # A word that looks like a random password, for test_bad_luck
+  echo "$refused_word" >>"$work/deploy/keycloak/refused-passwords.txt"
 }
 
 # Each name of .env.example, once missing and once without a value
@@ -150,6 +153,26 @@ create_user() { # name. Prints the exit code and the status of Keycloak. The out
 
 password() { sed -n 's/^Password: //p' "$1"; } # output of create-user.sh
 
+# Commands in front of the real ones: random numbers that are in the list of refused passwords, and an
+# input that is cut on its way into the container.
+test_bad_luck() {
+  local tools=$work/tools
+  mkdir "$tools"
+  printf '#!/usr/bin/env bash\necho try >>"%s/tries"\n[[ $(wc -l <"%s/tries") -gt 1 ]] && exec "%s" "$@"\necho %s\n' \
+    "$tools" "$tools" "$(command -v od)" "$refused_word" >"$tools/od"
+  chmod +x "$tools/od"
+  same "after a refused random password, create-user.sh takes another one" "0  2 yes" \
+    "$(PATH=$tools:$PATH create_user TEST-user-3) $(wc -l <"$tools/tries") $([[ $(password "$work/output") =~ ^[0-9a-f]{32}$ && $(password "$work/output") != "$refused_word" ]] && echo yes || echo no)"
+  printf '#!/usr/bin/env bash\necho %s\n' "$refused_word" >"$tools/od"
+  same "it does not try for ever" "1 Keycloak answers 400" "$(PATH=$tools:$PATH create_user TEST-user-4)"
+  rm "$tools/od"
+  printf '#!/usr/bin/env bash\nhead -c 20 | "%s" "$@"\n' "$(command -v docker)" >"$tools/docker"
+  chmod +x "$tools/docker"
+  same "a cut input makes no login, and the message says so" "1  1 1" \
+    "$(PATH=$tools:$PATH create_user TEST-user-5) $(grep -cE '^Only 20 of [0-9]+ bytes of the user arrived$' "$work/output") $(grep -cF 'no login was made' "$work/output")"
+  same "only the good try made an account" 3 "$(people)"
+}
+
 test_create_user() {
   local name first
   same "nobody has an account at the start, also not in the realm of the operator" 0 "$(people)"
@@ -165,6 +188,7 @@ test_create_user() {
   same "another login gets another password" "0 yes" \
     "$(create_user TEST-user-2)$([[ $(password "$work/output") =~ ^[0-9a-f]{32}$ && $(password "$work/output") != "$first" ]] && echo yes || echo no)"
   same "both have an account" 2 "$(people)"
+  test_bad_luck
   rm "$work/output"
   same "no file holds the password" "" "$(grep -rlF -e "${first:-none}" --exclude login "$work" || true)"
 }
@@ -194,9 +218,10 @@ secret_lines() {
 }
 
 test_logs() {
-  same "Keycloak refuses a password of the list" "Keycloak answers 400" \
-    "$(within keycloak java -Xmx128m /docvault/keycloak/LocalClient.java create-user \
-      <<<'{"username": "CANARY-refused", "credentials": [{"type": "password", "value": "passwordpassword"}]}' | tail -n 1)"
+  local refused='{"username": "CANARY-refused", "credentials": [{"type": "password", "value": "passwordpassword"}]}'
+  same "Keycloak refuses a password of the list" "Keycloak answers 400 invalidPasswordBlacklistedMessage" \
+    "$(printf '%s' "$refused" | within keycloak java -Xmx128m /docvault/keycloak/LocalClient.java create-user "${#refused}" |
+      grep -oE 'Keycloak answers .*')"
   same "a person gets no token in the realm of the operator" invalid_grant \
     "$(curl -sS --max-time 20 --cacert "$ca" -d client_id=admin-cli -d grant_type=password \
       -d username=CANARY-master -d password=CANARY-word "$login/realms/master/protocol/openid-connect/token" | jq -r .error)"
@@ -252,8 +277,12 @@ if [[ -z ${FAULT:-} && $red -eq 0 ]]; then
     s/-verify_return_error//
     s/^log-level=.*/log-level=WARN/
     /^spi-events-listener/d
-    s/^echo "Name:/echo "$password" >>TEST-file; &/
+    s/^ *echo "Name:/echo "$password" >>TEST-file; &/
+    s/^for _ in 1 2 3; do/for _ in 1; do/
+    s/user.length != expected/false/
     s/"pkce.code.challenge.method"/"TEST"/' \
+    "after a refused random password, create-user.sh takes another one" \
+    "a cut input makes no login, and the message says so" \
     "without KC_HOSTNAME nothing starts, and the message has this name" \
     "only web and Keycloak have a port, and only on 127.0.0.1" \
     "another address of this computer has no app and no admin console" \

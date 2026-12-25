@@ -650,6 +650,7 @@ deploy/local/create-user.sh TEST-user-1   # creates a login with a random passwo
 ```
 
 - `create-user.sh` shows the password once. It writes it to no file and no log, and gives it to Keycloak through the standard input. The first login sets up the second factor.
+- When no login was made, the script says so. It names the request (`token` or `user`), the status and the error key of Keycloak, or how many bytes of the user arrived. It never names a part of the user. It takes another random password only when Keycloak refuses one with `invalidPasswordBlacklistedMessage`, at most three in all (section 11).
 
 - `init.sh` makes random passwords in `deploy/local/secrets/` (file mode 600, folder in `.gitignore`). There is no default password in the repository. Windows has no such modes: the repository must be in a folder that only its user can read.
 - `.env.example` lists all names without values. `:?` stops the start when a value is missing.
@@ -673,7 +674,7 @@ File: `deploy/keycloak/realm-docvault.json`. One template for all stages. It hol
 
 - The script is `deploy/ops/keycloak-realm.sh`. It writes `realm-docvault.json` with the mode 600 into the folder `DOCVAULT_REALM_DIR`. The filled file holds the three secrets, so only Keycloak gets it. A wrong value or an unknown placeholder stops the script, and no file is written.
 - Keycloak loads the file at its start (`--import-realm`), but only when it has no realm `docvault`. A later change of the template does not reach a realm that exists.
-- The password rule needs `deploy/keycloak/refused-passwords.txt` in the folder `data/password-blacklists` of Keycloak.
+- The password rule needs `deploy/keycloak/refused-passwords.txt` in the folder `data/password-blacklists` of Keycloak. Keycloak reads the list into a filter. The filter never misses a word of the list, but it also refuses a few passwords that are not in it. Measured in CI with this list and 20 million random passwords: about 1 of 1800. With the setting `false-positive-probability` at 10^-12 it was still about 1 of 22 000, so this setting is not the repair.
 
 ### 11.1 Clients
 
