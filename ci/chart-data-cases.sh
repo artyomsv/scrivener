@@ -94,6 +94,10 @@ test/vault-service > kube-system/kube-dns:53
 test/web > kube-system/kube-dns:53
 test/web > test/vault-service:8443' | cat - <(printf 'out test/vault-service > %s\n' 192.0.2.10/32:5432 192.0.2.20/32:443) | LC_ALL=C sort)" \
     "$(rules production)"
+  "$yq" '.login.url = "https://id.invalid:8444/realms/docvault"' "$work/values.yaml" >"$work/login-values.yaml"
+  render_objects "$work/login-values.yaml" login
+  same "the rule for a Keycloak outside has the port of its address" "out test/vault-service > 192.0.2.20/32:8444" \
+    "$(rules login | grep ' > 192.0.2.20/')"
   for name in database login; do
     for range in 0.0.0.0/0 0.0.0.0/1 ::/0 192.0.2.10; do
       same "$name: '$range' is no small range" refused "$(refused "/$name/addressRanges/0" ".$name.addressRanges = [\"$range\"]")"
@@ -127,6 +131,7 @@ plant_data_faults() {
   plant "$title" "$network" '/"db-init" $data "s3"/s/"db-init"/"web"/'
   plant "$title" "$network" '0,/^          protocol: TCP$/s//&\n    - {}/'
   plant "with services outside the cluster, only their addresses are open" "$network" 's/cidr: {{ . | quote }}/cidr: 0.0.0.0\/0/'
+  plant "the rule for a Keycloak outside has the port of its address" "$network" 's/(include "docvault.loginPort" .)/443/'
   plant "database: '0.0.0.0/1' is no small range" values.schema.json 's/(\[89\]|/([0-9]|/'
   plant "nobody forgets who may reach web" values.schema.json '/"minProperties": 1/d'
   plant "the bundled services need their Secret" values.schema.json 's/"required": \["bundled"\]/"required": []/'

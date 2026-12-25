@@ -875,9 +875,9 @@ The stages `test` and `owner` are two releases with own namespaces, databases, b
 - They have the images, options and scripts of the local stack (section 10.1). `ci/test-chart.sh` compares them. An init container without a secret copies the shared files from `ops-tools`.
 - All their secrets are in one Secret, `secrets.bundled`, in `<release>-data`. Its keys are the file names of `deploy/local/secrets`. Each pod mounts only its own.
 - PostgreSQL and SeaweedFS have a volume of 10 GiB (T). `helm uninstall` keeps it.
-- The certificates have the names `postgres`, `s3` and `keycloak` with `.<release>-data.svc.<clusterDomain>`. `database.host` and `login.host` are these names. For a browser, a stage gives `login.host` a real name that pods also find.
+- The certificates have the names `postgres`, `s3` and `keycloak` with `.<release>-data.svc.<clusterDomain>`. `database.host` and `login.url` have these names. For a browser, a stage gives `login.url` a real name that pods also find. The realm is `docvault`.
 
-**Login.** The browser and `vault-service` use one address, `https://<login.host>:<login.port>/realms/docvault`, so the issuer is the same for both.
+**Login.** A stage gives `login.url`, the address of the realm, and the names of two Secrets: `secrets.loginCa` with the CA of Keycloak and `secrets.loginClient` with the secret of the client `docvault-web`. Only the container `vault-service` gets them, as `docvault.login.*` (part 01, section 12).
 
 **Way in.** The chart makes no Ingress. A stage passes TLS through to the Service `web`, and names in `ingress.namespaces` or `ingress.addressRanges` who may do this.
 

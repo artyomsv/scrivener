@@ -63,9 +63,9 @@ spec:
             - name: DOCVAULT_DB_WORKER_PASSWORD_FILE
               value: /run/secrets/db_worker
             - name: DOCVAULT_LOGIN_URL
-              value: {{ include "docvault.loginOrigin" . }}/realms/docvault
+              value: {{ .Values.login.url | quote }}
             - name: DOCVAULT_LOGIN_CA
-              value: /run/secrets/tls_login_ca
+              value: /run/secrets/login_ca
             - name: DOCVAULT_LOGIN_SECRET_FILE
               value: /run/secrets/oidc_web
             - name: DOCVAULT_CORPUS_SIGNING_KEY
@@ -144,15 +144,15 @@ spec:
                     - key: ca.crt
                       path: tls_ca
               - secret:
+                  name: {{ .Values.secrets.loginCa }}
+                  items:
+                    - key: ca.crt
+                      path: login_ca
+              - secret:
                   name: {{ .Values.secrets.loginClient }}
                   items:
                     - key: secret
                       path: oidc_web
-              - secret:
-                  name: {{ .Values.secrets.loginCa }}
-                  items:
-                    - key: ca.crt
-                      path: tls_login_ca
               - secret:
                   name: {{ .Values.secrets.corpusSigningKey }}
                   items:

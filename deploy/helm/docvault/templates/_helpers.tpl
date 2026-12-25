@@ -3,9 +3,13 @@
 {{ .Values.publicHost }}{{ if ne (int .Values.publicPort) 443 }}:{{ int .Values.publicPort }}{{ end }}
 {{- end }}
 
-{{/* The address of the login. The browser and vault-service use the same one. */}}
+{{/* The address of Keycloak: login.url without the realm. */}}
 {{- define "docvault.loginOrigin" -}}
-https://{{ .Values.login.host }}{{ if ne (int .Values.login.port) 443 }}:{{ int .Values.login.port }}{{ end }}
+{{ regexReplaceAll "/realms/.*$" .Values.login.url "" }}
+{{- end }}
+
+{{- define "docvault.loginPort" -}}
+{{ regexFind "[0-9]+$" (regexFind ":[0-9]+$" (include "docvault.loginOrigin" .)) | default "443" }}
 {{- end }}
 
 {{/* What a Service or a Deployment selects. Call: list <root> <component> */}}

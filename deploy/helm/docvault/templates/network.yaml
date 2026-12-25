@@ -23,7 +23,7 @@ its rows here and in the table of the specification.
 {{- else }}
 {{- $outside = list
       (list "database" .Values.database.addressRanges .Values.database.port)
-      (list "login" .Values.login.addressRanges .Values.login.port) }}
+      (list "login" .Values.login.addressRanges (include "docvault.loginPort" .)) }}
 {{- end }}
 {{- range $row := $rows }}
 {{- $name := printf "%s-to-%s" (index $row 1) (index $row 3) }}

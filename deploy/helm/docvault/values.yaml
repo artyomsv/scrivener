@@ -17,10 +17,8 @@ clusterDomain: cluster.local
 database:
   port: 5432
 
-# The host of Keycloak, as the browser and vault-service see it. login.host has no default, and a
-# Keycloak outside the cluster also needs login.addressRanges.
-login:
-  port: 443
+# login.url has no default. A Keycloak outside the cluster also needs login.addressRanges.
+login: {}
 
 # Who may reach "web" from outside: namespaces of the ingress controller, or addressRanges of the load
 # balancer. One of them is required.

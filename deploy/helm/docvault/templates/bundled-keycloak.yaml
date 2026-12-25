@@ -42,7 +42,7 @@ spec:
           {{- include "docvault.containerSettings" . | nindent 10 }}
           env:
             - name: KC_HOSTNAME
-              value: {{ include "docvault.loginOrigin" . }}
+              value: {{ include "docvault.loginOrigin" . | quote }}
             - name: DOCVAULT_PUBLIC_HOST_PORT
               value: {{ include "docvault.publicHostPort" . | quote }}
             - name: DOCVAULT_DB_ADDRESS

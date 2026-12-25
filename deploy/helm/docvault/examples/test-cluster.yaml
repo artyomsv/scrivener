@@ -3,7 +3,7 @@
 #   opsTools.image      <repository>@sha256:<digest>
 #
 # The names below hold the name of the release. Only pods find them. For a browser, a stage gives
-# publicHost and login.host real names that also pods find.
+# publicHost and login.url real names that also pods find.
 publicHost: web.test.svc.cluster.local
 publicPort: 8443
 
@@ -11,8 +11,8 @@ database:
   host: postgres.test-data.svc.cluster.local
 
 login:
-  host: keycloak.test-data.svc.cluster.local
-  port: 8444
+  # The bundled Keycloak has the realm "docvault".
+  url: https://keycloak.test-data.svc.cluster.local:8444/realms/docvault
 
 ingress:
   namespaces: [ingress]

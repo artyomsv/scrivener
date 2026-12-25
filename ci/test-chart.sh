@@ -159,8 +159,13 @@ test_secrets() {
   same "vault-service knows the file of the corpus key" "/run/secrets/corpus_signing_key corpus_signing_key" \
     "$(ask '(.. | objects | select(.name? == "DOCVAULT_CORPUS_SIGNING_KEY") | .value),
       (.. | objects | select(.secret?.name? == "docvault-corpus-signing-key") | .secret.items[].path)')"
-  same "the secret of the login client is only in vault-service" "vault-service, named 1 times" \
+  same "the login secret is only in vault-service" "vault-service, named 1 times" \
     "$(who docvault-login-client), named $(named docvault-login-client) times"
+  same "vault-service knows the files of the login" "/run/secrets/login_ca login_ca /run/secrets/oidc_web oidc_web" \
+    "$(ask '(.. | objects | select(.name? == "DOCVAULT_LOGIN_CA") | .value),
+      (.. | objects | select(.secret?.name? == "docvault-login-ca") | .secret.items[].path),
+      (.. | objects | select(.name? == "DOCVAULT_LOGIN_SECRET_FILE") | .value),
+      (.. | objects | select(.secret?.name? == "docvault-login-client") | .secret.items[].path)')"
   same "the key of web is only in web" "web, named 1 times" "$(who docvault-web-tls), named $(named docvault-web-tls) times"
   same "the chart makes no Secret, and a stage has no bundled service" "Deployment Namespace NetworkPolicy Service" "$(ask '[.[].kind] | unique[]')"
 }
@@ -168,8 +173,8 @@ test_secrets() {
 test_names() {
   same "vault-service knows its address for the browser" "https://app.invalid" \
     "$(ask '.. | objects | select(.name? == "DOCVAULT_PUBLIC_ORIGIN") | .value')"
-  same "vault-service knows the address of the login" "https://id.invalid/realms/docvault /run/secrets/tls_login_ca /run/secrets/oidc_web" \
-    "$(ask '.. | objects | select(.name? // "" | tostring | startswith("DOCVAULT_LOGIN_")) | .value')"
+  same "vault-service knows the realm" "https://id.invalid/realms/docvault" \
+    "$(ask '.. | objects | select(.name? == "DOCVAULT_LOGIN_URL") | .value')"
   same "Keycloak and vault-service have the same address of the login" \
     "https://keycloak.test-data.svc.cluster.local:8444 https://keycloak.test-data.svc.cluster.local:8444/realms/docvault" \
     "$(objects=bundled ask '[.. | objects | select(.name? | IN("KC_HOSTNAME", "DOCVAULT_LOGIN_URL")) | .value] | sort[]')"
@@ -201,9 +206,10 @@ test_values() {
     done
   done
   same "a wrong name of a value" refused "$(refused TEST-name '.["TEST-name"] = 1')"
+  same "no realm without https" refused "$(refused /login/url '.login.url = "http://id.invalid/realms/docvault"')"
   same "a value of a secret has no field" refused "$(refused password '.secrets.password = "TEST-word"')"
 
-  required="database.host ingress login.host publicHost secrets.corpusSigningKey secrets.databaseApp secrets.databaseCa"
+  required="database.host ingress login.url publicHost secrets.corpusSigningKey secrets.databaseApp secrets.databaseCa"
   required+=" secrets.databaseMigrate secrets.databaseWorker secrets.loginCa secrets.loginClient secrets.serviceCa secrets.vaultServiceTls secrets.webTls vaultService.image web.image"
   # "brand.name" and "bundled.enabled" have a default, and only the bundled services need "opsTools.image".
   # shellcheck disable=SC2086 # One word for each value.
@@ -276,6 +282,10 @@ if [[ -z ${CHART:-} ]]; then
   plant "the password of docvault_app is only in vault-service" "$service" 's/secrets.databaseMigrate/secrets.databaseApp/'
   plant "the corpus key is only in vault-service" "$service" 's/secrets.databaseMigrate/secrets.corpusSigningKey/'
   plant "vault-service knows the file of the corpus key" "$service" '/DOCVAULT_CORPUS_SIGNING_KEY/,+1d'
+  plant "the login secret is only in vault-service" "$service" 's/secrets.databaseMigrate/secrets.loginClient/'
+  plant "vault-service knows the files of the login" "$service" '/DOCVAULT_LOGIN_CA/,+1d'
+  plant "vault-service knows the files of the login" "$service" 's/path: oidc_web/path: TEST/'
+  plant "vault-service knows the realm" "$service" '/DOCVAULT_LOGIN_URL/,+1d'
   plant "the key of web is only in web" "$service" 's/secrets.vaultServiceTls/secrets.webTls/'
   plant "the chart makes no Secret, and a stage has no bundled service" templates/web.yaml '1i apiVersion: v1\nkind: Secret\nmetadata: { name: test, namespace: test }\n---'
   plant "an address with a port" "$helpers" 's/ne (int .Values.publicPort) 443/false/'
@@ -284,8 +294,9 @@ if [[ -z ${CHART:-} ]]; then
   plant "web: no image 'test.example/a:1.0'" values.schema.json 's/@sha256:\[0-9a-f\]{64}/(:[0-9.]+|@sha256:[0-9a-f]{64})/'
   plant "vaultService: no image 'test.example/a:1.0@$digest'" values.schema.json 's/@sha256:/(:[0-9.]+)?&/'
   plant "a wrong name of a value" values.schema.json '0,/"additionalProperties": false/s//"additionalProperties": true/'
+  plant "no realm without https" values.schema.json 's|\^https://|^https?://|'
+  plant "without the value login.url" values.schema.json 's/"required": \["url"\]/"required": []/'
   plant "without the value publicHost" values.schema.json 's/"required": \["publicHost", /"required": [/'
-  plant "the secret of the login client is only in vault-service" templates/web.yaml 's/secrets.serviceCa/secrets.loginClient/'
   plant "Keycloak and vault-service have the same address of the login" templates/bundled-keycloak.yaml 's/docvault.loginOrigin/docvault.publicHostPort/'
   plant_data_faults
 fi

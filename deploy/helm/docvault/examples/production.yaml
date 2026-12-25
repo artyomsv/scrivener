@@ -17,9 +17,9 @@ database:
   # Its addresses. vault-service reaches no others outside the cluster.
   addressRanges: [192.0.2.10/32]
 
-# The host of Keycloak, as the browser and vault-service see it
 login:
-  host: id.invalid
+  # The realm in Keycloak, with the address that the browser uses (part 01, section 12)
+  url: https://id.invalid/realms/docvault
   addressRanges: [192.0.2.20/32]
 
 # The namespace of the ingress controller, which passes TLS through
@@ -33,9 +33,9 @@ secrets:
   databaseWorker: docvault-db-worker
   # Key "key.pem": the private and the public key that sign the official sources (part 09, section 12.2)
   corpusSigningKey: docvault-corpus-signing-key
-  # Key "secret": the secret of the client docvault-web in Keycloak
+  # Key "secret": the secret of the client "docvault-web", 32 or more characters
   loginClient: docvault-login-client
-  # Key "ca.crt": the CA of the database, of Keycloak and of vault-service
+  # Key "ca.crt": the CA of the database, the CA of Keycloak, and the CA of vault-service
   databaseCa: docvault-db-ca
   loginCa: docvault-login-ca
   serviceCa: docvault-service-ca

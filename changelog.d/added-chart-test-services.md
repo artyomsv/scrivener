@@ -3,7 +3,7 @@ headline: The Helm chart opens only the needed network paths and can start its o
 upgrade: config
 refs: artyomsv/scrivener#382
 ---
-- Name in `ingress` who may reach the app from outside, in `login.host` the host of Keycloak, and in
+- Name in `ingress` who may reach the app from outside, in `login.url` the realm of Keycloak, and in
   `secrets.loginClient` and `secrets.loginCa` the two Secrets for it. The chart does not start without them.
 - A database or a Keycloak outside the cluster needs `addressRanges`. No other address outside the cluster
   is open for the service.
