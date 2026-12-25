@@ -745,6 +745,7 @@ Feature flags for unfinished work (D19): `docvault.features.<name>`, default `fa
 | S3 key "backup": read on the live buckets, write on the backup place. The right to read comes with the copy of the objects | backup job | yearly |
 | Client secrets `docvault-web`, `docvault-accounts` | `vault-service` | yearly |
 | Client secret `docvault-runner` | runner | yearly |
+| Client secret `docvault-setup`, the first admin account of Keycloak | Keycloak at its first start, and `create-user.sh` | deleted after the set-up; the local stack keeps it (section 11.2) |
 | AI provider key | gateway of unit B. Kubernetes: Secret `ai-<providerId>` in the sandbox namespace, which the runner cannot read. Docker: the runner hands it over (part 04) | every 90 days (T) |
 | Corpus signing key | `vault-service` | when needed; old public keys stay for checking |
 | Private keys of certificates | each service | automatic |
@@ -867,6 +868,8 @@ The stages `test` and `owner` are two releases with own namespaces, databases, b
 **Migration in an init container.** Only this container has the password of `docvault_migrate`. `Recreate` guarantees that the old pod is gone before the migration starts. A Helm hook would run while the old version still works.
 
 **Values.** `values.schema.json` is the list of all values and says which ones a stage must give. It stops the render for an unknown name, for an image without a digest or with a tag, and for another number of replicas of `vault-service`. `examples/production.yaml` shows the values of a stage without a real name. It has no images: they come from `release.json` (part 11, section 11.3).
+
+**Login.** A stage gives `login.url`, the address of the realm, and the names of two Secrets: `secrets.loginCa` with the CA of Keycloak and `secrets.loginClient` with the secret of the client `docvault-web`. Only the container `vault-service` gets them, as `docvault.login.*` (part 01, section 12).
 
 **Names between the services.** `web` and `vault-service` ask the name server without the search list, so the chart writes full names with `clusterDomain`. The certificate of `vault-service` has the name `vault-service.<release>.svc.<clusterDomain>`. The service `web-proxy` has no own address: its name gives the address of each pod of `web`, and `vault-service` trusts the headers only from there (section 13, check 2).
 
