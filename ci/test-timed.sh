@@ -44,9 +44,14 @@ test_checks() {
   same "a red check among green ones" "exit 1" "$(run TEST-a true -- TEST-b false -- TEST-c true)"
   same "each check has its line" "- RED  0 s: TEST-b|- ok   0 s: TEST-a|- ok   0 s: TEST-c" \
     "$(LC_ALL=C sort "$work/summary" >"$work/sorted" && lines "$work/sorted")"
-  same "a check runs on after a red one" "exit 1" "$(run TEST-a false -- TEST-b bash -c 'sleep 1; touch "$1/late"' - "$work")"
-  same "the late check did its work" yes "$([[ -e $work/late ]] && echo yes)"
-  run TEST-a echo TEST-one -- TEST-b bash -c 'sleep 1; echo TEST-two >&2; exit 3' >/dev/null
+
+  # TEST-b goes on only when timed.sh wrote the line of TEST-a. So the order never depends on a time.
+  local late='for _ in {1..100}; do ! grep -q TEST-a "$1/summary" || break; sleep 0.1; done; '
+  same "a check runs on after a red one" "exit 1" "$(run TEST-a false -- TEST-b bash -c "$late"'touch "$1/late"' - "$work")"
+  # Only the line shows that timed.sh waited. The file can also come after its end.
+  same "the late check did its work" "yes - ok   0 s: TEST-b" \
+    "$([[ -e $work/late ]] && echo yes) $(lines "$work/summary" | tr '|' '\n' | grep TEST-b)"
+  run TEST-a echo TEST-one -- TEST-b bash -c "$late"'echo TEST-two >&2; exit 3' - "$work" >/dev/null
   same "each log is shown as a whole" \
     "::group::TEST-a|TEST-one|::endgroup::|ok   0 s: TEST-a|::group::TEST-b|TEST-two|::endgroup::|RED  0 s: TEST-b" \
     "$(lines "$work/log")"
