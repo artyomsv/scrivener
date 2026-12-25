@@ -7,18 +7,25 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
 
 /**
  * T-ARC-08: each REST method names its least state with Needs, and it is the one of README, section
- * 8. So nobody can forget the check of a new path, and nobody can weaken one in the code alone.
+ * 8. So nobody can forget the check of a new path, and nobody can weaken one in the code alone. It
+ * also has an entry in the isolation list, so T-ISO-01 attacks it.
  */
 @Covers("NFR-14")
 class NeededStateTest extends ArchitectureTest {
 
     private static final String FILE = "TEST-module/src/main/java/docvault/test/A.java";
+
+    private static final String ISOLATION = "vault-service/src/test/resources/isolation.yaml";
+
+    private static final Pattern ENTRY = Pattern.compile("(?m)^(\\w+):");
 
     /** For example: GET `/api/changes?after={cursor}`. */
     private static final Pattern METHOD_AND_PATH = Pattern.compile("([A-Z]+) `(/api/[^`?]*).*");
@@ -39,6 +46,10 @@ class NeededStateTest extends ArchitectureTest {
                         fault("@PUT @Needs(State.L) public void a() {}"),
                         fault("@GET @Needs(State.L) @Path(A.PATH) public void a() {}"),
                         fault("/* @Needs(State.L) */ @jakarta.ws.rs.GET public void a() {}"),
+                        fault("@GET @Needs(State.L) public void a() {}"),
+                        fault(
+                                "@GET @Needs(State.L) @Operation(operationId = \"testGet\")"
+                                        + " public void a() {}"),
                         new PlantedFault(
                                 FILE, "@Path(A.B) class A { @GET @Needs(State.L) void a() {} }\n")),
                 List.of());
@@ -53,19 +64,31 @@ class NeededStateTest extends ArchitectureTest {
         Repository repository =
                 Repository.empty()
                         .with(NameLists.README, Repository.ofThisBuild().text(NameLists.README))
+                        .with(ISOLATION, "a:\n  class: SELF\nb:\nc:\ne:\nf: { class: LIST }\n")
                         .with(
                                 FILE,
                                 """
                                 @Path("/api/jobs")
                                 class A {
-                                    @GET @Needs(State.L) public void a() {}
+                                    @GET @Needs(State.L) @Operation(operationId = "a")
+                                    public void a() {}
                                     @GET @Needs(State.L) @Path("/{jobId}")
+                                    @Operation(summary = "TEST", operationId = "b")
                                     public void b(@PathParam("jobId") String id) {}
-                                    @POST @Path("/{jobId}/retry") @Needs(State.V) void c() {}
+                                    @POST @Path("/{jobId}/retry") @Needs(State.V)
+                                    @Operation(operationId = "c") void c() {}
                                     public void d() {}
                                 }
-                                @Path("/api/exports") class B { @POST @Needs(State.V) void a() {} }
-                                @Path("/api/changes") class C { @GET @Needs(State.L) void a() {} }
+                                @Path("/api/exports")
+                                class B {
+                                    @POST @Needs(State.V) @Operation(operationId = "e")
+                                    void a() {}
+                                }
+                                @Path("/api/changes")
+                                class C {
+                                    @GET @Needs(State.L) @Operation(operationId = "f")
+                                    void a() {}
+                                }
                                 """);
 
         assertEquals(List.of(), check(repository));
@@ -73,6 +96,11 @@ class NeededStateTest extends ArchitectureTest {
 
     private static List<Finding> check(Repository repository) {
         Map<String, String> permitted = states(repository);
+        Set<String> attacked =
+                ENTRY.matcher(repository.text(ISOLATION))
+                        .results()
+                        .map(entry -> entry.group(1))
+                        .collect(Collectors.toSet());
         List<Finding> findings = new ArrayList<>();
         for (RestMethods method : RestMethods.of(repository)) {
             String name = method.method() + " " + method.path();
@@ -87,6 +115,8 @@ class NeededStateTest extends ArchitectureTest {
                 text = name + " is not in README, section 8";
             } else if (!permitted.get(name).equals(method.state())) {
                 text = name + " needs " + permitted.get(name) + " in README, section 8";
+            } else if (!attacked.contains(method.id())) {
+                text = name + " has no operation ID with an entry in isolation.yaml";
             }
             if (!text.isEmpty()) {
                 findings.add(new Finding(method.file(), method.line(), text));

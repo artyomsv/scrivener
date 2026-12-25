@@ -112,6 +112,11 @@ final class GuideTexts {
                     text("note.own_entry_only", "Ihre Eingabe, ohne Berechnung."),
                     text("note.answer_missing", "Für diese Zeile fehlt eine Antwort."),
                     text(
+                            "note.paper_twice",
+                            "Prüfen: Zwei Belege desselben Ausstellers können denselben Betrag"
+                                    + " zeigen, zum Beispiel für das Jahr und für einen Monat."
+                                    + " Er wäre dann doppelt gezählt."),
+                    text(
                             "note.part_year",
                             "Nicht unterstützt: Steuerpflicht nur für einen Teil des Jahres in"
                                     + " Zürich."),

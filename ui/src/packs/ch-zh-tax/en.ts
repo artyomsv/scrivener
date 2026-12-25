@@ -504,9 +504,25 @@ export const en: Record<string, string> = {
     "Your entry counts. The calculation is in the steps.",
   "ch-zh-tax.note.own_entry_only": "Your entry, without a calculation.",
   "ch-zh-tax.note.answer_missing": "An answer is missing for this line.",
+  "ch-zh-tax.note.paper_twice":
+    "Check: two papers of the same issuer can show the same amount, for example for the year and for one month. It would then be counted twice.",
   "ch-zh-tax.note.part_year":
     "Not supported: tax liability in Zurich for only a part of the year.",
+  "ch-zh-tax.note.income_amount_unusable":
+    "An amount is below zero, not readable or not in Swiss francs.",
+  "ch-zh-tax.note.salary_add_list":
+    "More than one salary certificate for the main job: check the sum and add a list.",
+  "ch-zh-tax.note.salary_twice_on_paper":
+    "A salary certificate has more than one net salary.",
+  "ch-zh-tax.note.side_job_source_tax":
+    "The salary certificate shows a tax at source (Quellensteuer). Check: income with a tax at source by the federal law against undeclared work does not belong in this line.",
+  "ch-zh-tax.note.education_paid_by_others":
+    "The amount paid by others is higher than the costs.",
   "ch-zh-tax.step.own_entry": "Your entry",
+  "ch-zh-tax.step.sum": "Sum",
+  "ch-zh-tax.step.subtract": "Difference",
+  "ch-zh-tax.step.min": "The smallest of these amounts",
+  "ch-zh-tax.step.round": "Rounded to whole francs",
   "ch-zh-tax.note.pension_amount_unusable":
     "An amount is missing, below zero or not in Swiss francs.",
   "ch-zh-tax.note.pillar3a_fund_contradicts":
@@ -523,10 +539,7 @@ export const en: Record<string, string> = {
     "Possibly counted twice: the salary certificate shows a purchase too (number 10.2).",
   "ch-zh-tax.note.pension_purchase_withdrawal":
     "Not checked: a withdrawal of capital within three years ends this deduction.",
-  "ch-zh-tax.step.sum": "Sum",
   "ch-zh-tax.step.percent": "Part in percent",
-  "ch-zh-tax.step.min": "The smallest of these amounts",
-  "ch-zh-tax.step.round": "Rounded to whole francs",
   "ch-zh-tax.step.pillar3a_full":
     "Ordinary contribution to pillar 3a, compared with its limit",
 };

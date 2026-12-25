@@ -57,6 +57,9 @@ final class SqlFaults {
         if (state.equals(NOT_UNIQUE) && constraint.equals("unlock_method_one_new_uq")) {
             return new Refusal(ErrorCode.STATE_CONFLICT);
         }
+        if (state.equals(NOT_UNIQUE) && constraint.equals("key_change_one_running_uq")) {
+            return new Refusal(ErrorCode.KEY_CHANGE_RUNNING);
+        }
         write(state, constraint);
         return new Refusal(ErrorCode.INTERNAL_ERROR);
     }

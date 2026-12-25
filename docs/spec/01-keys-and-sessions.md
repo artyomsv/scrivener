@@ -406,7 +406,7 @@ A password app must be able to save the code and to fill it in. So the page uses
 - The code is saved for the exact host of `docvault.public-origin`. No other page of ours uses this host.
 - After the submit, the script reads the field, clears it, and derives the key (8.5).
 
-Proven on 23.12.2026: a password app filled in a code of this form on a computer and on a phone, and pasting by hand worked on the phone. Not verified: other password apps, Firefox, Android, the real key derivation, and this user name text.
+Proven on 23.12.2026: a password app filled in a code of this form on a computer and on a phone, and pasting by hand worked on the phone. Java and three browser engines make the same keys (spike 1, [record](../spikes/spike-1-vault-code.md)). Not verified: other password apps, Firefox, Android, the key derivation on a real phone, and this user name text.
 
 ### 8.2 Sequence
 
@@ -1136,8 +1136,8 @@ New work: everything on the vault code, unlock, vault session, CSRF, fresh check
 | Point | How to close it | Before |
 |---|---|---|
 | Tink for Python: import of raw keys for AES-GCM, streaming and HPKE; export of the raw public key. Works in the trial with 1.16.1 and a small helper, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51494358072)). Open: the product code `docproc/crypto.py`, and with it the Python half of T-CRY-05. The Java half passes in CI, so the list of open tests no longer names T-CRY-05 | Slice K18 | Step 3a |
-| Vault code form of 8.1 with other password apps, in Firefox and on Android; the user name text; what each app does when a new code is saved for the same user name (section 15) | Spike 1, with D15 | K10 |
-| Derivation of 8.5 on the real devices | Spike 1 | K12 |
+| Vault code form of 8.1 with other password apps, in Firefox and on Android; the same code on a second device; the user name text; what each app does when a new code is saved for the same user name (section 15). No result yet: tests by hand are open ([record](../spikes/spike-1-vault-code.md)) | Spike 1, with D15 | K10 |
+| Derivation of 8.5 on the real devices. Chromium, Firefox and WebKit on Linux make the same keys as Java, 23.12.2026 ([record](../spikes/spike-1-vault-code.md)). Open: Safari on a phone | Spike 1 | K12 |
 | Quarkus 3.40: `sid` in the back-channel event | Slice K15 | K15 |
 | If the web server writes small raw bodies to disk | Test in K10: search the file system for the unlock key | K10 |
 

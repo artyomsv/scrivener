@@ -32,6 +32,9 @@ class TestPaths extends OpenPaths {
     /** The paths of NeedsProbe. They need a login. */
     static final String NEEDS = "/api/test-needs/";
 
+    /** The paths of IsolationProbe. They need a login. */
+    static final String ISOLATION = "/api/test-isolation/";
+
     private final AtomicInteger changes = new AtomicInteger();
 
     int changes() {
@@ -47,6 +50,7 @@ class TestPaths extends OpenPaths {
     boolean knows(String path) {
         return path.equals(CLOSED)
                 || path.startsWith(NEEDS)
+                || path.startsWith(ISOLATION)
                 || path.startsWith(START)
                 || super.knows(path);
     }

@@ -18,7 +18,7 @@ import java.util.stream.Collectors;
 import org.eclipse.microprofile.config.ConfigProvider;
 
 /** A browser with its own cookies. It logs in as a real one does, but at the test issuer. */
-final class TestBrowser {
+public final class TestBrowser {
 
     private static final String CALLBACK = "/api/auth/callback";
     private static final Pattern STATE = Pattern.compile("[?&]state=([^&]+)");
@@ -34,7 +34,7 @@ final class TestBrowser {
     }
 
     /** For a test of Quarkus. */
-    static TestBrowser open() {
+    public static TestBrowser open() {
         String certificate =
                 ConfigProvider.getConfig().getValue("docvault.tls.certificate", String.class);
         return new TestBrowser(
@@ -42,7 +42,7 @@ final class TestBrowser {
     }
 
     /** The claims of a person with the login "sid". */
-    static String person(String sub, String sid) {
+    public static String person(String sub, String sid) {
         return "\"sub\": \"%s\", \"sid\": \"%s\"".formatted(sub, sid);
     }
 
@@ -50,7 +50,8 @@ final class TestBrowser {
      * The access token always names another person, because only the ID token says who it is. The
      * roles are fields of a JSON list, for example {@code "operator"}.
      */
-    TestBrowser logIn(String idToken, String roles) throws IOException, InterruptedException {
+    public TestBrowser logIn(String idToken, String roles)
+            throws IOException, InterruptedException {
         HttpResponse<String> toKeycloak = get("/api/auth/login");
         assertEquals(302, toKeycloak.statusCode());
         Matcher state = STATE.matcher(location(toKeycloak));
@@ -73,7 +74,7 @@ final class TestBrowser {
     }
 
     /** The answer of GET /api/me. */
-    JsonObject me() throws IOException, InterruptedException {
+    public JsonObject me() throws IOException, InterruptedException {
         return new JsonObject(okay(get("/api/me")));
     }
 
@@ -85,12 +86,12 @@ final class TestBrowser {
     }
 
     /** The headers are pairs of a name and a value. */
-    HttpResponse<String> get(String path, String... headers)
+    public HttpResponse<String> get(String path, String... headers)
             throws IOException, InterruptedException {
         return send("GET", path, "", headers);
     }
 
-    HttpResponse<String> send(String method, String path, String body, String... headers)
+    public HttpResponse<String> send(String method, String path, String body, String... headers)
             throws IOException, InterruptedException {
         HttpRequest.Builder request =
                 HttpRequest.newBuilder(URI.create(address + path))
