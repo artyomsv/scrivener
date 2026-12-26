@@ -1,7 +1,9 @@
 package docvault.service.document;
 
 import docvault.service.db.Tx;
+import docvault.service.document.dao.DocumentDao;
 import docvault.service.document.dao.RowDeletionDao;
+import docvault.service.document.dao.UploadDao;
 import docvault.service.storage.FileDeletion;
 import docvault.service.storage.ObjectId;
 import docvault.service.vault.DataKeys;
@@ -23,6 +25,8 @@ import java.util.UUID;
 public class RowDeletion {
 
     private final RowDeletionDao rows;
+    private final UploadDao uploads;
+    private final DocumentDao documents;
     private final FileDeletion files;
     private final DataKeys keys;
 
@@ -30,13 +34,26 @@ public class RowDeletion {
     private final Duration unfinished;
 
     @Inject
-    RowDeletion(RowDeletionDao rows, FileDeletion files, DataKeys keys, UploadLimits limits) {
-        this(rows, files, keys, limits.unfinished());
+    RowDeletion(
+            RowDeletionDao rows,
+            UploadDao uploads,
+            DocumentDao documents,
+            FileDeletion files,
+            DataKeys keys,
+            UploadLimits limits) {
+        this(rows, uploads, documents, files, keys, limits.unfinished());
     }
 
     public RowDeletion(
-            RowDeletionDao rows, FileDeletion files, DataKeys keys, Duration unfinished) {
+            RowDeletionDao rows,
+            UploadDao uploads,
+            DocumentDao documents,
+            FileDeletion files,
+            DataKeys keys,
+            Duration unfinished) {
         this.rows = rows;
+        this.uploads = uploads;
+        this.documents = documents;
         this.files = files;
         this.keys = keys;
         this.unfinished = unfinished;
@@ -61,7 +78,7 @@ public class RowDeletion {
         keys.deleteAll(tx, vault, "document", rows.documentsOf(tx, vault, upload));
         keys.deleteAll(tx, vault, "upload", List.of(upload.value()));
         deleteFiles(tx, vault, upload);
-        rows.deleteUpload(tx, vault, upload);
+        uploads.delete(tx, vault, upload);
     }
 
     /**
@@ -80,7 +97,7 @@ public class RowDeletion {
             return;
         }
         keys.deleteAll(tx, vault, "document", List.of(document.value()));
-        rows.deleteDocument(tx, vault, document);
+        documents.delete(tx, vault, document);
     }
 
     /** Marks each file of the upload, and deletes its data key. */

@@ -235,7 +235,7 @@ public record LockedRecord(UUID id, int version, byte[] lockedContent, byte[] lo
 | `ConsentDao`, `AiMonthDao` | `consent`, `ai_month` | app; `AiWorkDao` worker |
 | `AgentRunDao`, `ProposalDao`, `OpenQuestionDao` | same names | app |
 | `PeriodDao`, `FilingDao`, `FrozenFilingDao` | same names | app |
-| `RowDeletionDao` | `upload`, `document`, only for their deletion | app |
+| `RowDeletionDao` | `upload`, `document`: locks and IDs for their deletion | app |
 | `DeletionTaskDao` | `deletion_task` | app; `DeletionPickDao` worker |
 | `IdempotencyDao` | `idempotency_key` | app. Methods: `add`, `mine`. Purge `deleteExpired`: worker |
 | `SourceDao`, `SourceVersionDao`, `CorpusReleaseDao`, `CorpusEventDao` | `corpus.*` | app |

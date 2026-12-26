@@ -9,7 +9,9 @@ import docvault.service.document.RowDeletion;
 import docvault.service.document.TestUploads;
 import docvault.service.document.TestUploads.Rows;
 import docvault.service.document.UploadId;
+import docvault.service.document.dao.DocumentDao;
 import docvault.service.document.dao.RowDeletionDao;
+import docvault.service.document.dao.UploadDao;
 import docvault.service.storage.DeleteList;
 import docvault.service.storage.FileDeletion;
 import docvault.service.storage.MemoryList;
@@ -47,7 +49,12 @@ final class TestDeletions implements AutoCloseable {
     /** Works after the rows are deleted, before the end of the transaction. */
     RowDeletion rows(Runnable step) {
         return new RowDeletion(
-                new RowDeletionDao(), files, new DataKeys(new DataKeyDao()), HOUR) {
+                new RowDeletionDao(),
+                new UploadDao(),
+                new DocumentDao(),
+                files,
+                new DataKeys(new DataKeyDao()),
+                HOUR) {
             @Override
             public void delete(Tx tx, VaultRef vault, UploadId upload) {
                 super.delete(tx, vault, upload);

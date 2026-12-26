@@ -3,26 +3,20 @@ package docvault.service.document;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import docvault.arch.Covers;
-import docvault.service.db.OneConnection;
-import docvault.service.db.RowLocks;
 import docvault.service.document.TestUploads.Rows;
+import docvault.service.document.dao.DocumentDao;
 import docvault.service.document.dao.RowDeletionDao;
+import docvault.service.document.dao.UploadDao;
 import docvault.service.storage.FileDeletion;
 import docvault.service.storage.dao.FileDeletionDao;
 import docvault.service.vault.DataKeys;
 import docvault.service.vault.dao.DataKeyDao;
 import docvault.service.vault.dao.TestVaults;
+import docvault.service.vault.dao.TwoTransactions;
 import docvault.service.vault.dao.VaultRef;
-import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.time.Duration;
 import java.util.List;
 import java.util.UUID;
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.Future;
-import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
@@ -36,11 +30,13 @@ class RowDeletionTest {
     private final RowDeletion rows =
             new RowDeletion(
                     new RowDeletionDao(),
+                    new UploadDao(),
+                    new DocumentDao(),
                     new FileDeletion(new FileDeletionDao()),
                     new DataKeys(new DataKeyDao()),
                     Duration.ofHours(1));
 
-    private final TestVaults users = new TestVaults(new OneConnection(2));
+    private final TestVaults users = new TestVaults();
 
     @AfterEach
     void close() {
@@ -80,22 +76,17 @@ class RowDeletionTest {
     void theLastTwoDocumentsCanGoAtTheSameTime() throws Exception {
         String user = users.add();
         Rows upload = TestUploads.add(users, user, 2);
-        CountDownLatch firstIsDone = new CountDownLatch(1);
-        try (ExecutorService threads = Executors.newFixedThreadPool(2)) {
-            Future<Integer> first =
-                    threads.submit(() ->
-                            users.with(
-                                    user,
-                                    (tx, vault) -> {
-                                        rows.delete(tx, vault, upload.documents().getFirst());
-                                        firstIsDone.countDown();
-                                        return untilSomebodyWaits();
-                                    }));
-            await(firstIsDone);
-            Future<?> second =
-                    threads.submit(() -> delete(user, upload.documents().getLast()));
-            first.get(1, TimeUnit.MINUTES);
-            second.get(1, TimeUnit.MINUTES);
+        try (TwoTransactions both = new TwoTransactions(users)) {
+            both.secondWaits(
+                    user,
+                    (tx, vault) -> {
+                        rows.delete(tx, vault, upload.documents().getFirst());
+                        return upload;
+                    },
+                    (tx, vault) -> {
+                        rows.delete(tx, vault, upload.documents().getLast());
+                        return true;
+                    });
         }
 
         assertEquals("0 0 0 1 1", TestUploads.counts(users, user));
@@ -170,33 +161,5 @@ class RowDeletionTest {
                     rows.delete(tx, vault, document);
                     return document;
                 });
-    }
-
-    private static int untilSomebodyWaits() {
-        try {
-            for (int tries = 0; tries < 300; tries++) {
-                int waiting = RowLocks.waiting();
-                if (waiting > 0) {
-                    return waiting;
-                }
-                Thread.sleep(100);
-            }
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-        }
-        throw new IllegalStateException("Nobody waits for the lock");
-    }
-
-    private static void await(CountDownLatch latch) {
-        try {
-            if (!latch.await(30, TimeUnit.SECONDS)) {
-                throw new IllegalStateException("The other thread did not come");
-            }
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw new IllegalStateException(e);
-        }
     }
 }
