@@ -36,12 +36,22 @@ export async function expectStartPage(page: Page): Promise<void> {
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
 }
 
-/** The start page after a login. The cookies are secret values of the user. */
+/** The start page of an open vault. The cookies are secret values of the user. */
+export async function expectOpened(page: Page, user: TestUser): Promise<void> {
+  await expectStartPage(page);
+  addCookies(user, await page.context().cookies());
+}
+
+/**
+ * The app after a login. A user without a vault goes from the start page to the set-up at once, and a
+ * browser can be faster than the test. The cookies are secret values of the user.
+ */
 export async function expectSignedIn(
   page: Page,
   user: TestUser,
 ): Promise<void> {
-  await expectStartPage(page);
+  await expect.poll(() => placeOf(page)).toMatch(/^app \/(?:setup)?$/);
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   addCookies(user, await page.context().cookies());
 }
 
@@ -80,8 +90,13 @@ export function codeField(page: Page): Locator {
   return page.getByRole("textbox", { name: "One-time code", exact: true });
 }
 
+/**
+ * With a click, as a person does it. Firefox writes a warning about a site that sends a person to another
+ * one without a click.
+ */
 export async function sendPassword(page: Page, user: TestUser): Promise<void> {
-  await page.goto("/api/auth/login");
+  await page.goto("/");
+  await page.getByRole("link", { name: "Log in", exact: true }).click();
   await enter(
     page.getByRole("textbox", { name: "Username", exact: true }),
     user.name,
