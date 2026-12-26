@@ -55,7 +55,9 @@ record TotalSum(String lineId, Optional<String> note) implements Formula {
         }
         List<Step> steps = new ArrayList<>();
         List<Operand> operands = new ArrayList<>();
-        otherLines.forEach((id, amount) -> operands.add(rounded(id, amount, steps)));
+        otherLines.entrySet().stream()
+                .filter(line -> !Fault.is("no_party") || !line.getKey().contains("284"))
+                .forEach(line -> operands.add(rounded(line.getKey(), line.getValue(), steps)));
         steps.add(AmountSteps.add(operands));
         return new Result(steps, Optional.empty(), note);
     }

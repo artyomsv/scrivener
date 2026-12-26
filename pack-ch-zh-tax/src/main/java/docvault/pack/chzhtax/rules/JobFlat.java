@@ -30,7 +30,7 @@ record JobFlat(
         return steps.add(
                 "job_costs_flat",
                 List.of(Steps.amount(share), Steps.constant(low), Steps.constant(high)),
-                share.max(low.value()).min(high.value()));
+                (Fault.is("flat") ? BigDecimal.ZERO : share).max(low.value()).min(high.value()));
     }
 
     /** With the real costs the user decided against the flat amount. */

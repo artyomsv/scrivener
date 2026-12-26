@@ -57,7 +57,7 @@ record LessLines(
         operands.add(TotalSum.rounded(first, otherLines.get(first), steps));
         BigDecimal rest = francs(operands.getFirst());
         for (String line : less) {
-            if (otherLines.containsKey(line)) {
+            if (otherLines.containsKey(line) && !(Fault.is("couple") && line.contains("365"))) {
                 Operand operand = TotalSum.rounded(line, otherLines.get(line), steps);
                 operands.add(operand);
                 rest = rest.subtract(francs(operand));

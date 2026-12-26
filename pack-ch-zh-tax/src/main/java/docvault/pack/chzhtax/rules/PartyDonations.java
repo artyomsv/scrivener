@@ -42,7 +42,7 @@ record PartyDonations(String lineId, RuleConstant couple, RuleConstant single) i
                 SamePaper.isAmong(papers, "date")
                         || papers.stream().anyMatch(paper -> SamePaper.isTwiceOn(paper, "amount"));
         Optional<String> otherYear =
-                OtherYear.isAmong(papers, "date", facts.year())
+                !Fault.is("party_date") && OtherYear.isAmong(papers, "date", facts.year())
                         ? Optional.of(HealthTexts.OTHER_YEAR)
                         : Optional.empty();
         return new Result(

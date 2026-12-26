@@ -30,7 +30,9 @@ record PremiumDeduction(String lineId, String paid, String limit) implements For
                 steps.min(
                         List.of(
                                 Steps.reference(paid, otherLines.get(paid)),
-                                Steps.reference(limit, otherLines.get(limit)))));
+                                Steps.reference(
+                                        limit,
+                                        otherLines.get(Fault.is("premium") ? paid : limit)))));
         return new Result(steps.all(), Optional.empty());
     }
 }
