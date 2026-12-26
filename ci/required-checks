@@ -4,10 +4,12 @@
 #
 #   <name of the check> | <workflow> | <master or -> | <script>
 #
-# "master": this check also runs for each commit on master, and a candidate needs it (section 4.4).
+# GitHub asks for all of them before a merge into master, by its settings (section 5).
+# "master": this check also runs for each commit on master, and a release needs it there. "cluster gate"
+# runs only on a pull request. From E35-06 "images gate" does too, and its row gets "-" again.
 # Read by ci/private-mode-check.sh, which compares it with the workflows, and by ci/merge-check.sh.
 
 ci gate       | ci.yml       | master | ci/gate.sh
 security gate | security.yml | master | ci/gate.sh
-images gate   | images.yml   | -      | ci/gate.sh
+images gate   | images.yml   | master | ci/gate.sh
 cluster gate  | cluster.yml  | -      | ci/gate.sh

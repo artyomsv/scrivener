@@ -8,7 +8,10 @@ public enum AlarmKind {
     SESSION_MISMATCH,
 
     /** The check value of the method list is wrong, or the locked content does not open. */
-    METHOD_LIST_DAMAGED;
+    METHOD_LIST_DAMAGED,
+
+    /** The right cookie does not open the locked vault key in the row of its session. */
+    SESSION_ROW_DAMAGED;
 
     @Override
     public String toString() {
