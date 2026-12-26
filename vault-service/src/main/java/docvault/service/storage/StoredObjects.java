@@ -139,6 +139,15 @@ public final class StoredObjects {
         }
     }
 
+    /** For a caller that reads a part of its content before {@link #write}. */
+    public void requireStore() {
+        try {
+            store.get().requireOpen();
+        } catch (ObjectStoreException e) {
+            throw refusal(ErrorCode.SERVICE_UNAVAILABLE, e);
+        }
+    }
+
     private void send(
             VaultId vault, StoredObject row, long contentBytes, InputStream content, KeyBytes key) {
         try {

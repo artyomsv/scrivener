@@ -237,7 +237,11 @@ class UploadContentTest {
         String id = browser.announced(9);
         storage.memory.fault = Optional.of(StoreFault.UNREACHABLE);
         assertRefused(503, "service_unavailable", browser.put(id, UploadRows.content()));
-        assertEquals(WAITS_AGAIN, state(id));
+        // Nobody reads the wrong type, so it deletes nothing.
+        HttpResponse<String> wrong = browser.put(id, new byte[9]);
+        assertRefused(503, "service_unavailable", wrong);
+        assertEquals(Optional.of("5"), wrong.headers().firstValue("Retry-After"));
+        assertEquals(WAITS, state(id));
 
         storage.memory.fault = Optional.empty();
 
