@@ -1,11 +1,9 @@
+import type { Page } from "@playwright/test";
 import { expectSignedIn, me, signIn } from "../../fixtures/login.ts";
+import { expect, lockInService, test } from "../../fixtures/vaultUser.ts";
 import {
-  addRecoveryKey,
-  expect,
-  lockInService,
-  test,
-} from "../../fixtures/vaultUser.ts";
-import {
+  keyFields,
+  keySheet,
   newCodeField,
   press,
   showCode,
@@ -17,9 +15,16 @@ import {
 
 const KEY_STEP = "Your recovery key opens the vault if the code is lost";
 
+async function lock(page: Page): Promise<void> {
+  await press(page, "Lock now");
+  await expect(page).toHaveURL(/\/unlock$/);
+  await expect(page.getByRole("main")).toContainText("You locked your vault.");
+  expect((await me(page)).appState).toBe("LOCKED");
+}
+
 test(
-  "the real service takes the vault code of the set-up, and the code opens the vault again",
-  { tag: ["@pr", "@no-repeat", "@FR-02", "@FR-17"] },
+  "the real service takes both keys of the set-up, and each one opens the vault again",
+  { tag: ["@pr", "@no-repeat", "@FR-02", "@FR-03", "@FR-17"] },
   async ({ page, makeUser, vaultCode }) => {
     const user = await makeUser("is set up");
     await signIn(page, user);
@@ -52,22 +57,39 @@ test(
       await expect(stepHeading(page, KEY_STEP)).toBeFocused();
     });
 
-    await test.step("the user locks the ready vault and opens it", async () => {
-      await addRecoveryKey(page);
-      expect((await me(page)).appState).toBe("OPEN");
-      await page.goto("/");
-      await press(page, "Lock now");
-      await expect(page).toHaveURL(/\/unlock$/);
-      await expect(page.getByRole("main")).toContainText(
-        "You locked your vault.",
-      );
-      expect((await me(page)).appState).toBe("LOCKED");
-
-      await vaultCode.enter(field, "password app");
-      await press(page, "Unlock");
+    await test.step("steps 4 to 6 save and test the recovery key", async () => {
+      await press(page, "Show my recovery key");
+      await vaultCode.readSheet(keySheet(page));
+      await press(page, "I have the key on paper");
+      await expect(
+        stepHeading(page, "Type the key from the paper"),
+      ).toBeFocused();
+      expect(await vaultCode.places()).toEqual([]);
+      await vaultCode.enterKey(keyFields(page), "typing");
+      await press(page, "Check the key");
+      await expect(
+        stepHeading(
+          page,
+          "If you lose all keys, the data is gone. We cannot help.",
+        ),
+      ).toBeFocused();
+      await page
+        .getByRole("checkbox", { name: "I understand this" })
+        .press("Space");
+      await press(page, "Open my vault");
       await expectSignedIn(page, user);
       expect((await me(page)).appState).toBe("OPEN");
-      expect(await vaultCode.places()).toEqual([]);
     });
+
+    for (const which of ["first", "newest"] as const) {
+      await test.step(`the ${which} key opens the locked vault`, async () => {
+        await lock(page);
+        await vaultCode.enter(field, "password app", which);
+        await press(page, "Unlock");
+        await expectSignedIn(page, user);
+        expect((await me(page)).appState).toBe("OPEN");
+        expect(await vaultCode.places()).toEqual([]);
+      });
+    }
   },
 );
