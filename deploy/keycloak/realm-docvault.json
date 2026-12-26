@@ -169,7 +169,7 @@
         "backchannel.logout.session.required": "true"
       },
       "defaultClientScopes": ["acr", "basic", "profile", "roles"],
-      "optionalClientScopes": []
+      "optionalClientScopes": ["offline_access"]
     },
     {
       "clientId": "docvault-runner",
