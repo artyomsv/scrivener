@@ -28,7 +28,7 @@ const WORDS = {
 
 test(
   "with the code on the page, the logout asks first, with the keyboard only",
-  { tag: ["@pr", "@no-repeat", "@FR-11"] },
+  { tag: ["@pr", "@no-repeat", "@NFR-65"] },
   async ({ page, vaultCode }) => {
     await new VaultPaths().start(page);
     await turnOnSetup(page);
@@ -68,6 +68,7 @@ for (const language of ["en", "de"] as const) {
       `T-REF-01, T-A11-01, T-A11-03 and T-A11-05 on the question before the logout: ${language}`,
       { tag: ["@pr", "@NFR-65"] },
       async ({ page }) => {
+        await page.clock.install();
         await new VaultPaths().start(page);
         await turnOnSetup(page);
         await page.goto("/setup");
@@ -82,6 +83,8 @@ for (const language of ["en", "de"] as const) {
           `stop-setup-${language}`,
         );
         expect(files).toHaveLength(2);
+        // The component library speaks a busy button in an element of its own for 7 seconds.
+        await page.clock.runFor("10");
         expect(await pageFaults(page, "P02")).toEqual([]);
       },
     );
