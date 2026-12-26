@@ -164,6 +164,7 @@ extra gradle/wrapper/              self-tests-checks
 extra ci/codeql-plan.sh            self-tests-checks
 extra ci/test-codeql-plan.sh       self-tests-checks
 extra ci/timed.sh                  self-tests-checks
+extra ci/list-files.sh             self-tests-checks
 extra ci/test-timed.sh             self-tests-checks
 extra ci/code-in-log.*             self-tests-checks
 extra ci/report-guard.sh           self-tests-checks
@@ -178,7 +179,8 @@ extra ci/required-checks           self-tests-runs self-tests-release
 extra ci/test-merge-check.sh       self-tests-runs
 extra ci/find-candidate.sh         self-tests-runs self-tests-release
 extra ci/image-names.sh            self-tests-runs self-tests-release
-extra ci/no-image-input            self-tests-runs
+extra ci/no-image-input            self-tests-runs self-tests-release
+extra ci/exceptions/               self-tests-runs self-tests-release
 extra ci/test-find-candidate.sh    self-tests-runs
 extra ci/repo-settings*            self-tests-runs
 extra ci/test-repo-settings-check.sh  self-tests-runs
@@ -189,12 +191,14 @@ extra ci/test-watch.sh             self-tests-runs
 extra ci/release-check.sh          self-tests-release
 extra ci/test-release-check.sh     self-tests-release
 extra ci/release-verify.sh         self-tests-release
-extra ci/image-scan.sh             self-tests-release
+extra ci/image-scan.*              self-tests-release
+extra ci/check-exceptions.sh       self-tests-release
 extra ci/pipeline-*                self-tests-release
 extra .github/workflows/pipeline-numbers.yml  self-tests-release
 extra ci/image-updates.sh          self-tests-release
 extra ci/test-image-updates.sh     self-tests-release
 extra ci/first-push.sh             self-tests-release
+extra ci/push-check.*              self-tests-release
 extra ci/test-first-push.sh        self-tests-release
 extra ci/secret-scan.sh            self-tests-release
 extra .gitleaks.toml               self-tests-release

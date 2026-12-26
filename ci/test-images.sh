@@ -467,6 +467,17 @@ show_docproc() {
     docker run --rm --network none docproc:local >/dev/null 2>&1 || true
     echo "start docproc, try $try: $(((${EPOCHREALTIME/./} - ${start/./}) / 1000)) ms"
   done
+  # The image has no compiled Python files, because they hold a time and make each build different.
+  docker run --rm --network none --read-only --tmpfs /tmp --entrypoint python docproc:local -c '
+import os, subprocess, sys, time
+def seconds(more):
+    began = time.monotonic()
+    subprocess.run([sys.executable, "-m", "docproc"], env=os.environ | more, stderr=subprocess.DEVNULL)
+    return time.monotonic() - began
+kept = {"PYTHONPYCACHEPREFIX": "/tmp", "PYTHONDONTWRITEBYTECODE": ""}
+seconds(kept)
+for name, more in ("without", {}), ("with", kept):
+    print(f"start of Python {name} compiled files: {min(seconds(more) for _ in range(5)):.2f} s")'
 }
 
 test_context
