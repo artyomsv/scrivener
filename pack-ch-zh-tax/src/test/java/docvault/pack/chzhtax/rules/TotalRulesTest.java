@@ -68,7 +68,7 @@ class TotalRulesTest {
     void eachColumnHasItsOwnDeductions() {
         AssetYear year =
                 couple().amount("line_140", "50000")
-                        .amount("line_283", "1000")
+                        .amount("line_280", "1000")
                         .document(
                                 new TestPaper("party", "donation_receipt", TestYear.PRIMARY)
                                         .francs("amount", "21000")
@@ -101,10 +101,10 @@ class TotalRulesTest {
         AssetYear year =
                 couple().amount("line_140", "10")
                         .paper(
-                                "bank_interest_statement",
-                                "tax_value=0.00",
-                                "interest_gross=1.00?",
-                                "withholding_tax=0.00");
+                                "bank_tax_statement",
+                                "tax_value_total=0.00",
+                                "income_a=1.00?",
+                                "income_b=0.00");
         for (String line : List.of(INCOME, NET, NET_FEDERAL)) {
             assertEquals(GuideFieldState.NEEDS_CHECK, year.stateOf(line), line);
             assertEquals("11", year.amountOf(line), line);
@@ -124,7 +124,7 @@ class TotalRulesTest {
 
         AssetYear both =
                 couple().amount("line_140", "10")
-                        .amount("line_283", "1")
+                        .amount("line_280", "1")
                         .paper("unsupported_tax_paper");
         for (String line : List.of(INCOME, DEDUCTIONS, "deductions.299.federal", NET)) {
             assertDoubt(both, line, "part_missing");
@@ -135,7 +135,7 @@ class TotalRulesTest {
     @ParameterizedTest
     @ValueSource(strings = {"complete_income", "complete_deductions", "full_year_zurich"})
     void withoutTheAnswerTheNetIncomeIsNotReady(String entry) {
-        AssetYear year = couple().amount("line_140", "10").amount("line_283", "1");
+        AssetYear year = couple().amount("line_140", "10").amount("line_280", "1");
         assertReady(year, NET, "9");
 
         year.without(entry);
@@ -159,7 +159,7 @@ class TotalRulesTest {
         assertEquals("-", income.amountOf(NET));
         assertReady(income.says("complete_deductions", "YES"), NET, "10");
 
-        AssetYear deductions = couple().amount("line_283", "1").without("complete_income");
+        AssetYear deductions = couple().amount("line_280", "1").without("complete_income");
         assertReady(deductions, DEDUCTIONS, "1");
         assertDoubt(deductions, NET, "answer_missing");
         assertEquals("-", deductions.amountOf(NET));
@@ -167,12 +167,12 @@ class TotalRulesTest {
 
     @Test
     void aNetIncomeBelowZeroIsAQuestion() {
-        AssetYear year = couple().amount("line_140", "1").amount("line_283", "2");
+        AssetYear year = couple().amount("line_140", "1").amount("line_280", "2");
         for (String line : List.of(NET, NET_FEDERAL)) {
             assertDoubt(year, line, "deductions_above_income");
             assertEquals("-1", year.amountOf(line));
         }
-        assertReady(couple().amount("line_140", "2").amount("line_283", "2"), NET, "0");
+        assertReady(couple().amount("line_140", "2").amount("line_280", "2"), NET, "0");
     }
 
     @Test
