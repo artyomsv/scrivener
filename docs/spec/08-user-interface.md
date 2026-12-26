@@ -576,7 +576,6 @@ The print style shows only this sheet, black on white, also in the dark theme. T
 | Another tab has changed the vault (`not_found` or `state_conflict` in step 4 or 5, `unlock_failed` in step 5, or a newer key) | The page reads the vault again and goes on with its state. For a newer key this is "Continue with your set-up" with "The vault has changed." above it: the old paper is of no use, and the app makes a new key. If the service has taken the key and only its answer got lost, step 6 comes. While the page looks, the button says "Checking the key..." and no error is shown |
 | The vault code of the set-up is lost or was not tested | "Start again": deletes the empty vault and makes a new one (`POST /api/vault` with `restart: true`). Text: "No document is lost, because the vault is empty. A code that you saved before is of no use now. Delete it where you saved it." |
 | Error | Common. The step stays. If no code or key was made: "No code was made." or "No key was made.", and the reason |
-| Without the flag `setup-steps` | "This page is not ready yet." The page is not P32, because the guard sends each user without a vault to it |
 
 **Phone:** same steps, one column. The QR code is hidden on a phone screen under "Show QR code", but always printed. If the phone cannot print: "Write the key by hand. It has 36 characters." **Keyboard:** Enter continues; no timer; focus goes to the heading of each step. The step change is announced.
 
@@ -607,7 +606,6 @@ sequenceDiagram
 
 | State | Display |
 |---|---|
-| Without the flag `unlock-page` | "This page is not ready yet." The page is not P32, because a locked vault sends its user here |
 | Loading | Nothing to load. The field and the button work at once |
 | In work | The field is off, button text "Opening the vault..." (target 5 s, L63). A full vault shows a progress sign without a percentage |
 | The code has a mistake | "There is a mistake in the code. Compare it with the one that you saved." below the field, or the wrong group. No request |

@@ -45,8 +45,8 @@ function user(appState: string, ...roles: string[]): void {
 beforeEach(() => {
   takeReturnPath([]);
   dropStartReason();
-  // P02 asks for its flag.
-  answers = { "/api/public-config": { features: [] } };
+  // P02 and P03 ask for the name of the app.
+  answers = { "/api/public-config": { appName: "TEST app", features: [] } };
   calls = [];
   lines = watchConsole();
   scrollTo.mockReset();
@@ -100,7 +100,7 @@ describe("the guard", () => {
   it.each([
     ["ANONYMOUS", "/documents", "/welcome", WELCOME],
     ["NO_VAULT", "/documents", "/setup", "Set up your vault"],
-    ["LOCKED", "/documents", "/unlock", "Unlock"],
+    ["LOCKED", "/documents", "/unlock", "Unlock your vault"],
     ["OPEN", "/documents", "/documents", "Documents"],
     ["CLOSING", "/documents", "/settings/account", "Account"],
   ])("in %s, %s shows %s", async (state, path, shown, name) => {
@@ -146,7 +146,6 @@ describe("the guard", () => {
   it("without WebCrypto, nobody can start the set-up", async () => {
     vi.stubGlobal("crypto", {});
     user("NO_VAULT");
-    answers["/api/public-config"] = { features: ["setup-steps"] };
     await open("/setup");
     await heading("This browser cannot open your vault.");
     expect(screen.queryByText("Set up your vault")).toBeNull();
@@ -241,7 +240,7 @@ describe("the logout", () => {
   it("is a page load, and the welcome page then says it", async () => {
     user("LOCKED");
     await open("/unlock");
-    await heading("Unlock");
+    await heading("Unlock your vault");
     expect(readStartReason()).toBeNull();
     const [link] = screen.getAllByRole("link", { name: "Log out" });
     if (link !== undefined) fireEvent.click(link);
@@ -319,17 +318,13 @@ describe("the return path", () => {
     user("LOCKED");
     keepReturnPath(DOCUMENT, [DOCUMENT]);
     const router = await open("/");
-    await heading("Unlock");
+    await heading("Unlock your vault");
     expect(router.state.location.pathname).toBe("/unlock");
     expect(takeReturnPath([DOCUMENT])).toBe(DOCUMENT);
   });
 
   it("is used after the unlock, and the field had the focus", async () => {
     user("LOCKED");
-    answers["/api/public-config"] = {
-      appName: "TEST app",
-      features: ["unlock-page"],
-    };
     const check = { id: ID, vaultId: ID };
     answers["/api/vault/checks"] = check;
     answers[`/api/vault/checks/${ID}/unlock-key`] = check;
@@ -400,19 +395,15 @@ describe("the return path", () => {
     act(() => {
       jumpWith(router)("/unlock");
     });
-    await heading("Unlock");
+    await heading("Unlock your vault");
     expect(takeReturnPath([DOCUMENT])).toBe(DOCUMENT);
   });
 
   it.each([
-    ["LOCKED", "/unlock", "page.unlock.title"],
+    ["LOCKED", "/unlock", "Unlock your vault"],
     ["OPEN", "/", "page.home.title"],
   ])("another tab has ended the set-up: %s", async (state, path, title) => {
     user("SETUP");
-    answers["/api/public-config"] = {
-      features: ["setup-steps"],
-      appName: "TEST app",
-    };
     answers["/api/vault"] = {
       methods: [],
       // The other tab ends the set-up after the first answer about the user.
@@ -428,6 +419,7 @@ describe("the return path", () => {
 
   it("the set-up stays open when its vault is closed", async () => {
     user("SETUP");
+    answers["/api/vault"] = { state: "SETUP", methods: [] };
     const router = await open("/setup");
     await heading("Set up your vault");
     act(() => {
