@@ -131,7 +131,7 @@ def test_an_early_refusal_of_the_real_gateway_arrives(behind: FakeGateway, made_
     """The gateway answers and closes before it has read the body. One time says nothing."""
 
     def no_second_try(seconds: float) -> None:
-        raise AssertionError("The answer was lost")
+        raise AssertionError("No refusal arrived")
 
     channel = Channel(GATEWAY, made_unit.pem, no_second_try)
     body = bytes(8_000_000)
