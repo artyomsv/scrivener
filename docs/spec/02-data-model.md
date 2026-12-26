@@ -216,6 +216,7 @@ public record LockedRecord(UUID id, int version, byte[] lockedContent, byte[] lo
 - "Not found" and "belongs to another user" give the same empty answer.
 - `LockedRecord` is in `docvault.service.vault`, so the DAO of each feature can give it. Row and key come from one statement, so the key always fits the version. A row without its key is a fault in our code, not "not found".
 - `FilingDao` gives a `LockedFiling`: the `LockedRecord` of the return and the ID of its period.
+- `FrozenFilingDao` gives a `LockedFrozenFiling`: the `LockedRecord` with the version 1, the ID of the return and the time of the freeze. A list has the newest copy first. Its only `UPDATE` takes a `RelockedCopy` (section 6.13).
 - `DataKeys` of `docvault.service.vault` deletes the data keys of a record for the other features, because they may not use `DataKeyDao`. It takes the names of the records (`RecordName`: type and ID) and deletes the keys of all their versions.
 - A DAO never opens a lock. It moves bytes. The service opens them with the open vault.
 - `create` of a U table writes the `sub` of the transaction, not an argument.
@@ -991,6 +992,8 @@ CREATE INDEX frozen_filing_filing_ix ON vault.frozen_filing (vault_id, filing_id
 
 A frozen row never changes. The only `UPDATE` that the DAO has for it is the new encryption of "lost or stolen" and of a format upgrade.
 
+The database refuses a change of each other column (section 7.1). It must permit a new `locked_content`, and it cannot see if the content in it is still the same. So the code holds this rule: the `UPDATE` takes only a `RelockedCopy`. This class opens the stored bytes with the old data key and locks the same content with the new one, and nothing else can make it. The `UPDATE` also compares the bytes in the row with the opened ones. A format upgrade needs its own step here when `frozen_filing` gets a second format version.
+
 ### 6.14 Later: `vault.mail_outbox` (FR-93, S)
 
 This migration is written when FR-93 is built, not before.
@@ -1284,8 +1287,8 @@ interface PeriodContentV1 {
 // vault.filing
 interface FilingContentV1 {
   packVersion: string;
-  entries: { fieldId: string; amount?: Money; text?: string; note?: string }[];
-  frozenFingerprint?: string;                  // SHA-256 of the guide that was frozen last
+  entries: { fieldId: string; amount?: Money; text?: string; note?: string }[];     // each fieldId once
+  frozenFingerprint?: string;                  // SHA-256 of the guide that was frozen last, hex
 }
 // vault.frozen_filing
 interface FrozenFilingContentV1 {
@@ -1298,9 +1301,9 @@ interface FrozenFilingContentV1 {
   values: { valueId: string; valueSetVersion: number; name: string; documentId: string; documentName: string;
             place?: Place; text: string; money?: Money }[];
   constants: { id: string; value: string; sourceVersionId?: string; place: string }[];  // README, section 16, rule 22
-  ownEntries: { fieldId: string; name: string; amount?: Money; text?: string; note?: string }[];
+  ownEntries: { fieldId: string; name: string; amount?: Money; text?: string; note?: string }[];   // each fieldId once
   attachments: { id: string; name: string; documentId: string; documentName: string;
-                 firstPage: number; lastPage: number; sha256: string }[];
+                 firstPage: number; lastPage: number; sha256: string }[];               // sha256: hex
   lists: { id: string; name: string; total?: Money; rows: FrozenListRow[] }[];    // attachments with rows
 }
 interface FrozenListRow {
@@ -1312,7 +1315,9 @@ interface FrozenListRow {
 Notes:
 
 - The meaning of the fields belongs to parts 04 to 07. If one of them needs a new field, it changes the interface here in the same pull request.
-- `Money.amount` is a decimal text without an exponent, never a number. So the reader refuses `0.01` without quotes and `"1E+2"`.
+- `Money.amount` is a decimal text without an exponent, never a number. So the reader refuses `0.01` without quotes and `"1E+2"`. `Operand.number` in a guide has the same form.
+- `frozenFingerprint` and the `sha256` of a frozen attachment are lower-case hex with 64 characters. The reader refuses each other text, so two equal hashes are always equal texts.
+- No two own entries of a return have the same `fieldId`, also not in a frozen copy, and the reader refuses them. There is no exception: when a pack keeps an entry once for each person, each of these entries has its own ID.
 - The text of a page set is one S3 object, not part of the row. So the database stays small, and a job gets it like a file.
 - `recordVersions` in the index snapshot shows a stale index at unlock: the service calculates the same hash over the readable IDs and versions of `upload`, `document`, `page_set` and `value_set`. A difference means: index only the changed records, or build all again (part [05](05-documents-and-search.md)).
 - A failed or cancelled run gets its `outcome` at the next unlock (`IntakeRun`). If the job row was purged before that, the run shows `FAILED` without a code.
@@ -1543,7 +1548,7 @@ UPDATE vault.data_key SET locked_key = ?, epoch = ?
  WHERE vault_id = ? AND record_type = 'document' AND record_id = ? AND part = 'content' AND version = ?;
 ```
 
-If one of them changes 0 rows, the transaction rolls back, and the record is read again.
+If one of them changes 0 rows, the transaction rolls back, and the record is read again. `frozen_filing` has no version: its statement compares the old `locked_content` instead.
 
 ---
 
