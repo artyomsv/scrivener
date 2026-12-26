@@ -146,11 +146,14 @@ class UploadStreamTest {
     }
 
     @Test
-    void aFaultOfTheStorageIsNoWrongSize() {
+    void aFaultOfTheStorageIsNoWrongSize() throws IOException {
         test.store.fault = Optional.of(StoreFault.UNREACHABLE);
 
-        assertRefused(
-                ErrorCode.SERVICE_UNAVAILABLE, () -> store(SIZE, TestFiles.pdf(SIZE), NOTHING));
+        InputStream body = markAt(0, 5000);
+        assertRefused(ErrorCode.SERVICE_UNAVAILABLE, () -> store(5000, body, NOTHING));
+
+        assertEquals(5000, body.available(), "somebody has read the body");
+        assertEquals(List.of(), test.rows(owner));
     }
 
     @Test

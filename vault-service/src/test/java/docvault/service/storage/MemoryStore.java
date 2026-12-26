@@ -51,6 +51,11 @@ public final class MemoryStore implements ObjectStore {
         return new ByteArrayInputStream(file);
     }
 
+    @Override
+    public void requireOpen() {
+        requireNoFault();
+    }
+
     private void requireNoFault() {
         fault.ifPresent(found -> {
             throw new ObjectStoreException(found);

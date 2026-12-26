@@ -33,8 +33,8 @@ public final class UploadStream {
      * <p>It throws a {@link docvault.service.web.Refusal} with one of these codes. {@code
      * file_type_refused}: no row was written and nothing was sent to S3. {@code size_mismatch}: the
      * body broke or has another size, and the upload can be sent again. {@code vault_locked} and
-     * {@code service_unavailable}: from {@link StoredObjects#write}. In each case, no file stays
-     * that could be opened.
+     * {@code service_unavailable}: from {@link StoredObjects}. When the storage is closed, no byte
+     * of the body was read. In each case, no file stays that could be opened.
      *
      * @param body is read once, max one byte more than announced, and stays open. Its IOException
      *     means that the browser stopped
@@ -46,6 +46,7 @@ public final class UploadStream {
             AnnouncedUpload upload,
             InputStream body,
             UploadEnd end) {
+        files.requireStore();
         IncomingFile file = IncomingFile.start(body, upload.bytes());
         try {
             ObjectId id =

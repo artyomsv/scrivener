@@ -11,6 +11,9 @@ import java.util.Optional;
  */
 public interface ObjectStore {
 
+    /** Has the fault that each write has now. It asks nobody, so a caller can do it early. */
+    void requireOpen();
+
     /**
      * Writes one new file. The stream is read once and stays open. When it breaks, or is shorter or
      * longer than the length, no file is made and the fault is {@link StoreFault#SOURCE_BROKEN}.
