@@ -57,7 +57,8 @@
   max-width: 36rem;
 }
 
-.way input {
+.way input,
+.way form > :first-child button:not([data-hovered]) {
   background: transparent;
 }
 
