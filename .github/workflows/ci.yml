@@ -43,6 +43,9 @@ jobs:
       ui: ${{ steps.filter.outputs.ui }}
       docproc: ${{ steps.filter.outputs.docproc }}
       made-files: ${{ steps.filter.outputs.made-files }}
+      self-tests-checks: ${{ steps.filter.outputs.self-tests-checks }}
+      self-tests-runs: ${{ steps.filter.outputs.self-tests-runs }}
+      self-tests-release: ${{ steps.filter.outputs.self-tests-release }}
       # The same paths as the images, because it tests how their files are built.
       build-test: ${{ steps.filter.outputs.images }}
     steps:
@@ -78,6 +81,7 @@ jobs:
       - name: The catalogue holds only fixed numbers
         if: ${{ !cancelled() }}
         run: ci/gradle-base-check.sh catalogue
+      # This self-test is not in the jobs below: the filter that it tests decides if they run.
       - name: The job filter and the gate find planted faults
         if: ${{ !cancelled() }}
         run: ci/test-job-scripts.sh
@@ -86,12 +90,48 @@ jobs:
         run: |
           ci/gate-needs.sh
           ci/gate-needs.sh .github/workflows/images.yml
-      - name: The check of the parts of local-init finds planted faults
-        if: ${{ !cancelled() }}
-        run: ci/test-local-parts.sh
       - name: Each part of local-init has a job, and each script a part
         if: ${{ !cancelled() }}
         run: ci/local-parts.sh check
+      - name: Each self-test runs in exactly one job, and a change of its files starts it
+        if: ${{ !cancelled() }}
+        run: node ci/self-tests.mjs
+      - name: Each Flyway file says whether older versions still work
+        if: ${{ !cancelled() }}
+        run: ci/migration-check.sh
+      - name: The changelog fragments are valid
+        if: ${{ !cancelled() }}
+        run: node tools/changelog/changelog.mjs validate
+      - name: The question sets are valid
+        if: ${{ !cancelled() }}
+        run: node tools/quality/quality.mjs check
+      # The author of the pull request, not the person who started the run. On master it is the author
+      # of the squash commit, which GitHub takes from the pull request.
+      # The night and a start by hand have no change to look at.
+      - name: Changed product files have a changelog fragment
+        if: ${{ !cancelled() && (github.event_name == 'pull_request' || github.event_name == 'push') }}
+        env:
+          AUTHOR: ${{ github.event.pull_request.user.login || github.event.head_commit.author.username }}
+        run: node tools/changelog/changelog.mjs gate --base "$BASE" --head "$HEAD" --author "$AUTHOR"
+
+  # The self-tests of the scripts, with their planted faults. Each one runs when its script or a file that it
+  # reads changed (ci/changes.paths), and all of them at night. ci/self-tests.mjs knows if one is lost.
+  # A job stays below 6 minutes: else a step moves to another one, together with its rows.
+  self-tests-checks:
+    needs: changes
+    if: needs.changes.outputs.self-tests-checks == 'true'
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: $/.github/actions/setup-java
+      - name: The check of the self-tests finds planted faults
+        run: node --test --test-reporter=spec ci/self-tests.test.mjs
+      - name: The check of the parts of local-init finds planted faults
+        if: ${{ !cancelled() }}
+        run: ci/test-local-parts.sh
       - name: The check of the parts of java-services finds planted faults
         if: ${{ !cancelled() }}
         run: node --test --test-reporter=spec ci/java-services.test.mjs
@@ -99,47 +139,67 @@ jobs:
         if: ${{ !cancelled() }}
         run: ci/test-repo-settings-check.sh
       - name: Format, lint and wrapper check find planted faults
-        if: ${{ !cancelled() && steps.wrapper.outcome == 'success' }}
+        if: ${{ !cancelled() }}
         run: ci/test-static-scripts.sh
       - name: The plan of CodeQL finds planted faults
         if: ${{ !cancelled() }}
         run: ci/test-codeql-plan.sh
+      - name: The script for checks at the same time finds planted faults
+        if: ${{ !cancelled() }}
+        run: ci/test-timed.sh
+      - name: The search for a vault code in a log finds planted ones
+        if: ${{ !cancelled() }}
+        run: node --test --test-reporter=spec ci/code-in-log.test.mjs
+      - name: The check of test reports finds planted faults
+        if: ${{ !cancelled() }}
+        run: ci/test-report-guard.sh
+
+  self-tests-runs:
+    needs: changes
+    if: needs.changes.outputs.self-tests-runs == 'true'
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: The commit and the result of the full run find planted faults
         if: ${{ !cancelled() }}
         run: ci/test-full-run.sh
       - name: The alarm of the full run finds planted faults
         if: ${{ !cancelled() }}
         run: ci/test-full-run-alarm.sh
-      - name: The script for checks at the same time finds planted faults
-        if: ${{ !cancelled() }}
-        run: ci/test-timed.sh
       - name: The check of trusted runs and gates finds planted faults
         if: ${{ !cancelled() }}
         run: ci/test-merge-check.sh
       - name: The search for a candidate finds planted faults
         if: ${{ !cancelled() }}
         run: ci/test-find-candidate.sh
-      - name: The check of a release finds planted faults
-        if: ${{ !cancelled() }}
-        run: ci/test-release-check.sh
       - name: The daily look at the workflows finds planted faults
         if: ${{ !cancelled() }}
         run: ci/test-watch.sh
+
+  self-tests-release:
+    needs: changes
+    if: needs.changes.outputs.self-tests-release == 'true'
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: The check of a release finds planted faults
+        if: ${{ !cancelled() }}
+        run: ci/test-release-check.sh
       - name: The report about the pipeline finds planted faults
         if: ${{ !cancelled() }}
         run: node --test --test-reporter=spec ci/pipeline-report.test.mjs
       - name: The digest check for images finds planted faults
         if: ${{ !cancelled() }}
         run: ci/test-image-updates.sh
-      - name: The search for a vault code in a log finds planted ones
-        if: ${{ !cancelled() }}
-        run: node --test --test-reporter=spec ci/code-in-log.test.mjs
       - name: The first public push refuses each wrong place
         if: ${{ !cancelled() }}
         run: ci/test-first-push.sh
-      - name: The check of test reports finds planted faults
-        if: ${{ !cancelled() }}
-        run: ci/test-report-guard.sh
       - name: The changelog tool finds planted faults
         if: ${{ !cancelled() }}
         # The test with a time limit runs alone: beside the others it would turn red by chance.
@@ -154,26 +214,9 @@ jobs:
       - name: The reader of Flyway files finds planted faults
         if: ${{ !cancelled() }}
         run: node --test --test-reporter=spec tools/migrations/test/*.test.mjs
-      - name: Each Flyway file says whether older versions still work
-        if: ${{ !cancelled() }}
-        run: ci/migration-check.sh
-      - name: The changelog fragments are valid
-        if: ${{ !cancelled() }}
-        run: node tools/changelog/changelog.mjs validate
       - name: The check of the question sets finds planted faults
         if: ${{ !cancelled() }}
         run: node --test --test-reporter=spec tools/quality/test/*.test.mjs
-      - name: The question sets are valid
-        if: ${{ !cancelled() }}
-        run: node tools/quality/quality.mjs check
-      # The author of the pull request, not the person who started the run. On master it is the author
-      # of the squash commit, which GitHub takes from the pull request.
-      # The night and a start by hand have no change to look at.
-      - name: Changed product files have a changelog fragment
-        if: ${{ !cancelled() && (github.event_name == 'pull_request' || github.event_name == 'push') }}
-        env:
-          AUTHOR: ${{ github.event.pull_request.user.login || github.event.head_commit.author.username }}
-        run: node tools/changelog/changelog.mjs gate --base "$BASE" --head "$HEAD" --author "$AUTHOR"
 
   java-fast:
     needs: changes
@@ -478,6 +521,9 @@ jobs:
     needs:
       - changes
       - static
+      - self-tests-checks
+      - self-tests-runs
+      - self-tests-release
       - java-fast
       - java-services
       - java-services-parts
