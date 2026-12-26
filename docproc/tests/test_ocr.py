@@ -1,5 +1,6 @@
 """T-DOC-17: the OCR job. A page with a usable text layer skips OCR."""
 
+import io
 import json
 import os
 import time
@@ -11,12 +12,13 @@ from typing import Any
 import pytest
 from pypdfium2 import PdfDocument
 
-from docproc import crypto, layout, ocr
+from docproc import crypto, file_type, layout, ocr
 from docproc.channel import Channel
 from docproc.contract import Contract
 from docproc.job import Job, JobFailed
 from docproc.ocr import Engine, PageImage, PageText, are_words_of, ocr_with, text_layers
 from docproc.packet import Limits
+from docproc.page_image import make_page_image
 from docproc.page_text import MAX_BLOCKS
 from docproc.pdf_page import read_page
 from docproc.program import WORKERS
@@ -56,13 +58,16 @@ class Parts:
         self.text = "TEST"
         self.turned_by_image: int | None = None
         self.seconds_to_read = 0.0
+        self.not_drawn: list[int] = []
         # What each part may use: its name, the page and the seconds.
         self.limits: list[tuple[str, int, int]] = []
 
-    def image(self, file: Path, page: int, turned: int | None, limits: Limits) -> PageImage:
+    def image(self, file: Path, page: int, turned: int | None, limits: Limits) -> PageImage | None:
         del file
         self.limits.append(("image", page, limits.page_timeout_seconds))
         self.turns.append(turned)
+        if page in self.not_drawn:
+            return None
         path = self.folder / f"TEST-image-{page}"
         path.write_bytes(b"TEST-image %d" % page)
         seen = self.turned_by_image
@@ -162,6 +167,40 @@ def test_a_page_with_too_many_blocks_is_in_doubt(monkeypatch: pytest.MonkeyPatch
     monkeypatch.setattr(layout, "MAX_BLOCKS", 4)
 
     assert read_page(PdfDocument(LETTER), 1).doubt == "too many blocks"
+
+
+def test_a_page_that_nobody_can_draw_has_no_text(
+    parts: Parts, unit: Certificate, contract: Contract, tmp_path: Path
+) -> None:
+    """Nobody could compare the text with its page."""
+    parts.not_drawn = [1]
+    service = job(LETTER, {"firstPage": 1, "lastPage": 2, "ocrPages": []}, parts, unit, tmp_path)
+
+    page_set = json.loads(output(service, 1))
+    assert contract.faults("page-set.schema.json#/$defs/fromSandbox", page_set) == set()
+    assert [(one["source"], one["turned"]) for one in page_set["pages"]] == [
+        ("NONE", 0),
+        ("TEXT_LAYER", 0),
+    ]
+    white = output(service, 2)
+    assert file_type.size_of_picture(io.BytesIO(white), file_type.PNG) == (1, 1)
+    assert file_type.has_only_pixels(io.BytesIO(white), file_type.PNG)
+
+
+@pytest.mark.covers("FR-22")
+def test_a_job_with_real_pictures(parts: Parts, unit: Certificate, tmp_path: Path) -> None:
+    contract = Contract(SCHEMAS)
+    given = packet(file=LETTER)
+    given["work"] |= {"firstPage": 1, "lastPage": 2, "ocrPages": [2]}
+    service = Service(given, {1: locked_file(LETTER)})
+    work = ocr_with(contract, make_page_image, Engine("TEST-engine", "0", parts.read))
+    with FakeGateway(unit.file, unit.key, service) as gateway:
+        channel = Channel(gateway.url, unit.pem, lambda seconds: None)
+        Job(channel, contract, tmp_path, {"OCR": work}).run()
+
+    pages = json.loads(output(service, 1))["pages"]
+    assert [(one["turned"], one["image"]["width"]) for one in pages] == [(0, 1_414), (90, 2_000)]
+    assert output(service, 3).startswith(b"\x89PNG")
 
 
 def test_picture_and_text_must_have_the_same_turn(

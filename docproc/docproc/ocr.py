@@ -1,9 +1,10 @@
 """The work of an OCR job (part 05, section 6). This part runs in "main" and parses no file.
 
-A page with a usable text layer needs no OCR. Two parts are missing, so no program uses this work yet:
-the pictures of the pages (artyomsv/scrivener#398) and the engine (artyomsv/scrivener#400).
+A page with a usable text layer needs no OCR. The engine is missing, so no program uses this work yet:
+artyomsv/scrivener#400.
 """
 
+import base64
 import hashlib
 import json
 import time
@@ -26,6 +27,11 @@ MAX_PAGES = 40  # L30
 # In memory, a false answer can need 21 times as much.
 MAX_PAGE_ANSWER = 8 * 1024 * 1024
 TEXT_TIME = 30  # seconds (T) for the text layer of a page. Engine and picture have the rest of L46
+
+# A PNG with one white pixel.
+_WHITE = base64.b64decode(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGP4DwABAQEAsTj2FAAAAABJRU5ErkJggg=="
+)
 
 
 @dataclass(frozen=True)
@@ -60,7 +66,8 @@ class Engine:
 
 # Makes the picture of one page. The number is how far the page must be turned, or None when only the
 # picture shows it.
-type MakeImage = Callable[[Path, int, int | None, Limits], PageImage]
+# None: nobody can draw this page.
+type MakeImage = Callable[[Path, int, int | None, Limits], PageImage | None]
 
 
 def ocr_with(contract: Contract, make_image: MakeImage, engine: Engine) -> Work:
@@ -86,7 +93,10 @@ def ocr_with(contract: Contract, make_image: MakeImage, engine: Engine) -> Work:
                 clock.used[page] = clock.used.get(page, 0) + time.monotonic() - begin
             turned = found.turned if found else None
             image = make_image(file, page, turned, clock.rest_of(page))
-            if turned not in (None, image.turned):
+            if image is None:
+                # Nobody can compare a text without its page.
+                found, image = None, _white(file.with_name(f"image-{page}"))
+            elif turned not in (None, image.turned):
                 raise JobFailed("internal_error")  # the words would stand at wrong places
             images.append(image)
             rows.append(_row(page, source, found, image))
@@ -107,6 +117,12 @@ def ocr_with(contract: Contract, make_image: MakeImage, engine: Engine) -> Work:
         return Result({"program": PROGRAM, "engine": named}, body)
 
     return ocr
+
+
+def _white(target: Path) -> PageImage:
+    """Stands for a page that nobody can draw, because the page set needs a picture for each page."""
+    target.write_bytes(_WHITE)
+    return PageImage(target, "image/png", 1, 1, 0)
 
 
 class _Clock:

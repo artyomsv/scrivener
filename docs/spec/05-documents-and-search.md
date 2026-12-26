@@ -393,11 +393,16 @@ A hostile or bad PDF can still show one number and hold another in the text laye
 
 | Property | Value |
 |---|---|
-| Size | Longest side max 2,000 px (L19). Smaller pictures are not enlarged |
+| Size | Longest side max 2,000 px (L19). Smaller pictures are not enlarged. A page of a PDF is drawn with max 300 dpi (T) |
+| Turn | The same as the text of the page. Without a text: `/Rotate` of the PDF, or how the camera was held (Exif). A mirrored photo is mirrored back |
 | Format | PNG if it is below 500 kB (T), else JPEG with quality 85 (T) |
 | Max size | 2 MB (L19). Above it: quality 70, then a smaller side |
-| Data in the picture | Pixels only. No place, camera or author data, no colour profile |
-| Form fields and notes | They are in the picture, so OCR and the person see them |
+| Data in the picture | Pixels only. No place, camera or author data, no colour profile. See-through parts become white |
+| Form fields and notes | They are in the picture, so OCR and the person see them. PDFium does not draw a field that the form of the file does not name. Files that somebody has split often have such fields, so the worker draws them as notes |
+
+The picture is made by a worker of its own, with 2 GiB of address space and the time that its page has left (6.2). `main` checks the picture again: its type, its size, its bytes, and that it has only the parts that pixels need.
+
+**A page that nobody can draw** (damaged, or too slow) gets a white picture with one pixel and `source: "NONE"`, also when it has a text layer: nobody could compare this text with its page. More than 100 million pixels (L47) end the job with `page_too_large`.
 
 These images are the only form in which the browser shows a page. So hostile PDF code never runs in the page that can hold the unlock key.
 

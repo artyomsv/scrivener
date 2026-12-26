@@ -1,5 +1,6 @@
 """The real type of a file from its content (part 05, section 5). Name and given type do not count."""
 
+import re
 from typing import BinaryIO
 
 PDF, JPEG, PNG = "application/pdf", "image/jpeg", "image/png"
@@ -17,6 +18,13 @@ _SIZE_OF_A_JPEG = frozenset(range(0xC0, 0xD0)) - {0xC4, 0xC8, 0xCC}
 # Parts without a length, and the two after which no size can come.
 _NO_LENGTH = frozenset([0x01, *range(0xD0, 0xD8)])
 _TOO_LATE = frozenset([0xD9, 0xDA])
+
+
+MAX_IMAGE_BYTES = 2_000_000  # of the picture of a page (L19)
+# What a picture may hold when it has only pixels.
+_PNG_PARTS = frozenset([b"IHDR", b"IDAT", b"IEND"])
+_JPEG_PARTS = frozenset([0xC0, 0xC4, 0xDA, 0xDB, 0xE0])
+_JFIF = 16  # the length of the first part when it has no small picture of its own
 
 
 class Damaged(Exception):
@@ -76,3 +84,46 @@ def _exactly(file: BinaryIO, count: int) -> bytes:
     if len(data) != count:
         raise Damaged
     return data
+
+
+def has_only_pixels(file: BinaryIO, kind: str) -> bool:
+    """False: it has a text, a place, a camera, a profile, another picture, or bytes behind its end."""
+    file.seek(0)
+    try:
+        _look_at_png(file) if kind == PNG else _look_at_jpeg(file)
+    except Damaged:
+        return False
+    return not file.read(1)
+
+
+def _look_at_png(file: BinaryIO) -> None:
+    if _exactly(file, len(_PNG)) != _PNG:
+        raise Damaged
+    name = b""
+    while name != b"IEND":
+        length = int.from_bytes(_exactly(file, 4), "big")
+        name = _exactly(file, 4)
+        if name not in _PNG_PARTS or (name == b"IEND" and length):
+            raise Damaged
+        _exactly(file, length + 4)  # with its check sum
+
+
+def _look_at_jpeg(file: BinaryIO) -> None:
+    """All parts, and then the pixels. In them, only a zero or a new start can follow FF."""
+    if _exactly(file, 2) != _JPEG[:2]:
+        raise Damaged
+    name = 0
+    while name != 0xDA:
+        mark, name = _exactly(file, 2)
+        length = int.from_bytes(_exactly(file, 2), "big")
+        if (
+            mark != 0xFF
+            or name not in _JPEG_PARTS
+            or length < 2
+            or (name == 0xE0 and length != _JFIF)
+        ):
+            raise Damaged
+        _exactly(file, length - 2)
+    pixels = file.read()
+    if not re.fullmatch(rb"(?:[^\xff]|\xff[\x00\xd0-\xd7])*+\xff\xd9", pixels):
+        raise Damaged
