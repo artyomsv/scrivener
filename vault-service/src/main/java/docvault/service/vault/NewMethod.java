@@ -31,6 +31,6 @@ public record NewMethod(MethodKind kind, String label, UUID replaces) {
 
     @Override
     public String toString() {
-        return "NewMethod[" + kind + "]";
+        return "NewMethod";
     }
 }
