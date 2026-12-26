@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Compares the packages of the system in our images with ci/licences/system: everybody can load the
-# images, so each foreign part must permit that (part 11, section 9.6, rule 3).
+# images, so each foreign part must permit that (part 11, section 9.6, rule 3). It knows the packages
+# of Alpine (apk) and of Debian (deb).
 #
 #   ci/image-licences.sh        reads build/sbom/*.cdx.json, which ci/image-scan.sh writes
 #   ci/image-licences.sh warn   the same for a merge: a finding is only a warning
@@ -32,7 +33,7 @@ names=$(ci/image-names.sh) || exit 2
 for name in $names; do
   list=build/sbom/$name.cdx.json
   [[ -s $list ]] || fail "$list is missing, start ci/image-scan.sh first"
-  jq --arg image "$name" '.components[] | select(.purl // "" | startswith("pkg:apk/"))
+  jq --arg image "$name" '.components[] | select(.purl // "" | test("^pkg:(apk|deb)/"))
     | {$image, name, version, licence: ([.licenses[]?.license | .name // .id] | join(" ; "))}' "$list" >"$work/$name" ||
     fail "cannot read $list"
   # An image without one package was not understood.
