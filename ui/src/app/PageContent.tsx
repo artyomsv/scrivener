@@ -8,10 +8,14 @@ import styles from "./PageContent.module.css";
 import type { Page } from "./pages";
 import { StartPage } from "./StartPage";
 import { publicConfigQuery } from "./startQueries";
-import { UnlockPage } from "./unlock/UnlockPage";
 
 const PrivacyPage = lazyPage(() => import("./privacy/PrivacyPage"));
-const SetupPage = lazyPage(() => import("./setup/setup"));
+const SetupPage = lazyPage(
+  () => import("./setup/setup"),
+  // The form for the vault code has its texts in the first group.
+  ["unlock", "setup"],
+);
+const UnlockPage = lazyPage(() => import("./unlock/unlock"), ["unlock"]);
 
 /** For each page that nobody has built yet. It says so, and shows nothing that is not true. */
 function UnbuiltPage({ titleKey }: { titleKey: string }): ReactElement {

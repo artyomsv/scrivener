@@ -110,6 +110,27 @@ export class VaultCode {
       .toBe(true);
   }
 
+  /** Types or pastes the key into the 9 fields. "fields" finds all of them. */
+  async enterKey(fields: Locator, way: Exclude<Way, "password app">) {
+    const code = this.#code;
+    if (code === undefined) throw new Error("No page showed a key yet.");
+    await expect(fields).toHaveCount(GROUPS);
+    if (way === "paste") await paste(this.#page, fields.first(), code);
+    else {
+      await fields.first().focus();
+      await this.#page.keyboard.type(code);
+    }
+    // True or false, because the message of a red "expect" would hold the key.
+    await expect
+      .poll(async () => {
+        const groups = await fields.evaluateAll((all: HTMLInputElement[]) =>
+          all.map(({ value }) => value),
+        );
+        return groups.join("-") === code;
+      })
+      .toBe(true);
+  }
+
   /** The text without the codes of this test, also without a piece of one. */
   hideIn(text: string): string {
     return hideCodes(text, this.#codes);
