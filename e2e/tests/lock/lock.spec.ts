@@ -1,0 +1,166 @@
+import { pageFaults } from "../../fixtures/accessibility.ts";
+import { axeFaults } from "../../fixtures/axe.ts";
+import { expect, expectRefusal, test } from "../../fixtures/listeners.ts";
+import { compareWithReference } from "../../fixtures/reference.ts";
+import { expectNowhere, ID, openDocument, OpenVault } from "./lock.ts";
+
+const TAGS = { tag: ["@pr", "@no-repeat", "@FR-06", "@NFR-67"] };
+const IN_TIME = { timeout: 1_000 };
+const NOT_LOCKED = "This page is empty, but the server did not answer.";
+
+test(
+  "T-UIX-03 Lock now opens the unlock page in both tabs before the server answers",
+  TAGS,
+  async ({ page }) => {
+    const vault = new OpenVault();
+    const { promise, resolve } = Promise.withResolvers<undefined>();
+    vault.answer = promise;
+    await vault.start(page);
+    const second = await page.context().newPage();
+    await openDocument(second);
+    await page.goto("/activity");
+    await openDocument(page);
+    await page.getByRole("button", { name: "Lock now" }).first().click();
+    await Promise.all(
+      [page, second].map((tab) => expect(tab).toHaveURL(/\/unlock$/, IN_TIME)),
+    );
+    expect(vault.locks).toEqual([{ scope: "THIS" }]);
+    resolve(undefined);
+    for (const tab of [page, second]) {
+      await expect(tab.getByLabel("Vault code", { exact: true })).toBeVisible();
+      // The page that was open comes back after the unlock. Nothing else is stored.
+      expect(await tab.evaluate(() => Object.entries(sessionStorage))).toEqual([
+        ["docvault.return", `/documents/${ID}`],
+      ]);
+    }
+    await expect(page.getByRole("main")).toContainText("You locked");
+    // The locked page took the place of the open one, so "Back" cannot show it.
+    await page.goBack();
+    await expect(page).toHaveURL(/\/activity$/);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+      "Activity",
+    );
+  },
+);
+
+test(
+  "a lock call that failed: the page stays empty, says it and tries again",
+  TAGS,
+  async ({ page }) => {
+    const vault = new OpenVault();
+    vault.isLost = true;
+    await vault.start(page);
+    await openDocument(page);
+    await page.getByRole("button", { name: "Lock now" }).first().click();
+    await expect(page).toHaveURL(/\/unlock$/, IN_TIME);
+    const main = page.getByRole("main");
+    await expect(main).toContainText(NOT_LOCKED);
+    await expect(main).toContainText(
+      /The vault can stay open until \d\d:\d\d\./,
+    );
+    // The page comes a moment after its frame, and it brings its title.
+    await expect(page.getByLabel("Vault code", { exact: true })).toBeVisible();
+    await expect(main).not.toContainText("You locked your vault.");
+    await expect(main).toContainText("Not sure if locked");
+    await expect(page.getByRole("banner")).toContainText("Not sure if locked");
+    await expectNowhere(page, "Vault locked");
+    expect(await pageFaults(page, "P03")).toEqual([]);
+    // The reference has no state for it, so it stands beside the normal state.
+    expect(
+      await compareWithReference(page, "p03", "ready", "lock-failed"),
+    ).toHaveLength(3);
+    vault.isLost = false;
+    await page.getByRole("button", { name: "Try again" }).click();
+    await expect(main).not.toContainText(NOT_LOCKED);
+    await expect(main).toContainText("You locked your vault.");
+    await expect(page.getByRole("banner")).toContainText("Vault locked");
+    await expectNowhere(page, "Not sure");
+    expect(vault.locks).toEqual([{ scope: "THIS" }, { scope: "THIS" }]);
+  },
+);
+
+test(
+  "an error of the lock call: no tab says that the vault is locked, until a new try locks",
+  TAGS,
+  async ({ page }) => {
+    const vault = new OpenVault();
+    expectRefusal(page, { path: /^\/api\/vault\/lock$/, status: 500 });
+    vault.isBroken = true;
+    await vault.start(page);
+    const second = await page.context().newPage();
+    await openDocument(second);
+    await openDocument(page);
+    await page.getByRole("button", { name: "Lock now" }).first().click();
+    await expect(page.getByRole("main")).toContainText(
+      "This page is empty, but the server answered with an error.",
+    );
+    for (const tab of [page, second]) {
+      await expect(tab.getByRole("banner")).toContainText("Not sure if locked");
+      await expect(tab.getByRole("main")).toContainText("Not sure if locked");
+      await expectNowhere(tab, "Vault locked");
+    }
+    vault.isBroken = false;
+    await page.getByRole("button", { name: "Try again" }).click();
+    for (const tab of [page, second]) {
+      await expect(tab.getByRole("banner")).toContainText("Vault locked");
+      await expectNowhere(tab, "Not sure");
+    }
+    // Only the first tab has called.
+    expect(vault.locks).toHaveLength(2);
+  },
+);
+
+test(
+  "the tab that locks is closed before the answer: the other tab is empty and not sure",
+  TAGS,
+  async ({ page }) => {
+    const vault = new OpenVault();
+    const { promise, resolve } = Promise.withResolvers<undefined>();
+    vault.answer = promise;
+    await vault.start(page);
+    const caller = await page.context().newPage();
+    await openDocument(page);
+    await openDocument(caller);
+    await caller.getByRole("button", { name: "Lock now" }).first().click();
+    await expect(page).toHaveURL(/\/unlock$/);
+    await expect.poll(() => vault.locks).toHaveLength(1);
+    await caller.close();
+    resolve(undefined);
+    const banner = page.getByRole("banner");
+    await expect(banner).toContainText("Not sure if locked");
+    await expectNowhere(page, "Vault locked");
+    // Nobody sends the second message now, so the next question brings the true word.
+    await page.reload();
+    await expect(banner).toContainText("Vault locked");
+    await expectNowhere(page, "Not sure");
+  },
+);
+
+test("T-REF-01 Lock everywhere asks once", TAGS, async ({ page }) => {
+  const vault = new OpenVault();
+  await vault.start(page);
+  await openDocument(page);
+  const dialog = page.getByRole("dialog", { name: "Lock everywhere?" });
+  async function ask(): Promise<void> {
+    await page.getByRole("button", { name: "Vault: Open" }).click();
+    await page.getByRole("menuitem", { name: "Lock everywhere" }).click();
+    await expect(dialog).toBeVisible();
+  }
+  // The chip with the menu is for a small window.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await ask();
+  expect(
+    await compareWithReference(page, "lock-everywhere", "dialog"),
+  ).not.toEqual([]);
+  expect(await axeFaults(page)).toEqual([]);
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(dialog).toHaveCount(0);
+  expect(vault.locks).toEqual([]);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await ask();
+  await dialog.getByRole("button", { name: "Lock everywhere" }).click();
+  await expect(page).toHaveURL(/\/unlock$/, IN_TIME);
+  await expect(dialog).toHaveCount(0);
+  expect(vault.locks).toEqual([{ scope: "ALL" }]);
+});

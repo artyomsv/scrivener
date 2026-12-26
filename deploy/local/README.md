@@ -55,31 +55,70 @@ docker compose -f deploy/local/compose.yml ps --all
 | Stop and keep the data | `docker compose -f deploy/local/compose.yml down` |
 | Stop and **delete all data** and all logins | `docker compose -f deploy/local/compose.yml down --volumes` |
 
+Without `down`, the containers start again together with Docker.
+
 ## Start on Windows with Docker Desktop
 
-The stack works on Docker Desktop, but nobody has done all these steps in this order yet (`docs/UNVERIFIED.md`). `ci/build.sh` uses programs for Linux, so it does not run in Git Bash. Do all steps in Ubuntu under WSL 2:
+You need Docker Desktop with the WSL 2 engine, and Git for Windows. You install nothing else and change no setting. `ci/build.sh` uses programs for Linux, so it runs in a container here. Do all steps in Git Bash:
 
-1. In PowerShell: `wsl --install -d Ubuntu`. Choose a normal user, not root.
-2. In Docker Desktop: Settings > General > "Use the WSL 2 based engine", and Settings > Resources > WSL integration > switch on Ubuntu. Give WSL 8 GB of memory or more.
-3. In the window of Ubuntu:
+1. Get the code, in a folder that only you can read, and make the files of the first start:
 
 ```bash
-sudo apt-get update && sudo apt-get install -y curl git jq libatomic1 openssl unzip xz-utils
-git clone https://github.com/artyomsv/scrivener.git ~/scrivener
-cd ~/scrivener
-export JAVA_HOME=$(dirname "$(dirname "$(ci/load-tool.sh jdk)")")
-export PATH="$(dirname "$(ci/load-tool.sh node)"):$PATH"
+git clone https://github.com/artyomsv/scrivener.git
+cd scrivener
 deploy/local/init.sh
-ci/build.sh
-docker compose -f deploy/local/compose.yml up -d
-docker compose -f deploy/local/compose.yml ps --all
+```
+
+2. Build the images. The first build needs about 10 minutes with 4 processors. Lines with "WARN" are no problem:
+
+```bash
+MSYS_NO_PATHCONV=1 docker run --rm --cpus 4 --memory 8g \
+  -v "$(pwd -W)/.git:/source:ro" -v docvault-build:/work -v /var/run/docker.sock:/var/run/docker.sock \
+  -e HOME=/work -e GRADLE_USER_HOME=/work/gradle \
+  "$(awk '$1 == "python" { print $3 }' deploy/images.lock)" bash -euc '
+    apt-get update -q
+    apt-get install -q -y --no-install-recommends \
+      curl docker-buildx docker-cli git jq libatomic1 unzip xz-utils
+    git config --global --replace-all safe.directory "*"
+    [ -d /work/scrivener ] || git clone -q file:///source /work/scrivener
+    cd /work/scrivener
+    git fetch -q origin HEAD
+    git checkout -q --detach FETCH_HEAD
+    export JAVA_HOME=$(dirname "$(dirname "$(ci/load-tool.sh jdk)")")
+    export PATH="$(dirname "$(ci/load-tool.sh node)"):$PATH"
+    ci/build.sh
+  '
+```
+
+3. Start the stack and make a login:
+
+```bash
+docker compose -f deploy/local/compose.yml up -d --wait
 deploy/local/create-user.sh TEST-user-1
 ```
 
-4. Add the CA to the browser of Windows. It is the file `\\wsl.localhost\Ubuntu\home\<your user>\scrivener\deploy\local\secrets\tls\ca.crt`. The steps are below.
-5. Open `https://app.localhost:8443` in this browser.
+4. Open the app in a Chrome window with its own settings. Your normal Chrome and Windows stay unchanged. Use this block each time:
 
-Set the two `export` lines again in each new window before `ci/build.sh`. The other commands do not need them, and they also work in Git Bash when the images exist.
+```bash
+key() { openssl x509 -in "deploy/local/secrets/tls/$1.crt" -pubkey -noout | openssl pkey -pubin -outform der | openssl dgst -sha256 -binary | openssl base64; }
+MSYS_NO_PATHCONV=1 "/c/Program Files/Google/Chrome/Application/chrome.exe" --no-first-run --start-maximized \
+  --user-data-dir="$(cygpath -w ~/scrivener-browser)" \
+  --ignore-certificate-errors-spki-list="$(key web),$(key keycloak)" \
+  https://app.localhost:8443 &
+```
+
+You see the welcome page with the button "Log in". The next steps are in "Make a login" below.
+
+- Keep `MSYS_NO_PATHCONV=1`. A key can begin with `/`. Without this setting, Git Bash changes such a key into a path of Windows, and Chrome shows a certificate warning.
+- Chrome says "You are using an unsupported command-line flag". This is right: the window accepts exactly the keys of our two certificates. Use it only for this app.
+- This window does not have your password app. Copy the password and the codes by hand.
+- Close the window and delete the folder `scrivener-browser` in your home folder when you no longer need it.
+- For another browser, add `deploy\local\secrets\tls\ca.crt` to it instead. The steps are in "Add the CA to the browser" below.
+- If `up` says "unhealthy", run it once more.
+- The build takes the last commit of your folder, not changed files without a commit. After a `git pull`, do steps 2 and 3 again, without `create-user.sh`.
+- The volume `docvault-build` keeps the code, the tools and the libraries, so the next build is shorter. `docker volume rm docvault-build` deletes it.
+- The container of the build can use Docker, so it can do on this computer what you can do with Docker. It gets only the folder `.git`, not your secrets.
+- Each `curl` for Windows also needs `--ssl-revoke-best-effort` beside `--cacert`, because our CA has no list of revoked certificates.
 
 ## Make a login
 
@@ -89,7 +128,20 @@ deploy/local/create-user.sh TEST-user-1
 
 It shows a random password once. Nobody can show it again, and it is in no file and no log. At the first login, Keycloak shows a picture for an app that makes one-time codes. From then on, each login needs the password and a code.
 
-The app itself has no login button yet. Open `https://app.localhost:8443/api/auth/login` to log in and `https://app.localhost:8443/api/auth/logout` to log out. Both end on the start page, which does not show yet who is logged in.
+Open `https://app.localhost:8443` and choose "Log in". After the first login you see "Set up your vault". To log out there, choose "Stop and continue later".
+
+What a person can take for a fault, and what is right:
+
+| You see | It means |
+|---|---|
+| A dark login page with the name "DOCVAULT", in English also after "Deutsch" | This is the login of the app. It has no own look yet (artyomsv/scrivener#1079) |
+| "Mobile Authenticator Setup" | Scan the picture with the app for one-time codes, then type its code below. "Device Name" can stay empty |
+| "The operator has not named the country yet." | Right on your own computer |
+| "Home" with "This page is not ready yet.", and "Vault open" at the lower left | The set-up worked. The other pages come later |
+| Only a picture of a lock, and not "Lock now" | The window is small. The picture is the same button |
+| "Too many tries" | Wait 10 minutes. Until then, the right code does not work either |
+| `409` from `create-user.sh` | The name exists. Take another one, for example `TEST-user-2` |
+| You lost the password | Make another login, for example `TEST-user-2`. It has its own empty vault |
 
 Keycloak has an admin console on `https://id.localhost:8444/admin/`, but no person has an account for it. `create-user.sh` uses the client `docvault-setup` with the secret `secrets/keycloak_admin`. Keycloak reads this secret, the secrets `oidc_*` and the realm only at its first start, when its database is empty. If you delete one of these files, delete the volumes too.
 
@@ -103,7 +155,7 @@ The S3 keys are read at each start. After a change of `secrets/s3_app` or `secre
 
 The job `backup` runs only when you start it. It sends a locked dump of `docvault` and one of `keycloak` into the bucket `backup` of the local S3 storage. Then it copies the new objects of `vault` and `corpus` there, and the delete list into the bucket `backup-control`. So this is a trial of the job and no real backup: it lies on the same disk.
 
-Make a key pair once, after `ci/build.sh`, in a folder outside the repository. Then copy only the public key, the text that starts with `age1`:
+Make a key pair once, after `ci/build.sh`, in a folder outside the repository. Then copy only the public key, the text that starts with `age1`. `REPOSITORY` is the folder of this repository:
 
 ```bash
 (umask 077 && docker run --rm --log-driver none --network none ops-tools:local age-keygen >TEST-backup-key)
@@ -127,7 +179,7 @@ It prints how many lines it deleted. The time of 12 months stands in the databas
 
 ## Add the CA to the browser
 
-Do this by hand, before you open the app the first time. Add only `ca.crt`, never `ca.key`.
+Do this by hand, before you open the app the first time. The own Chrome window for Windows (above) does not need it. Add only `ca.crt`, never `ca.key`.
 
 | System | Steps |
 |---|---|
@@ -138,4 +190,4 @@ Do this by hand, before you open the app the first time. Add only `ca.crt`, neve
 
 The entry is named "Local CA, only for localhost names". Remove it when you no longer use the stack.
 
-**Never click a certificate warning away.** A false website could take your vault code. If a warning comes, add the CA first.
+**Never click a certificate warning away.** A false website could take your vault code. If a warning comes, add the CA first. In the own Chrome window, close it and run its block again.

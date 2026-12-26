@@ -1,5 +1,7 @@
 import { expect, me, signIn, test } from "../../fixtures/login.ts";
 
+const WANTED = "/documents/00000000-0000-4000-8000-000000000000";
+
 test(
   "Log out ends the login, and the welcome page says it once",
   { tag: ["@pr", "@FR-01", "@NFR-65"] },
@@ -22,5 +24,68 @@ test(
     await page.reload();
     await expect(page.getByRole("link", { name: "Log in" })).toBeVisible();
     await expect(message).toHaveCount(0);
+  },
+);
+
+test(
+  "after a logout, the next login in this tab opens the home page, and another tab leaves too",
+  { tag: ["@pr", "@no-repeat", "@FR-01", "@NFR-67"] },
+  async ({ page, makeUser }) => {
+    await signIn(page, await makeUser("is set up"));
+    await page.goto("/settings/account");
+    const second = await page.context().newPage();
+    await second.goto("/settings/account");
+    await expect(
+      second.getByRole("link", { name: "Log out", exact: true }),
+    ).toBeVisible();
+    for (const tab of [page, second]) {
+      await tab.evaluate((path) => {
+        sessionStorage.setItem("docvault.return", path);
+      }, WANTED);
+    }
+
+    await page.getByRole("link", { name: "Log out", exact: true }).click();
+    await expect(page).toHaveURL(/\/welcome$/);
+    await expect(second).toHaveURL(/\/welcome$/);
+    await expect(
+      second.getByRole("paragraph").filter({ hasText: "Your login ended." }),
+    ).toBeVisible();
+    for (const tab of [page, second]) {
+      expect(
+        await tab.evaluate(() => sessionStorage.getItem("docvault.return")),
+      ).toBeNull();
+    }
+    await second.close();
+    // A new user has no vault and would come to the set-up from each page. With an open vault, the home
+    // page and the old path are two different pages.
+    await page.context().route("**/api/me", (route) =>
+      route.fulfill({
+        json: { appState: "OPEN", roles: [], version: "TEST-0.0.1" },
+      }),
+    );
+    await signIn(page, await makeUser("is set up"));
+    await expect(
+      page.getByRole("heading", { level: 1, name: "Home", exact: true }),
+    ).toBeVisible();
+    await expect(page).toHaveURL((url) => url.pathname === "/");
+  },
+);
+
+test(
+  "a logout in a new tab also empties the old tab",
+  { tag: ["@pr", "@no-repeat", "@FR-01", "@NFR-67"] },
+  async ({ page, makeUser }) => {
+    await signIn(page, await makeUser("is set up"));
+    await page.goto("/settings/account");
+    const opened = page.context().waitForEvent("page");
+    // The app cannot stop this click, so the old tab hears of the logout only from the new one.
+    await page
+      .getByRole("link", { name: "Log out", exact: true })
+      .click({ button: "middle" });
+    await expect(await opened).toHaveURL(/\/welcome$/);
+    await expect(page).toHaveURL(/\/welcome$/);
+    await expect(
+      page.getByRole("paragraph").filter({ hasText: "Your login ended." }),
+    ).toBeVisible();
   },
 );

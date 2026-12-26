@@ -7,6 +7,7 @@ import { errorText } from "../../i18n/codeText";
 import { useText } from "../../i18n/useText";
 import { VaultCodeForm } from "../../session/VaultCodeForm";
 import { VaultCodeSheet } from "../../session/VaultCodeSheet";
+import { FreshCheckDialog } from "../freshCheck/FreshCheckDialog";
 import { HOME } from "../pages";
 import { ChangedNotice } from "./ChangedNotice";
 import { checkStep, factsOf, type Shown } from "./checkStep";
@@ -21,7 +22,17 @@ import { useSetup } from "./useSetup";
 export function SetupPage({ appName }: { appName: string }): ReactElement {
   const text = useText();
   const { part, newCode, codeCheck, newKey, continued, ...rest } = useSetup();
-  const { keyCheck, ending, isOver, hasVault, vault, adminPath, toCode } = rest;
+  const {
+    asked,
+    keyCheck,
+    ending,
+    wait,
+    isOver,
+    hasVault,
+    vault,
+    adminPath,
+    toCode,
+  } = rest;
 
   const apart = {
     title: text("setup.apart"),
@@ -108,7 +119,7 @@ export function SetupPage({ appName }: { appName: string }): ReactElement {
           aside: apart,
         };
       case "CHECK":
-        return checkStep(text, appName, newCode, codeCheck);
+        return checkStep(text, appName, newCode, codeCheck, wait);
       case "AGAIN":
       case "ENDED": {
         const name = part === "AGAIN" ? "code_gone" : "ended";
@@ -132,13 +143,13 @@ export function SetupPage({ appName }: { appName: string }): ReactElement {
       }
       case "CONTINUE":
       case "KEY_ENDED":
-        return continueStep(text, appName, part, newCode, continued);
+        return continueStep(text, appName, part, newCode, continued, wait);
       case "KEY_HIDDEN":
         return hiddenKeyStep(text, newKey);
       case "KEY_SHOWN":
         return shownKeyStep(text, appName, newKey);
       case "KEY_CHECK":
-        return checkKeyStep(text, keyCheck);
+        return checkKeyStep(text, keyCheck, wait);
       case "WARNING":
         return warningStep(text, newKey.facts.keyNumber, ending);
     }
@@ -164,6 +175,7 @@ export function SetupPage({ appName }: { appName: string }): ReactElement {
     <SetupFrame part={part} adminPath={adminPath} {...shown}>
       {hasChanged && <ChangedNotice />}
       {children}
+      <FreshCheckDialog appName={appName} asked={asked} />
     </SetupFrame>
   );
 }

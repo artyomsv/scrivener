@@ -14,7 +14,7 @@ export function newCodeField(page: Page) {
 
 /**
  * The pixels between the last text of the form and the bar with its button, as they stand in the window
- * now. Less than 0: the bar lies over the text.
+ * now. Less than 0: the bar lies over the text, and that is a fault.
  */
 export function roomAboveBar(field: Locator): Promise<number> {
   return field.evaluate((input: HTMLInputElement) => {
@@ -90,4 +90,13 @@ export function hasFacts(page: Page, facts: string): Promise<boolean> {
     (sheet: HTMLElement, wanted) => sheet.innerText.includes(wanted),
     facts,
   );
+}
+
+/** The end of a saved recovery key needs the vault code once more. */
+export async function confirmNewKey(page: Page): Promise<void> {
+  const field = page
+    .getByRole("dialog", { name: "Confirm with your key", exact: true })
+    .getByLabel("Vault code", { exact: true });
+  await field.fill(TESTED_CODE);
+  await field.press("Enter");
 }
