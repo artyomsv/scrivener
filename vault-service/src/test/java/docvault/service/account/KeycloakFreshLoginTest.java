@@ -87,6 +87,7 @@ class KeycloakFreshLoginTest {
                 KeycloakBrowser.afterThePassword(TestKeycloak.NEW_PERSON, SECRETS);
         String key = browser.newKey();
         String code = OneTimeCode.of(key, 0);
+        SECRETS.add(code);
 
         assertTrue(
                 browser.send(Map.of("totpSecret", key, "totp", code, "userLabel", "TEST")),

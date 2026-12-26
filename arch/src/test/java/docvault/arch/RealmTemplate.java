@@ -23,10 +23,6 @@ record RealmTemplate(YamlNode root) {
     private static final Set<String> KEYS_OF_MORE_RIGHTS =
             Set.of("composites", "defaultRoles", "defaultGroups");
 
-    /** FreshLogins reads the level 1 as a login with the password (part 01, section 12.2). */
-    private static final Set<String> KEYS_OF_LEVELS =
-            Set.of("acr.loa.map", "webAuthnPolicyPasswordlessPasskeysEnabled");
-
     private static final Pattern KEY_OF_SECRET =
             Pattern.compile("(?i).*(?:secret|password|privateKey|accessToken|certificate)");
 
@@ -85,6 +81,7 @@ record RealmTemplate(YamlNode root) {
         checkRoles(problems);
         checkClients(problems);
         checkPermissions(problems);
+        problems.addAll(RealmLevels.problems(root));
         return problems;
     }
 
@@ -103,9 +100,6 @@ record RealmTemplate(YamlNode root) {
         }
         if (KEYS_OF_MORE_RIGHTS.contains(key)) {
             problems.add("a role that gives more roles: " + key);
-        }
-        if (KEYS_OF_LEVELS.contains(key)) {
-            problems.add("another meaning of the level of a login: " + key);
         }
         if (key.equals("authenticationFlowBindingOverrides")) {
             problems.add("a client with an own login flow: " + key);

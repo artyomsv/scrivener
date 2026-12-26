@@ -1213,6 +1213,7 @@ New work: everything on the vault code, unlock, vault session, CSRF, fresh check
 | Derivation of 8.5 on the real devices. Chromium, Firefox and WebKit on Linux make the same keys as Java, 23.12.2026 ([record](../spikes/spike-1-vault-code.md)). Open: Safari on a phone | Spike 1 | K12 |
 | Quarkus 3.40: `sid` in the back-channel event | Slice K15 | K15 |
 | Fresh login (12.2): another person logs in on the page of Keycloak that asks for the password again. The rule of 10.4 must then end the vault session | Account deletion, E14-11 | Account deletion |
+| Which settings of a realm change the meaning of the level 1 (12.2): other names for the levels, a passkey, another login service, a policy, a mapper. They come from the sources of Keycloak 26.7.0. T-ARC-19 refuses them in the file, but only the other names were tried with a server | A change of T-ARC-19 | Before one of them is wanted |
 
 Questions for the external review (NFR-08): hybrid or post-quantum KEM; 160 bits as input for `DeriveKeyPair`; the vault key as AES key and HKDF input; false vault key by a database writer (20.1); a code that the holder of the cookie of Keycloak gets just before the person logs in again and uses just after (12.2); signed list of versions; own `DeriveKeyPair` code; an unlock key that is the same at each unlock (8.5).
 
