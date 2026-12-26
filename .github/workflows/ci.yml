@@ -31,6 +31,7 @@ jobs:
     outputs:
       java-fast: ${{ steps.filter.outputs.java-fast }}
       java-services: ${{ steps.filter.outputs.java-services }}
+      java-services-parts: ${{ steps.filter.outputs.java-services }}
       dependency-files: ${{ steps.filter.outputs.dependency-files }}
       local-init: ${{ steps.filter.outputs.local-init }}
       ui: ${{ steps.filter.outputs.ui }}
@@ -85,6 +86,9 @@ jobs:
       - name: Each part of local-init has a job, and each script a part
         if: ${{ !cancelled() }}
         run: ci/local-parts.sh check
+      - name: The check of the parts of java-services finds planted faults
+        if: ${{ !cancelled() }}
+        run: node --test --test-reporter=spec ci/java-services.test.mjs
       - name: The check of the GitHub settings finds planted faults
         if: ${{ !cancelled() }}
         run: ci/test-repo-settings-check.sh
@@ -233,9 +237,21 @@ jobs:
           retention-days: 7
           if-no-files-found: ignore
 
+  # In two parts at the same time. ci/java-services.part-2 says which packages part 2 runs.
   java-services:
     needs: changes
     if: needs.changes.outputs.java-services == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - part: 1
+            task: testServices
+          - part: 2
+            task: :vault-service:testServices
+    outputs:
+      part-1: ${{ steps.classes.outputs.part-1 }}
+      part-2: ${{ steps.classes.outputs.part-2 }}
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 20
     steps:
@@ -244,22 +260,47 @@ jobs:
           persist-credentials: false
       - uses: $/.github/actions/setup-java
       - name: Tests that start containers
-        run: ./gradlew testServices --console=plain
+        env:
+          PART: ${{ matrix.part }}
+          TASK: ${{ matrix.task }}
+        run: ./gradlew "$TASK" -PservicesPart="$PART" --console=plain
       - name: Show the tests that ran
         if: ${{ !cancelled() }}
         run: grep -hoE '<(testsuite|testcase) name="[^"]*"( tests="[0-9]+" skipped="[0-9]+" failures="[0-9]+" errors="[0-9]+")?' ./*/build/test-results/testServices/*.xml
+      # Before the next step, which starts one class again.
+      - name: Which test classes ran
+        id: classes
+        env:
+          PART: ${{ matrix.part }}
+        run: node ci/java-services.mjs record "$PART" >>"$GITHUB_OUTPUT"
       - name: The configuration cache works with Quarkus
+        if: matrix.part == 2
         run: ci/gradle-base-check.sh quarkus-cache
       - name: Keep the test reports
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: java-services-reports
+          name: java-services-reports-${{ matrix.part }}
           path: |
             **/build/reports/tests/
             **/build/test-results/**/*.xml
           retention-days: 7
           if-no-files-found: ignore
+
+  java-services-parts:
+    needs: [changes, java-services]
+    if: needs.changes.outputs.java-services-parts == 'true'
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Each test class ran in exactly one part
+        env:
+          PART_1: ${{ needs.java-services.outputs.part-1 }}
+          PART_2: ${{ needs.java-services.outputs.part-2 }}
+        run: node ci/java-services.mjs compare
 
   # Writes all hashes and lock files again with an empty Gradle home.
   dependency-files:
@@ -435,6 +476,7 @@ jobs:
       - static
       - java-fast
       - java-services
+      - java-services-parts
       - dependency-files
       - local-init
       - ui

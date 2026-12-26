@@ -51,12 +51,24 @@ record TravelCosts(YearConstants constants, Column column) {
                 || (own.isEmpty() && !papers.stream().allMatch(TravelCosts::hasCost))) {
             return JobSteps.nothing(GuideNotes.TRAVEL_TICKET);
         }
-        boolean twice = own.isEmpty() && SamePaper.isAmong(papers, "invoice_number", "valid_from");
         return ticket(
-                job.who().own(TICKET),
-                passes,
-                own,
-                twice ? Optional.of(GuideNotes.PAPER_TWICE) : free.doubt());
+                job.who().own(TICKET), passes, own, paperDoubt(job, papers, own).or(free::doubt));
+    }
+
+    /** The own entry is for all tickets, so then no paper is asked. */
+    private static Optional<String> paperDoubt(
+            JobFacts job, List<DocumentFact> papers, Optional<Money> own) {
+        if (own.isPresent()) {
+            return Optional.empty();
+        }
+        if (SamePaper.isAmong(papers, "invoice_number", "valid_from")) {
+            return Optional.of(GuideNotes.PAPER_TWICE);
+        }
+        int year = job.facts().year();
+        boolean isOther =
+                OtherYear.isAmong(papers, "valid_from", year)
+                        || OtherYear.isAmong(papers, "valid_to", year);
+        return isOther ? Optional.of(HealthTexts.OTHER_YEAR) : Optional.empty();
     }
 
     private static boolean hasCost(DocumentFact paper) {
