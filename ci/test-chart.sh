@@ -3,6 +3,7 @@
 # Kubernetes, and the text that Helm renders. ci/test-cluster.sh starts it on a cluster. Needs bash, curl and jq. First the chart must pass all cases. Then each
 # planted fault in a copy of it must turn the named case red, so a case that tests nothing is found. The
 # rules of part 09, section 14.6, are listed in ci/chart-rule-cases.sh.
+# The planted faults run at the same time, one for each core. Each has its own copy and its own run.
 # shellcheck disable=SC2016 # Variables of jq in single quotes.
 set -euo pipefail
 
@@ -17,6 +18,9 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 cases=0
 red=0
+faults=$work/faults # for fault number n: n.title, n.result and n.log
+fault=0
+mkdir "$faults"
 
 # shellcheck source=ci/chart-data-cases.sh
 . "$root/ci/chart-data-cases.sh"
@@ -235,23 +239,62 @@ test_values() {
   done
 }
 
+# Starts one run. It waits only while each core has one. planted_faults reads the results.
 plant() { # title of the case that must turn red, file, sed command
-  local copy=$work/fault/docvault out code=0
-  rm -rf "$copy"
-  mkdir -p "$work/fault"
+  fault=$((fault + 1))
+  echo "$1" >"$faults/$fault.title"
+  while [[ $(jobs -rp | wc -l) -ge $(nproc) ]]; do wait -n || true; done
+  run_fault "$faults/$fault" "$@" >"$faults/$fault.log" 2>&1 </dev/null &
+}
+
+run_fault() { # its files, title, file, sed command. Writes the word "found", or what is wrong
+  local copy=$1/docvault out code=0
+  mkdir "$1"
   cp -R "$chart" "$copy"
-  sed "$3" "$chart/$2" >"$copy/$2"
-  if cmp -s "$chart/$2" "$copy/$2"; then
-    same "planted fault: $1" "a changed $2" "the sed command changed nothing"
+  sed "$4" "$chart/$3" >"$copy/$3"
+  if cmp -s "$chart/$3" "$copy/$3"; then
+    echo "the sed command changed nothing in $3" >"$1.result"
     return
   fi
   out=$(CHART=$copy "$self" 2>&1) || code=$?
-  if [[ $code -eq 1 ]] && grep -qxF "FAIL $1" <<<"$out"; then
-    same "planted fault: $1" found found
+  if [[ $code -eq 1 ]] && grep -qxF "FAIL $2" <<<"$out"; then
+    echo found >"$1.result"
   else
-    same "planted fault: $1" found "not found, exit $code"
-    tail -n 5 <<<"$out" >&2
+    tail -n 5 <<<"$out"
+    echo "not found, exit $code" >"$1.result"
   fi
+}
+
+# In the order of the list. A run that died has no result, and this is red.
+planted_faults() {
+  local n result
+  wait
+  for ((n = 1; n <= fault; n++)); do
+    result=$(cat "$faults/$n.result" 2>/dev/null) || result="the run ended without a result"
+    same "planted fault: $(<"$faults/$n.title")" found "$result"
+    if [[ $result != found ]]; then cat "$faults/$n.log" >&2; fi
+  done
+  fault=0
+}
+
+# In a subshell, so its red cases do not count.
+test_plant() {
+  local name=templates/web.yaml title="the key of web is only in web" found
+  found=$(
+    faults=$work/plant-test
+    fault=0
+    mkdir "$faults"
+    plant "$title" "$name" 's/^apiVersion/# TEST\n&/'
+    plant "$title" "$name" 's/TEST-nothing//'
+    # shellcheck disable=SC2329 # plant calls it.
+    run_fault() { exit 1; }
+    plant "$title" "$name" 's/^apiVersion/# TEST\n&/'
+    # Not in a pipe: there, "wait" does not know the runs.
+    planted_faults >"$faults/out" 2>/dev/null
+    sed -n 's/^  actual:   //p' "$faults/out" | paste -sd '|' -
+  )
+  same "a fault that nobody finds, one that changes nothing, and a run that dies are red" \
+    "not found, exit 0|the sed command changed nothing in $name|the run ended without a result" "$found"
 }
 
 test_example
@@ -317,6 +360,8 @@ if [[ -z ${CHART:-} ]]; then
   plant_job_faults
   plant_release_faults
   plant_rule_faults
+  planted_faults
+  test_plant
   test_rule_list
 fi
 
