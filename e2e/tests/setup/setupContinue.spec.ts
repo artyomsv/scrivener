@@ -10,7 +10,6 @@ import {
   press,
   showCode,
   stepHeading,
-  turnOnSetup,
 } from "./setup.ts";
 
 // Each row of the table in part 01, section 9.1, with the real service: a stop, and what comes next time.
@@ -36,7 +35,6 @@ test(
     test.slow();
     const user = await makeUser("is set up");
     await signIn(page, user);
-    await turnOnSetup(page);
     const field = page.getByLabel("Vault code", { exact: true });
     const main = page.getByRole("main");
 
