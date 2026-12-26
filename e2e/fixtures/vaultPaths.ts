@@ -67,18 +67,21 @@ export async function turnOnPages(page: Page): Promise<void> {
   });
 }
 
-/** The browser "makes" the secret that counts from 0, so the code is the one of the reference. */
-export async function useTestCode(page: Page): Promise<void> {
-  await page.addInitScript(() => {
+/**
+ * The browser "makes" a secret that counts, so nobody can use it. From 0, the code is the one of the
+ * reference.
+ */
+export async function useTestCode(page: Page, first = 0): Promise<void> {
+  await page.addInitScript((start) => {
     const real = crypto.getRandomValues.bind(crypto);
     crypto.getRandomValues = (array) => {
       if (!(array instanceof Uint8Array) || array.length !== 20) {
         return real(array);
       }
-      array.set(Array.from({ length: 20 }, (_, index) => index));
+      array.set(Array.from({ length: 20 }, (_, index) => start + index));
       return array;
     };
-  });
+  }, first);
 }
 
 /** One vault without a service, for all tabs of the test. */

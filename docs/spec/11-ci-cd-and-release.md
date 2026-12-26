@@ -523,7 +523,7 @@ Rules, each checked by ESLint or `arch`:
 
 1. Elements are found by role and name (`getByRole`), never by CSS. So a change of the layout breaks no test. A password field has no role, so `getByLabel` is permitted too.
 2. `waitForTimeout` is forbidden.
-3. The listeners for CSP violations, console output and requests to another origin are on for every test. They are in `fixtures/listeners.ts`, and each test takes its `test` from there. ESLint refuses the `test` of Playwright, a browser context that a test makes itself, a listener that is replaced or taken away, and `test.fail`.
+3. The listeners for CSP violations, console output and requests to another origin are on for every test. They are in `fixtures/listeners.ts`, and each test takes its `test` from there. ESLint refuses the `test` of Playwright, a browser context that a test makes itself, a listener that is replaced or taken away, and `test.fail`. One exception: a test that wants a refusal of the service names its path and its status with `expectRefusal`, and this permits one line of the console. The self-tests plant a second line, another path and another status, and each is red.
    - Console output is each line, and each error that nobody catches.
    - Another origin is each one except `E2E_BASE_URL`. The origin of `E2E_LOGIN_URL` is permitted for a navigation, and for requests of the login page itself. A WebSocket counts too. A service worker has no page, so its finding says "no page".
    - The test becomes red at its end, and its message names each finding with kind and path. The detail (text, blocked address, origin) is there only for the local stack.
