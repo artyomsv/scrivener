@@ -31,7 +31,7 @@ class Refused(Exception):
 def main(path: str, first: int, max_pages: int, max_pixels: int, max_memory: int) -> None:
     resource.setrlimit(resource.RLIMIT_AS, (max_memory, max_memory))
     resource.setrlimit(resource.RLIMIT_FSIZE, (0, 0))
-    print(READY, flush=True)
+    _write(READY)
     try:
         kind = _type(path)
         if kind != file_type.PDF:
@@ -47,7 +47,11 @@ def main(path: str, first: int, max_pages: int, max_pixels: int, max_memory: int
 
 
 def _say(value: dict[str, object]) -> None:
-    sys.stdout.write(json.dumps(value) + "\n")
+    _write(json.dumps(value))
+
+
+def _write(line: str) -> None:
+    sys.stdout.write(line + "\n")
     sys.stdout.flush()
 
 
