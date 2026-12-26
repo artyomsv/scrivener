@@ -139,9 +139,9 @@ class StoredObjectRaceTest {
     }
 
     private void changeKey(Owner owner) {
-        memory.users.asUser(memory.userOf(owner.vault()), TestVaults::raiseEpoch);
-        // The key change will need this right. Today the service has none.
-        SessionRows.set(memory.userOf(owner.vault()), "epoch = 2");
+        String user = memory.userOf(owner.vault());
+        memory.users.asUser(user, TestVaults::raiseEpoch);
+        SessionRows.set(user, "epoch = 2");
     }
 
     /** The purge can have deleted the file, so the row must not become complete. */

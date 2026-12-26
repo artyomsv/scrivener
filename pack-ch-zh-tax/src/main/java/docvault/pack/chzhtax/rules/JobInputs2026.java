@@ -18,6 +18,7 @@ final class JobInputs2026 {
         return List.of(
                 job(who, 1)
                         .paper("transport_pass", "amount")
+                        .always("transport_pass")
                         .asks(who.own("travel_kind"))
                         .entries(who.own("travel_ticket_cost"))
                         .build(),

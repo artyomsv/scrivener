@@ -53,9 +53,12 @@ final class JobCosts {
     }
 
     private static Formula line(Who who, Column column, int line, Rule rule) {
+        return new Line(lineId(who, column, line), who, rule);
+    }
+
+    static String lineId(Who who, Column column, int line) {
         String ending = column == Column.STATE ? ".state" : ".federal";
-        String code = String.valueOf(who.code(200, 20) + line);
-        return new Line("ch-zh-tax.line.job_costs." + code + ending, who, rule);
+        return "ch-zh-tax.line.job_costs." + (who.code(200, 20) + line) + ending;
     }
 
     /** The constants of one year by their short ID. */
