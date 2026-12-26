@@ -171,8 +171,8 @@ EOF
 
   # The list of Playwright: which project runs which test.
   local all="a c d" want got project
-  want=$(printf '%s\n' "pr a" "serial b" "stage c" "full-chromium $all" "full-firefox $all" "full-webkit $all")
-  got=$(for project in pr serial stage full-chromium full-firefox full-webkit; do
+  want=$(printf '%s\n' "pr a" "serial b" "serial-firefox b" "serial-webkit b" "stage c" "full-chromium $all" "full-firefox $all" "full-webkit $all")
+  got=$(for project in pr serial serial-firefox serial-webkit stage full-chromium full-firefox full-webkit; do
     echo "$project $(sed -n "s/^ *\[$project\] .* TEST \([a-z]\) @.*/\1/p" "$work/log" | sort | paste -sd ' ' -)"
   done)
   [[ $got == "$want" ]] || fail "e2e: a project runs other tests: $got"
