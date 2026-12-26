@@ -1,0 +1,183 @@
+/* The sizes of design/reference/css/shell.css: .v1-page, .v1-head, .v1-panes and .v1-row. */
+.page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+}
+
+.top {
+  border-bottom: 2px solid var(--color-ink);
+}
+
+.top h1 {
+  padding: var(--space-4);
+  font-size: var(--text-2xl);
+  line-height: 1.05;
+}
+
+.room {
+  display: grid;
+  container-type: inline-size;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.panes {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: 13rem minmax(0, 1fr);
+}
+
+.three {
+  grid-template-columns: 13rem minmax(0, 1fr) 23rem;
+}
+
+.list,
+.main,
+.side {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+}
+
+.main {
+  --ground: var(--color-surface);
+
+  background: var(--color-surface);
+}
+
+/* The line between two parts. */
+.main,
+.side {
+  border-left: 0.5rem solid var(--color-line);
+}
+
+.bar {
+  display: flex;
+  min-height: 3.25rem;
+  flex-wrap: wrap;
+  align-items: center;
+  padding: 0.2rem var(--space-4);
+  border-bottom: 2px solid var(--color-ink);
+  gap: var(--space-1) var(--space-3);
+}
+
+.bar h2 {
+  min-width: 0;
+  font-size: var(--text-lg);
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+/* Only a script gives it the focus. A ring would look like a control. */
+.bar h2:focus {
+  outline: 0;
+}
+
+.toList,
+.toMain {
+  display: none;
+  margin-left: calc(-1 * var(--space-3));
+}
+
+.content {
+  padding: var(--space-4);
+}
+
+.topic {
+  display: flex;
+  min-height: 3rem;
+  align-items: center;
+  padding: var(--space-2) var(--space-4);
+  border-bottom: 1px solid var(--color-line);
+  color: var(--color-ink);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  gap: var(--space-3);
+  line-height: 1.25;
+  text-decoration: none;
+}
+
+.topic span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.topic[data-hovered] span {
+  text-decoration: underline;
+}
+
+.topic[aria-current] {
+  --ground: var(--color-surface);
+
+  background: var(--color-surface);
+  box-shadow: inset 0 0 0 2px var(--color-ink);
+}
+
+.topic:focus-visible {
+  outline-offset: -3px;
+}
+
+/* Forced colours take the shadow away. */
+@media (forced-colors: active) {
+  .topic[aria-current] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}
+
+/* Two parts: the topics go away, and a button brings them back. */
+@container (max-width: 61.99rem) {
+  .three {
+    grid-template-columns: minmax(0, 1fr) min(23rem, 50%);
+  }
+
+  .three[data-shown="list"] {
+    grid-template-columns: 13rem minmax(0, 1fr);
+  }
+
+  .three:not([data-shown="list"]) > .list,
+  .three[data-shown="list"] > .side {
+    display: none;
+  }
+
+  .three:not([data-shown="list"]) .toList {
+    display: block;
+  }
+
+  .three:not([data-shown="list"]) > .main {
+    border-left: 0;
+  }
+}
+
+/* One part. */
+@container (max-width: 43.99rem) {
+  .panes,
+  .three,
+  .three[data-shown="list"] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .panes > .main,
+  .panes > .side {
+    border-left: 0;
+  }
+
+  .panes:not([data-shown="list"]) > .list,
+  .panes:not([data-shown="main"]) > .main,
+  .panes:not([data-shown="side"]) > .side {
+    display: none;
+  }
+
+  .panes .toList,
+  .panes .toMain {
+    display: block;
+  }
+}
+
+@media (min-width: 64rem) {
+  .top h1 {
+    padding: var(--space-3) var(--space-5);
+    line-height: 3rem;
+  }
+}

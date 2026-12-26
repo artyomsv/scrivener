@@ -139,7 +139,7 @@ Each row is one lazy chunk. A chunk that is not needed is not loaded.
 
 | Chunk | Content |
 |---|---|
-| `start` | `app`, `api`, base primitives, P01, P32, error screens, and the texts of one language without those of the next two rows |
+| `start` | `app`, `api`, base primitives, P01, P32, error screens, and the texts of one language without those of the rows that name their own texts |
 | `unlock` | P03, the form for the vault code. Its texts have an own chunk for each language |
 | `setup` | P02, QR code, print sheet. Its texts have an own chunk for each language, and it also loads the texts of `unlock` |
 | `documents` | P05, upload panel |
@@ -149,7 +149,7 @@ Each row is one lazy chunk. A chunk that is not needed is not loaded.
 | `return` | P12, or the return page of the pack |
 | `analyst` | P16, P17, P18 |
 | `sources` | P19, P20, P31 |
-| `settings` | P21 to P27 |
+| `settings` | P21 to P27. The texts of the settings frame and of P23 have an own chunk for each language |
 | `admin` | P28 to P30. Loaded only with a role |
 | `pack-ch-zh-tax-<lang>` | Texts of the pack |
 
@@ -1142,7 +1142,7 @@ States: empty "Nothing yet" per tab / waiting "0 tasks wait for unlock" with "Un
 
 ## 12. Settings
 
-`/settings` has a second navigation: General, Keys, Sessions, AI, Export, Account. On a phone it is a list of links, and each part is its own page. Each setting is saved by itself with a visible result. There is no "Save all".
+`/settings` has a second navigation: General, Keys, Sessions, AI, Export, Account. On a phone it is a list of links, and each part is its own page with the button "All settings" ("Alle Einstellungen"). Each setting is saved by itself with a visible result. There is no "Save all".
 
 ### P22 General, `/settings` (FR-13, needs L)
 
@@ -1160,7 +1160,8 @@ If the vault is locked, the household block shows "Unlock to see this." with a b
 **Content**
 
 1. The FR-05 sentence.
-2. List of the two methods: icon and kind, label, made on, last use, state. For the recovery key: key number and date.
+2. List of the two methods: icon and kind, label, made on, last use, state. For the recovery key: key number and date. Above it, how many keys open the vault now; only a tested key counts. A press on a method shows its details beside the list, on a phone in place of it. The vault code or the key itself is never shown: "The app cannot show this code." / "The app cannot show this key."
+   - **Name:** the button "Change the name" ("Namen ändern"), or "Give it a name" ("Namen geben") when there is none, opens a form with one field, 1 to 200 characters. Help: "For example where you keep it. Never write the code or the key itself here." ("Zum Beispiel, wo Sie ihn aufbewahren. Schreiben Sie hier nie den Code oder den Schlüssel selbst.") `PATCH /api/vault/methods/{methodId}`. After it: "The name is saved." ("Der Name ist gespeichert.") There is no version, so the last change wins. When somebody else has changed the name, the details show the new name and the field keeps the typed one. After an error the typed name stays too. At a lock, the names and the typed name go away at once.
 3. "Replace the vault code", "New recovery key". Nothing can be added or removed alone. One replacement runs at a time, because a key change also deletes an unfinished method of the other kind (01, section 15).
 4. "Lost or stolen" (from the gate step), in this order: lock everywhere; replace the lost code or key; "Encrypt all data again" (`D-FRESH-CHECK` with `LOST_METHOD`, `POST /api/vault/key-change`), which gives all data new keys. Text: "A person who has the lost key **and** an old copy of our database can still read what was stored then."
 5. During a key change: progress "0 of 0 done. You can go on working. It continues at the next unlock."
@@ -1180,7 +1181,10 @@ Until the test passes, the old code stays valid. If the user stops before, the n
 | State | Display |
 |---|---|
 | Locked | Kinds and states are shown, labels and the key number are not: "Unlock to see names and change keys." |
-| `contentDamaged` | In the row of this method: "The name cannot be read. Give it a new name." with the button for the new name. For the recovery key, no key number is shown: a missing number does not mean 1 here |
+| Loading, error | The heading and the topics stay. Error: "The keys cannot be shown." ("Die Schlüssel können nicht angezeigt werden.") with "Try again" |
+| `UNTESTED`, `ENROLLED` | "Not finished" ("Nicht fertig"). Such a key does not open the vault and does not count |
+| Only one key | The same page: "1 key opens your vault now" ("1 Schlüssel öffnet jetzt Ihren Tresor") |
+| `contentDamaged` | In the row of this method: "The name cannot be read. Give it a new name." ("Der Name kann nicht gelesen werden. Geben Sie einen neuen Namen.") with the button "Give it a name". For the recovery key, no key number is shown: a missing number does not mean 1 here |
 | Replacement not finished | Notice bar: "Your new vault code is not finished. Only the old code opens your vault." Button "Start again". The same for the recovery key |
 | `key_change_running` | All change buttons are off with the reason. If it comes at the test in step 2: "New keys are being set. Try again in a few minutes." The new code stays, and the field stays open |
 | Test failed, mistake in the code, wrong kind | As in P02 |
