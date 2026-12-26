@@ -101,6 +101,11 @@ public final class TestUsers implements AutoCloseable {
                 });
     }
 
+    /** One transaction of this user. */
+    public <T> T asUser(String sub, Work<T> work) {
+        return connection.asUser(sub, work);
+    }
+
     /** The statement has a filter, because a test opens the wall of the database. */
     public boolean hasAVault(String sub) {
         String mine =

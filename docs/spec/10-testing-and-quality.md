@@ -137,7 +137,7 @@ They read the files of the repository as text, so they see Java, SQL, YAML, Dock
 
 Two users with vaults: **A** (the owner of all data) and **B** (the attacker). A has at least one record of each type of README 6, made through the API. Then B, with an own open vault, attacks. More attackers: B with a locked vault, a user without a vault, a user with role `operator`, one with `corpus-editor`, and the runner token.
 
-Only B gets an open vault, when vault sessions exist. The users with a role have an own vault too, so a request with two IDs reaches the check of each.
+For a route with the state V, the test opens the vaults of A and B first, as a person does, and only B of the attackers has an open vault. All other routes get browsers without a vault cookie. The users with a role have an own vault too, so a request with two IDs reaches the check of each.
 
 ### 6.2 The endpoint test (T-ISO-01)
 

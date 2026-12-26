@@ -19,6 +19,17 @@ checkUnlockKeySend:
   class: ID
   path: { checkId: "{check}" }
   raw: TEST-unlock-key-of-32-bytes-0001
+filingChange:
+  class: ID
+  path: { filingId: "{filing}" }
+  body: { version: 1, set: [{ fieldId: TEST-read.own.amount, amount: { amount: "0.01", currency: CHF } }] }
+filingCreate:
+  class: ID
+  path: { periodId: "{period}" }
+  body: {}
+filingGet:
+  class: ID
+  path: { filingId: "{filing}" }
 loginCallback:
   class: PUBLIC
 loginStart:

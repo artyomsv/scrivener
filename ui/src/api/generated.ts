@@ -50,6 +50,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/filings/{filingId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["filingGet"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["filingChange"];
+        trace?: never;
+    };
     "/api/me": {
         parameters: {
             query?: never;
@@ -60,6 +76,22 @@ export interface paths {
         get: operations["meGet"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/periods/{periodId}/filing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["filingCreate"];
         delete?: never;
         options?: never;
         head?: never;
@@ -164,6 +196,29 @@ export interface components {
             state: components["schemas"]["CheckState"];
             vaultId: components["schemas"]["UUID"];
         };
+        FilingChange: {
+            remove?: string[];
+            set?: components["schemas"]["OwnEntry"][];
+            /** Format: int32 */
+            version: number;
+        };
+        /** @enum {string} */
+        FilingState: "DRAFT" | "READY" | "FROZEN";
+        FilingView: {
+            entries: components["schemas"]["OwnEntry"][];
+            frozen: components["schemas"]["FrozenCopy"][];
+            id: components["schemas"]["UUID"];
+            packVersion: string;
+            periodId: components["schemas"]["UUID"];
+            state: components["schemas"]["FilingState"];
+            /** Format: int32 */
+            version: number;
+        };
+        FrozenCopy: {
+            createdAt: components["schemas"]["Instant"];
+            filedOn: components["schemas"]["LocalDate"];
+            id: components["schemas"]["UUID"];
+        };
         /**
          * Format: date-time
          * @example 2022-03-10T16:15:50Z
@@ -188,6 +243,11 @@ export interface components {
         };
         /** @enum {string} */
         Language: "de" | "en";
+        /**
+         * Format: date
+         * @example 2022-03-10
+         */
+        LocalDate: string;
         Me: {
             appState: components["schemas"]["AppState"];
             email?: string;
@@ -213,6 +273,11 @@ export interface components {
             id: string;
             name: string;
         };
+        Money: {
+            amount: string;
+            currency: string;
+        };
+        NewFiling: Record<string, never>;
         NewMethod: {
             kind: components["schemas"]["MethodKind"];
             label?: string;
@@ -220,6 +285,12 @@ export interface components {
         };
         NewVault: {
             restart?: boolean;
+        };
+        OwnEntry: {
+            amount?: components["schemas"]["Money"];
+            fieldId: string;
+            note?: string;
+            text?: string;
         };
         ProviderView: {
             country: string;
@@ -283,19 +354,27 @@ export type AppState = components['schemas']['AppState'];
 export type CheckPurpose = components['schemas']['CheckPurpose'];
 export type CheckState = components['schemas']['CheckState'];
 export type CheckView = components['schemas']['CheckView'];
+export type FilingChange = components['schemas']['FilingChange'];
+export type FilingState = components['schemas']['FilingState'];
+export type FilingView = components['schemas']['FilingView'];
+export type FrozenCopy = components['schemas']['FrozenCopy'];
 export type Instant = components['schemas']['Instant'];
 export type ItemsProviderView = components['schemas']['ItemsProviderView'];
 export type KeyChangeKind = components['schemas']['KeyChangeKind'];
 export type KeyChangeState = components['schemas']['KeyChangeState'];
 export type KeyChangeView = components['schemas']['KeyChangeView'];
 export type Language = components['schemas']['Language'];
+export type LocalDate = components['schemas']['LocalDate'];
 export type Me = components['schemas']['Me'];
 export type MethodKind = components['schemas']['MethodKind'];
 export type MethodState = components['schemas']['MethodState'];
 export type MethodView = components['schemas']['MethodView'];
 export type ModelGroup = components['schemas']['ModelGroup'];
+export type Money = components['schemas']['Money'];
+export type NewFiling = components['schemas']['NewFiling'];
 export type NewMethod = components['schemas']['NewMethod'];
 export type NewVault = components['schemas']['NewVault'];
+export type OwnEntry = components['schemas']['OwnEntry'];
 export type ProviderView = components['schemas']['ProviderView'];
 export type PublicConfig = components['schemas']['PublicConfig'];
 export type PublicLimits = components['schemas']['PublicLimits'];
@@ -362,6 +441,54 @@ export interface operations {
             };
         };
     };
+    filingGet: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                filingId: components["schemas"]["UUID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FilingView"];
+                };
+            };
+        };
+    };
+    filingChange: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                filingId: components["schemas"]["UUID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FilingChange"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FilingView"];
+                };
+            };
+        };
+    };
     meGet: {
         parameters: {
             query?: never;
@@ -378,6 +505,32 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Me"];
+                };
+            };
+        };
+    };
+    filingCreate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                periodId: components["schemas"]["UUID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewFiling"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FilingView"];
                 };
             };
         };

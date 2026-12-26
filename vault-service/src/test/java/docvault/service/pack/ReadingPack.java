@@ -4,9 +4,11 @@ import docvault.pack.api.AgentDef;
 import docvault.pack.api.DocumentTypeDef;
 import docvault.pack.api.ExtractionDef;
 import docvault.pack.api.FieldDef;
+import docvault.pack.api.OwnEntryDef;
 import docvault.pack.api.SourceNeed;
 import docvault.pack.api.SplitDef;
 import docvault.pack.api.ValueType;
+import docvault.pack.api.YearSupport;
 import java.util.List;
 import java.util.Optional;
 
@@ -20,6 +22,16 @@ public final class ReadingPack extends SmallPack {
     public static final String LETTER = ID + ".letter";
     public static final String AMOUNT = ID + ".amount";
     public static final String NUMBER = ID + ".number";
+
+    /** The only year with a return. */
+    public static final int RETURN_YEAR = 1970;
+
+    /** An own entry of money. */
+    public static final String OWN_AMOUNT = ID + ".own.amount";
+
+    /** An own entry with a text. */
+    public static final String OWN_TEXT = ID + ".own.text";
+
     public static final String SOURCE = ID + ".src.guide";
 
     /** The answer of docs/spec/06, section 6.3, with the two fields as a list. */
@@ -85,6 +97,27 @@ public final class ReadingPack extends SmallPack {
                                 ValueType.IDENTIFIER,
                                 false,
                                 false)));
+    }
+
+    @Override
+    public YearSupport yearSupport(int year) {
+        return year == RETURN_YEAR ? YearSupport.FULL : YearSupport.ARCHIVE_ONLY;
+    }
+
+    @Override
+    public List<OwnEntryDef> ownEntries(int year) {
+        return year == RETURN_YEAR
+                ? List.of(
+                        new OwnEntryDef(OWN_AMOUNT, OWN_AMOUNT, true),
+                        new OwnEntryDef(OWN_TEXT, OWN_TEXT, false))
+                : List.of();
+    }
+
+    @Override
+    public Optional<String> germanText(String key) {
+        return List.of(OWN_AMOUNT, OWN_TEXT).contains(key)
+                ? Optional.of("TEST-Angabe")
+                : super.germanText(key);
     }
 
     @Override
