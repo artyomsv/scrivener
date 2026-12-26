@@ -10,6 +10,7 @@ import io.quarkus.test.common.WithTestResource;
 import io.quarkus.test.junit.QuarkusTest;
 import io.vertx.core.json.JsonArray;
 import io.vertx.core.json.JsonObject;
+import jakarta.inject.Inject;
 import java.net.http.HttpResponse;
 import java.time.Instant;
 import java.util.Map;
@@ -35,6 +36,8 @@ class KeycloakFreshLoginTest {
     private static final String NEEDS_LOGIN = "/api/test-needs/login";
 
     private static final Set<String> SECRETS = ConcurrentHashMap.newKeySet();
+
+    @Inject LoginService service;
 
     /** TestKeycloak sets it. It changes who answers at the address of Keycloak. */
     Consumer<String> wayToKeycloak;
@@ -73,6 +76,8 @@ class KeycloakFreshLoginTest {
             assertEquals("/welcome", browser.place());
         } finally {
             wayToKeycloak.accept(TestKeycloak.OPEN);
+            // Else the fault counts for some seconds more, and the next test finds no login page.
+            service.hasAnswered();
         }
 
         assertEquals(200, browser.get(NEEDS_LOGIN).statusCode());
