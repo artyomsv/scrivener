@@ -113,7 +113,7 @@ A test (section 28) checks that no such value is in a readable column.
 `JobService.create(NewJob)` runs inside the transaction of its caller, so a job exists only if its record exists.
 
 1. The vault must be open in memory, and its session row must be valid.
-2. The caller holds the per-vault work lock (a Java lock in `OpenVault`). A second active job with the same type and work description is refused with `state_conflict`. The database cannot check this, because the description is locked.
+2. The caller holds the row of the vault (part 02, rule R4). A second active job with the same type and work description is refused with `state_conflict`. The database cannot check this, because the description is locked.
 3. Make a random job ID and a random 256-bit result secret. Lock the work description with its own data key, and the result secret with the vault key, as part 01 says.
 4. Insert the row in state `QUEUED`, `due_at = now()`.
 5. After the commit, add a `job` item to the change feed (part 03).
@@ -598,7 +598,7 @@ A result is hostile input. The sandbox read a hostile file, so its answer can be
 
 ### 12.1 When
 
-`IntakeRun` starts for a vault: after "vault opened", after each stored result, and after each failed or cancelled job. One run per vault at a time (the per-vault work lock). It takes the jobs in the order of `created_at`.
+`IntakeRun` starts for a vault: after "vault opened", after each stored result, and after each failed or cancelled job. One run per vault at a time (a Java lock in `OpenVault`). It takes the jobs in the order of `created_at`.
 
 ### 12.2 Steps for one result
 
