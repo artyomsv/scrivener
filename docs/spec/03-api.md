@@ -290,7 +290,7 @@ interface SessionView {
 | GET `/api/auth/logout` | A | - | 302 to Keycloak, then `/`, which shows `/welcome`. Without Keycloak directly to `/welcome`. Ends all vault sessions of this login first | `origin_refused` |
 | POST `/api/auth/backchannel-logout` | A | Form field `logout_token` | 200 without body. Bad token: 400 | - |
 | GET `/api/account` | L | - | `AccountView` | - |
-| PATCH `/api/account` | L | `{ language?, monthLimitMicros? }`. The limit is 0 to the maximum of the operator (L55); `null` = default. A field that is not there changes nothing. The answer shows the limit that counts now, so never more than the maximum | `AccountView` | - |
+| PATCH `/api/account` | L | `{ language?, monthLimitMicros? }`. The limit is 0 to the maximum of the operator (L55); `null` = default. A field that is not there changes nothing, and neither does `language: null`, because the language has no default to go back to. The answer shows the limit that counts now, so never more than the maximum | `AccountView` | - |
 | POST `/api/account/deletion` | L, **I**, F `DELETE_ACCOUNT` optional | `{}` | 202 `AccountView`. With a check: `RUNNING`. Without: `PLANNED`, 7 days (L07) | `fresh_login_required` (no check, and login older than L06), `state_conflict` |
 | DELETE `/api/account/deletion` | L | - | `AccountView` | `state_conflict` (already runs) |
 | POST `/api/vault` | L, **I** | `{ restart?: true }`. No name: no key exists yet. `restart` deletes an own vault in `SETUP` and makes a new one, for a user who lost the vault code during the set-up | 201 `VaultView`, state `SETUP` | `vault_exists` (without `restart`, or the vault is not in `SETUP`) |

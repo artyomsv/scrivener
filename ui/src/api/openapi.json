@@ -16,6 +16,13 @@
         },
         "type": "object"
       },
+      "AccountState": {
+        "enum": [
+          "ACTIVE",
+          "CLOSING"
+        ],
+        "type": "string"
+      },
       "AccountView": {
         "properties": {
           "language": {
@@ -30,7 +37,7 @@
             "type": "integer"
           },
           "state": {
-            "$ref": "#/components/schemas/UserState"
+            "$ref": "#/components/schemas/AccountState"
           }
         },
         "required": [
@@ -967,13 +974,6 @@
       },
       "UserActivity": {
         "type": "object"
-      },
-      "UserState": {
-        "enum": [
-          "ACTIVE",
-          "CLOSING"
-        ],
-        "type": "string"
       },
       "VaultChange": {
         "properties": {

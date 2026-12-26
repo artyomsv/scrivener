@@ -347,13 +347,15 @@ export interface components {
             /** Format: int64 */
             monthLimitMicros?: number | null;
         };
+        /** @enum {string} */
+        AccountState: "ACTIVE" | "CLOSING";
         AccountView: {
             language: components["schemas"]["Language"];
             /** Format: int64 */
             maxMonthLimitMicros: number;
             /** Format: int64 */
             monthLimitMicros: number;
-            state: components["schemas"]["UserState"];
+            state: components["schemas"]["AccountState"];
         };
         /** @enum {string} */
         AppState: "ANONYMOUS" | "NO_VAULT" | "SETUP" | "LOCKED" | "OPEN" | "CLOSING";
@@ -608,8 +610,6 @@ export interface components {
             version: number;
         };
         UserActivity: Record<string, never>;
-        /** @enum {string} */
-        UserState: "ACTIVE" | "CLOSING";
         VaultChange: {
             jurisdiction?: string | null;
             name?: string | null;
@@ -641,6 +641,7 @@ export interface components {
     pathItems: never;
 }
 export type AccountChange = components['schemas']['AccountChange'];
+export type AccountState = components['schemas']['AccountState'];
 export type AccountView = components['schemas']['AccountView'];
 export type AppState = components['schemas']['AppState'];
 export type ChangeItem = components['schemas']['ChangeItem'];
@@ -693,7 +694,6 @@ export type Statement = components['schemas']['Statement'];
 export type UUID = components['schemas']['UUID'];
 export type UploadView = components['schemas']['UploadView'];
 export type UserActivity = components['schemas']['UserActivity'];
-export type UserState = components['schemas']['UserState'];
 export type VaultChange = components['schemas']['VaultChange'];
 export type VaultState = components['schemas']['VaultState'];
 export type VaultView = components['schemas']['VaultView'];

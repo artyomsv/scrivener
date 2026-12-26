@@ -5,7 +5,10 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import docvault.arch.Covers;
+import docvault.service.db.Binder;
+import docvault.service.db.OneConnection;
 import docvault.service.db.PoolSettings;
+import docvault.service.db.RowLocks;
 import docvault.service.log.LogLines;
 import docvault.service.ops.TestCertificate;
 import docvault.service.web.ChangesCall;
@@ -15,6 +18,9 @@ import io.vertx.core.json.JsonObject;
 import java.io.IOException;
 import java.net.http.HttpResponse;
 import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -73,6 +79,30 @@ class AccountSettingsTest {
                 account("de", 0),
                 changed(browser, "{\"language\": \"de\", \"monthLimitMicros\": 0}"));
         assertEquals("de", browser.me().getString("language"));
+    }
+
+    /** The request comes while another one writes the same row. */
+    @Test
+    void twoChangesAtTheSameTimeKeepBoth() throws Exception {
+        String sub = users.add();
+        TestBrowser browser = newUser(sub);
+        try (OneConnection other = new OneConnection();
+                ExecutorService thread = Executors.newSingleThreadExecutor()) {
+            Future<JsonObject> answer =
+                    other.asUser(
+                            sub,
+                            tx -> {
+                                tx.update("UPDATE vault.app_user SET language = 'de'", Binder.NONE);
+                                Future<JsonObject> sent =
+                                        thread.submit(() ->
+                                                changed(browser, "{\"monthLimitMicros\": 10000}"));
+                                RowLocks.untilOneWaits();
+                                return sent;
+                            });
+
+            assertEquals(account("de", 10_000), answer.get());
+        }
+        assertEquals(account("de", 10_000), read(browser));
     }
 
     @Test
@@ -212,7 +242,7 @@ class AccountSettingsTest {
         assertEquals(List.of(), phone.nextItems());
     }
 
-    /** T-CAN-01: a text of the client is in no answer and in no log. */
+    /** A text of the client is in no answer and in no log. */
     @ParameterizedTest
     @ValueSource(
             strings = {
