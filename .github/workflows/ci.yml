@@ -109,6 +109,9 @@ jobs:
       - name: The search for a candidate finds planted faults
         if: ${{ !cancelled() }}
         run: ci/test-find-candidate.sh
+      - name: The check of a release finds planted faults
+        if: ${{ !cancelled() }}
+        run: ci/test-release-check.sh
       - name: The daily look at the workflows finds planted faults
         if: ${{ !cancelled() }}
         run: ci/test-watch.sh
@@ -118,6 +121,9 @@ jobs:
       - name: The digest check for images finds planted faults
         if: ${{ !cancelled() }}
         run: ci/test-image-updates.sh
+      - name: The search for a vault code in a log finds planted ones
+        if: ${{ !cancelled() }}
+        run: node --test --test-reporter=spec ci/code-in-log.test.mjs
       - name: The check of test reports finds planted faults
         if: ${{ !cancelled() }}
         run: ci/test-report-guard.sh
