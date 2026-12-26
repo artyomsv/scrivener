@@ -41,7 +41,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 @Covers("FR-06")
 class RequestSessionTest {
 
-    static final String OPEN = "/api/test-needs/open";
+    static final String OPEN = "/api/test-needs/parts/open";
 
     private static final String ACTIVITY = "X-Docvault-Activity";
     private static final Duration FRESH = Duration.ofMinutes(1);
