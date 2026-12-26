@@ -42,17 +42,17 @@ def read(folder: Path, name: str, data: bytes) -> dict[str, Any]:
     return found
 
 
+# A PDF reader leaves out what stands on one place, so these pages are large.
+LARGE = "/MediaBox [0 0 6000 15000]"
+
+
 def lines(count: int, words: str) -> bytes:
-    """Many lines one under the other, so small that all are on the page."""
-    step = 800 / count
-    return b"".join(
-        text(20, 820 - at * step, words, size=2.5, turn=".2 0 0 1") for at in range(count)
-    )
+    return b"".join(text(20, 14_900 - 12 * at, words) for at in range(count))
 
 
 @pytest.mark.covers("NFR-24")
 def test_many_characters_are_read(tmp_path: Path) -> None:
-    found = read(tmp_path, "many characters", pdf(lines(199, "TEST " * 200)))
+    found = read(tmp_path, "many characters", pdf(lines(199, "TEST " * 200), LARGE))
 
     assert found["choice"] == "TEXT_LAYER"
     assert MAX_CHARACTERS * 0.9 < found["characters"] < MAX_CHARACTERS
@@ -60,28 +60,28 @@ def test_many_characters_are_read(tmp_path: Path) -> None:
 
 def test_a_large_table_is_read(tmp_path: Path) -> None:
     rows = b"".join(
-        text(20 + 13 * column, 820 - 0.64 * row, "0.01", size=2, turn="1 0 0 .3")
-        for row in range(1200)
+        text(20 + 100 * column, 14_900 - 12 * row, "0.01")
+        for row in range(1000)
         for column in range(40)
     )
-    found = read(tmp_path, "a table with 1,200 rows and 40 columns", pdf(rows, page=""))
+    found = read(tmp_path, "a table with 1,000 rows and 40 columns", pdf(rows, LARGE))
 
     assert found["choice"] == "TEXT_LAYER"
-    assert 40_000 < found["words"] < MAX_WORDS
+    assert (found["words"], found["blocks"]) == (40_000, ["TABLE"])
 
 
 @pytest.mark.parametrize(
     ("name", "data"),
     [
-        ("too many characters", pdf(lines(1000, "TEST " * 200))),
-        ("too many words", pdf(lines(199, "T " * 500))),
+        ("too many characters", pdf(lines(1000, "TEST " * 200), LARGE)),
+        ("too many words", pdf(lines(199, "T " * 499), LARGE)),
         ("too many pictures", pdf(b"9 0 0 9 9 9 cm " + b"/X6 Do " * (MAX_PARTS + 1))),
         ("too many lines", pdf(b"0 0 9 9 re f " * (MAX_PARTS + 1))),
         (
             "too many notes",
             pdf(
-                b"",
-                f"/Annots [{f'{OWN} 0 R ' * (MAX_NOTES + 1)}]",
+                lines(9, "TEST " * 20),
+                f"{LARGE} /Annots [{f'{OWN} 0 R ' * (MAX_NOTES + 1)}]",
                 {OWN: b"<< /Type /Annot /Subtype /Link /Rect [0 0 9 9] >>"},
             ),
         ),
@@ -93,12 +93,12 @@ def test_a_page_with_too_much_needs_ocr(tmp_path: Path, name: str, data: bytes) 
 
 
 def test_a_word_of_letter_marks(tmp_path: Path) -> None:
-    """One long line on a very wide page: a PDF reader leaves out what stands on one place."""
-    word = b"BT /M 10 Tf 1 Tc 9 700 Td (" + b"AB" * 99_000 + b") Tj ET"
+    """In parts of 20,000: PDFium cuts a longer one."""
+    word = b"BT /M 10 Tf 1 Tc 9 700 Td " + (b"(" + b"AB" * 10_000 + b") Tj ") * 9 + b"ET"
     found = read(tmp_path, "a word of marks", pdf(word, "/MediaBox [0 0 2000000 842]"))
 
     assert found["choice"] == "TEXT_LAYER"
-    assert (found["words"], found["characters"] > MAX_CHARACTERS * 0.9) == (1, True)
+    assert (found["words"], found["characters"]) == (1, 180_000)
 
 
 def test_nfc_of_many_marks_is_fast() -> None:

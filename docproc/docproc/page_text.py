@@ -14,6 +14,7 @@ from docproc.text_layer import UNKNOWN, Character
 
 MAX_CHARACTERS = 200_000
 MAX_WORDS = 50_000
+MIN_GAP = 0.1  # of the size of the text
 
 _SOFT_HYPHEN = "\u00ad"
 
@@ -75,6 +76,7 @@ def lines_of(characters: Iterable[Character], sheet: Sheet) -> list[Line]:
     lines: list[Line] = []
     words: list[Word] = []
     visible = 0
+    after_hidden = False
     parts: list[Character] = []
 
     def end_word() -> None:
@@ -98,9 +100,20 @@ def lines_of(characters: Iterable[Character], sheet: Sheet) -> list[Line]:
             visible += 1
             if visible > MAX_CHARACTERS:
                 raise TooMuchText
+            if after_hidden and parts and _is_apart(parts[-1], one):
+                end_word()
+            after_hidden = False
             parts.append(one)
+        else:
+            after_hidden = True
     end_line()
     return lines
+
+
+def _is_apart(one: Character, other: Character) -> bool:
+    """A hidden sign between two numbers leaves a gap that a person sees."""
+    (a0, b0, a1, b1), (c0, d0, c1, d1) = around([one.box]), around([other.box])
+    return max(c0 - a1, a0 - c1, d0 - b1, b0 - d1) > MIN_GAP * one.size
 
 
 def build(blocks: Iterable[Block]) -> PageText:

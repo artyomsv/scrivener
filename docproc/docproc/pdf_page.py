@@ -5,6 +5,7 @@ pdf worker calls this file: "main" can kill that process after the time of L46.
 """
 
 import math
+from ctypes import c_double
 from dataclasses import dataclass, field, replace
 from typing import Any
 
@@ -13,13 +14,17 @@ from pypdfium2 import PdfDocument, PdfiumError, PdfMatrix, PdfPage
 
 from docproc.layout import blocks_of
 from docproc.page_text import MAX_CHARACTERS, PageText, TooMuchText, build
-from docproc.places import Box, Sheet
+from docproc.places import Box, Sheet, quarter
 from docproc.text_layer import Character, Choice, Layer, choose
 from docproc.turn import turn_of
 
-# Lines, areas and pictures, and form fields and notes. Above it nobody looks at each one.
+# Pieces of text, lines, areas, pictures and forms, and then notes. Above it nobody looks at each one.
 MAX_PARTS = 200_000
 MAX_NOTES = 10_000
+
+# How far the letters go above and below their line, in sizes of the text. The font also has such
+# numbers, but a bad one makes one line as high as three, and the letters of one line differ.
+_ABOVE, _BELOW = 0.95, 0.25
 
 # PDFium gives this for a hyphen at the end of a line, and then no line end.
 _HYPHEN_AND_LINE_END = 2
@@ -29,8 +34,6 @@ _NO_FORM = (
 )
 # These show nothing of their own on the page.
 _NOT_DRAWN = (pdfium.FPDF_ANNOT_LINK, pdfium.FPDF_ANNOT_POPUP)
-# The text of these is not in the text layer.
-_WITH_TEXT = (pdfium.FPDF_ANNOT_WIDGET, pdfium.FPDF_ANNOT_FREETEXT, pdfium.FPDF_ANNOT_STAMP)
 _HIDDEN = pdfium.FPDF_ANNOT_FLAG_HIDDEN | pdfium.FPDF_ANNOT_FLAG_NOVIEW
 
 
@@ -47,7 +50,7 @@ def read_page(document: PdfDocument, at: int) -> Reading:
     """The first page is 0. PdfiumError or ValueError: the page is damaged."""
     page = document[at]
     try:
-        sheet = Sheet(*page.get_bbox(), turned=page.get_rotation())
+        sheet = _sheet(page)
         try:
             return _read(page, sheet)
         except TooMuchText:
@@ -56,12 +59,16 @@ def read_page(document: PdfDocument, at: int) -> Reading:
         page.close()
 
 
+def _sheet(page: PdfPage) -> Sheet:
+    left, bottom, right, top = page.get_bbox()
+    return Sheet(left, bottom, right, top, page.get_rotation())
+
+
 def _read(page: PdfPage, sheet: Sheet) -> Reading:
     characters = _characters(page)
     marks, pictures = _parts(page, sheet)
-    notes, fields = _notes(page)
     upright = replace(sheet, turned=turn_of(characters, sheet))
-    layer = Layer(upright, characters, pictures, marks + notes, fields)
+    layer = Layer(upright, characters, pictures, marks, _notes(page))
     choice = choose(layer)
     text = None if choice is Choice.OCR else build(blocks_of(layer))
     return Reading(choice, upright.turned, text)
@@ -92,19 +99,36 @@ def _character(text: Any, at: int) -> Character:
         # White space that PDFium added. It is not on the page, so its place says nothing.
         return Character(code, (0, 0, 0, 0), 0)
     place, matrix = pdfium.FS_RECTF(), pdfium.FS_MATRIX()
-    found = pdfium.FPDFText_GetLooseCharBox(text, at, place) and pdfium.FPDFText_GetMatrix(
-        text, at, matrix
+    x, y = c_double(), c_double()
+    found = (
+        pdfium.FPDFText_GetLooseCharBox(text, at, place)
+        and pdfium.FPDFText_GetMatrix(text, at, matrix)
+        and pdfium.FPDFText_GetCharOrigin(text, at, x, y)
     )
     thing = pdfium.FPDFText_GetTextObject(text, at)
+    # A size below 0 turns the text by 180 degrees.
+    size = pdfium.FPDFText_GetFontSize(text, at)
+    up = matrix.c * size, matrix.d * size
+    # A PDF counts against the clock. A line that goes up needs a turn of 90 with the clock.
+    angle = math.degrees(math.atan2(matrix.b * size, matrix.a * size))
+    box = (place.left, place.bottom, place.right, place.top)
     return Character(
         code,
-        (place.left, place.bottom, place.right, place.top) if found else (math.nan,) * 4,
-        pdfium.FPDFText_GetFontSize(text, at) * math.hypot(matrix.c, matrix.d),
+        _even(box, (x.value, y.value), up, quarter(angle)) if found else (math.nan,) * 4,
+        math.hypot(*up),
         drawn=not thing or pdfium.FPDFTextObj_GetTextRenderMode(thing) not in _NO_FORM,
         known=pdfium.FPDFText_HasUnicodeMapError(text, at) != 1,
-        # A PDF counts against the clock. The line goes to the left when it needs a turn of 180.
-        angle=math.degrees(math.atan2(matrix.b, matrix.a)),
+        angle=angle,
     )
+
+
+def _even(box: Box, origin: tuple[float, float], up: tuple[float, float], turn: int | None) -> Box:
+    """The box with the same height for each letter of a size. The width stays."""
+    if turn is None:
+        return box
+    side = 1 if turn % 180 == 0 else 0
+    first, last = sorted((origin[side] - up[side] * _BELOW, origin[side] + up[side] * _ABOVE))
+    return (box[0], first, box[2], last) if side else (first, box[1], last, box[3])
 
 
 def _parts(page: PdfPage, sheet: Sheet) -> tuple[int, list[Box]]:
@@ -148,30 +172,25 @@ def _matrix(thing: Any) -> PdfMatrix:
     return PdfMatrix.from_raw(matrix)
 
 
-def _notes(page: PdfPage) -> tuple[int, int]:
-    """How many form fields and notes the page shows, and how many of them can hold a text."""
-    count = pdfium.FPDFPage_GetAnnotCount(page)
-    if count > MAX_NOTES:
-        return count, count
-    kinds = [kind for at in range(count) if (kind := _kind_of_note(page, at)) is not None]
-    return len(kinds), sum(kind in _WITH_TEXT for kind in kinds)
+def _notes(page: PdfPage) -> int:
+    """How many form fields and notes the page shows."""
+    count: int = pdfium.FPDFPage_GetAnnotCount(page)
+    return count if count > MAX_NOTES else sum(_is_shown(page, at) for at in range(count))
 
 
-def _kind_of_note(page: PdfPage, at: int) -> int | None:
-    """None when it shows nothing, like the field of a signature without a picture."""
+def _is_shown(page: PdfPage, at: int) -> bool:
+    """Not hidden and with a size. The field of a signature can be without a picture."""
     note = pdfium.FPDFPage_GetAnnot(page, at)
     if not note:
-        return None
+        return False
     try:
-        kind: int = pdfium.FPDFAnnot_GetSubtype(note)
         place = pdfium.FS_RECTF()
-        seen = (
-            kind not in _NOT_DRAWN
+        return bool(
+            pdfium.FPDFAnnot_GetSubtype(note) not in _NOT_DRAWN
             and not pdfium.FPDFAnnot_GetFlags(note) & _HIDDEN
             and pdfium.FPDFAnnot_GetRect(note, place)
             and place.left != place.right
             and place.bottom != place.top
         )
-        return kind if seen else None
     finally:
         pdfium.FPDFPage_CloseAnnot(note)

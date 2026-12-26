@@ -7,9 +7,9 @@ import pytest
 from docproc import layout
 from docproc.layout import blocks_of
 from docproc.page_text import build
-from docproc.places import Box, Sheet
+from docproc.places import Box, Sheet, quarter
 from docproc.text_layer import Character, Layer
-from docproc.turn import quarter, turn_of
+from docproc.turn import turn_of
 
 SHEET = Sheet(0, 0, 500, 1000)
 RUNNING = "running text of the TEST pages"  # 30 characters
@@ -41,16 +41,16 @@ def found(*lines: list[Character], pictures: tuple[Box, ...] = ()) -> list[tuple
     ("angle", "turned"),
     [
         (0, 0),
-        (10, 0),
-        (-10, 0),
-        (10.1, None),
+        (0.5, 0),
+        (-0.5, 0),
+        (0.51, None),
         (45, None),
-        (80, 90),
+        (89.5, 90),
         (90, 90),
         (180, 180),
         (-180, 180),
         (-90, 270),
-        (359, 0),
+        (359.5, 0),
         (math.nan, None),
         (math.inf, None),
     ],
@@ -101,7 +101,7 @@ def test_the_order_on_the_page_counts_and_not_the_order_in_the_file() -> None:
 
 
 @pytest.mark.parametrize(
-    ("top", "text"), [(120, "one\ntwo"), (120.1, "one\n\ntwo"), (111, "one\ntwo")]
+    ("top", "text"), [(117, "one\ntwo"), (117.1, "one\n\ntwo"), (108, "one\ntwo")]
 )
 def test_a_paragraph_ends_at_a_gap(top: float, text: str) -> None:
     blocks = found(line(50, 100, "one"), line(50, top, "two"))
@@ -114,9 +114,9 @@ def test_another_size_begins_a_new_block() -> None:
     assert len(found(line(50, 100, "one"), line(50, 112, "two", 11.6))) == 2
 
 
-@pytest.mark.parametrize(("x", "count"), [(73, 1), (73.1, 2)])
+@pytest.mark.parametrize(("x", "count"), [(72, 1), (72.1, 2)])
 def test_words_with_a_wide_gap_are_two_cells(x: float, count: int) -> None:
-    """The first word ends at 65. A gap of 0.8 of the height is one of 8."""
+    """The first word ends at 65. A gap of 0.7 of the height is one of 7."""
     rows = [line(50, top, "one") + line(x, top, "two") for top in (100, 112)]
     ((kind, text),) = found(*rows)
 
@@ -186,12 +186,12 @@ def test_money_out_and_money_in_stay_two_columns_without_a_heading() -> None:
     assert found(*rows) == [("TABLE", "1\t0.01\t\n2\t\t0.01\n3\t0.01\t")]
 
 
-def test_a_heading_on_the_left_of_its_numbers_is_one_column() -> None:
+def test_a_heading_on_the_left_of_its_numbers_never_moves_a_number() -> None:
     rows = table(
         [(50, "Text"), (300, "Sum")], [(50, "a"), (330, "0.01")], [(50, "b"), (330, "0.00")]
     )
 
-    assert found(*rows) == [("TABLE", "Text\tSum\na\t0.01\nb\t0.00")]
+    assert found(*rows) == [("TABLE", "Text\tSum\t\na\t\t0.01\nb\t\t0.00")]
 
 
 def test_a_second_line_of_a_cell_stays_in_the_table() -> None:
@@ -254,6 +254,15 @@ def test_two_columns_need_three_lines_of_running_text(words: str) -> None:
     long = len(words) == len(RUNNING)
     assert kinds(3) == (["TEXT", "TEXT"] if long else ["TABLE"])
     assert kinds(2) == ["TABLE"]
+
+
+@pytest.mark.covers("FR-22")
+def test_a_total_below_two_columns_stays_with_its_number() -> None:
+    left = [line(50, 130 + 12 * at, RUNNING) for at in range(4)]
+    right = [line(280, 130 + 12 * at, RUNNING) for at in range(4)]
+    total = line(50, 178, "TEST-total") + line(400, 178, "0.01")
+
+    assert [text for _, text in found(*left, *right, total)][-1] == "TEST-total 0.01"
 
 
 # --- Other directions and pictures

@@ -132,11 +132,16 @@ def test_the_places_belong_to_the_visible_part_of_the_page() -> None:
 
 @pytest.mark.covers("FR-22")
 def test_a_hyphen_at_a_line_end_stays_and_the_line_ends() -> None:
-    page = text(50, 700, "This is one TEST line with a hyphen-") + text(50, 688, "ated word in it")
+    page = (
+        text(50, 700, "This is one TEST line with a hyphen-")
+        + text(50, 688, "ated word in it")
+        + text(50, 500, LINE)
+    )
 
-    assert blocks(read(pdf(page))) == [
-        ("TEXT", "This is one TEST line with a hyphen-\nated word in it")
-    ]
+    assert blocks(read(pdf(page)))[0] == (
+        "TEXT",
+        "This is one TEST line with a hyphen-\nated word in it",
+    )
 
 
 @pytest.mark.covers("FR-22")
@@ -160,6 +165,43 @@ def test_the_size_is_the_one_on_the_page(size: float, turn: str) -> None:
     assert read(pdf(text(300, 400, LINE, size=size * 1.1, turn=larger))).choice == Choice.TEXT_LAYER
 
 
+@pytest.mark.covers("FR-22")
+def test_a_hidden_sign_does_not_join_two_numbers() -> None:
+    page = text(50, 700, LINE) + b"BT /F 10 Tf 50 600 Td (100) Tj 3 Tr (|) Tj 0 Tr (200) Tj ET"
+
+    assert blocks(read(pdf(page)))[1] == ("TEXT", "100 200")
+
+
+@pytest.mark.covers("FR-22")
+def test_a_font_with_bad_heights_keeps_the_rows() -> None:
+    """Its letters go 15 points up and 9 down, but the lines are only 12 points apart."""
+    font = (
+        b"<< /Type /Font /Subtype /TrueType /BaseFont /TEST /Encoding /WinAnsiEncoding /FontDescriptor"
+        b" << /Type /FontDescriptor /FontName /TEST /Flags 32 /FontBBox [0 -900 1000 1500]"
+        b" /Ascent 1500 /Descent -900 /CapHeight 700 /ItalicAngle 0 /StemV 80 >> >>"
+    )
+    rows = b"".join(
+        text(x, 700 - 12 * at, words)
+        for at in range(4)
+        for x, words in ((50, f"TEST-row-{at}"), (300, f"0.0{at}"))
+    )
+    reading = read(pdf(rows, "", {3: font}))
+
+    assert blocks(reading) == [("TABLE", "\n".join(f"TEST-row-{at}\t0.0{at}" for at in range(4)))]
+
+
+def test_a_size_below_zero_turns_the_text() -> None:
+    reading = read(pdf(text(100, 700, LINE, size=-10, turn="-1 0 0 -1")))
+
+    assert (reading.choice, reading.turned) == (Choice.TEXT_LAYER, 0)
+
+
+@pytest.mark.covers("FR-22")
+def test_a_page_that_is_not_straight_needs_ocr() -> None:
+    """With 2 degrees, the end of a line is as high as the begin of the next one."""
+    assert read(pdf(text(50, 600, LINE, turn=".9994 .0349 -.0349 .9994"))).choice == Choice.OCR
+
+
 # --- Pictures, form fields and notes
 
 
@@ -179,7 +221,7 @@ def test_a_picture_in_a_form_in_a_form_has_its_place() -> None:
 
 
 def test_a_large_picture_with_little_text_needs_ocr() -> None:
-    large = b"q 595 0 0 422 0 0 cm /X6 Do Q "
+    large = b"q 595 0 0 430 0 0 cm /X6 Do Q "
 
     assert read(pdf(large + text(50, 700, LINE))).choice == Choice.OCR
     assert read(pdf(large + b"".join(text(50, 700 - 12 * at, LINE) for at in range(6)))).text
@@ -189,7 +231,8 @@ NOTES = [
     ("Widget", "", Choice.OCR),
     ("FreeText", "", Choice.OCR),
     ("Stamp", "", Choice.OCR),
-    ("Highlight", "", Choice.TEXT_LAYER),
+    ("Highlight", "", Choice.OCR),
+    ("Popup", "", Choice.TEXT_LAYER),
     ("Link", "", Choice.TEXT_LAYER),
     ("Widget", "/F 2", Choice.TEXT_LAYER),
     ("Widget", "/F 32", Choice.TEXT_LAYER),

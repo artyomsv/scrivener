@@ -10,14 +10,13 @@ from collections.abc import Iterable, Iterator, Sequence
 from dataclasses import dataclass, field
 
 from docproc.page_text import Block, Kind, Line, Word, lines_of
-from docproc.places import Box, around
+from docproc.places import Box, around, quarter
 from docproc.text_layer import Character, Layer
-from docproc.turn import quarter
 
 # In heights of the text.
-SAME_LINE = 0.5  # between the middles of two words
-SAME_CELL = 0.8  # between two words side by side
-SAME_BLOCK = 1.0  # between two lines
+SAME_LINE = 0.4  # between the middles of two words
+SAME_CELL = 0.7  # between two words side by side
+SAME_BLOCK = 0.7  # between two lines
 SAME_TABLE = 1.5  # between two rows
 OTHER_SIZE = 1.15
 TITLE_SIZE = 1.2
@@ -34,7 +33,7 @@ MAX_PICTURES = 100
 
 _STEPS = 200  # places where a gap between two columns of text can be
 _BULLETS = frozenset("•◦‣▪■●∙·")
-_SIGNS = _BULLETS | frozenset("-–—*")
+_SIGNS = _BULLETS | frozenset("-*\u2013\u2014")
 
 
 @dataclass(frozen=True)
@@ -158,10 +157,10 @@ def _zones(pieces: list[_Piece], width: float, splits: int = MAX_SPLITS) -> Iter
         return
     waiting: list[_Piece] = []
     beside: list[_Piece] = []
-    # The last one is only the end.
-    for piece in [*sorted(pieces, key=lambda one: one.middle), None]:
-        if piece and not piece.box[0] < gap < piece.box[2]:
-            beside.append(piece)
+    # The empty row is only the end.
+    for row in [*_rows(pieces), []]:
+        if row and not _is_across(row, gap):
+            beside.extend(row)
             continue
         left = [one for one in beside if one.box[2] <= gap]
         right = [one for one in beside if one.box[2] > gap]
@@ -172,12 +171,22 @@ def _zones(pieces: list[_Piece], width: float, splits: int = MAX_SPLITS) -> Iter
             yield from _zones(right, width, splits - 1)
             waiting = []
         else:
-            waiting = waiting + beside
+            waiting.extend(beside)
         beside = []
-        if piece:
-            waiting.append(piece)
+        waiting.extend(row)
     if waiting:
         yield waiting
+
+
+def _is_across(row: _Row, gap: float) -> bool:
+    """A line over both columns. Also a short text on the left and its number on the right: a total."""
+    if any(one.box[0] < gap < one.box[2] for one in row):
+        return True
+    return (
+        row[0].box[2] <= gap <= row[-1].box[0]
+        and not any(one.is_running_text for one in row)
+        and any(sign.isdigit() for one in row for word in one.words for sign in word.text)
+    )
 
 
 def _gap(pieces: Iterable[_Piece], width: float) -> float | None:
@@ -252,10 +261,10 @@ def _cells(rows: list[_Row]) -> list[Line] | None:
         at = 0
         for piece in row:
             # Never back to the left: the order of the words on the line stays.
-            at = max(range(at, len(columns)), key=lambda n, one=piece: _shared(columns[n], one))
+            shared = [_shared(column, piece) for column in columns[at:]]
+            at += shared.index(max(shared))
             cells[at].extend(piece.words)
         grid.append(cells)
-    _join_heading_columns(grid)
     return list(grid)
 
 
@@ -277,22 +286,6 @@ def _columns(rows: list[_Row]) -> list[tuple[float, float]] | None:
 
 def _shared(column: tuple[float, float], piece: _Piece) -> float:
     return min(column[1], piece.box[2]) - max(column[0], piece.box[0])
-
-
-def _join_heading_columns(grid: list[list[list[Word]]]) -> None:
-    """A heading on the left and its numbers on the right of one column looks like two columns.
-
-    Only when one of the two has nothing but the heading. Money in and money out also never share a row.
-    """
-    at = 0
-    while at + 1 < len(grid[0]):
-        first, second = ([bool(row[n]) for row in grid] for n in (at, at + 1))
-        only_heading = (first[0] and not any(first[1:])) or (second[0] and not any(second[1:]))
-        if only_heading and not (first[0] and second[0]):
-            for row in grid:
-                row[at : at + 2] = [row[at] + row[at + 1]]
-        else:
-            at += 1
 
 
 # --- Other blocks

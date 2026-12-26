@@ -6,6 +6,10 @@ from dataclasses import dataclass
 # x0, y0, x1, y1. In a PDF y goes up, in points. In a page set y goes down, from 0 to 1.
 type Box = tuple[float, float, float, float]
 
+# More than this is text on purpose, like a mark across the page. With less, a line of a table still has
+# all its cells on one height.
+MAX_SLANT = 0.5
+
 _DECIMALS = 4
 
 
@@ -60,6 +64,14 @@ def around(boxes: list[Box]) -> Box:
     across = [x for box in boxes for x in box[::2]]
     up = [y for box in boxes for y in box[1::2]]
     return min(across), min(up), max(across), max(up)
+
+
+def quarter(angle: float) -> int | None:
+    """The full turn of 0, 90, 180 or 270 degrees that is at this angle, or None."""
+    if not math.isfinite(angle):
+        return None
+    near = round(angle / 90) * 90
+    return near % 360 if abs(angle - near) <= MAX_SLANT else None
 
 
 def _part(value: float) -> float:

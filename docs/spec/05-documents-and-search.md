@@ -296,7 +296,8 @@ A page skips OCR only if its text layer is usable. All tests must pass. Spike 2 
 | Characters without a known Unicode value | max 1% |
 | Text that is invisible, outside of the page or smaller than 2 points | max 5% |
 | Pictures cover more than 50% of the page, and the text layer has fewer than 300 characters | then use OCR |
-| Form fields and notes that can show a text (field, text note, stamp) | none, else use OCR |
+| Text that is more than 0.5 degrees off a full turn | max 5% (T) |
+| Form fields and notes that the page shows, but no links | none, else use OCR |
 
 How the tests count (`docproc/docproc/text_layer.py`):
 
@@ -306,16 +307,19 @@ How the tests count (`docproc/docproc/text_layer.py`):
 - A character counts once as hidden, also when two of the three reasons fit. Outside means: no part of it is on the page.
 - The part under pictures is counted on a grid of 100 x 100 cells. Two pictures on one place count once.
 - Hidden characters of a usable text layer are left out of the text. A person who compares the text with the picture could not see them.
+- A hidden character between two others ends the word if a person sees a gap there. So `100` and `200` never become `100200`.
 - The text of a form field or a note is on the page, but PDFium does not put it into the text layer. A filled form would lose all its values. A field that is hidden or has no size does not count.
+- On a page that is not straight, the end of a line is as high as the begin of the next one. An amount would come into the wrong row.
 - The tests do not see white text, text under a picture, and text in a layer that is switched off.
 
 **Reading the file** (`docproc/docproc/pdf_page.py`). PDFium reads the page, through pypdfium2. The library has no engine for scripts.
 
 - Only the visible part of the page counts (crop box).
 - PDFium gives one sign for a hyphen at a line end. It becomes `-` and a line end, as on the page. The index joins the word later (15.2).
-- A page with too much on it needs OCR, and nobody looks at each part: more than 200,000 characters or 50,000 words, or more than 200,000 lines, areas and pictures, or more than 10,000 fields and notes (T). For lines and pictures the page counts as covered by one picture, so 300 characters still save it from OCR.
+- A page with too much on it needs OCR, and nobody looks at each part: more than 200,000 characters or 50,000 words, or more than 200,000 parts (pieces of text, lines, areas, pictures and forms), or more than 10,000 fields, notes and links (T). With too many parts the page counts as covered by one picture, so 300 characters still save it from OCR.
+- Each letter gets the same height, 1.2 times the size of the text. The heights in the font are not used: with a bad font, one line is as high as three, and rows of a table become one.
 
-**Upright** (`turn.py`). The direction of the most visible characters says how far the page is turned. With fewer than 50 of them, or with the same number for two directions, the turn in the file (`/Rotate`) counts. A line that is more than 10 degrees (T) off a full turn has no direction, like a mark across the page. The turn of a scanned picture is not found here (6.2).
+**Upright** (`turn.py`). The direction of the most visible characters says how far the page is turned. With fewer than 50 of them, the turn in the file (`/Rotate`) counts. It also wins when it has the same number as another direction. A line that is more than 0.5 degrees off a full turn has no direction, like a mark across the page. The turn of a scanned picture is not found here (6.2).
 
 **Time.** The 120 s of L46 are for the whole page. They need a process that can be killed: a signal of Python waits until PDFium comes back.
 
@@ -386,10 +390,10 @@ The schema is `contract/v1/page-set.schema.json` ([04, section 10](04-jobs-and-s
 
 | Block | Rule |
 |---|---|
-| Line | Words whose middles differ by max 0.5. A gap of more than 0.8 begins a new cell |
-| Columns of running text | At least 3 lines with 30 characters or more on both sides of a gap, and they are the most lines there. The left column is read first |
-| `TABLE` | At least 2 lines with 2 cells or more, max 1.5 apart. Up to 2 lines with one cell can stand between them. More than 40 columns are no table. A heading and its numbers become one column also when they do not stand one under the other |
-| `TEXT` | Lines that are max 1.0 apart and differ in size by max 15% |
+| Line | Words whose middles differ by max 0.4. A gap of more than 0.7 begins a new cell |
+| Columns of running text | At least 3 lines with 30 characters or more on both sides of a gap, and they are the most lines there. The left column is read first. A line with two short texts and a number is no part of the columns: it can be a total |
+| `TABLE` | At least 2 lines with 2 cells or more, max 1.5 apart. Up to 2 lines with one cell can stand between them. More than 40 columns are no table. A heading that does not stand over its numbers gets a column of its own. Nothing is joined, or money in and money out could become one column |
+| `TEXT` | Lines that are max 0.7 apart and differ in size by max 15% |
 | `TITLE` | Max 3 lines, at least 1.2 times as high as the usual text of the page |
 | `HEADER`, `FOOTER` | Max 3 lines, completely in the upper or lower 6% of the page |
 | `LIST` | It begins with a bullet, or at least 2 lines begin with a sign, a number or a letter like `1.` and `b)` |
