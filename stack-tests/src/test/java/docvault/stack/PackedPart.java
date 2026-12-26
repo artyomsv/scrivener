@@ -15,6 +15,11 @@ import java.util.zip.Inflater;
  * <p>A whole gzip header comes by chance too: three bytes of a number, and then zeros. A database
  * has many of these places. So a part that breaks at its start is a fault only when the bytes there
  * look packed. After more good bytes, or at the end of the stream, it is always one.
+ *
+ * <p>So a short part that breaks at its start can be missed. With 31 packed bytes, each one before
+ * zeros was missed, and 26 of 100 before the rows of a database. With 45 bytes, no one before zeros
+ * and 1 of 100 before rows. With 180 bytes, none. What came out before the break is searched, so a
+ * miss hides only that somebody must look there, and never a marker that was found.
  */
 final class PackedPart {
 
@@ -25,6 +30,9 @@ final class PackedPart {
 
     /** So many bytes after the header show whether they are packed. */
     static final int START = 64;
+
+    /** Fewer bytes before zeros are more often numbers than a packed part. */
+    static final int LEAST = 40;
 
     /** Other bytes seldom give content from so many bytes. Zeros can pass as a table of deflate. */
     static final int PROOF = 32;
@@ -135,10 +143,18 @@ final class PackedPart {
         return started < START || stop(faultIfPacked());
     }
 
-    /** Packed bytes have many values. Numbers with zeros, texts and tables have few. */
+    /**
+     * Packed bytes have many values. Numbers with zeros, texts and tables have few. The zeros at
+     * the end are not of the part: behind a short one they would hide it.
+     */
     private Reason faultIfPacked() {
-        long values = IntStream.range(0, started).map(index -> start[index]).distinct().count();
-        return started > 0 && values * 8 >= started * 5L ? Reason.DAMAGED : null;
+        int size = started;
+        while (size > 0 && start[size - 1] == 0) {
+            size--;
+        }
+        boolean enough = started < START ? size > 0 : size >= LEAST;
+        long values = IntStream.range(0, size).map(index -> start[index]).distinct().count();
+        return enough && values * 8 >= size * 5L ? Reason.DAMAGED : null;
     }
 
     /** A stored part stands in the stream as it is, so the outer search sees its content. */
