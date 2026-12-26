@@ -57,6 +57,7 @@ Contents: 1 Rules. 2 Repository. 3 Gradle. 4 Code style. 5 CI. 6 Security scans.
 │   ├── postgres/                 01-roles.sh (part 02, section 2), pg_hba.conf
 │   ├── helm/docvault/            chart
 │   ├── ops/                      backup, restore, clean-up scripts
+│   ├── signatures/               script and settings of the job that loads the virus signatures
 │   ├── release/                  JSON schema of release.json (part 11, section 11.2)
 │   └── alarms/                   Prometheus rules
 ├── docs/
@@ -250,7 +251,7 @@ The settings on GitHub are in part 11, section 5. A person sets them by hand, an
 | `codeql.yml` | at night, if `master` changed; only while the repository is public (part 11, section 4.8) | `plan`, `analyze` for each language | 30 min |
 | `images.yml` | pull request, push to `master`, nightly, by hand | `image-checks`, `component-page`, `changes`, `browser-repeat`, `images gate` (part 11, section 4.3). From E35-06 on `master`: `build`, `scan`, `stack`, `candidate` | 20 min |
 | `cluster.yml` | pull request (filter: chart, foreign images, tools) | one job, `cluster gate` (part 11, section 4.5). `kind-cilium` and `kind-open` run in `nightly.yml` from E17-28 | 45 min |
-| `nightly.yml` | nightly, by hand | `commit`, `browser-full`, `stack-full`, `image-rescan`, `result`; later `restore`, `size-and-speed`, `alarm` (part 11, section 4.6) | 120 min |
+| `nightly.yml` | nightly, by hand | `commit`, `browser-full`, `stack-full`, `image-rescan`, `signatures`, `result`; later `restore`, `size-and-speed`, `alarm` (part 11, section 4.6) | 120 min |
 | `watch.yml` | daily | `watch`: looks at the other workflows (part 11, section 4.7) | 10 min |
 | `pipeline-numbers.yml` | each Monday | `numbers`: writes the numbers of the pipeline (part 11, section 14) | 10 min |
 | `official-samples.yml` | pull request that changes the list or its script, weekly, by hand | `test`, `load`: the files of the tax offices (part 11, section 4.11) | 15 min |
@@ -544,6 +545,8 @@ Headers of all answers of `web` itself, also of error pages.
 | `Cross-Origin-Resource-Policy` | `same-origin` |
 | `Permissions-Policy` | `camera=(self), clipboard-write=(self), accelerometer=(), autoplay=(), clipboard-read=(), display-capture=(), encrypted-media=(), fullscreen=(), gamepad=(), geolocation=(), gyroscope=(), hid=(), idle-detection=(), keyboard-map=(), local-fonts=(), magnetometer=(), microphone=(), midi=(), payment=(), picture-in-picture=(), publickey-credentials-create=(), publickey-credentials-get=(), screen-wake-lock=(), serial=(), storage-access=(), sync-xhr=(), usb=(), window-management=(), xr-spatial-tracking=()` |
 
+`Cross-Origin-Embedder-Policy` is not sent, because it only switches on functions that the app does not use (`SharedArrayBuffer`, more exact clocks), and a later worker without it would not start.
+
 `camera` is for the QR scan, `clipboard-write` for the "Copy" buttons (part 08). All others in the list are off. A function that is not in the list keeps the default of the browser: Chromium writes a line to the console for a name that it does not know, for example for `bluetooth`. The app uses no such function.
 
 `form-action 'self'` can block a redirect to Keycloak after a form; the login uses a normal link, so it is not affected. The form of the vault code never leaves the page: a script stops the sending and takes the code out of the field (part 08). Trusted Types works on the start page (`ci/browser-set.sh`); for the parts of React Aria see part 08, section 21. If the last directive breaks a library, it is removed in a pull request with a security note; the other directives stay.
@@ -568,7 +571,7 @@ Headers of all answers of `web` itself, also of error pages.
 | `log-clean` | `ops-tools` | `data` | **Profile `log-clean`**, so `up` does not start it. `deploy/ops/log-clean.sh`. Details below |
 | `vault-service` | own | `app`, `identity`, `data`, `docvault-jobs` (name `vault-service.localhost`) | Starts after `migrate`, `s3` and `keycloak`. The only proxy that it trusts is `web-proxy` |
 | `sandbox-runner` | own | `identity`, `docvault-jobs` | **Profile `sandbox`**. Only service with the Docker socket |
-| `signatures` | ClamAV | `edge` | Profile `sandbox`. Runs `freshclam` once a day. Volume `clam-signatures` |
+| `signatures` | ClamAV 1.4.7 | `edge` | Profile `sandbox`. `deploy/signatures/signatures.sh` runs `freshclam` once a day (section 14.4). Volume `clam-signatures`. No secret, no port |
 
 All networks except `edge` and `ai-out` are `internal`. So `vault-service` has no way to the internet. The runner connects each gateway to `docvault-jobs`, and gateways of unit B also to `docvault-ai-out`; both and the networks of a unit are in part 04, section 15.1.
 
@@ -968,12 +971,19 @@ Probes of `vault-service` on port 9000 with HTTPS. `web` has only port 8443: its
 
 The sandbox needs signatures that are max 7 days old (L40) and has no internet.
 
-1. `signature-update` runs daily, loads the files with `freshclam`, checks them, writes them into a new folder on the volume `clam-signatures`, writes the date file, and then moves the link `current`. It keeps two versions. If a check fails, the link does not move. A reader uses the path with a slash at the end, `current/` (part 04, section 20.4).
+1. The job `signatures` (`deploy/signatures/signatures.sh`) runs daily, loads the files with `freshclam`, copies them into a new folder on the volume `clam-signatures`, checks the copies, moves the link `current`, and then writes the date file. It keeps two versions. If a load or a check fails, the link does not move and the old set stays. A reader uses the path with a slash at the end, `current/` (part 04, section 20.4).
    - `freshclam` has the setting `ScriptedUpdates no`. Then it loads whole `.cvd` files, and `sigtool` can check each of them.
    - The download folder of `freshclam` stays between the runs, so only new files are loaded. In the second run of the trial nothing was loaded again ([run](https://github.com/artyomsv/scrivener/actions/runs/51495349840)).
    - The check is `sigtool --info` for each file, with the answer "Verification OK". It refused a changed bit, also with a corrected MD5, and a changed date.
-   - The date file holds the date of `daily.cvd`, not of the youngest file (part 04, section 20.4).
-   - Only ClamAV 1.4.6 was tested. `freshclam` recommends 1.4.7.
+   - The date file `signatures-at` holds the date of `daily.cvd`, not of the youngest file (part 04, section 20.4).
+   - A set is exactly `main.cvd`, `daily.cvd` and `bytecode.cvd`. All three change place together, as one set: the link names a folder and never a file. The job copies no other file. It refuses a link, a missing file, a file from the future, and a file that is older than the one in use.
+   - **Rules of the servers** ([FAQ](https://docs.clamav.net/faq/faq-freshclam.html)): only `freshclam` or `cvdupdate` may ask them, not `curl` or `wget`, and max once an hour. The job asks once a day with one try, and after a fault again after 4 hours (T). It remembers this over a new start. `freshclam` names itself, because the servers refuse unknown programs. With each question it sends its version, the operating system, the type of the processor and a random ID ([source](https://github.com/Cisco-Talos/clamav/blob/clamav-1.4.7/libfreshclam/libfreshclam_internal.c), `create_curl_handle`), and for a file that it has, the date of this file. It makes the ID in its first run and keeps it in `freshclam.dat`. So the servers can see that two questions come from the same installation, and they see its internet address. They get no name, no user and nothing of a document. No setting sends less: for the servers of ClamAV, `freshclam` ignores `HTTPUserAgent`. Do not delete `freshclam.dat` for a new ID: it also remembers how long to wait after too many requests.
+   - After the answer 429 (too many requests), `freshclam` ends with 0 and keeps its old files. So the exit code is no proof of new files; the age is.
+   - The log has fixed codes only. `WARNING signatures_old` comes from 3 days on, `ERROR signatures_old` from 6 days on, so before the limit of 7 days. At 6 days the health check is red too.
+   - One load has max 30 minutes (T). Then the log says `ERROR load_too_long`, and the old set stays.
+   - The download folder has the mode 700, so no sandbox can read a file that is not checked yet. The lock of the job is also there: a sandbox could hold the lock of each file that it can read, also on a read-only mount.
+   - In the local stack, Docker cannot limit `edge` to one address. The fixed address stands in `deploy/signatures/freshclam.conf`.
+   - Not built yet: the runner that reads the date and mounts the volume, and the job in the chart.
 2. Each unit A mounts the volume read-only.
 3. The volume is `ReadWriteOnce` on a cluster with one node. With several nodes it needs a class that many nodes can read, or one volume per node. Decide this before D10.
 4. The job has its own role `signatures` with its own network rule (DNS and public 443) and its own form in the admission policy (part 04, sections 17 and 18). Besides it, only gateways of unit B reach the internet.
@@ -1036,7 +1046,7 @@ Default-deny for incoming and outgoing traffic in every namespace. Then only the
 | `vault-service` | Kubernetes API | API port | Only from the gate step (TokenReview) |
 | `backup` | `postgres`, `s3`, backup place | 5432, S3 port, 443 | |
 | `log-clean`, `access-log-copy` | `postgres`; the copy also `s3` | 5432, S3 port | |
-| `signature-update` | internet without private ranges | 443 | |
+| `signature-update` | internet without private ranges | 443 | What `freshclam` sends: section 14.4 |
 | gateway of unit B | AI provider | 443 | Part 04 |
 | Prometheus | `vault-service`, `sandbox-runner` | 9000 | Only with `metrics.enabled` |
 | each pod in the column "From" inside the cluster | cluster DNS | 53 | `postgres` and `s3` ask nobody, so they have no rule |
@@ -1066,8 +1076,9 @@ One JSON object per line to standard output. **Only** these fields:
 | `requestId`, `jobId`, `runnerId` | UUID | |
 | `installationId`, `markerId` | UUID of this installation, and the one in the marker of a bucket, only with the event `storage_marker_seen` | |
 | `bucket`, `marker`, `markerBucket`, `otherFiles` | role of a bucket, never its name, the state of its marker, the role in the marker, and the kind of a file of another bucket (02, section 12.4), only with the event `storage_marker_seen` | `vault`, `ours`, `vault`, `delete_list` |
-| `methodId` | UUID of an unlock method, only with the event `method_content_damaged` | |
-| `periodId` | UUID of a year, only with the event `period_content_damaged` | |
+| `methodId` | UUID of an unlock method, only with the events `method_content_damaged` and `record_format_unknown` | |
+| `periodId` | UUID of a year, only with the events `period_content_damaged` and `record_format_unknown` | |
+| `recordType` | Table of a locked record, only with the event `record_format_unknown`: a newer build wrote it, or somebody changed it. Part 02, section 10 asks for an alarm. For now it is only this line: sections 19.1 and 19.2 have no rule for it yet, and artyomsv/scrivener#641 adds it. The line has the ID of a method or a year. For another kind it has no ID, because the log names no vault and no document | `period` |
 | `route` | template, never the real path | `/api/documents/{documentId}` |
 | `method`, `status`, `durationMs` | | |
 | `jobType`, `jobState`, `attempt`, `failureCode` | README 10. `failureCode` also holds the fixed codes of section 13, of `migrate` (02, section 15), of the release file (11, section 11.4), of the AI providers (06, section 3.4) and, with the events `deletion_run_failed`, `storage_away` and `storage_mark_failed`, the fault of S3 (05, section 4) or of `mark-storage` (02, section 12.4). With the event `security_alarm` it holds the kind of the alarm (section 19.2) | |
@@ -1084,7 +1095,7 @@ Not in the log: `sub`, `LogUserId`, vault ID, document ID, address, query, body,
 ### 16.2 `SafeLog`
 
 ```java
-public enum LogEvent { SERVICE_STARTED, START_REFUSED, START_WARNED, MIGRATE_ENDED, MIGRATE_FAILED, RELEASE_FILE_REFUSED, INSTANCE_LOCK_WAITS, INSTANCE_LOCK_TAKEN, INSTANCE_LOCK_LOST, REQUEST_ENDED, REQUEST_FAILED, JOB_CLAIMED, JOB_ENDED, INTAKE_ENDED, SECURITY_ALARM, DATABASE_FAULT, AI_PROVIDER_OFF, AI_PROVIDER_WARNED, PACK_ANSWER_REFUSED, IDEMPOTENCY_PURGE_FAILED, DELETION_RUN_FAILED, STORAGE_AWAY, STORAGE_BACK, STORAGE_MARKER_SEEN, STORAGE_MARKED, STORAGE_MARK_FAILED, SESSION_END_FAILED, VAULT_CLOSE_FAILED, METHOD_CONTENT_DAMAGED, VAULT_CONTENT_DAMAGED, PERIOD_CONTENT_DAMAGED, LIBRARY /* ... */ }
+public enum LogEvent { SERVICE_STARTED, START_REFUSED, START_WARNED, MIGRATE_ENDED, MIGRATE_FAILED, RELEASE_FILE_REFUSED, INSTANCE_LOCK_WAITS, INSTANCE_LOCK_TAKEN, INSTANCE_LOCK_LOST, REQUEST_ENDED, REQUEST_FAILED, JOB_CLAIMED, JOB_ENDED, INTAKE_ENDED, SECURITY_ALARM, DATABASE_FAULT, AI_PROVIDER_OFF, AI_PROVIDER_WARNED, PACK_ANSWER_REFUSED, IDEMPOTENCY_PURGE_FAILED, DELETION_RUN_FAILED, STORAGE_AWAY, STORAGE_BACK, STORAGE_MARKER_SEEN, STORAGE_MARKED, STORAGE_MARK_FAILED, SESSION_END_FAILED, VAULT_CLOSE_FAILED, METHOD_CONTENT_DAMAGED, VAULT_CONTENT_DAMAGED, PERIOD_CONTENT_DAMAGED, RECORD_FORMAT_UNKNOWN, LIBRARY /* ... */ }
 
 public final class SafeLog {
     public static void info(LogEvent event, Field... fields) { ... }
@@ -1092,10 +1103,10 @@ public final class SafeLog {
     public static void error(LogEvent event, Throwable cause, Field... fields) { ... }  // class names only
 }
 
-public sealed interface Field permits IdField, CodeField, NumberField, TimeField, CommitField, SqlField, ProviderField, PackField { }
+public sealed interface Field permits IdField, CodeField, NumberField, TimeField, CommitField, SqlField, ProviderField, PackField, RecordField { }
 ```
 
-There is no method that takes a free text. `CodeField` takes only an enum and writes its `toString()`, so an enum of routes can give the template. `CommitField` takes only a full commit ID, `SqlField` only a SQLSTATE or the name of a constraint, `ProviderField` only a text with the form of a provider ID, and `PackField` only one with the form of a pack ID. `TimeField` is `durationMs`; `ts` comes from `SafeLog`. The name of a field is a constant of its type, so another name cannot be made. `agent` has a small copy (README 3.1, rule 6). `gateway`, `sandbox-runner` and `docproc` use the same fields and the same idea.
+There is no method that takes a free text. `CodeField` takes only an enum and writes its `toString()`, so an enum of routes can give the template. `CommitField` takes only a full commit ID, `SqlField` only a SQLSTATE or the name of a constraint, `ProviderField` only a text with the form of a provider ID, `PackField` only one with the form of a pack ID, and `RecordField` only one with the form of a table name. `TimeField` is `durationMs`; `ts` comes from `SafeLog`. The name of a field is a constant of its type, so another name cannot be made. `agent` has a small copy (README 3.1, rule 6). `gateway`, `sandbox-runner` and `docproc` use the same fields and the same idea.
 
 ### 16.3 Logs of foreign libraries
 

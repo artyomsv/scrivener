@@ -5,14 +5,22 @@ import docvault.crypto.KeyBytes;
 import docvault.crypto.LockContext;
 import docvault.crypto.NotOpened;
 import docvault.crypto.Suite1;
+import docvault.service.content.ContentRefusedException;
 import docvault.service.content.RecordFormat;
 import docvault.service.db.Tx;
+import docvault.service.log.Field;
+import docvault.service.log.IdField;
+import docvault.service.log.LogEvent;
+import docvault.service.log.RecordField;
+import docvault.service.log.RecordType;
+import docvault.service.log.SafeLog;
 import docvault.service.session.OpenVault;
 import docvault.service.vault.dao.VaultRef;
 import docvault.service.web.ErrorCode;
 import docvault.service.web.Refusal;
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -43,14 +51,53 @@ public class LockedRecords {
         LockedDataKey row =
                 new LockedDataKey(record.id(), name, record.keyEpoch(), record.lockedKey());
         byte[] envelope = record.lockedContent();
+        byte[] opened = new byte[0];
         try (KeyBytes key = vault.openDataKey(row)) {
-            byte[] opened = SUITE.open(key, envelope, context(vault, name));
+            opened = SUITE.open(key, envelope, context(vault, name));
             return format.read(envelope[0], opened);
         } catch (NotOpened e) {
             Refusal refusal = new Refusal(ErrorCode.INTERNAL_ERROR);
             refusal.initCause(e);
-            throw refusal;
+            throw reported(refusal, format, record);
+        } catch (Refusal | ContentRefusedException e) {
+            // The open vault refuses like this when the data key does not open.
+            throw reported(e, format, record);
+        } finally {
+            Arrays.fill(opened, (byte) 0);
         }
+    }
+
+    /** An unknown format is an alarm (docs/spec/02, section 10). */
+    private static RuntimeException reported(
+            RuntimeException fault, RecordFormat<?> format, LockedRecord record) {
+        if (isUnknownFormat(fault)) {
+            RecordField type =
+                    new RecordField(
+                            RecordField.Name.RECORD_TYPE, new RecordType(format.recordType()));
+            Field[] fields =
+                    idOf(format, record)
+                            .map(id -> new Field[] {type, id})
+                            .orElseGet(() -> new Field[] {type});
+            SafeLog.error(LogEvent.RECORD_FORMAT_UNKNOWN, null, fields);
+        }
+        return fault;
+    }
+
+    private static boolean isUnknownFormat(RuntimeException fault) {
+        if (fault instanceof ContentRefusedException refused) {
+            return refused.reason() == ContentRefusedException.Reason.UNKNOWN_VERSION;
+        }
+        return fault.getCause() instanceof NotOpened cause
+                && cause.reason() == NotOpened.Reason.UNKNOWN_FORMAT;
+    }
+
+    /** The log names no document and no vault (docs/spec/09, section 16.1). */
+    private static Optional<Field> idOf(RecordFormat<?> format, LockedRecord record) {
+        return switch (format.recordType()) {
+            case "unlock_method" -> Optional.of(new IdField(IdField.Name.METHOD_ID, record.id()));
+            case "period" -> Optional.of(new IdField(IdField.Name.PERIOD_ID, record.id()));
+            default -> Optional.empty();
+        };
     }
 
     /**
