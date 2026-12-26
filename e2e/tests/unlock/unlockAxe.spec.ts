@@ -9,11 +9,15 @@ test.use({ trace: "off" });
 const WORDS = {
   en: {
     field: "Vault code",
+    useKey: "Use the recovery key",
+    typeKey: "Type the recovery key from your paper.",
     refused: "This key does not open your vault.",
     tooMany: "Possible again in 4 minutes.",
   },
   de: {
     field: "Tresorcode",
+    useKey: "Wiederherstellungsschlüssel verwenden",
+    typeKey: "Geben Sie den Wiederherstellungsschlüssel von Ihrem Papier ein.",
     refused: "Dieser Schlüssel öffnet Ihren Tresor nicht.",
     tooMany: "In 4 Minuten wieder möglich.",
   },
@@ -50,6 +54,12 @@ for (const language of ["en", "de"] as const) {
         paths.refuseOnce(TOO_MANY);
         await enterTestCode(field);
         await expectNoFaults(page, words.tooMany);
+
+        await page.reload();
+        await page
+          .getByRole("button", { name: words.useKey, exact: true })
+          .click();
+        await expectNoFaults(page, words.typeKey);
       },
     );
   });
