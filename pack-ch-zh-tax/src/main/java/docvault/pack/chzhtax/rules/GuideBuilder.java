@@ -166,7 +166,11 @@ final class GuideBuilder {
             if (useful) {
                 result =
                         Optional.ofNullable(formulas.get(line.id()))
-                                .map(formula -> formula.result(facts, entries, amounts(others)));
+                                .map(formula ->
+                                        missingPart(formula, others)
+                                                .orElseGet(() ->
+                                                        formula.result(
+                                                                facts, entries, amounts(others))));
                 content = content(input, result);
                 result.ifPresent(found -> reasons.addAll(stepCheck.reasons(found, done)));
             }
@@ -191,6 +195,17 @@ final class GuideBuilder {
         return Stream.concat(list, fields(input.lines(), line.column()).stream()).toList();
     }
 
+    /** Without a result. The note of the other line says why, if it has one. */
+    private Optional<Result> missingPart(Formula formula, List<GuideField> others) {
+        Set<String> parts = formula.parts(facts);
+        return others.stream()
+                .filter(field -> parts.contains(field.id()))
+                .filter(field -> field.amount().isEmpty() && !SETTLED.contains(field.state()))
+                .findFirst()
+                .map(field -> field.noteKey().orElse(GuideNotes.PART_MISSING))
+                .map(note -> new Result(List.of(), Optional.empty(), Optional.of(note)));
+    }
+
     private boolean isUseful(LineInputs input, PaperValues papers, List<GuideField> sources) {
         if (input.entries().stream().anyMatch(answers::isGiven)) {
             return true;
@@ -205,6 +220,7 @@ final class GuideBuilder {
                 && (onlyRole
                         || !papers.values().isEmpty()
                         || papers.open()
+                        || input.hasPaper(facts)
                         || sources.stream()
                                 .anyMatch(field -> field.state() != GuideFieldState.EMPTY));
     }
