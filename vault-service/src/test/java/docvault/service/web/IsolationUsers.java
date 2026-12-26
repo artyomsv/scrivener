@@ -143,6 +143,13 @@ final class IsolationUsers implements AutoCloseable {
         records.kinds().forEach(kind -> addRecord(person, kind));
     }
 
+    /**
+     * What the database says. A route that makes a vault can make "hasAVault" of a person wrong.
+     */
+    boolean hasAVaultNow(Person person) {
+        return users.hasAVault(person.sub());
+    }
+
     String rowsOf(Person person) {
         return records.rowsOf(person.sub());
     }

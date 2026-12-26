@@ -101,6 +101,10 @@ public final class TestUsers implements AutoCloseable {
                 });
     }
 
+    public boolean hasAVault(String sub) {
+        return !texts(sub, "SELECT id::text FROM vault.vault").isEmpty();
+    }
+
     void changeVault(String sub, int version) {
         connection.asUser(
                 sub,
