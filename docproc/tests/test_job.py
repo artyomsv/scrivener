@@ -266,13 +266,16 @@ def test_a_packet_without_time_left(run: Run) -> None:
     assert end_of(service) == "job_timeout"
 
 
-def test_the_wait_for_the_packet_ends(run: Run, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_the_wait_for_the_packet_ends(
+    tmp_path: Path, contract: Contract, unit: Certificate, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """With the real pauses, so the time ends in the first one and not in an open connection."""
     monkeypatch.setattr(job, "WAIT_FOR_PACKET", 1)
     service = Service(packet(), {})
-    # The channel of this test makes no pause, so it asks again and again.
-    service.faults = {"POST /job/v1/key": [problem(503, "service_unavailable")] * 100_000}
+    service.faults = {"POST /job/v1/key": [problem(503, "service_unavailable")] * 3}
 
-    run(service)
+    with FakeGateway(unit.file, unit.key, service) as gateway:
+        Job(Channel(gateway.url, unit.pem), contract, tmp_path, {}).run()
 
     assert end_of(service) == "job_timeout"
 
