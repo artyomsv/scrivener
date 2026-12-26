@@ -631,6 +631,11 @@ export const en: Record<string, string> = {
     "Interest statement: type this account as one line of its own.",
   "ch-zh-tax.note.bank_unclear":
     "It is open whether this paper is an electronic tax statement (eSteuerauszug) with barcode pages. Please check or add the field for it.",
+  "ch-zh-tax.note.total_compare":
+    "ZHprivateTax calculates this total itself. Use it only to compare.",
+  "ch-zh-tax.note.deductions_above_income":
+    "The deductions are higher than the income. Please check what the form asks for here.",
+  "ch-zh-tax.step.income_less_deductions": "Income less deductions",
   "ch-zh-tax.step.add_amounts": "Sum",
   "ch-zh-tax.step.round_to_francs": "Rounded to whole francs",
   "ch-zh-tax.step.round_to_five_rappen": "Rounded to 5 Rappen",

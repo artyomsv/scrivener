@@ -651,6 +651,11 @@ export const de: Record<string, string> = {
     "Zinsausweis: Erfassen Sie dieses Konto als eine eigene Zeile.",
   "ch-zh-tax.note.bank_unclear":
     "Es ist offen, ob dieses Papier ein eSteuerauszug mit Barcode-Seiten ist. Bitte prüfen oder ergänzen Sie das Feld «eSteuerauszug».",
+  "ch-zh-tax.note.total_compare":
+    "ZHprivateTax rechnet dieses Total selbst. Vergleichen Sie nur.",
+  "ch-zh-tax.note.deductions_above_income":
+    "Die Abzüge sind höher als die Einkünfte. Bitte prüfen, was das Formular hier verlangt.",
+  "ch-zh-tax.step.income_less_deductions": "Einkünfte abzüglich Abzüge",
   "ch-zh-tax.step.add_amounts": "Summe",
   "ch-zh-tax.step.round_to_francs": "Auf ganze Franken gerundet",
   "ch-zh-tax.step.round_to_five_rappen": "Auf 5 Rappen gerundet",

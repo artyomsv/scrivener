@@ -675,7 +675,9 @@ Codes in the order of the form, read on 25.12.2026. "One" and "Two" = columns (1
 
 ### 10.4 Totals
 
-Lines 199, 299, 310, 350, 390, 460 and 490 are totals. An `EMPTY` line is not 0. A total is `READY` only if each line in it is `READY`, `EMPTY` or `IMPORT_IN_FORM`, **and** the user gave the own entry `complete_income`, `complete_deductions` or `complete_assets` for its part. The guide says that ZHprivateTax calculates the totals itself. Our totals are for comparison.
+Lines 199, 299, 310, 350, 390, 460 and 490 are totals. An `EMPTY` line is not 0. A total is `READY` only if each line in it is `READY`, `EMPTY` or `IMPORT_IN_FORM`, **and** the user gave the own entry `complete_income`, `complete_deductions` or `complete_assets` for its part. The guide says that ZHprivateTax calculates the totals itself. Our totals are for comparison: a clear total has the note `ch-zh-tax.note.total_compare`.
+
+A total has no amount as long as a line in it needs a check and has none, because the sum would look complete. It then shows the note of that line, or `ch-zh-tax.note.part_missing`. In 310 and 490, a side without an amount counts as nothing only if the user said so: `complete_income` for 199, `complete_deductions` for 299, `complete_assets` for 460. So 310 needs all three answers of its two sides: `complete_income`, `complete_deductions` and `full_year_zurich`.
 
 The return is `READY` (README 9.8) when every line that is not `EMPTY` is `READY`, or is `IMPORT_IN_FORM` with checked totals.
 
@@ -702,7 +704,7 @@ Names: `min`, `max`, `clamp(x, low, high)`. `S` = state column, `F` = federal co
 | C03 | 140 to 143 | Daily and family allowances with `paid_directly` = yes. `UNEMPLOYMENT` goes to 140/141, the rest to 142/143. A family allowance belongs to the person of its paper, also if the value names a `CHILD`: the form has a line for each parent and none for a child. If the paper itself is of a child, the user gives it to the parent who gets the money |
 | C04 | 539, 542, 150 | Column A = sum of `income_a`. Column B = sum of `income_b`. 150 = A + B. The interest of an account goes to A or B by 6.3 |
 | C05 | 540 | 35% of line 539, rounded by 10.5. Compare with the claims on the papers, see below |
-| C06 | 199 | Sum of income lines |
+| C06 | 199 | Sum of the income lines, each one rounded. Needs `complete_income` and `full_year_zurich` (10.4) |
 | C07 | Travel (201/202/204/205) | `PUBLIC`: ticket cost (201). `BICYCLE`: flat amount (202). `CAR`, `MOTORCYCLE`: days x km per day x rate (204), only with a `travel_reason`. 205 = `min(201 + 202 + 204, travel limit S or F)`. More than 240 days: `NEEDS_CHECK`. Box F crossed: 0, with a note, in the line of the `travel_kind` and in 205 |
 | C08 | Meals (206/208) | `min(meal days x day rate, year limit)`. Box G crossed: reduced rate and limit (206). Else full rate and limit (208) |
 | C09 | Shift (210) | `min(shift days x day rate, year limit)`. A day counts for C08 or C09, not for both: see the note below |
@@ -721,8 +723,8 @@ Names: `min`, `max`, `clamp(x, low, high)`. `S` = state column, `F` = federal co
 | C22 | 284 | Party donations: `min(sum, limit)`, for the receipts with `receiver_kind` = `PARTY`. The limit is that of a couple or of a single person. Other content: own entry |
 | C23 | 376 | Per child: `min(allowed cost, limit)`. Allowed cost = `costs_total` - `meals_part` - `subsidy`. If `costs_flat` = yes, S: `costs_total` less `childcare_flat_part`; F: `NEEDS_CHECK`, no source yet (section 12). Child in its 14th year: `NEEDS_CHECK`, only costs before the birthday count. Older: its costs do not count. Only with `childcare_allowed` = yes |
 | C24 | 290 | Only with a `PARTNER` and two earned incomes. Rest income of a person = earned income - job costs - 3a - purchase 2nd pillar. `L` = the lower rest income. S: `min(L, 6'200)`. F: `L <= 0`: 0. `L < 8'600`: `L`. Else `clamp(50% x L, 8'600, 14'100)` |
-| C25 | 299 | Sum of the deduction lines per column |
-| C26 | 310 | 199 - 299 |
+| C25 | 299 | Sum of the deduction lines per column, each one rounded. The amounts really paid (262, 263, 276, 278) are not in it. Needs `complete_deductions` and `full_year_zurich` (10.4) |
+| C26 | 310 | 199 - 299 per column. A result below 0: `NEEDS_CHECK` with the note `ch-zh-tax.note.deductions_above_income` |
 | C27 | 320 | Own health costs - 5% x 310, not below 0, per column. Own health costs = `own_share_total` + `not_covered` + bills with `in_insurer_overview` = no, minus reimbursement |
 | C28 | 324 | Charity donations: 0 if the year sum is below CHF 100, else `min(sum, 20% x 310)` |
 | C29 | 350 | 310 - 320 - 324 |
@@ -1237,7 +1239,7 @@ G1 to G4 and G8 to G11 are settled: README, sections 9.9 and 16, has the change.
 | Full-year guide and forms 2026 | Look at the forms page of the canton in January 2027 |
 | Year of a medical bill: bill date or payment date | Corpus: ZStB 32.1, federal circular 11; else tax office |
 | Rounding of the lines of the forms 300, 355, 360, 365, 367 and 370. Form 340 says it (10.5) | Demo of ZHprivateTax; else tax office |
-| Line 490 with more debts than assets (C35): 0 or an amount below 0 | Demo of ZHprivateTax; else tax office |
+| Line 310 with more deductions than income (C26), and line 490 with more debts than assets (C35): 0 or an amount below 0 | Demo of ZHprivateTax; else tax office |
 | A paper of an older child or a supported person keeps the totals open (C33). Leave it out instead? | Owner, before the page of the guide is built |
 | Amounts in the lists for childcare and health costs (section 14) | ZStB 34.1, no. 46, and ZStB 32.1; else tax office |
 | Papers of the guide that have no attachment (section 14): a list for line 284, and the confirmation of the employer or doctor for a car | Owner: more attachments, or a text on the page |

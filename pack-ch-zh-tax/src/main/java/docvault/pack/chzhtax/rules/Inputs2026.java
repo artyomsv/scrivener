@@ -185,7 +185,10 @@ final class Inputs2026 {
         return List.of(
                 line(section, 199).lines("income", 199).build(),
                 line(section, 299).lines("deductions", 299).build(),
-                line(section, 310).lines(section, 199, 299).build(),
+                line(section, 310)
+                        .answers("complete_income", "complete_deductions", "full_year_zurich")
+                        .lines(section, 199, 299)
+                        .build(),
                 line(section, 320).lines("health", 320).build(),
                 line(section, 324)
                         .paper("donation_receipt", "amount", CHARITY)
