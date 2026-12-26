@@ -36,6 +36,9 @@ class RealmTemplateTest extends ArchitectureTest {
     private static final String RIGHT =
             "docvault-accounts must have the right to manage users, and nobody more";
 
+    private static final String SCOPES =
+            "docvault-web: other scopes than acr, basic, profile and roles";
+
     /** A change of the template, and the words that the rule must find for it. */
     private record Fault(String from, String to, String finding) {}
 
@@ -68,11 +71,14 @@ class RealmTemplateTest extends ArchitectureTest {
                     new Fault(
                             "\"optionalClientScopes\": []",
                             "\"optionalClientScopes\": [\"offline_access\"]",
-                            "docvault-web: a renewed login looks like a new one"),
+                            SCOPES),
+                    new Fault("\"acr\", \"basic\"", "\"offline_access\", \"basic\"", SCOPES),
+                    new Fault("\"acr\", \"basic\"", "\"basic\"", SCOPES),
                     new Fault(
-                            "\"acr\", \"basic\"",
-                            "\"offline_access\", \"basic\"",
-                            "docvault-web: a renewed login looks like a new one"),
+                            "\"defaultClientScopes\": [\"acr\", \"basic\", \"profile\", \"roles\"],"
+                                    + "\n      \"optionalClientScopes\": []",
+                            "\"TEST\": []",
+                            SCOPES),
                     new Fault(
                             "\"included.custom.audience\"",
                             "\"TEST\"",

@@ -728,6 +728,7 @@ A thief of the `docvault-accounts` secret who knows the ID of a user can delete 
 | Access token | 5 min |
 | Login session idle / max | 60 min / 10 h (T). The maximum must be equal to `docvault.session.login-max` (part 01). The vault has its own, shorter limits (L01, L02) |
 | Refresh token | used once, then replaced |
+| Scopes of `docvault-web` | Default: `acr`, `basic`, `profile`, `roles`. Optional: none. Both lists stand in the template, because Keycloak else takes those of the realm. The fresh login needs `acr` (part 01, section 12.2) |
 | Realm roles | `operator`, `corpus-editor`, `sandbox-runner`. No default role with rights: the default role of Keycloak holds no other role. The template also names `offline_access` and `uma_authorization`, because Keycloak gives them to each user when they are missing |
 | Login event log | kept 30 days (T). It holds user names and addresses, no vault data. It is only in the database: no login event goes to the log of the container. Two settings of section 16.4 keep the names of users out of this log |
 | Languages | `de`, `en`. The browser decides, else `de` |

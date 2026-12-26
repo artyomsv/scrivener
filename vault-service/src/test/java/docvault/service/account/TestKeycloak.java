@@ -34,7 +34,7 @@ public final class TestKeycloak implements QuarkusTestResourceLifecycleManager {
     static final Duration TOKEN_LIFE = Duration.ofSeconds(5);
 
     /** L06 is 5 minutes. */
-    static final Duration FRESH = Duration.ofSeconds(10);
+    static final Duration FRESH = Duration.ofSeconds(12);
 
     static final String PASSWORD = "test.keycloak.password";
     static final String KEY = "test.keycloak.key";

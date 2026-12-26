@@ -8,8 +8,10 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import docvault.arch.Covers;
+import docvault.service.account.TestBrowser;
 import docvault.service.db.PoolSettings;
 import docvault.service.ops.TestCertificate;
+import docvault.service.ops.TestTokenKey;
 import io.quarkus.test.common.WithTestResource;
 import io.quarkus.test.junit.QuarkusTest;
 import java.io.IOException;
@@ -94,7 +96,6 @@ class LoginPathsTest {
         TestApi.assertHeaders(response);
     }
 
-    /** Quarkus refuses a token with another nonce. FreshLogins needs the nonce of each login. */
     @Test
     void eachLoginHasItsOwnNonce() throws Exception {
         String first = queryOfKeycloak(api.get(LOGIN)).get("nonce");
@@ -179,6 +180,28 @@ class LoginPathsTest {
 
         assertAtTheStartPage(back);
         assertFalse(back.headers().toString().contains("CANARY-"), () -> back.headers().toString());
+    }
+
+    /** FreshLogins trusts the nonce, so it must be the one of this login. */
+    @Test
+    void aTokenWithAnotherNonceIsRefused() throws Exception {
+        HttpResponse<String> login = api.get(LOGIN);
+        String right = queryOfKeycloak(login).get("nonce");
+
+        assertEquals(
+                "https://localhost:" + TestApi.PORT + CALLBACK,
+                TestApi.header(backWith(login, right), "Location"));
+        assertAtTheStartPage(backWith(api.get(LOGIN), right));
+    }
+
+    private HttpResponse<String> backWith(HttpResponse<String> login, String nonce)
+            throws IOException, InterruptedException {
+        String person = TestBrowser.person("TEST-user", "TEST-sid");
+        String code = TestTokenKey.code(person + ", \"nonce\": \"" + nonce + "\"", person);
+        String path = CALLBACK + "?code=" + code + "&state=";
+        return api.send(
+                api.request("GET", path + queryOfKeycloak(login).get("state"), "")
+                        .header("Cookie", stateCookie(login).split(";", 2)[0]));
     }
 
     /** Keycloak answers, so the page must not say that it does not. */

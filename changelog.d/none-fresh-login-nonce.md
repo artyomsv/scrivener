@@ -1,1 +1,1 @@
-Only a login that came directly from Keycloak is fresh. No action uses this rule yet
+Only a login with the password, directly from Keycloak, is fresh. No action uses this rule yet

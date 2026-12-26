@@ -14,8 +14,8 @@ import org.eclipse.microprofile.config.inject.ConfigProperty;
  * this when it needs the person but no open vault.
  *
  * <p>The time alone is not enough. Keycloak keeps it for its whole session, so after a new login of
- * the person, an old copy of the login cookie gets the new time with its next token. A renewed
- * token is therefore never fresh.
+ * the person, an old copy of the login cookie gets the new time with its next token. A copy of the
+ * cookie of Keycloak gets it with a new login. So the password must belong to this very token.
  */
 @Singleton
 public class FreshLogins {
@@ -38,7 +38,10 @@ public class FreshLogins {
         this.clock = clock;
     }
 
-    /** Refuses a login that is too old or was renewed. The page then asks for a fresh one. */
+    /**
+     * Refuses a login that is too old, or that needed no password. The page then asks for a fresh
+     * one.
+     */
     public void require(Login login) {
         if (!isFresh(login)) {
             throw new Refusal(ErrorCode.FRESH_LOGIN_REQUIRED);
@@ -46,7 +49,7 @@ public class FreshLogins {
     }
 
     boolean isFresh(Login login) {
-        return !login.isRenewed() && isFresh(login.at(), clock.instant(), most);
+        return login.byPassword() && isFresh(login.at(), clock.instant(), most);
     }
 
     static boolean isFresh(Instant login, Instant now, Duration most) {

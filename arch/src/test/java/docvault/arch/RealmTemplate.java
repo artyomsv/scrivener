@@ -8,7 +8,6 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.regex.Pattern;
-import java.util.stream.Stream;
 
 /**
  * The realm template of Keycloak. It says what breaks part 09, section 11. A text never names a
@@ -223,9 +222,12 @@ record RealmTemplate(YamlNode root) {
         if (!name.equals("account") && !client.has("publicClient", "false")) {
             problems.add("it needs no secret");
         }
-        // A renewed token of this scope keeps the nonce, and FreshLogins would take it for a login.
-        if (login && scopes(client).contains("offline_access")) {
-            problems.add("a renewed login looks like a new one");
+        // FreshLogins needs "acr", and with "offline_access" a renewed token would keep the nonce.
+        // Without a list, Keycloak takes the one of the realm.
+        if (login
+                && !(client.has("defaultClientScopes", "[acr, basic, profile, roles]")
+                        && client.has("optionalClientScopes", "[]"))) {
+            problems.add("other scopes than acr, basic, profile and roles");
         }
         if (!addresses(client).equals(login ? addressesOfTheApp() : Map.of())) {
             problems.add("other addresses than those of the app");
@@ -237,12 +239,6 @@ record RealmTemplate(YamlNode root) {
             problems.add("other roles in its token");
         }
         return problems;
-    }
-
-    private static List<String> scopes(YamlNode client) {
-        return Stream.of("defaultClientScopes", "optionalClientScopes")
-                .flatMap(key -> client.at(key).items().stream())
-                .toList();
     }
 
     private static Map<String, String> addressesOfTheApp() {
