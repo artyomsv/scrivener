@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import type { Page } from "@playwright/test";
+import { takePicture } from "./picture.ts";
 
 // T-REF-01: the reference design on the left, the built page on the right (part 10, section 14.3).
 // A person compares them. A difference makes no test red.
@@ -125,7 +126,7 @@ export async function compareWithReference(
     await showIn(page, picture);
     if (state !== DIALOG) await showWholePage(page);
     // The reference shows a dialog in one window, and a page in its full height.
-    const built = await page.screenshot({
+    const built = await takePicture(page, {
       fullPage: state !== DIALOG,
       animations: "disabled",
       scale: "css",

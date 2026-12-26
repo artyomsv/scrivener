@@ -816,7 +816,7 @@ Rules for the Java side:
 
 1. Each request and answer is a record in the `web`-facing package of its feature, never a DAO row or a pack record with behaviour.
 2. Each resource method has an operation ID in the form `<feature><Action>`, for example `documentQuery`. IDs are unique.
-3. Each method names its state with one annotation: `@Needs(State.V)`, and if needed `@FreshCheck(CheckPurpose.EXPORT)`, `@Idempotent`, `@Versioned`. The filters read these annotations. The OpenAPI file gets them as `x-needs`, `x-fresh-check`, `x-idempotent`. A method without `@Needs` stops the build (test in `arch`).
+3. Each method names its state with one annotation: `@Needs(State.V)`, and if needed `@FreshCheck(CheckPurpose.EXPORT)`, `@Idempotent`, `@Versioned`. `@FreshCheck` can name more than one purpose, if the body decides. The filters read these annotations. The OpenAPI file gets them as `x-needs`, `x-fresh-check` (a list), `x-idempotent`. A method without `@Needs` stops the build (test in `arch`).
 4. Enums become text unions. An optional field is not in `required`. No field is `nullable`, except in PATCH bodies and in `CompareView`.
 5. The special error codes stand in `@SpecialErrors` and in the file as `x-errors`. A test calls the mapper for each code of README, section 11, and compares the status.
 6. Raw paths have `format: binary`, and the client has own functions for them.

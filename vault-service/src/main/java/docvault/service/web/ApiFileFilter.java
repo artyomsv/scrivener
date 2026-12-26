@@ -47,7 +47,9 @@ public class ApiFileFilter implements OASFilter {
             onValue(
                     method,
                     FreshCheck.class,
-                    purpose -> operation.addExtension("x-fresh-check", purpose.asEnum()));
+                    purposes ->
+                            operation.addExtension(
+                                    "x-fresh-check", List.of(purposes.asEnumArray())));
             onValue(
                     method,
                     SpecialErrors.class,

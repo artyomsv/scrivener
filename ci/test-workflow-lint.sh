@@ -62,7 +62,7 @@ test_clean() {
   mkdir "$tree"
   git ls-files -z -- .github ci | xargs -0 cp --parents -t "$tree"
   git -C "$tree" init -q -b TEST
-  expect "the workflows of this repository" 0 "ok   own rules" "ok   actionlint" "ok   zizmor"
+  expect "the workflows of this repository" 0 "ok   own rules" "ok   no login to a registry" "ok   actionlint" "ok   zizmor"
   workflow push ubuntu-24.04 "      - uses: $checkout
         with:
           persist-credentials: false
@@ -170,6 +170,38 @@ runs:
   rm "$tree/$action"
 }
 
+# "%" stands inside each planted word, so that the check does not find this file.
+login() { # title, text of a script
+  plant ci/TEST-planted.sh <<<"${2//%/}"
+  expect "$1" 1 "ci/TEST-planted.sh:" ": login to a registry is not permitted here" "RED  no login to a registry"
+  if grep -qF TEST-word "$work/log"; then fail "$1: the log holds the text of the line"; fi
+}
+
+test_logins() {
+  local harmless
+  login "a login of Docker" 'docker log%in ghcr.io --username TEST --password TEST-word'
+  login "a login over two lines" $'docker \\\n  --config TEST \\\n  log%in ghcr.io --password TEST-word'
+  login "a login of a program in a variable" '"$helm" registry log%in ghcr.io'
+  login "a login of crane" 'crane auth log%in ghcr.io'
+  login "a login of oras after another command" 'cd TEST && oras log%in ghcr.io'
+  login "a login of skopeo" 'skopeo log%in ghcr.io'
+  login "a login from JavaScript" 'spawnSync("docker", ["log%in", "ghcr.io"]);'
+  login "a login in the words of a copy" 'skopeo copy --dest-cr%eds=TEST:TEST-word TEST-a TEST-b'
+  login "a login in the settings of Docker" $'echo \'{"au%ths": {}}\' >TEST'
+  harmless=$'# docker log%in\ndocker run TEST | grep login\ndocker run TEST --set login.url=TEST tests/login/TEST'
+  plant ci/TEST-planted.sh <<<"${harmless//%/}"
+  rm -f "$tree/$planted"
+  expect "text that is no login" 0
+  rm "$tree/ci/TEST-planted.sh"
+  workflow push $'ubuntu-24.04\n    container:\n      image: TEST\n      credentials:\n        username: TEST\n        password: ${{ secrets.TEST }}' \
+    '      - run: echo TEST' | plant "$planted"
+  expect "a login for the container of a job" 1 "$planted: login to a registry is not permitted: credentials in job TEST-a"
+  rm "$tree/$planted"
+  sed -i '/docker log[i]n/d' "$tree/ci/first-push.sh"
+  expect "a file of the list without a login" 1 "ci/first-push.sh: has no login to a registry"
+  cp ci/first-push.sh "$tree/ci/first-push.sh"
+}
+
 test_tools() {
   steps "only actionlint knows: a step that does not exist" '      - run: echo TEST
         if: steps.TEST-missing.outcome == '"'success'" 'is not defined in object type' "ok   own rules" "RED  actionlint"
@@ -201,6 +233,7 @@ test_actions
 test_triggers_and_runners
 test_base
 test_run
+test_logins
 test_tools
 test_not_run
 echo "All planted faults were found"
