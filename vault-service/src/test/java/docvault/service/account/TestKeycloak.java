@@ -23,9 +23,10 @@ import org.testcontainers.images.builder.Transferable;
 import org.testcontainers.utility.DockerImageName;
 
 /**
- * The real Keycloak with the realm template, in the place of the TestIssuer. Two things differ: a
- * token lives only some seconds, and there are people, who already have their second factor. How a
- * person sets it up is a case of ci/test-keycloak-realm.sh and of LoginTest in stack-tests.
+ * The real Keycloak with the realm template, in the place of the TestIssuer. Three things differ: a
+ * token lives only some seconds, the service waits less long for an answer, and there are people,
+ * who already have their second factor. How a person sets it up is a case of
+ * ci/test-keycloak-realm.sh and of LoginTest in stack-tests.
  */
 public final class TestKeycloak implements QuarkusTestResourceLifecycleManager {
 
@@ -86,6 +87,8 @@ public final class TestKeycloak implements QuarkusTestResourceLifecycleManager {
         wrongTarget = URI.create(settings.get("docvault.login.url")).getPort();
         silent = silentPort();
         settings.put("docvault.login.url", "https://localhost:" + door.port() + "/realms/docvault");
+        // The service has 10 seconds, and MeTest looks at that value.
+        settings.put("quarkus.oidc.connection-timeout", "3S");
         settings.put(PASSWORD, password);
         settings.put(KEY, key);
         return settings;

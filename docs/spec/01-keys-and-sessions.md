@@ -732,6 +732,7 @@ Setup: Quarkus OIDC, code flow, one confidential client. Values taken from code-
 | Setting `quarkus.oidc.` | Value | Why |
 |---|---|---|
 | `application-type` | `web-app` for `/api` | The browser never sees a token |
+| `connection-timeout` | `10S` (default, T) | So long Quarkus waits for Keycloak when it changes a code into tokens or renews them |
 | `authentication.pkce-required` | `true` | |
 | `authentication.cookie-path` | `/api` | |
 | `authentication.redirect-path` | `/api/auth/callback` | Must be inside the cookie path |

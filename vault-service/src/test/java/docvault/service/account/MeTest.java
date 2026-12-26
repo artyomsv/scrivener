@@ -14,6 +14,7 @@ import io.vertx.core.json.JsonArray;
 import io.vertx.core.json.JsonObject;
 import java.net.http.HttpResponse;
 import java.util.List;
+import org.eclipse.microprofile.config.ConfigProvider;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -49,6 +50,15 @@ class MeTest {
     @AfterAll
     static void deleteTheUsers() {
         users.close();
+    }
+
+    /** TestKeycloak sets a shorter one. */
+    @Test
+    void quarkusWaitsTenSecondsForKeycloak() {
+        assertEquals(
+                "10S",
+                ConfigProvider.getConfig()
+                        .getValue("quarkus.oidc.connection-timeout", String.class));
     }
 
     /** The whole answer, so a new field is seen here. */
