@@ -5,11 +5,8 @@ import docvault.pack.api.DocumentFact;
 import docvault.pack.api.DocumentTypeDef;
 import docvault.pack.api.FieldDef;
 import docvault.pack.api.ItemState;
-import docvault.pack.api.PersonFact;
 import docvault.pack.api.ValueFact;
 import docvault.pack.api.YearFacts;
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -18,10 +15,7 @@ import java.util.UUID;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
-/**
- * Which papers of a year are here and which are missing (docs/spec/07, section 8). It does not look
- * at the year before.
- */
+/** Which papers of a year are here and which are missing (docs/spec/07, section 8). */
 public final class ChecklistRules {
 
     static final String PREFIX = "ch-zh-tax.check.";
@@ -31,21 +25,30 @@ public final class ChecklistRules {
             List.of("period_from", "period_to", "valid_from", "valid_to", "invoice_date", "date");
 
     private final YearFacts facts;
+    private final ChecklistKeys keys;
+    private final ChecklistOwners owners;
     private final Map<String, Set<String>> keyFields;
 
-    private ChecklistRules(YearFacts facts, Map<String, Set<String>> keyFields) {
+    private ChecklistRules(
+            YearFacts facts, Optional<YearFacts> previous, Map<String, Set<String>> keyFields) {
         this.facts = facts;
+        this.keys = new ChecklistKeys(facts, previous);
+        this.owners = keys.owners();
         this.keyFields = keyFields;
     }
 
     /**
      * The items in the order of the table.
      *
+     * @param previous the year before. Empty when nothing is known about it
      * @param types all document types of the pack
      * @param fields all fields of the pack. They say which values are key values
      */
     public static List<ChecklistItem> items(
-            YearFacts facts, List<DocumentTypeDef> types, List<FieldDef> fields) {
+            YearFacts facts,
+            Optional<YearFacts> previous,
+            List<DocumentTypeDef> types,
+            List<FieldDef> fields) {
         Set<String> keyAmounts =
                 fields.stream()
                         .filter(FieldDef::keyAmount)
@@ -60,89 +63,43 @@ public final class ChecklistRules {
                                                 type.fieldIds().stream()
                                                         .filter(keyAmounts::contains)
                                                         .collect(Collectors.toSet())));
-        ChecklistRules rules = new ChecklistRules(facts, keyFields);
+        ChecklistRules rules = new ChecklistRules(facts, previous, keyFields);
         return ChecklistRow.ALL.stream().flatMap(rules::items).toList();
     }
 
+    /** The text key of each row, also of one that shows only what is missing. */
+    public static Set<String> nameKeys() {
+        return ChecklistRow.ALL.stream()
+                .map(row -> PREFIX + row.id())
+                .collect(Collectors.toUnmodifiableSet());
+    }
+
     private Stream<ChecklistItem> items(ChecklistRow row) {
-        Map<ChecklistKey, List<DocumentFact>> items = new LinkedHashMap<>();
-        expected(row).forEach(person -> items.put(key(person, ""), new ArrayList<>()));
-        facts.documents().stream()
-                .filter(paper -> isOf(row, paper))
-                .forEach(paper ->
-                        keys(row, paper)
-                                .forEach(key ->
-                                        items.computeIfAbsent(key, none -> new ArrayList<>())
-                                                .add(paper)));
-        return items.entrySet().stream().map(item -> item(row, item.getKey(), item.getValue()));
+        Map<ChecklistKey, List<DocumentFact>> papers = keys.papers(row);
+        Map<ChecklistKey, List<DocumentFact>> before = keys.papersBefore(row);
+        return keys.all(row).stream()
+                .map(key ->
+                        item(
+                                row,
+                                key,
+                                papers.getOrDefault(key, List.of()),
+                                before.getOrDefault(key, List.of())));
     }
 
-    private static boolean isOf(ChecklistRow row, DocumentFact paper) {
-        return row.types().stream().anyMatch(type -> PaperPart.isOf(paper, type));
-    }
-
-    /** At least one for a row that is expected once a year, also if nobody is known yet. */
-    private List<Optional<UUID>> expected(ChecklistRow row) {
-        if (!row.hasPersons()) {
-            return row.expected().isEmpty() ? List.of() : List.of(primary());
-        }
-        return facts.persons().stream()
-                .filter(person -> row.isExpectedOf(person, facts.year()))
-                .map(person -> Optional.of(person.personId()))
-                .toList();
-    }
-
-    private Optional<UUID> primary() {
-        return facts.persons().stream()
-                .filter(person -> person.role().equals("PRIMARY"))
-                .map(PersonFact::personId)
-                .findFirst();
-    }
-
-    private Stream<ChecklistKey> keys(ChecklistRow row, DocumentFact paper) {
-        String issuer = row.hasIssuers() ? IssuerName.folded(paper.issuer().orElse("")) : "";
-        List<Optional<UUID>> owners = row.hasPersons() ? owners(row, paper) : List.of(primary());
-        return owners.stream().map(owner -> key(owner, issuer));
-    }
-
-    private static ChecklistKey key(Optional<UUID> person, String issuer) {
-        return new ChecklistKey(person, issuer);
-    }
-
-    /** A paper that names nobody can be the paper of each expected person. */
-    private List<Optional<UUID>> owners(ChecklistRow row, DocumentFact paper) {
-        List<Optional<UUID>> named = named(row, paper).map(Optional::of).toList();
-        if (!named.isEmpty()) {
-            return named;
-        }
-        List<Optional<UUID>> expected = expected(row);
-        return expected.isEmpty() ? List.of(primary()) : expected;
-    }
-
-    /** One paper can hold amounts of several persons, for example the premiums of a family. */
-    private Stream<UUID> named(ChecklistRow row, DocumentFact paper) {
-        return Stream.concat(
-                        paper.personId().stream(),
-                        paper.values().stream().flatMap(value -> value.personId().stream()))
-                .distinct()
-                .filter(person -> row.per() != ChecklistRow.Per.CHILD || isChild(person));
-    }
-
-    private boolean isChild(UUID personId) {
-        return facts.persons().stream()
-                .filter(person -> person.personId().equals(personId))
-                .anyMatch(person -> person.role().equals("CHILD"));
-    }
-
-    private ChecklistItem item(ChecklistRow row, ChecklistKey key, List<DocumentFact> papers) {
+    private ChecklistItem item(
+            ChecklistRow row,
+            ChecklistKey key,
+            List<DocumentFact> papers,
+            List<DocumentFact> before) {
+        List<DocumentFact> both = Stream.concat(papers.stream(), before.stream()).toList();
         return new ChecklistItem(
                 key.id(row),
                 PREFIX + row.id(),
                 state(row, papers),
                 papers.stream().map(DocumentFact::documentId).toList(),
-                /* seenInPreviousYear= */ false,
-                shownPerson(row, key, papers),
-                shownIssuer(row, papers));
+                !before.isEmpty(),
+                shownPerson(row, key, both),
+                shownIssuer(row, both));
     }
 
     /** The ID can hold the first person only because it needs one. The user must not read that. */
@@ -153,9 +110,9 @@ public final class ChecklistRules {
         }
         return key.personId()
                 .filter(person ->
-                        expected(row).contains(key.personId())
+                        keys.persons(row).contains(person)
                                 || papers.stream()
-                                        .flatMap(paper -> named(row, paper))
+                                        .flatMap(paper -> owners.named(row, paper))
                                         .anyMatch(person::equals));
     }
 
@@ -179,7 +136,7 @@ public final class ChecklistRules {
     }
 
     private boolean isChecked(ChecklistRow row, DocumentFact paper) {
-        boolean hasOwner = !row.hasPersons() || named(row, paper).findAny().isPresent();
+        boolean hasOwner = !row.hasPersons() || owners.named(row, paper).findAny().isPresent();
         List<ValueFact> values = keyValues(paper);
         return hasOwner
                 && !values.isEmpty()

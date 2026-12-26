@@ -16,6 +16,31 @@ final class IssuerName {
 
     private static final Pattern NO_WORD = Pattern.compile("[^\\p{L}\\p{N}]+");
 
+    /** Not after one letter with a dot: a longer row of letters can be the initials of a person. */
+    private static final String NO_INITIAL_BEFORE =
+            "(?<![\\p{L}\\p{N}])(?<!(?<![\\p{L}\\p{N}])\\p{L}\\.\\p{Z}?)";
+
+    private static final String NO_INITIAL_AFTER =
+            "(?![\\p{L}\\p{N}])(?!\\.(?:\\p{L}(?![\\p{L}\\p{N}])|\\p{Z}\\p{L}(?:\\.|$)))";
+
+    /** With dots and no space, at each place of a name. */
+    private static final Pattern DOTTED_FORM =
+            Pattern.compile(
+                    NO_INITIAL_BEFORE
+                            + "(?:s\\.?a\\.?\\p{Z}?r\\.\\p{Z}?l|g\\.m\\.b\\.h|s\\.a|a\\.g)"
+                            + NO_INITIAL_AFTER);
+
+    /**
+     * With spaces only at the end. Before another word, "S. A." can be the initials of a person.
+     */
+    private static final Pattern SPACED_FORM =
+            Pattern.compile(
+                    "(?<=[\\p{L}\\p{N}][^\\p{L}\\p{N}]{1,4})"
+                            + NO_INITIAL_BEFORE
+                            + "(?:s\\.\\p{Z}?a\\.?\\p{Z}?r\\.\\p{Z}?l"
+                            + "|g\\.\\p{Z}?m\\.\\p{Z}?b\\.\\p{Z}?h"
+                            + "|s\\.\\p{Z}?a|a\\.\\p{Z}?g)[^\\p{L}\\p{N}]*$");
+
     /** Shorter words must be equal. So "paper 1" and "paper 10" are two names. */
     private static final int COMMON_START = 3;
 
@@ -25,8 +50,11 @@ final class IssuerName {
 
     /** A missing name can be each name. */
     static boolean canBeOne(String one, String other) {
-        List<String> first = words(one);
-        List<String> second = words(other);
+        return canBeOne(words(one), words(other))
+                || canBeOne(words(writtenOut(one)), words(writtenOut(other)));
+    }
+
+    private static boolean canBeOne(List<String> first, List<String> second) {
         String joined = String.join("", first);
         String otherJoined = String.join("", second);
         return joined.startsWith(otherJoined)
@@ -37,9 +65,21 @@ final class IssuerName {
                 || isShortFor(second, joined);
     }
 
-    /** The same for two spellings that differ only in their form, not in their words. */
+    /**
+     * The same for two spellings that differ only in their form, not in their words. It is in the
+     * ID of a checklist item, so a change of it loses marks.
+     */
     static String folded(String name) {
-        return String.join("", words(name));
+        return String.join("", words(writtenOut(name)));
+    }
+
+    /** "ue" for "ü". A written "ue" stays, so two different names never become one. */
+    private static String writtenOut(String name) {
+        return Normalizer.normalize(name, Normalizer.Form.NFC)
+                .toLowerCase(Locale.ROOT)
+                .replace("ä", "ae")
+                .replace("ö", "oe")
+                .replace("ü", "ue");
     }
 
     private static List<String> words(String name) {
@@ -47,7 +87,8 @@ final class IssuerName {
                 Normalizer.normalize(name, Normalizer.Form.NFD)
                         .replaceAll("\\p{M}", "")
                         .toLowerCase(Locale.ROOT);
-        return NO_WORD.splitAsStream(plain)
+        String dotted = DOTTED_FORM.matcher(plain).replaceAll(" ");
+        return NO_WORD.splitAsStream(SPACED_FORM.matcher(dotted).replaceAll(" "))
                 .filter(word -> !word.isEmpty() && !LEGAL_FORMS.contains(word))
                 .toList();
     }
