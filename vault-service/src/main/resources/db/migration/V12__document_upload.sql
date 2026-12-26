@@ -44,3 +44,4 @@ ALTER TABLE vault.document ENABLE ROW LEVEL SECURITY;
 ALTER TABLE vault.document FORCE ROW LEVEL SECURITY;
 CREATE POLICY user_rows ON vault.document FOR ALL TO docvault_app
   USING (vault.may_access(vault_id)) WITH CHECK (vault.may_access(vault_id));
+GRANT SELECT (locked_content) ON vault.document TO docvault_worker;
