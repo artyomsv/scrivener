@@ -84,10 +84,10 @@ public class LockedRecords {
 
     private static boolean isUnknownFormat(RuntimeException fault) {
         if (fault instanceof ContentRefusedException refused) {
-            return refused.reason() == ContentRefusedException.Reason.UNKNOWN_VERSION;
+            return refused.reason() == ContentRefusedException.Reason.DAMAGED;
         }
         return fault.getCause() instanceof NotOpened cause
-                && cause.reason() == NotOpened.Reason.UNKNOWN_FORMAT;
+                && cause.reason() == NotOpened.Reason.NOT_OPENED;
     }
 
     /** The log names no document and no vault (docs/spec/09, section 16.1). */

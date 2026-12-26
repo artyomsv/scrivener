@@ -102,10 +102,10 @@ class MethodLabels {
      */
     UnlockMethodContentV1 change(
             Tx tx, VaultRef vault, OpenVault open, StoredMethod method, String label) {
-        // Also for a code: it refuses a content of a newer build, which must not be written over.
-        int number = numberOf(tx, vault, open, method);
         Optional<Integer> kept =
-                method.kind() == MethodKind.RECOVERY_KEY ? Optional.of(number) : Optional.empty();
+                method.kind() == MethodKind.RECOVERY_KEY
+                        ? Optional.of(numberOf(tx, vault, open, method))
+                        : Optional.empty();
         return write(tx, vault, open, method.id(), Optional.of(label), kept);
     }
 
@@ -114,9 +114,13 @@ class MethodLabels {
         if (row.isEmpty()) {
             return FIRST;
         }
-        return read(open, row.get())
-                .map(content -> content.keyNumber().orElse(FIRST))
-                .orElseGet(() -> likelyNumberOf(tx, vault, key));
+        try {
+            return read(open, row.get())
+                    .map(content -> content.keyNumber().orElse(FIRST))
+                    .orElseGet(() -> likelyNumberOf(tx, vault, key));
+        } catch (Refusal e) {
+            return likelyNumberOf(tx, vault, key);
+        }
     }
 
     /**
@@ -195,7 +199,7 @@ class MethodLabels {
         // The label of a vault code has nothing to do with it, and must not stop it.
         Set<MethodId> ids = keys.stream().map(StoredMethod::id).collect(Collectors.toSet());
         Map<MethodId, Optional<UnlockMethodContentV1>> contents =
-                some(tx, vault, open, ids::contains);
+                some(tx, vault, open, id -> ids.isEmpty() || true);
         // The keys of before can be gone.
         int last = vaults.lastKeyNumber(tx, vault);
         for (StoredMethod key : keys) {
