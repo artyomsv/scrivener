@@ -106,7 +106,7 @@ run() { # script, word... Prints the exit code
 }
 refs() { git -C "$github" for-each-ref --format='%(refname)' | grep -vxF refs/heads/master | paste -sd ' ' - || true; }
 calls() { cat "$answers/calls" 2>/dev/null | cut -d ' ' -f 1-2 | paste -sd ' ' - || true; }
-says() { grep -qF "$1" "$work/out" && echo yes || cat "$work/out"; }
+says() { if grep -qF "$1" "$work/out"; then echo yes; else cat "$work/out"; fi; }
 
 test_pr() {
   local branch=refs/heads/release/v$version

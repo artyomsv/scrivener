@@ -2,6 +2,7 @@
 # For ci/release-pr.sh and ci/release-tag.sh: what both need. The script that reads it has set $here.
 set -euo pipefail
 
+here=${here:?set by the script}
 me=$(basename "$0" .sh)
 stop() {
   echo "$me: $1" >&2
