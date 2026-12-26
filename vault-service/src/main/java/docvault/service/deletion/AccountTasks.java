@@ -5,10 +5,8 @@ import docvault.service.deletion.dao.AccountTaskDao;
 import docvault.service.vault.VaultId;
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
-import java.time.Duration;
 import java.util.Optional;
 import java.util.UUID;
-import org.eclipse.microprofile.config.inject.ConfigProperty;
 
 /**
  * The task that deletes the account of the user of the transaction (docs/spec/02, section 14.2). A
@@ -19,21 +17,18 @@ public class AccountTasks {
 
     private final AccountTaskDao tasks;
 
-    /** L07. In this time the person can cancel. */
-    private final Duration wait;
+    /** In this time the person can cancel. */
+    private final DeletionWait wait;
 
     @Inject
-    AccountTasks(
-            AccountTaskDao tasks,
-            @ConfigProperty(name = "docvault.retention.deletion-wait", defaultValue = "7d")
-                    Duration wait) {
+    AccountTasks(AccountTaskDao tasks, DeletionWait wait) {
         this.tasks = tasks;
         this.wait = wait;
     }
 
     /** The deletion starts after the waiting time, unless the person cancels it. */
     public void plan(Tx tx, UUID id, Optional<VaultId> vault) {
-        tasks.plan(tx, id, vault, wait);
+        tasks.plan(tx, id, vault, wait.time());
     }
 
     /** The deletion starts now, and nobody can cancel it. */

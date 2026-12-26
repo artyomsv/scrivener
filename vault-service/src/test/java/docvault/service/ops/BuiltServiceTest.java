@@ -203,10 +203,12 @@ class BuiltServiceTest {
         assertDoesNotStart(environment, "\"failureCode\":\"feature_not_ready\"");
     }
 
-    @Test
-    void aShortWaitBeforeADeletionStopsTheStart() throws Exception {
+    /** Too short, no time and empty. Quarkus itself must not stop the start before our check. */
+    @ParameterizedTest
+    @ValueSource(strings = {"23h", "TEST", ""})
+    void aWrongWaitBeforeADeletionStopsTheStart(String wait) throws Exception {
         Map<String, String> environment = environment(certificate, pools);
-        environment.put("DOCVAULT_RETENTION_DELETION_WAIT", "23h");
+        environment.put("DOCVAULT_RETENTION_DELETION_WAIT", wait);
 
         assertDoesNotStart(environment, "\"failureCode\":\"deletion_wait_not_valid\"");
     }

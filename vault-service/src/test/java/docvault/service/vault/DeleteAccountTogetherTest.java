@@ -49,12 +49,16 @@ class DeleteAccountTogetherTest {
     private static final String OPEN_TASKS =
             "SELECT id::text FROM vault.deletion_task WHERE state IN ('PLANNED', 'RUNNING')";
 
-    /** What the deletion does: it locks the vault, then the user, and closes the account. */
+    /**
+     * What the deletion does: it locks the vault, then the user, and closes the account. Its last
+     * step, which drops the key, is not there: each other request must do that itself.
+     */
     private static final List<String> DELETION =
             List.of(
                     "SELECT id::text FROM vault.vault FOR NO KEY UPDATE",
                     "SELECT sub FROM vault.app_user FOR UPDATE",
-                    "UPDATE vault.app_user SET state = 'CLOSING' RETURNING sub");
+                    "UPDATE vault.app_user SET state = 'CLOSING' RETURNING sub",
+                    "DELETE FROM session.vault_session RETURNING id::text");
 
     private static UnlockUsers users;
 
@@ -169,6 +173,23 @@ class DeleteAccountTogetherTest {
         user.assertNoSession(409, "account_closing", answer);
         assertFalse(vaults.openNow().contains(user.vault().id()));
         assertFalse(user.accessLog().contains("VAULT_UNLOCKED"));
+    }
+
+    /** The session was good at the start of the key change, and it has ended at its end. */
+    @Test
+    void aKeyChangeAtTheSameTimeLeavesNoSessionAndNoKey() throws Exception {
+        ReplaceCall call = ReplaceCall.setUp(users);
+        User owner = call.user();
+        String check = call.check(CheckPurpose.REPLACE_RECOVERY_KEY);
+        assertTrue(vaults.openNow().contains(owner.vault().id()));
+
+        HttpResponse<String> answer = duringTheDeletion(owner.sub, () -> call.replace(check));
+
+        assertRefused(423, "vault_locked", answer);
+        assertEquals(0, owner.sessions());
+        assertFalse(vaults.openNow().contains(owner.vault().id()));
+        assertEquals(List.of(), owner.texts(ReplaceCall.CHANGES));
+        assertEquals(List.of("1"), owner.texts("SELECT epoch::text FROM vault.vault"));
     }
 
     /** The task would not name this vault. */
