@@ -284,7 +284,7 @@ interface SessionView {
 |---|---|---|---|---|
 | GET `/api/public-config` | A | - | `PublicConfig` | - |
 | GET `/api/me` | A | - | `Me`. Without login: `ANONYMOUS`, no other data than `version` and `roles: []`. A broken or old login cookie is no login | `login_service_unavailable`, also without a login, after a login that Keycloak did not answer |
-| GET `/api/auth/login` | A | `prompt=login` for a fresh login | 302 to Keycloak. After the login always to `/`. Without Keycloak to `/welcome`. No target parameter, so no open redirect | - |
+| GET `/api/auth/login` | A | `prompt=login` for a fresh login | 302 to Keycloak. After the login always to `/`. Without Keycloak to `/welcome`. No target parameter, so no open redirect | `origin_refused`, only with `prompt=login` from another site |
 | GET `/api/auth/callback` | A | Query of Keycloak | 302 to `/`. Also for an old callback. Without Keycloak to `/welcome` | - |
 | GET `/api/auth/logout` | A | - | 302 to Keycloak, then `/`, which shows `/welcome`. Without Keycloak directly to `/welcome`. Ends all vault sessions of this login first | `origin_refused` |
 | POST `/api/auth/backchannel-logout` | A | Form field `logout_token` | 200 without body. Bad token: 400 | - |

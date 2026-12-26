@@ -726,6 +726,9 @@
             "description": "The browser opens another page"
           }
         },
+        "x-errors": [
+          "origin_refused"
+        ],
         "x-needs": "A"
       }
     },

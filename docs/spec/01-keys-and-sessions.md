@@ -779,9 +779,13 @@ The runner uses a separate bearer login on the internal port (part 04). Tokens s
 
 ### 12.2 Fresh login
 
-Only for account deletion without an unlock (FR-16, L06). The rule: `now - auth_time <= 5 min`. Else `fresh_login_required`.
+Only for account deletion without an unlock (FR-16, L06). The rule: `now - auth_time <= 5 min`. Else `fresh_login_required`. Class `FreshLogins` of the package `account` has this rule.
 
-The UI then opens GET `/api/auth/login?prompt=login`. If `auth_time` is older than L06, the service ends the local login with `OidcSession.logout()` and redirects to the same path. Now there is no login, so Quarkus sends the browser to Keycloak and passes `prompt=login`. After the return, `auth_time` is fresh and the service redirects to `/`. Keycloak 26.7 sets a new `auth_time` and keeps the `sid` (T-SES-11). If the `sid` changes, the vault session ends with `LOGIN_CHANGED`, which is safe.
+The UI then opens GET `/api/auth/login?prompt=login`. If `auth_time` is older than L06, the service ends the local login with `OidcSession.logout()` and redirects to the same path. Now there is no login, so Quarkus sends the browser to Keycloak and passes `prompt=login`. After the return, `auth_time` is fresh and the service redirects to `/`. The browser comes back to the callback and not to this path, so there is no loop, also when Keycloak would give an old `auth_time` again. A login that is still fresh goes to `/` at once.
+
+Two rules protect the login. A request with `prompt=login` and `Sec-Fetch-Site: cross-site` is `origin_refused`, because it ends the local login as a logout does. If Keycloak does not answer, the local login stays and the browser goes to `/welcome` (section 12).
+
+Keycloak 26.7 sets a new `auth_time` and keeps the `sid` (T-SES-11). With the same `sid` the vault session goes on. If the `sid` changes, the next request with the vault cookie ends it with `LOGIN_CHANGED` (10.4), which is safe.
 
 ---
 
