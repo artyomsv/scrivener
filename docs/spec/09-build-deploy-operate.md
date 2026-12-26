@@ -373,7 +373,7 @@ The base for `gateway` and `agent` (for example a distroless image with glibc): 
 - An image has no network while it is built. Only a base can load something.
 - Quarkus output is copied in four layers, `lib/` first.
 - The base images are pinned by digest in `deploy/images.lock`. The package update of the base system is only in `bases.Dockerfile`, and never comes from a cache.
-- Labels: title, full commit ID, licence "All rights reserved". No version (part 11, section 9.1). An image that is pushed also has a source label, which links the package to this repository (part 11, section 9.6). The labels of a foreign image do not get into ours.
+- Labels: title, full commit ID, licence "All rights reserved", source. No version (part 11, section 9.1). The source label links the package to this repository (part 11, section 9.6). The labels of a foreign image do not get into ours.
 - `LICENSE`, `NOTICE` and the licence texts of third-party parts are in `/licenses`. Those of the libraries come from `ci/licence-check.sh` (section 6).
 - On the own machine the images have the names `vault-service:local` and `web:local`. The compose file uses these names.
 
