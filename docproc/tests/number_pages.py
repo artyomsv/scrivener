@@ -176,9 +176,14 @@ def _layers(pen: _Pen, size: float) -> list[tuple[Row, _Pieces]]:
 
 
 def heap_page(numbers: int) -> bytes:
-    """Two lines with all their numbers on one place. Each is a text of its own."""
+    """Two lines with all their numbers on one place. Each is a text of its own.
+
+    The numbers of one line end where those of the other line begin. So each could touch each.
+    """
+    width = 11.12  # of two digits
     lines = (
-        text(300 + at % 7 / 1000, 500 - 12 * (at % 2), str(10 + at % 90)) for at in range(numbers)
+        text(300 - width * (at % 2) + at % 7 / 1000, 500 - 12 * (at % 2), str(10 + at % 90))
+        for at in range(numbers)
     )
     return pdf(text(40, 780, LINE, size=8) + b"".join(lines))
 
