@@ -1,9 +1,8 @@
 package docvault.service.vault;
 
-import docvault.service.db.Sql;
 import docvault.service.db.Tx;
 import docvault.service.session.OpenVault;
-import docvault.service.session.OpenVaults;
+import docvault.service.session.RequestVault;
 import docvault.service.vault.dao.UnlockMethodDao;
 import docvault.service.vault.dao.VaultDao;
 import docvault.service.vault.dao.VaultRef;
@@ -16,39 +15,24 @@ import jakarta.inject.Singleton;
 @Singleton
 class LabelChanges {
 
-    private final Sql sql;
-    private final OpenVaults openVaults;
-    private final BrowserSession browser;
+    private final RequestVault open;
     private final VaultDao vaults;
     private final UnlockMethodDao methods;
     private final MethodLabels labels;
 
     @Inject
-    LabelChanges(
-            Sql sql,
-            OpenVaults openVaults,
-            BrowserSession browser,
-            VaultDao vaults,
-            UnlockMethodDao methods,
-            MethodLabels labels) {
-        this.sql = sql;
-        this.openVaults = openVaults;
-        this.browser = browser;
+    LabelChanges(RequestVault open, VaultDao vaults, UnlockMethodDao methods, MethodLabels labels) {
+        this.open = open;
         this.vaults = vaults;
         this.methods = methods;
         this.labels = labels;
     }
 
     MethodView change(MethodId id, String label) {
-        VaultId vault =
-                sql.asUser(vaults::mine).orElseThrow(() -> new Refusal(ErrorCode.NOT_FOUND)).id();
-        return openVaults.withVault(
-                vault,
-                browser.open().orElseThrow(() -> new Refusal(ErrorCode.VAULT_LOCKED)),
-                (tx, ref, open) -> change(tx, ref, open, id, label));
+        return open.with((tx, vault, key) -> change(tx, vault, key, id, label));
     }
 
-    private MethodView change(Tx tx, VaultRef vault, OpenVault open, MethodId id, String label) {
+    private MethodView change(Tx tx, VaultRef vault, OpenVault key, MethodId id, String label) {
         // One change after the other, so each one sees the key that it must delete.
         if (vaults.lockMyRow(tx).isEmpty()) {
             throw new Refusal(ErrorCode.NOT_FOUND);
@@ -58,6 +42,6 @@ class LabelChanges {
                         .filter(one -> one.id().equals(id))
                         .findFirst()
                         .orElseThrow(() -> new Refusal(ErrorCode.NOT_FOUND));
-        return MethodView.of(method, labels.change(tx, vault, open, method, label));
+        return MethodView.of(method, labels.change(tx, vault, key, method, label));
     }
 }

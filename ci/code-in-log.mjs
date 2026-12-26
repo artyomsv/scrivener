@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Looks for vault codes and recovery keys in the log of a red browser test (part 11, section 7.8). No
-// file holds such a code, so only its form is known: 9 groups of 4 characters.
+// file holds such a code, so only its form is known: 9 groups of 4 characters. The first 8 are the whole
+// secret.
 //
 //   node ci/code-in-log.mjs <log>
 //
@@ -23,7 +24,10 @@ const BETWEEN = "(?:&#?[0-9A-Za-z]{2,8};|\\\\[nrt]|[^0-9A-Za-z&])*";
 const WHOLE = `${SIGN}(?:${BETWEEN}${SIGN}){35}`;
 // A cut code: 3 groups are 60 of its 160 bits.
 const PIECE = `${SIGN}{4}(?:-${SIGN}{4}){2,}`;
-const FORMS = new RegExp(`${WHOLE}|${PIECE}`, "g");
+// The sheet of a recovery key has other words before the last group. The same sign stands between all groups,
+// else an ID beside a word looks like a sheet. The row of all characters and a long number are no code.
+const SHEET = `(?<![0-9A-Za-z-])(?!0123456789ABCDEFGHJKMNPQRSTVWXYZ)(?!(?:[\\s-]*\\d){32})${SIGN}{4}(?<between>-|\\s+|)${SIGN}{4}(?:\\k<between>${SIGN}{4}){6,}`;
+const FORMS = new RegExp(`${WHOLE}|${SHEET}|${PIECE}`, "g");
 const TITLE = /^\s*\d+\) .*› (.+?)\s*─*$/;
 
 // The rest of the line can hold a piece that is too short for a find. A code has no small letter, so

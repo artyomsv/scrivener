@@ -28,12 +28,13 @@ check() { # title, exit code, text that the output must hold, word for the scrip
   same "$title: names it" yes "$(grep -qF -- "$text" <<<"$out" && echo yes || echo "$out")"
 }
 
-list() { # image, name and licence of a package...
+kind=apk/alpine
+list() { # image, name and licence of a package... The variable "kind" is that of the packages
   local image=$1
   shift
-  jq --null-input '{bomFormat: "CycloneDX", components: ([{name: "alpine", version: "0"},
+  jq --null-input --arg kind "$kind" '{bomFormat: "CycloneDX", components: ([{name: "alpine", version: "0"},
     {name: "TEST-library", version: "0", purl: "pkg:maven/TEST/TEST@0"}]
-    + [$ARGS.positional as $all | range(0; $all | length; 2) | $all[.:. + 2] | {name: .[0], version: "0", purl: "pkg:apk/alpine/\(.[0])@0",
+    + [$ARGS.positional as $all | range(0; $all | length; 2) | $all[.:. + 2] | {name: .[0], version: "0", purl: "pkg:\($kind)/\(.[0])@0",
       licenses: [.[1] | splits(" ; ") | {license: {name: .}}]}])}' --args "$@" >"$tree/build/sbom/$image.cdx.json"
 }
 
@@ -61,6 +62,19 @@ list test-a TEST-free GPL-3.0-only
 check "a changed licence" 1 "RED  test-a: TEST-free 0, GPL-3.0-only: no row"
 list test-a TEST-free ""
 check "a package without a licence" 1 "RED  test-a: TEST-free 0, : no row"
+list test-a TEST-free MIT
+
+kind=deb/debian
+list test-a TEST-free MIT
+check "an image with only packages of Debian" 0 "yes  test-a: TEST-free 0, MIT"
+check "the packages of both systems count" 0 "3 packages in the images, 0 findings"
+list test-a TEST-free MIT TEST-deb GPL-2.0-only
+check "a new package of Debian" 1 "RED  test-a: TEST-deb 0, GPL-2.0-only: no row"
+check "a new package of Debian at a merge" 0 "::warning title=Licences::1 parts" warn
+kind=TEST/TEST
+list test-a TEST-free MIT
+check "an image with packages of an unknown system" 2 "has no package of the system" warn
+kind=apk/alpine
 list test-a TEST-free MIT
 
 rows "${good[@]}" "TEST-old  MIT  yes  -"
