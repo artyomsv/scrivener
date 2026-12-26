@@ -8,6 +8,9 @@ temurin-jre 25.0.5.1_2-jre-alpine docker.io/library/eclipse-temurin@sha256:69c2a
 # The base of the image "docproc". Its number is the one of Python in ci/tools.lock.
 python 3.13.18-slim-trixie docker.io/library/python@sha256:8ecf205d1da0963036b80808e1d91b2a92c6eb305ecf9e663b5b4934e33d0f1f
 seaweedfs 4.58 docker.io/chrislusf/seaweedfs@sha256:f26673b1a6c7545d8b68f70513ebe07b71d2c5d1173357039e5b679bcb5ea168
+# freshclam and sigtool for the job "signatures" (part 09, section 14.4). We only start this image and never
+# pass it on. Each digest of this tag is a new build with newer packages.
+clamav 1.4.7_base-debian13-slim docker.io/clamav/clamav@sha256:9ec5f7d67eb9b87ae9b1dcb207dd3bdfeadc2cd024122e6d289cd0bef4ae1241
 # Testcontainers starts it to remove the containers of a test run.
 ryuk 0.14.0 docker.io/testcontainers/ryuk@sha256:7c1a8a9a47c780ed0f983770a662f80deb115d95cce3e2daa3d12115b8cd28f0
 # ci/semgrep.sh starts it to look at our code.

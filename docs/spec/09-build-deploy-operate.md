@@ -57,6 +57,7 @@ Contents: 1 Rules. 2 Repository. 3 Gradle. 4 Code style. 5 CI. 6 Security scans.
 │   ├── postgres/                 01-roles.sh (part 02, section 2), pg_hba.conf
 │   ├── helm/docvault/            chart
 │   ├── ops/                      backup, restore, clean-up scripts
+│   ├── signatures/               script and settings of the job that loads the virus signatures
 │   ├── release/                  JSON schema of release.json (part 11, section 11.2)
 │   └── alarms/                   Prometheus rules
 ├── docs/
@@ -250,7 +251,7 @@ The settings on GitHub are in part 11, section 5. A person sets them by hand, an
 | `codeql.yml` | at night, if `master` changed; only while the repository is public (part 11, section 4.8) | `plan`, `analyze` for each language | 30 min |
 | `images.yml` | pull request, push to `master`, nightly, by hand | `image-checks`, `component-page`, `browser-repeat`, `images gate` (part 11, section 4.3). From E35-06 on `master`: `build`, `scan`, `stack`, `candidate` | 20 min |
 | `cluster.yml` | pull request (filter: chart, foreign images, tools) | one job, `cluster gate` (part 11, section 4.5). `kind-cilium` and `kind-open` run in `nightly.yml` from E17-28 | 45 min |
-| `nightly.yml` | nightly, by hand | `commit`, `browser-full`, `stack-full`, `image-rescan`, `result`; later `restore`, `size-and-speed`, `alarm` (part 11, section 4.6) | 120 min |
+| `nightly.yml` | nightly, by hand | `commit`, `browser-full`, `stack-full`, `image-rescan`, `signatures`, `result`; later `restore`, `size-and-speed`, `alarm` (part 11, section 4.6) | 120 min |
 | `watch.yml` | daily | `watch`: looks at the other workflows (part 11, section 4.7) | 10 min |
 | `pipeline-numbers.yml` | each Monday | `numbers`: writes the numbers of the pipeline (part 11, section 14) | 10 min |
 | `official-samples.yml` | pull request that changes the list or its script, weekly, by hand | `test`, `load`: the files of the tax offices (part 11, section 4.11) | 15 min |
@@ -568,7 +569,7 @@ Headers of all answers of `web` itself, also of error pages.
 | `log-clean` | `ops-tools` | `data` | **Profile `log-clean`**, so `up` does not start it. `deploy/ops/log-clean.sh`. Details below |
 | `vault-service` | own | `app`, `identity`, `data`, `docvault-jobs` (name `vault-service.localhost`) | Starts after `migrate`, `s3` and `keycloak`. The only proxy that it trusts is `web-proxy` |
 | `sandbox-runner` | own | `identity`, `docvault-jobs` | **Profile `sandbox`**. Only service with the Docker socket |
-| `signatures` | ClamAV | `edge` | Profile `sandbox`. Runs `freshclam` once a day. Volume `clam-signatures` |
+| `signatures` | ClamAV 1.4.7 | `edge` | Profile `sandbox`. `deploy/signatures/signatures.sh` runs `freshclam` once a day (section 14.4). Volume `clam-signatures`. No secret, no port |
 
 All networks except `edge` and `ai-out` are `internal`. So `vault-service` has no way to the internet. The runner connects each gateway to `docvault-jobs`, and gateways of unit B also to `docvault-ai-out`; both and the networks of a unit are in part 04, section 15.1.
 
@@ -967,12 +968,18 @@ Probes of `vault-service` on port 9000 with HTTPS. `web` has only port 8443: its
 
 The sandbox needs signatures that are max 7 days old (L40) and has no internet.
 
-1. `signature-update` runs daily, loads the files with `freshclam`, checks them, writes them into a new folder on the volume `clam-signatures`, writes the date file, and then moves the link `current`. It keeps two versions. If a check fails, the link does not move. A reader uses the path with a slash at the end, `current/` (part 04, section 20.4).
+1. The job `signatures` (`deploy/signatures/signatures.sh`) runs daily, loads the files with `freshclam`, copies them into a new folder on the volume `clam-signatures`, checks the copies, moves the link `current`, and then writes the date file. It keeps two versions. If a load or a check fails, the link does not move and the old set stays. A reader uses the path with a slash at the end, `current/` (part 04, section 20.4).
    - `freshclam` has the setting `ScriptedUpdates no`. Then it loads whole `.cvd` files, and `sigtool` can check each of them.
    - The download folder of `freshclam` stays between the runs, so only new files are loaded. In the second run of the trial nothing was loaded again ([run](https://github.com/artyomsv/scrivener/actions/runs/51495349840)).
    - The check is `sigtool --info` for each file, with the answer "Verification OK". It refused a changed bit, also with a corrected MD5, and a changed date.
-   - The date file holds the date of `daily.cvd`, not of the youngest file (part 04, section 20.4).
-   - Only ClamAV 1.4.6 was tested. `freshclam` recommends 1.4.7.
+   - The date file `signatures-at` holds the date of `daily.cvd`, not of the youngest file (part 04, section 20.4).
+   - A set is exactly `main.cvd`, `daily.cvd` and `bytecode.cvd`. The job copies no other file. It refuses a link, a missing file, a file from the future, and a file that is older than the one in use.
+   - **Rules of the servers** ([FAQ](https://docs.clamav.net/faq/faq-freshclam.html)): only `freshclam` or `cvdupdate` may ask them, not `curl` or `wget`, and max once an hour. The job asks once a day with one try, and after a fault again after 4 hours (T). It remembers this over a new start. `freshclam` names itself with its own name and version, because the servers refuse unknown programs. It sends nothing about us.
+   - After the answer 429 (too many requests), `freshclam` ends with 0 and keeps its old files. So the exit code is no proof of new files; the age is.
+   - The log has fixed codes only. `WARNING signatures_old` comes from 3 days on, `ERROR signatures_old` from 6 days on, so before the limit of 7 days. At 6 days the health check is red too.
+   - The download folder has the mode 700, so no sandbox can read a file that is not checked yet.
+   - In the local stack, Docker cannot limit `edge` to one address. The fixed address stands in `deploy/signatures/freshclam.conf`.
+   - Not built yet: the runner that reads the date and mounts the volume, and the job in the chart.
 2. Each unit A mounts the volume read-only.
 3. The volume is `ReadWriteOnce` on a cluster with one node. With several nodes it needs a class that many nodes can read, or one volume per node. Decide this before D10.
 4. The job has its own role `signatures` with its own network rule (DNS and public 443) and its own form in the admission policy (part 04, sections 17 and 18). Besides it, only gateways of unit B reach the internet.
