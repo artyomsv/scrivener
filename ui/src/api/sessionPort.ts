@@ -6,6 +6,11 @@ export interface OpenPeriod {
   number: number;
   /** Aborted at the end of this period. */
   signal: AbortSignal;
+  /**
+   * There after a lock that the service has not confirmed. Until it ends, no opened data may be read: the
+   * service still gives it, and a page that stays would show it again.
+   */
+  mayRead?: Promise<void> | undefined;
 }
 
 export interface SessionPort {

@@ -182,7 +182,7 @@ The rule set of the year gives this list to the core with `ownEntries(year)` (RE
 | `earned_income_other_p1`, `_p2` | Money | Only if the lower income of a couple is not fully in salary certificates |
 | `education_allowed_p1`, `_p2` | `YES`, `NO` | Condition of line 292 |
 | `adult_children_in_education` | Whole number | Line 370 |
-| `child_upkeep` | For each child `<person ID>=YES` or `=NO`, with a comma between two children | Line 370, for each child: "Your own or adopted child. Under 18: do you have parental care or custody, and do you provide for the child? From 18: do you pay most of its living costs, because it cannot pay them itself?" `YES`: the child can count. `NO`: no deduction for this child. No answer for a child that could count, or two answers for one child: `NEEDS_CHECK` without an amount (C30). An answer for a person who is no longer in the household changes nothing |
+| `child_upkeep` | For each child `<person ID>=YES` or `=NO`, with a comma between two children | Line 370, for each child: "Your own or adopted child. Under 18: do you have parental care or custody, and do you provide for the child? From 18: do you pay most of its living costs, because it cannot pay them itself?" `YES`: the child can count. `NO`: no deduction for this child. No answer for a child that could count, or two answers for one child: `NEEDS_CHECK` without an amount (C30). An answer for a person who is no longer in the household gives no deduction, and the line is `NEEDS_CHECK` until the user corrects the entry (part 03, section 9). **Not built yet:** today such an answer changes nothing, so the deduction can be too low without a word. The first route that shows the guide waits for this (artyomsv/scrivener#596) |
 | `children_outside_household` | Whole number | Line 372: `NOT_SUPPORTED` if more than 0 |
 | `shared_custody` | `YES`, `NO` | `YES`: lines 370 and 376 are `NOT_SUPPORTED`. Without an answer they are not `READY`. `YES` also for parents who are not taxed together and live with the child in one home (ZStB 34.1, no. 4 and 51) |
 | `childcare_allowed` | `YES`, `NO` | Condition of line 376: the care was only needed because each parent works, is in education, or cannot work and cannot care (guide p. 17; ZStB 34.1, no. 44, 48 and 49). `NO`: the line is `EMPTY` |
@@ -532,6 +532,8 @@ A key value is a value of a field with `keyAmount` (section 6). A `medical_bill`
 An item that is not expected and has no document is not in the list. Its name is under "Other papers you may have".
 
 ### 8.2 Items
+
+An item names its person in the rows per person or per child, and its issuer in the rows per issuer, as it stands on the first paper. An item for the whole year names nobody, also if its ID uses `PRIMARY`. If no paper says whose it is and nobody is expected, the item names nobody too. The issuer is content: it is in no log and not readable in the ID.
 
 ID = `ch-zh-tax.check.` + short ID. One item per person or per issuer where the table says so. The ID must stay the same when another paper comes in, because the mark "not needed" is stored by ID. So the ID ends in 12 hex characters of a hash over person ID and folded issuer (T): the first 12 of `UUID.nameUUIDFromBytes` over `<person ID>|<folded issuer>` in UTF-16BE. It is not SHA-256, because a pack may not use `java.security` (README, section 16, rule 14). The hash protects nothing: it only makes a short and stable ID without a name. For an item without a person, the person ID of `PRIMARY` is used; without an issuer, the text after the bar is empty. The issuer itself is not in the ID.
 
@@ -1328,7 +1330,6 @@ G1 to G4 and G8 to G11 are settled: README, sections 9.9 and 16, has the change.
 | Premiums of an adult child without a child deduction, and of a supported person without the deduction (C16) | Tax office or tax expert. Until then `NEEDS_CHECK` |
 | Review of rules C01 to C35 by a tax expert | Owner decides (see D8). Until then the owner checks them |
 | The checklist has no row for some document types (8.2), for example `daily_allowance` and `insurance_premium`. Does the user miss them there? | Owner, before the page of the checklist is built |
-| `ChecklistItem` (README, section 16) names no person and no issuer. So a couple sees two equal rows "Salary certificate", and the page cannot show the "person if it matters" of [08](08-user-interface.md), P11. Proposal: add `Optional<UUID> personId` and `Optional<String> issuer` to the record | Coordinator, before the engine or the page of the checklist is built |
 | Liability for a wrong guide | Lawyer (NFR-37) |
 
 ---

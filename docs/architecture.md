@@ -148,7 +148,7 @@ In the MVP exactly **one** `vault-service` instance runs. An update stops the ol
 
 - The vault session belongs to one `sub` and one Keycloak session ID (`sid`). A difference deletes it. Logout and back-channel logout delete it. It never lasts longer than the login.
 - New random secret at each unlock. Vault cookie: `__Host-` prefix, Secure, HttpOnly, SameSite=Strict, Path=/.
-- Each changing request needs an own header and a check of Origin or Sec-Fetch-Site. GET changes no record and no session, except the logout.
+- Each changing request needs an own header and a check of Origin or Sec-Fetch-Site. GET changes no record and no session, except the logout and the fresh login.
 - The server checks idle and total time with the clock of the database. Background polling does not extend the idle time.
 - Lock deletes the session row first, so it works at once. Memory is dropped within 5 seconds (T).
 - Each browser has its own session and timers. The vault key and the index leave memory when the last session ends. "Lock now" ends this session; "Lock everywhere" ends all. Replacing an unlock method ends all other sessions.

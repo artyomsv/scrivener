@@ -37,6 +37,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # Not the own action for Node: this job has a token that writes, so it uses no cache.
+      - name: Load the Node of ci/tools.lock
+        run: | # zizmor: ignore[github-env] a path from ci/tools.lock
+          node=$(ci/load-tool.sh node)
+          echo "${node%/node}" >>"$GITHUB_PATH"
       - name: Push the image
         env:
           FIRST_PUSH_PERMITTED: ${{ vars.FIRST_PUSH_PERMITTED }}
