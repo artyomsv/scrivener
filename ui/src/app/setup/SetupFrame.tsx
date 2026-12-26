@@ -30,6 +30,8 @@ export interface SetupFrameProps {
   /** The heading is one large sentence that nobody can miss. */
   isLarge?: boolean;
   children?: ReactNode;
+  /** The form is gone until a new try is possible. */
+  isWaiting?: boolean;
   /** The button of the step. */
   footer?: ReactNode;
   /** Goes on below the content. A form there has its own footer. */
@@ -49,6 +51,7 @@ export function SetupFrame({
   part,
   title,
   isLarge = false,
+  isWaiting = false,
   children,
   footer,
   form,
@@ -76,6 +79,11 @@ export function SetupFrame({
     heading.current?.focus();
     if (before.step !== step) announce(spoken);
   }, [step, part, spoken, title, announce]);
+
+  // The field is gone, and the focus must not get lost.
+  useEffect(() => {
+    if (isWaiting) heading.current?.focus();
+  }, [isWaiting]);
 
   return (
     <div className={styles["setup"]}>

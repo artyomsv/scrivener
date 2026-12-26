@@ -26,6 +26,7 @@ export function SetupPage({ appName }: { appName: string }): ReactElement {
     asked,
     keyCheck,
     ending,
+    wait,
     isOver,
     hasVault,
     vault,
@@ -118,7 +119,7 @@ export function SetupPage({ appName }: { appName: string }): ReactElement {
           aside: apart,
         };
       case "CHECK":
-        return checkStep(text, appName, newCode, codeCheck);
+        return checkStep(text, appName, newCode, codeCheck, wait);
       case "AGAIN":
       case "ENDED": {
         const name = part === "AGAIN" ? "code_gone" : "ended";
@@ -142,13 +143,13 @@ export function SetupPage({ appName }: { appName: string }): ReactElement {
       }
       case "CONTINUE":
       case "KEY_ENDED":
-        return continueStep(text, appName, part, newCode, continued);
+        return continueStep(text, appName, part, newCode, continued, wait);
       case "KEY_HIDDEN":
         return hiddenKeyStep(text, newKey);
       case "KEY_SHOWN":
         return shownKeyStep(text, appName, newKey);
       case "KEY_CHECK":
-        return checkKeyStep(text, keyCheck);
+        return checkKeyStep(text, keyCheck, wait);
       case "WARNING":
         return warningStep(text, newKey.facts.keyNumber, ending);
     }
@@ -171,7 +172,12 @@ export function SetupPage({ appName }: { appName: string }): ReactElement {
     newCode.reason === "CHANGED" &&
     ["HIDDEN", "CHECK", "CONTINUE"].includes(part);
   return (
-    <SetupFrame part={part} adminPath={adminPath} {...shown}>
+    <SetupFrame
+      part={part}
+      adminPath={adminPath}
+      isWaiting={wait.end !== null}
+      {...shown}
+    >
       {hasChanged && <ChangedNotice />}
       {children}
       <FreshCheckDialog appName={appName} asked={asked} />
