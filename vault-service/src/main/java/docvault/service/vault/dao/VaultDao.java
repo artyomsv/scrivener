@@ -34,7 +34,7 @@ public class VaultDao {
             """;
 
     /** Lets others add rows of this vault, but only one transaction at a time gets past it. */
-    private static final String LOCK_MY_ROW = MY_ROW + " FOR NO KEY UPDATE";
+    private static final String LOCK_MY_ROW = MY_ROW;
 
     /**
      * Two requests can come at the same time. The second one waits for the first transaction. Then
