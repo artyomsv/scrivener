@@ -3,7 +3,9 @@ package docvault.service.db;
 import java.io.IOException;
 import java.util.UUID;
 
-/** Changes of session rows that the service itself has no right to make, for example their login. */
+/**
+ * Changes of session rows that the service itself has no right to make, for example their login.
+ */
 public final class SessionRows {
 
     private SessionRows() {}
