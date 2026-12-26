@@ -8,6 +8,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 /** Rule C15: the purchases of both persons into pillar 3a. */
 record Pillar3aPurchaseFormula(String lineId, PensionConstants constants) implements Formula {
@@ -15,6 +16,11 @@ record Pillar3aPurchaseFormula(String lineId, PensionConstants constants) implem
     @Override
     public List<String> sources() {
         return List.of(PensionFormulas.CIRCULAR_18A, PensionFormulas.BVV_3);
+    }
+
+    @Override
+    public Set<String> parts(YearFacts facts) {
+        return Set.of(PensionFormulas.LINE + "276", PensionFormulas.LINE + "278");
     }
 
     /** If the purchase of one person is not clear, the line has no amount: it is for both. */

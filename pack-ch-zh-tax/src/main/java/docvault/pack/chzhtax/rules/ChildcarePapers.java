@@ -61,20 +61,22 @@ record ChildcarePapers(List<Cost> costs, Optional<String> doubt) {
         }
     }
 
+    static List<DocumentFact> documents(YearFacts facts) {
+        return facts.documents().stream().filter(TOTAL::isOf).toList();
+    }
+
     static ChildcarePapers of(YearFacts facts) {
         Set<UUID> children =
                 ChildSteps.children(facts).stream()
                         .map(PersonFact::personId)
                         .collect(Collectors.toSet());
         List<Cost> costs = new ArrayList<>();
-        for (DocumentFact document : facts.documents()) {
-            if (TOTAL.isOf(document)) {
-                ChildcarePapers paper = of(document, children);
-                if (paper.doubt().isPresent()) {
-                    return paper;
-                }
-                costs.addAll(paper.costs());
+        for (DocumentFact document : documents(facts)) {
+            ChildcarePapers paper = of(document, children);
+            if (paper.doubt().isPresent()) {
+                return paper;
             }
+            costs.addAll(paper.costs());
         }
         return new ChildcarePapers(List.copyOf(costs), Optional.empty());
     }
