@@ -111,6 +111,7 @@ They read the files of the repository as text, so they see Java, SQL, YAML, Dock
 | T-ARC-37 | In `vault-crypto`, `vault-service` and `agent`, no key or secret is a `String`. In a record it is a `KeyBytes`, or the record has an own `toString()` that does not show it. The rule knows a key by its name: it ends in `Key` or `Secret`, or is `vaultCode`; in `vault-crypto` also `key`. Public, locked and sealed keys are no secrets |
 | T-ARC-38 | No public method, type or field of `vault-crypto` names a Tink type |
 | T-ARC-39 | No class outside the package `session` of `vault-service` has a field or a record component that names `OpenVault` (part 01, section 11.1) |
+| T-ARC-40 | Product code names no class of Lucene that writes to a disk. Of its package `store`, only the names in the list of the rule are permitted (part 05, section 14.1) |
 
 ---
 
@@ -155,7 +156,7 @@ The test is in tier 2, in the tests of `vault-service`. A test of the running st
 | `PUBLIC` | Anonymous or public data | No user data in the answer |
 
 3. A route without an entry fails. An entry without a route fails. An entry with the wrong class fails: by its state, its path, its body and its answer in the OpenAPI file, or by the answers of the service.
-4. For `ID` and `BODY_ID`, the same request is sent with a random UUID. Status, headers and body must be equal, except `requestId`. So an answer does not tell if an ID exists. A and B must each get an answer for their own IDs, or 404 would prove nothing. A request with more than one ID is sent once for each of them. The attacker without a vault has no own IDs and sends only IDs of A.
+4. For `ID` and `BODY_ID`, the same request is sent with a random UUID. Status, headers and body must be equal, except `requestId`. So an answer does not tell if an ID exists. A and B must each get an answer for their own IDs, or 404 would prove nothing. A request with more than one ID is sent once for each of them. The attacker without a vault has no own IDs and sends only IDs of A. It is a new user for each route, because `POST /api/vault` gives it a vault. Before each attack, the test looks if each attacker still has a vault or still has none.
 5. After all attacks, the rows and S3 objects of A have the same hashes as before, and A can still open them. The access log of A has no line of B. The test compares the rows of A around each request of another user, and the rows of the attacker around refused requests.
 6. For `V+F` routes, B sends a passed check of B; then a check of A.
 

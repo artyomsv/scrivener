@@ -6,7 +6,7 @@ import { isHeldByReact } from "../test/heldByReact";
 import { renderWithText } from "../test/renderWithText";
 import { watchConsole } from "../test/watchConsole";
 import { sendUnlockKey } from "./unlockKey";
-import type { StartCheck } from "./vaultCode";
+import type { CheckStarter } from "./vaultCode";
 import {
   type CodeToSave,
   VaultCodeForm,
@@ -20,7 +20,7 @@ const FORM = "000G-40R4-0M30-E209-185G-R38E-1W81-24GK";
 const VAULT_CODE = `${FORM}-FVAM`;
 const RECOVERY_KEY = `${FORM}-PKBN`;
 
-const startCheck = vi.fn<StartCheck>();
+const startCheck = vi.fn<CheckStarter>();
 const onPassed = vi.fn();
 const onStopped = vi.fn();
 const COMMON = {
@@ -169,7 +169,10 @@ describe("T-VCO-04 a mistake stops before the check", () => {
     enter(entered);
     await screen.findByText(sentence);
     expect(field().getAttribute("aria-invalid")).toBe("true");
-    expect(document.activeElement).toBe(field());
+    // The focus comes after the text.
+    await waitFor(() => {
+      expect(document.activeElement).toBe(field());
+    });
     expect(field().value).toBe("");
     expect(startCheck).not.toHaveBeenCalled();
     expect(onPassed).not.toHaveBeenCalled();

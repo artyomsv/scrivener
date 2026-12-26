@@ -1,17 +1,23 @@
 package docvault.service.content;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
+import com.fasterxml.jackson.core.JsonGenerator;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.StreamReadFeature;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.JsonSerializer;
 import com.fasterxml.jackson.databind.SerializationFeature;
+import com.fasterxml.jackson.databind.SerializerProvider;
+import com.fasterxml.jackson.databind.annotation.JsonSerialize;
 import com.fasterxml.jackson.databind.json.JsonMapper;
 import com.fasterxml.jackson.datatype.jdk8.Jdk8Module;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import docvault.crypto.NotOpened;
 import docvault.crypto.PaddingFrame;
+import docvault.pack.api.Money;
 import java.io.IOException;
+import java.math.BigDecimal;
 
 /** JSON in its padding frame, the inside of each locked record (part 02, sections 9 and 11). */
 public final class PaddedJson {
@@ -19,6 +25,7 @@ public final class PaddedJson {
     private static final JsonMapper JSON =
             JsonMapper.builder()
                     .addModules(new Jdk8Module(), new JavaTimeModule())
+                    .addMixIn(Money.class, MoneyForm.class)
                     .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS)
                     .enable(StreamReadFeature.STRICT_DUPLICATE_DETECTION)
                     .enable(
@@ -28,6 +35,23 @@ public final class PaddedJson {
                             JsonInclude.Value.construct(
                                     JsonInclude.Include.NON_ABSENT, JsonInclude.Include.ALWAYS))
                     .build();
+
+    /** An amount is a decimal text and never a number (README, section 6). */
+    interface MoneyForm {
+
+        @JsonSerialize(using = DecimalText.class)
+        BigDecimal amount();
+    }
+
+    /** Never with an exponent. So the strict reader refuses a text with one. */
+    static final class DecimalText extends JsonSerializer<BigDecimal> {
+
+        @Override
+        public void serialize(BigDecimal value, JsonGenerator json, SerializerProvider provider)
+                throws IOException {
+            json.writeString(value.toPlainString());
+        }
+    }
 
     private PaddedJson() {}
 

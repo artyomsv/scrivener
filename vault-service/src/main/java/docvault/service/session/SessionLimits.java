@@ -14,6 +14,12 @@ public interface SessionLimits {
     @WithDefault("60m")
     Duration total();
 
+    /**
+     * The longest login of Keycloak. Its value is in application.yml, where a test compares it with
+     * the realm.
+     */
+    Duration loginMax();
+
     /** The UI warns this long before a lock. */
     @WithDefault("2m")
     Duration warning();
