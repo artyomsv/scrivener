@@ -4,26 +4,20 @@ import {
   press,
   showCode,
   stepHeading,
-  turnOnSetup,
   useTestCode,
   VaultPaths,
 } from "./setup.ts";
 
 test(
-  "the set-up makes a vault in the service, and without the flag it is not ready",
+  "the set-up makes a vault in the service",
   { tag: ["@pr", "@FR-02"] },
   async ({ page, makeUser }) => {
     await signIn(page, await makeUser("is set up"));
-    await page.goto("/setup");
-    await expect(page.getByRole("main")).toContainText(
-      "This page is not ready yet.",
-    );
 
     // Only the method is a fake, so the vault in the service stays without one.
     await new VaultPaths().start(page, true);
-    await turnOnSetup(page);
     await useTestCode(page);
-    await page.reload();
+    await page.goto("/setup");
     await showCode(page);
     await expect(newCodeField(page)).toHaveValue(/^000G-40R4-/);
     expect((await me(page)).appState).toBe("SETUP");

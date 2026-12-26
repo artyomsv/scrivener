@@ -1093,7 +1093,7 @@ Package `deletion`. The SQL is in 02. Order for all targets: **keys, rows, files
 | Upload | File, all documents, page sets, values, split plan, jobs | Frozen returns, agent answers |
 | Document, other documents of the upload stay | Document, all versions of its values, its index entries | Original file and page sets, because the other documents need them |
 | Last document of an upload | As "upload" | As "upload" |
-| Year (07) | As "document" for each document of the year, and the period with its return. Also the frozen copies of this return, but only after a second confirmation (`confirm=frozen`) that names them | Frozen copies of other years; documents without a year |
+| Year (07) | As "document" for each document of the year, and the period with its return. Also the frozen copies of this return, but only after a second confirmation (`confirm=frozen`) that names them | Frozen copies of other years; documents without a year. All documents, if the year is damaged or another readable period has the same year (part 02, section 14.1) |
 
 **The app must say it:** "This page is part of a scan with other papers. The scan stays until you delete the last of them." Agent answers can hold sentences from a deleted document. The delete dialog says so and links to the runs. It also names the storage time of the AI provider if a job sent the document there (NFR-55).
 
