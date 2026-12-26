@@ -1,9 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  dropLockReason,
   dropStartReason,
   isPathOf,
+  keepLockReason,
   keepReturnPath,
   keepStartReason,
+  readLockReason,
   readStartReason,
   takeReturnPath,
 } from "./returnPath";
@@ -96,6 +99,17 @@ describe("the reason for the welcome page", () => {
   );
 });
 
+it("the reason for the unlock page has its own name and list", () => {
+  sessionStorage.setItem("docvault.lock", "CANARY-reason");
+  expect(readLockReason()).toBeNull();
+  keepLockReason("IDLE");
+  expect(Object.keys(sessionStorage)).toEqual(["docvault.lock"]);
+  expect(readStartReason()).toBeNull();
+  expect(readLockReason()).toBe("IDLE");
+  dropLockReason();
+  expect(sessionStorage).toHaveLength(0);
+});
+
 it("works in a browser that refuses the storage", () => {
   const refuse = (): never => {
     throw new Error("TEST");
@@ -109,7 +123,10 @@ it("works in a browser that refuses the storage", () => {
     keepReturnPath("/documents", PATTERNS);
     keepStartReason("LOGGED_OUT");
     dropStartReason();
+    keepLockReason("IDLE");
+    dropLockReason();
   }).not.toThrow();
   expect(takeReturnPath(PATTERNS)).toBeNull();
   expect(readStartReason()).toBeNull();
+  expect(readLockReason()).toBeNull();
 });
