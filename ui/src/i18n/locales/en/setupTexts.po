@@ -477,5 +477,9 @@ msgid "recovery_key.mistake"
 msgstr "One of the groups has a typing error. Compare each group with the paper."
 
 #. js-lingui-explicit-id
+msgid "recovery_key.wrong_check_group"
+msgstr "The check group has a wrong character."
+
+#. js-lingui-explicit-id
 msgid "recovery_key.is_vault_code"
 msgstr "This is your vault code, not your recovery key."

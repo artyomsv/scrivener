@@ -477,5 +477,9 @@ msgid "recovery_key.mistake"
 msgstr "Eine der Gruppen hat einen Tippfehler. Vergleichen Sie jede Gruppe mit dem Papier."
 
 #. js-lingui-explicit-id
+msgid "recovery_key.wrong_check_group"
+msgstr "Die Prüfgruppe hat ein falsches Zeichen."
+
+#. js-lingui-explicit-id
 msgid "recovery_key.is_vault_code"
 msgstr "Das ist Ihr Tresorcode, nicht Ihr Wiederherstellungsschlüssel."

@@ -7,6 +7,7 @@ import type { TextFunction } from "../../i18n/useText";
 import { RecoveryKeyForm } from "../../session/RecoveryKeyForm";
 import { factsOf, sentenceOf, type Shown } from "./checkStep";
 import type { Ending } from "./useEnding";
+import { CHANGED } from "./useCodeCheck";
 import type { KeyCheck } from "./useKeyCheck";
 
 /** Step 5: the key is not on the page any more, and the person types it from the paper. */
@@ -32,7 +33,12 @@ export function checkKeyStep(
         submitLabel={text(hasFailed ? "action.try_again" : "setup.check_key")}
         busyLabel={text("setup.checking_key")}
         isBlocked={isRunning}
-        faultText={(fault) => sentenceOf(text, fault, "setup.check_again")}
+        // The page still looks if the vault has taken the key.
+        faultText={(fault) =>
+          CHANGED.includes(factsOf(fault).code)
+            ? null
+            : sentenceOf(text, fault, "setup.check_again")
+        }
         {...calls}
       >
         {/* Else the test of the old key could end after the new key is there. */}

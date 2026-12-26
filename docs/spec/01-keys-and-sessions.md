@@ -352,7 +352,7 @@ The same rules for text that a password app fills in, that is pasted, or that is
 
 1. Change to upper case. Remove spaces, line ends and `-`. Change `O` to `0`, and `I` and `L` to `1`.
 2. Refuse any character outside the alphabet (also `U`). Show the number of the wrong group, not its text.
-3. 36 characters: calculate the check group of both kinds. 32 characters: ask for the check group. Each other length: say how many characters are missing or too many.
+3. 36 characters: calculate the check group of both kinds. 32 characters: ask for the check group. Each other length: say how many characters are missing or too many. The recovery key has one field for each group: if the last field is not empty and 32 characters are there, a group before it is missing. Then the page says that 4 characters are missing, and does not ask for the check group.
 4. Compare:
 
 | Check group fits | Unlock page or fresh check | First run or replacement |

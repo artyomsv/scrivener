@@ -11,7 +11,7 @@ import { useText } from "../i18n/useText";
 import styles from "./RecoveryKeyInput.module.css";
 import { groupsOf } from "./unlockSecret";
 
-const GROUPS = 9;
+export const GROUPS = 9;
 export const GROUP_SIZE = 4;
 /** A key without its check group. A text of this length begins in the first field. */
 const FULL_KEY = 32;
@@ -74,11 +74,12 @@ export function RecoveryKeyInput({
   );
 
   function paste(field: number, pasted: string): void {
-    onEdit();
     const all = fieldsOf(box.current);
     const isFull = groupsOf(pasted, 1).join("").length >= FULL_KEY;
     const start = isFull ? 0 : field;
     const groups = groupsOf(pasted, GROUPS - start);
+    if (groups.length === 0) return;
+    onEdit();
     groups.forEach((group, index) => {
       const target = all[start + index];
       if (target !== undefined) target.value = group;

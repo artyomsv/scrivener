@@ -11,6 +11,7 @@ import { type TextFunction, useText } from "../i18n/useText";
 import { sendRecoveryKey } from "./recoveryKey";
 import {
   GROUP_SIZE,
+  GROUPS,
   type KeyFields,
   RecoveryKeyInput,
 } from "./RecoveryKeyInput";
@@ -27,7 +28,7 @@ export interface RecoveryKeyFormProps {
   onStopped: (problem: VaultCodeProblem) => void;
   /** The sentence for what a call threw. Null: the page shows it itself. */
   faultText: (fault: unknown) => string | null;
-  /** The page does something else now, so nobody can send the key. */
+  /** The page still works on the answer, so nobody can send a key. */
   isBlocked: boolean;
   /** Stands beside the button. */
   children?: ReactNode;
@@ -49,7 +50,9 @@ function problemText(
     case "EMPTY":
       return text("recovery_key.empty");
     case "WRONG_CHARACTER":
-      return text("vault_code.wrong_character", { group: problem.group });
+      return problem.group === GROUPS
+        ? text("recovery_key.wrong_check_group")
+        : text("vault_code.wrong_character", { group: problem.group });
     case "NO_CHECK_GROUP":
       return text("vault_code.no_check_group");
     case "TOO_SHORT":
@@ -85,7 +88,8 @@ function wrongFieldsOf(
 
 /**
  * Tests the key on the paper. After a mistake that the browser finds, the text stays: the person compares
- * each group with the paper. It goes away as soon as the check starts.
+ * each group with the paper. It goes away as soon as the check starts. A vault code goes away at once: it is
+ * not on this paper, and it opens the vault.
  */
 export function RecoveryKeyForm({
   submitLabel,
@@ -112,6 +116,7 @@ export function RecoveryKeyForm({
       fields.current?.empty();
       return startCheck();
     });
+    if (problem?.mistake === "OTHER_KIND") fields.current?.empty();
     setBusy(false);
     if (problem === null) {
       onPassed();
@@ -150,8 +155,8 @@ export function RecoveryKeyForm({
         />
       </div>
       <div className={styles["actions"]}>
-        <Button kind="primary" type="submit" busy={isBusy}>
-          {isBusy ? busyLabel : submitLabel}
+        <Button kind="primary" type="submit" busy={isBusy || isBlocked}>
+          {isBusy || isBlocked ? busyLabel : submitLabel}
         </Button>
         {children}
       </div>

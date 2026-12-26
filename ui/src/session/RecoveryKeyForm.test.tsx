@@ -131,6 +131,18 @@ describe("the fields", () => {
     expect(values()).toEqual(["", "", "0M30", "E2", "", "", "", "", ""]);
     expect(document.activeElement).toBe(field(4));
   });
+
+  it.each(["", " - \n"])(
+    "stay as they are when nothing is pasted",
+    async (nothing) => {
+      await show();
+      type(3, "0M");
+      field(3).focus();
+      paste(3, nothing);
+      expect(values()).toEqual(["", "", "0M", "", "", "", "", "", ""]);
+      expect(document.activeElement).toBe(field(3));
+    },
+  );
 });
 
 describe("T-VCO-04 a mistake stops before the check", () => {
@@ -142,6 +154,12 @@ describe("T-VCO-04 a mistake stops before the check", () => {
       (key) => key.replace("40R4", "40").replace("0M30", "0M3U"),
       "Group 3 has a wrong character.",
       [3],
+    ],
+    [
+      "a wrong character in the check group",
+      (key) => key.replace("PKBN", "PKBU"),
+      "The check group has a wrong character.",
+      [9],
     ],
     [
       "a short group",
@@ -165,12 +183,6 @@ describe("T-VCO-04 a mistake stops before the check", () => {
       "a typing error",
       (key) => key.replace("E209", "E208"),
       "One of the groups has a typing error. Compare each group with the paper.",
-      all,
-    ],
-    [
-      "the vault code",
-      () => VAULT_CODE,
-      "This is your vault code, not your recovery key.",
       all,
     ],
   ])("%s", async (_title, change, sentence, wrong) => {
@@ -200,6 +212,20 @@ describe("T-VCO-04 a mistake stops before the check", () => {
     type(1, "0");
     expect(screen.queryByText(sentence)).toBeNull();
     expect(invalid()).toEqual([]);
+  });
+
+  it("the vault code does not stay in the fields", async () => {
+    await show();
+    typeAll(VAULT_CODE);
+    submit();
+    await screen.findByText("This is your vault code, not your recovery key.");
+    // Not toEqual: a red test would print the code.
+    expect(values().every((each) => each === "")).toBe(true);
+    await waitFor(() => {
+      expect(document.activeElement).toBe(field(1));
+    });
+    expect(startCheck).not.toHaveBeenCalled();
+    expect(onStopped).toHaveBeenCalledOnce();
   });
 
   it("a pasted text that is too long", async () => {

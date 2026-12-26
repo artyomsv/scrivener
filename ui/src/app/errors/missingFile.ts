@@ -9,8 +9,9 @@ class MissingFileError extends Error {
 }
 
 /**
- * React.lazy for a page and the texts that only this page needs. The boundary then shows screen X5. A second try would get the same error,
- * because the browser keeps the result of an import.
+ * React.lazy for a page and the texts that only this page needs. If one of the files is missing, the
+ * boundary shows screen X5. A second try would get the same error, because the browser keeps the result
+ * of an import.
  */
 export function lazyPage<Props>(
   load: () => Promise<{ default: ComponentType<Props> }>,

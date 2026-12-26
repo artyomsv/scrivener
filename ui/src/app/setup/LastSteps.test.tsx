@@ -1,5 +1,5 @@
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
-import { beforeEach, expect, it } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import {
   CODE,
   CONTINUE,
@@ -31,6 +31,19 @@ const DONE = "I have the key on paper";
 const CHECK_KEY = "Check the key";
 
 beforeEach(startService);
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+/** The app asks 3 times for an answer that does not come, with 1 and 2 seconds between. */
+async function endRetries(): Promise<void> {
+  await act(() => vi.advanceTimersByTimeAsync(4000));
+}
+
+/** The vault after the test of a key. */
+function readyVault(key: object): object {
+  return { ...vaultWith(CODE, key), state: "ACTIVE" };
+}
 
 function fields(): HTMLInputElement[] {
   return screen.getAllByRole("textbox", { name: /roup \d of 9$/ });
@@ -169,15 +182,64 @@ it("goes on when only the answer of the test got lost", async () => {
     expect(fields()[0]?.getAttribute("aria-describedby")).toContain(" ");
   });
 
+  vi.useFakeTimers({ shouldAdvanceTime: true });
   user("OPEN");
-  service.answers["GET /api/vault"] = {
-    ...vaultWith(CODE, keyMethod("ACTIVE")),
-    state: "ACTIVE",
-  };
+  service.answers["GET /api/vault"] = LOST;
   service.answers["POST /api/vault/checks"] = "state_conflict";
   pasteKey(RECOVERY_KEY);
   press(CHECK_KEY);
+  // The page still looks, so it does not say that the key failed.
+  await waitFor(() => {
+    expect(service.calls).toHaveLength(3);
+  });
+  await act(() => vi.advanceTimersByTimeAsync(500));
+  expect(screen.queryByText(/^This is not possible any more\./)).toBeNull();
+  screen.getByRole("button", { name: /^Checking the key/ });
+  expect(fields().every(({ disabled }) => disabled)).toBe(true);
+
+  service.answers["GET /api/vault"] = readyVault(keyMethod("ACTIVE"));
+  await endRetries();
   await heading(WARNING);
+});
+
+it("shows no warning when another key is the tested one", async () => {
+  await openCheck();
+  user("OPEN");
+  const other = readyVault(keyMethod("ACTIVE", OTHER_KEY));
+  service.answers["GET /api/vault"] = other;
+  service.answers["POST /api/vault/checks"] = "not_found";
+  pasteKey(RECOVERY_KEY);
+  press(CHECK_KEY);
+  await screen.findByText("TEST path /");
+  expect(screen.queryByRole("heading", { name: WARNING })).toBeNull();
+});
+
+it("shows no warning while the vault is not ready", async () => {
+  await openCheck();
+  service.answers["GET /api/vault"] = vaultWith(CODE, keyMethod("ACTIVE"));
+  service.answers["POST /api/vault/checks"] = "state_conflict";
+  pasteKey(RECOVERY_KEY);
+  press(CHECK_KEY);
+  await heading(CONTINUE);
+  screen.getByText("The vault has changed.");
+});
+
+it("asks for the key again when the time was over", async () => {
+  await openCheck();
+  service.answers[PUT_KEY] = "check_expired";
+  pasteKey(RECOVERY_KEY);
+  press(CHECK_KEY);
+  await screen.findByText("The time was over. Check the key again.");
+  await heading(TYPE);
+});
+
+it("names no number on the warning when the page does not know it", async () => {
+  service.answers["GET /api/vault"] = vaultWith(
+    CODE,
+    keyMethod("UNTESTED", OTHER_KEY),
+  );
+  await openWarning();
+  screen.getByText("Recovery key on paper, tested.");
 });
 
 it("forgets the typed groups when the page is left", async () => {
@@ -212,11 +274,11 @@ it("opens the home page only after the person has understood the warning", async
 
 it("stays on the warning when the next page cannot open", async () => {
   await openWarning();
+  vi.useFakeTimers({ shouldAdvanceTime: true });
   service.answers["GET /api/me"] = LOST;
   fireEvent.click(screen.getByRole("checkbox", { name: "I understand this" }));
   press("Open my vault");
-  await screen.findByText("The next page did not open.", undefined, {
-    timeout: 4000,
-  });
+  await endRetries();
+  await screen.findByText("The next page did not open.");
   screen.getByText("TEST path /setup");
 });
