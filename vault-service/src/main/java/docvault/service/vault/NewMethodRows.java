@@ -5,6 +5,7 @@ import docvault.service.vault.Decision.Permitted;
 import docvault.service.vault.Decision.Refused;
 import docvault.service.vault.dao.UnlockMethodDao;
 import docvault.service.vault.dao.VaultDao;
+import docvault.service.vault.dao.VaultRef;
 import docvault.service.vault.dao.VaultRow;
 import docvault.service.web.ErrorCode;
 import docvault.service.web.Refusal;
@@ -46,8 +47,18 @@ class NewMethodRows {
                 && old.filter(NewMethodRules::needsNewKey).isPresent();
     }
 
-    VaultRow lock(Tx tx) {
+    private VaultRow lock(Tx tx) {
         return vaults.lockMyRow(tx).orElseThrow(() -> new Refusal(ErrorCode.NOT_FOUND));
+    }
+
+    /**
+     * The vault whose session was checked. A restart of the set-up can have put a new vault in its
+     * place since then.
+     */
+    void lock(Tx tx, VaultRef checked) {
+        if (!lock(tx).ref().id().equals(checked.id())) {
+            throw new Refusal(ErrorCode.NOT_FOUND);
+        }
     }
 
     StoredMethod add(Tx tx, MethodId id, NewMethod wanted, Removal removal) {
