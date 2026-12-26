@@ -23,8 +23,16 @@ class FreshLoginsTest {
 
     /** The clock of Keycloak can be ahead, so the age can be below zero. */
     @ParameterizedTest
-    @CsvSource({"PT-2S, true", "PT0S, true", "PT5M, true", "PT5M0.001S, false", "PT1H, false"})
-    void theLimitItselfIsFresh(Duration age, boolean isFresh) {
+    @CsvSource({
+        "PT-1H, false",
+        "PT-1M-0.001S, false",
+        "PT-1M, true",
+        "PT0S, true",
+        "PT5M, true",
+        "PT5M0.001S, false",
+        "PT1H, false"
+    })
+    void eachLimitItselfIsFresh(Duration age, boolean isFresh) {
         assertEquals(isFresh, FreshLogins.isFresh(LOGIN, LOGIN.plus(age), MOST));
     }
 

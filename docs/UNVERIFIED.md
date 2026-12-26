@@ -44,6 +44,7 @@ Source: [section 23](spec/01-keys-and-sessions.md#23-not-verified-and-open).
 | Vault code form of 8.1 with other password apps, in Firefox and on Android; with the code field of the app, which has no `name` (the field of the first test had one); the same code on a second device; the user name text; what each app does when a new code is saved for the same user name (section 15). No result yet: tests by hand are open ([record](spikes/spike-1-vault-code.md)) | Spike 1, with D15, before K10 |
 | Derivation of 8.5 on the real devices. Chromium, Firefox and WebKit on Linux make the same keys as Java, 23.12.2026 ([record](spikes/spike-1-vault-code.md)). Open: Safari on a phone | Spike 1, before K12 |
 | Quarkus 3.40: `sid` in the back-channel event | Slice K15 |
+| Fresh login (12.2): another person logs in on the page of Keycloak that asks for the password again. The rule of 10.4 must then end the vault session | The account deletion, E14-11 |
 
 ### Part 02: Data model
 

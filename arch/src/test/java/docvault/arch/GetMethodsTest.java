@@ -18,6 +18,7 @@ class GetMethodsTest extends ArchitectureTest {
     private static final String LIST = "arch/src/test/resources/get-methods.txt";
     private static final String FILE = "TEST-module/src/main/java/docvault/test/A.java";
     private static final String LOGOUT = "/api/auth/logout";
+    private static final String LOGIN = "/api/auth/login";
 
     @Override
     Rule rule() {
@@ -31,6 +32,11 @@ class GetMethodsTest extends ArchitectureTest {
                         added("/api/TEST no effect"),
                         added("/api/me no effect"),
                         added("/api/me"),
+                        added("/api/TEST fresh login"),
+                        new PlantedFault(
+                                LIST, list().replaceAll("(?m)^(/api/me) .*", "$1 fresh login")),
+                        new PlantedFault(
+                                LIST, list().replaceAll("(?m)^(" + LOGIN + ") .*", "$1 no effect")),
                         new PlantedFault(LIST, list().replace(LOGOUT, "/api/TEST")),
                         new PlantedFault(LIST, list().replaceAll("no effect", "small effect")),
                         new PlantedFault(LIST, list().replaceAll("no effect", "logout"))),
@@ -115,8 +121,10 @@ class GetMethodsTest extends ArchitectureTest {
     }
 
     private static boolean isPermitted(String path, String effect) {
-        return path.equals(LOGOUT)
-                ? effect.equals("logout")
-                : effect.equals("no effect") || effect.equals("access log line");
+        return switch (path) {
+            case LOGOUT -> effect.equals("logout");
+            case LOGIN -> effect.equals("fresh login");
+            default -> effect.equals("no effect") || effect.equals("access log line");
+        };
     }
 }

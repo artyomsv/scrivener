@@ -16,6 +16,9 @@ import org.eclipse.microprofile.config.inject.ConfigProperty;
 @Singleton
 public class FreshLogins {
 
+    /** The clock of Keycloak can be a little ahead of ours. */
+    private static final Duration AHEAD = Duration.ofMinutes(1);
+
     private final Duration most;
     private final InstantSource clock;
 
@@ -42,8 +45,7 @@ public class FreshLogins {
         return isFresh(login.at(), clock.instant(), most);
     }
 
-    /** The clock of Keycloak can be a little ahead of ours. */
     static boolean isFresh(Instant login, Instant now, Duration most) {
-        return Duration.between(login, now).compareTo(most) <= 0;
+        return !login.isAfter(now.plus(AHEAD)) && !login.isBefore(now.minus(most));
     }
 }

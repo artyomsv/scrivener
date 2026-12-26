@@ -12,12 +12,17 @@ import io.vertx.core.json.JsonArray;
 import io.vertx.core.json.JsonObject;
 import jakarta.inject.Inject;
 import java.net.http.HttpResponse;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Instant;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
 import org.eclipse.microprofile.config.ConfigProvider;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -37,10 +42,26 @@ class KeycloakFreshLoginTest {
 
     private static final Set<String> SECRETS = ConcurrentHashMap.newKeySet();
 
+    private final HeldOutput output = new HeldOutput();
+
     @Inject LoginService service;
 
     /** TestKeycloak sets it. It changes who answers at the address of Keycloak. */
     Consumer<String> wayToKeycloak;
+
+    @BeforeEach
+    void start() throws Exception {
+        SECRETS.addAll(List.of(config(TestKeycloak.PASSWORD), config(TestKeycloak.KEY)));
+        SECRETS.add(Files.readString(Path.of(config("docvault.login.secret-file"))));
+        output.start();
+    }
+
+    @AfterEach
+    void noSecretIsInTheOutput() {
+        // Else a red test leaves the fault to the next one for some seconds.
+        service.hasAnswered();
+        output.endWithout(SECRETS);
+    }
 
     @Test
     void afterAFreshLoginTheSameCallPasses() throws Exception {
@@ -49,18 +70,44 @@ class KeycloakFreshLoginTest {
         waitUntilTheLoginIsOld();
         assertOld(browser);
 
-        assertFalse(browser.open(FRESH_LOGIN));
-
-        assertTrue(browser.asksFor("password"), "a running login at Keycloak is not enough");
-        assertEquals(401, browser.copy().get(NEEDS_LOGIN).statusCode(), "the old login has ended");
-        assertFalse(browser.send(Map.of("password", config(TestKeycloak.PASSWORD))));
-        assertTrue(browser.send(Map.of("otp", code(1))), "the browser is on the start page");
+        logInAgain(browser);
         assertEquals(200, browser.get(ACTION).statusCode());
 
         JsonArray after = person(browser);
         assertTrue(before.getString(0).equals(after.getString(0)), "it is the same person");
         assertTrue(before.getString(1).equals(after.getString(1)), "the sid is the same");
         assertTrue(timeOf(after).isAfter(timeOf(before)), "the time of the login is new");
+    }
+
+    /**
+     * The usual case: a token lives as long as a login is fresh. So the same request first renews
+     * the token, which writes the login cookie, and then deletes this cookie.
+     */
+    @Test
+    void anEndedTokenBeforeThePathChangesNothing() throws Exception {
+        KeycloakBrowser browser = logIn("TEST-user-18");
+        waitUntilTheLoginIsOld();
+
+        logInAgain(browser);
+
+        assertEquals(200, browser.get(ACTION).statusCode());
+    }
+
+    /**
+     * A known limit (docs/spec/01, section 12.2). Keycloak keeps the time of the login for all
+     * tokens of its session. When this test is red, the limit is gone, and the text must change.
+     */
+    @Test
+    void anOldCopyOfTheLoginBecomesFreshToo() throws Exception {
+        KeycloakBrowser browser = logIn("TEST-user-19");
+        waitUntilTheLoginIsOld();
+        assertOld(browser);
+        KeycloakBrowser thief = browser.copy();
+
+        logInAgain(browser);
+        Thread.sleep(TestKeycloak.TOKEN_LIFE.plusSeconds(1));
+
+        assertEquals(200, thief.get(ACTION).statusCode());
     }
 
     /** Else the person would have no login at all until Keycloak is back. */
@@ -76,7 +123,7 @@ class KeycloakFreshLoginTest {
             assertEquals("/welcome", browser.place());
         } finally {
             wayToKeycloak.accept(TestKeycloak.OPEN);
-            // Else the fault counts for some seconds more, and the next test finds no login page.
+            // The next request must not meet the memory of the fault.
             service.hasAnswered();
         }
 
@@ -87,6 +134,14 @@ class KeycloakFreshLoginTest {
         KeycloakBrowser browser = KeycloakBrowser.atTheSecondFactor(name, SECRETS);
         assertTrue(browser.send(Map.of("otp", code(0))), "both factors open the app");
         return browser;
+    }
+
+    private static void logInAgain(KeycloakBrowser browser) throws Exception {
+        assertFalse(browser.open(FRESH_LOGIN));
+        assertTrue(browser.asksFor("password"), "a running login at Keycloak is not enough");
+        assertEquals(401, browser.copy().get(NEEDS_LOGIN).statusCode(), "the old login has ended");
+        assertFalse(browser.send(Map.of("password", config(TestKeycloak.PASSWORD))));
+        assertTrue(browser.send(Map.of("otp", code(1))), "the browser is on the start page");
     }
 
     private static void waitUntilTheLoginIsOld() throws InterruptedException {
@@ -111,7 +166,9 @@ class KeycloakFreshLoginTest {
     }
 
     private static String code(int later) throws Exception {
-        return OneTimeCode.of(config(TestKeycloak.KEY), later);
+        String code = OneTimeCode.of(config(TestKeycloak.KEY), later);
+        SECRETS.add(code);
+        return code;
     }
 
     private static String config(String name) {

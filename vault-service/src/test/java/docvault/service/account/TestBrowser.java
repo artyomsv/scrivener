@@ -56,7 +56,13 @@ public final class TestBrowser {
      */
     public TestBrowser logIn(String idToken, String roles)
             throws IOException, InterruptedException {
-        HttpResponse<String> toKeycloak = get("/api/auth/login");
+        return logInAt("/api/auth/login", idToken, roles);
+    }
+
+    /** The same from another start. Only the cookies of the login itself are there after it. */
+    public TestBrowser logInAt(String start, String idToken, String roles)
+            throws IOException, InterruptedException {
+        HttpResponse<String> toKeycloak = get(start);
         assertEquals(302, toKeycloak.statusCode());
         Matcher state = STATE.matcher(location(toKeycloak));
         assertTrue(state.find());

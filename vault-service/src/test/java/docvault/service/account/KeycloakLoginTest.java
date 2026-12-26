@@ -53,11 +53,6 @@ class KeycloakLoginTest {
 
     private static final Set<String> SECRETS = ConcurrentHashMap.newKeySet();
 
-    /** Shaped like a secret and like a token. The search must find both. */
-    private static final String PLANTED = "CANARY-planted-secret";
-
-    private static final String PLANTED_TOKEN = "eyJTESTTEST.TEST";
-
     private final HeldOutput output = new HeldOutput();
 
     @Inject LoginEvents events;
@@ -78,13 +73,7 @@ class KeycloakLoginTest {
     void noSecretIsInTheOutput() {
         // Else a red test leaves the fault to the next one for some seconds.
         service.hasAnswered();
-        System.out.println(PLANTED + " " + PLANTED_TOKEN);
-        String text = output.end();
-
-        assertEquals(2, HeldOutput.secretsIn(text, Set.of(PLANTED)), "the search finds secrets");
-        assertTrue(text.contains("\"route\""), "the log of the service is a part of the output");
-        assertEquals(1, HeldOutput.secretsIn(text, SECRETS), "only the planted token is there");
-        System.out.print(text.replace(PLANTED_TOKEN, ""));
+        output.endWithout(SECRETS);
     }
 
     @Test

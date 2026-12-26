@@ -10,6 +10,7 @@ import docvault.arch.Covers;
 import docvault.service.account.TestBrowser;
 import docvault.service.db.PoolSettings;
 import docvault.service.ops.TestCertificate;
+import docvault.service.vault.VaultId;
 import docvault.service.vault.dao.TestVaults;
 import io.quarkus.test.common.WithTestResource;
 import io.quarkus.test.junit.QuarkusTest;
@@ -18,6 +19,8 @@ import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.Set;
+import java.util.UUID;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
@@ -120,15 +123,45 @@ class FreshLoginCallTest {
         assertEquals(302, browser.get(FRESH_LOGIN, "Sec-Fetch-Site", "same-origin").statusCode());
     }
 
+    /** The end of the old login is only at the app. It is no logout, so the vault stays open. */
     @Test
     void withTheSameSidTheVaultSessionGoesOn() throws Exception {
         String cookie = openTheVault("TEST-sid");
+        SessionRow session = SessionRow.of(users, user).getFirst();
+        TestBrowser before = logIn("TEST-sid", OLD);
+        before.keep(VAULT_COOKIE, cookie);
+
+        HttpResponse<String> answer = before.get(FRESH_LOGIN);
+
+        assertEquals(FRESH_LOGIN, locationOf(answer));
+        assertEquals(List.of(session.id()), idsOfTheSessions());
+        assertEquals(Set.of(new VaultId(session.vault())), vaults.openNow());
+        assertEquals(List.of(), SessionCall.vaultCookies(answer));
+
         TestBrowser after = logIn("TEST-sid", Duration.ZERO);
         after.keep(VAULT_COOKIE, cookie);
-
         assertEquals(200, after.get(OPEN).statusCode());
+        assertEquals(List.of(session.id()), idsOfTheSessions());
+        assertTrue(
+                SessionLog.of(users, user).stream()
+                        .noneMatch(line -> line.startsWith("VAULT_LOCKED")));
+    }
 
-        assertEquals(1, SessionRow.of(users, user).size());
+    /** The browser stops at the start page, and the action still asks for a fresh login. */
+    @Test
+    void anOldTimeFromKeycloakMakesNoLoop() throws Exception {
+        String claims = TestBrowser.person(user, "TEST-sid") + timeOf(OLD);
+        TestBrowser browser = TestBrowser.open();
+        assertTrue(locationOf(browser.get(FRESH_LOGIN)).contains("prompt=login"));
+
+        browser.logInAt(FRESH_LOGIN, claims, "");
+
+        assertEquals("/", locationOf(browser.get("/api/auth/callback")));
+        assertRefused(403, "fresh_login_required", browser.get(ACTION));
+    }
+
+    private List<UUID> idsOfTheSessions() {
+        return SessionRow.of(users, user).stream().map(SessionRow::id).toList();
     }
 
     @Test
@@ -146,9 +179,11 @@ class FreshLoginCallTest {
     }
 
     private TestBrowser logIn(String sid, Duration age) throws Exception {
-        long at = Instant.now().minus(age).getEpochSecond();
-        return TestBrowser.open()
-                .logIn(TestBrowser.person(user, sid) + ", \"auth_time\": " + at, "");
+        return TestBrowser.open().logIn(TestBrowser.person(user, sid) + timeOf(age), "");
+    }
+
+    private static String timeOf(Duration age) {
+        return ", \"auth_time\": " + Instant.now().minus(age).getEpochSecond();
     }
 
     /** The value of the vault cookie. The login before it is old. */

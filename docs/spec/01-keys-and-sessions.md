@@ -783,13 +783,15 @@ The runner uses a separate bearer login on the internal port (part 04). Tokens s
 
 ### 12.2 Fresh login
 
-Only for account deletion without an unlock (FR-16, L06). The rule: `now - auth_time <= 5 min`. Else `fresh_login_required`. Class `FreshLogins` of the package `account` has this rule.
+Only for account deletion without an unlock (FR-16, L06). The rule: `now - auth_time <= 5 min`. The clock of Keycloak can be ahead, so an `auth_time` up to 1 minute in the future is fresh too, and a later one is not. Else `fresh_login_required`. Class `FreshLogins` of the package `account` has this rule.
 
 The UI then opens GET `/api/auth/login?prompt=login`. If `auth_time` is older than L06, the service ends the local login with `OidcSession.logout()` and redirects to the same path. Now there is no login, so Quarkus sends the browser to Keycloak and passes `prompt=login`. After the return, `auth_time` is fresh and the service redirects to `/`. The browser comes back to the callback and not to this path, so there is no loop, also when Keycloak would give an old `auth_time` again. A login that is still fresh goes to `/` at once.
 
 Two rules protect the login. A request with `prompt=login` and `Sec-Fetch-Site: cross-site` is `origin_refused`, because it ends the local login as a logout does. If Keycloak does not answer, the local login stays and the browser goes to `/welcome` (section 12).
 
-Keycloak 26.7 sets a new `auth_time` and keeps the `sid` (T-SES-11). With the same `sid` the vault session goes on. If the `sid` changes, the next request with the vault cookie ends it with `LOGIN_CHANGED` (10.4), which is safe.
+Keycloak 26.7 sets a new `auth_time` and keeps the `sid` (T-SES-11). Known limit: Keycloak keeps `auth_time` in its own session, and not per browser. If somebody has an older copy of the login cookie, a fresh login of the person makes this copy fresh too, as soon as its token is renewed (T-SES-11). The fresh login ends the cookie in the browser of the person, but not the copy. So for 5 minutes the holder of the copy can plan an account deletion without the password. It waits 7 days (L07), and the person can cancel it. The copy never opens a vault, because that needs the vault cookie or an unlock.
+
+With the same `sid` the vault session goes on. If the `sid` changes, the next request with the vault cookie ends it with `LOGIN_CHANGED` (10.4), which is safe.
 
 ---
 
@@ -806,7 +808,7 @@ One filter in the package `web`, before any body is read. It covers POST, PUT, P
 - There are no CORS headers. So another site cannot send the own header: its preflight request fails.
 - `Origin: null` is refused. A header that a step reads may come only once.
 - A refused request over HTTP/1.1 ends its connection. Else the service would read the rest of the body, only to drop it.
-- GET has no effect, except the logout, the log line and the idle time (README 8.8). A test lists all GET endpoints in a file. A new one needs a change of this file in the review.
+- GET has no effect, except the logout, the fresh login of 12.2, the log line and the idle time (README 8.8). A test lists all GET endpoints in a file. A new one needs a change of this file in the review.
 - The start check refuses to start if `docvault.public-origin` is not `https`, or if forwarded headers are trusted from an empty or a `/0` address range.
 
 ---
@@ -1204,8 +1206,9 @@ New work: everything on the vault code, unlock, vault session, CSRF, fresh check
 | Vault code form of 8.1 with other password apps, in Firefox and on Android; the same code on a second device; the user name text; what each app does when a new code is saved for the same user name (section 15). No result yet: tests by hand are open ([record](../spikes/spike-1-vault-code.md)) | Spike 1, with D15 | K10 |
 | Derivation of 8.5 on the real devices. Chromium, Firefox and WebKit on Linux make the same keys as Java, 23.12.2026 ([record](../spikes/spike-1-vault-code.md)). Open: Safari on a phone | Spike 1 | K12 |
 | Quarkus 3.40: `sid` in the back-channel event | Slice K15 | K15 |
+| Fresh login (12.2): another person logs in on the page of Keycloak that asks for the password again. The rule of 10.4 must then end the vault session | Account deletion, E14-11 | Account deletion |
 
-Questions for the external review (NFR-08): hybrid or post-quantum KEM; 160 bits as input for `DeriveKeyPair`; the vault key as AES key and HKDF input; false vault key by a database writer (20.1); signed list of versions; own `DeriveKeyPair` code; an unlock key that is the same at each unlock (8.5).
+Questions for the external review (NFR-08): hybrid or post-quantum KEM; 160 bits as input for `DeriveKeyPair`; the vault key as AES key and HKDF input; false vault key by a database writer (20.1); an old copy of the login cookie that a fresh login makes fresh too (12.2); signed list of versions; own `DeriveKeyPair` code; an unlock key that is the same at each unlock (8.5).
 
 Decisions of the owner that touch this part: D6 (host names, before real data), D14 (import after the lock), D15 (devices).
 
