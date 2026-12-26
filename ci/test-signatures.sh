@@ -45,9 +45,10 @@ same() { # title, expected, actual
 . "$root/ci/planted-faults.sh"
 
 inner_cases() { # folder with the files of the job
-  docker run "${walls[@]}" --network none --tmpfs /tmp:size=64m,mode=1777 --tmpfs /var/tmp:size=64m,mode=1777 \
+  # The small programs stand in /tmp, and Docker forbids programs in a tmpfs without the word "exec".
+  docker run "${walls[@]}" --network none --tmpfs /tmp:size=64m,mode=1777,exec --tmpfs /var/tmp:size=64m,mode=1777 \
     --volume "$1:/docvault/signatures:ro" --volume "$root/ci/signatures-in-container.sh:/cases.sh:ro" \
-    --entrypoint bash "$image" /cases.sh /docvault/signatures/signatures.sh 2>&1
+    --entrypoint timeout "$image" --kill-after 5 180 bash /cases.sh /docvault/signatures/signatures.sh 2>&1
 }
 
 compose_files() {
@@ -68,7 +69,7 @@ settings() { # compose file
         "user \(.user)", "networks \(.networks | keys | join(" "))", "ports \(.ports // [] | length)", "secrets \(.secrets // [] | length)",
         "environment \(.environment // {} | length)", "privileged \(.privileged // false)",
         "mounts \([.volumes[] | "\(.type):\(.target):\(.read_only // false)"] | sort | join(" "))",
-        "profiles \(.profiles | join(" "))", "volume \($all.volumes["clam-signatures"].name)",
+        "profiles \(.profiles // [] | join(" "))", "volume \($all.volumes["clam-signatures"].name)",
         "can write into the volume: \([$all.services | to_entries[] | select(any(.value.volumes[]?; .source == "clam-signatures" and .read_only != true)) | .key] | join(" "))"'
 }
 

@@ -4,6 +4,7 @@
 # only the makers can sign a file. The files of the test are plainly made up.
 #
 #   signatures-in-container.sh <script>
+# shellcheck disable=SC2016 # The text of the small programs is for their own shell.
 set -euo pipefail
 
 job=$1
@@ -57,6 +58,11 @@ TOOL
   # Ends the endless job after its first pause
   printf '#!/usr/bin/env bash\necho "$1" >>/tmp/slept\nexit 1\n' >"$tools/sleep"
   chmod +x "$tools"/*
+  # With the real sleep the test would never end.
+  [[ $(PATH="$tools:$PATH" command -v sleep) == "$tools/sleep" ]] || {
+    echo "FAIL the small programs cannot start"
+    exit 2
+  }
 }
 
 make_file() { # name, seconds of its date, first line of its content
@@ -80,7 +86,8 @@ empty() { # A new volume
 
 run() { # word for the script. Prints its output and its exit code
   local code=0
-  PATH="$tools:$PATH" bash "$job" "$1" >/tmp/output 2>&1 || code=$?
+  # A faulty "daily" can load again and again without a pause.
+  PATH="$tools:$PATH" timeout --kill-after 5 20 bash "$job" "$1" >/tmp/output 2>&1 || code=$?
   cat /tmp/output >>/tmp/all-output
   echo "$(cat /tmp/output) exit $code" | xargs
 }
@@ -93,7 +100,7 @@ test_good() {
   empty
   offer 0 first
   same "the first set gets its place" "signatures.sh: new_set date=$(text_of 0) exit 0" "$(run once)"
-  same "the set has exactly the three files" "bytecode.cvd daily.cvd main.cvd" "$(ls "$root/current/" | xargs)"
+  same "the set has exactly the three files" "bytecode.cvd daily.cvd main.cvd" "$(cd "$root/current/" && echo *)"
   same "the date file has the date of daily.cvd" "$(text_of 0)" "$(cat "$root/signatures-at")"
   same "freshclam gets the settings of the file and the download folder" \
     "--config-file=/docvault/signatures/freshclam.conf --datadir=/var/tmp/download" "$(cat /tmp/asked)"

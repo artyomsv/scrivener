@@ -114,7 +114,7 @@ write_date() {
 
 once() {
   local code=0 before
-  mkdir -p -m 700 "$root/download" 2>/dev/null || fail volume_not_writable
+  [[ -d $root/download ]] || mkdir -m 700 "$root/download" 2>/dev/null || fail volume_not_writable
   exec 9>"$root/lock"
   flock --nonblock 9 || fail already_running
   trap ending EXIT
