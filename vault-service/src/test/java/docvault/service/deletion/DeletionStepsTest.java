@@ -17,6 +17,7 @@ import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
@@ -68,6 +69,29 @@ class DeletionStepsTest {
         assertEquals(NOTHING, test.counts(user));
         assertTrue(test.store.files.isEmpty());
         assertEquals(2, test.list.entries.size());
+    }
+
+    /**
+     * A backup from before a split has the upload with another document. Without its own entry the
+     * upload would come back with a restore.
+     */
+    @Test
+    void anUploadThatGoesWithItsLastDocumentHasItsOwnEntry() {
+        Rows upload = test.upload(user, 1);
+        String document = upload.documents().getFirst().value().toString();
+        test.plan(user, DeletionTarget.DOCUMENT, upload.documents().getFirst().value());
+
+        // The first round adds the task of the upload, and the second one ends it.
+        test.run().round();
+        test.run().round();
+
+        assertEquals(List.of(LISTED, LISTED), test.states(user));
+        assertEquals(
+                Set.of("DOCUMENT " + document, "UPLOAD " + upload.upload().value()),
+                test.list.entries.values().stream()
+                        .map(JsonObject::new)
+                        .map(DeletionStepsTest::target)
+                        .collect(Collectors.toSet()));
     }
 
     @Test
@@ -253,6 +277,10 @@ class DeletionStepsTest {
 
         assertEquals(NOTHING, test.counts(user));
         assertTrue(test.store.files.isEmpty());
+    }
+
+    private static String target(JsonObject entry) {
+        return entry.getString("targetType") + " " + entry.getString("targetId");
     }
 
     private Instant databaseTime() {

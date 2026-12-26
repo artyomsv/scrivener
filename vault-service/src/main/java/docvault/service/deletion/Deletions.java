@@ -35,7 +35,8 @@ public class Deletions {
     /**
      * The caller deletes the keys and the rows of the record in this transaction. The deletion of
      * the objects and the entry in the delete list follow. A planned deletion of the same record
-     * ends here, so the list gets one entry.
+     * ends here, so the list gets one entry. When an upload went with its last document, the caller
+     * calls this for the document and for the upload.
      */
     public void rowsGo(Tx tx, VaultRef vault, DeletionTarget target, UUID targetId) {
         tasks.cancel(tx, vault, target, targetId);

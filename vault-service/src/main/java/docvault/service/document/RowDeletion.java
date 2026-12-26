@@ -85,20 +85,24 @@ public class RowDeletion {
     /**
      * The document. The upload goes with its last document. The lock comes before the question for
      * the others: else two deletions at the same time would each see the document of the other one.
+     *
+     * @return the upload when it went too. It needs a deletion task of its own: a backup can have
+     *     it with other documents, and then the entry of this document does not find it
      */
-    public void delete(Tx tx, VaultRef vault, DocumentId document) {
+    public Optional<UploadId> delete(Tx tx, VaultRef vault, DocumentId document) {
         lock(tx, vault, document);
         Optional<UploadId> upload = rows.uploadOf(tx, vault, document);
         if (upload.isEmpty()) {
-            return;
+            return upload;
         }
         List<UUID> all = rows.documentsOf(tx, vault, upload.get());
         if (all.equals(List.of(document.value()))) {
             delete(tx, vault, upload.get());
-            return;
+            return upload;
         }
         deleteKeys(tx, vault, "document", List.of(document.value()));
         documents.delete(tx, vault, document);
+        return Optional.empty();
     }
 
     /** Marks each file of the upload, and deletes its data key. */

@@ -100,9 +100,16 @@ public final class DeletionSteps {
     private void delete(Tx tx, VaultRef vault, DeletionTask task) {
         switch (task.target()) {
             case UPLOAD -> rows.delete(tx, vault, new UploadId(task.targetId()));
-            case DOCUMENT -> rows.delete(tx, vault, new DocumentId(task.targetId()));
+            case DOCUMENT ->
+                    rows.delete(tx, vault, new DocumentId(task.targetId()))
+                            .ifPresent(upload -> addUpload(tx, vault, upload));
             default -> throw new IllegalStateException("this target has no steps yet");
         }
+    }
+
+    /** The upload that went with its last document gets its own entry in the delete list. */
+    private void addUpload(Tx tx, VaultRef vault, UploadId upload) {
+        tasks.addRunning(tx, vault, DeletionTarget.UPLOAD, upload.value());
     }
 
     /**
@@ -131,7 +138,7 @@ public final class DeletionSteps {
                 });
     }
 
-    /** A document has no file. Its upload has one, and that is marked when the upload goes. */
+    /** A document has no file. Its upload has one, and an upload that goes has its own task. */
     private boolean isFileLeft(Tx tx, VaultRef vault, DeletionTask task) {
         boolean isDue = !files.due(tx, vault, 1).isEmpty();
         return isDue
