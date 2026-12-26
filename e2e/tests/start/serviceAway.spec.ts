@@ -11,13 +11,30 @@ import {
 // is back, the page goes on by itself after its pause (part 08, section 14.7).
 
 const LIMIT_MS = 5000;
-const LONGEST_PAUSE_MS = 60_000;
+const LONGEST_PAUSE_S = 60;
 
 /** The time from the start of the page until the element is there. */
 async function shownAfter(page: Page, element: Locator): Promise<number> {
   // Not "toBeVisible": it looks only once each second.
   await element.waitFor({ timeout: 30_000 });
   return Math.round(await page.evaluate(() => performance.now()));
+}
+
+/** Moves the clock of the page. In steps, because the page sets the timer for each second anew. */
+async function secondsUntil(page: Page, element: Locator): Promise<number> {
+  let seconds = 0;
+  await expect
+    .poll(
+      async () => {
+        if (await element.isVisible()) return true;
+        await page.clock.runFor(1000);
+        seconds += 1;
+        return false;
+      },
+      { timeout: 15_000, intervals: [50] },
+    )
+    .toBe(true);
+  return seconds;
 }
 
 for (const way of ["stop", "pause"] as const) {
@@ -59,8 +76,14 @@ for (const way of ["stop", "pause"] as const) {
       console.log(`${way}: ${String(Date.now() - before)} ms for all`);
 
       // Nobody loads the page again. Only the clock of the page goes faster.
-      await page.clock.runFor(LONGEST_PAUSE_MS);
-      await expect(page.getByRole("link", { name: "Log in" })).toBeVisible();
+      const seconds = await secondsUntil(
+        page,
+        page.getByRole("link", { name: "Log in" }),
+      );
+      console.log(
+        `${way}: goes on after max ${String(seconds)} s of its pause`,
+      );
+      expect(seconds).toBeLessThanOrEqual(LONGEST_PAUSE_S);
     },
   );
 }
