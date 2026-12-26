@@ -16,9 +16,9 @@ import { StopSetup } from "./StopSetup";
 
 const LATER = "Stop and continue later";
 const KEEP_CODE =
-  "If your vault code did not pass its test, the app makes a new code the next time. Keep the code that you saved until the app shows you a new one.";
+  "If your vault code did not pass its test, the app makes a new code the next time. Keep the code that you saved until a new code has passed its test.";
 const KEEP_KEY =
-  "Your vault code stays, and you need it too. If your recovery key did not pass its test, the app makes a new key the next time. Keep the paper until the app shows you a new key.";
+  "Your vault code stays, and you need it too. If your recovery key did not pass its test, the app makes a new key the next time. Keep the paper until a new key has passed its test.";
 const GOES_ON = "The set-up then goes on.";
 const WITH_CODE = `${GOES_ON} You also need your vault code.`;
 /** Nobody knows here that a code or key is of no use, so nobody may be told to end it. */

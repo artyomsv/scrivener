@@ -202,6 +202,29 @@ test(
       await expect(stepHeading(page, KEY_STEP)).toBeFocused();
     });
 
+    await test.step("the page keeps the code that opened the vault here, not the one of the last try", async () => {
+      const keep = "Keep the vault code that opened your vault on this page.";
+      await expect(page.getByRole("main")).toContainText(keep);
+      const second = await page.context().newPage();
+      const main = second.getByRole("main");
+      const other = second.getByLabel("Vault code", { exact: true });
+      await second.goto("/setup");
+      await expect(
+        stepHeading(second, "Continue with your set-up"),
+      ).toBeVisible();
+      await vaultCode.enter(other, "password app", savedCode);
+      await sendRefused(second, "Unlock", REFUSED);
+      await expect(main).not.toContainText("delete it");
+      await vaultCode.enter(other, "password app", newCode);
+      await second
+        .getByRole("button", { name: /^(?:Unlock|Try again)$/ })
+        .click();
+      await expect(stepHeading(second, KEY_STEP)).toBeVisible();
+      await expect(main).toContainText(keep);
+      await second.close();
+      await page.bringToFront();
+    });
+
     await test.step("a saved recovery key ends only after a fresh check", async () => {
       await press(page, "Show my recovery key");
       await vaultCode.readSheet(keySheet(page));

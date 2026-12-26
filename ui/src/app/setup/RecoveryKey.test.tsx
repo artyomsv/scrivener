@@ -43,7 +43,7 @@ it("opens the vault with the tested code, and makes no key before the click", as
   const title = await heading(KEY_FOR);
   // Only now: this code has opened the vault.
   screen.getByText(
-    /^Keep the vault code that you entered last: .* delete it\.$/,
+    /^Keep the vault code that opened your vault on this page\..* delete it\.$/,
   );
   await waitFor(() => {
     expect(document.activeElement).toBe(title);

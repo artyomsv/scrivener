@@ -17,18 +17,18 @@ const WORDS = {
     read: "I have read this",
     show: "Show my vault code",
     later: "Stop and continue later",
-    keep: "Keep the code that you saved until the app shows you a new one.",
+    keep: "Keep the code that you saved until a new code has passed its test.",
     showKey: "Show my recovery key",
-    keepKey: "Keep the paper until the app shows you a new key.",
+    keepKey: "Keep the paper until a new key has passed its test.",
   },
   de: {
     read: "Ich habe das gelesen",
     show: "Meinen Tresorcode anzeigen",
     later: "Aufhören und später weitermachen",
-    keep: "Behalten Sie den gespeicherten Code, bis die App Ihnen einen neuen zeigt.",
+    keep: "Behalten Sie den gespeicherten Code, bis ein neuer Code die Prüfung bestanden hat.",
     showKey: "Meinen Wiederherstellungsschlüssel anzeigen",
     keepKey:
-      "Behalten Sie das Papier, bis die App Ihnen einen neuen Schlüssel zeigt.",
+      "Behalten Sie das Papier, bis ein neuer Schlüssel die Prüfung bestanden hat.",
   },
 };
 

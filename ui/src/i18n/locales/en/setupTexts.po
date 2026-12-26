@@ -66,11 +66,11 @@ msgstr "Logging you out..."
 
 #. js-lingui-explicit-id
 msgid "setup.stop_code"
-msgstr "If your vault code did not pass its test, the app makes a new code the next time. Keep the code that you saved until the app shows you a new one."
+msgstr "If your vault code did not pass its test, the app makes a new code the next time. Keep the code that you saved until a new code has passed its test."
 
 #. js-lingui-explicit-id
 msgid "setup.stop_key"
-msgstr "Your vault code stays, and you need it too. If your recovery key did not pass its test, the app makes a new key the next time. Keep the paper until the app shows you a new key."
+msgstr "Your vault code stays, and you need it too. If your recovery key did not pass its test, the app makes a new key the next time. Keep the paper until a new key has passed its test."
 
 #. js-lingui-explicit-id
 msgid "setup.stop_ready"
@@ -258,7 +258,7 @@ msgstr "You need it if you lose the vault code. The app shows it one time. Be al
 
 #. js-lingui-explicit-id
 msgid "setup.older_code"
-msgstr "Keep the vault code that you entered last: it opens your vault. An older vault code opens nothing now, and you can delete it."
+msgstr "Keep the vault code that opened your vault on this page. An older vault code opens nothing now, and you can delete it."
 
 #. js-lingui-explicit-id
 msgid "setup.key_not_made"

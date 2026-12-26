@@ -7,6 +7,8 @@ import { LANGUAGES } from "./language";
 
 // Part 08, page P02: no text tells a person to delete a code or to destroy a paper before a new one has
 // opened the vault. A person who does it too early can lose the vault.
+// The limit of this test: it knows words, not meanings. An order that has none of these words in both
+// languages passes. So a person still reads each new text.
 
 const ENDING = {
   en: /delet|destroy|remov|discard|throw|eras|shred|tear|burn|get rid|useless|of no use|not need/i,
