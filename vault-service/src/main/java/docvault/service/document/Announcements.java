@@ -99,7 +99,6 @@ class Announcements {
      * would both see the last free place. Each announced file will be at least one document.
      */
     private void requireRoom(Tx tx, VaultRef ref, long newBytes) {
-        vaults.lockMine(tx);
         int receiving = deletions.planned(tx, ref, DeletionTarget.UPLOAD);
         if (receiving >= limits.maxFiles()) {
             throw new Refusal(ErrorCode.TOO_MANY_FILES);
@@ -108,6 +107,7 @@ class Announcements {
                 documents.count(tx, ref) + receiving < limits.maxDocuments()
                         && files.paddedBytes(tx, ref) + PaddingFrame.sizeFor(newBytes)
                                 <= limits.maxVaultBytes();
+        vaults.lockMine(tx);
         if (!hasRoom) {
             throw new Refusal(ErrorCode.VAULT_FULL);
         }
