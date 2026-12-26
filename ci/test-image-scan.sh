@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 # Tests ci/image-scan.sh in a small folder. A small program stands for Trivy and gives planted
-# answers. The last cases ask the real Trivy about a made image with old parts, and about its parts
-# list. Needs Docker with buildx, jq and zip for them.
+# answers. The last cases ask the real Trivy about a made image with old parts, about its parts list, and
+# about old programs that have no package. Needs Docker with buildx, jq and zip for them.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 work=$(mktemp -d)
 image=test-old:local
 clean_up() {
-  docker image rm --force "$image" test-nginx:local >/dev/null 2>&1 || true
+  docker image rm --force "$image" test-nginx:local test-programs:local >/dev/null 2>&1 || true
   rm -rf "$work"
 }
 trap clean_up EXIT
@@ -89,6 +89,7 @@ fi
 exit "\$(cat "$work/code")"
 STUB
 chmod +x "$tree/ci/load-tool.sh" "$work/trivy"
+echo "# TEST" >"$tree/ci/image-programs"
 echo 0 >"$work/code"
 echo 0 >"$work/load-code"
 echo "[]" >"$exceptions"
@@ -146,6 +147,24 @@ scan "no parts list" 2 sbom
 scan "a parts list that is not there" 2 sbom "$work/test-c.cdx.json"
 scan "the same parts list two times" 2 sbom "$work/test-b.cdx.json" "$work/test-b.cdx.json"
 scan "a wrong word" 2 TEST
+
+# A program without a package.
+answer test-b "" ""
+answer test-b-programs HIGH 0.0.2
+printf 'test-b  TEST-program  TEST-row\n' >"$tree/ci/image-programs"
+echo 'TEST-row 0.0.1.2_3-TEST TEST' >"$tree/deploy/images.lock"
+scan "a program without a package" 1
+holds "a program without a package" "RED  test-b: TEST-part 0.0.1" "image-scan: 2 images, 1 blocking findings"
+same "the program is in the parts list of its image" "TEST-part pkg:bitnami/TEST-program@0.0.1-2" \
+  "$(jq --raw-output '[.components[] | .purl // .name] | join(" ")' "$tree/build/sbom/test-b.cdx.json")"
+same "the program is not in the list of another image" 1 "$(jq '.components | length' "$tree/build/sbom/test-a.cdx.json")"
+echo 'TEST-other 0.0.1 TEST' >"$tree/deploy/images.lock"
+scan "a program without a version" 2 warn
+holds "a program without a version" "no version of 'TEST-row'"
+echo 'test-c  TEST-program  TEST-row' >"$tree/ci/image-programs"
+scan "a program of an image that is not there" 2 warn
+holds "a program of an image that is not there" "there is no image 'test-c'"
+echo "# TEST" >"$tree/ci/image-programs"
 
 echo '{"Results": null}' >"$work/test-b.answer"
 scan "an image without a known part" 2
@@ -205,6 +224,19 @@ printf 'P:nginx\nV:1.30.6-r1\nA:x86_64\nL:2-clause BSD-like license\no:nginx\n\n
 docker buildx build --quiet --load --tag test-nginx:local --file - "$nginx" <<<$'FROM scratch\nCOPY . /' >/dev/null
 scan "the real scanner finds an old nginx of nginx.org" 1
 holds "an old nginx" "RED  test-nginx: nginx 1.30.6-r1: CVE-2026-123007, CRITICAL"
+
+# Python and Java came as files. The names must be those that the database knows, so this uses our own rows
+# with old versions.
+bake test-programs
+sed -nE 's/^[a-z][a-z-]*( .*)$/test-programs\1/p' "$root/ci/image-programs" >ci/image-programs
+printf 'python 3.13.3-slim TEST\ntemurin-jre 25.0.4.1_1-jre TEST\n' >deploy/images.lock
+docker tag test-nginx:local test-programs:local
+scan "the real scanner finds old programs without a package" 1
+holds "old programs" "RED  test-programs: python 3.13.3: CVE-2025-4517, CRITICAL" "RED  test-programs: java 25.0.4-1: CVE-2026-"
+from_image=$(grep -E '^(RED|note)' <<<"$out" || true)
+cp build/sbom/test-programs.cdx.json "$work/test-programs.cdx.json"
+scan "the real scanner finds them in the parts list" 1 sbom "$work/test-programs.cdx.json"
+same "image and parts list have the same findings with programs" "$from_image" "$(grep -E '^(RED|note)' <<<"$out" || true)"
 
 echo "$cases cases, $red red"
 [[ $cases -gt 0 && $red -eq 0 ]]
