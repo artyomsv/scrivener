@@ -573,7 +573,7 @@ valid         = now < idle_ends_at          (now = clock of the database)
 - `total_ends_at` is cut to whole milliseconds, because `locked_vault_key` is bound to it (section 4.3). If it is not after `now`, or the token has no `auth_time`, the login has ended for us: `login_required`, and no row is written.
 - Only a request with `X-Docvault-Activity: user` moves the idle end. The UI sends it for clicks, typing and page changes, max one request per 30 s (T) for this purpose. Polling, uploads in the background and `/api/me` never send it.
 - POST `/api/vault/activity` ("Stay open") has no statement of its own. The check of 10.4 moves the idle end, as for each path with state V, and the path answers with the ends that are true now. Without the header nothing moves. A session that is over gets `vault_locked`, and nothing wakes it up.
-- The update skips a gain of less than 15 s (T), to save writes. It never changes an ended row:
+- The update skips a gain of less than 15 s (T), to save writes. So `last_active_at`, and `lastActiveAt` in the list, stops in the last 15 minutes before the total end: the idle end is the total end then and cannot move. It never changes an ended row:
 
 ```sql
 UPDATE session.vault_session
@@ -620,6 +620,8 @@ The technical log gets only the kind. A vault without another session then leave
 | Account deletion | All of the user | `ACCOUNT_CLOSING` |
 | New unlock in the same browser | The old row of this cookie | `USER_LOCK`. If the row had ended before and waits for the sweep: `IDLE` or `TOTAL`. If it is of an older login of the same user: `LOGIN_CHANGED` |
 | A fault after the transaction of an unlock | The new row, whose cookie nobody has | `UNLOCK_FAILED` |
+
+An end from the list writes `USER_ENDED_SESSION` also for a session of an older login of the user. This is on purpose: the person chose it, and no other login sent its cookie.
 
 Each of these events writes `IDLE` or `TOTAL` for a row whose time was over before it came.
 
