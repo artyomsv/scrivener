@@ -1331,7 +1331,9 @@ So memory does not force two jobs. `SCAN` stays one job per upload because of ti
 
 Not verified: the target host, gVisor, 40 pages, real hostile files, ClamAV 1.4.7.
 
-**Signatures.** A daily job outside the sandboxes (part 09) downloads them into a new folder, tests them, and then moves the link `current`. Sandboxes mount the volume read-only. On Kubernetes this job runs in the sandbox namespace, because a claim belongs to one namespace; it has its own role `signatures`. The claim must be readable from every node that runs sandboxes (part 09). The daily job writes the date of `daily.cvd` into a date file. The runner reads this file and reports the age. If the age is over 7 days (L40), the runner asks for no `SCAN` job.
+**Signatures.** A daily job outside the sandboxes (part 09) downloads them into a new folder, tests them, and then moves the link `current`. Sandboxes mount the volume read-only. On Kubernetes this job runs in the sandbox namespace, because a claim belongs to one namespace; it has its own role `signatures`. The claim must be readable from every node that runs sandboxes (part 09). The daily job writes the date of `daily.cvd` into the date file `signatures-at` in the root of the volume, as one line like `1970-01-01T00:00:00Z`. It writes the file after the move of the link, so a date is never younger than the set in use. The runner reads this file and reports the age. Without the file, it asks for no `SCAN` job either.
+
+**Who can write into this volume decides what counts as a virus.** `clamscan` also loads files without the signature of the makers, and such a file can switch a signature off. So the wall is: only the job `signatures` can write there. If the age is over 7 days (L40), the runner asks for no `SCAN` job.
 
 ### 20.5 Hostile files
 

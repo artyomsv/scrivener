@@ -177,6 +177,24 @@ docker compose -f "$REPOSITORY/deploy/local/compose.yml" run --rm log-clean
 
 It prints how many lines it deleted. The time of 12 months stands in the database, so the job has no setting for it.
 
+## Virus signatures
+
+The job `signatures` loads the virus signatures of ClamAV, about 113 MB. It then asks for new ones once a day. A plain `up` does not start it, because nothing uses the signatures yet:
+
+```bash
+docker compose -f deploy/local/compose.yml --profile sandbox up -d signatures
+docker compose -f deploy/local/compose.yml logs signatures
+```
+
+| Line in the log | Meaning |
+|---|---|
+| `new_set`, `unchanged` | Good. The date is the one of the newest signatures |
+| `WARNING signatures_old`, `ERROR signatures_old` | The set is 3 or 6 days old. From 7 days on it is no longer used |
+| `ERROR load_failed` | No connection, or the servers refused. The old set stays. The job tries again after 4 hours |
+| `ERROR file_damaged`, `file_missing`, `date_wrong`, `older_than_before` | The new files are not good. The old set stays |
+
+Do not start the job again and again: the servers block an address that asks too often.
+
 ## Add the CA to the browser
 
 Do this by hand, before you open the app the first time. The own Chrome window for Windows (above) does not need it. Add only `ca.crt`, never `ca.key`.
