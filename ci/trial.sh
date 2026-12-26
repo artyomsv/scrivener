@@ -1,13 +1,11 @@
 #!/usr/bin/env bash
-# TRIAL only: where the lines of Firefox and WebKit come from.
+# TRIAL only: long words, focus unseen, focus that stays.
 set -uo pipefail
 cd "$(dirname "$0")/.."
 (cd e2e && node node_modules/@playwright/test/cli.js install-deps firefox webkit) >/dev/null
 for name in chromium firefox webkit; do
-  for trace in off on; do
-    echo "=== $name, trace $trace"
-    E2E_BROWSER=$name ci/browser-tests.sh "$1" --project "full-$name" --reporter list --workers 1 \
-      --trace "$trace" tests/setup/trial.spec.ts
-  done
+  echo "=== $name"
+  E2E_BROWSER=$name ci/browser-tests.sh "$1" --project "full-$name" --reporter list --workers 2 \
+    --repeat-each 4 tests/setup/setupKeyAxe.spec.ts tests/unlock/unlockAxe.spec.ts
 done
 exit 1
