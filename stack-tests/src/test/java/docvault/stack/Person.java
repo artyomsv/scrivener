@@ -17,8 +17,9 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * The person of create-user.sh, who makes a vault, locks it, opens it again and logs out. The
- * unlock keys and the old vault cookies are markers, so a search can look for them.
+ * The person of create-user.sh, who makes a vault, locks it, opens it again, sends two files and
+ * logs out. The unlock keys, the old vault cookies and the files are markers, so a search can look
+ * for them.
  */
 final class Person {
 
@@ -39,22 +40,31 @@ final class Person {
     /** The container of the database. */
     private final String postgres;
 
+    private final SentFiles.Search search;
+
     private final List<Marker> oldCookies = new ArrayList<>();
 
-    private Person(Browser browser, String postgres) {
+    private Person(Browser browser, String postgres, SentFiles.Search search) {
         this.browser = browser;
         this.postgres = postgres;
+        this.search = search;
     }
 
-    /** Gives the two keys that it has sent, and then the cookies of its two vault sessions. */
-    static List<Marker> useAVault(String postgres)
+    /**
+     * Gives the two keys that it has sent, then the cookies of its two vault sessions, and the
+     * marks of its files.
+     *
+     * @param search runs while a file is on its way
+     */
+    static List<Marker> useAVault(String postgres, SentFiles.Search search)
             throws IOException, InterruptedException, GeneralSecurityException {
         KEYS.values().forEach(key -> assertEquals(32, key.text().getBytes(US_ASCII).length));
         List<Marker> sent = new ArrayList<>(KEYS.values());
         try (Browser browser = new Browser()) {
-            Person person = new Person(browser, postgres);
+            Person person = new Person(browser, postgres, search);
             person.useIt();
             sent.addAll(person.oldCookies);
+            sent.addAll(SentFiles.MARKERS);
         }
         return sent;
     }
@@ -71,6 +81,7 @@ final class Person {
 
         useTheKey(CODE, "{\"purpose\":\"UNLOCK\",\"methodKind\":\"" + CODE + "\"}");
         assertEquals("OPEN", appState());
+        SentFiles.send(browser, postgres, search);
 
         oldCookie = vaultCookie();
         String session =
@@ -157,14 +168,7 @@ final class Person {
     }
 
     private int post(String path, String json) throws IOException, InterruptedException {
-        return browser.sendToTheApp(
-                "POST",
-                path,
-                BodyPublishers.ofString(json),
-                "Content-Type",
-                "application/json",
-                "Idempotency-Key",
-                UUID.randomUUID().toString());
+        return browser.postToTheApp(path, json);
     }
 
     private String vaultCookie() {

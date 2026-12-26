@@ -14,6 +14,7 @@ import java.security.GeneralSecurityException;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.UUID;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -84,6 +85,18 @@ final class Browser implements AutoCloseable {
                                 .header("Origin", Stack.APP));
         page = answer.body();
         return answer.statusCode();
+    }
+
+    /** The same for JSON. Each call is a new action. */
+    int postToTheApp(String path, String json) throws IOException, InterruptedException {
+        return sendToTheApp(
+                "POST",
+                path,
+                BodyPublishers.ofString(json),
+                "Content-Type",
+                "application/json",
+                "Idempotency-Key",
+                UUID.randomUUID().toString());
     }
 
     /** Puts a cookie of before back. */
