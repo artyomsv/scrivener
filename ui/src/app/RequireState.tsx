@@ -13,6 +13,7 @@ import { hasStartScreen, StartErrorScreen } from "./errors/startScreens";
 import { type Decision, decide, isJump, type UserState } from "./guard";
 import { keepPathBefore } from "./jump";
 import { HOME, type Page, RETURN_PATHS } from "./pages";
+import { StartWait } from "./StartWait";
 import { meQuery, publicConfigQuery } from "./startQueries";
 import { useHold } from "./useHold";
 
@@ -21,7 +22,7 @@ class UnknownStateError extends Error {
   override readonly name = "UnknownStateError";
 }
 
-/** Shows nothing until the first answer is there. Without an answer, it shows X1, X2 or X3. */
+/** Says that the page loads until the first answer is there. Without an answer, it shows X1, X2 or X3. */
 function FirstAnswer<Data>({
   query: { data, error, refetch },
   children,
@@ -38,7 +39,7 @@ function FirstAnswer<Data>({
   }, [refetch]);
 
   if (data !== undefined) return children(data);
-  if (shown === null) return null;
+  if (shown === null) return <StartWait />;
   if (shown instanceof ApiFault && hasStartScreen(shown)) {
     return <StartErrorScreen error={shown} onTryAgain={tryAgain} />;
   }

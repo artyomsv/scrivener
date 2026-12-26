@@ -14,7 +14,7 @@ export function newCodeField(page: Page) {
 
 /**
  * The pixels between the last text of the form and the bar with its button, as they stand in the window
- * now. Less than 0: the bar lies over the text.
+ * now. Less than 0: the bar lies over the text, and that is a fault.
  */
 export function roomAboveBar(field: Locator): Promise<number> {
   return field.evaluate((input: HTMLInputElement) => {
