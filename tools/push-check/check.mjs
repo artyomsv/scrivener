@@ -14,7 +14,13 @@ import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { look } from "./content.mjs";
 import { missingFiles, readImage } from "./image.mjs";
-import { isKnown, isNamed, kindOf, readRows } from "./rows.mjs";
+import {
+  isKnown,
+  isNamed,
+  kindOf,
+  readRows,
+  withoutFingerprints,
+} from "./rows.mjs";
 
 const ROWS = "ci/push-check.rows";
 export const SCANS = 4;
@@ -177,7 +183,10 @@ function readOne(folder, image, rows, texts, documents) {
     isTestDocument: () => false,
   };
   for (const { place, text } of [
-    ...settingsOf(content.settings),
+    ...settingsOf(content.settings).map(({ place, text }) => ({
+      place,
+      text: withoutFingerprints(rows, image, text),
+    })),
     { place: NAMES, text: rowsOfNames },
   ]) {
     look({ path: place, bytes: Buffer.from(text) }, visitor);

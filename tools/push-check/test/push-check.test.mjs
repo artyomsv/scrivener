@@ -16,7 +16,13 @@ import {
   packageFiles,
   readImage,
 } from "../image.mjs";
-import { isKnown, isNamed, kindOf, readRows } from "../rows.mjs";
+import {
+  isKnown,
+  isNamed,
+  kindOf,
+  readRows,
+  withoutFingerprints,
+} from "../rows.mjs";
 import { save, tar, zip } from "./kit.mjs";
 
 /** The findings and the places of the texts of one file. */
@@ -305,6 +311,27 @@ test("a file with a test name needs a row with exactly this path", () => {
   assert.equal(isNamed(rows, "two", "TEST-file"), false);
   assert.equal(isNamed(rows, "one", "app/TEST-file"), false);
   assert.equal(isNamed(rows, "one", "TEST-other"), false);
+});
+
+test("a fingerprint is only good for its image, its name and its length", () => {
+  const rows = readRows("own  one  a\nfingerprint  one  TEST_KEY");
+  const mark = "TEST_KEY=(fingerprint)";
+  const zeros = "0".repeat(40);
+  const cut = (text, name = "one") => withoutFingerprints(rows, name, text);
+  assert.equal(
+    cut(`ENV TEST_KEY=${zeros} "TEST_KEY=${zeros}"`),
+    `ENV ${mark} "${mark}"`,
+  );
+  for (const text of [
+    `TEST_KEY=${zeros}0`,
+    `MY_TEST_KEY=${zeros}`,
+    `TEST_KEY=${"0".repeat(39)}`,
+    `A=${zeros}`,
+  ]) {
+    assert.equal(cut(text), text);
+  }
+  assert.equal(cut(`TEST_KEY=${zeros}`, "two"), `TEST_KEY=${zeros}`);
+  assert.throws(() => readRows("own  one  a\nfingerprint  one  .*"), /line 2/);
 });
 
 test("a known text helps only its rule and its foreign file", () => {

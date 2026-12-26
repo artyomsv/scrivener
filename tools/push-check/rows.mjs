@@ -4,6 +4,7 @@ const FORMS = {
   own: 3,
   foreign: 3,
   known: 4,
+  fingerprint: 3,
 };
 
 /** "*" is a part of a name, "**" also goes over folders. */
@@ -13,6 +14,7 @@ function pattern(text) {
     if (part === "*") return "[^/!]*";
     return part.replaceAll(/[\\^$.*+?()[\]{}|]/g, "\\$&");
   });
+  // nosemgrep: javascript.lang.security.audit.detect-non-literal-regexp.detect-non-literal-regexp the text comes from our own list
   return new RegExp(`^${parts.join("")}$`, "s");
 }
 
@@ -21,7 +23,7 @@ function pattern(text) {
  * @returns {{files: object[], known: object[]}}
  */
 export function readRows(text) {
-  const rows = { files: [], known: [] };
+  const rows = { files: [], known: [], fingerprints: [] };
   text.split(/\r?\n/).forEach((line, i) => {
     if (/^\s*(#|$)/.test(line)) return;
     const words = line.trim().split(/ {2,}/);
@@ -38,6 +40,11 @@ export function readRows(text) {
         reason,
         used: false,
       });
+    } else if (kind === "fingerprint") {
+      const [, image, name] = words;
+      if (!/^[A-Z_]+$/.test(name))
+        throw new Error(`line ${i + 1} of the rows is wrong`);
+      rows.fingerprints.push({ image, name });
     } else {
       const [, image, path] = words;
       rows.files.push({ kind, image, path: pattern(path), text: path });
@@ -52,6 +59,19 @@ export function kindOf(rows, image, path) {
   return rows.files.find(
     (row) => (row.image === "*" || row.image === image) && row.path.test(path),
   )?.kind;
+}
+
+/** Cuts the fingerprint of a public key out of the settings: exactly 40 signs behind the name of the row. */
+export function withoutFingerprints(rows, image, text) {
+  return rows.fingerprints
+    .filter((row) => row.image === image)
+    .reduce(
+      (rest, { name }) =>
+        rest.replaceAll(/\b([A-Z_]+)=[0-9A-F]{40}\b/g, (all, found) =>
+          found === name ? `${name}=(fingerprint)` : all,
+        ),
+      text,
+    );
 }
 
 /** A file with a test name is only good when a row writes exactly this path. */

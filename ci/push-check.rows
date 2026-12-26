@@ -5,6 +5,7 @@
 #   own      <image>  <path>           our file: each finding in it is red
 #   foreign  <image>  <path>           a file of somebody else. "known" can permit a finding in it
 #   known    <rule>   <path>  <reason>
+#   fingerprint  <image>  <variable>   the 40 signs of a public key in the settings of a foreign image
 #
 # The image "*" is each image. A file of an Alpine or Debian package needs no row when its content is the
 # one of the package. A row only permits that the file is there. Its content is searched like all others. "!" stands before a file inside of an archive. A "known" row is only for a text that everybody
@@ -53,10 +54,27 @@ own      ops-tools      ops/keycloak/start.sh
 own      docproc        app/contract/v1/**
 own      docproc        app/docproc/**
 foreign  docproc        etc/.pwd.lock
+foreign  docproc        etc/apt/apt.conf.d/docker-*
+foreign  docproc        etc/apt/sources.list.d/debian.sources
+foreign  docproc        etc/ca-certificates.conf
+foreign  docproc        etc/dpkg/dpkg.cfg.d/docker
+foreign  docproc        etc/dpkg/dpkg.cfg.d/docker-apt-speedup
+foreign  docproc        etc/environment
+foreign  docproc        etc/fstab
 foreign  docproc        etc/gshadow
 foreign  docproc        etc/gshadow-
+foreign  docproc        etc/hostname
+foreign  docproc        etc/inputrc
 foreign  docproc        etc/ld.so.cache
+foreign  docproc        etc/locale.conf
 foreign  docproc        etc/locale.gen
+foreign  docproc        etc/motd
+foreign  docproc        etc/networks
+foreign  docproc        etc/nsswitch.conf
+foreign  docproc        etc/pam.d/common-*
+foreign  docproc        etc/profile
+foreign  docproc        etc/resolv.conf
+foreign  docproc        etc/security/opasswd
 foreign  docproc        etc/shells
 foreign  docproc        etc/ssl/certs/ca-certificates.crt
 foreign  docproc        etc/subgid
@@ -64,14 +82,38 @@ foreign  docproc        etc/subgid-
 foreign  docproc        etc/subuid
 foreign  docproc        etc/subuid-
 foreign  docproc        opt/venv/**
+foreign  docproc        root/.bashrc
+foreign  docproc        root/.profile
+foreign  docproc        root/.python_history
+foreign  docproc        root/.wget-hsts
 foreign  docproc        usr/lib/locale/locale-archive
 foreign  docproc        usr/local/**
+foreign  docproc        usr/sbin/policy-rc.d
+foreign  docproc        var/cache/apt/archives/lock
 foreign  docproc        var/cache/debconf/*
 foreign  docproc        var/cache/ldconfig/aux-cache
+foreign  docproc        var/lib/apt/extended_states
+foreign  docproc        var/lib/apt/lists/*
 foreign  docproc        var/lib/dpkg/**
+foreign  docproc        var/lib/pam/*
+foreign  docproc        var/lib/shells.state
+foreign  docproc        var/lib/systemd/deb-systemd-helper-enabled/**
+foreign  docproc        var/log/*
+foreign  docproc        var/log/apt/*
+fingerprint  docproc    GPG_KEY
 
 own      test-push      TEST-file
 
+known  closed-archive        var/log/apt/eipp.log.xz  The log of the install in the Python image. Our build deletes it
+known  docvault-code-compact  usr/lib/x86_64-linux-gnu/perl-base/Config_heavy.pl  A row of letters in Perl
+known  docvault-code-compact  usr/local/lib/python3.*/ensurepip/_bundled/pip-*.whl!pip/_vendor/certifi/cacert.pem  Public certificates
+known  docvault-code-compact  usr/local/lib/python3.*/site-packages/pip/_vendor/certifi/cacert.pem  Public certificates
+known  docvault-code-groups  usr/lib/x86_64-linux-gnu/perl-base/unicore/To/NFKCCF.pl  A table of characters
+known  generic-api-key       opt/venv/lib/python3.*/site-packages/google/protobuf/descriptor_pb2.py  Names of fields
+known  generic-api-key       opt/venv/lib/python3.*/site-packages/tink/**  Names of fields, and values of the public tests
+known  jwt                   opt/venv/lib/python3.*/site-packages/tink/jwt/__pycache__/_jwt_hmac_key_manager_test.*.pyc  A value of the public tests
+known  picture               usr/local/lib/python3.*/idlelib/Icons/*  The pictures of the editor of Python
+known  picture               usr/share/pixmaps/debian-logo.png  The picture of Debian
 known  age-secret-key        usr/bin/age-keygen  The start of each key as a text of the program
 known  docvault-code-compact  usr/bin/rclone  A row of letters in the program
 known  docvault-code-groups  usr/bin/rclone  A row of letters in the program
