@@ -118,6 +118,9 @@ jobs:
       - name: The digest check for images finds planted faults
         if: ${{ !cancelled() }}
         run: ci/test-image-updates.sh
+      - name: The first public push refuses each wrong place
+        if: ${{ !cancelled() }}
+        run: ci/test-first-push.sh
       - name: The check of test reports finds planted faults
         if: ${{ !cancelled() }}
         run: ci/test-report-guard.sh

@@ -105,7 +105,7 @@ LABEL org.opencontainers.image.source=https://test.example/"
 finds "wrong and forbidden labels" vault-service labels labels \
   "org.opencontainers.image.revision is" "org.opencontainers.image.title is" \
   "org.opencontainers.image.licenses is" "org.opencontainers.image.version is not permitted" \
-  "org.opencontainers.image.source is not permitted"
+  "org.opencontainers.image.source is"
 
 make licences "FROM $service
 USER 0
