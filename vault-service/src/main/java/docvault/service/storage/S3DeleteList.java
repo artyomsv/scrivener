@@ -11,6 +11,9 @@ import software.amazon.awssdk.services.s3.model.PutObjectRequest;
 /** The delete list in S3. The settings name the bucket "control". */
 public final class S3DeleteList implements DeleteList, AutoCloseable {
 
+    /** Of each key of the list (docs/spec/02, section 12.1). */
+    private static final String PREFIX = "deleted/";
+
     private static final String CONTENT_TYPE = "application/octet-stream";
 
     private final S3Client client;
@@ -43,11 +46,20 @@ public final class S3DeleteList implements DeleteList, AutoCloseable {
         PutObjectRequest request =
                 PutObjectRequest.builder()
                         .bucket(bucket)
-                        .key("deleted/%s/%s.json".formatted(day, name))
+                        .key(PREFIX + "%s/%s.json".formatted(day, name))
                         .contentType(CONTENT_TYPE)
                         .build();
         try {
             client.putObject(request, RequestBody.fromBytes(entry));
+        } catch (RuntimeException e) {
+            throw StoreFaults.named(e);
+        }
+    }
+
+    @Override
+    public void check() {
+        try {
+            client.listObjectsV2(request -> request.bucket(bucket).prefix(PREFIX).maxKeys(1));
         } catch (RuntimeException e) {
             throw StoreFaults.named(e);
         }
