@@ -1,0 +1,7 @@
+# The job java-services of ci.yml runs the tests in two parts at the same time (part 11, section 4.1).
+# Part 2 runs these packages of docvault.service in vault-service. Part 1 runs everything else, so a new
+# package needs no row. When one part needs much longer than the other, move a package here or away.
+# Read by vault-service/build.gradle.kts and ci/java-services.mjs.
+account
+job
+storage
