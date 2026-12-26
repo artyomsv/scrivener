@@ -143,7 +143,7 @@ it("changes nothing after Escape and gives the focus back", async () => {
 it("empties the field at once, and React never has the code", async () => {
   const container = await openDialog();
   let answer: (response: Response) => void = () => undefined;
-  const real = fetch;
+  const real = globalThis.fetch;
   vi.stubGlobal("fetch", (path: string, init: RequestInit) =>
     path === "/api/vault/checks"
       ? new Promise<Response>((resolve) => {
