@@ -168,7 +168,7 @@ public final class TestCertificate implements QuarkusTestResourceLifecycleManage
                                 "-dname",
                                 "CN=TEST-localhost",
                                 "-ext",
-                                "san=dns:localhost,dns:" + STORAGE_HOST,
+                                "san=dns:localhost,dns:storage.invalid",
                                 "-validity",
                                 "1",
                                 "-storetype",
