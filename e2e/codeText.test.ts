@@ -43,8 +43,8 @@ describe("text of a vault code", () => {
       spaced.replace("E209 ", "E209\n  "),
       spaced.replace("E209 ", "E209\\n"),
     ]) {
-      expect(hideCodes(`TEST ${shown}Check group: FVAM`)).toBe(
-        "TEST (a vault code)Check group: FVAM",
+      expect(hideCodes(`TEST: ${shown}Check group: FVAM`)).toBe(
+        "TEST: (a vault code)Check group: FVAM",
       );
     }
     for (const other of [

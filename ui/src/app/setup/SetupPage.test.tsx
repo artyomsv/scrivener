@@ -247,7 +247,11 @@ it("starts again when only the answer to the first request got lost", async () =
   // The service has made the vault. The page learns it from another answer.
   user("SETUP");
   answers["POST /api/vault"] = vaultWith();
-  await act(() => client.invalidateQueries({ queryKey: ["login", "me"] }));
+  await act(async () => {
+    await client.invalidateQueries({ queryKey: ["login", "me"] });
+    // The page hears of the answer in the next task.
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
   press("Show my vault code");
   await shownCode();
   act(() => {
