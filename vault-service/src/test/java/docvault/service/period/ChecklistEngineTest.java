@@ -18,10 +18,6 @@ import docvault.pack.api.ValueFact;
 import docvault.pack.api.ValueState;
 import docvault.pack.api.ValueType;
 import docvault.pack.api.YearFacts;
-import docvault.service.log.LogLines;
-import docvault.service.web.ErrorCode;
-import docvault.service.web.Refusal;
-import io.vertx.core.json.JsonObject;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -34,16 +30,16 @@ import org.junit.jupiter.params.provider.CsvSource;
 @Covers("FR-30")
 class ChecklistEngineTest {
 
-    private static final int YEAR = 1970;
+    static final int YEAR = 1970;
 
-    private static final String ITEM = AnsweringPack.ID + ".check.one";
+    static final String ITEM = AnsweringPack.ID + ".check.one";
 
-    private static final UUID CHECKED = new UUID(0, 1);
+    static final UUID CHECKED = new UUID(0, 1);
     private static final UUID UNCHECKED = new UUID(0, 2);
-    private static final UUID UNKNOWN = new UUID(0, 3);
+    static final UUID UNKNOWN = new UUID(0, 3);
     private static final UUID PERSON = new UUID(0, 4);
 
-    private static final YearFacts FACTS =
+    static final YearFacts FACTS =
             facts(
                     YEAR,
                     paper(CHECKED, value(AnsweringPack.OTHER_VALUE, ValueState.CHECKED)),
@@ -187,68 +183,27 @@ class ChecklistEngineTest {
         assertEquals(2, list.openDuplicates());
     }
 
-    @Test
-    void aWrongAnswerIsAFaultOfThePackAndTheLogSaysTheRule() {
-        ChecklistItem good = item(ITEM, MISSING, List.of(), false);
-
-        assertRefused(5, item(ITEM, PRESENT, List.of(CHECKED, UNKNOWN), false));
-        assertRefused(5, good, good);
-        assertRefused(
-                5,
-                new ChecklistItem(
-                        ITEM,
-                        ITEM,
-                        MISSING,
-                        List.of(),
-                        false,
-                        Optional.of(UNKNOWN),
-                        Optional.empty()));
-        assertRefused(1, item("CANARY-pack.check.one", MISSING, List.of(), false));
-        assertRefused(1, item(AnsweringPack.ID + "s.check.one", MISSING, List.of(), false));
-    }
-
-    private static void assertRefused(int rule, ChecklistItem... answer) {
-        AnsweringPack pack = new AnsweringPack(answer);
-        List<JsonObject> lines =
-                LogLines.of(() -> {
-                    Refusal refusal =
-                            assertThrows(Refusal.class, () -> build(pack, FACTS, Optional.empty()));
-                    assertEquals(ErrorCode.INTERNAL_ERROR, refusal.code());
-                });
-
-        assertEquals(1, lines.size(), lines::toString);
-        JsonObject line = lines.getFirst();
-        assertEquals(
-                Set.of("ts", "level", "service", "version", "event", "packId", "rule"),
-                line.fieldNames());
-        assertEquals("pack_answer_refused", line.getString("event"));
-        assertEquals(AnsweringPack.ID, line.getString("packId"));
-        assertEquals(rule, line.getInteger("rule"));
-    }
-
-    private static Checklist build(
-            AnsweringPack pack, YearFacts facts, Optional<YearFacts> previous) {
+    static Checklist build(AnsweringPack pack, YearFacts facts, Optional<YearFacts> previous) {
         return ChecklistEngine.build(pack, facts, previous, Set.of(), 0);
     }
 
-    private static String id(String name) {
+    static String id(String name) {
         return AnsweringPack.ID + ".check." + name;
     }
 
-    private static ChecklistItem item(
-            String id, ItemState state, List<UUID> documents, boolean seen) {
+    static ChecklistItem item(String id, ItemState state, List<UUID> documents, boolean seen) {
         return new ChecklistItem(
                 id, id, state, documents, seen, Optional.empty(), Optional.empty());
     }
 
-    private static YearFacts facts(int year, DocumentFact... papers) {
+    static YearFacts facts(int year, DocumentFact... papers) {
         return new YearFacts(
                 year,
                 List.of(new PersonFact(PERSON, "PRIMARY", Optional.empty())),
                 List.of(papers));
     }
 
-    private static DocumentFact paper(UUID id, ValueFact... values) {
+    static DocumentFact paper(UUID id, ValueFact... values) {
         return new DocumentFact(
                 id, AnsweringPack.LETTER, Optional.empty(), Optional.empty(), List.of(values));
     }

@@ -677,7 +677,7 @@ Steps:
 
 1. Year before = exactly `year - 1`. No document in that year: `Optional.empty()`, and the answer says `hasPreviousYear: false` (FR-30).
 2. Call `pack.checklist(current, previous)`.
-3. Check the answer: IDs start with the pack ID, no double ID, all document IDs and person IDs are in the facts. An error is a fault of the pack: `internal_error`, and the technical log gets the event `pack_answer_refused` with the pack ID and the rule number of README, section 16: 1 for an ID of another pack, 5 for the others.
+3. Check the answer: IDs start with the pack ID, no double ID, all document IDs and person IDs are in the facts of this year, and no item with `MISSING` or `NOT_NEEDED` names a document. Else a mark of the user could hide a paper that is there. An error is a fault of the pack: `internal_error`, and the technical log gets the event `pack_answer_refused` with the pack ID and the rule number of README, section 16: 1 for an ID of another pack, 5 for the others. An exception of the pack, or a list with an empty place, is the same fault. Its line has `errorClass` and `errorAt` in place of the rule number.
 4. Lower a too good state: `PRESENT` with at least one named document that is not `CHECKED` becomes `TO_CHECK`. `PRESENT` without a document becomes `MISSING`. A document is `CHECKED` if it has a key value and all its key values are `CHECKED`. A key value is a value of a field with `keyAmount`; in a type without such a field, each value is one (07, section 8.1).
 5. Lay the marks of the user on top:
 

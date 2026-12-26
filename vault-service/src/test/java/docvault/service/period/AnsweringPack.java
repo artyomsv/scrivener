@@ -9,6 +9,7 @@ import docvault.service.pack.SmallPack;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Supplier;
 
 /** A pack whose checklist is a fixed answer. It keeps what it was asked. */
 final class AnsweringPack extends SmallPack {
@@ -24,10 +25,14 @@ final class AnsweringPack extends SmallPack {
 
     final List<Optional<YearFacts>> previous = new ArrayList<>();
 
-    private final List<ChecklistItem> answer;
+    private final Supplier<List<ChecklistItem>> answer;
 
     AnsweringPack(ChecklistItem... answer) {
-        this.answer = List.of(answer);
+        this(() -> List.of(answer));
+    }
+
+    AnsweringPack(Supplier<List<ChecklistItem>> answer) {
+        this.answer = answer;
     }
 
     @Override
@@ -48,6 +53,6 @@ final class AnsweringPack extends SmallPack {
     @Override
     public List<ChecklistItem> checklist(YearFacts current, Optional<YearFacts> before) {
         previous.add(before);
-        return answer;
+        return answer.get();
     }
 }

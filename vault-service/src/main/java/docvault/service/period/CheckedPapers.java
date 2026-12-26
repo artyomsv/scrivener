@@ -17,6 +17,9 @@ import java.util.stream.Collectors;
 /**
  * Which papers of a year the user has checked (docs/spec/05, section 12.2). A paper is checked when
  * all its key values are. In a type without a key value each value counts.
+ *
+ * <p>A CALCULATED value counts as not checked until its inputs are known here
+ * (artyomsv/scrivener#543).
  */
 final class CheckedPapers {
 
