@@ -66,9 +66,11 @@ has_code() { # reads standard input
 # A vault code or a recovery key is new in each run and stands in no file, so only its form is known
 # (part 01, section 7.1).
 has_unlock_code() { # reads standard input
-  local code=0
-  grep -aqE '[0-9A-HJKMNP-TV-Z]{4}(-[0-9A-HJKMNP-TV-Z]{4}){8}' || code=$?
-  [[ $code -le 1 ]] || fail "cannot search for the vault codes"
+  local count code=0
+  # A trace writes a colour as "\u001b[7m", and one of them can stand inside a code.
+  count=$(sed -E 's/(\x1b|\\u001b)\[[0-9;]*m//gI' |
+    grep -acE '[0-9A-HJKMNP-TV-Z]{4}(-[0-9A-HJKMNP-TV-Z]{4}){8}') || code=$?
+  [[ $code -le 1 && -n $count ]] || fail "cannot search for the vault codes"
   return "$code"
 }
 

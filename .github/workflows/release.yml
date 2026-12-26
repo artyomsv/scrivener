@@ -1,0 +1,54 @@
+# Part 11, section 10. So far only the job "check": it proves that the tag, the changelog, the gates, the
+# candidate and the full run belong together, and shows release.json. It builds, pushes and signs nothing
+# (T-ARC-28). A run by hand is always a dry run.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Three tags in a row are worked off one after the other. A dry run never waits for them.
+concurrency:
+  group: ${{ github.event_name == 'push' && 'release' || 'release-dry-run' }}
+  cancel-in-progress: false
+  queue: max
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  check:
+    if: github.repository == 'artyomsv/scrivener'
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # the whole history of master and all tags
+          persist-credentials: false
+      # nosemgrep: yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag an own action of this commit
+      - uses: $/.github/actions/setup-node
+      - name: Check the release and show release.json
+        env:
+          GH_TOKEN: ${{ github.token }}
+          WHAT: ${{ github.event_name == 'push' && github.ref_name || '--dry-run' }}
+        run: |
+          code=0
+          ci/release-check.sh "$RUNNER_TEMP/release.json" "$WHAT" | tee "$RUNNER_TEMP/result" || code=$?
+          {
+            printf '### Release check\n\n'
+            sed 's/^/    /' "$RUNNER_TEMP/result"
+            if [[ -f $RUNNER_TEMP/release.json ]]; then
+              printf '\nrelease.json. A zero is a value that does not exist yet.\n\n'
+              sed 's/^/    /' "$RUNNER_TEMP/release.json"
+            fi
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+          exit "$code"
