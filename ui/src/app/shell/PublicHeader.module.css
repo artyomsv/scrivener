@@ -31,6 +31,16 @@
   .controls button {
     padding-inline: 0.4rem;
   }
+
+  /* The German words are longer. */
+  .controls:lang(de),
+  .controls:lang(de) button {
+    font-size: var(--text-xs);
+  }
+
+  .controls:lang(de) button {
+    padding-inline: 0.3rem;
+  }
 }
 
 @media (min-width: 64rem) {
