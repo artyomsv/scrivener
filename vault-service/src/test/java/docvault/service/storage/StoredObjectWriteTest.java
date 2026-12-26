@@ -74,34 +74,21 @@ class StoredObjectWriteTest {
     void aClosedVaultReadsNothingAndAddsNoRow() {
         Owner owner = test.owner();
         test.memory.deleteSessions(owner.vault());
-        InputStream content =
-                new InputStream() {
-                    @Override
-                    public int read() {
-                        throw new AssertionError("nobody may read this");
-                    }
-                };
 
+        // A read of this content would be another fault.
         assertRefused(
-                ErrorCode.VAULT_LOCKED, () -> test.write(owner, SIZE, content, TestFiles.NOTHING));
+                ErrorCode.VAULT_LOCKED, () -> test.write(owner, SIZE, broken(), TestFiles.NOTHING));
 
         assertEquals(List.of(), test.rows(owner));
     }
 
     /** The caller knows what a wrong size means, so this fault keeps its name. */
     @Test
-    void aBrokenContentKeepsItsNameAndLeavesNoFile() {
+    void aBrokenContentKeepsItsNameAndLeavesNoFile() throws IOException {
         Owner owner = test.owner();
-        InputStream broken =
-                new InputStream() {
-                    @Override
-                    public int read() throws IOException {
-                        throw new IOException("CANARY-source");
-                    }
-                };
 
         for (InputStream content :
-                List.of(new TestText(SIZE - 1), new TestText(SIZE + 1), broken)) {
+                List.of(new TestText(SIZE - 1), new TestText(SIZE + 1), broken())) {
             ObjectStoreException fault =
                     assertThrows(
                             ObjectStoreException.class,
@@ -163,6 +150,13 @@ class StoredObjectWriteTest {
 
         assertEquals(1, refusal.getSuppressed().length);
         assertEquals(List.of("WRITING"), test.rows(owner));
+    }
+
+    /** Each read fails, because it is closed. */
+    private static InputStream broken() throws IOException {
+        InputStream content = InputStream.nullInputStream();
+        content.close();
+        return content;
     }
 
     /** The last transaction has already set the state, and nothing of it may stay. */

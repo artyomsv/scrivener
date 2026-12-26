@@ -173,8 +173,7 @@ class StoredObjectRaceTest {
                 };
         InputStream content =
                 TestFiles.during(
-                        SIZE,
-                        () -> winner[0] = test.write(owner, 300, new TestText(300), onlyOne));
+                        SIZE, () -> winner[0] = test.write(owner, 300, new TestText(300), onlyOne));
 
         assertRefused(ErrorCode.STATE_CONFLICT, () -> test.write(owner, SIZE, content, onlyOne));
 
