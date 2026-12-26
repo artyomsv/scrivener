@@ -80,7 +80,7 @@ final class WallRows {
                 VALUES ('{sub}', sha256('TEST-key'), 'POST /api/test', sha256('TEST-body'), '{id}',
                         now() + interval '1 day')
                 """);
-        addPeriodRows(inserts);
+        addRecordRows(inserts);
         addSessionRows(inserts);
         inserts.put(
                 "audit.access_log",
@@ -88,7 +88,14 @@ final class WallRows {
         return inserts;
     }
 
-    private static void addPeriodRows(Map<String, String> inserts) {
+    private static void addRecordRows(Map<String, String> inserts) {
+        inserts.put(
+                "vault.stored_object",
+                """
+                INSERT INTO vault.stored_object
+                  (id, vault_id, object_name, owner_type, owner_id, kind, padded_bytes)
+                VALUES ('{id}', '{vault}', gen_random_uuid(), 'upload', '{id}', 'UPLOAD_FILE', 256)
+                """);
         inserts.put(
                 "vault.period",
                 "INSERT INTO vault.period (id, vault_id, locked_content)"
