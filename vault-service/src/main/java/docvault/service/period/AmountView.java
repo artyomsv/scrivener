@@ -35,9 +35,6 @@ public record AmountView(String amount, String currency) {
         if (currency == null) {
             throw Refusal.ofField("currency", FieldCode.REQUIRED);
         }
-        if (!currency.equals(packCurrency)) {
-            throw Refusal.ofField("currency", FieldCode.NOT_ALLOWED);
-        }
         return new Money(new BigDecimal(amount), currency);
     }
 

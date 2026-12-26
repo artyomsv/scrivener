@@ -65,9 +65,6 @@ public class LockedRecords {
             }
             keys.add(tx, ref, name, vault.lockDataKey(name, key));
         }
-        if (next.version() > 1) {
-            keys.delete(tx, ref, name(next.format(), next.recordId(), next.version() - 1));
-        }
         return true;
     }
 

@@ -71,7 +71,8 @@ class Filings {
         PeriodContentV1 year = period(tx, ref, open, period);
         Pack pack =
                 packs.pack(year.packId())
-                        .filter(found -> found.yearSupport(year.year()) != YearSupport.NOT_SUPPORTED)
+                        .filter(found ->
+                                found.yearSupport(year.year()) != YearSupport.NOT_SUPPORTED)
                         .orElseThrow(() -> new Refusal(ErrorCode.YEAR_NOT_SUPPORTED));
         FilingContentV1 content =
                 new FilingContentV1(pack.info().version(), List.of(), Optional.empty());
@@ -98,11 +99,8 @@ class Filings {
         wanted.check();
         return vault.with((tx, ref, open) -> {
             LockedFiling stored = filings.one(tx, ref, id).orElseThrow(Filings::notFound);
-            if (stored.record().version() != wanted.version()) {
-                throw new Refusal(ErrorCode.VERSION_CONFLICT);
-            }
             FilingContentV1 next = changed(tx, ref, open, stored, wanted);
-            write(tx, ref, open, id, wanted.version(), next);
+            write(tx, ref, open, id, stored.record().version(), next);
             return find(tx, ref, open, id).orElseThrow();
         });
     }
