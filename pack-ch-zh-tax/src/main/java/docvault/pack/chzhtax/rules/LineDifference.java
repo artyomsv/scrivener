@@ -46,10 +46,10 @@ record LineDifference(
                         .filter(side -> !otherLines.containsKey(side.getKey()))
                         .anyMatch(side -> !isAll(entries, side.getValue()));
         if (otherLines.isEmpty() || isForgotten) {
-            return AmountSteps.nothing();
+            return Result.nothing();
         }
         if (!otherLines.values().stream().allMatch(AmountSteps::isFrancs)) {
-            return AmountSteps.unclear(AssetTexts.NOT_FRANCS);
+            return Result.unclear(AssetTexts.NOT_FRANCS);
         }
         List<Step> steps = new ArrayList<>();
         List<Operand> operands = new ArrayList<>();

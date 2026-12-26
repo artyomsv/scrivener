@@ -32,23 +32,24 @@ record DebtInterest(String lineId, RuleConstant extra) implements Formula {
     public Result result(YearFacts facts, List<OwnEntry> entries, Map<String, Money> otherLines) {
         Optional<Money> paid = Optional.ofNullable(otherLines.get(PAID));
         if (paid.isEmpty()) {
-            return AmountSteps.nothing();
+            return Result.nothing();
         }
         List<String> income = INCOME.stream().filter(otherLines::containsKey).toList();
         boolean isUsable =
                 Stream.concat(paid.stream(), income.stream().map(otherLines::get))
                         .allMatch(amount -> Steps.isUsable(Optional.of(amount)));
         if (!isUsable) {
-            return AmountSteps.unclear(PensionTexts.AMOUNT_UNUSABLE);
+            return Result.unclear(PensionTexts.AMOUNT_UNUSABLE);
         }
         List<Operand> parts = new ArrayList<>();
-        income.forEach(line -> parts.add(Steps.reference(line, otherLines.get(line))));
-        parts.add(Steps.constant(extra));
+        income.forEach(line -> parts.add(Operands.reference(line, otherLines.get(line))));
+        parts.add(Operands.constant(extra));
         Steps steps = new Steps();
         BigDecimal sum = sum(parts);
         BigDecimal limit = steps.add("debt_interest_limit", parts, sum);
         BigDecimal interest = paid.get().amount();
-        steps.round(steps.min(List.of(Steps.reference(PAID, paid.get()), Steps.amount(limit))));
+        steps.round(
+                steps.min(List.of(Operands.reference(PAID, paid.get()), Operands.amount(limit))));
         return new Result(
                 steps.all(),
                 interest.compareTo(limit) > 0

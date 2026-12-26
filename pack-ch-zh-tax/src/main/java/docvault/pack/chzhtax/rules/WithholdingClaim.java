@@ -45,18 +45,18 @@ record WithholdingClaim(RuleConstant rate) implements Formula {
         String columnA = ListColumn.INCOME_A.totalId();
         Money income = otherLines.get(columnA);
         if (income == null) {
-            return AmountSteps.nothing();
+            return Result.nothing();
         }
         Optional<String> unusable = AmountSteps.doubt(Optional.of(income));
         if (unusable.isPresent()) {
-            return AmountSteps.unclear(unusable.get());
+            return Result.unclear(unusable.get());
         }
         Step share =
-                AmountSteps.step(
+                Steps.step(
                         "share_of_income_a",
-                        List.of(AmountSteps.reference(columnA, income), AmountSteps.rate(rate)),
+                        List.of(Operands.reference(columnA, income), Operands.constant(rate)),
                         share(income.amount()));
-        Step claim = AmountSteps.toFiveRappen(AmountSteps.result(share));
+        Step claim = AmountSteps.toFiveRappen(Operands.result(share));
         return new Result(List.of(share, claim), doubt(facts, claim.result().amount()));
     }
 

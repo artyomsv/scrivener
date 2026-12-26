@@ -63,6 +63,16 @@ interface Formula {
             this(steps, doubt, Optional.empty());
         }
 
+        /** Nothing to write, which is not 0. */
+        static Result nothing() {
+            return new Result(List.of(), Optional.empty());
+        }
+
+        /** No amount, and a person must look. A number that can be wrong would look right. */
+        static Result unclear(String note) {
+            return new Result(List.of(), Optional.of(note));
+        }
+
         @Override
         public String toString() {
             return "Result[steps " + steps.size() + "]";
