@@ -34,7 +34,7 @@ public record Login(
                         sub,
                         sid,
                         time(token, Claims.auth_time.name()),
-                        text(token, Claims.nonce.name()) == null,
+                        false,
                         text(token, "name"),
                         text(token, Claims.email.name())));
     }
