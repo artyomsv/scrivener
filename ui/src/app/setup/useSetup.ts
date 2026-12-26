@@ -7,6 +7,8 @@ import { LOADING } from "./SetupFrame";
 import type { SetupPart } from "./parts";
 import { type CodeCheck, useCodeCheck } from "./useCodeCheck";
 import { useContinue } from "./useContinue";
+import { useEnding } from "./useEnding";
+import { useKeyCheck } from "./useKeyCheck";
 import { type Reason, useNewCode } from "./useNewCode";
 import { useNewKey } from "./useNewKey";
 import { codeOf, vaultQuery } from "./vaultQuery";
@@ -51,10 +53,14 @@ export function useSetup() {
     methodId: () => newCode.savedId() ?? codeOf(vault.data)?.id ?? "",
     newCode,
   });
-  const newKey = useNewKey({
-    readVault: () => client.query(vaultQuery),
+  const readVault = () => client.query(vaultQuery);
+  const newKey = useNewKey({ readVault, newCode });
+  const keyCheck = useKeyCheck({
+    methodId: newKey.madeId,
+    readVault,
     newCode,
   });
+  const ending = useEnding();
   const continued = useContinue(newCode);
   const admin =
     user === undefined
@@ -65,6 +71,8 @@ export function useSetup() {
     newCode,
     codeCheck,
     newKey,
+    keyCheck,
+    ending,
     continued,
     /** The vault is ready and open, and this page did not do it. */
     isOver: user?.appState === "OPEN" && newCode.part === null,

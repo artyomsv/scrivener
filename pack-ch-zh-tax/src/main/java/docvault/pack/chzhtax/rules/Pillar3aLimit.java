@@ -57,7 +57,7 @@ record Pillar3aLimit(List<Step> steps, List<Operand> operands, Optional<String> 
         }
         if (fund.get().equals("YES")) {
             return new Pillar3aLimit(
-                    List.of(), List.of(Steps.constant(constants.small())), Optional.empty());
+                    List.of(), List.of(Operands.constant(constants.small())), Optional.empty());
         }
         BigDecimal share = steps.percent(earned, constants.rate());
         Optional<String> doubt = Optional.empty();
@@ -70,7 +70,7 @@ record Pillar3aLimit(List<Step> steps, List<Operand> operands, Optional<String> 
         }
         return new Pillar3aLimit(
                 steps.all(),
-                List.of(Steps.amount(share), Steps.constant(constants.large())),
+                List.of(Operands.amount(share), Operands.constant(constants.large())),
                 doubt);
     }
 
@@ -132,7 +132,7 @@ record Pillar3aLimit(List<Step> steps, List<Operand> operands, Optional<String> 
         return IntStream.of(codes)
                 .mapToObj(code -> INCOME + who.code(code, 1))
                 .filter(lines::containsKey)
-                .map(id -> Steps.reference(id, lines.get(id)))
+                .map(id -> Operands.reference(id, lines.get(id)))
                 .toList();
     }
 }

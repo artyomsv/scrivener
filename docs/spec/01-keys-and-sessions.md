@@ -274,11 +274,12 @@ check   = HMAC-SHA-256(key, message)
 - The list holds only methods in state `ENROLLED` or `ACTIVE`. An `UNTESTED` method has no key and opens nothing.
 - The times and the label are not in the list. The label is locked content with its own check data.
 - The value is written in the same transaction as each change of the list.
-- The table is read once, and this read is checked. The service makes its change on this checked list in memory, and it makes the new value from it, never from a second read. A public key for a new sealing also comes only from this list. If somebody changed the table in the meantime, the table does not fit the new value, and the next use of the list finds it. Before the first vault key there is no value to check: then the list holds only the method that is enrolled now.
+- The new value comes from one read, and this read is checked. The service makes its change on this checked list in memory, and it makes the new value from it, never from a second read. The public key of a method that stays comes only from this list. If somebody changed the table in the meantime, the table does not fit the new value, and the next use of the list finds it. Before the first vault key there is no value to check: then the list holds only the method that is enrolled now.
 
 | When | If the value is wrong |
 |---|---|
 | At each unlock, and when a `DORMANT` vault opens again, after the vault key is open | The vault stays closed. No session, no new key. The user gets `method_list_damaged` |
+| Before `TEST_METHOD` answers that the vault has a working method of this kind already | Check `FAILED`, `method_list_damaged`. That method can be a planted row |
 | Before each new sealing and each key change | The transaction is rolled back, `method_list_damaged` |
 | Before a fresh check | The check becomes `FAILED`, `method_list_damaged`. A changed public key could belong to an attacker |
 
@@ -330,7 +331,7 @@ Both have the same form. The check group is different, so the browser sees which
 | Secret | 20 random bytes (160 bits), made in the browser | same |
 | Text | 32 characters Crockford Base32, highest bits first, 8 groups of 4, joined with `-`. Alphabet `0123456789ABCDEFGHJKMNPQRSTVWXYZ`. Then `-` and the check group: 36 characters without the `-` | same |
 | Check group | 4 characters = first 20 bits of SHA-256(ASCII `docvault vault code check v1` + the 20 bytes) | 4 characters = first 20 bits of SHA-256(ASCII `docvault recovery check v1` + the 20 bytes) |
-| Key number | None | `INT`, 1 for the first recovery key of the vault, then +1. Printed, and stored in the locked content when the key is made, also without a label. It stays when the label changes. No paper of an `UNTESTED` key exists, so the key that replaces it takes its stored number. A key that was `ENROLLED` counts also when it is gone, because its paper can exist. So the vault row keeps the highest number so far in `last_key_number`. This column says only how many recovery keys there were. It never goes down. A recovery key without a stored number, because the vault was closed when it was made or its content is damaged, has number 1. So a closed vault can make only the first key, or replace an `UNTESTED` key without a stored number. Else it answers `vault_locked` |
+| Key number | None | `INT`, 1 for the first recovery key of the vault, then +1. Printed, and stored in the locked content when the key is made, also without a label. It stays when the label changes. No paper of an `UNTESTED` key exists, so the key that replaces it takes its stored number. A key that was `ENROLLED` counts also when it is gone, because its paper can exist. So the vault row keeps the highest number so far in `last_key_number`. This column says only how many recovery keys there were. It never goes down. A recovery key without a stored number, because the vault was closed when it was made or its damaged content was written again, has number 1. After such a repair, another paper can have the same number. So a closed vault can make only the first key, or replace an `UNTESTED` key without a stored number. Else it answers `vault_locked` |
 | Date | Not a part of the code. The creation day is readable in the method row | Creation day. Printed. The same day is readable in the method row |
 | QR code | None | `DV1:` + 32 characters + 4 characters of the check group + `:` + key number. The last part is missing if the number is not known. No URL |
 | Kept by the user | In a password app, or on paper | On paper |
@@ -353,7 +354,7 @@ The same rules for text that a password app fills in, that is pasted, or that is
 
 1. Change to upper case. Remove spaces, line ends and `-`. Change `O` to `0`, and `I` and `L` to `1`.
 2. Refuse any character outside the alphabet (also `U`). Show the number of the wrong group, not its text.
-3. 36 characters: calculate the check group of both kinds. 32 characters: ask for the check group. Each other length: say how many characters are missing or too many.
+3. 36 characters: calculate the check group of both kinds. 32 characters: ask for the check group. Each other length: say how many characters are missing or too many. The recovery key has one field for each group: if the last field is not empty and 32 characters are there, a group before it is missing. Then the page says that 4 characters are missing, and does not ask for the check group.
 4. Compare:
 
 | Check group fits | Unlock page or fresh check | First run or replacement |
@@ -752,7 +753,7 @@ Setup: Quarkus OIDC, code flow, one confidential client. Values taken from code-
 
 The address of the realm, the CA of Keycloak and the file with the secret of the client are in `docvault.login.*` and have no default. The secret has at least 32 characters, because Quarkus makes the key of the cookie from it; else the service does not start. If Keycloak does not answer at the start, the service starts and tries again at the next login. If it does not answer later, a login works until its token ends. Then each request that needs the login gets 503 `login_service_unavailable`. The login cookie stays, so the person is still logged in when Keycloak is back. Only a refusal of Keycloak ends the login.
 
-The login, its callback and the logout do not show this 503 as JSON to a person. Before the service sends a browser to Keycloak, it asks Keycloak with a limit of 2 seconds. All who come while this question is open share it. If GET `/api/auth/login` or GET `/api/auth/callback` gets no answer of Keycloak, the browser goes to `/welcome`. A script (`X-Requested-With: JavaScript`) still gets the 503. The address holds no reason, because a foreign link could set one. The service remembers the fault for all people: `GET /api/me` without a login then answers 503 `login_service_unavailable`, for 5 seconds without a question and after that until Keycloak answers again. So the welcome page (P01) shows the reason, and "Try again" is true.
+The login, its callback and the logout do not show this 503 as JSON to a person. Before the service sends a browser to Keycloak, it asks Keycloak with a limit of 2 seconds. When Quarkus itself connects to Keycloak, for example to change a code into tokens, the TLS handshake has a limit of 10 seconds (`quarkus.tls.login.handshake-timeout`, T). All who come while this question is open share it. If GET `/api/auth/login` or GET `/api/auth/callback` gets no answer of Keycloak, the browser goes to `/welcome`. A script (`X-Requested-With: JavaScript`) still gets the 503. The address holds no reason, because a foreign link could set one. The service remembers the fault for all people: `GET /api/me` without a login then answers 503 `login_service_unavailable`, for 5 seconds without a question and after that until Keycloak answers again. So the welcome page (P01) shows the reason, and "Try again" is true.
 
 The runner uses a separate bearer login on the internal port (part 04). Tokens stay in the encrypted login cookie of Quarkus. No table holds them.
 
@@ -1185,7 +1186,6 @@ New work: everything on the vault code, unlock, vault session, CSRF, fresh check
 | Vault code form of 8.1 with other password apps, in Firefox and on Android; the same code on a second device; the user name text; what each app does when a new code is saved for the same user name (section 15). No result yet: tests by hand are open ([record](../spikes/spike-1-vault-code.md)) | Spike 1, with D15 | K10 |
 | Derivation of 8.5 on the real devices. Chromium, Firefox and WebKit on Linux make the same keys as Java, 23.12.2026 ([record](../spikes/spike-1-vault-code.md)). Open: Safari on a phone | Spike 1 | K12 |
 | Quarkus 3.40: `sid` in the back-channel event | Slice K15 | K15 |
-| If the web server writes small raw bodies to disk | Test in K10: search the file system for the unlock key | K10 |
 
 Questions for the external review (NFR-08): hybrid or post-quantum KEM; 160 bits as input for `DeriveKeyPair`; the vault key as AES key and HKDF input; false vault key by a database writer (20.1); signed list of versions; own `DeriveKeyPair` code; an unlock key that is the same at each unlock (8.5).
 

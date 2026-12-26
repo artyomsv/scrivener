@@ -51,8 +51,7 @@ export function hiddenKeyStep(text: TextFunction, newKey: NewKey): Shown {
 export function shownKeyStep(
   text: TextFunction,
   appName: string,
-  { sheet, facts, isReplaced }: NewKey,
-  onPrinted: () => void,
+  { sheet, facts, isReplaced, isBusy, goOn }: NewKey,
 ): Shown {
   return {
     step: STEP,
@@ -73,7 +72,7 @@ export function shownKeyStep(
     ),
     footer: (
       <>
-        <Button kind="primary" onPress={onPrinted}>
+        <Button kind="primary" busy={isBusy} onPress={() => void goOn()}>
           {text("setup.have_paper")}
         </Button>
         <Button

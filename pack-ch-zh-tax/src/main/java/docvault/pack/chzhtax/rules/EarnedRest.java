@@ -78,7 +78,7 @@ record EarnedRest(
         BigDecimal off = steps.add("two_earners_costs", costs, sum(costs));
         return steps.add(
                 "two_earners_rest",
-                List.of(Steps.amount(earned), Steps.amount(off)),
+                List.of(Operands.amount(earned), Operands.amount(off)),
                 earned.subtract(off));
     }
 
@@ -90,7 +90,7 @@ record EarnedRest(
             List<ValueFact> ofBoth = ofBoth(data);
             data.values(who, FUND, "amount").stream()
                     .filter(value -> !ofBoth.contains(value))
-                    .map(Steps::value)
+                    .map(Operands::value)
                     .forEach(costs::add);
         }
         return costs;
@@ -100,12 +100,12 @@ record EarnedRest(
     private static List<Operand> shared(Who who, ReturnFacts data) {
         Optional<Money> own = data.answers().amount(OWN_FUND);
         if (own.isPresent()) {
-            return List.of(Steps.reference(OwnForms.PREFIX + OWN_FUND, own.get()));
+            return List.of(Operands.reference(OwnForms.PREFIX + OWN_FUND, own.get()));
         }
         List<ValueFact> ofBoth = ofBoth(data);
         return data.values(who, FUND, "amount").stream()
                 .filter(ofBoth::contains)
-                .map(Steps::value)
+                .map(Operands::value)
                 .toList();
     }
 
@@ -117,7 +117,7 @@ record EarnedRest(
     private static List<Operand> other(Who who, ReturnFacts data) {
         String entry = who.own(OTHER);
         return data.answers().amount(entry).stream()
-                .map(amount -> Steps.reference(OwnForms.PREFIX + entry, amount))
+                .map(amount -> Operands.reference(OwnForms.PREFIX + entry, amount))
                 .toList();
     }
 
@@ -134,7 +134,7 @@ record EarnedRest(
     private static List<Operand> known(Map<String, Money> lines, List<String> ids) {
         return ids.stream()
                 .filter(lines::containsKey)
-                .map(id -> Steps.reference(id, lines.get(id)))
+                .map(id -> Operands.reference(id, lines.get(id)))
                 .toList();
     }
 

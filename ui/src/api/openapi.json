@@ -327,6 +327,9 @@
       },
       "MethodView": {
         "properties": {
+          "contentDamaged": {
+            "type": "boolean"
+          },
           "createdAt": {
             "$ref": "#/components/schemas/Instant"
           },

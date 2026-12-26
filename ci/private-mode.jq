@@ -16,7 +16,7 @@ def starts_on($event): .content.on
 def shown_name: .value.name // .key;
 def jobs: .content.jobs // {} | to_entries[];
 def steps: .value.steps // [] | .[];
-def scripts_in_run: [.run? | strings | scan("(?<![A-Za-z0-9_./-])(?:\\./)?(ci/[A-Za-z0-9_/-]+\\.sh)")[0]];
+def scripts_in_run: [.run? | strings | scan("(?<![A-Za-z0-9_./-])(?:\\./)?(ci/[A-Za-z0-9_/-]+\\.(?:sh|mjs))")[0]];
 
 # Foreign actions of a list of steps, also those inside of our own actions.
 def foreign_actions:

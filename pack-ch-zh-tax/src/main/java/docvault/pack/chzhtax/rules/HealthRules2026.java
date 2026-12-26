@@ -30,7 +30,7 @@ final class HealthRules2026 {
                                 HEALTH + "314",
                                 HEALTH + "317",
                                 List.of(HEALTH + "318"),
-                                (operands, rest) -> AmountSteps.step("health_net", operands, rest),
+                                (operands, rest) -> Steps.step("health_net", operands, rest),
                                 Optional.of(HealthTexts.REFUND_HIGHER),
                                 Optional.empty())));
     }
@@ -43,7 +43,7 @@ final class HealthRules2026 {
                         HEALTH + "320" + ending,
                         HEALTH + "313" + ending,
                         List.of(HEALTH + "319" + ending),
-                        (operands, rest) -> AmountSteps.step("health_deduction", operands, rest),
+                        (operands, rest) -> Steps.step("health_deduction", operands, rest),
                         Optional.empty(),
                         Optional.of(HealthTexts.NOT_ALLOWED)),
                 new LineTransfer(TOTAL + "320" + ending, HEALTH + "320" + ending),
@@ -52,7 +52,7 @@ final class HealthRules2026 {
                         TOTAL + "350" + ending,
                         TOTAL + "310" + ending,
                         List.of(TOTAL + "320" + ending, TOTAL + "324" + ending),
-                        (operands, rest) -> AmountSteps.step("net_income_less", operands, rest),
+                        (operands, rest) -> Steps.step("net_income_less", operands, rest),
                         Optional.of(TotalTexts.BELOW_ZERO),
                         Optional.of(TotalTexts.COMPARE)),
                 taxable(ending));
@@ -66,7 +66,7 @@ final class HealthRules2026 {
                 TOTAL + "390" + ending,
                 TOTAL + "350" + ending,
                 Stream.concat(both, federal).toList(),
-                (operands, rest) -> AmountSteps.step("taxable_income", operands, rest),
+                (operands, rest) -> Steps.step("taxable_income", operands, rest),
                 Optional.empty(),
                 Optional.of(TotalTexts.COMPARE));
     }

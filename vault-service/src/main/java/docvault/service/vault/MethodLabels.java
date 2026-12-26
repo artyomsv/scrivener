@@ -6,6 +6,9 @@ import docvault.crypto.LockContext;
 import docvault.crypto.NotOpened;
 import docvault.crypto.Suite1;
 import docvault.service.db.Tx;
+import docvault.service.log.IdField;
+import docvault.service.log.LogEvent;
+import docvault.service.log.SafeLog;
 import docvault.service.session.OpenVault;
 import docvault.service.vault.dao.DataKeyDao;
 import docvault.service.vault.dao.UnlockMethodDao;
@@ -46,11 +49,20 @@ class MethodLabels {
         this.dataKeys = dataKeys;
     }
 
-    /** A method without a content is not in the map. */
-    Map<MethodId, UnlockMethodContentV1> all(Tx tx, VaultRef vault, OpenVault open) {
-        Map<MethodId, UnlockMethodContentV1> labels = new HashMap<>();
+    /**
+     * A method without a content is not in the map. A damaged content is empty there and gets a
+     * line in the log: the user needs the ID of its method to write it again.
+     */
+    Map<MethodId, Optional<UnlockMethodContentV1>> all(Tx tx, VaultRef vault, OpenVault open) {
+        Map<MethodId, Optional<UnlockMethodContentV1>> labels = new HashMap<>();
         for (LockedLabel row : methods.labels(tx, vault)) {
-            labels.put(row.method(), read(vault, open, row).orElseThrow(MethodLabels::damaged));
+            Optional<UnlockMethodContentV1> content = read(vault, open, row);
+            if (content.isEmpty()) {
+                SafeLog.warn(
+                        LogEvent.METHOD_CONTENT_DAMAGED,
+                        new IdField(IdField.Name.METHOD_ID, row.method().value()));
+            }
+            labels.put(row.method(), content);
         }
         return labels;
     }

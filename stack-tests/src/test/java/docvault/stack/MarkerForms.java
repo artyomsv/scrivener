@@ -7,6 +7,7 @@ import static java.nio.charset.StandardCharsets.UTF_8;
 
 import java.nio.ByteBuffer;
 import java.text.Normalizer;
+import java.util.Arrays;
 import java.util.Base64;
 import java.util.Collection;
 import java.util.HexFormat;
@@ -18,7 +19,7 @@ import java.util.Map;
 /**
  * All forms in which a marker can stand in a place (part 10, section 7.2, step 3). Each text has
  * two Unicode normal forms, three kinds of letters and three encodings. The bytes of each stand
- * there as they are, as hexadecimal digits or as Base64.
+ * there as they are, as hexadecimal digits, as the list that Java makes of an array, or as Base64.
  */
 final class MarkerForms {
 
@@ -70,6 +71,12 @@ final class MarkerForms {
         writings.put("plain", bytes);
         writings.put("hex", HexFormat.of().formatHex(bytes).getBytes(ISO_8859_1));
         writings.put("HEX", HexFormat.of().withUpperCase().formatHex(bytes).getBytes(ISO_8859_1));
+        HexFormat spaced = HexFormat.ofDelimiter(" ");
+        writings.put("hex with spaces", spaced.formatHex(bytes).getBytes(ISO_8859_1));
+        writings.put(
+                "HEX with spaces", spaced.withUpperCase().formatHex(bytes).getBytes(ISO_8859_1));
+        String list = Arrays.toString(bytes);
+        writings.put("list", list.substring(1, list.length() - 1).getBytes(ISO_8859_1));
         for (int position = 0; position < 3; position++) {
             writings.put("Base64 " + position, base64(Base64.getEncoder(), bytes, position));
             writings.put("Base64url " + position, base64(Base64.getUrlEncoder(), bytes, position));
