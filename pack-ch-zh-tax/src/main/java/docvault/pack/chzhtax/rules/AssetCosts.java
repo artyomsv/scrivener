@@ -53,7 +53,9 @@ record AssetCosts(String lineId, RuleConstant rate, RuleConstant limit) implemen
                 steps.all(),
                 twice(papers, flat ? SECURITIES : COSTS)
                         .or(() -> Optional.of(DeductionTexts.CHOSEN_ZERO).filter(note -> lost))
-                        .or(() -> BankPaper.costDoubt(papers).filter(note -> !isZero)),
+                        .or(() ->
+                                BankPaper.costDoubt(papers)
+                                        .filter(note -> !isZero || Fault.is("zero_costs"))),
                 Optional.of(flat ? DeductionTexts.FLAT : DeductionTexts.ACTUAL));
     }
 
