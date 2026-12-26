@@ -20,6 +20,7 @@ import docvault.service.vault.VaultProofs;
 import docvault.service.vault.dao.VaultRef;
 import docvault.service.web.ErrorCode;
 import docvault.service.web.Refusal;
+import docvault.service.web.VaultCookie;
 import io.vertx.ext.web.RoutingContext;
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
@@ -108,7 +109,7 @@ class DormantSessions {
         }
         VaultRef ref = vault.get();
         Optional<KeyBytes> found =
-                session.get().hasKeyOfItsVault()
+                session.get().vault().equals(ref.id()) && session.get().hasKeyOfItsVault()
                         ? openKey(tx, ref, session.get(), login, name, sessionSecret)
                         : Optional.empty();
         if (found.isEmpty()) {

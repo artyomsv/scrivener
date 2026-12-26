@@ -113,6 +113,7 @@ They read the files of the repository as text, so they see Java, SQL, YAML, Dock
 | T-ARC-38 | No public method, type or field of `vault-crypto` names a Tink type |
 | T-ARC-39 | No class outside the package `session` of `vault-service` has a field or a record component that names `OpenVault` (part 01, section 11.1) |
 | T-ARC-40 | Product code names no class of Lucene that writes to a disk. Of its package `store`, only the names in the list of the rule are permitted (part 05, section 14.1) |
+| T-ARC-41 | Only the classes in the list of the rule call `OpenVaults.withVault` without the session of a request. The list is empty until the job engine needs it, and a new name needs a security review (part 01, section 11.1) |
 
 ---
 
@@ -239,6 +240,7 @@ Also after a killed sandbox, a job at its memory limit, and a timeout. The swap 
 - It reads a place as a stream and keeps only the last bytes, so a form on the border of two parts is found.
 - It opens each ZIP, gzip and zlib part, wherever it starts in the bytes. At most 6 parts inside each other and 1 GiB of unpacked bytes for one place (T). More is a fault.
 - Fault, and never "nothing found": a place that cannot be read to its end, a damaged or cut ZIP or gzip part, a ZIP part with a password or an unknown packing, a passed limit, and a kind of place without a found control marker.
+- A gzip header also comes by chance: three bytes of a number and then zeros, as a database has them. So a gzip part that breaks in its first bytes is a fault only when the 64 bytes after the header have many different values, as packed bytes have. A part that is cut, or that breaks later, is always a fault. The report names the packing, the position and the fixed header, and no other content.
 - A zlib part starts with only two bytes, which also come by chance. So a damaged one is no fault; what it gave before is searched.
 - Not found: deflate data without any header outside of a ZIP file, Base64 or hexadecimal text with line breaks inside of the marker, a packed part that is written as Base64, and other packings such as those of large values in PostgreSQL.
 
@@ -686,7 +688,7 @@ Tests that are not in the tables (for example T-ARC-14 or T-SES-08) guard a cont
 | FR-03 | M | 01, 08 | T-VCO-01, T-VCO-05, T-CRY-07, T-MAN-01 |
 | FR-04 | M | 01, 08 | T-VCO-08, T-VCO-09, T-KEY-01, T-MAN-01 |
 | FR-05 | M | 08 | T-VCO-01 |
-| FR-06 | M | 01, 08 | T-SES-01, T-SES-02, T-SES-03 |
+| FR-06 | M | 01, 08 | T-SES-01, T-SES-02, T-SES-03, T-SES-04 |
 | FR-07 | S | 01, 02 | later |
 | FR-08 | C | 01 | later |
 | FR-09 | M | 05 | T-DOC-11, T-DOC-15, T-VCO-09 |
@@ -757,7 +759,7 @@ Tests that are not in the tables (for example T-ARC-14 or T-SES-08) guard a cont
 | ID | Parts | Tests |
 |---|---|---|
 | NFR-01 | 01, 02 | T-CPY-01, T-CPY-03, T-ARC-11, T-CRY-09 |
-| NFR-02 | 01 | T-CPY-02, T-SES-03, T-VCO-06 |
+| NFR-02 | 01 | T-CPY-02, T-SES-03, T-SES-04, T-VCO-06 |
 | NFR-03 | 01, 02 | T-CPY-01, T-CPY-02, T-CPY-05, T-CAN-04 |
 | NFR-04 | 04 | T-JOB-02, T-JOB-08, T-SBX-05, T-SBX-06 |
 | NFR-05 | 02 | T-ARC-11, T-CPY-04 |
@@ -765,7 +767,7 @@ Tests that are not in the tables (for example T-ARC-14 or T-SES-08) guard a cont
 | NFR-07 | 09, 04 | T-OPS-11, T-OPS-01, T-SBX-11, T-GTW-06, T-GTW-09, T-ISO-09 |
 | NFR-08 | 01 | document |
 | NFR-09 | 01 | T-KEY-01 to T-KEY-06 |
-| NFR-10 | 02 | T-ARC-05, T-ARC-07, T-ISO-01 |
+| NFR-10 | 02 | T-ARC-05, T-ARC-07, T-ARC-41, T-ISO-01 |
 | NFR-11 | 01, 02 | T-SES-11, T-ISO-01 |
 | NFR-12 | 02 | T-ARC-10, T-ISO-04, T-ISO-05, T-ISO-06, T-OPS-01 |
 | NFR-13 | 01, 02 | T-ISO-07 |

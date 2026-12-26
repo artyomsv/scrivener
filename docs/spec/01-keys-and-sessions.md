@@ -692,7 +692,7 @@ public final class OpenVault {
 }
 ```
 
-An architecture test (T-ARC-39) refuses a field of type `OpenVault` outside the package `session`. The object also refuses a thread that is in no use of it. The last two methods come with the job tables. The events `VaultOpened` and `VaultClosed` tell the job engine and the search (parts 04, 05).
+An architecture test (T-ARC-39) refuses a field of type `OpenVault` outside the package `session`. The object also refuses a thread that is in no use of it. The last two methods come with the job tables. For `withVault` without a session, any valid session of the vault is enough, so it is only for background work and never for a path. A second architecture test (T-ARC-41) permits it only to the classes in its list. The list is empty now. A new name in it needs a security review first. The events `VaultOpened` and `VaultClosed` tell the job engine and the search (parts 04, 05).
 
 The search index is not in this object, because the package `session` knows no other feature. `docvault.service.search.VaultIndexes` holds one index per open vault, from `VaultOpened` to `VaultClosed` (part 05, section 14.1). It gives an index only for an `OpenVault` and only to a thread that uses it. The data keys that part 05, section 14.4 prepares for the save at the lock are with the index too.
 
@@ -724,7 +724,7 @@ The memory is empty, and the rows stay: state `DORMANT`. The next request with t
 
 1. Do the checks of 10.4.
 2. Lock the row of the vault, so that no change of the methods or of the key runs between the reads. Then make the session lock key from the cookie and open `locked_vault_key`. If this fails, or the epoch is not the epoch of the vault: delete the row, `vault_locked`. The answer and the logs name no reason.
-3. Do both tests of 6.2. If one fails: delete the row, write `SECURITY_ALARM`, and this one answer is `method_list_damaged`. The next request gets `vault_locked`.
+3. Do both tests of 6.2. If one fails: delete the row, write `SECURITY_ALARM`, and this one answer is `method_list_damaged`. Only the person with the login and the cookie of this session gets it. The deleted row and the alarm are committed before the answer. The next request gets `vault_locked`, and the next unlock runs the same tests and gives `method_list_damaged` again (6.2). Known limit: if the service stops between the commit and the answer, the log of the service has no line of the alarm. The access log always has it.
 4. If a key change is not finished: open the old vault key.
 5. Put the vault into `OpenVaults` and load the index. Two requests at the same time do this once. Both end times stay as they are in the row.
 
