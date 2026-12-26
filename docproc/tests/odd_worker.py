@@ -18,6 +18,9 @@ def main(kind: str) -> None:
         case "endless":
             while True:
                 print("x" * 1000)
+        case "long":
+            print("x" * 90_000)
+            print("x" * 9_000_000)
         case "half":
             print("TEST", end="", flush=True)
         case "fault":

@@ -376,6 +376,8 @@ A hostile or bad PDF can still show one number and hold another in the text laye
 - RapidOCR runs without its step that turns single lines by 180 degrees (`use_cls` off). With this step it read some lines upside down and lost their digits.
 - The page is first made upright. All places belong to the upright page.
 - Each page has a time limit of 120 s (L46). A page that fails is stored with `source: "NONE"` and its image. The other pages continue. If all pages of the job fail, the job ends with `ocr_failed`.
+- `ocrPages` of the packet are not read again as a text layer. Each other page is: if it needs OCR after all, or its worker dies, it goes to the engine too. The text comes from a worker of its own, with 2 GiB of address space, max 30 s (T) and 8 MiB for each page. The engine has the rest of the 120 s.
+- `main` checks each answer: the fields with the schema, and the words with the same rules in our own code, because the schema needs about 14 s for 50,000 words. `firstPage` to `lastPage` must be 1 to 40 pages and hold all `ocrPages`, else `packet_invalid`.
 - Models come from the image, pinned by hash. Nothing is downloaded.
 
 ### 6.3 Page images
