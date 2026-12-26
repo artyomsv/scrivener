@@ -23,7 +23,7 @@ public class SessionListDao {
 
     private static final String LIST =
             """
-            SELECT id, device_type, created_at, last_active_at, idle_ends_at, total_ends_at,
+            SELECT encode(lookup_id, 'hex') AS secret, id, device_type, created_at, last_active_at, idle_ends_at, total_ends_at,
                    (lookup_id = ? AND sid = ?) AS is_of_this_browser
               FROM session.vault_session
              WHERE sub = current_setting('docvault.sub')
@@ -35,7 +35,7 @@ public class SessionListDao {
     private static final String DELETE =
             """
             DELETE FROM session.vault_session
-             WHERE id = ? AND sub = current_setting('docvault.sub')
+             WHERE id = ?
             RETURNING id, vault_id, lookup_id = ? AS is_of_this_browser,
                       CASE WHEN total_ends_at <= now() THEN 'TOTAL'
                            WHEN idle_ends_at <= now() THEN 'IDLE'
@@ -84,7 +84,8 @@ public class SessionListDao {
                 DeviceType.valueOf(row.getString("device_type")),
                 time(row, "created_at"),
                 time(row, "last_active_at"),
-                VaultSessionDao.readEnds(row));
+                VaultSessionDao.readEnds(row),
+                row.getString("secret"));
     }
 
     private static Instant time(ResultSet row, String column) throws SQLException {

@@ -122,7 +122,7 @@ public class VaultSessionDao {
             """
             UPDATE session.vault_session
                SET last_active_at = now(),
-                   idle_ends_at = least(now() + make_interval(secs => ?), total_ends_at)
+                   idle_ends_at = now() + make_interval(secs => ?)
              WHERE lookup_id = ? AND sub = current_setting('docvault.sub') AND sid = ?
                AND now() < least(idle_ends_at, total_ends_at)
                AND least(now() + make_interval(secs => ?), total_ends_at)

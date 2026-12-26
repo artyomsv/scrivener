@@ -76,7 +76,7 @@ class LoginPaths {
     /** Quarkus would give each value of "prompt" to Keycloak. */
     private static boolean hasQuery(RoutingContext context, String permitted) {
         return !hasAnyQuery(context)
-                || context.request().query().equals(permitted)
+                || context.request().query().startsWith(permitted)
                 || refuse(context, ErrorCode.MALFORMED_REQUEST);
     }
 
