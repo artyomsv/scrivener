@@ -1,4 +1,4 @@
-import { QueryClientProvider } from "@tanstack/react-query";
+import { type QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { StrictMode } from "react";
 import { MemoryRouter } from "react-router";
@@ -44,6 +44,7 @@ const LOST = "TEST no answer";
 /** The name of a call that waits for `answerNow`. */
 let held: string | undefined;
 let answerNow: () => void;
+let client: QueryClient;
 
 function user(appState: string, ...roles: string[]): void {
   answers["GET /api/me"] = { appState, roles, version: "TEST-0.0.1" };
@@ -101,7 +102,7 @@ beforeEach(() => {
 });
 
 async function open(language: Language = "en"): Promise<HTMLElement> {
-  const client = makeQueryClient();
+  client = makeQueryClient();
   client.setQueryData(["login", "me"], answers["GET /api/me"]);
   const { container } = await renderWithText(
     <StrictMode>
@@ -234,6 +235,34 @@ it("another tab has made the vault", async () => {
   await heading(SAVE);
   // The service refuses the same key with another body.
   expect(calls[1]?.key).not.toBe(calls[0]?.key);
+});
+
+it("starts again when only the answer to the first request got lost", async () => {
+  answers["POST /api/vault"] = LOST;
+  await open();
+  press("I have read this");
+  press("Show my vault code");
+  await screen.findByText("No code was made.");
+
+  // The service has made the vault. The page learns it from another answer.
+  user("SETUP");
+  answers["POST /api/vault"] = vaultWith();
+  await act(() => client.invalidateQueries({ queryKey: ["login", "me"] }));
+  press("Show my vault code");
+  await shownCode();
+  act(() => {
+    window.dispatchEvent(new Event("pagehide"));
+  });
+  await heading(GONE);
+  press("Start again");
+  await heading(SAVE);
+
+  const posts = calls.filter(({ name }) => name === "POST /api/vault");
+  expect(posts.map(({ body }) => body)).toEqual([{}, { restart: true }]);
+  // The service refuses the same key with another body.
+  expect(posts[1]?.key).not.toBe(posts[0]?.key);
+  press("Show my vault code");
+  await shownCode();
 });
 
 it("another tab has made the method", async () => {

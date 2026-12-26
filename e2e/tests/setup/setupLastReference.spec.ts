@@ -41,6 +41,14 @@ test(
     // Only the first step has pictures of the dark theme and the phone.
     await compare("ready", "step5-views");
 
+    // A second key: the first one can be on a paper.
+    await press(page, "Make a new key");
+    await press(page, "Show my recovery key");
+    await expect(page.getByRole("main")).toContainText("An older paper");
+    await compare("code-shown", "old-paper");
+    await compare("ready", "old-paper-views");
+    await press(page, "I have the key on paper");
+
     await type(TESTED_CODE);
     await expect(page.getByRole("main")).toContainText(
       "This is your vault code",
