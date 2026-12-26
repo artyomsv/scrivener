@@ -111,10 +111,12 @@ async function goToNext(
   stops: JSHandle<Element[]>,
   last: number,
 ): Promise<Stop | null> {
-  const browser = page.context().browser()?.browserType().name();
+  const isFirefox = await page.evaluate(() =>
+    navigator.userAgent.includes("Firefox/"),
+  );
   await page.keyboard.press("Tab");
   let stop = await stops.evaluate(readFocus);
-  if (browser === "firefox" && stop?.index === last) {
+  if (isFirefox && stop?.index === last) {
     await page.keyboard.press("Tab");
     if ((await stops.evaluate(readFocus)) === null) return null;
   }
