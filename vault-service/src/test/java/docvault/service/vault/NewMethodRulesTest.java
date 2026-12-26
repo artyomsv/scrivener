@@ -36,7 +36,7 @@ class NewMethodRulesTest {
         "VAULT_CODE, ENROLLED, state_conflict",
         "VAULT_CODE, ACTIVE, -",
         "RECOVERY_KEY, UNTESTED, removed",
-        "RECOVERY_KEY, ENROLLED, vault_locked",
+        "RECOVERY_KEY, ENROLLED, new_key",
         "RECOVERY_KEY, ACTIVE, -"
     })
     void theNamedOneDecides(MethodKind kind, MethodState state, String expected) {
@@ -48,7 +48,7 @@ class NewMethodRulesTest {
 
     /** The second row of a kind makes room for the next try. */
     @ParameterizedTest
-    @CsvSource({"UNTESTED, removed", "ENROLLED, vault_locked"})
+    @CsvSource({"UNTESTED, removed", "ENROLLED, new_key"})
     void theUnfinishedOneBesideAnActiveOneGoesAway(MethodState state, String expected) {
         for (MethodKind kind : MethodKind.values()) {
             StoredMethod active = method(kind, MethodState.ACTIVE);
@@ -76,11 +76,11 @@ class NewMethodRulesTest {
         StoredMethod active = method(MethodKind.RECOVERY_KEY, MethodState.ACTIVE);
         StoredMethod key = method(MethodKind.RECOVERY_KEY, MethodState.UNTESTED);
 
-        assertRemoves(key.id(), ask(MethodKind.RECOVERY_KEY, active.id(), code, active, key));
-        assertRemoves(key.id(), ask(MethodKind.RECOVERY_KEY, key.id(), code, active, key));
+        assertRemoves(key, ask(MethodKind.RECOVERY_KEY, active.id(), code, active, key));
+        assertRemoves(key, ask(MethodKind.RECOVERY_KEY, key.id(), code, active, key));
     }
 
-    private static Decision<Optional<MethodId>> ask(
+    private static Decision<Optional<StoredMethod>> ask(
             MethodKind kind, MethodId replaces, StoredMethod... all) {
         return NewMethodRules.unfinished(kind, Optional.ofNullable(replaces), Arrays.asList(all));
     }
@@ -96,19 +96,21 @@ class NewMethodRulesTest {
                 Optional.empty());
     }
 
-    private static String textOf(Decision<Optional<MethodId>> decision) {
+    private static String textOf(Decision<Optional<StoredMethod>> decision) {
         return switch (decision) {
-            case Permitted<Optional<MethodId>>(Optional<MethodId> old) ->
-                    old.isPresent() ? "removed" : "-";
-            case Refused<Optional<MethodId>>(ErrorCode code) -> code.toString();
+            case Permitted<Optional<StoredMethod>>(Optional<StoredMethod> old) ->
+                    old.map(one -> NewMethodRules.needsNewKey(one) ? "new_key" : "removed")
+                            .orElse("-");
+            case Refused<Optional<StoredMethod>>(ErrorCode code) -> code.toString();
         };
     }
 
-    private static void assertRemoves(MethodId expected, Decision<Optional<MethodId>> decision) {
+    private static void assertRemoves(
+            StoredMethod expected, Decision<Optional<StoredMethod>> decision) {
         assertEquals(new Permitted<>(Optional.ofNullable(expected)), decision);
     }
 
-    private static void assertRefused(ErrorCode code, Decision<Optional<MethodId>> decision) {
+    private static void assertRefused(ErrorCode code, Decision<Optional<StoredMethod>> decision) {
         assertEquals(new Refused<>(code), decision);
     }
 }

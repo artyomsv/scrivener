@@ -20,7 +20,6 @@ import io.vertx.ext.web.RoutingContext;
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
 import java.time.Instant;
-import java.util.Arrays;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -129,7 +128,7 @@ public class VaultSessions {
                         SUITE.sessionLookupId(sessionSecret),
                         login.sid(),
                         device,
-                        lockKey(sessionSecret, vaultKey, bound),
+                        SessionKeys.lock(sessionSecret, vaultKey, bound),
                         totalEnd);
         sessions.add(tx, vault, session, limits.idle());
         log.add(
@@ -140,16 +139,6 @@ public class VaultSessions {
                         Optional.empty(),
                         Optional.of(id.value())));
         return id;
-    }
-
-    private static byte[] lockKey(
-            KeyBytes sessionSecret, KeyBytes vaultKey, LockContext.Session bound) {
-        byte[] copy = vaultKey.copy();
-        try (KeyBytes lockKey = SUITE.sessionLockKey(sessionSecret)) {
-            return SUITE.lock(lockKey, copy, bound);
-        } finally {
-            Arrays.fill(copy, (byte) 0);
-        }
     }
 
     /**
