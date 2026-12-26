@@ -37,7 +37,7 @@ public final class TestObjectStore implements AutoCloseable {
     public static final String VAULT = "vault";
     public static final String CONTROL = "control";
     public static final String WITH_VERSIONS = "with-versions";
-    static final String FOR_LISTS = "for-lists";
+    public static final String FOR_LISTS = "for-lists";
 
     /** Exists, but the key of the app has no right for it. */
     public static final String FORBIDDEN = "forbidden";
