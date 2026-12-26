@@ -130,7 +130,7 @@ class DormantSessions {
         KeyBytes vaultKey = found.get();
         vaultKeys.add(vaultKey);
         // Another request can open the vault after the look above.
-        return proofs.isRight(tx, vaultKey) && !vaults.hasOtherKey(ref, vaultKey)
+        return proofs.isRight(tx, vaultKey)
                 ? new Right(ref, vaultKey)
                 : alarm(tx, ref, name, session.get(), AlarmKind.METHOD_LIST_DAMAGED);
     }

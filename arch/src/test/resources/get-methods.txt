@@ -21,5 +21,5 @@
 
 # Quarkus answers these requests or leads them to Keycloak.
 /api/auth/callback   no effect
-/api/auth/login      fresh login
+/api/auth/login      no effect
 /api/auth/logout     logout

@@ -1,5 +1,6 @@
 package docvault.service.account;
 
+import docvault.service.session.VaultLock;
 import docvault.service.web.ErrorCode;
 import docvault.service.web.Needs;
 import docvault.service.web.SpecialErrors;
@@ -38,6 +39,7 @@ public class LoginResource {
     private final FreshLogins rule;
     private final LoginService service;
     private final OidcSession session;
+    private final VaultLock lock;
 
     @Inject
     LoginResource(
@@ -45,12 +47,14 @@ public class LoginResource {
             CurrentUser user,
             FreshLogins rule,
             LoginService service,
-            OidcSession session) {
+            OidcSession session,
+            VaultLock lock) {
         this.request = request;
         this.user = user;
         this.rule = rule;
         this.service = service;
         this.session = session;
+        this.lock = lock;
     }
 
     /**
@@ -69,6 +73,7 @@ public class LoginResource {
         if (!wantsAFreshOne || !isOld) {
             return Uni.createFrom().item(to(START_PAGE));
         }
+        lock.lockAll(request.getCurrent());
         // Without Keycloak nobody can log in again, so the login stays.
         return service.isAway()
                 .chain(away ->

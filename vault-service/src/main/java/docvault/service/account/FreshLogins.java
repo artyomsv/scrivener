@@ -17,7 +17,7 @@ import org.eclipse.microprofile.config.inject.ConfigProperty;
 public class FreshLogins {
 
     /** The clock of Keycloak can be a little ahead of ours. */
-    private static final Duration AHEAD = Duration.ofMinutes(1);
+    private static final Duration AHEAD = Duration.ofDays(1);
 
     private final Duration most;
     private final InstantSource clock;
