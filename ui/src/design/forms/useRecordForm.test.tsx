@@ -349,6 +349,40 @@ describe("leaving", () => {
     expect(asked).toEqual([false]);
   });
 
+  it("waits for the answer of a save, and then goes without a question", async () => {
+    await show();
+    type("Label", "TEST other");
+    const { promise, resolve } = Promise.withResolvers<null>();
+    save.mockReturnValueOnce(promise);
+    await submit();
+    fireEvent.click(screen.getByText("TEST leave"));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(go).not.toHaveBeenCalled();
+    await act(async () => {
+      resolve(null);
+      await nextTask();
+    });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(go).toHaveBeenCalledOnce();
+  });
+
+  it("asks after a save that was refused", async () => {
+    await show();
+    type("Label", "TEST other");
+    const { promise, reject } = Promise.withResolvers<null>();
+    save.mockReturnValueOnce(promise);
+    await submit();
+    fireEvent.click(screen.getByText("TEST leave"));
+    await act(async () => {
+      reject(Object.assign(new Error("TEST"), { code: "network" }));
+      await nextTask();
+    });
+    expect(go).not.toHaveBeenCalled();
+    screen.getByRole("dialog", { name: "Leave without saving?" });
+    fireEvent.click(screen.getByRole("button", { name: "Leave" }));
+    expect(go).toHaveBeenCalledOnce();
+  });
+
   it("a lock takes the form away and does not ask", async () => {
     const onSaved = vi.fn();
     const { unmount } = await show({ onSaved });
