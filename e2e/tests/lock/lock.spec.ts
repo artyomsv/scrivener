@@ -110,6 +110,32 @@ test(
   },
 );
 
+test(
+  "the tab that locks is closed before the answer: the other tab is empty and not sure",
+  TAGS,
+  async ({ page }) => {
+    const vault = new OpenVault();
+    const { promise, resolve } = Promise.withResolvers<undefined>();
+    vault.answer = promise;
+    await vault.start(page);
+    const caller = await page.context().newPage();
+    await openDocument(page);
+    await openDocument(caller);
+    await caller.getByRole("button", { name: "Lock now" }).first().click();
+    await expect(page).toHaveURL(/\/unlock$/);
+    await expect.poll(() => vault.locks).toHaveLength(1);
+    await caller.close();
+    resolve(undefined);
+    const banner = page.getByRole("banner");
+    await expect(banner).toContainText("Not sure if locked");
+    await expect(page.locator("body")).not.toContainText("Vault locked");
+    // Nobody sends the second message now, so the next question brings the true word.
+    await page.reload();
+    await expect(banner).toContainText("Vault locked");
+    await expect(page.locator("body")).not.toContainText("Not sure");
+  },
+);
+
 test("T-REF-01 Lock everywhere asks once", TAGS, async ({ page }) => {
   const vault = new OpenVault();
   await vault.start(page);
