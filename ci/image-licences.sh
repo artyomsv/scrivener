@@ -34,7 +34,7 @@ for name in $names; do
   list=build/sbom/$name.cdx.json
   [[ -s $list ]] || fail "$list is missing, start ci/image-scan.sh first"
   jq --arg image "$name" '.components[] | select(.purl // "" | test("^pkg:(apk|deb)/"))
-    | {$image, name, version, licence: ([.licenses[]?.license | .name // .id] | join(" ; "))}' "$list" >"$work/$name" ||
+    | {$image, name, version, licence: ([.licenses[]?.license | .name // .id] | join(" ; ") | if . == "" then "(none)" else . end)}' "$list" >"$work/$name" ||
     fail "cannot read $list"
   # An image without one package was not understood.
   [[ -s $work/$name ]] || fail "$list has no package of the system"
