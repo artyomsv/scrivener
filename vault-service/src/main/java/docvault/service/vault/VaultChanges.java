@@ -49,11 +49,13 @@ class VaultChanges {
     }
 
     private void change(Tx tx, VaultRef ref, OpenVault open, VaultChange wanted) {
-        // One change after the other. The second one then sees the version of the first one.
+        // One change after the other. The second one then sees the version of the first one. With a
+        // new vault key in between, this open vault opens nothing (docs/spec/02, rule R4).
         VaultRow vault =
                 vaults.lockMyRow(tx)
                         .filter(row -> row.ref().id().equals(ref.id()))
-                        .orElseThrow(() -> new Refusal(ErrorCode.NOT_FOUND));
+                        .filter(row -> row.ref().epoch() == ref.epoch())
+                        .orElseThrow(() -> new Refusal(ErrorCode.VAULT_LOCKED));
         if (vault.version() != wanted.version()) {
             throw new Refusal(ErrorCode.VERSION_CONFLICT);
         }

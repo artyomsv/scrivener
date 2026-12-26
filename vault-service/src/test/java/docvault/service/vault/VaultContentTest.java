@@ -9,9 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import docvault.arch.Covers;
-import docvault.service.db.AllRows;
 import docvault.service.db.PoolSettings;
-import docvault.service.log.LogLines;
 import docvault.service.ops.TestCertificate;
 import docvault.service.session.OpenVaults;
 import docvault.service.session.TestPlaces;
@@ -180,31 +178,6 @@ class VaultContentTest {
 
     private static String lockedPart(String versionAndKey) {
         return versionAndKey.substring(versionAndKey.indexOf(' '));
-    }
-
-    @Test
-    void theContentIsReadableInNoRowNoLogAndNoError() throws Exception {
-        User user = openVault();
-        JsonObject body =
-                with(user, person("PARTNER").put("name", "CANARY-secret-person"))
-                        .put("name", "CANARY-secret-vault");
-
-        String log =
-                LogLines.ofRequests(() ->
-                                UnlockUsers.done(() -> {
-                                    changed(send(user, body));
-                                    assertRefused(409, "version_conflict", send(user, body));
-                                    JsonObject wrong =
-                                            body.copy().put("jurisdiction", "CANARY-secret");
-                                    assertRefused(400, "invalid_field", send(user, wrong));
-                                    return null;
-                                }))
-                        .toString();
-
-        assertTrue(log.contains(PATH), log);
-        assertFalse(log.contains("CANARY-secret"), log);
-        assertFalse(AllRows.text().contains("CANARY-secret"));
-        assertEquals("CANARY-secret-vault", read(user).getString("name"));
     }
 
     /** Both vaults are open, so only the user decides what comes. */

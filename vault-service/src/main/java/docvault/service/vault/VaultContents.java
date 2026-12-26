@@ -76,7 +76,7 @@ class VaultContents {
      * the old content is damaged, because nothing else can repair it. Nothing of the old one stays
      * then.
      *
-     * @param vault its row is locked
+     * @param vault its row is locked, and it has the epoch of the open vault
      * @param change gives the new content for the one of now
      */
     void change(Tx tx, VaultRow vault, OpenVault open, UnaryOperator<VaultContentV1> change) {
@@ -94,7 +94,7 @@ class VaultContents {
                         : records.writeAgain(tx, ref, open, next, row));
     }
 
-    /** The row is locked, so only another epoch can stop the write. */
+    /** The caller holds the row and has compared its epoch, so this is only the second wall. */
     private static void require(boolean isWritten) {
         if (!isWritten) {
             throw new Refusal(ErrorCode.KEY_CHANGE_RUNNING);
