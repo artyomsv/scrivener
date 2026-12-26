@@ -18,7 +18,7 @@ declare -A images=(
   ["sandbox-runner"]="10011 options"
   ["gateway"]="10002 options no_shell"
   ["agent"]="10001 options no_shell"
-  ["docproc"]="10001 no_network_tools"
+  ["docproc"]="10001 no_shell no_package_manager no_network_tools"
   ["ops-tools"]="10012"
 )
 
@@ -34,6 +34,7 @@ java_options='-Djava.io.tmpdir=/tmp
 -XX:MaxRAMPercentage=<number>'
 
 shells='(ba|da|a|z|k|mk|c|tc|fi|ya)?sh|busybox|toybox'
+package_managers='apk|apt|apt-(get|cache|config|key|mark)|aptitude|dpkg|dpkg-[a-z-]+|pip[0-9.]*|easy_install'
 network_tools='curl|wget|wget2|git|nc|ncat|netcat|nc\.(openbsd|traditional)|socat|ssh|scp|sftp|ftp|telnet|rsync|busybox|toybox'
 compilers='([a-z0-9_]+-linux-(gnu|musl)-)?(gcc|g\+\+|cc|c\+\+|cpp|clang|clang\+\+|tcc)(-[0-9.]+)?'
 secret_files='(.*/)?(\.env(\..+)?|\.netrc|\.pgpass|\.npmrc|\.git-credentials|\.dockercfg|\.docker/config\.json|id_(rsa|dsa|ecdsa|ed25519)|[^/]+\.(key|p12|pfx|jks|keystore)|secrets/.+)'
@@ -103,6 +104,17 @@ rule_licences() {
   done
 }
 
+# A program that runs with the rights of its owner, and a file that each process can change. Only files: "/tmp"
+# is a folder that all can write.
+rule_rights() {
+  awk '$1 ~ /^[-h]/ && ($1 ~ /^...[sS]/ || $1 ~ /^......[sS]/ || $1 ~ /^........w/) {
+    rights = $1
+    sub(/^([^ ]+ +){5}/, "")
+    print "/" $0 " has the rights " rights
+  }' "$folder/rights" >"$folder/open"
+  each_broken "" <"$folder/open"
+}
+
 # Also looks at the layers below, because a file that a later layer deletes is still in the image.
 rule_secrets() {
   local layer count=0
@@ -134,6 +146,8 @@ rule_secrets() {
 }
 
 rule_no_shell() { each_broken "there is " < <(files_named "$shells"); }
+
+rule_no_package_manager() { each_broken "there is " < <(files_named "$package_managers"); }
 
 rule_no_network_tools() { each_broken "there is " < <(files_named "$network_tools|$compilers"); }
 
@@ -183,8 +197,11 @@ check_image() { # name, image
   docker image inspect "$image" >"$folder/image.json" 2>/dev/null || fail "there is no image $image on this machine"
   # It never starts. An image can be without a command, so it gets one.
   container=$(docker create --network none "$image" TEST) || fail "cannot look into $image"
-  docker export "$container" | tar -t | grep -v '/$' >"$folder/files" || fail "cannot list the files of $image"
-  for rule in user labels licences secrets "${words[@]:1}"; do
+  docker export "$container" >"$folder/all.tar" || fail "cannot read $image"
+  tar -t -f "$folder/all.tar" | grep -v '/$' >"$folder/files" || fail "cannot list the files of $image"
+  tar -t -v --numeric-owner -f "$folder/all.tar" >"$folder/rights" || fail "cannot list the rights of $image"
+  rm "$folder/all.tar"
+  for rule in user labels licences rights secrets "${words[@]:1}"; do
     red=0
     "rule_$rule"
     if [[ $red -eq 0 ]]; then echo "ok   $name: $rule"; else all_red=1; fi

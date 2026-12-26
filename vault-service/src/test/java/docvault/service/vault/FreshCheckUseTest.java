@@ -16,11 +16,19 @@ import io.quarkus.test.junit.QuarkusTest;
 import io.vertx.core.json.JsonObject;
 import jakarta.inject.Inject;
 import java.net.http.HttpResponse;
+import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
@@ -132,6 +140,42 @@ class FreshCheckUseTest {
         assertEquals(List.of("PASSED", "USED"), user.checks());
     }
 
+    /** Else a stolen check would work in the browser of another login. */
+    @Test
+    void theCheckOfAnotherLoginOfTheSameUserIsTheSameAsNone() throws Exception {
+        String check = passed(user, CheckPurpose.EXPORT, MethodKind.VAULT_CODE);
+        UnlockCall second = UnlockCall.logIn(user.sub, Instant.now());
+        HttpResponse<String> opened = second.unlock(MethodKind.VAULT_CODE, TestKeys.CODE_KEY);
+        assertEquals(200, second.keepCookie(opened).statusCode(), opened::body);
+
+        assertNoCheck(send(second, "EXPORT", check, null));
+
+        assertEquals(200, send(user, "EXPORT", check).statusCode());
+    }
+
+    @Test
+    void ofTwoRequestsAtTheSameTimeOnlyOneUsesTheCheck() throws Exception {
+        for (int round = 0; round < 5; round++) {
+            String check = passed(user, CheckPurpose.EXPORT, MethodKind.VAULT_CODE);
+            CyclicBarrier start = new CyclicBarrier(2);
+            Callable<HttpResponse<String>> request =
+                    () -> {
+                        start.await(10, TimeUnit.SECONDS);
+                        return send(user, "EXPORT", check);
+                    };
+            List<HttpResponse<String>> answers = new ArrayList<>();
+            try (ExecutorService threads = Executors.newFixedThreadPool(2)) {
+                for (Future<HttpResponse<String>> one :
+                        threads.invokeAll(List.of(request, request))) {
+                    answers.add(one.get());
+                }
+            }
+            answers.sort(Comparator.comparing(HttpResponse::statusCode));
+            assertEquals(200, answers.getFirst().statusCode());
+            assertNoCheck(answers.getLast());
+        }
+    }
+
     /** The first answer can be lost on its way. */
     @Test
     void aRepeatedRequestPassesWithItsUsedCheck() throws Exception {
@@ -185,6 +229,11 @@ class FreshCheckUseTest {
 
     private static HttpResponse<String> send(User user, String action, String check, String key)
             throws Exception {
+        return send(user.browser, action, check, key);
+    }
+
+    private static HttpResponse<String> send(
+            UnlockCall login, String action, String check, String key) throws Exception {
         List<String> headers = new ArrayList<>(fromOurPage());
         if (check != null) {
             headers.addAll(List.of(FreshChecks.HEADER, check));
@@ -192,8 +241,7 @@ class FreshCheckUseTest {
         if (key != null) {
             headers.addAll(List.of("Idempotency-Key", key));
         }
-        return user.browser
-                .browser()
+        return login.browser()
                 .send("POST", FreshCheckProbe.START + action, "{}", headers.toArray(String[]::new));
     }
 

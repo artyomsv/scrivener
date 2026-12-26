@@ -1,6 +1,9 @@
 package docvault.arch;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import docvault.arch.SpecSection.Row;
 import java.util.ArrayList;
@@ -18,8 +21,8 @@ import org.junit.jupiter.api.Test;
  * T-ARC-08: each REST method names its least state with Needs, and it is the one of README, section
  * 8. So nobody can forget the check of a new path, and nobody can weaken one in the code alone. It
  * also has an entry in the isolation list, so T-ISO-01 attacks it. It has the annotation FreshCheck
- * exactly when README names a fresh check, because then the service refuses to go on without one,
- * and with the purposes of part 01, section 14. Else the check of another action would be enough.
+ * exactly when README names a fresh check, with the purposes of part 01, section 14. Else the check
+ * of another action would be enough. This rule does not see if the action really uses the check.
  */
 @Covers("NFR-14")
 class NeededStateTest extends ArchitectureTest {
@@ -117,6 +120,27 @@ class NeededStateTest extends ArchitectureTest {
         assertEquals(List.of(), textsOf(deletion));
     }
 
+    /** Else a line that got lost in README takes the fresh check away, and nobody sees it. */
+    @Test
+    void theTwoDocumentsMustNameTheSameActions() {
+        String readme = Repository.ofThisBuild().text(NameLists.README);
+        for (Map.Entry<String, String> planted :
+                Map.of(
+                                "| V+F |", "| V |",
+                                "| POST `/api/exports` |", "| `/api/exports` |")
+                        .entrySet()) {
+            String changed = readme.replace(planted.getKey(), planted.getValue());
+            assertNotEquals(readme, changed);
+
+            IllegalStateException fault =
+                    assertThrows(
+                            IllegalStateException.class,
+                            () -> check(specification(changed).with(ISOLATION, "a:\n")));
+
+            assertTrue(fault.getMessage().contains("has no V+F in README"), fault::getMessage);
+        }
+    }
+
     private static List<String> textsOf(String source) {
         Repository repository = specification().with(ISOLATION, "a:\n").with(FILE, source);
         return check(repository).stream().map(Finding::text).toList();
@@ -124,10 +148,13 @@ class NeededStateTest extends ArchitectureTest {
 
     /** The two documents of today, and no code. */
     private static Repository specification() {
-        Repository today = Repository.ofThisBuild();
+        return specification(Repository.ofThisBuild().text(NameLists.README));
+    }
+
+    private static Repository specification(String readme) {
         return Repository.empty()
-                .with(NameLists.README, today.text(NameLists.README))
-                .with(KEYS, today.text(KEYS));
+                .with(NameLists.README, readme)
+                .with(KEYS, Repository.ofThisBuild().text(KEYS));
     }
 
     @Test
@@ -224,6 +251,11 @@ class NeededStateTest extends ArchitectureTest {
         }
         if (states.isEmpty()) {
             throw new IllegalStateException("README, section 8 has no paths");
+        }
+        for (String name : purposes.keySet()) {
+            if (!states.containsKey(name) || states.get(name).freshChecks().isEmpty()) {
+                throw new IllegalStateException(name + " has no V+F in README, section 8");
+            }
         }
         return states;
     }

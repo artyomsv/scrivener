@@ -19,8 +19,9 @@ import java.util.Set;
 
 /**
  * Tells {@link FreshChecks} what the {@link FreshCheck} of the REST method permits. It also finds
- * an action that forgot its check: such a request never gets a good answer, so no test of it can
- * pass.
+ * an action with state V that forgot its check: its first request gets no good answer, so a test of
+ * it is red. The action is done by then. The same request again, with its Idempotency-Key, gets a
+ * good answer: it only reads the record, and nobody knows then what the first one did.
  */
 @Provider
 public class FreshCheckFilter implements ContainerRequestFilter, ContainerResponseFilter {

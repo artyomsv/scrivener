@@ -11,6 +11,8 @@
   align-content: start;
   padding: var(--space-4);
   gap: var(--space-2);
+  /* Else the longest word makes the column wider than its place. */
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .way h1 {
@@ -49,8 +51,9 @@
   grid-template-columns: minmax(0, 1fr);
 }
 
-/* A form with its own footer goes on below. */
-.body:has(+ form) {
+/* A form with its own footer goes on below, or the wait in its place. */
+.body:has(+ form),
+.body:has(+ .wait) {
   flex: none;
   padding-bottom: 0;
 }
@@ -71,6 +74,10 @@
   font-size: clamp(2.5rem, 1.2rem + 5.6vw, 5.5rem);
   letter-spacing: -0.045em;
   line-height: 0.96;
+}
+
+.body.wait {
+  padding-top: var(--space-5);
 }
 
 /* Only a script gives it the focus. A ring would look like a control. */
@@ -152,6 +159,13 @@
     padding: var(--space-5) var(--space-6);
     border-top: 2px solid var(--color-ink);
     border-left: 2px solid var(--color-ink);
+  }
+}
+
+/* The narrow column. Long German words get narrow letters before they get a hyphen (BRAND.md). */
+@media (min-width: 40rem) and (max-width: 74.99rem) {
+  [lang="de"] .way > :not(h1) {
+    font-stretch: var(--brand-width-narrow);
   }
 }
 

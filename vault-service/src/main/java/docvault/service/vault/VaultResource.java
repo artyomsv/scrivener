@@ -10,6 +10,7 @@ import docvault.service.web.State;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.GET;
+import jakarta.ws.rs.PATCH;
 import jakarta.ws.rs.POST;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.Produces;
@@ -20,16 +21,18 @@ import org.eclipse.microprofile.openapi.annotations.media.Content;
 import org.eclipse.microprofile.openapi.annotations.media.Schema;
 import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
 
-/** POST and GET /api/vault. */
+/** POST, GET and PATCH /api/vault. */
 @Path("/api/vault")
 @Produces(MediaType.APPLICATION_JSON)
 public class VaultResource {
 
     private final MyVault vault;
+    private final VaultChanges changes;
 
     @Inject
-    VaultResource(MyVault vault) {
+    VaultResource(MyVault vault, VaultChanges changes) {
         this.vault = vault;
+        this.changes = changes;
     }
 
     @POST
@@ -52,8 +55,18 @@ public class VaultResource {
 
     @GET
     @Needs(State.S)
+    @SpecialErrors({ErrorCode.METHOD_LIST_DAMAGED, ErrorCode.VAULT_CAPACITY_REACHED})
     @Operation(operationId = "vaultGet")
     public VaultView read() {
         return vault.read();
+    }
+
+    @PATCH
+    @Needs(State.V)
+    @SpecialErrors({ErrorCode.NOT_FOUND, ErrorCode.STATE_CONFLICT})
+    @Consumes(MediaType.APPLICATION_JSON)
+    @Operation(operationId = "vaultChange")
+    public VaultView change(VaultChange wanted) {
+        return changes.change(wanted);
     }
 }
