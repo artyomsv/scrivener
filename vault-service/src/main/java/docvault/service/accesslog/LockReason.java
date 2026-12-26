@@ -6,7 +6,10 @@ public enum LockReason {
     TOTAL,
     USER_LOCK,
 
-    /** The unlock had a fault after its transaction, so nobody has the cookie of this session. */
+    /**
+     * The unlock had a fault after its transaction, so nobody has the cookie of this session. Or
+     * the vault did not open again for this session after a restart.
+     */
     UNLOCK_FAILED,
     USER_LOCK_ALL,
     USER_ENDED_SESSION,

@@ -62,7 +62,9 @@ jobs:
       # nosemgrep: yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag an own action of this commit
       - uses: $/.github/actions/setup-node
       - name: Build the outputs and the images
-        run: ci/build.sh
+        run: >-
+          ci/timed.sh "Build the outputs and the images" ci/build.sh --
+          "Load the images of the stack" ci/foreign-images.sh postgres seaweedfs
       # Before the stack, because both need the port 8443. The packages come from Ubuntu.
       - name: Enter a new vault code in Firefox and WebKit
         run: |
@@ -108,7 +110,9 @@ jobs:
       # nosemgrep: yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag an own action of this commit
       - uses: $/.github/actions/setup-node
       - name: Build the outputs and the images
-        run: ci/build.sh
+        run: >-
+          ci/timed.sh "Build the outputs and the images" ci/build.sh --
+          "Load the images of the stack" ci/foreign-images.sh postgres seaweedfs
       - name: The whole stack works and its tests are green
         run: ci/test-stack.sh
 
@@ -126,7 +130,9 @@ jobs:
       # nosemgrep: yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag an own action of this commit
       - uses: $/.github/actions/setup-node
       - name: Build the outputs and the images
-        run: ci/build.sh
+        run: >-
+          ci/timed.sh "Build the outputs and the images" ci/build.sh --
+          "Load the images of the stack" ci/foreign-images.sh postgres seaweedfs
       # Without "warn": here a finding is red.
       - name: Scan the images with the newest list of faults
         run: ci/image-scan.sh

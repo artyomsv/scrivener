@@ -1,0 +1,206 @@
+# The files that an image may have, and known texts in foreign files. Read by ci/push-check.sh (part 11,
+# section 9.6, rule 2). Two or more spaces stand between the columns. "*" is a part of a name, "**" also
+# goes over folders. The first row that fits decides.
+#
+#   own      <image>  <path>  <reason>            our file: each finding in it is red
+#   foreign  <image>  <path>  <reason>            a file of somebody else. "known" can permit a finding in it
+#   known    <package>  <rule>  <path>  <content>  <reason>
+#                                                 a text that everybody can read in this package
+#   fingerprint  <image>  <variable>  <reason>    the 40 signs of a public key in the settings of an image
+#
+# The image "*" is each image. A file of a package of Alpine, Debian or Python needs no row when its
+# content is the one of the package. A row only permits that the file is there. Its content is searched
+# like all others, with one exception: the path of the home of a person is no finding in a foreign file,
+# because its programmer can have a home. So a file that our build makes is "own". "!" stands before a
+# file inside of an archive.
+#
+# A "known" row is never for our files. Its package has a version where we choose the version: "jar",
+# "python" and "image". So a new version is red until a person has looked at it. "apk" and "deb" have only a
+# name: each build takes their newest version, and a number here would stop each pull request on that day.
+#
+# <content> says who knows the content of the file, so a secret that comes into it later stays red:
+#   package   the package has a list with the hash of this file, and the check compares it
+#   <hash>    SHA-256 of the file, and for a file in an archive the one of this inner file. Take it from the
+#             public package or the public image, never from a red run: "unzip -p a.jar b.class | sha256sum"
+
+own      *              licenses/LICENSE  Our licence and its notes
+own      *              licenses/NOTICE  Our licence and its notes
+own      *              licenses/libraries/*.txt  The licence texts of the libraries in the image
+foreign  *              etc/apk/arch  apk writes its own lists and settings
+foreign  *              etc/apk/repositories  apk writes its own lists and settings
+foreign  *              etc/apk/world  apk writes its own lists and settings
+foreign  *              etc/group  The list of users. Each install or new user changes it
+foreign  *              etc/group-  The list of users. Each install or new user changes it
+foreign  *              etc/passwd  The list of users. Each install or new user changes it
+foreign  *              etc/passwd-  The list of users. Each install or new user changes it
+foreign  *              etc/shadow  The list of users. Each install or new user changes it
+foreign  *              etc/shadow-  The list of users. Each install or new user changes it
+foreign  *              lib/apk/db/*  apk writes its own lists and settings
+foreign  *              var/log/apk.log  apk writes its own lists and settings
+
+own      vault-service  app/app/vault-service-*.jar  Our program
+own      vault-service  app/java.options  The options of Java for our program
+own      vault-service  app/lib/main/docvault.*.jar  Our modules
+own      vault-service  app/quarkus-run.jar  Quarkus makes it in our build
+own      vault-service  app/quarkus/*  Quarkus makes it in our build
+foreign  vault-service  app/lib/boot/*.jar  The libraries of gradle.lockfile, each with its hash
+foreign  vault-service  app/lib/main/*.jar  The libraries of gradle.lockfile, each with its hash
+foreign  vault-service  __cacert_entrypoint.sh  The start of the Java image
+foreign  vault-service  opt/java/openjdk/NOTICE  Java, without a package of the system
+foreign  vault-service  opt/java/openjdk/bin/*  Java, without a package of the system
+foreign  vault-service  opt/java/openjdk/conf/**  Java, without a package of the system
+foreign  vault-service  opt/java/openjdk/legal/**  Java, without a package of the system
+foreign  vault-service  opt/java/openjdk/lib/**  Java, without a package of the system
+foreign  vault-service  opt/java/openjdk/release  Java, without a package of the system
+foreign  vault-service  usr/share/fonts/dejavu/fonts.*  The install of the font writes its lists
+foreign  vault-service  var/cache/fontconfig/*  The cache of the fonts
+
+own      web            app/nginx.conf  Our settings of the web server
+own      web            app/start.sh  Our start of the web server
+own      web            srv/ui/assets/*  The user interface, made by our build
+own      web            srv/ui/index.html  The user interface, made by our build
+own      web            srv/ui/licences/*.txt  The licence texts of the fonts
+own      web            srv/ui/theme.js  The user interface, made by our build
+foreign  web            docker-entrypoint.d/*  The start of the nginx image
+foreign  web            docker-entrypoint.sh  The start of the nginx image
+foreign  web            etc/apk/keys/nginx_signing.rsa.pub  The public key for the packages of nginx
+
+foreign  ops-tools      etc/shells  The install of bash adds its line, so it is not the file of the package
+own      ops-tools      ops/*  Our programs and settings for work on the system
+own      ops-tools      ops/keycloak/refused-passwords.txt  Our programs and settings for work on the system
+own      ops-tools      ops/keycloak/start.sh  Our programs and settings for work on the system
+
+own      docproc        app/contract/v1/*.json  Our schemas of the job contract
+own      docproc        app/docproc/*.py  Our program
+foreign  docproc        etc/.pwd.lock  The empty lock of the list of users
+foreign  docproc        etc/apt/apt.conf.d/docker-*  The settings of Debian for images
+foreign  docproc        etc/apt/sources.list.d/debian.sources  The addresses of the packages of Debian
+foreign  docproc        etc/ca-certificates.conf  The install of ca-certificates writes its list
+foreign  docproc        etc/dpkg/dpkg.cfg.d/docker  The settings of Debian for images
+foreign  docproc        etc/dpkg/dpkg.cfg.d/docker-apt-speedup  The settings of Debian for images
+foreign  docproc        etc/environment  A setting that the install of Debian writes
+foreign  docproc        etc/fstab  A setting that the install of Debian writes
+foreign  docproc        etc/gshadow  The list of users. Each install or new user changes it
+foreign  docproc        etc/gshadow-  The list of users. Each install or new user changes it
+foreign  docproc        etc/hostname  A setting that the install of Debian writes
+foreign  docproc        etc/inputrc  A setting that the install of Debian writes
+foreign  docproc        etc/ld.so.cache  ldconfig writes the list of the libraries
+own      docproc        etc/locale.conf  The German locale of our build, and its settings
+own      docproc        etc/locale.gen  The German locale of our build, and its settings
+foreign  docproc        etc/motd  A setting that the install of Debian writes
+foreign  docproc        etc/networks  A setting that the install of Debian writes
+foreign  docproc        etc/nsswitch.conf  A setting that the install of Debian writes
+foreign  docproc        etc/pam.d/common-*  The install of PAM writes it
+foreign  docproc        etc/profile  A setting that the install of Debian writes
+foreign  docproc        etc/resolv.conf  A setting that the install of Debian writes
+foreign  docproc        etc/security/opasswd  The install of PAM writes it
+foreign  docproc        etc/shells  The install of the shells writes it
+foreign  docproc        etc/ssl/certs/ca-certificates.crt  The public certificates in one file
+foreign  docproc        etc/subgid  The list of users. Each install or new user changes it
+foreign  docproc        etc/subgid-  The list of users. Each install or new user changes it
+foreign  docproc        etc/subuid  The list of users. Each install or new user changes it
+foreign  docproc        etc/subuid-  The list of users. Each install or new user changes it
+own      docproc        opt/venv/.gitignore  The Python environment of our build. Python writes this file
+own      docproc        opt/venv/bin/*  The Python environment of our build
+own      docproc        opt/venv/pyvenv.cfg  The Python environment of our build
+foreign  docproc        opt/venv/lib/python3.*/site-packages/*.dist-info/RECORD  The list of the files of a Python package
+foreign  docproc        root/.bashrc  The standard settings of the shell of Debian
+foreign  docproc        root/.profile  The standard settings of the shell of Debian
+foreign  docproc        root/.python_history  The Python image leaves it
+foreign  docproc        root/.wget-hsts  The Python image leaves it. It names only python.org
+own      docproc        usr/lib/locale/locale-archive  The German locale of our build, and its settings
+foreign  docproc        usr/local/bin/*  Python, without a package of the system
+foreign  docproc        usr/local/include/python3.*/**  Python, without a package of the system
+foreign  docproc        usr/local/lib/libpython3*.so*  Python, without a package of the system
+foreign  docproc        usr/local/lib/pkgconfig/python*.pc  Python, without a package of the system
+foreign  docproc        usr/local/lib/python3.*/**  Python, without a package of the system
+foreign  docproc        usr/local/share/man/man1/python3.*.1  Python, without a package of the system
+foreign  docproc        usr/sbin/policy-rc.d  The settings of Debian for images
+foreign  docproc        var/cache/apt/archives/lock  apt writes its lists and locks
+foreign  docproc        var/cache/debconf/*  debconf writes the answers of the installs
+foreign  docproc        var/cache/ldconfig/aux-cache  ldconfig writes the list of the libraries
+foreign  docproc        var/lib/apt/extended_states  apt writes its lists and locks
+foreign  docproc        var/lib/apt/lists/deb.debian.org_debian*_InRelease  apt writes its lists and locks
+foreign  docproc        var/lib/apt/lists/lock  apt writes its lists and locks
+foreign  docproc        var/lib/dpkg/alternatives/*  dpkg writes its lists and locks
+foreign  docproc        var/lib/dpkg/arch-native  dpkg writes its lists and locks
+foreign  docproc        var/lib/dpkg/available  dpkg writes its lists and locks
+foreign  docproc        var/lib/dpkg/cmethopt  dpkg writes its lists and locks
+foreign  docproc        var/lib/dpkg/diversions*  dpkg writes its lists and locks
+foreign  docproc        var/lib/dpkg/info/*  dpkg writes its lists and locks
+foreign  docproc        var/lib/dpkg/lock*  dpkg writes its lists and locks
+foreign  docproc        var/lib/dpkg/status*  dpkg writes its lists and locks
+foreign  docproc        var/lib/dpkg/triggers/*  dpkg writes its lists and locks
+foreign  docproc        var/lib/pam/account  The install of PAM writes it
+foreign  docproc        var/lib/pam/auth  The install of PAM writes it
+foreign  docproc        var/lib/pam/password  The install of PAM writes it
+foreign  docproc        var/lib/pam/seen  The install of PAM writes it
+foreign  docproc        var/lib/pam/session  The install of PAM writes it
+foreign  docproc        var/lib/pam/session-noninteractive  The install of PAM writes it
+foreign  docproc        var/lib/shells.state  The state of the list of shells
+foreign  docproc        var/lib/systemd/deb-systemd-helper-enabled/*.timer.dsh-also  The names of the timers of Debian. No timer runs here
+foreign  docproc        var/lib/systemd/deb-systemd-helper-enabled/timers.target.wants/*.timer  The names of the timers of Debian. No timer runs here
+foreign  docproc        var/log/alternatives.log  A log of the installs in the Python image, or an empty log
+foreign  docproc        var/log/apt/eipp.log.xz  A log of the installs in the Python image, or an empty log
+foreign  docproc        var/log/apt/history.log  A log of the installs in the Python image, or an empty log
+foreign  docproc        var/log/apt/term.log  A log of the installs in the Python image, or an empty log
+foreign  docproc        var/log/btmp  A log of the installs in the Python image, or an empty log
+foreign  docproc        var/log/dpkg.log  A log of the installs in the Python image, or an empty log
+foreign  docproc        var/log/lastlog  A log of the installs in the Python image, or an empty log
+foreign  docproc        var/log/wtmp  A log of the installs in the Python image, or an empty log
+fingerprint  docproc  GPG_KEY  The key that signs Python, from the settings of its public image
+
+own      test-push      TEST-file  The only file of the first public image (section 4.12)
+
+known  apk:age  age-secret-key  usr/bin/age-keygen  package  The start of each key as a text of the program
+known  apk:age  generic-api-key  usr/bin/age  package  Names of functions
+known  apk:age  generic-api-key  usr/bin/age-keygen  package  Names of functions
+known  apk:apk-tools  generic-api-key  sbin/apk  package  Names of functions
+known  apk:openssl  generic-api-key  usr/bin/openssl  package  Names of options
+known  apk:rclone  docvault-code-compact  usr/bin/rclone  package  A row of letters in the program
+known  apk:rclone  docvault-code-groups  usr/bin/rclone  package  A row of letters in the program
+known  apk:rclone  generic-api-key  usr/bin/rclone  package  Names of settings
+known  deb:debconf  picture  usr/share/pixmaps/debian-logo.png  package  The picture of Debian
+known  deb:openssl  generic-api-key  usr/bin/openssl  package  Names of options
+known  deb:perl-base  docvault-code-compact  usr/lib/x86_64-linux-gnu/perl-base/Config_heavy.pl  package  A row of letters in Perl
+known  deb:perl-base  docvault-code-groups  usr/lib/x86_64-linux-gnu/perl-base/unicore/To/NFKCCF.pl  package  A table of characters
+known  image:java-jdk-25.0.5.1+2  generic-api-key  opt/java/openjdk/conf/security/java.security  458148af3f0c8499355e562b12e0b83ddc1fa487b4a452b9c485a47eeac99aaa  An example in a comment
+known  image:python-3.13.18  closed-archive  var/log/apt/eipp.log.xz  8fbdda7e0ebdf6dbe11f447631127e349815ff127f0fe52a2ffdc8dcaa44f3f5  A log of an install in the Python image. Our build deletes it
+known  image:python-3.13.18  closed-archive  var/log/apt/eipp.log.xz  04f1ac4abd38344495d08eb1a41eddb4e9055b1670617eb8c8efaed3e6dd7b8b  A log of an install in the Python image. Our build deletes it
+known  image:python-3.13.18  closed-archive  var/log/apt/eipp.log.xz  3550a8b7bc225c463d5e00e1fbfa869d14b59fbd96344c8a25a9594c40261cf3  A log of an install in the Python image. Our build deletes it
+known  image:python-3.13.18  docvault-code-compact  usr/local/lib/python3.*/ensurepip/_bundled/pip-*.whl!pip/_vendor/certifi/cacert.pem  50f79f98dac192b20dbf73f35c56f0b0c557ab267ff5199d1117cc1180b70785  Public certificates
+known  image:python-3.13.18  picture  usr/local/lib/python3.*/idlelib/Icons/folder.gif  7c98d566a13fd599d1c11a375f387fef69b6c595c4f18c5d88c188a860be0e55  A picture of the editor of Python
+known  image:python-3.13.18  picture  usr/local/lib/python3.*/idlelib/Icons/idle_16.gif  fe3af292b38660a8a58b1a8b4fa4240aa190602e7e9a700ea0536b3181fc968e  A picture of the editor of Python
+known  image:python-3.13.18  picture  usr/local/lib/python3.*/idlelib/Icons/idle_16.png  78fb3fb0ec11f61bc6cf0947f3c3923aa18e1c6513684058ed0fa01ac858143e  A picture of the editor of Python
+known  image:python-3.13.18  picture  usr/local/lib/python3.*/idlelib/Icons/idle_256.png  a6f573efc06f2b2edce284c5758bd94344114547eb4c5e26baa8453eeaa91cf1  A picture of the editor of Python
+known  image:python-3.13.18  picture  usr/local/lib/python3.*/idlelib/Icons/idle_32.gif  fe70991cfccd1267922e94d91e02e9a58d2d29fd3382a2f4975280b9023cb7b9  A picture of the editor of Python
+known  image:python-3.13.18  picture  usr/local/lib/python3.*/idlelib/Icons/idle_32.png  797cd05f1964d57c4c6c248ac7f7ea6a38019ada32a9ab7e6c28d060f87b03de  A picture of the editor of Python
+known  image:python-3.13.18  picture  usr/local/lib/python3.*/idlelib/Icons/idle_48.gif  37484901eb40eefa846308e1da3ff6f240ea98f769a2afc3cf4fdba00327ecbe  A picture of the editor of Python
+known  image:python-3.13.18  picture  usr/local/lib/python3.*/idlelib/Icons/idle_48.png  a09f433197c8870b12bb7859cc4c3fe2068908cb1ddbd4880ab0f6fee91b6c23  A picture of the editor of Python
+known  image:python-3.13.18  picture  usr/local/lib/python3.*/idlelib/Icons/minusnode.gif  efa5aa1d1e3439ab85425bd2aa3a25b9e6c21309e672690cfb32219e1eb7a7f3  A picture of the editor of Python
+known  image:python-3.13.18  picture  usr/local/lib/python3.*/idlelib/Icons/openfolder.gif  9a59e2abf1840156e9db8f85a38822fd56ab79a139eb95ec86f1fba1bb87326b  A picture of the editor of Python
+known  image:python-3.13.18  picture  usr/local/lib/python3.*/idlelib/Icons/plusnode.gif  6ace9e90a2bcb16d06c4d78837137f2c14bc26b3bd9f24b7b6afeadb689bdafb  A picture of the editor of Python
+known  image:python-3.13.18  picture  usr/local/lib/python3.*/idlelib/Icons/python.gif  158c31382f8e5b41fded0c2aa9cc66a382928b003cdd8b5b0518836ad9c89377  A picture of the editor of Python
+known  image:python-3.13.18  picture  usr/local/lib/python3.*/idlelib/Icons/tk.gif  7f16cb2e322891dbd9101302c09ffda0c2a3a72d053bb8c0927d507414c59cad  A picture of the editor of Python
+known  jar:io.netty.netty-handler-4.1.140.Final  docvault-private-key  app/lib/main/io.netty.netty-handler-*.jar!io/netty/handler/ssl/JdkSslServerContext.class  a4eb0127fceff0b61750020b71aff1f1fb85b4bf1868e1720b18962dda6b66ec  The same public test key, copied from SslUtils by the compiler
+known  jar:io.netty.netty-handler-4.1.140.Final  docvault-private-key  app/lib/main/io.netty.netty-handler-*.jar!io/netty/handler/ssl/OpenSsl.class  ae3d3da1b8df1fd885323703ec7342d6d1465649a553ed684dff65550b3c419b  The same public test key, copied from SslUtils by the compiler
+known  jar:io.netty.netty-handler-4.1.140.Final  docvault-private-key  app/lib/main/io.netty.netty-handler-*.jar!io/netty/handler/ssl/SslUtils.class  60c37c1acdb2c363a7b4c34f726a2a415746cc1085af9602befbb392fc3b568c  A whole private key, PROBING_KEY. It is public in the source of Netty and belongs only to a test certificate for netty.io. Nothing of ours uses it
+known  jar:io.netty.netty-handler-4.1.140.Final  private-key  app/lib/main/io.netty.netty-handler-*.jar!io/netty/handler/ssl/JdkSslServerContext.class  a4eb0127fceff0b61750020b71aff1f1fb85b4bf1868e1720b18962dda6b66ec  The same public test key, copied from SslUtils by the compiler
+known  jar:io.netty.netty-handler-4.1.140.Final  private-key  app/lib/main/io.netty.netty-handler-*.jar!io/netty/handler/ssl/OpenSsl.class  ae3d3da1b8df1fd885323703ec7342d6d1465649a553ed684dff65550b3c419b  The same public test key, copied from SslUtils by the compiler
+known  jar:io.netty.netty-handler-4.1.140.Final  private-key  app/lib/main/io.netty.netty-handler-*.jar!io/netty/handler/ssl/SslUtils.class  60c37c1acdb2c363a7b4c34f726a2a415746cc1085af9602befbb392fc3b568c  A whole private key, PROBING_KEY. It is public in the source of Netty and belongs only to a test certificate for netty.io. Nothing of ours uses it
+known  jar:io.smallrye.certs.smallrye-private-key-pem-parser-0.9.4  private-key  app/lib/main/io.smallrye.certs.smallrye-private-key-pem-parser-*.jar!io/smallrye/certs/pem/parsers/EncryptedPKCS8Parser.class  000abf2000965f3c19770e9ccd72bfc0b50e058cacd1b0dd8fa57e7668fe1c87  The pattern that reads such a key
+known  jar:io.smallrye.smallrye-jwt-4.6.4  generic-api-key  app/lib/main/io.smallrye.smallrye-jwt-*.jar!io/smallrye/jwt/auth/principal/JWTAuthContextInfo.class  e1e4335ea3aae2e3a2b72314d0a79d09e5dd4461b48d7c4646e117bc0860fbda  Names of settings
+known  jar:io.vertx.vertx-web-4.5.36  picture  app/lib/main/io.vertx.vertx-web-*.jar!META-INF/vertx/web/favicon.ico  e4d8ca474c518b7a5a66fef093fe3c97e6cbc05c32488da226eeea32e35e3c23  The picture of the library
+known  python:pip-26.2.2  docvault-code-compact  usr/local/lib/python3.*/site-packages/pip/_vendor/certifi/cacert.pem  50f79f98dac192b20dbf73f35c56f0b0c557ab267ff5199d1117cc1180b70785  Public certificates. Our build deletes pip, but the layer of the Python image below still has it
+known  jar:org.bitbucket.b_c.jose4j-0.9.7  generic-api-key  app/lib/main/org.bitbucket.b_c.jose4j-*.jar!org/jose4j/keys/resolvers/JwksVerificationKeyResolver.class  99e85101b63b757f302d57ad64a15226c84da5fdc5a13ba481e65d4e254a4e2b  A text of a message
+known  jar:software.amazon.awssdk.regions-2.61.1  generic-api-key  app/lib/main/software.amazon.awssdk.regions-*.jar!software/amazon/awssdk/regions/servicemetadata/ApiTunnelingIotServiceMetadata.class  9174f957289e7b2db926d1c6fad38fd4ae079312e1db479c17f754f7120d1059  Names of services
+known  python:protobuf-7.37.1  generic-api-key  opt/venv/lib/python3.*/site-packages/google/protobuf/descriptor_pb2.py  package  Names of fields
+known  python:tink-1.16.1  generic-api-key  opt/venv/lib/python3.*/site-packages/tink/_keyset_handle.py  package  Names of fields
+known  python:tink-1.16.1  generic-api-key  opt/venv/lib/python3.*/site-packages/tink/_keyset_handle_test.py  package  A text in the public tests
+known  python:tink-1.16.1  generic-api-key  opt/venv/lib/python3.*/site-packages/tink/_keyset_reader_test.py  package  A text in the public tests
+known  python:tink-1.16.1  generic-api-key  opt/venv/lib/python3.*/site-packages/tink/_keyset_writer_test.py  package  A text in the public tests
+known  python:tink-1.16.1  generic-api-key  opt/venv/lib/python3.*/site-packages/tink/core/_crypto_format.py  package  Names of fields
+known  python:tink-1.16.1  generic-api-key  opt/venv/lib/python3.*/site-packages/tink/core/_crypto_format_test.py  package  A text in the public tests
+known  python:tink-1.16.1  generic-api-key  opt/venv/lib/python3.*/site-packages/tink/core/_primitive_set_test.py  package  A text in the public tests
+known  python:tink-1.16.1  generic-api-key  opt/venv/lib/python3.*/site-packages/tink/jwt/_jwk_set_converter.py  package  Names of fields
+known  python:tink-1.16.1  generic-api-key  opt/venv/lib/python3.*/site-packages/tink/testing/keyset_builder.py  package  Names of fields

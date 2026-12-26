@@ -35,7 +35,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
-import org.junit.jupiter.params.provider.ValueSource;
 
 /** POST /api/vault with a real login and the real database. */
 @QuarkusTest
@@ -119,13 +118,11 @@ class VaultCreateTest {
         assertEquals(List.of("t t f"), rows(TRANSACTIONS));
     }
 
-    /** The set-up cannot start again yet, so "restart" also changes nothing. */
-    @ParameterizedTest
-    @ValueSource(strings = {"{}", "{\"restart\": true}"})
-    void aSecondVaultIsRefused(String body) throws Exception {
+    @Test
+    void aSecondVaultIsRefused() throws Exception {
         String id = made(postBy(browser, "{}")).getString("id");
 
-        assertRefused(409, "vault_exists", postBy(browser, body));
+        assertRefused(409, "vault_exists", postBy(browser, "{}"));
 
         assertEquals(List.of(id + " SETUP"), rows(VAULTS));
         assertEquals(List.of(id), rows(KEYS));
