@@ -458,6 +458,16 @@ show_times() {
   echo "time vault-service on a finished base: $(seconds_for --set '*.no-cache=false' --set vault-service.no-cache=true vault-service) s"
 }
 
+# Only shown, for a person who reads what is in the image. The large folders are one line with their number.
+show_docproc_files() {
+  local container
+  container=$(docker create --network none docproc:local)
+  containers+=("$container")
+  docker export "$container" | tar -t | grep -v '/$' |
+    sed -E 's,^(usr/local/lib/python3[^/]*|opt/venv/lib/[^/]+/site-packages/[^/]+|usr/share/common-licenses|usr/lib/locale/[^/]+)/.*,\1/ (files),' |
+    LC_ALL=C sort | uniq -c | sed 's/^/file docproc: /'
+}
+
 # Only shown, so a person sees a jump. The start is the time until the program ends, because it has no gateway.
 show_docproc() {
   local start try
@@ -489,5 +499,6 @@ test_ops_tools
 test_docproc
 test_new_base
 test_no_network
+show_docproc_files
 show_docproc
 show_times
