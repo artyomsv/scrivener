@@ -194,6 +194,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/vault/methods/{methodId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["methodChange"];
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -279,14 +295,21 @@ export interface components {
             totalEndsAt?: components["schemas"]["Instant"];
             version: string;
         };
+        MethodChange: {
+            label: string;
+        };
         /** @enum {string} */
         MethodKind: "VAULT_CODE" | "RECOVERY_KEY";
         /** @enum {string} */
         MethodState: "UNTESTED" | "ENROLLED" | "ACTIVE";
         MethodView: {
+            contentDamaged?: boolean;
             createdAt: components["schemas"]["Instant"];
             id: components["schemas"]["UUID"];
+            /** Format: int32 */
+            keyNumber?: number;
             kind: components["schemas"]["MethodKind"];
+            label?: string;
             lastUsedAt?: components["schemas"]["Instant"];
             state: components["schemas"]["MethodState"];
         };
@@ -389,6 +412,7 @@ export type LocalDate = components['schemas']['LocalDate'];
 export type LockRequest = components['schemas']['LockRequest'];
 export type LockScope = components['schemas']['LockScope'];
 export type Me = components['schemas']['Me'];
+export type MethodChange = components['schemas']['MethodChange'];
 export type MethodKind = components['schemas']['MethodKind'];
 export type MethodState = components['schemas']['MethodState'];
 export type MethodView = components['schemas']['MethodView'];
@@ -709,6 +733,32 @@ export interface operations {
         responses: {
             /** @description Created */
             201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MethodView"];
+                };
+            };
+        };
+    };
+    methodChange: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                methodId: components["schemas"]["UUID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MethodChange"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
