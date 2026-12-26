@@ -2,9 +2,8 @@ import type { QueryClient } from "@tanstack/react-query";
 import { serverNow } from "../api/serverClock";
 import { endPageLock, lockedPage } from "../session/lockedPage";
 import { lockPage } from "../session/lockPage";
-import { keepLockReason } from "../session/returnPath";
 import { meQuery } from "./startQueries";
-import { endOf, userOf } from "./vaultTimes";
+import { endOf, keepEndReason, userOf } from "./vaultTimes";
 
 /** So long before the end, the page asks once: another tab can have moved it. */
 const ASK_BEFORE = 5_000;
@@ -18,8 +17,7 @@ function openEnd(client: QueryClient): number | undefined {
 
 /** The page is empty first. Only then it asks, because the server can be away. */
 async function lockAtEnd(client: QueryClient): Promise<void> {
-  const { idleEndsAt, totalEndsAt } = userOf(client) ?? {};
-  if (idleEndsAt !== totalEndsAt) keepLockReason("IDLE");
+  keepEndReason(client);
   lockPage(client, "TIMED_OUT");
   const mine = lockedPage();
   try {

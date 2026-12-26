@@ -148,7 +148,7 @@ In the MVP exactly **one** `vault-service` instance runs. An update stops the ol
 
 - The vault session belongs to one `sub` and one Keycloak session ID (`sid`). A difference deletes it. Logout and back-channel logout delete it. It never lasts longer than the login.
 - New random secret at each unlock. Vault cookie: `__Host-` prefix, Secure, HttpOnly, SameSite=Strict, Path=/.
-- Each changing request needs an own header and a check of Origin or Sec-Fetch-Site. GET changes no record and no session, except the logout.
+- Each changing request needs an own header and a check of Origin or Sec-Fetch-Site. GET changes no record and no session, except the logout and the fresh login.
 - The server checks idle and total time with the clock of the database. Background polling does not extend the idle time.
 - Lock deletes the session row first, so it works at once. Memory is dropped within 5 seconds (T).
 - Each browser has its own session and timers. The vault key and the index leave memory when the last session ends. "Lock now" ends this session; "Lock everywhere" ends all. Replacing an unlock method ends all other sessions.
@@ -356,6 +356,7 @@ Rules for the second wall:
 | Deletion task | ID, vault ID, `sub`, target type and ID, step, state, times | (nothing) |
 | Idempotency key | `sub`, hash of the key, check value of the request, route name, record ID, end time | (nothing) |
 | Mail queue (later) | ID, `sub`, message code, state, times | (nothing) |
+| Installation | ID, one row, time of the marker, server of the ID | (nothing) |
 | Runner state | Runner ID, version, times, age of the virus signatures, number of sandboxes | (nothing) |
 | Access log | Number, time, random log ID of the user, action, reason of a lock, record ID, session ID | (no content) |
 | Corpus | All: it is public. Also who approved and when | The approval signs the file hash and all fields of FR-51. The signing key is a server secret. It protects against a changed database, not against a stolen server secret |

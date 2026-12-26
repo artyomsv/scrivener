@@ -1,5 +1,7 @@
 import type { QueryClient } from "@tanstack/react-query";
 import type { Me } from "../api/generated";
+import { serverNow } from "../api/serverClock";
+import { keepLockReason } from "../session/returnPath";
 import { meQuery } from "./startQueries";
 
 type Ends = Pick<Me, "idleEndsAt" | "totalEndsAt">;
@@ -14,6 +16,21 @@ export function endOf({ idleEndsAt, totalEndsAt }: Ends): number | undefined {
     end === undefined ? [] : [Date.parse(end)],
   );
   return ends.length === 0 ? undefined : Math.min(...ends);
+}
+
+/** The clock of the server comes in full seconds, so the one of this page can be a little late. */
+const NEARLY_OVER = 2_000;
+
+/**
+ * Tells the unlock page that the idle time ended the vault, if it did. Call it before the lock. A poll can
+ * say "LOCKED" in the same second in which the page sees its own end.
+ */
+export function keepEndReason(client: QueryClient): void {
+  const user = userOf(client);
+  const end = user === undefined ? undefined : endOf(user);
+  if (end === undefined || end - serverNow() > NEARLY_OVER) return;
+  // The idle end is never after the total end. If both are the same, the total time is over.
+  if (user?.idleEndsAt !== user?.totalEndsAt) keepLockReason("IDLE");
 }
 
 /**

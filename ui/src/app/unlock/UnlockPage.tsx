@@ -6,6 +6,7 @@ import {
   useState,
 } from "react";
 import { Navigate } from "react-router";
+import { classes } from "../../design/classes";
 import { Button } from "../../design/primitives/Button";
 import { Icon } from "../../design/primitives/Icon";
 import { Link } from "../../design/primitives/Link";
@@ -19,6 +20,7 @@ import {
   readLockReason,
 } from "../../session/returnPath";
 import { UnlockForm } from "../../session/UnlockForm";
+import type { SecretKind } from "../../session/VaultCodeForm";
 import { useLockDoubt } from "../lockDoubt";
 import { HOME } from "../pages";
 import { LOGOUT_PATH } from "../shell/navigation";
@@ -71,9 +73,15 @@ function LockWord(): ReactElement {
   );
 }
 
-function FaultNotice({ fault }: { fault: unknown }): ReactElement {
+function FaultNotice({
+  fault,
+  kind,
+}: {
+  fault: unknown;
+  kind: SecretKind;
+}): ReactElement {
   const { announce } = useAnnouncer();
-  const { tone, title, help } = noticeOf(useText(), fault);
+  const { tone, title, help } = noticeOf(useText(), fault, kind);
   // The bar reads only "danger" itself, and here each notice answers a press.
   const spoken = tone === "danger" ? "" : `${title} ${help}`;
   useEffect(() => {
@@ -106,12 +114,17 @@ function Foot(): ReactElement {
   );
 }
 
-/** P03. The recovery key has its own form with E11-11. */
+/** P03. */
 export function UnlockPage({ appName }: { appName: string }): ReactElement {
   const text = useText();
   const heading = useRef<HTMLHeadingElement>(null);
   const { isOpen, lastTry, start, opened, stopped } = useUnlock();
-  const { number, fault } = lastTry;
+  const { number, fault, kind } = lastTry;
+  const form = useRef<HTMLDivElement>(null);
+  /** Undefined: the person did not choose, and the page starts with the vault code. */
+  const [chosen, setChosen] = useState<SecretKind>();
+  const way = chosen ?? "VAULT_CODE";
+  const isKey = way === "RECOVERY_KEY";
   const wait = secondsToWait(fault);
   const isOff = isDamaged(fault);
   const hasNoField = isOff || wait !== undefined;
@@ -120,9 +133,16 @@ export function UnlockPage({ appName }: { appName: string }): ReactElement {
   useEffect(() => {
     if (hasNoField) heading.current?.focus();
   }, [hasNoField]);
+  // The button that the person pressed is gone.
+  useEffect(() => {
+    if (chosen === undefined) return;
+    form.current
+      ?.querySelector<HTMLInputElement>("input:not([readonly])")
+      ?.focus();
+  }, [chosen]);
   const endWait = useCallback(() => {
-    stopped(null);
-  }, [stopped]);
+    stopped(null, kind);
+  }, [stopped, kind]);
 
   // The guard takes the wanted page from there.
   if (isOpen) return <Navigate to={HOME} replace />;
@@ -133,9 +153,9 @@ export function UnlockPage({ appName }: { appName: string }): ReactElement {
         <h1 ref={heading} tabIndex={-1}>
           {text("unlock.title")}
         </h1>
-        <Reason />
+        {!isKey && <Reason />}
         {fault !== null && wait === undefined && (
-          <FaultNotice key={number} fault={fault} />
+          <FaultNotice key={number} fault={fault} kind={kind} />
         )}
         {wait !== undefined && <WaitToUnlock seconds={wait} onOver={endWait} />}
         {isOff && (
@@ -146,8 +166,18 @@ export function UnlockPage({ appName }: { appName: string }): ReactElement {
           </div>
         )}
         {!hasNoField && (
-          <div className={styles["way"]}>
+          <div
+            ref={form}
+            className={classes(styles["way"], isKey && styles["key"])}
+          >
+            {isKey && <p>{text("unlock.type_key")}</p>}
             <UnlockForm
+              way={way}
+              onWay={(next) => {
+                // The last fault says nothing about the other key.
+                start();
+                setChosen(next);
+              }}
               appName={appName}
               isPageStart={number === 0}
               onStarted={start}

@@ -33,7 +33,7 @@ export function UnlockAgain({
   const notice = useRef<HTMLDivElement>(null);
   const goOn = useRef<() => void>(undefined);
   const { lastTry, start, opened, stopped } = useUnlock();
-  const { number, fault } = lastTry;
+  const { number, fault, kind } = lastTry;
   const wait = secondsToWait(fault);
   const isOff = wait !== undefined || isDamaged(fault);
 
@@ -44,7 +44,7 @@ export function UnlockAgain({
 
   const { title, help } =
     wait === undefined
-      ? noticeOf(text, fault)
+      ? noticeOf(text, fault, kind)
       : {
           title: text("unlock.too_many"),
           help: text("unlock.too_many_help", {
@@ -63,6 +63,8 @@ export function UnlockAgain({
       )}
       {!isOff && (
         <UnlockForm
+          // A recovery key in this field works too.
+          way="VAULT_CODE"
           appName={appName}
           formId={formId}
           isPageStart={false}
@@ -76,9 +78,9 @@ export function UnlockAgain({
             opened();
             goOn.current?.();
           }}
-          onStopped={(next) => {
+          onStopped={(next, sent) => {
             goOn.current?.();
-            stopped(next);
+            stopped(next, sent);
             const isOver = secondsToWait(next) !== undefined || isDamaged(next);
             onState(isOver ? "OFF" : "READY");
           }}
