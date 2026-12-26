@@ -1263,6 +1263,7 @@
           "method_list_damaged",
           "not_found",
           "state_conflict",
+          "vault_capacity_reached",
           "vault_locked"
         ],
         "x-idempotent": true,
