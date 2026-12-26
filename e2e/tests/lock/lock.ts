@@ -1,6 +1,5 @@
 import type { Page } from "@playwright/test";
 import { expect } from "../../fixtures/listeners.ts";
-import { turnOnPages } from "../../fixtures/vaultPaths.ts";
 
 export const ID = "00000000-0000-4000-8000-000000000000";
 
@@ -37,7 +36,6 @@ export class OpenVault {
 
   async start(page: Page): Promise<void> {
     const context = page.context();
-    await turnOnPages(page);
     // A real call without an answer would be a line in the console, so the browser makes this fault.
     await context.addInitScript(() => {
       const real = window.fetch.bind(window);

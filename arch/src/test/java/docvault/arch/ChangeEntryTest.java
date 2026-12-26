@@ -105,6 +105,7 @@ class ChangeEntryTest extends ArchitectureTest {
                         "DELETE_OF_ANOTHER_LOGIN",
                         "SessionMismatch tells it"),
                 entry("session/dao/VaultSessionDao", "KEEP_OPEN", "part 03 does not send it"),
+                entry("session/dao/SessionListDao", "DELETE", lock),
                 entry("session/dao/SessionKeyDao", "LOCK_AGAIN", hidden),
                 entry("session/dao/SessionKeyDao", "DELETE_OTHERS", lock),
                 entry("vault/dao/VaultDao", "SAVE_METHOD_LIST_CHECK", hidden),
