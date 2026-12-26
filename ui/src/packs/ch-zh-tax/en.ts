@@ -653,6 +653,27 @@ export const en: Record<string, string> = {
   "ch-zh-tax.step.two_earners_lower": "The lower one of the two, not below 0",
   "ch-zh-tax.step.two_earners_share":
     "Share, at least the smallest and at most the largest amount",
+  "ch-zh-tax.note.health_refund_missing":
+    "A bill does not say what the health insurer paid back. You find the amount on the statement of your health insurer (Leistungsabrechnung). Add it to the bill. If the insurer paid nothing, enter 0.",
+  "ch-zh-tax.note.health_refund_higher":
+    "The refund is higher than the costs. Please check both amounts.",
+  "ch-zh-tax.note.health_not_allowed":
+    "Not checked: there is no deduction for fitness, wellness, beauty treatments and most travel costs, for example.",
+  "ch-zh-tax.note.health_other_year":
+    "The date of a paper is not in the tax year. Please check if it belongs here.",
+  "ch-zh-tax.note.net_income_missing":
+    "The income that this line depends on is still missing.",
+  "ch-zh-tax.note.charity_donation":
+    "Not checked: the organisation must have its seat in Switzerland and be free of tax because of its public or charitable purpose.",
+  "ch-zh-tax.step.health_net": "Costs less refunds",
+  "ch-zh-tax.step.health_own_share": "Own share: part of the net income",
+  "ch-zh-tax.step.health_deduction": "Expenses less own share, not below 0",
+  "ch-zh-tax.step.donation_below_min":
+    "Below the minimum there is no deduction",
+  "ch-zh-tax.step.donation_limit": "Limit: part of the net income",
+  "ch-zh-tax.step.net_income_less":
+    "Net income less health costs and donations",
+  "ch-zh-tax.step.taxable_income": "Income less tax-free amounts, not below 0",
   "ch-zh-tax.step.income_less_deductions": "Income less deductions",
   "ch-zh-tax.step.add_amounts": "Sum",
   "ch-zh-tax.step.round_to_francs": "Rounded to whole francs",
