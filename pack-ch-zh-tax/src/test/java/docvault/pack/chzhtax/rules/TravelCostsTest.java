@@ -1,5 +1,6 @@
 package docvault.pack.chzhtax.rules;
 
+import static docvault.pack.chzhtax.rules.JobCase.assertCheck;
 import static docvault.pack.chzhtax.rules.JobCase.assertReady;
 import static docvault.pack.chzhtax.rules.JobCase.by;
 import static docvault.pack.chzhtax.rules.JobCase.francs;
@@ -133,6 +134,23 @@ class TravelCostsTest {
                             Optional.of(GuideNotes.TRAVEL_FREE), job.line(code, column).noteKey());
                     assertReady(BigDecimal.ZERO, job.line(code, column));
                 }
+            }
+        }
+    }
+
+    /**
+     * Guide, page 12, number 1: who has a company car cannot deduct travel costs. So the amount is
+     * known, also without the way of travel. The line still waits for the answer.
+     */
+    @Test
+    void aCrossInBoxFSaysMoreThanThatAnAnswerIsMissing() {
+        for (Who who : List.of(Who.ONE, Who.TWO)) {
+            JobCase job =
+                    JobCase.withoutCertificate(who).certificate(Map.of("free_transport", "true"));
+            for (Column column : COLUMNS) {
+                assertCheck(GuideNotes.TRAVEL_FREE, job.line(5, column));
+                assertEquals(francs(BigDecimal.ZERO), job.line(5, column).amount());
+                assertCheck(GuideNotes.ANSWER_MISSING, JobCase.of(who).line(5, column));
             }
         }
     }

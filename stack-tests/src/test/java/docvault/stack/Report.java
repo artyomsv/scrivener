@@ -5,7 +5,7 @@ import java.util.Set;
 
 /**
  * The result of a search. "Nothing found" counts only without a fault. It shows names of places,
- * markers and forms, and nothing of the content.
+ * markers and forms, and the fixed header of a packed part that broke. It shows no other content.
  */
 record Report(Set<Hit> hits, Set<Fault> faults) {
 
@@ -28,7 +28,15 @@ record Report(Set<Hit> hits, Set<Fault> faults) {
 
     record Hit(Place.Kind kind, String place, String marker, String form) {}
 
-    record Fault(Place.Kind kind, String place, Reason reason) {}
+    /**
+     * @param where for a packed part: its packing, its position in the bytes of the place or of the
+     *     part around it, and its header
+     */
+    record Fault(Place.Kind kind, String place, Reason reason, String where) {
+        Fault(Place.Kind kind, String place, Reason reason) {
+            this(kind, place, reason, "");
+        }
+    }
 
     Report {
         hits = Set.copyOf(hits);
