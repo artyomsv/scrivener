@@ -153,9 +153,10 @@ test_real_docker() {
     "$work/refused" "$work/refused" "$real" >"$work/bin/docker"
   rm "$work/bin/"{curl,sudo,sleep}
   docker image rm --force "$(awk '$1 == "alpine" { print $3 }' "$root/deploy/images.lock")" >/dev/null 2>&1 || true
-  same "the real Docker takes the second source" "0 yes" \
-    "$(PATH="$work/bin:$PATH" "$script" alpine >"$work/out" 2>&1 && echo 0 || cat "$work/out") $(says "so mirror.gcr.io is the second source")"
-  same "the real Docker knows it" yes "$(docker info --format '{{json .RegistryConfig.Mirrors}}' | grep -q mirror.gcr.io && echo yes)"
+  local code=0
+  PATH="$work/bin:$PATH" "$script" alpine >"$work/out" 2>&1 || code=$?
+  same "the real Docker takes the second source" "0 yes" "$code $(says "so mirror.gcr.io is the second source")"
+  same "the real Docker knows it" '["https://mirror.gcr.io/"]' "$(docker info --format '{{json .RegistryConfig.Mirrors}}')"
 
   node -e 'require("node:http").createServer((ask, answer) => {
     if (ask.url.includes("/manifests/")) console.log("asked");
@@ -168,8 +169,9 @@ test_real_docker() {
     sudo tee "$settings" >/dev/null
   sudo systemctl reload docker
   sleep 2
-  same "the real Docker refuses a source with a wrong digest" "refused, asked" \
-    "$(docker pull --quiet "$image" >/dev/null 2>&1 && echo loaded || echo refused), $(sed -n 2p "$work/server")"
+  code=0
+  docker pull --quiet "$image" >"$work/out" 2>&1 || code=$?
+  same "the real Docker refuses a source with a wrong digest" "exit 1, asked" "exit $code, $(sed -n 2p "$work/server")"
 }
 
 test_load

@@ -46,7 +46,7 @@ second_has() { # name, image. 0: the same content. 1: it does not have it. 2: an
   [[ "sha256:$(sha256sum <"$answer" | cut -d ' ' -f 1)" == "${path#*@}" ]] || return 2
 }
 
-knows_second() { docker info --format '{{json .RegistryConfig.Mirrors}}' | grep -qF "https://$second"; }
+knows_second() { [[ $(docker info --format '{{json .RegistryConfig.Mirrors}}') == *"https://$second"* ]]; }
 
 use_second() { # Changes the settings of Docker, only once for all images. The containers go on
   exec 9>"$work/lock"
@@ -54,7 +54,7 @@ use_second() { # Changes the settings of Docker, only once for all images. The c
   if knows_second; then return; fi
   if [[ -f $settings ]]; then cat "$settings"; else echo '{}'; fi |
     jq --arg source "https://$second" '."registry-mirrors" = [$source]' >"$work/settings" || return 1
-  sudo tee "$settings" <"$work/settings" >/dev/null || return 1
+  sudo cp "$work/settings" "$settings" || return 1
   sudo systemctl reload docker || return 1
   local try
   for try in {1..20}; do

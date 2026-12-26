@@ -134,7 +134,10 @@ YAML
 second_source() { # name of a node
   "$root/ci/foreign-images.sh" --node |
     docker exec --interactive "$1" sh -c 'mkdir -p "$0" && cat >"$0/hosts.toml"' /etc/containerd/certs.d/docker.io
-  docker exec "$1" containerd config dump | grep -qE "config_path = .*/etc/containerd/certs\.d"
+  local paths
+  paths=$(docker exec "$1" containerd config dump | grep config_path)
+  echo "$paths"
+  [[ $paths == *"/etc/containerd/certs.d"* ]]
 }
 
 core_pattern() { cat /proc/sys/kernel/core_pattern; }
