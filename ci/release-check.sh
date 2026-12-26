@@ -3,6 +3,8 @@
 #
 #   ci/release-check.sh <new file> <tag>       the commit of the tag, which is in this folder
 #   ci/release-check.sh <new file> --dry-run   the commit in this folder, as if it was released now
+#   ci/release-check.sh --full-run             only checks 4 and 5 for the commit in this folder, without a
+#                                              wait. Prints "commit <image commit>" when it has a candidate
 #
 # Each fault is one line "RED  <code>", with a sentence on stderr. At the end it writes release.json to
 # the new file. A value that does not exist yet is zero there: the hashes of the files come from the job
@@ -230,13 +232,22 @@ write_release_json() {
   cp "$work/release.json" "$new_file"
 }
 
-[[ $# -eq 2 && -n $1 && ! -e $1 ]] || fail "usage: $0 <new file> <tag>|--dry-run"
+[[ $* == --full-run ]] || [[ $# -eq 2 && -n $1 && ! -e $1 ]] || fail "usage: $0 <new file> <tag>|--dry-run, or $0 --full-run"
 new_file=$1
 dry=no mark=RED red=0 tree=. version="" image="" run="" full_run=""
-if [[ $2 == --dry-run ]]; then dry=yes mark=note; fi
+if [[ ${2:-} == --dry-run ]]; then dry=yes mark=note; fi
 [[ $(git rev-parse --is-shallow-repository) == false ]] || fail "this folder has not the whole history of master"
 git rev-list --first-parent refs/remotes/origin/master -- >"$work/master" 2>/dev/null || fail "there is no origin/master"
 commit=$(git rev-parse HEAD)
+
+if [[ $1 == --full-run ]]; then
+  dry=yes
+  if find_candidate; then
+    echo "commit $image"
+    check_full_run
+  fi
+  exit "$red"
+fi
 
 if [[ $dry == yes ]]; then make_release_commit; else check_tag "$2"; fi
 # Check 2

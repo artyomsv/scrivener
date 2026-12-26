@@ -30,7 +30,6 @@ public class RequestSessions {
 
     private final CurrentIdentityAssociation current;
     private final Sql sql;
-    private final SessionCheck check;
     private final VaultSessionDao sessions;
     private final OpenVaults vaults;
     private final SessionLimits limits;
@@ -40,14 +39,12 @@ public class RequestSessions {
     RequestSessions(
             CurrentIdentityAssociation current,
             Sql sql,
-            SessionCheck check,
             VaultSessionDao sessions,
             OpenVaults vaults,
             SessionLimits limits,
             SessionMismatch mismatch) {
         this.current = current;
         this.sql = sql;
-        this.check = check;
         this.sessions = sessions;
         this.vaults = vaults;
         this.limits = limits;
@@ -79,7 +76,7 @@ public class RequestSessions {
     private Optional<Boolean> use(Tx tx, SessionName name, IdleEnd idleEnd) {
         return sessions.valid(tx, name.lookupId(), name.sid())
                 .map(session -> {
-                    boolean isOpen = isInMemory(tx, session);
+                    boolean isOpen = vaults.isOpen(session);
                     if (isOpen && idleEnd == IdleEnd.MOVES) {
                         sessions.keepOpen(tx, name.lookupId(), name.sid(), limits.idle());
                     }
@@ -96,16 +93,12 @@ public class RequestSessions {
                 .flatMap(name ->
                         sql.asUser(tx ->
                                 sessions.valid(tx, name.lookupId(), name.sid())
-                                        .filter(session -> isInMemory(tx, session))
+                                        .filter(vaults::isOpen)
                                         .map(StoredSession::ends)));
     }
 
     /** The session of this browser for {@link OpenVaults#withVault}. Empty like {@link #ends}. */
     public Optional<SessionName> openSession(RoutingContext context, Login login) {
         return ends(context, login).flatMap(ends -> SessionName.sentBy(context, login));
-    }
-
-    private boolean isInMemory(Tx tx, StoredSession session) {
-        return check.vaultOf(tx, session).filter(vaults::isOpen).isPresent();
     }
 }

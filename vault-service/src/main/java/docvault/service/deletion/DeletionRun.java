@@ -7,7 +7,14 @@ import docvault.service.log.Field;
 import docvault.service.log.LogEvent;
 import docvault.service.log.NumberField;
 import docvault.service.log.SafeLog;
+import docvault.service.ops.InstanceGuard;
 import docvault.service.storage.ObjectStoreException;
+import io.quarkus.runtime.LaunchMode;
+import io.quarkus.runtime.StartupEvent;
+import jakarta.annotation.PreDestroy;
+import jakarta.enterprise.event.Observes;
+import jakarta.inject.Inject;
+import jakarta.inject.Singleton;
 import java.time.Duration;
 import java.util.List;
 import java.util.UUID;
@@ -18,11 +25,9 @@ import java.util.function.Function;
 /**
  * Does the next steps of all deletion tasks whose time has come (docs/spec/README.md, section
  * 10.4). It works only in the instance with the lock.
- *
- * <p>It is no bean yet: the first path that makes a task makes and starts it, with the settings of
- * the storage.
  */
-public final class DeletionRun implements AutoCloseable {
+@Singleton
+public class DeletionRun implements AutoCloseable {
 
     static final Duration PAUSE = Duration.ofSeconds(60);
 
@@ -52,11 +57,15 @@ public final class DeletionRun implements AutoCloseable {
 
     private volatile boolean closed;
 
+    @Inject
+    DeletionRun(Sql sql, DeletionPickDao tasks, DeletionSteps steps, InstanceGuard instance) {
+        this(sql, tasks, steps, instance::isHeld);
+    }
+
     /**
      * @param mayWork true while this instance holds the lock
      */
-    public DeletionRun(
-            Sql sql, DeletionPickDao tasks, DeletionSteps steps, BooleanSupplier mayWork) {
+    DeletionRun(Sql sql, DeletionPickDao tasks, DeletionSteps steps, BooleanSupplier mayWork) {
         this(
                 after ->
                         sql.asWorker(tx -> tasks.due(tx, after, PART)).stream()
@@ -79,8 +88,15 @@ public final class DeletionRun implements AutoCloseable {
         this.thread = Thread.ofPlatform().daemon().name("deletion-run").unstarted(this::repeat);
     }
 
+    /** A second thread would disturb the tests of Quarkus (docs/spec/10, section 2). */
+    void start(@Observes StartupEvent event) {
+        if (LaunchMode.current() != LaunchMode.TEST) {
+            start();
+        }
+    }
+
     /** The first round starts at once, so it goes on after a stop. */
-    public void start() {
+    void start() {
         thread.start();
     }
 
@@ -144,6 +160,7 @@ public final class DeletionRun implements AutoCloseable {
 
     /** It can cut a step in the middle. The next start does this step again. */
     @Override
+    @PreDestroy
     public void close() {
         closed = true;
         thread.interrupt();
