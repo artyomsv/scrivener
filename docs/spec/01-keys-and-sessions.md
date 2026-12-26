@@ -550,7 +550,7 @@ Table `session.vault_session`, `UNLOGGED`, own schema, not in dumps (NFR-54). Me
 | Lookup ID | HKDF of the session secret, 32 bytes. Primary key |
 | `VaultSessionId` | Public ID for the list of FR-15 |
 | `sub`, `sid`, vault ID, epoch | Bindings |
-| Created, idle end, total end | Database clock, whole milliseconds |
+| Created, idle end, total end | Database clock. Only the total end is cut to whole milliseconds (10.3) |
 | Device type | `DESKTOP`, `PHONE`, `TABLET`, `OTHER`, from the user agent. The user agent itself is not stored. It is only a help in the list: a browser can send any text, and a new iPad says that it is a Mac |
 | `locked_vault_key` | Vault key, locked with the session lock key |
 
