@@ -2,7 +2,7 @@ import type { QueryClient } from "@tanstack/react-query";
 import { flushSync } from "react-dom";
 import { forgetOpened } from "../api/queryClient";
 import { READS } from "../api/queryKeys";
-import { lockedPage, setLockedPage } from "./lockedPage";
+import { type LockCall, lockedPage, setLockedPage } from "./lockedPage";
 import { endOpenPeriod, holdOpenedReads } from "./openPeriod";
 import { type TabMessage, tellTabs } from "./tabMessages";
 
@@ -69,13 +69,20 @@ export function clearPage(client: QueryClient, next: () => void): void {
 /**
  * The steps 1 to 6 of part 08, section 4, in one go. The guard does step 7, because it sees a locked
  * vault. The caller sends the lock call after it.
+ *
+ * @param call that follows at once. It must be there from the first picture on, else the page says for a
+ *     moment that nobody is sure, and a screen reader reads it
  */
-export function lockPage(client: QueryClient, cause: LockCause): void {
+export function lockPage(
+  client: QueryClient,
+  cause: LockCause,
+  call?: LockCall,
+): void {
   const isLocked = !NOT_LOCKED.includes(appStateOf(client) ?? "");
   // After "REFUSED" the service has locked already. meQuery ends it.
   if (isLocked && cause !== "REFUSED") holdOpenedReads();
   clearPage(client, () => {
-    setLockedPage({ isLocked });
+    setLockedPage({ isLocked, ...(call !== undefined && { call }) });
   });
   const message = MESSAGES[cause];
   if (message !== null) tellTabs(message);

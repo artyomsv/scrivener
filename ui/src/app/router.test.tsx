@@ -17,6 +17,7 @@ import { LiveRegions } from "../design/primitives/LiveRegions";
 import { i18n } from "../i18n/i18n";
 import { LANGUAGES } from "../i18n/language";
 import { endPageLock } from "../session/lockedPage";
+import { lockPage } from "../session/lockPage";
 import {
   dropStartReason,
   keepReturnPath,
@@ -330,6 +331,39 @@ describe("the shell", () => {
     main.getByText("The server is locking your vault.");
     expect(document.body.textContent).not.toContain("Vault locked");
     expect(document.body.textContent).not.toContain("You locked your vault.");
+    // Also not for a moment: a screen reader has read it then, and its region still has the text.
+    expect(document.body.textContent).not.toContain("Not sure");
+  });
+
+  it("a lock that the service tells is never in doubt", async () => {
+    user("OPEN");
+    const client = makeQueryClient();
+    await open(DOCUMENT, {}, client);
+    await heading("Document");
+    user("LOCKED");
+    act(() => {
+      lockPage(client, "REFUSED");
+      void client.invalidateQueries({ queryKey: READS["/api/me"] });
+    });
+    await heading(UNLOCK);
+    await within(screen.getByRole("banner")).findByText("Vault locked");
+    expect(document.body.textContent).not.toContain("Not sure");
+  });
+
+  it("a tab that did not call says after a moment that nobody is sure", async () => {
+    user("OPEN");
+    const client = makeQueryClient();
+    await open(DOCUMENT, {}, client);
+    await heading("Document");
+    act(() => {
+      lockPage(client, "OTHER_TAB");
+    });
+    await heading(UNLOCK);
+    const main = within(screen.getByRole("main"));
+    main.getByText("Not sure if locked");
+    const said = /The server did not confirm the lock\./;
+    expect(screen.queryAllByText(said)).toEqual([]);
+    await screen.findAllByText(said, {}, { timeout: 3000 });
   });
 
   it("a lock of all devices that failed names no time", async () => {
