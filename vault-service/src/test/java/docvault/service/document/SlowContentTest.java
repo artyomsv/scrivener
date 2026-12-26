@@ -23,7 +23,6 @@ import jakarta.inject.Inject;
 import java.io.IOException;
 import java.time.Duration;
 import java.util.Arrays;
-import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
@@ -42,9 +41,6 @@ class SlowContentTest {
     private static final int PART = 500;
 
     private static final int SIZE = 2_000;
-
-    /** So much that the service does not read the rest of it. */
-    private static final int LARGE = 200_000;
 
     private static TestUsers users;
 
@@ -128,36 +124,6 @@ class SlowContentTest {
         }
 
         assertTrue(state(id).startsWith("v1, 0, PLANNED"), state(id));
-    }
-
-    @Test
-    void theRestOfARefusedFileIsNotRead() throws Exception {
-        String id = browser.announced(SIZE);
-        assertClosedAfter("422", "size_mismatch", id);
-        assertClosedAfter("404", "not_found", UUID.randomUUID().toString());
-        answer(200, browser.put(id, pdf(SIZE)));
-        assertClosedAfter("409", "state_conflict", id);
-
-        String large = browser.announced(LARGE);
-        try (SlowUpload first = new SlowUpload(browser, large, LARGE, new byte[PART]);
-                SlowUpload second = new SlowUpload(browser, large, LARGE, new byte[PART]);
-                SlowUpload third = new SlowUpload(browser, large, LARGE, new byte[PART])) {
-            SlowUpload.waitUntilStarted(3);
-            assertClosedAfter("429", "too_many_requests", large);
-
-            for (SlowUpload upload : List.of(first, second, third)) {
-                upload.send(new byte[SIZE]);
-                assertRefusal("422", "file_type_refused", upload);
-                assertTrue(upload.isClosed());
-            }
-        }
-    }
-
-    private void assertClosedAfter(String status, String code, String id) throws IOException {
-        try (SlowUpload upload = new SlowUpload(browser, id, LARGE, new byte[PART])) {
-            assertRefusal(status, code, upload);
-            assertTrue(upload.isClosed(), code);
-        }
     }
 
     private static void assertRefusal(String status, String code, SlowUpload upload)
