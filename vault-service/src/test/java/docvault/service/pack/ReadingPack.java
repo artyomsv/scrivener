@@ -115,7 +115,7 @@ public final class ReadingPack extends SmallPack {
 
     @Override
     public Optional<String> germanText(String key) {
-        return List.of(OWN_AMOUNT, OWN_TEXT).contains(key)
+        return List.of(ID + ".guide", OWN_AMOUNT, OWN_TEXT).contains(key)
                 ? Optional.of("TEST-Angabe")
                 : super.germanText(key);
     }
