@@ -122,7 +122,7 @@ flowchart TD
   S -- enough --> P
 ```
 
-- In `CLOSING`, the pages P21, P22, P24, P25, P27 and P31 stay open. All others go to P27.
+- In `CLOSING`, the pages P21, P22, P24, P25, P27 and P31 stay open. All others go to P27. P24 shows only the notice about the closing account and no list: all vault sessions have ended with the account, and its paths answer `account_closing` ([03](03-api.md), section 2).
 - An unknown state of a newer service opens no page: screen X4.
 - The guard only shows the page that helps. It replaces no check of the service.
 - A user with a role but no vault can use the admin pages. P02 shows a link to them.
@@ -557,7 +557,7 @@ This key opens your vault. Keep it where you keep your passport.
 If you lose all keys, the data is gone. We cannot help.
 ```
 
-The print style shows only this sheet, black on white, also in the dark theme. If the page does not know the key number, for example after a reload, only the day stands on the sheet: two papers must not have the same number. The page heading is "Recovery key", so a PDF file name from the print dialog holds nothing private. Text beside the button: "Save as PDF is possible in the print window. Then the file opens your vault. Paper is better."
+The print style shows only this sheet, black on white, also in the dark theme. The key number comes from the service (03, section 9). If the service cannot read it (`contentDamaged`), only the day stands on the sheet: two papers must not have the same number. The page heading is "Recovery key", so a PDF file name from the print dialog holds nothing private. Text beside the button: "Save as PDF is possible in the print window. Then the file opens your vault. Paper is better."
 
 **Typing the key:** small and large letters are equal; `O` is read as `0`, `I` and `L` as `1`; spaces and hyphens are ignored; pasting the full key fills all fields; after 4 characters the focus goes to the next field, Backspace in an empty field goes back. Errors are found in the browser first. A character that cannot occur: "Group 3 has a wrong character.", and in the last field "The check group has a wrong character." A wrong check group: "One of the groups has a typing error. Compare each group with the paper." Missing characters: "0 characters are missing. The key has 36 characters." Nothing typed: "Enter the recovery key." The fields with the mistake are marked, and the first one gets the focus. The typed text stays until the check starts. Only a vault code goes away at once (rule 2). A pasted text with 32 characters or more begins in the first field.
 
@@ -881,7 +881,7 @@ Content and rules of the pack: [07](07-tax-pack-zurich.md). The core draws it fr
 | State | Display |
 |---|---|
 | Empty | "No year yet. A year is added when you confirm the year of a document, or you add it here." |
-| `NOT_SUPPORTED` year typed | `year_not_supported`: "The app cannot prepare a return for this year." With "Add as archive" if the pack permits it |
+| `NOT_SUPPORTED` year typed | `year_not_supported`: "The app cannot prepare a return for this year." There is no "Add as archive": a year with `ARCHIVE_ONLY` is added directly with "Add" |
 | Others | Common |
 
 A year appears only after a person confirmed the year of a document or added it here. A year that only a machine read makes no row (see 05, section 17).
@@ -1180,7 +1180,7 @@ Until the test passes, the old code stays valid. If the user stops before, the n
 
 ### P24 Sessions, `/settings/sessions` (FR-15, needs L)
 
-**Content:** list of open vault sessions: device type, start, end time, mark "This browser". Actions: "End" per session, "Lock everywhere". Text: "End a session that you do not know, and then replace the lost key." with a link to P23. **Calls:** `GET /api/vault/sessions`, `DELETE .../{sessionId}`, `POST /api/vault/lock`. Empty: "No vault is open."
+**Content:** list of open vault sessions: device type, start, end time, mark "This browser". Actions: "End" per session, "Lock everywhere". Text: "End a session that you do not know, and then replace the lost key." with a link to P23. **Calls:** `GET /api/vault/sessions`, `DELETE .../{sessionId}`, `POST /api/vault/lock`. Empty: "No vault is open." An end that gets `not_found` counts as "already ended": the page loads the list again and shows no error. In `CLOSING`: only the notice (2.3).
 
 ### P25 AI, `/settings/ai` (FR-71, FR-92, NFR-31, NFR-32, needs L)
 

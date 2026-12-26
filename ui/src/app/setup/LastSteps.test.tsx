@@ -7,6 +7,7 @@ import {
   KEY_FOR,
   keyMethod,
   LOST,
+  madeKey,
   NEW_KEY,
   openStep,
   press,
@@ -129,6 +130,7 @@ it("says that another key was typed, and takes the right one after it", async ()
 
 it("goes back to step 4 for a new key, which replaces this one", async () => {
   await openCheck();
+  madeKey({ keyNumber: 2 });
   press("Make a new key");
   await heading(KEY_FOR);
   press(SHOW);
@@ -233,11 +235,8 @@ it("asks for the key again when the time was over", async () => {
   await heading(TYPE);
 });
 
-it("names no number on the warning when the page does not know it", async () => {
-  service.answers["GET /api/vault"] = vaultWith(
-    CODE,
-    keyMethod("UNTESTED", OTHER_KEY),
-  );
+it("names no number on the warning when the service cannot read it", async () => {
+  madeKey({ contentDamaged: true });
   await openWarning();
   screen.getByText("Recovery key on paper, tested.");
 });
