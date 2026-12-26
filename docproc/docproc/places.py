@@ -56,9 +56,10 @@ class Sheet:
 
 
 def around(boxes: list[Box]) -> Box:
-    """The smallest box that holds all of them. There must be one."""
-    x0, y0, x1, y1 = zip(*boxes, strict=True)
-    return min(x0), min(y0), max(x1), max(y1)
+    """The smallest box that holds all of them, whatever corner comes first. There must be one."""
+    across = [x for box in boxes for x in box[::2]]
+    up = [y for box in boxes for y in box[1::2]]
+    return min(across), min(up), max(across), max(up)
 
 
 def _part(value: float) -> float:

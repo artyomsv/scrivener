@@ -65,6 +65,7 @@ def test_another_turn_is_refused() -> None:
 
 def test_the_box_around_boxes() -> None:
     assert around([(2, 3, 4, 5), (1, 4, 3, 6)]) == (1, 3, 4, 6)
+    assert around([(10, 3, 5, 1), (15, 3, 10, 1)]) == (5, 1, 15, 3)
 
 
 # --- Characters

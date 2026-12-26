@@ -301,7 +301,7 @@ How the tests count (`docproc/docproc/text_layer.py`):
 
 - White space counts in no test, because a PDF reader adds some of it by itself.
 - Usual signs are the Unicode categories L, M, N, P and S: letters with their marks, digits, punctuation and symbols.
-- A character has no known value when the font names none, and also when its value is 0, U+FFFD, a private one or half of a pair. The same counts for a value above U+FFFF, if NFC gives it no form below: the page text cannot hold it, so OCR may read more. In the text it becomes U+FFFD, so it never looks like a good one.
+- A character has no known value when the font names none, and also when its value is 0, U+FFFD, a private one or half of a pair. The same counts for a value whose NFC form is above U+FFFF: the page text cannot hold it, so OCR may read more. In the text it becomes U+FFFD, so it never looks like a good one.
 - A character counts once as hidden, also when two of the three reasons fit. Outside means: no part of it is on the page.
 - The part under pictures is counted on a grid of 100 x 100 cells. Two pictures on one place count once.
 - Hidden characters of a usable text layer are left out of the text. A person who compares the text with the picture could not see them.
