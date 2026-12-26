@@ -37,7 +37,7 @@ class UiTextsTest {
     /** Their keys never depend on the facts of a user, so a text without its key is a leftover. */
     private static final Pattern FIXED =
             Pattern.compile(
-                    "ch-zh-tax\\.(?:name|(?:type|field|src|sec|line|own|note|step|att)\\..+)");
+                    "ch-zh-tax\\.(?:name|(?:type|field|src|sec|line|own|note|step|att|check)\\..+)");
 
     /** A number or letter of the form. The official name below the text still has it. */
     private static final Pattern FORM_NUMBER = Pattern.compile("^(?:[A-G]|\\d+(?:\\.\\d+)?) ");
