@@ -101,7 +101,7 @@ public class OwnBuckets {
 
     private Optional<StoreFault> answer(MarkedBucket bucket, Installation own) {
         try {
-            if (state(bucket, own) != FoundMarker.State.OURS) {
+            if (state(bucket, own) != FoundMarker.Answer.OURS) {
                 return Optional.of(StoreFault.WRONG_BUCKET);
             }
             if (!listed.contains(bucket.role())) {
@@ -114,8 +114,8 @@ public class OwnBuckets {
         }
     }
 
-    private static FoundMarker.State state(MarkedBucket bucket, Installation own) {
-        return bucket.marker().state(new BucketMarker(own.id(), bucket.role()));
+    private static FoundMarker.Answer state(MarkedBucket bucket, Installation own) {
+        return bucket.marker().to(new BucketMarker(own.id(), bucket.role()));
     }
 
     /** The first fault in the order of the buckets. */
@@ -132,9 +132,9 @@ public class OwnBuckets {
     private static boolean markFirst(List<MarkedBucket> all, Installation own) {
         try {
             for (MarkedBucket bucket : all) {
-                FoundMarker.State state = state(bucket, own);
+                FoundMarker.Answer state = state(bucket, own);
                 boolean isFree =
-                        state == FoundMarker.State.MISSING || state == FoundMarker.State.OURS;
+                        state == FoundMarker.Answer.MISSING || state == FoundMarker.Answer.OURS;
                 if (!isFree || !bucket.isUnused()) {
                     return false;
                 }

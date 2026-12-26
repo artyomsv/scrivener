@@ -8,7 +8,7 @@ record FoundMarker(boolean isThere, Optional<BucketMarker> marker) {
 
     static final FoundMarker NOTHING = new FoundMarker(false, Optional.empty());
 
-    enum State {
+    enum Answer {
         OURS,
         MISSING,
 
@@ -26,13 +26,13 @@ record FoundMarker(boolean isThere, Optional<BucketMarker> marker) {
         return new FoundMarker(true, BucketMarker.parse(text));
     }
 
-    State state(BucketMarker expected) {
+    Answer to(BucketMarker expected) {
         if (!isThere) {
-            return State.MISSING;
+            return Answer.MISSING;
         }
         if (marker.isEmpty()) {
-            return State.UNREADABLE;
+            return Answer.UNREADABLE;
         }
-        return marker.get().equals(expected) ? State.OURS : State.FOREIGN;
+        return marker.get().equals(expected) ? Answer.OURS : Answer.FOREIGN;
     }
 }

@@ -44,18 +44,18 @@ class S3MarkedBucketTest {
         BucketMarker later = new BucketMarker(UUID.randomUUID(), BucketRole.VAULT);
         try (S3ObjectStore store = server.openUnknown(TestObjectStore.VAULT)) {
             MarkedBucket bucket = store.marked();
-            assertEquals(FoundMarker.State.MISSING, bucket.marker().state(OWN));
+            assertEquals(FoundMarker.Answer.MISSING, bucket.marker().to(OWN));
 
             bucket.writeFirst(OWN);
-            assertEquals(FoundMarker.State.OURS, bucket.marker().state(OWN));
+            assertEquals(FoundMarker.Answer.OURS, bucket.marker().to(OWN));
             assertTrue(bucket.isUnused(), "a new bucket with only our marker");
 
             bucket.writeFirst(later);
-            assertEquals(FoundMarker.State.OURS, bucket.marker().state(OWN));
+            assertEquals(FoundMarker.Answer.OURS, bucket.marker().to(OWN));
 
             bucket.write(later);
-            assertEquals(FoundMarker.State.FOREIGN, bucket.marker().state(OWN));
-            assertEquals(FoundMarker.State.OURS, bucket.marker().state(later));
+            assertEquals(FoundMarker.Answer.FOREIGN, bucket.marker().to(OWN));
+            assertEquals(FoundMarker.Answer.OURS, bucket.marker().to(later));
         } finally {
             delete(TestObjectStore.VAULT, BucketMarker.KEY);
         }

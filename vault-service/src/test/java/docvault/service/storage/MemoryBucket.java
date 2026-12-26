@@ -34,7 +34,7 @@ final class MemoryBucket implements MarkedBucket {
     }
 
     boolean isMarkerOf(UUID installation) {
-        return marker().state(new BucketMarker(installation, role)) == FoundMarker.State.OURS;
+        return marker().to(new BucketMarker(installation, role)) == FoundMarker.Answer.OURS;
     }
 
     /** The code of the closed guard, or "open". */

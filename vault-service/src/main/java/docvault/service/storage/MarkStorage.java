@@ -119,12 +119,12 @@ public final class MarkStorage {
         boolean isPermitted = true;
         for (MarkedBucket bucket : buckets) {
             FoundMarker found = bucket.marker();
-            FoundMarker.State state = found.state(new BucketMarker(own.id(), bucket.role()));
+            FoundMarker.Answer state = found.to(new BucketMarker(own.id(), bucket.role()));
             show(own, bucket, found, state);
-            if (state != FoundMarker.State.OURS) {
+            if (state != FoundMarker.Answer.OURS) {
                 open.add(bucket);
             }
-            isPermitted &= state != FoundMarker.State.FOREIGN || isNamed(found, wish);
+            isPermitted &= state != FoundMarker.Answer.FOREIGN || isNamed(found, wish);
         }
         if (!wish.isReal()) {
             return 0;
@@ -144,7 +144,7 @@ public final class MarkStorage {
     }
 
     private static void show(
-            Installation own, MarkedBucket bucket, FoundMarker found, FoundMarker.State state) {
+            Installation own, MarkedBucket bucket, FoundMarker found, FoundMarker.Answer state) {
         List<Field> fields = new ArrayList<>();
         fields.add(new CodeField(CodeField.Name.BUCKET, bucket.role()));
         fields.add(new CodeField(CodeField.Name.MARKER, state));
