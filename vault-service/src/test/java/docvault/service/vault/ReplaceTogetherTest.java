@@ -186,7 +186,7 @@ class ReplaceTogetherTest {
         }
 
         assertEquals(List.of(201, 404), answers);
-        assertEquals(List.of("2 RELOCK DONE 1 1"), user.texts(CHANGES));
+        assertEquals(List.of("2 RELOCK DONE 1 1"), user.texts(ReplaceCall.CHANGES));
         assertEquals(2, VaultCall.read(user.browser.browser()).getJsonArray("methods").size());
         assertNotEquals(
                 call.paper(),

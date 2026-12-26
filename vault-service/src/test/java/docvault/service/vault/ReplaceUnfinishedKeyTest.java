@@ -47,12 +47,6 @@ class ReplaceUnfinishedKeyTest {
             ORDER BY 1
             """;
 
-    private static final String CHANGES =
-            """
-            SELECT concat_ws(' ', new_epoch, kind, state, done_rows, total_rows)
-              FROM vault.key_change
-            """;
-
     private static UnlockUsers users;
 
     @Inject OpenVaults vaults;
@@ -98,7 +92,7 @@ class ReplaceUnfinishedKeyTest {
             }
         }
         assertEquals(List.of("data 2", "method 2", "session 2", "vault 2"), user.texts(EPOCHS));
-        assertEquals(List.of("2 RELOCK DONE 1 1"), user.texts(CHANGES));
+        assertEquals(List.of("2 RELOCK DONE 1 1"), user.texts(ReplaceCall.CHANGES));
         assertEquals(
                 List.of("METHOD_ADDED", "KEY_CHANGE_STARTED", "METHOD_REMOVED", "KEY_CHANGE_DONE"),
                 user.accessLog().stream().skip(2).toList());
@@ -114,7 +108,7 @@ class ReplaceUnfinishedKeyTest {
 
         assertEquals(2, third.getInteger("keyNumber"));
         assertFalse(third.containsKey("label"));
-        assertEquals(List.of("2 RELOCK DONE 1 1"), user.texts(CHANGES));
+        assertEquals(List.of("2 RELOCK DONE 1 1"), user.texts(ReplaceCall.CHANGES));
     }
 
     /** The key change for a new code also removes the paper with number 1. */
