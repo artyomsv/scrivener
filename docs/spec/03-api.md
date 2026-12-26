@@ -196,7 +196,7 @@ The endpoint tables name only the **special** codes. These are always possible:
 | `POST /api/uploads` | L13: 100 announced and not finished | 422 `too_many_files` |
 | `GET /api/exports/{exportId}/parts/{part}` | 1 at the same time (T) | 429, `Retry-After: 30` |
 | JSON answer | Max 60 s (T) | 503 |
-| Upload stream | No byte for 30 s, or 15 min in total (T) | connection closed, upload stays `RECEIVING` |
+| Upload stream | No byte for 30 s, or 15 min in total (T) | `size_mismatch` if an answer is still possible, upload stays `RECEIVING` |
 
 How L24 counts:
 

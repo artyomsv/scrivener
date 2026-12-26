@@ -108,6 +108,11 @@ public final class TestBrowser {
                         .collect(Collectors.joining("; "));
     }
 
+    /** For a test that writes a request byte by byte. */
+    public String cookies() {
+        return cookies;
+    }
+
     /** The answer of GET /api/me. */
     public JsonObject me() throws IOException, InterruptedException {
         return new JsonObject(okay(get("/api/me")));
@@ -128,13 +133,21 @@ public final class TestBrowser {
 
     public HttpResponse<String> send(String method, String path, String body, String... headers)
             throws IOException, InterruptedException {
+        return send(
+                method,
+                path,
+                body.isEmpty()
+                        ? HttpRequest.BodyPublishers.noBody()
+                        : HttpRequest.BodyPublishers.ofString(body),
+                headers);
+    }
+
+    /** The same for a body that is no text. */
+    public HttpResponse<String> send(
+            String method, String path, HttpRequest.BodyPublisher body, String... headers)
+            throws IOException, InterruptedException {
         HttpRequest.Builder request =
-                HttpRequest.newBuilder(URI.create(address + path))
-                        .method(
-                                method,
-                                body.isEmpty()
-                                        ? HttpRequest.BodyPublishers.noBody()
-                                        : HttpRequest.BodyPublishers.ofString(body));
+                HttpRequest.newBuilder(URI.create(address + path)).method(method, body);
         if (!cookies.isEmpty()) {
             request.header("Cookie", cookies);
         }

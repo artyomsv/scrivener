@@ -58,4 +58,17 @@ class FileNameTest {
         assertEquals(sign.repeat(200), FileName.clean(sign.repeat(201)));
         assertEquals("a".repeat(199), FileName.clean("a".repeat(199) + " b"));
     }
+
+    @ParameterizedTest
+    @CsvSource({
+        "TEST-letter.pdf, TEST-letter",
+        "TEST-a.b.pdf, TEST-a.b",
+        "TEST-letter .pdf, TEST-letter",
+        "TEST-letter, TEST-letter",
+        ".pdf, .pdf",
+        "'', ''"
+    })
+    void aDocumentHasTheNameWithoutTheEnding(String name, String document) {
+        assertEquals(document, FileName.withoutEnding(name));
+    }
 }

@@ -21,6 +21,9 @@ public final class MemoryStore implements ObjectStore {
     /** The deletion of this file alone has a fault. */
     public volatile Optional<ObjectName> broken = Optional.empty();
 
+    /** The whole file has come, and its records are not written yet. */
+    public volatile Consumer<ObjectName> afterPut = name -> {};
+
     public volatile Consumer<ObjectName> beforeDelete = name -> {};
     public volatile Consumer<ObjectName> afterDelete = name -> {};
 
@@ -32,6 +35,7 @@ public final class MemoryStore implements ObjectStore {
         } catch (IOException e) {
             throw StoreFaults.named(e);
         }
+        afterPut.accept(name);
     }
 
     @Override

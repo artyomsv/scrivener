@@ -129,7 +129,7 @@ One request announces one file. So one bad file never stops the others.
 
 ### 3.4 Step 2: send the content
 
-`PUT /api/uploads/{uploadId}/content`, `Content-Type: application/octet-stream`, `Content-Length` must be there and equal to `sizeBytes`.
+`PUT /api/uploads/{uploadId}/content`, `Content-Type: application/octet-stream`, `Content-Length` must be there and equal to `sizeBytes`. Before the first byte is read, the service checks L14, L11, the state of the upload and this length, in this order. A missing or other length gives `size_mismatch`.
 
 ```text
 request body
@@ -150,11 +150,13 @@ Rules:
 - No multipart, no temporary file, no `Files.*` call. The proxy must not buffer the body on disk: `proxy_request_buffering off` for this path (09).
 - Before the PUT to S3, a short transaction inserts the row in `vault.stored_object` as "not finished". So an object without an owner is always known, and `ObjectPurge` deletes it.
 - No database transaction is open while the stream runs.
+- A body without a new byte for 30 seconds, or one that needs more than 15 minutes, counts as a browser that stopped (part 03, section 7.3).
+- L14 is counted in the memory of the one instance (TD3).
 
 After the last byte, one transaction:
 
 1. Check the session row, lock the upload row, check that the state is `RECEIVING`, and check L15 again.
-2. Cancel the planned deletion task. If it already runs: `state_conflict`.
+2. Cancel the planned deletion task. If it already runs, or if the upload is gone: `state_conflict`.
 3. Store the data key of the file, mark the stored object as finished.
 4. Write the upload content with hash, true size and state.
 5. Insert one document over all pages (8.1).
@@ -167,7 +169,7 @@ Then the service adds the document to the index and the change feed.
 |---|---|
 | Browser stops, or the size is wrong | `size_mismatch` if an answer is still possible. The object is purged. The upload stays `RECEIVING`; the PUT can be repeated until L18 |
 | The vault is full at the end (L15) | `vault_full`. The object is purged. The upload stays `RECEIVING`; the PUT can be repeated until L18 |
-| Wrong first bytes | `file_type_refused`; nothing was sent to S3. The upload is deleted at once |
+| Wrong first bytes | `file_type_refused`; nothing was sent to S3. The upload is deleted at once, but only while it is still `RECEIVING` |
 | Vault locks | The last transaction answers `vault_locked`. The object is purged. The user sends the file again after the unlock |
 | Second PUT after success | `state_conflict` |
 | Two PUTs at the same time | The first end wins; the second gets `state_conflict` |
@@ -465,7 +467,7 @@ An **attribute** has the same marks as a value: `{ "value": ..., "state": "MACHI
 
 ### 8.2 Name
 
-At upload, the name is the file name without the ending. After a split: file name, a space and the pages, for example `TEST-letter 2-3`. The app does not build names from an issuer or an amount. A person can change the name.
+At upload, the name is the file name without the ending. `.pdf` alone stays as it is. After a split: file name, a space and the pages, for example `TEST-letter 2-3`. The app does not build names from an issuer or an amount. A person can change the name.
 
 ### 8.3 Intake rules for attributes
 

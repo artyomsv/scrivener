@@ -31,4 +31,10 @@ final class FileName {
         }
         return name.substring(0, name.offsetByCodePoints(0, Texts.LINE)).strip();
     }
+
+    /** The first name of a document (docs/spec/05, section 8.2). ".pdf" alone is no ending. */
+    static String withoutEnding(String name) {
+        int dot = name.lastIndexOf('.');
+        return dot > 0 ? name.substring(0, dot).strip() : name;
+    }
 }

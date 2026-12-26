@@ -7,19 +7,21 @@ import docvault.service.storage.ObjectKind;
 import docvault.service.storage.ObjectStoreException;
 import docvault.service.storage.StoredObjects;
 import docvault.service.vault.VaultId;
+import jakarta.inject.Inject;
+import jakarta.inject.Singleton;
 import java.io.InputStream;
 
 /**
  * Takes the content of an upload while it comes in (docs/spec/05, section 3.4): it checks the first
  * bytes and the size, makes the hash, and gives the content to {@link StoredObjects}, which locks
  * and stores it. No readable byte goes to a disk, and never the whole file is in memory.
- *
- * <p>It is no bean yet: the path that takes the content makes it.
  */
+@Singleton
 public final class UploadStream {
 
     private final StoredObjects files;
 
+    @Inject
     public UploadStream(StoredObjects files) {
         this.files = files;
     }

@@ -16,6 +16,8 @@ import docvault.service.vault.DataKeys;
 import docvault.service.vault.VaultId;
 import docvault.service.web.ErrorCode;
 import docvault.service.web.Refusal;
+import jakarta.inject.Inject;
+import jakarta.inject.Singleton;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.PushbackInputStream;
@@ -23,15 +25,14 @@ import java.io.UncheckedIOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.function.Supplier;
 
 /**
  * Writes and opens the locked files of a vault (docs/spec/02, section 12.2). No transaction is open
  * and no vault is in use while a file is on its way. So a slow line holds no connection, and a lock
  * of the vault does not wait for it.
- *
- * <p>It is no bean yet: the first path that stores a file makes it, with the settings of the
- * storage.
  */
+@Singleton
 public final class StoredObjects {
 
     private static final Suite1 SUITE = new Suite1();
@@ -41,11 +42,23 @@ public final class StoredObjects {
 
     private final Sql sql;
     private final OpenVaults vaults;
-    private final ObjectStore store;
+    private final Supplier<ObjectStore> store;
     private final DataKeys keys;
     private final StoredObjectDao objects;
     private final ObjectPurgeDao purge;
     private final KeyOpening opening;
+
+    /** The start checks open the storage later, so each file asks for it. */
+    @Inject
+    StoredObjects(
+            Sql sql,
+            OpenVaults vaults,
+            Storage storage,
+            DataKeys keys,
+            StoredObjectDao objects,
+            ObjectPurgeDao purge) {
+        this(sql, vaults, storage::files, keys, objects, purge, OpenVault::openDataKey);
+    }
 
     public StoredObjects(
             Sql sql,
@@ -54,13 +67,24 @@ public final class StoredObjects {
             DataKeys keys,
             StoredObjectDao objects,
             ObjectPurgeDao purge) {
-        this(sql, vaults, store, keys, objects, purge, OpenVault::openDataKey);
+        this(sql, vaults, () -> store, keys, objects, purge, OpenVault::openDataKey);
     }
 
     StoredObjects(
             Sql sql,
             OpenVaults vaults,
             ObjectStore store,
+            DataKeys keys,
+            StoredObjectDao objects,
+            ObjectPurgeDao purge,
+            KeyOpening opening) {
+        this(sql, vaults, () -> store, keys, objects, purge, opening);
+    }
+
+    private StoredObjects(
+            Sql sql,
+            OpenVaults vaults,
+            Supplier<ObjectStore> store,
             DataKeys keys,
             StoredObjectDao objects,
             ObjectPurgeDao purge,
@@ -120,7 +144,7 @@ public final class StoredObjects {
         try {
             InputStream locked =
                     new LockingInputStream(content, contentBytes, key, context(vault, row.id()));
-            store.put(row.name(), LockingInputStream.sizeFor(contentBytes), locked);
+            store.get().put(row.name(), LockingInputStream.sizeFor(contentBytes), locked);
         } catch (ObjectStoreException e) {
             if (e.fault() == StoreFault.SOURCE_BROKEN) {
                 throw e;
@@ -194,7 +218,8 @@ public final class StoredObjects {
 
     private InputStream content(VaultId vault, StoredObject row, KeyBytes key)
             throws NotOpened, IOException {
-        InputStream locked = store.open(row.name(), SUITE.lockedStreamSize(row.paddedBytes()));
+        InputStream locked =
+                store.get().open(row.name(), SUITE.lockedStreamSize(row.paddedBytes()));
         try {
             PushbackInputStream file = new PushbackInputStream(locked);
             requireFormat(file, row.formatVersion());

@@ -10,6 +10,7 @@ import docvault.service.db.AllRows;
 import docvault.service.db.OneConnection;
 import docvault.service.db.PoolSettings;
 import docvault.service.db.StoredRow;
+import docvault.service.document.UploadRows;
 import docvault.service.ops.TestCertificate;
 import docvault.service.period.TestPeriods;
 import docvault.service.session.OpenVaults;
@@ -49,7 +50,7 @@ class IsolationTest {
     private record Rows(OneConnection connection) implements Records {
         @Override
         public Set<String> kinds() {
-            return Set.of("method", "check", "newKey", "period", "filing");
+            return Set.of("method", "check", "newKey", "period", "filing", "upload");
         }
 
         @Override
@@ -66,6 +67,7 @@ class IsolationTest {
                         connection.asUser(sub, TestMethods::startTheSetUp).value().toString();
                 case "period" -> connection.asUser(sub, TestPeriods::add).value().toString();
                 case "filing" -> connection.asUser(sub, TestPeriods::addFiling).value().toString();
+                case "upload" -> connection.asUser(sub, UploadRows::announce).toString();
                 default -> connection.asUser(sub, TestMethods::replaceTheCode).value().toString();
             };
         }

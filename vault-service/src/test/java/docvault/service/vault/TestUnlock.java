@@ -39,6 +39,12 @@ public final class TestUnlock {
         call.keepCookie(answer);
     }
 
+    /** The person locks the vault in this browser. */
+    public static HttpResponse<String> lock(TestBrowser browser)
+            throws IOException, InterruptedException {
+        return new UnlockCall(browser).lock();
+    }
+
     /** The browser sends no vault cookie any more. The session stays in the database. */
     public static void forget(TestBrowser browser) {
         browser.keep(COOKIE, "");
