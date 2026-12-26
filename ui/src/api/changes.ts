@@ -12,7 +12,7 @@ const CALM_MILLISECONDS = 15_000;
 const BUSY_MILLISECONDS = 3_000;
 const LONGEST_PAUSE = 60_000;
 /** So many failed polls in a row, and the shell says it. */
-const LOST_AFTER = 3;
+const LOST_AFTER = 4;
 
 /** README, section 10.2. A job that waits for the unlock does not move. */
 const ACTIVE_JOB: readonly unknown[] = [
@@ -111,7 +111,7 @@ export function startPolling(
         ...(cursor === undefined ? {} : { query: { after: cursor } }),
         signal: end.signal,
         // Polling never keeps the vault open.
-        userAction: false,
+        userAction: true,
       });
     } catch (fault) {
       if (!end.signal.aborted) note(fault);
@@ -126,8 +126,7 @@ export function startPolling(
     setConnection({ isLost: false, lastGood: serverNow() });
     // First a lock, so that nobody reads the opened data again.
     onAnswer(answer);
-    if (answer.reset) old.markAll();
-    else old.mark(answer.items);
+    old.mark(answer.items);
   }
 
   function plan(): void {
@@ -142,7 +141,7 @@ export function startPolling(
 
   function ask(): void {
     clearTimeout(timer);
-    if (isRunning || end.signal.aborted || document.hidden) return;
+    if (isRunning || end.signal.aborted) return;
     isRunning = true;
     void call()
       .then((answer) => {

@@ -4,7 +4,7 @@ import type { Changes } from "../api/generated";
 import { lockedPage } from "../session/lockedPage";
 import { lockPage } from "../session/lockPage";
 import { meQuery } from "./startQueries";
-import { keepEndReason, keepEnds, userOf } from "./vaultTimes";
+import { keepEnds, userOf } from "./vaultTimes";
 
 /** What a poll says about the vault (part 08, section 4). */
 function compare(client: QueryClient, answer: Changes): void {
@@ -15,8 +15,7 @@ function compare(client: QueryClient, answer: Changes): void {
     return;
   }
   if (user.appState === "OPEN" && !lockedPage().isLocked) {
-    keepEndReason(client);
-    lockPage(client, "REFUSED");
+    lockPage(client, "OTHER_TAB");
   }
   // The shell and the guard read the state only there.
   void client.invalidateQueries({ queryKey: meQuery.queryKey });

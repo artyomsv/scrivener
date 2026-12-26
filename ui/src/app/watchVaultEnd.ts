@@ -1,5 +1,4 @@
 import type { QueryClient } from "@tanstack/react-query";
-import { serverNow } from "../api/serverClock";
 import { endPageLock, lockedPage } from "../session/lockedPage";
 import { lockPage } from "../session/lockPage";
 import { meQuery } from "./startQueries";
@@ -22,7 +21,7 @@ async function lockAtEnd(client: QueryClient): Promise<void> {
   const mine = lockedPage();
   try {
     const user = await client.query({ ...meQuery, staleTime: 0 });
-    const isLonger = (endOf(user) ?? 0) > serverNow();
+    const isLonger = (endOf(user) ?? 0) > Date.now();
     // A hidden tab does not hear that the user works in another one.
     if (user.appState === "OPEN" && isLonger && lockedPage() === mine) {
       endPageLock();
@@ -42,7 +41,7 @@ export function watchVaultEnd(client: QueryClient): () => void {
     clearTimeout(timer);
     planned = openEnd(client);
     if (planned === undefined) return;
-    const left = planned - serverNow();
+    const left = planned - Date.now();
     if (left <= 0) {
       void lockAtEnd(client).then(look);
       return;
