@@ -132,12 +132,12 @@ function listenForRequests(context: BrowserContext, report: Report) {
 /** Each browser test uses this "test". The lint refuses the one of Playwright. */
 export const test = base.extend<{ pageListeners: undefined }>({
   pageListeners: [
-    async ({ context }, use) => {
+    async ({ context, browserName }, use) => {
       const findings: string[] = [];
-      const browser = context.browser()?.browserType().name() ?? "";
       const report: Report = (kind, page, detail) => {
         const isPicture = page !== null && isInPicture(page);
-        if (isKnownLine({ kind, detail }, { browser, isPicture })) return;
+        if (isKnownLine({ kind, detail }, { browser: browserName, isPicture }))
+          return;
         // The detail can hold an address or a text of the page, so a stage does not show it.
         const shown =
           target.userSource === "local" ? hideCodes(detail).slice(0, 300) : "";
