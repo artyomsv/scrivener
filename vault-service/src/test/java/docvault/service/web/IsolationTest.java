@@ -3,10 +3,12 @@ package docvault.service.web;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import docvault.arch.Covers;
 import docvault.service.account.TestUsers;
 import docvault.service.db.AllRows;
+import docvault.service.db.Binder;
 import docvault.service.db.OneConnection;
 import docvault.service.db.PoolSettings;
 import docvault.service.ops.TestCertificate;
@@ -67,10 +69,14 @@ class IsolationTest {
         }
 
         @Override
-        public String rowsOf(String sub) {
+        public List<String> rowsOf(String sub) {
             return AllRows.of(connection, sub);
         }
     }
+
+    /** The IDs of the checks in the order in which they are stored. */
+    private static final String PLACES =
+            "SELECT string_agg(id::text, ' ' ORDER BY ctid) FROM session.unlock_check";
 
     private static Map<String, ApiOperation> all;
     private static List<ApiOperation> operations;
@@ -168,16 +174,16 @@ class IsolationTest {
             Rows rows = new Rows(connection);
             String a = users.add();
             String b = users.add();
-            String nothing = rows.rowsOf(a);
+            List<String> nothing = rows.rowsOf(a);
 
             users.addRow(a);
-            String before = rows.rowsOf(a);
+            List<String> before = rows.rowsOf(a);
             users.addRow(b);
 
             assertNotEquals(nothing, before);
             assertEquals(before, rows.rowsOf(a));
             users.addVault(a, "SETUP");
-            String withVault = rows.rowsOf(a);
+            List<String> withVault = rows.rowsOf(a);
             assertNotEquals(before, withVault);
 
             users.addLogLine(b);
@@ -185,5 +191,49 @@ class IsolationTest {
             users.addLogLine(a);
             assertNotEquals(withVault, rows.rowsOf(a));
         }
+    }
+
+    /** PostgreSQL moves a row with each UPDATE. After it, the same rows come in another order. */
+    @Test
+    void aMovedRowIsNoChangeAndAChangedRowIsNamed() {
+        try (OneConnection connection = new OneConnection();
+                TestUsers users = new TestUsers()) {
+            Rows rows = new Rows(connection);
+            String a = users.add();
+            users.addRow(a);
+            users.addVault(a, "ACTIVE");
+            rows.add("check", a);
+            rows.add("check", a);
+            List<String> before = rows.rowsOf(a);
+            String places = ask(connection, a, PLACES);
+
+            // A free place can stand before the other row, so one step is not always enough.
+            for (int step = 0; step < 200 && places.equals(ask(connection, a, PLACES)); step++) {
+                change(connection, a, "state = state");
+            }
+
+            assertNotEquals(places, ask(connection, a, PLACES), "the row did not move");
+            assertEquals("", RowChanges.between(before, rows.rowsOf(a)));
+            assertEquals(before, rows.rowsOf(a));
+
+            change(connection, a, "state = 'EXPIRED', ended_at = now()");
+            String changes = RowChanges.between(before, rows.rowsOf(a));
+            String wanted =
+                    "session.unlock_check \\(row [12] of 2 is gone, row [12] of 2 is new\\)";
+            assertTrue(changes.matches(wanted), changes);
+        }
+    }
+
+    private static void change(OneConnection connection, String sub, String values) {
+        String first = "(SELECT min(ctid) FROM session.unlock_check)";
+        String sql = "UPDATE session.unlock_check SET " + values + " WHERE ctid = " + first;
+        int changed = connection.asUser(sub, tx -> tx.update(sql, Binder.NONE));
+        assertEquals(1, changed);
+    }
+
+    private static String ask(OneConnection connection, String sub, String sql) {
+        return connection
+                .asUser(sub, tx -> tx.one(sql, Binder.NONE, row -> row.getString(1)))
+                .orElseThrow();
     }
 }
