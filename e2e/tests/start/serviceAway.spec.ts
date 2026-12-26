@@ -46,33 +46,41 @@ test(
     console.log(
       `workers ${String(workers.split("worker process").length - 1)}`,
     );
-    for (let round = 0; round < 4; round += 1) await askAll();
-    console.log(
-      `before ${await docker("inspect", "--format", ADDRESSES, SERVICE)}`,
-    );
+    /** What the name server of the container says about the name of the service. */
+    async function lookUp(): Promise<string> {
+      const start = Date.now();
+      const said = await run("docker", [
+        "exec",
+        "docvault-e2e-web-1",
+        "nslookup",
+        "vault-service.localhost",
+      ]).then(
+        ({ stdout }) => stdout,
+        (fault: unknown) => String((fault as { stdout?: string }).stdout),
+      );
+      return `${said.replaceAll(/\s+/g, " ")} (${String(Date.now() - start)} ms)`;
+    }
+    // No worker may know the address from before.
+    await new Promise((resolve) => setTimeout(resolve, 11_000));
+    console.log(`name before: ${await lookUp()}`);
     const zero = Date.now();
-    page.on("response", (answer) => {
-      if (answer.url().includes("/api/")) {
-        console.log(
-          `page ${String(Date.now() - zero)} ms: ${String(answer.status())}`,
-        );
-      }
-    });
     await docker("stop", SERVICE);
     console.log(`stopped ${String(Date.now() - zero)} ms`);
-    await page.goto("/");
+    console.log(`name away: ${await lookUp()}`);
+    console.log(`away: ${(await askAll()).join(" ")}`);
+    console.log(`name away: ${await lookUp()}`);
     await docker("start", SERVICE);
     console.log(
       `started ${String(Date.now() - zero)} ms ${await docker("inspect", "--format", ADDRESSES, SERVICE)}`,
     );
-    while (Date.now() - zero < 14_000) {
+    console.log(`name back: ${await lookUp()}`);
+    const started = Date.now();
+    while (Date.now() - started < 13_000) {
       const at = Date.now() - zero;
       console.log(`${String(at)} ms: ${(await askAll()).join(" ")}`);
       await new Promise((resolve) => setTimeout(resolve, 500));
     }
-    await expect(page.getByRole("link", { name: "Log in" })).toBeVisible({
-      timeout: 40_000,
-    });
-    console.log(`"Log in" ${String(Date.now() - zero)} ms`);
+    await page.goto("/");
+    await expect(page.getByRole("link", { name: "Log in" })).toBeVisible();
   },
 );
