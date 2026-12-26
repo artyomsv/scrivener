@@ -66,6 +66,7 @@ class ChildcarePapersTest {
 
     @Test
     void aFactThatIsMissingOrDoesNotFitIsAQuestion() {
+        assertValues();
         assertValues(field("costs_total", "0.50"));
         assertValues(field("costs_flat", "TEST-text"), field("costs_total", "0.50"));
         assertValues(field("costs_flat", "false"), field("meals_part", "0.50"));

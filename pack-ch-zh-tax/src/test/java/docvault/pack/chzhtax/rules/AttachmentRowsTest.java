@@ -109,6 +109,7 @@ class AttachmentRowsTest {
                 List.of(
                         only(rows("childcare_list", CHILDCARE)),
                         only(rows("health_list", BILL, notListed)),
+                        only(rows("health_list", BILL, notListed, money("amount_total", "0.01"))),
                         only(
                                 rows(
                                         "health_list",

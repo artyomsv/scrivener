@@ -13,6 +13,8 @@ export interface SecretFieldProps extends Omit<
   inputRef: RefObject<HTMLInputElement | null>;
   autoComplete: "new-password" | "current-password";
   readOnly?: boolean;
+  /** The page starts with the focus here, and not on its heading. */
+  isPageStart?: boolean;
   isShown: boolean;
   onShow: (isShown: boolean) => void;
   /** The full names of the button. They hold its words, "Show" and "Hide". */
@@ -32,6 +34,7 @@ export function SecretField({
   inputRef,
   autoComplete,
   readOnly = false,
+  isPageStart = false,
   isShown,
   onShow,
   showLabel,
@@ -56,6 +59,7 @@ export function SecretField({
           autoCapitalize="characters"
           spellCheck={false}
           readOnly={readOnly}
+          data-page-start={isPageStart ? "" : undefined}
           disabled={aria.isDisabled}
           aria-invalid={aria.isInvalid}
           aria-describedby={aria["aria-describedby"]}

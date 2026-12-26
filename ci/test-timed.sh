@@ -32,6 +32,8 @@ run() { # word for timed.sh... Leaves the files "log" and "summary". Prints the 
   echo "exit $code"
 }
 lines() { sed -E 's/[0-9]+ s/0 s/' "$1" | paste -sd '|' -; }
+# Without the seconds, else a slow machine changes the order.
+sorted_summary() { sed -E 's/[0-9]+ s/0 s/' "$work/summary" | LC_ALL=C sort | paste -sd '|' -; }
 
 test_checks() {
   same "one green check" "exit 0" "$(run TEST-a echo TEST-text)"
@@ -46,7 +48,10 @@ test_checks() {
     "$(run TEST-a bash -c "$meet" - "$work" a b -- TEST-b bash -c "$meet" - "$work" b a)"
   same "a red check among green ones" "exit 1" "$(run TEST-a true -- TEST-b false -- TEST-c true)"
   same "each check has its line" "- RED  0 s: TEST-b|- ok   0 s: TEST-a|- ok   0 s: TEST-c" \
-    "$(LC_ALL=C sort "$work/summary" >"$work/sorted" && lines "$work/sorted")"
+    "$(sorted_summary)"
+
+  same "a red check has its line while another one runs" "- RED  0 s: TEST-a|- ok   0 s: TEST-b" \
+    "$(run TEST-a false -- TEST-b bash -c 'for ((i = 0; i < TRIES; i++)); do ! grep -q TEST-a "$1/summary" || exit 0; sleep 0.1; done; exit 1' - "$work" >/dev/null && sorted_summary)"
 
   # TEST-b goes on only when timed.sh wrote the line of TEST-a. So the order never depends on a time.
   local late='for ((i = 0; i < TRIES; i++)); do ! grep -q TEST-a "$1/summary" || break; sleep 0.1; done; '
@@ -114,7 +119,8 @@ if [[ -z ${TIMED:-} ]]; then
   plant "one red check" 's/^    red=1$/    true/'
   plant "a red check among green ones" 's/|| code=$?$/|| true/'
   plant "two checks run at the same time" 's|</dev/null &$|</dev/null \& wait $! \|\| true|'
-  plant "the late check did its work" 's/^  result "$n" "$code"$/&; exit "$red"/'
+  plant "a red check has its line while another one runs" 's/^while \[\[ ${#running.*/wait "${!running[@]}" || true\n&/'
+  plant "the late check did its work" 's/^    result "$n" "$code"$/&; exit "$red"/'
   plant "a stop shows the log of an open check" '/^    tail /d'
   plant "wrong words start nothing" 's/-ge 2 ]] || usage/-ge 1 ]] || usage/'
   plant "a long time has a warning" 's/-gt $(($3 \* 60))/-gt 9999/'

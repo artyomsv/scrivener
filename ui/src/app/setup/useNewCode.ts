@@ -4,9 +4,20 @@ import { flushSync } from "react-dom";
 import { ApiFault } from "../../api/apiError";
 import { apiFetch } from "../../api/apiFetch";
 import { READS } from "../../api/queryKeys";
+import { startUnlockCheck } from "../../session/startCheck";
 import type { CodeToSave } from "../../session/VaultCodeForm";
 import { makeVaultCode, type StartedCheck } from "../../session/vaultCode";
 import type { CodeSheet } from "../../session/VaultCodeSheet";
+
+/** The answer of the method has no type yet, because the service does not have this path (E10-09). */
+function idOf(answer: unknown): string {
+  const id =
+    typeof answer === "object" && answer !== null && "id" in answer
+      ? answer.id
+      : undefined;
+  if (typeof id !== "string") throw new TypeError("An answer has no ID");
+  return id;
+}
 
 /** HIDDEN: no code yet. SHOWN: the code is on the page. AGAIN: a code was shown, and it is gone. */
 export type CodePart = "HIDDEN" | "SHOWN" | "AGAIN";
@@ -26,16 +37,6 @@ export interface NewCode {
   startCheck: () => Promise<StartedCheck>;
   /** The form is empty after a fault, and the sheet still has the code. */
   putBack: () => void;
-}
-
-/** The answers of two calls have no type yet, because the service does not have these paths (E10-09). */
-function idOf(answer: unknown, name = "id"): string {
-  const value =
-    typeof answer === "object" && answer !== null
-      ? (answer as Record<string, unknown>)[name]
-      : undefined;
-  if (typeof value !== "string") throw new TypeError("An answer has no ID");
-  return value;
 }
 
 /** Another tab has started again, so the vault or the method of this code is not there any more. */
@@ -149,16 +150,11 @@ export function useNewCode(): NewCode {
       }),
     startCheck: async () => {
       try {
-        const answer = await apiFetch("/api/vault/checks", {
-          method: "POST",
-          json: {
-            purpose: "ENROL_METHOD",
-            methodKind: "VAULT_CODE",
-            methodId: methodId.current,
-          },
-          userAction: true,
+        return await startUnlockCheck({
+          purpose: "ENROL_METHOD",
+          methodKind: "VAULT_CODE",
+          methodId: methodId.current,
         });
-        return { checkId: idOf(answer), vaultId: idOf(answer, "vaultId") };
       } catch (error) {
         if (isGone(error)) setPart("AGAIN");
         throw error;
