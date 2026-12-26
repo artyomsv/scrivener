@@ -52,6 +52,25 @@ final class SessionCall {
                 AGENT);
     }
 
+    /** Locks as the page does. A browser drops its cookie then, and this one still sends it. */
+    HttpResponse<String> lock(String scope) throws IOException, InterruptedException {
+        return send("/api/vault/lock", new JsonObject().put("scope", scope).encode());
+    }
+
+    /** A POST from our page. */
+    HttpResponse<String> send(String path, String body) throws IOException, InterruptedException {
+        return browser.send(
+                "POST",
+                path,
+                body,
+                "X-Docvault-Request",
+                "1",
+                "Origin",
+                "https://localhost:8443",
+                "Content-Type",
+                "application/json");
+    }
+
     /** For a place that permits no checked exception. */
     HttpResponse<String> startOrStop() {
         try {

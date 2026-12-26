@@ -19,8 +19,8 @@ import java.util.UUID;
 public class VaultSessionSweepDao {
 
     /** The idle end is never after the total end, so it alone says that a session has ended. */
-    private static final String DELETE_ENDED =
-            "DELETE FROM session.vault_session WHERE idle_ends_at <= now()";
+    private static final String USERS_WITH_ENDED =
+            "SELECT DISTINCT sub FROM session.vault_session WHERE idle_ends_at <= now()";
 
     private static final String DELETE_OLD_CHECKS =
             """
@@ -54,9 +54,12 @@ public class VaultSessionSweepDao {
                 VaultSessionDao::readMismatched);
     }
 
-    /** Gives the number of deleted sessions. */
-    public int deleteEnded(Tx tx) {
-        return tx.update(DELETE_ENDED, Binder.NONE);
+    /**
+     * The "sub" of each user with a session whose time is over. Each such session gets a line in
+     * the log of its user, and this role cannot write it. So VaultSessionDao deletes the rows.
+     */
+    public List<String> usersWithEnded(Tx tx) {
+        return tx.list(USERS_WITH_ENDED, Binder.NONE, row -> row.getString("sub"));
     }
 
     /**

@@ -1,0 +1,105 @@
+package docvault.service.session;
+
+import docvault.service.accesslog.AccessAction;
+import docvault.service.accesslog.AccessEvent;
+import docvault.service.accesslog.AccessLog;
+import docvault.service.accesslog.LockReason;
+import docvault.service.account.Login;
+import docvault.service.account.LoginEnded;
+import docvault.service.db.Sql;
+import docvault.service.db.Tx;
+import docvault.service.log.LogEvent;
+import docvault.service.log.SafeLog;
+import docvault.service.session.dao.VaultSessionDao;
+import docvault.service.web.VaultCookie;
+import io.vertx.ext.web.RoutingContext;
+import jakarta.enterprise.event.ObservesAsync;
+import jakarta.inject.Inject;
+import jakarta.inject.Singleton;
+import java.util.List;
+import java.util.Optional;
+
+/**
+ * Ends vault sessions (docs/spec/01, section 10.5). First the row goes, together with its line in
+ * the access log. From then on, each use of the key is refused. After it, a vault without another
+ * session leaves the memory, in another thread. So a lock never waits for running work.
+ */
+@Singleton
+public class VaultLock {
+
+    private final Sql sql;
+    private final VaultSessionDao sessions;
+    private final OpenVaults vaults;
+    private final AccessLog log;
+
+    @Inject
+    VaultLock(Sql sql, VaultSessionDao sessions, OpenVaults vaults, AccessLog log) {
+        this.sql = sql;
+        this.sessions = sessions;
+        this.vaults = vaults;
+        this.log = log;
+    }
+
+    /**
+     * Ends the session of this browser. A session of somebody else stays, also when the browser
+     * sends its cookie.
+     */
+    public void lockThis(RoutingContext context, Login login) {
+        SessionName.sentBy(context, login)
+                .flatMap(name -> sql.asUser(tx -> end(tx, name, LockReason.USER_LOCK)))
+                .ifPresent(ended -> dropAfter(List.of(ended)));
+        // Last, because after a fault the browser needs it for the next try.
+        VaultCookie.delete(context);
+    }
+
+    /** Ends all sessions of this user, in each browser. */
+    public void lockAll(RoutingContext context) {
+        dropAfter(sql.asUser(tx -> logged(tx, sessions.deleteAll(tx))));
+        VaultCookie.delete(context);
+    }
+
+    /** The logout goes on after a fault. Then the sessions stay until their idle end. */
+    void end(@ObservesAsync LoginEnded login) {
+        try {
+            dropAfter(
+                    sql.asKnownUser(
+                            SessionOwner.of(login),
+                            tx -> logged(tx, sessions.deleteOfLogin(tx, login.sid()))));
+        } catch (RuntimeException e) {
+            SafeLog.error(LogEvent.SESSION_END_FAILED, e);
+        }
+    }
+
+    /** Deletes the sessions of this user whose time is over. */
+    void endTimedOut(SessionOwner owner) {
+        dropAfter(sql.asKnownUser(owner, tx -> logged(tx, sessions.deleteTimedOut(tx))));
+    }
+
+    /**
+     * Ends one session in the transaction of the caller, who drops the vault after it.
+     *
+     * @param reason counts only for a session that is still valid and of this login
+     */
+    Optional<EndedSession> end(Tx tx, SessionName name, LockReason reason) {
+        Optional<EndedSession> ended = sessions.delete(tx, name.lookupId(), name.sid(), reason);
+        logged(tx, ended.stream().toList());
+        return ended;
+    }
+
+    private List<EndedSession> logged(Tx tx, List<EndedSession> ended) {
+        for (EndedSession session : ended) {
+            log.add(
+                    tx,
+                    new AccessEvent(
+                            AccessAction.VAULT_LOCKED,
+                            Optional.of(session.reason()),
+                            Optional.empty(),
+                            Optional.of(session.id().value())));
+        }
+        return ended;
+    }
+
+    private void dropAfter(List<EndedSession> ended) {
+        ended.stream().map(EndedSession::vault).distinct().forEach(vaults::dropWithoutSession);
+    }
+}
