@@ -77,7 +77,7 @@ test(
     await compare("ready", "step6-views");
     await compareGerman(
       "step6-de",
-      "Behalten Sie das Papier „Schlüssel Nr. 2, 01.01.1970“.",
+      "Behalten Sie das Papier «Schlüssel Nr. 2, 01.01.1970».",
     );
   },
 );

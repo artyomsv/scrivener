@@ -443,7 +443,7 @@ msgstr "Wiederherstellungsschlüssel auf Papier, geprüft."
 
 #. js-lingui-explicit-id
 msgid "setup.keep_paper"
-msgstr "Behalten Sie das Papier „{paper}“."
+msgstr "Behalten Sie das Papier «{paper}»."
 
 #. js-lingui-explicit-id
 msgid "setup.older_papers"
