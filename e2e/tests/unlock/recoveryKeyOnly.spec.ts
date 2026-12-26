@@ -8,6 +8,7 @@ import {
   newCodeField,
   press,
   showCode,
+  stepHeading,
 } from "../setup/setup.ts";
 import { codeField, openKeyFields } from "./unlock.ts";
 
@@ -36,11 +37,18 @@ test(
       await showCode(page);
       await vaultCode.readFrom(newCodeField(page));
       await press(page, "I have saved the code");
+      // The step before also has an element with the name "Vault code".
+      await expect(
+        stepHeading(page, "Enter the code that you saved"),
+      ).toBeFocused();
       await vaultCode.enter(codeField(page), "password app");
       await press(page, "Check the code");
       await press(page, "Show my recovery key");
       await vaultCode.readSheet(keySheet(page));
       await press(page, "I have the key on paper");
+      await expect(
+        stepHeading(page, "Type the key from the paper"),
+      ).toBeFocused();
       await vaultCode.enterKey(keyFields(page), "paste");
       await press(page, "Check the key");
       await page

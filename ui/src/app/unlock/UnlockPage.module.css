@@ -120,3 +120,10 @@
     padding: var(--space-6) var(--space-5) var(--space-5);
   }
 }
+
+/* All 9 fields in one row, also when a scroll bar takes some of the width. */
+@media (min-width: 80rem) {
+  .way.key [role="group"] > :first-child {
+    grid-template-columns: repeat(9, minmax(0, 1fr));
+  }
+}
