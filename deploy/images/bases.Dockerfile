@@ -39,6 +39,8 @@ RUN apk --no-cache upgrade && apk --no-cache add age bash postgresql18-client rc
 # The packages of Python have their hashes, so they come from pypi.org as they were checked.
 # hadolint ignore=DL3006
 FROM ${FOREIGN_PYTHON} AS docproc-packages
+# No compiled files: they hold a time, so each build would be different. This costs about 0.3 s at the start of
+# each job. Measure again when the OCR packages come (artyomsv/scrivener#400).
 COPY docproc/requirements.txt /build/
 RUN python -m venv --without-pip /opt/venv \
   && python -m pip --python /opt/venv/bin/python install --quiet --disable-pip-version-check --no-cache-dir \

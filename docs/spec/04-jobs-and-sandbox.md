@@ -1220,7 +1220,7 @@ Memory check: one AI request of 8 MiB is held up to two times (object and new by
 
 | Part | Rule |
 |---|---|
-| Base | Slim Python image by digest, German locale |
+| Base | Empty. Python and the German locale come from the slim Python image by digest, see below |
 | ClamAV | `clamscan` only. No daemon, no `freshclam`, no signatures in the image |
 | PDF and images | pypdfium2 (through docling), Pillow |
 | Layout and tables | docling, CPU build |
@@ -1228,10 +1228,10 @@ Memory check: one AI request of 8 MiB is held up to two times (object and new by
 | Barcodes | A PDF417 reader, chosen with `STATEMENT_IMPORT` (S). Not in the MVP image |
 | Crypto | Tink for Python 1.16.1, in one file `docproc/crypto.py`. The rules for it are in [01, section 5](01-keys-and-sessions.md#5-envelopes) |
 | Models | In the image under `/models`, listed in `models.lock` with source, licence and SHA-256. The build fails if a hash is different |
-| Not in the image | A shell, a package manager, the programs curl, wget and git, a compiler, test files |
+| Not in the image | A shell, a package manager, the public certificates (section 9.2, rule 3: only the certificate of the gateway counts), the programs curl, wget and git, a compiler, test files |
 | In the image, although it can use a network | The library `libcurl`. ClamAV of Debian needs it. Only the program `curl` is forbidden. The wall against the network is section 17, not this list |
 
-**How a file comes into the image.** The image starts empty. `deploy/images/docproc-root.py` runs in the build and copies Python, our packages, the German locale, the public certificates and two users. It asks the loader of Debian which libraries these programs need, and copies them with the entry and the licence text of their package. A new Python package, for example for OCR, is one row in `docproc/requirements.txt`: its libraries come by themselves. A program of Debian, for example ClamAV, is one more package in `bases.Dockerfile` and one path in the list `PROGRAMS`. Models are a layer of their own. A library that no file names, because a program loads it later by its name, is found by the tests that run inside of the image.
+**How a file comes into the image.** The image starts empty. `deploy/images/docproc-root.py` runs in the build and copies Python, our packages, the German locale and two users. It asks the loader of Debian which libraries these programs need, and copies them with the entry and the licence text of their package. A new Python package, for example for OCR, is one row in `docproc/requirements.txt`. The libraries that it needs are found and copied, but only from packages that are in the stage `docproc-system` of `bases.Dockerfile`: so a new one of Debian is added there. When it is not there, the build stops and names it. A program of Debian, for example ClamAV, is one more package in this stage and one path in the list `PROGRAMS`. Models are a layer of their own. A library that no file names, because a program loads it later by its name, is found by the tests that run inside of the image.
 
 **First image.** It has Python, the locale, Tink and the check of the schemas, and it runs the whole job channel. It has no ClamAV, no docling and no model yet. A job type without its part ends with `internal_error` before its input is read. The parts come with the tickets of E17 and E18, and with them the values for docling and ONNX Runtime in the next line.
 

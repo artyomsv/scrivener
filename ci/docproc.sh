@@ -52,13 +52,33 @@ test_image() {
   "$python" -m pip install --quiet --disable-pip-version-check --no-cache-dir --no-deps --only-binary :all: \
     --require-hashes --target "$tree/tools" --requirement docproc/dev/requirements.txt
   chmod -R a+rX "$tree"
-  # The image has no openssl program. The one of this machine works with the libraries of the image.
+  in_image -m pytest --override-ini=verbosity_test_cases=1
+  # The control: Docker lays an empty file over one library of Debian. The tests must see it, and for this reason.
+  if in_image --volume /dev/null:/usr/lib/x86_64-linux-gnu/libstdc++.so.6:ro -- -m pytest >"$work/log" 2>&1 ||
+    ! grep -q 'libstdc++.so.6: file too short' "$work/log"; then
+    tail -n 40 "$work/log"
+    echo "docproc: the tests did not see that a library is missing" >&2
+    exit 1
+  fi
+  echo "ok   planted fault: the tests see a missing library"
+}
+
+# The image has no openssl program. The one of this machine works with the libraries of the image.
+in_image() { # [word of docker run... --] word of Python...
+  local tree=$work/test more=()
+  if [[ $1 == --volume ]]; then
+    while [[ $1 != -- ]]; do
+      more+=("$1")
+      shift
+    done
+    shift
+  fi
   docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges --memory 2g \
     --tmpfs /tmp:size=512m,mode=1777,noexec,nosuid,nodev --volume "$tree:/test:ro" --volume "$JAVA_HOME:/jdk:ro" \
     --volume "$(command -v openssl):/usr/local/bin/openssl:ro" --workdir /test/docproc \
     --env TMPDIR=/tmp --env HOME=/tmp --env JAVA_HOME=/jdk --env PYTHONPATH=/test/tools \
     --env "DOCVAULT_TEST_CLASSPATH=${classpath#:}" --env DOCVAULT_TEST_GATEWAY=/test/gateway \
-    --entrypoint python docproc:local -m pytest --override-ini=verbosity_test_cases=1
+    ${more[@]+"${more[@]}"} --entrypoint python docproc:local "$@"
 }
 
 if [[ ${1:-} == image ]]; then
@@ -103,10 +123,13 @@ check() { # title, module and its words...
   fi
 }
 
+# It builds the image and is in no package. The settings are those of docproc.
+builder=../deploy/images/docproc-root.py
 # Each check runs, also after a red one. pytest ends with an error when it finds no test.
-check "format of Python" ruff format --no-cache --check .
-check "faults that Ruff knows" ruff check --no-cache .
+check "format of Python" ruff format --config pyproject.toml --no-cache --check . "$builder"
+check "faults that Ruff knows" ruff check --config pyproject.toml --no-cache . "$builder"
 check "types of Python" mypy --cache-dir /dev/null
+check "types of the program that builds the image" mypy --cache-dir /dev/null "$builder"
 # The name of each test, but no page of bytes for a red one.
 check "tests of docproc" pytest --override-ini=verbosity_test_cases=1
 exit "$red"

@@ -7,7 +7,7 @@ cd "$(dirname "$0")/.."
 
 work=$(mktemp -d)
 clean_up() {
-  docker image rm --force test-parts:{entry,library,licence} >/dev/null 2>&1 || true
+  docker image rm --force test-parts:{entry,library,licence,lost} >/dev/null 2>&1 || true
   rm -rf "$work"
 }
 trap clean_up EXIT
@@ -53,6 +53,9 @@ check "planted fault: a library of no package" 1 \
 plant licence <<<$'FROM docproc:local\nCOPY empty /usr/share/doc/zlib1g/copyright'
 check "planted fault: a package without its licence text" 1 "zlib1g has no licence text" \
   test-parts:licence "$work/licence.json"
+plant lost <<<$'FROM scratch\nCOPY empty /TEST'
+check "planted fault: docproc without the list of its packages" 1 "the image has no list of its packages" \
+  test-parts:lost "$work/lost.json"
 jq 'del(.components[] | select(.name == "zlib1g"))' "$list" >"$work/short.json"
 check "planted fault: a package that the parts list does not have" 1 "zlib1g is not in the parts list" \
   docproc:local "$work/short.json"

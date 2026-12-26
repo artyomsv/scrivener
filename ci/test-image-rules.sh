@@ -114,6 +114,14 @@ RUN rm /licenses/NOTICE
 USER 10010:10010"
 finds "a missing licence file" vault-service licences licences "there is no /licenses/NOTICE"
 
+make rights "FROM $service
+USER 0
+RUN for one in owner group all; do echo TEST >/app/TEST-$one; done \
+  && chmod 4755 /app/TEST-owner && chmod 2755 /app/TEST-group && chmod 666 /app/TEST-all
+USER 10010:10010"
+finds "files with too many rights" vault-service rights rights "/app/TEST-owner has the rights -rwsr-xr-x" \
+  "/app/TEST-group has the rights -rwxr-sr-x" "/app/TEST-all has the rights -rw-rw-rw-"
+
 make key "FROM $service
 COPY TEST-settings.txt /app/TEST-settings.txt
 USER 0

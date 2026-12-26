@@ -104,6 +104,17 @@ rule_licences() {
   done
 }
 
+# A program that runs with the rights of its owner, and a file that each process can change. Only files: "/tmp"
+# is a folder that all can write.
+rule_rights() {
+  awk '$1 ~ /^[-h]/ && ($1 ~ /^...[sS]/ || $1 ~ /^......[sS]/ || $1 ~ /^........w/) {
+    rights = $1
+    sub(/^([^ ]+ +){5}/, "")
+    print "/" $0 " has the rights " rights
+  }' "$folder/rights" >"$folder/open"
+  each_broken "" <"$folder/open"
+}
+
 # Also looks at the layers below, because a file that a later layer deletes is still in the image.
 rule_secrets() {
   local layer count=0
@@ -186,8 +197,11 @@ check_image() { # name, image
   docker image inspect "$image" >"$folder/image.json" 2>/dev/null || fail "there is no image $image on this machine"
   # It never starts. An image can be without a command, so it gets one.
   container=$(docker create --network none "$image" TEST) || fail "cannot look into $image"
-  docker export "$container" | tar -t | grep -v '/$' >"$folder/files" || fail "cannot list the files of $image"
-  for rule in user labels licences secrets "${words[@]:1}"; do
+  docker export "$container" >"$folder/all.tar" || fail "cannot read $image"
+  tar -t -f "$folder/all.tar" | grep -v '/$' >"$folder/files" || fail "cannot list the files of $image"
+  tar -t -v --numeric-owner -f "$folder/all.tar" >"$folder/rights" || fail "cannot list the rights of $image"
+  rm "$folder/all.tar"
+  for rule in user labels licences rights secrets "${words[@]:1}"; do
     red=0
     "rule_$rule"
     if [[ $red -eq 0 ]]; then echo "ok   $name: $rule"; else all_red=1; fi

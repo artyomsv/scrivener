@@ -23,6 +23,10 @@ clean_up() {
 }
 trap clean_up EXIT
 
+# These images must have a list of packages. Without this, an image that loses its list would look like one
+# that never had packages of Debian.
+debian=" docproc "
+
 fail() {
   echo "image-parts: $1" >&2
   exit 2
@@ -62,6 +66,10 @@ check_image() { # name, image, parts list
   if ! docker cp "$container:/var/lib/dpkg/status" - >/dev/null 2>&1; then
     docker rm "$container" >/dev/null
     container=""
+    if [[ $debian == *" $name "* ]]; then
+      images=$((images + 1))
+      broken "the image has no list of its packages, /var/lib/dpkg/status"
+    fi
     return
   fi
   images=$((images + 1))

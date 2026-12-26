@@ -365,8 +365,9 @@ print(*sorted(os.listdir("/licenses/libraries")), sep="\n")'
   # Without this locale in the image, the answer has a warning and another name.
   same "docproc: the locale is German" $'de_DE.UTF-8\nUTF-8' "$(in_image docproc python -c 'import locale, os
 print(os.environ["LANG"], locale.setlocale(locale.LC_ALL, "") and locale.nl_langinfo(locale.CODESET), sep="\n")')"
-  same "docproc: Python finds the public certificates" True \
-    "$(in_image docproc python -c 'import ssl; print(len(ssl.create_default_context().get_ca_certs()) > 100)')"
+  # It trusts only the certificate of its gateway (part 04, section 9.2).
+  same "docproc: no public certificate is in the image" 0 \
+    "$(in_image docproc python -c 'import ssl; print(len(ssl.create_default_context().get_ca_certs()))')"
   # The packages without a licence text in their folder. "docproc.Dockerfile" adds the text of each.
   same "docproc: each package has its licence text" $'9 packages\nbazel_runfiles\nPyPI~bazel-runfiles.txt' \
     "$(in_image docproc python -c "$licences")"

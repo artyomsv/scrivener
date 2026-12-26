@@ -74,8 +74,6 @@ own      docproc        app/contract/v1/*.json  Our schemas of the job contract
 own      docproc        app/docproc/*.py  Our program
 foreign  docproc        etc/ld.so.cache  ldconfig writes the list of the libraries
 foreign  docproc        etc/nsswitch.conf  A setting that the install of Debian writes
-foreign  docproc        etc/ssl/certs/ca-certificates.crt  The public certificates in one file
-own      docproc        opt/venv/.gitignore  The Python environment of our build. Python writes this file
 own      docproc        opt/venv/bin/*  The Python environment of our build
 own      docproc        opt/venv/pyvenv.cfg  The Python environment of our build
 foreign  docproc        opt/venv/lib/python3.*/site-packages/*.dist-info/RECORD  The list of the files of a Python package
