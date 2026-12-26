@@ -16,7 +16,7 @@ import { type TextFunction, useText } from "../i18n/useText";
 import type { SecretKind } from "./unlockSecret";
 import {
   sendVaultCode,
-  type StartCheck,
+  type CheckStarter,
   VAULT_CODE_USES,
   type VaultCodeProblem,
   type VaultCodeResult,
@@ -40,7 +40,7 @@ interface CommonProps {
   busyLabel: string;
   submitIcon?: IconName;
   /** Starts the check on the server. It gets the kind and never the code. */
-  startCheck: StartCheck;
+  startCheck: CheckStarter;
   onPassed: (kind: SecretKind, answer: unknown) => void;
   /** The sentence for what a call threw, for example an ApiFault. */
   faultText: (fault: unknown) => string;
