@@ -210,7 +210,7 @@ def test_a_short_word_between_two_columns_does_not_join_them() -> None:
     assert [row.index(f"0000000.0{at}") for at, row in enumerate(cells) if at] == [1, 2, 1, 2]
 
 
-@pytest.mark.parametrize(("gap", "cells"), [(3, 1), (3.1, 2)])
+@pytest.mark.parametrize(("gap", "cells"), [(3.1, 1), (3.3, 2)])
 def test_two_amounts_with_a_small_gap_are_two_cells(gap: float, cells: int) -> None:
     rows = table(*[[(50, "a"), (200, "0.01"), (220 + gap, "0.02")]] * 2)
     ((_, text),) = found(*rows)
@@ -229,7 +229,7 @@ def test_an_amount_with_a_space_is_one_cell(amounts: tuple[str, str]) -> None:
 
 
 @pytest.mark.covers("FR-22")
-@pytest.mark.parametrize("gap", [4, 6])
+@pytest.mark.parametrize("gap", [4, 4.6, 5.4, 6])
 def test_a_quantity_beside_a_price_is_a_cell_of_its_own(gap: int) -> None:
     rows = table(*[[(50, "a"), (200, "1"), (205 + gap, "000.01")]] * 2)
     ((_, text),) = found(*rows)

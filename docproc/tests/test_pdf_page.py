@@ -183,15 +183,33 @@ def test_a_hidden_sign_does_not_join_two_numbers() -> None:
     ],
 )
 def test_the_sign_of_a_note_is_no_digit_of_an_amount(turn: str, x: int, y: int) -> None:
-    for rise in (4, -1.5):
-        behind = f"(100) Tj /F 6 Tf {rise} Ts (2) Tj"
-        before = f"/F 6 Tf {rise} Ts (2) Tj /F 10 Tf 0 Ts (100) Tj"
+    # The last one is what a browser makes.
+    for size, rise in ((6, 4), (6, -1.5), (8.33, 3.33)):
+        behind = f"(100) Tj /F {size} Tf {rise} Ts (2) Tj"
+        before = f"/F {size} Tf {rise} Ts (2) Tj /F 10 Tf 0 Ts (100) Tj"
         for signs, result in ((behind, "100 2"), (before, "2 100")):
             page = (
                 text(x, y, LINE, turn=turn) + f"BT /F 10 Tf {turn} 300 400 Tm {signs} ET".encode()
             )
 
             assert result in [words for _, words in blocks(read(pdf(page)))]
+
+
+@pytest.mark.covers("FR-22")
+@pytest.mark.parametrize(("font", "gap"), [("Courier", 6), ("Helvetica", 5)])
+def test_a_quantity_and_a_price_with_their_unit(font: str, gap: float) -> None:
+    """In Courier the gap is one letter wide, so nobody can say that these are two numbers."""
+    objects = {3: f"<< /Type /Font /Subtype /Type1 /BaseFont /{font} >>".encode()}
+    width = 6 if font == "Courier" else 5.56
+    rows = b"".join(
+        text(50, 700 - 14 * at, "TEST-item")
+        + text(200, 700 - 14 * at, "1")
+        + text(200 + width + gap, 700 - 14 * at, "100.00 CHF")
+        for at in range(5)
+    )
+    first = blocks(read(pdf(rows, "", objects)))[0][1].split("\n")[0]
+
+    assert first.split("\t")[1:] == (["1 100.00 CHF"] if font == "Courier" else ["1", "100.00 CHF"])
 
 
 @pytest.mark.parametrize("small", [5, 8, 9.9])

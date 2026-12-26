@@ -15,7 +15,7 @@ from docproc.text_layer import UNKNOWN, Character
 MAX_CHARACTERS = 200_000
 MAX_WORDS = 50_000
 MIN_GAP = 0.1  # of the size of the text
-SMALL_SIGN = 0.8  # of the size of the sign beside it
+SMALL_SIGN = 0.95  # of the size of the sign beside it. A browser makes a raised sign with 0.83
 
 _SOFT_HYPHEN = "\u00ad"
 

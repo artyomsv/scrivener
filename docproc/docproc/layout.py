@@ -17,7 +17,7 @@ from docproc.text_layer import Character, Layer
 # In heights of the text.
 SAME_LINE = 0.35  # between the lines on which two words stand, of the lower one
 SAME_CELL = 0.7  # between two words side by side
-SAME_NUMBER = 0.3  # between two numbers: they can be two amounts in two columns
+SAME_NUMBER = 0.32  # between two numbers: they can be two amounts in two columns
 SAME_BLOCK = 0.7  # between two lines
 SAME_TABLE = 1.5  # between two rows
 OTHER_SIZE = 1.15
@@ -143,7 +143,7 @@ def _joined(row: _Row) -> _Row:
     for piece in row:
         height = min(piece.height, groups[-1][1][-1][3] - groups[-1][1][-1][1]) if groups else 0
         gap = piece.box[0] - end
-        numbers = groups and _are_two_numbers(groups[-1][0][-1].text, piece, gap)
+        numbers = groups and _are_two_numbers(groups[-1][0][-1], piece.words[0])
         if groups and gap <= (SAME_NUMBER if numbers else SAME_CELL) * height:
             groups[-1][0].extend(piece.words)
             groups[-1][1].append(piece.box)
@@ -154,13 +154,16 @@ def _joined(row: _Row) -> _Row:
     return [_Piece(words, around(boxes)) for words, boxes in groups]
 
 
-def _are_two_numbers(one: str, piece: _Piece, gap: float) -> bool:
-    """Not when the gap is one letter wide, as in a font with a fixed width, and they fit together."""
-    other = piece.words[0].text
-    letter = (piece.box[2] - piece.box[0]) / (sum(len(word.text) + 1 for word in piece.words) - 1)
-    is_one = _BEGIN.fullmatch(one) and _NEXT.fullmatch(other) and abs(gap - letter) < letter / 20
-    return not is_one and all(
-        any(map(str.isdigit, word)) and not any(map(str.isalpha, word)) for word in (one, other)
+def _are_two_numbers(one: Word, other: Word) -> bool:
+    """Not when they fit together, and each letter and the gap have the same width."""
+    if _BEGIN.fullmatch(one.text) and _NEXT.fullmatch(other.text):
+        first, second = ((word.box[2] - word.box[0]) / len(word.text) for word in (one, other))
+        gap = other.box[0] - one.box[2]
+        if max(abs(first - second), abs(gap - second)) < second / 20:
+            return False
+    return all(
+        any(map(str.isdigit, word.text)) and not any(map(str.isalpha, word.text))
+        for word in (one, other)
     )
 
 
