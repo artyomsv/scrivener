@@ -14,7 +14,8 @@ export const REASONS = {
 
 /**
  * Opens the welcome page as after a logout: the reason is in the tab before the app starts. The first load
- * only gives the tab a page that can store it. A start script for this did not work in Firefox.
+ * only gives the tab a page that can store it. A start script cannot do this in Firefox: it also runs in
+ * the empty document before the first page, which has no storage and an empty address.
  */
 export async function openWithReason(page: Page, reason: string) {
   await page.goto("/welcome");
