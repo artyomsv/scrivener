@@ -809,7 +809,7 @@ All errors under `/api`, `/internal` and `/job` use `application/problem+json` (
 | 422 | `too_many_files` | Upload limit |
 | 422 | `vault_full` | Size or document limit of the vault |
 | 422 | `too_many_documents` | More documents than an agent run allows |
-| 422 | `year_not_supported` | The pack has no return for this year |
+| 422 | `year_not_supported` | The pack has no return for this year, does not take this year at all, or is not enabled |
 | 423 | `vault_locked` | The vault is not open in this browser. The UI shows the unlock page, never the login |
 | 429 | `too_many_requests` | With `Retry-After` |
 | 429 | `ai_limit_reached` | Monthly AI limit |
