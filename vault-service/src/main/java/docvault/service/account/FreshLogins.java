@@ -12,6 +12,9 @@ import org.eclipse.microprofile.config.inject.ConfigProperty;
 /**
  * Has the person typed the password a short time ago (docs/spec/01, section 12.2)? An action asks
  * this when it needs the person but no open vault.
+ *
+ * <p>An old copy of the login cookie becomes fresh too when the person logs in again. So no new
+ * action uses this rule before that limit is gone, or before a new security review.
  */
 @Singleton
 public class FreshLogins {

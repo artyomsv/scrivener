@@ -14,6 +14,7 @@ import jakarta.inject.Inject;
 import java.net.http.HttpResponse;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -103,9 +104,12 @@ class KeycloakFreshLoginTest {
         waitUntilTheLoginIsOld();
         assertOld(browser);
         KeycloakBrowser thief = browser.copy();
+        Instant endOfItsToken = Instant.now().plus(TestKeycloak.TOKEN_LIFE).plusSeconds(1);
 
         logInAgain(browser);
-        Thread.sleep(TestKeycloak.TOKEN_LIFE.plusSeconds(1));
+        // The login itself took a part of this time, so the new one is still fresh after it.
+        Duration left = Duration.between(Instant.now(), endOfItsToken);
+        Thread.sleep(left.isNegative() ? Duration.ZERO : left);
 
         assertEquals(200, thief.get(ACTION).statusCode());
     }

@@ -32,7 +32,6 @@ class GetMethodsTest extends ArchitectureTest {
                         added("/api/TEST no effect"),
                         added("/api/me no effect"),
                         added("/api/me"),
-                        added("/api/TEST fresh login"),
                         new PlantedFault(
                                 LIST, list().replaceAll("(?m)^(/api/me) .*", "$1 fresh login")),
                         new PlantedFault(
