@@ -27,10 +27,12 @@ login:
   url: https://id.invalid/realms/docvault
   addressRanges: [192.0.2.20/32]
 
-# The live S3 storage. The IDs of the two keys are not secret (part 09, section 12.2).
+# The live S3 storage. The IDs of the three keys are not secret (part 09, section 12.2).
 storage:
   endpoint: https://s3.invalid
+  region: us-east-1
   provider: Other
+  appKeyId: app
   backupReadKeyId: backup_read
   backupStatusKeyId: backup_status
   addressRanges: [192.0.2.30/32]
@@ -57,7 +59,9 @@ secrets:
   databaseBackup: docvault-db-backup
   databaseKeycloakBackup: docvault-db-keycloak-backup
   databaseLogClean: docvault-db-logclean
-  # Key "secret": the secrets of the S3 keys (part 09, section 12.2). Only the backup jobs get them.
+  # Key "secret": the secrets of the S3 keys (part 09, section 12.2). Only vault-service gets the
+  # first one, only the backup jobs get the others.
+  storageApp: docvault-s3-app
   storageBackupRead: docvault-s3-backup-read
   storageBackupStatus: docvault-s3-backup-status
   backupPlace: docvault-s3-backup

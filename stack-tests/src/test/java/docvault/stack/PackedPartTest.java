@@ -174,25 +174,50 @@ class PackedPartTest {
         return page.array();
     }
 
-    /**
-     * Each wrong value of each of the first bytes that stops the unpacking, with a page after it.
-     */
     @Test
     void aRealPartThatBreaksAtItsStartIsAFault() {
-        byte[] page = databasePage(seeded(6));
+        assertEquals(0, missedOfTenThousand(PROSE, true));
+        assertEquals(0, missedOfTenThousand(PROSE, false));
+    }
+
+    /** The packed form has about 45 bytes, so a part of the 64 bytes is not of it. */
+    @Test
+    void aShortPartThatBreaksAtItsStartIsSeldomMissed() {
+        int beforeZeros = missedOfTenThousand("TEST CANARY-packed-", true);
+        int beforeRows = missedOfTenThousand("TEST CANARY-packed-", false);
+
+        assertTrue(beforeZeros < 100, beforeZeros + " of 10000 before zeros");
+        assertTrue(beforeRows < 400, beforeRows + " of 10000 before rows");
+    }
+
+    /** The known gap (docs/spec/10, section 8): so few bytes before zeros can be numbers too. */
+    @Test
+    void aVeryShortPartBeforeZerosIsNoFault() {
+        assertEquals(10_000, missedOfTenThousand("TEST ", true));
+    }
+
+    /**
+     * Packs this text with 16 fixed random signs after it, 200 times. In each part it changes one
+     * of the first bytes, and each time that this stops the unpacking, the search must see it.
+     */
+    private static int missedOfTenThousand(String text, boolean isBeforeZeros) {
+        Random random = seeded(6);
         int broken = 0;
-        for (byte[] real : List.of(Packed.gzip(PROSE.getBytes(UTF_8)), Packed.gzip(TEXT))) {
-            for (int at = 10; at < 50; at++) {
-                for (int value = 0; value < 256; value += 5) {
-                    byte[] changed = Packed.join(changed(real, at, value), page);
-                    if (breaks(changed)) {
-                        broken++;
-                        assertFault(Reason.DAMAGED, changed);
-                    }
+        int missed = 0;
+        for (int round = 0; round < 200; round++) {
+            String sign = HexFormat.of().toHexDigits(random.nextLong());
+            byte[] real = Packed.gzip((text + sign).getBytes(UTF_8));
+            byte[] after = isBeforeZeros ? new byte[PAGE] : databasePage(random);
+            for (int at = 10; at < Math.min(50, real.length - 8); at++) {
+                byte[] changed = Packed.join(changed(real, at, random.nextInt(256)), after);
+                if (breaks(changed)) {
+                    broken++;
+                    missed += reasons(search(changed)).equals(Set.of(Reason.DAMAGED)) ? 0 : 1;
                 }
             }
         }
         assertTrue(broken > 500, broken + " parts were broken");
+        return missed * 10_000 / broken;
     }
 
     /** What the unpacker of Java says about the data after a gzip header of 10 bytes. */
