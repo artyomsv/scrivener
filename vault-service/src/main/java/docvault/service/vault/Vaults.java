@@ -23,6 +23,19 @@ public class Vaults {
         return dao.mine(tx);
     }
 
+    /**
+     * Holds the row of the own vault until the transaction ends (docs/spec/02, rule R4). A feature
+     * calls it before it reads the locked facts that must be there only once. Another caller waits
+     * here, but reading goes on.
+     *
+     * @param vault as this transaction loaded it, before it waited
+     * @return false when the vault is gone or got a new key in the meantime. The open vault of the
+     *     caller opens no record then
+     */
+    public boolean holdRow(Tx tx, VaultRef vault) {
+        return dao.lockMyRow(tx).filter(now -> now.ref().epoch() == vault.epoch()).isPresent();
+    }
+
     /** The state of the vault of the user of this transaction. Empty when this user has none. */
     public Optional<VaultState> myState(Tx tx) {
         return dao.myState(tx);
