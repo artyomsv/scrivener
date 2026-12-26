@@ -26,6 +26,10 @@ const PIECE = `${SIGN}{4}(?:-${SIGN}{4}){2,}`;
 const FORMS = new RegExp(`${WHOLE}|${PIECE}`, "g");
 const TITLE = /^\s*\d+\) .*› (.+?)\s*─*$/;
 
+// The rest of the line can hold a piece that is too short for a find. A code has no small letter, so
+// only a capital letter before one is of another word.
+const REST = /\(HERE\)|[0-9A-Z](?![a-z])/g;
+
 /** Each find as {test, length, line}. The line holds "(HERE)" in the place of the find. */
 export function findCodes(log) {
   const text = log.replaceAll(MARKS, "");
@@ -43,8 +47,10 @@ export function findCodes(log) {
     finds.push({
       test: titles.findLast((title) => title !== undefined) ?? "no test",
       length: found.length,
-      // The rest of the line can hold one more.
-      line: line.replaceAll(FORMS, "(HERE)").slice(0, 200),
+      line: line
+        .replaceAll(FORMS, "(HERE)")
+        .replaceAll(REST, (sign) => (sign === "(HERE)" ? sign : "*"))
+        .slice(0, 200),
     });
   }
   return finds;

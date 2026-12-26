@@ -19,6 +19,13 @@ test("a find has its test, its length and its place, and not the code", () => {
   assert.ok(!JSON.stringify([first, others]).includes(CODE.slice(0, 9)));
 });
 
+test("the line shows no piece of a code that is too short for a find", () => {
+  const [{ line }] = findCodes(
+    `Expected: "${CODE.slice(0, 19)}??${CODE.slice(21, 25)} R4"`,
+  );
+  assert.equal(line, 'Expected: "(HERE)??***- **"');
+});
+
 test("each way to stand in a log", () => {
   const ways = {
     "no hyphen": CODE.replaceAll("-", ""),
