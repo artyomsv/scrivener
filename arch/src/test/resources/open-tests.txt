@@ -91,8 +91,8 @@ T-SES-05
 T-SES-06
 T-SES-07
 T-SES-09
-# T-SES-10 is written only for L61. The memory of the indexes (L60) comes with the index, so this
-# note stays until then.
+# T-SES-10 is written only for L61. The memory of the indexes (L60) needs the size of a stored index
+# (docs/spec/05, section 14.5, step 1), so this note stays until slice 14 there.
 T-SRC-02
 T-SRC-03
 T-UIX-01
