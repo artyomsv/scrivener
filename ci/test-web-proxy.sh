@@ -3,8 +3,9 @@
 # first part of T-UPL-02: a body of 50 MB with a marker goes through web in both directions, slowly, and
 # web writes it to no file. The same for a body of 32 bytes, the size of an unlock key. The part of
 # vault-service comes with its upload path.
-# Also: a service that is stopped or hangs, limits, the forwarded headers and paths, the certificate of the service, its new address, and a
-# log without a path. Planted faults in web/nginx.conf must turn the named cases red.
+# Also: a service that is stopped or hangs, limits, the forwarded headers and paths, the certificate of the
+# service, its new address, and a log without a path. Planted faults in web/nginx.conf must turn the named
+# cases red.
 #
 #   ci/test-web-proxy.sh
 #

@@ -483,6 +483,7 @@ http {
   resolver ${DOCVAULT_RESOLVER} valid=10s;            # the name server of the container
   resolver_timeout          2s;
   proxy_connect_timeout     2s;           # only until the TLS connection is there
+  proxy_next_upstream_timeout 2s;         # then no try with a second address
   proxy_set_header Host              ${DOCVAULT_PUBLIC_HOST_PORT};
   proxy_set_header X-Forwarded-Host  ${DOCVAULT_PUBLIC_HOST_PORT};
   proxy_set_header X-Forwarded-Proto https;
