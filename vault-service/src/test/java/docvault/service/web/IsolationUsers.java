@@ -17,7 +17,7 @@ import java.util.stream.Collectors;
  * The users of T-ISO-01 and T-ISO-03 (docs/spec/10, section 6.1). A owns the records and has all
  * roles. B is the attacker, with an own vault and no role. The other attackers are a user without a
  * vault, and one user for each role. Each has a real "sub", and with a vault also one record of
- * each kind. No vault is open, because no vault session exists yet.
+ * each kind. No vault is open. The first route with the state V needs an open vault for B.
  */
 final class IsolationUsers implements AutoCloseable {
 

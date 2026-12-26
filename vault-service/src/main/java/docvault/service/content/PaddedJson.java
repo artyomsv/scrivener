@@ -16,8 +16,10 @@ import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import docvault.crypto.NotOpened;
 import docvault.crypto.PaddingFrame;
 import docvault.pack.api.Money;
+import docvault.pack.api.Operand;
 import java.io.IOException;
 import java.math.BigDecimal;
+import java.util.Optional;
 
 /** JSON in its padding frame, the inside of each locked record (part 02, sections 9 and 11). */
 public final class PaddedJson {
@@ -26,6 +28,7 @@ public final class PaddedJson {
             JsonMapper.builder()
                     .addModules(new Jdk8Module(), new JavaTimeModule())
                     .addMixIn(Money.class, MoneyForm.class)
+                    .addMixIn(Operand.class, OperandForm.class)
                     .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS)
                     .enable(StreamReadFeature.STRICT_DUPLICATE_DETECTION)
                     .enable(
@@ -41,6 +44,13 @@ public final class PaddedJson {
 
         @JsonSerialize(using = DecimalText.class)
         BigDecimal amount();
+    }
+
+    /** A plain number of a calculation has the same form as an amount. */
+    interface OperandForm {
+
+        @JsonSerialize(contentUsing = DecimalText.class)
+        Optional<BigDecimal> number();
     }
 
     /** Never with an exponent. So the strict reader refuses a text with one. */

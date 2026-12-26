@@ -1,0 +1,151 @@
+package docvault.service.deletion;
+
+import docvault.service.db.Sql;
+import docvault.service.deletion.dao.DeletionPickDao;
+import docvault.service.log.CodeField;
+import docvault.service.log.Field;
+import docvault.service.log.LogEvent;
+import docvault.service.log.NumberField;
+import docvault.service.log.SafeLog;
+import docvault.service.storage.ObjectStoreException;
+import java.time.Duration;
+import java.util.List;
+import java.util.UUID;
+import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
+import java.util.function.Function;
+
+/**
+ * Does the next steps of all deletion tasks whose time has come (docs/spec/README.md, section
+ * 10.4). It works only in the instance with the lock.
+ *
+ * <p>It is no bean yet: the first path that makes a task makes and starts it, with the settings of
+ * the storage.
+ */
+public final class DeletionRun implements AutoCloseable {
+
+    static final Duration PAUSE = Duration.ofSeconds(60);
+
+    /** The most tasks of one question. */
+    static final int PART = 100;
+
+    /** Before each random ID. */
+    private static final UUID FIRST = new UUID(0, 0);
+
+    /** The tasks of one round that did not get on. */
+    private static final class Faults {
+        private long count;
+        private RuntimeException first;
+
+        void add(RuntimeException fault) {
+            count++;
+            if (first == null) {
+                first = fault;
+            }
+        }
+    }
+
+    private final Function<UUID, List<DeletionTask>> dueAfter;
+    private final Consumer<DeletionTask> steps;
+    private final BooleanSupplier mayWork;
+    private final Thread thread;
+
+    private volatile boolean closed;
+
+    /**
+     * @param mayWork true while this instance holds the lock
+     */
+    public DeletionRun(
+            Sql sql, DeletionPickDao tasks, DeletionSteps steps, BooleanSupplier mayWork) {
+        this(
+                after ->
+                        sql.asWorker(tx -> tasks.due(tx, after, PART)).stream()
+                                .map(DeletionTask::new)
+                                .toList(),
+                steps::run,
+                mayWork);
+    }
+
+    /**
+     * @param dueAfter the next tasks after this ID, not more than {@link #PART}
+     */
+    DeletionRun(
+            Function<UUID, List<DeletionTask>> dueAfter,
+            Consumer<DeletionTask> steps,
+            BooleanSupplier mayWork) {
+        this.dueAfter = dueAfter;
+        this.steps = steps;
+        this.mayWork = mayWork;
+        this.thread = Thread.ofPlatform().daemon().name("deletion-run").unstarted(this::repeat);
+    }
+
+    /** The first round starts at once, so it goes on after a stop. */
+    public void start() {
+        thread.start();
+    }
+
+    private void repeat() {
+        while (!closed) {
+            round();
+            try {
+                Thread.sleep(PAUSE);
+            } catch (InterruptedException e) {
+                return;
+            }
+        }
+    }
+
+    /** Visits each task once. A task with a fault waits for the next round. */
+    void round() {
+        Faults faults = new Faults();
+        try {
+            UUID last = FIRST;
+            while (last != null && canWork()) {
+                last = part(dueAfter.apply(last), faults);
+            }
+        } catch (RuntimeException e) {
+            faults.add(e);
+        }
+        if (faults.count > 0 && !closed) {
+            SafeLog.error(LogEvent.DELETION_RUN_FAILED, faults.first, fields(faults));
+        }
+    }
+
+    /** Gives the last ID of a full part, or null at the end of the round. */
+    private UUID part(List<DeletionTask> tasks, Faults faults) {
+        for (DeletionTask task : tasks) {
+            if (!canWork()) {
+                return null;
+            }
+            try {
+                steps.accept(task);
+            } catch (ObjectStoreException e) {
+                faults.add(e);
+                if (DeletionSteps.isForAll(e)) {
+                    return null;
+                }
+            } catch (RuntimeException e) {
+                faults.add(e);
+            }
+        }
+        return tasks.size() == PART ? tasks.getLast().id() : null;
+    }
+
+    private boolean canWork() {
+        return !closed && mayWork.getAsBoolean();
+    }
+
+    private static Field[] fields(Faults faults) {
+        NumberField count = new NumberField(NumberField.Name.COUNT, faults.count);
+        return faults.first instanceof ObjectStoreException e
+                ? new Field[] {count, new CodeField(CodeField.Name.FAILURE_CODE, e.fault())}
+                : new Field[] {count};
+    }
+
+    /** It can cut a step in the middle. The next start does this step again. */
+    @Override
+    public void close() {
+        closed = true;
+        thread.interrupt();
+    }
+}

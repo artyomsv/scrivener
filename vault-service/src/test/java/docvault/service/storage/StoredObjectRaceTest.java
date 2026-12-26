@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import docvault.arch.Covers;
+import docvault.service.db.SessionRows;
 import docvault.service.db.Tx;
 import docvault.service.session.TestMemory;
 import docvault.service.storage.TestFiles.Owner;
@@ -138,8 +139,9 @@ class StoredObjectRaceTest {
     }
 
     private void changeKey(Owner owner) {
-        memory.users.asUser(memory.userOf(owner.vault()), TestVaults::raiseEpoch);
-        memory.change(owner.vault(), "UPDATE session.vault_session SET epoch = 2");
+        String user = memory.userOf(owner.vault());
+        memory.users.asUser(user, TestVaults::raiseEpoch);
+        SessionRows.set(user, "epoch = 2");
     }
 
     /** The purge can have deleted the file, so the row must not become complete. */

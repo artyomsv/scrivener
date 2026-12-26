@@ -138,6 +138,7 @@ request body
 Rules:
 
 - The code pulls the stream in one thread. A class `LockingInputStream` reads max 1 MiB, locks it and gives it on. There is no pipe and no full copy in memory. Memory per stream: max 8 MiB (T).
+- `UploadStream` does the steps up to S3. It reads the first bytes before it writes a row or sends a byte. If the body is already too short or too long there, the code is `size_mismatch` and not `file_type_refused`, because only the second one deletes the upload.
 - The length after the lock can be calculated from the padded size. S3 needs it before the first byte.
 - The S3 client does not repeat this PUT, because the stream cannot be read twice. A storage error gives `service_unavailable`; the browser sends the file again.
 - No multipart, no temporary file, no `Files.*` call. The proxy must not buffer the body on disk: `proxy_request_buffering off` for this path (09).
@@ -219,6 +220,11 @@ public interface ObjectStore {
     InputStream open(ObjectName name, long maxBytes);
     void deleteAllVersions(ObjectName name);
     List<ObjectName> list(Optional<ObjectName> after, int max);
+}
+
+/** The bucket "control". */
+public interface DeleteList {
+    void add(LocalDate day, UUID name, byte[] entry);
 }
 ```
 
@@ -1078,7 +1084,7 @@ Package `deletion`. The SQL is in 02. Order for all targets: **keys, rows, files
 ### 19.2 Steps for a document
 
 1. Check the version and the frozen returns. If a frozen return uses the document and `confirm=frozen` is missing: `used_in_frozen_return`.
-2. One transaction: cancel open jobs of the document; delete its data keys; delete its value sets and the row; if it was the last document, the same for the upload, page sets and split plan; mark all stored objects for deletion; insert a deletion task `RUNNING`; write `DOCUMENT_DELETED`.
+2. One transaction: cancel open jobs of the document; delete its data keys; delete its value sets and the row; if it was the last document, the same for the upload, page sets and split plan; mark all stored objects for deletion; insert a deletion task `RUNNING`, and one more for the upload if it went too; write `DOCUMENT_DELETED`.
 3. Update the index. Pages of a deleted document are removed from the search at once, also when the scan stays. Clear marks in other documents (11.3). Run 12.4 for the year.
 4. `DeletionRun`: delete the S3 objects with all versions. Write vault ID, record ID and time to the delete list. Then `DONE`.
 
