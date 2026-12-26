@@ -36,6 +36,6 @@ record ChecklistKey(Optional<UUID> personId, String issuer) {
 
     @Override
     public String toString() {
-        return "ChecklistKey[" + personId + "]";
+        return "ChecklistKey[issuer " + issuer.length() + "]";
     }
 }
