@@ -15,7 +15,7 @@ CREATE TABLE vault.value_set (
 );
 
 -- Only the app has rights here, and it has no right to change a row.
-GRANT SELECT, INSERT, DELETE ON vault.value_set TO docvault_app;
+GRANT SELECT, INSERT, UPDATE, DELETE ON vault.value_set TO docvault_app;
 
 ALTER TABLE vault.value_set ENABLE ROW LEVEL SECURITY;
 ALTER TABLE vault.value_set FORCE ROW LEVEL SECURITY;

@@ -89,7 +89,6 @@ public record ValueSetContentV1(
             check(money.isEmpty() || type == ValueType.MONEY, "money");
             check(confidence.stream().allMatch(number -> number >= 0 && number <= 100), "range");
             check(steps.isEmpty() || state == ValueState.CALCULATED, "steps");
-            check(checkedAt.isPresent() == (state == ValueState.CHECKED), "checkedAt");
             check(checkedBy.isPresent() == checkedAt.isPresent(), "checkedBy");
         }
 

@@ -210,6 +210,18 @@ public final class BuiltService implements AutoCloseable {
         }
     }
 
+    /** False when this text did not come in time. */
+    boolean waitForOutput(String text) throws IOException, InterruptedException {
+        Instant end = Instant.now().plus(LIMIT);
+        while (!output().contains(text)) {
+            if (Instant.now().isAfter(end)) {
+                return false;
+            }
+            Thread.sleep(200);
+        }
+        return true;
+    }
+
     /** What it wrote to both places. */
     public String allOutput() throws IOException {
         return output() + Files.readString(errors);

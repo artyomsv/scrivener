@@ -6,12 +6,17 @@ import docvault.service.log.LogEvent;
 import docvault.service.log.SafeLog;
 import docvault.service.ops.EndOfStart;
 import docvault.service.ops.StartFault;
+import docvault.service.storage.MarkStorage;
 import io.quarkus.runtime.Quarkus;
 import io.quarkus.runtime.QuarkusApplication;
 import io.quarkus.runtime.annotations.QuarkusMain;
 import jakarta.enterprise.inject.spi.CDI;
+import java.util.List;
 
-/** Without a word it starts the service. The word "migrate" starts only the migrations. */
+/**
+ * Without a word it starts the service. The word "migrate" starts only the migrations, and
+ * "mark-storage" looks at the buckets.
+ */
 @QuarkusMain
 public class Main {
 
@@ -20,6 +25,9 @@ public class Main {
             Quarkus.run(Service.class);
         } else if (words.length == 1 && words[0].equals("migrate")) {
             System.exit(Migrate.run(System.getenv()));
+        } else if (words[0].equals("mark-storage")) {
+            List<String> wish = List.of(words).subList(1, words.length);
+            System.exit(MarkStorage.run(System.getenv(), wish));
         } else {
             SafeLog.error(
                     LogEvent.START_REFUSED,

@@ -197,3 +197,7 @@ vault.deletion_task,state,READABLE,Deletion task,state
 vault.deletion_task,created_at,READABLE,Deletion task,times
 vault.deletion_task,due_at,READABLE,Deletion task,times
 vault.deletion_task,finished_at,READABLE,Deletion task,times
+ops.installation,only_one,READABLE,Installation,one row
+ops.installation,id,READABLE,Installation,ID
+ops.installation,marked_at,READABLE,Installation,time of the marker
+ops.installation,made_for,READABLE,Installation,server of the ID

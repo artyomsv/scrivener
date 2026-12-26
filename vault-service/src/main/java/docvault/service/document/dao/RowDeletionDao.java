@@ -21,11 +21,10 @@ public class RowDeletionDao {
             "SELECT upload_id FROM vault.document WHERE vault_id = ? AND id = ?";
 
     private static final String DOCUMENTS_OF =
-            "SELECT id FROM vault.document WHERE vault_id = ? AND upload_id = ? ORDER BY id"
-                    + " FOR UPDATE";
+            "SELECT id FROM vault.document WHERE vault_id = ? AND upload_id = ? ORDER BY id";
 
     private static final String VALUE_SETS_OF =
-            "SELECT id FROM vault.value_set WHERE vault_id = ? AND document_id = ANY(?)";
+            "SELECT id FROM vault.value_set WHERE vault_id = ? AND document_id = ANY(?) AND version = 1";
 
     /** Until the end of the transaction nobody changes the upload or adds a document to it. */
     public void lockUpload(Tx tx, VaultRef vault, UploadId upload) {

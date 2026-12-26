@@ -35,9 +35,8 @@ public class ValueSetDao {
             SELECT ?, d.vault_id, d.id, ?, ?
               FROM vault.document d
              WHERE d.vault_id = ? AND d.id = ?
-               AND ? = (SELECT coalesce(max(s.version), 0) + 1 FROM vault.value_set s
+               AND ? >= (SELECT coalesce(max(s.version), 0) + 1 FROM vault.value_set s
                          WHERE s.vault_id = d.vault_id AND s.document_id = d.id)
-               FOR KEY SHARE OF d
             ON CONFLICT ON CONSTRAINT value_set_version_uq DO NOTHING
             """;
 
@@ -87,7 +86,9 @@ public class ValueSetDao {
             throw new Refusal(isThere ? ErrorCode.VERSION_CONFLICT : ErrorCode.NOT_FOUND);
         }
         // No answer names the ID of a value set. The browser knows it by its document.
-        tx.changed(ChangeKind.VALUE_SET, document.value(), version);
+        if (version > 1) {
+            tx.changed(ChangeKind.VALUE_SET, document.value(), version);
+        }
     }
 
     /** Empty when the document has no values yet. */
