@@ -157,6 +157,11 @@ public final class TestMemory implements AutoCloseable {
         return connections.of(() -> "");
     }
 
+    /** The next transaction of a user does its work and then fails with this SQLSTATE. */
+    public void failNextCommit(String state) {
+        connections.failNextCommit(state);
+    }
+
     public String userOf(VaultRef vault) {
         return owners.get(vault.id());
     }
