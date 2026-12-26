@@ -106,8 +106,11 @@ export function useNewCode(): NewCode {
   function readAgain(why: Reason): void {
     methodId.current = undefined;
     forgetFault();
-    setPlace({ part: null, reason: why });
     void client.resetQueries({ queryKey: vaultQuery.queryKey });
+    // A fast answer must not skip the state "loading". Else the old form stays, with its old error.
+    flushSync(() => {
+      setPlace({ part: null, reason: why });
+    });
   }
 
   async function makeVault(restart: boolean): Promise<void> {
