@@ -1,0 +1,54 @@
+package docvault.service.vault;
+
+import docvault.service.web.ErrorCode;
+import docvault.service.web.Idempotent;
+import docvault.service.web.Needs;
+import docvault.service.web.SpecialErrors;
+import docvault.service.web.State;
+import jakarta.inject.Inject;
+import jakarta.ws.rs.Consumes;
+import jakarta.ws.rs.POST;
+import jakarta.ws.rs.Path;
+import jakarta.ws.rs.Produces;
+import jakarta.ws.rs.core.MediaType;
+import jakarta.ws.rs.core.Response;
+import org.eclipse.microprofile.openapi.annotations.Operation;
+import org.eclipse.microprofile.openapi.annotations.media.Content;
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
+import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
+
+/**
+ * POST /api/vault/methods. It works only while the vault is in SETUP. A replacement in an ACTIVE
+ * vault needs a fresh check, and until that exists it is refused.
+ */
+@Path("/api/vault/methods")
+@Produces(MediaType.APPLICATION_JSON)
+public class MethodResource {
+
+    private final NewMethods methods;
+
+    @Inject
+    MethodResource(NewMethods methods) {
+        this.methods = methods;
+    }
+
+    @POST
+    @Needs(State.S)
+    @Idempotent
+    @SpecialErrors({
+        ErrorCode.FRESH_CHECK_REQUIRED,
+        ErrorCode.NOT_FOUND,
+        ErrorCode.STATE_CONFLICT,
+        ErrorCode.VAULT_LOCKED
+    })
+    @Consumes(MediaType.APPLICATION_JSON)
+    @Operation(operationId = "methodAdd")
+    @APIResponse(
+            responseCode = "201",
+            description = "Created",
+            content = @Content(schema = @Schema(implementation = MethodView.class)))
+    public Response add(NewMethod wanted) {
+        wanted.check();
+        return Response.status(Response.Status.CREATED).entity(methods.add(wanted)).build();
+    }
+}

@@ -16,6 +16,7 @@ import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.function.UnaryOperator;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
@@ -165,6 +166,50 @@ class TravelDoubtsTest {
                         .paper(empty)
                         .amount(TICKET, new BigDecimal("1.00"))
                         .line(1, Column.STATE));
+    }
+
+    /** The user did not say how the person travels. The line asks, but only for this person. */
+    @Test
+    void aTicketWithoutItsCostAsksForTheWayOfTravel() {
+        TestPaper empty = new TestPaper("empty", "transport_pass", TestYear.PRIMARY);
+        for (Column column : COLUMNS) {
+            for (int line : List.of(1, 5)) {
+                assertNoAmount(
+                        GuideNotes.ANSWER_MISSING,
+                        JobCase.of(Who.ONE).paper(empty).line(line, column));
+                assertEquals(
+                        GuideFieldState.EMPTY,
+                        JobCase.of(Who.TWO).paper(empty).line(1, column).state());
+            }
+        }
+    }
+
+    /** Else the ticket would count for both adults. */
+    @Test
+    void aTicketOfAnotherPersonIsAQuestion() {
+        for (UUID person : List.of(TestYear.CHILD, TestYear.id("TEST-unknown"))) {
+            TestPaper other =
+                    new TestPaper("other", "transport_pass", person).francs("amount", "1.00");
+            for (Who who : List.of(Who.ONE, Who.TWO)) {
+                for (Column column : COLUMNS) {
+                    for (int line : List.of(1, 5)) {
+                        assertNoAmount(
+                                AssetTexts.OTHER_OWNER,
+                                by(who, "PUBLIC").paper(other).line(line, column));
+                    }
+                }
+            }
+        }
+    }
+
+    /** The car has an amount, and the ticket beside it is not clear. */
+    @Test
+    void aTotalWithAnOpenPartHasNoAmount() {
+        JobCase job = vehicle(Who.ONE, "CAR", "1", "10").pass("a", BigDecimal.ONE, "CHF");
+        for (Column column : COLUMNS) {
+            assertEquals(GuideFieldState.READY, job.line(4, column).state());
+            assertNoAmount(GuideNotes.TRAVEL_TICKET, job.line(5, column));
+        }
     }
 
     @ParameterizedTest
