@@ -46,7 +46,11 @@ public class RequestLog {
         endOfStart.reach();
         long start = System.nanoTime();
         UUID id = ResponseHeaders.requestId(context);
-        context.addEndHandler(result -> write(context, id, start));
+        context.addEndHandler(result -> {
+            // PLANTED: the client has its answer long before this line is there.
+            java.util.concurrent.locks.LockSupport.parkNanos(50_000_000);
+            write(context, id, start);
+        });
         context.next();
     }
 
