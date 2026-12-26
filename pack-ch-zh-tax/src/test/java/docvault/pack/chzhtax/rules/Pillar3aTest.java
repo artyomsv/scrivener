@@ -264,7 +264,14 @@ class Pillar3aTest {
                                 .flatMap(formula -> formula.sources().stream())
                                 .collect(Collectors.toSet());
 
-        assertEquals(Set.of(PensionFormulas.CIRCULAR_18A, PensionFormulas.BVV_3), named);
+        assertEquals(
+                Set.of(
+                        PensionFormulas.CIRCULAR_18A,
+                        PensionFormulas.BVV_3,
+                        FlatJobCosts.FEDERAL_ORDER,
+                        AssetCosts.SOURCE,
+                        TwoEarners.CIRCULAR_30),
+                named);
         assertTrue(needed.containsAll(named), "needed: " + needed);
     }
 

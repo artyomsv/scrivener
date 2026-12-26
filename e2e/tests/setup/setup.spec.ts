@@ -11,6 +11,7 @@ import {
 } from "./setup.ts";
 
 const SAVE = "Save the code that opens your vault";
+const ENTER = "Enter the code that you saved";
 const GONE = "Your code cannot be shown again";
 const TAGS = { tag: ["@pr", "@no-repeat", "@FR-02", "@NFR-67"] };
 
@@ -48,7 +49,7 @@ test(
     expect(paths.calls).toEqual(["POST /api/vault", "POST /api/vault/methods"]);
 
     await press(page, "I have saved the code");
-    await expect(stepHeading(page, "Check the code")).toBeFocused();
+    await expect(stepHeading(page, ENTER)).toBeFocused();
     await expect(sheet(page)).toHaveCount(0);
     expect(paths.calls.slice(2)).toEqual(KEY_CALLS);
     expect(await vaultCode.places()).toEqual([]);

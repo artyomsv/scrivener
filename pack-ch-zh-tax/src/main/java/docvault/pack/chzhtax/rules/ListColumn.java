@@ -18,6 +18,7 @@ enum ListColumn {
             "542",
             "400"),
     DEBT("debts", "debt", "Schuld am 31. Dezember", "3200", "3200"),
+    DEBT_INTEREST("debts", "interest", "Schuldzinsen", "3201", "3200"),
     INSURANCE("assets", "insurance", "Steuerwert der Versicherung", "406", "406");
 
     private final String section;

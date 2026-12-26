@@ -35,8 +35,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 /**
- * T-SES-05: the vault cookie of A with the login of B, and with another login of A. The part of the
- * logout comes with the end of the sessions (docs/spec/01, section 10.5).
+ * T-SES-05: the vault cookie of A with the login of B, and with another login of A. VaultLockTest
+ * has the part of the logout.
  */
 @QuarkusTest
 @WithTestResource(TestCertificate.class)
@@ -173,7 +173,7 @@ class SessionMismatchTest {
     /** The log says the kind, and not whose session or whose login it was. */
     private void assertOneAlarm(String sender, Callable<HttpResponse<String>> request) {
         List<HttpResponse<String>> answers = new ArrayList<>();
-        List<JsonObject> lines = LogLines.of(() -> answers.add(call(request)));
+        List<JsonObject> lines = LogLines.ofRequests(() -> answers.add(call(request)));
 
         assertRefused(423, "vault_locked", answers.getFirst());
         List<JsonObject> alarms =

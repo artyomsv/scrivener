@@ -158,3 +158,34 @@ vault.stored_object,state,READABLE,Stored object,state
 vault.stored_object,created_at,READABLE,Stored object,times
 vault.stored_object,stored_at,READABLE,Stored object,times
 vault.stored_object,delete_after,READABLE,Stored object,times
+vault.upload,id,READABLE,Upload,ID
+vault.upload,vault_id,READABLE,Upload,vault ID
+vault.upload,version,READABLE,Upload,version
+vault.upload,locked_content,LOCKED,Upload,Name
+vault.upload,format_version,READABLE,Upload,format version
+vault.upload,created_at,READABLE,Upload,times
+vault.upload,updated_at,READABLE,Upload,times
+vault.document,id,READABLE,Document,ID
+vault.document,vault_id,READABLE,Document,vault ID
+vault.document,upload_id,READABLE,Document,upload ID
+vault.document,version,READABLE,Document,version
+vault.document,locked_content,LOCKED,Document,Pages
+vault.document,format_version,READABLE,Document,format version
+vault.document,created_at,READABLE,Document,times
+vault.document,updated_at,READABLE,Document,times
+vault.index_snapshot,vault_id,READABLE,Search index,Vault ID
+vault.index_snapshot,version,READABLE,Search index,version
+vault.index_snapshot,padded_bytes,READABLE,Search index,padded size
+vault.index_snapshot,locked_content,LOCKED,Search index,File list
+vault.index_snapshot,format_version,READABLE,Search index,format version
+vault.index_snapshot,saved_at,READABLE,Search index,time
+vault.deletion_task,id,READABLE,Deletion task,ID
+vault.deletion_task,sub,READABLE,Deletion task,sub
+vault.deletion_task,vault_id,READABLE,Deletion task,vault ID
+vault.deletion_task,target_type,READABLE,Deletion task,target type and ID
+vault.deletion_task,target_id,READABLE,Deletion task,target type and ID
+vault.deletion_task,step,READABLE,Deletion task,step
+vault.deletion_task,state,READABLE,Deletion task,state
+vault.deletion_task,created_at,READABLE,Deletion task,times
+vault.deletion_task,due_at,READABLE,Deletion task,times
+vault.deletion_task,finished_at,READABLE,Deletion task,times

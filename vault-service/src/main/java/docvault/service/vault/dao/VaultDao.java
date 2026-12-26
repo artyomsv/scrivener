@@ -39,6 +39,26 @@ public class VaultDao {
              WHERE id = ? AND owner_sub = current_setting('docvault.sub')
             """;
 
+    private static final String SAVE_METHOD_LIST_CHECK =
+            """
+            UPDATE vault.vault SET method_list_check = ?
+             WHERE id = ? AND epoch = ? AND owner_sub = current_setting('docvault.sub')
+            """;
+
+    private static final String SAVE_CONTENT =
+            """
+            UPDATE vault.vault SET locked_content = ?
+             WHERE id = ? AND epoch = ? AND owner_sub = current_setting('docvault.sub')
+            """;
+
+    /** The database refuses it without a check value and without content. */
+    private static final String ACTIVATE =
+            """
+            UPDATE vault.vault SET state = 'ACTIVE'
+             WHERE id = ? AND epoch = ? AND state = 'SETUP'
+               AND owner_sub = current_setting('docvault.sub')
+            """;
+
     /** Lets others add rows of this vault, but only one transaction at a time gets past it. */
     private static final String LOCK_MY_ROW = MY_ROW + " FOR NO KEY UPDATE";
 
@@ -85,6 +105,38 @@ public class VaultDao {
                                         Optional.ofNullable(row.getBytes("method_list_check")),
                                         Optional.ofNullable(row.getBytes("locked_content"))))
                 .orElseThrow();
+    }
+
+    /** Belongs to each change of the unlock methods. False when the vault has another key now. */
+    public boolean saveMethodListCheck(Tx tx, VaultRef vault, byte[] check) {
+        return save(tx, SAVE_METHOD_LIST_CHECK, vault, check);
+    }
+
+    /** Its data key goes to {@link DataKeyDao} in the same transaction. */
+    public boolean saveContent(Tx tx, VaultRef vault, byte[] lockedContent) {
+        return save(tx, SAVE_CONTENT, vault, lockedContent);
+    }
+
+    private static boolean save(Tx tx, String sql, VaultRef vault, byte[] value) {
+        return tx.update(
+                        sql,
+                        statement -> {
+                            statement.setBytes(1, value);
+                            statement.setObject(2, vault.id().value());
+                            statement.setInt(3, vault.epoch());
+                        })
+                == 1;
+    }
+
+    /** SETUP to ACTIVE. */
+    public boolean activate(Tx tx, VaultRef vault) {
+        return tx.update(
+                        ACTIVATE,
+                        statement -> {
+                            statement.setObject(1, vault.id().value());
+                            statement.setInt(2, vault.epoch());
+                        })
+                == 1;
     }
 
     /** The state of the same vault. */

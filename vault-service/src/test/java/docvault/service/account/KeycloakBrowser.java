@@ -99,10 +99,28 @@ final class KeycloakBrowser {
         cookies.remove(URI.create(APP).getPort());
     }
 
+    /** The app does not know the person then. The vault cookie stays. */
+    void forgetTheLoginAtTheApp() {
+        cookies.get(URI.create(APP).getPort())
+                .keySet()
+                .removeIf(name -> name.startsWith("q_session"));
+    }
+
     /** One request to the app, without a redirect. */
     HttpResponse<String> get(String path) throws IOException, InterruptedException {
         URI address = URI.create(APP + path);
         return exchange(HttpRequest.newBuilder(address), address);
+    }
+
+    /** One request from our page, without a body. */
+    HttpResponse<String> post(String path) throws IOException, InterruptedException {
+        URI address = URI.create(APP + path);
+        return exchange(
+                HttpRequest.newBuilder(address)
+                        .header("X-Docvault-Request", "1")
+                        .header("Origin", APP)
+                        .POST(BodyPublishers.noBody()),
+                address);
     }
 
     /** As the web app sends it. */
