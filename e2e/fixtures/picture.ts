@@ -13,6 +13,13 @@ export async function waitForMessages(page: Page): Promise<void> {
   await page.evaluate(() => null).catch(() => null);
 }
 
+/** WebKit tells the page about a refused style in a later task, so the event can come after the picture. */
+async function waitForEvents(page: Page): Promise<void> {
+  await page
+    .evaluate(() => new Promise((resolve) => setTimeout(resolve, 50)))
+    .catch(() => null);
+}
+
 /** A picture of a page of the app. Without this function it is a finding in WebKit, see knownLines.ts. */
 export async function takePicture(
   page: Page,
@@ -23,6 +30,7 @@ export async function takePicture(
   try {
     return await page.screenshot(options);
   } finally {
+    await waitForEvents(page);
     await waitForMessages(page);
     inPicture.delete(page);
   }

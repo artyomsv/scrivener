@@ -8,6 +8,7 @@ import {
 import { target } from "../target.ts";
 import { hideCodes } from "./codeText.ts";
 import { isKnownLine } from "./knownLines.ts";
+import { LoginWay } from "./loginWay.ts";
 import { isInPicture, waitForMessages } from "./picture.ts";
 
 // T-UIX-02: no CSP violation, no console output and no request to another origin, in every test.
@@ -115,13 +116,33 @@ function listenForConsole(context: BrowserContext, report: Report) {
   });
 }
 
-function listenForRequests(context: BrowserContext, report: Report) {
+/** Not the page of a frame inside the page. */
+function isForWholeTab(request: Request, page: Page): boolean {
+  return request.isNavigationRequest() && request.frame() === page.mainFrame();
+}
+
+function listenForRequests(
+  context: BrowserContext,
+  browser: string,
+  report: Report,
+) {
+  const way = new LoginWay<Page>(LOGIN);
   context.on("request", (request) => {
-    if (isPermitted(request)) return;
     const { origin } = new URL(request.url());
-    report("request", pageOf(request), `${request.resourceType()} ${origin}`);
+    const page = pageOf(request);
+    if (page !== null && isForWholeTab(request, page)) way.starts(page, origin);
+    if (isPermitted(request)) return;
+    if (page !== null && way.isFile(page, origin, browser)) return;
+    report("request", page, `${request.resourceType()} ${origin}`);
+  });
+  context.on("requestfailed", (request) => {
+    const page = pageOf(request);
+    if (page !== null && isForWholeTab(request, page)) way.ends(page);
   });
   context.on("page", (page) => {
+    page.on("framenavigated", (frame) => {
+      if (frame === page.mainFrame()) way.ends(page);
+    });
     page.on("websocket", (socket) => {
       const { origin } = new URL(socket.url().replace(/^ws/, "http"));
       if (origin !== APP) report("request", page, `websocket ${origin}`);
@@ -144,7 +165,7 @@ export const test = base.extend<{ pageListeners: undefined }>({
         findings.push(`${kind} at ${placeOf(page)} ${JSON.stringify(shown)}`);
       };
       listenForConsole(context, report);
-      listenForRequests(context, report);
+      listenForRequests(context, browserName, report);
       await listenForCsp(context, report);
       await use(undefined);
       await Promise.all(context.pages().map(waitForMessages));
