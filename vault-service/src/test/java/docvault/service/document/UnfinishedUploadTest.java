@@ -104,7 +104,8 @@ class UnfinishedUploadTest {
     }
 
     private void afterMinutes(int minutes) {
-        assertEquals(1, users.asUser(sub, tx -> DeletionRound.letPass(tx, minutes)));
+        int tasks = users.asUser(sub, tx -> DeletionRound.letPass(tx, minutes));
+        assertEquals(1, tasks);
         DeletionRound.run(sql, steps);
     }
 

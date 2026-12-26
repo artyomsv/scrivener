@@ -140,6 +140,11 @@ final class SentFiles {
             }
             throw new IOException("TEST-end in the middle");
         }
+
+        @Override
+        public int read(byte[] target, int offset, int count) throws IOException {
+            return read();
+        }
     }
 
     private void waitFor(String id, String state) throws IOException {
