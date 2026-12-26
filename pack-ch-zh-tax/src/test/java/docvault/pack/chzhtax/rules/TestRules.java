@@ -100,6 +100,11 @@ record TestRules(Status status, Function<FormLine, Result> results) implements R
     }
 
     @Override
+    public List<AttachmentRule> attachments() {
+        return REAL.attachments();
+    }
+
+    @Override
     public List<Formula> formulas() {
         return sections().stream()
                 .flatMap(section -> section.lines().stream())

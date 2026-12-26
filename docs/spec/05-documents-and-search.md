@@ -727,7 +727,14 @@ Uploads without a document (`RECEIVING`) are only in `GET /api/uploads`.
 - `text-index` (module): analyser rules, index fields, query building, hit finder. No storage, no keys, no user. `agent` uses the same rules for the corpus.
 - `search` (package): one `VaultIndex` per open vault, snapshot, catch-up, limits.
 
-One `VaultIndex` = one Lucene `IndexWriter` on a `ByteBuffersDirectory` with blocks of max 256 KiB, one `SearcherManager`, and the catalogue. The default blocks of Lucene are larger and need too much memory (14.7). An architecture test refuses `FSDirectory`, `MMapDirectory` and `NIOFSDirectory` in the product code.
+One `VaultIndex` = one Lucene `IndexWriter` on a `ByteBuffersDirectory` with blocks of max 256 KiB, one `SearcherManager`, and the catalogue. The default blocks of Lucene are larger and need too much memory (14.7). An architecture test (T-ARC-40) refuses each class of Lucene that writes to a disk in the product code, for example `FSDirectory`, `MMapDirectory` and `NIOFSDirectory`.
+
+How long it lives:
+
+- `VaultIndexes` holds the indexes by vault ID. It makes one at `VaultOpened` and drops it at `VaultClosed` (01, section 11.1). The place of the vault is free only after that, so an old and a new index of one vault never exist together.
+- A caller gets the index only with the `OpenVault` of its use. So its session is checked, and no ID of another vault leads to an index. Before the index is there, the answer is `service_unavailable` (14.5).
+- An update runs after the commit (14.3), so after the use of the vault. For this the caller may keep the `VaultIndex`. The drop waits for the calls that run. After it, the object holds nothing, and each call answers `vault_locked`.
+- Each index has its own analyser, because an analyser keeps the last text of each thread. The shared query cache of Lucene is off: it is one for the whole process, so it would keep search words after a lock.
 
 ### 14.2 Entries
 
@@ -848,7 +855,7 @@ Measured in spike 2 with 25,000 made pages of about 2,000 characters and the gar
 - The last line is a hard case: one document of five changes in one go. If L66 is enough for it: not verified.
 - A smaller field `part` (pieces only from the list of different words) is not needed for L60. It makes the files smaller (89.6 MiB), but saves little heap with default blocks (194.1 MiB).
 
-After a lock, the service closes the writer, drops the map and forgets all references. Java uses the memory again later; it is not overwritten at once.
+After a lock, the service stops the merges, closes the writer without a last commit, drops the map and forgets all references. A test asks the garbage collector if one is left. Java uses the memory again later; it is not overwritten at once.
 
 ---
 
@@ -1130,14 +1137,13 @@ All else in this part is new. code-spire has no file upload, no Lucene index and
 | Point | How to close it |
 |---|---|
 | RapidOCR on other scans. Measured with 40 made pages, scanned with a phone at about 220 to 245 dpi ([record](../spikes/spike-2-ocr.md)). Open: a flat scanner at 300 and 400 dpi, a plain photo, real papers with other fonts, stamps or handwriting | The owner scans the pages again; official samples |
-| Time of RapidOCR with the chosen setting (`use_cls` off) on a quiet machine, 5 runs. On a busy machine 2 runs took 18.7 and 20.8 s per page, but one page took 153.5 s, more than L46 ([record](../spikes/spike-2-ocr.md)). Likely cause: the load | Spike 2, before slice 9 |
+| L46 (120 s per page) on a host with much other work. On an empty GitHub machine RapidOCR needs 7.21 s per page and max 11.11 s for one page, with made pictures ([run](https://github.com/artyomsv/scrivener/actions/runs/51848870998)). On a busy local machine one page took 153.5 s ([record](../spikes/spike-2-ocr.md)). Likely cause: the load | Slice 9; T-PER-03 on the target host |
 | Two `OCR` units at the same time, and the target host | T-PER-03 |
 | A whole page that is turned. RapidOCR runs without its step for turned lines, so another step must make the page upright first (6.2) | Slice 9, with a `TEST-` page turned by 90, 180 and 270 degrees |
 | Memory and opening time of a full index on the target host; L63 with S3, the queries of the catch-up and the check of the vault code. On GitHub machines L60 fits with small blocks (14.7), and opening from the disk took max 2.60 s for the measured part ([run](https://github.com/artyomsv/scrivener/actions/runs/51482848129)) | Slices 13 and 14; T-PER-01 and T-PER-05 |
 | L66 is enough when many documents change in one go; what happens when a merge, or a rebuild that is found only after the opening, has no room in the sum of all indexes | Slice 14 |
 | Document list with 5,000 entries in less than 50 ms (section 13) | Slice 15 |
 | L12 with scans: a clean grey page with 300 dpi has about 556 KB ([run](https://github.com/artyomsv/scrivener/actions/runs/51467829995)), so such a scan reaches L11 at about 90 pages and never the 200 pages of L12 | Decision about L11 and L12; real scans |
-| Lucene writes no temporary file with `ByteBuffersDirectory` | Test in slice 12 |
 | Upload stream through nginx and Quarkus without a file on disk. Works in the trial with 50 MB in both directions, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51478162346)) | Test in slice 2 |
 | S3 PUT of a stream with a known length, without a repeat, on the final host. Works on SeaweedFS 4.58 with 50 MB and a heap of 64 MB, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51674540667)) | The tests of slice 1 against the final host |
 | The limit of 95 for amounts (L28). Preliminary: spike 2 had only six wrong amounts with the first setting and two with the chosen one | More scans, T-QUA-01 |

@@ -1302,7 +1302,7 @@ msgstr "Lassen Sie Ihre Passwort-App den Code einsetzen. Wenn sie den Code nicht
 
 #. js-lingui-explicit-id
 msgid "vault_code.save_help"
-msgstr "Ihre Passwort-App kann anbieten, ihn zu speichern, wenn Sie weitergehen. Wenn nicht, kopieren Sie den Code selbst dorthin."
+msgstr "Ihre Passwort-App kann anbieten, ihn zu speichern, wenn Sie weitergehen. Vielleicht fragt sie nicht von selbst. Legen Sie dann selbst einen neuen Eintrag an, mit diesem Benutzernamen und diesem Code."
 
 #. js-lingui-explicit-id
 msgid "vault_code.empty"
@@ -1331,3 +1331,207 @@ msgstr "Der Code enthält einen Fehler. Vergleichen Sie ihn mit dem, den Sie ges
 #. js-lingui-explicit-id
 msgid "vault_code.is_recovery_key"
 msgstr "Das ist Ihr Wiederherstellungsschlüssel, nicht Ihr Tresorcode."
+
+#. js-lingui-explicit-id
+msgid "stepper.count"
+msgstr "Schritt {number} von {count}"
+
+#. js-lingui-explicit-id
+msgid "stepper.steps"
+msgstr "Schritte"
+
+#. js-lingui-explicit-id
+msgid "stepper.done"
+msgstr "erledigt"
+
+#. js-lingui-explicit-id
+msgid "vault_code.sheet"
+msgstr "{app} Tresorcode"
+
+#. js-lingui-explicit-id
+msgid "vault_code.copy_code"
+msgstr "Code kopieren"
+
+#. js-lingui-explicit-id
+msgid "vault_code.copy_user_name"
+msgstr "Benutzernamen kopieren"
+
+#. js-lingui-explicit-id
+msgid "vault_code.code_copied"
+msgstr "Der Code ist in der Zwischenablage."
+
+#. js-lingui-explicit-id
+msgid "vault_code.user_name_copied"
+msgstr "Der Benutzername ist in der Zwischenablage."
+
+#. js-lingui-explicit-id
+msgid "vault_code.not_copied"
+msgstr "Der Browser hat nichts kopiert. Markieren Sie den Text und kopieren Sie ihn selbst."
+
+#. js-lingui-explicit-id
+msgid "vault_code.clipboard"
+msgstr "Andere Programme können die Zwischenablage lesen. Die App kann sie nicht sicher leeren."
+
+#. js-lingui-explicit-id
+msgid "setup.privacy"
+msgstr "Datenschutz"
+
+#. js-lingui-explicit-id
+msgid "setup.code"
+msgstr "Tresorcode"
+
+#. js-lingui-explicit-id
+msgid "setup.check_code"
+msgstr "Code prüfen"
+
+#. js-lingui-explicit-id
+msgid "setup.recovery_key"
+msgstr "Wiederherstellungsschlüssel"
+
+#. js-lingui-explicit-id
+msgid "setup.check_key"
+msgstr "Schlüssel prüfen"
+
+#. js-lingui-explicit-id
+msgid "setup.warning"
+msgstr "Warnung"
+
+#. js-lingui-explicit-id
+msgid "setup.later"
+msgstr "Aufhören und später weitermachen"
+
+#. js-lingui-explicit-id
+msgid "setup.what_happens"
+msgstr "Was mit Ihren Unterlagen geschieht"
+
+#. js-lingui-explicit-id
+msgid "setup.stored"
+msgstr "Was gespeichert wird"
+
+#. js-lingui-explicit-id
+msgid "setup.stored_text"
+msgstr "Ihre Dateien, ihr Text, die Werte und Ihre Fragen. All das ist mit Ihrem Schlüssel verschlossen."
+
+#. js-lingui-explicit-id
+msgid "setup.where"
+msgstr "Wo"
+
+#. js-lingui-explicit-id
+msgid "setup.where_text"
+msgstr "Der Betreiber hat das Land noch nicht genannt."
+
+#. js-lingui-explicit-id
+msgid "setup.thief"
+msgstr "Was ein Dieb der Datenbank sieht"
+
+#. js-lingui-explicit-id
+msgid "setup.thief_text"
+msgstr "Ihren Namen und Ihre E-Mail, wie viele Dateien Sie haben, wie gross sie ungefähr sind und wann Sie die App benutzt haben. Nicht, was darin steht."
+
+#. js-lingui-explicit-id
+msgid "setup.ai"
+msgstr "Was ein KI-Anbieter bekommt"
+
+#. js-lingui-explicit-id
+msgid "setup.ai_text"
+msgstr "Nichts, bevor Sie zustimmen. Danach den Text der Unterlagen, die Sie gewählt haben. Die App zeigt zuerst den Anbieter, sein Land und seine Speicherregeln."
+
+#. js-lingui-explicit-id
+msgid "setup.full_privacy"
+msgstr "Ganze Datenschutzseite lesen"
+
+#. js-lingui-explicit-id
+msgid "setup.have_read"
+msgstr "Ich habe das gelesen"
+
+#. js-lingui-explicit-id
+msgid "setup.you_need"
+msgstr "Für diese Einrichtung brauchen Sie"
+
+#. js-lingui-explicit-id
+msgid "setup.need_code"
+msgstr "Eine Passwort-App oder Stift und Papier für den Tresorcode."
+
+#. js-lingui-explicit-id
+msgid "setup.need_key"
+msgstr "Einen Drucker oder Stift und Papier für den Wiederherstellungsschlüssel."
+
+#. js-lingui-explicit-id
+msgid "setup.save_code"
+msgstr "Speichern Sie den Code, der Ihren Tresor öffnet"
+
+#. js-lingui-explicit-id
+msgid "setup.code_about"
+msgstr "Ihr Browser macht einen zufälligen Code. Sie geben ihn jedes Mal ein, wenn Sie Ihren Tresor öffnen, und jede Passwort-App kann ihn für Sie einsetzen. Die App speichert ihn nicht. Seien Sie allein vor dem Bildschirm."
+
+#. js-lingui-explicit-id
+msgid "setup.code_not_made"
+msgstr "Der Code ist noch nicht gemacht."
+
+#. js-lingui-explicit-id
+msgid "setup.show_code"
+msgstr "Meinen Tresorcode anzeigen"
+
+#. js-lingui-explicit-id
+msgid "setup.no_code_made"
+msgstr "Es wurde kein Code gemacht."
+
+#. js-lingui-explicit-id
+msgid "setup.only_now"
+msgstr "Die App zeigt diesen Code nur jetzt."
+
+#. js-lingui-explicit-id
+msgid "setup.save_it"
+msgstr "Speichern Sie ihn in einer Passwort-App oder schreiben Sie ihn auf Papier. Wenn Sie diese Seite verlassen oder neu laden, ist der Code weg."
+
+#. js-lingui-explicit-id
+msgid "setup.have_saved"
+msgstr "Ich habe den Code gespeichert"
+
+#. js-lingui-explicit-id
+msgid "setup.saving"
+msgstr "Code wird gesetzt..."
+
+#. js-lingui-explicit-id
+msgid "setup.apart"
+msgstr "Bewahren Sie Ihre Schlüssel getrennt auf"
+
+#. js-lingui-explicit-id
+msgid "setup.apart_apps"
+msgstr "Bewahren Sie das Anmeldepasswort, die Einmalcodes und diesen Tresorcode nicht alle in derselben Passwort-App auf."
+
+#. js-lingui-explicit-id
+msgid "setup.apart_reader"
+msgstr "Wer Ihre Passwort-App öffnen kann, hat diesen Code."
+
+#. js-lingui-explicit-id
+msgid "setup.apart_paper"
+msgstr "Keine Passwort-App? Schreiben Sie den Code auf Papier. Er hat 36 Zeichen."
+
+#. js-lingui-explicit-id
+msgid "setup.code_gone"
+msgstr "Ihr Code kann nicht noch einmal gezeigt werden"
+
+#. js-lingui-explicit-id
+msgid "setup.code_gone_text"
+msgstr "Die App hat einen Tresorcode nur einmal gezeigt und nicht behalten. Beginnen Sie neu: Das löscht den leeren Tresor und macht einen neuen. Kein Dokument geht verloren, denn der Tresor ist leer."
+
+#. js-lingui-explicit-id
+msgid "setup.old_code"
+msgstr "Ein Code, den Sie vorher gespeichert haben, nützt jetzt nichts mehr. Löschen Sie ihn dort, wo Sie ihn gespeichert haben."
+
+#. js-lingui-explicit-id
+msgid "setup.start_again"
+msgstr "Neu beginnen"
+
+#. js-lingui-explicit-id
+msgid "setup.not_ready"
+msgstr "Der nächste Schritt ist noch nicht fertig."
+
+#. js-lingui-explicit-id
+msgid "setup.not_ready_text"
+msgstr "Bis dahin können Sie Ihren Tresor nicht benutzen. Beim nächsten Mal beginnt die Einrichtung neu, mit einem neuen Code."
+
+#. js-lingui-explicit-id
+msgid "setup.step_missing"
+msgstr "Dieser Schritt kann nicht gezeigt werden."

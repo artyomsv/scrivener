@@ -28,34 +28,57 @@ final class SubInputs2026 {
 
     static List<LineInputs> premiums() {
         String paper = "health_premiums";
+        String bill = "insurance_premium";
         return List.of(
-                line(PREMIUMS, 601).paper(paper, "premiums_health").build(),
+                line(PREMIUMS, 601).paper(paper, "premiums_health").always(paper).build(),
                 line(PREMIUMS, 602)
                         .paper(paper, "premiums_accident")
-                        .paper("insurance_premium", "amount", ACCIDENT)
+                        .paper(bill, "amount", ACCIDENT)
+                        .always(bill)
                         .build(),
-                line(PREMIUMS, 603).paper("insurance_premium", "amount", LIFE).build(),
-                line(PREMIUMS, 604).paper("bank_tax_statement", "savings_interest").build(),
+                line(PREMIUMS, 603).paper(bill, "amount", LIFE).always(bill).build(),
+                savingsInterest(),
                 line(PREMIUMS, 607).lines(PREMIUMS, 601, 602, 603, 604).build(),
                 line(PREMIUMS, 605)
                         .paper(paper, "premium_reduction")
                         .paper(paper, "reduction_included")
                         .build(),
                 line(PREMIUMS, 606).lines(PREMIUMS, 607, 605).build(),
-                limit(611).role("PARTNER").answers("pension_fund_p2").build(),
+                limit(611)
+                        .role("PARTNER")
+                        .answers("pension_fund_p2")
+                        .compared("persons.pension_fund_p2")
+                        .build(),
                 limit(612).build(),
-                limit(613).role("CHILD").build(),
-                limit(614).role("OTHER").build(),
-                limit(615).role("OTHER").build(),
-                line(PREMIUMS, 616).lines(PREMIUMS, 611, 612, 613, 614, 615).build(),
+                limit(613)
+                        .role("CHILD")
+                        .entries("children_outside_household")
+                        .compared("income_total", 370, 372)
+                        .build(),
+                limit(614).role("OTHER").compared("income_total", 374).build(),
+                limit(615).role("OTHER").compared("income_total", 374).build(),
+                line(PREMIUMS, 616)
+                        .lines(PREMIUMS, 611, 612, 613, 614, 615)
+                        .compared("income_total", 370, 372, 374)
+                        .build(),
                 line(PREMIUMS, 270).lines(PREMIUMS, 606, 616).build());
+    }
+
+    private static LineInputs savingsInterest() {
+        return line(PREMIUMS, 604)
+                .paper("bank_tax_statement", "savings_interest")
+                .always("bank_tax_statement", "bank_interest_statement")
+                .entries(SavingsInterest.OWN_INCOME.toArray(String[]::new))
+                .build();
     }
 
     /** No premium, no limit. The base limit depends on the pension fund and on pillar 3a. */
     private static LineInputs.Builder limit(int code) {
         LineInputs.Builder line = line(PREMIUMS, code).lines(PREMIUMS, 606);
         if (code <= 612) {
-            line.answers("pension_fund_p1").compared("deductions", 262, 263);
+            line.answers("pension_fund_p1")
+                    .compared("persons.pension_fund_p1")
+                    .compared("deductions", 262, 263, 276, 278);
         }
         return line;
     }

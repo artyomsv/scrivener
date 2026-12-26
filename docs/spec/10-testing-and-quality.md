@@ -110,6 +110,8 @@ They read the files of the repository as text, so they see Java, SQL, YAML, Dock
 | T-ARC-36 | Each entry of `e2e/quarantine.yaml` has the form of part 11, section 7.7, names exactly one existing test, and ends in max 7 days (T). Each test file in `e2e/tests` ends with `.spec.ts` or `.test.ts`. No entry names a file with the tag `@no-repeat`, and a browser test of isolation, keys, lock or consent has this tag |
 | T-ARC-37 | In `vault-crypto`, `vault-service` and `agent`, no key or secret is a `String`. In a record it is a `KeyBytes`, or the record has an own `toString()` that does not show it. The rule knows a key by its name: it ends in `Key` or `Secret`, or is `vaultCode`; in `vault-crypto` also `key`. Public, locked and sealed keys are no secrets |
 | T-ARC-38 | No public method, type or field of `vault-crypto` names a Tink type |
+| T-ARC-39 | No class outside the package `session` of `vault-service` has a field or a record component that names `OpenVault` (part 01, section 11.1) |
+| T-ARC-40 | Product code names no class of Lucene that writes to a disk. Of its package `store`, only the names in the list of the rule are permitted (part 05, section 14.1) |
 
 ---
 
@@ -191,6 +193,13 @@ After a full flow with `TEST-` data (section 7.2): a dump of the databases `docv
 6. **T-CPY-04, readable list.** All readable columns are on the list of architecture.md 4.9 (same data as T-ARC-11), and their values have the declared form: UUID, time, number, code. A free text of more than 64 characters fails, except in corpus tables.
 7. **T-CPY-05, backup.** The backup holds no row of `session`. Without the offline backup key, the dumps do not open.
 
+**What T-CPY-05 does today** (`BackupCopyTest` in `stack-tests`, part of `ci/search-stack.sh`, section 8). It writes one row of an open session into the running stack, a normal row into each database and an object, and sends the markers of section 8 without a login. Then it runs the backup job and copies the backup place.
+
+- No copied file holds a marker. The object with the control marker is found, and so is a planted dump without a lock.
+- The opened dumps, as SQL, hold their normal row and no marker of the session. A planted `pg_dump` that takes the session rows is found.
+- Each secret of the server and a foreign key are tried on each dump, and none opens it. The offline key opens all. The header of each dump names one receiver.
+- Not in it yet: the flow of 7.2. The app cannot store a document yet, so the test writes the row of the session itself.
+
 The marker of an **open** vault must not appear either: the thief has a copy of the storage, not of the memory.
 
 Limit of the test: it shows that these keys do not open the data. It does not prove the design. The external crypto review does this (NFR-08).
@@ -232,7 +241,7 @@ Also after a killed sandbox, a job at its memory limit, and a timeout. The swap 
 - A zlib part starts with only two bytes, which also come by chance. So a damaged one is no fault; what it gave before is searched.
 - Not found: deflate data without any header outside of a ZIP file, Base64 or hexadecimal text with line breaks inside of the marker, a packed part that is written as Base64, and other packings such as those of large values in PostgreSQL.
 
-`ci/search-stack.sh` uses it in `images gate`, after the browser tests. It sends markers to `web`, `vault-service` and Keycloak without a login: path, query, headers, cookie, body, name and password. Then it stops the stack and searches the log, the own files, the volumes and the `docker inspect` of each container. The flow and the other places of T-CAN-01 are not in it yet.
+`ci/search-stack.sh` uses it in `images gate`, after the browser tests. First it searches a backup of the stack (T-CPY-05, section 7.2). Then it sends markers to `web`, `vault-service` and Keycloak without a login: path, query, headers, cookie, body, name and password. At the end it stops the stack and searches the log, the own files, the volumes and the `docker inspect` of each container. The flow and the other places of T-CAN-01 are not in it yet.
 
 ---
 
@@ -426,6 +435,7 @@ The server is the module `fake-ai`. A script file gives one answer per request, 
 | T-PAC-08 | Texts of each pack in the UI: each key of the pack has a text in both languages, and `germanText` is equal to the German messages. Each note and step that the code of a rule writes has a German text | 1 |
 | T-PAC-09 | Constants of the tax pack: each one has a source, a place in it, a read date, a value and a unit. No ID is there twice, and each ID fits its year and column. The year is the year of the class of the rule set. A year has a return only with a rule set. ID, column, value, unit, source, place and read date are those of part 07, section 12 | 1 |
 | T-PAC-10 | Instructions of the tax pack: each type with a field has the common rules of 07, section 7.2, and the schema of 06, section 6.3, with only its own fields. Headings, fixed words and topics are those of part 07. Each row of 07, section 7.3, has its rule. The analyst names each topic without support. A changed text without a new version is found | 1 |
+| T-PAC-11 | Papers for the canton: attachments, documents, lines and "Required" are those of 07, section 14. Each used line names its papers, for person 1 and person 2, also in a part of a year; a line that is not used requires none; a year without papers has none. A row has the amount, date and receiver of its paper; one value that is not checked or one open answer marks its row; what is missing is empty and never 0 | 1 |
 
 ---
 
@@ -726,7 +736,7 @@ Tests that are not in the tables (for example T-ARC-14 or T-SES-08) guard a cont
 | FR-71 | M | 06 | T-JOB-07, T-VCO-09 |
 | FR-80 | M | 07, 08 | T-PAC-03, T-PAC-04, T-PAC-07, T-PAC-09, T-MAN-06, T-MAN-02 |
 | FR-81 | M | 07 | T-PAC-03, T-PAC-04 |
-| FR-82 | M | 07 | T-PAC-05 |
+| FR-82 | M | 07 | T-PAC-05, T-PAC-11 |
 | FR-83 | M | 07 | T-PAC-05, T-PAC-08 |
 | FR-84 | C | 07 | later; T-PAC-07 keeps the way open |
 | FR-85 | C | 07 | later |
