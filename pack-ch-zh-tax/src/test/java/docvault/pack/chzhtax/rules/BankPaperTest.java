@@ -210,6 +210,18 @@ class BankPaperTest {
         assertEquals("", year.noteOf("securities.400"));
     }
 
+    /** An unchecked tax opens both columns, but there is nothing to type in the empty one. */
+    @Test
+    void aColumnWithoutAnAmountHasNoNote() {
+        AssetYear year = AssetYear.interest("1.00", "0.35?");
+
+        assertEquals("bank_account", AssetYear.note(only(year, ListColumn.INCOME_A)));
+        GuideField empty = only(year, ListColumn.INCOME_B);
+        assertEquals(GuideFieldState.NEEDS_CHECK, empty.state());
+        assertEquals("", AssetYear.note(empty));
+        assertEquals("", year.noteOf("securities.542"));
+    }
+
     /** One paper to import and one to type: the total has both. */
     @Test
     void anImportAndAnAccountOfAnotherBankAreAdded() {
