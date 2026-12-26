@@ -1,0 +1,69 @@
+# Part 11, section 4.5. One job checks the chart and installs it on a cluster of kind with Calico. It builds
+# our images itself and pushes nothing.
+name: Cluster
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cluster-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+# With "shell: bash" a red command before a "|" makes the step red.
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  # The required check. It has no "if", because GitHub counts a skipped check as passed.
+  cluster:
+    name: cluster gate
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # the first step compares two commits
+          persist-credentials: false
+      # "false" switches a step off by its name, and only then the last step accepts that it was skipped.
+      - name: Is there work
+        id: changes
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          work=$(ci/changes.sh pull_request "$BASE" "$HEAD")
+          chart=$(sed -n 's/^cluster=//p' <<<"$work")
+          install=$(sed -n 's/^chart-install=//p' <<<"$work")
+          {
+            echo "chart=$chart"
+            for step in java node build install; do echo "$step=$install"; done
+          } | tee -a "$GITHUB_OUTPUT"
+      - name: The chart keeps its rules and its test finds planted faults
+        id: chart
+        if: steps.changes.outputs.chart != 'false'
+        run: ci/test-chart.sh
+      # nosemgrep: yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag an own action of this commit
+      - uses: $/.github/actions/setup-java
+        id: java
+        if: steps.changes.outputs.java != 'false'
+      # nosemgrep: yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag an own action of this commit
+      - uses: $/.github/actions/setup-node
+        id: node
+        if: steps.changes.outputs.node != 'false'
+      - name: Build the images of the chart
+        id: build
+        if: steps.changes.outputs.build != 'false'
+        run: ci/build.sh
+      - name: The chart starts on a cluster, and only the permitted network paths are open
+        id: install
+        if: steps.changes.outputs.install != 'false'
+        run: ci/test-cluster.sh
+      - name: Result of all steps
+        if: always()
+        env:
+          STEPS: ${{ toJSON(steps) }}
+        run: ci/gate.sh <<<"$STEPS" | sed 's/^/    /' | tee -a "$GITHUB_STEP_SUMMARY"
