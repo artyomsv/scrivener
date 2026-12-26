@@ -1019,9 +1019,14 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON
   vault.app_user, vault.vault, vault.unlock_method, vault.data_key,
   vault.stored_object, vault.upload, vault.page_set, vault.document, vault.value_set, vault.split_plan,
   vault.index_snapshot, vault.job, vault.job_attempt, vault.job_result, vault.consent, vault.ai_month,
-  vault.agent_run, vault.proposal, vault.open_question, vault.deletion_task,
-  session.vault_session, session.unlock_check
+  vault.agent_run, vault.proposal, vault.open_question, vault.deletion_task
   TO docvault_app;
+
+-- No session or check moves to another vault, user or login, and no session gets a later total end.
+-- The key change locks its own session row again. Its migration adds epoch and locked_vault_key.
+GRANT SELECT, INSERT, DELETE ON session.vault_session, session.unlock_check TO docvault_app;
+GRANT UPDATE (last_active_at, idle_ends_at) ON session.vault_session TO docvault_app;
+GRANT UPDATE (state, expires_at, ended_at) ON session.unlock_check TO docvault_app;
 
 -- No row moves to another vault, period or return. Of a frozen copy only the encryption can become new.
 GRANT SELECT, INSERT, DELETE ON vault.period, vault.filing, vault.frozen_filing TO docvault_app;
@@ -1107,7 +1112,7 @@ CREATE POLICY user_add ON audit.access_log FOR INSERT TO docvault_app
 | `vault.ai_month` | all | - | `input_tokens`, `output_tokens`, `cost_micros`, `reserved_micros` | - | Settle the cost |
 | `vault.deletion_task` | all | - | - | yes | Pick the next task, purge |
 | `vault.idempotency_key` | `sub`, `key_hash`, `expires_at` | - | - | yes | `IdempotencyPurge` |
-| `session.vault_session` | all except `locked_vault_key` | - | - | yes | `SessionSweep`, back-channel logout |
+| `session.vault_session` | all except `locked_vault_key` | - | - | yes | `SessionSweep`, back-channel logout, vault cookie with the login of another user (01, section 10.4) |
 | `session.unlock_check` | `id`, `sub`, `state`, `expires_at` | - | - | yes | `SessionSweep` |
 | `ops.runner_state` | all | all | all | yes | Runner heartbeat |
 | `ops.flyway_schema_history` | `installed_rank`, `version`, `success` | - | - | - | Start check 5 (09, section 13) |

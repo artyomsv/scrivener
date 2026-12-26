@@ -7,6 +7,7 @@
           "NO_VAULT",
           "SETUP",
           "LOCKED",
+          "OPEN",
           "CLOSING"
         ],
         "type": "string"
@@ -95,6 +96,9 @@
           "email": {
             "type": "string"
           },
+          "idleEndsAt": {
+            "$ref": "#/components/schemas/Instant"
+          },
           "language": {
             "$ref": "#/components/schemas/Language"
           },
@@ -106,6 +110,9 @@
               "$ref": "#/components/schemas/Role"
             },
             "type": "array"
+          },
+          "totalEndsAt": {
+            "$ref": "#/components/schemas/Instant"
           },
           "version": {
             "type": "string"

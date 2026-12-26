@@ -1,0 +1,14 @@
+package docvault.service.log;
+
+import java.util.Locale;
+
+/** The kinds of a security alarm (docs/spec/09, section 19.2). The log holds only this code. */
+public enum AlarmKind {
+    /** A vault cookie came with another "sub" or "sid". */
+    SESSION_MISMATCH;
+
+    @Override
+    public String toString() {
+        return name().toLowerCase(Locale.ROOT);
+    }
+}

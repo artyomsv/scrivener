@@ -103,7 +103,7 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         /** @enum {string} */
-        AppState: "ANONYMOUS" | "NO_VAULT" | "SETUP" | "LOCKED" | "CLOSING";
+        AppState: "ANONYMOUS" | "NO_VAULT" | "SETUP" | "LOCKED" | "OPEN" | "CLOSING";
         /**
          * Format: date-time
          * @example 2022-03-10T16:15:50Z
@@ -131,9 +131,11 @@ export interface components {
         Me: {
             appState: components["schemas"]["AppState"];
             email?: string;
+            idleEndsAt?: components["schemas"]["Instant"];
             language?: components["schemas"]["Language"];
             name?: string;
             roles: components["schemas"]["Role"][];
+            totalEndsAt?: components["schemas"]["Instant"];
             version: string;
         };
         /** @enum {string} */

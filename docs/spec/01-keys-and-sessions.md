@@ -580,12 +580,24 @@ UPDATE session.vault_session
 ### 10.4 Check at each request that needs state V
 
 1. Login is valid; take `sub` and `sid`. No `sub`: no access. No fallback to the user name.
-2. Cookie is missing or is not 43 base64url characters: `vault_locked`.
-3. Calculate the lookup ID and read the row. No row, or not valid: `vault_locked`.
-4. `sub` or `sid` is different: delete the row, end reason `LOGIN_CHANGED`, `vault_locked`.
-5. Vault state is `CLOSING`: `account_closing`. Vault state is `SETUP`: `vault_setup_incomplete`, but only for the paths of [03](03-api.md), sections 10 to 14. Methods, checks, activity and lock must work during the first run.
-6. The vault is not in memory: open it again (11.3).
-7. If the request has the activity header: move the idle end.
+2. The account or the vault is `CLOSING`: `account_closing`. This is step 6 of [03](03-api.md), section 2, so it comes before the cookie.
+3. Cookie is missing or is not 43 base64url characters: `vault_locked`.
+4. Calculate the lookup ID and read the row of this `sub` and `sid`. It is valid: go on with step 6.
+5. A valid row with this lookup ID has another `sub` or `sid`: delete it, alarm `session_mismatch`, `vault_locked`. No such row: `vault_locked`. An ended row is no alarm, because a new login in the same browser is normal then. It waits for the sweep.
+6. The vault is not in memory: open it again (11.3). Until this is built: `vault_locked`, and the row stays.
+7. Vault state is `SETUP`: `vault_setup_incomplete`, but only for the paths of [03](03-api.md), sections 10 to 14. These are all paths with state V that do not start with `/api/vault`. Methods, checks, activity and lock must work during the first run.
+8. If the request has the activity header: move the idle end.
+
+Class `RequestSessions` does this, and only `NeedsFilter` asks it. No step looks at an ID of the path or of the body, so a locked vault answers the same for a real and a random ID. The answer names no reason. A passed check is no key: each use of the vault asks again (11.2).
+
+Step 5 in detail. The rules of the rows show `docvault_app` only the rows of its own user, so there are two ways:
+
+| The row has | Deleted by | Access log |
+|---|---|---|
+| the same `sub`, another `sid` | `docvault_app`, as this user | In the same transaction `VAULT_LOCKED` with `LOGIN_CHANGED` and `SECURITY_ALARM`, both with the `VaultSessionId` |
+| another `sub` | `docvault_worker`, by lookup ID. It has this right already for the sweep and cannot read `locked_vault_key`. No role gets a new right | `SECURITY_ALARM` for the user who sent the cookie, without an ID. The other user gets no line, because nobody writes into the log of somebody else |
+
+The technical log gets only the kind. A vault without another session then leaves the memory at once. `GET /api/me` does none of this: it needs no state V, only reads, and shows `LOCKED`.
 
 ### 10.5 How a session ends
 
@@ -596,7 +608,7 @@ UPDATE session.vault_session
 | "Lock everywhere", `scope: ALL` | All of the user | `USER_LOCK_ALL` |
 | End one session in the list | That one | `USER_ENDED_SESSION` |
 | Logout, back-channel logout | All with this `sub` and `sid` | `LOGOUT` |
-| Another login with the same cookie | This one | `LOGIN_CHANGED` |
+| Another login with the same cookie | This one | `LOGIN_CHANGED`. In the access log only when it is the same user (10.4) |
 | Key change | All others | `METHOD_REMOVED` |
 | Account deletion | All of the user | `ACCOUNT_CLOSING` |
 | New unlock in the same browser | The old row of this cookie | `USER_LOCK`. If the row had ended before and waits for the sweep: `IDLE` or `TOTAL`. If it is of an older login of the same user: `LOGIN_CHANGED` |
