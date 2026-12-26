@@ -155,7 +155,15 @@ class PeriodDamagedTest {
         PeriodId period = users.asUser(sub, TestPeriods::add);
         change(newer, period);
 
-        assertRefused(500, "internal_error", browser.getAll(""));
+        List<JsonObject> log = LogLines.ofRequests(this::readRefused);
+
+        assertEquals(
+                List.of("period " + period.value()),
+                log.stream()
+                        .filter(line -> "record_format_unknown".equals(line.getString("event")))
+                        .map(line ->
+                                line.getString("recordType") + " " + line.getString("periodId"))
+                        .toList());
         assertRefused(
                 500, "internal_error", browser.create(ReadingPack.RETURN_YEAR, ReadingPack.ID));
     }
@@ -187,6 +195,17 @@ class PeriodDamagedTest {
         String statement = sql.formatted(id.value());
         int changed = users.asUser(sub, tx -> tx.update(statement, Binder.NONE));
         assertEquals(1, changed);
+    }
+
+    private void readRefused() {
+        try {
+            assertRefused(500, "internal_error", browser.getAll(""));
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException(e);
+        }
     }
 
     private List<JsonObject> years() {
