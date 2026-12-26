@@ -12,9 +12,17 @@ import java.util.regex.Pattern;
  * @param method for example GET, or empty when only a path is there
  * @param path the whole template, or empty when it is no plain text
  * @param state the state in the annotation Needs, or empty
+ * @param hasFreshCheck it has the annotation FreshCheck
  * @param id the operation ID in the annotation Operation, or empty
  */
-record RestMethods(String file, int line, String method, String path, String state, String id) {
+record RestMethods(
+        String file,
+        int line,
+        String method,
+        String path,
+        String state,
+        boolean hasFreshCheck,
+        String id) {
 
     private static final Pattern METHOD =
             Pattern.compile("@(?:[\\w.]+\\.)?(GET|HEAD|POST|PUT|PATCH|DELETE|OPTIONS)\\b");
@@ -26,6 +34,8 @@ record RestMethods(String file, int line, String method, String path, String sta
 
     private static final Pattern NEEDS =
             Pattern.compile("@(?:[\\w.]+\\.)?Needs\\s*\\(\\s*(?:[\\w.]+\\.)?(\\w+)\\s*\\)");
+
+    private static final Pattern FRESH_CHECK = Pattern.compile("@(?:[\\w.]+\\.)?FreshCheck\\b");
 
     private static final Pattern OPERATION =
             Pattern.compile(
@@ -58,6 +68,7 @@ record RestMethods(String file, int line, String method, String path, String sta
                                 verb,
                                 template(file, method, hasPath),
                                 first(NEEDS, head),
+                                FRESH_CHECK.matcher(head).find(),
                                 first(OPERATION, withTexts(file, method))));
             }
         }

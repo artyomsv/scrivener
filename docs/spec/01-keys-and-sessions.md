@@ -835,7 +835,7 @@ UPDATE session.unlock_check
    AND purpose = :purpose AND state = 'PASSED' AND now() < expires_at;
 ```
 
-3. Zero rows changed gives `fresh_check_required`, with no reason. If the action fails, the transaction is rolled back and the check can be used again until its end.
+3. Zero rows changed gives `fresh_check_required`, with no reason. If the action fails, the transaction is rolled back and the check can be used again until its end. The action calls `FreshChecks.use` itself, because only it knows its transaction. If a method with `@FreshCheck` and state V answers with success and did not use a check, the answer becomes `internal_error`. So a forgotten check fails each test of this action.
 4. A start of a new check ends the older one of the same login with the same purpose, if it is still `STARTED`. A check of another login goes on: the user can unlock two devices at the same time.
 5. The page asks for the code again for each check. The browser never keeps the code or the unlock key for a later check.
 

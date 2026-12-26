@@ -16,8 +16,8 @@ import org.junit.jupiter.api.Test;
 /**
  * T-ARC-08: each REST method names its least state with Needs, and it is the one of README, section
  * 8. So nobody can forget the check of a new path, and nobody can weaken one in the code alone. It
- * also has an entry in the isolation list, so T-ISO-01 attacks it. A path with a fresh check must
- * wait until a filter reads the annotation FreshCheck, or it would answer without the check.
+ * also has an entry in the isolation list, so T-ISO-01 attacks it. It has the annotation FreshCheck
+ * exactly when README names a fresh check, because then the service refuses to go on without one.
  */
 @Covers("NFR-14")
 class NeededStateTest extends ArchitectureTest {
@@ -36,6 +36,9 @@ class NeededStateTest extends ArchitectureTest {
 
     private static final String FRESH = "V+F";
 
+    /** What README, section 8 says about a path. */
+    private record Needed(String state, boolean hasFreshCheck) {}
+
     @Override
     Rule rule() {
         return new Rule(
@@ -53,7 +56,10 @@ class NeededStateTest extends ArchitectureTest {
                         fault(
                                 "@GET @Needs(State.L) @Operation(operationId = \"testGet\")"
                                         + " public void a() {}"),
-                        new PlantedFault(FILE, exports("meGet")),
+                        new PlantedFault(FILE, exports("", "meGet")),
+                        fault(
+                                "@GET @Needs(State.L) @FreshCheck(EXPORT) @Operation(operationId ="
+                                    + " \"meGet\") public void a() {}"),
                         new PlantedFault(
                                 FILE, "@Path(A.B) class A { @GET @Needs(State.L) void a() {} }\n")),
                 List.of());
@@ -63,22 +69,30 @@ class NeededStateTest extends ArchitectureTest {
         return new PlantedFault(FILE, "@Path(\"/api/jobs\")\nclass A { " + method + " }\n");
     }
 
-    private static String exports(String operationId) {
-        return "@Path(\"/api/exports\") class A { @POST @Needs(State.V) @FreshCheck(EXPORT)"
+    private static String exports(String freshCheck, String operationId) {
+        return "@Path(\"/api/exports\") class A { @POST @Needs(State.V) %s".formatted(freshCheck)
                 + " @Operation(operationId = \"%s\") void a() {} }\n".formatted(operationId);
     }
 
     @Test
-    void aPathWithAFreshCheckIsAFault() {
+    void aFreshCheckIsInTheCodeAndInTheReadme() {
+        assertEquals(
+                List.of("POST /api/exports has no @FreshCheck, and README, section 8 needs it"),
+                textsOf(exports("", "a")));
+        assertEquals(List.of(), textsOf(exports("@FreshCheck(EXPORT)", "a")));
+        assertEquals(
+                List.of("POST /api/uploads has @FreshCheck, and README, section 8 does not"),
+                textsOf(exports("@FreshCheck(EXPORT)", "a").replace("exports", "uploads")));
+    }
+
+    /** With the README of today. */
+    private static List<String> textsOf(String source) {
         Repository repository =
                 Repository.empty()
                         .with(NameLists.README, Repository.ofThisBuild().text(NameLists.README))
                         .with(ISOLATION, "a:\n")
-                        .with(FILE, exports("a"));
-
-        assertEquals(
-                List.of("POST /api/exports needs a fresh check, and no filter reads it yet"),
-                check(repository).stream().map(Finding::text).toList());
+                        .with(FILE, source);
+        return check(repository).stream().map(Finding::text).toList();
     }
 
     @Test
@@ -117,7 +131,7 @@ class NeededStateTest extends ArchitectureTest {
     }
 
     private static List<Finding> check(Repository repository) {
-        Map<String, String> permitted = states(repository);
+        Map<String, Needed> permitted = states(repository);
         Set<String> attacked =
                 ENTRY.matcher(repository.text(ISOLATION))
                         .results()
@@ -135,10 +149,12 @@ class NeededStateTest extends ArchitectureTest {
                 text = name + " has no state in @Needs";
             } else if (!permitted.containsKey(name)) {
                 text = name + " is not in README, section 8";
-            } else if (permitted.get(name).equals(FRESH)) {
-                text = name + " needs a fresh check, and no filter reads it yet";
-            } else if (!permitted.get(name).equals(method.state())) {
-                text = name + " needs " + permitted.get(name) + " in README, section 8";
+            } else if (!permitted.get(name).state().equals(method.state())) {
+                text = name + " needs " + permitted.get(name).state() + " in README, section 8";
+            } else if (permitted.get(name).hasFreshCheck() && !method.hasFreshCheck()) {
+                text = name + " has no @FreshCheck, and README, section 8 needs it";
+            } else if (!permitted.get(name).hasFreshCheck() && method.hasFreshCheck()) {
+                text = name + " has @FreshCheck, and README, section 8 does not";
             } else if (!attacked.contains(method.id())) {
                 text = name + " has no operation ID with an entry in isolation.yaml";
             }
@@ -149,17 +165,19 @@ class NeededStateTest extends ArchitectureTest {
         return findings;
     }
 
-    private static Map<String, String> states(Repository repository) {
-        Map<String, String> states = new HashMap<>();
+    private static Map<String, Needed> states(Repository repository) {
+        Map<String, Needed> states = new HashMap<>();
         for (Row row : SpecSection.of(repository, NameLists.README, "## 8. ").rows()) {
             Matcher path = METHOD_AND_PATH.matcher(row.cells().getFirst());
             if (path.matches()) {
-                Matcher state = STATE.matcher(row.cells().get(2));
+                String cell = row.cells().get(2);
+                Matcher state = STATE.matcher(cell);
                 if (!state.matches()) {
                     throw new IllegalStateException("README has no state for " + path.group(2));
                 }
-                String needed = state.group().equals(FRESH) ? FRESH : state.group(1);
-                states.put(path.group(1) + " " + path.group(2), needed);
+                states.put(
+                        path.group(1) + " " + path.group(2),
+                        new Needed(state.group(1), cell.contains(FRESH)));
             }
         }
         if (states.isEmpty()) {
