@@ -4,6 +4,7 @@ Its certificate comes from keytool, as the runner makes it. ci/docproc.sh gives 
 """
 
 import base64
+import io
 import json
 import os
 import subprocess
@@ -13,7 +14,7 @@ from pathlib import Path
 
 import pytest
 
-from docproc.channel import Channel, WrongGateway
+from docproc.channel import Channel, Refused, WrongGateway
 from docproc.contract import Contract
 from docproc.job import Job
 from tests.fake_gateway import FakeGateway, Service
@@ -24,6 +25,7 @@ GATEWAY = "https://localhost:8443"
 FILE = content(3_000_000)
 PASSWORD = "CANARY-password"
 TOKEN = "CANARY-job-token"
+NO_SUCH_OUTPUT = 99
 
 
 class Unit:
@@ -122,6 +124,23 @@ def test_a_failure_through_the_real_gateway(
 
     assert end_of(service) == "internal_error"
     assert behind.lines == ["POST /job/v1/key", "POST /job/v1/result"]
+
+
+@pytest.mark.covers("NFR-07")
+def test_an_early_refusal_of_the_real_gateway_arrives(behind: FakeGateway, made_unit: Unit) -> None:
+    """The gateway answers and closes before it has read the body. One time says nothing."""
+
+    def no_second_try(seconds: float) -> None:
+        raise AssertionError("The answer was lost")
+
+    channel = Channel(GATEWAY, made_unit.pem, no_second_try)
+    body = bytes(8_000_000)
+    for _ in range(50):
+        with pytest.raises(Refused) as refused:
+            channel.put_output(NO_SUCH_OUTPUT, io.BytesIO(body), len(body))
+        assert (refused.value.status, refused.value.code) == (413, "file_too_large")
+
+    assert behind.calls == []
 
 
 def test_the_real_gateway_of_another_unit_gets_nothing(

@@ -1,0 +1,1 @@
+- The gateway sends each answer at once, so the refusal of a large file is not lost any more.
