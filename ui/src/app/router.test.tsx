@@ -9,7 +9,9 @@ import {
 import { StrictMode } from "react";
 import { createMemoryRouter } from "react-router";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { apiFetch } from "../api/apiFetch";
 import { makeQueryClient } from "../api/queryClient";
+import { READS } from "../api/queryKeys";
 import { connectSession } from "../api/sessionPort";
 import { LiveRegions } from "../design/primitives/LiveRegions";
 import { i18n } from "../i18n/i18n";
@@ -27,13 +29,14 @@ import { openPath } from "./browserPage";
 import { RootBoundary } from "./errors/boundaries";
 import type { Flags } from "./flags";
 import { AppPages, jumpWith, makeRoutes } from "./router";
+import { registerStartReactions } from "./startReactions";
 
 vi.mock("./browserPage", { spy: true });
 
 const ID = "00000000-0000-4000-8000-00000000000a";
 const DOCUMENT = `/documents/${ID}`;
 
-/** What GET of each path answers. A missing path is a server without a connection. */
+/** What each path answers: a whole answer, or its JSON. A missing path is a server without a connection. */
 let answers: Record<string, object>;
 /** The server gets a call of this path and never answers. */
 let silent = "";
@@ -64,20 +67,25 @@ beforeEach(() => {
     calls.push(path);
     if (path === silent) return new Promise<Response>(() => undefined);
     const body = answers[path];
-    return body === undefined
-      ? Promise.reject(new TypeError("TEST"))
-      : Promise.resolve(Response.json(body));
+    if (body === undefined) return Promise.reject(new TypeError("TEST"));
+    return Promise.resolve(
+      body instanceof Response ? body : Response.json(body),
+    );
   });
 });
 
-async function open(path: string, flags: Flags = {}) {
+async function open(
+  path: string,
+  flags: Flags = {},
+  client = makeQueryClient(),
+) {
   const router = createMemoryRouter(makeRoutes(flags), {
     initialEntries: [path],
   });
   await renderWithText(
     <StrictMode>
       <RootBoundary onLoadAgain={vi.fn()} onLock={() => Promise.resolve()}>
-        <QueryClientProvider client={makeQueryClient()}>
+        <QueryClientProvider client={client}>
           <LiveRegions>
             <AppPages router={router} />
           </LiveRegions>
@@ -476,12 +484,32 @@ describe("the return path", () => {
 
   it("is kept when the service locks the vault", async () => {
     user("OPEN");
-    const router = await open(`/documents/${ID}`);
+    answers["/api/vault"] = new Response('{"code":"vault_locked"}', {
+      status: 423,
+      headers: { "Content-Type": "application/problem+json" },
+    });
+    const client = makeQueryClient();
+    const router = await open(DOCUMENT, {}, client);
     await heading("Document");
-    act(() => {
-      jumpWith(router)("/unlock");
+    const end = registerStartReactions(client, jumpWith(router));
+    const me = { queryKey: READS["/api/me"] };
+    const answersOfMe = () =>
+      client.getQueryState(me.queryKey)?.dataUpdateCount;
+    await act(() =>
+      expect(apiFetch("/api/vault", { userAction: false })).rejects.toThrow(),
+    );
+    end();
+    await heading(UNLOCK);
+    // The second answer still says "OPEN". It must not lead away from the unlock page.
+    await waitFor(() => {
+      expect(answersOfMe()).toBe(2);
     });
     await heading(UNLOCK);
+    user("LOCKED");
+    await act(() => client.invalidateQueries(me));
+    expect(answersOfMe()).toBe(3);
+    await heading(UNLOCK);
+    expect(router.state.location.pathname).toBe("/unlock");
     expect(takeReturnPath([DOCUMENT])).toBe(DOCUMENT);
   });
 
