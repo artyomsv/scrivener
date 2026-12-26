@@ -35,8 +35,7 @@ final class ChangeFeed {
      */
     private record Entry(long number, Integer version) {}
 
-    private static final String ONE_FOR_ALL = UUID.randomUUID().toString();
-    private final String start = ONE_FOR_ALL;
+    private final String start = UUID.randomUUID().toString();
 
     /** The oldest number is the first one. */
     private final Map<Key, Entry> entries = new LinkedHashMap<>();
@@ -67,12 +66,12 @@ final class ChangeFeed {
     private static Integer newerVersion(Entry old, RecordChange change) {
         return old == null || old.version() == null
                 ? change.version()
-                : Integer.valueOf(Math.min(old.version(), change.version()));
+                : Integer.valueOf(Math.max(old.version(), change.version()));
     }
 
     void forgetTheOldest() {
         Iterator<Entry> oldest = entries.values().iterator();
-        forgotten = Math.min(forgotten, oldest.next().number());
+        forgotten = oldest.next().number();
         oldest.remove();
     }
 

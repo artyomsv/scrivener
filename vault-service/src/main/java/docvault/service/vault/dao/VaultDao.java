@@ -151,7 +151,6 @@ public class VaultDao {
     /** The state of the vault is a part of what the account shows first. */
     private static void tellNewState(Tx tx, VaultId id, int version) {
         tx.changed(ChangeKind.VAULT, id.value(), version);
-        tx.changed(ChangeKind.ACCOUNT, id.value());
     }
 
     /** The state of the same vault. */

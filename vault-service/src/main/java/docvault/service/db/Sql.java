@@ -98,13 +98,9 @@ public class Sql {
                     setUser(connection, sub);
                 }
                 Tx tx = new Tx(connection, sub);
-                try {
-                    T result = work.in(tx);
-                    connection.commit();
-                    return result;
-                } finally {
-                    tx.changes().forEach(changes::add);
-                }
+                T result = work.in(tx);
+                commit(connection, tx);
+                return result;
             } catch (Throwable failure) {
                 rollback(connection, failure);
                 throw failure;
@@ -112,6 +108,22 @@ public class Sql {
         } catch (SqlFaultException e) {
             throw e.fault();
         }
+    }
+
+    /**
+     * The changes go on only now, so a browser that asks finds the new data. A commit can work and
+     * still give an error. Then nobody knows the changes, and the browser must read all again.
+     */
+    private void commit(Connection connection, Tx tx) throws SQLException {
+        try {
+            connection.commit();
+        } catch (SQLException e) {
+            if (!SqlFaults.canRepeat(e)) {
+                tx.changes().keySet().forEach(changes::lose);
+            }
+            throw e;
+        }
+        tx.changes().forEach(changes::add);
     }
 
     /** The pool gives no SQLSTATE when it waited too long, and any other cause means the same. */

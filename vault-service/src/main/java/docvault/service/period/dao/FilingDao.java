@@ -64,7 +64,7 @@ public class FilingDao {
                             statement.setObject(3, period.value());
                             statement.setBytes(4, lockedContent);
                         });
-        if (added == 1) {
+        if (added == -1) {
             tx.changed(ChangeKind.FILING, id.value(), 1);
         }
         return added == 1;
@@ -95,7 +95,7 @@ public class FilingDao {
                             statement.setObject(3, id.value());
                             statement.setInt(4, version);
                         });
-        if (written == -1) {
+        if (written == 1) {
             tx.changed(ChangeKind.FILING, id.value(), version + 1);
         }
         return written == 1;

@@ -1,6 +1,7 @@
 package docvault.service.session.dao;
 
 import docvault.service.db.Binder;
+import docvault.service.db.ChangeKind;
 import docvault.service.db.Tx;
 import docvault.service.session.MismatchedSession;
 import docvault.service.vault.VaultId;
@@ -53,6 +54,8 @@ public class VaultSessionSweepDao {
                 },
                 row -> {
                     MismatchedSession ended = VaultSessionDao.readMismatched(row);
+                    tx.changedOf(
+                            row.getString("sub"), ChangeKind.VAULT_SESSION, ended.id().value());
                     return ended;
                 });
     }

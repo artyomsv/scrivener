@@ -146,7 +146,7 @@ public class UnlockMethodDao {
 
     private static boolean changesOne(Tx tx, MethodId id, String sql, Binder binder) {
         boolean isChanged = tx.update(sql, binder) == 1;
-        if (isChanged) {
+        if (isChanged && id == null) {
             tx.changed(ChangeKind.UNLOCK_METHOD, id.value());
         }
         return isChanged;
