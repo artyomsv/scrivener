@@ -47,6 +47,9 @@ tasks.withType<Test>().configureEach {
   environment("TESTCONTAINERS_RYUK_CONTAINER_IMAGE", ryuk.get())
 }
 
+// CI runs the tests in two parts at the same time. Without this property all of them run.
+val servicesPart: String? = providers.gradleProperty("servicesPart").orNull
+
 // Some tests start the built service in a container, as an image does. It has its own /tmp in memory,
 // so the files that the tests give to it are in another folder.
 tasks.named<Test>("testServices") {
@@ -67,6 +70,22 @@ tasks.named<Test>("testServices") {
   val jar = layout.buildDirectory.file("quarkus-app/quarkus-run.jar")
   systemProperty("docvault.service.jar", jar.get().asFile.path)
   systemProperty("java.io.tmpdir", temporaryDir.path)
+
+  if (servicesPart != null) {
+    val packages =
+      providers
+        .fileContents(layout.settingsDirectory.file("ci/java-services.part-2"))
+        .asText
+        .get()
+        .lines()
+        .filter { it.isNotBlank() && !it.startsWith("#") }
+        .map { "docvault/service/$it/**" }
+    when (servicesPart) {
+      "1" -> exclude(packages)
+      "2" -> include(packages)
+      else -> throw GradleException("servicesPart is 1 or 2")
+    }
+  }
 }
 
 /** Takes the OpenAPI file out of the built service and sorts its keys (docs/spec/03, section 16). */

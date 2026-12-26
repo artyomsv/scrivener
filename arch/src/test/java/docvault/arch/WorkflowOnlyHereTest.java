@@ -19,9 +19,6 @@ class WorkflowOnlyHereTest extends ArchitectureTest {
 
     private static final String HERE = "github.repository == 'artyomsv/scrivener'";
 
-    /** It is a required check, so it has no "if". It has no secret and no right to write. */
-    private static final String WITHOUT_CONDITION = "security gate";
-
     private static final Pattern IN_BRACKETS = Pattern.compile("\\([^()]*\\)");
 
     /** With one of these, a job runs also when the job before it was skipped. */
@@ -50,7 +47,18 @@ class WorkflowOnlyHereTest extends ArchitectureTest {
         assertFindings(GOOD.replace(HERE, HERE + " && (github.actor == 'a' || always())"));
         assertFindings(GOOD.replace("needs: [a]", "needs: a\n    if: needs.a.outputs.a != 'b'"));
         assertFindings("on: push\njobs:\n  a:\n    runs-on: test\n");
-        assertFindings("on: schedule\njobs:\n  a:\n    name: security gate\n");
+        assertFindings("on: [pull_request, schedule]\njobs:\n  a:\n    name: ci gate\n");
+    }
+
+    @Test
+    void aCheckOfAPullRequestWithARightToWriteNeedsTheCondition() {
+        String check = "on: [pull_request, schedule]\njobs:\n  a:\n    runs-on: test\n";
+
+        assertFindings(check);
+        assertFindings(check + "    permissions:\n      issues: write\n", "a");
+        assertFindings(check + "    permissions: write-all\n", "a");
+        assertFindings("permissions:\n  issues: write\n" + check, "a");
+        assertFindings("permissions:\n  contents: read\n" + check);
     }
 
     @Test
@@ -77,8 +85,7 @@ class WorkflowOnlyHereTest extends ArchitectureTest {
         assertFindings(push.replace("if: TEST", "environment: release"), "a");
         assertFindings(push.replace("if: TEST", "env:\n      A: ${{ secrets.TEST }}"), "a");
         assertFindings(
-                "on: schedule\njobs:\n  a:\n    name: security gate\n    environment: release\n",
-                "a");
+                "on: [pull_request, schedule]\njobs:\n  a:\n    environment: release\n", "a");
     }
 
     private static void assertFindings(String workflow, String... jobs) {
@@ -108,7 +115,16 @@ class WorkflowOnlyHereTest extends ArchitectureTest {
         if (job.at("environment").exists() || Workflow.usesSecret(job)) {
             return true;
         }
-        return workflow.startsOn("schedule") && !workflow.shownName(name).equals(WITHOUT_CONDITION);
+        // A check of a pull request has no condition: GitHub counts a skipped check as passed.
+        return workflow.startsOn("schedule")
+                && (!workflow.startsOn("pull_request")
+                        || canWrite(job.at("permissions"))
+                        || canWrite(workflow.root().at("permissions")));
+    }
+
+    private static boolean canWrite(YamlNode rights) {
+        List<String> texts = rights.allTexts();
+        return texts.contains("write") || texts.contains("write-all");
     }
 
     /** By its own condition, or because it needs a job that is skipped in each other repository. */
