@@ -4,7 +4,6 @@ import static docvault.service.vault.VaultCall.assertRefused;
 import static docvault.service.vault.VaultCall.fromOurPage;
 import static docvault.service.vault.VaultCall.made;
 import static docvault.service.vault.VaultCall.postBy;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import docvault.arch.Covers;

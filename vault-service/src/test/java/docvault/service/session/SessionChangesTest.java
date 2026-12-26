@@ -3,7 +3,6 @@ package docvault.service.session;
 import static docvault.service.session.RequestSessionTest.OPEN;
 import static docvault.service.session.RequestSessionTest.activate;
 import static docvault.service.session.RequestSessionTest.assertRefused;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import docvault.arch.Covers;

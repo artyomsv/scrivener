@@ -3,7 +3,6 @@ package docvault.service.period;
 import static docvault.service.period.FilingCall.answer;
 import static docvault.service.period.FilingCall.assertRefused;
 import static docvault.service.period.FilingCall.money;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import docvault.arch.Covers;
