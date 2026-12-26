@@ -1,8 +1,6 @@
 package docvault.service.account;
 
-import docvault.service.vault.CheckPurpose;
 import docvault.service.web.ErrorCode;
-import docvault.service.web.FreshCheck;
 import docvault.service.web.Idempotent;
 import docvault.service.web.Needs;
 import docvault.service.web.SpecialErrors;
@@ -46,7 +44,6 @@ public class NeedsProbe {
     /** With each annotation that the OpenAPI file shows. ApiFileTest reads them there. */
     @GET
     @Needs(State.V)
-    @FreshCheck(CheckPurpose.EXPORT)
     @Idempotent
     @SpecialErrors({ErrorCode.STATE_CONFLICT, ErrorCode.NOT_FOUND})
     @Operation(operationId = "testOpen")

@@ -4,9 +4,9 @@ import { Link } from "../../design/primitives/Link";
 import { useAnnouncer } from "../../design/primitives/LiveRegions";
 import { Stepper } from "../../design/primitives/Stepper";
 import { useText } from "../../i18n/useText";
-import { LOGOUT_PATH } from "../shell/navigation";
 import { useWaitFocus } from "../unlock/useWaitFocus";
 import styles from "./SetupFrame.module.css";
+import { StopSetup } from "./StopSetup";
 
 /** The six steps of part 08, page P02, in their order. */
 const STEPS = [
@@ -90,7 +90,7 @@ export function SetupFrame({
         <h1>{text("page.setup.title")}</h1>
         <Stepper steps={STEPS.map((key) => text(key))} current={step} />
         <div className={styles["leave"]}>
-          <Link href={LOGOUT_PATH}>{text("setup.later")}</Link>
+          <StopSetup part={part} />
           {adminPath !== undefined && (
             <Link href={adminPath}>{text("nav.admin")}</Link>
           )}
