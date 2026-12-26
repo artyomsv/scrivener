@@ -42,7 +42,7 @@ for name in $names; do
 done | jq --slurp . >"$work/parts" || exit 2
 
 jq --raw-output --slurpfile rows "$work/rows" '
-  def open: if .answer == "source" then "we must also give its source code" else "not clear. \(.note)" end;
+  def open: if .answer == "source" then "we must also give its source code" + (if .note == "-" then "" else ". \(.note)" end) else "not clear. \(.note)" end;
   . as $parts | $rows[0] as $rows
   | ($rows | map({key: "\(.name)  \(.licence)", value: .}) | from_entries) as $known
   | ($parts[] | "\(.name)  \(.licence)" as $key | $known[$key] as $row
