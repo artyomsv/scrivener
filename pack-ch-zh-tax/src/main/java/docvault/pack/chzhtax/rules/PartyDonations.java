@@ -41,9 +41,13 @@ record PartyDonations(String lineId, RuleConstant couple, RuleConstant single) i
         boolean twice =
                 SamePaper.isAmong(papers, "date")
                         || papers.stream().anyMatch(paper -> SamePaper.isTwiceOn(paper, "amount"));
+        Optional<String> otherYear =
+                OtherYear.isAmong(papers, "date", facts.year())
+                        ? Optional.of(HealthTexts.OTHER_YEAR)
+                        : Optional.empty();
         return new Result(
                 steps.all(),
-                twice ? Optional.of(GuideNotes.PAPER_TWICE) : Optional.empty(),
+                twice ? Optional.of(GuideNotes.PAPER_TWICE) : otherYear,
                 Optional.of(DeductionTexts.PARTY));
     }
 }

@@ -35,6 +35,9 @@ public class PeriodDao {
 
     private static final String ONE = SELECT + " AND p.id = ?";
 
+    /** With this lock, no other transaction can delete the period. */
+    private static final String ONE_THAT_STAYS = ONE + " FOR KEY SHARE OF p";
+
     private static final String ALL = SELECT + " ORDER BY p.created_at, p.id";
 
     private static final String UPDATE =
@@ -69,8 +72,20 @@ public class PeriodDao {
     }
 
     public Optional<LockedRecord> one(Tx tx, VaultRef vault, PeriodId id) {
+        return find(tx, ONE, vault, id);
+    }
+
+    /**
+     * For a new record of this period. The period stays until the end of the transaction. When
+     * another transaction deletes it now, this waits and then gives nothing.
+     */
+    public Optional<LockedRecord> oneThatStays(Tx tx, VaultRef vault, PeriodId id) {
+        return find(tx, ONE_THAT_STAYS, vault, id);
+    }
+
+    private static Optional<LockedRecord> find(Tx tx, String sql, VaultRef vault, PeriodId id) {
         return tx.one(
-                ONE,
+                sql,
                 statement -> {
                     statement.setObject(1, vault.id().value());
                     statement.setObject(2, id.value());
