@@ -325,7 +325,7 @@ Facts seen in the GitHub documents on 23.12.2026; check again before the change.
 | Own code | `ci/semgrep.sh` | Semgrep, image by digest, rule sets `p/default` and `p/secrets`, own rules in `ci/semgrep/`, metrics off | a finding that the change brings in (`--baseline-commit`). The weekly run shows all and stays green. In a pull request also a comment without rule ID or reason | comment `nosemgrep: <rule ID> <reason>` |
 | Dependencies | `ci/dependency-scan.sh` | osv-scanner on Gradle lock files, `package-lock.json`, `requirements.lock`, `requirements.txt`. `ci/lock-packages.sh` reads them, also those of the build itself | HIGH or CRITICAL with a fixed version, and malware (`MAL-`), which has neither a number nor a fixed version | `ci/exceptions/dependencies.yaml` |
 | Images | `ci/image-scan.sh` | Trivy, exit code 1 | HIGH or CRITICAL with a fixed version. It stops the candidate and the release, not the merge: there, `ci/image-scan.sh warn` makes a finding a warning. A database that does not load, a scan that stops, a missing parts list and a bad exception are red there too | `ci/exceptions/images.yaml` |
-| Workflows | `ci/workflow-lint.sh` | actionlint, zizmor, own rules in `ci/workflow-rules.jq` | any finding | zizmor: comment with reason beside the line. The own rules have none, and a settings file of a tool is refused |
+| Workflows | `ci/workflow-lint.sh` | actionlint, zizmor, own rules in `ci/workflow-rules.jq`; in all scripts: a login to a registry, except in the files of a short list | any finding | zizmor: comment with reason beside the line. The own rules have none, and a settings file of a tool is refused |
 | Licences | `ci/licence-check.sh` | osv-scanner and deps.dev for Java, npm and Python; later the list of the models | a licence that is not in `ci/licences/permitted`, or a library without a known licence | `ci/exceptions/licences.yaml` |
 | Chart | `ci/test-chart.sh`, Trivy config scan | - | rule of section 14.6 | comment in the chart |
 
@@ -342,7 +342,7 @@ Facts seen in the GitHub documents on 23.12.2026; check again before the change.
 
 **Licences.** `ci/licences/permitted` has two kinds of rows: `image` for a library that may be in an image, `build` for one that only builds or tests. A lawyer checks the rows for copyleft before the launch. A library is in an image when it is on the `runtimeClasspath` of a module, in `docproc/requirements.txt`, or in `ui/package-lock.json` and not only for development. `arch`, `stack-tests`, `fake-ai` and `build-logic` are in no image. When deps.dev cannot name a licence, a person reads it and adds a row with the address to `ci/licences/known`; a row that nothing needs fails. The script also writes one text for each Java and npm library of the images to `build/licences`, and a library without a text fails. It loads them from Maven Central, or from the mirror of Maven Central at Google when that is busy, and compares each with the hash in Git. Python packages bring their texts in their installed folder. `docproc.Dockerfile` adds the text of one that brings none, and `ci/test-images.sh` looks at each.
 
-**Lists for each build:** SBOM (CycloneDX) per image, which `ci/image-scan.sh` writes to `build/sbom/<image>.cdx.json`. `ci/image-scan.sh sbom <file>...` scans such lists with the database of today instead of the images. A program that came into an image without a package, for example Python or Java, is invisible for the scanner. It is a row in `ci/image-programs`: the scan reads its version from `deploy/images.lock` and adds it to the parts list. An image with Java or Python without its row stops the scan. Also `docproc/models.lock` with name, version, source, SHA-256 and licence of each model file (NFR-63).
+**Lists for each build:** SBOM (CycloneDX) per image, which `ci/image-scan.sh` writes to `build/sbom/<image>.cdx.json`. `ci/image-scan.sh sbom <file>...` scans such lists with the database of today instead of the images. A program that came into an image without a package, for example Python or Java, is invisible for the scanner. It is a row in `ci/image-programs`: the scan reads its version from `deploy/images.lock` and adds it to the parts list. An image with Java or Python without its row stops the scan, and so does a base with one of them that no image uses. Also `docproc/models.lock` with name, version, source, SHA-256 and licence of each model file (NFR-63).
 
 **Dependabot:** Gradle, npm (`ui`, `e2e`), pip (`docproc`, `docproc/dev`), GitHub Actions, and Docker for **each** folder with a Dockerfile. Waiting time 7 days; security updates do not wait. Test T-ARC-18 compares the folder list with the repository. No automatic merge. `deploy/images.lock` is checked weekly by `ci/image-updates.sh`, which prints newer digests: of the same version when it was built again, and of the newest version with the same first number. It changes no file.
 
@@ -544,6 +544,8 @@ Headers of all answers of `web` itself, also of error pages.
 | `Cross-Origin-Opener-Policy` | `same-origin` |
 | `Cross-Origin-Resource-Policy` | `same-origin` |
 | `Permissions-Policy` | `camera=(self), clipboard-write=(self), accelerometer=(), autoplay=(), clipboard-read=(), display-capture=(), encrypted-media=(), fullscreen=(), gamepad=(), geolocation=(), gyroscope=(), hid=(), idle-detection=(), keyboard-map=(), local-fonts=(), magnetometer=(), microphone=(), midi=(), payment=(), picture-in-picture=(), publickey-credentials-create=(), publickey-credentials-get=(), screen-wake-lock=(), serial=(), storage-access=(), sync-xhr=(), usb=(), window-management=(), xr-spatial-tracking=()` |
+
+`Cross-Origin-Embedder-Policy` is not sent, because it only switches on functions that the app does not use (`SharedArrayBuffer`, more exact clocks), and a later worker without it would not start.
 
 `camera` is for the QR scan, `clipboard-write` for the "Copy" buttons (part 08). All others in the list are off. A function that is not in the list keeps the default of the browser: Chromium writes a line to the console for a name that it does not know, for example for `bluetooth`. The app uses no such function.
 
@@ -974,11 +976,12 @@ The sandbox needs signatures that are max 7 days old (L40) and has no internet.
    - The download folder of `freshclam` stays between the runs, so only new files are loaded. In the second run of the trial nothing was loaded again ([run](https://github.com/artyomsv/scrivener/actions/runs/51495349840)).
    - The check is `sigtool --info` for each file, with the answer "Verification OK". It refused a changed bit, also with a corrected MD5, and a changed date.
    - The date file `signatures-at` holds the date of `daily.cvd`, not of the youngest file (part 04, section 20.4).
-   - A set is exactly `main.cvd`, `daily.cvd` and `bytecode.cvd`. The job copies no other file. It refuses a link, a missing file, a file from the future, and a file that is older than the one in use.
-   - **Rules of the servers** ([FAQ](https://docs.clamav.net/faq/faq-freshclam.html)): only `freshclam` or `cvdupdate` may ask them, not `curl` or `wget`, and max once an hour. The job asks once a day with one try, and after a fault again after 4 hours (T). It remembers this over a new start. `freshclam` names itself with its own name and version, because the servers refuse unknown programs. It sends nothing about us.
+   - A set is exactly `main.cvd`, `daily.cvd` and `bytecode.cvd`. All three change place together, as one set: the link names a folder and never a file. The job copies no other file. It refuses a link, a missing file, a file from the future, and a file that is older than the one in use.
+   - **Rules of the servers** ([FAQ](https://docs.clamav.net/faq/faq-freshclam.html)): only `freshclam` or `cvdupdate` may ask them, not `curl` or `wget`, and max once an hour. The job asks once a day with one try, and after a fault again after 4 hours (T). It remembers this over a new start. `freshclam` names itself, because the servers refuse unknown programs. With each question it sends its version, the operating system, the type of the processor and a random ID ([source](https://github.com/Cisco-Talos/clamav/blob/clamav-1.4.7/libfreshclam/libfreshclam_internal.c), `create_curl_handle`), and for a file that it has, the date of this file. It makes the ID in its first run and keeps it in `freshclam.dat`. So the servers can see that two questions come from the same installation, and they see its internet address. They get no name, no user and nothing of a document. No setting sends less: for the servers of ClamAV, `freshclam` ignores `HTTPUserAgent`. Do not delete `freshclam.dat` for a new ID: it also remembers how long to wait after too many requests.
    - After the answer 429 (too many requests), `freshclam` ends with 0 and keeps its old files. So the exit code is no proof of new files; the age is.
    - The log has fixed codes only. `WARNING signatures_old` comes from 3 days on, `ERROR signatures_old` from 6 days on, so before the limit of 7 days. At 6 days the health check is red too.
-   - The download folder has the mode 700, so no sandbox can read a file that is not checked yet.
+   - One load has max 30 minutes (T). Then the log says `ERROR load_too_long`, and the old set stays.
+   - The download folder has the mode 700, so no sandbox can read a file that is not checked yet. The lock of the job is also there: a sandbox could hold the lock of each file that it can read, also on a read-only mount.
    - In the local stack, Docker cannot limit `edge` to one address. The fixed address stands in `deploy/signatures/freshclam.conf`.
    - Not built yet: the runner that reads the date and mounts the volume, and the job in the chart.
 2. Each unit A mounts the volume read-only.
@@ -1043,7 +1046,7 @@ Default-deny for incoming and outgoing traffic in every namespace. Then only the
 | `vault-service` | Kubernetes API | API port | Only from the gate step (TokenReview) |
 | `backup` | `postgres`, `s3`, backup place | 5432, S3 port, 443 | |
 | `log-clean`, `access-log-copy` | `postgres`; the copy also `s3` | 5432, S3 port | |
-| `signature-update` | internet without private ranges | 443 | |
+| `signature-update` | internet without private ranges | 443 | What `freshclam` sends: section 14.4 |
 | gateway of unit B | AI provider | 443 | Part 04 |
 | Prometheus | `vault-service`, `sandbox-runner` | 9000 | Only with `metrics.enabled` |
 | each pod in the column "From" inside the cluster | cluster DNS | 53 | `postgres` and `s3` ask nobody, so they have no rule |
@@ -1073,8 +1076,9 @@ One JSON object per line to standard output. **Only** these fields:
 | `requestId`, `jobId`, `runnerId` | UUID | |
 | `installationId`, `markerId` | UUID of this installation, and the one in the marker of a bucket, only with the event `storage_marker_seen` | |
 | `bucket`, `marker`, `markerBucket`, `otherFiles` | role of a bucket, never its name, the state of its marker, the role in the marker, and the kind of a file of another bucket (02, section 12.4), only with the event `storage_marker_seen` | `vault`, `ours`, `vault`, `delete_list` |
-| `methodId` | UUID of an unlock method, only with the event `method_content_damaged` | |
-| `periodId` | UUID of a year, only with the event `period_content_damaged` | |
+| `methodId` | UUID of an unlock method, only with the events `method_content_damaged` and `record_format_unknown` | |
+| `periodId` | UUID of a year, only with the events `period_content_damaged` and `record_format_unknown` | |
+| `recordType` | Table of a locked record, only with the event `record_format_unknown`: a newer build wrote it, or somebody changed it. Part 02, section 10 asks for an alarm. For now it is only this line: sections 19.1 and 19.2 have no rule for it yet, and artyomsv/scrivener#641 adds it. The line has the ID of a method or a year. For another kind it has no ID, because the log names no vault and no document | `period` |
 | `route` | template, never the real path | `/api/documents/{documentId}` |
 | `method`, `status`, `durationMs` | | |
 | `jobType`, `jobState`, `attempt`, `failureCode` | README 10. `failureCode` also holds the fixed codes of section 13, of `migrate` (02, section 15), of the release file (11, section 11.4), of the AI providers (06, section 3.4) and, with the events `deletion_run_failed`, `storage_away` and `storage_mark_failed`, the fault of S3 (05, section 4) or of `mark-storage` (02, section 12.4). With the event `security_alarm` it holds the kind of the alarm (section 19.2) | |
@@ -1091,7 +1095,7 @@ Not in the log: `sub`, `LogUserId`, vault ID, document ID, address, query, body,
 ### 16.2 `SafeLog`
 
 ```java
-public enum LogEvent { SERVICE_STARTED, START_REFUSED, START_WARNED, MIGRATE_ENDED, MIGRATE_FAILED, RELEASE_FILE_REFUSED, INSTANCE_LOCK_WAITS, INSTANCE_LOCK_TAKEN, INSTANCE_LOCK_LOST, REQUEST_ENDED, REQUEST_FAILED, JOB_CLAIMED, JOB_ENDED, INTAKE_ENDED, SECURITY_ALARM, DATABASE_FAULT, AI_PROVIDER_OFF, AI_PROVIDER_WARNED, PACK_ANSWER_REFUSED, IDEMPOTENCY_PURGE_FAILED, DELETION_RUN_FAILED, STORAGE_AWAY, STORAGE_BACK, STORAGE_MARKER_SEEN, STORAGE_MARKED, STORAGE_MARK_FAILED, SESSION_END_FAILED, VAULT_CLOSE_FAILED, METHOD_CONTENT_DAMAGED, VAULT_CONTENT_DAMAGED, PERIOD_CONTENT_DAMAGED, LIBRARY /* ... */ }
+public enum LogEvent { SERVICE_STARTED, START_REFUSED, START_WARNED, MIGRATE_ENDED, MIGRATE_FAILED, RELEASE_FILE_REFUSED, INSTANCE_LOCK_WAITS, INSTANCE_LOCK_TAKEN, INSTANCE_LOCK_LOST, REQUEST_ENDED, REQUEST_FAILED, JOB_CLAIMED, JOB_ENDED, INTAKE_ENDED, SECURITY_ALARM, DATABASE_FAULT, AI_PROVIDER_OFF, AI_PROVIDER_WARNED, PACK_ANSWER_REFUSED, IDEMPOTENCY_PURGE_FAILED, DELETION_RUN_FAILED, STORAGE_AWAY, STORAGE_BACK, STORAGE_MARKER_SEEN, STORAGE_MARKED, STORAGE_MARK_FAILED, SESSION_END_FAILED, VAULT_CLOSE_FAILED, METHOD_CONTENT_DAMAGED, VAULT_CONTENT_DAMAGED, PERIOD_CONTENT_DAMAGED, RECORD_FORMAT_UNKNOWN, LIBRARY /* ... */ }
 
 public final class SafeLog {
     public static void info(LogEvent event, Field... fields) { ... }
@@ -1099,10 +1103,10 @@ public final class SafeLog {
     public static void error(LogEvent event, Throwable cause, Field... fields) { ... }  // class names only
 }
 
-public sealed interface Field permits IdField, CodeField, NumberField, TimeField, CommitField, SqlField, ProviderField, PackField { }
+public sealed interface Field permits IdField, CodeField, NumberField, TimeField, CommitField, SqlField, ProviderField, PackField, RecordField { }
 ```
 
-There is no method that takes a free text. `CodeField` takes only an enum and writes its `toString()`, so an enum of routes can give the template. `CommitField` takes only a full commit ID, `SqlField` only a SQLSTATE or the name of a constraint, `ProviderField` only a text with the form of a provider ID, and `PackField` only one with the form of a pack ID. `TimeField` is `durationMs`; `ts` comes from `SafeLog`. The name of a field is a constant of its type, so another name cannot be made. `agent` has a small copy (README 3.1, rule 6). `gateway`, `sandbox-runner` and `docproc` use the same fields and the same idea.
+There is no method that takes a free text. `CodeField` takes only an enum and writes its `toString()`, so an enum of routes can give the template. `CommitField` takes only a full commit ID, `SqlField` only a SQLSTATE or the name of a constraint, `ProviderField` only a text with the form of a provider ID, `PackField` only one with the form of a pack ID, and `RecordField` only one with the form of a table name. `TimeField` is `durationMs`; `ts` comes from `SafeLog`. The name of a field is a constant of its type, so another name cannot be made. `agent` has a small copy (README 3.1, rule 6). `gateway`, `sandbox-runner` and `docproc` use the same fields and the same idea.
 
 ### 16.3 Logs of foreign libraries
 

@@ -1614,6 +1614,10 @@
           "vault_capacity_reached",
           "vault_locked"
         ],
+        "x-fresh-check": [
+          "REPLACE_VAULT_CODE",
+          "REPLACE_RECOVERY_KEY"
+        ],
         "x-idempotent": true,
         "x-needs": "S"
       }

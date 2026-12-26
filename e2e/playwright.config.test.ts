@@ -48,6 +48,8 @@ describe("configuration of Playwright", { timeout: 60_000 }, () => {
     expect(config.projects.map(({ name }) => name)).toEqual([
       "pr",
       "serial",
+      "serial-firefox",
+      "serial-webkit",
       "full-chromium",
       "full-firefox",
       "full-webkit",

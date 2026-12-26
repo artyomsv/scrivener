@@ -324,7 +324,7 @@ It takes the newest candidate, or the commit that a person names, and pulls its 
 | Job | Content | From step |
 |---|---|---|
 | `commit` | `ci/full-run-commit.sh`: the commit of the run. A typed one is refused before its checkout if it is not a full ID on `master` | 2a |
-| `browser-full` | First `ci/browser-set.sh` as on a pull request, then all browser tests with `ci/full-browser-set.sh`, section 7.6. Until E33-11 only in the full Chromium. Before the stack starts, `ci/component-page.sh <new folder> firefox webkit` enters a new vault code in the other two (7.4) | 2a |
+| `browser-full` | First `ci/browser-set.sh` as on a pull request, then all browser tests with `ci/full-browser-set.sh`, section 7.6, in the full Chromium, in Firefox and in WebKit. Tests with `@serial` run alone after the others: in the headless shell of Chromium, in Firefox and in WebKit. Before the stack starts, `ci/component-page.sh <new folder> firefox webkit` enters a new vault code in the other two (7.4) | 2a |
 | `stack-full` | Full `testStack` set, `crash`, `canary`, `stolen-copy` | 2a, grows |
 | `restore` | Restore test T-OPS-03 | 2f |
 | `cluster` | Update from the last release and way back (T-OPS-06); from step 3a Cilium and the open cluster | 2f |
@@ -514,13 +514,13 @@ The cases are in part 10. This section fixes how they run.
 - The production images. No switch for tests in the product.
 - `docker compose up --wait`, then the tests. No fixed waiting time. After a start, the script waits until each network card has its address, because Chromium stops a load when an address changes.
 - On a CI machine the stack is not stopped at the end. The machine is thrown away.
-- The stack uses the local CA, and no test ignores a certificate fault. `ci/browser-tests.sh <ca.crt> ...` starts Playwright and gives the CA to the headless shell of Chromium (a certificate store in an own home folder, made with `certutil`) and to Node (`NODE_EXTRA_CA_CERTS`). `ci/test-browser-frame.sh` proves both, and that another CA is refused. With `E2E_BROWSER=chromium` it starts the full Chromium of `ci/tools.lock` in the same way, and the same script proves this too. Firefox gets the CA from a file with rules (`PLAYWRIGHT_FIREFOX_POLICIES_JSON`). WebKit reads only the list of the system, so its processes see a longer list in this place (`unshare --mount`, needs `sudo`), and the computer keeps its own. `ci/component-page.sh` proves in the full run that both accept our CA and refuse another one.
+- The stack uses the local CA, and no test ignores a certificate fault. `ci/browser-tests.sh <ca.crt> ...` starts Playwright and gives the CA to the headless shell of Chromium (a certificate store in an own home folder, made with `certutil`) and to Node (`NODE_EXTRA_CA_CERTS`). `ci/test-browser-frame.sh` proves both, and that another CA is refused. With `E2E_BROWSER=chromium` it starts the full Chromium of `ci/tools.lock` in the same way, and the same script proves this too. Firefox gets the CA from a file with rules (`PLAYWRIGHT_FIREFOX_POLICIES_JSON`). WebKit reads only the list of the system, so its processes see a longer list in this place (`unshare --mount`, needs `sudo`), and the computer keeps its own. `ci/component-page.sh` proves in the full run that both accept our CA and refuse another one. When a run ends, `ci/browser-tests.sh` ends each process that the run left, because Playwright does not wait for them after its time limit. A failed clean-up is red and shows the exit code of the tests.
 
 ### 7.2 Project `e2e`
 
 ```text
 e2e/
-  playwright.config.ts     projects: pr, serial, full-chromium, full-firefox, full-webkit, stage
+  playwright.config.ts     projects: pr, serial, serial-firefox, serial-webkit, full-chromium, full-firefox, full-webkit, stage
   playwright.repeat.config.ts  10 runs of new and changed tests, section 7.7
   target.ts                the only file with an address or a variable of the environment
   lint/                    own ESLint rules and their planted faults
@@ -536,7 +536,7 @@ Rules, each checked by ESLint or `arch`:
 
 1. Elements are found by role and name (`getByRole`), never by CSS. So a change of the layout breaks no test. A password field has no role, so `getByLabel` is permitted too.
 2. `waitForTimeout` is forbidden.
-3. The listeners for CSP violations, console output and requests to another origin are on for every test. They are in `fixtures/listeners.ts`, and each test takes its `test` from there. ESLint refuses the `test` of Playwright, a browser context that a test makes itself, a listener that is replaced or taken away, and `test.fail`. One exception: a test that wants a refusal of the service names its path and its status with `expectRefusal`, and this permits one line of the console. The self-tests plant a second line, another path and another status, and each is red.
+3. The listeners for CSP violations, console output and requests to another origin are on for every test. They are in `fixtures/listeners.ts`, and each test takes its `test` from there. ESLint refuses the `test` of Playwright, a browser context that a test makes itself, a listener that is replaced or taken away, and `test.fail`. One exception: a test that wants a refusal of the service names its path and its status with `expectRefusal`, and this permits one line of the console. The self-tests plant a second line, another path and another status, and each is red. A second exception: `fixtures/knownLines.ts` has the lines of Firefox and WebKit that are no fault of the app, each only for its browser, with its reason and its exact text. Two of them are permitted only while `takePicture` makes a picture. Chromium has no such line. A third exception, only in Firefox: it reports the first files of the login page while the tab still has the old address. `fixtures/loginWay.ts` permits them only from the start of the navigation to the login service until its end.
    - Console output is each line, and each error that nobody catches.
    - Another origin is each one except `E2E_BASE_URL`. The origin of `E2E_LOGIN_URL` is permitted for a navigation, and for requests of the login page itself. A WebSocket counts too. A service worker has no page, so its finding says "no page".
    - The test becomes red at its end, and its message names each finding with kind and path. The detail (text, blocked address, origin) is there only for the local stack.
@@ -557,7 +557,7 @@ Rules, each checked by ESLint or `arch`:
 
 A test with a user takes its `test` from `fixtures/login.ts`. All secret values of a user (password, key of the second factor, codes, cookies) are also in the file `e2e/<name>` of the secrets folder of the stack. No artifact takes this folder, and the checks of section 7.8 search for each of its lines. The file must be new, so two workers never have the same user. The set shows that a new user has no role. That a user without a role is refused comes with the first path that needs one.
 
-Two workers at first, three after a measurement. Tests that change a global setting or restart a service are in the project `serial`.
+Two workers at first, three after a measurement. Tests that change a global setting or restart a service are in the projects `serial`, `serial-firefox` and `serial-webkit`.
 
 ### 7.4 Vault code
 
@@ -585,7 +585,7 @@ Test data follows 10, section 3. Added here:
 | Each stage, after an update | Smoke test (11.5), no login, no data | curl | the update is reported as failed | 30 s |
 
 - Shards come only when the browser set needs more than 4 minutes on a pull request. Each shard needs its own stack, about 4 to 6 minutes of fixed cost.
-- Tags choose the set: `@pr`, `@serial`, `@stage`. `@no-repeat` belongs to section 7.7. A test with `@serial` runs only in the project `serial`, and this project is started alone. The full run has all other tests.
+- Tags choose the set: `@pr`, `@serial`, `@stage`. `@no-repeat` belongs to section 7.7. A test with `@serial` runs only in the project `serial`, and in the full run also in `serial-firefox` and `serial-webkit`. Each of them is started alone. The full run has all other tests.
 - A test with `@stage` uses no Docker, no SQL, no restart and no clock. The set refuses to start on a wrong version. Before step 2f, clean-up means a new namespace.
 - The address and the results of a stage never appear in this repository.
 - Accessibility runs inside the normal tests, with one helper. `bypassCSP` is forbidden, because T-UIX-02 would then prove nothing.

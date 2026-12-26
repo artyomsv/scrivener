@@ -6,7 +6,9 @@ ci/docproc.sh compiles both and gives their place.
 
 import hashlib
 import os
+import shutil
 import subprocess
+from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
@@ -51,8 +53,15 @@ class Cross:
 
 
 @pytest.fixture(scope="module")
-def cross(tmp_path_factory: pytest.TempPathFactory) -> Cross:
+def cross(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Cross]:
     folder = tmp_path_factory.mktemp("TEST-cross")
+    try:
+        yield both_sides(folder)
+    finally:
+        shutil.rmtree(folder)  # about 290 MB, and in the image they are in memory
+
+
+def both_sides(folder: Path) -> Cross:
     pair = crypto.new_key_pair()
     files = {"secret": SECRET, "input-key": INPUT_KEY, "python-public": pair.public}
     files |= {"packet": PACKET_TEXT, "result": RESULT_TEXT}
