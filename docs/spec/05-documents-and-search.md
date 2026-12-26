@@ -335,17 +335,17 @@ How the tests count (`docproc/docproc/text_layer.py`):
 
 **Upright** (`turn.py`). The direction of the most visible characters says how far the page is turned. With fewer than 50 of them, the turn in the file (`/Rotate`) counts. It also wins when it has the same number as another direction. A line that is more than 0.1 degrees off a full turn has no direction, like a mark across the page. A page with too much on it also takes the turn in the file. The turn of a scanned picture is not found here (6.2).
 
-**Time.** The 120 s of L46 are for the whole page. They need a process that can be killed: a signal of Python waits until PDFium comes back. Measured on a GitHub machine with one page in its own process ([run](https://github.com/artyomsv/scrivener/actions/runs/51931059470)):
+**Time.** The 120 s of L46 are for the whole page. They need a process that can be killed: a signal of Python waits until PDFium comes back. Measured on a GitHub machine with one page in its own process ([run](https://github.com/artyomsv/scrivener/actions/runs/51938278634)):
 
 | Page | Result | Time | Memory |
 |---|---|---|---|
-| 199,000 characters | text layer | 5.73 s | 141 MiB |
-| 179,000 letters that are each a text of their own | text layer | 3.40 s | 194 MiB |
-| Table with 900 rows and 40 columns | text layer | 3.59 s | 147 MiB |
-| One word of 180,000 letter marks | text layer | 3.42 s | 155 MiB |
-| 99,000 words | OCR | 3.46 s | 187 MiB |
+| 199,000 characters | text layer | 6.39 s | 145 MiB |
+| 179,000 letters that are each a text of their own | text layer | 4.14 s | 197 MiB |
+| Table with 900 rows and 40 columns | text layer | 6.22 s | 150 MiB |
+| One word of 180,000 letter marks | text layer | 4.32 s | 158 MiB |
+| 99,000 words | OCR | 4.35 s | 192 MiB |
 | 1,000,000 characters | OCR | 0.25 s | 130 MiB |
-| 200,001 pictures, or 200,001 areas | OCR | max 0.13 s | 93 MiB |
+| 200,001 pictures, or 200,001 areas | OCR | max 0.13 s | 94 MiB |
 | 10 forms that each draw 10 forms, 14 times | no end; the process is killed | | |
 
 NFC of 200,000 letter marks takes 0.01 s with the Python of the image. Python 3.12.13 needed 22.7 s, because its time grew with the square. A test sees it if this comes back.

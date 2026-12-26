@@ -194,7 +194,7 @@ def _look_for_doubt(rows: list[_Row]) -> None:
 
 def _is_near(one: _Piece, other: _Piece) -> bool:
     gap = max(one.box[0] - other.box[2], other.box[0] - one.box[2])
-    return 0 <= gap + WORD_GAP * other.height and gap <= WORD_GAP * other.height
+    return abs(gap) <= WORD_GAP * other.height
 
 
 def _is_beside(small: _Piece, large: _Piece) -> bool:
