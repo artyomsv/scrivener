@@ -37,7 +37,7 @@ record FilingCall(TestBrowser browser) {
         return change(filing, new JsonObject().put("version", version).put("set", set).encode());
     }
 
-    private HttpResponse<String> send(String method, String path, String body, String... more)
+    HttpResponse<String> send(String method, String path, String body, String... more)
             throws IOException, InterruptedException {
         String[] headers = {
             "X-Docvault-Request",

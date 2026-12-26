@@ -12,6 +12,8 @@
 /api/public-config   no effect
 /api/ai/providers    no effect
 /api/vault           no effect
+/api/periods         no effect
+/api/periods/{periodId}   no effect
 /api/filings/{filingId}   no effect
 
 # Quarkus answers these requests or leads them to Keycloak.

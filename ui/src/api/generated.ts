@@ -82,6 +82,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/periods": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["periodList"];
+        put?: never;
+        post: operations["periodCreate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/periods/{periodId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["periodGet"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/periods/{periodId}/filing": {
         parameters: {
             query?: never;
@@ -240,6 +272,9 @@ export interface components {
          * @example 2022-03-10T16:15:50Z
          */
         Instant: string;
+        ItemsPeriodView: {
+            items: components["schemas"]["PeriodView"][];
+        };
         ItemsProviderView: {
             items: components["schemas"]["ProviderView"][];
         };
@@ -304,6 +339,11 @@ export interface components {
             label?: string;
             replaces?: components["schemas"]["UUID"];
         };
+        NewPeriod: {
+            packId: string;
+            /** Format: int32 */
+            year: number;
+        };
         NewVault: {
             restart?: boolean;
         };
@@ -312,6 +352,20 @@ export interface components {
             fieldId: string;
             note?: string;
             text?: string;
+        };
+        PeriodFiling: {
+            id: components["schemas"]["UUID"];
+            state: components["schemas"]["FilingState"];
+        };
+        PeriodView: {
+            filing?: components["schemas"]["PeriodFiling"];
+            id: components["schemas"]["UUID"];
+            packId: string;
+            support: components["schemas"]["YearSupport"];
+            /** Format: int32 */
+            version: number;
+            /** Format: int32 */
+            year: number;
         };
         ProviderView: {
             country: string;
@@ -364,6 +418,8 @@ export interface components {
             /** Format: int32 */
             version: number;
         };
+        /** @enum {string} */
+        YearSupport: "FULL" | "ARCHIVE_ONLY" | "NOT_SUPPORTED";
     };
     responses: never;
     parameters: never;
@@ -380,6 +436,7 @@ export type FilingState = components['schemas']['FilingState'];
 export type FilingView = components['schemas']['FilingView'];
 export type FrozenCopy = components['schemas']['FrozenCopy'];
 export type Instant = components['schemas']['Instant'];
+export type ItemsPeriodView = components['schemas']['ItemsPeriodView'];
 export type ItemsProviderView = components['schemas']['ItemsProviderView'];
 export type KeyChangeKind = components['schemas']['KeyChangeKind'];
 export type KeyChangeState = components['schemas']['KeyChangeState'];
@@ -396,8 +453,11 @@ export type ModelGroup = components['schemas']['ModelGroup'];
 export type Money = components['schemas']['Money'];
 export type NewFiling = components['schemas']['NewFiling'];
 export type NewMethod = components['schemas']['NewMethod'];
+export type NewPeriod = components['schemas']['NewPeriod'];
 export type NewVault = components['schemas']['NewVault'];
 export type OwnEntry = components['schemas']['OwnEntry'];
+export type PeriodFiling = components['schemas']['PeriodFiling'];
+export type PeriodView = components['schemas']['PeriodView'];
 export type ProviderView = components['schemas']['ProviderView'];
 export type PublicConfig = components['schemas']['PublicConfig'];
 export type PublicLimits = components['schemas']['PublicLimits'];
@@ -406,6 +466,7 @@ export type StartCheck = components['schemas']['StartCheck'];
 export type UUID = components['schemas']['UUID'];
 export type VaultState = components['schemas']['VaultState'];
 export type VaultView = components['schemas']['VaultView'];
+export type YearSupport = components['schemas']['YearSupport'];
 export type $defs = Record<string, never>;
 export interface operations {
     aiProviderList: {
@@ -528,6 +589,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Me"];
+                };
+            };
+        };
+    };
+    periodList: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemsPeriodView"];
+                };
+            };
+        };
+    };
+    periodCreate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewPeriod"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PeriodView"];
+                };
+            };
+        };
+    };
+    periodGet: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                periodId: components["schemas"]["UUID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PeriodView"];
                 };
             };
         };
