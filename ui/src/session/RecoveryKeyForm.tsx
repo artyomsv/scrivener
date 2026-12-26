@@ -19,9 +19,10 @@ import type { StartedCheck, VaultCodeProblem } from "./vaultCode";
 import styles from "./VaultCodeForm.module.css";
 
 export interface RecoveryKeyFormProps {
-  /** The words on the button, and the words while the check runs. */
-  submitLabel: string;
-  busyLabel: string;
+  /** As in VaultCodeForm: without them the button stands outside of the form and names "formId". */
+  submitLabel?: string;
+  busyLabel?: string;
+  formId?: string;
   /** Starts the check on the server. It never gets the key. */
   startCheck: () => Promise<StartedCheck>;
   onPassed: () => void;
@@ -94,6 +95,7 @@ function wrongFieldsOf(
 export function RecoveryKeyForm({
   submitLabel,
   busyLabel,
+  formId,
   startCheck,
   onPassed,
   onStopped,
@@ -128,7 +130,11 @@ export function RecoveryKeyForm({
 
   return (
     <form
-      className={classes(styles["form"], styles["step"])}
+      className={classes(
+        styles["form"],
+        formId === undefined && styles["step"],
+      )}
+      {...(formId === undefined ? {} : { id: formId })}
       method="post"
       noValidate
       onSubmit={(event) => {
@@ -154,12 +160,14 @@ export function RecoveryKeyForm({
           }}
         />
       </div>
-      <div className={styles["actions"]}>
-        <Button kind="primary" type="submit" busy={isBusy || isBlocked}>
-          {isBusy || isBlocked ? busyLabel : submitLabel}
-        </Button>
-        {children}
-      </div>
+      {submitLabel !== undefined && (
+        <div className={styles["actions"]}>
+          <Button kind="primary" type="submit" busy={isBusy || isBlocked}>
+            {isBusy || isBlocked ? (busyLabel ?? submitLabel) : submitLabel}
+          </Button>
+          {children}
+        </div>
+      )}
     </form>
   );
 }
