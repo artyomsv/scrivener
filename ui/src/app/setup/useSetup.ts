@@ -38,8 +38,8 @@ function partOf(vault: VaultView, reason: Reason | null): Part {
 export function useSetup() {
   const client = useQueryClient();
   const { data: user } = useQuery(meQuery);
-  const newCode = useNewCode();
   const wait = useWait();
+  const newCode = useNewCode(wait.forget);
   const hasVault = user?.appState === "SETUP";
   const isBack = hasVault && newCode.part === null;
   const vault = useQuery({ ...vaultQuery, enabled: isBack });

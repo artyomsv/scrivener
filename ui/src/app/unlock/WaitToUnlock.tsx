@@ -1,8 +1,8 @@
 import { type ReactElement, useState } from "react";
 import { useText } from "../../i18n/useText";
 import styles from "./UnlockPage.module.css";
-import { SECOND } from "./useMinutesLeft";
 import { useWaitParts } from "./useWaitParts";
+import { endAfter, useWaitOver } from "./waitTime";
 
 /** In the place of the form after too many tries. */
 export function WaitToUnlock({
@@ -14,10 +14,10 @@ export function WaitToUnlock({
   onOver: () => void;
 }): ReactElement {
   const text = useText();
-  const [end] = useState(() => Date.now() + seconds * SECOND);
+  const [end] = useState(() => endAfter(seconds));
+  useWaitOver(end, onOver);
   const { notice, button } = useWaitParts({
     end,
-    onOver,
     label: text("action.unlock"),
   });
   return (

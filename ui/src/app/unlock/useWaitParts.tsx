@@ -2,23 +2,21 @@ import { type ReactElement, useState } from "react";
 import { Button } from "../../design/primitives/Button";
 import { NoticeBar } from "../../design/primitives/NoticeBar";
 import { useText } from "../../i18n/useText";
-import { useMinutesLeft } from "./useMinutesLeft";
+import { useMinutesLeft, type WaitEnd } from "./waitTime";
 
 export interface WaitProps {
-  /** The moment when a new try is possible. */
-  end: number;
-  onOver: () => void;
+  end: WaitEnd;
   /** The words on the button of the form. */
   label: string;
 }
 
 /** After too many tries: the notice, and a button that is off until the time is over. For P02 and P03. */
-export function useWaitParts({ end, onOver, label }: WaitProps): {
+export function useWaitParts({ end, label }: WaitProps): {
   notice: ReactElement;
   button: ReactElement;
 } {
   const text = useText();
-  const minutes = useMinutesLeft(end, onOver);
+  const minutes = useMinutesLeft(end);
   // The notice is read aloud when it changes, so its number stays.
   const [first] = useState(minutes);
   return {

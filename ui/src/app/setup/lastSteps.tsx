@@ -16,7 +16,7 @@ import { WaitStep } from "./WaitStep";
 export function checkKeyStep(
   text: TextFunction,
   { hasFailed, isRunning, makeNewKey, ...calls }: KeyCheck,
-  { end, onOver }: Wait,
+  { end }: Wait,
 ): Shown {
   // Else the test of the old key could end after the new key is there.
   const newKeyButton = !isRunning && (
@@ -37,9 +37,10 @@ export function checkKeyStep(
         <p>{text("setup.key_hidden")}</p>
       </>
     ),
+    isWaiting: end !== null,
     form:
       end !== null ? (
-        <WaitStep end={end} onOver={onOver} label={text("setup.check_key")}>
+        <WaitStep end={end} label={text("setup.check_key")}>
           {newKeyButton}
         </WaitStep>
       ) : (

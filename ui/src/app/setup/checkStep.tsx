@@ -35,7 +35,7 @@ export function checkStep(
   appName: string,
   { isBusy, fault, startAgain }: NewCode,
   { hasFailed, isRunning, forget, ...calls }: CodeCheck,
-  { end, onOver }: Wait,
+  { end }: Wait,
 ): Shown {
   // Else the test of the old code could end after the new vault is there.
   const newCodeButton = !isRunning && (
@@ -68,9 +68,10 @@ export function checkStep(
         <p>{text("setup.code_hidden")}</p>
       </>
     ),
+    isWaiting: end !== null,
     form:
       end !== null ? (
-        <WaitStep end={end} onOver={onOver} label={text("setup.check_code")}>
+        <WaitStep end={end} label={text("setup.check_code")}>
           {newCodeButton}
         </WaitStep>
       ) : (
