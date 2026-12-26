@@ -1,5 +1,6 @@
 """The process of docproc: its walls, its folders and its start values (part 04, section 20.3)."""
 
+import ctypes
 import os
 import resource
 import time
@@ -20,9 +21,22 @@ SCHEMAS = Path(__file__).parents[1] / "contract" / "v1"
 # 2026-12-01. A clock before this day would also take old virus signatures for new ones.
 _OLDEST_TIME = 1_796_083_200
 
+# From <sys/prctl.h>.
+_GET_DUMPABLE, _SET_DUMPABLE = 3, 4
+
 # The work of SCAN comes with artyomsv/scrivener#376 and artyomsv/scrivener#377, the one of OCR with
 # artyomsv/scrivener#396 to artyomsv/scrivener#400. A type without a worker ends as "internal_error".
 WORKERS: Mapping[str, Worker] = {}
+
+
+def hide_memory() -> None:
+    """No other process of the same user can look into this one: a file can take over its parser.
+
+    A new program that this one starts does not have the setting.
+    """
+    kernel = ctypes.CDLL(None, use_errno=True)
+    if kernel.prctl(_SET_DUMPABLE, 0, 0, 0, 0) or kernel.prctl(_GET_DUMPABLE, 0, 0, 0, 0):
+        raise OSError(ctypes.get_errno(), "The memory of this program is open")
 
 
 def close_outputs() -> None:
@@ -63,6 +77,7 @@ def run(
     no_core_dump()
     close_outputs()
     try:
+        hide_memory()
         inputs = make_folders(environment)
         check_clock()
         channel = Channel(environment[URL], environment[CERTIFICATE])

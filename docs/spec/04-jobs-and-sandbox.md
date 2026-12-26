@@ -1246,6 +1246,12 @@ main (PID 1)         talks to the gateway, holds keys, checks, writes the result
 
 - `main` never parses the file. A worker gets a path in `/work` and gives back JSON over a pipe. `main` checks this JSON with the schema.
 - Workers get no keys. `main` overwrites the packet and the data keys after the inputs are open, as well as Python permits. All processes have the same user, so this is a help, not a wall. The wall is the sandbox.
+- `main` makes itself not readable (`PR_SET_DUMPABLE` 0) before it asks for the packet and before it starts a worker. A worker that a file took over then gets a refusal for `/proc/<pid>/mem`, `/proc/<pid>/environ`, `ptrace` and `process_vm_readv`. If the setting does not work, the program ends with exit code 1. It does **not** stop these:
+  - A worker can send a signal to `main` and end it. The job then fails.
+  - A worker can read and change the files in `/work`, also those of the next worker.
+  - A worker can see the start words and the state of `main` in `/proc`.
+  - A fault in the kernel, or a process with the right `CAP_SYS_PTRACE`. The container has no rights (15.2).
+  - A worker can try the network of the sandbox. Without a key it cannot open or lock anything.
 - `main` closes standard output and error **before** it asks for the packet. Workers start with both on `/dev/null`. So no tool message with content can reach a container log.
 - The inputs are the files `/work/in/<number>`, with the numbers of the packet.
 - The scan and the OCR never run at the same time in one container. In the trial at the same time, one scan took up to 52.9 s ([run](https://github.com/artyomsv/scrivener/actions/runs/51490953600)).
@@ -1253,7 +1259,7 @@ main (PID 1)         talks to the gateway, holds keys, checks, writes the result
 
 ### 20.3 Steps
 
-1. Set the core dump limit 1 (15.2, 16.2), close the outputs, make the folders of `HOME` and `TMPDIR` and the folder `/work/clam`, check the clock and the folders, make a key pair, ask for the packet. A clock before 1.12.2026 or a `/work` that is not empty is a fault: the program ends with exit code 1 and asks for nothing.
+1. Set the core dump limit 1 (15.2, 16.2), close the outputs, make the program not readable for others (20.2), make the folders of `HOME` and `TMPDIR` and the folder `/work/clam`, check the clock and the folders, make a key pair, ask for the packet. A clock before 1.12.2026 or a `/work` that is not empty is a fault: the program ends with exit code 1 and asks for nothing.
 2. Get the input, open the stream part by part into `/work/in`, cut the padding, compare the size.
 3. By type:
 
