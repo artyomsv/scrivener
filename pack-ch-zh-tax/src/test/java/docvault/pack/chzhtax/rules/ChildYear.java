@@ -11,10 +11,13 @@ import docvault.pack.api.ValueType;
 import docvault.pack.api.YearFacts;
 import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /** A made-up couple with children in 2026, for the rules C23, C30 and C31. */
 final class ChildYear {
@@ -23,8 +26,9 @@ final class ChildYear {
     private final List<PersonFact> persons = new ArrayList<>();
     private final List<DocumentFact> documents = new ArrayList<>();
     private final TestYear answers = new TestYear();
+    private final Map<UUID, String> upkeep = new LinkedHashMap<>();
 
-    /** Each question of the three rules is answered, but for the adult children. */
+    /** Each question of the three rules is answered, but for the education of adult children. */
     static ChildYear couple() {
         return new ChildYear()
                 .person(TestYear.PRIMARY, "PRIMARY", Optional.of(1970))
@@ -47,6 +51,19 @@ final class ChildYear {
 
     ChildYear person(UUID personId, String role, Optional<Integer> birthYear) {
         persons.add(new PersonFact(personId, role, birthYear));
+        if (role.equals("CHILD")) {
+            upkeep.put(personId, "YES");
+        }
+        return this;
+    }
+
+    /** The answer for one child, or none with an empty text. */
+    ChildYear upkeep(int birthYear, String answer) {
+        if (answer.isEmpty()) {
+            upkeep.remove(child(birthYear));
+        } else {
+            upkeep.put(child(birthYear), answer);
+        }
         return this;
     }
 
@@ -167,7 +184,24 @@ final class ChildYear {
     }
 
     List<OwnEntry> entries() {
-        return answers.entries();
+        TestYear all = new TestYear();
+        if (!upkeep.isEmpty()) {
+            all.says(ChildUpkeep.ENTRY, text());
+        }
+        return Stream.concat(
+                        all.entries().stream()
+                                .filter(entry ->
+                                        answers.entries().stream()
+                                                .noneMatch(own ->
+                                                        own.fieldId().equals(entry.fieldId()))),
+                        answers.entries().stream())
+                .toList();
+    }
+
+    private String text() {
+        return upkeep.entrySet().stream()
+                .map(answer -> answer.getKey() + "=" + answer.getValue())
+                .collect(Collectors.joining(","));
     }
 
     GuideField line(String id) {

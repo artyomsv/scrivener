@@ -39,7 +39,7 @@ class OwnFormsTest {
         }
 
         assertEquals(true, written.remove("line_<form code>"));
-        assertEquals(36, written.size());
+        assertEquals(40, written.size());
         assertEquals(
                 written,
                 OwnForms.QUESTIONS.keySet().stream()
@@ -67,6 +67,8 @@ class OwnFormsTest {
         "DECIMAL, 1.5, '1,5'",
         "TRAVEL_KIND, NONE, TRAIN",
         "TRAVEL_REASON, HEALTH, TEST-text",
+        "ASSET_COST_KIND, FLAT, BOTH",
+        "CHILD_UPKEEP, 00000000-0000-0000-0000-000000000000=NO, YES",
         "PERSON, 00000000-0000-0000-0000-000000000000, TEST-text"
     })
     void aTextInAnotherFormIsNoAnswer(OwnKind kind, String good, String bad) {

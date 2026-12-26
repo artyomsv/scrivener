@@ -28,6 +28,7 @@ record Paper(String type, String field, List<Choice> choices) {
                     "education_cost.paid_by_others",
                     "medical_bill.amount_total",
                     "medical_bill.amount_reimbursed",
+                    "donation_receipt.amount",
                     "pension_fund_purchase.amount");
 
     Paper {

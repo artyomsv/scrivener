@@ -14,6 +14,11 @@
 set -euo pipefail
 umask 077
 
+# The form of a backup. A new number when an older restore cannot read it. release.json takes it from
+# this line (part 11, section 11.2).
+# shellcheck disable=SC2034
+backup_format=1
+
 secrets=${DOCVAULT_SECRETS:-/run/secrets}
 folder=$(dirname "${BASH_SOURCE[0]}")
 # These live buckets are in the normal backup. "control" has its own place.
