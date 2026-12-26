@@ -134,6 +134,15 @@ public class AttackerProbe {
         return records.own(recordId);
     }
 
+    /** It forgets the user, and only an open vault shows it. */
+    @GET
+    @Needs(State.V)
+    @Path("/open-locked-records/{recordId}")
+    @Operation(operationId = "testOpenLockedRecordGet")
+    public Map<String, UUID> openLocked(@PathParam("recordId") UUID recordId) {
+        return records.openRecord(recordId);
+    }
+
     @GET
     @Needs(State.L)
     @Path("/query-records")

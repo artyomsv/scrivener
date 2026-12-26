@@ -137,7 +137,7 @@ Source: [section 23](spec/07-tax-pack-zurich.md#23-open-points).
 | Full-year guide and forms for 2026 | Forms page of the canton in January 2027 |
 | Constants of the rule set 2026 (07, section 12). They were compared only with the specification, not with the official guide for 2026, which is not in the repository. All of them stay `PRELIMINARY` | A person compares each one with the official guide and forms, before it is `CONFIRMED` |
 | Two names of one bank or insurer that are not alike count as two issuers (07, section 11) | Owner |
-| Year of a medical bill: bill date or payment date | Corpus: ZStB 32.1, federal circular 11; else tax office |
+| Year of a medical bill: bill date or payment date | Tax office. ZStB 32.1 and federal circular 11 do not say it (read on 26.12.2026) |
 | Rounding of the lines of the forms 300, 355, 360, 365, 367 and 370. Form 340 says it (part 07, 10.5) | Demo of ZHprivateTax; else tax office |
 | Line 490 with more debts than assets: 0 or an amount below 0 | Demo of ZHprivateTax; else tax office |
 | German names of papers and fields with `-` in "Named in" (07, sections 5 and 6): no official paper names them. Also open: how banks, insurers and day nurseries really name them | Samples of real papers that the owner sees; reading instructions |
