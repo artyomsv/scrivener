@@ -1404,6 +1404,7 @@ Version `0.N.P` until the gate step. Tag `vX.Y.Z`. The version is in `/api/publi
 | R08 | New node or new cluster | Set-up |
 | R09 | New user, lost second factor | Request |
 | R10 | Update and way back | Each release |
+| `release.md` | Make a release, repair in a hurry, new release key (part 11, section 10) | Each release |
 
 R09 warns: a reset of the login never opens a vault, and an operator must not ask for a vault code or a recovery key.
 

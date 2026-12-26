@@ -870,10 +870,10 @@ The repository is public, so the images show nothing that the code does not show
 
 | Step | Who | What | Time (T) |
 |---|---|---|---|
-| 1 | Owner | `ci/release-pr.sh <version>` on the own machine: runs the changelog command, pushes `release/v<version>`, opens the pull request with the text of the section. It also starts `nightly.yml` for the newest candidate if this commit has no green full run. It stops if another `release/v*` branch is open | 1 min |
+| 1 | Owner | `ci/release-pr.sh <version>` on the own machine: runs the changelog command, pushes `release/v<version>`, opens the pull request with the text of the section. It also starts `nightly.yml` for the newest candidate if this commit has no green full run. It stops if another `release/v*` branch is open, or if `master` has no candidate | 1 min |
 | 2 | CI | Checks of the pull request. No image job, because nothing changed there | 3 min |
 | 3 | Owner | Merges. This is the release commit | - |
-| 4 | Owner | `ci/release-tag.sh <version>`: waits for the two gates of the release commit, then puts `v<version>` on it | 3 min |
+| 4 | Owner | `ci/release-tag.sh <version>`: finds the commit that added the version, waits for its two gates (max 30 min, T), then puts `v<version>` on it | 3 min |
 | 5 | CI | Job `check` of `release.yml` | 60 s |
 | 6 | Owner | Approves the environment `release`. **This is the release button** | - |
 | 7 | CI | Job `publish` | 60 s |
@@ -881,6 +881,8 @@ The repository is public, so the images show nothing that the code does not show
 **Sum: about 9 minutes from the script to the published release, plus the clicks of the owner.** Steps 5 and 7 alone are the 3 minutes of section 2.2 (with the start of two machines). This is only true if the full run is already green; else add up to 45 min.
 
 While the release pull request is open, merge nothing that is an image input. If it happens, the release has a new image commit, and that one first needs its own candidate and its own full run.
+
+Both scripts have `--dry-run`, which changes nothing, and stop with a `gh` older than section 13 permits. They work on the newest `master` of GitHub, not on the files in the folder. Nobody types a commit for the tag, so it cannot get to a later one. `ci/release-pr.sh` asks `ci/release-check.sh --full-run` for the candidate and its full run: these are checks 4 and 5 below, without a wait. The runbook is [release.md](../runbooks/release.md).
 
 A script on the machine of the owner needs no stored token in a public repository, and its pull request starts the checks, because a person opened it. A button in GitHub can come later with an app (OQ2).
 
@@ -1259,6 +1261,7 @@ A warning in two weeks in a row opens or updates one issue, "Pipeline warning". 
 | `ci gate` is red when `images gate` of the same commit is red. The self-test uses a small program instead of GitHub | First red `images gate` |
 | Scan of the parts lists finds the same as the scan of the real images. For a test image it does (`ci/test-image-scan.sh`). For our three real images both had no finding on 26.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51890871909)), so this shows no difference and not much more. Open: a real image with a finding | CD22 |
 | `release.yml` with a real candidate, a real full run with digests, public images and a tag. The dry run works, 26.12.2026 (same run). GitHub accepts `queue: max`; that three tags in a row wait for each other was not seen | First candidate, first release |
+| `ci/release-pr.sh` and `ci/release-tag.sh` with GitHub, and a dry release by a person with only the runbook. The self-test uses a folder and small programs instead of GitHub | First dry run by the owner after the merge, first release |
 | Signature with a hardware key on the machine of the owner, and that `ci/release-verify.sh` accepts it | CD23 |
 | The step with Firefox and WebKit inside `nightly.yml`. On a push it works (section 7.1) | First full run |
 | One-time code only once, and making a second factor through the admin API of Keycloak | CD24 |
