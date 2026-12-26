@@ -52,11 +52,12 @@ export function useSetup() {
       : partOf(vault.data, newCode.reason);
   }
 
+  const readVault = () => client.query(vaultQuery);
   const codeCheck: CodeCheck = useCodeCheck({
     methodId: () => newCode.savedId() ?? codeOf(vault.data)?.id ?? "",
+    readVault,
     newCode,
   });
-  const readVault = () => client.query(vaultQuery);
   const freshCheck = useFreshCheck();
   const newKey = useNewKey({ readVault, newCode, freshCheck });
   const keyCheck = useKeyCheck({

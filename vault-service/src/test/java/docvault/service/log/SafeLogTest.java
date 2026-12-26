@@ -42,10 +42,17 @@ class SafeLogTest {
                     "sqlState",
                     "constraint",
                     "provider",
+                    "recordType",
                     "packId",
                     "rule",
                     "count",
-                    "bytes");
+                    "bytes",
+                    "bucket",
+                    "marker",
+                    "markerBucket",
+                    "otherFiles",
+                    "installationId",
+                    "markerId");
 
     private static final UUID ID = new UUID(0, 0);
 
@@ -227,6 +234,9 @@ class SafeLogTest {
         }
         if (type == ProviderField.class) {
             return new ProviderId("test-provider");
+        }
+        if (type == RecordField.class) {
+            return new RecordType("test_record");
         }
         if (type == PackField.class) {
             return new PackId("TEST-pack");
