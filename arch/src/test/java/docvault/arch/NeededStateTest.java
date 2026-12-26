@@ -3,6 +3,9 @@ package docvault.arch;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import docvault.arch.SpecSection.Row;
+
+import org.junit.jupiter.api.Test;
+
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -11,7 +14,6 @@ import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
-import org.junit.jupiter.api.Test;
 
 /**
  * T-ARC-08: each REST method names its least state with Needs, and it is the one of README, section
@@ -58,8 +60,8 @@ class NeededStateTest extends ArchitectureTest {
                                         + " public void a() {}"),
                         new PlantedFault(FILE, exports("", "meGet")),
                         fault(
-                                "@GET @Needs(State.L) @FreshCheck(EXPORT) @Operation(operationId ="
-                                    + " \"meGet\") public void a() {}"),
+                                "@GET @FreshCheck(EXPORT) @Needs(State.L)"
+                                        + " @Operation(operationId = \"meGet\") void a() {}"),
                         new PlantedFault(
                                 FILE, "@Path(A.B) class A { @GET @Needs(State.L) void a() {} }\n")),
                 List.of());
