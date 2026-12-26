@@ -77,7 +77,7 @@ final class SentFiles {
         assertEquals("STORED", stateOf(id));
     }
 
-    /** The service closes the connection before the end of the body. The proxy gives its answer. */
+    /** The answer comes before the end of the body, and the proxy must not lose it. */
     private void sendAWrongOne() throws IOException, InterruptedException {
         String id = announce();
         byte[] noPdf = file(HALF);
