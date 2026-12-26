@@ -8,6 +8,7 @@ import {
   codeProblems,
   unknownKeys,
 } from "../test/catalogueProblems";
+import { allTexts } from "../test/textFiles";
 
 const SOURCE = path.resolve(import.meta.dirname, "..");
 
@@ -15,8 +16,8 @@ function read(file: string): string {
   return readFileSync(path.join(SOURCE, file), "utf8");
 }
 
-const en = read("i18n/locales/en.po");
-const de = read("i18n/locales/de.po");
+const en = allTexts("en");
+const de = allTexts("de");
 const readme = read("../../docs/spec/README.md");
 const codeFiles = globSync("**/*.{ts,tsx}", { cwd: SOURCE }).filter(
   (file) => !file.includes(".test.") && !/^test[\\/]/.test(file),

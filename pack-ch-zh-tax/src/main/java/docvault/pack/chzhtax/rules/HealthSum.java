@@ -45,7 +45,7 @@ record HealthSum(LineInputs inputs) implements Formula {
                 papers.stream()
                         .anyMatch(document -> paper.match(document, Match.YES) == Match.OPEN);
         if (papers.isEmpty() || isOpen) {
-            return AmountSteps.nothing();
+            return Result.nothing();
         }
         return problem(facts, entries, papers).orElseGet(() -> sum(facts, papers));
     }
@@ -56,17 +56,17 @@ record HealthSum(LineInputs inputs) implements Formula {
         Paper paper = inputs.papers().getFirst();
         PremiumPersons persons = new PremiumPersons(facts, entries);
         if (!papers.stream().allMatch(persons::areOfTheReturn)) {
-            return Optional.of(AmountSteps.unclear(AssetTexts.OTHER_OWNER));
+            return Optional.of(Result.unclear(AssetTexts.OTHER_OWNER));
         }
         if (papers.stream().anyMatch(document -> paper.values(document).isEmpty())) {
             return Optional.of(
                     paper.field().equals(REFUND)
-                            ? AmountSteps.unclear(HealthTexts.REFUND_MISSING)
-                            : AmountSteps.nothing());
+                            ? Result.unclear(HealthTexts.REFUND_MISSING)
+                            : Result.nothing());
         }
         return papers.stream().allMatch(document -> ReturnFacts.areUsable(paper.values(document)))
                 ? Optional.empty()
-                : Optional.of(AmountSteps.unclear(IncomeTexts.AMOUNT_UNUSABLE));
+                : Optional.of(Result.unclear(IncomeTexts.AMOUNT_UNUSABLE));
     }
 
     private Result sum(YearFacts facts, List<DocumentFact> papers) {
@@ -74,7 +74,7 @@ record HealthSum(LineInputs inputs) implements Formula {
         List<ValueFact> amounts =
                 papers.stream().flatMap(document -> paper.values(document).stream()).toList();
         Steps steps = new Steps();
-        steps.round(steps.sum(amounts.stream().map(Steps::value).toList()));
+        steps.roundedSum(amounts);
         return new Result(steps.all(), doubt(facts, papers, paper.field()));
     }
 

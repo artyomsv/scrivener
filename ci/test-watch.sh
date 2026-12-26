@@ -156,8 +156,8 @@ shown() { # Prints if the text is in the issue that our workflow wrote
 }
 
 never='`daily.yml` never started by its schedule, and its schedule exists for more than 48 hours'
-red_run() { # number, hours ago; the text of the fault
-  echo "\`daily.yml\` is red in its last scheduled run $1 of $(ago "$2" | cut -c1-10), commit \`$commit\`"
+red_run() { # number, hours ago, workflow; the text of the fault
+  echo "\`${3:-daily.yml}\` is red in its last scheduled run $1 of $(ago "$2" | cut -c1-10), commit \`$commit\`"
 }
 
 test_schedules() {
@@ -246,6 +246,16 @@ test_results() {
   same "a red run of a push is no red scheduled run" "exit 0" "$(watch)"
   list daily.yml.schedule "$(run 6 daily.yml 1)" "$(run 5 daily.yml 25 '.conclusion = "failure"')"
   same "a green run after a red one" "exit 0" "$(watch)"
+  # The real files: their night run is the second net for master, so somebody must hear that it is red.
+  local name
+  for name in ci images; do
+    start
+    cp "$(dirname "$self")/../.github/workflows/$name.yml" "$tree/.github/workflows/"
+    workflows ".workflows += [{path: \".github/workflows/$name.yml\", state: \"active\", name: \"TEST-stranger\"}]"
+    list "$name.yml.schedule" "$(run 5 "$name.yml" 1 '.conclusion = "failure"')"
+    list "$name.yml.master"
+    same "a red night of $name.yml" "exit 1, $(red_run 5 1 "$name.yml")" "$(watch)"
+  done
 }
 
 test_starts() {

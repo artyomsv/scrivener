@@ -18,7 +18,7 @@ final class NetIncome {
     }
 
     static List<Operand> operands(Money net, String column, RuleConstant rate) {
-        return List.of(Steps.reference(lineId(column), net), Steps.constant(rate));
+        return List.of(Operands.reference(lineId(column), net), Operands.constant(rate));
     }
 
     /** Of a net income below 0 the share is 0. */

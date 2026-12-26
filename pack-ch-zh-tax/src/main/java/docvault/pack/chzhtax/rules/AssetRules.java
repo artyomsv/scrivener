@@ -42,7 +42,7 @@ final class AssetRules {
                         ASSETS,
                         DEBTS,
                         Map.of(ASSETS, "complete_assets"),
-                        (operands, rest) -> AmountSteps.step("assets_less_debts", operands, rest),
+                        (operands, rest) -> Steps.step("assets_less_debts", operands, rest),
                         AssetTexts.DEBTS_ABOVE_ASSETS));
     }
 
@@ -62,15 +62,14 @@ final class AssetRules {
                             .filter(entry -> entry.column() == column)
                             .toList();
             if (list.stream().anyMatch(ListEntry::isOpen)) {
-                return AmountSteps.unclear(AssetTexts.LIST_OPEN);
+                return Result.unclear(AssetTexts.LIST_OPEN);
             }
             List<Operand> operands =
                     list.stream()
                             .map(ListEntry::field)
                             .flatMap(field ->
                                     field.amount().stream()
-                                            .map(amount ->
-                                                    AmountSteps.reference(field.id(), amount)))
+                                            .map(amount -> Operands.reference(field.id(), amount)))
                             .toList();
             Optional<String> compare =
                     list.stream()
@@ -78,7 +77,7 @@ final class AssetRules {
                             .map(entry -> BankTexts.COMPARE)
                             .findFirst();
             return operands.isEmpty()
-                    ? AmountSteps.nothing()
+                    ? Result.nothing()
                     : new Result(List.of(AmountSteps.add(operands)), Optional.empty(), compare);
         }
     }
@@ -96,15 +95,15 @@ final class AssetRules {
                             .flatMap(entry -> entry.amount().stream())
                             .findFirst();
             if (amount.isEmpty()) {
-                return AmountSteps.nothing();
+                return Result.nothing();
             }
             return AmountSteps.doubt(amount)
-                    .map(AmountSteps::unclear)
+                    .map(Result::unclear)
                     .orElseGet(() ->
                             new Result(
                                     List.of(
                                             AmountSteps.toFrancs(
-                                                    AmountSteps.reference(fieldId, amount.get()))),
+                                                    Operands.reference(fieldId, amount.get()))),
                                     Optional.empty()));
         }
     }

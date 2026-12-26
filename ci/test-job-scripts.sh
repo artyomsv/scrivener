@@ -121,6 +121,7 @@ test_paths() {
     "java-fast java-services dependency-files ui docproc images semgrep dependency-scan licence-check private-mode-check scan-tests" \
     "$(files pull_request ci/TEST.sh)"
   same "a schedule switches on everything" "$everything" "$(on schedule "" TEST)"
+  same "a start by hand switches on everything" "$everything" "$(on workflow_dispatch "" TEST)"
   same "an unknown event is refused" "exit 2" "$(files TEST-event docs/a.md)"
   same "no arguments are refused" "exit 2" "$(on)"
   same "a complete row is accepted" "exit 0" "$(row "place TEST-new/ java-fast")"
@@ -169,6 +170,8 @@ test_commits() {
   same "review: no such file" "None." "$(review pull_request "$start" "$branch")"
   same "review: no commit before" \
     "There is no commit to compare with. Read all of .github, ci, arch and quarantine.yaml." "$(review push "$zero" "$checks")"
+  same "review: a run by the clock" "None. This run tests the whole commit and not a change." "$(review schedule "" "$checks")"
+  same "review: a start by hand" "None. This run tests the whole commit and not a change." "$(review workflow_dispatch "" "$checks")"
   popd >/dev/null
 }
 
@@ -250,6 +253,8 @@ if [[ -z ${SCRIPTS:-} ]]; then
   plant "a moved file counts at its old place" changes.sh 's/ --no-renames//'
   plant "a pull request ignores later work on master" changes.sh 's/\$base\.\.\.\$head/$base..$head/'
   plant "a schedule switches on everything" changes.sh 's/everything "a run by the clock"/fail TEST/'
+  plant "a start by hand switches on everything" changes.sh '/^  workflow_dispatch/d'
+  plant "review: a run by the clock" review-list.sh 's/$1 == schedule || //'
   plant "the rules of the secret scan start the tests of the scans" changes.paths '/^place .gitleaks.toml/s/ scan-tests//'
   plant "a sandbox module needs the cluster" changes.paths '/^place sandbox-k8s/s/ cluster//'
   plant "the chart" changes.paths '/^extra deploy\/helm\/docvault/d'

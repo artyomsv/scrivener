@@ -31,10 +31,10 @@ record FlatJobCosts(String lineId, JobFlat flat, Optional<Who> mainJob, List<Str
     public Result result(YearFacts facts, List<OwnEntry> entries, Map<String, Money> otherLines) {
         Money salary = otherLines.get(flat.income());
         if (salary == null || flat.isReplaced(entries)) {
-            return new Result(List.of(), Optional.empty());
+            return Result.nothing();
         }
         if (!Steps.isUsable(Optional.of(salary))) {
-            return new Result(List.of(), Optional.of(PensionTexts.AMOUNT_UNUSABLE));
+            return Result.unclear(PensionTexts.AMOUNT_UNUSABLE);
         }
         Steps steps = new Steps();
         BigDecimal exact = flat.write(steps, salary);
