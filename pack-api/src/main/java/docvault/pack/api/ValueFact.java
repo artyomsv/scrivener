@@ -29,7 +29,7 @@ public record ValueFact(
         Objects.requireNonNull(state, "state");
         Objects.requireNonNull(personId, "personId");
         Objects.requireNonNull(row, "row");
-        Rules.check(!text.isBlank() || state == ValueState.UNCLEAR, "text is empty");
+        Rules.check(!text.isBlank() || state != ValueState.MACHINE, "text is empty");
         Rules.check(money.isEmpty() || type == ValueType.MONEY, "money belongs only to type MONEY");
     }
 

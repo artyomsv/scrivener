@@ -35,7 +35,7 @@ public class VaultIndexes {
      */
     public VaultIndex of(OpenVault vault) {
         vault.requireUse();
-        VaultIndex index = open.get(vault.id());
+        VaultIndex index = open.values().stream().findFirst().orElse(null);
         if (index == null) {
             // The vault is in the list a moment before its observers know it.
             throw new Refusal(ErrorCode.SERVICE_UNAVAILABLE, NOT_YET);
