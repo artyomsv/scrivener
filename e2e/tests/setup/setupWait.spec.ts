@@ -66,8 +66,10 @@ for (const language of ["en", "de"] as const) {
           });
         }
 
+        await button.focus();
         await page.clock.runFor("04:00");
         await expect(code).toHaveValue("");
+        await expect(code).toBeFocused();
         await openVault(page);
         await expect(
           page.getByRole("heading", { level: 2, name: title }),

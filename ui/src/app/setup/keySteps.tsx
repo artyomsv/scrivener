@@ -105,7 +105,7 @@ export function continueStep(
   part: "CONTINUE" | "KEY_ENDED",
   { isBusy, fault, startAgain }: NewCode,
   { isRunning, ...calls }: Continue,
-  { end, onOver }: Wait,
+  { end }: Wait,
 ): Shown {
   const name = part === "CONTINUE" ? "code_stays" : "session_ended";
   const codeLost = (
@@ -135,14 +135,10 @@ export function continueStep(
         {text(`setup.${name}_text`)}
       </NoticeBar>
     ),
+    isWaiting: end !== null,
     form:
       end !== null ? (
-        <WaitStep
-          end={end}
-          onOver={onOver}
-          label={text("action.unlock")}
-          below={codeLost}
-        />
+        <WaitStep end={end} label={text("action.unlock")} below={codeLost} />
       ) : (
         <VaultCodeForm
           key="continue"

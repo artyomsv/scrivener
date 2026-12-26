@@ -172,12 +172,7 @@ export function SetupPage({ appName }: { appName: string }): ReactElement {
     newCode.reason === "CHANGED" &&
     ["HIDDEN", "CHECK", "CONTINUE"].includes(part);
   return (
-    <SetupFrame
-      part={part}
-      adminPath={adminPath}
-      isWaiting={wait.end !== null}
-      {...shown}
-    >
+    <SetupFrame part={part} adminPath={adminPath} {...shown}>
       {hasChanged && <ChangedNotice />}
       {children}
       <FreshCheckDialog appName={appName} asked={asked} />
