@@ -151,6 +151,30 @@ for (const [title, name, content, rule] of [
     "TEST-a:$6$TEST::\n",
     "password etc/gshadow",
   ],
+  [
+    "a password in the open list of users",
+    "etc/passwd",
+    "TEST-a:x:0:0::/:/bin/sh\nTEST-b:$6$TEST:1:1::/:/bin/sh\n",
+    "password etc/passwd",
+  ],
+  [
+    "a user without a password in the open list",
+    "etc/passwd-",
+    "TEST-a::0:0::/:/bin/sh\n",
+    "password etc/passwd-",
+  ],
+  [
+    "the password of a group in the open list",
+    "etc/group",
+    "TEST-a:$6$TEST:0:\n",
+    "password etc/group",
+  ],
+  [
+    "an old password",
+    "etc/security/opasswd",
+    "TEST-a:0:1:$6$TEST\n",
+    "password etc/security/opasswd",
+  ],
 ]) {
   test(`planted fault: ${title}`, () => {
     assert.deepEqual(lookAt(name, content).found, [rule]);
@@ -176,6 +200,10 @@ test("harmless names and texts are no findings", () => {
   const users = "TEST-a:*:0:::::\nTEST-b:!:0:::::\nTEST-c:!*:0:::::\n";
   assert.deepEqual(lookAt("etc/shadow", users).found, []);
   assert.deepEqual(lookAt("etc/gshadow", "TEST-a:::\nTEST-b:!::\n").found, []);
+  const open = "TEST-a:x:0:0::/:/bin/sh\nTEST-b:*:1:1::/:/bin/sh\n";
+  assert.deepEqual(lookAt("etc/passwd", open).found, []);
+  assert.deepEqual(lookAt("etc/group", "TEST-a:x:0:\nTEST-b::1:\n").found, []);
+  assert.deepEqual(lookAt("etc/security/opasswd", "").found, []);
   assert.deepEqual(
     lookAt("app/environment.txt", "/home/runner/work/x /home/x C:\\Windows")
       .found,

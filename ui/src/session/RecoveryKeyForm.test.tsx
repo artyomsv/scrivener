@@ -5,6 +5,7 @@ import { isHeldByReact } from "../test/heldByReact";
 import { renderWithText } from "../test/renderWithText";
 import { RecoveryKeyForm } from "./RecoveryKeyForm";
 import { sendUnlockKey } from "./unlockKey";
+import type { RecoveryKeyUse } from "./recoveryKey";
 import type { CheckStarter } from "./vaultCode";
 
 vi.mock("./unlockKey", () => ({ sendUnlockKey: vi.fn() }));
@@ -28,12 +29,13 @@ beforeEach(() => {
   vi.mocked(sendUnlockKey).mockReset().mockResolvedValue("TEST answer");
 });
 
-function show(language: Language = "en") {
+function show(language: Language = "en", use: RecoveryKeyUse = "TEST") {
   return renderWithText(
     <RecoveryKeyForm
+      use={use}
       submitLabel="TEST go"
       busyLabel="TEST busy"
-      startCheck={() => startCheck("RECOVERY_KEY")}
+      startCheck={startCheck}
       onPassed={onPassed}
       onStopped={onStopped}
       faultText={() => "TEST fault"}
@@ -237,6 +239,26 @@ describe("T-VCO-04 a mistake stops before the check", () => {
     );
     expect(startCheck).not.toHaveBeenCalled();
   });
+});
+
+it("T-VCO-04 a typing error stops an unlock before the check too", async () => {
+  await show("en", "UNLOCK");
+  typeAll(RECOVERY_KEY.replace("E209", "E208"));
+  submit();
+  await screen.findByText(/^One of the groups has a typing error\./);
+  expect(startCheck).not.toHaveBeenCalled();
+  expect(onStopped).toHaveBeenCalledOnce();
+});
+
+it("T-VCO-04 an unlock goes on with a vault code, and it does not stay in the fields", async () => {
+  await show("en", "UNLOCK");
+  typeAll(VAULT_CODE);
+  submit();
+  await waitFor(() => {
+    expect(onPassed).toHaveBeenCalledOnce();
+  });
+  expect(startCheck.mock.calls).toEqual([["VAULT_CODE"]]);
+  expect(values().every((each) => each === "")).toBe(true);
 });
 
 it("empties the fields as soon as the check starts", async () => {

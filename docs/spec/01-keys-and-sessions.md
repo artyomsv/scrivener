@@ -352,7 +352,7 @@ The check group finds typing mistakes. It is not sent and not stored by us. It t
 
 The same rules for text that a password app fills in, that is pasted, or that is typed:
 
-1. Change to upper case. Remove spaces, line ends and `-`. Change `O` to `0`, and `I` and `L` to `1`.
+1. Change to upper case. Remove spaces, line ends, `-` and each other dash: some programs make a long one of it at a paste. Change `O` to `0`, and `I` and `L` to `1`.
 2. Refuse any character outside the alphabet (also `U`). Show the number of the wrong group, not its text.
 3. 36 characters: calculate the check group of both kinds. 32 characters: ask for the check group. Each other length: say how many characters are missing or too many. The recovery key has one field for each group: if the last field is not empty and 32 characters are there, a group before it is missing. Then the page says that 4 characters are missing, and does not ask for the check group.
 4. Compare:
@@ -467,7 +467,7 @@ The log gets only the step number. For the right state in step 5: `ENROL_METHOD`
 | Order of the work for `ENROL_METHOD` | In an open vault: one transaction. For the first method of a vault: two transactions, as for `UNLOCK`. The second one makes the key pair, seals the new vault key and writes the check value together with the session. If the vault row has a check value but no method has a key, somebody removed a method: `method_list_damaged`, and the vault gets no new key |
 | Login older than `docvault.session.login-max` | `login_required`. The check stays `STARTED` |
 | Wrong key | Check `FAILED`, `unlock_failed`, +1 for L08. For the purpose `UNLOCK` also `VAULT_UNLOCK_FAILED` in the access log. A new try needs a new check |
-| L08 | Number of rows `FAILED` in `unlock_check` for this `sub` whose `ended_at` is in the last 10 minutes. At 10: `too_many_requests` with `Retry-After`, already at the start of a new check. The sweep keeps ended checks long enough (part 02). The service locks the vault row at each start of a check and at each unlock key, so the requests of one user go one after the other: two tries at the same time cannot go over the limit, and a check takes only one key. This is no protection against guessing, because 160 random bits cannot be guessed. It stops noise, and the alarm of NFR-66 sees it |
+| L08 | Number of rows `FAILED` in `unlock_check` for this `sub` whose `ended_at` is in the last 10 minutes. At 10: `too_many_requests` with `Retry-After`, already at the start of a new check. The sweep keeps ended checks long enough (part 02). `POST /api/vault` with `restart: true` deletes the vault and its checks, so the count starts again at 0. This is right: all keys are gone too, and nothing is left to guess. The service locks the vault row at each start of a check and at each unlock key, so the requests of one user go one after the other: two tries at the same time cannot go over the limit, and a check takes only one key. This is no protection against guessing, because 160 random bits cannot be guessed. It stops noise, and the alarm of NFR-66 sees it |
 | No memory left (L60, L61) | `vault_capacity_reached`, before a session row is written. The check becomes `USED` |
 
 ### 8.5 Derivation in the browser
@@ -917,7 +917,7 @@ What it does not stop: bad JavaScript in our own origin can show a false dialog,
 
 A `POST /methods` that removes an unfinished method writes its new `UNTESTED` row after step 4, in the same transaction.
 
-**In `SETUP`** the vault has only the data keys of a few labels. So step 1, step 2 and step 3 are one transaction, and the change is `DONE` with its commit. `K(e)` is never stored (step 7), and there is no deletion task (step 10): a restore can only bring back the `ENROLLED` method, and such a method opens nothing. The change opens each data key that stays. If the data key of the label of the vault code does not open, the change stops with `internal_error` and nothing is changed, until PATCH has written this label again.
+**In `SETUP`** the vault has only the data keys of a few labels, and the one of the vault content when a name or a person was saved already. So step 1, step 2 and step 3 are one transaction, and the change is `DONE` with its commit. `K(e)` is never stored (step 7), and there is no deletion task (step 10): a restore can only bring back the `ENROLLED` method, and such a method opens nothing. The change opens each data key that stays. If the data key of the label of the vault code or of the vault content does not open, the change stops with `internal_error` and nothing is changed, until PATCH has written this label or this content again.
 
 The removed method cannot open the live vault from the commit on. The user gets the answer now and does not wait for step 2.
 

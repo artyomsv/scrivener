@@ -386,7 +386,7 @@ An ID of another user always gives 404 `not_found`.
 | POST `/api/account/deletion` | Delete the account. With a fresh check: at once. With only a fresh Keycloak login: after the waiting time | L |
 | DELETE `/api/account/deletion` | Cancel a deletion that still waits | L |
 | POST `/api/vault` | Create the vault in state `SETUP`. Field `restart`: first delete the own vault that is still in `SETUP` | L |
-| GET `/api/vault` | State, unlock methods (labels only if the vault is open), key change state | S |
+| GET `/api/vault` | State, unlock methods, key change state. Labels, the name and the persons only if the vault is open | S |
 | PATCH `/api/vault` | Vault name, persons of the household | V |
 | POST `/api/vault/checks` | Start a check for one purpose (9.4). Returns the IDs that the browser needs to make the unlock key | S |
 | PUT `/api/vault/checks/{checkId}/unlock-key` | Raw, 32 bytes. Opens the vault key. Purpose `UNLOCK` creates the vault session | S |
@@ -1158,7 +1158,7 @@ Rules:
 2. The core knows the shapes above. It never tests for a special ID of a pack.
 3. Text for people is a key. The texts are in `ui/src/packs/<pack ID>/` in both languages. `originalName` is the official German name and is never translated.
 4. A pack never sets `CHECKED`. A guide field is `READY` only if all its values count as checked (9.6).
-5. The core checks each answer of a pack: known IDs only, money in the currency of the pack, and no `READY` field with an unchecked value.
+5. The core checks each answer of a pack: known IDs only, no document in a checklist item that says there is none, money in the currency of the pack, and no `READY` field with an unchecked value.
 6. Instructions and answer schemas travel in the job packet. `docproc` and `agent` hold no text of a pack.
 7. The version of the pack is stored in each value set, return and frozen return.
 8. Tax constants (limits, rates) are in the pack, each with a `SourceNeed` ID and a year. No constant comes from memory; the corpus must hold its source.
