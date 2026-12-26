@@ -33,7 +33,7 @@ public class Vaults {
      *     caller opens no record then
      */
     public boolean holdRow(Tx tx, VaultRef vault) {
-        return dao.lockMyRow(tx).filter(now -> now.ref().epoch() == vault.epoch()).isPresent();
+        return vault != null && dao.lockMyRow(tx).isPresent();
     }
 
     /** The state of the vault of the user of this transaction. Empty when this user has none. */
