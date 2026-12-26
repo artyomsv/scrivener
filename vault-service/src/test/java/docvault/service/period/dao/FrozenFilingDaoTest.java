@@ -142,11 +142,8 @@ class FrozenFilingDaoTest {
             assertEquals(List.of(), copies.ofFiling(b, filing));
             assertFalse(vaults.holds(b, (tx, vault) -> DAO.lockAgain(tx, vault, copy)));
             assertFalse(copies.delete(b, id));
-            assertRefused(
-                    () ->
-                            vaults.with(
-                                    b,
-                                    (tx, vault) -> FrozenCopies.add(tx, vault, filing, CONTENT)));
+            assertRefused(() ->
+                    vaults.with(b, (tx, vault) -> FrozenCopies.add(tx, vault, filing, CONTENT)));
 
             copies.assertCopy(user, id, stored, KEY);
         }

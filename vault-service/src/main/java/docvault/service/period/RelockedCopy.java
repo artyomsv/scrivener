@@ -33,8 +33,7 @@ public final class RelockedCopy {
      * @param stored the row as the DAO gave it
      */
     public static RelockedCopy of(
-            VaultId vault, LockedRecord stored, KeyBytes oldKey, KeyBytes newKey)
-            throws NotOpened {
+            VaultId vault, LockedRecord stored, KeyBytes oldKey, KeyBytes newKey) throws NotOpened {
         LockContext context =
                 new LockContext.Content(
                         vault.value(),
