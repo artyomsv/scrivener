@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 # Tests ci/push-check.sh with a real image that holds one planted fault of each kind. All values are made
-# here at run time. tools/push-check/test has the cases that need no image. Needs web:local
-# (ci/build.sh), Docker with buildx, Node and openssl.
+# here at run time. tools/push-check/test has the cases that need no image. Needs web:local and
+# ops-tools:local (ci/build.sh), Docker with buildx, Node and openssl.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 export BUILDX_NO_DEFAULT_ATTESTATIONS=1
 work=$(mktemp -d)
 clean_up() {
-  docker image rm --force test-push-check:{faults,history,shells,small} >/dev/null 2>&1 || true
+  docker image rm --force test-push-check:{faults,history,package,changed,shells,small} >/dev/null 2>&1 || true
   rm -rf "$work"
 }
 trap clean_up EXIT
@@ -66,6 +66,18 @@ docker buildx build --quiet --load --network none --tag test-push-check:history 
 FROM web:local
 RUN : $(token history)
 EOF
+# "age" has a known text and a row without a version. Only the file of the package may have it.
+for change in package changed; do
+  if [[ $change == changed ]]; then added=$(token package); else added=""; fi
+  docker buildx build --quiet --load --network none --tag "test-push-check:$change" --file - "$files" >/dev/null <<EOF
+FROM ops-tools:local AS files
+USER 0
+RUN cp /usr/bin/age /age && printf '%s' '$added' >>/age
+FROM scratch
+COPY --from=files /lib/apk/db/installed /lib/apk/db/installed
+COPY --from=files /age /usr/bin/age
+EOF
+done
 # The row of this file permits only that it is there, not each content.
 printf '/bin/sh\n/bin/bash\n%s\n' "$(token shells)" >"$files/shells"
 docker buildx build --quiet --load --network none --tag test-push-check:shells --file - "$files" >/dev/null <<EOF
@@ -106,6 +118,11 @@ check 1 test-push-check:history
 same "planted fault: a secret in a command of the history" 'RED  web: github-pat in "(history)"' "$(grep '^RED' <<<"$out")"
 same "the log does not show it" 0 "$(grep -cF "$(token history | cut -c 10-30)" <<<"$out")"
 
+check 0 test-push-check:package ops-tools
+check 1 test-push-check:changed ops-tools
+same "planted fault: a secret in a file with a known text" \
+  "generic-api-key github-pat not-permitted" \
+  "$(sed -nE 's|^RED  ops-tools: ([a-z-]+) in "/usr/bin/age".*|\1|p' <<<"$out" | sort -u | paste -sd ' ')"
 check 1 test-push-check:shells ops-tools
 same "planted fault: a secret in a file that a row permits" 'RED  ops-tools: github-pat in "/etc/shells", layer 1' \
   "$(grep '^RED' <<<"$out")"
