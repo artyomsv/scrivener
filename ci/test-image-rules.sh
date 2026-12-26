@@ -77,6 +77,7 @@ ENV PATH=/opt/java/openjdk/bin
 LABEL org.opencontainers.image.title=gateway
 LABEL org.opencontainers.image.revision=$(git rev-parse HEAD)
 LABEL org.opencontainers.image.licenses=\"All rights reserved\"
+LABEL org.opencontainers.image.source=https://github.com/artyomsv/scrivener
 USER 10002:10002
 ENTRYPOINT [\"java\", \"@/app/java.options\", \"-jar\", \"/app/quarkus-run.jar\"]"
 make docproc "FROM test-rules:gateway
