@@ -16,7 +16,7 @@ import software.amazon.awssdk.services.s3.model.PutObjectRequest;
 /** The delete list in S3. The settings name the bucket "control". */
 public final class S3DeleteList implements DeleteList, AutoCloseable {
 
-    /** The other files of the bucket, as the status of the backup, have another one. */
+    /** Of each key of the list (docs/spec/02, section 12.1). */
     private static final String PREFIX = "deleted/";
 
     private static final Pattern KEY =
@@ -97,6 +97,15 @@ public final class S3DeleteList implements DeleteList, AutoCloseable {
             return Optional.of(new DeleteListFile(day, UUID.fromString(form.group(2))));
         } catch (DateTimeParseException e) {
             return Optional.empty();
+        }
+    }
+
+    @Override
+    public void check() {
+        try {
+            client.listObjectsV2(request -> request.bucket(bucket).prefix(PREFIX).maxKeys(1));
+        } catch (RuntimeException e) {
+            throw StoreFaults.named(e);
         }
     }
 

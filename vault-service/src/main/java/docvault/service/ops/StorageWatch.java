@@ -3,17 +3,20 @@ package docvault.service.ops;
 import docvault.service.log.CodeField;
 import docvault.service.log.LogEvent;
 import docvault.service.log.SafeLog;
+import docvault.service.storage.DeleteList;
+import docvault.service.storage.ObjectStore;
 import docvault.service.storage.ObjectStoreException;
 import docvault.service.storage.Storage;
 import docvault.service.storage.StoreFault;
+import io.quarkus.runtime.ShutdownEvent;
 import io.quarkus.runtime.StartupEvent;
-import jakarta.annotation.PreDestroy;
 import jakarta.annotation.Priority;
 import jakarta.enterprise.event.Observes;
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
 import java.time.Duration;
 import java.util.Optional;
+import java.util.function.Supplier;
 
 /**
  * Asks S3 again and again if it answers (docs/spec/09, section 14.3). The ready path only reads the
@@ -29,7 +32,8 @@ public class StorageWatch {
      */
     static final Duration PAUSE_AFTER_A_FAULT = Duration.ofSeconds(5);
 
-    private final Runnable question;
+    private final Supplier<ObjectStore> files;
+    private final Supplier<DeleteList> deleteList;
     private final Thread thread;
 
     /** The fault of the last question. Before the first one nobody knows S3. */
@@ -38,14 +42,15 @@ public class StorageWatch {
     private boolean isAway;
     private volatile boolean closed;
 
-    /** The question needs the address, the certificate, the key and the bucket. */
+    /** The start checks open the storage later, so each question asks for it. */
     @Inject
     StorageWatch(Storage storage) {
-        this(() -> storage.files().list(Optional.empty(), 1));
+        this(storage::files, storage::deleteList);
     }
 
-    StorageWatch(Runnable question) {
-        this.question = question;
+    StorageWatch(Supplier<ObjectStore> files, Supplier<DeleteList> deleteList) {
+        this.files = files;
+        this.deleteList = deleteList;
         this.thread = Thread.ofPlatform().daemon().name("storage-watch").unstarted(this::repeat);
     }
 
@@ -64,8 +69,13 @@ public class StorageWatch {
 
     /** The log has one line for each change, not for each question. */
     void ask() {
+        Optional<StoreFault> now = answer();
+        if (closed) {
+            // The service stops, so the answer says nothing about S3.
+            return;
+        }
         Optional<StoreFault> before = fault;
-        fault = answer();
+        fault = now;
         if (fault.isPresent() && !(isAway && fault.equals(before))) {
             isAway = true;
             SafeLog.warn(
@@ -76,9 +86,14 @@ public class StorageWatch {
         }
     }
 
+    /**
+     * The two questions need the address, the certificate, the key and both buckets. Without the
+     * bucket "control" no deletion can end.
+     */
     private Optional<StoreFault> answer() {
         try {
-            question.run();
+            files.get().list(Optional.empty(), 1);
+            deleteList.get().check();
             return Optional.empty();
         } catch (ObjectStoreException e) {
             return Optional.of(e.fault());
@@ -102,7 +117,11 @@ public class StorageWatch {
         }
     }
 
-    @PreDestroy
+    /** Before the client of S3 is closed: a question after that would find no storage. */
+    void close(@Observes ShutdownEvent event) {
+        close();
+    }
+
     void close() {
         closed = true;
     }

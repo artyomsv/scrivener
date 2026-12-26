@@ -86,7 +86,11 @@ final class TestYear {
     }
 
     TestYear person(UUID personId, String role) {
-        persons.add(new PersonFact(personId, role, Optional.of(1970)));
+        return person(personId, role, 1970);
+    }
+
+    TestYear person(UUID personId, String role, int birthYear) {
+        persons.add(new PersonFact(personId, role, Optional.of(birthYear)));
         return this;
     }
 

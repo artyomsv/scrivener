@@ -10,6 +10,7 @@ import io.vertx.core.http.HttpServer;
 import io.vertx.core.http.HttpServerOptions;
 import io.vertx.ext.web.Router;
 import io.vertx.ext.web.RoutingContext;
+import java.time.Duration;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CompletionException;
@@ -30,13 +31,25 @@ final class InternalServer implements AutoCloseable {
      * What a server needs.
      *
      * @param handlers a route without a handler refuses each caller
+     * @param maxSilence only a test takes another one than BodyStream.MAX_SILENCE
      */
     record Parts(
             Vertx vertx,
             HttpServerOptions options,
             RequestLog log,
             CallerCheck check,
-            Map<InternalRoute, InternalHandler> handlers) {}
+            Map<InternalRoute, InternalHandler> handlers,
+            Duration maxSilence) {
+
+        Parts(
+                Vertx vertx,
+                HttpServerOptions options,
+                RequestLog log,
+                CallerCheck check,
+                Map<InternalRoute, InternalHandler> handlers) {
+            this(vertx, options, log, check, handlers, BodyStream.MAX_SILENCE);
+        }
+    }
 
     private final Parts parts;
     private final ExecutorService threads = Executors.newVirtualThreadPerTaskExecutor();
@@ -96,7 +109,8 @@ final class InternalServer implements AutoCloseable {
         } else if (query != null && !query.isEmpty()) {
             ErrorMapper.answer(context, new Refusal(ErrorCode.MALFORMED_REQUEST));
         } else {
-            BodyStream body = new BodyStream(context.request(), route.maxBytes());
+            BodyStream body =
+                    new BodyStream(context.request(), route.maxBytes(), parts.maxSilence());
             InternalCall call = new InternalCall(route, context, body);
             threads.execute(() -> run(call));
         }

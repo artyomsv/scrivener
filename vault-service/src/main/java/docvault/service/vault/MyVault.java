@@ -5,6 +5,8 @@ import docvault.service.accesslog.AccessEvent;
 import docvault.service.accesslog.AccessLog;
 import docvault.service.db.Sql;
 import docvault.service.db.Tx;
+import docvault.service.session.OpenVaults;
+import docvault.service.session.SessionName;
 import docvault.service.vault.dao.KeyChangeDao;
 import docvault.service.vault.dao.UnlockMethodDao;
 import docvault.service.vault.dao.VaultDao;
@@ -14,9 +16,10 @@ import docvault.service.web.Idempotency;
 import docvault.service.web.Refusal;
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
+import java.util.Map;
 import java.util.Optional;
 
-/** Makes and shows the vault of the person who is logged in. It opens nothing. */
+/** Makes and shows the vault of the person who is logged in. */
 @Singleton
 class MyVault {
 
@@ -26,6 +29,9 @@ class MyVault {
     private final UnlockMethodDao methods;
     private final KeyChangeDao keyChanges;
     private final AccessLog log;
+    private final OpenVaults openVaults;
+    private final BrowserSession browser;
+    private final MethodLabels labels;
 
     @Inject
     MyVault(
@@ -34,13 +40,19 @@ class MyVault {
             VaultDao vaults,
             UnlockMethodDao methods,
             KeyChangeDao keyChanges,
-            AccessLog log) {
+            AccessLog log,
+            OpenVaults openVaults,
+            BrowserSession browser,
+            MethodLabels labels) {
         this.sql = sql;
         this.idempotency = idempotency;
         this.vaults = vaults;
         this.methods = methods;
         this.keyChanges = keyChanges;
         this.log = log;
+        this.openVaults = openVaults;
+        this.browser = browser;
+        this.labels = labels;
     }
 
     /** A new vault in SETUP. Its key comes with the first unlock method. */
@@ -50,10 +62,34 @@ class MyVault {
                         tx, id -> create(tx, new VaultId(id)), id -> find(tx, new VaultId(id))));
     }
 
-    /** The vault as it is now. */
+    /** The vault as it is now. With the labels, when it is open in this browser. */
     VaultView read() {
-        return sql.asUser(tx -> vaults.myRow(tx).map(vault -> view(tx, vault)))
-                .orElseThrow(() -> new Refusal(ErrorCode.NOT_FOUND));
+        VaultView closed =
+                sql.asUser(tx -> vaults.myRow(tx).map(vault -> view(tx, vault)))
+                        .orElseThrow(() -> new Refusal(ErrorCode.NOT_FOUND));
+        return browser.open()
+                .flatMap(session -> readOpen(new VaultId(closed.id()), session))
+                .orElse(closed);
+    }
+
+    /** Empty when the vault was locked in this moment. */
+    private Optional<VaultView> readOpen(VaultId id, SessionName session) {
+        try {
+            return Optional.of(
+                    openVaults.withVault(
+                            id,
+                            session,
+                            (tx, ref, open) ->
+                                    view(
+                                            tx,
+                                            vaults.myRow(tx).orElseThrow(),
+                                            labels.all(tx, ref, open))));
+        } catch (Refusal refusal) {
+            if (refusal.code() == ErrorCode.VAULT_LOCKED) {
+                return Optional.empty();
+            }
+            throw refusal;
+        }
     }
 
     private VaultView create(Tx tx, VaultId id) {
@@ -76,9 +112,16 @@ class MyVault {
     }
 
     private VaultView view(Tx tx, VaultRow vault) {
+        return view(tx, vault, Map.of());
+    }
+
+    private VaultView view(
+            Tx tx, VaultRow vault, Map<MethodId, Optional<UnlockMethodContentV1>> known) {
         return VaultView.of(
                 vault,
-                methods.all(tx, vault.ref()).stream().map(MethodView::of).toList(),
+                methods.all(tx, vault.ref()).stream()
+                        .map(method -> MethodView.of(method, known))
+                        .toList(),
                 keyChanges.newest(tx, vault.ref()).map(KeyChangeView::of).orElse(null));
     }
 }

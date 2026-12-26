@@ -245,7 +245,7 @@ The settings on GitHub are in part 11, section 5. A person sets them by hand, an
 
 | Workflow | Trigger | Jobs | Time limit (T) |
 |---|---|---|---|
-| `ci.yml` | pull request, push to `master`, nightly, by hand | `static`, `java-fast`, `java-services`, `java-services-parts`, `dependency-files`, `local-init`, `ui`, `docproc`, `build-test`, `gate` | 20 min, `dependency-files` 25 min |
+| `ci.yml` | pull request, push to `master`, nightly, by hand | `static`, `self-tests-checks`, `self-tests-runs`, `self-tests-release`, `java-fast`, `java-services`, `java-services-parts`, `dependency-files`, `local-init`, `ui`, `docproc`, `build-test`, `gate` | 20 min, `dependency-files` 25 min |
 | `security.yml` | pull request, push to `master`, weekly | one job, `security gate`, with one step per scan (part 11, section 4.2) | 10 min |
 | `codeql.yml` | at night, if `master` changed; only while the repository is public (part 11, section 4.8) | `plan`, `analyze` for each language | 30 min |
 | `images.yml` | pull request, push to `master`, nightly, by hand | `image-checks`, `component-page`, `browser-repeat`, `images gate` (part 11, section 4.3). From E35-06 on `master`: `build`, `scan`, `stack`, `candidate` | 20 min |
@@ -263,7 +263,8 @@ The green run of a pull request is the proof of its tree. The night run of `ci.y
 
 | Job | Runs | Fails when |
 |---|---|---|
-| `static` | `ci/format.sh`, `ci/lint.sh`, `ci/wrapper-check.sh`, `ci/migration-check.sh`, the self-tests `ci/test-*.sh` (those of the scans are in `security.yml`) | Format, lint, changed wrapper, a planted fault that is not found |
+| `static` | `ci/format.sh`, `ci/lint.sh`, `ci/wrapper-check.sh`, `ci/migration-check.sh`, `ci/test-job-scripts.sh`, `ci/self-tests.mjs` | Format, lint, changed wrapper, a planted fault in the job filter or the gate that is not found, a self-test without a job |
+| `self-tests-checks`, `self-tests-runs`, `self-tests-release` | The other self-tests `ci/test-*.sh`, `ci/*.test.mjs` and `tools/*/test/` (those of the scans are in `security.yml`; part 11, section 4.1) | A planted fault that is not found |
 | `java-fast` | `./gradlew build`, which runs `testFast` with `arch`; the tests of `build-logic`; `ci/openapi-check.sh`; `ci/gradle-base-check.sh` | Test, compiler warning, an OpenAPI file that is not the one that the code makes, other bytes in a second build, a fast test that needs Docker |
 | `java-services` | `./gradlew testServices` in two parts at the same time (part 11, section 4.1) | Test. Reports are uploaded also after a failure |
 | `java-services-parts` | `ci/java-services.mjs compare` | A compiled test class ran in no part or in both, or a part has no test |
@@ -819,7 +820,7 @@ Class `docvault.service.ops.StartupChecks`. Each check is a pure function with a
 | 14 | Each name under `docvault.features` is in the list of flags (section 12.1) | `feature_unknown` |
 | 15 | The access log of Quarkus is off. It can write real paths into a file, past the log handler (section 16.3) | `access_log_refused` |
 | 16 | The file of `docvault.corpus.signing-key` holds one key pair for P-256, and each file of `docvault.corpus.old-public-keys` holds one public key ([06, section 16.4](06-ai-analyst.md#164-signature)) | `corpus_key_not_valid` |
-| 17 | `docvault.storage.*` is complete: the address of S3 is `https`, the files of the CA and of the key are there and not empty | `storage_config_not_valid` |
+| 17 | `docvault.storage.*` is complete: no value is missing (only `ca` may be), the address of S3 is `https`, the buckets `vault` and `control` have different names, the files of the CA and of the key are there and not empty | `storage_config_not_valid` |
 | 18 | `docvault.upload.unfinished` (L18) is at least two times the longest write to S3 (30 min, part 05, section 4) | `upload_limit_not_valid` |
 
 The log line is `start_refused` with the code in `failureCode`. A command that is not `migrate` also gives it, with the code `command_unknown`. Two more codes come from the two pools (02, section 2):
@@ -843,7 +844,7 @@ The log line is `start_refused` with the code in `failureCode`. A command that i
   - Each answer schema has the portable form (06, section 8.1).
   - IDs that depend on a year or on the facts of a user are not known at the start. T-PAC-01 and rule 5 of README 16 look at them.
 
-- **Check 17** sends nothing. The secret half of the key comes only from the file of `docvault.storage.secret-file`: there is no other key for it, and no line of the log repeats a value. Without `docvault.storage.ca` the public CAs of the image count (05, section 4). A file of a CA without a certificate is a fault. **S3 may be away at the start:** then the service starts, is not ready, and says it in the log (section 14.3).
+- **Check 17** sends nothing. One bucket for both would put the delete list into the backup of the files, and a restore could then bring deleted records back. The secret half of the key comes only from the file of `docvault.storage.secret-file`: there is no other key for it, and no line of the log repeats a value. Without `docvault.storage.ca` the public CAs of the image count (05, section 4). A file of a CA without a certificate is a fault. **S3 may be away at the start:** then the service starts, is not ready, and says it in the log (section 14.3).
 - **Check 18:** `ObjectPurge` deletes a write that is older than L18 (part 02, section 12.3). With a shorter time it would delete an upload that still runs. The default of 1 hour is exactly at the limit and is good.
 - **Checks 8 to 10** read what the kernel says about this process. What cannot be read is refused.
   - They are warnings (`start_warned` with the same code) in a test of Quarkus and errors in each image. The build fixes this mode in the program. So `QUARKUS_PROFILE=test` changes nothing in an image.
@@ -956,7 +957,7 @@ Probes of `vault-service` on port 9000 with HTTPS. `web` has only port 8443: its
 | ready | `/q/health/ready` | PostgreSQL, S3, instance lock. **Not** Keycloak and not the AI provider: their failure must not stop reading of an open vault |
 | live | `/q/health/live` | Process answers. Never the database or S3: their fault must not close all open vaults by a restart |
 
-- The ready path never waits for S3. `vault-service` asks S3 for one name of the bucket `vault` at the start and then every 10 s (T), after a fault every 5 s, and the path reads the last answer. The chart takes the service away only after three red answers one after the other, 10 s apart. So one lost answer of S3 changes nothing. So it looks at the address, the certificate, the key and the bucket.
+- The ready path never waits for S3. `vault-service` asks S3 for one name of the bucket `vault` and one of the bucket `control`. So it looks at the address, the certificate, the key and both buckets: without `control` no deletion can end. It asks at the start and then every 10 s (T), after a fault every 5 s, and the path reads the last answer. The chart takes the service away only after three red answers one after the other, 10 s apart. So one lost answer of S3 changes nothing.
 - **When S3 is away, the service runs on.** It is not ready until S3 answers again. In Kubernetes no browser reaches the app in this time; open vaults stay open in memory, because the live path does not ask S3 and nothing starts the service again. The log has one line `storage_away` with the fault of S3 (05, section 4) in `failureCode`, a new one when the fault changes, and then `storage_back`.
 - `DeletionRun` keeps its tasks while S3 is away and tries them again in the next round (02, section 14.1).
 
@@ -1060,6 +1061,7 @@ One JSON object per line to standard output. **Only** these fields:
 | `service`, `version` | fixed text | `vault-service` |
 | `event` | code from an enum | `job_ended` |
 | `requestId`, `jobId`, `runnerId` | UUID | |
+| `methodId` | UUID of an unlock method, only with the event `method_content_damaged` | |
 | `route` | template, never the real path | `/api/documents/{documentId}` |
 | `method`, `status`, `durationMs` | | |
 | `jobType`, `jobState`, `attempt`, `failureCode` | README 10. `failureCode` also holds the fixed codes of section 13, of `migrate` (02, section 15), of the release file (11, section 11.4), of the AI providers (06, section 3.4) and, with the events `deletion_run_failed`, `object_purge_failed` and `storage_away`, the fault of S3 (05, section 4). With the event `security_alarm` it holds the kind of the alarm (section 19.2) | |
@@ -1070,12 +1072,12 @@ One JSON object per line to standard output. **Only** these fields:
 | `errorClass`, `errorAt` | class name; own class and line number | Missing when an error has no cause |
 | `count`, `bytes` | number | |
 
-Not in the log: `sub`, `LogUserId`, vault ID, document ID, address, query, body, cookie, header, file name, message of an exception, SQL, AI text. A request ID connects a user report with the log. A job ID is random and tells nothing without the database.
+Not in the log: `sub`, `LogUserId`, vault ID, document ID, address, query, body, cookie, header, file name, message of an exception, SQL, AI text. A request ID connects a user report with the log. A job ID and a method ID are random and tell nothing without the database.
 
 ### 16.2 `SafeLog`
 
 ```java
-public enum LogEvent { SERVICE_STARTED, START_REFUSED, START_WARNED, MIGRATE_ENDED, MIGRATE_FAILED, RELEASE_FILE_REFUSED, INSTANCE_LOCK_WAITS, INSTANCE_LOCK_TAKEN, INSTANCE_LOCK_LOST, REQUEST_ENDED, REQUEST_FAILED, JOB_CLAIMED, JOB_ENDED, INTAKE_ENDED, SECURITY_ALARM, DATABASE_FAULT, AI_PROVIDER_OFF, AI_PROVIDER_WARNED, IDEMPOTENCY_PURGE_FAILED, DELETION_RUN_FAILED, OBJECT_PURGE_ENDED, OBJECT_PURGE_FAILED, SESSION_END_FAILED, VAULT_CLOSE_FAILED, LIBRARY /* ... */ }
+public enum LogEvent { SERVICE_STARTED, START_REFUSED, START_WARNED, MIGRATE_ENDED, MIGRATE_FAILED, RELEASE_FILE_REFUSED, INSTANCE_LOCK_WAITS, INSTANCE_LOCK_TAKEN, INSTANCE_LOCK_LOST, REQUEST_ENDED, REQUEST_FAILED, JOB_CLAIMED, JOB_ENDED, INTAKE_ENDED, SECURITY_ALARM, DATABASE_FAULT, AI_PROVIDER_OFF, AI_PROVIDER_WARNED, IDEMPOTENCY_PURGE_FAILED, DELETION_RUN_FAILED, OBJECT_PURGE_ENDED, OBJECT_PURGE_FAILED, SESSION_END_FAILED, VAULT_CLOSE_FAILED, METHOD_CONTENT_DAMAGED, LIBRARY /* ... */ }
 
 public final class SafeLog {
     public static void info(LogEvent event, Field... fields) { ... }

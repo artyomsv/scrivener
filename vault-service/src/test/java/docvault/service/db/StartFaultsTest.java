@@ -3,6 +3,7 @@ package docvault.service.db;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.params.provider.Arguments.arguments;
 
 import docvault.arch.Covers;
@@ -26,6 +27,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /**
  * T-OPS-01: each planted fault stops the built service with its code. The good case with the same
@@ -148,6 +150,7 @@ class StartFaultsTest {
         "pack_not_valid, DOCVAULT_PACKS_ENABLED, CANARY-pack",
         "storage_config_not_valid, DOCVAULT_STORAGE_ENDPOINT, http://canary-storage.localhost",
         "storage_config_not_valid, DOCVAULT_STORAGE_CA, /CANARY-ca",
+        "storage_config_not_valid, DOCVAULT_STORAGE_BUCKETS_CONTROL, vault",
         "storage_config_not_valid, DOCVAULT_STORAGE_SECRET_FILE, /CANARY-file",
         "upload_limit_not_valid, DOCVAULT_UPLOAD_UNFINISHED, 59m",
         "database_config_not_valid, DOCVAULT_DB_APP_CA, /CANARY-ca",
@@ -182,6 +185,16 @@ class StartFaultsTest {
 
         assertRefused(
                 "storage_config_not_valid", with("DOCVAULT_STORAGE_SECRET_FILE", file.toString()));
+    }
+
+    /** Our own check has to see it, and not only the library that reads the configuration. */
+    @ParameterizedTest
+    @ValueSource(strings = {"DOCVAULT_STORAGE_ENDPOINT", "DOCVAULT_STORAGE_BUCKETS_CONTROL"})
+    void aMissingValueOfTheStorageStopsTheStart(String name) throws Exception {
+        Map<String, String> environment = new HashMap<>(good);
+        assertNotNull(environment.remove(name));
+
+        assertRefused("storage_config_not_valid", environment);
     }
 
     /** The built service holds a pack, so an update without the new key must not start. */

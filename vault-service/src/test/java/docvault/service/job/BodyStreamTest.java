@@ -22,6 +22,7 @@ import java.net.http.HttpRequest.BodyPublishers;
 import java.net.http.HttpResponse;
 import java.security.DigestInputStream;
 import java.security.MessageDigest;
+import java.time.Duration;
 import java.util.Arrays;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
@@ -44,6 +45,9 @@ class BodyStreamTest {
 
     private static final int LARGEST = 200_000_000;
     private static final int KEY_LIMIT = 4096;
+
+    /** InternalRouteTest looks at the 30 seconds of the service. */
+    private static final Duration SILENCE = Duration.ofSeconds(1);
 
     @Inject TestServer server;
 
@@ -176,21 +180,27 @@ class BodyStreamTest {
     /** The sender keeps the connection open, but 95 bytes never come. */
     @Test
     void aSilentSenderIsCutOff() throws Exception {
-        startReader();
+        server.start(SILENCE, BodyStreamTest::readAll);
+        long start = System.nanoTime();
 
         String answer = server.answerTo("Content-Length: 100", "TEST-");
+
+        // Without its own limit, the stream would end with the connection after 60 seconds.
+        Duration waited = Duration.ofNanos(System.nanoTime() - start);
+        assertTrue(waited.compareTo(SILENCE) >= 0, waited::toString);
+        assertTrue(waited.compareTo(BodyStream.MAX_SILENCE) < 0, waited::toString);
 
         assertTrue(answer.startsWith("HTTP/1.1 400 "), answer);
         assertTrue(answer.contains("\"code\":\"malformed_request\""), answer);
     }
 
     private void startReader() {
-        server.start(
-                TestServer.EACH_CALLER,
-                call -> {
-                    call.body().transferTo(OutputStream.nullOutputStream());
-                    TestServer.answer(call);
-                });
+        server.start(TestServer.EACH_CALLER, BodyStreamTest::readAll);
+    }
+
+    private static void readAll(InternalCall call) throws IOException {
+        call.body().transferTo(OutputStream.nullOutputStream());
+        TestServer.answer(call);
     }
 
     /** Gives the largest growth of the memory. It looks about ten times. */

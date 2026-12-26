@@ -57,4 +57,12 @@ public final class MemoryList implements DeleteList {
         requireNoFault();
         files.remove(file);
     }
+
+    @Override
+    public void check() {
+        before.run();
+        fault.ifPresent(found -> {
+            throw new ObjectStoreException(found);
+        });
+    }
 }

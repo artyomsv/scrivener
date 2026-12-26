@@ -46,6 +46,10 @@ publicConfigGet:
 methodAdd:
   class: BODY_ID
   body: { kind: RECOVERY_KEY, replaces: "{newKey}" }
+methodChange:
+  class: ID
+  path: { methodId: "{method}" }
+  body: { label: TEST-label }
 # A and B have a vault, so both get vault_exists. VaultCreateTest makes the vaults.
 vaultCreate:
   class: SELF

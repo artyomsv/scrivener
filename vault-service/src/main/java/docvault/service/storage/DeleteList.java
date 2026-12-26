@@ -26,4 +26,11 @@ public interface DeleteList {
 
     /** Returns when S3 confirmed that no version is left. A file that is not there is no fault. */
     void delete(DeleteListFile file);
+
+    /**
+     * Asks for one name. A good answer shows that the address, the key and the bucket are right.
+     *
+     * @throws ObjectStoreException when the list cannot be used
+     */
+    void check();
 }

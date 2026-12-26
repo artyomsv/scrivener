@@ -20,7 +20,7 @@ import java.util.concurrent.TimeUnit;
 final class BodyStream extends InputStream {
 
     /** The connection of a sender that is silent for longer is closed. */
-    private static final Duration MAX_SILENCE = Duration.ofSeconds(30);
+    static final Duration MAX_SILENCE = Duration.ofSeconds(30);
 
     /** An unread rest up to this size is dropped. For a larger one the connection is closed. */
     private static final long SMALL_REST = 64 * 1024;
@@ -38,6 +38,7 @@ final class BodyStream extends InputStream {
 
     private final HttpServerRequest request;
     private final long limit;
+    private final Duration maxSilence;
     private final long announced;
 
     /** Holds max one part and the end, because each part is asked for. */
@@ -50,9 +51,10 @@ final class BodyStream extends InputStream {
     private boolean broken;
 
     /** Only in the first handler of the request, before a part of the body can come. */
-    BodyStream(HttpServerRequest request, long limit) {
+    BodyStream(HttpServerRequest request, long limit, Duration maxSilence) {
         this.request = request;
         this.limit = limit;
+        this.maxSilence = maxSilence;
         this.announced = announced(request);
         request.pause();
         request.handler(bytes -> parts.add(new Part(Kind.DATA, bytes)));
@@ -128,7 +130,7 @@ final class BodyStream extends InputStream {
     /** A long silence counts as a broken body. The thread is interrupted when the service stops. */
     private Part take() {
         try {
-            Part got = parts.poll(MAX_SILENCE.toSeconds(), TimeUnit.SECONDS);
+            Part got = parts.poll(maxSilence.toMillis(), TimeUnit.MILLISECONDS);
             return got == null ? new Part(Kind.BROKEN, NOTHING) : got;
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();

@@ -1,4 +1,9 @@
-import { expect, test } from "../fixtures/listeners.ts";
+import {
+  expect,
+  expectRefusal,
+  type Refusal,
+  test,
+} from "../fixtures/listeners.ts";
 import { FINDING } from "./expectedFindings.ts";
 
 // Each page of the folder "pages" shows its title when it is ready.
@@ -47,6 +52,36 @@ test(
     await expect(second).toHaveTitle("TEST console-line");
   },
 );
+
+const REFUSED: Refusal = { path: /^\/TEST-answer-422$/, status: 422 };
+const REFUSALS: [title: string, wanted: Refusal[], times: number][] = [
+  ["one answer 422 that the test wants", [REFUSED], 1],
+  ["planted fault answer that no test wants", [], 1],
+  ["planted fault wanted answer twice", [REFUSED], 2],
+  [
+    "planted fault answer of another path",
+    [{ ...REFUSED, path: /^\/TEST$/ }],
+    1,
+  ],
+  [
+    "planted fault answer with another status",
+    [{ ...REFUSED, status: 423 }],
+    1,
+  ],
+];
+
+for (const [title, wanted, times] of REFUSALS) {
+  const annotation = title.startsWith("planted")
+    ? [{ type: FINDING, description: "console at /TEST-refused.html" }]
+    : [];
+  test(title, { annotation }, async ({ page }) => {
+    for (const refusal of wanted) expectRefusal(page, refusal);
+    for (let count = 0; count < times; count += 1) {
+      await page.goto("/TEST-refused.html");
+      await expect(page).toHaveTitle("TEST refused");
+    }
+  });
+}
 
 test("clean page", async ({ page }) => {
   await page.goto("/TEST-clean.html");

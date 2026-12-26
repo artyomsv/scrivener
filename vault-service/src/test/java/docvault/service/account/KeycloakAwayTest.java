@@ -7,13 +7,14 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import docvault.arch.Covers;
 import docvault.service.db.PoolSettings;
 import docvault.service.ops.TestCertificate;
+import docvault.service.web.TestClock;
 import io.quarkus.test.common.WithTestResource;
 import io.quarkus.test.junit.QuarkusTest;
 import io.vertx.core.json.JsonObject;
+import jakarta.inject.Inject;
 import java.net.http.HttpResponse;
 import java.nio.file.Path;
 import java.time.Duration;
-import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -44,7 +45,9 @@ class KeycloakAwayTest {
 
     private static final String LOGIN = "/api/auth/login";
     private static final String ME = "/api/me";
-    private static final Duration LIMIT = Duration.ofSeconds(30);
+
+    /** So long a fault counts without a new question (docs/spec/01, section 12). */
+    private static final Duration PAUSE = Duration.ofSeconds(5);
 
     private static final int MANY = 100;
 
@@ -52,16 +55,21 @@ class KeycloakAwayTest {
 
     private final HeldOutput output = new HeldOutput();
 
+    @Inject TestClock clock;
+
     /** TestKeycloak sets it. It changes who answers at the address of Keycloak. */
     Consumer<String> wayToKeycloak;
 
     @BeforeEach
     void start() {
+        // So a fault is as old as the test says.
+        clock.stop();
         output.start();
     }
 
     @AfterEach
     void noSecretIsInTheOutput() {
+        clock.start();
         wayToKeycloak.accept(TestKeycloak.OPEN);
         String text = output.end();
 
@@ -85,7 +93,7 @@ class KeycloakAwayTest {
         assertEquals("/welcome", again.headers().firstValue("Location").orElse(""));
 
         wayToKeycloak.accept(TestKeycloak.OPEN);
-        waitUntilTheReasonIsGone(browser);
+        assertTheReasonGoesAfterThePause(browser);
         assertFalse(browser.open(LOGIN));
         assertTrue(browser.asksFor("password"), "the login works again");
     }
@@ -129,7 +137,7 @@ class KeycloakAwayTest {
 
         wayToKeycloak.accept(TestKeycloak.OPEN);
         browser.atTheCallback(() -> {});
-        waitUntilTheReasonIsGone(browser);
+        assertTheReasonGoesAfterThePause(browser);
         assertTrue(browser.open(LOGIN), "Keycloak still knows the person");
         assertEquals(200, browser.get(ME).statusCode());
     }
@@ -146,13 +154,12 @@ class KeycloakAwayTest {
         assertEquals("login_service_unavailable", new JsonObject(answer.body()).getString("code"));
     }
 
-    /** What "Try again" does. */
-    private static void waitUntilTheReasonIsGone(KeycloakBrowser browser) throws Exception {
-        Instant end = Instant.now().plus(LIMIT);
-        while (browser.getAsScript(ME).statusCode() != 200) {
-            assertTrue(Instant.now().isBefore(end), "the page still shows the reason");
-            Thread.sleep(500);
-        }
+    /** What "Try again" does. Keycloak is back, but nobody asks it before the end of the pause. */
+    private void assertTheReasonGoesAfterThePause(KeycloakBrowser browser) throws Exception {
+        clock.move(PAUSE.minusNanos(1));
+        assertReason(browser);
+        clock.move(Duration.ofNanos(1));
+        assertEquals(200, browser.getAsScript(ME).statusCode());
     }
 
     private static String config(String name) {
