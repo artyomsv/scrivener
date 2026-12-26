@@ -44,9 +44,7 @@ class PersonUsesTest extends ArchitectureTest {
                                         + " {}\n"),
                         new PlantedFault(
                                 SERVICE + "test/TestPart.java",
-                                "record TestPart<T>(T a,\n"
-                                        + "    @Nullable UUID\n"
-                                        + "    otherPerson) {}\n"),
+                                "record TestPart<T>(T a, @Nullable UUID\n otherPerson) {}\n"),
                         new PlantedFault(
                                 SERVICE + "test/TestOuter.java",
                                 "class TestOuter { record Inner(PersonId person) {} }\n")),
