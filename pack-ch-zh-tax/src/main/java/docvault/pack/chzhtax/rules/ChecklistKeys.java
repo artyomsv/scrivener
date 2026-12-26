@@ -6,6 +6,7 @@ import docvault.pack.api.YearFacts;
 import docvault.pack.chzhtax.rules.ChecklistRow.Need;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -28,16 +29,16 @@ final class ChecklistKeys {
     /** Empty also when nothing is known about the year before. */
     private final List<DocumentFact> before;
 
-    /** Without the papers of persons who are no longer in the household. */
-    private final List<DocumentFact> comparable;
-
     private final ChecklistOwners owners;
 
     ChecklistKeys(YearFacts facts, Optional<YearFacts> previous) {
         this.facts = facts;
         this.before = previous.map(YearFacts::documents).orElse(List.of());
-        this.owners = new ChecklistOwners(facts);
-        this.comparable = before.stream().filter(owners::isOfSomebodyHere).toList();
+        this.owners = new ChecklistOwners(facts, previous);
+    }
+
+    ChecklistOwners owners() {
+        return owners;
     }
 
     private static ChecklistRow row(String id) {
@@ -50,7 +51,7 @@ final class ChecklistKeys {
     /** In the order of the list, first those that the year needs. */
     Set<ChecklistKey> all(ChecklistRow row) {
         Map<ChecklistKey, List<DocumentFact>> papers = papers(row);
-        List<ChecklistKey> keys = new ArrayList<>(expected(row, papers.keySet()));
+        List<ChecklistKey> keys = new ArrayList<>(expected(row, papers));
         if (row.showsOnlyMissing()) {
             keys.removeAll(papers.keySet());
         } else {
@@ -61,27 +62,56 @@ final class ChecklistKeys {
 
     /** The papers of this year. */
     Map<ChecklistKey, List<DocumentFact>> papers(ChecklistRow row) {
-        List<UUID> expected = new ArrayList<>(persons(row));
-        if (row.need() == Need.AS_LAST_YEAR) {
-            comparable.stream()
-                    .filter(row::isOf)
-                    .flatMap(old -> owners.named(row, old))
-                    .forEach(expected::add);
-        }
-        return grouped(row, facts.documents(), expected.stream().distinct().toList());
+        boolean looksBack = row.need() == Need.AS_LAST_YEAR || row.need() == Need.AGAIN;
+        return grouped(row, of(row, facts), looksBack ? named(row, before(row)) : Map.of());
     }
 
-    /** The papers of the year before. */
+    /** The papers of the year before, without those of persons who are gone. */
     Map<ChecklistKey, List<DocumentFact>> papersBefore(ChecklistRow row) {
-        return grouped(row, comparable, persons(row));
+        return grouped(row, before(row), named(row, of(row, facts)));
     }
 
+    private static List<DocumentFact> of(ChecklistRow row, YearFacts year) {
+        return year.documents().stream().filter(row::isOf).toList();
+    }
+
+    private List<DocumentFact> before(ChecklistRow row) {
+        return before.stream()
+                .filter(row::isOf)
+                .filter(paper -> owners.isOfSomebodyHere(row, paper))
+                .toList();
+    }
+
+    /** Who has a paper of each issuer. */
+    private Map<String, List<UUID>> named(ChecklistRow row, List<DocumentFact> papers) {
+        Map<String, List<UUID>> persons = new HashMap<>();
+        papers.forEach(paper ->
+                persons.computeIfAbsent(issuer(row, paper), none -> new ArrayList<>())
+                        .addAll(owners.named(row, paper).toList()));
+        return persons;
+    }
+
+    private static String issuer(ChecklistRow row, DocumentFact paper) {
+        return row.hasIssuers() ? IssuerName.folded(paper.issuer().orElse("")) : "";
+    }
+
+    /**
+     * @param otherYear a paper that names nobody can also be of a person who has one of the same
+     *     issuer in the other year
+     */
     private Map<ChecklistKey, List<DocumentFact>> grouped(
-            ChecklistRow row, List<DocumentFact> papers, List<UUID> expected) {
+            ChecklistRow row, List<DocumentFact> papers, Map<String, List<UUID>> otherYear) {
+        List<UUID> expected = persons(row);
         Map<ChecklistKey, List<DocumentFact>> items = new LinkedHashMap<>();
-        for (DocumentFact paper : papers.stream().filter(row::isOf).toList()) {
-            String issuer = row.hasIssuers() ? IssuerName.folded(paper.issuer().orElse("")) : "";
-            owners.of(row, paper, expected)
+        for (DocumentFact paper : papers) {
+            String issuer = issuer(row, paper);
+            List<UUID> possible =
+                    Stream.concat(
+                                    expected.stream(),
+                                    otherYear.getOrDefault(issuer, List.of()).stream())
+                            .distinct()
+                            .toList();
+            owners.of(row, paper, possible)
                     .forEach(owner ->
                             items.computeIfAbsent(
                                             new ChecklistKey(owner, issuer),
@@ -91,13 +121,11 @@ final class ChecklistKeys {
         return items;
     }
 
-    private Collection<ChecklistKey> expected(ChecklistRow row, Set<ChecklistKey> present) {
+    private Collection<ChecklistKey> expected(
+            ChecklistRow row, Map<ChecklistKey, List<DocumentFact>> papers) {
         return switch (row.need()) {
             case EACH_YEAR, CHILDCARE -> eachYear(row);
-            case AS_LAST_YEAR ->
-                    papersBefore(row).keySet().stream()
-                            .filter(key -> isNamed(row, key) || !hasOther(key, present))
-                            .toList();
+            case AS_LAST_YEAR -> asLastYear(row, papers);
             case AGAIN ->
                     papersBefore(row).keySet().stream().filter(key -> isNamed(row, key)).toList();
             case RETURN -> once(!before.isEmpty() && !isThere(LAST_RETURN));
@@ -110,8 +138,31 @@ final class ChecklistKeys {
         return !row.hasIssuers() || !key.issuer().isEmpty();
     }
 
-    private static boolean hasOther(ChecklistKey key, Set<ChecklistKey> present) {
-        return present.stream().anyMatch(other -> other.personId().equals(key.personId()));
+    private List<ChecklistKey> asLastYear(
+            ChecklistRow row, Map<ChecklistKey, List<DocumentFact>> papers) {
+        Map<ChecklistKey, List<DocumentFact>> old = papersBefore(row);
+        return old.keySet().stream()
+                .filter(key ->
+                        isNamed(row, key)
+                                || papers.keySet().stream()
+                                        .filter(other -> !old.containsKey(other))
+                                        .noneMatch(other ->
+                                                canBeOfOne(
+                                                        row,
+                                                        Map.entry(key, old.get(key)),
+                                                        Map.entry(other, papers.get(other)))))
+                .toList();
+    }
+
+    /** A paper of an issuer who is new can be the one that had no issuer in the year before. */
+    private boolean canBeOfOne(
+            ChecklistRow row,
+            Map.Entry<ChecklistKey, List<DocumentFact>> old,
+            Map.Entry<ChecklistKey, List<DocumentFact>> other) {
+        return !row.hasPersons()
+                || old.getKey().personId().equals(other.getKey().personId())
+                || Stream.concat(old.getValue().stream(), other.getValue().stream())
+                        .anyMatch(paper -> owners.namesNobody(row, paper));
     }
 
     private boolean isThere(ChecklistRow row) {
@@ -143,16 +194,17 @@ final class ChecklistKeys {
 
     private Stream<PersonFact> children(ChecklistRow row) {
         boolean needed = eachAdultHasASalary();
-        List<DocumentFact> old = comparable.stream().filter(row::isOf).toList();
+        List<DocumentFact> old = before(row);
         return Children.of(facts).stream()
                 .filter(this::isInTheAgeRange)
                 .filter(child ->
                         needed
                                 || old.stream()
-                                        .map(paper -> owners.named(row, paper).toList())
-                                        .anyMatch(named ->
-                                                named.isEmpty()
-                                                        || named.contains(child.personId())));
+                                        .anyMatch(paper ->
+                                                owners.namesNobody(row, paper)
+                                                        || owners.named(row, paper)
+                                                                .anyMatch(
+                                                                        child.personId()::equals)));
     }
 
     private boolean eachAdultHasASalary() {

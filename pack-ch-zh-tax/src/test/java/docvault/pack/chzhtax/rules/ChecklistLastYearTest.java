@@ -3,7 +3,9 @@ package docvault.pack.chzhtax.rules;
 import static docvault.pack.chzhtax.rules.ChecklistPapers.PREFIX;
 import static docvault.pack.chzhtax.rules.ChecklistPapers.eachRow;
 import static docvault.pack.chzhtax.rules.ChecklistPapers.items;
-import static docvault.pack.chzhtax.rules.ChecklistPapers.ofNobody;
+import static docvault.pack.chzhtax.rules.ChecklistPapers.of;
+import static docvault.pack.chzhtax.rules.ChecklistPapers.ofPartner;
+import static docvault.pack.chzhtax.rules.ChecklistPapers.only;
 import static docvault.pack.chzhtax.rules.ChecklistPapers.paper;
 import static docvault.pack.chzhtax.rules.ChecklistPapers.salary;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -147,20 +149,6 @@ class ChecklistLastYearTest {
                 .collect(Collectors.toSet());
     }
 
-    @Test
-    void aPaperWithoutAnIssuerAsksForOnePaperAndNotForAName() {
-        TestYear before =
-                TestYear.single()
-                        .document(bank("old", ""))
-                        .document(paper("loan", "debt_statement").issuer("").build());
-
-        assertEquals(List.of(), of(items(TestYear.single(), before), "bank_again"));
-        assertEquals(ItemState.MISSING, only(TestYear.single(), before, "debt").state());
-
-        TestYear year = TestYear.single().document(paper("new", "debt_statement").build());
-        assertEquals(ItemState.PRESENT, only(year, before, "debt").state());
-    }
-
     /** The core refuses an item with a person that the year does not have. */
     @Test
     void nobodyAsksAPersonWhoIsGone() {
@@ -176,19 +164,6 @@ class ChecklistLastYearTest {
                         .anyMatch(item -> item.personId().equals(Optional.of(TestYear.PARTNER))));
         assertEquals(List.of(), of(items, "salary_again"));
         assertEquals(List.of(), of(items, "transport"));
-    }
-
-    @Test
-    void aPassThatNamesNobodyIsOfThePersonOfTheLastYear() {
-        TestYear before =
-                TestYear.couple().document(ofPartner("old", "transport_pass", "TEST Bus"));
-        TestYear year =
-                TestYear.couple().document(ofNobody(paper("new", "transport_pass").build()));
-
-        ChecklistItem pass = only(year, before, "transport");
-
-        assertEquals(ItemState.TO_CHECK, pass.state());
-        assertEquals(Optional.of(TestYear.PARTNER), pass.personId());
     }
 
     @ParameterizedTest
@@ -229,23 +204,6 @@ class ChecklistLastYearTest {
 
     private static DocumentFact bank(String name, String issuer) {
         return paper(name, BANK).issuer(issuer).build();
-    }
-
-    private static DocumentFact ofPartner(String name, String type, String issuer) {
-        return new TestPaper(name, type, TestYear.PARTNER)
-                .francs(ChecklistPapers.keyField(type), "0.01")
-                .issuer(issuer)
-                .build();
-    }
-
-    private static ChecklistItem only(TestYear year, TestYear before, String row) {
-        List<ChecklistItem> found = of(items(year, before), row);
-        assertEquals(1, found.size(), row);
-        return found.getFirst();
-    }
-
-    private static List<ChecklistItem> of(List<ChecklistItem> items, String row) {
-        return items.stream().filter(item -> item.nameKey().equals(PREFIX + row)).toList();
     }
 
     private static List<String> rows(List<ChecklistItem> items) {

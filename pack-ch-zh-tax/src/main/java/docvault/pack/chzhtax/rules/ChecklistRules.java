@@ -33,7 +33,7 @@ public final class ChecklistRules {
             YearFacts facts, Optional<YearFacts> previous, Map<String, Set<String>> keyFields) {
         this.facts = facts;
         this.keys = new ChecklistKeys(facts, previous);
-        this.owners = new ChecklistOwners(facts);
+        this.owners = keys.owners();
         this.keyFields = keyFields;
     }
 

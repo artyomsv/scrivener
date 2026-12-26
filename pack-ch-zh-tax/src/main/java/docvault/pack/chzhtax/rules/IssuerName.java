@@ -16,6 +16,18 @@ final class IssuerName {
 
     private static final Pattern NO_WORD = Pattern.compile("[^\\p{L}\\p{N}]+");
 
+    /** A dotted word is one word. At the start of a name it is no legal form but initials. */
+    private static final Pattern DOTTED =
+            Pattern.compile(
+                    "(?<=[\\p{L}\\p{N}][ ,-]{1,3})"
+                            + "(?:s\\. ?a\\.? ?r\\. ?l|\\p{L}(?:\\.\\p{L})+)(?!\\p{L})\\.?");
+
+    /**
+     * "ue" for "ü". Not after another vowel or q, where it is no umlaut: so two different names
+     * with "aue" and "au" stay two.
+     */
+    private static final Pattern UMLAUT = Pattern.compile("(?<![aeiouyq])([aou])e");
+
     /** Shorter words must be equal. So "paper 1" and "paper 10" are two names. */
     private static final int COMMON_START = 3;
 
@@ -47,8 +59,11 @@ final class IssuerName {
                 Normalizer.normalize(name, Normalizer.Form.NFD)
                         .replaceAll("\\p{M}", "")
                         .toLowerCase(Locale.ROOT);
-        return NO_WORD.splitAsStream(plain)
+        String joined =
+                DOTTED.matcher(plain).replaceAll(form -> form.group().replaceAll("[. ]", "") + " ");
+        return NO_WORD.splitAsStream(joined)
                 .filter(word -> !word.isEmpty() && !LEGAL_FORMS.contains(word))
+                .map(word -> UMLAUT.matcher(word).replaceAll("$1"))
                 .toList();
     }
 

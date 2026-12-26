@@ -1,6 +1,7 @@
 package docvault.pack.chzhtax.rules;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 
 import docvault.arch.Covers;
 import docvault.pack.api.GuideFieldState;
@@ -31,6 +32,36 @@ class IssuerNameTest {
     void twoSpellingsCanBeOneIssuer(String one, String other, boolean same) {
         assertEquals(same, IssuerName.canBeOne(one, other));
         assertEquals(same, IssuerName.canBeOne(other, one));
+    }
+
+    /** The ID of a checklist item holds this form, so a later change would lose marks. */
+    @ParameterizedTest
+    @CsvSource({
+        "TEST Bank S.A., TEST Bank SA",
+        "TEST Bank S.A, TEST Bank",
+        "TEST Bank A.G., TEST Bank AG",
+        "TEST Bank G.m.b.H., TEST Bank GmbH",
+        "TEST Bank S.à r.l., TEST Bank Sàrl",
+        "TEST Bruecke, TEST Brücke",
+        "TEST Bruecke, TEST Brucke",
+        "TEST Baeckerei Moewe, TEST Bäckerei Möwe",
+        "TEST Braeuer, TEST Bräuer",
+        "TEST-Bank, test bank"
+    })
+    void anotherFormIsTheSameName(String one, String other) {
+        assertEquals(IssuerName.folded(one), IssuerName.folded(other));
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "TEST Bauer, TEST Baur",
+        "TEST Banque, TEST Banqu",
+        "TEST S.B. Bank, TEST Bank",
+        "S.A. TEST, TEST",
+        "TEST Bank A, TEST Bank B"
+    })
+    void twoNamesStayTwo(String one, String other) {
+        assertNotEquals(IssuerName.folded(one), IssuerName.folded(other));
     }
 
     /** The bank writes its short name on one paper and its full name on the other. */

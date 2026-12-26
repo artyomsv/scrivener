@@ -92,6 +92,23 @@ final class ChecklistPapers {
         return new ZurichTaxPack().checklist(year.facts(), Optional.of(old));
     }
 
+    static List<ChecklistItem> of(List<ChecklistItem> items, String row) {
+        return items.stream().filter(item -> item.nameKey().equals(PREFIX + row)).toList();
+    }
+
+    static ChecklistItem only(TestYear year, TestYear before, String row) {
+        List<ChecklistItem> found = of(items(year, before), row);
+        assertEquals(1, found.size(), row);
+        return found.getFirst();
+    }
+
+    static DocumentFact ofPartner(String name, String type, String issuer) {
+        return new TestPaper(name, type, TestYear.PARTNER)
+                .francs(keyField(type), "0.01")
+                .issuer(issuer)
+                .build();
+    }
+
     static List<String> ids(YearFacts facts) {
         return items(facts).stream().map(ChecklistItem::id).toList();
     }
