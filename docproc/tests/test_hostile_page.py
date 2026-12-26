@@ -12,7 +12,7 @@ import pytest
 
 from docproc.page_text import MAX_CHARACTERS
 from docproc.pdf_page import MAX_NOTES, MAX_PARTS
-from tests.number_pages import wide_page
+from tests.number_pages import heap_page, wide_page
 from tests.pdfs import OWN, form, letters, pdf, text
 from tests.samples import MEASURED
 
@@ -81,6 +81,13 @@ def test_wide_lines_of_numbers_are_read(tmp_path: Path) -> None:
 
     assert (found["choice"], found["words"]) == ("TEXT_LAYER", 2001 * len(rows))
     assert found["seconds"] < 8
+
+
+def test_many_numbers_on_one_place_need_ocr(tmp_path: Path) -> None:
+    found = read(tmp_path, "48,000 numbers on one place", heap_page(48_000))
+
+    assert found["choice"] == "OCR"
+    assert found["seconds"] < 20
 
 
 @pytest.mark.parametrize(

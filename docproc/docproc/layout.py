@@ -10,8 +10,11 @@ import re
 from bisect import bisect_left, bisect_right
 from collections.abc import Iterable, Iterator, Sequence
 from dataclasses import dataclass, field, replace
+from itertools import pairwise
 
 from docproc.page_text import (
+    BOX_GAP,
+    MINUS,
     NUMBER_GAP,
     OTHER_LINE,
     OTHER_SIZE,
@@ -26,9 +29,10 @@ from docproc.page_text import (
     are_of_number,
     clean,
     is_other_size,
+    is_part_of_number,
+    is_point,
     is_torn,
     lines_of,
-    look_for_boxes,
 )
 from docproc.places import ABOVE, BELOW, FOOT, Box, Sheet, around, quarter, turned_place
 from docproc.text_layer import Character, Layer
@@ -52,6 +56,7 @@ MAX_LINES_OF_NAME = 3  # of a title, a header or a footer
 EDGE = 0.06  # of the page height: header and footer
 MIN_PICTURE = 0.01  # of the page
 MAX_PICTURES = 100
+MAX_LOOKS = 1_000_000  # at two pieces that can touch. More are on one place
 
 SMALL_SIGN = 0.95  # of the height beside it. A browser makes a raised sign with 0.83
 
@@ -198,6 +203,7 @@ def _with_small_text(rows: list[_Row]) -> list[_Row]:
 
 def _look_for_doubt(rows: list[_Row]) -> None:
     """A number that stands a little beside its line must not fit to another line too."""
+    looks = 0
     for at, row in enumerate(rows):
         line = _largest(row)
         numbers = [piece for piece in row if _has_digit([piece])]
@@ -207,12 +213,38 @@ def _look_for_doubt(rows: list[_Row]) -> None:
             if len(row) == 1
             or abs(one.base - line.base) * (ABOVE + BELOW) > OTHER_LINE * one.height
         ]
+        _look_for_places(numbers)
         edges = _Edges(numbers)
         for other in rows[max(at - NEAR_ROWS, 0) : at] + rows[at + 1 : at + 1 + NEAR_ROWS]:
             if any(_is_beside(one, _largest(other)) for one in off):
                 raise Doubt("a number that fits to two lines")
-            if numbers and any(map(edges.is_touched, other)):
-                raise Doubt("a number that touches another line")
+            for one in other if numbers else ():
+                near = edges.near(one)
+                looks += len(near)
+                if looks > MAX_LOOKS:
+                    raise Doubt("too much text on one place")
+                if any(_is_part_beside(number, one) for number in near):
+                    raise Doubt("a number that touches another line")
+
+
+def _look_for_places(numbers: list[_Piece]) -> None:
+    """Two numbers of a line that stand on each other. After it, only a few can be at one place."""
+    row = sorted(numbers, key=lambda one: one.box[0])
+    for left, right in pairwise(row):
+        size = min(left.height, right.height) / (ABOVE + BELOW)
+        if right.box[0] - left.box[0] < NUMBER_GAP * size:
+            raise Doubt("two numbers stand on each other")
+
+
+def _is_part_beside(small: _Piece, large: _Piece) -> bool:
+    """A smaller number at an end of this piece, or cents a little behind it."""
+    if not _is_beside(small, large, TOUCHED_LINE):
+        return False
+    gaps = small.box[0] - large.box[2], large.box[0] - small.box[2]
+    return min(map(abs, gaps)) <= WORD_GAP * large.height or (
+        0 <= gaps[0] <= SPACE * large.height
+        and are_cents(large.words[-1].text, small.words[0].text, 0)
+    )
 
 
 class _Edges:
@@ -224,22 +256,17 @@ class _Edges:
             [one.box[side] for one in row] for side, row in zip((0, 2), self._sorted, strict=True)
         ]
 
-    def is_touched(self, large: _Piece) -> bool:
-        """A smaller number begins at the end of this piece, or ends at its begin."""
-        near = WORD_GAP * large.height
-        for edge, row, places in zip((2, 0), self._sorted, self._places, strict=True):
-            begin = bisect_left(places, large.box[edge] - near)
-            end = bisect_right(places, large.box[edge] + near)
-            if any(_is_beside(row[at], large, TOUCHED_LINE) for at in range(begin, end)):
-                return True
-        # Cents can stand a little behind their number.
-        begin = bisect_left(self._places[0], large.box[2])
-        end = bisect_right(self._places[0], large.box[2] + SPACE * large.height)
-        return any(
-            _is_beside(small, large, TOUCHED_LINE)
-            and are_cents(large.words[-1].text, small.words[0].text, 0)
-            for small in self._sorted[0][begin:end]
+    def near(self, large: _Piece) -> list[_Piece]:
+        """The numbers that begin at the end of this piece, or a little behind it, or end at its begin."""
+        begin, end = large.box[2], large.box[0]
+        close, far = WORD_GAP * large.height, SPACE * large.height
+        return self._between(0, begin - close, begin + far) + self._between(
+            1, end - close, end + close
         )
+
+    def _between(self, side: int, low: float, high: float) -> list[_Piece]:
+        places = self._places[side]
+        return self._sorted[side][bisect_left(places, low) : bisect_right(places, high)]
 
 
 def _is_beside(small: _Piece, large: _Piece, limit: float = SAME_LINE) -> bool:
@@ -269,7 +296,7 @@ def _joined(row: _Row) -> _Row:
     groups: list[tuple[list[Word], list[Box]]] = []
     end = 0.0
     whole = _whole_words(row)
-    look_for_boxes(word.text for piece in whole for word in piece.words)
+    _look_for_boxes(whole)
     for piece in whole:
         height = min(piece.height, groups[-1][1][-1][3] - groups[-1][1][-1][1]) if groups else 0
         gap = piece.box[0] - end
@@ -293,6 +320,40 @@ def _whole_words(row: _Row) -> _Row:
         else:
             groups.append([piece])
     return [group[0] if len(group) == 1 else _one_word(group) for group in groups]
+
+
+def _look_for_boxes(row: _Row) -> None:
+    """A form has a box for each digit of a number, but a table also has cells with one digit."""
+    signs = [piece.words[0].text if len(piece.words) == 1 else "" for piece in row]
+    if len(signs) == 3 and signs[1] == "/":
+        return  # the page number "1 / 3"
+    digits = 0
+    for at, (piece, text) in enumerate(zip(row, signs, strict=True)):
+        digits = digits + text.isdigit() if is_part_of_number(text) else 0
+        if digits > 2:
+            raise Doubt("a number with one digit in each box")
+        if at and _are_boxes(row[at - 1], piece):
+            raise Doubt("a number in parts")
+        if 0 < at < len(row) - 1 and is_point(text):
+            before, after = row[at - 1].words[-1].text, row[at + 1].words[0].text
+            if before[-1].isdigit() and after[0].isdigit():
+                raise Doubt("a point that stands alone in a number")
+
+
+def _are_boxes(left: _Piece, right: _Piece) -> bool:
+    """Two signs of a number with a gap between them that is no white space of the file."""
+    one, other = left.words[-1], right.words[0]
+    if len(left.words) + len(right.words) > 2 or (one.spaced and one.apart_from == other.number):
+        return False
+    signs = one.text, other.text
+    size = max(left.height, right.height) / (ABOVE + BELOW)
+    return (
+        all(map(is_part_of_number, signs))
+        and are_of_number(*signs)
+        and not any(sign in MINUS for sign in signs)  # it can stand apart
+        and right.box[0] - left.box[2] < BOX_GAP * size
+        and abs(right.base - left.base) <= OTHER_LINE * size
+    )
 
 
 def _is_touched(left: _Piece, right: _Piece) -> bool:

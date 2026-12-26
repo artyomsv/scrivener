@@ -137,7 +137,10 @@ def test_raised_cents_are_a_doubt_but_the_sign_of_a_note_is_not() -> None:
 
     assert beside(number, text(end, 603.5, "50", size=6)).doubt
     assert beside(text(end, 603.5, "50", size=6), number).doubt
+    assert beside(number, text(end, 603.5, ".50", size=6)).doubt
     assert last(beside(number, text(end, 603.5, "2", size=6))) == "100 2"
+    # Behind a point, one digit can be a part of the number.
+    assert beside(text(50, 600, "0."), text(58.34, 603.5, "5", size=6)).doubt
 
 
 @pytest.mark.covers("FR-22")
@@ -146,6 +149,32 @@ def test_one_digit_in_each_box_is_a_doubt(step: float) -> None:
     signs = [text(50 + step * at, 600, sign) for at, sign in enumerate("1234.50")]
 
     assert beside(*signs).doubt
+
+
+@pytest.mark.covers("FR-22")
+@pytest.mark.parametrize(
+    ("signs", "gap", "is_doubt"),
+    [
+        (["1", "2"], 29, True),
+        (["1", "2"], 31, False),  # below 3 sizes nobody knows if it is one number
+        (["-", "1", "2"], 16.4, True),
+        (["1", "2", "50"], 16.4, True),
+        (["1", "/", "3"], 5, False),  # a page number
+        (["TEST", "1", "/", "3"], 5, True),
+        (["-", "5"], 5, False),  # a minus can stand apart
+        (["1", "\u00b4", "50"], 16.4, True),
+    ],
+)
+def test_two_digits_that_stand_alone(signs: list[str], gap: float, is_doubt: bool) -> None:
+    widths = {"-": 3.33, "/": 2.78, "\u00b4": 3.33, "50": 11.12, "TEST": 26.12}
+    x, parts = 50.0, []
+    for sign in signs:
+        parts.append(text(x, 600, sign))
+        x += widths.get(sign, 5.56) + gap
+    reading = beside(*parts)
+
+    assert bool(reading.doubt) == is_doubt
+    assert last(reading).split() == ([] if is_doubt else signs)
 
 
 def test_a_point_that_stands_alone_in_a_number_is_a_doubt() -> None:
