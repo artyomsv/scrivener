@@ -52,21 +52,21 @@ class MethodContentTest {
              ORDER BY m.kind
             """;
 
-    private static final String BROKEN_CONTENT =
+    static final String BROKEN_CONTENT =
             """
             UPDATE vault.unlock_method
                SET locked_content = set_byte(locked_content, 20, get_byte(locked_content, 20) # 1)
              WHERE kind = '%s'
             """;
 
-    private static final String LOST_KEY =
+    static final String LOST_KEY =
             """
             DELETE FROM vault.data_key
              WHERE record_id = (SELECT id FROM vault.unlock_method WHERE kind = '%s')
             """;
 
     /** The data key is there, but the vault key does not open it. */
-    private static final String BROKEN_KEY =
+    static final String BROKEN_KEY =
             """
             UPDATE vault.data_key
                SET locked_key = set_byte(locked_key, 20, get_byte(locked_key, 20) # 1)
@@ -215,25 +215,6 @@ class MethodContentTest {
         assertEquals(204, user.browser.lock().statusCode());
         assertRefused(423, "vault_locked", post(user, next));
         assertEquals(before, user.texts(ROWS));
-    }
-
-    /** The first answer can be lost. The browser needs the ID to go on with the set-up. */
-    @ParameterizedTest
-    @ValueSource(strings = {BROKEN_CONTENT, BROKEN_KEY, LOST_KEY})
-    void aRepeatedRequestNamesTheDamage(String damage) throws Exception {
-        User user = users.addWithNewVault();
-        String code = user.browser.addMethod(CODE);
-        assertEquals(200, user.browser.enrol(CODE, code, TestKeys.CODE_KEY).statusCode());
-        String body = new JsonObject().put("kind", PAPER.name()).encode();
-        String key = UUID.randomUUID().toString();
-        JsonObject first = made(postTo(user.browser.browser(), PATH, body, key));
-        user.change(damage.formatted(PAPER));
-
-        JsonObject second = made(postTo(user.browser.browser(), PATH, body, key));
-
-        assertEquals(first.getString("id"), second.getString("id"));
-        assertEquals(true, second.getBoolean("contentDamaged"));
-        assertFalse(second.containsKey("keyNumber"));
     }
 
     /** Its number cannot be read, so the counter of the vault goes on. */
