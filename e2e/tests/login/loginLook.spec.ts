@@ -96,7 +96,7 @@ async function expectOurPage(page: Page, title: string): Promise<void> {
   expect(await accessibilityFaults(page)).toEqual([]);
 }
 
-const TAGS = { tag: ["@pr", "@FR-01", "@NFR-65"] };
+const TAGS = { tag: ["@pr", "@NFR-65"] };
 
 for (const language of ["en", "de"] as const satisfies LoginLanguage[]) {
   const words = LOGIN_WORDS[language];
