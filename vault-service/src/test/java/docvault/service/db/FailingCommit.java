@@ -9,12 +9,16 @@ import java.util.concurrent.Callable;
 import java.util.concurrent.atomic.AtomicBoolean;
 import javax.sql.DataSource;
 
-/** A pool whose first connection does all its work and then cannot commit. The next ones can. */
+/** A pool whose first connection has another commit. The next ones have their own. */
 final class FailingCommit {
+
+    interface Commit {
+        void of(Connection real) throws SQLException;
+    }
 
     private FailingCommit() {}
 
-    static DataSource of(DataSource pool, String state) {
+    static DataSource of(DataSource pool, Commit commit) {
         AtomicBoolean isUsed = new AtomicBoolean();
         return changed(
                 DataSource.class,
@@ -22,17 +26,18 @@ final class FailingCommit {
                 "getConnection",
                 () -> {
                     Connection connection = pool.getConnection();
-                    return isUsed.getAndSet(true) ? connection : failing(connection, state);
+                    return isUsed.getAndSet(true) ? connection : with(connection, commit);
                 });
     }
 
-    private static Connection failing(Connection connection, String state) {
+    private static Connection with(Connection connection, Commit commit) {
         return changed(
                 Connection.class,
                 connection,
                 "commit",
                 () -> {
-                    throw new SQLException("TEST-fault", state);
+                    commit.of(connection);
+                    return null;
                 });
     }
 

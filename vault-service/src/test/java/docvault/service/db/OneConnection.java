@@ -22,8 +22,8 @@ public final class OneConnection implements AutoCloseable {
     private final AgroalDataSource app;
     private final AgroalDataSource worker;
 
-    /** Null when no commit shall fail. */
-    private final AtomicReference<String> commitFault = new AtomicReference<>();
+    /** Null when the next commit is as always. */
+    private final AtomicReference<FailingCommit.Commit> nextCommit = new AtomicReference<>();
 
     public OneConnection() {
         this(1);
@@ -69,12 +69,22 @@ public final class OneConnection implements AutoCloseable {
 
     /** The next transaction of the app does its work and then fails with this SQLSTATE. */
     public void failNextCommit(String state) {
-        commitFault.set(state);
+        nextCommit.set(real -> {
+            throw new SQLException("TEST-fault", state);
+        });
+    }
+
+    /** The next transaction of the app is committed, and its thread does this before it goes on. */
+    public void afterNextCommit(Runnable work) {
+        nextCommit.set(real -> {
+            real.commit();
+            work.run();
+        });
     }
 
     private DataSource nextApp() {
-        String state = commitFault.getAndSet(null);
-        return state == null ? app : FailingCommit.of(app, state);
+        FailingCommit.Commit commit = nextCommit.getAndSet(null);
+        return commit == null ? app : FailingCommit.of(app, commit);
     }
 
     public <T> T asUser(String sub, Work<T> work) {
