@@ -162,8 +162,8 @@ class ChecklistLastYearTest {
         assertFalse(
                 items.stream()
                         .anyMatch(item -> item.personId().equals(Optional.of(TestYear.PARTNER))));
-        assertEquals(List.of(), of(items, "salary_again"));
-        assertEquals(List.of(), of(items, "transport"));
+        assertEquals(List.of(), itemsOf(items, "salary_again"));
+        assertEquals(List.of(), itemsOf(items, "transport"));
     }
 
     @ParameterizedTest
