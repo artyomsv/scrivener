@@ -6,17 +6,23 @@ import docvault.service.db.Sql;
 import docvault.service.db.Tx;
 import docvault.service.vault.Vaults;
 import docvault.service.vault.dao.VaultRef;
+import docvault.service.web.ErrorCode;
 import docvault.service.web.Needs;
+import docvault.service.web.Refusal;
 import docvault.service.web.State;
 import io.quarkus.vertx.http.runtime.CurrentVertxRequest;
 import jakarta.enterprise.event.Observes;
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
+import jakarta.ws.rs.GET;
 import jakarta.ws.rs.POST;
 import jakarta.ws.rs.Path;
+import jakarta.ws.rs.PathParam;
+import java.util.UUID;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 
-/** Starts a vault session without an unlock check. The path exists only in the tests. */
+/** Starts a vault session without an unlock check, and needs one. Only the tests have the paths. */
 @Singleton
 @Path(SessionProbe.PATH)
 public class SessionProbe {
@@ -25,6 +31,9 @@ public class SessionProbe {
 
     /** Stands for the vault key of each user. */
     static final KeyBytes KEY = KeyBytes.random();
+
+    /** Counts the requests that came through the checks to a record. */
+    final AtomicInteger reads = new AtomicInteger();
 
     /** What the caller writes in the transaction of the session. */
     volatile Consumer<Tx> alsoWrite = tx -> {};
@@ -62,5 +71,17 @@ public class SessionProbe {
         VaultRef vault = sql.asUser(tx -> vaults.mine(tx).orElseThrow());
         sessions.start(request.getCurrent(), user.login().orElseThrow(), vault, KEY, alsoWrite);
         return "TEST-started";
+    }
+
+    /** The own vault is the only record with an ID that every user of a test has. */
+    @GET
+    @Needs(State.V)
+    @Path("/{vaultId}")
+    public String read(@PathParam("vaultId") UUID vaultId) {
+        reads.incrementAndGet();
+        return sql.asUser(vaults::mine)
+                .filter(vault -> vault.id().value().equals(vaultId))
+                .map(vault -> "TEST-found")
+                .orElseThrow(() -> new Refusal(ErrorCode.NOT_FOUND));
     }
 }

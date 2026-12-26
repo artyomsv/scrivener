@@ -39,4 +39,11 @@ public final class TestMethods {
         tx.update("DELETE FROM vault.unlock_method WHERE kind = 'VAULT_CODE'", Binder.NONE);
         return add(tx, MethodKind.VAULT_CODE, MethodState.ACTIVE);
     }
+
+    /** A vault in SETUP with a recovery key that nobody has enrolled yet. */
+    public static MethodId startTheSetUp(Tx tx) {
+        tx.update("UPDATE vault.vault SET state = 'SETUP'", Binder.NONE);
+        tx.update("DELETE FROM vault.unlock_method WHERE kind = 'RECOVERY_KEY'", Binder.NONE);
+        return add(tx, MethodKind.RECOVERY_KEY, MethodState.UNTESTED);
+    }
 }

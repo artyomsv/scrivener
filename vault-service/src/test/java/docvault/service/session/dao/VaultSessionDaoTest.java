@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import docvault.arch.Covers;
 import docvault.service.db.Binder;
+import docvault.service.session.MismatchedSession;
 import docvault.service.session.SessionEnds;
 import docvault.service.session.StoredSession;
 import docvault.service.vault.VaultId;
@@ -119,6 +120,50 @@ class VaultSessionDaoTest {
         }
     }
 
+    /** The own login keeps its session, and so does each session of somebody else. */
+    @Test
+    void anotherLoginOfTheUserEndsOnlyTheSessionOfItsCookie() {
+        String a = vaults.add();
+        String b = vaults.add();
+        TestSession session = TestSession.lasting(HOUR);
+        TestSession ended = TestSession.lasting(HOUR);
+        add(a, session, IDLE);
+        add(a, TestSession.lasting(HOUR), IDLE);
+        add(a, ended, ENDED);
+
+        assertTrue(endOfAnotherLogin(a, session).isEmpty(), "the own login");
+        assertTrue(endOfAnotherLogin(b, session.withLogin("TEST-other")).isEmpty(), "B");
+        assertTrue(endOfAnotherLogin(a, ended.withLogin("TEST-other")).isEmpty(), "ended");
+        assertEquals(3, rowsOf(a));
+
+        assertEquals(
+                Optional.of(new MismatchedSession(session.id(), vaultOf(a))),
+                endOfAnotherLogin(a, session.withLogin("TEST-other")));
+        assertEquals(2, rowsOf(a));
+        assertTrue(endOfAnotherLogin(a, session.withLogin("TEST-other")).isEmpty(), "again");
+    }
+
+    @Test
+    void theWorkerEndsOnlyTheSessionOfAnotherUserWithThisCookie() {
+        String a = vaults.add();
+        String b = vaults.add();
+        TestSession session = TestSession.lasting(HOUR);
+        TestSession ended = TestSession.lasting(HOUR);
+        add(a, session, IDLE);
+        add(a, TestSession.lasting(HOUR), IDLE);
+        add(a, ended, ENDED);
+
+        assertTrue(endOfAnotherUser(a, session).isEmpty(), "the own user");
+        assertTrue(endOfAnotherUser(b, ended).isEmpty(), "ended");
+        assertTrue(endOfAnotherUser(b, TestSession.lasting(HOUR)).isEmpty(), "another cookie");
+        assertEquals(3, rowsOf(a));
+
+        assertEquals(
+                Optional.of(new MismatchedSession(session.id(), vaultOf(a))),
+                endOfAnotherUser(b, session));
+        assertEquals(2, rowsOf(a));
+    }
+
     @Test
     void theWorkerDeletesOnlyEndedSessionsOfAllUsers() {
         String a = vaults.add();
@@ -210,6 +255,15 @@ class VaultSessionDaoTest {
                                         Binder.NONE,
                                         row -> row.getInt(1)))
                 .orElseThrow();
+    }
+
+    private static Optional<MismatchedSession> endOfAnotherLogin(String user, TestSession session) {
+        return vaults.asUser(
+                user, tx -> DAO.deleteOfAnotherLogin(tx, session.lookupId(), session.sid()));
+    }
+
+    private static Optional<MismatchedSession> endOfAnotherUser(String user, TestSession session) {
+        return vaults.asWorker(tx -> SWEEP.deleteOfAnotherUser(tx, session.lookupId(), user));
     }
 
     private static void assertRefused(ErrorCode code, String user, VaultRef vault) {

@@ -47,7 +47,7 @@ class IsolationTest {
     private record Rows(OneConnection connection) implements Records {
         @Override
         public Set<String> kinds() {
-            return Set.of("method", "check");
+            return Set.of("method", "check", "newKey");
         }
 
         @Override
@@ -60,6 +60,8 @@ class IsolationTest {
                         connection
                                 .asUser(sub, tx -> TestKeys.startUnlock(tx, IsolationUsers.SID))
                                 .toString();
+                case "newKey" ->
+                        connection.asUser(sub, TestMethods::startTheSetUp).value().toString();
                 default -> connection.asUser(sub, TestMethods::replaceTheCode).value().toString();
             };
         }
