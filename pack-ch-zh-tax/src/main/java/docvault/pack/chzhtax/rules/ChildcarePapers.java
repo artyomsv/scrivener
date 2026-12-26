@@ -67,9 +67,7 @@ record ChildcarePapers(List<Cost> costs, Optional<String> doubt) {
 
     static ChildcarePapers of(YearFacts facts) {
         Set<UUID> children =
-                ChildSteps.children(facts).stream()
-                        .map(PersonFact::personId)
-                        .collect(Collectors.toSet());
+                Children.of(facts).stream().map(PersonFact::personId).collect(Collectors.toSet());
         List<Cost> costs = new ArrayList<>();
         for (DocumentFact document : documents(facts)) {
             ChildcarePapers paper = of(document, children);
@@ -144,7 +142,7 @@ record ChildcarePapers(List<Cost> costs, Optional<String> doubt) {
 
     private static boolean isAmount(ValueFact value) {
         return value.money()
-                .filter(money -> money.currency().equals(ChildSteps.CURRENCY))
+                .filter(AmountSteps::isFrancs)
                 .filter(money -> money.amount().signum() >= 0)
                 .isPresent();
     }

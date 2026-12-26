@@ -78,10 +78,9 @@ final class ListEntries {
         List<ValueFact> interest = part.values("interest_gross");
         List<ValueFact> tax = part.values("withholding_tax");
         Optional<String> doubt = taxDoubt(interest, tax);
-        Result found =
-                doubt.map(AmountSteps::unclear).orElseGet(() -> AmountSteps.roundedSum(interest));
+        Result found = doubt.map(Result::unclear).orElseGet(() -> AmountSteps.roundedSum(interest));
         boolean isTaxed = doubt.isEmpty() && AmountSteps.sum(tax).signum() > 0;
-        Result other = doubt.isPresent() ? found : AmountSteps.nothing();
+        Result other = doubt.isPresent() ? found : Result.nothing();
         List<ValueFact> values = Stream.concat(interest.stream(), tax.stream()).toList();
         return Stream.of(
                 sum(ListColumn.TAX_VALUE, part, "tax_value"),
@@ -108,7 +107,7 @@ final class ListEntries {
     private ListEntry total(ListColumn column, PaperPart part, String field) {
         List<ValueFact> values = part.values(field);
         return values.size() > 1
-                ? entry(column, part, values, AmountSteps.unclear(AssetTexts.TOTAL_TWICE))
+                ? entry(column, part, values, Result.unclear(AssetTexts.TOTAL_TWICE))
                 : sum(column, part, field);
     }
 
@@ -116,7 +115,7 @@ final class ListEntries {
         List<ValueFact> values = part.values(field);
         Result result =
                 AmountSteps.doubt(values)
-                        .map(AmountSteps::unclear)
+                        .map(Result::unclear)
                         .orElseGet(() -> AmountSteps.roundedSum(values));
         return entry(column, part, values, result);
     }

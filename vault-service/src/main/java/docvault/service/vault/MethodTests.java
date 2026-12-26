@@ -10,6 +10,7 @@ import docvault.service.db.Tx;
 import docvault.service.session.OpenVault;
 import docvault.service.vault.Decision.Permitted;
 import docvault.service.vault.Decision.Refused;
+import docvault.service.vault.MethodLists.OurList;
 import docvault.service.vault.dao.DataKeyDao;
 import docvault.service.vault.dao.UnlockMethodDao;
 import docvault.service.vault.dao.VaultDao;
@@ -86,14 +87,16 @@ class MethodTests {
         if (found.isEmpty()) {
             return ends.fail(tx, request, ErrorCode.METHOD_TEST_FAILED);
         }
+        Optional<OurList> list;
         try (KeyBytes vaultKey = found.get()) {
-            if (!lists.isOurs(tx, vault, open) || !open.hasKey(vaultKey)) {
+            list = lists.check(tx, vault, all, open);
+            if (list.isEmpty() || !open.hasKey(vaultKey)) {
                 return ends.fail(
                         tx, request, AccessAction.SECURITY_ALARM, ErrorCode.METHOD_LIST_DAMAGED);
             }
         }
         CheckView used = ends.use(tx, request);
-        activate(tx, vault, id, open);
+        activate(tx, list.get(), id, open);
         return new Permitted<>(used);
     }
 
@@ -102,15 +105,15 @@ class MethodTests {
                 .anyMatch(one -> one.kind() == kind && one.state() == MethodState.ACTIVE);
     }
 
-    private void activate(Tx tx, VaultRow vault, MethodId id, OpenVault open) {
+    private void activate(Tx tx, OurList list, MethodId id, OpenVault open) {
+        VaultRow vault = list.vault();
         if (!methods.activate(tx, vault.ref(), id)) {
             throw new Refusal(ErrorCode.STATE_CONFLICT);
         }
-        lists.save(tx, vault, open);
+        OurList next = list.activated(id);
+        lists.save(tx, next, open);
         log.add(tx, AccessEvent.of(AccessAction.METHOD_ADDED, id.value()));
-        List<StoredMethod> all = methods.all(tx, vault.ref());
-        boolean hasEachKind =
-                Arrays.stream(MethodKind.values()).allMatch(kind -> hasActive(all, kind));
+        boolean hasEachKind = Arrays.stream(MethodKind.values()).allMatch(next::hasActive);
         if (vault.state() == VaultState.SETUP && hasEachKind) {
             endTheSetUp(tx, vault, open);
         }
