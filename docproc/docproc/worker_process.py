@@ -1,0 +1,88 @@
+"""Runs a worker that parses a file, as its own process (part 04, section 20.2).
+
+It starts as a new program, so nothing of the memory of "main" is in it: no key and no packet. It gets
+only its words. The user is the same, so a file that takes it over can still look into /proc: the wall
+is the sandbox. It answers with lines on a pipe.
+"""
+
+import os
+import select
+import signal
+import subprocess
+import sys
+import time
+from collections.abc import Iterator
+from contextlib import suppress
+from pathlib import Path
+
+_FOLDER = Path(__file__).parents[1]
+_CHUNK = 65_536
+
+
+class WorkerDied(Exception):
+    """It took too long, said too much or ended with a fault. The main process goes on."""
+
+
+class Worker:
+    """One process. Each line has its own time, and "close" ends the process in each case."""
+
+    def __init__(self, module: str, *words: object, max_bytes: int) -> None:
+        self._left = max_bytes
+        self._waiting = b""
+        self._process = subprocess.Popen(
+            [sys.executable, "-B", "-m", module, *map(str, words)],
+            cwd="/",
+            env={"PYTHONPATH": str(_FOLDER)},
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            start_new_session=True,
+        )
+
+    def line(self, seconds: float) -> bytes | None:
+        """None: the worker ended well."""
+        end = time.monotonic() + seconds
+        while b"\n" not in self._waiting:
+            data = self._read(end)
+            if not data:
+                self._check_end(end)
+                return None
+            self._left -= len(data)
+            if self._left < 0:
+                raise WorkerDied
+            self._waiting += data
+        line, _, self._waiting = self._waiting.partition(b"\n")
+        return line
+
+    def _read(self, end: float) -> bytes:
+        assert self._process.stdout is not None
+        pipe = self._process.stdout.fileno()
+        if not select.select([pipe], [], [], max(end - time.monotonic(), 0))[0]:
+            raise WorkerDied
+        return os.read(pipe, _CHUNK)
+
+    def _check_end(self, end: float) -> None:
+        try:
+            code = self._process.wait(max(end - time.monotonic(), 0))
+        except subprocess.TimeoutExpired as error:
+            raise WorkerDied from error
+        if code != 0 or self._waiting:
+            raise WorkerDied
+
+    def close(self) -> None:
+        """Also ends what the worker started in its group. The rest ends with the container."""
+        with suppress(ProcessLookupError):
+            os.killpg(self._process.pid, signal.SIGKILL)
+        # A child that left the group can hold the dead worker with "ptrace". Nobody waits for that.
+        with suppress(subprocess.TimeoutExpired):
+            self._process.wait(5)
+        assert self._process.stdout is not None
+        self._process.stdout.close()
+
+
+def lines(worker: Worker, first_seconds: float, seconds: float, end: float) -> Iterator[bytes]:
+    """All lines. "end" is a time of the clock "monotonic" for the whole worker."""
+    wait = first_seconds
+    while (line := worker.line(min(wait, end - time.monotonic()))) is not None:
+        yield line
+        wait = seconds

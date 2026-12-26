@@ -1,0 +1,103 @@
+"""The pdf worker of SCAN (part 04, section 20.2). It gets a path and no key, and "main" can kill it.
+
+python -m docproc.scan_worker <file> <first page> <most pages> <most pixels> <most bytes of memory>
+
+It prints one line of JSON for the file: {"fault": code} or {"mediaType": ..., "pages": [[w, h], ...]}.
+Then comes one line for each page of a PDF from the first page on: {"page": n, "textLayer": true}.
+"""
+
+import json
+import resource
+import sys
+from pathlib import Path
+
+from pypdfium2 import PdfDocument, PdfiumError
+from pypdfium2 import raw as pdfium
+
+from docproc import file_type
+from docproc.pdf_page import read_page
+
+MAX_SIDE = 5000 / 25.4 * 72  # points: 5,000 mm
+_PASSWORD = (pdfium.FPDF_ERR_PASSWORD, pdfium.FPDF_ERR_SECURITY)
+
+
+class Refused(Exception):
+    """The file cannot be imported. The text is the failure code of part 04, section 8.4."""
+
+
+def main(path: str, first: int, max_pages: int, max_pixels: int, max_memory: int) -> None:
+    resource.setrlimit(resource.RLIMIT_AS, (max_memory, max_memory))
+    resource.setrlimit(resource.RLIMIT_FSIZE, (0, 0))
+    try:
+        kind = _type(path)
+        if kind != file_type.PDF:
+            _say({"mediaType": kind, "pages": [_picture(path, kind, max_pixels)]})
+            return
+        document = _open(path)
+        _say({"mediaType": kind, "pages": _sizes(document, max_pages)})
+    except Refused as refused:
+        _say({"fault": str(refused)})
+        return
+    for page in range(first, len(document) + 1):
+        _say({"page": page, "textLayer": _has_text(document, page)})
+
+
+def _say(value: dict[str, object]) -> None:
+    sys.stdout.write(json.dumps(value) + "\n")
+    sys.stdout.flush()
+
+
+def _type(path: str) -> str:
+    with Path(path).open("rb") as file:
+        kind = file_type.type_of(file)
+    if kind is None:
+        raise Refused("file_type_refused")
+    return kind
+
+
+def _picture(path: str, kind: str, max_pixels: int) -> tuple[int, int]:
+    try:
+        with Path(path).open("rb") as file:
+            width, height = file_type.size_of_picture(file, kind)
+    except file_type.Damaged as error:
+        raise Refused("file_damaged") from error
+    if width * height > max_pixels:
+        raise Refused("page_too_large")
+    return width, height
+
+
+def _open(path: str) -> PdfDocument:
+    try:
+        return PdfDocument(path)
+    except PdfiumError as error:
+        needs_password = error.err_code in _PASSWORD
+        raise Refused("file_has_password" if needs_password else "file_damaged") from error
+
+
+def _sizes(document: PdfDocument, max_pages: int) -> list[tuple[float, float]]:
+    count = len(document)
+    if count < 1:
+        raise Refused("file_damaged")
+    if count > max_pages:
+        raise Refused("too_many_pages")
+    try:
+        sizes = [document.get_page_size(at) for at in range(count)]
+    except PdfiumError as error:
+        raise Refused("file_damaged") from error
+    if not all(0 < side < float("inf") for size in sizes for side in size):
+        raise Refused("file_damaged")
+    if any(side > MAX_SIDE for size in sizes for side in size):
+        raise Refused("page_too_large")
+    return sizes
+
+
+def _has_text(document: PdfDocument, page: int) -> bool:
+    """The same decision as in OCR. A damaged page has no usable text layer."""
+    try:
+        return read_page(document, page - 1).text is not None
+    except (PdfiumError, ValueError, MemoryError):
+        return False
+
+
+if __name__ == "__main__":
+    main(sys.argv[1], *map(int, sys.argv[2:]))

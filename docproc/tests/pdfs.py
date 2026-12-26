@@ -1,5 +1,6 @@
 """Makes small PDF files by hand, also bad ones that no library would write."""
 
+import hashlib
 from collections.abc import Mapping, Sequence
 
 WIDTH, HEIGHT = 595, 842
@@ -61,7 +62,7 @@ def pdf(
         _PAGE + 1: stream(content),
         **(objects or {}),
     }
-    return _file(parts)
+    return file(parts)
 
 
 def form(content: bytes, draws: int, matrix: str = "1 0 0 1 0 0") -> bytes:
@@ -73,7 +74,62 @@ def form(content: bytes, draws: int, matrix: str = "1 0 0 1 0 0") -> bytes:
     )
 
 
-def _file(parts: Mapping[int, bytes]) -> bytes:
+def pages(count: int, kids: int | None = None, page: str = "", more: str = "") -> bytes:
+    """A file with "count" pages without text. All are one object, so it stays small."""
+    row = "3 0 R " * (count if kids is None else kids)
+    return file(
+        {
+            1: f"<< /Type /Catalog /Pages 2 0 R {more} >>".encode(),
+            2: f"<< /Type /Pages /Count {count} /Kids [{row}] /MediaBox [0 0 100 100] >>".encode(),
+            3: f"<< /Type /Page /Parent 2 0 R {page} >>".encode(),
+        }
+    )
+
+
+def with_password(user: bytes) -> bytes:
+    """A page that is locked with RC4 and 40 bits, the oldest way. The owner has another password."""
+    number, rights = b"TEST-number-0001", (-4).to_bytes(4, "little", signed=True)
+    owner = _rc4(_md5(_padded(b"TEST-owner"))[:5], _padded(user))
+    key = _md5(_padded(user) + owner + rights + number)[:5]
+    lock = f"/Filter /Standard /V 1 /R 2 /P -4 /O <{owner.hex()}> /U <{_rc4(key, _PADDING).hex()}>"
+    return file(
+        {
+            1: b"<< /Type /Catalog /Pages 2 0 R >>",
+            2: b"<< /Type /Pages /Count 1 /Kids [3 0 R] /MediaBox [0 0 100 100] >>",
+            3: b"<< /Type /Page /Parent 2 0 R >>",
+            4: f"<< {lock} >>".encode(),
+        },
+        f"/Encrypt 4 0 R /ID [<{number.hex()}> <{number.hex()}>]",
+    )
+
+
+_PADDING = bytes.fromhex("28bf4e5e4e758a4164004e56fffa01082e2e00b6d0683e802f0ca9fe6453697a")
+
+
+def _padded(password: bytes) -> bytes:
+    return (password + _PADDING)[:32]
+
+
+def _md5(data: bytes) -> bytes:
+    return hashlib.md5(data, usedforsecurity=False).digest()
+
+
+def _rc4(key: bytes, data: bytes) -> bytes:
+    state, other = list(range(256)), 0
+    for at in range(256):
+        other = (other + state[at] + key[at % len(key)]) % 256
+        state[at], state[other] = state[other], state[at]
+    result, at, other = bytearray(), 0, 0
+    for byte in data:
+        at = (at + 1) % 256
+        other = (other + state[at]) % 256
+        state[at], state[other] = state[other], state[at]
+        result.append(byte ^ state[(state[at] + state[other]) % 256])
+    return bytes(result)
+
+
+def file(parts: Mapping[int, bytes], more: str = "") -> bytes:
+    """The objects with their list. "more" has other entries for the end of the file."""
     data = bytearray(b"%PDF-1.7\n")
     rows = [b"xref\n0 1\n0000000000 65535 f \n"]
     for number, part in sorted(parts.items()):
@@ -81,8 +137,9 @@ def _file(parts: Mapping[int, bytes]) -> bytes:
         data += b"%d 0 obj\n%s\nendobj\n" % (number, part)
     begin = len(data)
     data += b"".join(rows)
-    data += b"trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n" % (
+    data += b"trailer\n<< /Size %d /Root 1 0 R %s >>\nstartxref\n%d\n%%%%EOF\n" % (
         max(parts) + 1,
+        more.encode(),
         begin,
     )
     return bytes(data)

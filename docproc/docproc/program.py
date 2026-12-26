@@ -9,6 +9,7 @@ from pathlib import Path
 from docproc.channel import Channel
 from docproc.contract import Contract
 from docproc.job import Job, TimeOver, Worker
+from docproc.scan import no_virus_scan, scan_with
 
 # Only these two come from the runner (part 04, section 15.3).
 URL = "DOCVAULT_GATEWAY_URL"
@@ -20,9 +21,10 @@ SCHEMAS = Path(__file__).parents[1] / "contract" / "v1"
 # 2026-12-01. A clock before this day would also take old virus signatures for new ones.
 _OLDEST_TIME = 1_796_083_200
 
-# The work of SCAN comes with artyomsv/scrivener#376 and artyomsv/scrivener#377, the one of OCR with
-# artyomsv/scrivener#396 to artyomsv/scrivener#400. A type without a worker ends as "internal_error".
-WORKERS: Mapping[str, Worker] = {}
+# SCAN ends as "internal_error" until artyomsv/scrivener#376 brings the virus scan: no file is clean
+# without one. The work of OCR comes with artyomsv/scrivener#396 to artyomsv/scrivener#400, and a type
+# without a worker also ends like this.
+WORKERS: Mapping[str, Worker] = {"SCAN": scan_with(no_virus_scan)}
 
 
 def close_outputs() -> None:

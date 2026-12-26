@@ -270,11 +270,19 @@ Order. Each step stops the job on an error:
 1. Open the locked file into memory. Cut the padding by the true size.
 2. Age of the virus signatures, by the date of `daily.cvd` (04, section 20.4): older than L40 gives `signatures_too_old`.
 3. ClamAV scans a known marker and the file in one run. The file is clean only if the marker is `FOUND` and the file is `OK` (04, section 20.4). A hit in the file gives `virus_found`. The name of the virus is not sent, because it is not in the fixed list of codes.
-4. Find the real type from the content. It must be PDF, JPEG or PNG: else `file_type_refused`.
-5. PDF: open it. A password that is needed for reading gives `file_has_password`. A structure that cannot be read gives `file_damaged`.
+4. Find the real type from the content. It must be PDF, JPEG or PNG: else `file_type_refused`. A PDF begins with `%PDF-` in its first 1,024 bytes, with nothing but white space, zero bytes or a byte order mark before it. So a program or a packed file with a PDF in it is refused.
+5. PDF: open it. A password that is needed for reading gives `file_has_password`. A structure that cannot be read, a PDF without a page and a picture without a size in its header give `file_damaged`. A password that only the owner needs is no reason to refuse.
 6. Count the pages: more than L12 gives `too_many_pages`.
-7. Page size: a side above 5,000 mm (T), or a picture above 100 million pixels (L47), gives `page_too_large`. The test uses the size in the header, before the picture is unpacked.
+7. Page size: a side above 5,000 mm (T), or a picture above 100 million pixels (L47), gives `page_too_large`. The test uses the size in the header, before the picture is unpacked. A side of exactly 5,000 mm is permitted. The entry `UserUnit` of a PDF does not count, because PDFium does not use it.
 8. Per page: test the text layer (6.1). Look for a bank tax statement (attachment or barcode on the first pages) and report only "found" or "not found".
+
+Steps 4 to 8 run in the pdf worker (04, section 20.2). It gives type, pages and sizes first, and then one line per page. `main` ends it when one of these times (T) is over: 20 s for the first answer, 10 s for each page, 50 s for the file. It may use 2 GiB of address space, half of the memory of the sandbox (L38).
+
+- No first answer, or a worker that dies before it: `file_damaged`.
+- A page that takes too long or ends the worker has no usable text layer, so OCR reads its picture. A new worker goes on with the next page.
+- When the time of the file is over, all pages that nobody looked at count as pages without a text layer.
+- A blank page counts as usable, because it needs no OCR.
+- An answer that breaks the form gives `internal_error`.
 
 Result: `mediaType`, `pageCount`, `pages[]`, `statementFound`.
 

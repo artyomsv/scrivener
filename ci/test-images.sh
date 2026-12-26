@@ -325,7 +325,7 @@ start_job_gateway() {
 
 test_docproc() {
   local name gateway="" ended job_network files='find . -name "*.py" -exec sha256sum {} + | LC_ALL=C sort -k 2'
-  local job=$'listening\nPOST /job/v1/key\nPOST /job/v1/result\ninternal_error'
+  local job=$'listening\nPOST /job/v1/key\nGET /job/v1/inputs/1\nPOST /job/v1/result\ninternal_error'
   same "docproc: its user can read each file of the program" "$(cd docproc/docproc && bash -c "$files")" \
     "$(in_image docproc sh -c "cd /app/docproc && $files")"
   same "docproc: the files belong to root" $'755 0:0\n644 0:0\n644 0:0\n644 0:0' \
@@ -347,6 +347,14 @@ test_docproc() {
       for one in *.dist-info; do find "$one" -type f | grep -iE "/(licenses/.*|(licen[cs]e|copying)[^/]*)$" >/dev/null || echo "${one%%-*}"; done
       ls /licenses/libraries')"
 
+  # The worker that parses is a process of its own, so it must also start in the image.
+  same "docproc: the pdf worker reads a file" '["application/pdf", 2, [true, true]]' \
+    "$(docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges --memory 1g --memory-swap 1g \
+      --volume "$PWD/testdata/made:/files:ro" --entrypoint python docproc:local -c "import json; from pathlib import Path
+from docproc.scan import look_at
+found = look_at(Path('/files/TEST-letter.pdf'), 200, 100_000_000)
+print(json.dumps([found['mediaType'], found['pageCount'], [page['textLayer'] for page in found['pages']]]))" 2>&1 || true)"
+
   job_network=$(docker network create --internal "test-docproc-$$")
   networks+=("$job_network")
   mkdir -m 755 "$work/unit"
@@ -359,7 +367,7 @@ test_docproc() {
   # With a root that it could change, so an attempt to write shows itself.
   start_job_gateway
   run_docproc "$work/unit/unit.crt"
-  same "docproc asks for its packet, and an unknown work ends with its code" "0 $job" "$ended $(docker logs "$gateway" 2>&1)"
+  same "docproc gets its packet and its file, and without a virus scan the job ends with its code" "0 $job" "$ended $(docker logs "$gateway" 2>&1)"
   same "docproc prints nothing" "" "$(docker logs "$container" 2>&1)"
   same "docproc writes nothing outside of its memory folders" "" "$(docker diff "$container")"
   start_job_gateway
