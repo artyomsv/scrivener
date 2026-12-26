@@ -79,8 +79,8 @@ commit() { # prints its ID
 }
 run() { # argument...; prints the exit code and the last line. The whole output is in the file "all"
   local out code=0
-  rm -f "$work/server/log"
-  out=$(PATH="$work/bin:$PATH" SERVER="$work/server" bash "$repo/ci/official-samples.sh" "$@" 2>&1) || code=$?
+  rm -f "$work/server/log" "$work/summary"
+  out=$(PATH="$work/bin:$PATH" SERVER="$work/server" GITHUB_STEP_SUMMARY="$work/summary" bash "$repo/ci/official-samples.sh" "$@" 2>&1) || code=$?
   echo "$out" >"$work/all"
   echo "$code ${out##*$'\n'}"
 }
@@ -173,6 +173,30 @@ test_base() {
     "official-samples: c.pdf: no answer from the server (curl 28), so the hash was not compared"
 }
 
+# A pull request that changes the script asks for all files. The row of the silent server did not change.
+test_silent() {
+  local base text="no answer from the server (curl 28), so the hash was not compared"
+  list "$silent_a" "$good_b"
+  base=$(commit)
+  echo "# TEST" >>"$repo/ci/official-samples.sh"
+  same "a silent server of an unchanged row is no fault" "0 ok   1 files loaded, 1 not loaded" "$(run load "$work/out" "$base")"
+  says "a silent server of an unchanged row is a warning" "::warning title=Official samples::a.pdf: $text"
+  same "the summary names the file of the silent server" "- Warning: a.pdf: $text. Its row did not change." \
+    "$(cat "$work/summary" 2>/dev/null || true)"
+  rows "${silent_a/| 2 |/| 4 |}" "$good_b"
+  same "a silent server of a changed row is red" "1 official-samples: 1 of 2 files have a fault" "$(run load "$work/out" "$base")"
+
+  list "$silent_a" "${good_b/$hash_b/$hash_a}"
+  base=$(commit)
+  echo "# TEST" >>"$repo/ci/official-samples.sh"
+  same "a wrong hash of an unchanged row is red" "1 official-samples: 1 of 2 files have a fault" "$(run load "$work/out" "$base")"
+
+  list "$silent_a" "${silent_a/a.pdf\`/c.pdf\`}"
+  base=$(commit)
+  echo "# TEST" >>"$repo/ci/official-samples.sh"
+  same "no answer from any server is red" "1 official-samples: no server gave an answer" "$(run load "$work/out" "$base")"
+}
+
 # Each case must ask the silent server too.
 test_all_rows() {
   local base
@@ -217,16 +241,23 @@ test_list
 test_git
 test_load
 test_base
+test_silent
 test_all_rows
 if [[ -z ${SCRIPT:-} ]]; then
   plant "a different hash is red" 's/\$actual != /$actual == TEST \&\& $actual != /'
   plant "a changed hash is red" 's/\$actual != /$actual == TEST \&\& $actual != /'
   plant "only the good file stays" 's/rm -f "\$file.part"/true/'
   plant "a file that the server does not have is red" 's/ || code=\$?$/ || return 0/'
-  plant "a silent server is no wrong hash" 's/^      5 | 6 .*) echo.*/      28) echo "$name: different SHA-256" ;;/'
+  plant "a silent server is no wrong hash" 's/echo "$name: no answer from the server .*/echo "$name: different SHA-256"/'
   plant "a silent server does not hide a wrong hash" 's/^      faults=.*/&; break/'
   plant "without a base the same list is red" 's/^      faults=.*/      true/'
   plant "a new row without an answer is red" 's/^      faults=.*/      true/'
+  plant "a silent server of an unchanged row is no fault" 's/\$code -eq 3 /$code -eq 4 /'
+  plant "the summary names the file of the silent server" '/GITHUB_STEP_SUMMARY/d'
+  plant "a silent server of a changed row is red" 's/\$code -eq 3 \]\] && grep .*; then/$code -eq 3 ]]; then/'
+  plant "a wrong hash of an unchanged row is red" 's/\[\[ \$code -eq 3 \]\] && //'
+  plant "without a base the same list is red" 's/^    echo "there is no base.*/&; cp "$list" "$2"/'
+  plant "no answer from any server is red" 's/ || stop 1 "no server gave.*/ || true/'
   plant "a new row is loaded" 's/ \&\& grep -qxF .*; then/; then/'
   plant "an unchanged list loads nothing" 's/if \[\[ -z \$why \]\] \&\&/if false \&\&/'
   plant "a row that is not loaded is named" '/echo "not loaded: /d'

@@ -411,7 +411,8 @@ A pull request from a fork can read caches of `master` (GitHub rule). So no secr
 | Pull request | Only the rows that are new or different from the list on `master`. It prints the name of each other row. It loads **all** rows when the script, the workflow or the columns of the list changed. When `master` is missing, the step stops and is red |
 | Weekly, and by hand | All rows |
 
-- A wrong hash is red in each run that loads the row. A server without an answer is red too, with its own words: "no answer from the server" and not "different SHA-256". One fault does not hide the others: each row is loaded and named.
+- A wrong hash is red in each run that loads the row. One fault does not hide the others: each row is loaded and named.
+- **A server without an answer** has its own words: "no answer from the server" and not "different SHA-256". In a pull request that did not change the row of the file, this is only a warning in the summary, with the name of the file. It is red for a new or changed row, and in each run without a pull request. It is also red when no server at all gives an answer, because then nothing was compared.
 - No row can be left out by hand, and there is no list of exceptions.
 - **What a pull request does not see:** an office changed a file, and its row stayed the same. Only the weekly run finds this, up to 7 days later.
 - `watch.yml` opens or updates its issue when the weekly run did not start or is red (section 4.7), up to a day later.

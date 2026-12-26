@@ -8,6 +8,8 @@
 # With a base commit (a pull request) it loads only the rows that are new or different from the list of
 # the base, and prints the others. It loads all rows when it cannot compare: the base is empty or not in
 # this repository, or this script, its workflow or the columns of the list changed.
+# A server without an answer is only a warning when the row of its file is the same as in the base. For a new
+# or changed row, and without a base, it is a fault. When no server at all gives an answer, the run is red.
 #
 # The list is the table in testdata/official/SOURCES.md. The folder must be outside the repository
 # or ignored by Git. Exit code 1: a rule is broken, a load failed or a hash is different.
@@ -102,6 +104,7 @@ why_all() { # base, file
   fi
 }
 
+# Exit code 3: the server gave no answer. 1: each other fault.
 load_one() { # number in the list, folder
   local name=${names[$1]} file=$2/${names[$1]} actual code=0
   rm -f "$file"
@@ -111,7 +114,10 @@ load_one() { # number in the list, folder
     rm -f "$file.part"
     case $code in
       # No name, no connection, no time left, or an empty or broken answer
-      5 | 6 | 7 | 28 | 35 | 52 | 56) echo "$name: no answer from the server (curl $code), so the hash was not compared" ;;
+      5 | 6 | 7 | 28 | 35 | 52 | 56)
+        echo "$name: no answer from the server (curl $code), so the hash was not compared"
+        return 3
+        ;;
       22) echo "$name: the server answers, but does not give the file" ;;
       *) echo "$name: cannot load it (curl $code)" ;;
     esac
@@ -128,7 +134,7 @@ load_one() { # number in the list, folder
 }
 
 load() { # folder, base
-  local i why old fault loaded=0 faults=0
+  local i why old fault code loaded=0 silent=0 faults=0
   mkdir -p "$1"
   old=$(mktemp)
   why=$(why_all "$2" "$old")
@@ -142,12 +148,22 @@ load() { # folder, base
     if fault=$(load_one "$i" "$1"); then
       echo "ok   ${names[i]}"
     else
+      code=$?
+      if [[ $code -eq 3 ]] && grep -qxF -- "${rows[i]}" "$old"; then
+        silent=$((silent + 1))
+        echo "::warning title=Official samples::$fault"
+        echo "- Warning: $fault. Its row did not change." >>"${GITHUB_STEP_SUMMARY:-/dev/null}"
+        continue
+      fi
       echo "official-samples: $fault" >&2
       faults=$((faults + 1))
     fi
   done
   rm -f "$old"
   [[ $faults -eq 0 ]] || stop 1 "$faults of $loaded files have a fault"
+  # Then the fault can be in this script or on this machine, and nothing was compared.
+  [[ $silent -eq 0 || $silent -lt $loaded ]] || stop 1 "no server gave an answer"
+  loaded=$((loaded - silent))
   echo "ok   $loaded files loaded, $((${#names[@]} - loaded)) not loaded"
 }
 
