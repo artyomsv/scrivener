@@ -1,9 +1,15 @@
+import path from "node:path";
 import { expect, expectRefusal, test } from "../../fixtures/listeners.ts";
-import { compareWithReference } from "../../fixtures/reference.ts";
+import {
+  compareWithReference,
+  showWholePage,
+} from "../../fixtures/reference.ts";
 import { KeysVault, openKeys } from "./keys.ts";
 
 const TAGS = { tag: ["@pr", "@NFR-65"] };
 const DESKTOP = { width: 1280, height: 900 };
+const PHONE = { width: 390, height: 844 };
+const PICTURES = path.join(import.meta.dirname, "../../test-results/pictures");
 
 /** The state here, the one of the reference, and a sentence that shows that the page is ready. */
 const STATES = [
@@ -80,3 +86,44 @@ test(
     await expect(page.getByRole("main")).toContainText("2 keys open");
   },
 );
+
+/** The reference has no German page, so these pictures stand alone. */
+const GERMAN = [
+  ["ready", "2 Schlüssel öffnen jetzt Ihren Tresor"],
+  ["damaged", "Der Name kann nicht gelesen werden."],
+  ["unfinished", "Ihr neuer Tresorcode ist nicht fertig."],
+  ["locked", "Entsperren Sie den Tresor"],
+] as const;
+
+test.describe(() => {
+  test.use({ locale: "de-CH" });
+
+  test("the page of the keys in German on a phone", TAGS, async ({ page }) => {
+    const vault = new KeysVault();
+    await vault.start(page);
+    await page.setViewportSize(PHONE);
+    await openKeys(page);
+    async function picture(name: string): Promise<void> {
+      await showWholePage(page);
+      await page.screenshot({
+        path: path.join(PICTURES, `p23-${name}-390-de.png`),
+        scale: "css",
+      });
+      await page.setViewportSize(PHONE);
+    }
+
+    for (const [state, sentence] of GERMAN) {
+      vault.state = state;
+      await page.reload();
+      await expect(page.getByRole("main")).toContainText(sentence);
+      await picture(state);
+    }
+    vault.state = "named";
+    await page.reload();
+    await page.getByRole("button", { name: /^Tresorcode/ }).click();
+    await picture("one-key");
+    await page.getByRole("button", { name: "Namen ändern" }).click();
+    await expect(page.getByRole("textbox", { name: /^Name/ })).toBeFocused();
+    await picture("new-name");
+  });
+});
