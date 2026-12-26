@@ -80,7 +80,6 @@ final class WallRows {
                 VALUES ('{sub}', sha256('TEST-key'), 'POST /api/test', sha256('TEST-body'), '{id}',
                         now() + interval '1 day')
                 """);
-        addDocumentRows(inserts);
         addRecordRows(inserts);
         addSessionRows(inserts);
         inserts.put(
@@ -112,6 +111,7 @@ final class WallRows {
     }
 
     private static void addRecordRows(Map<String, String> inserts) {
+        addDocumentRows(inserts);
         inserts.put(
                 "vault.index_snapshot",
                 "INSERT INTO vault.index_snapshot (vault_id, padded_bytes, locked_content)"
