@@ -61,5 +61,5 @@ export function lockPage(client: QueryClient, cause: LockCause): void {
     setLockedPage({ isLocked });
   });
   const message = MESSAGES[cause];
-  if (message !== null) tellTabs(message);
+  if (message === "logged-out") tellTabs(message);
 }
