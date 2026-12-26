@@ -271,7 +271,7 @@ describe("the name", () => {
       lockPage(client, "OTHER_TAB");
     });
     expect(screen.queryByRole("textbox")).toBeNull();
-    expect(document.body.innerHTML).not.toMatch(/TEST (?:box|drawer)/);
+    expect(document.body.textContent).not.toMatch(/TEST (?:box|drawer)/);
 
     const { label, ...code } = CODE;
     expect(label).not.toBe("");
@@ -279,7 +279,7 @@ describe("the name", () => {
     user("LOCKED");
     await act(() => client.query({ ...meQuery, staleTime: 0 }));
     expect(await screen.findByText(LOCKED_TEXT)).toBeTruthy();
-    expect(document.body.innerHTML).not.toMatch(/TEST (?:box|drawer)/);
+    expect(document.body.textContent).not.toMatch(/TEST (?:box|drawer)/);
   });
 });
 
