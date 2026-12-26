@@ -119,7 +119,7 @@ export function useNewCode(): NewCode {
       method: "POST",
       json: restart ? { restart } : {},
       userAction: true,
-      idempotencyKey: vaultKeys.current[restart ? "restart" : "make"],
+      idempotencyKey: vaultKeys.current.make,
     });
     vaultKeys.current = { make: newKey(), restart: newKey() };
     methodKey.current = newKey();
