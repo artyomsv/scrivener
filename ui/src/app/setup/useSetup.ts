@@ -44,6 +44,12 @@ export function useSetup() {
   const isBack = hasVault && newCode.part === null;
   const vault = useQuery({ ...vaultQuery, enabled: isBack });
 
+  const readId = isBack ? vault.data?.id : undefined;
+  // Another tab has made a new vault, and that one has no failed tries.
+  if (readId !== undefined && (wait.vaultId ?? readId) !== readId)
+    wait.forget();
+  const vaultId = () => newCode.vaultId() ?? vault.data?.id;
+
   function partNow(): Part {
     if (newCode.part !== null) return newCode.part;
     if (!hasVault) return "PRIVACY";
@@ -73,12 +79,12 @@ export function useSetup() {
   return {
     part: partNow(),
     newCode,
-    codeCheck: wait.watch(codeCheck),
+    codeCheck: wait.watch(codeCheck, vaultId),
     newKey,
     asked: freshCheck.asked,
-    keyCheck: wait.watch(keyCheck),
+    keyCheck: wait.watch(keyCheck, vaultId),
     ending,
-    continued: wait.watch(continued),
+    continued: wait.watch(continued, vaultId),
     wait,
     /** The vault is ready and open, and this page did not do it. */
     isOver: user?.appState === "OPEN" && newCode.part === null,
