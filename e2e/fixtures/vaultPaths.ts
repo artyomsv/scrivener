@@ -219,7 +219,7 @@ export class VaultPaths {
     }
     const { id, state } = this.#methods.get(methodKind) ?? {};
     // Another tab has replaced this key.
-    if (methodKind === "RECOVERY_KEY" && asked.methodId !== id) {
+    if (asked.methodId !== undefined && asked.methodId !== id) {
       return { code: "not_found", status: 404 };
     }
     const isUnlock = this.#state === "LOCKED" || state === "ACTIVE";
