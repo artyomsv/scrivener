@@ -1,0 +1,161 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Language: en\n"
+
+#. js-lingui-explicit-id
+msgid "vault_code.user_name"
+msgstr "User name"
+
+#. js-lingui-explicit-id
+msgid "vault_code.code"
+msgstr "Vault code"
+
+#. js-lingui-explicit-id
+msgid "vault_code.new_code"
+msgstr "New vault code"
+
+#. js-lingui-explicit-id
+msgid "vault_code.show"
+msgstr "Show the vault code"
+
+#. js-lingui-explicit-id
+msgid "vault_code.hide"
+msgstr "Hide the vault code"
+
+#. js-lingui-explicit-id
+msgid "vault_code.fill_help"
+msgstr "Let your password app fill in the code. If it does not offer the code, check the address of this page first."
+
+#. js-lingui-explicit-id
+msgid "vault_code.save_help"
+msgstr "Your password app can offer to save it when you go on. It may not ask you. Then make a new entry by hand, with this user name and this code."
+
+#. js-lingui-explicit-id
+msgid "vault_code.empty"
+msgstr "Enter the vault code."
+
+#. js-lingui-explicit-id
+msgid "vault_code.wrong_character"
+msgstr "Group {group} has a wrong character."
+
+#. js-lingui-explicit-id
+msgid "vault_code.no_check_group"
+msgstr "The check group is missing: the last 4 characters."
+
+#. js-lingui-explicit-id
+msgid "vault_code.too_short"
+msgstr "{count, plural, one {# character is} other {# characters are}} missing. The code has 36 characters."
+
+#. js-lingui-explicit-id
+msgid "vault_code.too_long"
+msgstr "{count, plural, one {# character} other {# characters}} too many. The code has 36 characters."
+
+#. js-lingui-explicit-id
+msgid "vault_code.mistake"
+msgstr "There is a mistake in the code. Compare it with the one that you saved."
+
+#. js-lingui-explicit-id
+msgid "vault_code.is_recovery_key"
+msgstr "This is your recovery key, not your vault code."
+
+#. js-lingui-explicit-id
+msgid "vault_code.sheet"
+msgstr "{app} vault code"
+
+#. js-lingui-explicit-id
+msgid "vault_code.copy_code"
+msgstr "Copy the code"
+
+#. js-lingui-explicit-id
+msgid "vault_code.copy_user_name"
+msgstr "Copy the user name"
+
+#. js-lingui-explicit-id
+msgid "vault_code.code_copied"
+msgstr "The code is in the clipboard."
+
+#. js-lingui-explicit-id
+msgid "vault_code.user_name_copied"
+msgstr "The user name is in the clipboard."
+
+#. js-lingui-explicit-id
+msgid "vault_code.not_copied"
+msgstr "The browser did not copy it. Mark the text and copy it yourself."
+
+#. js-lingui-explicit-id
+msgid "vault_code.clipboard"
+msgstr "Other programs can read the clipboard. The app cannot empty it for sure."
+
+#. js-lingui-explicit-id
+msgid "unlock.title"
+msgstr "Unlock your vault"
+
+#. js-lingui-explicit-id
+msgid "unlock.busy"
+msgstr "Opening the vault..."
+
+#. js-lingui-explicit-id
+msgid "unlock.locked_idle"
+msgstr "Locked after 15 minutes without activity."
+
+#. js-lingui-explicit-id
+msgid "unlock.locked_by_user"
+msgstr "You locked your vault."
+
+#. js-lingui-explicit-id
+msgid "unlock.refused"
+msgstr "This key does not open your vault."
+
+#. js-lingui-explicit-id
+msgid "unlock.refused_help"
+msgstr "Is it an older code? Use the newest one, or the recovery key."
+
+#. js-lingui-explicit-id
+msgid "unlock.expired"
+msgstr "The time was over."
+
+#. js-lingui-explicit-id
+msgid "unlock.expired_help"
+msgstr "Enter the code again."
+
+#. js-lingui-explicit-id
+msgid "unlock.capacity"
+msgstr "Too many vaults are open at the moment."
+
+#. js-lingui-explicit-id
+msgid "unlock.capacity_help"
+msgstr "Try again in a few minutes. Your data is not affected."
+
+#. js-lingui-explicit-id
+msgid "unlock.damaged"
+msgstr "The list of your keys was changed in a wrong way."
+
+#. js-lingui-explicit-id
+msgid "unlock.damaged_help"
+msgstr "Your data was not changed. Contact the operator."
+
+#. js-lingui-explicit-id
+msgid "unlock.no_repair"
+msgstr "No button repairs this. The vault stays closed."
+
+#. js-lingui-explicit-id
+msgid "unlock.too_many"
+msgstr "Too many tries."
+
+#. js-lingui-explicit-id
+msgid "unlock.too_many_help"
+msgstr "{minutes, plural, one {Wait # minute.} other {Wait # minutes.}}"
+
+#. js-lingui-explicit-id
+msgid "unlock.possible_again"
+msgstr "{minutes, plural, one {Possible again in # minute.} other {Possible again in # minutes.}}"
+
+#. js-lingui-explicit-id
+msgid "unlock.idle_time"
+msgstr "An open vault locks 15 minutes after your last action."
+
+#. js-lingui-explicit-id
+msgid "unlock.lost_all"
+msgstr "I lost all my keys"

@@ -58,7 +58,7 @@ gate() { # JSON
   echo "exit $code"
 }
 
-everything="java-fast java-services dependency-files local-init ui docproc made-files images cluster chart-install semgrep dependency-scan licence-check private-mode-check scan-tests"
+everything="java-fast java-services dependency-files local-init ui docproc made-files images cluster chart-install self-tests-checks self-tests-runs self-tests-release semgrep dependency-scan licence-check private-mode-check scan-tests"
 
 test_paths() {
   same "each name is printed once" "$(wc -w <<<"$everything" | tr -d ' ')" \
@@ -96,13 +96,17 @@ test_paths() {
   same "the chart" "java-fast images cluster chart-install semgrep" "$(files pull_request deploy/helm/docvault/values.yaml)"
   same "a schema for the chart starts no cluster" "java-fast images cluster semgrep" "$(files pull_request deploy/helm/schemas/TEST.json)"
   same "the gateway needs the cluster and tests docproc" "java-fast java-services docproc images cluster semgrep" "$(files pull_request gateway/src/TEST.java)"
-  same "the list of foreign images" "java-fast java-services local-init ui images cluster chart-install semgrep scan-tests" "$(files pull_request deploy/images.lock)"
+  same "the list of foreign images" "java-fast java-services local-init ui images cluster chart-install self-tests-release semgrep scan-tests" "$(files pull_request deploy/images.lock)"
   same "a new tool for the cluster runs its tests again" \
-    "java-fast java-services dependency-files ui docproc made-files images cluster chart-install semgrep dependency-scan licence-check private-mode-check scan-tests" \
+    "java-fast java-services dependency-files ui docproc made-files images cluster chart-install self-tests-checks self-tests-runs self-tests-release semgrep dependency-scan licence-check private-mode-check scan-tests" \
     "$(files pull_request ci/tools.lock)"
+  same "a script with a self-test starts it" \
+    "java-fast java-services dependency-files ui docproc images self-tests-runs semgrep dependency-scan licence-check private-mode-check scan-tests" \
+    "$(files pull_request ci/watch.sh)"
+  same "a tool with a self-test starts it" "java-fast images self-tests-release semgrep" "$(files pull_request tools/changelog/TEST.mjs)"
   same "the database roles" "java-fast java-services local-init images semgrep" "$(files pull_request deploy/postgres/TEST.sh)"
   same "the realm of Keycloak" "java-fast java-services local-init images semgrep" "$(files pull_request deploy/keycloak/TEST.json)"
-  same "a migration of the database" "java-fast java-services local-init images semgrep" \
+  same "a migration of the database" "java-fast java-services local-init images self-tests-release semgrep" \
     "$(files pull_request vault-service/src/main/resources/db/migration/TEST.sql)"
   same "the scripts of ops-tools" "java-fast local-init images semgrep" "$(files pull_request deploy/ops/TEST.sh)"
   same "the SQL after a restore" "java-fast java-services local-init images semgrep" "$(files pull_request deploy/ops/TEST.sql)"
@@ -116,11 +120,12 @@ test_paths() {
   same "the gate tests everything" "$everything" "$(files pull_request ci/gate.sh)"
   same "a push with an image input runs every scan" "java-fast ui images semgrep dependency-scan licence-check private-mode-check" "$(files push ui/src/TEST.ts)"
   same "a push with only documents runs no scan" "java-fast" "$(files push docs/TEST.md)"
-  same "the rules of the secret scan start the tests of the scans" "java-fast scan-tests" "$(files pull_request .gitleaks.toml)"
+  same "the rules of the secret scan start the tests of the scans" "java-fast self-tests-release scan-tests" "$(files pull_request .gitleaks.toml)"
   same "a script in ci starts the tests of the scans" \
     "java-fast java-services dependency-files ui docproc images semgrep dependency-scan licence-check private-mode-check scan-tests" \
     "$(files pull_request ci/TEST.sh)"
   same "a schedule switches on everything" "$everything" "$(on schedule "" TEST)"
+  same "a start by hand switches on everything" "$everything" "$(on workflow_dispatch "" TEST)"
   same "an unknown event is refused" "exit 2" "$(files TEST-event docs/a.md)"
   same "no arguments are refused" "exit 2" "$(on)"
   same "a complete row is accepted" "exit 0" "$(row "place TEST-new/ java-fast")"
@@ -169,6 +174,8 @@ test_commits() {
   same "review: no such file" "None." "$(review pull_request "$start" "$branch")"
   same "review: no commit before" \
     "There is no commit to compare with. Read all of .github, ci, arch and quarantine.yaml." "$(review push "$zero" "$checks")"
+  same "review: a run by the clock" "None. This run tests the whole commit and not a change." "$(review schedule "" "$checks")"
+  same "review: a start by hand" "None. This run tests the whole commit and not a change." "$(review workflow_dispatch "" "$checks")"
   popd >/dev/null
 }
 
@@ -250,6 +257,8 @@ if [[ -z ${SCRIPTS:-} ]]; then
   plant "a moved file counts at its old place" changes.sh 's/ --no-renames//'
   plant "a pull request ignores later work on master" changes.sh 's/\$base\.\.\.\$head/$base..$head/'
   plant "a schedule switches on everything" changes.sh 's/everything "a run by the clock"/fail TEST/'
+  plant "a start by hand switches on everything" changes.sh '/^  workflow_dispatch/d'
+  plant "review: a run by the clock" review-list.sh 's/$1 == schedule || //'
   plant "the rules of the secret scan start the tests of the scans" changes.paths '/^place .gitleaks.toml/s/ scan-tests//'
   plant "a sandbox module needs the cluster" changes.paths '/^place sandbox-k8s/s/ cluster//'
   plant "the chart" changes.paths '/^extra deploy\/helm\/docvault/d'
@@ -268,6 +277,8 @@ if [[ -z ${SCRIPTS:-} ]]; then
   plant "the SQL after a restore" changes.paths '/^extra deploy\/ops\/\*/d'
   plant "the images of the local stack" changes.paths '/^extra deploy\/images\//d'
   plant "the first start of the local stack" changes.paths '/^extra deploy\/local/d'
+  plant "a script with a self-test starts it" changes.paths '/^extra ci\/watch.sh/d'
+  plant "a tool with a self-test starts it" changes.paths '/^extra tools\/changelog/d'
   plant "a made file" changes.paths '/^extra testdata\/made/d'
   plant "the gate tests everything" changes.paths '/^extra ci\/gate.sh/d'
   plant "a row without names is refused" changes.sh '/-n $rest/d'

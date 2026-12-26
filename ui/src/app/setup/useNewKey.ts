@@ -25,6 +25,10 @@ export interface NewKey {
   /** What the sheet says about the key. */
   facts: Facts;
   show: () => Promise<void>;
+  /** The person has the key on paper, and its test comes next. */
+  goOn: () => Promise<void>;
+  /** The method of the newest key that was made here. */
+  madeId: () => string;
 }
 
 interface NewKeyInput {
@@ -32,7 +36,7 @@ interface NewKeyInput {
   newCode: NewCode;
 }
 
-function methodOf(
+export function methodOf(
   { methods }: VaultView,
   wanted: MethodView["kind"],
 ): MethodView | undefined {
@@ -105,12 +109,29 @@ export function useNewKey({
     sheet.current?.put(key);
   }
 
+  /** Another tab can have made a newer key. Then nobody must type this one from the paper. */
+  async function isNewest(): Promise<boolean> {
+    try {
+      const vault = await readVault();
+      return methodOf(vault, "RECOVERY_KEY")?.id === last.current?.id;
+    } catch {
+      // The test of the key says what is wrong.
+      return true;
+    }
+  }
+
   return {
     isBusy,
     fault,
     sheet,
     facts,
     isReplaced: facts.keyNumber !== 1,
+    madeId: () => last.current?.id ?? "",
+    goOn: () =>
+      run(async () => {
+        if (await isNewest()) goTo("KEY_CHECK");
+        else readAgain("CHANGED");
+      }),
     show: () =>
       run(async () => {
         try {

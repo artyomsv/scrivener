@@ -34,6 +34,20 @@ export const de: Record<string, string> = {
   "ch-zh-tax.type.unsupported_tax_paper":
     "Rente, Liegenschaft, Unterhalt, Selbständigkeit, Erbschaft",
   "ch-zh-tax.type.other": "Andere",
+  "ch-zh-tax.check.salary": "Lohnausweis",
+  "ch-zh-tax.check.bank": "Steuerauszug oder Zins- und Kapitalausweis der Bank",
+  "ch-zh-tax.check.premiums": "Prämienbescheinigung der Krankenkasse",
+  "ch-zh-tax.check.health_costs": "Belege für Krankheits- und Unfallkosten",
+  "ch-zh-tax.check.pillar3a": "Bescheinigung der Säule 3a",
+  "ch-zh-tax.check.childcare": "Bestätigung der Betreuungskosten für ein Kind",
+  "ch-zh-tax.check.family_allowance":
+    "Bescheinigung der Familienzulagen (direkt ausbezahlt)",
+  "ch-zh-tax.check.debt": "Schuld- und Zinsausweis",
+  "ch-zh-tax.check.life_insurance":
+    "Bescheinigung des Steuerwerts der Lebensversicherung",
+  "ch-zh-tax.check.donations": "Spendenbescheinigungen",
+  "ch-zh-tax.check.education": "Rechnungen für Aus- und Weiterbildung",
+  "ch-zh-tax.check.transport": "Abonnement für den Arbeitsweg",
   "ch-zh-tax.field.period_from": "Lohnperiode von",
   "ch-zh-tax.field.period_to": "Lohnperiode bis",
   "ch-zh-tax.field.free_transport":

@@ -1,0 +1,485 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Language: en\n"
+
+#. js-lingui-explicit-id
+msgid "stepper.count"
+msgstr "Step {number} of {count}"
+
+#. js-lingui-explicit-id
+msgid "stepper.steps"
+msgstr "Steps"
+
+#. js-lingui-explicit-id
+msgid "stepper.done"
+msgstr "done"
+
+#. js-lingui-explicit-id
+msgid "setup.privacy"
+msgstr "Privacy"
+
+#. js-lingui-explicit-id
+msgid "setup.code"
+msgstr "Vault code"
+
+#. js-lingui-explicit-id
+msgid "setup.check_code"
+msgstr "Check the code"
+
+#. js-lingui-explicit-id
+msgid "setup.recovery_key"
+msgstr "Recovery key"
+
+#. js-lingui-explicit-id
+msgid "setup.check_key"
+msgstr "Check the key"
+
+#. js-lingui-explicit-id
+msgid "setup.warning"
+msgstr "Warning"
+
+#. js-lingui-explicit-id
+msgid "setup.later"
+msgstr "Stop and continue later"
+
+#. js-lingui-explicit-id
+msgid "setup.what_happens"
+msgstr "What happens with your papers"
+
+#. js-lingui-explicit-id
+msgid "setup.stored"
+msgstr "What is stored"
+
+#. js-lingui-explicit-id
+msgid "setup.stored_text"
+msgstr "Your files, their text, the values and your questions. All of this is locked with your key."
+
+#. js-lingui-explicit-id
+msgid "setup.where"
+msgstr "Where"
+
+#. js-lingui-explicit-id
+msgid "setup.where_text"
+msgstr "The operator has not named the country yet."
+
+#. js-lingui-explicit-id
+msgid "setup.thief"
+msgstr "What a thief of the database sees"
+
+#. js-lingui-explicit-id
+msgid "setup.thief_text"
+msgstr "Your name and email, how many files you have, about how large they are, and when you used the app. Not what is in them."
+
+#. js-lingui-explicit-id
+msgid "setup.ai"
+msgstr "What an AI provider gets"
+
+#. js-lingui-explicit-id
+msgid "setup.ai_text"
+msgstr "Nothing before you agree. Then the text of the papers that you chose. The app shows the provider, its country and its storage rules first."
+
+#. js-lingui-explicit-id
+msgid "setup.full_privacy"
+msgstr "Read the full privacy page"
+
+#. js-lingui-explicit-id
+msgid "setup.have_read"
+msgstr "I have read this"
+
+#. js-lingui-explicit-id
+msgid "setup.you_need"
+msgstr "For this set-up you need"
+
+#. js-lingui-explicit-id
+msgid "setup.need_code"
+msgstr "A password app, or a pen and paper, for the vault code."
+
+#. js-lingui-explicit-id
+msgid "setup.need_key"
+msgstr "A printer, or a pen and paper, for the recovery key."
+
+#. js-lingui-explicit-id
+msgid "setup.save_code"
+msgstr "Save the code that opens your vault"
+
+#. js-lingui-explicit-id
+msgid "setup.code_about"
+msgstr "Your browser makes a random code. You enter it each time you open your vault, and any password app can fill it in for you. The app does not store it. Be alone in front of the screen."
+
+#. js-lingui-explicit-id
+msgid "setup.code_not_made"
+msgstr "The code is not made yet."
+
+#. js-lingui-explicit-id
+msgid "setup.show_code"
+msgstr "Show my vault code"
+
+#. js-lingui-explicit-id
+msgid "setup.no_code_made"
+msgstr "No code was made."
+
+#. js-lingui-explicit-id
+msgid "setup.only_now"
+msgstr "The app shows this code only now."
+
+#. js-lingui-explicit-id
+msgid "setup.save_it"
+msgstr "Save it in a password app, or write it on paper. If you leave or reload this page, the code is gone."
+
+#. js-lingui-explicit-id
+msgid "setup.have_saved"
+msgstr "I have saved the code"
+
+#. js-lingui-explicit-id
+msgid "setup.saving"
+msgstr "Setting the code..."
+
+#. js-lingui-explicit-id
+msgid "setup.apart"
+msgstr "Keep your keys apart"
+
+#. js-lingui-explicit-id
+msgid "setup.apart_apps"
+msgstr "Do not keep the login password, the one-time codes and this vault code all in the same password app."
+
+#. js-lingui-explicit-id
+msgid "setup.apart_reader"
+msgstr "Who can open your password app has this code."
+
+#. js-lingui-explicit-id
+msgid "setup.apart_paper"
+msgstr "No password app? Write the code on paper. It has 36 characters."
+
+#. js-lingui-explicit-id
+msgid "setup.code_gone"
+msgstr "Your code cannot be shown again"
+
+#. js-lingui-explicit-id
+msgid "setup.code_gone_text"
+msgstr "The app showed a vault code only once and did not keep it. Start again: this deletes the empty vault and makes a new one. No document is lost, because the vault is empty."
+
+#. js-lingui-explicit-id
+msgid "setup.old_code"
+msgstr "A code that you saved before is of no use now. Delete it where you saved it."
+
+#. js-lingui-explicit-id
+msgid "setup.start_again"
+msgstr "Start again"
+
+#. js-lingui-explicit-id
+msgid "setup.step_missing"
+msgstr "This step cannot be shown."
+
+#. js-lingui-explicit-id
+msgid "setup.enter_code"
+msgstr "Enter the code that you saved"
+
+#. js-lingui-explicit-id
+msgid "setup.code_hidden"
+msgstr "The code is hidden now, and the field is empty."
+
+#. js-lingui-explicit-id
+msgid "setup.checking"
+msgstr "Checking the code..."
+
+#. js-lingui-explicit-id
+msgid "setup.new_code"
+msgstr "Make a new code"
+
+#. js-lingui-explicit-id
+msgid "setup.test_failed"
+msgstr "The code did not open the vault."
+
+#. js-lingui-explicit-id
+msgid "setup.test_failed_help"
+msgstr "It is not used. Is it an older code? Enter the newest one, or make a new code."
+
+#. js-lingui-explicit-id
+msgid "setup.why_check"
+msgstr "Why this check?"
+
+#. js-lingui-explicit-id
+msgid "setup.why_proof"
+msgstr "It proves that the code is saved and opens your vault. Only then the code counts."
+
+#. js-lingui-explicit-id
+msgid "setup.why_paste"
+msgstr "You can also paste or type the code. Small and large letters are equal."
+
+#. js-lingui-explicit-id
+msgid "setup.ended"
+msgstr "Your session ended for safety"
+
+#. js-lingui-explicit-id
+msgid "setup.ended_text"
+msgstr "Your code was not tested, so it does not open the vault. Start again: this deletes the empty vault and makes a new one. No document is lost, because the vault is empty."
+
+#. js-lingui-explicit-id
+msgid "recovery_key.name"
+msgstr "Recovery key"
+
+#. js-lingui-explicit-id
+msgid "recovery_key.sheet"
+msgstr "{app} recovery key"
+
+#. js-lingui-explicit-id
+msgid "recovery_key.number"
+msgstr "Key no. {number}, {day}"
+
+#. js-lingui-explicit-id
+msgid "recovery_key.check_group"
+msgstr "Check group:"
+
+#. js-lingui-explicit-id
+msgid "recovery_key.qr"
+msgstr "QR code of the recovery key"
+
+#. js-lingui-explicit-id
+msgid "recovery_key.show_qr"
+msgstr "Show QR code"
+
+#. js-lingui-explicit-id
+msgid "recovery_key.keep"
+msgstr "This key opens your vault. Keep it where you keep your passport."
+
+#. js-lingui-explicit-id
+msgid "setup.key_for"
+msgstr "Your recovery key opens the vault if the code is lost"
+
+#. js-lingui-explicit-id
+msgid "setup.key_about"
+msgstr "You need it if you lose the vault code. The app shows it one time. Be alone in front of the screen."
+
+#. js-lingui-explicit-id
+msgid "setup.key_not_made"
+msgstr "The key is not made yet."
+
+#. js-lingui-explicit-id
+msgid "setup.show_key"
+msgstr "Show my recovery key"
+
+#. js-lingui-explicit-id
+msgid "setup.no_key_made"
+msgstr "No key was made."
+
+#. js-lingui-explicit-id
+msgid "setup.print_key"
+msgstr "Print this key now"
+
+#. js-lingui-explicit-id
+msgid "setup.key_only_now"
+msgstr "The app shows this key only now."
+
+#. js-lingui-explicit-id
+msgid "setup.key_leave"
+msgstr "If you leave or reload this page, the key is gone."
+
+#. js-lingui-explicit-id
+msgid "setup.have_paper"
+msgstr "I have the key on paper"
+
+#. js-lingui-explicit-id
+msgid "setup.print"
+msgstr "Print"
+
+#. js-lingui-explicit-id
+msgid "setup.paper"
+msgstr "Paper is better"
+
+#. js-lingui-explicit-id
+msgid "setup.paper_no_photo"
+msgstr "Do not take a photo and do not send it by email."
+
+#. js-lingui-explicit-id
+msgid "setup.paper_pdf"
+msgstr "Save as PDF is possible in the print window. Then the file opens your vault. Paper is better."
+
+#. js-lingui-explicit-id
+msgid "setup.paper_by_hand"
+msgstr "No printer? Write the key by hand. It has 36 characters."
+
+#. js-lingui-explicit-id
+msgid "setup.continue"
+msgstr "Continue with your set-up"
+
+#. js-lingui-explicit-id
+msgid "setup.code_stays"
+msgstr "Your vault code is tested and stays."
+
+#. js-lingui-explicit-id
+msgid "setup.code_stays_text"
+msgstr "Enter it. Then the app makes a new recovery key."
+
+#. js-lingui-explicit-id
+msgid "setup.session_ended"
+msgstr "Your session ended for safety."
+
+#. js-lingui-explicit-id
+msgid "setup.session_ended_text"
+msgstr "Enter your new vault code to continue."
+
+#. js-lingui-explicit-id
+msgid "setup.newest_code"
+msgstr "Is it an older code? Enter the newest one."
+
+#. js-lingui-explicit-id
+msgid "setup.code_lost"
+msgstr "This code is lost"
+
+#. js-lingui-explicit-id
+msgid "setup.code_lost_text"
+msgstr "Start again deletes the empty vault and makes a new one. No document is lost, because the vault is empty."
+
+#. js-lingui-explicit-id
+msgid "setup.why_new_key"
+msgstr "Why a new recovery key?"
+
+#. js-lingui-explicit-id
+msgid "setup.why_new_key_text"
+msgstr "The app never shows a recovery key a second time. A key that you did not test is thrown away."
+
+#. js-lingui-explicit-id
+msgid "setup.code_lost_old"
+msgstr "Then the old code is of no use. Delete it where you saved it."
+
+#. js-lingui-explicit-id
+msgid "setup.changed"
+msgstr "The vault has changed."
+
+#. js-lingui-explicit-id
+msgid "setup.changed_text"
+msgstr "Another tab has changed it, or an answer got lost. This page shows the new state now."
+
+#. js-lingui-explicit-id
+msgid "setup.old_paper"
+msgstr "An older paper with a recovery key does not work any more."
+
+#. js-lingui-explicit-id
+msgid "setup.old_paper_text"
+msgstr "Destroy it."
+
+#. js-lingui-explicit-id
+msgid "setup.type_key"
+msgstr "Type the key from the paper"
+
+#. js-lingui-explicit-id
+msgid "setup.key_hidden"
+msgstr "The key is hidden now. This check proves that your paper is right."
+
+#. js-lingui-explicit-id
+msgid "setup.checking_key"
+msgstr "Checking the key..."
+
+#. js-lingui-explicit-id
+msgid "setup.check_again"
+msgstr "Check the key again."
+
+#. js-lingui-explicit-id
+msgid "setup.new_key"
+msgstr "Make a new key"
+
+#. js-lingui-explicit-id
+msgid "setup.key_failed"
+msgstr "The key did not open the vault."
+
+#. js-lingui-explicit-id
+msgid "setup.key_failed_help"
+msgstr "It is not used. Is it an older paper? Type the newest key, or make a new key."
+
+#. js-lingui-explicit-id
+msgid "setup.typing"
+msgstr "Typing"
+
+#. js-lingui-explicit-id
+msgid "setup.typing_letters"
+msgstr "O is read as 0. I and L are read as 1."
+
+#. js-lingui-explicit-id
+msgid "setup.typing_spaces"
+msgstr "Spaces and hyphens are ignored. You can paste the full key."
+
+#. js-lingui-explicit-id
+msgid "setup.where_paper"
+msgstr "Where do you keep the paper?"
+
+#. js-lingui-explicit-id
+msgid "setup.where_help"
+msgstr "Only a help for you. Nothing is stored."
+
+#. js-lingui-explicit-id
+msgid "setup.understood"
+msgstr "I understand this"
+
+#. js-lingui-explicit-id
+msgid "setup.understood_first"
+msgstr "Tick “I understand this” first."
+
+#. js-lingui-explicit-id
+msgid "setup.open_vault"
+msgstr "Open my vault"
+
+#. js-lingui-explicit-id
+msgid "setup.not_opened"
+msgstr "The next page did not open."
+
+#. js-lingui-explicit-id
+msgid "setup.two_keys"
+msgstr "Your two keys"
+
+#. js-lingui-explicit-id
+msgid "setup.code_tested"
+msgstr "Vault code, tested."
+
+#. js-lingui-explicit-id
+msgid "setup.key_tested"
+msgstr "Recovery key on paper, tested."
+
+#. js-lingui-explicit-id
+msgid "setup.key_number_tested"
+msgstr "Recovery key no. {number} on paper, tested."
+
+#. js-lingui-explicit-id
+msgid "recovery_key.group"
+msgstr "Group {number}"
+
+#. js-lingui-explicit-id
+msgid "recovery_key.group_of"
+msgstr "Group {number} of {count}"
+
+#. js-lingui-explicit-id
+msgid "recovery_key.last_group"
+msgstr "Check group"
+
+#. js-lingui-explicit-id
+msgid "recovery_key.last_group_of"
+msgstr "Check group, group {count} of {count}"
+
+#. js-lingui-explicit-id
+msgid "recovery_key.type_help"
+msgstr "Small and large letters are equal. You can paste the full key."
+
+#. js-lingui-explicit-id
+msgid "recovery_key.empty"
+msgstr "Enter the recovery key."
+
+#. js-lingui-explicit-id
+msgid "recovery_key.too_short"
+msgstr "{count, plural, one {# character is} other {# characters are}} missing. The key has 36 characters."
+
+#. js-lingui-explicit-id
+msgid "recovery_key.too_long"
+msgstr "{count, plural, one {# character} other {# characters}} too many. The key has 36 characters."
+
+#. js-lingui-explicit-id
+msgid "recovery_key.mistake"
+msgstr "One of the groups has a typing error. Compare each group with the paper."
+
+#. js-lingui-explicit-id
+msgid "recovery_key.wrong_check_group"
+msgstr "The check group has a wrong character."
+
+#. js-lingui-explicit-id
+msgid "recovery_key.is_vault_code"
+msgstr "This is your vault code, not your recovery key."
