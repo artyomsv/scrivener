@@ -48,6 +48,12 @@ public class StoredObjectDao {
              WHERE o.vault_id = ? AND o.id = ? AND o.state = 'STORED'
             """;
 
+    private static final String ORIGINAL_BYTES =
+            """
+            SELECT coalesce(sum(padded_bytes), 0)::bigint FROM vault.stored_object
+             WHERE vault_id = ? AND kind = 'UPLOAD_FILE' AND state = 'STORED'
+            """;
+
     /** The data key of a file. A file never changes, so it has only one version. */
     public static DataKeyName keyName(ObjectId id) {
         return new DataKeyName("stored_object", id.value(), ContentPart.CONTENT, 1);
@@ -93,6 +99,15 @@ public class StoredObjectDao {
                     statement.setObject(2, id.value());
                 },
                 StoredObjectDao::read);
+    }
+
+    /** The size of all complete original files of the vault, with their padding. */
+    public long originalBytes(Tx tx, VaultRef vault) {
+        return tx.one(
+                        ORIGINAL_BYTES,
+                        statement -> statement.setObject(1, vault.id().value()),
+                        row -> row.getLong(1))
+                .orElseThrow();
     }
 
     /** Nobody can open a file without its key again, so this is a fault and no empty answer. */
