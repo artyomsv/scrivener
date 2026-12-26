@@ -113,7 +113,7 @@ They read the files of the repository as text, so they see Java, SQL, YAML, Dock
 | T-ARC-38 | No public method, type or field of `vault-crypto` names a Tink type |
 | T-ARC-39 | No class outside the package `session` of `vault-service` has a field or a record component that names `OpenVault` (part 01, section 11.1) |
 | T-ARC-40 | Product code names no class of Lucene that writes to a disk. Of its package `store`, only the names in the list of the rule are permitted (part 05, section 14.1) |
-| T-ARC-44 | A locked record of `vault-service` (`…ContentV<number>`) that names a `personId` is in the list of the rule, with a reason: its feature has a bean of `PersonUses`, or it needs none (part 03, section 9) |
+| T-ARC-44 | A Java record of `vault-service` that names a person of the vault is in the list of the rule, with a reason: its feature has a bean of `PersonUses`, or it needs none (part 03, section 9). It names a person with a `personId`, or with an ID that has "person" in its name, for example `Optional<Attribute<UUID>> person`. The rule looks at each file, and not only at `…ContentV<number>`. It cannot see an ID inside a text, for example in an own entry of a return |
 
 ---
 
@@ -691,7 +691,7 @@ Tests that are not in the tables (for example T-ARC-14 or T-SES-08) guard a cont
 | FR-03 | M | 01, 08 | T-VCO-01, T-VCO-05, T-CRY-07, T-MAN-01 |
 | FR-04 | M | 01, 08 | T-VCO-08, T-VCO-09, T-KEY-01, T-MAN-01 |
 | FR-05 | M | 08 | T-VCO-01 |
-| FR-06 | M | 01, 08 | T-SES-01, T-SES-02, T-SES-03 |
+| FR-06 | M | 01, 08 | T-SES-01, T-SES-02, T-SES-03, T-UIX-03 |
 | FR-07 | S | 01, 02 | later |
 | FR-08 | C | 01 | later |
 | FR-09 | M | 05 | T-DOC-11, T-DOC-15, T-VCO-09 |

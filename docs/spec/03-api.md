@@ -300,18 +300,18 @@ interface SessionView {
 | POST `/api/vault/key-change` | V, F `LOST_METHOD` | `{}`. The user replaces the lost method first; this call then gives all data new keys and removes no method | 202 `KeyChangeView`, `REENCRYPT`. All other vault sessions end | `key_change_running`, `method_list_damaged` |
 | POST `/api/vault/lock` | L | `{ scope: 'THIS' \| 'ALL' }` | 204, deletes the cookie. Also 204 if nothing is open | - |
 | POST `/api/vault/activity` | V | `{}` with `X-Docvault-Activity: user` | `Me` | - |
-| GET `/api/vault/sessions` | L | - | `Items<SessionView>` | - |
-| DELETE `/api/vault/sessions/{sessionId}` | L | - | 204 | - |
+| GET `/api/vault/sessions` | L | - | `Items<SessionView>`, the newest one first. Without the sessions that are over | - |
+| DELETE `/api/vault/sessions/{sessionId}` | L | - | 204. Also deletes the cookie, if it is the session of this browser. A second end of the same session is `not_found`, and the page treats it as "already ended" | `not_found` |
 
 - **PATCH `/api/vault`.** `null` takes the stored value away (section 1). For `persons`, an empty list does the same. A request that changes none of the three is `name` / `required`.
 - `jurisdiction` has the form of the sources (02, section 6.12), for example `CH` or `CH-ZH`. The core does not know which packs exist, so it checks only the form.
 - A person needs `name` and `role`. `birthYear` is a year (section 8). A `personId` that stands twice is `persons` / `not_allowed`. More than 20 persons are `persons` / `too_large`. A new person gets a random ID.
 - The version is compared before the persons: an old `version` with an unknown `personId` gives `version_conflict`. If the vault got a new key while the request waited, the answer is `vault_locked` (02, rule R4).
 - A record that names a person stops the removal of this person (`state_conflict`). A feature with such records holds the row of the vault before it reads the persons and writes the record (02, rule R4). T-ARC-44 has the list of these records.
-- An own entry of a return can name a person too (07, section 4.2). It does not stop the removal, because it is only a text for the core. After the removal, the return asks for a check of this entry: the lines that use it are `NEEDS_CHECK`, and the return is `DRAFT`.
+- An own entry of a return can name a person too (07, section 4.2). It does not stop the removal, because it is only a text for the core. After the removal, the return asks for a check of this entry: the lines that use it are `NEEDS_CHECK`, and the return is `DRAFT`. For `child_upkeep` this is not built yet (07, section 4.2).
 - The PATCH works also in `SETUP` while the vault is open. The first content is then written before the set-up ends.
 - An open vault has `persons` in `VaultView`, also as an empty list.
-- A damaged content of the vault row (the locked bytes or their data key do not open) does not stop `GET /api/vault`: the answer is 200 with `contentDamaged: true` and without `name`, `jurisdiction` and `persons`. The technical log gets `vault_content_damaged`, without an ID. PATCH writes the content again, with only what the request sends. The old persons are lost, so each old `personId` gives `not_found`, and nobody can say whether a document uses one. Before the repair no new unlock works (01, section 6.2), so the open vault is the last chance.
+- A damaged content of the vault row (the locked bytes or their data key do not open) does not stop `GET /api/vault`: the answer is 200 with `contentDamaged: true` and without `name`, `jurisdiction` and `persons`. The technical log gets `vault_content_damaged`, without an ID. PATCH writes the content again, with only what the request sends. The old persons are lost, so each old `personId` gives `not_found`, and nobody can say whether a document uses one. Before the repair no new unlock works (01, section 6.2), so the open vault is the last chance. A content or a data key in the format of a newer build is **not** damaged (02, section 10): GET and PATCH give 500 `internal_error`, and nothing is written.
 
 ### 9.1 Unlock methods and checks
 
@@ -678,7 +678,8 @@ Content: part [07](07-tax-pack-zurich.md). `ChecklistItem`, `OverviewSection`, `
 
 ```ts
 interface PeriodView {
-  id: Uuid; version: number; year: number; packId: string; support: 'FULL' | 'ARCHIVE_ONLY' | 'NOT_SUPPORTED';
+  id: Uuid; version: number; year?: number; packId?: string; support?: 'FULL' | 'ARCHIVE_ONLY' | 'NOT_SUPPORTED';
+  contentDamaged?: true;                                         // year and pack cannot be opened
   counts?: { documents: number; valuesToCheck: number; missingItems: number };
   filing?: { id: Uuid; state: 'DRAFT' | 'READY' | 'FROZEN' };
 }
@@ -739,6 +740,7 @@ interface AccessLogEntry { id: number; at: Instant; action: string; reason?: str
 | GET `/api/access-log` | L | `offset`, `limit` | `Page<AccessLogEntry>`, newest first | - |
 
 - **Years.** `counts` is missing until the service has the paths of the documents and the checklist (E21, artyomsv/scrivener#545). The page then shows a dash and never 0. `support` is the answer of the pack now; for a pack that is not enabled it is `NOT_SUPPORTED`. A new year with `NOT_SUPPORTED` is refused with `year_not_supported`, so also each year of a pack that is not enabled. A year is there once per vault, whatever its pack (part 02, rule R4).
+- **Damaged year.** A damaged content (the locked bytes or their data key do not open) does not stop the list: the answer is 200, and this year has `contentDamaged: true` and no `year`, `packId` and `support`. It comes after all other years, and these are as usual. The technical log gets `period_content_damaged` with the period ID. `GET /api/periods/{periodId}` of this year is 500 `internal_error`. Another year can still be added (part 02, rule R4). `DELETE` of this year deletes no document (part 02, section 14.1). An unknown format is no damage: the list is 500 `internal_error`. The fields `year`, `packId` and `support` are missing in no other case.
 - The `null` in `CompareView` is the one exception of "a missing value is left out": a list needs its place.
 - `freeze` calculates the guide again on the server. If a value changed since the page was loaded, the `version` of the return may still be the same; so `freeze` also checks that all used values, also those of a list row, are checked at this moment.
 - All labels of the copy come from the server (README, section 16). The body of `freeze` has no field for a text.

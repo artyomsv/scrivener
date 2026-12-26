@@ -51,6 +51,9 @@ public enum LogEvent {
     /** The same for the name and the persons of a vault. The line does not say of which one. */
     VAULT_CONTENT_DAMAGED,
 
+    /** A year cannot be opened. The other years of the vault can. */
+    PERIOD_CONTENT_DAMAGED,
+
     /** A record of a library. Only LibraryLog writes it. */
     LIBRARY;
 

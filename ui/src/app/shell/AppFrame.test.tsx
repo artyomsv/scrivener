@@ -228,7 +228,7 @@ describe("the notice bar", () => {
   it("says when the connection is gone and when it is back", async () => {
     const online = vi.spyOn(navigator, "onLine", "get").mockReturnValue(true);
     function Titles() {
-      return useShellNotices(false, vi.fn()).map(({ title }) => title);
+      return useShellNotices(vi.fn()).map(({ title }) => title);
     }
     const { container } = await renderWithText(<Titles />, "en");
     expect(container.textContent).toBe("");

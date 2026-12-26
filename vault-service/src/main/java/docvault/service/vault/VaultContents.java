@@ -1,6 +1,5 @@
 package docvault.service.vault;
 
-import docvault.crypto.NotOpened;
 import docvault.service.db.Tx;
 import docvault.service.session.OpenVault;
 import docvault.service.vault.dao.VaultDao;
@@ -34,27 +33,17 @@ class VaultContents {
 
     /**
      * Empty when the content or its data key is damaged. A vault in SETUP can have no content yet.
-     * Then nothing is in it.
+     * Then nothing is in it. A format of a newer build is no damage: nobody may write over it.
      */
     Optional<VaultContentV1> open(Tx tx, VaultRef ref, OpenVault open) {
         return isThere(tx, ref)
-                ? vaults.content(tx, ref).flatMap(record -> opened(open, record))
+                ? vaults.content(tx, ref)
+                        .flatMap(record -> records.openIfWhole(open, FORMAT, record))
                 : Optional.of(NOTHING);
     }
 
     private boolean isThere(Tx tx, VaultRef ref) {
         return vaults.proof(tx, ref).lockedContent().isPresent();
-    }
-
-    private Optional<VaultContentV1> opened(OpenVault open, LockedRecord record) {
-        try {
-            return Optional.of(records.open(open, FORMAT, record));
-        } catch (Refusal refusal) {
-            if (refusal.getCause() instanceof NotOpened) {
-                return Optional.empty();
-            }
-            throw refusal;
-        }
     }
 
     /** Writes an empty content when there is none. An ACTIVE vault always has one. */

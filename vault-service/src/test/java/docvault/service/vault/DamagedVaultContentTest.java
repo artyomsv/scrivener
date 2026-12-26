@@ -50,6 +50,25 @@ class DamagedVaultContentTest {
 
     private static final String LOST_KEY = "DELETE FROM vault.data_key WHERE record_type = 'vault'";
 
+    /** The first byte is the version of the format (docs/spec/01, section 5). */
+    private static final String NEWER_CONTENT =
+            "UPDATE vault.vault SET locked_content = set_byte(locked_content, 0, 2)";
+
+    private static final String NEWER_KEY =
+            """
+            UPDATE vault.data_key SET locked_key = set_byte(locked_key, 0, 2)
+             WHERE record_type = 'vault'
+            """;
+
+    /** The bytes of the content and of its data key, with their versions. */
+    private static final String STORED =
+            """
+            SELECT concat_ws(' ', v.version, encode(v.locked_content, 'hex'),
+                             k.version, encode(k.locked_key, 'hex'))
+              FROM vault.vault v JOIN vault.data_key k ON k.record_id = v.id
+             WHERE k.record_type = 'vault'
+            """;
+
     private static UnlockUsers users;
 
     @Inject OpenVaults vaults;
@@ -105,6 +124,25 @@ class DamagedVaultContentTest {
         assertEquals(after.getString("name"), read(user).getString("name"));
     }
 
+    /** After a step back to an older build. The next save would delete good persons for ever. */
+    @ParameterizedTest
+    @ValueSource(strings = {NEWER_CONTENT, NEWER_KEY})
+    void aNewerFormatIsNoDamageAndIsNotWrittenOver(String newer) throws Exception {
+        User user = users.add();
+        assertEquals(200, user.browser.keepCookie(user.unlock()).statusCode());
+        JsonObject name = new JsonObject().put("name", "CANARY-whole");
+        int version = changed(change(user, name)).getInteger("version");
+        user.change(newer);
+        List<String> before = user.texts(STORED);
+        assertEquals(1, before.size());
+
+        assertRefused(500, "internal_error", user.browser.browser().get(PATH));
+        String text = new JsonObject().put("name", "TEST-new").put("version", version).encode();
+        assertRefused(500, "internal_error", send(user, text));
+
+        assertEquals(before, user.texts(STORED));
+    }
+
     private static void assertDamaged(User user, JsonObject before) {
         List<JsonObject> seen = new ArrayList<>();
         List<JsonObject> log =
@@ -128,7 +166,11 @@ class DamagedVaultContentTest {
 
     private static HttpResponse<String> change(User user, JsonObject body)
             throws IOException, InterruptedException {
-        String text = body.copy().put("version", read(user).getInteger("version")).encode();
+        return send(user, body.copy().put("version", read(user).getInteger("version")).encode());
+    }
+
+    private static HttpResponse<String> send(User user, String text)
+            throws IOException, InterruptedException {
         return user.browser
                 .browser()
                 .send("PATCH", PATH, text, fromOurPage().toArray(String[]::new));

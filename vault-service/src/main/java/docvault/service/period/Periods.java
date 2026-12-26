@@ -2,6 +2,9 @@ package docvault.service.period;
 
 import docvault.pack.api.YearSupport;
 import docvault.service.db.Tx;
+import docvault.service.log.IdField;
+import docvault.service.log.LogEvent;
+import docvault.service.log.SafeLog;
 import docvault.service.pack.Packs;
 import docvault.service.period.PeriodView.PeriodFiling;
 import docvault.service.period.dao.FilingDao;
@@ -20,6 +23,7 @@ import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 /** Lists the years of a vault and adds one that the user wants (docs/spec/03, section 14). */
@@ -27,6 +31,9 @@ import java.util.Optional;
 class Periods {
 
     private static final PeriodFormat PERIOD = new PeriodFormat();
+
+    private static final Comparator<PeriodView> NEWEST_FIRST =
+            Comparator.comparing(PeriodView::year, Comparator.nullsLast(Comparator.reverseOrder()));
 
     private final RequestVault vault;
     private final Vaults vaults;
@@ -54,13 +61,18 @@ class Periods {
         this.filings = filings;
     }
 
-    /** The newest year first. The database does not know the year, so it cannot sort them. */
+    /**
+     * The newest year first, and then the damaged ones. The database does not know the year, so it
+     * cannot sort them.
+     */
     List<PeriodView> all() {
-        return vault.with((tx, ref, open) ->
-                periods.all(tx, ref).stream()
-                        .map(stored -> view(tx, ref, open, stored))
-                        .sorted(Comparator.comparingInt(PeriodView::year).reversed())
-                        .toList());
+        return vault.with((tx, ref, open) -> {
+            Map<PeriodId, FilingId> returns = filings.idsByPeriod(tx, ref);
+            return periods.all(tx, ref).stream()
+                    .map(stored -> view(stored, openIfWhole(open, stored), returns))
+                    .sorted(NEWEST_FIRST)
+                    .toList();
+        });
     }
 
     PeriodView read(PeriodId id) {
@@ -86,9 +98,10 @@ class Periods {
         if (!vaults.holdRow(tx, ref)) {
             throw new Refusal(ErrorCode.VAULT_LOCKED);
         }
+        // A damaged year can be the wanted one, and nobody can know it (docs/spec/02, rule R4).
         boolean isThere =
                 periods.all(tx, ref).stream()
-                        .map(stored -> records.open(open, PERIOD, stored))
+                        .flatMap(stored -> openIfWhole(open, stored).stream())
                         .anyMatch(period -> period.year() == wanted.year());
         if (isThere) {
             throw new Refusal(ErrorCode.STATE_CONFLICT);
@@ -106,24 +119,45 @@ class Periods {
         return find(tx, ref, open, id).orElseThrow();
     }
 
+    /** One year alone has nothing to show when it is damaged, so this is a fault. */
     private Optional<PeriodView> find(Tx tx, VaultRef ref, OpenVault open, PeriodId id) {
-        return periods.one(tx, ref, id).map(stored -> view(tx, ref, open, stored));
+        return periods.one(tx, ref, id)
+                .map(stored -> {
+                    Optional<PeriodContentV1> content = openIfWhole(open, stored);
+                    if (content.isEmpty()) {
+                        throw new Refusal(ErrorCode.INTERNAL_ERROR);
+                    }
+                    return view(stored, content, filings.idsByPeriod(tx, ref));
+                });
     }
 
-    private PeriodView view(Tx tx, VaultRef ref, OpenVault open, LockedRecord stored) {
-        PeriodContentV1 content = records.open(open, PERIOD, stored);
+    private Optional<PeriodContentV1> openIfWhole(OpenVault open, LockedRecord stored) {
+        Optional<PeriodContentV1> content = records.openIfWhole(open, PERIOD, stored);
+        if (content.isEmpty()) {
+            SafeLog.warn(
+                    LogEvent.PERIOD_CONTENT_DAMAGED,
+                    new IdField(IdField.Name.PERIOD_ID, stored.id()));
+        }
+        return content;
+    }
+
+    private PeriodView view(
+            LockedRecord stored,
+            Optional<PeriodContentV1> content,
+            Map<PeriodId, FilingId> returns) {
         // Without the guide nobody knows that a return is ready.
         PeriodFiling filing =
-                filings.idOfPeriod(tx, ref, new PeriodId(stored.id()))
+                Optional.ofNullable(returns.get(new PeriodId(stored.id())))
                         .map(id -> new PeriodFiling(id.value(), FilingState.DRAFT))
                         .orElse(null);
         return new PeriodView(
                 stored.id(),
                 stored.version(),
-                content.year(),
-                content.packId(),
-                support(content.packId(), content.year()),
-                filing);
+                content.map(PeriodContentV1::year).orElse(null),
+                content.map(PeriodContentV1::packId).orElse(null),
+                content.map(known -> support(known.packId(), known.year())).orElse(null),
+                filing,
+                content.isEmpty() ? true : null);
     }
 
     /** A pack that is not enabled can do nothing for a year. */

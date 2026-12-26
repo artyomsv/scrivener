@@ -68,6 +68,15 @@
         ],
         "type": "object"
       },
+      "DeviceType": {
+        "enum": [
+          "DESKTOP",
+          "PHONE",
+          "TABLET",
+          "OTHER"
+        ],
+        "type": "string"
+      },
       "FilingChange": {
         "properties": {
           "remove": {
@@ -187,6 +196,20 @@
           "items": {
             "items": {
               "$ref": "#/components/schemas/ProviderView"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "ItemsSessionView": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SessionView"
             },
             "type": "array"
           }
@@ -506,6 +529,9 @@
       },
       "PeriodView": {
         "properties": {
+          "contentDamaged": {
+            "type": "boolean"
+          },
           "filing": {
             "$ref": "#/components/schemas/PeriodFiling"
           },
@@ -529,10 +555,7 @@
         },
         "required": [
           "id",
-          "version",
-          "year",
-          "packId",
-          "support"
+          "version"
         ],
         "type": "object"
       },
@@ -699,6 +722,41 @@
         ],
         "type": "string"
       },
+      "SessionView": {
+        "properties": {
+          "current": {
+            "type": "boolean"
+          },
+          "deviceType": {
+            "$ref": "#/components/schemas/DeviceType"
+          },
+          "id": {
+            "$ref": "#/components/schemas/UUID"
+          },
+          "idleEndsAt": {
+            "$ref": "#/components/schemas/Instant"
+          },
+          "lastActiveAt": {
+            "$ref": "#/components/schemas/Instant"
+          },
+          "startedAt": {
+            "$ref": "#/components/schemas/Instant"
+          },
+          "totalEndsAt": {
+            "$ref": "#/components/schemas/Instant"
+          }
+        },
+        "required": [
+          "id",
+          "current",
+          "deviceType",
+          "startedAt",
+          "lastActiveAt",
+          "idleEndsAt",
+          "totalEndsAt"
+        ],
+        "type": "object"
+      },
       "StartCheck": {
         "properties": {
           "methodId": {
@@ -791,6 +849,9 @@
           "documentIds",
           "createdAt"
         ],
+        "type": "object"
+      },
+      "UserActivity": {
         "type": "object"
       },
       "VaultChange": {
@@ -1268,6 +1329,34 @@
         "x-needs": "L"
       }
     },
+    "/api/vault/activity": {
+      "post": {
+        "operationId": "sessionKeepOpen",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UserActivity"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Me"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "x-needs": "V"
+      }
+    },
     "/api/vault/checks": {
       "post": {
         "operationId": "checkStart",
@@ -1457,6 +1546,48 @@
           "not_found"
         ],
         "x-needs": "V"
+      }
+    },
+    "/api/vault/sessions": {
+      "get": {
+        "operationId": "sessionList",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ItemsSessionView"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "x-needs": "L"
+      }
+    },
+    "/api/vault/sessions/{sessionId}": {
+      "delete": {
+        "operationId": "sessionEnd",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sessionId",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/UUID"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "x-errors": [
+          "not_found"
+        ],
+        "x-needs": "L"
       }
     }
   }
