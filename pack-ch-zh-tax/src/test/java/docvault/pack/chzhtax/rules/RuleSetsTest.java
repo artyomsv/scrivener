@@ -57,6 +57,11 @@ class RuleSetsTest {
         }
 
         @Override
+        public List<AttachmentRule> attachments() {
+            return List.of();
+        }
+
+        @Override
         public List<Formula> formulas() {
             return List.of();
         }

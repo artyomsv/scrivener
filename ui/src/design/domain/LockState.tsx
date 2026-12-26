@@ -19,7 +19,7 @@ export interface VaultTimes {
   totalEnd: string;
 }
 
-export type VaultView =
+export type LockView =
   /** Without a path there is nothing that the user can unlock now. */
   | { state: "locked"; unlockPath?: `/${string}` | undefined }
   /** Without the times, only the word is shown. */
@@ -33,7 +33,7 @@ export interface VaultActions {
 }
 
 export interface LockStateProps {
-  vault: VaultView;
+  vault: LockView;
   actions: VaultActions;
   logoutPath: `/${string}`;
   /** "box" is for the side of a wide window, "chip" for a phone and a tablet. */

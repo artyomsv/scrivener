@@ -6,7 +6,7 @@ import java.io.IOException;
 public final class AllRows {
 
     /** Each table of the database, also one of a later migration. */
-    private static final String ALL =
+    static final String ALL =
             """
             SELECT string_agg(
                      query_to_xml(format('SELECT * FROM %I.%I', n.nspname, c.relname),

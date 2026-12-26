@@ -14,7 +14,11 @@ record Place(Kind kind, String name, Source source) {
         LAYER,
         VOLUME,
         /** What Docker knows about a container: environment, labels, command, mounts. */
-        SETTINGS
+        SETTINGS,
+        /** A file of the backup place. */
+        BACKUP,
+        /** The statements of a dump that was opened with its key. */
+        DUMP
     }
 
     /** Opens the bytes of the place. A place that cannot be read to its end throws. */

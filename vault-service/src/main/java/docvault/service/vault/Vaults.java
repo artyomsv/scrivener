@@ -2,6 +2,7 @@ package docvault.service.vault;
 
 import docvault.service.db.Tx;
 import docvault.service.vault.dao.VaultDao;
+import docvault.service.vault.dao.VaultRef;
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
 import java.util.Optional;
@@ -17,7 +18,12 @@ public class Vaults {
         this.dao = dao;
     }
 
-    /** The vault of the user of this transaction. Empty when this user has none. */
+    /** The proof that this user has a vault, with its epoch. Empty when this user has none. */
+    public Optional<VaultRef> mine(Tx tx) {
+        return dao.mine(tx);
+    }
+
+    /** The state of the vault of the user of this transaction. Empty when this user has none. */
     public Optional<VaultState> myState(Tx tx) {
         return dao.myState(tx);
     }
