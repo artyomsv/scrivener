@@ -191,6 +191,10 @@ class VaultSessionEndTest {
         assertRefused(500, "internal_error", answer);
         assertEquals(List.of(), SessionRow.of(users, user));
         assertFalse(vaults.openNow().contains(users.load(user).id()));
+        List<String> log = log();
+        assertEquals(2, log.size());
+        String session = log.getFirst().replace("VAULT_UNLOCKED - ", "");
+        assertEquals("VAULT_LOCKED UNLOCK_FAILED " + session, log.getLast());
     }
 
     /** All of it is one transaction, so the old session stays. */

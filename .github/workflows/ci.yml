@@ -124,6 +124,9 @@ jobs:
       - name: The search for a vault code in a log finds planted ones
         if: ${{ !cancelled() }}
         run: node --test --test-reporter=spec ci/code-in-log.test.mjs
+      - name: The first public push refuses each wrong place
+        if: ${{ !cancelled() }}
+        run: ci/test-first-push.sh
       - name: The check of test reports finds planted faults
         if: ${{ !cancelled() }}
         run: ci/test-report-guard.sh

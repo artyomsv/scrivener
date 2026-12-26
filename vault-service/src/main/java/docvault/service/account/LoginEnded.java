@@ -1,8 +1,9 @@
 package docvault.service.account;
 
 /**
- * A person has logged out. Who holds vault sessions observes this event and ends all sessions with
- * this "sub" and "sid" before the method ends. It comes on a thread that must not wait.
+ * A person has logged out. Who holds vault sessions observes this event with "ObservesAsync" and
+ * ends all sessions with this "sub" and "sid". The answer to the browser waits for it, but not
+ * longer than {@link Logout#LIMIT}.
  */
 // holds content
 public record LoginEnded(String sub, String sid) {

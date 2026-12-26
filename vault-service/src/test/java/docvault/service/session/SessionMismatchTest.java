@@ -35,8 +35,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 /**
- * T-SES-05: the vault cookie of A with the login of B, and with another login of A. The part of the
- * logout comes with the end of the sessions (docs/spec/01, section 10.5).
+ * T-SES-05: the vault cookie of A with the login of B, and with another login of A. VaultLockTest
+ * has the part of the logout.
  */
 @QuarkusTest
 @WithTestResource(TestCertificate.class)
