@@ -12,6 +12,7 @@ import { useEnding } from "./useEnding";
 import { useKeyCheck } from "./useKeyCheck";
 import { type Reason, useNewCode } from "./useNewCode";
 import { useNewKey } from "./useNewKey";
+import { useWait } from "./useWait";
 import { codeOf, vaultQuery } from "./vaultQuery";
 
 export type Part = "PRIVACY" | typeof LOADING | SetupPart;
@@ -37,7 +38,8 @@ function partOf(vault: VaultView, reason: Reason | null): Part {
 export function useSetup() {
   const client = useQueryClient();
   const { data: user } = useQuery(meQuery);
-  const newCode = useNewCode();
+  const wait = useWait();
+  const newCode = useNewCode(wait.forget);
   const hasVault = user?.appState === "SETUP";
   const isBack = hasVault && newCode.part === null;
   const vault = useQuery({ ...vaultQuery, enabled: isBack });
@@ -71,12 +73,13 @@ export function useSetup() {
   return {
     part: partNow(),
     newCode,
-    codeCheck,
+    codeCheck: wait.watch(codeCheck),
     newKey,
     asked: freshCheck.asked,
-    keyCheck,
+    keyCheck: wait.watch(keyCheck),
     ending,
-    continued,
+    continued: wait.watch(continued),
+    wait,
     /** The vault is ready and open, and this page did not do it. */
     isOver: user?.appState === "OPEN" && newCode.part === null,
     hasVault,

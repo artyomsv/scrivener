@@ -467,7 +467,7 @@ The log gets only the step number. For the right state in step 5: `ENROL_METHOD`
 | Order of the work for `ENROL_METHOD` | In an open vault: one transaction. For the first method of a vault: two transactions, as for `UNLOCK`. The second one makes the key pair, seals the new vault key and writes the check value together with the session. If the vault row has a check value but no method has a key, somebody removed a method: `method_list_damaged`, and the vault gets no new key |
 | Login older than `docvault.session.login-max` | `login_required`. The check stays `STARTED` |
 | Wrong key | Check `FAILED`, `unlock_failed`, +1 for L08. For the purpose `UNLOCK` also `VAULT_UNLOCK_FAILED` in the access log. A new try needs a new check |
-| L08 | Number of rows `FAILED` in `unlock_check` for this `sub` whose `ended_at` is in the last 10 minutes. At 10: `too_many_requests` with `Retry-After`, already at the start of a new check. The sweep keeps ended checks long enough (part 02). The service locks the vault row at each start of a check and at each unlock key, so the requests of one user go one after the other: two tries at the same time cannot go over the limit, and a check takes only one key. This is no protection against guessing, because 160 random bits cannot be guessed. It stops noise, and the alarm of NFR-66 sees it |
+| L08 | Number of rows `FAILED` in `unlock_check` for this `sub` whose `ended_at` is in the last 10 minutes. At 10: `too_many_requests` with `Retry-After`, already at the start of a new check. The sweep keeps ended checks long enough (part 02). `POST /api/vault` with `restart: true` deletes the vault and its checks, so the count starts again at 0. This is right: all keys are gone too, and nothing is left to guess. The service locks the vault row at each start of a check and at each unlock key, so the requests of one user go one after the other: two tries at the same time cannot go over the limit, and a check takes only one key. This is no protection against guessing, because 160 random bits cannot be guessed. It stops noise, and the alarm of NFR-66 sees it |
 | No memory left (L60, L61) | `vault_capacity_reached`, before a session row is written. The check becomes `USED` |
 
 ### 8.5 Derivation in the browser
@@ -750,6 +750,7 @@ Setup: Quarkus OIDC, code flow, one confidential client. Values taken from code-
 |---|---|---|
 | `application-type` | `web-app` for `/api` | The browser never sees a token |
 | `authentication.pkce-required` | `true` | |
+| `authentication.nonce-required` | `true` | Only the first token of a login has the nonce. The rule of 12.2 needs it |
 | `authentication.cookie-path` | `/api` | |
 | `authentication.redirect-path` | `/api/auth/callback` | Must be inside the cookie path |
 | `authentication.java-script-auto-redirect` | `false` | `fetch` gets 499 and not a redirect |
@@ -783,9 +784,19 @@ The runner uses a separate bearer login on the internal port (part 04). Tokens s
 
 ### 12.2 Fresh login
 
-Only for account deletion without an unlock (FR-16, L06). The rule: `now - auth_time <= 5 min`. Else `fresh_login_required`.
+Only for account deletion without an unlock (FR-16, L06). The rule: `now - auth_time <= 5 min`. The clock of Keycloak can be ahead, so an `auth_time` up to 1 minute in the future is fresh too, and a later one is not. The person must also have typed the password for exactly this token: the ID token has the claim `nonce`, so it comes from a login and not from a renewal, and `acr` is `1`, so the cookie of Keycloak was not enough. Else `fresh_login_required`. Class `FreshLogins` of the package `account` has this rule.
 
-The UI then opens GET `/api/auth/login?prompt=login`. If `auth_time` is older than L06, the service ends the local login with `OidcSession.logout()` and redirects to the same path. Now there is no login, so Quarkus sends the browser to Keycloak and passes `prompt=login`. After the return, `auth_time` is fresh and the service redirects to `/`. Keycloak 26.7 sets a new `auth_time` and keeps the `sid` (T-SES-11). If the `sid` changes, the vault session ends with `LOGIN_CHANGED`, which is safe.
+The UI then opens GET `/api/auth/login?prompt=login`. If the login is not fresh by this rule, the service ends the local login with `OidcSession.logout()` and redirects to the same path. Now there is no login, so Quarkus sends the browser to Keycloak and passes `prompt=login`. After the return, `auth_time` is fresh and the service redirects to `/`. The browser comes back to the callback and not to this path, so there is no loop, also when Keycloak would give an old `auth_time` again. A login that is still fresh goes to `/` at once.
+
+Two rules protect the login. A request with `prompt=login` and `Sec-Fetch-Site: cross-site` is `origin_refused`, because it ends the local login as a logout does. If Keycloak does not answer, the local login stays and the browser goes to `/welcome` (section 12).
+
+Keycloak 26.7 sets a new `auth_time` and keeps the `sid` (T-SES-11). Keycloak keeps `auth_time` in its own session, and not per browser. If somebody has an older copy of the login cookie, a fresh login of the person gives this copy the new `auth_time` too, as soon as its token is renewed. So the time alone is not enough. Quarkus sends a new `nonce` with each login and compares it with the first ID token. Keycloak gives a renewed ID token no `nonce`, so the copy is never fresh (T-SES-11). A login of the person whose token was renewed is not fresh either, and the page asks for one more. In production this is rare, because a token lives as long as a login is fresh (5 minutes). Keycloak 26.7 keeps the `nonce` in a renewed ID token only for the scope `offline_access`. T-ARC-19 permits only the scopes `acr`, `basic`, `profile` and `roles` for `docvault-web`. The mapper "Nonce backwards compatible" changes nothing here: it also finds no `nonce` at a renewal.
+
+A copy of the cookie of **Keycloak itself** is a login at Keycloak. After the person has logged in again, its holder can start a normal login at the app without a password, and gets a first token with a `nonce` and the new `auth_time`. But Keycloak gives `acr` = `0` to a login that its own cookie permits, and `1` only after the password. So this login is not fresh (T-SES-11). The service cannot use `prompt` or `max_age` for this check, because they are in the address that the browser of the holder opens. If the person comes back to the app without a password, that login is not fresh either, and the page asks for one more.
+
+Known limit: Keycloak calculates `acr` and `auth_time` when it changes the code into tokens, from its session. So the holder of the cookie of Keycloak could get a code just before the person logs in again and use it just after. This comes from the sources of Keycloak and **is not tested**. The holder could then plan an account deletion. The deletion waits 7 days (L07). The person can cancel it, but only if they open the app within these 7 days. The copy never opens a vault, because that needs the vault cookie or an unlock. But a planned deletion also ends all vault sessions, and most paths answer `account_closing` until the person cancels. This is a question for the external review.
+
+With the same `sid` the vault session goes on. If the `sid` changes, the next request with the vault cookie ends it with `LOGIN_CHANGED` (10.4), which is safe.
 
 ---
 
@@ -802,7 +813,7 @@ One filter in the package `web`, before any body is read. It covers POST, PUT, P
 - There are no CORS headers. So another site cannot send the own header: its preflight request fails.
 - `Origin: null` is refused. A header that a step reads may come only once.
 - A refused request over HTTP/1.1 ends its connection. Else the service would read the rest of the body, only to drop it.
-- GET has no effect, except the logout, the log line and the idle time (README 8.8). A test lists all GET endpoints in a file. A new one needs a change of this file in the review.
+- GET has no effect, except the logout, the fresh login of 12.2, the log line and the idle time (README 8.8). A test lists all GET endpoints in a file. A new one needs a change of this file in the review.
 - The start check refuses to start if `docvault.public-origin` is not `https`, or if forwarded headers are trusted from an empty or a `/0` address range.
 
 ---
@@ -1096,6 +1107,7 @@ Browser: opened data only in memory. After a lock, the page drops the query cach
 | **Hacked node or cluster admin** | Read the memory of `vault-service` and sandboxes: each vault that is open there at that time, and its vault key. With this key and a database copy: all data of this vault | Open vaults that nobody opens during that time | Short sessions. Named in 4.2 |
 | **Stolen cookies**: vault cookie and login cookie together | Use the open vault until the idle or total end, max 60 minutes: read, change, delete single documents, ask the analyst within an existing consent | Replace a method, export, give a consent, delete the account at once, open the vault again after a lock | `HttpOnly`, `Secure`, section 14 |
 | Stolen vault cookie alone | Nothing. It needs the same `sub` and `sid` | - | 10.4 |
+| **Stolen cookie of Keycloak**, alone or with the login cookie | Log in at the app as the person without the password and the second factor, until a real logout or the end of the session at Keycloak (max 10 h) | Open the vault. Get a fresh login (12.2, with one known limit) | `HttpOnly`, `Secure`. The code or key for each unlock |
 | **False website** that looks like the app | Take a code that the user pastes or types there. If it also takes the login with the one-time code: open the vault | Get the code from a password app that fills only on the known host | Exact host, the text beside the field (8.1), second factor for the login. A passkey would stop this; the vault code does not (D21) |
 | **Password app or browser extension** that is bad or hacked; another app that reads the clipboard | Read the vault code, and use it until it is replaced | Open the vault without the Keycloak login | Second factor for the login. Advice: keep the one-time codes in another app (FR-11). The CSP does not stop an extension |
 | **Person who can open the password app** of the user, on a device or through its cloud account | Has the vault code. If the login password and the one-time codes are there too: open the vault | Open the vault with the code alone | Same advice. Section 17, case B |
@@ -1200,8 +1212,9 @@ New work: everything on the vault code, unlock, vault session, CSRF, fresh check
 | Vault code form of 8.1 with other password apps, in Firefox and on Android; the same code on a second device; the user name text; what each app does when a new code is saved for the same user name (section 15). No result yet: tests by hand are open ([record](../spikes/spike-1-vault-code.md)) | Spike 1, with D15 | K10 |
 | Derivation of 8.5 on the real devices. Chromium, Firefox and WebKit on Linux make the same keys as Java, 23.12.2026 ([record](../spikes/spike-1-vault-code.md)). Open: Safari on a phone | Spike 1 | K12 |
 | Quarkus 3.40: `sid` in the back-channel event | Slice K15 | K15 |
+| Fresh login (12.2): another person logs in on the page of Keycloak that asks for the password again. The rule of 10.4 must then end the vault session | Account deletion, E14-11 | Account deletion |
 
-Questions for the external review (NFR-08): hybrid or post-quantum KEM; 160 bits as input for `DeriveKeyPair`; the vault key as AES key and HKDF input; false vault key by a database writer (20.1); signed list of versions; own `DeriveKeyPair` code; an unlock key that is the same at each unlock (8.5).
+Questions for the external review (NFR-08): hybrid or post-quantum KEM; 160 bits as input for `DeriveKeyPair`; the vault key as AES key and HKDF input; false vault key by a database writer (20.1); a code that the holder of the cookie of Keycloak gets just before the person logs in again and uses just after (12.2); signed list of versions; own `DeriveKeyPair` code; an unlock key that is the same at each unlock (8.5).
 
 Decisions of the owner that touch this part: D6 (host names, before real data), D14 (import after the lock), D15 (devices).
 
