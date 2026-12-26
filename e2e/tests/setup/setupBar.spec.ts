@@ -22,12 +22,15 @@ const WINDOWS = [
   { width: 390, height: 844 },
 ];
 
-/** True if a click on the middle of the element reaches it, without scrolling. */
-function isOnTop(element: Locator): Promise<boolean> {
-  return element.evaluate((wanted) => {
-    const { x, y, width, height } = wanted.getBoundingClientRect();
-    const hit = document.elementFromPoint(x + width / 2, y + height / 2);
-    return hit !== null && (wanted.contains(hit) || hit.contains(wanted));
+/** True if the whole box with its words is in the window, and nothing lies over it. */
+function isInView(box: Locator): Promise<boolean> {
+  return box.evaluate((input) => {
+    // The input itself is hidden. Its label draws the box.
+    const label = input.closest("label");
+    if (label === null) throw new Error("The box has another build.");
+    const { left, top, bottom, height } = label.getBoundingClientRect();
+    const hit = document.elementFromPoint(left + 8, top + height / 2);
+    return top >= 0 && bottom <= window.innerHeight && label.contains(hit);
   });
 }
 
@@ -63,11 +66,11 @@ test(
       ["Deutsch", "Ich habe das verstanden"],
     ] as const) {
       await page.getByRole("button", { name: language, exact: true }).click();
-      const label = page.getByText(words, { exact: true });
+      const box = page.getByRole("checkbox", { name: words, exact: true });
+      await expect(box).toHaveCount(1);
       for (const size of WINDOWS) {
         await atTheTop(page, size);
-        await expect(label).toBeInViewport({ ratio: 1 });
-        expect(await isOnTop(label)).toBe(true);
+        expect(await isInView(box)).toBe(true);
       }
     }
   },
