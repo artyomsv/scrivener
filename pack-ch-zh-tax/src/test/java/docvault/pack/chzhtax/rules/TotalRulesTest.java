@@ -105,10 +105,13 @@ class TotalRulesTest {
                                 "tax_value_total=0.00",
                                 "income_a=1.00?",
                                 "income_b=0.00");
-        for (String line : List.of(INCOME, NET, NET_FEDERAL)) {
+        for (String line : List.of(INCOME, "income_total.199.state", "income_total.199.federal")) {
             assertEquals(GuideFieldState.NEEDS_CHECK, year.stateOf(line), line);
             assertEquals("11", year.amountOf(line), line);
         }
+        // The interest of savings (C16) is open too, so nobody knows the deductions yet.
+        assertDoubt(year, NET, year.noteOf(DEDUCTIONS));
+        assertEquals("-", year.amountOf(NET));
     }
 
     /** A total without the open part would look complete. */
