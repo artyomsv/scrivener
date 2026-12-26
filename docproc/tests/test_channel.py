@@ -5,6 +5,7 @@ import socket
 import ssl
 import time
 from collections.abc import Callable, Iterator
+from http.client import HTTPSConnection
 from pathlib import Path
 
 import pytest
@@ -17,6 +18,7 @@ from docproc.channel import (
     Refused,
     WrongGateway,
     WrongSize,
+    _NotReached,
 )
 from docproc.crypto import Readable
 from tests.fake_gateway import Answering, FakeGateway, Reply, Service, problem
@@ -222,7 +224,7 @@ LARGE = 40_000_000
 
 
 def test_a_busy_answer_before_the_end_of_a_large_output(start: Start, unit: Certificate) -> None:
-    """Each 503 is an answer, so this goes on for longer than without a gateway."""
+    """The output is sent again as a whole. The tests of 413 below prove that the answer is read."""
     pauses: list[float] = []
     gateway = start(script(*[problem(503, "service_unavailable")] * 3, Reply(204)))
     gateway.reads_bodies = False
@@ -249,7 +251,7 @@ def test_a_busy_answer_before_the_end_of_a_large_output(start: Start, unit: Cert
 def test_a_refusal_before_the_end_of_a_large_body(
     start: Start, unit: Certificate, send: Callable[[Channel], None]
 ) -> None:
-    gateway = start(script(problem(413, "file_too_large")))
+    gateway = start(lambda call: problem(413, "file_too_large"))
     gateway.reads_bodies = False
     channel = Channel(gateway.url, unit.pem, no_pause)
 
@@ -342,6 +344,29 @@ def test_a_connection_that_breaks_is_no_missing_gateway(
     Channel(gateway.url, unit.pem, clock.pause).send_failure("internal_error")
 
     assert clock.seconds > WITHOUT_GATEWAY
+
+
+@pytest.mark.parametrize("answer", [problem(503, "service_unavailable"), None])
+def test_a_connection_starts_the_time_without_a_gateway_again(
+    start: Start, unit: Certificate, monkeypatch: pytest.MonkeyPatch, answer: Reply | None
+) -> None:
+    """Not reached for 91 s, then one connection, then not reached for 90 s."""
+    clock = Clock()
+    monkeypatch.setattr(time, "monotonic", clock.now)
+    gateway = start(script(answer, Reply(204)))
+    channel = Channel(gateway.url, unit.pem, clock.pause)
+    connect, tries = channel._connect, []
+
+    def sometimes(connection: HTTPSConnection) -> None:
+        tries.append(clock.seconds)
+        if len(tries) not in (8, 12):
+            raise _NotReached
+        connect(connection)
+
+    monkeypatch.setattr(channel, "_connect", sometimes)
+    channel.send_failure("internal_error")
+
+    assert tries == [0, 1, 3, 7, 15, 31, 61, 91, 121, 151, 181, 211]
 
 
 class Clock:
