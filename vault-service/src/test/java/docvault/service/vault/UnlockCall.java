@@ -61,6 +61,13 @@ record UnlockCall(TestBrowser browser) {
         return keepCookie(send(check, key));
     }
 
+    /** The second use of the same key, as the person enters the saved code again. */
+    HttpResponse<String> test(MethodKind kind, String method, String key)
+            throws IOException, InterruptedException {
+        String check = made(start(CheckPurpose.TEST_METHOD, kind, method)).getString("id");
+        return send(check, key);
+    }
+
     HttpResponse<String> keepCookie(HttpResponse<String> answer) {
         for (String cookie : vaultCookies(answer)) {
             browser.keep("__Host-docvault", cookie.split(";", 2)[0].split("=", 2)[1]);

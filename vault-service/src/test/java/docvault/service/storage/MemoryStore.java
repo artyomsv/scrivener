@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Consumer;
 
 /** Stands for S3. It takes a file only as a whole, like the client of the product. */
 public final class MemoryStore implements ObjectStore {
@@ -15,6 +16,12 @@ public final class MemoryStore implements ObjectStore {
 
     /** Each call has this fault. */
     public volatile Optional<StoreFault> fault = Optional.empty();
+
+    /** The deletion of this file alone has a fault. */
+    public volatile Optional<ObjectName> broken = Optional.empty();
+
+    public volatile Consumer<ObjectName> beforeDelete = name -> {};
+    public volatile Consumer<ObjectName> afterDelete = name -> {};
 
     @Override
     public void put(ObjectName name, long length, InputStream locked) {
@@ -47,7 +54,13 @@ public final class MemoryStore implements ObjectStore {
 
     @Override
     public void deleteAllVersions(ObjectName name) {
+        beforeDelete.accept(name);
+        requireNoFault();
+        if (broken.equals(Optional.of(name))) {
+            throw new ObjectStoreException(StoreFault.OTHER);
+        }
         files.remove(name);
+        afterDelete.accept(name);
     }
 
     @Override

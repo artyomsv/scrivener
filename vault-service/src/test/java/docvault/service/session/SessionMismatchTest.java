@@ -173,7 +173,7 @@ class SessionMismatchTest {
     /** The log says the kind, and not whose session or whose login it was. */
     private void assertOneAlarm(String sender, Callable<HttpResponse<String>> request) {
         List<HttpResponse<String>> answers = new ArrayList<>();
-        List<JsonObject> lines = LogLines.of(() -> answers.add(call(request)));
+        List<JsonObject> lines = LogLines.ofRequests(() -> answers.add(call(request)));
 
         assertRefused(423, "vault_locked", answers.getFirst());
         List<JsonObject> alarms =
