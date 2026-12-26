@@ -617,6 +617,18 @@ export const en: Record<string, string> = {
     "The withholding tax (Verrechnungssteuer) on the papers does not fit gross income A. Please check it.",
   "ch-zh-tax.note.debts_above_assets":
     "The debts are higher than the assets. Please check what the form asks for here.",
+  "ch-zh-tax.note.bank_import":
+    "Import this PDF in ZHprivateTax. Do not type the lines. Compare this amount after the import.",
+  "ch-zh-tax.note.bank_imported_debt":
+    "After the import of the electronic tax statement (eSteuerauszug), check if ZHprivateTax already has the debt. Type it only if it is missing.",
+  "ch-zh-tax.note.bank_compare":
+    "An electronic tax statement (eSteuerauszug) is part of this total. Compare it after the import in ZHprivateTax.",
+  "ch-zh-tax.note.bank_depot_total":
+    "Tax statement without a barcode: type only the total of the depot, with the kind of security Depot/Steuerauszug. Upload the full statement as a document.",
+  "ch-zh-tax.note.bank_account":
+    "Interest statement: type this account as one line of its own.",
+  "ch-zh-tax.note.bank_unclear":
+    "It is open whether this paper is an electronic tax statement (eSteuerauszug) with barcode pages. Please check or add the field for it.",
   "ch-zh-tax.step.add_amounts": "Sum",
   "ch-zh-tax.step.round_to_francs": "Rounded to whole francs",
   "ch-zh-tax.step.round_to_five_rappen": "Rounded to 5 Rappen",

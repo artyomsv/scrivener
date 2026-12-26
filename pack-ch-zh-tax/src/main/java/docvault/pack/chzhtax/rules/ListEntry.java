@@ -3,6 +3,7 @@ package docvault.pack.chzhtax.rules;
 import docvault.pack.api.GuideField;
 import docvault.pack.api.GuideFieldState;
 import docvault.pack.api.Money;
+import docvault.pack.api.Step;
 import docvault.pack.api.ValueFact;
 import docvault.pack.api.YearFacts;
 import docvault.pack.chzhtax.rules.Formula.Result;
@@ -36,9 +37,14 @@ record ListEntry(ListColumn column, GuideField field) {
                 result.steps().isEmpty()
                         ? Optional.empty()
                         : Optional.of(result.steps().getLast().result());
-        GuideFieldState state =
+        BankPaper kind = BankPaper.of(part.document());
+        GuideFieldState calculated =
                 LineState.of(amount.isPresent() ? Content.RESULT : Content.NO_RESULT, reasons);
-        return new ListEntry(column, field(column.line(), part, values, result, amount, state));
+        // An entry without an amount has only the note that says why.
+        Optional<String> note = result.doubt().or(() -> amount.flatMap(known -> kind.note(column)));
+        GuideFieldState state = kind.state(column, calculated);
+        return new ListEntry(
+                column, field(column.line(), part, values, result.steps(), amount, state, note));
     }
 
     /** The text says which paper it is, as the form asks for the name of the bank. */
@@ -46,9 +52,10 @@ record ListEntry(ListColumn column, GuideField field) {
             FormLine line,
             PaperPart part,
             List<ValueFact> values,
-            Result result,
+            List<Step> steps,
             Optional<Money> amount,
-            GuideFieldState state) {
+            GuideFieldState state,
+            Optional<String> note) {
         return new GuideField(
                 line.id() + "." + part.id(),
                 line.nameKey(),
@@ -56,14 +63,18 @@ record ListEntry(ListColumn column, GuideField field) {
                 state,
                 amount,
                 part.document().issuer(),
-                result.steps(),
+                steps,
                 values.stream().map(ValueFact::valueId).toList(),
                 List.of(),
-                result.doubt());
+                note);
     }
 
     boolean isEmpty() {
         return field.state() == GuideFieldState.EMPTY;
+    }
+
+    boolean isImported() {
+        return field.state() == GuideFieldState.IMPORT_IN_FORM;
     }
 
     /** The sum without this entry would be too low, and nobody would see it. */

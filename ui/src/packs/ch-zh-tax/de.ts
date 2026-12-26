@@ -637,6 +637,18 @@ export const de: Record<string, string> = {
     "Die Verrechnungssteuer auf den Papieren passt nicht zum Bruttoertrag A. Bitte prüfen.",
   "ch-zh-tax.note.debts_above_assets":
     "Die Schulden sind höher als die Vermögenswerte. Bitte prüfen, was das Formular hier verlangt.",
+  "ch-zh-tax.note.bank_import":
+    "Importieren Sie dieses PDF in ZHprivateTax. Tippen Sie nichts ab. Vergleichen Sie nach dem Import diesen Betrag.",
+  "ch-zh-tax.note.bank_imported_debt":
+    "Prüfen Sie nach dem Import des eSteuerauszugs, ob die Schuld schon in ZHprivateTax steht. Tippen Sie sie nur ein, wenn sie fehlt.",
+  "ch-zh-tax.note.bank_compare":
+    "Darin ist ein eSteuerauszug. Vergleichen Sie dieses Total nach dem Import in ZHprivateTax.",
+  "ch-zh-tax.note.bank_depot_total":
+    "Steuerauszug ohne Barcode: Erfassen Sie nur das Total des Depots, mit der Wertschriftenart «Depot/Steuerauszug». Laden Sie den vollständigen Auszug als Beleg hoch.",
+  "ch-zh-tax.note.bank_account":
+    "Zinsausweis: Erfassen Sie dieses Konto als eine eigene Zeile.",
+  "ch-zh-tax.note.bank_unclear":
+    "Es ist offen, ob dieses Papier ein eSteuerauszug mit Barcode-Seiten ist. Bitte prüfen oder ergänzen Sie das Feld «eSteuerauszug».",
   "ch-zh-tax.step.add_amounts": "Summe",
   "ch-zh-tax.step.round_to_francs": "Auf ganze Franken gerundet",
   "ch-zh-tax.step.round_to_five_rappen": "Auf 5 Rappen gerundet",

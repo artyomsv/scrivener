@@ -21,13 +21,14 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 
 /** Made-up papers with chosen amounts, for the rules C04, C05 and C33 to C35. */
 final class AssetYear {
 
-    /** Field, optional row, amount, optional other currency, and a question mark if unchecked. */
+    /** Field, optional row, amount or word, optional other currency, and "?" if unchecked. */
     private static final Pattern VALUE =
-            Pattern.compile("(\\w+)(?:@(\\d+))?=(-?[\\d.]+)(?: ([A-Z]{3}))?(\\?)?");
+            Pattern.compile("(\\w+)(?:@(\\d+))?=(-?[\\d.]+|true|false)(?: ([A-Z]{3}))?(\\?)?");
 
     private Optional<String> issuer = Optional.empty();
     private final List<PersonFact> persons = new ArrayList<>();
@@ -78,7 +79,39 @@ final class AssetYear {
         return paperOf(Optional.of(TestYear.PRIMARY), type, values);
     }
 
+    /** A tax statement that says nothing else is one without barcode pages. */
     AssetYear paperOf(Optional<UUID> person, String type, String... values) {
+        boolean isSilent =
+                type.equals("bank_tax_statement")
+                        && Stream.of(values).noneMatch(value -> value.startsWith("e_statement"));
+        return written(
+                person,
+                type,
+                Stream.concat(
+                                Stream.of(values),
+                                isSilent ? Stream.of("e_statement=false") : Stream.of())
+                        .toList());
+    }
+
+    /**
+     * A tax statement with 1.00 in each total.
+     *
+     * @param words what it says about its barcode pages, with a space between two values
+     */
+    AssetYear statementAsWritten(String words) {
+        List<String> values =
+                new ArrayList<>(
+                        List.of(
+                                "tax_value_total=1.00",
+                                "income_a=1.00",
+                                "income_b=1.00",
+                                "withholding_claim=0.35",
+                                "debt_total=1.00"));
+        Stream.of(words.split(" ")).filter(word -> !word.isEmpty()).forEach(values::add);
+        return written(Optional.of(TestYear.PRIMARY), "bank_tax_statement", values);
+    }
+
+    private AssetYear written(Optional<UUID> person, String type, List<String> values) {
         String name = "TEST-paper-" + documents.size();
         List<ValueFact> facts = new ArrayList<>();
         for (String value : values) {
@@ -104,12 +137,13 @@ final class AssetYear {
         if (!parts.matches()) {
             throw new IllegalArgumentException(written);
         }
-        boolean word = parts.group(1).endsWith("_last4") || parts.group(1).endsWith("_year");
+        ValueType type = type(parts.group(1));
+        boolean word = type != ValueType.MONEY;
         String currency = Optional.ofNullable(parts.group(4)).orElse("CHF");
         return new ValueFact(
                 TestYear.id(name),
                 "ch-zh-tax." + parts.group(1),
-                word ? ValueType.IDENTIFIER : ValueType.MONEY,
+                type,
                 parts.group(3),
                 word
                         ? Optional.empty()
@@ -117,6 +151,15 @@ final class AssetYear {
                 parts.group(5) == null ? ValueState.CHECKED : ValueState.MACHINE,
                 Optional.empty(),
                 Optional.ofNullable(parts.group(2)).map(Integer::valueOf));
+    }
+
+    private static ValueType type(String field) {
+        if (field.equals("e_statement")) {
+            return ValueType.YES_NO;
+        }
+        return field.endsWith("_last4") || field.endsWith("_year")
+                ? ValueType.IDENTIFIER
+                : ValueType.MONEY;
     }
 
     AssetYear says(String shortId, String text) {

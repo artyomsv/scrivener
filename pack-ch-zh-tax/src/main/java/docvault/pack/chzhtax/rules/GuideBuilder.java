@@ -26,7 +26,7 @@ import java.util.stream.Stream;
 final class GuideBuilder {
 
     private static final Set<GuideFieldState> SETTLED =
-            Set.of(GuideFieldState.READY, GuideFieldState.EMPTY);
+            Set.of(GuideFieldState.READY, GuideFieldState.EMPTY, GuideFieldState.IMPORT_IN_FORM);
 
     private final RuleSet rules;
     private final YearFacts facts;

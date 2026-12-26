@@ -721,7 +721,7 @@ Tests that are not in the tables (for example T-ARC-14 or T-SES-08) guard a cont
 | FR-86 | C | 07 | later; T-ARC-03, T-ARC-35, T-OPS-01 and T-PAC-01 keep the way open |
 | FR-87 | M | 07, 08 | T-PAC-02 |
 | FR-88 | S | 07 | later |
-| FR-89 | M | 07, 08 | T-PAC-06 |
+| FR-89 | M | 07, 08 | T-PAC-04, T-PAC-06 |
 | FR-90 | M | 02, 08 | T-OPS-12 |
 | FR-91 | M | 09 | T-OPS-07 |
 | FR-92 | M | 06, 04 | T-JOB-06, T-GTW-04 |

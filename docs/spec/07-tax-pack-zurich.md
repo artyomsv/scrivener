@@ -661,9 +661,9 @@ Codes in the order of the form, read on 25.12.2026. "One" and "Two" = columns (1
 | State | Rule |
 |---|---|
 | `EMPTY` | No value, no own entry and no other line that goes to it; or the formula finds nothing to write |
-| `NEEDS_CHECK` | A value is not checked; or a constant is `PRELIMINARY`; or a needed own entry is missing; or two values contradict; or another line that it uses is not `READY` or `EMPTY`; or the line has no formula yet; or no source is approved (section 2) |
+| `NEEDS_CHECK` | A value is not checked; or a constant is `PRELIMINARY`; or a needed own entry is missing; or two values contradict; or another line that it uses is not `READY`, `EMPTY` or `IMPORT_IN_FORM`; or the line has no formula yet; or no source is approved (section 2) |
 | `READY` | All values count as checked, all needed own entries exist, all constants are confirmed |
-| `IMPORT_IN_FORM` | The line of an eSteuerauszug in section `securities` |
+| `IMPORT_IN_FORM` | The entries `tax_value`, `income_a` and `income_b` of an eSteuerauszug in section `securities`, if they would be `READY` (13.1) |
 | `NOT_SUPPORTED` | The pack has no rule. With an own entry `line_<code>` it becomes `READY` with the note "own entry, no calculation" (`ch-zh-tax.note.own_entry_only`) |
 
 - The class `LineInputs` says for each line which values, own entries and other lines it uses, by the rules of section 11. The state comes from there and from the operands of the steps. So a formula cannot forget a value that nobody checked.
@@ -675,7 +675,7 @@ Codes in the order of the form, read on 25.12.2026. "One" and "Two" = columns (1
 
 ### 10.4 Totals
 
-Lines 199, 299, 310, 350, 390, 460 and 490 are totals. An `EMPTY` line is not 0. A total is `READY` only if each line in it is `READY` or `EMPTY`, **and** the user gave the own entry `complete_income`, `complete_deductions` or `complete_assets` for its part. The guide says that ZHprivateTax calculates the totals itself. Our totals are for comparison.
+Lines 199, 299, 310, 350, 390, 460 and 490 are totals. An `EMPTY` line is not 0. A total is `READY` only if each line in it is `READY`, `EMPTY` or `IMPORT_IN_FORM`, **and** the user gave the own entry `complete_income`, `complete_deductions` or `complete_assets` for its part. The guide says that ZHprivateTax calculates the totals itself. Our totals are for comparison.
 
 The return is `READY` (README 9.8) when every line that is not `EMPTY` is `READY`, or is `IMPORT_IN_FORM` with checked totals.
 
@@ -861,6 +861,18 @@ ZHprivateTax [imports the eSteuerauszug as a PDF file](https://www.zh.ch/de/steu
 | eSteuerauszug (`e_statement` = yes) | State `IMPORT_IN_FORM`: "Import this PDF in ZHprivateTax", button for the unchanged original (`GET /api/documents/{documentId}/content`), totals to compare after the import |
 | Tax statement without barcode | Type only the total of the depot and upload the full statement. The canton [says that this is enough](https://www.zh.ch/de/steuern-finanzen/steuern/steuern-natuerliche-personen/steuererklaerung-natuerliche-personen.html) ("Depot/Steuerauszug") |
 | Interest statement | One line per account |
+
+Each entry of a bank paper has a note that says what to do. The entry names the document (its ID and issuer) and has its amount, so the user can compare after the import.
+
+| Paper, and its `e_statement` | State of its entries | Note `ch-zh-tax.note.` |
+|---|---|---|
+| `bank_tax_statement`, checked `yes` | `IMPORT_IN_FORM` | `bank_import`. A total with such an entry is `READY` and has the note `bank_compare` |
+| `bank_tax_statement`, checked `no` | `READY` | `bank_depot_total` |
+| `bank_tax_statement`, not checked, missing, or there twice | `NEEDS_CHECK`. The amount stays visible | `bank_unclear`. The user could import the paper and type its amounts too |
+| `bank_interest_statement` | `READY` | `bank_account` |
+
+- A doubt about an amount comes first: such an entry is `NEEDS_CHECK` with the note of the doubt, also on an eSteuerauszug.
+- The entry `debts.debt` of an eSteuerauszug keeps the state `READY`, with the note `bank_imported_debt`: look after the import if the debt is there, and type it only if it is missing. If the kind of the statement is unclear, the debt is `NEEDS_CHECK` too.
 
 The offer of the original needs a rule: if the upload has more than one document, the original file holds other papers too. Then the button is off, and the note says: "Upload the bank file alone, or take the file from your online banking."
 
@@ -1246,6 +1258,9 @@ G1 to G4 and G8 to G11 are settled: README, sections 9.9 and 16, has the change.
 | Two names of one bank or insurer that are not alike, for example after a new brand or in another language, count as two issuers. The pack has no list of issuers. So it does not see that two such papers can show one amount | Owner. Until then two spellings and abbreviations give `NEEDS_CHECK` (section 11) |
 | A `medical_bill` without `amount_reimbursed` (C27): what counts, and is a double bill or one in another currency seen? | Owner, before C27 is built. Until then a bill without one of its two amounts gives `NEEDS_CHECK` in form 370, and its row in `health_list` has no amount |
 | Interest on a bank paper without `savings_interest` (C16): the user types line 604 for each such return. Is `interest_gross` of an account always an interest of savings? | Tax office or tax expert. Until then `NEEDS_CHECK` |
+| Child deduction for an adult child (C30): is the answer of the user (`child_upkeep` = `YES`) enough for `READY`, or must the app ask for the income and assets of the child (ZStB 34.1, no. 12)? | Tax expert. Until then the answer is enough, and a note names the limits |
+| Does the import of an eSteuerauszug also bring the debts into form 355 (13.1)? | Demo of ZHprivateTax. Until then a note asks the user to look |
+| The canton says that ZHprivateTax also imports costs of asset management, from version 2.2 of the eSteuerauszug and from 2023 ([page of the canton](https://www.zh.ch/de/steuern-finanzen/steuern/steuern-natuerliche-personen/wertschriften-verrechnungssteuer.html), read on 26.12.2026). Must the user leave out line 283 then (C26)? | Demo of ZHprivateTax |
 | Premiums of an adult child without a child deduction, and of a supported person without the deduction (C16) | Tax office or tax expert. Until then `NEEDS_CHECK` |
 | Review of rules C01 to C35 by a tax expert | Owner decides (see D8). Until then the owner checks them |
 | Liability for a wrong guide | Lawyer (NFR-37) |

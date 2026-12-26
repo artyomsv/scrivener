@@ -70,9 +70,14 @@ final class AssetRules {
                                             .map(amount ->
                                                     AmountSteps.reference(field.id(), amount)))
                             .toList();
+            Optional<String> compare =
+                    list.stream()
+                            .filter(ListEntry::isImported)
+                            .map(entry -> BankTexts.COMPARE)
+                            .findFirst();
             return operands.isEmpty()
                     ? AmountSteps.nothing()
-                    : new Result(List.of(AmountSteps.add(operands)), Optional.empty());
+                    : new Result(List.of(AmountSteps.add(operands)), Optional.empty(), compare);
         }
     }
 
