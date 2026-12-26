@@ -303,6 +303,7 @@ export interface components {
         /** @enum {string} */
         MethodState: "UNTESTED" | "ENROLLED" | "ACTIVE";
         MethodView: {
+            contentDamaged?: boolean;
             createdAt: components["schemas"]["Instant"];
             id: components["schemas"]["UUID"];
             /** Format: int32 */

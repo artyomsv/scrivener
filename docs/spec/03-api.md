@@ -268,6 +268,7 @@ interface MethodView {
   id: Uuid; kind: MethodKind; state: 'UNTESTED' | 'ENROLLED' | 'ACTIVE';
   createdAt: Instant; lastUsedAt?: Instant;
   label?: string; keyNumber?: number;                            // only if the vault is open; keyNumber: recovery key
+  contentDamaged?: true;                                         // only if the vault is open: label and number cannot be opened
 }
 interface KeyChangeView {
   kind: 'RELOCK' | 'REENCRYPT'; state: 'KEY_CHANGED' | 'RELOCKING' | 'REENCRYPTING' | 'DONE';
@@ -335,8 +336,8 @@ interface NewMethod {
 - `replaces` is required if the vault has a method of this kind, and it names the `ACTIVE` one. In `SETUP`, it can also name the unfinished recovery key. An unfinished vault code in `SETUP` is replaced with `restart` (POST `/api/vault`), because no other method could open the vault. `replaces` is missing only for the first method of a kind, and after a restore that left no `ACTIVE` method of this kind ([01, section 6.2](01-keys-and-sessions.md)).
 - The call first deletes an unfinished method of the same kind (`UNTESTED` or `ENROLLED`). If it was `ENROLLED`, this starts a key change `RELOCK`, because its code or paper could exist. So a kind never has more than 2 rows (L09).
 - In `SETUP` the call works also with a closed vault. Three things need the vault key, so they give `vault_locked` then: a `label`, the end of an `ENROLLED` method, and the end of a recovery key with a stored number, which the new key takes over.
-- `keyNumber` is in the answer when the vault is open. If it is missing for a recovery key of an open vault, the number is 1.
-- A damaged label gives `internal_error` for `GET /api/vault`. PATCH writes it again, and it works also when another label is damaged.
+- `keyNumber` is in the answer when the vault is open. If it is missing for a recovery key of an open vault, and `contentDamaged` is missing too, the number is 1.
+- A damaged content (the locked bytes or their data key do not open) does not stop `GET /api/vault`: the answer is 200, and this method has `contentDamaged: true` and no `label` and no `keyNumber`. All other methods are as usual. The technical log gets `method_content_damaged` with the method ID. PATCH writes the content again, and it works also when another one is damaged. A new recovery key needs the number of the old ones, so POST `/api/vault/methods` gives `internal_error` until the repair.
 - The `ACTIVE` method works until the new one passes `TEST_METHOD`. If a key change still runs at that moment, the answer is `key_change_running`, the check stays unused, and the browser tries again later.
 - No path removes a method alone. One `ACTIVE` vault code and one `ACTIVE` recovery key must always stay (FR-04).
 

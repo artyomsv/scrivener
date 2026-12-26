@@ -9,6 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 
 import docvault.arch.Covers;
 import docvault.service.db.PoolSettings;
+import docvault.service.log.LogLines;
 import docvault.service.ops.TestCertificate;
 import docvault.service.session.OpenVaults;
 import docvault.service.session.TestPlaces;
@@ -19,6 +20,7 @@ import io.quarkus.test.junit.QuarkusTest;
 import io.vertx.core.json.JsonObject;
 import jakarta.inject.Inject;
 import java.net.http.HttpResponse;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -98,7 +100,7 @@ class MethodContentTest {
                  WHERE record_id = (SELECT id FROM vault.unlock_method WHERE kind = '%s')
                 """
             })
-    void aDamagedLabelIsAFaultUntilItIsWrittenAgain(String damage) throws Exception {
+    void aDamagedLabelIsNamedUntilItIsWrittenAgain(String damage) throws Exception {
         for (MethodKind damaged : MethodKind.values()) {
             User user = openVault();
             MethodKind other = damaged == CODE ? PAPER : CODE;
@@ -106,18 +108,41 @@ class MethodContentTest {
             String otherId = idOf(user, other);
             changed(change(user, damagedId, "TEST-damaged"));
             changed(change(user, otherId, "TEST-other"));
+            JsonObject asBefore = methodOf(user, other);
             user.change(damage.formatted(damaged));
 
-            assertRefused(500, "internal_error", user.browser.browser().get("/api/vault"));
+            assertDamaged(user, damaged, damagedId);
+            assertEquals(asBefore, methodOf(user, other));
             assertEquals(
                     "TEST-second",
                     changed(change(user, otherId, "TEST-second")).getString("label"));
             changed(change(user, damagedId, "TEST-again"));
 
-            assertEquals("TEST-again", methodOf(user, damaged).getString("label"));
+            JsonObject again = methodOf(user, damaged);
+            assertEquals("TEST-again", again.getString("label"));
+            assertFalse(again.containsKey("contentDamaged"));
             assertEquals("TEST-second", methodOf(user, other).getString("label"));
             assertEquals(1, methodOf(user, PAPER).getInteger("keyNumber"));
         }
+    }
+
+    /** The page needs the ID for the repair, and must not take the missing number for a 1. */
+    private static void assertDamaged(User user, MethodKind kind, String id) {
+        List<JsonObject> seen = new ArrayList<>();
+        List<JsonObject> log =
+                LogLines.ofRequests(() -> UnlockUsers.done(() -> seen.add(methodOf(user, kind))));
+
+        JsonObject method = seen.getFirst();
+        assertEquals(id, method.getString("id"));
+        assertEquals(true, method.getBoolean("contentDamaged"));
+        assertFalse(method.containsKey("label"));
+        assertFalse(method.containsKey("keyNumber"));
+        List<String> named =
+                log.stream()
+                        .filter(line -> "method_content_damaged".equals(line.getString("event")))
+                        .map(line -> line.getString("methodId"))
+                        .toList();
+        assertEquals(List.of(id), named);
     }
 
     /** The next version is too big for its column. By then, the old data key is deleted. */
