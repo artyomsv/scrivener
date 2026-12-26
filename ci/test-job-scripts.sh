@@ -204,8 +204,8 @@ test_stacked() {
   same "stacked: a tag with the name origin/master hides no file" "java-fast ui images semgrep" "$(on pull_request "$base" "$upper")"
   git tag -d origin/master >/dev/null
   same "stacked: ci.yml checks the base right before the filter" \
-    "if: github.event_name == 'pull_request' env: BASE_NAME: \${{ github.event.pull_request.base.ref }} run: ci/base-check.sh \"\$BASE_NAME\" HEAD \"\$HEAD\" - name: Which jobs have work" \
-    "$(awk '/^  changes:$/ { on = 1; next } /^  [^ ]/ { on = 0 } on' "$workflow" | grep -B 3 -A 1 'run: ci/base-check.sh' | sed 's/^ *//' | paste -sd ' ' -)"
+    "- name: A pull request on another branch holds the newest commit of that branch if: github.event_name == 'pull_request' env: BASE_NAME: \${{ github.event.pull_request.base.ref }} run: ci/base-check.sh \"\$BASE_NAME\" HEAD \"\$HEAD\" - name: Which jobs have work" \
+    "$(awk '/^  changes:$/ { on = 1; next } /^  [^ ]/ { on = 0 } on' "$workflow" | grep -B 4 -A 1 'run: ci/base-check.sh' | sed 's/^ *//' | paste -sd ' ' -)"
   same "stacked: the branch holds its base" "exit 0" "$(based TEST-lower HEAD "$upper")"
 
   git checkout -q --detach "$lower"
@@ -334,6 +334,7 @@ if [[ -z ${SCRIPTS:-} ]]; then
   plant "stacked: the files of the lower branch are tested too" changes.sh 's/\$base\.\.\.\$head/$head^...$head/'
   plant "stacked: a tag with the name origin/master hides no file" ci.yml "s/'refs.remotes.origin/'origin/"
   plant "stacked: ci.yml checks the base right before the filter" ci.yml '/run: ci.base-check.sh/d'
+  plant "stacked: ci.yml checks the base right before the filter" ci.yml '/name: A pull request on another branch/a\        continue-on-error: true'
   plant "stacked: the base has a repair that the branch does not have" base-check.sh 's/^    exit 1$/    exit 0/'
   plant "stacked: an older commit of master is fine" base-check.sh 's/^  exit$/  true/'
   plant "review: a run by the clock" review-list.sh 's/$1 == schedule || //'
