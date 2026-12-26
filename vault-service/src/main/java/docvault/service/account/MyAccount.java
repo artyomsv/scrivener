@@ -22,6 +22,7 @@ class MyAccount {
     private final UserDao users;
     private final Vaults vaults;
     private final AiMonthLimit monthLimit;
+    private volatile AccountView last;
 
     @Inject
     MyAccount(Sql sql, UserDao users, Vaults vaults, AiMonthLimit monthLimit) {
@@ -32,19 +33,24 @@ class MyAccount {
     }
 
     AccountView read() {
-        return sql.asUser(this::view);
+        AccountView before = last;
+        last = sql.asUser(this::view);
+        return before == null ? last : before;
     }
 
     /** Each setting has its own write, so two changes at the same time keep both of them. */
     AccountView change(AccountChange wanted) {
         return sql.asUser(tx -> {
             Optional<VaultId> vault = vaults.mine(tx).map(ref -> ref.id());
-            if (wanted.language() != null) {
-                users.setLanguage(tx, wanted.language(), vault);
-            }
-            if (wanted.hasLimit()) {
-                users.setMonthLimit(tx, wanted.limitUpTo(monthLimit.micros()), vault);
-            }
+            UserRow old = users.mine(tx).orElseThrow(() -> new Refusal(ErrorCode.LOGIN_REQUIRED));
+            Language language =
+                    wanted.language() == null ? Language.of(old.language()) : wanted.language();
+            users.setLanguage(tx, language, vault);
+            Optional<Long> limit =
+                    wanted.hasLimit()
+                            ? wanted.limitUpTo(monthLimit.micros())
+                            : old.monthLimitMicros();
+            users.setMonthLimit(tx, limit, vault);
             return view(tx);
         });
     }

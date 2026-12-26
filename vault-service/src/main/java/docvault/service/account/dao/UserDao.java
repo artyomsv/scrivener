@@ -3,7 +3,6 @@ package docvault.service.account.dao;
 import docvault.service.account.LogUserId;
 import docvault.service.account.UserState;
 import docvault.service.db.Binder;
-import docvault.service.db.ChangeKind;
 import docvault.service.db.Tx;
 import docvault.service.vault.VaultId;
 import docvault.service.web.Language;
@@ -68,7 +67,6 @@ public class UserDao {
     public void setLanguage(Tx tx, Language language, Optional<VaultId> vault) {
         String code = language.name().toLowerCase(Locale.ROOT);
         tx.update(SET_LANGUAGE, statement -> statement.setString(1, code));
-        vault.ifPresent(id -> tx.changed(ChangeKind.ACCOUNT, id.value()));
     }
 
     /** The same for the limit of the AI cost. Empty for the default. */
@@ -76,6 +74,5 @@ public class UserDao {
         tx.update(
                 SET_MONTH_LIMIT,
                 statement -> statement.setObject(1, micros.orElse(null), Types.BIGINT));
-        vault.ifPresent(id -> tx.changed(ChangeKind.ACCOUNT, id.value()));
     }
 }
