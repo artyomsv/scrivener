@@ -19,8 +19,6 @@ public record UnlockMethodContentV1(Optional<String> label, Optional<Integer> ke
 
     @Override
     public String toString() {
-        return "UnlockMethodContentV1[label of "
-                + label.map(String::length).orElse(0)
-                + " characters]";
+        return "UnlockMethodContentV1";
     }
 }
