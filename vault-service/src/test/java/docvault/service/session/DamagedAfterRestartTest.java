@@ -16,6 +16,7 @@ import docvault.service.log.LogLines;
 import docvault.service.ops.TestCertificate;
 import docvault.service.vault.TestUnlock;
 import docvault.service.vault.dao.TestVaults;
+import docvault.service.vault.dao.VaultRef;
 import io.quarkus.test.common.WithTestResource;
 import io.quarkus.test.junit.QuarkusTest;
 import io.vertx.core.json.JsonObject;
@@ -201,16 +202,22 @@ class DamagedAfterRestartTest {
      */
     @Test
     void aVaultThatIsOpenWithAnotherKeyIsDamaged() throws Exception {
-        try (ExecutorService thread = Executors.newSingleThreadExecutor()) {
+        try (ExecutorService threads = Executors.newFixedThreadPool(2)) {
             Future<HttpResponse<String>> answer =
                     rows.asUser(
                             user,
                             tx -> {
                                 tx.update(LOCK_METHODS, Binder.NONE);
                                 Future<HttpResponse<String>> sent =
-                                        thread.submit(() -> browser.get(OPEN));
+                                        threads.submit(() -> browser.get(OPEN));
                                 RowLocks.untilOneWaits();
-                                vaults.open(TestVaults.mine(tx), user, SessionProbe.KEY, () -> {});
+                                VaultRef vault = TestVaults.mine(tx);
+                                // This thread has a transaction, and the opening needs its own.
+                                Future<?> other =
+                                        threads.submit(() ->
+                                                vaults.open(
+                                                        vault, user, SessionProbe.KEY, () -> {}));
+                                done(other::get);
                                 return sent;
                             });
 
