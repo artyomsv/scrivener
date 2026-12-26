@@ -46,8 +46,9 @@ export function useSetup() {
 
   const readId = isBack ? vault.data?.id : undefined;
   // Another tab has made a new vault, and that one has no failed tries.
-  if (readId !== undefined && (wait.vaultId ?? readId) !== readId)
+  if (readId !== undefined && (wait.vaultId ?? readId) !== readId) {
     wait.forget();
+  }
   const vaultId = () => newCode.vaultId() ?? vault.data?.id;
 
   function partNow(): Part {
