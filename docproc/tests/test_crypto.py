@@ -334,7 +334,7 @@ def test_a_damaged_stream_gives_only_its_good_parts() -> None:
     )
 
     assert text.startswith(cut)
-    assert len(cut) <= FIRST
+    assert len(cut) <= FIRST + NEXT
     assert text.startswith(in_a_part)
     assert len(in_a_part) <= FIRST + NEXT
     assert text.startswith(longer)

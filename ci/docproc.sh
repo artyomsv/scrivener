@@ -60,5 +60,6 @@ check() { # title, module and its words...
 check "format of Python" ruff format --no-cache --check .
 check "faults that Ruff knows" ruff check --no-cache .
 check "types of Python" mypy --cache-dir /dev/null
-check "tests of docproc" pytest --verbose
+# The name of each test, but no page of bytes for a red one.
+check "tests of docproc" pytest --override-ini=verbosity_test_cases=1
 exit "$red"

@@ -57,7 +57,7 @@ def no_pause(seconds: float) -> None:
 # --- Which gateway is the right one
 
 
-@pytest.mark.covers("NFR-07", "NFR-21")
+@pytest.mark.covers("NFR-07")
 def test_the_certificate_of_the_unit_is_good(start: Start, unit: Certificate) -> None:
     """The control of the tests below: this server sees a call when there is one."""
     gateway = start(script(Reply(204)))

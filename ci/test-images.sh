@@ -341,7 +341,7 @@ test_docproc() {
   # The packages without a licence text in their folder. "docproc.Dockerfile" adds the text of each.
   same "docproc: each package has its licence text" $'9 packages\nbazel_runfiles\nPyPI~bazel-runfiles.txt' \
     "$(in_image docproc sh -c 'cd /opt/venv/lib/python3*/site-packages && ls -d *.dist-info | wc -l | sed "s/$/ packages/"
-      for one in *.dist-info; do find "$one" -iname "licen*" -type f | grep -q . || echo "${one%%-*}"; done
+      for one in *.dist-info; do find "$one" -type f | grep -iE "/(licen[cs]e|copying)[^/]*$" >/dev/null || echo "${one%%-*}"; done
       ls /licenses/libraries')"
 
   job_network=$(docker network create --internal "test-docproc-$$")

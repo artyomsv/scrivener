@@ -67,11 +67,12 @@ class _Whole:
         self._missing = length
 
     def read(self, size: int = -1) -> bytes:
+        wanted = self._missing if size < 0 else min(size, self._missing)
         try:
-            data = self._response.read(self._missing if size < 0 else min(size, self._missing))
+            data = self._response.read(wanted)
         except (OSError, HTTPException) as error:
             raise _Lost from error
-        if not data and size != 0 and self._missing:
+        if len(data) < wanted:
             raise _Lost
         self._missing -= len(data)
         return data
