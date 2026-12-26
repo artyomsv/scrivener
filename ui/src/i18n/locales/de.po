@@ -1674,7 +1674,7 @@ msgstr "QR-Code des Wiederherstellungsschlüssels"
 
 #. js-lingui-explicit-id
 msgid "recovery_key.show_qr"
-msgstr "Code anzeigen"
+msgstr "QR-Code zeigen"
 
 #. js-lingui-explicit-id
 msgid "recovery_key.keep"
@@ -1787,3 +1787,11 @@ msgstr "Der Tresor hat sich geändert."
 #. js-lingui-explicit-id
 msgid "setup.changed_text"
 msgstr "Ein anderer Tab hat ihn geändert, oder eine Antwort ging verloren. Diese Seite zeigt jetzt den neuen Stand."
+
+#. js-lingui-explicit-id
+msgid "setup.old_paper"
+msgstr "Ein älteres Papier mit einem Wiederherstellungsschlüssel funktioniert nicht mehr."
+
+#. js-lingui-explicit-id
+msgid "setup.old_paper_text"
+msgstr "Vernichten Sie es."

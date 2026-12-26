@@ -1674,7 +1674,7 @@ msgstr "QR code of the recovery key"
 
 #. js-lingui-explicit-id
 msgid "recovery_key.show_qr"
-msgstr "Show code"
+msgstr "Show QR code"
 
 #. js-lingui-explicit-id
 msgid "recovery_key.keep"
@@ -1787,3 +1787,11 @@ msgstr "The vault has changed."
 #. js-lingui-explicit-id
 msgid "setup.changed_text"
 msgstr "Another tab has changed it, or an answer got lost. This page shows the new state now."
+
+#. js-lingui-explicit-id
+msgid "setup.old_paper"
+msgstr "An older paper with a recovery key does not work any more."
+
+#. js-lingui-explicit-id
+msgid "setup.old_paper_text"
+msgstr "Destroy it."

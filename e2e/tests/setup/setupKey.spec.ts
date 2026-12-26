@@ -141,7 +141,12 @@ test(
     await openVault(page);
     await press(page, SHOW);
     await vaultCode.readSheet(keySheet(page));
-    expect(await hasFacts(page, "Key no. 2, 01.01.1970")).toBe(true);
+    // After the reload the page does not know the number of the first paper.
+    expect(await hasFacts(page, "01.01.1970")).toBe(true);
+    expect(await hasFacts(page, "Key no.")).toBe(false);
+    await expect(page.getByRole("main")).toContainText(
+      "An older paper with a recovery key does not work any more. Destroy it.",
+    );
     await page.getByRole("link", { name: "Privacy", exact: true }).click();
     await expect(page).toHaveURL(/\/privacy$/);
     await page.goBack();

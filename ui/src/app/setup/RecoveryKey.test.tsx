@@ -7,6 +7,7 @@ import { makeQueryClient } from "../../api/queryClient";
 import { connectSession } from "../../api/sessionPort";
 import { LiveRegions } from "../../design/primitives/LiveRegions";
 import type { Language } from "../../i18n/language";
+import { switchLanguage } from "../../i18n/switchLanguage";
 import { isHeldByReact } from "../../test/heldByReact";
 import { renderWithText } from "../../test/renderWithText";
 import { watchConsole } from "../../test/watchConsole";
@@ -25,6 +26,9 @@ const KEY_FOR = "Your recovery key opens the vault if the code is lost";
 const SHOW = "Show my recovery key";
 /** V10 of part 01, section 21.2. The secret counts from 0, so nobody can use it. */
 const VAULT_CODE = "000G-40R4-0M30-E209-185G-R38E-1W81-24GK-FVAM";
+const RECOVERY_KEY = VAULT_CODE.replace("FVAM", "PKBN");
+const LOST = "TEST no answer";
+const OLD_PAPER = "An older paper with a recovery key does not work any more.";
 const GROUP = /^[0-9A-HJKMNP-TV-Z]{4}$/;
 
 const CODE = { id: CODE_METHOD, kind: "VAULT_CODE", state: "ACTIVE" };
@@ -78,7 +82,9 @@ beforeEach(() => {
         body: typeof body === "string" ? JSON.parse(body) : null,
       });
     }
-    return Promise.resolve(answerOf(name));
+    return answers[name] === LOST
+      ? Promise.reject(new TypeError("TEST"))
+      : Promise.resolve(answerOf(name));
   });
 });
 
@@ -175,6 +181,7 @@ it("shows the first key after the vault took it, and React never has it", async 
     methodId: NEW_KEY,
   });
   screen.getByText("Key no. 1, 01.01.1970");
+  expect(screen.queryByText(OLD_PAPER)).toBeNull();
   for (const text of [groups.join("-"), groups.join(""), "DV1:"]) {
     expect(isHeldByReact(container, text)).toBe(false);
   }
@@ -203,32 +210,92 @@ it("shows the first key after the vault took it, and React never has it", async 
   expect(container.textContent).not.toContain(groups[0]);
 });
 
-it.each([
-  ["UNTESTED", "Key no. 1, 01.01.1970"],
-  // It can be on a paper, so the new one has another number.
-  ["ENROLLED", "Key no. 2, 01.01.1970"],
-])("replaces an older key: %s", async (state, facts) => {
-  answers["GET /api/vault"] = vaultWith(CODE, {
-    id: OLD_KEY,
-    kind: "RECOVERY_KEY",
-    state,
-  });
+// This page did not make the old key, so it does not know its number.
+it.each(["UNTESTED", "ENROLLED"])(
+  "replaces an older key: %s",
+  async (state) => {
+    answers["GET /api/vault"] = vaultWith(CODE, {
+      id: OLD_KEY,
+      kind: "RECOVERY_KEY",
+      state,
+    });
+    await openStep();
+    press(SHOW);
+    await shownKey();
+    screen.getByText("01.01.1970");
+    screen.getByText(OLD_PAPER);
+    expect(calls[0]?.body).toEqual({ kind: "RECOVERY_KEY", replaces: OLD_KEY });
+  },
+);
+
+it.each(["internal_error", "check_expired", LOST])(
+  "shows no key that the vault did not take, and tries again: %s",
+  async (fault) => {
+    await openStep();
+    answers[PUT_KEY] = fault;
+    press(SHOW);
+    await screen.findByText("No key was made.");
+    expect(screen.queryByRole("region", { name: "Recovery key" })).toBeNull();
+    expect(screen.queryByText(OLD_PAPER)).toBeNull();
+    answers[PUT_KEY] = { state: "USED" };
+    // The service has the method of the first try. No paper has its key.
+    answers["GET /api/vault"] = vaultWith(CODE, {
+      id: NEW_KEY,
+      kind: "RECOVERY_KEY",
+      state: "UNTESTED",
+    });
+    press(SHOW);
+    await shownKey();
+    screen.getByText("Key no. 1, 01.01.1970");
+    expect(screen.queryByText(OLD_PAPER)).toBeNull();
+  },
+);
+
+it("counts the keys that this page has shown", async () => {
   await openStep();
   press(SHOW);
   await shownKey();
-  screen.getByText(facts);
-  expect(calls[0]?.body).toEqual({ kind: "RECOVERY_KEY", replaces: OLD_KEY });
+  act(() => {
+    window.dispatchEvent(new Event("pagehide"));
+  });
+  answers["GET /api/vault"] = vaultWith(CODE, {
+    id: NEW_KEY,
+    kind: "RECOVERY_KEY",
+    state: "ENROLLED",
+  });
+  await heading(CONTINUE);
+  unlock();
+  await heading(KEY_FOR);
+  press(SHOW);
+  await shownKey();
+  screen.getByText("Key no. 2, 01.01.1970");
+  screen.getByText(OLD_PAPER);
 });
 
-it("shows no key that the vault did not take, and tries again", async () => {
+it("keeps the key on its sheet when the language changes", async () => {
   await openStep();
-  answers[PUT_KEY] = "internal_error";
   press(SHOW);
-  await screen.findByText("No key was made.");
-  expect(screen.queryByRole("region", { name: "Recovery key" })).toBeNull();
-  answers[PUT_KEY] = { state: "USED" };
-  press(SHOW);
-  await shownKey();
+  const before = (await shownKey()).join("-");
+  await act(() => switchLanguage("de"));
+  const sheet = await screen.findByRole("region", {
+    name: "Wiederherstellungsschlüssel",
+  });
+  const text = sheet.textContent.replaceAll(/[\s-]/g, "");
+  // Not "toContain": a red test would print the key.
+  const [groups, check] = [before.slice(0, -5), before.slice(-4)];
+  expect(text.includes(groups.replaceAll("-", ""))).toBe(true);
+  expect(text.includes(`Prüfgruppe:${check}`)).toBe(true);
+  expect(document.title).toBe("Wiederherstellungsschlüssel");
+});
+
+it("refuses the recovery key from the paper, and sends nothing", async () => {
+  await open();
+  await heading(CONTINUE);
+  unlock(RECOVERY_KEY);
+  await screen.findByText("This is your recovery key, not your vault code.");
+  expect(calls).toEqual([]);
+  unlock();
+  await heading(KEY_FOR);
 });
 
 it("asks for the code again when the vault is closed", async () => {

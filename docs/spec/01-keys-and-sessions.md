@@ -331,7 +331,7 @@ Both have the same form. The check group is different, so the browser sees which
 | Check group | 4 characters = first 20 bits of SHA-256(ASCII `docvault vault code check v1` + the 20 bytes) | 4 characters = first 20 bits of SHA-256(ASCII `docvault recovery check v1` + the 20 bytes) |
 | Key number | None | `INT`, 1 for the first recovery key of the vault, then +1. Printed, and stored in the locked label |
 | Date | Not a part of the code. The creation day is readable in the method row | Creation day. Printed. The same day is readable in the method row |
-| QR code | None | `DV1:` + 32 characters + 4 characters of the check group + `:` + key number. No URL |
+| QR code | None | `DV1:` + 32 characters + 4 characters of the check group + `:` + key number. The last part is missing if the number is not known. No URL |
 | Kept by the user | In a password app, or on paper | On paper |
 
 Example with the test secret `00 01 02 ... 13` (never use it):

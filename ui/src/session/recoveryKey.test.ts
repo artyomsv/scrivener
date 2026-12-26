@@ -1,4 +1,5 @@
 import { expect, it, vi } from "vitest";
+import { readQrSquares } from "../test/readQrSquares";
 import { qrSquares } from "./qrSquares";
 import { makeRecoveryKey } from "./recoveryKey";
 import { sendUnlockKey } from "./unlockKey";
@@ -44,15 +45,39 @@ it("gives no text without a check, and overwrites its bytes", async () => {
   expect(secrets()).toEqual([new Uint8Array(20)]);
 });
 
-it("draws one square for each dark place of the QR code", () => {
-  const { size, path } = qrSquares("TEST");
-  // The smallest code: 21 squares, with a pattern of 7 in three corners.
-  expect(size).toBe(21);
-  const dark = new Set(
+/** V12 of part 01, section 21.2, in the form of section 7.1. Its secret counts from 0. */
+const QR_TEXT = "DV1:000G40R40M30E209185GR38E1W8124GKPKBN";
+
+/** The places with a dark square, as "x,y". */
+function darkOf(path: string): Set<string> {
+  return new Set(
     [...path.matchAll(/M(\d+) (\d+)h1v1h-1z/g)].map(
       ([, x, y]) => `${x ?? ""},${y ?? ""}`,
     ),
   );
+}
+
+it.each([QR_TEXT, `${QR_TEXT}:1`, `${QR_TEXT}:12`])(
+  "the drawn squares give the text back: %s",
+  (text) => {
+    const { size, path } = qrSquares(text);
+    expect(size).toBe(29);
+    const dark = darkOf(path);
+    const isDark = (x: number, y: number) =>
+      dark.has(`${String(x)},${String(y)}`);
+    expect(readQrSquares(isDark)).toBe(text);
+    // The reader sees each wrong square.
+    expect(() =>
+      readQrSquares((x, y) => isDark(x, y) !== (x === 14 && y === 14)),
+    ).toThrow("The repair bytes do not fit");
+  },
+);
+
+it("draws one square for each dark place of the QR code", () => {
+  const { size, path } = qrSquares("TEST");
+  // The smallest code: 21 squares, with a pattern of 7 in three corners.
+  expect(size).toBe(21);
+  const dark = darkOf(path);
   expect(path.replaceAll(/M\d+ \d+h1v1h-1z/g, "")).toBe("");
   for (const [x, y] of [
     [0, 0],

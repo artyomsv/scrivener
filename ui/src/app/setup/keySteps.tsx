@@ -51,7 +51,7 @@ export function hiddenKeyStep(text: TextFunction, newKey: NewKey): Shown {
 export function shownKeyStep(
   text: TextFunction,
   appName: string,
-  { sheet, facts }: NewKey,
+  { sheet, facts, isReplaced }: NewKey,
   onPrinted: () => void,
 ): Shown {
   return {
@@ -63,6 +63,11 @@ export function shownKeyStep(
           <strong>{text("setup.key_only_now")}</strong>{" "}
           {text("setup.key_leave")}
         </p>
+        {isReplaced && (
+          <NoticeBar tone="warning" title={text("setup.old_paper")}>
+            {text("setup.old_paper_text")}
+          </NoticeBar>
+        )}
         <RecoveryKeySheet ref={sheet} appName={appName} {...facts} />
       </>
     ),
@@ -112,7 +117,8 @@ export function continueStep(
     form: (
       <VaultCodeForm
         key="continue"
-        use="UNLOCK"
+        // Here a recovery key opens nothing, because none is tested yet (part 01, section 7.2).
+        use="TEST"
         look="step"
         appName={appName}
         submitLabel={text("action.unlock")}

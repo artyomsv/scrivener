@@ -179,7 +179,10 @@ export class VaultPaths {
     });
   }
 
-  /** A second method of a kind must name the first one (part 03, section 9). */
+  /**
+   * A second method of a kind must name the first one (part 03, section 9). The real service cannot
+   * replace a saved recovery key yet: it answers vault_locked (artyomsv/scrivener#236).
+   */
   #store(route: Route): object {
     const { kind, ...others } = route.request().postDataJSON() as {
       kind: Kind;

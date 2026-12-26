@@ -21,7 +21,8 @@ export interface RecoveryKeySheetProps {
   ref: Ref<PaperSheet>;
   /** "appName" of GET /api/public-config. */
   appName: string;
-  keyNumber: number;
+  /** Null: nobody knows how many keys were before this one. Then only the day stands on the paper. */
+  keyNumber: number | null;
   /** When the key was made, as a UTC time. */
   madeAt: string;
 }
@@ -119,10 +120,12 @@ export function RecoveryKeySheet({
         <div className={styles["head"]}>
           <h3>{text("recovery_key.sheet", { app: appName })}</h3>
           <p>
-            {text("recovery_key.number", {
-              number: keyNumber,
-              day: formatDay(madeAt),
-            })}
+            {keyNumber === null
+              ? formatDay(madeAt)
+              : text("recovery_key.number", {
+                  number: keyNumber,
+                  day: formatDay(madeAt),
+                })}
           </p>
         </div>
         <div className={styles["key"]}>

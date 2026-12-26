@@ -14,7 +14,7 @@ export interface PaperKey {
  * with a key exists that the vault does not know. Only after the user pressed "Show my recovery key".
  */
 export async function makeRecoveryKey(
-  keyNumber: number,
+  keyNumber: number | null,
   startCheck: () => Promise<StartedCheck>,
 ): Promise<PaperKey> {
   const secret = makeUnlockSecret();
