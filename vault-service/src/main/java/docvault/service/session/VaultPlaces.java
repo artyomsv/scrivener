@@ -31,6 +31,9 @@ final class VaultPlaces {
     private final Map<VaultId, OpenVault> open = new HashMap<>();
     private final Set<VaultId> changing = new HashSet<>();
 
+    /** Open vaults that get a new key now. The database can have it before the memory has it. */
+    private final Set<VaultId> exchanging = new HashSet<>();
+
     VaultPlaces(int most) {
         this.most = most;
     }
@@ -57,6 +60,49 @@ final class VaultPlaces {
         lock.lock();
         try {
             return Optional.ofNullable(open.get(id));
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    /**
+     * True when this vault is open for a session with a key of this epoch. The database was asked
+     * before, so a key change can have ended since then, or its new key comes into the list next.
+     */
+    boolean isOpen(VaultId id, int epoch) {
+        lock.lock();
+        try {
+            OpenVault vault = open.get(id);
+            return vault != null && epoch <= vault.epoch() + (exchanging.contains(id) ? 1 : 0);
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    /** The caller holds the vault for a change of its key. */
+    void startExchange(VaultId id) {
+        lock.lock();
+        try {
+            exchanging.add(id);
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    /**
+     * Else the key before the change would look like an old one, and its vault would be dropped.
+     */
+    void waitForKeyChange(VaultId id) {
+        find(id).ifPresent(vault -> {
+            vault.startUse();
+            vault.endUse();
+        });
+    }
+
+    void endExchange(VaultId id) {
+        lock.lock();
+        try {
+            exchanging.remove(id);
         } finally {
             lock.unlock();
         }
@@ -145,6 +191,7 @@ final class VaultPlaces {
     boolean replace(OpenVault old, OpenVault next) {
         lock.lock();
         try {
+            exchanging.remove(old.id());
             return open.replace(old.id(), old, next);
         } finally {
             lock.unlock();

@@ -962,6 +962,16 @@
     "/api/vault/methods": {
       "post": {
         "operationId": "methodAdd",
+        "parameters": [
+          {
+            "description": "A passed check. Needed when an enrolled method goes away",
+            "in": "header",
+            "name": "X-Docvault-Check",
+            "schema": {
+              "$ref": "#/components/schemas/UUID"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {

@@ -10,6 +10,7 @@ import docvault.service.vault.dao.VaultRow;
 import docvault.service.web.ErrorCode;
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -50,14 +51,12 @@ class ActionChecks {
 
     private Decision<CheckView> pass(
             Tx tx, KeyRequest request, VaultRow vault, MethodId id, byte[] body, OpenVault open) {
-        if (!lists.isOurs(tx, vault, open)) {
+        List<StoredMethod> all = methods.all(tx, vault.ref());
+        if (lists.check(tx, vault, all, open).isEmpty()) {
             return damaged(tx, request);
         }
         StoredMethod method =
-                methods.all(tx, vault.ref()).stream()
-                        .filter(one -> one.id().equals(id))
-                        .findFirst()
-                        .orElseThrow();
+                all.stream().filter(one -> one.id().equals(id)).findFirst().orElseThrow();
         Optional<KeyBytes> found;
         try (KeyBytes unlockKey = KeyBytes.copyOf(body)) {
             found = VaultKeyTests.open(unlockKey, vault.ref(), method);

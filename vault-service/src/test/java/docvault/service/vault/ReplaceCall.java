@@ -85,6 +85,21 @@ record ReplaceCall(UnlockUsers users, User user, String code, String paper) {
     }
 
     /**
+     * A new method without a label.
+     *
+     * @param old null for the first one of its kind
+     * @param check null for a request without a check
+     */
+    HttpResponse<String> add(MethodKind kind, String old, String check)
+            throws IOException, InterruptedException {
+        JsonObject body = new JsonObject().put("kind", kind.name());
+        if (old != null) {
+            body.put("replaces", old);
+        }
+        return send(user.browser, body, check, UUID.randomUUID().toString());
+    }
+
+    /**
      * @param check null for a request without a check
      */
     private static HttpResponse<String> send(

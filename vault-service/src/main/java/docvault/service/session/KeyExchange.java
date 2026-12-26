@@ -32,6 +32,7 @@ final class KeyExchange {
     <T> T run(SessionName session, NewKeyWork<T> work) {
         Optional<OpenVault> placed = Optional.empty();
         OpenVault old = startChange();
+        places.startExchange(id);
         try (KeyBytes key = KeyBytes.random()) {
             OpenVault next = old.withNextKey(key);
             next.startUse();
@@ -49,6 +50,7 @@ final class KeyExchange {
                 }
             }
         } finally {
+            places.endExchange(id);
             old.endChange();
             // A lock during the change left the vault to us.
             placed.ifPresentOrElse(vaults::check, () -> vaults.timeLeftOrDrop(old));

@@ -100,7 +100,9 @@ public class VaultSessionDao {
 
     private static final String VALID =
             """
-            SELECT id, vault_id, epoch, idle_ends_at, total_ends_at FROM session.vault_session
+            SELECT id, vault_id, epoch, idle_ends_at, total_ends_at,
+                   (SELECT v.epoch FROM vault.vault v WHERE v.id = vault_id) AS vault_epoch
+              FROM session.vault_session
              WHERE lookup_id = ? AND sub = current_setting('docvault.sub') AND sid = ?
                AND now() < least(idle_ends_at, total_ends_at)
             """;
@@ -261,6 +263,7 @@ public class VaultSessionDao {
                 new VaultSessionId(row.getObject("id", UUID.class)),
                 new VaultId(row.getObject("vault_id", UUID.class)),
                 row.getInt("epoch"),
+                row.getInt("vault_epoch"),
                 readEnds(row));
     }
 

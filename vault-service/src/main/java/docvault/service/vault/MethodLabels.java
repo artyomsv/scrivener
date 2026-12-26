@@ -9,6 +9,7 @@ import docvault.service.db.Tx;
 import docvault.service.session.OpenVault;
 import docvault.service.vault.dao.DataKeyDao;
 import docvault.service.vault.dao.UnlockMethodDao;
+import docvault.service.vault.dao.VaultDao;
 import docvault.service.vault.dao.VaultRef;
 import docvault.service.web.ErrorCode;
 import docvault.service.web.Refusal;
@@ -32,13 +33,15 @@ class MethodLabels {
     private static final String TYPE = FORMAT.recordType();
 
     /** Also the number of a recovery key that has none in its content. */
-    private static final int FIRST = 1;
+    static final int FIRST = 1;
 
+    private final VaultDao vaults;
     private final UnlockMethodDao methods;
     private final DataKeyDao dataKeys;
 
     @Inject
-    MethodLabels(UnlockMethodDao methods, DataKeyDao dataKeys) {
+    MethodLabels(VaultDao vaults, UnlockMethodDao methods, DataKeyDao dataKeys) {
+        this.vaults = vaults;
         this.methods = methods;
         this.dataKeys = dataKeys;
     }
@@ -101,6 +104,7 @@ class MethodLabels {
             byte[] locked = SUITE.lock(dataKey, FORMAT.write(content), context(vault, name));
             methods.saveContent(tx, vault, id, locked);
         }
+        number.ifPresent(given -> vaults.raiseKeyNumber(tx, vault, given));
         return content;
     }
 
@@ -135,7 +139,8 @@ class MethodLabels {
         if (kind != MethodKind.RECOVERY_KEY) {
             return Optional.empty();
         }
-        int last = 0;
+        // The keys of before can be gone.
+        int last = vaults.lastKeyNumber(tx, vault);
         for (StoredMethod key : all) {
             if (key.kind() != MethodKind.RECOVERY_KEY) {
                 continue;

@@ -171,6 +171,22 @@ public final class TestMemory implements AutoCloseable {
         connections.failNextCommit(state);
     }
 
+    /** The thread of the next transaction of a user stops after its commit and does this. */
+    void afterNextCommit(Runnable work) {
+        connections.afterNextCommit(work);
+    }
+
+    /** What the check at the start of a request says. */
+    boolean isOpenFor(VaultRef vault, SessionName session) {
+        return vaults.isOpen(stored(vault, session));
+    }
+
+    StoredSession stored(VaultRef vault, SessionName session) {
+        return users.asUser(
+                        userOf(vault), tx -> SESSIONS.valid(tx, session.lookupId(), session.sid()))
+                .orElseThrow();
+    }
+
     public String userOf(VaultRef vault) {
         return owners.get(vault.id());
     }
