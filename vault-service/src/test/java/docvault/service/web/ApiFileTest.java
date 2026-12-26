@@ -66,7 +66,9 @@ class ApiFileTest {
         JsonObject operation = operation("/api/test-needs/open", "get");
 
         assertEquals("V", operation.getString("x-needs"));
-        assertEquals("EXPORT", operation.getString("x-fresh-check"));
+        assertEquals(
+                new JsonArray(List.of("EXPORT")),
+                operation("/api/test-needs/fresh/once", "post").getJsonArray("x-fresh-check"));
         assertEquals(true, operation.getBoolean("x-idempotent"));
         assertEquals(
                 new JsonArray(List.of("not_found", "state_conflict")),

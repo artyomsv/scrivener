@@ -73,6 +73,9 @@ class ChangedVaultTest {
                         + " get_byte(locked_content, 20) # 1)",
                 "UPDATE vault.data_key SET locked_key = set_byte(locked_key, 20,"
                         + " get_byte(locked_key, 20) # 1)",
+                // An unknown format, so nobody can stop the alarm with one byte.
+                "UPDATE vault.vault SET locked_content = set_byte(locked_content, 0, 2)",
+                "UPDATE vault.data_key SET locked_key = set_byte(locked_key, 0, 2)",
                 "DELETE FROM vault.data_key"
             })
     void aChangedVaultStaysClosed(String change) throws Exception {

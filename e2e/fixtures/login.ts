@@ -36,12 +36,22 @@ export async function expectStartPage(page: Page): Promise<void> {
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
 }
 
-/** The start page after a login. The cookies are secret values of the user. */
+/** The start page of an open vault. The cookies are secret values of the user. */
+export async function expectOpened(page: Page, user: TestUser): Promise<void> {
+  await expectStartPage(page);
+  addCookies(user, await page.context().cookies());
+}
+
+/**
+ * The app after a login. A user without a vault goes from the start page to the set-up at once, and a
+ * browser can be faster than the test. The cookies are secret values of the user.
+ */
 export async function expectSignedIn(
   page: Page,
   user: TestUser,
 ): Promise<void> {
-  await expectStartPage(page);
+  await expect.poll(() => placeOf(page)).toMatch(/^app \/(?:setup)?$/);
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   addCookies(user, await page.context().cookies());
 }
 
@@ -104,13 +114,21 @@ export function codeField(page: Page, language: LoginLanguage = "en"): Locator {
   return page.getByRole("textbox", { name: code, exact: true });
 }
 
+/**
+ * With a click, as a person does it. Firefox writes a warning about a site that sends a person to another
+ * one without a click.
+ */
 export async function sendPassword(
   page: Page,
   user: TestUser,
   language: LoginLanguage = "en",
 ): Promise<void> {
   const words = LOGIN_WORDS[language];
-  await page.goto(`/api/auth/login?ui_locales=${language}`);
+  await page.goto("/");
+  if (language === "de") {
+    await page.getByRole("button", { name: "Deutsch", exact: true }).click();
+  }
+  await page.getByRole("link", { name: words.logIn, exact: true }).click();
   await enter(
     page.getByRole("textbox", { name: words.user, exact: true }),
     user.name,
@@ -130,6 +148,25 @@ export async function signIn(page: Page, user: TestUser): Promise<void> {
   await sendPassword(page, user);
   await sendCode(page, codeOf(user));
   await expectSignedIn(page, user);
+}
+
+/**
+ * A second login of the same user. Keycloak takes each one-time code only once, and it takes the one of the
+ * next 30 seconds early. "path" is where the app then leads the user.
+ */
+export async function signInAgain(
+  page: Page,
+  user: TestUser,
+  path: `/${string}`,
+): Promise<void> {
+  if (user.key === undefined)
+    throw new Error("This user has no second factor.");
+  const code = oneTimeCode(user.key, Date.now() / 1000 + 30);
+  user.secrets.add(code);
+  await sendPassword(page, user);
+  await sendCode(page, code);
+  await expect.poll(() => placeOf(page)).toBe(`app ${path}`);
+  addCookies(user, await page.context().cookies());
 }
 
 /** What the picture on the page holds for the authenticator app. No text of the page shows it. */

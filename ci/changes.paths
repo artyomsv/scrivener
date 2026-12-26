@@ -100,6 +100,7 @@ extra deploy/images.lock           java-services local-init ui cluster scan-test
 extra deploy/local/                local-init
 extra deploy/images/               local-init
 extra deploy/ops/                  local-init
+extra deploy/signatures/           local-init
 extra deploy/ops/*.sql             java-services
 extra deploy/local/init.sh         ui
 extra deploy/helm/                 cluster
@@ -127,6 +128,9 @@ extra ci/accounts-right-cases.sh   local-init
 extra ci/test-stack.sh             local-init
 extra ci/dump-stream-cases.sh      local-init
 extra ci/tls-cases.sh              local-init
+extra ci/test-signatures.sh        local-init
+extra ci/signatures-in-container.sh  local-init
+extra ci/planted-faults.sh         local-init
 extra ci/tls/                      local-init
 extra ci/build.sh                  local-init
 extra ci/made-files.sh             made-files

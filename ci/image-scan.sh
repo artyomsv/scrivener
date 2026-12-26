@@ -58,20 +58,23 @@ report() { # name of the image, name of the report, word of Trivy, its argument.
   echo "image-scan: $name has $parts parts"
 }
 
-# A row for an image that we do not have is dead. An image on one of these bases needs its row, or the scan
+# A row for an image that we do not have is dead. An image on a base of the list needs its row, or the scan
 # would be silent about the biggest program in it.
 check_programs() {
-  local images image base program
+  local images image base program found
   images=$(ci/image-names.sh) || exit 2
   while read -r image _; do
-    grep -qxF -- "$image" <<<"$images" || fail "ci/image-programs: there is no image '$image'"
+    [[ $image == base ]] || grep -qxF -- "$image" <<<"$images" || fail "ci/image-programs: there is no image '$image'"
   done <"$work/programs"
   while read -r base program; do
+    found=0
     while read -r image; do
+      found=1
       grep -qE "^$image +$program +" "$work/programs" || fail "ci/image-programs: $image has no row for $program"
     done < <(awk -v base="\"target:$base\"" '/^target "/ { gsub(/"/, "", $2); name = $2 } index($0, base) { print name }' \
       deploy/images/docker-bake.hcl)
-  done <<<$'base-jre java\ndocproc-base python'
+    [[ $found -eq 1 ]] || fail "ci/image-programs: no image stands on the base '$base'"
+  done < <(sed -nE 's/^base +//p' "$work/programs")
 }
 
 # Prints a parts list with the programs of an image, or nothing when it has none. Bitnami writes the fourth
