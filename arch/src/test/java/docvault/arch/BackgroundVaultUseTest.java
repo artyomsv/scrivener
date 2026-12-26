@@ -42,11 +42,7 @@ class BackgroundVaultUseTest extends ArchitectureTest {
                 List.of(
                         fault("vaults.withVault(id, work);"),
                         fault("vaults.withVault(id, (tx, ref, open) -> b(tx, ref));"),
-                        fault(
-                                "vaults\n"
-                                    + ".<String> withVault (\n"
-                                    + "id,\n"
-                                    + "(tx, ref, open) -> { b(c, d); });"),
+                        fault("vaults\n.<String> withVault (\nid,\n(tx, ref) -> { b(c, d); });"),
                         fault("vaults.withVault(id(b, c), work);"),
                         fault("vaults.withVault(id, new Work<Map<A, B>, C>());"),
                         fault("vaults.withVault(id, /* session, */ work);"),

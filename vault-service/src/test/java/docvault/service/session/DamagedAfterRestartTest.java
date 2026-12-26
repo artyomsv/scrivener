@@ -220,7 +220,8 @@ class DamagedAfterRestartTest {
     }
 
     private void change(String sql) {
-        assertEquals(1, users.asUser(user, tx -> tx.update(sql, Binder.NONE)), sql);
+        int changed = users.asUser(user, tx -> tx.update(sql, Binder.NONE));
+        assertEquals(1, changed, sql);
     }
 
     /** For a place that permits no checked exception. */
