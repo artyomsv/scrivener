@@ -3,11 +3,15 @@ package docvault.service.web;
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import docvault.arch.Covers;
+import docvault.service.account.TestBrowser;
 import docvault.service.db.PoolSettings;
 import docvault.service.ops.TestCertificate;
+import docvault.service.ops.TestTokenKey;
 import io.quarkus.test.common.WithTestResource;
 import io.quarkus.test.junit.QuarkusTest;
 import java.io.IOException;
@@ -92,7 +96,17 @@ class LoginPathsTest {
         TestApi.assertHeaders(response);
     }
 
-    /** Between the login and the callback, the cookie has the state and the PKCE verifier. */
+    @Test
+    void eachLoginHasItsOwnNonce() throws Exception {
+        String first = queryOfKeycloak(api.get(LOGIN)).get("nonce");
+        String second = queryOfKeycloak(api.get(LOGIN)).get("nonce");
+
+        assertNotNull(first);
+        assertNotNull(second);
+        assertNotEquals(first, second);
+    }
+
+    /** Between the login and the callback, the cookie has the state, the nonce and the verifier. */
     @Test
     void theCookieIsOnlyForTheApiAndNotForScripts() throws Exception {
         String cookie = stateCookie(api.get(LOGIN));
@@ -166,6 +180,28 @@ class LoginPathsTest {
 
         assertAtTheStartPage(back);
         assertFalse(back.headers().toString().contains("CANARY-"), () -> back.headers().toString());
+    }
+
+    /** FreshLogins trusts the nonce, so it must be the one of this login. */
+    @Test
+    void aTokenWithAnotherNonceIsRefused() throws Exception {
+        HttpResponse<String> login = api.get(LOGIN);
+        String right = queryOfKeycloak(login).get("nonce");
+
+        assertEquals(
+                "https://localhost:" + TestApi.PORT + CALLBACK,
+                TestApi.header(backWith(login, right), "Location"));
+        assertAtTheStartPage(backWith(api.get(LOGIN), right));
+    }
+
+    private HttpResponse<String> backWith(HttpResponse<String> login, String nonce)
+            throws IOException, InterruptedException {
+        String person = TestBrowser.person("TEST-user", "TEST-sid");
+        String code = TestTokenKey.code(person + ", \"nonce\": \"" + nonce + "\"", person);
+        String path = CALLBACK + "?code=" + code + "&state=";
+        return api.send(
+                api.request("GET", path + queryOfKeycloak(login).get("state"), "")
+                        .header("Cookie", stateCookie(login).split(";", 2)[0]));
     }
 
     /** Keycloak answers, so the page must not say that it does not. */
