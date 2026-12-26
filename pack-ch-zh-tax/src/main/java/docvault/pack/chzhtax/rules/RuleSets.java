@@ -36,6 +36,7 @@ public final class RuleSets {
                                             IncomeTexts.GERMAN,
                                             JobTexts.GERMAN,
                                             AssetTexts.GERMAN,
+                                            PremiumTexts.GERMAN,
                                             AttachmentTexts.GERMAN)
                                     .flatMap(texts -> texts.entrySet().stream()))
                     .collect(Collectors.toUnmodifiableMap(Map.Entry::getKey, Map.Entry::getValue));

@@ -636,7 +636,6 @@ What is still running at the lock:
 | `vaultId`, `sub` | From the protected DAO at unlock |
 | `epoch`, `vaultKey` | Current key |
 | `oldVaultKey`, `oldEpoch` | Only while a key change runs |
-| `index` | Owned by part 05. Also the data keys that part 05, section 14.4 prepares for the save at the lock |
 | `endsAt` | Largest end of all valid sessions. Only the timer holds it |
 | Lock | One read-write lock: uses take the read side; key change and drop take the write side |
 
@@ -654,6 +653,7 @@ public interface VaultWork<T> {
 }
 
 public final class OpenVault {
+    public void requireUse();                                              // refuses a thread in no use
     public KeyBytes openDataKey(LockedDataKey row);
     public byte[] lockDataKey(DataKeyName name, KeyBytes dataKey);         // current epoch
     public LockedKey lockResultSecret(JobId job, KeyBytes secret);
@@ -662,6 +662,8 @@ public final class OpenVault {
 ```
 
 An architecture test (T-ARC-39) refuses a field of type `OpenVault` outside the package `session`. The object also refuses a thread that is in no use of it. The last two methods come with the job tables. The events `VaultOpened` and `VaultClosed` tell the job engine and the search (parts 04, 05).
+
+The search index is not in this object, because the package `session` knows no other feature. `docvault.service.search.VaultIndexes` holds one index per open vault, from `VaultOpened` to `VaultClosed` (part 05, section 14.1). It gives an index only for an `OpenVault` and only to a thread that uses it. The data keys that part 05, section 14.4 prepares for the save at the lock are with the index too.
 
 Rules for the 8 places:
 
