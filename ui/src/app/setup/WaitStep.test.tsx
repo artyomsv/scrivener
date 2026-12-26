@@ -55,7 +55,11 @@ async function expectWait(button: string, title: string): Promise<void> {
   await screen.findByText("Too many tries.");
   screen.getByText("Wait 2 minutes.");
   screen.getByText("Possible again in 2 minutes.");
-  expect(document.activeElement).toBe(await heading(title));
+  const place = await heading(title);
+  // React moves the focus after the words are there.
+  await waitFor(() => {
+    expect(document.activeElement).toBe(place);
+  });
   const { length } = service.calls;
   const off = screen.getByRole("button", { name: button });
   expect(off.getAttribute("aria-disabled")).toBe("true");
