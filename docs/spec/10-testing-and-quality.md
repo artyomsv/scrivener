@@ -321,7 +321,7 @@ The old test IDs of the passkey (group `PRF`) are not used again.
 | T-SES-08 | Cookie attributes. New secret at each unlock. The table holds no direct form of the cookie |
 | T-SES-09 | Session list with start time and device type; end one session |
 | T-SES-10 | L60 and L61: one more unlock gives `vault_capacity_reached`; open vaults keep working |
-| T-SES-11 | Login without role, without second factor, with an expired token. No page or path with user data opens without login |
+| T-SES-11 | Login without role, without second factor, with an expired token. No page or path with user data opens without login. A fresh login with `prompt=login` |
 
 ---
 
@@ -698,7 +698,7 @@ Tests that are not in the tables (for example T-ARC-14 or T-SES-08) guard a cont
 | FR-13 | M | 08, 03 | T-UIX-07 |
 | FR-14 | M | 01, 08 | T-VCO-10, T-VCO-03, T-VCO-06 |
 | FR-15 | M | 01, 08 | T-SES-09 |
-| FR-16 | M | 01, 05 | T-DOC-13 |
+| FR-16 | M | 01, 05 | T-DOC-13, T-SES-11 |
 | FR-17 | M | 01 | T-VCO-01, T-VCO-05, T-VCO-06 |
 | FR-18 | M | 01 | T-VCO-09 |
 | FR-20 | M | 05, 08 | T-UPL-01, T-UIX-01 |
