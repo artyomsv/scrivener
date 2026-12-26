@@ -97,6 +97,22 @@ final class WallRows {
                 VALUES ('{id}', '{vault}', gen_random_uuid(), 'upload', '{id}', 'UPLOAD_FILE', 256)
                 """);
         inserts.put(
+                "vault.upload",
+                "INSERT INTO vault.upload (id, vault_id, locked_content)"
+                        + " VALUES ('{id}', '{vault}', '\\x01')");
+        inserts.put(
+                "vault.document",
+                "INSERT INTO vault.document (id, vault_id, upload_id, locked_content)"
+                        + " VALUES ('{id}', '{vault}', '{id}', '\\x01')");
+        inserts.put(
+                "vault.index_snapshot",
+                "INSERT INTO vault.index_snapshot (vault_id, padded_bytes, locked_content)"
+                        + " VALUES ('{vault}', 0, '\\x01')");
+        inserts.put(
+                "vault.deletion_task",
+                "INSERT INTO vault.deletion_task (id, sub, vault_id, target_type, target_id)"
+                        + " VALUES ('{id}', '{sub}', '{vault}', 'UPLOAD', '{id}')");
+        inserts.put(
                 "vault.period",
                 "INSERT INTO vault.period (id, vault_id, locked_content)"
                         + " VALUES ('{id}', '{vault}', '\\x01')");
