@@ -58,12 +58,20 @@ msgid "setup.stop_goes_on"
 msgstr "Dann geht die Einrichtung weiter."
 
 #. js-lingui-explicit-id
+msgid "setup.stop_with_code"
+msgstr "Dann geht die Einrichtung weiter. Sie brauchen auch Ihren Tresorcode."
+
+#. js-lingui-explicit-id
+msgid "setup.logging_out"
+msgstr "Sie werden abgemeldet..."
+
+#. js-lingui-explicit-id
 msgid "setup.stop_code"
-msgstr "Ihr Tresorcode ist nicht geprüft und geht deshalb verloren. Die App macht dann einen neuen. Wenn Sie diesen Code gespeichert haben, löschen Sie ihn."
+msgstr "Wenn die Prüfung Ihres Tresorcodes nicht zu Ende war, macht die App beim nächsten Mal einen neuen Code. Behalten Sie den gespeicherten Code, bis die App Ihnen einen neuen zeigt."
 
 #. js-lingui-explicit-id
 msgid "setup.stop_key"
-msgstr "Ihr Tresorcode bleibt. Ihr Wiederherstellungsschlüssel ist nicht geprüft und geht deshalb verloren. Die App macht dann einen neuen. Wenn Sie diesen Schlüssel auf Papier haben, vernichten Sie das Papier."
+msgstr "Ihr Tresorcode bleibt, und Sie brauchen ihn dann auch. Wenn die Prüfung Ihres Wiederherstellungsschlüssels nicht zu Ende war, macht die App beim nächsten Mal einen neuen Schlüssel. Behalten Sie das Papier, bis die App Ihnen einen neuen Schlüssel zeigt."
 
 #. js-lingui-explicit-id
 msgid "setup.stop_ready"

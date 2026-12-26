@@ -1,5 +1,6 @@
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it } from "vitest";
+import { RouterProvider as LinkProvider } from "react-aria-components";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   heading,
   open,
@@ -14,9 +15,31 @@ import { renderWithText } from "../../test/renderWithText";
 import { StopSetup } from "./StopSetup";
 
 const LATER = "Stop and continue later";
-const CODE_LOST = /^Your vault code is not tested, so it is lost\./;
-const KEY_LOST = /^Your vault code stays\. Your recovery key is not tested/;
+const KEEP_CODE =
+  "If the test of your vault code did not end, the app makes a new code the next time. Keep the code that you saved until the app shows you a new one.";
+const KEEP_KEY =
+  "Your vault code stays, and you need it too. If the test of your recovery key did not end, the app makes a new key the next time. Keep the paper until the app shows you a new key.";
 const GOES_ON = "The set-up then goes on.";
+const WITH_CODE = `${GOES_ON} You also need your vault code.`;
+/** Nobody knows here that a code or key is of no use, so nobody may be told to end it. */
+const ORDERS =
+  /delete|destroy|throw|remove|lost|of no use|lösch|vernicht|zerstör|zerreiss|wegwerf|entfern|verloren|nützt/i;
+
+const PARTS = [
+  "PRIVACY",
+  "LOADING",
+  "HIDDEN",
+  "SHOWN",
+  "AGAIN",
+  "CHECK",
+  "ENDED",
+  "CONTINUE",
+  "KEY_ENDED",
+  "KEY_HIDDEN",
+  "KEY_SHOWN",
+  "KEY_CHECK",
+  "WARNING",
+];
 
 beforeEach(startService);
 
@@ -24,12 +47,15 @@ describe("the question before the logout", () => {
   it.each([
     ["PRIVACY", GOES_ON],
     ["HIDDEN", GOES_ON],
-    ["SHOWN", CODE_LOST],
-    ["CHECK", CODE_LOST],
-    ["CONTINUE", GOES_ON],
-    ["KEY_HIDDEN", GOES_ON],
-    ["KEY_SHOWN", KEY_LOST],
-    ["KEY_CHECK", KEY_LOST],
+    ["AGAIN", GOES_ON],
+    ["ENDED", GOES_ON],
+    ["SHOWN", KEEP_CODE],
+    ["CHECK", KEEP_CODE],
+    ["CONTINUE", WITH_CODE],
+    ["KEY_ENDED", WITH_CODE],
+    ["KEY_HIDDEN", WITH_CODE],
+    ["KEY_SHOWN", KEEP_KEY],
+    ["KEY_CHECK", KEEP_KEY],
     ["WARNING", "Your vault is ready. You then open it with your vault code."],
   ])("in the part %s", async (part, sentence) => {
     await renderWithText(<StopSetup part={part} />, "en");
@@ -40,6 +66,51 @@ describe("the question before the logout", () => {
     screen.getByText(sentence);
     const logOut = screen.getByRole("link", { name: "Log out" });
     expect(logOut.getAttribute("href")).toBe("/api/auth/logout");
+  });
+
+  it.each(["en", "de"] as const)(
+    "never tells the person to end a code or a paper: %s",
+    async (language) => {
+      const words = { en: LATER, de: "Aufhören und später weitermachen" };
+      for (const part of PARTS) {
+        const { unmount } = await renderWithText(
+          <StopSetup part={part} />,
+          language,
+        );
+        press(words[language]);
+        const { textContent } = await screen.findByRole("dialog");
+        expect(textContent.length).toBeGreaterThan(100);
+        expect(textContent).not.toMatch(ORDERS);
+        unmount();
+      }
+    },
+  );
+
+  it("shows the logout while it runs, and nobody can stop it", async () => {
+    const navigate = vi.fn();
+    await renderWithText(
+      <LinkProvider navigate={navigate}>
+        <StopSetup part="CHECK" />
+      </LinkProvider>,
+      "en",
+    );
+    press(LATER);
+    fireEvent.click(await screen.findByRole("link", { name: "Log out" }));
+    await screen.findByRole("button", { name: /^Logging you out/ });
+    expect(navigate).toHaveBeenCalledTimes(1);
+    expect(navigate.mock.calls[0]?.[0]).toBe("/api/auth/logout");
+    expect(screen.queryByRole("button", { name: "Stay here" })).toBeNull();
+    fireEvent.keyDown(document.activeElement ?? document.body, {
+      key: "Escape",
+    });
+    screen.getByRole("dialog");
+    // "Back" can bring this page again.
+    act(() => {
+      window.dispatchEvent(new Event("pagehide"));
+    });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    press(LATER);
+    await screen.findByRole("link", { name: "Log out" });
   });
 });
 
@@ -57,7 +128,7 @@ it("stays on the page with the key after Escape and after the button", async () 
     },
   ]) {
     press(LATER);
-    await screen.findByText(KEY_LOST);
+    await screen.findByText(KEEP_KEY);
     leave();
     expect(screen.queryByRole("dialog")).toBeNull();
     await heading("Print this key now");
@@ -67,7 +138,9 @@ it("stays on the page with the key after Escape and after the button", async () 
 it("has the question in German", async () => {
   const { container } = await renderWithText(<StopSetup part="SHOWN" />, "de");
   press("Aufhören und später weitermachen");
-  await screen.findByText(/^Ihr Tresorcode ist nicht geprüft/);
+  await screen.findByText(
+    /^Wenn die Prüfung Ihres Tresorcodes nicht zu Ende war/,
+  );
   expect(container.ownerDocument.body.textContent).not.toMatch(
     /(setup|action)\.[a-z]/,
   );

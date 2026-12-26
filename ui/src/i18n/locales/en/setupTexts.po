@@ -57,12 +57,20 @@ msgid "setup.stop_goes_on"
 msgstr "The set-up then goes on."
 
 #. js-lingui-explicit-id
+msgid "setup.stop_with_code"
+msgstr "The set-up then goes on. You also need your vault code."
+
+#. js-lingui-explicit-id
+msgid "setup.logging_out"
+msgstr "Logging you out..."
+
+#. js-lingui-explicit-id
 msgid "setup.stop_code"
-msgstr "Your vault code is not tested, so it is lost. The app then makes a new one. If you saved this code, delete it."
+msgstr "If the test of your vault code did not end, the app makes a new code the next time. Keep the code that you saved until the app shows you a new one."
 
 #. js-lingui-explicit-id
 msgid "setup.stop_key"
-msgstr "Your vault code stays. Your recovery key is not tested, so it is lost. The app then makes a new one. If you have this key on paper, destroy the paper."
+msgstr "Your vault code stays, and you need it too. If the test of your recovery key did not end, the app makes a new key the next time. Keep the paper until the app shows you a new key."
 
 #. js-lingui-explicit-id
 msgid "setup.stop_ready"

@@ -3,6 +3,7 @@ import { compareWithReference } from "../../fixtures/reference.ts";
 import { expect, test } from "../../fixtures/vaultCode.ts";
 import {
   newCodeField,
+  openVault,
   press,
   showCode,
   turnOnSetup,
@@ -16,13 +17,18 @@ const WORDS = {
     read: "I have read this",
     show: "Show my vault code",
     later: "Stop and continue later",
-    lost: "Your vault code is not tested, so it is lost.",
+    keep: "Keep the code that you saved until the app shows you a new one.",
+    showKey: "Show my recovery key",
+    keepKey: "Keep the paper until the app shows you a new key.",
   },
   de: {
     read: "Ich habe das gelesen",
     show: "Meinen Tresorcode anzeigen",
     later: "Aufhören und später weitermachen",
-    lost: "Ihr Tresorcode ist nicht geprüft und geht deshalb verloren.",
+    keep: "Behalten Sie den gespeicherten Code, bis die App Ihnen einen neuen zeigt.",
+    showKey: "Meinen Wiederherstellungsschlüssel anzeigen",
+    keepKey:
+      "Behalten Sie das Papier, bis die App Ihnen einen neuen Schlüssel zeigt.",
   },
 };
 
@@ -42,7 +48,7 @@ test(
     await page.keyboard.press("Enter");
     await expect(dialog.getByRole("heading")).toBeFocused();
     await expect(dialog).toContainText("This logs you out.");
-    await expect(dialog).toContainText(WORDS.en.lost);
+    await expect(dialog).toContainText(WORDS.en.keep);
     await page.keyboard.press("Escape");
     await expect(dialog).toHaveCount(0);
     await expect(later).toBeFocused();
@@ -59,10 +65,44 @@ test(
   },
 );
 
+test(
+  "the logout shows that it runs, and nobody can stop it",
+  { tag: ["@pr", "@NFR-65"] },
+  async ({ page }) => {
+    await new VaultPaths().start(page);
+    await turnOnSetup(page);
+    let answer = (): void => undefined;
+    const held = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    await page.route("**/api/auth/logout", async (route) => {
+      await held;
+      // The browser stays on the page.
+      await route.fulfill({ status: 204 });
+    });
+    await page.goto("/setup");
+    await press(page, WORDS.en.read);
+    await press(page, WORDS.en.later);
+    const dialog = page.getByRole("dialog");
+    await dialog
+      .getByRole("link", { name: "Log out", exact: true })
+      .click({ noWaitAfter: true });
+    await expect(
+      dialog.getByRole("button", { name: /^Logging you out/ }),
+    ).toBeVisible();
+    await expect(dialog.getByRole("button", { name: "Stay here" })).toHaveCount(
+      0,
+    );
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeVisible();
+    answer();
+  },
+);
+
 for (const language of ["en", "de"] as const) {
   test.describe(() => {
     test.use({ locale: language === "en" ? "en-GB" : "de-CH" });
-    const { read, show, later, lost } = WORDS[language];
+    const { read, show, later, keep, showKey, keepKey } = WORDS[language];
 
     test(
       `T-REF-01, T-A11-01, T-A11-03 and T-A11-05 on the question before the logout: ${language}`,
@@ -75,7 +115,7 @@ for (const language of ["en", "de"] as const) {
         await press(page, read);
         await press(page, show);
         await press(page, later);
-        await expect(page.getByRole("dialog")).toContainText(lost);
+        await expect(page.getByRole("dialog")).toContainText(keep);
         const files = await compareWithReference(
           page,
           "leave-unsaved",
@@ -84,6 +124,40 @@ for (const language of ["en", "de"] as const) {
         );
         expect(files).toHaveLength(2);
         // The component library speaks a busy button in an element of its own for 7 seconds.
+        await page.clock.runFor("10");
+        expect(await pageFaults(page, "P02")).toEqual([]);
+      },
+    );
+
+    test(
+      `T-A11-01, T-A11-03 and T-A11-05 on the question with the longest text: ${language}`,
+      { tag: ["@pr", "@NFR-65"] },
+      async ({ page }) => {
+        await page.clock.install();
+        const paths = new VaultPaths();
+        paths.save("ACTIVE");
+        await paths.start(page);
+        await turnOnSetup(page);
+        await page.goto("/setup");
+        await openVault(page);
+        await press(page, showKey);
+        await press(page, later);
+        const dialog = page.getByRole("dialog");
+        await expect(dialog).toContainText(keepKey);
+        await page.setViewportSize({ width: 390, height: 844 });
+        const [link, button] = await Promise.all(
+          [dialog.getByRole("link"), dialog.getByRole("button")].map((each) =>
+            each.boundingBox(),
+          ),
+        );
+        // Both fill their line: no empty place beside the link.
+        const { x = 0, width = 0 } = link ?? {};
+        const gap = (button?.x ?? 0) - x - width;
+        expect(gap).toBeGreaterThan(0);
+        expect(gap).toBeLessThan(20);
+        const room = await dialog.boundingBox();
+        const end = (button?.x ?? 0) + (button?.width ?? 0);
+        expect((room?.x ?? 0) + (room?.width ?? 0) - end).toBeLessThan(24);
         await page.clock.runFor("10");
         expect(await pageFaults(page, "P02")).toEqual([]);
       },
