@@ -41,6 +41,8 @@ class SafeLogTest {
                     "sqlState",
                     "constraint",
                     "provider",
+                    "packId",
+                    "rule",
                     "count",
                     "bytes");
 
@@ -159,6 +161,14 @@ class SafeLogTest {
         }
     }
 
+    @Test
+    void aTextOfAnotherFormIsNoPackId() {
+        assertEquals("TEST-pack", new PackId("TEST-pack").text());
+        for (String wrong : List.of("", "-a", "a-", "canary a", "canary.test", "a\n")) {
+            assertThrows(IllegalArgumentException.class, () -> new PackId(wrong));
+        }
+    }
+
     /** So there is no way to log a user, a vault or a document by its own name. */
     @Test
     void theFieldTypesHaveExactlyTheNamesOfTheSpecification() throws ReflectiveOperationException {
@@ -216,6 +226,9 @@ class SafeLogTest {
         }
         if (type == ProviderField.class) {
             return new ProviderId("test-provider");
+        }
+        if (type == PackField.class) {
+            return new PackId("TEST-pack");
         }
         return type == NumberField.class ? (Object) 0L : Duration.ZERO;
     }
