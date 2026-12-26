@@ -1060,7 +1060,7 @@ One JSON object per line to standard output. **Only** these fields:
 | `event` | code from an enum | `job_ended` |
 | `requestId`, `jobId`, `runnerId` | UUID | |
 | `installationId`, `markerId` | UUID of this installation, and the one in the marker of a bucket, only with the event `storage_marker_seen` | |
-| `bucket`, `marker` | role of a bucket, never its name, and the state of its marker, only with the event `storage_marker_seen` | `vault`, `ours` |
+| `bucket`, `marker`, `markerBucket` | role of a bucket, never its name, the state of its marker, and the role in the marker, only with the event `storage_marker_seen` | `vault`, `ours`, `vault` |
 | `methodId` | UUID of an unlock method, only with the event `method_content_damaged` | |
 | `route` | template, never the real path | `/api/documents/{documentId}` |
 | `method`, `status`, `durationMs` | | |
@@ -1316,12 +1316,23 @@ Runbook R03. Time target 8 hours (T). The restore test of CI follows the same sc
 | 3 | The owner opens the dumps with the offline backup key, on the restore machine, as a stream |
 | 4 | `pg_restore` for `keycloak`, then for `docvault`, both from the **same** run |
 | 5 | Copy objects back, only those below `o/`: `current`, plus those from `removed/` that the restored rows name. The old marker stays away |
-| 6 | Run `psql -X -d docvault -v ai_cost=0.01 -f deploy/ops/after-restore.sql` with the real AI bill as the PostgreSQL superuser of the new server (below). `docvault_migrate` would see no row, because row-level security is forced. Then look at the names of the buckets and start `mark-storage`, first without `--real` (02, section 12.4) |
+| 6 | Run `psql -X -d docvault -v ai_cost=0.01 -f deploy/ops/after-restore.sql` with the real AI bill as the PostgreSQL superuser of the new server (below). `docvault_migrate` would see no row, because row-level security is forced. If the backup is from before `V15`, run `migrate` first: without the table `ops.installation` there is no ID. Then look at the names of the buckets and start `mark-storage`, first without `--real` (below) |
 | 7 | Take the newest delete list from its separate place. If it cannot be found, stop: the owner decides, and all users are told |
 | 8 | Start `vault-service`. `migrate` brings the schema up. Check 12 of section 13 runs the command of part 02, section 14.3, and applies the delete list before the service is ready. Keycloak must run for the deletion of accounts, but its public path stays closed |
 | 9 | Delete each record of the notes of step 1 again if the restored database has it, before anybody can log in. There is no tool for it yet ([UNVERIFIED](../UNVERIFIED.md)). Then run `deploy/ops/restore-check.sh`: counts, objects without row, rows without object, no session row, no deleted ID |
 | 10 | Look for vaults in which every `ACTIVE` method is on the delete list: the user replaced the vault code **and** the recovery key after the backup. Nobody can open them (part 01, section 6.2). If there is one, stop: the owner decides, for example for a newer backup |
 | 11 | Open the public paths. Write date and duration into the status file (`restore_test`) |
+
+`mark-storage` of step 6 (rules: 02, section 12.4). `vault-service` must be off. In the local stack:
+
+```bash
+docker compose -f deploy/local/compose.yml run --rm --no-deps vault-service mark-storage
+docker compose -f deploy/local/compose.yml run --rm --no-deps vault-service mark-storage --real
+```
+
+- In a cluster it is the same image with the settings and secrets of `vault-service` and `args: [mark-storage]`. The chart has no job for it yet; it comes with the restore script (artyomsv/scrivener#327).
+- The first line only looks. Go on only when `count` of `vault` is the number of objects that step 5 copied back. The number 0 for `vault` can mean that the two names changed places.
+- **Use `--replace <ID>` never on the live bucket without a complete copy of it.** After it, the open deletion tasks of the restored database run in this bucket. Files that are newer than the backup have no row, so the weekly clean-up would delete them; only its brake (02, section 12.3) protects them. This brake is not built yet.
 
 What `after-restore.sql` does, and why:
 

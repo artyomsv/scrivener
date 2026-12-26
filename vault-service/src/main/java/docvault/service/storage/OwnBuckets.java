@@ -24,6 +24,9 @@ public class OwnBuckets {
 
         Installation read();
 
+        /** True when the database knows a file of any vault, also a deleted one. */
+        boolean hasFiles();
+
         void setMarked();
 
         static Memory in(Sql sql, InstallationDao dao) {
@@ -31,6 +34,11 @@ public class OwnBuckets {
                 @Override
                 public Installation read() {
                     return sql.asWorker(dao::read);
+                }
+
+                @Override
+                public boolean hasFiles() {
+                    return sql.asWorker(dao::hasFiles);
                 }
 
                 @Override
@@ -73,7 +81,8 @@ public class OwnBuckets {
         List<MarkedBucket> all = buckets.get();
         Map<MarkedBucket, Optional<StoreFault>> answers = answers(all, own);
         if (!own.isMarked()) {
-            if (firstFault(answers).isPresent() && markFirst(all, own)) {
+            // A database with files is not new, so its empty bucket is a wrong or a lost one.
+            if (firstFault(answers).isPresent() && !memory.hasFiles() && markFirst(all, own)) {
                 answers = answers(all, own);
             }
             Optional<StoreFault> fault = firstFault(answers);

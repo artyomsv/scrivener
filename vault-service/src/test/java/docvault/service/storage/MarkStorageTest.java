@@ -46,7 +46,6 @@ class MarkStorageTest {
     @Test
     void itMarksABucketWithFiles() {
         vault.isUnused = false;
-        control.holdText("TEST-text");
 
         List<JsonObject> lines = run("--real");
 
@@ -79,6 +78,41 @@ class MarkStorageTest {
         control.hold(installation.id, BucketRole.VAULT);
 
         assertRefused("--real");
+        List<JsonObject> lines = assertRefused("--real", "--replace", installation.id.toString());
+
+        assertEquals("control", lines.getFirst().getString("markerBucket"));
+        assertEquals("vault", lines.get(1).getString("markerBucket"));
+    }
+
+    /** After a restore the ID is a new one, and the old live buckets can change places too. */
+    @Test
+    void namesOfAnotherInstallationThatChangedPlacesAreRefused() {
+        vault.hold(OTHER, BucketRole.CONTROL);
+        control.hold(OTHER, BucketRole.VAULT);
+
+        assertRefused("--real", "--replace", OTHER.toString());
+    }
+
+    /** It can be the marker of a live bucket. */
+    @Test
+    void aMarkerThatNobodyCanReadNeedsItsWord() {
+        control.holdText("TEST-text");
+
+        assertRefused("--real");
+        assertRefused("--real", "--replace", installation.id.toString());
+
+        run("--real", "--replace", "unreadable");
+        assertEquals(0, exitCode);
+        assertTrue(vault.isMarkerOf(installation.id) && control.isMarkerOf(installation.id));
+    }
+
+    @Test
+    void twoForeignMarkersAreRefused() {
+        vault.hold(OTHER, BucketRole.VAULT);
+        control.hold(UUID.randomUUID(), BucketRole.CONTROL);
+
+        assertRefused("--real", "--replace", OTHER.toString());
+        assertRefused("--real", "--replace", "unreadable");
     }
 
     @Test
@@ -99,6 +133,7 @@ class MarkStorageTest {
                 "--replace 00000000-0000-4000-8000-000000000000",
                 "--real --replace",
                 "--real --replace 1-1-1-1-1",
+                "--real --replace foreign",
                 "--real --real"
             })
     void aWordThatNobodyKnowsIsRefused(String words) {
@@ -118,7 +153,7 @@ class MarkStorageTest {
         assertEquals("database_config_not_valid", lines.getLast().getString("failureCode"));
     }
 
-    private void assertRefused(String... words) {
+    private List<JsonObject> assertRefused(String... words) {
         int writes = vault.writes + control.writes;
 
         List<JsonObject> lines = run(words);
@@ -128,6 +163,7 @@ class MarkStorageTest {
         assertEquals("wrong_bucket", lines.getLast().getString("failureCode"));
         assertEquals(writes, vault.writes + control.writes);
         assertFalse(installation.isMarked);
+        return lines;
     }
 
     private List<JsonObject> run(String... words) {

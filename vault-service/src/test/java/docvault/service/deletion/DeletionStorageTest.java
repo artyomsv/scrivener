@@ -69,6 +69,32 @@ class DeletionStorageTest {
         }
     }
 
+    /** The wrong bucket has no version of the file, and this must not count as its deletion. */
+    @Test
+    void theRowStaysWhileTheGuardIsClosed() {
+        try (TestDeletions test = new TestDeletions();
+                TestObjectStore server = TestObjectStore.start();
+                S3ObjectStore wrong = server.openWrong(TestObjectStore.FOR_LISTS);
+                S3ObjectStore store = server.open(TestObjectStore.VAULT);
+                S3DeleteList list = server.openList()) {
+            String user = test.users.add();
+            Rows upload = test.upload(user, 1);
+            store.put(upload.name(), FILE.length, new ByteArrayInputStream(FILE));
+            test.plan(user, DeletionTarget.UPLOAD, upload.upload().value());
+
+            assertEquals("wrong_bucket", faultOfARound(test, wrong, list));
+
+            assertEquals(List.of("ROWS RUNNING"), test.states(user));
+            assertEquals("0 0 0 1 1", test.counts(user));
+            assertEquals(1, server.names(TestObjectStore.VAULT, "o/").size());
+            assertEquals(List.of(), server.names(TestObjectStore.CONTROL, "deleted/"));
+
+            test.run(test.rows, test.files, store, list).round();
+            assertEquals(List.of("LISTED DONE"), test.states(user));
+            assertEquals(List.of(), server.names(TestObjectStore.VAULT, "o/"));
+        }
+    }
+
     /** Each task gets on as far as it can, so only the entries in the list are missing. */
     @Test
     void allTasksWaitForAMissingListAndThenEnd() {

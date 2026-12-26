@@ -109,6 +109,13 @@ public final class TestObjectStore implements AutoCloseable {
         return S3ObjectStore.open(settings(bucket, appKey), lookup());
     }
 
+    /** The guard is closed: the marker in this bucket is not ours. */
+    public S3ObjectStore openWrong(String bucket) {
+        S3ObjectStore store = openUnknown(bucket);
+        store.marked().answered(Optional.of(StoreFault.WRONG_BUCKET));
+        return store;
+    }
+
     S3DeleteList openUnknownList(String bucket) {
         return S3DeleteList.open(settings(bucket, appKey), lookup());
     }

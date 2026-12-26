@@ -70,6 +70,23 @@ class OwnBucketsTest {
         assertEquals("wrong_bucket wrong_bucket", guards());
     }
 
+    /** For example a database from before the marker, with the name of a new bucket. */
+    @Test
+    void aDatabaseWithFilesNeedsAPersonForAnEmptyBucket() {
+        installation.hasFiles = true;
+
+        assertEquals(WRONG, buckets.ask());
+
+        assertEquals(0, vault.writes + control.writes);
+        assertFalse(installation.isMarked);
+        assertEquals("wrong_bucket wrong_bucket", guards());
+
+        vault.hold(installation.id, BucketRole.VAULT);
+        control.hold(installation.id, BucketRole.CONTROL);
+        assertEquals(Optional.empty(), buckets.ask());
+        assertTrue(installation.isMarked);
+    }
+
     @ParameterizedTest
     @EnumSource(BucketRole.class)
     void aBucketOfAnotherInstallationIsNeverMarked(BucketRole role) {
@@ -166,6 +183,11 @@ class OwnBucketsTest {
                 new OwnBuckets.Memory() {
                     @Override
                     public Installation read() {
+                        throw new IllegalStateException("TEST-fault");
+                    }
+
+                    @Override
+                    public boolean hasFiles() {
                         throw new IllegalStateException("TEST-fault");
                     }
 

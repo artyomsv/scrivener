@@ -12,6 +12,8 @@ public class InstallationDao {
 
     private static final String READ = "SELECT id, marked_at IS NOT NULL FROM ops.installation";
 
+    private static final String HAS_FILES = "SELECT EXISTS (SELECT 1 FROM vault.stored_object)";
+
     private static final String SET_MARKED =
             "UPDATE ops.installation SET marked_at = now() WHERE marked_at IS NULL";
 
@@ -22,6 +24,11 @@ public class InstallationDao {
                         Binder.NONE,
                         row -> new Installation(row.getObject(1, UUID.class), row.getBoolean(2)))
                 .orElseThrow();
+    }
+
+    /** True when any vault has a file, also one that waits for its deletion. */
+    public boolean hasFiles(Tx tx) {
+        return tx.one(HAS_FILES, Binder.NONE, row -> row.getBoolean(1)).orElseThrow();
     }
 
     /** The first time stays. */

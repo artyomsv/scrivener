@@ -15,7 +15,13 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import software.amazon.awssdk.core.sync.RequestBody;
+import software.amazon.awssdk.services.s3.S3Client;
+import software.amazon.awssdk.services.s3.model.PutObjectRequest;
+import software.amazon.awssdk.services.s3.model.PutObjectResponse;
+import software.amazon.awssdk.services.s3.model.S3Exception;
 
 /** The marker in the real storage, and the guard in front of each call that changes something. */
 @Covers("NFR-55")
@@ -69,6 +75,13 @@ class S3MarkedBucketTest {
             assertTrue(store.marked().isUnused());
             assertEquals(0, store.marked().countFiles());
 
+            store.marked().writeFirst(OWN);
+            assertTrue(store.marked().isUnused());
+            store.marked().write(OWN);
+            assertFalse(store.marked().isUnused(), "somebody replaced the marker before");
+            deleteVersions(bucket, BucketMarker.KEY);
+            assertTrue(store.marked().isUnused());
+
             put(bucket, "o/" + NAME);
             assertFalse(store.marked().isUnused());
             assertEquals(1, store.marked().countFiles());
@@ -77,6 +90,40 @@ class S3MarkedBucketTest {
             assertEquals(0, store.marked().countFiles());
             assertFalse(store.marked().isUnused(), "the file is only behind a delete mark");
         }
+    }
+
+    /**
+     * S3 says so when two instances write in the same moment. The next question finds the marker.
+     */
+    @ParameterizedTest
+    @ValueSource(ints = {409, 412})
+    void anInstanceThatWasFasterIsNoFault(int status) {
+        refusing(status).writeFirst(OWN);
+
+        assertFault(StoreFault.OTHER, () -> refusing(status).write(OWN));
+        assertFault(StoreFault.OTHER, () -> refusing(500).writeFirst(OWN));
+    }
+
+    private static MarkedBucket refusing(int status) {
+        return new S3MarkedBucket(
+                new Refusing(status), TestObjectStore.VAULT, BucketRole.VAULT, new BucketGuard());
+    }
+
+    /** Refuses each write with this status. */
+    private record Refusing(int status) implements S3Client {
+
+        @Override
+        public PutObjectResponse putObject(PutObjectRequest request, RequestBody body) {
+            throw S3Exception.builder().statusCode(status).message("TEST-fault").build();
+        }
+
+        @Override
+        public String serviceName() {
+            return SERVICE_NAME;
+        }
+
+        @Override
+        public void close() {}
     }
 
     /** The backup job can run before the first start of the service. */
@@ -144,6 +191,18 @@ class S3MarkedBucketTest {
     private static void put(String bucket, String key) {
         server.admin()
                 .putObject(request -> request.bucket(bucket).key(key), RequestBody.fromBytes(FILE));
+    }
+
+    private static void deleteVersions(String bucket, String key) {
+        server.admin()
+                .listObjectVersions(request -> request.bucket(bucket).prefix(key))
+                .versions()
+                .forEach(version ->
+                        server.admin()
+                                .deleteObject(request ->
+                                        request.bucket(bucket)
+                                                .key(key)
+                                                .versionId(version.versionId())));
     }
 
     private static void delete(String bucket, String key) {

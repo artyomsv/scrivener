@@ -8,9 +8,12 @@ import java.util.UUID;
  * The words after "mark-storage".
  *
  * @param isReal false when the command only looks
- * @param replaced the ID in a marker that may be replaced
+ * @param replaced the ID in a marker that may be replaced, or {@link #UNREADABLE}
  */
-record MarkWish(boolean isReal, Optional<UUID> replaced) {
+record MarkWish(boolean isReal, Optional<String> replaced) {
+
+    /** Stands for the ID of a marker that nobody can read. */
+    static final String UNREADABLE = "unreadable";
 
     /** Empty when nobody can know what is wanted. */
     static Optional<MarkWish> parse(List<String> words) {
@@ -21,17 +24,23 @@ record MarkWish(boolean isReal, Optional<UUID> replaced) {
             return Optional.of(new MarkWish(true, Optional.empty()));
         }
         if (words.size() == 3 && words.subList(0, 2).equals(List.of("--real", "--replace"))) {
-            return id(words.get(2)).map(id -> new MarkWish(true, Optional.of(id)));
+            return Optional.of(words.get(2))
+                    .filter(word -> word.equals(UNREADABLE) || isId(word))
+                    .map(word -> new MarkWish(true, Optional.of(word)));
         }
         return Optional.empty();
     }
 
+    boolean permits(String marker) {
+        return replaced.filter(marker::equals).isPresent();
+    }
+
     /** Only the full form, as the command shows it. */
-    private static Optional<UUID> id(String text) {
+    private static boolean isId(String text) {
         try {
-            return Optional.of(UUID.fromString(text)).filter(id -> id.toString().equals(text));
+            return UUID.fromString(text).toString().equals(text);
         } catch (IllegalArgumentException e) {
-            return Optional.empty();
+            return false;
         }
     }
 }

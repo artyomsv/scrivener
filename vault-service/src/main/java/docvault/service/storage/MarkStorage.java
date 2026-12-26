@@ -124,7 +124,7 @@ public final class MarkStorage {
             if (state != FoundMarker.Answer.OURS) {
                 open.add(bucket);
             }
-            isPermitted &= state != FoundMarker.Answer.FOREIGN || isNamed(found, wish);
+            isPermitted &= isPermitted(bucket, found, state, wish);
         }
         if (!wish.isReal()) {
             return 0;
@@ -138,9 +138,22 @@ public final class MarkStorage {
         return 0;
     }
 
-    /** The person repeats the ID of the marker, so nobody takes over a live bucket by mistake. */
-    private static boolean isNamed(FoundMarker found, MarkWish wish) {
-        return found.marker().map(BucketMarker::installation).equals(wish.replaced());
+    /**
+     * The person repeats what is in the marker, so nobody takes over a live bucket by mistake. No
+     * word permits the marker of the other role: then two names changed places, and with new
+     * markers both guards would open in front of the wrong bucket.
+     */
+    private static boolean isPermitted(
+            MarkedBucket bucket, FoundMarker found, FoundMarker.Answer state, MarkWish wish) {
+        return switch (state) {
+            case OURS, MISSING -> true;
+            case UNREADABLE -> wish.permits(MarkWish.UNREADABLE);
+            case FOREIGN ->
+                    found.marker()
+                            .filter(marker -> marker.role() == bucket.role())
+                            .filter(marker -> wish.permits(marker.installation().toString()))
+                            .isPresent();
+        };
     }
 
     private static void show(
@@ -150,8 +163,10 @@ public final class MarkStorage {
         fields.add(new CodeField(CodeField.Name.MARKER, state));
         fields.add(new IdField(IdField.Name.INSTALLATION_ID, own.id()));
         found.marker()
-                .ifPresent(marker ->
-                        fields.add(new IdField(IdField.Name.MARKER_ID, marker.installation())));
+                .ifPresent(marker -> {
+                    fields.add(new IdField(IdField.Name.MARKER_ID, marker.installation()));
+                    fields.add(new CodeField(CodeField.Name.MARKER_BUCKET, marker.role()));
+                });
         fields.add(new NumberField(NumberField.Name.COUNT, bucket.countFiles()));
         SafeLog.info(LogEvent.STORAGE_MARKER_SEEN, fields.toArray(Field[]::new));
     }
