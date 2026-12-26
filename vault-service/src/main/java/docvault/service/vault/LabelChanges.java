@@ -9,6 +9,7 @@ import docvault.service.vault.dao.VaultDao;
 import docvault.service.vault.dao.VaultRef;
 import docvault.service.web.ErrorCode;
 import docvault.service.web.Refusal;
+
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
 
@@ -50,7 +51,9 @@ class LabelChanges {
 
     private MethodView change(Tx tx, VaultRef vault, OpenVault open, MethodId id, String label) {
         // One change after the other, so each one sees the key that it must delete.
-        vaults.lockMyRow(tx).orElseThrow(() -> new Refusal(ErrorCode.NOT_FOUND));
+        if (vaults.lockMyRow(tx).isEmpty()) {
+            throw new Refusal(ErrorCode.NOT_FOUND);
+        }
         StoredMethod method =
                 methods.all(tx, vault).stream()
                         .filter(one -> one.id().equals(id))
