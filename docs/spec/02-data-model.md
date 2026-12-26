@@ -15,7 +15,7 @@ Contents: 1 Rules. 2 Roles. 3 Row-level security. 4 Transactions and the `Sql` h
 | R1 | The readable columns are those of [architecture.md 4.9](../architecture.md). Section 16.1 has the test |
 | R2 | A column that holds user content is `BYTEA` with the prefix `locked_` or `sealed_`. There is no `JSONB` column |
 | R3 | The database never sees a file name, year, type, amount, person, issuer, question, page count or reading state |
-| R4 | Uniqueness of locked facts (for example "one period per year") cannot be a database constraint. The service checks it in the open vault, under one write lock per vault in memory. This is enough for one instance (TD3) |
+| R4 | Uniqueness of locked facts (for example "one period per year") cannot be a database constraint. The service checks it in the open vault, while it holds the row of the vault: the transaction first locks this row (`FOR NO KEY UPDATE`), then reads and opens the records, then writes. The order of the locks is always the same: first the row of the idempotency key, then the row of the vault, then the rows of the records. So two requests never wait for each other in a circle. A second request waits for the row and then sees the committed records. If the vault got a new key while it waited, the answer is `vault_locked`. This works also with more than one instance. It blocks no reader and no key check of a child row |
 | R5 | All times come from the database clock (`now()`), never from Java |
 | R6 | Each child row names its `vault_id`. The foreign key is `(vault_id, parent_id)`, so a child can never point into another vault. This matters because foreign key checks bypass row-level security |
 | R7 | States are `TEXT` with a named `CHECK`, not a PostgreSQL enum |
@@ -220,6 +220,8 @@ public record LockedRecord(UUID id, int version, byte[] lockedContent, byte[] lo
 - `FrozenFilingDao` gives a `LockedFrozenFiling`: the `LockedRecord` with the version 1, the ID of the return and the time of the freeze. A list has the newest copy first. Its only `UPDATE` takes a `RelockedCopy` (section 6.13).
 - `DataKeys` of `docvault.service.vault` deletes the data keys of a record for the other features, because they may not use `DataKeyDao`. It takes the names of the records (`RecordName`: type and ID) and deletes the keys of all their versions.
 - `DocumentDao` gives a `LockedDocument`: the `LockedRecord` of the document and the ID of its upload. `IndexSnapshotDao` gives a `LockedSnapshot`: the `LockedRecord` with the vault ID, and the size of the index files.
+- `UploadDao` gives a `LockedUpload`: the `LockedRecord` of the upload and the time of its announcement.
+- For the limits of an announcement (part 05, section 3.2), three services count for `document`: `Vaults.holdRow` locks the row of the vault, `Deletions.planned` counts the planned deletions, and `OriginalFiles` adds the sizes of the original files.
 - `UploadDao.update` and `DocumentDao.update` refuse with `version_conflict` or `not_found` themselves (statement 13.3). `IndexSnapshotDao` answers yes or no, because no user waits for a snapshot.
 - A DAO never opens a lock. It moves bytes. The service opens them with the open vault.
 - `create` of a U table writes the `sub` of the transaction, not an argument.
@@ -1599,7 +1601,7 @@ The steps of the task here are `NEW`, `ROWS`, `OBJECTS`, `LISTED`. A deletion of
 - After `ROWS` nothing says any more which objects belonged to the target. So this step deletes all objects of the vault in `DELETE_PENDING` whose `delete_after` is over. It never looks at another vault.
 - An object of the upload in `WRITING` that is younger than L18 stays, because its write could end after the deletion. The write then finds no upload, and its row goes to `DELETE_PENDING`. The task waits for this row. An older one is marked like the others.
 - A deletion that names a document deletes the upload too when no other document is left. The same transaction then adds a second task for the upload, so the delete list names both. The document alone is not enough: a backup from before a split has the upload with another document, and then the upload would come back. An approved split (part 05, section 7.2) adds no task for the documents that it replaces. Their pages stay, and after a restore an entry for them would delete the whole upload.
-- A fault of S3 leaves the task where it is. The next round tries it again. When the fault is one of the whole storage, the round ends.
+- A fault of S3 leaves the task where it is. The next round tries it again, also after a restart. No task is `DONE` before its line is in the delete list. When the fault is one of the whole storage, the round ends.
 - A deletion by the clock writes no line to the access log: the user never had this upload as a document.
 
 | Target | Special rule |
@@ -1810,6 +1812,7 @@ What this means:
 | All SQL of this file on PostgreSQL 18 | Slices DM1 to DM19 |
 | `--no-unlogged-table-data` together with `pg_read_all_data` and row-level security | Restore test, part 09 |
 | Size assumptions of section 17. Page images and text are measured with 40 scanned pages (spike 2, [record](../spikes/spike-2-ocr.md)), and the index: 142.3 MiB of locked files for 25,000 pages, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51478162346)) | Spike 2 |
+| A deletion goes on after the process is killed in the middle of a step (section 14.1). The tests throw an error at six places and start again, on a real PostgreSQL with a storage in memory (`DeletionStopTest`). Open: a real process that is killed | A test of the running stack kills `vault-service` in a deletion |
 
 ---
 

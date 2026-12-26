@@ -154,6 +154,7 @@ start_database() {
     echo "TEST-$(openssl rand -hex 32)" >"$work/secrets/db_$role"
   done
   echo "TEST-$(openssl rand -hex 32)" >"$work/secrets/oidc_web"
+  echo "TEST-$(openssl rand -hex 32)" >"$work/secrets/s3_app"
   chmod 644 "$work/secrets/"*
   network=$(docker network create "test-images-$$")
   networks+=("$network")
@@ -252,12 +253,16 @@ test_start() {
   login_of app
   app=("${login[@]}")
   login_of worker
-  # There is no login here, and the service starts without it.
+  # There is no login and no storage here, and the service starts without them.
   service=(--network "$network" "${app[@]}" "${login[@]}" --env DOCVAULT_TLS_CERTIFICATE=/tls/server.crt
     --env DOCVAULT_TLS_KEY=/tls/server.key --env DOCVAULT_CORPUS_SIGNING_KEY=/tls/corpus.key
     --env DOCVAULT_BRAND_NAME=TEST-app
     --env DOCVAULT_LOGIN_URL=https://localhost:1/realms/TEST-realm --env DOCVAULT_LOGIN_CA=/tls/server.crt
     --env DOCVAULT_LOGIN_SECRET_FILE=/run/secrets/oidc_web --volume "$work/secrets/oidc_web:/run/secrets/oidc_web:ro"
+    --env DOCVAULT_STORAGE_ENDPOINT=https://localhost:1 --env DOCVAULT_STORAGE_REGION=us-east-1
+    --env DOCVAULT_STORAGE_CA=/tls/server.crt --env DOCVAULT_STORAGE_KEY_ID=TEST-app
+    --env DOCVAULT_STORAGE_SECRET_FILE=/run/secrets/s3_app --volume "$work/secrets/s3_app:/run/secrets/s3_app:ro"
+    --env DOCVAULT_STORAGE_BUCKETS_VAULT=vault --env DOCVAULT_STORAGE_BUCKETS_CONTROL=control
     --env DOCVAULT_PUBLIC_ORIGIN=https://localhost:8443 --env QUARKUS_HTTP_PROXY_TRUSTED_PROXIES=127.0.0.1
     --env DOCVAULT_PACKS_ENABLED=ch-zh-tax vault-service:local)
   start 9000 "${service[@]}"
@@ -380,6 +385,32 @@ rights() { # tag of vault-service
     LC_ALL=C sort -k 3
 }
 
+java_of() { # file with the rows of deploy/images.lock
+  awk '$1 == "temurin-jre" { sub(/-.*/, "", $2); sub(/_/, "+", $2); print $2 }' "$1"
+}
+
+# The scan for known faults takes the version of Java from this row.
+test_java() {
+  local real
+  real=$(in_image vault-service java --version | sed -nE 's/.*Temurin-([0-9.]+\+[0-9]+).*/\1/p' | sort -u)
+  same "vault-service: Java is the one of deploy/images.lock" "$(java_of deploy/images.lock)" "$real"
+  sed -E 's/^temurin-jre [0-9.]+/temurin-jre 25.0.4.1/' deploy/images.lock >"$work/planted.lock"
+  same "planted fault: an old version in the row is read" "25.0.4.1+2" "$(java_of "$work/planted.lock")"
+  [[ $(java_of "$work/planted.lock") != "$real" ]] || fail "a wrong version of Java looks right"
+}
+
+# The private keys below two public roots were stolen in October 2026 (CVE-2026-114820). The database of the
+# scanner cannot say if our Java still trusts them, because Temurin has its own list. So this looks.
+test_public_roots() {
+  local roots bad='CN="?(emSign ECC Root CA - G3|AAA Certificate Services)'
+  same "the search finds both roots when they are there" 2 \
+    "$(grep -cE "$bad" <<<$'CN=emSign ECC Root CA - G3, OU=TEST\nCN=TEST, OU=TEST\nCN=AAA Certificate Services, O=TEST')"
+  roots=$(in_image vault-service keytool -list -v -cacerts -storepass changeit | sed -n 's/^Owner: //p')
+  [[ $(wc -l <<<"$roots") -gt 50 ]] || fail "cannot read the public roots of Java"
+  same "Java does not trust the two roots of the stolen keys" "" \
+    "$(grep -E "$bad" <<<"$roots" || true)"
+}
+
 # COPY --link with an owner as a number works on another base. The closed folder stands for a machine
 # with another umask: it must change nothing in the image.
 test_new_base() {
@@ -442,6 +473,8 @@ test_content
 test_start
 test_ops_tools
 test_docproc
+test_java
+test_public_roots
 test_new_base
 test_no_network
 show_times

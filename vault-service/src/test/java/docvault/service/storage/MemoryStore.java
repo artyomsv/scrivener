@@ -3,6 +3,7 @@ package docvault.service.storage;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -65,6 +66,12 @@ public final class MemoryStore implements ObjectStore {
 
     @Override
     public List<ObjectName> list(Optional<ObjectName> after, int max) {
-        throw new UnsupportedOperationException();
+        requireNoFault();
+        return files.keySet().stream()
+                .filter(name ->
+                        after.isEmpty() || name.toString().compareTo(after.get().toString()) > 0)
+                .sorted(Comparator.comparing(ObjectName::toString))
+                .limit(max)
+                .toList();
     }
 }

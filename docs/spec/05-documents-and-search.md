@@ -103,7 +103,13 @@ A photo is one upload with one page. The MVP cannot join several photos to one d
 | L16 pages per vault | intake of `SCAN` | job failure `vault_full` |
 | L18 unfinished upload | 1 hour after the announcement | deleted |
 
-L15 is the sum of `padded_bytes` of all original files of the vault. This is a readable number, so SQL can add it.
+L15 is the sum of `padded_bytes` of all original files of the vault that are `STORED`. This is a readable number, so SQL can add it. The announcement adds the padded size of the new file. The sizes of files that are announced and not stored are locked and do not count, so the end of the stream decides.
+
+**Several files that fit alone and not together:** all of them are announced and sent. The files that end first are stored. A file that would then go over L15 is refused after its last byte with `vault_full`. The page shows the text of this code next to this file; the other files go on, and what is stored stays. The bytes of the refused file are purged. The user can delete something and send the file again until L18; after that its upload is deleted.
+
+The upload state is locked. But an upload has a deletion task in `PLANNED` exactly as long as it is in `RECEIVING`, so the number of these tasks is the number for L13. For L16, the announcement counts the documents and these uploads together, because each of them becomes at least one document.
+
+Two requests at the same time must not both take the last place. So the transaction locks the row of the vault before it counts (`FOR NO KEY UPDATE`, `Vaults.holdRow`), and the end of the stream takes the same lock before it checks L15 again.
 
 ### 3.3 Step 1: announce
 
@@ -113,9 +119,9 @@ L15 is the sum of `padded_bytes` of all original files of the vault. This is a r
 { "name": "TEST-letter.pdf", "sizeBytes": 1, "mediaType": "application/pdf" }
 ```
 
-1. Check the vault state, the limits and the type. A size of 0 gives `invalid_field` with `sizeBytes: too_small`.
-2. Clean the name: Unicode NFC; remove control and direction characters; keep only the text after the last `/` or `\`; max L23. An empty name becomes the text key `upload.no_name` in the UI, never an invented name.
-3. In one transaction: insert the upload in state `RECEIVING`, and a deletion task `PLANNED` for this upload, due after L18.
+1. Check the vault state, the fields, the type and L11, in this order. A size of 0 gives `invalid_field` with `sizeBytes: too_small`. The type is one of the three texts of 3.1, letter by letter.
+2. Clean the name: Unicode NFC; remove control and direction characters, line ends and halves of a character; keep only the text after the last `/` or `\`; no space at the start and the end; cut after L23. A name is never refused. An empty name becomes the text key `upload.no_name` in the UI, never an invented name.
+3. In one transaction: lock the row of the vault, check L13, then L16 and L15, insert the upload in state `RECEIVING` with its data key, and a deletion task `PLANNED` for this upload, due after L18. A repeated request with the same key checks no limit again.
 
 Why a deletion task: the state of an upload is locked, so a background job cannot see which uploads are unfinished. The planned task is readable and holds the `sub` that the deletion needs.
 
@@ -160,6 +166,7 @@ Then the service adds the document to the index and the change feed.
 | Event during the stream | Result |
 |---|---|
 | Browser stops, or the size is wrong | `size_mismatch` if an answer is still possible. The object is purged. The upload stays `RECEIVING`; the PUT can be repeated until L18 |
+| The vault is full at the end (L15) | `vault_full`. The object is purged. The upload stays `RECEIVING`; the PUT can be repeated until L18 |
 | Wrong first bytes | `file_type_refused`; nothing was sent to S3. The upload is deleted at once |
 | Vault locks | The last transaction answers `vault_locked`. The object is purged. The user sends the file again after the unlock |
 | Second PUT after success | `state_conflict` |
@@ -697,7 +704,7 @@ Each write to a document, a value set or a duplicate decision changes the facts 
 4. "Counts as checked" is calculated at reading time from the `Operand.valueId` list. It is not stored.
 5. The core calls the pack once per change. A result of a pack is never an input of the same call, so there is no loop.
 
-All writes of one vault that touch documents or values run one after the other (a lock in `OpenVault`). There is one instance, so this is enough. The versions in the database stay as the second wall.
+All writes of one vault that touch documents or values run one after the other: each transaction locks the idempotency key if the request has one, then the row of the vault, and then the rows of the records (part 02, rule R4). The versions in the database stay as the second wall.
 
 ---
 
