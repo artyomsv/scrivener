@@ -13,13 +13,20 @@ import java.net.http.HttpResponse;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 /** Sends the requests of T-ISO-01 and T-ISO-03 to one route. The class of its entry says which. */
 final class IsolationAttack {
 
-    /** The only operation with this code. Both users have a vault, so it is their own answer. */
-    private static final String CREATES_THE_VAULT = "vaultCreate";
+    /**
+     * What a user can have only once. The own record is there already, or it is there from the
+     * first request of the same body, so this is the own answer of the user.
+     */
+    private static final Map<String, ErrorCode> ONLY_ONCE =
+            Map.of(
+                    "vaultCreate", ErrorCode.VAULT_EXISTS,
+                    "periodCreate", ErrorCode.STATE_CONFLICT);
 
     private final IsolationUsers users;
     private final String operation;
@@ -248,9 +255,10 @@ final class IsolationAttack {
         HttpResponse<String> answer =
                 person.equals(a) ? send(a.browser(), ids) : attack(person, ids);
         int status = answer.statusCode();
-        boolean hasAVault =
-                operation.equals(CREATES_THE_VAULT) && isRefused(answer, ErrorCode.VAULT_EXISTS);
-        expect(status < 400 || hasAVault, "the own request of a user gets " + status);
+        ErrorCode ownIsThere = ONLY_ONCE.get(operation);
+        expect(
+                status < 400 || (ownIsThere != null && isRefused(answer, ownIsThere)),
+                "the own request of a user gets " + status);
         return answer;
     }
 
