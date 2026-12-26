@@ -79,12 +79,6 @@ final class IsolationAttack {
         }
     }
 
-    private void expectNoChange(List<String> before, List<String> after, String problem) {
-        if (!before.equals(after)) {
-            problems.add(problem + ": " + RowChanges.between(before, after));
-        }
-    }
-
     /** A login that names no person is no login, and neither is the token of a runner. */
     private void askWithoutSub() throws IOException, InterruptedException {
         for (TestBrowser browser : users.withoutSub()) {
@@ -114,7 +108,7 @@ final class IsolationAttack {
     private void sendTheIdsOfA(Person attacker) throws IOException, InterruptedException {
         List<String> ofA = newRecords(a);
         List<String> own = attacker.hasAVault() ? newRecords(attacker) : List.of();
-        List<String> before = users.rowsOf(attacker);
+        String before = users.rowsOf(attacker);
         if (own.isEmpty()) {
             compareWithUnknownIds(attacker, ofA, List.of());
         }
@@ -124,9 +118,8 @@ final class IsolationAttack {
                     with(own, place, ofA.get(place)),
                     with(own, place, UUID.randomUUID().toString()));
         }
-        expectNoChange(
-                before,
-                users.rowsOf(attacker),
+        expect(
+                before.equals(users.rowsOf(attacker)),
                 "a refused request changed a row of " + attacker.name());
     }
 
@@ -253,9 +246,9 @@ final class IsolationAttack {
     /** What somebody else sends changes no row of A, and writes no line into the log of A. */
     private HttpResponse<String> attack(String name, TestBrowser browser, List<String> ids)
             throws IOException, InterruptedException {
-        List<String> before = users.rowsOf(a);
+        String before = users.rowsOf(a);
         HttpResponse<String> answer = send(browser, ids);
-        expectNoChange(before, users.rowsOf(a), name + " changed a record of A");
+        expect(before.equals(users.rowsOf(a)), name + " changed a record of A");
         return answer;
     }
 

@@ -75,8 +75,8 @@ class IsolationDaoTest {
         }
 
         @Override
-        public List<String> rowsOf(String sub) {
-            return List.of("vault.vault " + read(ROW, sub));
+        public String rowsOf(String sub) {
+            return read(ROW, sub);
         }
 
         private String read(String statement, String sub) {
@@ -122,9 +122,7 @@ class IsolationDaoTest {
         try (OpenWall _ = OpenWall.open()) {
             List<String> found = problems(id);
 
-            assertTrue(
-                    found.stream().anyMatch(text -> text.startsWith(id + ": " + problem)),
-                    found::toString);
+            assertTrue(found.contains(id + ": " + problem), found::toString);
         }
     }
 

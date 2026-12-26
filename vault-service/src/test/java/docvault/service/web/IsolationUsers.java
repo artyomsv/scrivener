@@ -29,11 +29,8 @@ final class IsolationUsers implements AutoCloseable {
         /** Makes a new record of this user and gives its ID. */
         String add(String kind, String sub);
 
-        /**
-         * All that is stored for this user, in a fixed order. Each row starts with the name of its
-         * table and a space.
-         */
-        List<String> rowsOf(String sub);
+        /** All that is stored for this user. */
+        String rowsOf(String sub);
     }
 
     /**
@@ -170,7 +167,7 @@ final class IsolationUsers implements AutoCloseable {
         return users.hasAVault(person.sub());
     }
 
-    List<String> rowsOf(Person person) {
+    String rowsOf(Person person) {
         return records.rowsOf(person.sub());
     }
 
