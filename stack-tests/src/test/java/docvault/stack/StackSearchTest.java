@@ -153,6 +153,11 @@ class StackSearchTest {
                         .filter(hit -> !known.contains(hit.marker()))
                         .collect(Collectors.toSet()));
         assertEquals(Set.of(), report.faults());
+        for (Place place : Docker.places(List.of(oneOf("postgres")))) {
+            if (place.kind() == Kind.VOLUME) {
+                assertEquals("", ChanceTrial.measure(place));
+            }
+        }
     }
 
     private static void assertHas(Report report, Hit known) {

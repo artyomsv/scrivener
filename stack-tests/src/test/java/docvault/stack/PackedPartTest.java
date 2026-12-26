@@ -11,7 +11,10 @@ import docvault.stack.Report.Fault;
 import docvault.stack.Report.Hit;
 import docvault.stack.Report.Reason;
 import java.io.ByteArrayInputStream;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
 import java.util.Arrays;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
@@ -29,6 +32,13 @@ class PackedPartTest {
     private static final Marker MARKER = Marker.fresh("packed");
 
     private static final byte[] TEXT = ("TEST " + MARKER.text()).getBytes(UTF_8);
+
+    private static final String PROSE =
+            "TEST: a text of some length, so its packed form has a table of its own. It has"
+                    + " words, numbers like 0.01 and 1970-01-01, and more than one sentence. Each"
+                    + " letter comes again and again, but not in the same order. That is enough.";
+
+    private static final int PAGE = 8192;
 
     private static final int DEEPEST = Limits.USUAL.depth();
 
@@ -112,6 +122,64 @@ class PackedPartTest {
                 () -> assertFault(Reason.CLOSED, changed(zip, 8, 12)));
     }
 
+    /** The end of a number and then zeros are a whole header. This stops no search. */
+    @Test
+    void aHeaderByChanceIsNoFault() {
+        byte[] header = {0x1f, (byte) 0x8b, 8, 0, 0, 0, 0, 0, 0, 0};
+        Random random = seeded(4);
+        for (int round = 0; round < 20_000; round++) {
+            byte[] page = databasePage(random);
+            System.arraycopy(header, 0, page, random.nextInt(PAGE), header.length);
+
+            assertEquals(Report.CLEAN, search(page), () -> HexFormat.of().formatHex(page));
+        }
+    }
+
+    /** Rows of numbers with zeros, IDs, times and texts, as a database writes them. */
+    private static byte[] databasePage(Random random) {
+        ByteBuffer page = ByteBuffer.allocate(PAGE + 300).order(ByteOrder.LITTLE_ENDIAN);
+        while (page.remaining() > 60) {
+            switch (random.nextInt(5)) {
+                case 0 -> page.putInt(random.nextInt()).putInt(0);
+                case 1 -> page.putShort((short) random.nextInt(PAGE)).putShort((short) 0x9800);
+                case 2 -> page.putLong(random.nextLong()).putLong(random.nextLong()).putLong(1);
+                case 3 -> page.putLong(random.nextLong(1L << 50)).putLong(random.nextInt(99));
+                default -> page.put("TEST-column of a row in the catalog".getBytes(UTF_8));
+            }
+        }
+        return page.array();
+    }
+
+    /** Wherever a real part breaks: at its first byte, later, or because it is cut. */
+    @Test
+    void aRealPartWithADamageAtAnyPlaceIsAFault() {
+        byte[] real = Packed.gzip(random(300, 5));
+        byte[] text = Packed.gzip(PROSE.getBytes(UTF_8));
+        byte[] page = databasePage(seeded(6));
+        for (byte[] packed : List.of(text, real)) {
+            for (int at = 0; at < 40; at++) {
+                byte[] cut = Arrays.copyOf(packed, 10 + PackedPart.START + at);
+                assertFault(Reason.DAMAGED, Packed.join(cut, page));
+            }
+            byte[] first = changed(packed, 10, 7);
+            assertFault(Reason.DAMAGED, Packed.join(new byte[8150], first, page));
+        }
+    }
+
+    /** Someone who sees this can look at the right place, and no name is in the text. */
+    @Test
+    void theFaultNamesThePlaceAndTheHeader() {
+        byte[] gzip = Packed.gzip(TEXT);
+        byte[] cut = Arrays.copyOf(gzip, gzip.length - 12);
+        String header = HexFormat.of().formatHex(gzip, 0, 10);
+
+        assertEquals(
+                Set.of("GZIP at 20000, header " + header),
+                search(Packed.join(new byte[20_000], cut)).faults().stream()
+                        .map(Fault::where)
+                        .collect(Collectors.toSet()));
+    }
+
     /** Two bytes are no proof of a packed part, so this is no fault. What it gave is searched. */
     @Test
     void theStartOfADamagedDeflatePartIsSearched() {
@@ -142,9 +210,13 @@ class PackedPartTest {
     /** The same bytes in each run. */
     private static byte[] random(int length, int seed) {
         byte[] bytes = new byte[length];
-        // nosemgrep: java.lang.security.audit.crypto.weak-random.weak-random only filler of a test
-        new Random(seed).nextBytes(bytes);
+        seeded(seed).nextBytes(bytes);
         return bytes;
+    }
+
+    private static Random seeded(int seed) {
+        // nosemgrep: java.lang.security.audit.crypto.weak-random.weak-random only filler of a test
+        return new Random(seed);
     }
 
     private static byte[] changed(byte[] bytes, int at, int value) {
