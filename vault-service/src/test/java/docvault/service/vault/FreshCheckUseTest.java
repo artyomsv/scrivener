@@ -170,7 +170,7 @@ class FreshCheckUseTest {
                     answers.add(one.get());
                 }
             }
-            answers.sort(Comparator.comparing(HttpResponse::statusCode));
+            answers.sort(Comparator.comparingInt(HttpResponse::statusCode));
             assertEquals(200, answers.getFirst().statusCode());
             assertNoCheck(answers.getLast());
         }
