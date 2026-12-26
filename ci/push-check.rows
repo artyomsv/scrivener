@@ -92,6 +92,7 @@ foreign  docproc        etc/subgid  The list of users. Each install or new user 
 foreign  docproc        etc/subgid-  The list of users. Each install or new user changes it
 foreign  docproc        etc/subuid  The list of users. Each install or new user changes it
 foreign  docproc        etc/subuid-  The list of users. Each install or new user changes it
+foreign  docproc        opt/venv/.gitignore  The Python environment of our build. Python writes this file
 foreign  docproc        opt/venv/bin/*  The Python environment of our build
 foreign  docproc        opt/venv/pyvenv.cfg  The Python environment of our build
 foreign  docproc        opt/venv/lib/python3.*/site-packages/*.dist-info/RECORD  The list of the files of a Python package
@@ -152,27 +153,24 @@ known  apk:openssl  generic-api-key  usr/bin/openssl  Names of options
 known  apk:rclone  docvault-code-compact  usr/bin/rclone  A row of letters in the program
 known  apk:rclone  docvault-code-groups  usr/bin/rclone  A row of letters in the program
 known  apk:rclone  generic-api-key  usr/bin/rclone  Names of settings
-known  deb:base-files  picture  usr/share/pixmaps/debian-logo.png  The picture of Debian
+known  deb:debconf  picture  usr/share/pixmaps/debian-logo.png  The picture of Debian
+known  deb:openssl  generic-api-key  usr/bin/openssl  Names of options
 known  deb:perl-base  docvault-code-compact  usr/lib/x86_64-linux-gnu/perl-base/Config_heavy.pl  A row of letters in Perl
 known  deb:perl-base  docvault-code-groups  usr/lib/x86_64-linux-gnu/perl-base/unicore/To/NFKCCF.pl  A table of characters
 known  image:java-jdk-25.0.5.1+2  generic-api-key  opt/java/openjdk/conf/security/java.security  An example in a comment
 known  image:python-3.13.18  closed-archive  var/log/apt/eipp.log.xz  The log of the install in the Python image. Our build deletes it
 known  image:python-3.13.18  docvault-code-compact  usr/local/lib/python3.*/ensurepip/_bundled/pip-*.whl!pip/_vendor/certifi/cacert.pem  Public certificates
-known  image:python-3.13.18  docvault-code-compact  usr/local/lib/python3.*/site-packages/pip/_vendor/certifi/cacert.pem  Public certificates
 known  image:python-3.13.18  picture  usr/local/lib/python3.*/idlelib/Icons/*  The pictures of the editor of Python
 known  jar:io.netty.netty-handler-4.1.140.Final  docvault-private-key  app/lib/main/io.netty.netty-handler-*.jar!io/netty/handler/ssl/JdkSslServerContext.class  The text around such a key
 known  jar:io.netty.netty-handler-4.1.140.Final  docvault-private-key  app/lib/main/io.netty.netty-handler-*.jar!io/netty/handler/ssl/OpenSsl.class  The text around such a key
-known  jar:io.netty.netty-handler-4.1.140.Final  docvault-private-key  app/lib/main/io.netty.netty-handler-*.jar!io/netty/handler/ssl/PemPrivateKey.class  The text around such a key
 known  jar:io.netty.netty-handler-4.1.140.Final  docvault-private-key  app/lib/main/io.netty.netty-handler-*.jar!io/netty/handler/ssl/SslUtils.class  The text around such a key
-known  jar:io.netty.netty-handler-4.1.140.Final  docvault-private-key  app/lib/main/io.netty.netty-handler-*.jar!io/netty/handler/ssl/util/SelfSignedCertificate.class  The text around such a key
 known  jar:io.netty.netty-handler-4.1.140.Final  private-key  app/lib/main/io.netty.netty-handler-*.jar!io/netty/handler/ssl/JdkSslServerContext.class  The text around such a key
 known  jar:io.netty.netty-handler-4.1.140.Final  private-key  app/lib/main/io.netty.netty-handler-*.jar!io/netty/handler/ssl/OpenSsl.class  The text around such a key
-known  jar:io.netty.netty-handler-4.1.140.Final  private-key  app/lib/main/io.netty.netty-handler-*.jar!io/netty/handler/ssl/PemPrivateKey.class  The text around such a key
 known  jar:io.netty.netty-handler-4.1.140.Final  private-key  app/lib/main/io.netty.netty-handler-*.jar!io/netty/handler/ssl/SslUtils.class  The text around such a key
-known  jar:io.netty.netty-handler-4.1.140.Final  private-key  app/lib/main/io.netty.netty-handler-*.jar!io/netty/handler/ssl/util/SelfSignedCertificate.class  The text around such a key
 known  jar:io.smallrye.certs.smallrye-private-key-pem-parser-0.9.4  private-key  app/lib/main/io.smallrye.certs.smallrye-private-key-pem-parser-*.jar!io/smallrye/certs/pem/parsers/EncryptedPKCS8Parser.class  The pattern that reads such a key
 known  jar:io.smallrye.smallrye-jwt-4.6.4  generic-api-key  app/lib/main/io.smallrye.smallrye-jwt-*.jar!io/smallrye/jwt/auth/principal/JWTAuthContextInfo.class  Names of settings
 known  jar:io.vertx.vertx-web-4.5.36  picture  app/lib/main/io.vertx.vertx-web-*.jar!META-INF/vertx/web/favicon.ico  The picture of the library
+known  python:pip-26.2.2  docvault-code-compact  usr/local/lib/python3.*/site-packages/pip/_vendor/certifi/cacert.pem  Public certificates. Our build deletes pip, but the layer of the Python image below still has it
 known  jar:org.bitbucket.b_c.jose4j-0.9.7  generic-api-key  app/lib/main/org.bitbucket.b_c.jose4j-*.jar!org/jose4j/keys/resolvers/JwksVerificationKeyResolver.class  A text of a message
 known  jar:software.amazon.awssdk.regions-2.61.1  generic-api-key  app/lib/main/software.amazon.awssdk.regions-*.jar!software/amazon/awssdk/regions/servicemetadata/ApiTunnelingIotServiceMetadata.class  Names of services
 known  python:protobuf-7.37.1  generic-api-key  opt/venv/lib/python3.*/site-packages/google/protobuf/descriptor_pb2.py  Names of fields
