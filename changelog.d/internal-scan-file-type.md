@@ -1,0 +1,1 @@
+- `docproc` finds the type, the pages, the sizes and the text layers of a file in a process of its own. A `SCAN` job still ends with `internal_error`, because the virus scan is missing.

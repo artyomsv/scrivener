@@ -7,7 +7,7 @@
 #   until: 1970-01-01
 
 # The database writes the repaired version of both as 25.0.5-1115-0, in the way of another maker (BellSoft).
-# Our Temurin 25.0.5.1 looks older there. All sources are in artyomsv/scrivener#1052.
+# Our Temurin 25.0.5.1 looks older there. All sources are in artyomsv/scrivener#1115.
 - id: CVE-2026-114820@25.0.5-1
   where: vault-service
   reason: >-
@@ -17,6 +17,7 @@
 - id: CVE-2026-91403@25.0.5-1
   where: vault-service
   reason: >-
-    Repaired by JDK-8395142, which is in the release notes of Temurin 25.0.5.1+2. This list names CVE and number together,
-    https://github.com/bmwiedemann/openSUSE/blob/master/packages/j/java-25-openjdk/java-25-openjdk.changes
+    Repaired by JDK-8395142, which is in the release notes of Temurin 25.0.5.1+2. SUSE names CVE and number together, and
+    on 18 November it removed its own patch for this number with the update to 25.0.5.1+2, "integrated in this version",
+    https://github.com/bmwiedemann/openSUSE/blob/c3fd7f8dd07817006f4cc0b67b616aca905b2903/packages/j/java-25-openjdk/java-25-openjdk.changes
   until: 2027-01-31

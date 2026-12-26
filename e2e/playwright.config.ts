@@ -38,6 +38,21 @@ export default defineConfig({
       workers: 1,
       use: { ...devices["Desktop Chrome"] },
     },
+    // Firefox and WebKit go the same ways without a service. Start each alone too.
+    {
+      name: "serial-firefox",
+      grep: SERIAL,
+      grepInvert: QUARANTINED,
+      workers: 1,
+      use: { ...devices["Desktop Firefox"] },
+    },
+    {
+      name: "serial-webkit",
+      grep: SERIAL,
+      grepInvert: QUARANTINED,
+      workers: 1,
+      use: { ...devices["Desktop Safari"] },
+    },
     { name: "full-chromium", grepInvert: NOT_HERE, use: chromium },
     {
       name: "full-firefox",

@@ -40,7 +40,8 @@ SELECT to_regclass('vault.consent') IS NOT NULL     AS has_consent,
        to_regclass('vault.job') IS NOT NULL         AS has_job,
        to_regclass('vault.job_attempt') IS NOT NULL AS has_job_attempt,
        to_regclass('vault.mail_outbox') IS NOT NULL AS has_mail_outbox,
-       to_regclass('vault.ai_month') IS NOT NULL    AS has_ai_month
+       to_regclass('vault.ai_month') IS NOT NULL    AS has_ai_month,
+       to_regclass('ops.installation') IS NOT NULL  AS has_installation
 \gset
 
 -- No old answers.
@@ -74,6 +75,18 @@ DELETE FROM vault.idempotency_key;
   ON CONFLICT (sub, month) DO UPDATE
      SET cost_micros = EXCLUDED.cost_micros
    WHERE m.cost_micros < EXCLUDED.cost_micros;
+\endif
+
+-- A new ID, so this copy never deletes in the old live buckets. "made_for" is the number of the server
+-- and of the database, so a second run finds its own ID. With "marked_at" the service never marks a
+-- bucket by itself: a person looks at the buckets and starts "mark-storage".
+\if :has_installation
+  UPDATE ops.installation
+     SET id = gen_random_uuid(), marked_at = coalesce(marked_at, now()), made_for = here.name
+    FROM (SELECT s.system_identifier || '/' || d.oid AS name
+            FROM pg_control_system() AS s, pg_database AS d
+           WHERE d.datname = current_database()) AS here
+   WHERE made_for IS DISTINCT FROM here.name;
 \endif
 
 COMMIT;

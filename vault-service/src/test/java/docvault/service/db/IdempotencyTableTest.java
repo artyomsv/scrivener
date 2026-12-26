@@ -35,9 +35,8 @@ class IdempotencyTableTest {
     void theAppCannotChangeARow() throws SQLException {
         assertRefused(Role.APP, USER + CHANGE);
 
-        MigratedDatabase.whileChanged(
+        TableRights.whileChanged(
                 "GRANT UPDATE ON vault.idempotency_key TO docvault_app",
-                "REVOKE UPDATE ON vault.idempotency_key FROM docvault_app",
                 () -> {
                     run(Role.APP, USER + CHANGE);
                     return "";
