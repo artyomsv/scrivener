@@ -30,7 +30,7 @@ import org.junit.jupiter.api.Test;
 class DeletionAtStartTest {
 
     /** The pause of DeletionRun is 60 seconds. */
-    private static final Duration LIMIT = Duration.ofSeconds(120);
+    private static final Duration LIMIT = Duration.ofMinutes(2);
 
     private static final byte[] FILE = {1};
 
@@ -52,11 +52,8 @@ class DeletionAtStartTest {
             Rows gone = test.upload(user, 1);
             files.put(gone.name(), FILE.length, new ByteArrayInputStream(FILE));
             test.plan(user, DeletionTarget.UPLOAD, gone.upload().value());
-            Map<String, String> environment =
-                    BuiltService.environment(certificate.start(), database.pools());
-            environment.putAll(server.environment());
             String port = Integer.toString(BuiltService.freePort());
-            environment.put("QUARKUS_MANAGEMENT_PORT", port);
+            Map<String, String> environment = environment(database, server, port);
             String health = "https://localhost:" + port + "/q/health/";
             HttpClient client = TestCertificate.clientFor(certificate.certificate());
 
@@ -80,12 +77,26 @@ class DeletionAtStartTest {
                 assertEquals("0 0 0 0 0", test.counts(user));
                 assertEquals(List.of(), server.names(TestObjectStore.VAULT, "o/"));
                 assertEquals(1, server.names(TestObjectStore.CONTROL, "deleted/").size());
-
-                service.askToStop();
-                service.exitCode();
-                assertFalse(service.allOutput().contains(server.secret()), "the key is in the log");
+                assertTheLogHasNoKey(service, server);
             }
         }
+    }
+
+    private Map<String, String> environment(
+            OwnDatabase database, TestObjectStore server, String port) {
+        Map<String, String> environment =
+                BuiltService.environment(certificate.start(), database.pools());
+        environment.putAll(server.environment());
+        environment.put("QUARKUS_MANAGEMENT_PORT", port);
+        return environment;
+    }
+
+    /** The caller has seen lines of this log, so it is not empty. */
+    private static void assertTheLogHasNoKey(BuiltService service, TestObjectStore server)
+            throws Exception {
+        service.askToStop();
+        service.exitCode();
+        assertFalse(service.allOutput().contains(server.secret()), "the key is in the log");
     }
 
     private static boolean has(BuiltService service, String event) {

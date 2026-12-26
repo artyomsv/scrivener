@@ -298,7 +298,11 @@
       "type": "string",
       "pattern": "^[A-Za-z0-9_-]{1,128}$"
     },
-    "region": { "type": "string", "maxLength": 63, "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$" },
+    "region": {
+      "type": "string",
+      "maxLength": 63,
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+    },
     "liveBucket": {
       "description": "No dot and no double hyphen: vault-service refuses such a name.",
       "type": "string",

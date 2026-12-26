@@ -154,6 +154,7 @@ public final class TestCertificate implements QuarkusTestResourceLifecycleManage
             throws IOException, InterruptedException, GeneralSecurityException {
         Path file = folder.resolve("tls.p12");
         ProcessBuilder keytool =
+                // nosemgrep: command-injection-process-builder the words are our own, no shell
                 new ProcessBuilder(
                         List.of(
                                 Path.of(System.getProperty("java.home"), "bin", "keytool")
