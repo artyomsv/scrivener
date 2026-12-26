@@ -529,7 +529,7 @@ Order of the pages: part 08 (P02). Order of the calls:
 | 6 | Recovery key `ENROLLED`, but the 20 bytes are gone from the browser | Unlock with the vault code. The app makes a **new** recovery key with `replaces`. POST `/api/vault/methods` first removes the old one with a key change, because an old printout could exist. So the call needs the open vault and the check `REPLACE_RECOVERY_KEY` (16.1): the user enters the vault code once more. The change ends at once, because the vault has no data |
 | 7, lost answer | Both `ACTIVE` | `/api/me` says `LOCKED` or `OPEN` |
 
-**Start again:** only an `ACTIVE` method can unlock. A user in `SETUP` without a tested vault code, or who lost it, cannot open the vault. No data can exist in `SETUP`. So POST `/api/vault` with the field `restart: true` ends the sessions, deletes the vault in `SETUP` and makes a new one with a new vault ID. Without the field, or in another state, the answer is `vault_exists`. The UI says that a code that was saved before is of no use now, and that the user can delete this entry in the password app. The user name text is the same (8.1), so many password apps offer to overwrite the old entry. Here this is right.
+**Start again:** only an `ACTIVE` method can unlock. A user in `SETUP` without a tested vault code, or who lost it, cannot open the vault. No data can exist in `SETUP`. So POST `/api/vault` with the field `restart: true` ends the sessions, deletes the vault in `SETUP` and makes a new one with a new vault ID. All this is one transaction, and the vault leaves the memory after it. This also holds when the vault code is `ACTIVE` already, because the user can lose it before the recovery key is tested. A test that ends the set-up at the same moment wins or finds no vault. Without the field, or in another state, the answer is `vault_exists`. The UI says that a code that was saved before is of no use now, and that the user can delete this entry in the password app. The user name text is the same (8.1), so many password apps offer to overwrite the old entry. Here this is right.
 
 ---
 
@@ -572,6 +572,7 @@ valid         = now < idle_ends_at          (now = clock of the database)
 - `docvault.session.login-max` must be equal to the maximum session time of the Keycloak realm. So a vault session never lasts longer than the login. The login time is the claim `auth_time`.
 - `total_ends_at` is cut to whole milliseconds, because `locked_vault_key` is bound to it (section 4.3). If it is not after `now`, or the token has no `auth_time`, the login has ended for us: `login_required`, and no row is written.
 - Only a request with `X-Docvault-Activity: user` moves the idle end. The UI sends it for clicks, typing and page changes, max one request per 30 s (T) for this purpose. Polling, uploads in the background and `/api/me` never send it.
+- POST `/api/vault/activity` ("Stay open") has no statement of its own. The check of 10.4 moves the idle end, as for each path with state V, and the path answers with the ends that are true now. Without the header nothing moves. A session that is over gets `vault_locked`, and nothing wakes it up.
 - The update skips a gain of less than 15 s (T), to save writes. It never changes an ended row:
 
 ```sql
@@ -615,6 +616,7 @@ The technical log gets only the kind. A vault without another session then leave
 | Logout, back-channel logout | All with this `sub` and `sid` | `LOGOUT` |
 | Another login with the same cookie | This one | `LOGIN_CHANGED`. In the access log only when it is the same user (10.4) |
 | Key change | All others | `METHOD_REMOVED` |
+| `restart: true` in `SETUP` (9.1) | All of the vault | `METHOD_REMOVED` |
 | Account deletion | All of the user | `ACCOUNT_CLOSING` |
 | New unlock in the same browser | The old row of this cookie | `USER_LOCK`. If the row had ended before and waits for the sweep: `IDLE` or `TOTAL`. If it is of an older login of the same user: `LOGIN_CHANGED` |
 | A fault after the transaction of an unlock | The new row, whose cookie nobody has | `UNLOCK_FAILED` |
@@ -633,6 +635,12 @@ Order of a lock:
 `POST /api/vault/lock` needs only the login. It answers 204 also if nothing was open. Step 1 must not wait for a running operation of the same vault. Step 2 runs in another thread. If step 1 fails, the cookie stays, so the browser can try again. `VaultLock` of the package `session` does this for all events of the table.
 
 `THIS` ends only a row of the user who asks. The cookie of another user is deleted, and the session of this other user stays.
+
+**The list of sessions** (class `SessionList`) needs only the login, so a person can end the session of a lost device without an unlock.
+
+- It holds the rows of the user that have not ended, the newest one first. It never holds the lookup ID, the `sid` or a user agent. `current` is true for the row with the cookie **and** the `sid` of the request. The list only reads: a cookie of another login ends nothing here.
+- The end of one session takes the order of a lock. If the row has the cookie of this browser, the answer also deletes this cookie. The vault key leaves the memory when no other session is left.
+- An ID that this user does not have is `not_found`, the same for the ID of another user and for a random one. A row whose time was over and that waits for the sweep is not in the list, but its end works and writes `IDLE` or `TOTAL`.
 
 What is still running at the lock:
 

@@ -109,12 +109,23 @@ public class VaultLock {
         return ended;
     }
 
+    /** Ends each session of a vault whose methods all go away. The caller drops the vault. */
+    public void endAll(Tx tx, VaultRef vault) {
+        logged(tx, keys.deleteAll(tx, vault));
+    }
+
+    /** The key leaves the memory when the vault has no session or is gone. */
+    public void dropWithoutSession(VaultId vault) {
+        vaults.dropWithoutSession(vault);
+    }
+
     /** After a key change, only the session of this browser has the new key. */
     void endOthers(Tx tx, VaultRef vault, SessionName name) {
         logged(tx, keys.deleteOthers(tx, vault, name.lookupId()));
     }
 
-    private List<EndedSession> logged(Tx tx, List<EndedSession> ended) {
+    /** Writes the line of each ended session, in the transaction that deleted its row. */
+    List<EndedSession> logged(Tx tx, List<EndedSession> ended) {
         for (EndedSession session : ended) {
             log.add(
                     tx,
