@@ -1,5 +1,8 @@
 package docvault.service.account;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
 import docvault.service.log.HeldLog;
 import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
@@ -11,6 +14,11 @@ import java.util.regex.Pattern;
  * in the report, which everybody can read.
  */
 final class HeldOutput {
+
+    /** Shaped like a secret and like a token. */
+    private static final String PLANTED = "CANARY-planted-secret";
+
+    private static final String PLANTED_TOKEN = "eyJTESTTEST.TEST";
 
     private static final Pattern TOKEN = Pattern.compile("eyJ[\\w-]{8,}\\.");
 
@@ -38,6 +46,20 @@ final class HeldOutput {
             System.setOut(output);
             System.setErr(errors);
         }
+    }
+
+    /**
+     * The end of a test with a real login. Red when the output holds a secret. The search must find
+     * a planted secret and a planted token first.
+     */
+    void endWithout(Set<String> secrets) {
+        System.out.println(PLANTED + " " + PLANTED_TOKEN);
+        String text = end();
+
+        assertEquals(2, secretsIn(text, Set.of(PLANTED)), "the search finds secrets");
+        assertTrue(text.contains("\"route\""), "the log of the service is a part of the output");
+        assertEquals(1, secretsIn(text, secrets), "only the planted token is there");
+        System.out.print(text.replace(PLANTED_TOKEN, ""));
     }
 
     /** How many secrets and tokens the text holds. */

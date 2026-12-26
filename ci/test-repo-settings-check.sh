@@ -239,9 +239,10 @@ test_workflows() {
   rm "${folder:?}"/*
   run B
   same "no workflow with a check is a fault" 2 "$code"
-  cp "$(dirname "$self")"/../.github/workflows/{ci,security,official-samples}.yml "$folder"
+  cp "$(dirname "$self")"/../.github/workflows/{ci,security,images,cluster,official-samples}.yml "$folder"
   run B
-  same "the real workflows give their two checks" 2 "$(grep -cE '^WEAKER Required check "(ci|security) gate": ' "$work/log")"
+  same "the real workflows give their four checks" 4 \
+    "$(grep -cE '^WEAKER Required check "(ci|security|images|cluster) gate": ' "$work/log")"
   same "the real workflow with paths gives no check" "skip 1" "$(result official-samples.yml)"
 }
 
@@ -312,6 +313,7 @@ if [[ -z ${SCRIPTS:-} ]]; then
   plant "each row has a case with a weaker setting" repo-settings.expected '/^AB | No force push/s/$/\nAB | TEST | TEST | repository | "TEST" | "TEST"/'
   plant "a pull request with paths needs no gate" $check 's/ filtered = 1$/ filtered = 0/' test_workflows
   plant "a push with paths still needs a gate" $check 's/event == "pull_request" && //' test_workflows
+  plant "the real workflows give their four checks" $check 's/"gate" in name/"TEST" in name/' test_workflows
   fault_results
 fi
 

@@ -1210,6 +1210,10 @@ Never in a line: header, body, query, path of the caller, message of an exceptio
 | Job stream | Passed on in pieces of max 64 KiB, never held as a whole |
 | Own end | After start limit + run limit + 60 s the gateway ends itself, also if the runner is dead |
 
+Each answer leaves at once (`sun.net.httpserver.nodelay`). A refusal comes before the end of a large body, and then the gateway closes the connection. Measured with client and gateway on one machine, over localhost, with a body of 40 MB: without the setting 1,675 of 4,800 such answers were lost, and with it none of 4,800 ([run](https://github.com/artyomsv/scrivener/actions/runs/51942339814)). A lost refusal looks like a lost connection, so the sandbox sent the same file again and again.
+
+A client that announces a large body and sends nothing holds one of the 16 connections until the time to receive a request is over: up to 5 minutes. It can do this only in its own unit.
+
 Memory check: one AI request of 8 MiB is held up to two times (object and new bytes): it is read as a stream, and the new one is written in pieces. With one call at a time this fits into 192 MiB. T-GTW-02 checks it with the installed program, one processor and the heap of 72 MiB from [09, section 7.3](09-build-deploy-operate.md#73-java-start-options), also with a text that Java keeps with 2 bytes per letter. One call at a time comes with the budget (slice 15).
 
 ---
@@ -1222,7 +1226,7 @@ Memory check: one AI request of 8 MiB is held up to two times (object and new by
 |---|---|
 | Base | Slim Python image by digest, German locale |
 | ClamAV | `clamscan` only. No daemon, no `freshclam`, no signatures in the image |
-| PDF and images | pypdfium2 (through docling), Pillow |
+| PDF and images | pypdfium2, Pillow |
 | Layout and tables | docling, CPU build |
 | OCR | RapidOCR, with its models in the image and `use_cls` off: the step that turns single lines by 180 degrees loses digits. Chosen in spike 2 ([record](../spikes/spike-2-ocr.md)). Tesseract and EasyOCR only in the image of spike 2. EasyOCR with layout does not fit into 4 GiB (L38) at 216 dpi, the value of docling. It ran at 180 dpi with 3,659 MiB ([run](https://github.com/artyomsv/scrivener/actions/runs/51482966641)) |
 | Barcodes | A PDF417 reader, chosen with `STATEMENT_IMPORT` (S). Not in the MVP image |
@@ -1231,7 +1235,7 @@ Memory check: one AI request of 8 MiB is held up to two times (object and new by
 | Not in the image | The programs curl, wget and git, a compiler, the package manager cache, test files |
 | In the image, although it can use a network | The library `libcurl`. ClamAV of Debian needs it. Only the program `curl` is forbidden. The wall against the network is section 17, not this list |
 
-**First image.** It has Python, the locale, Tink and the check of the schemas, and it runs the whole job channel. It has no ClamAV, no docling and no model yet. A job type without its part ends with `internal_error` before its input is read. The parts come with the tickets of E17 and E18, and with them the values for docling and ONNX Runtime in the next line.
+**First image.** It has Python, the locale, Tink and the check of the schemas, and it runs the whole job channel. It also has pypdfium2, but no job uses it yet. It has no ClamAV, no docling and no model yet. A job type without its part ends with `internal_error` before its input is read. The parts come with the tickets of E17 and E18, and with them the values for docling and ONNX Runtime in the next line.
 
 Fixed environment in the image: `DOCLING_ARTIFACTS_PATH=/models`, `HF_HUB_OFFLINE=1`, `OMP_NUM_THREADS=4`, `HOME=/work/home`, `TMPDIR=/work/tmp`, `PYTHONDONTWRITEBYTECODE=1`. RapidOCR uses ONNX Runtime, so also `ORT_DISABLE_TELEMETRY=1`: its telemetry is on by default and wrote a device ID and an event store to `HOME` and `TMPDIR`. With this value it wrote nothing. The remote services of docling stay off (its default). docling can [run without a network](https://docling-project.github.io/docling/faq/) if the models are present. The tools also run with a read-only root file system and the settings of 15.2, without a network ([run](https://github.com/artyomsv/scrivener/actions/runs/51482966641), 5 clean pages). Not verified: gVisor, 40 pages, hostile files.
 
@@ -1246,6 +1250,16 @@ main (PID 1)         talks to the gateway, holds keys, checks, writes the result
 
 - `main` never parses the file. A worker gets a path in `/work` and gives back JSON over a pipe. `main` checks this JSON with the schema.
 - Workers get no keys. `main` overwrites the packet and the data keys after the inputs are open, as well as Python permits. All processes have the same user, so this is a help, not a wall. The wall is the sandbox.
+- `main` makes itself not readable (`PR_SET_DUMPABLE` 0) before it asks for the packet and before it starts a worker. A worker that a file took over then gets a refusal for `/proc/<pid>/mem`, `/proc/<pid>/environ`, `ptrace` and `process_vm_readv`. If the setting does not work, the program ends with exit code 1. It does **not** stop these:
+  - A worker can send a signal to `main` and end it. The job then fails.
+  - A worker can read and change the files in `/work`, also those of the next worker.
+  - A worker can see the start words and the state of `main` in `/proc`.
+  - A worker can change limits of `main` with `prlimit`. It can only disturb the job with this.
+  - A worker can read and change the memory of another worker, because a new program is readable again. So two workers never run at the same time.
+  - A fault in the kernel, or a process with the right `CAP_SYS_PTRACE`. The container has no rights (15.2).
+  - A worker can try the network of the sandbox. Without a key it cannot open or lock anything.
+- A worker is always a new program and never a plain fork. A fork has a copy of the keys.
+- **No process of a worker stays.** A process can leave the group of its worker. So `main` takes each process whose parent has ended (`PR_SET_CHILD_SUBREAPER`). After the end of each worker and before the next one starts, it ends all its children and waits for them, for max 5 s (T). If one stays, the job ends with `internal_error`.
 - `main` closes standard output and error **before** it asks for the packet. Workers start with both on `/dev/null`. So no tool message with content can reach a container log.
 - The inputs are the files `/work/in/<number>`, with the numbers of the packet.
 - The scan and the OCR never run at the same time in one container. In the trial at the same time, one scan took up to 52.9 s ([run](https://github.com/artyomsv/scrivener/actions/runs/51490953600)).
@@ -1253,7 +1267,7 @@ main (PID 1)         talks to the gateway, holds keys, checks, writes the result
 
 ### 20.3 Steps
 
-1. Set the core dump limit 1 (15.2, 16.2), close the outputs, make the folders of `HOME` and `TMPDIR` and the folder `/work/clam`, check the clock and the folders, make a key pair, ask for the packet. A clock before 1.12.2026 or a `/work` that is not empty is a fault: the program ends with exit code 1 and asks for nothing.
+1. Set the core dump limit 1 (15.2, 16.2), close the outputs, make the program not readable for others and let it take the processes without a parent (20.2), make the folders of `HOME` and `TMPDIR` and the folder `/work/clam`, check the clock and the folders, make a key pair, ask for the packet. A clock before 1.12.2026 or a `/work` that is not empty is a fault: the program ends with exit code 1 and asks for nothing.
 2. Get the input, open the stream part by part into `/work/in`, cut the padding, compare the size.
 3. By type:
 
@@ -1322,7 +1336,7 @@ Not verified: the target host, gVisor, 40 pages, real hostile files, ClamAV 1.4.
 |---|---|
 | Very large picture | Read the size from the header first. Over 100 million pixels (L47): `page_too_large` |
 | Very large PDF page | Size of the page at the wanted resolution is calculated before rendering. Same limit |
-| Endless page | 120 s per page (L46), then the worker is killed |
+| Endless page | 120 s per page (L46), then the worker is killed. A file of 5 KB can draw 10 forms in each of 10 forms, and so on: only this wall stops it (T-DOC-17) |
 | Script, link, attached file, form in a PDF | Never run, never opened, never followed. Counted only |
 | Packed data (statement) | Max 20 MB after unpacking (L29) |
 | Fault in a parser | One job, one user, no network, no AI route |

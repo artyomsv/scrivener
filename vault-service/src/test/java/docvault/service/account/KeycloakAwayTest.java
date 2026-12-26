@@ -56,6 +56,7 @@ class KeycloakAwayTest {
     private final HeldOutput output = new HeldOutput();
 
     @Inject TestClock clock;
+    @Inject LoginService service;
 
     /** TestKeycloak sets it. It changes who answers at the address of Keycloak. */
     Consumer<String> wayToKeycloak;
@@ -71,6 +72,8 @@ class KeycloakAwayTest {
     void noSecretIsInTheOutput() {
         clock.start();
         wayToKeycloak.accept(TestKeycloak.OPEN);
+        // Else a red test leaves the fault to the next one for some seconds.
+        service.hasAnswered();
         String text = output.end();
 
         assertEquals(0, HeldOutput.secretsIn(text, SECRETS), "no code and no cookie is there");
