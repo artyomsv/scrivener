@@ -22,11 +22,13 @@ const GOOD = {
   [PATHS]:
     "names one self-tests-one self-tests-two\nplace ci/ one\nplace tools/ self-tests-two\n" +
     "extra ci/test-b.sh self-tests-one\nextra ci/b.sh self-tests-one\nextra ci/b.lock self-tests-one\n" +
+    "extra ci/g.lock self-tests-one\n" +
     "extra ci/c.* self-tests-two\nextra ci/d.mjs self-tests-two\n",
   "ci/test-a.sh": "ci/a.sh\n",
   "ci/a.sh": "",
   "ci/test-b.sh": '# ci/a.sh\n"$scripts/b.sh" ci/TEST.sh "$root/ci/b.lock"\n',
-  "ci/b.sh": "",
+  "ci/b.sh": "ci/g.lock\n",
+  "ci/g.lock": "",
   "ci/b.lock": "",
   "ci/c.test.mjs": 'import { c } from "./c.mjs";\n',
   "ci/c.mjs": 'import { d } from "./d.mjs";\n',
@@ -131,6 +133,8 @@ test("a file of a self-test that does not start it", () => {
     ["extra ci/test-b.sh self-tests-one\n", "ci/test-b.sh", "self-tests-one"],
     ["extra ci/b.sh self-tests-one\n", "ci/b.sh", "self-tests-one"],
     ["extra ci/b.lock self-tests-one\n", "ci/b.lock", "self-tests-one"],
+    // Only the script b.sh names it, not the test.
+    ["extra ci/g.lock self-tests-one\n", "ci/g.lock", "self-tests-one"],
     ["extra ci/d.mjs self-tests-two\n", "ci/d.mjs", "self-tests-two"],
   ]) {
     assert.deepEqual(changed(PATHS, row, ""), [1, noStart(file, job)]);

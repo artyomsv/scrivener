@@ -91,7 +91,7 @@ They read the files of the repository as text, so they see Java, SQL, YAML, Dock
 | T-ARC-16 | Each module with tests has one tier |
 | T-ARC-17 | Versions are fixed numbers. Foreign images have a digest. Forced versions have a reason and are not older than 180 days (T). The version of a library in the catalogue is in a lock file, or the library is in none |
 | T-ARC-18 | Dependabot covers each folder with a Dockerfile, `package.json`, Gradle or Python lock file, workflow or own action, and names no folder without one. Its settings follow part 11, section 4.9 |
-| T-ARC-19 | The realm template has no user, no secret, no `http://`, no wildcard, no password grant; PKCE is required; the audience is set; only `docvault-accounts` has a right in Keycloak, and only the one of part 09, section 11.1 |
+| T-ARC-19 | The realm template has no user, no secret, no `http://`, no wildcard, no password grant; PKCE is required; the login of people has exactly the scopes of part 09, section 11.2; the audience is set; only `docvault-accounts` has a right in Keycloak, and only the one of part 09, section 11.1 |
 | T-ARC-20 | Feature flags are `false` by default and younger than 90 days (T). No file of the product or under `deploy/` turns one on, and each has a reason |
 | T-ARC-21 | Only known names exist at the top level of the repository. `AGENTS.md` has max 150 lines |
 | T-ARC-22 | Compose: all ports bind to `127.0.0.1`; only `sandbox-runner` has the Docker socket and it is in a profile; no secret has a default. Each variable has the form `${NAME:?text}`, no password is a value in the environment, and each secret is a file in `./secrets/` |
@@ -115,6 +115,7 @@ They read the files of the repository as text, so they see Java, SQL, YAML, Dock
 | T-ARC-40 | Product code names no class of Lucene that writes to a disk. Of its package `store`, only the names in the list of the rule are permitted (part 05, section 14.1) |
 | T-ARC-41 | Only the classes in the list of the rule call `OpenVaults.withVault` without the session of a request. The list is empty until the job engine needs it, and a new name needs a security review (part 01, section 11.1). Only `KeyExchange` calls the inner method `inUse`, and it checks the session itself |
 | T-ARC-42 | Each SQL text of `vault-service` that writes to a table with a `kind` of the change feed stands in a method that also gives the entry (part 03, section 12.1). The rule has a list of the writes without an entry, each with its reason, the class that gives the entry, or its issue. Each `kind` has a table. The rule does not see a wrong `kind` or rows that a foreign key deletes |
+| T-ARC-44 | A Java record of `vault-service` that names a person of the vault is in the list of the rule, with a reason: its feature has a bean of `PersonUses`, or it needs none (part 03, section 9). It names a person with a `personId`, or with an ID that has "person" in its name, for example `Optional<Attribute<UUID>> person`. The rule looks at each file, and not only at `…ContentV<number>`. It cannot see an ID inside a text, for example in an own entry of a return |
 
 ---
 
