@@ -33,6 +33,15 @@ public class VaultDao {
              WHERE owner_sub = current_setting('docvault.sub')
             """;
 
+    private static final String PROOF =
+            """
+            SELECT method_list_check, locked_content FROM vault.vault
+             WHERE id = ? AND owner_sub = current_setting('docvault.sub')
+            """;
+
+    /** Lets others add rows of this vault, but only one transaction at a time gets past it. */
+    private static final String LOCK_MY_ROW = MY_ROW + " FOR NO KEY UPDATE";
+
     /**
      * Two requests can come at the same time. The second one waits for the first transaction. Then
      * it adds nothing, or it makes the vault when the first one failed. The state SETUP and the
@@ -58,19 +67,34 @@ public class VaultDao {
 
     /** The same vault with what it can show while it is closed. */
     public Optional<VaultRow> myRow(Tx tx) {
+        return tx.one(MY_ROW, Binder.NONE, VaultDao::row);
+    }
+
+    /** The same, and no other transaction locks or changes it before this one ends. */
+    public Optional<VaultRow> lockMyRow(Tx tx) {
+        return tx.one(LOCK_MY_ROW, Binder.NONE, VaultDao::row);
+    }
+
+    /** What tests the vault key of this vault, as this transaction sees it. */
+    public VaultProof proof(Tx tx, VaultRef vault) {
         return tx.one(
-                MY_ROW,
-                Binder.NONE,
-                row ->
-                        new VaultRow(
-                                ref(row),
-                                VaultState.valueOf(row.getString("state")),
-                                row.getInt("version")));
+                        PROOF,
+                        statement -> statement.setObject(1, vault.id().value()),
+                        row ->
+                                new VaultProof(
+                                        Optional.ofNullable(row.getBytes("method_list_check")),
+                                        Optional.ofNullable(row.getBytes("locked_content"))))
+                .orElseThrow();
     }
 
     /** The state of the same vault. */
     public Optional<VaultState> myState(Tx tx) {
         return tx.one(MY_STATE, Binder.NONE, row -> VaultState.valueOf(row.getString("state")));
+    }
+
+    private static VaultRow row(ResultSet row) throws SQLException {
+        return new VaultRow(
+                ref(row), VaultState.valueOf(row.getString("state")), row.getInt("version"));
     }
 
     private static VaultRef ref(ResultSet row) throws SQLException {

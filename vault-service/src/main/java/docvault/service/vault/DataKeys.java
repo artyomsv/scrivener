@@ -14,8 +14,17 @@ public class DataKeys {
     private final DataKeyDao dao;
 
     @Inject
-    DataKeys(DataKeyDao dao) {
+    public DataKeys(DataKeyDao dao) {
         this.dao = dao;
+    }
+
+    /**
+     * Adds the key of a new version of a record, in the transaction that writes the record.
+     *
+     * @param lockedKey from the open vault of this transaction
+     */
+    public void add(Tx tx, VaultRef vault, DataKeyName name, byte[] lockedKey) {
+        dao.add(tx, vault, name, lockedKey);
     }
 
     /**

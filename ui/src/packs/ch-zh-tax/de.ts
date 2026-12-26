@@ -178,6 +178,8 @@ export const de: Record<string, string> = {
     "Kreisschreiben 11: Krankheits-, Unfall- und behinderungsbedingte Kosten",
   "ch-zh-tax.src.estv_circular_11a":
     "Kreisschreiben 11a: Krankheits-, Unfall- und behinderungsbedingte Kosten",
+  "ch-zh-tax.src.estv_circular_18a":
+    "Kreisschreiben 18a: Beiträge und Leistungen der Säule 3a",
   "ch-zh-tax.src.estv_form_11":
     "Wegleitung zum Ausfüllen des Lohnausweises (Formular 11)",
   "ch-zh-tax.src.ch_dbg":
@@ -575,7 +577,7 @@ export const de: Record<string, string> = {
   "ch-zh-tax.note.own_entry_only": "Ihre Eingabe, ohne Berechnung.",
   "ch-zh-tax.note.answer_missing": "Für diese Zeile fehlt eine Antwort.",
   "ch-zh-tax.note.paper_twice":
-    "Prüfen: Zwei Belege desselben Ausstellers oder zwei Beträge auf einem Beleg können dasselbe Geld zeigen, zum Beispiel für das Jahr und für einen Monat. Es wäre dann doppelt gezählt.",
+    "Prüfen: Zwei Belege desselben Ausstellers oder zwei Beträge auf einem Beleg können dasselbe Geld zeigen, zum Beispiel für das Jahr und für einen Monat. Es wäre dann doppelt gezählt. Zwei ähnliche Namen oder eine Abkürzung können dieselbe Bank oder Versicherung sein.",
   "ch-zh-tax.note.part_missing":
     "Eine andere Zeile, die es hier braucht, hat noch keinen Betrag.",
   "ch-zh-tax.note.part_year":
@@ -621,7 +623,7 @@ export const de: Record<string, string> = {
   "ch-zh-tax.note.pension_amount_unusable":
     "Ein Betrag fehlt, ist negativ oder nicht in Franken.",
   "ch-zh-tax.note.pillar3a_fund_contradicts":
-    "Widerspruch: Der Lohnausweis zeigt Beiträge an die 2. Säule, Ihre Antwort ist Nein.",
+    "Widerspruch: Ein Beleg oder Ihre Eingabe zeigt Beiträge an die 2. Säule, Ihre Antwort ist Nein.",
   "ch-zh-tax.note.pillar3a_income_unclear":
     "Das Erwerbseinkommen ist nicht klar. Davon hängt der Abzug für die Säule 3a ab.",
   "ch-zh-tax.note.pillar3a_not_fully_paid":

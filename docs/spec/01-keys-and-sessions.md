@@ -448,7 +448,7 @@ The server does these steps in this order:
 | 5 | The method of the check still exists, has the right state for the purpose, and is not on the delete list (6.2) | Check `FAILED`, `unlock_failed` |
 | 6 | Not for `ENROL_METHOD`: the public key made from the unlock key is equal to the stored one, and `sealed_vault_key` opens | Check `FAILED`, `unlock_failed`; for `TEST_METHOD`: `method_test_failed` |
 | 7 | The check value of the method list is right (6.2). Only the first `ENROL_METHOD` in `SETUP` has none yet | Check `FAILED`, `method_list_damaged` |
-| 8 | If the vault is open in this browser: the opened vault key is equal to the one in memory, compared in constant time | Check `FAILED`, `method_list_damaged` |
+| 8 | If the vault is open in memory, also for another browser: the opened vault key is equal to the one there, compared in constant time | Check `FAILED`, `method_list_damaged` |
 
 After step 3, a check whose purpose needs an open vault (section 14) gives `vault_locked` if the vault is not open in this browser. The same holds at the start of the check. The check stays `STARTED`. Also after step 3, a `TEST_METHOD` that would end a replacement while another key change runs gives `key_change_running`, and the check stays `STARTED`.
 
@@ -461,8 +461,10 @@ The log gets only the step number. For the right state in step 5: `ENROL_METHOD`
 | Content type | `application/octet-stream`. Else `media_type_refused` |
 | Length | Exactly 32 bytes. Else `malformed_request` |
 | Method | Fixed when the check starts: the `ACTIVE` method of the named kind, or the method named in the check for `ENROL_METHOD` and `TEST_METHOD` |
+| Order of the work for `UNLOCK` | Two transactions. The first one does the steps 1 to 8 and stores a wrong key. The second one writes the session: it does the steps 1 to 5 again, sets the check to `USED` and writes the access log. If it fails, the check stays `STARTED`. So one check gives one session, also when its key comes twice at the same time |
+| Login older than `docvault.session.login-max` | `login_required`. The check stays `STARTED` |
 | Wrong key | Check `FAILED`, `unlock_failed`, +1 for L08. For the purpose `UNLOCK` also `VAULT_UNLOCK_FAILED` in the access log. A new try needs a new check |
-| L08 | Number of rows `FAILED` in `unlock_check` for this `sub` whose `ended_at` is in the last 10 minutes. At 10: `too_many_requests` with `Retry-After`, already at the start of a new check. The sweep keeps ended checks long enough (part 02). This is no protection against guessing, because 160 random bits cannot be guessed. It stops noise, and the alarm of NFR-66 sees it |
+| L08 | Number of rows `FAILED` in `unlock_check` for this `sub` whose `ended_at` is in the last 10 minutes. At 10: `too_many_requests` with `Retry-After`, already at the start of a new check. The sweep keeps ended checks long enough (part 02). The service locks the vault row at each start of a check and at each unlock key, so the requests of one user go one after the other: two tries at the same time cannot go over the limit, and a check takes only one key. This is no protection against guessing, because 160 random bits cannot be guessed. It stops noise, and the alarm of NFR-66 sees it |
 | No memory left (L60, L61) | `vault_capacity_reached`, before a session row is written. The check becomes `USED` |
 
 ### 8.5 Derivation in the browser
@@ -813,7 +815,7 @@ UPDATE session.unlock_check
 ```
 
 3. Zero rows changed gives `fresh_check_required`, with no reason. If the action fails, the transaction is rolled back and the check can be used again until its end.
-4. A start of a new check with the same purpose ends the older ones that are not `PASSED`.
+4. A start of a new check ends the older one of the same login with the same purpose, if it is still `STARTED`. A check of another login goes on: the user can unlock two devices at the same time.
 5. The page asks for the code again for each check. The browser never keeps the code or the unlock key for a later check.
 
 What it does not stop: bad JavaScript in our own origin can show a false dialog, read the code, and use the unlock key for other actions too. The CSP and the rule "no third-party script" are the wall there (NFR-64).

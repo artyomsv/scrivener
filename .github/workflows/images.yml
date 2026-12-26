@@ -1,4 +1,4 @@
-# Part 11, section 4.3. Two jobs build the images of the same commit with the same script and test them,
+# Part 11, section 4.3. Three jobs build the images of the same commit with the same script and test them,
 # and the job "images gate" decides. They push nothing: no image, no database dump and no key leaves its
 # machine.
 #
@@ -41,9 +41,9 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0 # two steps compare two commits
+          fetch-depth: 0 # the first step compares two commits
           persist-credentials: false
-      # All steps have the same switch. New and changed browser tests exist only on a pull request.
+      # All steps have the same switch.
       - name: Is there work
         id: changes
         run: |
@@ -52,8 +52,6 @@ jobs:
           for step in java node build checks browser-set browser-reports smoke search-stack; do
             echo "$step=$images"
           done | tee -a "$GITHUB_OUTPUT"
-          if [[ $EVENT != pull_request ]]; then images=false; fi
-          echo "repeat=$images" | tee -a "$GITHUB_OUTPUT"
       # nosemgrep: yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag an own action of this commit
       - uses: $/.github/actions/setup-java
         id: java
@@ -113,12 +111,6 @@ jobs:
         run: >-
           ci/timed.sh "The smoke test is green in the real stack and finds planted faults"
           ci/test-smoke.sh "$RUNNER_TEMP/browser-set/deploy/local/secrets/tls/ca.crt"
-      - name: New and changed browser tests pass 10 times
-        id: repeat
-        if: ${{ !cancelled() && steps.build.outcome == 'success' && steps.changes.outputs.repeat != 'false' }}
-        run: >-
-          ci/timed.sh "New and changed browser tests pass 10 times"
-          ci/repeat-browser-tests.sh "$BASE" "$HEAD" "$RUNNER_TEMP/browser-set/deploy/local/secrets/tls/ca.crt"
       # The last use of the stack: it stops the stack and reads its logs and disks.
       - name: No marker is in the logs and on the disks of the stack
         id: search-stack
@@ -197,13 +189,67 @@ jobs:
           printf '\n### Steps\n\n' >>"$GITHUB_STEP_SUMMARY"
           ci/gate.sh <<<"$STEPS" | sed 's/^/    /' | tee -a "$GITHUB_STEP_SUMMARY"
 
-  # The required check. It always runs, because GitHub counts a skipped check as passed. The two jobs above
+  # On its own machine with its own stack, because the 10 runs need two minutes. Without a new or changed
+  # browser test it ends in seconds. It always starts, so "images gate" can tell "no work" from "skipped".
+  browser-repeat:
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # two steps compare two commits
+          persist-credentials: false
+      # New and changed browser tests exist only on a pull request.
+      - name: Is there work
+        id: changes
+        run: |
+          tests=""
+          if [[ $EVENT == pull_request ]]; then tests=$(ci/repeat-browser-tests.sh --list "$BASE" "$HEAD"); fi
+          echo "$tests"
+          work=true
+          if [[ -z $tests ]]; then work=false; fi
+          for step in java node build stack repeat; do
+            echo "$step=$work"
+          done | tee -a "$GITHUB_OUTPUT"
+      # nosemgrep: yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag an own action of this commit
+      - uses: $/.github/actions/setup-java
+        id: java
+        if: steps.changes.outputs.java != 'false'
+      # nosemgrep: yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag an own action of this commit
+      - uses: $/.github/actions/setup-node
+        id: node
+        if: steps.changes.outputs.node != 'false'
+      # Deletes docs/ and other paths of this folder, see ci/no-image-input.
+      - name: Build the outputs and the images
+        id: build
+        if: steps.changes.outputs.build != 'false'
+        run: ci/timed.sh "Build the outputs and the images" ci/build.sh
+      - name: Start the stack
+        id: stack
+        if: steps.changes.outputs.stack != 'false'
+        run: ci/timed.sh "Start the stack" ci/browser-set.sh --start "$RUNNER_TEMP/browser-set"
+      - name: New and changed browser tests pass 10 times
+        id: repeat
+        if: steps.changes.outputs.repeat != 'false'
+        run: >-
+          ci/timed.sh "New and changed browser tests pass 10 times"
+          ci/repeat-browser-tests.sh "$BASE" "$HEAD" "$RUNNER_TEMP/browser-set/deploy/local/secrets/tls/ca.crt"
+      - name: Result of all steps
+        if: always()
+        env:
+          STEPS: ${{ toJSON(steps) }}
+        run: |
+          printf '\n### Steps\n\n' >>"$GITHUB_STEP_SUMMARY"
+          ci/gate.sh <<<"$STEPS" | sed 's/^/    /' | tee -a "$GITHUB_STEP_SUMMARY"
+
+  # The required check. It always runs, because GitHub counts a skipped check as passed. The jobs above
   # always run too and skip only their steps, so here a skipped job is red.
   gate:
     name: images gate
     needs:
       - image-checks
       - component-page
+      - browser-repeat
     if: always()
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 5
@@ -211,7 +257,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Result of both jobs
+      - name: Result of all jobs
         env:
           NEEDS: ${{ toJSON(needs) }}
           START: ${{ needs.image-checks.outputs.start }}

@@ -31,6 +31,14 @@ interface Formula {
     }
 
     /**
+     * The IDs of the official sources that hold the rule itself. The sources of the constants are
+     * known without this.
+     */
+    default List<String> sources() {
+        return List.of();
+    }
+
+    /**
      * What a formula found out.
      *
      * @param steps the last one holds the result. No step means that there is no result, which is

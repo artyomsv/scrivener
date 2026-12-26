@@ -10,6 +10,10 @@ import docvault.service.db.AllRows;
 import docvault.service.db.OneConnection;
 import docvault.service.db.PoolSettings;
 import docvault.service.ops.TestCertificate;
+import docvault.service.session.OpenVaults;
+import docvault.service.session.TestPlaces;
+import docvault.service.vault.TestKeys;
+import docvault.service.vault.TestMethods;
 import docvault.service.web.IsolationList.Entry;
 import docvault.service.web.IsolationUsers.Records;
 import io.quarkus.test.common.WithTestResource;
@@ -24,6 +28,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
@@ -38,16 +43,25 @@ import org.junit.jupiter.api.Test;
 @Covers({"FR-01", "NFR-10", "NFR-11", "NFR-14"})
 class IsolationTest {
 
-    /** The kinds of records that the product has. The first path with an ID brings the first. */
+    /** The kinds of records that the product has. */
     private record Rows(OneConnection connection) implements Records {
         @Override
         public Set<String> kinds() {
-            return Set.of();
+            return Set.of("method", "check");
         }
 
         @Override
         public String add(String kind, String sub) {
-            throw new IllegalArgumentException("No test makes a record of the kind " + kind);
+            if (!kinds().contains(kind)) {
+                throw new IllegalArgumentException("No test makes a record of the kind " + kind);
+            }
+            return switch (kind) {
+                case "check" ->
+                        connection
+                                .asUser(sub, tx -> TestKeys.startUnlock(tx, IsolationUsers.SID))
+                                .toString();
+                default -> connection.asUser(sub, TestMethods::replaceTheCode).value().toString();
+            };
         }
 
         @Override
@@ -62,12 +76,19 @@ class IsolationTest {
 
     @Inject NeededStates states;
     @Inject TestClock clock;
+    @Inject OpenVaults vaults;
 
     @BeforeAll
     static void readTheFiles() throws IOException {
         all = ApiOperation.all();
         operations = all.values().stream().filter(ApiOperation::isOfTheProduct).toList();
         entries = IsolationList.ofTheProduct();
+    }
+
+    /** Else the tests after this one find no place. */
+    @AfterEach
+    void closeTheVaults() {
+        TestPlaces.free(vaults);
     }
 
     /** The public port answers only on the paths of the list "Route". */
@@ -128,6 +149,7 @@ class IsolationTest {
             for (ApiOperation operation : operations) {
                 // Else B is refused after 60 requests, because it sends too many (L24).
                 clock.skip(Duration.ofSeconds(UserRates.PEAK_SECONDS));
+                users.renewTheUserWithoutAVault();
                 problems.addAll(
                         IsolationAttack.problems(users, operation, entries.get(operation.id())));
             }

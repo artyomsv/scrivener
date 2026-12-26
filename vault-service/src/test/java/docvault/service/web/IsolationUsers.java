@@ -5,6 +5,7 @@ import docvault.service.account.TestBrowser;
 import docvault.service.account.TestUsers;
 import java.io.IOException;
 import java.net.http.HttpResponse;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -61,7 +62,11 @@ final class IsolationUsers implements AutoCloseable {
         }
     }
 
+    /** The login of each user, for a record that belongs to a login. */
+    static final String SID = "TEST-sid";
+
     private static final Set<Role> ALL_ROLES = Set.of(Role.values());
+    private static final int PLACE_WITHOUT_A_VAULT = 1;
 
     private final TestUsers users = new TestUsers();
     private final Records records;
@@ -75,7 +80,7 @@ final class IsolationUsers implements AutoCloseable {
         this.a = person("A", ALL_ROLES, true);
         this.b = person("B", Set.of(), true);
         attackers.add(b);
-        attackers.add(person("no-vault", Set.of(), false));
+        attackers.add(PLACE_WITHOUT_A_VAULT, userWithoutAVault());
         for (Role role : Role.values()) {
             attackers.add(person(role.keycloakName(), Set.of(role), true));
         }
@@ -93,8 +98,11 @@ final class IsolationUsers implements AutoCloseable {
         String shown = "CANARY-" + name;
         String email = shown + "@example.invalid";
         String claims =
-                TestBrowser.person(sub, "TEST-sid")
-                        + ", \"name\": \"%s\", \"email\": \"%s\"".formatted(shown, email);
+                TestBrowser.person(sub, SID)
+                        + ", \"name\": \"%s\", \"email\": \"%s\"".formatted(shown, email)
+                        // Without this time, the login is too old for a vault session.
+                        + ", \"auth_time\": "
+                        + Instant.now().getEpochSecond();
         TestBrowser browser = TestBrowser.open().logIn(claims, inJson(roles));
         browser.me();
         List<String> marks = List.of(sub, shown, email);
@@ -104,6 +112,15 @@ final class IsolationUsers implements AutoCloseable {
             addOneOfEachKind(person);
         }
         return person;
+    }
+
+    private Person userWithoutAVault() throws IOException, InterruptedException {
+        return person("no-vault", Set.of(), false);
+    }
+
+    /** Before each route, because the attack on POST /api/vault gives its user a vault. */
+    void renewTheUserWithoutAVault() throws IOException, InterruptedException {
+        attackers.set(PLACE_WITHOUT_A_VAULT, userWithoutAVault());
     }
 
     private static String inJson(Set<Role> roles) {
@@ -141,6 +158,13 @@ final class IsolationUsers implements AutoCloseable {
 
     void addOneOfEachKind(Person person) {
         records.kinds().forEach(kind -> addRecord(person, kind));
+    }
+
+    /**
+     * What the database says. A route that makes a vault can make "hasAVault" of a person wrong.
+     */
+    boolean hasAVaultNow(Person person) {
+        return users.hasAVault(person.sub());
     }
 
     String rowsOf(Person person) {
