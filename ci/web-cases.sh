@@ -17,6 +17,10 @@ no_store="no-store"
 ca=$stack/local/secrets/tls/ca.crt
 changed="" # A configuration with a planted fault
 
+# A command that stops the script without a word would leave a red check without a reason.
+set -E
+trap 'echo "FAIL ${BASH_SOURCE[0]}, line $LINENO: exit code $?" >&2' ERR
+
 # Not to standard output: that is often a file with the cases.
 fail() {
   echo "FAIL $1" >&2
@@ -57,6 +61,13 @@ start_web() { # public host, word for docker run...
     fi
     sleep 0.1
   done
+}
+
+# The first block of code after a line that starts with the text. awk reads the file to its end: git writes
+# it in parts, and is red when nobody reads the next one. This happened only on a busy computer.
+first_block() { # file, text
+  git show "HEAD:$1" |
+    awk -v text="$2" 'index($0, text) == 1 { on = 1 } on && /^```/ { n++; next } on && n == 1 { print }'
 }
 
 # "docs" is read from the commit, because ci/build.sh deletes the folder in CI.

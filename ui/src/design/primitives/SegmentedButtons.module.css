@@ -36,6 +36,14 @@
   outline-color: currentColor;
 }
 
+/* The system takes away the grounds. */
+@media (forced-colors: active) {
+  .button[aria-pressed="true"] {
+    text-decoration: underline;
+    text-decoration-thickness: 3px;
+  }
+}
+
 @media (pointer: coarse), (max-width: 39.99rem) {
   .button {
     min-height: 2.75rem;

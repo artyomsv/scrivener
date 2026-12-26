@@ -1,0 +1,177 @@
+/* The sizes of design/reference, page p02. */
+.setup {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.way {
+  display: grid;
+  align-content: start;
+  padding: var(--space-4);
+  gap: var(--space-2);
+}
+
+.way h1 {
+  font-size: var(--text-lg);
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+}
+
+.leave {
+  display: flex;
+  flex-wrap: wrap;
+  font-size: var(--text-sm);
+  gap: 0 var(--space-4);
+}
+
+.leave a {
+  min-height: 2.75rem;
+}
+
+.step {
+  --ground: var(--color-surface);
+
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  background: var(--color-surface);
+  border-block: 2px solid var(--color-ink);
+}
+
+.body {
+  display: grid;
+  flex: 1;
+  align-content: start;
+  padding: var(--space-5) var(--space-4) var(--space-6);
+  gap: var(--space-5);
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* A form with its own footer goes on below. */
+.body:has(+ form) {
+  flex: none;
+  padding-bottom: 0;
+}
+
+.body > * {
+  max-width: 44rem;
+}
+
+.body > h2 {
+  font-size: clamp(1.75rem, 1.3rem + 1.9vw, 2.75rem);
+  letter-spacing: -0.035em;
+  line-height: 1.04;
+}
+
+/* Only a script gives it the focus. A ring would look like a control. */
+.body > h2:focus {
+  outline: 0;
+}
+
+.footer {
+  position: sticky;
+  z-index: 1;
+  bottom: 0;
+  display: flex;
+  flex-wrap: wrap;
+  padding: var(--space-4);
+  border-top: 2px solid var(--color-ink);
+  background: var(--color-surface);
+  gap: var(--space-3);
+}
+
+.aside {
+  padding: var(--space-5) var(--space-4) var(--space-6);
+}
+
+.aside h2 {
+  padding-bottom: var(--space-2);
+  border-bottom: 2px solid var(--color-ink);
+  font-size: var(--text-base);
+  letter-spacing: 0;
+}
+
+.aside li {
+  padding: var(--space-3) 0;
+  border-bottom: 1px solid var(--color-line-strong);
+  font-size: var(--text-sm);
+  line-height: 1.45;
+}
+
+/* The footer lies over the page. Without this, the focus could be behind it. */
+html:has(.setup) {
+  scroll-padding-bottom: 7rem;
+}
+
+@media (max-width: 39.99rem) {
+  .footer button {
+    flex: 1 1 auto;
+  }
+}
+
+@media (min-width: 40rem) {
+  .setup {
+    grid-template-columns: 15rem minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+
+  .way {
+    padding: var(--space-5) var(--space-4);
+    gap: var(--space-4);
+    grid-row: 1 / -1;
+    grid-template-rows: auto auto 1fr;
+  }
+
+  .way h1 {
+    font-size: var(--text-xl);
+    letter-spacing: -0.02em;
+  }
+
+  .leave {
+    flex-direction: column;
+    align-self: end;
+  }
+
+  .step {
+    border-block: 0;
+    border-left: 2px solid var(--color-ink);
+  }
+
+  .body {
+    padding: var(--space-6);
+  }
+
+  .footer {
+    padding: var(--space-4) var(--space-6);
+  }
+
+  .aside {
+    padding: var(--space-5) var(--space-6);
+    border-top: 2px solid var(--color-ink);
+    border-left: 2px solid var(--color-ink);
+  }
+}
+
+@media (min-width: 75rem) {
+  .setup {
+    grid-template-columns: 18rem minmax(0, 1fr) 19rem;
+    grid-template-rows: minmax(0, 1fr);
+  }
+
+  .way {
+    padding: var(--space-6) var(--space-5);
+  }
+
+  .body {
+    padding: var(--space-7) var(--space-8);
+  }
+
+  .footer {
+    padding-inline: var(--space-8);
+  }
+
+  .aside {
+    padding: var(--space-7) var(--space-5);
+    border-top: 0;
+  }
+}

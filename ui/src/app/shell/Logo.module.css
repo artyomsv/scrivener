@@ -31,6 +31,22 @@
   line-height: 1;
 }
 
+.large {
+  gap: var(--space-3);
+}
+
+.large .symbol {
+  width: 2.25rem;
+  height: 2.25rem;
+}
+
+/* The low line height keeps the header as high as on the other pages. */
+.large .name {
+  padding-top: 1rem;
+  font-size: 1.9rem;
+  line-height: 0.8;
+}
+
 @media (max-width: 23.99rem), (min-width: 40rem) and (max-width: 63.99rem) {
   .narrow .name {
     display: none;

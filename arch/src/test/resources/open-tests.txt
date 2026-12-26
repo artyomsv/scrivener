@@ -1,10 +1,7 @@
 # Tests of the trace (part 10, section 21) that nobody has written yet. T-ARC-25 reads this list.
 # The one who writes a test removes its line. Nobody adds a line for a new requirement: it comes
 # with its test.
-T-A11-01
 T-A11-02
-T-A11-03
-T-A11-05
 T-A11-06
 T-AGT-01
 T-AGT-02
@@ -26,7 +23,6 @@ T-CPY-01
 T-CPY-02
 T-CPY-03
 T-CPY-04
-T-CPY-05
 T-CRY-03
 T-DOC-01
 T-DOC-02
@@ -42,10 +38,6 @@ T-DOC-12
 T-DOC-13
 T-DOC-14
 T-GTW-04
-T-ISO-01
-T-ISO-02
-T-ISO-03
-T-ISO-07
 T-JOB-01
 T-JOB-02
 T-JOB-03
@@ -57,9 +49,7 @@ T-KEY-01
 T-KEY-02
 T-KEY-03
 T-KEY-04
-T-KEY-05
 T-KEY-06
-T-OPS-02
 T-OPS-03
 T-OPS-05
 T-OPS-06
@@ -93,15 +83,14 @@ T-SBX-08
 T-SBX-09
 T-SBX-10
 T-SBX-11
-T-SES-01
 T-SES-02
 T-SES-03
 T-SES-05
 T-SES-06
 T-SES-07
 T-SES-09
-T-SES-10
-T-SES-11
+# T-SES-10 is written only for L61. The memory of the indexes (L60) needs the size of a stored index
+# (docs/spec/05, section 14.5, step 1), so this note stays until slice 14 there.
 T-SRC-02
 T-SRC-03
 T-UIX-01
@@ -117,11 +106,7 @@ T-UPL-05
 T-VCO-01
 T-VCO-02
 T-VCO-03
-T-VCO-04
 T-VCO-05
-T-VCO-06
-T-VCO-07
 T-VCO-08
 T-VCO-09
 T-VCO-10
-T-VCO-12

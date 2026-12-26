@@ -10,6 +10,8 @@ export type ButtonKind = "primary" | "secondary" | "quiet" | "danger";
 export interface ButtonProps {
   /** The words on the button. They say what happens. */
   children: string;
+  /** The full name for a screen reader. It holds the words on the button. */
+  label?: string | undefined;
   /** Each view has max one primary button. */
   kind?: ButtonKind;
   /** "small" is for dense rows: 44 px high instead of 48 px. */
@@ -32,6 +34,7 @@ export interface ButtonProps {
 
 export function Button({
   children,
+  label,
   kind = "secondary",
   size = "normal",
   icon,
@@ -62,6 +65,7 @@ export function Button({
         type={isOff ? "button" : type}
         isPending={isBusy}
         {...(form === undefined ? {} : { form })}
+        {...(label === undefined ? {} : { "aria-label": label })}
         {...(isOff
           ? { "aria-disabled": true, "aria-describedby": offReasonId ?? ownId }
           : {})}

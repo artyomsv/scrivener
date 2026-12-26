@@ -10,20 +10,38 @@ import java.util.Map;
 
 /**
  * {@link Sql} over the shared database. Each pool has one connection, so a user always gets the
- * connection of the last one.
+ * connection of the last one. A test with threads asks for more.
  */
 public final class OneConnection implements AutoCloseable {
 
     private record Login(String url, Path ca, Path passwordFile) implements PoolsConfig.Login {}
 
-    private final PoolSettings settings = new PoolSettings();
+    private final PoolSettings settings;
     private final AgroalDataSource app;
     private final AgroalDataSource worker;
 
     public OneConnection() {
-        Map<String, String> values = settings.start();
-        app = Pools.pool(login(values, "app"), "docvault_app", 1);
-        worker = Pools.pool(login(values, "worker"), "docvault_worker", 1);
+        this(1);
+    }
+
+    /** For uses that run at the same time. */
+    public OneConnection(int connections) {
+        this(new PoolSettings(), connections);
+    }
+
+    private OneConnection(PoolSettings settings, int connections) {
+        this(settings, settings.start(), connections);
+    }
+
+    /** For a second process, with the values that {@link PoolSettings} gave to the first one. */
+    public OneConnection(Map<String, String> values, int connections) {
+        this(new PoolSettings(), values, connections);
+    }
+
+    private OneConnection(PoolSettings settings, Map<String, String> values, int connections) {
+        this.settings = settings;
+        app = Pools.pool(login(values, "app"), "docvault_app", connections);
+        worker = Pools.pool(login(values, "worker"), "docvault_worker", connections);
     }
 
     private static Login login(Map<String, String> values, String name) {

@@ -1,6 +1,7 @@
 // The only file in src that uses sessionStorage (part 08, section 2.2). It keeps the path that the user
 // wanted before the login or the unlock. A person can write anything into the storage or into a link,
-// so a path is used only if it is one of our own.
+// so a path is used only if it is one of our own. It also keeps why the user is on the welcome page
+// or on the unlock page.
 
 const KEY = "docvault.return";
 
@@ -44,5 +45,75 @@ export function takeReturnPath(patterns: readonly string[]): string | null {
     return path !== null && isOneOf(patterns, path) ? path : null;
   } catch {
     return null;
+  }
+}
+
+const REASON_KEY = "docvault.reason";
+
+const START_REASONS = ["LOGIN_ENDED", "LOGGED_OUT", "ACCOUNT_DELETED"] as const;
+
+export type StartReason = (typeof START_REASONS)[number];
+
+/**
+ * For the next welcome page. The logout is a page load by way of Keycloak, so the memory of the app is
+ * empty after it. Not in the address: else a foreign link could say "Your account is deleted."
+ */
+export function keepStartReason(reason: StartReason): void {
+  try {
+    sessionStorage.setItem(REASON_KEY, reason);
+  } catch {
+    // Then the welcome page gives no reason.
+  }
+}
+
+/** Null for a text that is not in the list. It stays until dropStartReason. */
+export function readStartReason(): StartReason | null {
+  try {
+    const stored = sessionStorage.getItem(REASON_KEY);
+    return START_REASONS.find((reason) => reason === stored) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+export function dropStartReason(): void {
+  try {
+    sessionStorage.removeItem(REASON_KEY);
+  } catch {
+    // Nothing was stored.
+  }
+}
+
+const LOCK_KEY = "docvault.lock";
+
+const LOCK_REASONS = ["IDLE", "USER_LOCK"] as const;
+
+/** Names of the reasons in the access log (part 02). */
+export type LockReason = (typeof LOCK_REASONS)[number];
+
+/** For the unlock page. "Lock now" loads the app again, so its memory is empty after it. */
+export function keepLockReason(reason: LockReason): void {
+  try {
+    sessionStorage.setItem(LOCK_KEY, reason);
+  } catch {
+    // Then the unlock page gives no reason.
+  }
+}
+
+/** Null for a text that is not in the list. It stays until dropLockReason. */
+export function readLockReason(): LockReason | null {
+  try {
+    const stored = sessionStorage.getItem(LOCK_KEY);
+    return LOCK_REASONS.find((reason) => reason === stored) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+export function dropLockReason(): void {
+  try {
+    sessionStorage.removeItem(LOCK_KEY);
+  } catch {
+    // Nothing was stored.
   }
 }

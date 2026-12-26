@@ -60,7 +60,7 @@ Rules for tier 2:
 | Large vault | 5,000 documents, 25,000 pages. Text = sentences from approved official sources in random order, names `TEST-...` | made at run time |
 | Real papers | None for now (decision of 24.12.2026, part 06, section 18.1). Else only with written consent, encrypted, on the owner system. Never in Git, CI or the `test` stage (NFR-40) | outside the repository |
 
-- `TEST-` rows in the `owner` stage are not permitted. The smoke test after an update uses an own `TEST-` user with an own vault, and deletes its document.
+- `TEST-` rows in the `owner` stage are not permitted. So the smoke test after an update has no login and no data (part 11, section 11.5). A smoke test with an own `TEST-` user and vault runs only on the stage `test`, and deletes its document.
 - The words "salary", "tax" and similar in a made file are fine. A made file must never look like a paper of a real company, bank or office: no real logo, name or number.
 - `ci/made-files.sh` writes the made files again and compares each byte with `testdata/made/`. It looks for the TEST line on each page, also on a scan and a photo, and refuses each other number. The rules for a new file are in [testdata/README.md](../../testdata/README.md).
 - Clean-up of a shared test system: `docker compose down --volumes`, or delete the namespace.
@@ -80,7 +80,7 @@ They read the files of the repository as text, so they see Java, SQL, YAML, Dock
 | T-ARC-05 | SQL text, `java.sql` and `javax.sql` only in `dao` packages and `docvault.service.db`. No SQL text is joined with a value: SQL is a private constant of its class, made only from texts and constants of this class, and goes unchanged into a call |
 | T-ARC-06 | Loggers and `System.out` only in `SafeLog`, and in `GatewayLog` of `gateway`. No `getMessage()` of an exception goes into a log or an answer |
 | T-ARC-07 | A feature package does not use the `dao` of another feature. A REST class does not use a `dao`. Exception: `VaultRef` (02, section 5), but not in a REST class. Only `OpenVault` and `DeletionTask` implement `KnownUser` (02, section 4) |
-| T-ARC-08 | Each REST method names its minimum state or role with `@Needs`, and it is the one of README, section 8. The path is a plain text in `@Path`. T-ISO-01 finds a method without an entry in the isolation list |
+| T-ARC-08 | Each REST method names its minimum state or role with `@Needs`, and it is the one of README, section 8. The path is a plain text in `@Path`. Its operation ID has an entry in the isolation list `isolation.yaml` (section 6.2) |
 | T-ARC-09 | All GET methods are in the list `arch/src/test/resources/get-methods.txt` with "no effect", "access log line" or "logout". No other entry kind exists, and only the logout has the last one |
 | T-ARC-10 | Each table with access V or U has ENABLE, FORCE and exactly the policies of part 02, section 7, in the migrated database. No role of the service owns a table, has BYPASSRLS or may TRUNCATE. Runs in tier 2 against the catalog of a real database |
 | T-ARC-11 | The list in architecture.md 4.9 and the readable columns of the migrated database are equal. Runs in tier 2 against a real database. The file `columns.csv` of part 02, section 16.1, joins column and list entry; a column without an entry fails |
@@ -95,11 +95,12 @@ They read the files of the repository as text, so they see Java, SQL, YAML, Dock
 | T-ARC-20 | Feature flags are `false` by default and younger than 90 days (T). No file of the product or under `deploy/` turns one on, and each has a reason |
 | T-ARC-21 | Only known names exist at the top level of the repository. `AGENTS.md` has max 150 lines |
 | T-ARC-22 | Compose: all ports bind to `127.0.0.1`; only `sandbox-runner` has the Docker socket and it is in a profile; no secret has a default. Each variable has the form `${NAME:?text}`, no password is a value in the environment, and each secret is a file in `./secrets/` |
-| T-ARC-23 | UI (as ESLint rules with own tests): only `api` calls `fetch`; only `session` touches the unlock secret; a feature does not import another feature; no raw HTML; no `localStorage` except theme and language; no `sessionStorage` except the return path of part 08, section 2.3; no text outside the translation files; no API type written by hand |
+| T-ARC-23 | UI (as ESLint rules with own tests): only `api` calls `fetch`; only `session` touches the unlock secret; a feature does not import another feature; no raw HTML; no `localStorage` except theme and language; no `sessionStorage` except the return path and the reason of part 08, section 2.3; no text outside the translation files; no API type written by hand |
 | T-ARC-24 | Both languages have the same text keys. Each error code and failure code has a text in both |
 | T-ARC-25 | Each requirement ID of both requirement files is in section 21. Each test ID there exists in code or in section 18. IDs without a test need the word "later" or "document". A test that nobody has written yet stands in `arch/src/test/resources/open-tests.txt`. This list only gets shorter: an entry whose test exists fails. A mark of rule 9 in section 1 names a requirement of section 21, and its row names a test of the same file |
 | T-ARC-26 | No document or text in the UI says one of the forbidden promises of architecture.md 4.2 and README 2, except in the lists that forbid them. It reads Markdown, HTML, the translation files, message files and the code of the UI, for English and German words. An exception is one line of a file, never a whole file |
 | T-ARC-27 | The workflow files keep the rules of part 11, section 3: each job is in the `needs` of the gate, the gate always runs and its name is unique; rights, environments and secrets as in the table there; permitted triggers, no path filter on a pull request; cancel, queue and time limits; scheduled jobs and jobs with a secret only in this repository |
+| T-ARC-29 | The list of paths that no image needs is the same in part 11, section 9.3, and in `ci/no-image-input`, and `ci/build.sh` deletes this list. No `.dockerignore` permits a path of it. The `push` trigger of `images.yml` ignores exactly this list, when it has a path filter |
 | T-ARC-30 | No Gradle file reads Git: no `ratchetFrom`, no line endings from Git, no JGit, no Git plugin (part 11, section 13) |
 | T-ARC-31 | Java has no `var` and no Lombok |
 | T-ARC-32 | A Java class has max 300 lines, a method max 40 (T), counted from the line of its name to its last bracket |
@@ -109,6 +110,8 @@ They read the files of the repository as text, so they see Java, SQL, YAML, Dock
 | T-ARC-36 | Each entry of `e2e/quarantine.yaml` has the form of part 11, section 7.7, names exactly one existing test, and ends in max 7 days (T). Each test file in `e2e/tests` ends with `.spec.ts` or `.test.ts`. No entry names a file with the tag `@no-repeat`, and a browser test of isolation, keys, lock or consent has this tag |
 | T-ARC-37 | In `vault-crypto`, `vault-service` and `agent`, no key or secret is a `String`. In a record it is a `KeyBytes`, or the record has an own `toString()` that does not show it. The rule knows a key by its name: it ends in `Key` or `Secret`, or is `vaultCode`; in `vault-crypto` also `key`. Public, locked and sealed keys are no secrets |
 | T-ARC-38 | No public method, type or field of `vault-crypto` names a Tink type |
+| T-ARC-39 | No class outside the package `session` of `vault-service` has a field or a record component that names `OpenVault` (part 01, section 11.1) |
+| T-ARC-40 | Product code names no class of Lucene that writes to a disk. Of its package `store`, only the names in the list of the rule are permitted (part 05, section 14.1) |
 
 ---
 
@@ -134,7 +137,11 @@ They read the files of the repository as text, so they see Java, SQL, YAML, Dock
 
 Two users with vaults: **A** (the owner of all data) and **B** (the attacker). A has at least one record of each type of README 6, made through the API. Then B, with an own open vault, attacks. More attackers: B with a locked vault, a user without a vault, a user with role `operator`, one with `corpus-editor`, and the runner token.
 
+Only B gets an open vault, when vault sessions exist. The users with a role have an own vault too, so a request with two IDs reaches the check of each.
+
 ### 6.2 The endpoint test (T-ISO-01)
+
+The test is in tier 2, in the tests of `vault-service`. A test of the running stack sees only addresses: it cannot ask the framework for its routes, read the rows of A, or have a route with a planted fault.
 
 1. The test reads all routes of the running `vault-service` from the OpenAPI file of part 03, and compares it with the routes that the framework registered. A difference fails.
 2. Each route has one entry in `isolation.yaml`, by operation ID (format: part 03, section 18). It belongs to one of these classes:
@@ -144,13 +151,13 @@ Two users with vaults: **A** (the owner of all data) and **B** (the attacker). A
 | `ID` | Path has an ID | Each attacker sends the ID of A with a **valid** body. Answer: 404 `not_found` |
 | `BODY_ID` | Body has an ID, for example documents of a run or the receipt of a freeze | 404 `not_found`, nothing is created |
 | `LIST` | Gives many records | No ID, name or count of A |
-| `SELF` | Only the own user | B sees B |
+| `SELF` | Only the own user | B sees B. A and B have a vault, so `vault_exists` is a good answer of the path that makes one |
 | `ROLE` | Admin path | Users without the role: 403 `role_missing` |
 | `PUBLIC` | Anonymous or public data | No user data in the answer |
 
-3. A route without an entry fails. An entry without a route fails.
-4. For `ID` and `BODY_ID`, the same request is sent with a random UUID. Status, headers and body must be equal, except `requestId`. So an answer does not tell if an ID exists.
-5. After all attacks, the rows and S3 objects of A have the same hashes as before, and A can still open them. The access log of A has no line of B.
+3. A route without an entry fails. An entry without a route fails. An entry with the wrong class fails: by its state, its path, its body and its answer in the OpenAPI file, or by the answers of the service.
+4. For `ID` and `BODY_ID`, the same request is sent with a random UUID. Status, headers and body must be equal, except `requestId`. So an answer does not tell if an ID exists. A and B must each get an answer for their own IDs, or 404 would prove nothing. A request with more than one ID is sent once for each of them. The attacker without a vault has no own IDs and sends only IDs of A. It is a new user for each route, because `POST /api/vault` gives it a vault. Before each attack, the test looks if each attacker still has a vault or still has none.
+5. After all attacks, the rows and S3 objects of A have the same hashes as before, and A can still open them. The access log of A has no line of B. The test compares the rows of A around each request of another user, and the rows of the attacker around refused requests.
 6. For `V+F` routes, B sends a passed check of B; then a check of A.
 
 If B has a locked vault, a `V` route may answer 423 `vault_locked`; it must be the same answer for an ID of A and a random ID.
@@ -186,6 +193,13 @@ After a full flow with `TEST-` data (section 7.2): a dump of the databases `docv
 6. **T-CPY-04, readable list.** All readable columns are on the list of architecture.md 4.9 (same data as T-ARC-11), and their values have the declared form: UUID, time, number, code. A free text of more than 64 characters fails, except in corpus tables.
 7. **T-CPY-05, backup.** The backup holds no row of `session`. Without the offline backup key, the dumps do not open.
 
+**What T-CPY-05 does today** (`BackupCopyTest` in `stack-tests`, part of `ci/search-stack.sh`, section 8). It writes one row of an open session into the running stack, a normal row into each database and an object, and sends the markers of section 8 without a login. Then it runs the backup job and copies the backup place.
+
+- No copied file holds a marker. The object with the control marker is found, and so is a planted dump without a lock.
+- The opened dumps, as SQL, hold their normal row and no marker of the session. A planted `pg_dump` that takes the session rows is found.
+- Each secret of the server and a foreign key are tried on each dump, and none opens it. The offline key opens all. The header of each dump names one receiver.
+- Not in it yet: the flow of 7.2. The app cannot store a document yet, so the test writes the row of the session itself.
+
 The marker of an **open** vault must not appear either: the thief has a copy of the storage, not of the memory.
 
 Limit of the test: it shows that these keys do not open the data. It does not prove the design. The external crypto review does this (NFR-08).
@@ -218,6 +232,16 @@ Also after a killed sandbox, a job at its memory limit, and a timeout. The swap 
 **T-CAN-03, browser.** After the flow and a lock: page content, title, history, all browser storage, HTTP cache folder of the browser profile, console, other tabs. See T-UIX-03.
 
 **T-CAN-04, positive control.** Before each search, the test writes a control marker into each *kind* of place (a log line of a helper container, a file in a volume, a Kubernetes object). The search must find each one.
+
+**The search program** (`MarkerSearch` in `stack-tests`) makes all forms of 7.2, step 3, from the text of a marker, also Base64 with the two other letters of URLs, and Base64 and hexadecimal of UTF-16.
+
+- It reads a place as a stream and keeps only the last bytes, so a form on the border of two parts is found.
+- It opens each ZIP, gzip and zlib part, wherever it starts in the bytes. At most 6 parts inside each other and 1 GiB of unpacked bytes for one place (T). More is a fault.
+- Fault, and never "nothing found": a place that cannot be read to its end, a damaged or cut ZIP or gzip part, a ZIP part with a password or an unknown packing, a passed limit, and a kind of place without a found control marker.
+- A zlib part starts with only two bytes, which also come by chance. So a damaged one is no fault; what it gave before is searched.
+- Not found: deflate data without any header outside of a ZIP file, Base64 or hexadecimal text with line breaks inside of the marker, a packed part that is written as Base64, and other packings such as those of large values in PostgreSQL.
+
+`ci/search-stack.sh` uses it in `images gate`, after the browser tests. First it searches a backup of the stack (T-CPY-05, section 7.2). Then it sends markers to `web`, `vault-service` and Keycloak without a login: path, query, headers, cookie, body, name and password. At the end it stops the stack and searches the log, the own files, the volumes and the `docker inspect` of each container. The flow and the other places of T-CAN-01 are not in it yet.
 
 ---
 
@@ -444,6 +468,8 @@ The server is the module `fake-ai`. A script file gives one answer per request, 
 | T-A11-07 | Screen reader by hand: NVDA with Firefox, VoiceOver with Safari. The value review and the marks "read by machine", "unclear", "calculated", "checked" are clear without colour | By hand, before a release that changes these pages |
 | T-A11-08 | The component page (08, section 15.2): axe finds no violation in both themes and languages, also with an open menu, tooltip and toast. There is one polite and one assertive region, and loading is announced once. With reduced motion nothing moves, and the text still says what runs | Playwright, `ci/component-page.sh` |
 
+T-A11-01, T-A11-03 and T-A11-05 of a page are one call: `pageFaults(page, "P01")` of `e2e/fixtures/accessibility.ts`. It looks at the open page at 320 px, the width of 400% zoom, in both themes, and also goes over it with the Tab key: each control is reached, visible and has a focus ring. The test of the page opens each state in both languages. `e2e/pages.ts` names the spec file of each finished page, and a page without an entry makes `e2e/pages.test.ts` red. Forced colours: the test proves that the focus ring is an outline, which stays there, and that no word is cut. The Chromium of CI does not replace the colours, so a person must look at the rest.
+
 An automatic tool finds only a part of the faults. T-A11-07 is not optional at the gate.
 
 ### 14.3 Comparison with the reference design
@@ -528,6 +554,9 @@ Rules:
 | T-OPS-14 | `release.json`: each field comes from its source (part 11, section 11.2); an unknown field, a tag, a short commit ID, a secret and an address are refused | 1 |
 | T-OPS-15 | `ci/release-verify.sh` (part 11, section 11.2): each refusal gives its code, also for each wrong form that the schema refuses; a jump over a release with a removed column or a new format gives `restore`. It runs with only the programs that it names | 1 |
 | T-OPS-16 | Way back (part 11, section 11.6): each kind of statement in a Flyway file gives its class; a breaking file that does not replace `ops.oldest_app_schema()` is red; the older build starts after an added column and refuses after a removed one | 1, 2 |
+| T-OPS-17 | Smoke test (part 11, section 11.5): green against the running stack with only bash and curl, under 30 s; each planted fault gives its exit code; no part of an answer is in the output, and no request goes to a foreign address | 3 |
+| T-OPS-18 | AI providers of the configuration (06, section 3.4): each reason to stay off has its code; an empty list is valid; an old price is only a warning; no other provider takes the place of the default; the log has no key and no address; `GET /api/ai/providers` gives only the providers that are on, without price and address | 1, 2 |
+| T-OPS-19 | `after-restore.sql` (part 09, section 21): each change of the list, for all users and no more; a second run changes nothing; a missing or wrong AI cost, another role, another database and a fault in the middle change nothing; row-level security stays forced; a new table without a decision is red | 3 |
 
 ---
 
@@ -565,14 +594,7 @@ A spike is throwaway code in a folder that is not merged. The result is a page i
 | 7 | Real key derivation: the browser and Java make the same unlock key and the same public key from one `TEST-` code | Yes or no, for each browser |
 | 8 | Recovery key from paper: type it, and read the printed QR code with the camera on a phone and a laptop | Works, time |
 
-Proven on 23.12.2026, with a static test page and a code of this form:
-
-| System and browser | Password app filled the code | Pasted by hand |
-|---|---|---|
-| Windows 10, Chrome | works | not tested |
-| Phone, Safari | works (told by the tester, no result text) | works |
-
-The test page used the check group text of the recovery key, because the vault code did not have its own yet. This does not change the filling. Not proven: steps 2 and 4 to 8, and step 3 with **the same** code on both devices.
+**Results:** the [record](../spikes/spike-1-vault-code.md) of 25.12.2026. Step 1 passed on a computer and on a phone, step 6 passed, and steps 5 and 7 passed in CI. Open by hand: steps 2, 3, 4 and 8, step 5 with an extension, and step 7 on a phone.
 
 Systems (without naming a device or a password app of a person): Windows 10 and 11, macOS, iOS, Android; Chrome, Edge, Firefox, Safari where they exist.
 
@@ -580,7 +602,7 @@ Systems (without naming a device or a password app of a person): Windows 10 and 
 
 ### 19.2 Spike 2: OCR in a locked sandbox
 
-Questions S2-1 to S2-10, pass marks, set-up, steps and the stop sign are in [04-jobs-and-sandbox.md](04-jobs-and-sandbox.md), section 27. Added here:
+Questions S2-1 to S2-10, pass marks, set-up, steps and the stop sign are in [04-jobs-and-sandbox.md](04-jobs-and-sandbox.md), section 27. **Results so far:** the [record](../spikes/spike-2-ocr.md) answers S2-3, S2-4 for `OCR`, and S2-5. Added here:
 
 | Point | Rule |
 |---|---|
@@ -657,7 +679,7 @@ Tests that are not in the tables (for example T-ARC-14 or T-SES-08) guard a cont
 | ID | Prio | Parts | Tests |
 |---|---|---|---|
 | FR-01 | M | 01, 03 | T-SES-11, T-ISO-01 |
-| FR-02 | M | 01, 08 | T-VCO-02, T-VCO-04, T-VCO-07, T-VCO-12, T-SES-11, T-MAN-01 |
+| FR-02 | M | 01, 08 | T-VCO-02, T-VCO-04, T-VCO-06, T-VCO-07, T-VCO-12, T-SES-11, T-MAN-01 |
 | FR-03 | M | 01, 08 | T-VCO-01, T-VCO-05, T-CRY-07, T-MAN-01 |
 | FR-04 | M | 01, 08 | T-VCO-08, T-VCO-09, T-KEY-01, T-MAN-01 |
 | FR-05 | M | 08 | T-VCO-01 |
@@ -669,7 +691,7 @@ Tests that are not in the tables (for example T-ARC-14 or T-SES-08) guard a cont
 | FR-11 | M | 01, 08 | T-VCO-01 |
 | FR-12 | M | 09 | T-ARC-19, T-SES-11 |
 | FR-13 | M | 08, 03 | T-UIX-07 |
-| FR-14 | M | 01, 08 | T-VCO-10, T-VCO-03 |
+| FR-14 | M | 01, 08 | T-VCO-10, T-VCO-03, T-VCO-06 |
 | FR-15 | M | 01, 08 | T-SES-09 |
 | FR-16 | M | 01, 05 | T-DOC-13 |
 | FR-17 | M | 01 | T-VCO-01, T-VCO-05, T-VCO-06 |
@@ -724,7 +746,7 @@ Tests that are not in the tables (for example T-ARC-14 or T-SES-08) guard a cont
 | FR-89 | M | 07, 08 | T-PAC-04, T-PAC-06 |
 | FR-90 | M | 02, 08 | T-OPS-12 |
 | FR-91 | M | 09 | T-OPS-07 |
-| FR-92 | M | 06, 04 | T-JOB-06, T-GTW-04 |
+| FR-92 | M | 06, 04 | T-JOB-06, T-GTW-04, T-OPS-18 |
 | FR-93 | S | 02, 09 | later |
 
 ### 21.2 Non-functional requirements
@@ -732,8 +754,8 @@ Tests that are not in the tables (for example T-ARC-14 or T-SES-08) guard a cont
 | ID | Parts | Tests |
 |---|---|---|
 | NFR-01 | 01, 02 | T-CPY-01, T-CPY-03, T-ARC-11, T-CRY-09 |
-| NFR-02 | 01 | T-CPY-02, T-SES-03 |
-| NFR-03 | 01, 02 | T-CPY-01, T-CPY-02, T-CPY-05 |
+| NFR-02 | 01 | T-CPY-02, T-SES-03, T-VCO-06 |
+| NFR-03 | 01, 02 | T-CPY-01, T-CPY-02, T-CPY-05, T-CAN-04 |
 | NFR-04 | 04 | T-JOB-02, T-JOB-08, T-SBX-05, T-SBX-06 |
 | NFR-05 | 02 | T-ARC-11, T-CPY-04 |
 | NFR-06 | 01 | T-ARC-01, T-ARC-04, T-ARC-38, T-CRY-01 to T-CRY-05, T-CRY-08 |
@@ -757,11 +779,11 @@ Tests that are not in the tables (for example T-ARC-14 or T-SES-08) guard a cont
 | NFR-26 | 04 | T-SBX-04, T-SBX-09, T-ISO-09 |
 | NFR-27 | 04 | T-GTW-01, T-GTW-02, T-GTW-04, T-GTW-05, T-JOB-10 |
 | NFR-30 | - | document |
-| NFR-31 | 08, 06 | T-UIX-08, T-ARC-26 |
+| NFR-31 | 08, 06 | T-UIX-08, T-ARC-26, T-OPS-18 |
 | NFR-32 | 08, 06 | T-UIX-08, T-AGT-05 |
-| NFR-33 | 06 | document |
+| NFR-33 | 06 | T-OPS-18, document |
 | NFR-34 | 09 | T-MAN-04, document |
-| NFR-35 | 06 | document |
+| NFR-35 | 06 | T-OPS-18, document |
 | NFR-36 | - | document (note only) |
 | NFR-37 | - | document (questions for the lawyer) |
 | NFR-38 | 09 | T-ARC-26 (no false claim), document |
@@ -774,16 +796,16 @@ Tests that are not in the tables (for example T-ARC-14 or T-SES-08) guard a cont
 | NFR-51 | 05 | T-PER-01, T-PER-02, T-PER-05, T-SES-10 |
 | NFR-52 | 04, 05 | T-PER-03, T-PER-04, T-JOB-08 |
 | NFR-53 | 09 | T-OPS-05; the number is measured in operation |
-| NFR-54 | 09, 11 | T-OPS-02, T-OPS-03, T-OPS-16, T-MAN-03, T-CPY-05 |
+| NFR-54 | 09, 11 | T-OPS-02, T-OPS-03, T-OPS-16, T-OPS-19, T-MAN-03, T-CPY-05 |
 | NFR-55 | 05, 09 | T-DOC-12, T-DOC-13, T-OPS-02 |
 | NFR-56 | 01, 02 | T-CRY-06, T-SRC-02 |
 | NFR-57 | 05 | T-UPL-01, T-UPL-04 |
 | NFR-58 | 02, 09 | T-OPS-08, T-OPS-02 |
-| NFR-60 | 09 | T-OPS-13, T-OPS-06, T-OPS-14, T-ARC-15 |
+| NFR-60 | 09 | T-OPS-13, T-OPS-06, T-OPS-14, T-OPS-17, T-ARC-15, T-ARC-29 |
 | NFR-61 | 09 | T-OPS-01, T-OPS-04 |
-| NFR-62 | 09 | T-CAN-01, T-ARC-06, T-ARC-13, T-ARC-31 to T-ARC-33, T-ARC-37, T-OPS-01 |
+| NFR-62 | 09 | T-CAN-01, T-ARC-06, T-ARC-13, T-ARC-31 to T-ARC-33, T-ARC-37, T-OPS-01, T-CAN-04 |
 | NFR-63 | 09, 11 | T-OPS-09, T-OPS-15, T-ARC-17, T-ARC-27, scans of part 09, section 6 |
-| NFR-64 | 09, 08 | T-UIX-02, T-OPS-10, T-ARC-23 |
+| NFR-64 | 09, 08 | T-UIX-02, T-OPS-10, T-OPS-17, T-ARC-23 |
 | NFR-65 | 08 | T-A11-01 to T-A11-08, T-UIX-05, T-ARC-24, T-PAC-08, T-REF-01 |
 | NFR-66 | 09 | T-CAN-01, T-ARC-06, T-OPS-05 |
 | NFR-67 | 08 | T-UIX-03, T-UIX-04, T-CAN-03, T-VCO-12 |
@@ -795,8 +817,8 @@ Tests that are not in the tables (for example T-ARC-14 or T-SES-08) guard a cont
 
 | Point | Closed by |
 |---|---|
-| Filling of the vault code by other password apps, in Firefox and on Android; on `app.localhost` | Spike 1, steps 2 and 4 |
-| Same unlock key in the browser and in Java. `ci/component-page.sh` finds the values V1 and V2 of 01, section 21.2 in Chromium, and the Java tests find the same ones (T-CRY-07). Open: Firefox, Safari and the devices of D15 | Spike 1, step 7 |
+| Filling of the vault code by other password apps, in Firefox and on Android; on `app.localhost`. No result yet: tests by hand are open ([record](../spikes/spike-1-vault-code.md)) | Spike 1, steps 2 and 4 |
+| Same unlock key in the browser and in Java. `ci/component-page.sh` finds the values V1 and V2 of 01, section 21.2 in Chromium, and the Java tests find the same ones (T-CRY-07). The spike code also passed in Firefox and in WebKit on Linux ([record](../spikes/spike-1-vault-code.md)). Open: the product code in these two, and the devices of D15 | Spike 1, step 7 |
 | Test identities with a `sub` claim in Quarkus 3.40 | Slice Q03 |
 | Reading all registered routes at test time in Quarkus | Slice Q03. Second way: the OpenAPI file alone |
 | Access to container layers and the daemon folder on a CI machine | Slice Q08 |

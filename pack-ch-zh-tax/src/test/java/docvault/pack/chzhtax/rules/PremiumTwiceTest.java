@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import docvault.arch.Covers;
 import docvault.pack.api.GuideFieldState;
+import docvault.pack.api.ValueType;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
@@ -35,6 +36,17 @@ class PremiumTwiceTest {
 
     private static Map<String, String> reduced(String field) {
         return Map.of(field, "CHF 3", "premium_reduction", "CHF 1", "reduction_included", "false");
+    }
+
+    @Test
+    void twoReductionsOnOnePaperAreAQuestion() {
+        TestPaper paper =
+                new TestPaper("a", "health_premiums", TestYear.PRIMARY)
+                        .francs("premiums_health", "3")
+                        .francs("premium_reduction", "1")
+                        .francs("premium_reduction", "1")
+                        .word("reduction_included", ValueType.YES_NO, "false");
+        single().paper(paper).assertTwice("2", "premiums.605");
     }
 
     /** For example a part and the total. */
