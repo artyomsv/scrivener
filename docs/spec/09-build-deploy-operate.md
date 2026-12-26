@@ -245,10 +245,10 @@ The settings on GitHub are in part 11, section 5. A person sets them by hand, an
 
 | Workflow | Trigger | Jobs | Time limit (T) |
 |---|---|---|---|
-| `ci.yml` | pull request, push to `master` | `static`, `java-fast`, `java-services`, `java-services-parts`, `dependency-files`, `local-init`, `ui`, `docproc`, `build-test`, `gate` | 20 min, `dependency-files` 25 min |
+| `ci.yml` | pull request, push to `master`, nightly, by hand | `static`, `java-fast`, `java-services`, `java-services-parts`, `dependency-files`, `local-init`, `ui`, `docproc`, `build-test`, `gate` | 20 min, `dependency-files` 25 min |
 | `security.yml` | pull request, push to `master`, weekly | one job, `security gate`, with one step per scan (part 11, section 4.2) | 10 min |
 | `codeql.yml` | at night, if `master` changed; only while the repository is public (part 11, section 4.8) | `plan`, `analyze` for each language | 30 min |
-| `images.yml` | pull request, push to `master` | `image-checks`, `component-page`, `browser-repeat`, `images gate` (part 11, section 4.3). From E35-06 on `master`: `build`, `scan`, `stack`, `candidate` | 20 min |
+| `images.yml` | pull request, push to `master`, nightly, by hand | `image-checks`, `component-page`, `browser-repeat`, `images gate` (part 11, section 4.3). From E35-06 on `master`: `build`, `scan`, `stack`, `candidate` | 20 min |
 | `cluster.yml` | pull request (filter: chart, foreign images, tools) | one job, `cluster gate` (part 11, section 4.5). `kind-cilium` and `kind-open` run in `nightly.yml` from E17-28 | 45 min |
 | `nightly.yml` | nightly, by hand | `commit`, `browser-full`, `stack-full`, `image-rescan`, `result`; later `restore`, `size-and-speed`, `alarm` (part 11, section 4.6) | 120 min |
 | `watch.yml` | daily | `watch`: looks at the other workflows (part 11, section 4.7) | 10 min |
@@ -256,6 +256,8 @@ The settings on GitHub are in part 11, section 5. A person sets them by hand, an
 | `official-samples.yml` | pull request that changes the list or its script, weekly, by hand | `test`, `load`: the files of the tax offices (part 11, section 4.11) | 15 min |
 | `ai-quality.yml` | by hand, `master` only | `official-samples` | 120 min |
 | `release.yml` | by hand (always a dry run), tag `v*` | section 23 | 60 min |
+
+The green run of a pull request is the proof of its tree. The night run of `ci.yml` and `images.yml` on `master`, with all jobs, is the second net (part 11, section 4.1).
 
 **`ci.yml`**
 
