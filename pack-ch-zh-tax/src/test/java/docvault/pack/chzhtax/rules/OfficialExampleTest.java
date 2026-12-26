@@ -43,8 +43,12 @@ class OfficialExampleTest {
                 .document(donation("CHARITY", "400"));
     }
 
+    /** With an own amount in line 370, the pack asks for the children in line 613 too. */
     private static AssetYear stateTax() {
-        return federalTax().amount("line_290", "6100").amount("line_370", "18600");
+        return federalTax()
+                .amount("line_290", "6100")
+                .amount("line_370", "18600")
+                .amount("line_613", "2600");
     }
 
     private static AssetYear withChildren(AssetYear year) {
@@ -114,9 +118,6 @@ class OfficialExampleTest {
     @ParameterizedTest
     @CsvSource({
         "deductions.220.state, 4815",
-        "premiums.611.state, 5800",
-        "premiums.613.state, 2600",
-        "deductions.270.state, 8400",
         "deductions.299.state, 38113",
         "income_total.310.state, 107251",
         "income_total.324.state, 400",
@@ -125,6 +126,18 @@ class OfficialExampleTest {
     })
     void theStateColumnIsThatOfTheCanton(String line, String amount) {
         assertAmount(stateTax(), line, amount);
+    }
+
+    /** Page 36: these lines do not need the two own entries. */
+    @ParameterizedTest
+    @CsvSource({
+        "premiums.611.state, 5800",
+        "premiums.613.state, 2600",
+        "premiums.616.state, 8400",
+        "deductions.270.state, 8400"
+    })
+    void thePremiumsOfTheStateTaxAreThoseOfTheCanton(String line, String amount) {
+        assertAmount(federalTax(), line, amount);
     }
 
     /** Page 38. */
