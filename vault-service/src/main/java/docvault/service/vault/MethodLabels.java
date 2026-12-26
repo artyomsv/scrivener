@@ -12,6 +12,7 @@ import docvault.service.log.SafeLog;
 import docvault.service.session.OpenVault;
 import docvault.service.vault.dao.DataKeyDao;
 import docvault.service.vault.dao.UnlockMethodDao;
+import docvault.service.vault.dao.VaultDao;
 import docvault.service.vault.dao.VaultRef;
 import docvault.service.web.ErrorCode;
 import docvault.service.web.Refusal;
@@ -35,13 +36,18 @@ class MethodLabels {
     private static final String TYPE = FORMAT.recordType();
 
     /** Also the number of a recovery key that has none in its content. */
-    private static final int FIRST = 1;
+    static final int FIRST = 1;
 
+    private static final UnlockMethodContentV1 NO_CONTENT =
+            new UnlockMethodContentV1(Optional.empty(), Optional.empty());
+
+    private final VaultDao vaults;
     private final UnlockMethodDao methods;
     private final DataKeyDao dataKeys;
 
     @Inject
-    MethodLabels(UnlockMethodDao methods, DataKeyDao dataKeys) {
+    MethodLabels(VaultDao vaults, UnlockMethodDao methods, DataKeyDao dataKeys) {
+        this.vaults = vaults;
         this.methods = methods;
         this.dataKeys = dataKeys;
     }
@@ -68,6 +74,12 @@ class MethodLabels {
     Optional<UnlockMethodContentV1> one(Tx tx, VaultRef vault, OpenVault open, MethodId id) {
         return row(tx, vault, id)
                 .map(row -> read(vault, open, row).orElseThrow(MethodLabels::damaged));
+    }
+
+    MethodView view(Tx tx, VaultRef vault, OpenVault open, StoredMethod method) {
+        return one(tx, vault, open, method.id())
+                .map(content -> MethodView.of(method, content))
+                .orElseGet(() -> MethodView.of(method));
     }
 
     /**
@@ -107,6 +119,7 @@ class MethodLabels {
             byte[] locked = SUITE.lock(dataKey, FORMAT.write(content), context(vault, name));
             methods.saveContent(tx, vault, id, locked);
         }
+        number.ifPresent(given -> vaults.raiseKeyNumber(tx, vault, given));
         return content;
     }
 
@@ -131,8 +144,9 @@ class MethodLabels {
 
     /**
      * The number of a new recovery key, before the one that it follows is removed (docs/spec/01,
-     * section 7.1). No paper of an UNTESTED key exists, so the next key takes its number. Empty for
-     * a vault code.
+     * section 7.1). No paper of an UNTESTED key exists, so the next key takes its number. A damaged
+     * number is not known. Then the counter of the vault goes on, so no number comes twice. Empty
+     * for a vault code.
      *
      * @param all the methods of the vault without the new one
      */
@@ -141,17 +155,21 @@ class MethodLabels {
         if (kind != MethodKind.RECOVERY_KEY) {
             return Optional.empty();
         }
-        int last = 0;
-        for (StoredMethod key : all) {
-            if (key.kind() != MethodKind.RECOVERY_KEY) {
-                continue;
-            }
-            Optional<Integer> number =
-                    one(tx, vault, open, key.id()).flatMap(UnlockMethodContentV1::keyNumber);
+        List<StoredMethod> keys = all.stream().filter(key -> key.kind() == kind).toList();
+        Map<MethodId, Optional<UnlockMethodContentV1>> contents = all(tx, vault, open);
+        // The keys of before can be gone.
+        int last = vaults.lastKeyNumber(tx, vault);
+        for (StoredMethod key : keys) {
+            Optional<UnlockMethodContentV1> content =
+                    contents.getOrDefault(key.id(), Optional.of(NO_CONTENT));
+            Optional<Integer> number = content.flatMap(UnlockMethodContentV1::keyNumber);
             if (key.state() != MethodState.UNTESTED) {
                 last = Math.max(last, number.orElse(FIRST));
             } else if (number.isPresent()) {
                 return number;
+            } else if (content.isPresent() && keys.size() == 1) {
+                // A closed vault made it, and it makes only the first one.
+                return Optional.of(FIRST);
             }
         }
         return Optional.of(last + 1);

@@ -5,10 +5,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import docvault.service.db.ForeignChange;
 import docvault.service.db.RowLocks;
+import docvault.service.db.Tx;
 import docvault.service.vault.UnlockUsers.User;
 import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.HexFormat;
 import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutorService;
@@ -21,6 +23,11 @@ record BetweenCheckAndWrite(UnlockUsers users, User user) {
 
     interface Change {
         void make() throws Exception;
+    }
+
+    /** What a transaction has done, but not committed, when the request comes. */
+    interface Hold {
+        int in(Tx tx);
     }
 
     private static final Duration LIMIT = Duration.ofSeconds(30);
@@ -37,16 +44,21 @@ record BetweenCheckAndWrite(UnlockUsers users, User user) {
      */
     HttpResponse<String> make(String held, Callable<HttpResponse<String>> request, Change change)
             throws Exception {
+        return make(
+                tx -> tx.update(HOLD, row -> row.setObject(1, UUID.fromString(held))),
+                request,
+                change);
+    }
+
+    /** The same for another row. The hold must change one row. */
+    HttpResponse<String> make(Hold hold, Callable<HttpResponse<String>> request, Change change)
+            throws Exception {
         try (ExecutorService thread = Executors.newSingleThreadExecutor()) {
             Future<HttpResponse<String>> answer =
                     users.connection.asUser(
                             user.sub,
                             tx -> {
-                                int rows =
-                                        tx.update(
-                                                HOLD,
-                                                row -> row.setObject(1, UUID.fromString(held)));
-                                assertEquals(1, rows);
+                                assertEquals(1, hold.in(tx));
                                 Future<HttpResponse<String>> started = thread.submit(request);
                                 return UnlockUsers.done(() -> {
                                     waitUntilOneWaits();
@@ -67,9 +79,17 @@ record BetweenCheckAndWrite(UnlockUsers users, User user) {
     }
 
     static void changeTheKeyOf(String method) throws Exception {
+        changeTheKeyOf(method, new byte[32]);
+    }
+
+    static void changeTheKeyOf(String method, byte[] publicKey) throws Exception {
         ForeignChange.make(
-                "UPDATE vault.unlock_method SET public_key = decode(repeat('00', 32), 'hex')"
-                        + " WHERE id = '%s'".formatted(method));
+                "UPDATE vault.unlock_method SET public_key = '\\x%s' WHERE id = '%s'"
+                        .formatted(HexFormat.of().formatHex(publicKey), method));
+    }
+
+    static void remove(String method) throws Exception {
+        ForeignChange.make("DELETE FROM vault.unlock_method WHERE id = '" + method + "'");
     }
 
     /**
