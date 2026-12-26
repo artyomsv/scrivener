@@ -4,6 +4,8 @@
 # hadolint ignore=DL3006
 FROM docproc-base
 COPY --link --chown=0:0 LICENSE NOTICE /licenses/
+# The installed packages bring their licence texts. This one does not.
+COPY --link --chown=0:0 ci/licences/texts/Apache-2.0.txt /licenses/libraries/PyPI~bazel-runfiles.txt
 COPY --link --chown=0:0 job-contract/src/main/resources/contract/v1/ /app/contract/v1/
 COPY --link --chown=0:0 docproc/docproc/ /app/docproc/
 # /work is empty at the start. The program makes the two folders itself.

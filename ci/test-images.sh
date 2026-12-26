@@ -45,12 +45,12 @@ test_context() {
     ui/dist/index.html ui/dist/assets/TEST.js "$app/app/TEST.jar" "$app/lib/boot/TEST.jar"
     "$app/lib/main/TEST.jar" "$app/quarkus-run.jar" "$app/quarkus/TEST.jar" "$app/quarkus/quarkus-application.dat"
     deploy/keycloak/realm-docvault.json deploy/keycloak/refused-passwords.txt deploy/keycloak/start.sh
-    docproc/docproc/TEST.py docproc/docproc/TEST/TEST.py docproc/requirements.txt
+    docproc/docproc/TEST.py docproc/docproc/TEST/TEST.py docproc/requirements.txt ci/licences/texts/Apache-2.0.txt
     job-contract/src/main/resources/contract/v1/TEST.schema.json
     deploy/ops/TEST.sh deploy/ops/TEST.sql deploy/postgres/TEST.sh deploy/postgres/pg_hba.conf web/nginx.conf web/start.sh)
   local private=(.env TEST-private.txt docs/TEST.md deploy/images/TEST-private.txt
     deploy/keycloak/TEST-private.json deploy/local/secrets/TEST-key deploy/ops/TEST-private.txt
-    docproc/.env docproc/docproc/TEST.pdf docproc/tests/TEST.py docproc/dev/requirements.txt
+    docproc/.env docproc/docproc/TEST.pdf docproc/tests/TEST.py docproc/dev/requirements.txt ci/licences/known
     job-contract/src/main/resources/contract/v1/TEST.json
     deploy/postgres/TEST-private.txt ui/.env ui/TEST.pdf vault-service/.env vault-service/build/TEST-private "$app/.env" "$app/TEST-private.txt" "$app/app/.env"
     "$app/lib/main/TEST-key.pem" "$app/quarkus/TEST-private.txt" build/licences/TEST-key.pem build/state/ui
@@ -338,7 +338,11 @@ test_docproc() {
   same "docproc: no installer of the base is left" "" "$(in_image docproc sh -c 'ls -d /usr/local/bin/pip* /usr/local/lib/python3*/site-packages/pip* 2>/dev/null')"
   # Without this locale in the image, the answer has a warning and another name.
   same "docproc: the locale is German" $'de_DE.UTF-8\nUTF-8' "$(in_image docproc sh -c 'echo "$LANG"; locale charmap')"
-  [[ $(in_image docproc sh -c 'ls -d /opt/venv/lib/python3*/site-packages/*.dist-info') == *tink-* ]] || fail "docproc has no Tink"
+  # The packages without a licence text in their folder. "docproc.Dockerfile" adds the text of each.
+  same "docproc: each package has its licence text" $'9 packages\nbazel_runfiles\nPyPI~bazel-runfiles.txt' \
+    "$(in_image docproc sh -c 'cd /opt/venv/lib/python3*/site-packages && ls -d *.dist-info | wc -l | sed "s/$/ packages/"
+      for one in *.dist-info; do find "$one" -iname "licen*" -type f | grep -q . || echo "${one%%-*}"; done
+      ls /licenses/libraries')"
 
   job_network=$(docker network create --internal "test-docproc-$$")
   networks+=("$job_network")

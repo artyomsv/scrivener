@@ -172,6 +172,7 @@ class Channel:
         status: int,
         read: Callable[[HTTPResponse], T],
     ) -> T:
+        # nosemgrep: python.lang.security.audit.httpsconnection-detected.httpsconnection-detected our own TLS context
         connection = HTTPSConnection(self._host, self._port, timeout=STEP_TIME, context=self._tls)
         # Without this, the library opens a new connection by itself, and nobody checks it.
         connection.auto_open = 0

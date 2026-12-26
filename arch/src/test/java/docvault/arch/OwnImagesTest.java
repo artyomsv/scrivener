@@ -36,8 +36,7 @@ class OwnImagesTest extends ArchitectureTest {
     private static final Pattern BASE = Pattern.compile("base-[a-z]+|[a-z]+-base");
 
     /** The two lists are complete, and the bake file grows with the modules. */
-    private static final List<String> LATER =
-            List.of("sandbox-runner", "gateway", "agent");
+    private static final List<String> LATER = List.of("sandbox-runner", "gateway", "agent");
 
     @Override
     Rule rule() {
