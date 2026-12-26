@@ -131,7 +131,7 @@ it("an answer without a login tells the other tabs", async () => {
       Response.json({ appState: "ANONYMOUS", roles: [], version: "TEST" }),
     ),
   );
-  await client.fetchQuery({ ...meQuery, staleTime: 0 });
+  await client.query({ ...meQuery, staleTime: 0 });
   await vi.waitFor(() => {
     expect(heard).toEqual([{ type: "logged-out" }]);
   });

@@ -63,3 +63,10 @@ export async function openDocument(page: Page): Promise<void> {
     page.getByRole("heading", { level: 1, name: "Document" }),
   ).toBeVisible();
 }
+
+/** The whole page: the side bar, the head, the content and the texts for a screen reader. */
+export async function expectNowhere(page: Page, text: string): Promise<void> {
+  await expect
+    .poll(() => page.evaluate(() => document.body.textContent))
+    .not.toContain(text);
+}

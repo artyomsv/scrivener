@@ -2,7 +2,7 @@ import { pageFaults } from "../../fixtures/accessibility.ts";
 import { axeFaults } from "../../fixtures/axe.ts";
 import { expect, expectRefusal, test } from "../../fixtures/listeners.ts";
 import { compareWithReference } from "../../fixtures/reference.ts";
-import { ID, openDocument, OpenVault } from "./lock.ts";
+import { expectNowhere, ID, openDocument, OpenVault } from "./lock.ts";
 
 const TAGS = { tag: ["@pr", "@no-repeat", "@FR-06", "@NFR-67"] };
 const IN_TIME = { timeout: 1_000 };
@@ -63,7 +63,7 @@ test(
     await expect(main).not.toContainText("You locked your vault.");
     await expect(main).toContainText("Not sure if locked");
     await expect(page.getByRole("banner")).toContainText("Not sure if locked");
-    await expect(page.locator("body")).not.toContainText("Vault locked");
+    await expectNowhere(page, "Vault locked");
     expect(await pageFaults(page, "P03")).toEqual([]);
     // The reference has no state for it, so it stands beside the normal state.
     expect(
@@ -74,7 +74,7 @@ test(
     await expect(main).not.toContainText(NOT_LOCKED);
     await expect(main).toContainText("You locked your vault.");
     await expect(page.getByRole("banner")).toContainText("Vault locked");
-    await expect(page.locator("body")).not.toContainText("Not sure");
+    await expectNowhere(page, "Not sure");
     expect(vault.locks).toEqual([{ scope: "THIS" }, { scope: "THIS" }]);
   },
 );
@@ -97,13 +97,13 @@ test(
     for (const tab of [page, second]) {
       await expect(tab.getByRole("banner")).toContainText("Not sure if locked");
       await expect(tab.getByRole("main")).toContainText("Not sure if locked");
-      await expect(tab.locator("body")).not.toContainText("Vault locked");
+      await expectNowhere(tab, "Vault locked");
     }
     vault.isBroken = false;
     await page.getByRole("button", { name: "Try again" }).click();
     for (const tab of [page, second]) {
       await expect(tab.getByRole("banner")).toContainText("Vault locked");
-      await expect(tab.locator("body")).not.toContainText("Not sure");
+      await expectNowhere(tab, "Not sure");
     }
     // Only the first tab has called.
     expect(vault.locks).toHaveLength(2);
@@ -128,11 +128,11 @@ test(
     resolve(undefined);
     const banner = page.getByRole("banner");
     await expect(banner).toContainText("Not sure if locked");
-    await expect(page.locator("body")).not.toContainText("Vault locked");
+    await expectNowhere(page, "Vault locked");
     // Nobody sends the second message now, so the next question brings the true word.
     await page.reload();
     await expect(banner).toContainText("Vault locked");
-    await expect(page.locator("body")).not.toContainText("Not sure");
+    await expectNowhere(page, "Not sure");
   },
 );
 

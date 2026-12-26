@@ -171,7 +171,7 @@ test(
     expect(service.vaultReads).toBe(calls);
     service.lockAnswer.resolve(undefined);
     for (const tab of [page, second]) {
-      await expect(tab.getByText("TEST-locked")).toBeVisible();
+      await expect(tab.getByRole("main")).toContainText("TEST-locked");
       expect(await placesOf(tab)).toEqual([]);
     }
   },

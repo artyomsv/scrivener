@@ -4,7 +4,7 @@ import type { OpenPeriod } from "../api/sessionPort";
 
 let number = 0;
 let end = new AbortController();
-let hold: PromiseWithResolvers<void> | undefined;
+let hold: PromiseWithResolvers<undefined> | undefined;
 
 export function openPeriod(): OpenPeriod {
   return { number, signal: end.signal, mayRead: hold?.promise };
@@ -20,10 +20,10 @@ export function endOpenPeriod(): void {
 
 /** From a lock in this browser until the service says that the vault is locked, or until an unlock. */
 export function holdOpenedReads(): void {
-  hold ??= Promise.withResolvers<void>();
+  hold ??= Promise.withResolvers<undefined>();
 }
 
 export function freeOpenedReads(): void {
-  hold?.resolve();
+  hold?.resolve(undefined);
   hold = undefined;
 }

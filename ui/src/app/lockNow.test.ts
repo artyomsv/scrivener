@@ -216,10 +216,10 @@ it("reads no opened data until the service says that the vault is locked", async
   });
   await expect(lockNow(client)).rejects.toThrow();
   const vault = apiFetch("/api/vault", { userAction: false });
-  await client.fetchQuery({ ...meQuery, staleTime: 0 });
+  await client.query({ ...meQuery, staleTime: 0 });
   expect(asked).toEqual(["/api/vault/lock", "/api/me"]);
   appState = "LOCKED";
-  await client.fetchQuery({ ...meQuery, staleTime: 0 });
+  await client.query({ ...meQuery, staleTime: 0 });
   await vault;
   expect(asked).toEqual([
     "/api/vault/lock",
