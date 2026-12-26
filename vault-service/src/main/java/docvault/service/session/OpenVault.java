@@ -134,7 +134,7 @@ public final class OpenVault implements KnownUser, MethodSealer {
     }
 
     /** Compares in constant time. */
-    boolean hasKey(KeyBytes other) {
+    public boolean hasKey(KeyBytes other) {
         requireUse();
         return vaultKey.isSameAs(other);
     }

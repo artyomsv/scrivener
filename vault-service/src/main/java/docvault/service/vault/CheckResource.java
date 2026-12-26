@@ -28,8 +28,9 @@ import org.eclipse.microprofile.openapi.annotations.media.Schema;
 import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
 
 /**
- * The unlock checks (docs/spec/03, section 9.1). The unlock key takes the purposes UNLOCK and
- * ENROL_METHOD. The others come later, and until then their check waits until its end.
+ * The unlock checks (docs/spec/03, section 9.1). The unlock key takes the purposes UNLOCK,
+ * ENROL_METHOD and TEST_METHOD. The others come later, and until then their check waits until its
+ * end.
  */
 @Path("/api/vault/checks")
 @Produces(MediaType.APPLICATION_JSON)
@@ -84,6 +85,7 @@ public class CheckResource {
         ErrorCode.CHECK_EXPIRED,
         ErrorCode.VAULT_LOCKED,
         ErrorCode.UNLOCK_FAILED,
+        ErrorCode.METHOD_TEST_FAILED,
         ErrorCode.METHOD_LIST_DAMAGED,
         ErrorCode.VAULT_CAPACITY_REACHED,
         ErrorCode.STATE_CONFLICT
