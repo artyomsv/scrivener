@@ -361,9 +361,15 @@ describe("the shell", () => {
     await heading(UNLOCK);
     const main = within(screen.getByRole("main"));
     main.getByText("Not sure if locked");
-    const said = /The server did not confirm the lock\./;
-    expect(screen.queryAllByText(said)).toEqual([]);
-    await screen.findAllByText(said, {}, { timeout: 3000 });
+    // What a screen reader reads at once. The help of the lock button has the same words from the start.
+    const said = screen.getByRole("alert", { hidden: true });
+    expect(said.textContent).toBe("");
+    await waitFor(
+      () => {
+        expect(said.textContent).toContain("Not sure if locked");
+      },
+      { timeout: 3000 },
+    );
   });
 
   it("a lock of all devices that failed names no time", async () => {
