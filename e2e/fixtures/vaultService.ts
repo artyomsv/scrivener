@@ -1,6 +1,7 @@
 import { execFile } from "node:child_process";
+import { get } from "node:https";
 import { promisify } from "node:util";
-import { type Page, request } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { target } from "../target.ts";
 import { expect, expectRefusal } from "./listeners.ts";
 
@@ -23,19 +24,19 @@ export async function takeServiceAway(way: Away): Promise<void> {
   await run("docker", [way, CONTAINER]);
 }
 
-/** Each request has its own connection, so another worker of "web" can get it. */
-async function askOnNewConnection(): Promise<number> {
-  const connection = await request.newContext({ baseURL: target.baseUrl });
-  try {
-    const answer = await connection.get("/api/public-config");
-    return answer.status();
-  } finally {
-    await connection.dispose();
-  }
+/** Without an agent, each request has its own connection, so another worker of "web" can get it. */
+function askOnNewConnection(): Promise<number | undefined> {
+  return new Promise((resolve, reject) => {
+    const address = new URL("/api/public-config", target.baseUrl);
+    get(address, { agent: false }, (answer) => {
+      answer.resume();
+      resolve(answer.statusCode);
+    }).on("error", reject);
+  });
 }
 
 /** The different answers of the workers of "web". */
-export async function askAllWorkers(): Promise<number[]> {
+export async function askAllWorkers(): Promise<(number | undefined)[]> {
   const answers = await Promise.all(
     Array.from({ length: CONNECTIONS }, askOnNewConnection),
   );
