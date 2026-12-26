@@ -96,7 +96,9 @@ public class ObjectPurge implements AutoCloseable {
                 files,
                 storage::files,
                 storage::deleteList,
-                new Ages(Duration.ofHours(1), Duration.ofDays(40)),
+                new Ages(
+                        uploads.unfinished().isZero() ? Duration.ZERO : Duration.ofHours(1),
+                        retention.deleteList().isZero() ? Duration.ZERO : Duration.ofDays(40)),
                 instance::isHeld);
     }
 
