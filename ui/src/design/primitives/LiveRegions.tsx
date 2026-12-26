@@ -4,6 +4,7 @@ import {
   type ReactNode,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
   useRef,
   useState,
@@ -12,6 +13,9 @@ import styles from "./LiveRegions.module.css";
 
 /** "assertive" interrupts the screen reader. Only for the lock warning and errors that stop work. */
 export type Urgency = "polite" | "assertive";
+
+/** Takes a function that forgets all texts. Returns the end of the registration. */
+export type ForgetPort = (forget: () => void) => () => void;
 
 interface Message {
   id: number;
@@ -53,8 +57,11 @@ interface Loading {
  */
 export function LiveRegions({
   children,
+  onForget,
 }: {
   children: ReactNode;
+  /** A message can name a record, and it stays in the page for some seconds. */
+  onForget?: ForgetPort | undefined;
 }): ReactElement {
   const [messages, setMessages] = useState<readonly Message[]>([]);
   const lastId = useRef(0);
@@ -69,6 +76,14 @@ export function LiveRegions({
       setMessages((old) => old.filter((message) => message.id !== id));
     }, MESSAGE_MS);
   }, []);
+
+  useEffect(
+    () =>
+      onForget?.(() => {
+        setMessages([]);
+      }),
+    [onForget],
+  );
 
   const startLoading = useCallback(
     (text: string) => {

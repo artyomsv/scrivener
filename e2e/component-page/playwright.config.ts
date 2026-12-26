@@ -3,8 +3,10 @@ import { target } from "../target.ts";
 
 // Tests the internal component page of ui behind the image "web" (part 08, sections 15.2 and 21), and
 // makes the pictures for a person. Start it only with ci/component-page.sh. A pull request uses Chromium,
-// and the full run enters the vault code in the other two (part 11, section 7.6).
-const OTHER_BROWSERS = { testMatch: "vaultCodeEntry.spec.ts" };
+// and the full run enters the vault code and locks two tabs in the other two (part 11, section 7.6).
+const OTHER_BROWSERS = {
+  testMatch: ["vaultCodeEntry.spec.ts", "lock.spec.ts"],
+};
 
 export default defineConfig({
   testDir: ".",

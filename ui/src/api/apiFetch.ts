@@ -8,7 +8,9 @@ import {
   readError,
   requestIdOf,
 } from "./apiError";
+import { READS } from "./queryKeys";
 import { react } from "./reactions";
+import { noteServerTime } from "./serverClock";
 import { openPeriod } from "./sessionPort";
 
 /** As the specification writes it, with the names of the IDs: "/api/documents/{documentId}". */
@@ -66,7 +68,13 @@ function headersOf(method: Method, options: CallOptions): Headers {
   return headers;
 }
 
+function isOpenedRead(method: Method, path: ApiPath): boolean {
+  const reads: Readonly<Partial<Record<string, readonly string[]>>> = READS;
+  return method === "GET" && reads[path]?.[0] === "open";
+}
+
 async function readAnswer(response: Response): Promise<Outcome> {
+  noteServerTime(response.headers.get("Date"));
   if (!response.ok) return { error: await readError(response) };
   const text = await response.text();
   if (response.status === 204) return {};
@@ -112,6 +120,9 @@ export async function apiFetch<
     redirect: "error",
   };
 
+  if (period.mayRead !== undefined && isOpenedRead(method, path)) {
+    await period.mayRead;
+  }
   const { answer, error } = await fetch(addressOf(path, options), request)
     .then(readAnswer)
     .catch((): Outcome => ({ error: NO_CONNECTION }));

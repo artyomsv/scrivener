@@ -37,6 +37,7 @@ import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /** The label of an unlock method, with a real login and the real database. */
 @QuarkusTest
@@ -235,6 +236,30 @@ class MethodLabelTest {
         assertEquals(1, methodOf(user, PAPER).getInteger("keyNumber"));
         assertFalse(methodOf(user, PAPER).containsKey("label"));
         assertEquals("TEST-app", methodOf(user, CODE).getString("label"));
+    }
+
+    /** The first answer can be lost. The browser needs the ID to go on with the set-up. */
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                MethodContentTest.BROKEN_CONTENT,
+                MethodContentTest.BROKEN_KEY,
+                MethodContentTest.LOST_KEY
+            })
+    void aRepeatedRequestNamesTheDamage(String damage) throws Exception {
+        User user = users.addWithNewVault();
+        String code = user.browser.addMethod(CODE);
+        assertEquals(200, user.browser.enrol(CODE, code, TestKeys.CODE_KEY).statusCode());
+        String body = new JsonObject().put("kind", PAPER.name()).encode();
+        String key = UUID.randomUUID().toString();
+        JsonObject first = made(postTo(user.browser.browser(), PATH, body, key));
+        user.change(damage.formatted(PAPER));
+
+        JsonObject second = made(postTo(user.browser.browser(), PATH, body, key));
+
+        assertEquals(first.getString("id"), second.getString("id"));
+        assertEquals(true, second.getBoolean("contentDamaged"));
+        assertFalse(second.containsKey("keyNumber"));
     }
 
     private static User openVault() throws Exception {
