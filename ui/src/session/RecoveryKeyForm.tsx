@@ -8,22 +8,28 @@ import {
 import { classes } from "../design/classes";
 import { Button } from "../design/primitives/Button";
 import { type TextFunction, useText } from "../i18n/useText";
-import { sendRecoveryKey } from "./recoveryKey";
+import { type RecoveryKeyUse, sendRecoveryKey } from "./recoveryKey";
 import {
   GROUP_SIZE,
   GROUPS,
   type KeyFields,
   RecoveryKeyInput,
 } from "./RecoveryKeyInput";
-import type { StartedCheck, VaultCodeProblem } from "./vaultCode";
+import type { CheckStarter, VaultCodeProblem } from "./vaultCode";
 import styles from "./VaultCodeForm.module.css";
 
 export interface RecoveryKeyFormProps {
-  /** The words on the button, and the words while the check runs. */
-  submitLabel: string;
-  busyLabel: string;
-  /** Starts the check on the server. It never gets the key. */
-  startCheck: () => Promise<StartedCheck>;
+  use: RecoveryKeyUse;
+  /** As in VaultCodeForm: without them the button stands outside of the form and names "formId". */
+  submitLabel?: string;
+  busyLabel?: string;
+  formId?: string;
+  /** "step": the button stands in a bar below the content, as in the set-up. */
+  look?: "plain" | "step";
+  /** Starts the check on the server. It gets the kind and never the key. */
+  startCheck: CheckStarter;
+  /** The person sends the text. "onPassed" or "onStopped" is the end. */
+  onSubmit?: () => void;
   onPassed: () => void;
   onStopped: (problem: VaultCodeProblem) => void;
   /** The sentence for what a call threw. Null: the page shows it itself. */
@@ -87,14 +93,18 @@ function wrongFieldsOf(
 }
 
 /**
- * Tests the key on the paper. After a mistake that the browser finds, the text stays: the person compares
+ * Takes the key on the paper. After a mistake that the browser finds, the text stays: the person compares
  * each group with the paper. It goes away as soon as the check starts. A vault code goes away at once: it is
  * not on this paper, and it opens the vault.
  */
 export function RecoveryKeyForm({
+  use,
   submitLabel,
   busyLabel,
+  formId,
+  look = "plain",
   startCheck,
+  onSubmit,
   onPassed,
   onStopped,
   faultText,
@@ -112,9 +122,9 @@ export function RecoveryKeyForm({
   }, [stop]);
 
   async function check(groups: string[]): Promise<void> {
-    const { problem } = await sendRecoveryKey(groups, () => {
+    const { problem } = await sendRecoveryKey(groups, use, (kind) => {
       fields.current?.empty();
-      return startCheck();
+      return startCheck(kind);
     });
     if (problem?.mistake === "OTHER_KIND") fields.current?.empty();
     setBusy(false);
@@ -128,7 +138,8 @@ export function RecoveryKeyForm({
 
   return (
     <form
-      className={classes(styles["form"], styles["step"])}
+      className={classes(styles["form"], look === "step" && styles["step"])}
+      {...(formId === undefined ? {} : { id: formId })}
       method="post"
       noValidate
       onSubmit={(event) => {
@@ -136,6 +147,7 @@ export function RecoveryKeyForm({
         if (isBusy || isBlocked) return;
         setBusy(true);
         setStop(null);
+        onSubmit?.();
         void check(fields.current?.read() ?? []);
       }}
     >
@@ -154,12 +166,14 @@ export function RecoveryKeyForm({
           }}
         />
       </div>
-      <div className={styles["actions"]}>
-        <Button kind="primary" type="submit" busy={isBusy || isBlocked}>
-          {isBusy || isBlocked ? busyLabel : submitLabel}
-        </Button>
-        {children}
-      </div>
+      {submitLabel !== undefined && (
+        <div className={styles["actions"]}>
+          <Button kind="primary" type="submit" busy={isBusy || isBlocked}>
+            {isBusy || isBlocked ? (busyLabel ?? submitLabel) : submitLabel}
+          </Button>
+          {children}
+        </div>
+      )}
     </form>
   );
 }

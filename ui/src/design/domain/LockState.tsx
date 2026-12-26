@@ -19,9 +19,17 @@ export interface VaultTimes {
   totalEnd: string;
 }
 
+/** "locking": the call runs. "not_sure": it failed. */
+export type LockDoubt = "locking" | "not_sure";
+
 export type LockView =
   /** Without a path there is nothing that the user can unlock now. */
-  | { state: "locked"; unlockPath?: `/${string}` | undefined }
+  | {
+      state: "locked";
+      unlockPath?: `/${string}` | undefined;
+      /** The page is empty, but the server has not said that the vault is locked. */
+      doubt?: LockDoubt | undefined;
+    }
   /** Without the times, only the word is shown. */
   | { state: "open"; times?: VaultTimes | undefined };
 
@@ -86,18 +94,26 @@ function endText(
   });
 }
 
-function LockedBox({
-  unlockPath,
-}: {
+const LOCKED_WORDS = {
+  locked: ["vault.locked", "vault.locked_help", "vault.locked_word"],
+  locking: ["vault.locking", "vault.locking_help", "vault.locking_word"],
+  not_sure: ["vault.not_sure", "vault.not_sure_help", "vault.not_sure_word"],
+} as const;
+
+interface LockedProps {
   unlockPath: `/${string}` | undefined;
-}): ReactElement {
+  doubt: LockDoubt | undefined;
+}
+
+function LockedBox({ unlockPath, doubt }: LockedProps): ReactElement {
   const text = useText();
+  const [title, help] = LOCKED_WORDS[doubt ?? "locked"];
   return (
     <div className={classes(styles["box"], styles["locked"])}>
-      <Icon name="lock" />
+      <Icon name={doubt === undefined ? "lock" : "open"} />
       <div>
-        <strong>{text("vault.locked")}</strong>
-        <p>{text("vault.locked_help")}</p>
+        <strong>{text(title)}</strong>
+        <p>{text(help)}</p>
       </div>
       {unlockPath !== undefined && (
         <div className={styles["buttons"]}>
@@ -157,17 +173,14 @@ function OpenBox({ times, actions, logoutPath }: OpenProps): ReactElement {
   );
 }
 
-function LockedChip({
-  unlockPath,
-}: {
-  unlockPath: `/${string}` | undefined;
-}): ReactElement {
+function LockedChip({ unlockPath, doubt }: LockedProps): ReactElement {
   const text = useText();
+  const [, , word] = LOCKED_WORDS[doubt ?? "locked"];
   const className = classes(styles["chip"], styles["locked"]);
   const words = (
     <>
-      <Icon name="lock" />
-      <span>{text("vault.locked_word")}</span>
+      <Icon name={doubt === undefined ? "lock" : "open"} />
+      <span>{text(word)}</span>
     </>
   );
   if (unlockPath === undefined) {
@@ -228,7 +241,7 @@ export function LockState({
 }: LockStateProps): ReactElement {
   if (vault.state === "locked") {
     const Locked = look === "box" ? LockedBox : LockedChip;
-    return <Locked unlockPath={vault.unlockPath} />;
+    return <Locked unlockPath={vault.unlockPath} doubt={vault.doubt} />;
   }
   const Open = look === "box" ? OpenBox : OpenChip;
   return <Open times={vault.times} actions={actions} logoutPath={logoutPath} />;

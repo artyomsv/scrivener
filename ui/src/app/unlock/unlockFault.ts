@@ -2,6 +2,7 @@ import { ApiFault } from "../../api/apiError";
 import type { NoticeTone } from "../../design/primitives/NoticeBar";
 import { errorText } from "../../i18n/codeText";
 import type { TextFunction } from "../../i18n/useText";
+import type { SecretKind } from "../../session/VaultCodeForm";
 
 export interface FaultNotice {
   tone: NoticeTone;
@@ -30,17 +31,32 @@ const OWN_TEXTS: ReadonlyMap<string, readonly [NoticeTone, string]> = new Map([
   ["method_list_damaged", ["danger", "damaged"]],
 ]);
 
-/** The sentences of part 08, page P03. */
-export function noticeOf(text: TextFunction, fault: unknown): FaultNotice {
+/** The help that names a code, in the words for a key from a paper. */
+const KEY_HELP: ReadonlyMap<string, string> = new Map([
+  ["refused", "fresh.older_paper"],
+  ["expired", "unlock.expired_key_help"],
+]);
+
+/**
+ * The sentences of part 08, page P03.
+ *
+ * @param kind of the key that the person sent. The check group tells it, and not the field
+ */
+export function noticeOf(
+  text: TextFunction,
+  fault: unknown,
+  kind: SecretKind,
+): FaultNotice {
   const facts = fault instanceof ApiFault ? fault : { code: "internal_error" };
   const own = OWN_TEXTS.get(facts.code);
   if (own === undefined) {
     return { tone: "danger", title: errorText(text, facts).sentence, help: "" };
   }
   const [tone, name] = own;
+  const keyHelp = kind === "RECOVERY_KEY" ? KEY_HELP.get(name) : undefined;
   return {
     tone,
     title: text(`unlock.${name}`),
-    help: text(`unlock.${name}_help`),
+    help: text(keyHelp ?? `unlock.${name}_help`),
   };
 }

@@ -29,7 +29,10 @@ final class MigratedDatabase {
         T ask() throws SQLException;
     }
 
-    /** The answer while a planted fault is in the database. The second statement removes it. */
+    /**
+     * The answer while a planted fault is in the database. The second statement removes it. For
+     * GRANT and REVOKE use {@link TableRights}: it also keeps a right that was there before.
+     */
     static <T> T whileChanged(String change, String undo, Question<T> question)
             throws SQLException {
         TestSql.run(TestDatabase.Role.MIGRATE, change);

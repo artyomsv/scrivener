@@ -6,7 +6,8 @@
 // 1. Each file ci/test-*.sh, ci/*.test.mjs and tools/*/test/*.test.mjs is in exactly one job of all
 //    workflows. Without a job, another script in ci/ or ci/local-parts.list must start it.
 // 2. A job "self-tests-..." of ci.yml runs when one of its tests changes, or a file in ci/ or tools/ that
-//    the test names or imports. ci/changes.sh answers, so its table ci/changes.paths decides.
+//    the test names or imports, also through another script. ci/changes.sh answers, so its table
+//    ci/changes.paths decides.
 //    What a test reads elsewhere is not checked. For this there are rows by hand and the night run.
 //
 // It reads the layout that Prettier writes, see ci/format.sh.
@@ -105,7 +106,7 @@ function isStartedByScript(test) {
 function filesOf(test) {
   const files = new Set([test]);
   for (const file of files) {
-    if (isFolder(file) || (file !== test && !file.endsWith(".mjs"))) continue;
+    if (isFolder(file) || !/\.(mjs|sh)$/.test(file)) continue;
     const folder = path.posix.dirname(file);
     for (const line of code(file)) {
       const imported = /^(?:import|\}) .*?"(\.[^"]+)"/.exec(line)?.[1];

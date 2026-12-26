@@ -28,7 +28,9 @@ same() { # title, expected, actual
 . "$(dirname "$self")/planted-faults.sh"
 
 mkdir -p "$work/bin" "$work/tree/ci" "$work/tree/.github/workflows"
-cp "$scripts/trusted-runs.sh" "$scripts/merge-check.sh" "$scripts/required-checks" "$work/tree/ci"
+cp "$scripts/trusted-runs.sh" "$scripts/merge-check.sh" "$work/tree/ci"
+# Most cases have their own list. The last ones take the real one.
+printf '%s gate | %s.yml | %s | TEST\n' ci ci master security security master images images - >"$work/tree/ci/required-checks"
 touch "$work/tree/.github/workflows/"{ci,security}.yml
 # Answer number n of the list is the file runs.n. After the last one it stays the same.
 cat >"$work/bin/gh" <<'GH'
@@ -210,13 +212,16 @@ test_merge_check() {
   rm "$work/tree/.github/workflows/images.yml"
 
   start
-  same "--only: a check that no other call needs on master" "exit 1, RED images" "$(merge --only "images gate" "$commit")"
+  cp "$scripts/required-checks" "$work/tree/ci"
+  same "the real list: a commit on master needs images gate" "exit 1, ok ci, ok security, RED images" "$(merge "$commit")"
   jobs 3 "images gate" success
-  answer 1 "$(run 1 ci.yml '.conclusion = "failure"')" "$(run 3 images.yml)"
-  same "--only: the other checks do not count" "exit 0, ok images" "$(merge --only "images gate" "$commit")"
+  answer 1 "$ci" "$security" "$(run 3 images.yml)"
+  same "the real list: cluster gate does not run on master" "$green, ok images" "$(merge "$commit")"
   answer 1 "$ci" "$security" "$(run 3 images.yml '.conclusion = "failure"')"
-  same "--only: the check is red" "exit 1, RED images" "$(merge --only "images gate" "$commit")"
-  same "--only: an unknown check" "exit 2" "$(merge --only "TEST gate" "$commit")"
+  same "the real list: images gate is red on master" "exit 1, ok ci, ok security, RED images" "$(merge "$commit")"
+  touch "$work/tree/.github/workflows/"{images,cluster}.yml
+  same "the real list: a pull request needs all four" "exit 1, RED ci, RED security, RED images, RED cluster" \
+    "$(merge --pull-request "$commit")"
 }
 
 plant() { fault_later "$1" find_fault "$@"; } # title of the case that must turn red, script, sed command
@@ -259,7 +264,9 @@ if [[ -z ${SCRIPTS:-} ]]; then
   plant "a green run with a skipped gate" merge-check.sh 's/.conclusion == "success"/true/'
   plant "--wait: a red gate ends the wait" merge-check.sh 's/$code -ge 2 ]] || break/$code -ge 1 ]] || break/'
   plant "--wait: the gate ends later" merge-check.sh 's/^tries=.*/tries=1/'
-  plant "--only: the other checks do not count" merge-check.sh 's/\[\[ $check == "$only" \]\] ||/true ||/'
+  plant "the real list: a commit on master needs images gate" required-checks '/^images gate/s/ master / - /'
+  plant "the real list: cluster gate does not run on master" required-checks '/^cluster gate/s/ - / master /'
+  plant "the real list: a pull request needs all four" required-checks '/^cluster gate/d'
   fault_results
 fi
 

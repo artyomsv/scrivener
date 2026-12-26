@@ -12,6 +12,80 @@
         ],
         "type": "string"
       },
+      "ChangeItem": {
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/UUID"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ChangeKind"
+          },
+          "version": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "kind",
+          "id"
+        ],
+        "type": "object"
+      },
+      "ChangeKind": {
+        "enum": [
+          "vault",
+          "unlock_method",
+          "vault_session",
+          "key_change",
+          "upload",
+          "document",
+          "value_set",
+          "split_plan",
+          "job",
+          "agent_run",
+          "proposal",
+          "open_question",
+          "period",
+          "filing",
+          "frozen_filing",
+          "consent",
+          "ai_use",
+          "account"
+        ],
+        "type": "string"
+      },
+      "Changes": {
+        "properties": {
+          "appState": {
+            "$ref": "#/components/schemas/AppState"
+          },
+          "cursor": {
+            "type": "string"
+          },
+          "idleEndsAt": {
+            "$ref": "#/components/schemas/Instant"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ChangeItem"
+            },
+            "type": "array"
+          },
+          "reset": {
+            "type": "boolean"
+          },
+          "totalEndsAt": {
+            "$ref": "#/components/schemas/Instant"
+          }
+        },
+        "required": [
+          "cursor",
+          "reset",
+          "appState",
+          "items"
+        ],
+        "type": "object"
+      },
       "CheckPurpose": {
         "enum": [
           "UNLOCK",
@@ -464,6 +538,26 @@
         ],
         "type": "object"
       },
+      "NewUpload": {
+        "properties": {
+          "mediaType": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "sizeBytes": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name",
+          "sizeBytes",
+          "mediaType"
+        ],
+        "type": "object"
+      },
       "NewVault": {
         "properties": {
           "restart": {
@@ -509,6 +603,9 @@
       },
       "PeriodView": {
         "properties": {
+          "contentDamaged": {
+            "type": "boolean"
+          },
           "filing": {
             "$ref": "#/components/schemas/PeriodFiling"
           },
@@ -532,12 +629,40 @@
         },
         "required": [
           "id",
-          "version",
-          "year",
-          "packId",
-          "support"
+          "version"
         ],
         "type": "object"
+      },
+      "Person": {
+        "properties": {
+          "birthYear": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "personId": {
+            "$ref": "#/components/schemas/UUID"
+          },
+          "role": {
+            "$ref": "#/components/schemas/PersonRole"
+          }
+        },
+        "required": [
+          "name",
+          "role"
+        ],
+        "type": "object"
+      },
+      "PersonRole": {
+        "enum": [
+          "PRIMARY",
+          "PARTNER",
+          "CHILD",
+          "OTHER"
+        ],
+        "type": "string"
       },
       "ProviderView": {
         "properties": {
@@ -652,6 +777,18 @@
         ],
         "type": "object"
       },
+      "ReadingState": {
+        "enum": [
+          "RECEIVING",
+          "STORED",
+          "READING",
+          "SPLIT_REVIEW",
+          "READ",
+          "FAILED",
+          "BLOCKED"
+        ],
+        "type": "string"
+      },
       "Role": {
         "enum": [
           "corpus-editor",
@@ -712,12 +849,116 @@
         ],
         "type": "object"
       },
+      "Statement": {
+        "enum": [
+          "FOUND",
+          "IMPORTED",
+          "INVALID"
+        ],
+        "type": "string"
+      },
       "UUID": {
         "format": "uuid",
         "pattern": "[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{12}",
         "type": "string"
       },
+      "UploadView": {
+        "properties": {
+          "createdAt": {
+            "$ref": "#/components/schemas/Instant"
+          },
+          "documentIds": {
+            "items": {
+              "format": "uuid",
+              "pattern": "[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{12}",
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "id": {
+            "$ref": "#/components/schemas/UUID"
+          },
+          "mediaType": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "pageCount": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "problem": {
+            "type": "string"
+          },
+          "readingState": {
+            "$ref": "#/components/schemas/ReadingState"
+          },
+          "sizeBytes": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "statement": {
+            "$ref": "#/components/schemas/Statement"
+          },
+          "unreadablePages": {
+            "items": {
+              "format": "int32",
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "version": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "version",
+          "name",
+          "mediaType",
+          "sizeBytes",
+          "readingState",
+          "documentIds",
+          "createdAt"
+        ],
+        "type": "object"
+      },
       "UserActivity": {
+        "type": "object"
+      },
+      "VaultChange": {
+        "properties": {
+          "jurisdiction": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "persons": {
+            "items": {
+              "$ref": "#/components/schemas/Person"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "version": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version"
+        ],
         "type": "object"
       },
       "VaultState": {
@@ -730,8 +971,14 @@
       },
       "VaultView": {
         "properties": {
+          "contentDamaged": {
+            "type": "boolean"
+          },
           "id": {
             "$ref": "#/components/schemas/UUID"
+          },
+          "jurisdiction": {
+            "type": "string"
           },
           "keyChange": {
             "$ref": "#/components/schemas/KeyChangeView"
@@ -739,6 +986,15 @@
           "methods": {
             "items": {
               "$ref": "#/components/schemas/MethodView"
+            },
+            "type": "array"
+          },
+          "name": {
+            "type": "string"
+          },
+          "persons": {
+            "items": {
+              "$ref": "#/components/schemas/Person"
             },
             "type": "array"
           },
@@ -811,7 +1067,37 @@
             "description": "The browser opens another page"
           }
         },
+        "x-errors": [
+          "origin_refused"
+        ],
         "x-needs": "A"
+      }
+    },
+    "/api/changes": {
+      "get": {
+        "operationId": "changesGet",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "after",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Changes"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "x-needs": "L"
       }
     },
     "/api/filings/{filingId}": {
@@ -1034,6 +1320,41 @@
         "x-needs": "A"
       }
     },
+    "/api/uploads": {
+      "post": {
+        "operationId": "uploadCreate",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewUpload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UploadView"
+                }
+              }
+            },
+            "description": "Created"
+          }
+        },
+        "x-errors": [
+          "file_too_large",
+          "file_type_refused",
+          "too_many_files",
+          "vault_full"
+        ],
+        "x-idempotent": true,
+        "x-needs": "V"
+      }
+    },
     "/api/vault": {
       "get": {
         "operationId": "vaultGet",
@@ -1049,7 +1370,41 @@
             "description": "OK"
           }
         },
+        "x-errors": [
+          "method_list_damaged",
+          "vault_capacity_reached"
+        ],
         "x-needs": "S"
+      },
+      "patch": {
+        "operationId": "vaultChange",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VaultChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VaultView"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "x-errors": [
+          "not_found",
+          "state_conflict"
+        ],
+        "x-needs": "V"
       },
       "post": {
         "operationId": "vaultCreate",
@@ -1136,8 +1491,10 @@
           }
         },
         "x-errors": [
+          "method_list_damaged",
           "not_found",
           "state_conflict",
+          "vault_capacity_reached",
           "vault_locked"
         ],
         "x-needs": "S"
@@ -1254,7 +1611,12 @@
           "method_list_damaged",
           "not_found",
           "state_conflict",
+          "vault_capacity_reached",
           "vault_locked"
+        ],
+        "x-fresh-check": [
+          "REPLACE_VAULT_CODE",
+          "REPLACE_RECOVERY_KEY"
         ],
         "x-idempotent": true,
         "x-needs": "S"

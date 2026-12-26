@@ -103,7 +103,13 @@ A photo is one upload with one page. The MVP cannot join several photos to one d
 | L16 pages per vault | intake of `SCAN` | job failure `vault_full` |
 | L18 unfinished upload | 1 hour after the announcement | deleted |
 
-L15 is the sum of `padded_bytes` of all original files of the vault. This is a readable number, so SQL can add it.
+L15 is the sum of `padded_bytes` of all original files of the vault that are `STORED`. This is a readable number, so SQL can add it. The announcement adds the padded size of the new file. The sizes of files that are announced and not stored are locked and do not count, so the end of the stream decides.
+
+**Several files that fit alone and not together:** all of them are announced and sent. The files that end first are stored. A file that would then go over L15 is refused after its last byte with `vault_full`. The page shows the text of this code next to this file; the other files go on, and what is stored stays. The bytes of the refused file are purged. The user can delete something and send the file again until L18; after that its upload is deleted.
+
+The upload state is locked. But an upload has a deletion task in `PLANNED` exactly as long as it is in `RECEIVING`, so the number of these tasks is the number for L13. For L16, the announcement counts the documents and these uploads together, because each of them becomes at least one document.
+
+Two requests at the same time must not both take the last place. So the transaction locks the row of the vault before it counts (`FOR NO KEY UPDATE`, `Vaults.holdRow`), and the end of the stream takes the same lock before it checks L15 again.
 
 ### 3.3 Step 1: announce
 
@@ -113,9 +119,9 @@ L15 is the sum of `padded_bytes` of all original files of the vault. This is a r
 { "name": "TEST-letter.pdf", "sizeBytes": 1, "mediaType": "application/pdf" }
 ```
 
-1. Check the vault state, the limits and the type. A size of 0 gives `invalid_field` with `sizeBytes: too_small`.
-2. Clean the name: Unicode NFC; remove control and direction characters; keep only the text after the last `/` or `\`; max L23. An empty name becomes the text key `upload.no_name` in the UI, never an invented name.
-3. In one transaction: insert the upload in state `RECEIVING`, and a deletion task `PLANNED` for this upload, due after L18.
+1. Check the vault state, the fields, the type and L11, in this order. A size of 0 gives `invalid_field` with `sizeBytes: too_small`. The type is one of the three texts of 3.1, letter by letter.
+2. Clean the name: Unicode NFC; remove control and direction characters, line ends and halves of a character; keep only the text after the last `/` or `\`; no space at the start and the end; cut after L23. A name is never refused. An empty name becomes the text key `upload.no_name` in the UI, never an invented name.
+3. In one transaction: lock the row of the vault, check L13, then L16 and L15, insert the upload in state `RECEIVING` with its data key, and a deletion task `PLANNED` for this upload, due after L18. A repeated request with the same key checks no limit again.
 
 Why a deletion task: the state of an upload is locked, so a background job cannot see which uploads are unfinished. The planned task is readable and holds the `sub` that the deletion needs.
 
@@ -160,6 +166,7 @@ Then the service adds the document to the index and the change feed.
 | Event during the stream | Result |
 |---|---|
 | Browser stops, or the size is wrong | `size_mismatch` if an answer is still possible. The object is purged. The upload stays `RECEIVING`; the PUT can be repeated until L18 |
+| The vault is full at the end (L15) | `vault_full`. The object is purged. The upload stays `RECEIVING`; the PUT can be repeated until L18 |
 | Wrong first bytes | `file_type_refused`; nothing was sent to S3. The upload is deleted at once |
 | Vault locks | The last transaction answers `vault_locked`. The object is purged. The user sends the file again after the unlock |
 | Second PUT after success | `state_conflict` |
@@ -240,6 +247,8 @@ public interface DeleteList {
 - Each page image is bound to its page: the page set holds its object ID, size and SHA-256. After opening, the service compares the hash. So two locked images of one page set cannot change places without notice. A difference gives `internal_error` and `SECURITY_ALARM`.
 - Job outputs are locked with the key of the attempt. The intake opens each image, locks it with a new data key and stores it as a new object. One image at a time is in memory.
 - Faults have fixed names without the text of the server (`StoreFault`). All of them become `service_unavailable` for the browser. Exception: `source_broken` says that the stream of the caller broke or had another length, so the caller gives its own code (3.4). S3 never gets a complete request for such a stream, so no object is made.
+- `wrong_bucket` is no fault of S3: it answered, but the marker of the bucket is missing or is not ours. `put`, `deleteAllVersions` and each write or deletion of the delete list give this fault and send nothing (02, section 12.4).
+- The guard also closes for the fault of one lost answer of S3, for about 5 s until the next question. An upload in this time gets 503 `service_unavailable` with `Retry-After: 5` before its first byte is read. Its row stays `RECEIVING`, so the browser may send the bytes again.
 - Each request is sent once. Time limits: connect 5 s, each wait for an answer 10 s, a whole call 15 s, a whole `put` 30 min (T). The browser sends the bytes of a `put` at the same time, and L18 is longer.
 - Only TLS. `docvault.storage.ca` names the file with the CA of the server; without it the public CAs of the image count. The bucket is in the path, not in the host name.
 - `open` refuses an object above `maxBytes` before the first byte, and an answer without a length. An early `close` cuts the connection and does not load the rest.
@@ -741,16 +750,18 @@ If the first document is deleted, the mark goes away and the later document coun
 Class `ChecklistEngine` in the package `period`. It is a pure function. The content of the list is in 07.
 
 ```java
-public ChecklistView build(Pack pack, YearFacts current, Optional<YearFacts> previous,
-                           Set<String> notNeeded, int openDuplicates) { ... }
+static Checklist build(Pack pack, YearFacts current, Optional<YearFacts> previous,
+                       Set<String> notNeeded, int openDuplicates) { ... }
 ```
+
+`Checklist` holds `hasPreviousYear`, `items` and `openDuplicates`. The route adds the period ID and its version and makes the `ChecklistView` of 03, section 14.
 
 Steps:
 
 1. Year before = exactly `year - 1`. No document in that year: `Optional.empty()`, and the answer says `hasPreviousYear: false` (FR-30).
 2. Call `pack.checklist(current, previous)`.
-3. Check the answer: IDs start with the pack ID, no double ID, all document IDs are in the facts. An error is a fault of the pack: `internal_error`, and the technical log gets the pack ID and the rule number.
-4. Lower a too good state: `PRESENT` with at least one named document that is not `CHECKED` becomes `TO_CHECK`. `PRESENT` without a document becomes `MISSING`.
+3. Check the answer: IDs start with the pack ID, no double ID, all document IDs and person IDs are in the facts of this year, and no item with `MISSING` or `NOT_NEEDED` names a document. Else a mark of the user could hide a paper that is there. An error is a fault of the pack: `internal_error`, and the technical log gets the event `pack_answer_refused` with the pack ID and the rule number of README, section 16: 1 for an ID of another pack, 5 for the others. An exception of the pack, or a list with an empty place, is the same fault. Its line has `errorClass` and `errorAt` in place of the rule number.
+4. Lower a too good state: `PRESENT` with at least one named document that is not `CHECKED` becomes `TO_CHECK`. `PRESENT` without a document becomes `MISSING`. A document is `CHECKED` if it has a key value and all its key values are `CHECKED`. A key value is a value of a field with `keyAmount`; in a type without such a field, each value is one (07, section 8.1).
 5. Lay the marks of the user on top:
 
 | State of the pack | Mark "not needed" | Shown |
@@ -1167,7 +1178,7 @@ Package `deletion`. The SQL is in 02. Order for all targets: **keys, rows, files
 | Upload | File, all documents, page sets, values, split plan, jobs | Frozen returns, agent answers |
 | Document, other documents of the upload stay | Document, all versions of its values, its index entries | Original file and page sets, because the other documents need them |
 | Last document of an upload | As "upload" | As "upload" |
-| Year (07) | As "document" for each document of the year, and the period with its return. Also the frozen copies of this return, but only after a second confirmation (`confirm=frozen`) that names them | Frozen copies of other years; documents without a year |
+| Year (07) | As "document" for each document of the year, and the period with its return. Also the frozen copies of this return, but only after a second confirmation (`confirm=frozen`) that names them | Frozen copies of other years; documents without a year. All documents, if the year is damaged or another readable period has the same year (part 02, section 14.1) |
 
 **The app must say it:** "This page is part of a scan with other papers. The scan stays until you delete the last of them." Agent answers can hold sentences from a deleted document. The delete dialog says so and links to the runs. It also names the storage time of the AI provider if a job sent the document there (NFR-55).
 

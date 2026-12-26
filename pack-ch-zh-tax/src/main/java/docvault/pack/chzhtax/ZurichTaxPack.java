@@ -46,7 +46,7 @@ public final class ZurichTaxPack implements Pack {
     @Override
     public PackInfo info() {
         return new PackInfo(
-                "ch-zh-tax", "2026.22", ID + ".name", "CHF", List.of("de"), JURISDICTIONS);
+                "ch-zh-tax", "2026.23", ID + ".name", "CHF", List.of("de"), JURISDICTIONS);
     }
 
     @Override
@@ -86,7 +86,7 @@ public final class ZurichTaxPack implements Pack {
 
     @Override
     public List<ChecklistItem> checklist(YearFacts current, Optional<YearFacts> previous) {
-        return ChecklistRules.items(current, DocumentTypes.ALL, Fields.ALL);
+        return ChecklistRules.items(current, previous, DocumentTypes.ALL, Fields.ALL);
     }
 
     @Override

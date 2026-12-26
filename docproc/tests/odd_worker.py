@@ -6,6 +6,9 @@ import subprocess
 import sys
 import time
 
+# It says its own number, so it really runs. It is Python, so the test needs no other program.
+_CHILD = "import os, time; print(os.getpid(), flush=True); time.sleep(600)"
+
 
 def main(kind: str) -> None:
     match kind:
@@ -30,9 +33,7 @@ def main(kind: str) -> None:
             print("TEST", flush=True)
             sys.exit(3)
         case "child":
-            child = subprocess.Popen(["sleep", "600"])
-            print(child.pid, flush=True)
-            time.sleep(600)
+            subprocess.run([sys.executable, "-B", "-c", _CHILD], check=True)
 
 
 if __name__ == "__main__":

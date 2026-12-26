@@ -1210,6 +1210,10 @@ Never in a line: header, body, query, path of the caller, message of an exceptio
 | Job stream | Passed on in pieces of max 64 KiB, never held as a whole |
 | Own end | After start limit + run limit + 60 s the gateway ends itself, also if the runner is dead |
 
+Each answer leaves at once (`sun.net.httpserver.nodelay`). A refusal comes before the end of a large body, and then the gateway closes the connection. Measured with client and gateway on one machine, over localhost, with a body of 40 MB: without the setting 1,675 of 4,800 such answers were lost, and with it none of 4,800 ([run](https://github.com/artyomsv/scrivener/actions/runs/51942339814)). A lost refusal looks like a lost connection, so the sandbox sent the same file again and again.
+
+A client that announces a large body and sends nothing holds one of the 16 connections until the time to receive a request is over: up to 5 minutes. It can do this only in its own unit.
+
 Memory check: one AI request of 8 MiB is held up to two times (object and new bytes): it is read as a stream, and the new one is written in pieces. With one call at a time this fits into 192 MiB. T-GTW-02 checks it with the installed program, one processor and the heap of 72 MiB from [09, section 7.3](09-build-deploy-operate.md#73-java-start-options), also with a text that Java keeps with 2 bytes per letter. One call at a time comes with the budget (slice 15).
 
 ---
@@ -1220,7 +1224,7 @@ Memory check: one AI request of 8 MiB is held up to two times (object and new by
 
 | Part | Rule |
 |---|---|
-| Base | Slim Python image by digest, German locale |
+| Base | Empty. Python and the German locale come from the slim Python image by digest, see below |
 | ClamAV | `clamscan` only. No daemon, no `freshclam`, no signatures in the image |
 | PDF and images | pypdfium2, Pillow |
 | Layout and tables | docling, CPU build |
@@ -1228,8 +1232,10 @@ Memory check: one AI request of 8 MiB is held up to two times (object and new by
 | Barcodes | A PDF417 reader, chosen with `STATEMENT_IMPORT` (S). Not in the MVP image |
 | Crypto | Tink for Python 1.16.1, in one file `docproc/crypto.py`. The rules for it are in [01, section 5](01-keys-and-sessions.md#5-envelopes) |
 | Models | In the image under `/models`, listed in `models.lock` with source, licence and SHA-256. The build fails if a hash is different |
-| Not in the image | The programs curl, wget and git, a compiler, the package manager cache, test files |
+| Not in the image | A shell, a package manager, the public certificates (section 9.2, rule 3: only the certificate of the gateway counts), the programs curl, wget and git, a compiler, test files |
 | In the image, although it can use a network | The library `libcurl`. ClamAV of Debian needs it. Only the program `curl` is forbidden. The wall against the network is section 17, not this list |
+
+**How a file comes into the image.** The image starts empty. `deploy/images/docproc-root.py` runs in the build and copies Python, our packages, the German locale and two users. It asks the loader of Debian which libraries these programs need, and copies them with the entry and the licence text of their package. A new Python package, for example for OCR, is one row in `docproc/requirements.txt`. The libraries that it needs are found and copied, but only from packages that are in the stage `docproc-system` of `bases.Dockerfile`: so a new one of Debian is added there. When it is not there, the build stops and names it. A program of Debian, for example ClamAV, is one more package in this stage and one path in the list `PROGRAMS`. Models are a layer of their own. A library that no file names, because a program loads it later by its name, is found by the tests that run inside of the image.
 
 **First image.** It has Python, the locale, Tink and the check of the schemas, and it runs the whole job channel. With pypdfium2 it has the steps of `SCAN` behind the virus scan. It has no ClamAV, no docling and no model yet. A job type without its part ends with `internal_error` before its input is read. `SCAN` ends with `internal_error` too as long as the virus scan is missing: no file counts as clean without one. Nobody looks for a bank statement yet, so `statementFound` is always `false`. The work of `OCR` is written and tested with stand-ins, but the program does not start it: the page images and the engine are missing. The second check of the type (20.3) comes with them. The parts come with the tickets of E17 and E18, and with them the values for docling and ONNX Runtime in the next line.
 
@@ -1325,7 +1331,9 @@ So memory does not force two jobs. `SCAN` stays one job per upload because of ti
 
 Not verified: the target host, gVisor, 40 pages, real hostile files, ClamAV 1.4.7.
 
-**Signatures.** A daily job outside the sandboxes (part 09) downloads them into a new folder, tests them, and then moves the link `current`. Sandboxes mount the volume read-only. On Kubernetes this job runs in the sandbox namespace, because a claim belongs to one namespace; it has its own role `signatures`. The claim must be readable from every node that runs sandboxes (part 09). The daily job writes the date of `daily.cvd` into a date file. The runner reads this file and reports the age. If the age is over 7 days (L40), the runner asks for no `SCAN` job.
+**Signatures.** A daily job outside the sandboxes (part 09) downloads them into a new folder, tests them, and then moves the link `current`. Sandboxes mount the volume read-only. On Kubernetes this job runs in the sandbox namespace, because a claim belongs to one namespace; it has its own role `signatures`. The claim must be readable from every node that runs sandboxes (part 09). The daily job writes the date of `daily.cvd` into the date file `signatures-at` in the root of the volume, as one line like `1970-01-01T00:00:00Z`. It writes the file after the move of the link, so a date is never younger than the set in use. The runner reads this file and reports the age. If the age is over 7 days (L40) or the file is missing, it asks for no `SCAN` job.
+
+**Who can write into this volume decides what counts as a virus.** `clamscan` also loads files without the signature of the makers, and such a file can switch a signature off. So the wall is: only the job `signatures` can write there.
 
 ### 20.5 Hostile files
 
