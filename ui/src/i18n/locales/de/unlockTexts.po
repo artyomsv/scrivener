@@ -89,6 +89,10 @@ msgid "vault_code.clipboard"
 msgstr "Andere Programme können die Zwischenablage lesen. Die App kann sie nicht sicher leeren."
 
 #. js-lingui-explicit-id
+msgid "unlock.again_now"
+msgstr "Sie können es jetzt wieder versuchen."
+
+#. js-lingui-explicit-id
 msgid "unlock.title"
 msgstr "Tresor entsperren"
 

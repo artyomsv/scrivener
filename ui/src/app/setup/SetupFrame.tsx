@@ -5,6 +5,7 @@ import { useAnnouncer } from "../../design/primitives/LiveRegions";
 import { Stepper } from "../../design/primitives/Stepper";
 import { useText } from "../../i18n/useText";
 import { LOGOUT_PATH } from "../shell/navigation";
+import { useWaitFocus } from "../unlock/useWaitFocus";
 import styles from "./SetupFrame.module.css";
 
 /** The six steps of part 08, page P02, in their order. */
@@ -30,6 +31,8 @@ export interface SetupFrameProps {
   /** The heading is one large sentence that nobody can miss. */
   isLarge?: boolean;
   children?: ReactNode;
+  /** The form is gone until a new try is possible. */
+  isWaiting?: boolean;
   /** The button of the step. */
   footer?: ReactNode;
   /** Goes on below the content. A form there has its own footer. */
@@ -49,6 +52,7 @@ export function SetupFrame({
   part,
   title,
   isLarge = false,
+  isWaiting = false,
   children,
   footer,
   form,
@@ -61,6 +65,7 @@ export function SetupFrame({
   const count = text("stepper.count", { number: step, count: STEPS.length });
   const spoken = `${count}: ${text(STEPS[step - 1] ?? "")}`;
   const shown = useRef({ step, part });
+  const section = useRef<HTMLElement>(null);
 
   useEffect(() => {
     const before = shown.current;
@@ -77,6 +82,8 @@ export function SetupFrame({
     if (before.step !== step) announce(spoken);
   }, [step, part, spoken, title, announce]);
 
+  useWaitFocus({ part, isWaiting, heading, place: section });
+
   return (
     <div className={styles["setup"]}>
       <div className={styles["way"]}>
@@ -89,7 +96,7 @@ export function SetupFrame({
           )}
         </div>
       </div>
-      <section className={styles["step"]} aria-label={count}>
+      <section ref={section} className={styles["step"]} aria-label={count}>
         <div className={classes(styles["body"], isLarge && styles["large"])}>
           <h2 ref={heading} tabIndex={-1}>
             {title}

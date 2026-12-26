@@ -324,6 +324,19 @@ it.each([
   expect(calls.map(({ name }) => name)).toEqual([START, KEY, START, KEY]);
 });
 
+it("too many tries: the focus on the heading stays there at the end", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  await enterAndFail({ code: "too_many_requests", retryAfter: 90 });
+  const heading = screen.getByRole("heading", { name: "Unlock your vault" });
+  await waitFor(() => {
+    expect(document.activeElement).toBe(heading);
+  });
+  await act(() => vi.advanceTimersByTimeAsync(92_000));
+  field();
+  screen.getByText("You can try again now.");
+  expect(document.activeElement).toBe(heading);
+});
+
 it("too many tries: counts the minutes, and then the field comes back", async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
   await enterAndFail({ code: "too_many_requests", retryAfter: 90 });
@@ -342,8 +355,13 @@ it("too many tries: counts the minutes, and then the field comes back", async ()
 
   await act(() => vi.advanceTimersByTimeAsync(40_000));
   screen.getByText("Possible again in 1 minute.");
+  act(() => {
+    button.focus();
+  });
   await act(() => vi.advanceTimersByTimeAsync(52_000));
   expect(field().value).toBe("");
+  expect(document.activeElement).toBe(field());
+  screen.getByText("You can try again now.");
   expect(screen.queryByText("Too many tries.")).toBeNull();
 });
 

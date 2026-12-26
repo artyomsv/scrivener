@@ -49,8 +49,9 @@
   grid-template-columns: minmax(0, 1fr);
 }
 
-/* A form with its own footer goes on below. */
-.body:has(+ form) {
+/* A form with its own footer goes on below, or the wait in its place. */
+.body:has(+ form),
+.body:has(+ .wait) {
   flex: none;
   padding-bottom: 0;
 }
@@ -71,6 +72,10 @@
   font-size: clamp(2.5rem, 1.2rem + 5.6vw, 5.5rem);
   letter-spacing: -0.045em;
   line-height: 0.96;
+}
+
+.body.wait {
+  padding-top: var(--space-5);
 }
 
 /* Only a script gives it the focus. A ring would look like a control. */
