@@ -9,6 +9,7 @@ import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.Stream;
 
 /** The rule C20 of docs/spec/07, section 11: form 367 and the line 16.2 of form 300. */
@@ -105,6 +106,12 @@ final class EducationRules2026 {
 
     /** The sum of the lines that have an amount. */
     private record Total(String lineId, List<String> lines) implements Formula {
+
+        /** One person can have an amount while that of the other one is open. */
+        @Override
+        public Set<String> leftOut() {
+            return Set.copyOf(lines);
+        }
 
         @Override
         public Result result(
