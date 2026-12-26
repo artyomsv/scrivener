@@ -62,7 +62,7 @@ final class ChecklistKeys {
 
     /** The papers of this year. */
     Map<ChecklistKey, List<DocumentFact>> papers(ChecklistRow row) {
-        boolean looksBack = row.need() == Need.AS_LAST_YEAR || row.need() == Need.AGAIN;
+        boolean looksBack = row.need() == Need.AS_LAST_YEAR;
         return grouped(
                 row, of(row, facts), looksBack ? ownersByIssuer(row, before(row)) : Map.of());
     }
@@ -85,14 +85,10 @@ final class ChecklistKeys {
 
     /** Whose papers of each issuer they are, without a look at the other year. */
     private Map<String, List<UUID>> ownersByIssuer(ChecklistRow row, List<DocumentFact> papers) {
-        List<UUID> expected = persons(row);
         Map<String, List<UUID>> persons = new HashMap<>();
         papers.forEach(paper ->
                 persons.computeIfAbsent(issuer(row, paper), none -> new ArrayList<>())
-                        .addAll(
-                                owners.of(row, paper, expected).stream()
-                                        .flatMap(Optional::stream)
-                                        .toList()));
+                        .addAll(owners.named(row, paper).toList()));
         return persons;
     }
 
@@ -150,7 +146,7 @@ final class ChecklistKeys {
                 .filter(key ->
                         isNamed(row, key)
                                 || papers.keySet().stream()
-                                        .filter(other -> !old.containsKey(other))
+                                        .filter(other -> !other.equals(key))
                                         .noneMatch(other ->
                                                 canBeOfOne(
                                                         row,

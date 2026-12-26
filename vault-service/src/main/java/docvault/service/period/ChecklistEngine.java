@@ -101,8 +101,7 @@ final class ChecklistEngine {
 
     /** With the mark of the user, such an item would hide a paper that is there. */
     private static boolean hidesPapers(ChecklistItem item) {
-        boolean saysNoPaper =
-                item.state() == ItemState.MISSING || item.state() == ItemState.NOT_NEEDED;
+        boolean saysNoPaper = item.state() == ItemState.NOT_NEEDED;
         return saysNoPaper && !item.documentIds().isEmpty();
     }
 

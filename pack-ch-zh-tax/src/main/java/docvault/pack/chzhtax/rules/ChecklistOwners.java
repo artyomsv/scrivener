@@ -66,7 +66,7 @@ final class ChecklistOwners {
 
     /** A person that no year knows is no child here: better one question too many than none. */
     private boolean isAChild(UUID personId) {
-        return CHILD.equals(here.getOrDefault(personId, before.get(personId)));
+        return CHILD.equals(here.getOrDefault(personId, before.getOrDefault(personId, CHILD)));
     }
 
     /**

@@ -22,7 +22,7 @@ final class IssuerName {
      */
     private static final Pattern DOTTED_FORM =
             Pattern.compile(
-                    "(?<![\\p{L}\\p{N}])(?<!\\p{L}\\.\\p{Z}?)"
+                    "(?<![\\p{L}\\p{N}])"
                             + "(?:s\\.?\\p{Z}?a\\.?\\p{Z}?r\\.\\p{Z}?l"
                             + "|g\\.\\p{Z}?m\\.\\p{Z}?b\\.\\p{Z}?h"
                             + "|s\\.\\p{Z}?a|a\\.\\p{Z}?g)"
@@ -57,7 +57,7 @@ final class IssuerName {
      * ID of a checklist item, so a change of it loses marks.
      */
     static String folded(String name) {
-        return String.join("", words(writtenOut(name)));
+        return String.join("", words(name));
     }
 
     /** "ue" for "ü". A written "ue" stays, so two different names never become one. */
