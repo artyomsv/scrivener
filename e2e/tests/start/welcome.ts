@@ -17,7 +17,8 @@ export const REASONS = {
  */
 export async function openWithReason(page: Page, reason: string) {
   await page.addInitScript((text) => {
-    if (window.name === "TEST-set") return;
+    // Firefox runs this also in the empty page that is there first. It has no storage.
+    if (location.protocol === "about:" || window.name === "TEST-set") return;
     window.name = "TEST-set";
     sessionStorage.setItem("docvault.reason", text);
   }, reason);

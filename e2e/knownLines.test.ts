@@ -12,10 +12,17 @@ const STYLE_LINE = {
     "error: Refused to apply a stylesheet because its hash, its nonce, or 'unsafe-inline' does not appear in the style-src directive of the Content Security Policy.",
 };
 const STYLE_EVENT = { kind: "CSP", detail: "style-src-elem blocked inline" };
+const FORCED = {
+  kind: "console",
+  detail:
+    'warning: [JavaScript Warning: "Layout was forced before the page was fully loaded. If stylesheets are not yet loaded this may cause a flash of unstyled content." {file: "debugger eval code" line: 401}]',
+};
 const ALL = [ISOLATED, STYLE_LINE, STYLE_EVENT];
 
 function known(browser: string, isPicture: boolean) {
-  return ALL.filter((line) => isKnownLine(line, { browser, isPicture }));
+  return [FORCED, ...ALL].filter((line) =>
+    isKnownLine(line, { browser, isPicture }),
+  );
 }
 
 it("knows the lines about a style only while the test takes a picture", () => {
@@ -24,7 +31,8 @@ it("knows the lines about a style only while the test takes a picture", () => {
 });
 
 it("knows no line of another browser", () => {
-  for (const browser of ["chromium", "firefox", ""]) {
+  expect(known("firefox", true)).toEqual([FORCED]);
+  for (const browser of ["chromium", ""]) {
     expect(known(browser, true)).toEqual([]);
   }
 });
@@ -41,4 +49,12 @@ it("finds each planted other line", () => {
   ]) {
     expect(isKnownLine(line, moment)).toBe(false);
   }
+  // The same warning about a script of the app.
+  const detail = FORCED.detail.replace(
+    "debugger eval code",
+    "https://app.localhost/assets/TEST.js",
+  );
+  expect(detail).not.toBe(FORCED.detail);
+  const inFirefox = { browser: "firefox", isPicture: false };
+  expect(isKnownLine({ ...FORCED, detail }, inFirefox)).toBe(false);
 });
