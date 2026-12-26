@@ -60,15 +60,9 @@ class UnlockKeys {
         return switch (purpose.orElse(CheckPurpose.UNLOCK)) {
             case ENROL_METHOD -> enrolments.enrol(request, body);
             case TEST_METHOD -> tests.test(request, body);
-            case REPLACE_VAULT_CODE,
-                    REPLACE_RECOVERY_KEY,
-                    LOST_METHOD,
-                    EXPORT,
-                    GIVE_CONSENT,
-                    DELETE_ACCOUNT ->
-                    actions.pass(request, body);
-            // It refuses an unknown check, and the invitation, which has no work yet.
-            case UNLOCK, INVITE_MEMBER -> unlocks.unlock(request, body);
+            case REPLACE_VAULT_CODE, REPLACE_RECOVERY_KEY -> actions.pass(request, body);
+            // It refuses an unknown check, and each purpose that has no work yet.
+            default -> unlocks.unlock(request, body);
         };
     }
 }

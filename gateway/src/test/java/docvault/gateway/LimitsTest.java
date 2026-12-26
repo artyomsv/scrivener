@@ -71,8 +71,7 @@ class LimitsTest {
                         "sun.net.httpserver.maxReqTime", "300",
                         "sun.net.httpserver.maxRspTime", "360",
                         "jdk.httpserver.maxConnections", "16",
-                        "sun.net.httpserver.maxReqHeaderSize", "16384",
-                        "sun.net.httpserver.nodelay", "true"),
+                        "sun.net.httpserver.maxReqHeaderSize", "16384"),
                 ServerLimits.PRODUCTION);
     }
 

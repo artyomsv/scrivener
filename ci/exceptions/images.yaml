@@ -1,22 +1,8 @@
 # Known faults in our images that stay for some time (part 09, section 6). Read by ci/image-scan.sh.
 # An entry lasts max 90 days, and an entry that the scan does not need fails.
 #
-# - id: TEST-ADVISORY-0000          the ID of the finding, or ID@version for this version only
+# - id: TEST-ADVISORY-0000          the ID of the finding
 #   where: vault-service            the name of the image
 #   reason: not reachable, the program is never started
 #   until: 1970-01-01
-
-# The database writes the repaired version of both as 25.0.5-1115-0, in the way of another maker (BellSoft).
-# Our Temurin 25.0.5.1 looks older there. All sources are in artyomsv/scrivener#1052.
-- id: CVE-2026-114820@25.0.5-1
-  where: vault-service
-  reason: >-
-    Repaired since Temurin 25.0.5+8, https://adoptium.net/news/2026/10/temurin-october-2026-emudhra
-    ci/test-images.sh proves that the two bad roots are not in our image
-  until: 2027-01-31
-- id: CVE-2026-91403@25.0.5-1
-  where: vault-service
-  reason: >-
-    Repaired by JDK-8395142, which is in the release notes of Temurin 25.0.5.1+2. This list names CVE and number together,
-    https://github.com/bmwiedemann/openSUSE/blob/master/packages/j/java-25-openjdk/java-25-openjdk.changes
-  until: 2027-01-31
+[]

@@ -262,7 +262,7 @@ class UnlockCallTest {
         return kind == MethodKind.VAULT_CODE ? TestKeys.CODE_KEY : TestKeys.RECOVERY_KEY;
     }
 
-    static List<String> formsOf(byte[] bytes) {
+    private static List<String> formsOf(byte[] bytes) {
         return List.of(
                 HexFormat.of().formatHex(bytes),
                 Base64.getEncoder().withoutPadding().encodeToString(bytes),

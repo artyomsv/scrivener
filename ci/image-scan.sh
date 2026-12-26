@@ -9,9 +9,6 @@
 #   ci/image-scan.sh sbom <file>... these parts lists instead of images. Give all of a release,
 #                                   because an exception that no list needs is a fault
 #
-# A program without a package, for example Python, is a row in ci/image-programs. It is scanned and
-# comes into the parts list like the other parts.
-#
 # Each run loads the newest database once and keeps nothing.
 # Exit code 0: nothing blocks. 1: a finding or a bad exception. 2: the scan did not run.
 # With "warn" only the findings lose their exit code. A bad exception, a database that does not load, a
@@ -45,74 +42,32 @@ load() { # option that names the database
   fail "cannot load the database ($1)"
 }
 
-report() { # name of the image, name of the report, word of Trivy, its argument...
-  local where=$1 name=$2 parts
-  shift 2
+report() { # name of the image, word of Trivy, its argument...
+  local name=$1 parts
+  shift
   scanner "$@" --skip-db-update --skip-java-db-update --skip-version-check --disable-telemetry \
     --format json --list-all-pkgs --output "$work/$name.json" || fail "$name: the scan stopped"
   # An image without one known part was not understood.
   parts=$(jq '[.Results[]?.Packages[]?] | length' "$work/$name.json") || fail "$name: no report"
   [[ $parts -gt 0 ]] || fail "$name: the scanner found no part"
-  jq --arg where "$where" --from-file ci/image-scan.jq "$work/$name.json" >"$work/$name.findings" ||
+  jq --arg where "$name" --from-file ci/image-scan.jq "$work/$name.json" >"$work/$name.findings" ||
     fail "$name: cannot read the report"
   echo "image-scan: $name has $parts parts"
 }
 
-# A row for an image that we do not have is dead. An image on one of these bases needs its row, or the scan
-# would be silent about the biggest program in it.
-check_programs() {
-  local images image base program
-  images=$(ci/image-names.sh) || exit 2
-  while read -r image _; do
-    grep -qxF -- "$image" <<<"$images" || fail "ci/image-programs: there is no image '$image'"
-  done <"$work/programs"
-  while read -r base program; do
-    while read -r image; do
-      grep -qE "^$image +$program +" "$work/programs" || fail "ci/image-programs: $image has no row for $program"
-    done < <(awk -v base="\"target:$base\"" '/^target "/ { gsub(/"/, "", $2); name = $2 } index($0, base) { print name }' \
-      deploy/images/docker-bake.hcl)
-  done <<<$'base-jre java\ndocproc-base python'
-}
-
-# Prints a parts list with the programs of an image, or nothing when it has none. Bitnami writes the fourth
-# number of a Java version behind a line: 25.0.5.1 is 25.0.5-1.
-list_programs() { # name of the image
-  local image name row more version
-  while read -r image name row more; do
-    if [[ $image != "$1" ]]; then continue; fi
-    version=$(awk -v row="$row" '$1 == row { print $2 }' deploy/images.lock)
-    [[ -n $name && -z $more && $version =~ ^([0-9]+\.[0-9]+\.[0-9]+)(\.([0-9]+))?([_-].*)?$ ]] ||
-      fail "ci/image-programs: bad row of $1, or deploy/images.lock has no version of '$row'"
-    version=${BASH_REMATCH[1]}${BASH_REMATCH[3]:+-${BASH_REMATCH[3]}}
-    jq --null-input --arg name "$name" --arg version "$version" '"pkg:bitnami/\($name)@\($version)" as $purl
-      | {"bom-ref": $purl, type: "library", $name, $version, $purl}'
-  done <"$work/programs" |
-    jq --slurp 'select(length > 0) | {bomFormat: "CycloneDX", specVersion: "1.6", version: 1, components: .}'
-}
-
 scan_image() { # name
-  local list=$lists/$1.cdx.json programs=$work/$1-programs.cdx.json
-  report "$1" "$1" image --image-src docker --scanners vuln "$1:local"
+  report "$1" image --image-src docker --scanners vuln "$1:local"
   # Without "--scanners" the list holds only the parts. Its findings would be old tomorrow.
   scanner image --image-src docker --skip-db-update --skip-java-db-update --skip-version-check \
-    --disable-telemetry --format cyclonedx --output "$list" "$1:local" ||
+    --disable-telemetry --format cyclonedx --output "$lists/$1.cdx.json" "$1:local" ||
     fail "$1: no parts list"
   jq --exit-status '.bomFormat == "CycloneDX" and (.components | length) > 0' \
-    "$list" >"$work/good" || fail "$1: the parts list is empty or missing"
-  list_programs "$1" >"$programs" || exit 2
-  if [[ -s $programs ]]; then
-    report "$1" "$1-programs" sbom "$programs"
-    jq --slurpfile more "$programs" '.components += $more[0].components' "$list" >"$work/list" ||
-      fail "$1: cannot add its programs"
-    mv "$work/list" "$list"
-  fi
+    "$lists/$1.cdx.json" >"$work/good" || fail "$1: the parts list is empty or missing"
   echo "image-scan: wrote build/sbom/$1.cdx.json"
 }
 
 trivy=$(ci/load-tool.sh trivy) || fail "no trivy"
 mkdir "$work/empty"
-sed -E '/^ *(#|$)/d' ci/image-programs >"$work/programs" || fail "cannot read ci/image-programs"
-check_programs
 mode=${1:-images}
 case $mode in
   images | warn)
@@ -136,7 +91,7 @@ case $mode in
       name=${name%.cdx.json}
       [[ " $names " != *" $name "* ]] || fail "there are two lists of $name"
       names+=" $name"
-      report "$name" "$name" sbom "$(realpath "$file")"
+      report "$name" sbom "$(realpath "$file")"
     done
     ;;
   *) fail "usage: $0 [warn|sbom <file>...]" ;;
