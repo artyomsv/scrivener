@@ -214,6 +214,23 @@ test_full_run() {
   cp "$work/nightly" "$answers/nightly"
   same "a full run of a fork" "1 full_run_missing" "$(released)"
 }
+# For ci/release-pr.sh
+ask_full_run() { # commit. Prints the exit code and all lines
+  local code=0
+  git -C "$work/good" checkout -q --detach "$1"
+  PATH="$work/bin:$PATH" "$work/good/ci/release-check.sh" --full-run >"$work/out" 2>/dev/null || code=$?
+  echo "$code $(paste -sd ' ' "$work/out")"
+}
+test_ask() {
+  reset
+  same "only the full run: green" "0 commit $image" "$(ask_full_run "$later")"
+  same "only the full run: no other check starts" "no no" \
+    "$([[ -e $answers/merge-check.calls ]] && echo yes || echo no) $([[ -e $answers/scanned ]] && echo yes || echo no)"
+  full_run '.commit = "TEST"'
+  same "only the full run: missing" "1 commit $image RED  full_run_missing" "$(ask_full_run "$later")"
+  echo 1 >"$answers/running"
+  same "only the full run: a build that still runs is not waited for" "1 RED  build_runs" "$(ask_full_run "$later")"
+}
 test_images() {
   reset
   echo "ghcr.io/artyomsv/docvault/$(head -n 1 <<<"$names")@$(digest 1)" >"$answers/no-image"
@@ -270,7 +287,7 @@ plant() { fault_later "$2" find_fault "$@"; }
 
 only=${1:-}
 make_repository
-for group in tag gates full_run images version dry_run; do
+for group in tag gates full_run ask images version dry_run; do
   if [[ -z $only || $only == "$group" ]]; then "test_$group"; fi
 done
 if [[ -z ${SCRIPT:-} ]]; then
@@ -282,6 +299,8 @@ if [[ -z ${SCRIPT:-} ]]; then
   plant full_run "a full run with a skipped area" '/elif (.areas/d'
   plant full_run "a result of another attempt" 's/ or .attempt != $attempt//'
   plant full_run "a changed download" '/^    \[\[ sha256:/d'
+  plant ask "only the full run: missing" 's/^  exit "$red"$/  exit 0/'
+  plant ask "only the full run: a build that still runs is not waited for" '/== --full-run ]]; then$/,/^fi/s/dry=yes/dry=no/'
   plant images "an image that does not exist" '/fault digest_missing/s/fault/echo/'
   plant images "a finding of today" '/fault finding_blocks/s/fault finding_blocks/true/'
   plant images "a missing parts list" 's/ || $(unzip -Z1 .*; then$/ ]]; then/'

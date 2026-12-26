@@ -191,6 +191,9 @@ jobs:
       - name: The check of a release finds planted faults
         if: ${{ !cancelled() }}
         run: ci/test-release-check.sh
+      - name: The scripts of a release find planted faults
+        if: ${{ !cancelled() }}
+        run: ci/test-release-scripts.sh
       - name: The report about the pipeline finds planted faults
         if: ${{ !cancelled() }}
         run: node --test --test-reporter=spec ci/pipeline-report.test.mjs
