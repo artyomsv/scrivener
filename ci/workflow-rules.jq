@@ -41,5 +41,8 @@ def labels:
   | select(([.with? | objects | .["persist-credentials"] | tostring] | first) != "false")
   | "checkout without persist-credentials: false: \(.uses | tojson)" ),
 
+( .. | strings | select(test("base *(\\.|\\[ *'?) *sha"))
+  | "compares with the base of the pull request, use origin/master: \(tojson)" ),
+
 ( .. | objects | .run? | strings | split("\n")[] | select(contains("${{"))
   | "expression inside run, use env: \(tojson)" )

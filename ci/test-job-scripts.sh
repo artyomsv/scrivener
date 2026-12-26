@@ -53,6 +53,11 @@ row() { # a row that is added to a copy of the table
 review() { # event, base, head. The names of the files, or the one sentence
   "$scripts/review-list.sh" "$@" | tail -n +3 | paste -sd ' ' -
 }
+based() { # name of the base, tested commit, head
+  local code=0
+  "$scripts/base-check.sh" "$@" >/dev/null 2>&1 || code=$?
+  echo "exit $code"
+}
 gate() { # JSON
   local code=0
   "$scripts/gate.sh" <<<"$1" >/dev/null 2>&1 || code=$?
@@ -180,6 +185,35 @@ test_commits() {
   popd >/dev/null
 }
 
+# Pull request B has only documents. Its base is the branch of A, which has a file of the UI.
+test_stacked() {
+  local start lower upper repaired joined tested
+  git init -q --object-format=sha256 "$work/stacked"
+  pushd "$work/stacked" >/dev/null
+  start=$(save docs/a.md)
+  git update-ref refs/remotes/origin/master "$start"
+  lower=$(save ui/TEST.ts)
+  upper=$(save docs/b.md)
+  same "stacked: the files of the lower branch are tested too" "java-fast ui images semgrep" "$(on pull_request origin/master "$upper")"
+  same "stacked: the branch holds its base" "exit 0" "$(based TEST-lower HEAD "$upper")"
+
+  git checkout -q --detach "$lower"
+  repaired=$(save ui/TEST-repair.ts)
+  git merge -q --no-ff -m TEST "$upper"
+  tested=$(git rev-parse HEAD)
+  same "stacked: the base has a repair that the branch does not have" "exit 1" "$(based TEST-lower "$tested" "$upper")"
+  same "stacked: the text says what to do" 1 \
+    "$("$scripts/base-check.sh" TEST-lower "$tested" "$upper" 2>&1 | grep -c '^Merge the base branch into this branch and push\.')"
+  same "stacked: an older commit of master is fine" "exit 0" "$(based master "$tested" "$upper")"
+  git checkout -q --detach "$upper"
+  git merge -q --no-ff -m TEST "$repaired"
+  joined=$(git rev-parse HEAD)
+  same "stacked: after the join it is fine" "exit 0" "$(based TEST-lower "$tested" "$joined")"
+  same "stacked: a missing commit is no answer" "exit 2" "$(based TEST-lower TEST-commit "$upper")"
+  same "stacked: no name of the base" "exit 2" "$(based "" "$tested" "$upper")"
+  popd >/dev/null
+}
+
 test_gate() {
   local off='"changes":{"result":"success","outputs":{"ui":"false","docproc":"true"}}'
   same "gate: all jobs are green" "exit 0" "$(gate '{"TEST-a":{"result":"success","outputs":{}},"TEST-b":{"result":"success"}}')"
@@ -257,7 +291,7 @@ find_fault() { # as for "plant"
   local copy out code=0
   copy=$(mktemp -d "$work/copy.XXXXXX")
   cp "$scripts/changes.sh" "$scripts/changes.paths" "$scripts/gate.sh" "$scripts/gate-needs.sh" \
-    "$scripts/review-list.sh" "$scripts/planted-faults.sh" "$copy"
+    "$scripts/review-list.sh" "$scripts/base-check.sh" "$scripts/planted-faults.sh" "$copy"
   sed "$3" "$copy/$2" >"$copy/new"
   if cmp -s "$copy/new" "$copy/$2"; then
     echo "the sed command changed nothing in $2"
@@ -274,6 +308,7 @@ find_fault() { # as for "plant"
 
 test_paths
 test_commits
+test_stacked
 test_gate
 test_gate_needs
 test_fault_limit
@@ -285,6 +320,9 @@ if [[ -z ${SCRIPTS:-} ]]; then
   plant "a pull request ignores later work on master" changes.sh 's/\$base\.\.\.\$head/$base..$head/'
   plant "a schedule switches on everything" changes.sh 's/everything "a run by the clock"/fail TEST/'
   plant "a start by hand switches on everything" changes.sh '/^  workflow_dispatch/d'
+  plant "stacked: the files of the lower branch are tested too" changes.sh 's/\$base\.\.\.\$head/$head^...$head/'
+  plant "stacked: the base has a repair that the branch does not have" base-check.sh 's/^    exit 1$/    exit 0/'
+  plant "stacked: an older commit of master is fine" base-check.sh 's/^  exit$/  true/'
   plant "review: a run by the clock" review-list.sh 's/$1 == schedule || //'
   plant "the rules of the secret scan start the tests of the scans" changes.paths '/^place .gitleaks.toml/s/ scan-tests//'
   plant "a sandbox module needs the cluster" changes.paths '/^place sandbox-k8s/s/ cluster//'

@@ -117,6 +117,13 @@ test_triggers_and_runners() {
   runner "a runner that an expression decides" '${{ github.ref_name }}'
 }
 
+test_base() {
+  steps "the base of the pull request" $'      - run: echo "$BASE"\n        env:\n          BASE: ${{ github.event.pull_request.base.sha }}' \
+    "$planted: compares with the base of the pull request, use origin/master: "
+  steps "the base in another form" $'      - run: echo "$BASE"\n        env:\n          BASE: ${{ github.event.pull_request.base[\'sha\'] }}' \
+    "$planted: compares with the base of the pull request, use origin/master: "
+}
+
 test_run() {
   steps "a title inside run" '      - run: echo "${{ github.event.pull_request.title }}"' \
     "$planted: expression inside run, use env: " "template-injection" "RED  actionlint"
@@ -166,6 +173,7 @@ test_not_run() {
 test_clean
 test_actions
 test_triggers_and_runners
+test_base
 test_run
 test_tools
 test_not_run

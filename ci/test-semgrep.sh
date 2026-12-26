@@ -128,7 +128,9 @@ same "no finding is named" no "$(found 'FOUND ')"
 plant_all
 printf 'import subprocess\nsubprocess.call(input(), shell=%s)\n' True >"$tree/TEST-standard.py"
 save
-scan "new findings" 1 pull_request "$base"
+# As in a workflow: the name of a branch that only the real folder has.
+git -C "$tree" update-ref refs/remotes/origin/master "$base"
+scan "new findings" 1 pull_request origin/master
 while IFS= read -r place; do
   same "found: $place" yes "$(found "FOUND $place")"
 done <"$work/planted"
