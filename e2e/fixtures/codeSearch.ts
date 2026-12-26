@@ -26,7 +26,7 @@ export function callsOf(requests: readonly string[]): readonly string[] {
 }
 
 /** What the page keeps, by the name of the place. */
-function keptBy(page: Page): Promise<Record<string, string[]>> {
+export function keptBy(page: Page): Promise<Record<string, string[]>> {
   return page.evaluate(async () => {
     const { navigation } = window as unknown as {
       navigation: { entries: () => { url: string | null }[] };

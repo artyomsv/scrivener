@@ -43,6 +43,11 @@ async function paste(page: Page, field: Locator, text: string): Promise<void> {
   await field.press("ControlOrMeta+v");
 }
 
+/** Which of the codes and keys that the page showed, for example 0 for the first and -1 for the newest. */
+type Which = number;
+
+const NEWEST: Which = -1;
+
 /** The code of a test. No function gives it away, so a test cannot print it. */
 export class VaultCode {
   readonly #page: Page;
@@ -95,13 +100,8 @@ export class VaultCode {
     return this.#code !== undefined && isShown(this.#page, this.#code);
   }
 
-  /** "first": the vault code of a set-up that has also shown a recovery key. */
-  async enter(
-    field: Locator,
-    way: Way,
-    which: "first" | "newest" = "newest",
-  ): Promise<void> {
-    const code = which === "first" ? [...this.#codes][0] : this.#code;
+  async enter(field: Locator, way: Way, which = NEWEST): Promise<void> {
+    const code = [...this.#codes].at(which);
     if (code === undefined) throw new Error("No page showed a vault code yet.");
     await expect(field).toHaveValue("");
     if (way === "password app") await put(field, code);
@@ -116,8 +116,12 @@ export class VaultCode {
   }
 
   /** Types or pastes the key into the 9 fields. "fields" finds all of them. */
-  async enterKey(fields: Locator, way: Exclude<Way, "password app">) {
-    const code = this.#code;
+  async enterKey(
+    fields: Locator,
+    way: Exclude<Way, "password app">,
+    which = NEWEST,
+  ) {
+    const code = [...this.#codes].at(which);
     if (code === undefined) throw new Error("No page showed a key yet.");
     await expect(fields).toHaveCount(GROUPS);
     if (way === "paste") await paste(this.#page, fields.first(), code);

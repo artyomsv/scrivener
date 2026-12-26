@@ -181,6 +181,17 @@ final class IsolationUsers implements AutoCloseable {
     }
 
     /**
+     * A new record of each kind. One kind brings the vault into SETUP and another one back, and
+     * their order is random. So a route with the state V needs the open vault again.
+     */
+    void renewTheRecordsOfB(State needs) throws IOException, InterruptedException {
+        addOneOfEachKind(b);
+        if (needs == State.V) {
+            openTheVaults();
+        }
+    }
+
+    /**
      * What the database says. A route that makes a vault can make "hasAVault" of a person wrong.
      */
     boolean hasAVaultNow(Person person) {

@@ -8,7 +8,7 @@ import {
   openVault,
   press,
   stepHeading,
-  turnOnSetup,
+  makeFaults,
   useTestCode,
   VaultPaths,
 } from "./setup.ts";
@@ -35,7 +35,7 @@ test("German pictures of the recovery key", TAGS, async ({ page }) => {
   const paths = new VaultPaths();
   paths.save("ACTIVE");
   await paths.start(page);
-  await turnOnSetup(page);
+  await makeFaults(page);
   await useTestCode(page);
   await page.goto("/setup");
   await expect(

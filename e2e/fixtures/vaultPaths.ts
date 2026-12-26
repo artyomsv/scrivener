@@ -30,7 +30,7 @@ interface AskedCheck {
   methodId?: string;
 }
 
-/** An answer that turnOnPages makes into a fault. */
+/** An answer that makeFaults makes into a fault. */
 export interface Fault {
   code: string;
   status: number;
@@ -38,21 +38,16 @@ export interface Fault {
 }
 
 /**
- * GET /api/public-config also names the flags. All its other values stay as the service sends them. A
- * real answer with a fault would be a line in the console of Chromium, so a fault comes as a good answer
- * with the name "TEST-fault", and the browser makes the fault of it.
+ * Turns on the faults of VaultPaths. A real answer with a fault would be a line in the console of
+ * Chromium, so a fault comes as a good answer with the name "TEST-fault", and the browser makes the fault
+ * of it.
  */
-export async function turnOnPages(page: Page): Promise<void> {
+export async function makeFaults(page: Page): Promise<void> {
   await page.context().addInitScript(() => {
     const real = window.fetch.bind(window);
     window.fetch = async (input, init) => {
       const answer = await real(input, init);
       if (typeof input !== "string") return answer;
-      if (input === "/api/public-config") {
-        const config = (await answer.json()) as { features: string[] };
-        const features = ["setup-steps", "unlock-page"];
-        return Response.json({ ...config, features });
-      }
       if (!/^\/api\/vault\/(?:checks|methods)/.test(input)) return answer;
       const body = (await answer.clone().json()) as { "TEST-fault"?: Fault };
       const fault = body["TEST-fault"];
@@ -68,6 +63,12 @@ export async function turnOnPages(page: Page): Promise<void> {
     };
   });
 }
+
+/**
+ * The old name: it turned on two pages that had a flag. A test that changes for another reason takes the
+ * new name. CI repeats each changed test file 10 times, so they do not all change at once.
+ */
+export const turnOnPages = makeFaults;
 
 /** The browser "makes" the secret that counts from 0, so the code is the one of the reference. */
 export async function useTestCode(page: Page): Promise<void> {
@@ -92,6 +93,8 @@ export class VaultPaths {
   #madeKeys = 0;
   #check: AskedCheck = { purpose: "", methodKind: "VAULT_CODE" };
   #isClosed = false;
+  /** A check for the end of a saved recovery key has passed, and no call has used it. */
+  #isConfirmed = false;
   #fault: Fault | undefined;
   #hold: Promise<void> | undefined;
 
@@ -198,8 +201,8 @@ export class VaultPaths {
   }
 
   /**
-   * A second method of a kind must name the first one (part 03, section 9). The real service cannot
-   * replace a saved recovery key yet: it answers vault_locked (artyomsv/scrivener#236).
+   * A second method of a kind must name the first one, and the end of a saved recovery key needs a fresh
+   * check (part 03, section 9).
    */
   #store(route: Route): object {
     const { kind, ...others } = route.request().postDataJSON() as {
@@ -208,9 +211,15 @@ export class VaultPaths {
     const fault = this.#takeFault();
     if (fault !== undefined) return { "TEST-fault": fault };
     // The set-up never replaces a vault code: "Start again" makes a new vault.
-    const old =
-      kind === "RECOVERY_KEY" ? this.#methods.get(kind)?.id : undefined;
-    expect(others).toEqual(old === undefined ? {} : { replaces: old });
+    const old = kind === "RECOVERY_KEY" ? this.#methods.get(kind) : undefined;
+    expect(others).toEqual(old === undefined ? {} : { replaces: old.id });
+    if (old?.state === "ENROLLED") {
+      const check = route.request().headers()["x-docvault-check"];
+      if (!this.#isConfirmed || check !== CHECK) {
+        return { "TEST-fault": { code: "fresh_check_required", status: 403 } };
+      }
+      this.#isConfirmed = false;
+    }
     this.#put(kind, "UNTESTED");
     return this.#methodView(kind);
   }
@@ -222,6 +231,15 @@ export class VaultPaths {
     // The service looks at the vault before the method. Only an unlock opens it.
     if (this.#isClosed && asked.purpose !== "UNLOCK") {
       return { code: "vault_locked", status: 423 };
+    }
+    if (asked.purpose === "REPLACE_RECOVERY_KEY") {
+      // No recovery key is tested yet, so only the vault code can confirm.
+      expect(asked).toEqual({
+        purpose: asked.purpose,
+        methodKind: "VAULT_CODE",
+      });
+      this.#check = { purpose: asked.purpose, methodKind };
+      return undefined;
     }
     const { id, state } = this.#methods.get(methodKind) ?? {};
     // Another tab has replaced this key.
@@ -244,6 +262,10 @@ export class VaultPaths {
   #take(key: string): object {
     const { purpose, methodKind } = this.#check;
     const method = this.#methods.get(methodKind);
+    if (purpose === "REPLACE_RECOVERY_KEY") {
+      this.#isConfirmed = true;
+      return this.#checkView("PASSED");
+    }
     if (purpose === "UNLOCK") {
       this.#isClosed = false;
       // An open vault without its recovery key stays in the set-up.

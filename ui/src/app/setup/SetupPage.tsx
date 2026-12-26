@@ -7,6 +7,7 @@ import { errorText } from "../../i18n/codeText";
 import { useText } from "../../i18n/useText";
 import { VaultCodeForm } from "../../session/VaultCodeForm";
 import { VaultCodeSheet } from "../../session/VaultCodeSheet";
+import { FreshCheckDialog } from "../freshCheck/FreshCheckDialog";
 import { HOME } from "../pages";
 import { ChangedNotice } from "./ChangedNotice";
 import { checkStep, factsOf, type Shown } from "./checkStep";
@@ -21,7 +22,16 @@ import { useSetup } from "./useSetup";
 export function SetupPage({ appName }: { appName: string }): ReactElement {
   const text = useText();
   const { part, newCode, codeCheck, newKey, continued, ...rest } = useSetup();
-  const { keyCheck, ending, isOver, hasVault, vault, adminPath, toCode } = rest;
+  const {
+    asked,
+    keyCheck,
+    ending,
+    isOver,
+    hasVault,
+    vault,
+    adminPath,
+    toCode,
+  } = rest;
 
   const apart = {
     title: text("setup.apart"),
@@ -164,6 +174,7 @@ export function SetupPage({ appName }: { appName: string }): ReactElement {
     <SetupFrame part={part} adminPath={adminPath} {...shown}>
       {hasChanged && <ChangedNotice />}
       {children}
+      <FreshCheckDialog appName={appName} asked={asked} />
     </SetupFrame>
   );
 }

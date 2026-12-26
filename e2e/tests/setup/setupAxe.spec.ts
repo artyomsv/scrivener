@@ -4,7 +4,7 @@ import { pageFaults } from "../../fixtures/accessibility.ts";
 import { expect, test } from "../../fixtures/listeners.ts";
 import { takePicture } from "../../fixtures/picture.ts";
 import { showWholePage } from "../../fixtures/reference.ts";
-import { roomAboveBar, turnOnSetup, useTestCode, VaultPaths } from "./setup.ts";
+import { makeFaults, roomAboveBar, useTestCode, VaultPaths } from "./setup.ts";
 
 const PICTURES = path.join(import.meta.dirname, "../../test-results/pictures");
 
@@ -39,17 +39,15 @@ async function pressShow(page: Page, { show, field }: Words) {
   await page.clock.runFor("10");
 }
 
-/** On the smallest phone the help text has the most lines. Leaves a picture for a person. */
+/**
+ * On the smallest phone the help text has the most lines. At the start of the page, a bar that stays in
+ * the window would lie over the form. Leaves a picture for a person.
+ */
 async function expectRoomAboveBar(page: Page, { field }: Words, name: string) {
   const code = page.getByLabel(field, { exact: true });
   await page.setViewportSize({ width: 320, height: 568 });
-  // At the start of the page the bar lies over the form, so the test can see it.
   await page.evaluate(() => {
     window.scrollTo(0, 0);
-  });
-  expect(await roomAboveBar(code)).toBeLessThan(0);
-  await page.evaluate(() => {
-    window.scrollTo(0, document.documentElement.scrollHeight);
   });
   expect(await roomAboveBar(code)).toBeGreaterThanOrEqual(16);
   await showWholePage(page);
@@ -73,7 +71,7 @@ for (const language of ["en", "de"] as const) {
       { tag: ["@pr", "@NFR-65"] },
       async ({ page }) => {
         await new VaultPaths().start(page);
-        await turnOnSetup(page);
+        await makeFaults(page);
         await useTestCode(page);
         await page.clock.install();
         await page.goto("/setup");
@@ -95,7 +93,7 @@ for (const language of ["en", "de"] as const) {
       { tag: ["@pr", "@NFR-65"] },
       async ({ page }) => {
         await new VaultPaths(true).start(page);
-        await turnOnSetup(page);
+        await makeFaults(page);
         await page.goto("/setup");
         await expectNoFaults(page, words.gone);
       },
