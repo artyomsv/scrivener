@@ -9,6 +9,7 @@ import docvault.service.log.NumberField;
 import docvault.service.log.SafeLog;
 import docvault.service.ops.InstanceGuard;
 import docvault.service.storage.ObjectStoreException;
+import docvault.service.storage.StoreFault;
 import io.quarkus.runtime.LaunchMode;
 import io.quarkus.runtime.StartupEvent;
 import jakarta.annotation.PreDestroy;
@@ -19,7 +20,6 @@ import java.time.Duration;
 import java.util.List;
 import java.util.UUID;
 import java.util.function.BooleanSupplier;
-import java.util.function.Consumer;
 import java.util.function.Function;
 
 /**
@@ -37,10 +37,23 @@ public class DeletionRun implements AutoCloseable {
     /** Before each random ID. */
     private static final UUID FIRST = new UUID(0, 0);
 
+    /** The work on one task. */
+    @FunctionalInterface
+    interface Steps {
+
+        void run(DeletionTask task);
+
+        /** Only the part that needs no S3: after it nobody can open the content. */
+        default void runRows(DeletionTask task) {}
+    }
+
     /** The tasks of one round that did not get on. */
     private static final class Faults {
         private long count;
         private RuntimeException first;
+
+        /** Each other call to S3 would wait for the same time limit. Other faults come at once. */
+        private boolean isStorageAway;
 
         void add(RuntimeException fault) {
             count++;
@@ -51,7 +64,7 @@ public class DeletionRun implements AutoCloseable {
     }
 
     private final Function<UUID, List<DeletionTask>> dueAfter;
-    private final Consumer<DeletionTask> steps;
+    private final Steps steps;
     private final BooleanSupplier mayWork;
     private final Thread thread;
 
@@ -71,17 +84,14 @@ public class DeletionRun implements AutoCloseable {
                         sql.asWorker(tx -> tasks.due(tx, after, PART)).stream()
                                 .map(DeletionTask::new)
                                 .toList(),
-                steps::run,
+                steps,
                 mayWork);
     }
 
     /**
      * @param dueAfter the next tasks after this ID, not more than {@link #PART}
      */
-    DeletionRun(
-            Function<UUID, List<DeletionTask>> dueAfter,
-            Consumer<DeletionTask> steps,
-            BooleanSupplier mayWork) {
+    DeletionRun(Function<UUID, List<DeletionTask>> dueAfter, Steps steps, BooleanSupplier mayWork) {
         this.dueAfter = dueAfter;
         this.steps = steps;
         this.mayWork = mayWork;
@@ -134,12 +144,14 @@ public class DeletionRun implements AutoCloseable {
                 return null;
             }
             try {
-                steps.accept(task);
+                if (faults.isStorageAway) {
+                    steps.runRows(task);
+                } else {
+                    steps.run(task);
+                }
             } catch (ObjectStoreException e) {
                 faults.add(e);
-                if (DeletionSteps.isForAll(e)) {
-                    return null;
-                }
+                faults.isStorageAway = e.fault() == StoreFault.UNREACHABLE;
             } catch (RuntimeException e) {
                 faults.add(e);
             }
