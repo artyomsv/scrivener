@@ -3,6 +3,7 @@ package docvault.service.ops;
 import docvault.service.db.TestDatabase;
 import docvault.service.pack.ProductPacks;
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.net.ServerSocket;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -27,6 +28,9 @@ import java.util.concurrent.atomic.AtomicInteger;
  * It uses the network of this computer. ci/test-images.sh tests the finished image.
  */
 public final class BuiltService implements AutoCloseable {
+
+    /** In the environment of a start: the address of the storage, for its name. */
+    public static final String STORAGE_ADDRESS = "TEST_STORAGE_ADDRESS";
 
     static final Duration LIMIT = Duration.ofSeconds(60);
 
@@ -89,6 +93,10 @@ public final class BuiltService implements AutoCloseable {
         command.addAll(List.of("--name", container, "--network", "host", "--entrypoint", "java"));
         command.addAll(WALLS);
         command.addAll(files(output));
+        String storage = environment.get(STORAGE_ADDRESS);
+        if (storage != null) {
+            command.add("--add-host=" + TestCertificate.STORAGE_HOST + ":" + storage);
+        }
         // Only the names. Docker takes the values from its own environment.
         environment.keySet().forEach(name -> command.addAll(List.of("--env", name)));
         command.addAll(List.of(TestDatabase.image("temurin-jre"), "-jar", jar()));
@@ -191,6 +199,15 @@ public final class BuiltService implements AutoCloseable {
 
     public String output() throws IOException {
         return Files.readString(output);
+    }
+
+    /** For a condition that waits. */
+    public String outputNow() {
+        try {
+            return output();
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
     }
 
     /** What it wrote to both places. */
