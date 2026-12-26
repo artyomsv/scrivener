@@ -5,6 +5,7 @@ import docvault.service.account.TestBrowser;
 import docvault.service.account.TestUsers;
 import java.io.IOException;
 import java.net.http.HttpResponse;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -61,6 +62,9 @@ final class IsolationUsers implements AutoCloseable {
         }
     }
 
+    /** The login of each user, for a record that belongs to a login. */
+    static final String SID = "TEST-sid";
+
     private static final Set<Role> ALL_ROLES = Set.of(Role.values());
     private static final int PLACE_WITHOUT_A_VAULT = 1;
 
@@ -94,8 +98,11 @@ final class IsolationUsers implements AutoCloseable {
         String shown = "CANARY-" + name;
         String email = shown + "@example.invalid";
         String claims =
-                TestBrowser.person(sub, "TEST-sid")
-                        + ", \"name\": \"%s\", \"email\": \"%s\"".formatted(shown, email);
+                TestBrowser.person(sub, SID)
+                        + ", \"name\": \"%s\", \"email\": \"%s\"".formatted(shown, email)
+                        // Without this time, the login is too old for a vault session.
+                        + ", \"auth_time\": "
+                        + Instant.now().getEpochSecond();
         TestBrowser browser = TestBrowser.open().logIn(claims, inJson(roles));
         browser.me();
         List<String> marks = List.of(sub, shown, email);

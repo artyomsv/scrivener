@@ -77,6 +77,7 @@ class WallAttackTest {
                                         "vault.key_change",
                                         "vault.app_user",
                                         "vault.vault",
+                                        "vault.stored_object",
                                         "vault.period",
                                         "vault.filing",
                                         "vault.frozen_filing",

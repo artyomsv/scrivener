@@ -3,6 +3,7 @@ package docvault.service.session;
 import docvault.crypto.KeyBytes;
 import docvault.service.db.Binder;
 import docvault.service.db.OneConnection;
+import docvault.service.db.Sql;
 import docvault.service.session.dao.VaultSessionDao;
 import docvault.service.vault.VaultId;
 import docvault.service.vault.dao.TestVaults;
@@ -26,12 +27,12 @@ import java.util.function.BooleanSupplier;
  * {@link OpenVaults} over the shared database, with made-up users. The timer runs only when a test
  * says so, and the test sets the times in the session rows. So no test waits for a time.
  */
-final class TestMemory implements AutoCloseable {
+public final class TestMemory implements AutoCloseable {
 
     /** Work that the timer got. */
     record Alarm(Duration time, Runnable work) {}
 
-    static final Duration IDLE = Duration.ofMinutes(15);
+    public static final Duration IDLE = Duration.ofMinutes(15);
 
     private static final VaultSessionDao SESSIONS = new VaultSessionDao();
     private static final String LOGIN = "TEST-login";
@@ -39,7 +40,7 @@ final class TestMemory implements AutoCloseable {
     /** Far more than any step of a test needs. Only a fault waits so long. */
     private static final Duration LONG = Duration.ofSeconds(30);
 
-    final TestVaults users = new TestVaults();
+    public final TestVaults users;
 
     /** "opened" and "closed" with the ID of the vault, in the order of the events. */
     final BlockingQueue<String> events = new LinkedBlockingQueue<>();
@@ -56,13 +57,20 @@ final class TestMemory implements AutoCloseable {
 
     volatile Runnable onClosed = () -> {};
 
-    private final OneConnection connections = new OneConnection(4);
+    private final OneConnection connections;
 
     private final Map<VaultId, String> owners = new ConcurrentHashMap<>();
 
-    final OpenVaults vaults;
+    public final OpenVaults vaults;
 
-    TestMemory(int most) {
+    public TestMemory(int most) {
+        this(most, new TestVaults(), new OneConnection(4));
+    }
+
+    /** With other connections, for a second process. */
+    public TestMemory(int most, TestVaults users, OneConnection connections) {
+        this.users = users;
+        this.connections = connections;
         VaultHooks hooks =
                 new VaultHooks(
                         () -> {
@@ -87,12 +95,12 @@ final class TestMemory implements AutoCloseable {
     }
 
     /** The vault of a new user, open with a new key and one session. */
-    VaultRef open() {
+    public VaultRef open() {
         String user = users.add();
         return open(user);
     }
 
-    VaultRef open(String user) {
+    public VaultRef open(String user) {
         VaultRef vault = users.load(user);
         owners.put(vault.id(), user);
         try (KeyBytes key = KeyBytes.random()) {
@@ -101,7 +109,7 @@ final class TestMemory implements AutoCloseable {
         return vault;
     }
 
-    SessionName addSession(String user, Duration idle) {
+    public SessionName addSession(String user, Duration idle) {
         SessionName name = new SessionName(lookupId(), LOGIN);
         users.with(
                 user,
@@ -131,20 +139,25 @@ final class TestMemory implements AutoCloseable {
     }
 
     /** What the lock does first. */
-    void deleteSessions(VaultRef vault) {
+    public void deleteSessions(VaultRef vault) {
         change(vault, "DELETE FROM session.vault_session");
     }
 
     /** The idle end of all sessions is now. */
-    void endSessions(VaultRef vault) {
+    public void endSessions(VaultRef vault) {
         change(vault, "UPDATE session.vault_session SET idle_ends_at = now()");
     }
 
-    void change(VaultRef vault, String sql) {
+    public void change(VaultRef vault, String sql) {
         users.asUser(userOf(vault), tx -> tx.update(sql, Binder.NONE));
     }
 
-    String userOf(VaultRef vault) {
+    /** For work with the worker role. It has no user. */
+    public Sql sql() {
+        return connections.of(() -> "");
+    }
+
+    public String userOf(VaultRef vault) {
         return owners.get(vault.id());
     }
 
@@ -185,7 +198,7 @@ final class TestMemory implements AutoCloseable {
     }
 
     /** The next event. */
-    String event() {
+    public String event() {
         return next(events);
     }
 
@@ -230,7 +243,7 @@ final class TestMemory implements AutoCloseable {
                 .isPresent();
     }
 
-    boolean isOpen(VaultId id) {
+    public boolean isOpen(VaultId id) {
         return vaults.openNow().contains(id);
     }
 

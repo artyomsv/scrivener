@@ -23,8 +23,16 @@ public final class TestVaults implements AutoCloseable {
 
     private static final VaultDao DAO = new VaultDao();
 
-    private final OneConnection connection = new OneConnection();
+    private final OneConnection connection;
     private final List<String> subs = new ArrayList<>();
+
+    public TestVaults() {
+        this(new OneConnection());
+    }
+
+    public TestVaults(OneConnection connection) {
+        this.connection = connection;
+    }
 
     /** The "sub" of a new user with a vault of epoch 1. */
     public String add() {
@@ -87,6 +95,8 @@ public final class TestVaults implements AutoCloseable {
     @Override
     public void close() {
         for (String sub : subs) {
+            // The vault does not take these rows with it, because they name files in S3.
+            connection.asUser(sub, tx -> tx.update("DELETE FROM vault.stored_object", Binder.NONE));
             connection.asUser(sub, tx -> tx.update("DELETE FROM vault.vault", Binder.NONE));
             connection.asUser(sub, tx -> tx.update("DELETE FROM vault.app_user", Binder.NONE));
         }
