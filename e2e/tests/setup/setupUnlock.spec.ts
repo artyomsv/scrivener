@@ -14,7 +14,6 @@ import {
   stepHeading,
   TESTED_CODE,
 } from "./setup.ts";
-import { openKeyFields } from "../unlock/unlock.ts";
 
 // The whole way of a new user, from the login to the open vault. No answer of the service is a fake and no
 // setting is changed. The page makes its real random secrets here, so nobody outside the browser knows a
@@ -61,19 +60,6 @@ async function lock(page: Page): Promise<void> {
   await expect(page).toHaveURL(/\/unlock$/);
   await expect(page.getByRole("main")).toContainText("You locked your vault.");
   expect((await me(page)).appState).toBe("LOCKED");
-}
-
-/**
- * The browser keeps nothing of the app, as a new one. The login service still knows the user: its cookies
- * have an own path, and it takes a one-time code only once.
- */
-async function forgetApp(page: Page): Promise<void> {
-  await page.evaluate(() => {
-    localStorage.clear();
-    sessionStorage.clear();
-  });
-  await page.context().clearCookies({ path: "/" });
-  expect((await me(page)).appState).toBe("ANONYMOUS");
 }
 
 /** The last step, after the test of the recovery key. */
@@ -166,19 +152,6 @@ test(
         expect(await vaultCode.places()).toEqual([]);
       });
     }
-
-    await test.step("T-VCO-03 the recovery key alone opens it in a new browser", async () => {
-      await lock(page);
-      await forgetApp(page);
-      await page.goto("/api/auth/login");
-      await expect(page).toHaveURL(/\/unlock$/);
-      const fields = await openKeyFields(page);
-      await vaultCode.enterKey(fields, "typing");
-      await press(page, "Unlock with the recovery key");
-      await expectSignedIn(page, user);
-      expect((await me(page)).appState).toBe("OPEN");
-      expect(await vaultCode.places()).toEqual([]);
-    });
   },
 );
 

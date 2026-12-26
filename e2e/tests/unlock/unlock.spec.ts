@@ -78,7 +78,7 @@ test(
     paths.refuseOnce({ code: "unlock_failed", status: 422 });
     await press(page, "Unlock with the recovery key");
     await expect(page.getByRole("main")).toContainText(
-      "Is it an older paper? Use the newest one.",
+      "Is it an older code? Use the newest one, or the recovery key.",
     );
     await expect(fields.first()).toBeFocused();
     expect(await vaultCode.places()).toEqual([]);

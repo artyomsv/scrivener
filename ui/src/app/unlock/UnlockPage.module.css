@@ -62,7 +62,8 @@
   background: transparent;
 }
 
-.way form > :last-child button[type="submit"],
+/* The button to send. It has another type while it works. */
+.way form > :last-child > :first-child button,
 .off button {
   min-height: 3.5rem;
 }
@@ -77,7 +78,7 @@
   margin-bottom: var(--space-5);
 }
 
-.way.key form > :last-child button[type="submit"] {
+.way.key form > :last-child > :first-child button {
   min-height: 3rem;
 }
 
@@ -109,7 +110,7 @@
 }
 
 @media (max-width: 39.99rem) {
-  .way form > :last-child button[type="submit"] {
+  .way form > :last-child > :first-child button {
     flex: 1 1 100%;
   }
 }

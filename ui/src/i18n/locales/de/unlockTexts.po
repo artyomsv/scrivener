@@ -170,7 +170,7 @@ msgstr "Geben Sie den Wiederherstellungsschlüssel von Ihrem Papier ein."
 
 #. js-lingui-explicit-id
 msgid "unlock.with_key"
-msgstr "Mit dem Wiederherstellungsschlüssel entsperren"
+msgstr "Mit diesem Schlüssel entsperren"
 
 #. js-lingui-explicit-id
 msgid "unlock.use_code"
