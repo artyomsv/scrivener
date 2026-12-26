@@ -82,6 +82,26 @@ class TaxableIncomeTest {
         assertEquals("-", euros.amountOf(GIVEN));
     }
 
+    /** Else a receipt of the last year would count in silence. */
+    @ParameterizedTest
+    @CsvSource({"2026-12-31, READY", "2025-12-31, NEEDS_CHECK", "2027-01-01, NEEDS_CHECK"})
+    void aPartyDonationOfAnotherYearIsAQuestion(String date, GuideFieldState state) {
+        AssetYear year =
+                net("10000")
+                        .document(
+                                new TestPaper("party", "donation_receipt", TestYear.PRIMARY)
+                                        .word("receiver_kind", ValueType.TEXT, "PARTY")
+                                        .francs("amount", "200")
+                                        .word("date", ValueType.DATE, date)
+                                        .build());
+        String note = state == GuideFieldState.READY ? "party_donation" : "health_other_year";
+        for (String line : List.of("deductions.284.state", "deductions.284.federal")) {
+            assertEquals(state, year.stateOf(line), line);
+            assertEquals(note, year.noteOf(line), line);
+            assertEquals("200", year.amountOf(line), line);
+        }
+    }
+
     @Test
     void theDonationOfAChildIsNotOfTheReturn() {
         AssetYear year =

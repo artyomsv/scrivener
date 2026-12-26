@@ -73,7 +73,7 @@ class TotalRulesTest {
                                 new TestPaper("party", "donation_receipt", TestYear.PRIMARY)
                                         .francs("amount", "21000")
                                         .word("receiver_kind", ValueType.TEXT, "PARTY")
-                                        .word("date", ValueType.DATE, "1970-01-01")
+                                        .word("date", ValueType.DATE, "2026-01-01")
                                         .build());
 
         assertReady(year, DEDUCTIONS, "22000");
