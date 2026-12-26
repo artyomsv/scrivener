@@ -3,7 +3,12 @@ package docvault.service.storage;
 import java.io.IOException;
 import java.security.GeneralSecurityException;
 import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
+import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import software.amazon.awssdk.core.sync.RequestBody;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.model.PutObjectRequest;
@@ -11,14 +16,25 @@ import software.amazon.awssdk.services.s3.model.PutObjectRequest;
 /** The delete list in S3. The settings name the bucket "control". */
 public final class S3DeleteList implements DeleteList, AutoCloseable {
 
+    /** The other files of the bucket, as the status of the backup, have another one. */
+    private static final String PREFIX = "deleted/";
+
+    private static final Pattern KEY =
+            Pattern.compile(
+                    PREFIX
+                            + "([0-9]{4}-[0-9]{2}-[0-9]{2})"
+                            + "/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\\.json");
+
     private static final String CONTENT_TYPE = "application/octet-stream";
 
     private final S3Client client;
     private final String bucket;
+    private final S3Keys keys;
 
     private S3DeleteList(S3Client client, String bucket) {
         this.client = client;
         this.bucket = bucket;
+        this.keys = new S3Keys(client, bucket, PREFIX);
     }
 
     /** Sends nothing. The first call shows if the address and the key are right. */
@@ -43,13 +59,44 @@ public final class S3DeleteList implements DeleteList, AutoCloseable {
         PutObjectRequest request =
                 PutObjectRequest.builder()
                         .bucket(bucket)
-                        .key("deleted/%s/%s.json".formatted(day, name))
+                        .key(key(new DeleteListFile(day, name)))
                         .contentType(CONTENT_TYPE)
                         .build();
+        S3ObjectStore.named(() -> client.putObject(request, RequestBody.fromBytes(entry)));
+    }
+
+    @Override
+    public List<DeleteListFile> before(LocalDate day, Optional<DeleteListFile> after, int max) {
+        return S3ObjectStore.named(() ->
+                keys.list(
+                        after.map(S3DeleteList::key),
+                        max,
+                        key -> fileOf(key).filter(file -> file.day().isBefore(day))));
+    }
+
+    @Override
+    public void delete(DeleteListFile file) {
+        S3ObjectStore.named(() -> {
+            keys.deleteAllVersions(key(file));
+            return file;
+        });
+    }
+
+    private static String key(DeleteListFile file) {
+        return PREFIX + file.day() + "/" + file.name() + ".json";
+    }
+
+    /** Skips a key of another form, also one whose day is in no calendar. */
+    private static Optional<DeleteListFile> fileOf(String key) {
+        Matcher form = KEY.matcher(key);
+        if (!form.matches()) {
+            return Optional.empty();
+        }
         try {
-            client.putObject(request, RequestBody.fromBytes(entry));
-        } catch (RuntimeException e) {
-            throw StoreFaults.named(e);
+            LocalDate day = LocalDate.parse(form.group(1));
+            return Optional.of(new DeleteListFile(day, UUID.fromString(form.group(2))));
+        } catch (DateTimeParseException e) {
+            return Optional.empty();
         }
     }
 

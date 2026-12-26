@@ -8,6 +8,8 @@ import docvault.arch.Covers;
 import docvault.service.db.RoleRights;
 import docvault.service.db.RowSecurity;
 import docvault.service.db.SchemaAge;
+import docvault.service.storage.ObjectStore;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -229,5 +231,16 @@ class StartRulesTest {
     /** The number of the right that the role has. With 0 it has none. */
     private static RoleRights role(String name, int right) {
         return new RoleRights(name, right == 1, right == 2, right == 3, right == 4);
+    }
+
+    /** The default of L18 is exactly at the limit. */
+    @Test
+    void anUnfinishedUploadStaysTwoTimesAsLongAsTheLongestWrite() {
+        Duration limit = ObjectStore.LONGEST_WRITE.multipliedBy(2);
+
+        assertEquals(Duration.ofHours(1), limit);
+        assertTrue(StartRules.isLongerThanEachWrite(limit, ObjectStore.LONGEST_WRITE));
+        assertFalse(
+                StartRules.isLongerThanEachWrite(limit.minusMillis(1), ObjectStore.LONGEST_WRITE));
     }
 }

@@ -1,6 +1,7 @@
 package docvault.service.storage;
 
 import java.io.InputStream;
+import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
 
@@ -9,6 +10,13 @@ import java.util.Optional;
  * with a fixed name. No call is repeated here.
  */
 public interface ObjectStore {
+
+    /**
+     * The time limit of one whole {@link #put}. The browser sends the bytes at the same time, so a
+     * slow line counts too. L18 is at least two times longer (docs/spec/09, section 13). So nobody
+     * deletes an object that is still written.
+     */
+    Duration LONGEST_WRITE = Duration.ofMinutes(30);
 
     /**
      * Writes one new file. The stream is read once and stays open. When it breaks, or is shorter or

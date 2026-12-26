@@ -1458,6 +1458,16 @@ A new try writes a new object with a new name. No object is ever overwritten.
 
 The row is deleted only after S3 confirmed the deletion. "Not there" counts as deleted.
 
+Rules for `ObjectPurge`:
+
+- It runs at the start and then daily, only with the worker role and only while the instance has the lock. After a fault it tries again after 1 hour (T).
+- The database says which object goes, and its clock says when. Only the case without a row asks the list of the bucket.
+- A broken write first goes to `DELETE_PENDING` in a transaction of its own. So a write that is still running after L18 is refused in transaction B (12.2), and never complete without its object. A `PutObject` ends after max 30 minutes (part 05, section 4). The service does not start when L18 is shorter than two times this limit (part 09, section 13, check 18). So a running upload is never that old. The age counts from `created_at`: the database sets it when the write begins.
+- No transaction is open while S3 works. Each row goes alone, directly after its object. After a stop or a fault the row is still there, and the next round does the rest.
+- Two instances can do the same object at the same time. Both deletions in S3 are good, and only one finds the row.
+- One object with a fault does not stop the others. When the fault is one of the whole storage, the work in this bucket ends.
+- The log gets `object_purge_ended` with the number of deleted files, when there was one, and `object_purge_failed` with the number of faults and the code of the first one.
+
 Brake for the last case: if more than 1% of all objects, and more than 20 (T), have no row, nothing is deleted and an alarm starts. The reason is a restore of an old database: then newer objects look like garbage.
 
 "Lost or stolen" keeps the ID of an object and changes its name: the row gets the new `object_name` and a new data key. A second row with a new ID takes the old name in `DELETE_PENDING`. So no other record must change its references.
@@ -1669,6 +1679,8 @@ The command uses `docvault.sub` of each vault, read with the worker role. It is 
 | Access log | 12 months (L70) | `docvault_logclean` |
 | Old S3 objects | 35 days (L74) | `ObjectPurge` |
 | Delete list | 40 days (L73) | `ObjectPurge` |
+
+**Delete list.** `ObjectPurge` deletes only files with the exact name form of 12.1. The day in the name counts, compared with the day of the database in UTC. A file goes when the last moment of its day is older than L73. A value below L72 (35 days) counts as 35 days, because a restore of the oldest backup needs each entry since then.
 
 Backup: `pg_dump` with the role `docvault_backup` and `--no-unlogged-table-data`. Disk snapshots are not used as backups. Details: part 09.
 

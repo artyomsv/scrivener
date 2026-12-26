@@ -5,10 +5,12 @@ import docvault.service.db.DatabaseRefusedException;
 import docvault.service.db.Pools;
 import docvault.service.db.SchemaAge;
 import docvault.service.db.StartState;
+import docvault.service.document.UploadLimits;
 import docvault.service.log.CodeField;
 import docvault.service.log.LogEvent;
 import docvault.service.log.SafeLog;
 import docvault.service.pack.Packs;
+import docvault.service.storage.ObjectStore;
 import docvault.service.storage.Storage;
 import io.quarkus.runtime.LaunchMode;
 import io.quarkus.runtime.StartupEvent;
@@ -34,6 +36,7 @@ class StartupChecks {
     private final CorpusKeys corpusKeys;
     private final Packs packs;
     private final Storage storage;
+    private final UploadLimits uploads;
     private final Pools pools;
     private final StartState database;
     private final InstanceGuard instance;
@@ -47,6 +50,7 @@ class StartupChecks {
             CorpusKeys corpusKeys,
             Packs packs,
             Storage storage,
+            UploadLimits uploads,
             Pools pools,
             StartState database,
             InstanceGuard instance) {
@@ -54,6 +58,7 @@ class StartupChecks {
         this.corpusKeys = corpusKeys;
         this.packs = packs;
         this.storage = storage;
+        this.uploads = uploads;
         this.pools = pools;
         this.database = database;
         this.instance = instance;
@@ -87,7 +92,12 @@ class StartupChecks {
                         () -> StartRules.areLogLevelsPermitted(config.logLevels())),
                 new Check(StartFault.CORPUS_KEY_NOT_VALID, corpusKeys::load),
                 new Check(StartFault.PACK_NOT_VALID, packs::open),
-                new Check(StartFault.STORAGE_CONFIG_NOT_VALID, storage::open));
+                new Check(StartFault.STORAGE_CONFIG_NOT_VALID, storage::open),
+                new Check(
+                        StartFault.UPLOAD_LIMIT_NOT_VALID,
+                        () ->
+                                StartRules.isLongerThanEachWrite(
+                                        uploads.unfinished(), ObjectStore.LONGEST_WRITE)));
     }
 
     static List<Check> checksOfTheHost(HostState host) {

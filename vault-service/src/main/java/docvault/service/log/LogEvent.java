@@ -37,6 +37,12 @@ public enum LogEvent {
     /** Some deletions of a round did not get on. The next round tries them again. */
     DELETION_RUN_FAILED,
 
+    /** The number of files that the daily work deleted. Without one there is no line. */
+    OBJECT_PURGE_ENDED,
+
+    /** Some files are left. The next round tries them again. */
+    OBJECT_PURGE_FAILED,
+
     /** After a logout, or in SessionSweep. The rows stay, and a later round of it deletes them. */
     SESSION_END_FAILED,
 

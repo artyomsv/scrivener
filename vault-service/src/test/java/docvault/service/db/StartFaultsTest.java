@@ -149,6 +149,7 @@ class StartFaultsTest {
         "storage_config_not_valid, DOCVAULT_STORAGE_ENDPOINT, http://canary-storage.localhost",
         "storage_config_not_valid, DOCVAULT_STORAGE_CA, /CANARY-ca",
         "storage_config_not_valid, DOCVAULT_STORAGE_SECRET_FILE, /CANARY-file",
+        "upload_limit_not_valid, DOCVAULT_UPLOAD_UNFINISHED, 59m",
         "database_config_not_valid, DOCVAULT_DB_APP_CA, /CANARY-ca",
         "database_config_not_valid, DOCVAULT_DB_WORKER_PASSWORD_FILE, /CANARY-file",
         "database_refused, DOCVAULT_DB_APP_URL, jdbc:postgresql://localhost:1/docvault"
