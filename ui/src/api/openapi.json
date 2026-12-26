@@ -741,6 +741,8 @@
         },
         "x-errors": [
           "fresh_check_required",
+          "key_change_running",
+          "method_list_damaged",
           "not_found",
           "state_conflict",
           "vault_locked"

@@ -59,6 +59,13 @@ public class VaultDao {
                AND owner_sub = current_setting('docvault.sub')
             """;
 
+    private static final String NEXT_EPOCH =
+            """
+            UPDATE vault.vault SET epoch = epoch + 1
+             WHERE id = ? AND epoch = ? AND owner_sub = current_setting('docvault.sub')
+            RETURNING id, epoch, state, version
+            """;
+
     /** Lets others add rows of this vault, but only one transaction at a time gets past it. */
     private static final String LOCK_MY_ROW = MY_ROW + " FOR NO KEY UPDATE";
 
@@ -126,6 +133,20 @@ public class VaultDao {
                             statement.setInt(3, vault.epoch());
                         })
                 == 1;
+    }
+
+    /**
+     * The first write of a key change: from now on the database refuses each row of the old epoch.
+     * Empty when the vault has another epoch already.
+     */
+    public Optional<VaultRow> nextEpoch(Tx tx, VaultRef vault) {
+        return tx.one(
+                NEXT_EPOCH,
+                statement -> {
+                    statement.setObject(1, vault.id().value());
+                    statement.setInt(2, vault.epoch());
+                },
+                VaultDao::row);
     }
 
     /** SETUP to ACTIVE. */

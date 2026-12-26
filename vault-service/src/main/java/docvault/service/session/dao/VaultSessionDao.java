@@ -249,7 +249,7 @@ public class VaultSessionDao {
                 VaultSessionDao::readEnds);
     }
 
-    private static EndedSession readEnded(ResultSet row) throws SQLException {
+    static EndedSession readEnded(ResultSet row) throws SQLException {
         return new EndedSession(
                 new VaultSessionId(row.getObject("id", UUID.class)),
                 new VaultId(row.getObject("vault_id", UUID.class)),

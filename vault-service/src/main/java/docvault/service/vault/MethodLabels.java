@@ -19,7 +19,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.OptionalInt;
 
 /**
  * The locked content of the unlock methods: the label, and the number of a recovery key
@@ -63,8 +62,18 @@ class MethodLabels {
             StoredMethod method,
             String label,
             List<StoredMethod> all) {
-        UnlockMethodContentV1 content =
-                new UnlockMethodContentV1(label, keyNumber(method, all, all(tx, vault, open)));
+        return save(tx, vault, open, method, label, keyNumber(method, all, all(tx, vault, open)));
+    }
+
+    /** The same with a number that the caller has asked for with {@link #nextNumber}. */
+    UnlockMethodContentV1 save(
+            Tx tx,
+            VaultRef vault,
+            OpenVault open,
+            StoredMethod method,
+            String label,
+            Optional<Integer> number) {
+        UnlockMethodContentV1 content = new UnlockMethodContentV1(label, number);
         DataKeyName name =
                 new DataKeyName(
                         TYPE, method.id().value(), ContentPart.CONTENT, next(tx, vault, method));
@@ -106,13 +115,26 @@ class MethodLabels {
         if (own.isPresent()) {
             return own;
         }
-        OptionalInt before =
-                all.stream()
+        return Optional.of(
+                after(all.stream().filter(one -> !one.id().equals(method.id())).toList(), known));
+    }
+
+    /** For a new method, before the one that it follows is removed. Empty for a vault code. */
+    Optional<Integer> nextNumber(
+            Tx tx, VaultRef vault, OpenVault open, MethodKind kind, List<StoredMethod> all) {
+        return kind == MethodKind.RECOVERY_KEY
+                ? Optional.of(after(all, all(tx, vault, open)))
+                : Optional.empty();
+    }
+
+    private static int after(
+            List<StoredMethod> before, Map<MethodId, UnlockMethodContentV1> known) {
+        return 1
+                + before.stream()
                         .filter(one -> one.kind() == MethodKind.RECOVERY_KEY)
-                        .filter(one -> !one.id().equals(method.id()))
                         .mapToInt(one -> numberOf(one, known).orElse(1))
-                        .max();
-        return Optional.of(before.orElse(0) + 1);
+                        .max()
+                        .orElse(0);
     }
 
     private static Optional<Integer> numberOf(

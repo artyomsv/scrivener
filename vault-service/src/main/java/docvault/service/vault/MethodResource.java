@@ -22,8 +22,8 @@ import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
 
 /**
  * POST /api/vault/methods, and PATCH for the label of one method. The POST works only while the
- * vault is in SETUP. A replacement in an ACTIVE vault needs a fresh check, and until that exists it
- * is refused.
+ * vault is in SETUP. There it needs a fresh check when an enrolled method goes away. A replacement
+ * in an ACTIVE vault is refused until its key change exists.
  */
 @Path("/api/vault/methods")
 @Produces(MediaType.APPLICATION_JSON)
@@ -44,6 +44,8 @@ public class MethodResource {
     @SpecialErrors({
         ErrorCode.FRESH_CHECK_REQUIRED,
         ErrorCode.NOT_FOUND,
+        ErrorCode.KEY_CHANGE_RUNNING,
+        ErrorCode.METHOD_LIST_DAMAGED,
         ErrorCode.STATE_CONFLICT,
         ErrorCode.VAULT_LOCKED
     })

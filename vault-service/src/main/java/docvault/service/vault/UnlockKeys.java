@@ -20,6 +20,7 @@ class UnlockKeys {
     private final Unlocks unlocks;
     private final Enrolments enrolments;
     private final MethodTests tests;
+    private final ActionChecks actions;
 
     @Inject
     UnlockKeys(
@@ -28,13 +29,15 @@ class UnlockKeys {
             UnlockCheckDao checks,
             Unlocks unlocks,
             Enrolments enrolments,
-            MethodTests tests) {
+            MethodTests tests,
+            ActionChecks actions) {
         this.sql = sql;
         this.sessions = sessions;
         this.checks = checks;
         this.unlocks = unlocks;
         this.enrolments = enrolments;
         this.tests = tests;
+        this.actions = actions;
     }
 
     /**
@@ -57,6 +60,7 @@ class UnlockKeys {
         return switch (purpose.orElse(CheckPurpose.UNLOCK)) {
             case ENROL_METHOD -> enrolments.enrol(request, body);
             case TEST_METHOD -> tests.test(request, body);
+            case REPLACE_VAULT_CODE, REPLACE_RECOVERY_KEY -> actions.pass(request, body);
             // It refuses an unknown check, and each purpose that has no work yet.
             default -> unlocks.unlock(request, body);
         };

@@ -329,7 +329,7 @@ Both have the same form. The check group is different, so the browser sees which
 | Secret | 20 random bytes (160 bits), made in the browser | same |
 | Text | 32 characters Crockford Base32, highest bits first, 8 groups of 4, joined with `-`. Alphabet `0123456789ABCDEFGHJKMNPQRSTVWXYZ`. Then `-` and the check group: 36 characters without the `-` | same |
 | Check group | 4 characters = first 20 bits of SHA-256(ASCII `docvault vault code check v1` + the 20 bytes) | 4 characters = first 20 bits of SHA-256(ASCII `docvault recovery check v1` + the 20 bytes) |
-| Key number | None | `INT`, 1 for the first recovery key of the vault, then +1. Printed, and stored in the locked label. The number stays when the label changes. A recovery key that has no label yet counts as number 1 |
+| Key number | None | `INT`, 1 for the first recovery key of the vault, then +1. Printed, and stored in the locked label. The number stays when the label changes. A recovery key that has no label yet counts as number 1. A key that was `ENROLLED` and then replaced counts too, because its paper can exist |
 | Date | Not a part of the code. The creation day is readable in the method row | Creation day. Printed. The same day is readable in the method row |
 | QR code | None | `DV1:` + 32 characters + 4 characters of the check group + `:` + key number. No URL |
 | Kept by the user | In a password app, or on paper | On paper |
@@ -524,7 +524,7 @@ Order of the pages: part 08 (P02). Order of the calls:
 | 4, session still open | Vault code `ENROLLED` | Step 5. If the user did not save the code: start again (below), then step 3 |
 | 4, session ended | Vault code `ENROLLED`, vault closed | Start again (below), then step 3 |
 | 5 | Vault code `ACTIVE` | Unlock with the vault code, then step 6 |
-| 6 | Recovery key `ENROLLED`, but the 20 bytes are gone from the browser | Unlock with the vault code. The app makes a **new** recovery key with `replaces`. POST `/api/vault/methods` first removes the old one with a key change, because an old printout could exist. This ends at once, because the vault has no data |
+| 6 | Recovery key `ENROLLED`, but the 20 bytes are gone from the browser | Unlock with the vault code. The app makes a **new** recovery key with `replaces`. POST `/api/vault/methods` first removes the old one with a key change, because an old printout could exist. So the call needs the open vault and the check `REPLACE_RECOVERY_KEY` (16.1): the user enters the vault code once more. The change ends at once, because the vault has no data |
 | 7, lost answer | Both `ACTIVE` | `/api/me` says `LOCKED` or `OPEN` |
 
 **Start again:** only an `ACTIVE` method can unlock. A user in `SETUP` without a tested vault code, or who lost it, cannot open the vault. No data can exist in `SETUP`. So POST `/api/vault` with the field `restart: true` ends the sessions, deletes the vault in `SETUP` and makes a new one with a new vault ID. Without the field, or in another state, the answer is `vault_exists`. The UI says that a code that was saved before is of no use now, and that the user can delete this entry in the password app. The user name text is the same (8.1), so many password apps offer to overwrite the old entry. Here this is right.
@@ -886,6 +886,8 @@ What it does not stop: bad JavaScript in our own origin can show a false dialog,
 12. In memory: `vaultKey = K(n)`, `oldVaultKey = K(e)`. Release the lock.
 
 A `POST /methods` that removes an unfinished method writes its new `UNTESTED` row after step 4, in the same transaction.
+
+**In `SETUP`** the vault has only the data keys of a few labels. So step 1, step 2 and step 3 are one transaction, and the change is `DONE` with its commit. `K(e)` is never stored (step 7), and there is no deletion task (step 10): a restore can only bring back the `ENROLLED` method, and such a method opens nothing.
 
 The removed method cannot open the live vault from the commit on. The user gets the answer now and does not wait for step 2.
 

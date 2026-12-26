@@ -30,6 +30,9 @@ import org.eclipse.microprofile.config.inject.ConfigProperty;
 @Singleton
 public class OpenVaults {
 
+    /** The next look at a vault whose key is changing now. */
+    private static final Duration SOON = Duration.ofSeconds(1);
+
     private final Sql sql;
     private final SessionCheck sessions;
     private final VaultHooks hooks;
@@ -82,20 +85,8 @@ public class OpenVaults {
     public boolean hasOtherKey(VaultRef ref, KeyBytes vaultKey) {
         return places.find(ref.id())
                 .filter(vault -> vault.epoch() == ref.epoch())
-                .filter(vault -> hasOtherKey(vault, vaultKey))
+                .filter(vault -> places.hasOtherKey(vault, vaultKey))
                 .isPresent();
-    }
-
-    /** While this holds the use, nobody overwrites the key of a vault that is in the list. */
-    private boolean hasOtherKey(OpenVault vault, KeyBytes vaultKey) {
-        if (!vault.tryToStartUse()) {
-            return false;
-        }
-        try {
-            return places.holds(vault) && !vault.hasKey(vaultKey);
-        } finally {
-            vault.endUse();
-        }
     }
 
     /** Background work. Any valid session of the vault permits it. */
@@ -160,6 +151,10 @@ public class OpenVaults {
         }
     }
 
+    KeyExchange exchangeOf(VaultId id) {
+        return new KeyExchange(this, places, sessions, listed(id));
+    }
+
     private void dropOlder(OpenVault vault) {
         places.find(vault.id()).filter(old -> old.epoch() < vault.epoch()).ifPresent(this::drop);
     }
@@ -184,13 +179,17 @@ public class OpenVaults {
     private <T> T use(OpenVault vault, VaultWork<T> work) {
         vault.startUse();
         try {
-            return inUse(vault, work);
+            if (places.holds(vault)) {
+                return inUse(vault, work);
+            }
         } finally {
             vault.endUse();
         }
+        // After a key change the same vault is in the list as a new object.
+        return use(listed(vault.id()), work);
     }
 
-    private <T> T inUse(OpenVault vault, VaultWork<T> work) {
+    <T> T inUse(OpenVault vault, VaultWork<T> work) {
         if (!places.holds(vault)) {
             throw locked();
         }
@@ -223,7 +222,7 @@ public class OpenVaults {
         hooks.later().accept(left, () -> check(vault));
     }
 
-    private void check(OpenVault vault) {
+    void check(OpenVault vault) {
         timeLeftOrDrop(vault).ifPresent(left -> checkLater(vault, left));
     }
 
@@ -233,11 +232,11 @@ public class OpenVaults {
     }
 
     /** Without a clear answer the key goes too. The next request with a session opens it again. */
-    private Optional<Duration> timeLeftOrDrop(OpenVault vault) {
+    Optional<Duration> timeLeftOrDrop(OpenVault vault) {
         // A lock must not wait behind another lock, which waits for the end of running work.
         if (!vault.tryToStartUse()) {
-            // Somebody overwrites the key now, so the vault has already left the list.
-            return Optional.empty();
+            // Either the vault has left the list, or a KeyExchange looks at it again at its end.
+            return places.holds(vault) ? Optional.of(SOON) : Optional.empty();
         }
         try {
             return Optional.of(
@@ -257,7 +256,7 @@ public class OpenVaults {
      * No new use starts from now on. The rest is in another thread, because the caller can be in a
      * use of this vault, and a lock must not wait for running work. A second call does nothing.
      */
-    private void drop(OpenVault vault) {
+    void drop(OpenVault vault) {
         if (places.startClosing(vault)) {
             Thread.ofVirtual().name("vault-drop").start(() -> close(vault));
         }

@@ -1,5 +1,6 @@
 package docvault.service.session;
 
+import docvault.crypto.KeyBytes;
 import docvault.service.vault.VaultId;
 import docvault.service.web.ErrorCode;
 import docvault.service.web.Refusal;
@@ -66,6 +67,18 @@ final class VaultPlaces {
         return find(vault.id()).filter(found -> found == vault).isPresent();
     }
 
+    /** While this holds the use, nobody overwrites the key of a vault that is in the list. */
+    boolean hasOtherKey(OpenVault vault, KeyBytes vaultKey) {
+        if (!vault.tryToStartUse()) {
+            return false;
+        }
+        try {
+            return holds(vault) && !vault.hasKey(vaultKey);
+        } finally {
+            vault.endUse();
+        }
+    }
+
     /**
      * Takes a place for a vault that opens now. When the same vault opens or closes at this moment,
      * it waits for the end of that.
@@ -123,6 +136,16 @@ final class VaultPlaces {
             }
             changing.add(vault.id());
             return true;
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    /** A new key for a vault in the list. False when somebody has dropped the old one. */
+    boolean replace(OpenVault old, OpenVault next) {
+        lock.lock();
+        try {
+            return open.replace(old.id(), old, next);
         } finally {
             lock.unlock();
         }

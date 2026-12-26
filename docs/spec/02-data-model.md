@@ -1032,9 +1032,9 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON
   TO docvault_app;
 
 -- No session or check moves to another vault, user or login, and no session gets a later total end.
--- The key change locks its own session row again. Its migration adds epoch and locked_vault_key.
+-- The key change locks its own session row again, so it writes epoch and locked_vault_key.
 GRANT SELECT, INSERT, DELETE ON session.vault_session, session.unlock_check TO docvault_app;
-GRANT UPDATE (last_active_at, idle_ends_at) ON session.vault_session TO docvault_app;
+GRANT UPDATE (last_active_at, idle_ends_at, epoch, locked_vault_key) ON session.vault_session TO docvault_app;
 GRANT UPDATE (state, expires_at, ended_at) ON session.unlock_check TO docvault_app;
 
 -- No row moves to another vault or upload.

@@ -389,7 +389,7 @@ An ID of another user always gives 404 `not_found`.
 | PATCH `/api/vault` | Vault name, persons of the household | V |
 | POST `/api/vault/checks` | Start a check for one purpose (9.4). Returns the IDs that the browser needs to make the unlock key | S |
 | PUT `/api/vault/checks/{checkId}/unlock-key` | Raw, 32 bytes. Opens the vault key. Purpose `UNLOCK` creates the vault session | S |
-| POST `/api/vault/methods` | Store a new vault code or recovery key in state `UNTESTED`. Field `replaces`: the method that it replaces | S (`SETUP`), else V+F |
+| POST `/api/vault/methods` | Store a new vault code or recovery key in state `UNTESTED`. Field `replaces`: the method that it replaces | S (`SETUP`, but V+F to remove an `ENROLLED` method), else V+F |
 | PATCH `/api/vault/methods/{methodId}` | Change the label | V |
 | POST `/api/vault/key-change` | "Lost or stolen": new keys and new encryption of all data. From the gate step | V+F |
 | GET `/api/vault/key-change` | Progress | V |
