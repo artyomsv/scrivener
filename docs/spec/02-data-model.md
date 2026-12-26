@@ -136,8 +136,9 @@ public class Sql {
                 if (sub != null) {
                     setUser(connection, sub);
                 }
-                T result = work.in(new Tx(connection));
-                connection.commit();
+                Tx tx = new Tx(connection, sub);
+                T result = work.in(tx);
+                commit(connection, tx);          // then gives the changes to the change feed
                 return result;
             } catch (Throwable failure) {
                 rollback(connection, failure);   // keeps the first failure
@@ -162,7 +163,7 @@ public class Sql {
 
 `currentUser` is the interface `SignedInUser` of `docvault.service.db`, so that this package knows no feature; `CurrentUser` of `account` is its one bean. Without a bean, `asUser` refuses with `login_required`. The one repeat of the table below is left out here.
 
-`Tx` has four methods: `update(sql, binder)`, `one(sql, binder, mapper)`, `list(sql, binder, mapper)` and `batch(sql, items, binder)`. The idea of a small `Binder` comes from `ReviewRestartStore` in [code-spire](https://github.com/artyomsv/code-spire); the code is written new.
+`Tx` has four methods for SQL: `update(sql, binder)`, `one(sql, binder, mapper)`, `list(sql, binder, mapper)` and `batch(sql, items, binder)`. A fifth one, `changed(kind, id, version)`, notes a changed record for the change feed (part 03, section 12.1). `Sql` gives the notes to the interface `ChangeSink` after the commit, and drops them after a rollback. The version is left out for a kind without one. The worker role has no user, so `changedOf(owner, kind, id)` names the owner of the changed row. The idea of a small `Binder` comes from `ReviewRestartStore` in [code-spire](https://github.com/artyomsv/code-spire); the code is written new.
 
 Rules:
 
@@ -172,7 +173,7 @@ Rules:
 4. SQL is a constant text block with `?` only. No text is joined into SQL, except fixed column lists of the same class.
 5. Nested calls are refused. A service method that needs several DAO calls opens one `asUser` block and hands the `Tx` to each DAO.
 6. One request has at most one open transaction. No streaming answer keeps a connection.
-7. A block can run twice, so it changes nothing but the database.
+7. A block can run twice, so it changes nothing but the database. `changed` is safe: each run has its own notes.
 8. `Tx` gives a fault of the database as an unchecked exception that only `Sql` catches. So no service names a class of `java.sql`.
 9. A connection that the server closed leaves the pool with its first error. Without this, a restart of PostgreSQL would leave only dead connections.
 

@@ -1,6 +1,7 @@
 package docvault.service.session.dao;
 
 import docvault.service.db.Binder;
+import docvault.service.db.ChangeKind;
 import docvault.service.db.Tx;
 import docvault.service.session.MismatchedSession;
 import docvault.service.vault.VaultId;
@@ -36,7 +37,7 @@ public class VaultSessionSweepDao {
             """
             DELETE FROM session.vault_session
              WHERE lookup_id = ? AND sub <> ? AND idle_ends_at > now()
-            RETURNING id, vault_id
+            RETURNING id, vault_id, sub
             """;
 
     /**
@@ -51,7 +52,12 @@ public class VaultSessionSweepDao {
                     statement.setBytes(1, lookupId);
                     statement.setString(2, sub);
                 },
-                VaultSessionDao::readMismatched);
+                row -> {
+                    MismatchedSession ended = VaultSessionDao.readMismatched(row);
+                    tx.changedOf(
+                            row.getString("sub"), ChangeKind.VAULT_SESSION, ended.id().value());
+                    return ended;
+                });
     }
 
     /**

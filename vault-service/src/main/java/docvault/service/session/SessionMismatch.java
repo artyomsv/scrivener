@@ -6,6 +6,7 @@ import docvault.service.accesslog.AccessLog;
 import docvault.service.accesslog.LockReason;
 import docvault.service.account.AccountStates;
 import docvault.service.account.Login;
+import docvault.service.db.ChangeKind;
 import docvault.service.db.Sql;
 import docvault.service.db.Tx;
 import docvault.service.log.AlarmKind;
@@ -84,6 +85,7 @@ class SessionMismatch {
                 sessions.deleteOfAnotherLogin(tx, name.lookupId(), name.sid());
         if (ended.isPresent()) {
             Optional<UUID> id = ended.map(session -> session.id().value());
+            tx.changed(ChangeKind.VAULT_SESSION, ended.get().id().value());
             log.add(
                     tx,
                     new AccessEvent(

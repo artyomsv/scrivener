@@ -24,17 +24,23 @@ public class Sql {
     private final Supplier<DataSource> app;
     private final Supplier<DataSource> worker;
     private final SignedInUser signedIn;
+    private final ChangeSink changes;
 
     /** The start checks open the pools later, so they are asked for at each block. */
     @Inject
-    Sql(Pools pools, SignedInUser signedIn) {
-        this(pools::app, pools::worker, signedIn);
+    Sql(Pools pools, SignedInUser signedIn, ChangeSink changes) {
+        this(pools::app, pools::worker, signedIn, changes);
     }
 
-    Sql(Supplier<DataSource> app, Supplier<DataSource> worker, SignedInUser signedIn) {
+    Sql(
+            Supplier<DataSource> app,
+            Supplier<DataSource> worker,
+            SignedInUser signedIn,
+            ChangeSink changes) {
         this.app = app;
         this.worker = worker;
         this.signedIn = signedIn;
+        this.changes = changes;
     }
 
     /** Work of the signed-in user. The "sub" comes from the request, never from an argument. */
@@ -59,7 +65,7 @@ public class Sql {
         return sub;
     }
 
-    private static <T> T run(Supplier<DataSource> pool, String sub, Work<T> work) {
+    private <T> T run(Supplier<DataSource> pool, String sub, Work<T> work) {
         if (ACTIVE.get()) {
             throw new IllegalStateException("nested transaction");
         }
@@ -73,8 +79,7 @@ public class Sql {
         }
     }
 
-    private static <T> T withOneRepeat(DataSource pool, String sub, Work<T> work)
-            throws SQLException {
+    private <T> T withOneRepeat(DataSource pool, String sub, Work<T> work) throws SQLException {
         try {
             return once(pool, sub, work);
         } catch (SQLException e) {
@@ -85,15 +90,16 @@ public class Sql {
         return once(pool, sub, work);
     }
 
-    private static <T> T once(DataSource pool, String sub, Work<T> work) throws SQLException {
+    private <T> T once(DataSource pool, String sub, Work<T> work) throws SQLException {
         try (Connection connection = connect(pool)) {
             connection.setAutoCommit(false);
             try {
                 if (sub != null) {
                     setUser(connection, sub);
                 }
-                T result = work.in(new Tx(connection));
-                connection.commit();
+                Tx tx = new Tx(connection, sub);
+                T result = work.in(tx);
+                commit(connection, tx);
                 return result;
             } catch (Throwable failure) {
                 rollback(connection, failure);
@@ -102,6 +108,22 @@ public class Sql {
         } catch (SqlFaultException e) {
             throw e.fault();
         }
+    }
+
+    /**
+     * The changes go on only now, so a browser that asks finds the new data. A commit can work and
+     * still give an error. Then nobody knows the changes, and the browser must read all again.
+     */
+    private void commit(Connection connection, Tx tx) throws SQLException {
+        try {
+            connection.commit();
+        } catch (SQLException e) {
+            if (!SqlFaults.canRepeat(e)) {
+                tx.changes().keySet().forEach(changes::lose);
+            }
+            throw e;
+        }
+        tx.changes().forEach(changes::add);
     }
 
     /** The pool gives no SQLSTATE when it waited too long, and any other cause means the same. */

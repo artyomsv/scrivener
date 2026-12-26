@@ -521,13 +521,15 @@ interface Changes {
 
 Contract: README, section 12. Details:
 
-- **Cursor.** Text form `<start>-<number>`: a random value of this service start, and a counter per user. The browser does not read it.
-- **`after` missing, unknown, or too old:** `reset: true`, no items, and the newest cursor. The browser then reads its visible data again.
-- **`after=0`:** all items, while the feed still holds its first item. Else like "too old".
-- **Order.** The service writes the item after the commit of the change. So a browser that reads the record finds the new data.
+- **Cursor.** Text form `<start>-<number>`: a random value of this feed, and a counter of the changes of this user. Another user, an older feed and the time before a restart have other start values. So their cursors are unknown, and a cursor says nothing about another user. The browser does not read it.
+- **`after` missing, unknown, or too old:** `reset: true`, no items, and the newest cursor. The browser then reads its visible data again. There is no value for "all items": the feed starts with the first request of a browser, so nobody can know what changed before it.
+- **Too old** is a cursor before a change that the feed does not hold any more (L67, L68). There is never a gap without `reset: true`.
+- **Memory.** When all feeds together are above L68, the feed with the most records loses its oldest one. There are max 1,000 feeds (T). For one more, the feed that nobody read for the longest time goes away.
+- **Order.** The service adds the item after the commit of the change. So a browser that reads the record finds the new data. A transaction that rolls back adds nothing. When the connection breaks during the commit, nobody knows if the change is stored. Then the feed of this user goes away, and the next answer has `reset: true`.
 - **Several changes** of one record since the cursor give one item with the newest version.
 - **`version`** is missing for kinds without a version: `job`, `consent`, `ai_use`, `account`, `unlock_method`, `vault_session`, `key_change`, `frozen_filing`.
 - **`id`** for `ai_use` and `account` is the vault ID; without a vault these kinds are not sent.
+- **When.** `account`: also when the state of the vault changes, because `appState` changes with it. `unlock_method`: also after an unlock, because of `lastUsedAt`. `vault_session`: start and end, not each move of the idle end. `GET /api/vault` shows the unlock methods, so the browser reads it again for `vault`, `unlock_method` and `key_change`.
 - **After an unlock** the browser reads all its data and starts with a new cursor.
 - The answer does not wait for a change (no long poll). It reads only memory and the session row, so it is cheap.
 - A vault that has just ended by time answers here with `appState: "LOCKED"` and status 200, not with 423.

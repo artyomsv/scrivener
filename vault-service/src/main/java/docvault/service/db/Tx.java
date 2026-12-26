@@ -5,8 +5,11 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 
 /**
  * One open transaction (docs/spec/02, section 4). Only {@link Sql} makes one. The SQL is a constant
@@ -16,8 +19,48 @@ public final class Tx {
 
     private final Connection connection;
 
-    Tx(Connection connection) {
+    /** Null for the worker role, which has no user. */
+    private final String sub;
+
+    private final Map<String, List<RecordChange>> changes = new LinkedHashMap<>();
+
+    Tx(Connection connection, String sub) {
         this.connection = connection;
+        this.sub = sub;
+    }
+
+    /**
+     * Tells the browsers of this user about a new, changed or deleted record. They hear it only
+     * after the commit. This one is for a kind without a version.
+     */
+    public void changed(ChangeKind kind, UUID id) {
+        note(sub, new RecordChange(kind, id, null));
+    }
+
+    /** The same for a kind with a version. */
+    public void changed(ChangeKind kind, UUID id, int version) {
+        note(sub, new RecordChange(kind, id, version));
+    }
+
+    /**
+     * The same for the worker role.
+     *
+     * @param owner the "sub" from the changed row, never from a request
+     */
+    public void changedOf(String owner, ChangeKind kind, UUID id) {
+        note(owner, new RecordChange(kind, id, null));
+    }
+
+    private void note(String user, RecordChange change) {
+        if (user == null) {
+            throw new IllegalStateException("a change without a user");
+        }
+        changes.computeIfAbsent(user, name -> new ArrayList<>()).add(change);
+    }
+
+    /** All changes so far, by the "sub" of their user. */
+    Map<String, List<RecordChange>> changes() {
+        return changes;
     }
 
     /** Gives the number of changed rows. */

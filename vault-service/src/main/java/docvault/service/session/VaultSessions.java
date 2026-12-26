@@ -8,6 +8,7 @@ import docvault.service.accesslog.AccessEvent;
 import docvault.service.accesslog.AccessLog;
 import docvault.service.accesslog.LockReason;
 import docvault.service.account.Login;
+import docvault.service.db.ChangeKind;
 import docvault.service.db.Sql;
 import docvault.service.db.Tx;
 import docvault.service.session.dao.VaultSessionDao;
@@ -132,6 +133,7 @@ public class VaultSessions {
                         lockKey(sessionSecret, vaultKey, bound),
                         totalEnd);
         sessions.add(tx, vault, session, limits.idle());
+        tx.changed(ChangeKind.VAULT_SESSION, id.value());
         log.add(
                 tx,
                 new AccessEvent(
