@@ -5,7 +5,8 @@
 # A new check is one more line in "Checks without a browser". It needs own ports, folders and names of
 # containers there. Only the browser steps are alone: a new container gives this machine a new network
 # card, and then Chromium stops its loads.
-# A new step has an id, and this id is in the list of the step "changes".
+# A new step of image-checks or component-page has an id, and this id is in the list of its step "changes".
+# The job browser-repeat starts only when it has work, so its steps need none.
 name: Images
 
 # On master it only tests, for each commit with an image input. E35-06 brings the push.

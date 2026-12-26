@@ -230,23 +230,36 @@ runs_of() { # test. How often it was green in all parts together
   grep -c "✓.* $1" "$work/all-parts" || true
 }
 
+all_ten() { # number of parts
+  local name
+  for name in TEST-a TEST-b; do
+    [[ $(runs_of "$name") -eq 10 ]] || fail "repeat: $name ran $(runs_of "$name") times in $1 parts"
+  done
+  echo "ok   repeat: each test ran 10 times in $1 parts together"
+}
+
 # All parts together run each test 10 times. One test is red only in the fourth run of a part, and only the
 # first of three parts has four runs.
 test_parts() {
   local part name
   plant_test TEST-a '[]' ''
   plant_test TEST-b '["@serial"]' ''
+  : >"$work/all-parts"
+  for part in 1 2; do
+    expect "repeat: part $part of 2" 0 repeat_part "$part/2" HEAD~2 "$ca"
+    finds "Part $part of 2: each test runs 5 of 10 times"
+    cat "$work/log" >>"$work/all-parts"
+  done
+  all_ten 2
+
   plant_test TEST-red-part '[]' 'expect(testInfo.repeatEachIndex).not.toBe(3);'
   : >"$work/all-parts"
   for part in 1 2 3; do
     expect "repeat: part $part of 3" "$((part == 1))" repeat_part "$part/3" HEAD~3 "$ca"
     cat "$work/log" >>"$work/all-parts"
   done
-  for name in TEST-a TEST-b; do
-    [[ $(runs_of "$name") -eq 10 ]] || fail "repeat: $name ran $(runs_of "$name") times in 3 parts"
-  done
+  all_ten 3
   [[ $(runs_of TEST-red-part) -eq 9 ]] || fail "repeat: the red run is not in exactly one part"
-  echo "ok   repeat: each test ran 10 times in all parts together"
   expect "repeat: a part that does not exist" 2 repeat_part 4/3 HEAD~3 "$ca"
 
   change ci/repeat-browser-tests.sh 's/^\[\[ $part -gt .*/true/'
@@ -263,6 +276,9 @@ test_parts() {
   commit_copy
   [[ $(parts_of HEAD~1) == 3 ]] || fail "repeat: nine tests in one file need three parts"
   [[ $(parts_of HEAD~4) == 3 ]] || fail "repeat: more than three parts"
+  echo 'const check = test; check("TEST-hidden", () => {});' >"$copy/e2e/tests/TEST-hidden.spec.ts"
+  commit_copy
+  [[ $(parts_of HEAD~1) == 1 ]] || fail "repeat: a file whose tests the count does not see needs one part"
   echo "ok   repeat: the number of parts"
 }
 

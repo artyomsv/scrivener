@@ -6,8 +6,8 @@
 #   ci/repeat-browser-tests.sh --list <base> <head>
 #   ci/repeat-browser-tests.sh --parts <base> <head>
 #
-# With many tests, 1 to 3 machines share the 10 runs. Each part runs all listed tests, for example 4, 3
-# and 3 times. So the parts have equal work, and no test gets lost between them. --parts prints how many
+# With more tests, 2 or 3 machines share the 10 runs. Each part runs all listed tests, for example 4, 3
+# and 3 times. So the parts have nearly equal work, and no test gets lost between them. --parts prints how many
 # parts are needed, and 0 when there is no such test.
 # It compares with the point where the branch started. The stack must run already.
 # --list only prints the names of the files, and nothing when there is no such test.
