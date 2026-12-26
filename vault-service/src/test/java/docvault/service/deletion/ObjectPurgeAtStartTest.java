@@ -71,11 +71,7 @@ class ObjectPurgeAtStartTest {
             environment.put("DOCVAULT_RETENTION_DELETE_LIST", "60d");
 
             try (BuiltService service = BuiltService.start(environment)) {
-                Instant end = Instant.now().plus(LIMIT);
-                while (!service.outputNow().contains("\"event\":\"object_purge_ended\"")) {
-                    assertTrue(Instant.now().isBefore(end), service.allOutput());
-                    Thread.sleep(200);
-                }
+                waitForTheEnd(service);
                 assertEquals("2 0 2 1 0", test.counts(user));
                 assertEquals(
                         List.of("o/" + young.name()), server.names(TestObjectStore.VAULT, "o/"));
@@ -85,6 +81,14 @@ class ObjectPurgeAtStartTest {
                 assertFalse(
                         service.outputNow().contains("object_purge_failed"), service.allOutput());
             }
+        }
+    }
+
+    private static void waitForTheEnd(BuiltService service) throws Exception {
+        Instant end = Instant.now().plus(LIMIT);
+        while (!service.outputNow().contains("\"event\":\"object_purge_ended\"")) {
+            assertTrue(Instant.now().isBefore(end), service.allOutput());
+            Thread.sleep(200);
         }
     }
 }
