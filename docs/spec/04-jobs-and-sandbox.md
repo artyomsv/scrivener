@@ -1210,6 +1210,8 @@ Never in a line: header, body, query, path of the caller, message of an exceptio
 | Job stream | Passed on in pieces of max 64 KiB, never held as a whole |
 | Own end | After start limit + run limit + 60 s the gateway ends itself, also if the runner is dead |
 
+Each answer leaves at once (`sun.net.httpserver.nodelay`). A refusal comes before the end of a large body, and then the gateway closes the connection. Without the setting, the sandbox lost 1,675 of 4,800 such answers and none of 4,800 with it ([run](https://github.com/artyomsv/scrivener/actions/runs/51942339814)). A lost refusal looks like a lost connection, so the sandbox sent the same file again and again.
+
 Memory check: one AI request of 8 MiB is held up to two times (object and new bytes): it is read as a stream, and the new one is written in pieces. With one call at a time this fits into 192 MiB. T-GTW-02 checks it with the installed program, one processor and the heap of 72 MiB from [09, section 7.3](09-build-deploy-operate.md#73-java-start-options), also with a text that Java keeps with 2 bytes per letter. One call at a time comes with the budget (slice 15).
 
 ---

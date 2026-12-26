@@ -11,6 +11,10 @@ import java.util.Map;
  * {@link RequestClock} is stricter for the other requests, and the second is longer than the time
  * of the AI provider ({@link JobLimits#AI_TIMEOUT}). The header size counts 32 bytes more for each
  * header.
+ *
+ * <p>{@code nodelay} is no limit. Without it, the text of an answer can wait in this computer until
+ * the sandbox has confirmed the headers. An early refusal closes the connection in this time, and
+ * then the answer is lost.
  */
 final class ServerLimits {
 
@@ -19,7 +23,8 @@ final class ServerLimits {
                     "sun.net.httpserver.maxReqTime", "300",
                     "sun.net.httpserver.maxRspTime", "360",
                     "jdk.httpserver.maxConnections", "16",
-                    "sun.net.httpserver.maxReqHeaderSize", String.valueOf(16 * 1024));
+                    "sun.net.httpserver.maxReqHeaderSize", String.valueOf(16 * 1024),
+                    "sun.net.httpserver.nodelay", "true");
 
     private ServerLimits() {}
 
