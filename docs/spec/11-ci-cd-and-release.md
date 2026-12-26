@@ -164,7 +164,7 @@ For each environment the option "Allow administrators to bypass" is off (GitHub 
 
 | Workflow | Trigger | Group (`concurrency`) | Cancel older | Job limit (T) | Budget (T) |
 |---|---|---|---|---|---|
-| `ci.yml` | Pull request, push to `master`, nightly 02:37 UTC, by hand | Pull request number; else the trigger and the commit | Pull request only | 15 min, `java-services` and `local-init` 20 min, `ci gate` 30 min because it waits for `images gate` (section 4.3) and `cluster gate` (4.5) | 10 min; on `master` 9 min |
+| `ci.yml` | Pull request, push to `master`, nightly 02:37 UTC, by hand | Pull request number; else the trigger and the commit | Pull request only | 15 min, the jobs `self-tests-...` 10 min, `java-services` and `local-init` 20 min, `ci gate` 30 min because it waits for `images gate` (section 4.3) and `cluster gate` (4.5) | 10 min; on `master` 9 min |
 | `security.yml` | Pull request, push to `master`, weekly | same | Pull request only | 10 min | 4 min |
 | `images.yml` | Pull request; push to `master`; nightly 02:41 UTC; by hand. Until E35-06 each push starts it, and it ends in seconds without an image input | Pull request number; on `master` one group, until E35-06 the trigger and the commit | Pull request only | 20 min | Pull request 7:30 min; `master` 10 min |
 | `cluster.yml` | Pull request | Pull request number | yes | 45 min | 1 min without work, else 25 min |
@@ -178,7 +178,7 @@ For each environment the option "Allow administrators to bypass" is off (GitHub 
 | `ai-quality.yml` | By hand | one group | no | 120 min | - |
 | `release.yml` | Tag `v*`; by hand (always a dry run) | Tags: one group, `queue: max`. Dry runs: an own group | no | 25 min | 3 min plus approval |
 
-A normal pull request starts at most 16 jobs: ten in `ci.yml`, four in `images.yml`, `security gate` and `cluster gate`. A merge starts at most 15: ten, one, and four in `images.yml`. Until E35-06, `images.yml` has its four jobs of a pull request on `master` too. One of the 16, `browser-repeat`, ends in seconds when no browser test changed (4.3). Three kinds of jobs come on top, and most changes give them no work: `dependency-files` when a build file, a lock file or the pipeline changed, `local-init` (four machines) when the local stack changed and `made-files` when the made test files changed. All repositories of the account share one limit (40 jobs on the Pro plan, by the GitHub documents; counted once: 34). **So two pull requests at the same time fit, and a third one fills it.** The wait can then be longer than the work.
+A normal pull request starts at most 16 jobs: ten in `ci.yml`, four in `images.yml`, `security gate` and `cluster gate`. A merge starts at most 15: ten, one, and four in `images.yml`. Until E35-06, `images.yml` has its four jobs of a pull request on `master` too. One of the 16, `browser-repeat`, ends in seconds when no browser test changed (4.3). Four kinds of jobs come on top, and most changes give them no work: `self-tests-...` (three machines) when a script or tool of the pipeline changed, `dependency-files` when a build file, a lock file or the pipeline changed, `local-init` (four machines) when the local stack changed and `made-files` when the made test files changed. All repositories of the account share one limit (40 jobs on the Pro plan, by the GitHub documents; counted once: 34). **So two pull requests at the same time fit, and a third one fills it.** The wait can then be longer than the work.
 
 **Why `queue: max`:** without it GitHub keeps only the newest waiting run of a group and cancels the others. A release that waits for its approval holds its group for up to 30 days; a second tag would wait, and a third one, or a dry run, would cancel the second without a message.
 
@@ -187,7 +187,8 @@ A normal pull request starts at most 16 jobs: ten in `ci.yml`, four in `images.y
 | Job | Runs | When |
 |---|---|---|
 | `changes` | `ci/changes.sh`: prints which jobs have work. An unknown path switches on **all** jobs | always |
-| `static` | Format, lint, wrapper check, self-tests of the scripts in `ci/` (those of the scans are in `security.yml`), `changelog` (section 8.4), question sets (part 06, section 18.1), consistency of the documents | always |
+| `static` | Format, lint, wrapper check, the self-test of the job filter and the gate, `ci/self-tests.mjs`, `changelog` (section 8.4), question sets (part 06, section 18.1), consistency of the documents | always |
+| `self-tests-checks`, `self-tests-runs`, `self-tests-release` | The self-tests of the scripts in `ci/` and of `tools/`, each in one of the three jobs. Those of the scans are in `security.yml` | The files that these tests start, copy or read: scripts in `ci/`, `tools/`, `.github/workflows/`, and single files that a release reads |
 | `java-fast` | Build of all modules, `testFast` with `arch`, tests of `build-logic`, equal bytes of two builds, OpenAPI check | All Java modules, `arch/`, `stack-tests/`, `fake-ai/`, `build-logic/`, `gradle/`, the Gradle files at the top level; and what `arch` reads: `docs/`, `design/`, `changelog.d/`, `*.md`, `ui/`, `e2e/`, `web/`, `docproc/`, `tools/`, `testdata/`, `deploy/`, `ci/`, `.github/`, `.gitignore`, `.dockerignore`, `LICENSE`, `NOTICE` |
 | `java-services`, in two parts at the same time | `testServices` | All Java modules, `arch/`, `stack-tests/`, `fake-ai/`, `build-logic/`, `gradle/`, the Gradle files at the top level, `testdata/`, `deploy/postgres/`, `deploy/keycloak/`, `deploy/ops/*.sql`, `deploy/images.lock`, `docs/architecture.md`, `docs/spec/README.md`, `docs/spec/02-data-model.md` and `docs/spec/09-build-deploy-operate.md` (their lists of tables, columns and rights), `ci/`, `.github/actions/`, `ci.yml` |
 | `java-services-parts` | `ci/java-services.mjs compare`: each compiled test class ran in exactly one part | The same as `java-services` |
@@ -200,6 +201,13 @@ A normal pull request starts at most 16 jobs: ten in `ci.yml`, four in `images.y
 | `ci gate` | Result of all jobs above. Until `images gate` is a required check on GitHub, it also waits for `images gate` of the same commit (section 4.3), and in the same way for `cluster gate` (4.5) | always |
 
 The exact list is `ci/changes.paths`. This table and that file change together.
+
+**The self-tests have own jobs.** In `static` they needed 10 to 15 minutes, and one run was stopped by its time limit (26.12.2026). They do not depend on the product, so most changes do not need them.
+
+- A self-test runs when its script, its cases or a file that it reads changed, and each night. One change starts the whole job of this test.
+- `ci/self-tests.mjs` runs in `static`, so in each run. It is red when a self-test is in no job or in two, and when a file in `ci/` or `tools/` that a test names or imports has no row for its job in `ci/changes.paths`. It cannot see what a test reads in other folders. These rows are written by hand, and the night run is the net below them.
+- The self-test of the job filter and the gate stays in `static`: this filter decides if the other ones run.
+- A job stays below 6 minutes. Above that, a step moves to another job, together with its rows.
 
 **The parts of `local-init`.** `ci/local-parts.list` says which script runs in which part. A part starts all its scripts, also after a red one, and prints the time and the number of cases of each.
 
@@ -550,7 +558,7 @@ Two workers at first, three after a measurement. Tests that change a global sett
 
 - The vault fixture reads the code from the page of the first run and types it into the form at each unlock. This is the same in Chromium, Firefox and WebKit.
 - The code is made new in each run. It is never a fixed value in the repository, an environment variable or a file.
-- A test with a code takes its `test` from `fixtures/vaultCode.ts`. It enters the code in one of three ways: at once like a password app, by paste, or by typing. Until P02 exists, the code comes from the form on the component page. A pull request does this in Chromium, and the full run also in Firefox and WebKit.
+- A test with a code takes its `test` from `fixtures/vaultCode.ts`, and one with a login and a code from `fixtures/vaultUser.ts`: there the real service answers. It enters the code in one of three ways: at once like a password app, by paste, or by typing. Until P02 exists, the code comes from the form on the component page. A pull request does this in Chromium, and the full run also in Firefox and WebKit.
 - The fixture gives the code to no test, so a test cannot print it. After each test it searches requests, address, title, history, storage, cookies, databases, cache, fields and global objects (`fixtures/codeSearch.ts`). A code that stayed makes the test red. The message names only the places. The search must first find the code in the field that shows it.
 - A password app is not part of any run. The set checks the form (T-VCO-07); a person checks the filling (T-MAN-01).
 - The test browser can ignore a certificate fault (section 7.1). A password app possibly does not. So this is a check by hand (spike 1, step 4).
