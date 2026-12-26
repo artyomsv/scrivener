@@ -36,7 +36,9 @@ load() { # name, image
   container=""
 }
 
-search() { # folder. The end of its log shows if it is complete
+# The end of its log shows if it is complete. A fault here stops nothing at once, also not one of "git add".
+# But then the search does not find the planted value, and the report is red.
+search() { # folder
   (
     cd "$1"
     git init -q .
