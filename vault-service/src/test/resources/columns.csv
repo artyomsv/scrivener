@@ -179,3 +179,13 @@ vault.index_snapshot,padded_bytes,READABLE,Search index,padded size
 vault.index_snapshot,locked_content,LOCKED,Search index,File list
 vault.index_snapshot,format_version,READABLE,Search index,format version
 vault.index_snapshot,saved_at,READABLE,Search index,time
+vault.deletion_task,id,READABLE,Deletion task,ID
+vault.deletion_task,sub,READABLE,Deletion task,sub
+vault.deletion_task,vault_id,READABLE,Deletion task,vault ID
+vault.deletion_task,target_type,READABLE,Deletion task,target type and ID
+vault.deletion_task,target_id,READABLE,Deletion task,target type and ID
+vault.deletion_task,step,READABLE,Deletion task,step
+vault.deletion_task,state,READABLE,Deletion task,state
+vault.deletion_task,created_at,READABLE,Deletion task,times
+vault.deletion_task,due_at,READABLE,Deletion task,times
+vault.deletion_task,finished_at,READABLE,Deletion task,times

@@ -2,8 +2,9 @@ package docvault.service.document;
 
 import io.smallrye.config.ConfigMapping;
 import io.smallrye.config.WithDefault;
+import java.time.Duration;
 
-/** The limits of an upload: L11 to L14 (docs/spec/README.md, section 14). */
+/** The limits of an upload: L11 to L14 and L18 (docs/spec/README.md, section 14). */
 @ConfigMapping(prefix = "docvault.upload")
 public interface UploadLimits {
 
@@ -21,4 +22,8 @@ public interface UploadLimits {
     /** Upload streams of one user at the same time. */
     @WithDefault("3")
     int parallel();
+
+    /** An upload that has no content after this time is deleted. */
+    @WithDefault("1h")
+    Duration unfinished();
 }

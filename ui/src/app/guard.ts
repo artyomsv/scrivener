@@ -29,6 +29,8 @@ export function decide(
     return OPEN_IN_CLOSING.includes(pageId) ? "page" : "/settings/account";
   }
   const hasVault = appState === "LOCKED" || appState === "OPEN";
+  // The set-up is over, and only the vault code goes on from here.
+  if (pageId === "P02" && appState === "LOCKED") return "/unlock";
   switch (needs) {
     case "L":
       return "page";

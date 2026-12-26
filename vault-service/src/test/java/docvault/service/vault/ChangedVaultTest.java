@@ -80,7 +80,7 @@ class ChangedVaultTest {
         List<HttpResponse<String>> answers = new ArrayList<>();
 
         List<JsonObject> lines =
-                LogLines.of(() -> answers.add(UnlockUsers.done(() -> user.unlock())));
+                LogLines.ofRequests(() -> answers.add(UnlockUsers.done(() -> user.unlock())));
 
         user.assertNoSession(409, "method_list_damaged", answers.getFirst());
         assertEquals(List.of("FAILED"), user.checks());

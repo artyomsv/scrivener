@@ -13,9 +13,10 @@ variable "COMMIT" {}
 variable "FOREIGN_JRE" {}
 variable "FOREIGN_NGINX" {}
 variable "FOREIGN_ALPINE" {}
+variable "FOREIGN_PYTHON" {}
 
 group "default" {
-  targets = ["vault-service", "web", "ops-tools"]
+  targets = ["vault-service", "web", "ops-tools", "docproc"]
 }
 
 # No version: nobody knows it when the commit is built.
@@ -25,6 +26,8 @@ function "labels" {
     "org.opencontainers.image.title"    = title
     "org.opencontainers.image.revision" = COMMIT
     "org.opencontainers.image.licenses" = "All rights reserved"
+    # Links a pushed image to this repository
+    "org.opencontainers.image.source" = "https://github.com/artyomsv/scrivener"
   }
 }
 
@@ -45,6 +48,7 @@ target "_base" {
     FOREIGN_JRE    = FOREIGN_JRE
     FOREIGN_NGINX  = FOREIGN_NGINX
     FOREIGN_ALPINE = FOREIGN_ALPINE
+    FOREIGN_PYTHON = FOREIGN_PYTHON
   }
 }
 
@@ -68,6 +72,11 @@ target "base-web" {
 target "base-ops" {
   inherits = ["_base"]
   target   = "base-ops"
+}
+
+target "docproc-base" {
+  inherits = ["_base"]
+  target   = "docproc-base"
 }
 
 target "vault-service" {
@@ -94,4 +103,12 @@ target "ops-tools" {
   contexts   = { base-ops = "target:base-ops" }
   labels     = labels("ops-tools")
   tags       = ["ops-tools:local"]
+}
+
+target "docproc" {
+  inherits   = ["_image"]
+  dockerfile = "deploy/images/docproc.Dockerfile"
+  contexts   = { docproc-base = "target:docproc-base" }
+  labels     = labels("docproc")
+  tags       = ["docproc:local"]
 }

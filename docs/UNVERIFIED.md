@@ -41,7 +41,6 @@ Source: [section 23](spec/01-keys-and-sessions.md#23-not-verified-and-open).
 
 | Point | Closed by |
 |---|---|
-| Tink for Python: import of raw keys for AES-GCM, streaming and HPKE; export of the raw public key. Works in the trial with 1.16.1 and a small helper, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51494358072)). Open: the product code `docproc/crypto.py`, and with it the Python half of T-CRY-05. The Java half passes in CI, so the list of open tests no longer names T-CRY-05 | Slice K18, step 3a |
 | Vault code form of 8.1 with other password apps, in Firefox and on Android; with the code field of the app, which has no `name` (the field of the first test had one); the same code on a second device; the user name text; what each app does when a new code is saved for the same user name (section 15). No result yet: tests by hand are open ([record](spikes/spike-1-vault-code.md)) | Spike 1, with D15, before K10 |
 | Derivation of 8.5 on the real devices. Chromium, Firefox and WebKit on Linux make the same keys as Java, 23.12.2026 ([record](spikes/spike-1-vault-code.md)). Open: Safari on a phone | Spike 1, before K12 |
 | Quarkus 3.40: `sid` in the back-channel event | Slice K15 |
@@ -151,7 +150,7 @@ Source: [section 23](spec/07-tax-pack-zurich.md#23-open-points).
 | Part-time and part-year rule for flat job costs | Text of the order behind ZStB 26.1 |
 | Meals and shift work share one limit of the year, and no day counts twice (07, section 11, C09). Until then the pack asks | Tax office or tax expert |
 | By how much part-time work or a part of a year reduces the flat job costs (07, section 11, C10). The federal order, [SR 642.118.1](https://www.fedlex.admin.ch/eli/cc/1993/1363_1363_1363/de), art. 7, paragraph 2, says "appropriately" and no number. The order of the canton for 2026, LS 631.33, does not have the rule. Until then the pack reduces nothing: it asks about part-time work, and the line needs a check with part-time work, without an answer and for a part of a year | Tax office or tax expert |
-| A 3a purchase and the two-earner deduction (C24) | Tax office or tax expert |
+| Two-earner deduction (07, section 11, C24): a 3a purchase, daily allowances for the state tax, family allowances, and work together in one business. Until then the line needs a check if it would change | Tax office or tax expert |
 | Names and order of the fields in ZHprivateTax 2026, accepted file types and sizes, accepted number format for "Copy" | Demo, when the 2026 version is online |
 | Rules C01 to C35 are correct | Tax expert, if the owner decides so (D8). Until then the owner checks them |
 | eCH-0196 versions 2.0 and 2.1 use the same namespace (section 13) | Official schema files, before the reader is built |
@@ -225,7 +224,8 @@ Source: [section 16](spec/11-ci-cd-and-release.md#16-not-verified).
 | All tools of section 13 in this repository | CD01 |
 | Limit of jobs at the same time and cache limit for this account. GitHub documents 20 jobs for the Free plan. Measured on 24.12.2026, 15:38 to 17:40 UTC, from the times of 571 jobs of 114 runs: max 19 at the same time ([run](https://github.com/artyomsv/scrivener/actions/runs/51622098730)). Up to 43 jobs waited, and at that moment only 7 ran. So the limit is at least 19, and a job can also wait below it. The cache had 8.4 GB. Open: the exact numbers and the reason for this wait, because other repositories of the account share the limit and were not measured | A week with more runs, section 14 |
 | The weekly report of `pipeline-numbers.yml` on GitHub: the token may read the runs, 300 calls fit into the time limit, and `github-actions[bot]` writes both issues. The self-test uses a small program instead of GitHub | First Monday after the merge, and the first warning in two weeks in a row |
-| The workflow token can create and link each package without a step by hand | CD17 |
+| The workflow token can create and link each package without a step by hand. Two pages of GitHub do not agree if a new package of a workflow is public at once or private at first (part 11, section 4.12). We count on public at once | The first push (CD17) |
+| Each foreign part of the images may be public. **Not yet:** `ci/licences/system` has parts with copyleft that need their source code from us, two with "public domain", and the packages of Alpine come without their licence texts | A decision how we give source code and texts, and a lawyer |
 | Dependabot updates npm: its run of 24.12.2026 stopped at the time limit of 55 minutes. The last command, `npm install typescript@7.0.2 --force`, wrote nothing more after some seconds. The cause is not known ([run](https://github.com/artyomsv/scrivener/actions/runs/51644916537)) | Next run on a Wednesday |
 | Dependabot offers patches of Quarkus 3.40. That it leaves out 4.0.2 for the BOM and the plugin was seen on 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51644914552)) | First patch of 3.40 after this day |
 | The changelog gate skips the run on `master` after the merge of a pull request of Dependabot: GitHub names `dependabot[bot]` as the author of the squash commit. For the pull request itself this was seen on 24.12.2026 ([job](https://github.com/artyomsv/scrivener/actions/runs/51642725101/job/159629112037)) | First merge of a pull request of Dependabot |

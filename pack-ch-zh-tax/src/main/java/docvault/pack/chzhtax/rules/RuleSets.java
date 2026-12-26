@@ -41,6 +41,7 @@ public final class RuleSets {
                                             AssetTexts.GERMAN,
                                             BankTexts.GERMAN,
                                             TotalTexts.GERMAN,
+                                            EarnerTexts.GERMAN,
                                             PremiumTexts.GERMAN,
                                             AttachmentTexts.GERMAN)
                                     .flatMap(texts -> texts.entrySet().stream()))
