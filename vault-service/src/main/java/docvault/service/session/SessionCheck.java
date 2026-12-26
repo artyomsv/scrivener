@@ -40,7 +40,16 @@ class SessionCheck {
 
     boolean isValid(Tx tx, VaultRef vault, SessionName session) {
         return sessions.valid(tx, session.lookupId(), session.sid())
-                .filter(row -> row.vault().equals(vault.id()) && row.epoch() == vault.epoch())
+                .filter(row -> fits(row, vault))
                 .isPresent();
+    }
+
+    /** The vault of this session of the user. Empty when the session has a key of an old epoch. */
+    Optional<VaultRef> vaultOf(Tx tx, StoredSession session) {
+        return vaults.apply(tx).filter(vault -> fits(session, vault));
+    }
+
+    private static boolean fits(StoredSession session, VaultRef vault) {
+        return session.vault().equals(vault.id()) && session.epoch() == vault.epoch();
     }
 }

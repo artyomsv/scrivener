@@ -40,6 +40,18 @@ class SessionTablesTest {
              ORDER BY 1
             """;
 
+    /** Each column that the app may change. */
+    private static final String CHANGEABLE =
+            """
+            SELECT c.relname || '.' || a.attname
+              FROM pg_class c
+              JOIN pg_attribute a ON a.attrelid = c.oid
+             WHERE c.oid IN ('session.vault_session'::regclass, 'session.unlock_check'::regclass)
+               AND a.attnum > 0 AND NOT a.attisdropped
+               AND has_column_privilege('docvault_app', c.oid, a.attnum, 'UPDATE')
+             ORDER BY 1
+            """;
+
     /** The backup leaves out the rows of an UNLOGGED table, and only of such a table. */
     private static final String IN_THE_BACKUP =
             """
@@ -77,9 +89,9 @@ class SessionTablesTest {
     void theWorkerCanOnlyDelete() throws SQLException {
         assertEquals(
                 List.of(
-                        List.of("unlock_check docvault_app DELETE INSERT SELECT UPDATE"),
+                        List.of("unlock_check docvault_app DELETE INSERT SELECT"),
                         List.of("unlock_check docvault_worker DELETE"),
-                        List.of("vault_session docvault_app DELETE INSERT SELECT UPDATE"),
+                        List.of("vault_session docvault_app DELETE INSERT SELECT"),
                         List.of("vault_session docvault_worker DELETE")),
                 TestSql.rows(Role.APP, RIGHTS));
         assertRefused(Role.WORKER, "SELECT locked_vault_key FROM session.vault_session");
@@ -90,6 +102,28 @@ class SessionTablesTest {
         for (String table : List.of("vault_session", "unlock_check")) {
             assertRefused(Role.LOGCLEAN, "SELECT id FROM session." + table);
         }
+    }
+
+    /** So no session moves to another vault, and none lasts longer than its total end. */
+    @Test
+    void theAppChangesOnlyTheTimesAndTheState() throws SQLException {
+        assertEquals(
+                List.of(
+                        List.of("unlock_check.ended_at"),
+                        List.of("unlock_check.expires_at"),
+                        List.of("unlock_check.state"),
+                        List.of("vault_session.idle_ends_at"),
+                        List.of("vault_session.last_active_at")),
+                TestSql.rows(Role.APP, CHANGEABLE));
+        for (String column : List.of("vault_id", "sub", "sid", "epoch", "total_ends_at")) {
+            assertRefused(
+                    Role.APP, USER + "UPDATE session.vault_session SET %s = %<s".formatted(column));
+        }
+        for (String column : List.of("vault_id", "sub", "sid", "purpose", "method_id")) {
+            assertRefused(
+                    Role.APP, USER + "UPDATE session.unlock_check SET %s = %<s".formatted(column));
+        }
+        run(Role.APP, USER + "UPDATE session.vault_session SET last_active_at = now()");
     }
 
     @Test

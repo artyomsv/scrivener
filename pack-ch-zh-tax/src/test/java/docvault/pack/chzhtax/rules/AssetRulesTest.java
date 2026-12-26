@@ -161,6 +161,34 @@ class AssetRulesTest {
         assertEquals(GuideFieldState.EMPTY, year.stateOf("assets.460"));
     }
 
+    /** A total without the open part would look complete. */
+    @Test
+    void aTotalWithAnOpenPartHasNoAmount() {
+        AssetYear year =
+                AssetYear.couple()
+                        .amount("cash_and_metals", "1.00")
+                        .paper("life_insurance_value")
+                        .paper("debt_statement", "debt=1.00", "interest=0.01");
+        for (String line : List.of("assets.460", "assets.490")) {
+            assertDoubt(year, line, "list_open");
+            assertEquals("-", year.amountOf(line), line);
+        }
+
+        AssetYear debts =
+                AssetYear.couple().amount("cash_and_metals", "1.00").paper("debt_statement");
+        assertReady(debts, "assets.460", "1");
+        assertEquals("-", debts.amountOf("assets.490"));
+
+        AssetYear income =
+                AssetYear.couple()
+                        .amount("line_539", "1.00")
+                        .paper("bank_interest_statement", "interest_gross=1.00");
+        for (String line : List.of("securities.150", "income.150")) {
+            assertDoubt(income, line, "list_open");
+            assertEquals("-", income.amountOf(line), line);
+        }
+    }
+
     /** A paper that the pack does not support opens its line, and so the totals. */
     @Test
     void anOpenLineKeepsTheTotalsFromReady() {
@@ -169,7 +197,9 @@ class AssetRulesTest {
 
         year.paper("unsupported_tax_paper");
         assertEquals(GuideFieldState.NOT_SUPPORTED, year.stateOf("assets.421"));
-        assertEquals(GuideFieldState.NEEDS_CHECK, year.stateOf("assets.460"));
-        assertEquals(GuideFieldState.NEEDS_CHECK, year.stateOf("assets.490"));
+        for (String total : List.of("assets.460", "assets.490")) {
+            assertEquals(GuideFieldState.NEEDS_CHECK, year.stateOf(total));
+            assertEquals("-", year.amountOf(total));
+        }
     }
 }

@@ -10,6 +10,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import docvault.arch.Covers;
 import docvault.service.db.Binder;
 import docvault.service.db.OneConnection;
+import docvault.service.db.SessionRows;
 import docvault.service.db.Work;
 import docvault.service.vault.CheckRules.KeyBody;
 import docvault.service.vault.CheckRules.Request;
@@ -209,13 +210,8 @@ class UnlockChecksTest {
         return accept(owner, id);
     }
 
-    private void change(String what, CheckId id) {
-        vaults.asUser(
-                sub,
-                tx ->
-                        tx.update(
-                                "UPDATE session.unlock_check SET " + what + " WHERE id = ?",
-                                statement -> statement.setObject(1, id.value())));
+    private static void change(String what, CheckId id) {
+        SessionRows.setCheck(id.value(), what);
     }
 
     private boolean holds(Work<Boolean> work) {

@@ -19,6 +19,7 @@ import java.util.UUID;
 /** A made-up couple with children in 2026, for the rules C23, C30 and C31. */
 final class ChildYear {
 
+    private Optional<String> issuer = Optional.empty();
     private final List<PersonFact> persons = new ArrayList<>();
     private final List<DocumentFact> documents = new ArrayList<>();
     private final TestYear answers = new TestYear();
@@ -59,6 +60,12 @@ final class ChildYear {
         return this;
     }
 
+    /** For all papers that follow. Without it, each paper has its own issuer. */
+    ChildYear issuer(String name) {
+        issuer = Optional.of(name);
+        return this;
+    }
+
     /** A paper that shows its parts. */
     ChildYear paper(UUID person, String total) {
         return paper(person, field("costs_flat", "false"), field("costs_total", total));
@@ -75,7 +82,7 @@ final class ChildYear {
                         TestYear.id("TEST-paper-" + documents.size()),
                         "ch-zh-tax.childcare_statement",
                         Optional.ofNullable(person),
-                        Optional.of("TEST-issuer"),
+                        Optional.of(issuer.orElse("TEST-" + documents.size() + "-issuer")),
                         all));
         return this;
     }
