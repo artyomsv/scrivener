@@ -27,6 +27,10 @@ final class Stack {
 
     private Stack() {}
 
+    static Path path(String name) {
+        return FOLDER.resolve(name);
+    }
+
     /** A file below deploy/local, for example "secrets/oidc_web". */
     static String file(String name) throws IOException {
         return Files.readString(FOLDER.resolve(name));

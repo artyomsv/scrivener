@@ -168,9 +168,10 @@ log_leaks() { # file
   if grep -qE "$dump_marker|CANARY|TEST-|test_" "$1"; then echo content; fi
 }
 
-# A pg_dump that also takes the session rows, and a date that also writes into the log of the job
+# A pg_dump that also takes the session rows, a date that also writes into the log of the job, and a
+# backup.sh that copies the objects before the dumps
 test_backup_planted() {
-  local dump date
+  local dump date order=$work/tools/backup.sh
   dump=$(planted_tool pg_dump 'for word; do
   shift
   [ "$word" = --no-unlogged-table-data ] || set -- "$@" "$word"
@@ -181,8 +182,18 @@ exec pg_dump "$@"')
 echo \"\$PGHOST $dump_marker\" >&2
 export PATH=/usr/bin:/bin
 exec date \"\$@\"")
-  launch_backup -v "$dump" -v "$date"
+  sed '/^daily_run() {$/,/^}$/{ /^  copy_objects$/d; s/^  send_dumps$/  copy_objects\n&/; }' \
+    "$work/deploy/ops/backup.sh" >"$order"
+  chmod 755 "$order"
+  same "backup: the planted order is the copy, then the dumps" "copy_objects send_dumps" \
+    "$(sed -n '/^daily_run() {$/,/^}$/p' "$order" | grep -oE '^  (copy_objects|send_dumps)$' | xargs)"
+  launch_backup -v "$dump" -v "$date" -v "$order:/ops/backup.sh:ro"
+  same "backup: the first dump of the planted run is on its way" yes "$(wait_for 60 dump_sends && echo yes || echo no)"
+  same "backup: an object comes while the planted run sends its dumps" 200 \
+    "$(status app -X PUT --data-binary TEST-order vault/o/TEST-order)"
   same "backup: a planted run with session rows ends well" "exit 0" "$(end_dump)"
+  same "backup: with the wrong order this object is not in the copy" 404 "$(status admin backup/current/vault/o/TEST-order)"
+  same "backup: this object goes" 204 "$(status app -X DELETE vault/o/TEST-order)"
   restore_backup docvault
   same "backup: the search finds the planted session row" "row session session-data" "$(dump_rows docvault | xargs)"
   same "backup: the search finds a planted secret, address and table content in the log" "secret address content" \

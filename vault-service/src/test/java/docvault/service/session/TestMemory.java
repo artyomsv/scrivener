@@ -221,7 +221,7 @@ public final class TestMemory implements AutoCloseable {
     }
 
     /** Asks again until another thread has done its step. */
-    public static void until(BooleanSupplier done) {
+    static void until(BooleanSupplier done) {
         Instant end = Instant.now().plus(LONG);
         while (!done.getAsBoolean()) {
             if (Instant.now().isAfter(end)) {
