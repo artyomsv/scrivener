@@ -390,7 +390,7 @@ The old test IDs of the passkey (group `PRF`) are not used again.
 | T-SBX-09 | Pod proof and admission policy: other image, command, variable, host alias, extra container, host path, service account or runtime class is refused; a pod with a wrong token gets `pod_proof_invalid`. Gate step |
 | T-SBX-10 | The whole contract test with gVisor on the k3s test system |
 | T-SBX-11 | The gateway certificate is wrong or of another unit: the sandbox sends nothing |
-| T-SBX-12 | One attempt of `docproc` from the key to the end, against a small gateway for tests: lost answers and 503 are tried again, a refusal ends the attempt, an input that does not open gives its failure code, and the time limit gives `job_timeout`. The program prints nothing, has the core limit 1, writes only into its two memory folders, and its exit code is 0 only after a result or a failure code. `ci/test-images.sh` shows the same for the image |
+| T-SBX-12 | One attempt of `docproc` from the key to the end, against a small gateway for tests: lost answers and 503 are tried again, a refusal ends the attempt, an input that does not open gives its failure code, and the time limit gives `job_timeout`. The program prints nothing, has the core limit 1, writes only into its two memory folders, and its exit code is 0 only after a result or a failure code. `ci/test-images.sh` shows the same for the image. Only without the image: a parser that a file took over cannot look into the program, a control without the setting can, and no process that a worker leaves behind stays |
 
 ### 12.3 Gateway
 

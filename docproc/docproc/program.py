@@ -1,5 +1,6 @@
 """The process of docproc: its walls, its folders and its start values (part 04, section 20.3)."""
 
+import ctypes
 import os
 import resource
 import time
@@ -9,6 +10,7 @@ from pathlib import Path
 from docproc.channel import Channel
 from docproc.contract import Contract
 from docproc.job import Job, TimeOver, Worker
+from docproc.leftovers import adopt_orphans
 from docproc.scan import no_virus_scan, scan_with
 
 # Only these two come from the runner (part 04, section 15.3).
@@ -21,10 +23,24 @@ SCHEMAS = Path(__file__).parents[1] / "contract" / "v1"
 # 2026-12-01. A clock before this day would also take old virus signatures for new ones.
 _OLDEST_TIME = 1_796_083_200
 
+# From <sys/prctl.h>.
+_GET_DUMPABLE, _SET_DUMPABLE = 3, 4
+
 # SCAN ends as "internal_error" until artyomsv/scrivener#376 brings the virus scan: no file is clean
 # without one. The work of OCR comes with artyomsv/scrivener#396 to artyomsv/scrivener#400, and a type
 # without a worker also ends like this.
 WORKERS: Mapping[str, Worker] = {"SCAN": scan_with(no_virus_scan)}
+
+
+def hide_memory() -> None:
+    """No other process of the same user can look into this one: a file can take over its parser.
+
+    A new program that this one starts does not have the setting. A plain fork would have a copy of
+    the keys, so a worker is always a new program.
+    """
+    kernel = ctypes.CDLL(None, use_errno=True)
+    if kernel.prctl(_SET_DUMPABLE, 0, 0, 0, 0) or kernel.prctl(_GET_DUMPABLE, 0, 0, 0, 0):
+        raise OSError(ctypes.get_errno(), "The memory of this program is open")
 
 
 def close_outputs() -> None:
@@ -65,6 +81,8 @@ def run(
     no_core_dump()
     close_outputs()
     try:
+        hide_memory()
+        adopt_orphans()
         inputs = make_folders(environment)
         check_clock()
         channel = Channel(environment[URL], environment[CERTIFICATE])

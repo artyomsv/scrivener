@@ -373,25 +373,6 @@ def test_the_next_worker_must_say_the_same_of_the_file(second: bytes) -> None:
     assert failed.value.code == "internal_error"
 
 
-def test_a_worker_that_somebody_holds_does_not_hold_the_program(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """With "ptrace" a dead worker can stay. Here only its end never comes."""
-    worker = Worker("tests.odd_worker", "silent", max_bytes=1000)
-    really = worker._process.wait
-    waits = []
-
-    def never(seconds: float) -> int:
-        waits.append(seconds)
-        raise subprocess.TimeoutExpired("TEST", seconds)
-
-    monkeypatch.setattr(worker._process, "wait", never)
-    worker.close()
-
-    assert waits == [5]
-    assert really(20) == -signal.SIGKILL
-
-
 def test_a_worker_cannot_write_a_file(tmp_path: Path) -> None:
     content, target = tmp_path / "TEST-file", tmp_path / "TEST-written"
     content.write_bytes(pages(1))
