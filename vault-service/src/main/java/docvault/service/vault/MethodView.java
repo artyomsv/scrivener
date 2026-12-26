@@ -2,6 +2,7 @@ package docvault.service.vault;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import java.time.Instant;
+import java.util.Map;
 import java.util.UUID;
 import org.eclipse.microprofile.openapi.annotations.media.Schema;
 
@@ -10,17 +11,46 @@ import org.eclipse.microprofile.openapi.annotations.media.Schema;
  * the JSON. The label and the number of a recovery key are locked, so they come with the open
  * vault.
  */
+// holds content
 @JsonInclude(JsonInclude.Include.NON_NULL)
 @Schema(requiredProperties = {"id", "kind", "state", "createdAt"})
 public record MethodView(
-        UUID id, MethodKind kind, MethodState state, Instant createdAt, Instant lastUsedAt) {
+        UUID id,
+        MethodKind kind,
+        MethodState state,
+        Instant createdAt,
+        Instant lastUsedAt,
+        String label,
+        Integer keyNumber) {
 
+    /** For a closed vault, or for a method that has no label yet. */
     static MethodView of(StoredMethod method) {
+        return of(method, null, null);
+    }
+
+    static MethodView of(StoredMethod method, UnlockMethodContentV1 content) {
+        return of(method, content.label(), content.keyNumber().orElse(null));
+    }
+
+    /** With its label, when the map of the open vault has one. */
+    static MethodView of(StoredMethod method, Map<MethodId, UnlockMethodContentV1> known) {
+        UnlockMethodContentV1 content = known.get(method.id());
+        return content == null ? of(method) : of(method, content);
+    }
+
+    private static MethodView of(StoredMethod method, String label, Integer keyNumber) {
         return new MethodView(
                 method.id().value(),
                 method.kind(),
                 method.state(),
                 method.createdAt(),
-                method.lastUsedAt().orElse(null));
+                method.lastUsedAt().orElse(null),
+                label,
+                keyNumber);
+    }
+
+    @Override
+    public String toString() {
+        return "MethodView[" + id + "]";
     }
 }

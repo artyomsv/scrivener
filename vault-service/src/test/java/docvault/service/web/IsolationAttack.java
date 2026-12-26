@@ -126,7 +126,7 @@ final class IsolationAttack {
     private void compareWithUnknownIds(Person attacker, List<String> foreign, List<String> unknown)
             throws IOException, InterruptedException {
         HttpResponse<String> answer = attack(attacker, foreign);
-        // Only B will have an open vault, when there are vault sessions.
+        // Of the attackers, only B has an open vault.
         boolean isLocked =
                 needs == State.V
                         && !attacker.equals(b)

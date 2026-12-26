@@ -152,12 +152,26 @@ class IsolationTest {
                 // Else B is refused after 60 requests, because it sends too many (L24).
                 clock.skip(Duration.ofSeconds(UserRates.PEAK_SECONDS));
                 users.renewTheUserWithoutAVault();
+                if (operation.needs() == State.V) {
+                    openTheVault(connection, users.a());
+                    openTheVault(connection, users.b());
+                }
                 problems.addAll(
                         IsolationAttack.problems(users, operation, entries.get(operation.id())));
+                TestPlaces.free(vaults);
             }
         }
 
         assertEquals(List.of(), problems);
+    }
+
+    /** Only for a route with the state V. The other attackers keep a closed vault. */
+    private static void openTheVault(OneConnection connection, IsolationUsers.Person person)
+            throws IOException, InterruptedException {
+        TestKeys.open(
+                person.browser(),
+                connection.asUser(
+                        person.sub(), tx -> TestKeys.startUnlock(tx, IsolationUsers.SID)));
     }
 
     /** Else a changed row of A would not be seen after the attacks. */

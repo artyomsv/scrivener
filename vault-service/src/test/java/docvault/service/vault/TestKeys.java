@@ -7,6 +7,7 @@ import docvault.crypto.MethodList;
 import docvault.crypto.SealContext;
 import docvault.crypto.SealKeyPair;
 import docvault.crypto.Suite1;
+import docvault.service.account.TestBrowser;
 import docvault.service.db.Binder;
 import docvault.service.db.Tx;
 import docvault.service.vault.dao.DataKeyDao;
@@ -15,6 +16,8 @@ import docvault.service.vault.dao.UnlockMethodDao;
 import docvault.service.vault.dao.VaultDao;
 import docvault.service.vault.dao.VaultRef;
 import docvault.service.vault.dao.VaultRow;
+import java.io.IOException;
+import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
@@ -134,6 +137,16 @@ public final class TestKeys {
         CheckId id = new CheckId(UUID.randomUUID());
         new UnlockCheckDao().add(tx, vault, id, sid, CheckPurpose.UNLOCK, code, UnlockCheck.LIFE);
         return id.value();
+    }
+
+    /** Sends the unlock key for this check. The browser has an open vault then. */
+    public static void open(TestBrowser browser, UUID check)
+            throws IOException, InterruptedException {
+        UnlockCall call = new UnlockCall(browser);
+        HttpResponse<String> answer = call.keepCookie(call.send(check.toString(), CODE_KEY));
+        if (answer.statusCode() != 200) {
+            throw new IllegalStateException("The vault did not open: " + answer.statusCode());
+        }
     }
 
     /**
