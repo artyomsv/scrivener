@@ -32,6 +32,9 @@ class FileNameTest {
         assertEquals(
                 "TEST-ab",
                 FileName.clean("TEST-a\u061c\u200e\u200f\u202a\u2066\u2069\u2028\u2029b"));
+        assertEquals("TEST-ab", FileName.clean("TEST-a\u200b\u200c\u200d\u2060\ufeff\u00adb"));
+        assertEquals("TEST-ab", FileName.clean("TEST-a\udb40\udc41b"));
+        assertEquals("TEST-a b", FileName.clean("TEST-a\u202fb\u00a0"));
         assertEquals("TEST-ab", FileName.clean("TEST-a\ud83db"));
         assertEquals("TEST-\ud83d\ude00", FileName.clean("TEST-\ud83d\ude00"));
     }
@@ -44,7 +47,21 @@ class FileNameTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"''", "' '", "/", "TEST-folder/", "'\t'", "'\u202e'"})
+    @CsvSource({
+        "''",
+        "' '",
+        "/",
+        "TEST-folder/",
+        "'\t'",
+        "'\u202e'",
+        "'\u00a0\u202f\u3000'",
+        "'\u200b'",
+        "'\ufeff \u200d'",
+        ".",
+        "..",
+        "TEST-folder/..",
+        "' .\u200b. '"
+    })
     void anEmptyNameStaysEmpty(String sent) {
         assertEquals("", FileName.clean(sent));
     }

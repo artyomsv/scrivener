@@ -120,7 +120,7 @@ Two requests at the same time must not both take the last place. So the transact
 ```
 
 1. Check the vault state, the fields, the type and L11, in this order. A size of 0 gives `invalid_field` with `sizeBytes: too_small`. The type is one of the three texts of 3.1, letter by letter.
-2. Clean the name: Unicode NFC; remove control and direction characters, line ends and halves of a character; keep only the text after the last `/` or `\`; no space at the start and the end; cut after L23. A name is never refused. An empty name becomes the text key `upload.no_name` in the UI, never an invented name.
+2. Clean the name: Unicode NFC; remove all signs that nobody sees (Unicode kinds "control" and "format", so also the signs without width and those that turn the direction of the text), line ends and halves of a character; keep only the text after the last `/` or `\`; each kind of space becomes a normal one; no space at the start and the end; cut after L23. `.` and `..` count as empty. The joiner U+200D is a sign of the kind "format" and goes too: a few pictures and scripts look different then, but the file is the same. A name is never refused. An empty name becomes the text key `upload.no_name` in the UI, never an invented name.
 3. In one transaction: lock the row of the vault, check L13, then L16 and L15, insert the upload in state `RECEIVING` with its data key, and a deletion task `PLANNED` for this upload, due after L18. A repeated request with the same key checks no limit again.
 
 Why a deletion task: the state of an upload is locked, so a background job cannot see which uploads are unfinished. The planned task is readable and holds the `sub` that the deletion needs.

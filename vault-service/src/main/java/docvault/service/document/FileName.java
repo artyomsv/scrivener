@@ -2,6 +2,7 @@ package docvault.service.document;
 
 import docvault.service.web.Texts;
 import java.text.Normalizer;
+import java.util.Set;
 import java.util.regex.Pattern;
 
 /**
@@ -11,21 +12,33 @@ import java.util.regex.Pattern;
 final class FileName {
 
     /**
-     * Control characters, line ends, halves of a character, and the marks that change the direction
-     * of the text: with them a name can show another ending than it has.
+     * Signs that nobody sees: control characters, line ends, halves of a character, and all signs
+     * of the kind "format". Some of these change the direction of the text, and then a name shows
+     * another ending than it has. The joiner U+200D goes too, so a joined picture becomes several.
      */
-    private static final Pattern REMOVED =
-            Pattern.compile(
-                    "[\\p{Cc}\\p{Cs}\\p{Zl}\\p{Zp}\\x{61C}\\x{200E}\\x{200F}"
-                            + "\\x{202A}-\\x{202E}\\x{2066}-\\x{2069}]");
+    private static final Pattern REMOVED = Pattern.compile("[\\p{Cc}\\p{Cf}\\p{Cs}\\p{Zl}\\p{Zp}]");
+
+    /** Also the fixed and the narrow space, which strip() leaves. */
+    private static final Pattern SPACE = Pattern.compile("\\p{Zs}");
+
+    /** Names of folders. They say nothing about the file. */
+    private static final Set<String> FOLDERS = Set.of(".", "..");
 
     private FileName() {}
 
     /** The name to store. It is empty when nothing is left, and then the page says so. */
     static String clean(String sent) {
+        String name = visible(sent);
+        return FOLDERS.contains(name) ? "" : name;
+    }
+
+    private static String visible(String sent) {
         int folderEnd = Math.max(sent.lastIndexOf('/'), sent.lastIndexOf('\\'));
         String kept = REMOVED.matcher(sent.substring(folderEnd + 1)).replaceAll("");
-        String name = Normalizer.normalize(kept, Normalizer.Form.NFC).strip();
+        String name =
+                SPACE.matcher(Normalizer.normalize(kept, Normalizer.Form.NFC))
+                        .replaceAll(" ")
+                        .strip();
         if (name.codePointCount(0, name.length()) <= Texts.LINE) {
             return name;
         }
