@@ -16,6 +16,7 @@ import jakarta.ws.rs.Path;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.MediaType;
 import org.eclipse.microprofile.openapi.annotations.Operation;
+import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
 
 /**
  * POST /api/vault/lock. It needs only the login, and it says the same when nothing was open. So the
@@ -40,6 +41,7 @@ public class LockResource {
     @Needs(State.L)
     @Consumes(MediaType.APPLICATION_JSON)
     @Operation(operationId = "vaultLock")
+    @APIResponse(responseCode = "204", description = "No Content")
     public void lock(LockRequest wanted) {
         wanted.check();
         Login login = user.login().orElseThrow(() -> new Refusal(ErrorCode.LOGIN_REQUIRED));
