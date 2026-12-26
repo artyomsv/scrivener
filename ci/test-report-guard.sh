@@ -98,6 +98,10 @@ test_secrets() {
   pack
   check "a vault code inside a trace" 1 "trace.zip:trace.trace: a vault code or a recovery key"
   fresh
+  put "$work/trace/trace.trace" '{"value":"000G-40\u001b[7mR4-0M30-E209-185G\u001b[27m-R38E-1W81-24GK-FVAM"}'
+  pack
+  check "a vault code with a colour inside" 1 "trace.zip:trace.trace: a vault code or a recovery key"
+  fresh
   put "$report/TEST-case/error-context.md" "TEST 00000000-0000-4000-8000-000000000001"
   check "an ID is no vault code" 0 "0 findings"
 }
@@ -217,6 +221,7 @@ if [[ -z ${GUARD:-} ]]; then
   plant "a one-time code in the text of a page" 's/has_code <"$file"/false/'
   plant "the digits of a one-time code in a longer number" 's/grep -aqwF/grep -aqF/'
   plant "a vault code inside a trace" 's/^  if has_unlock_code .*//'
+  plant "a vault code with a colour inside" 's/^  count=$(sed -E .*/  count=$(cat |/'
   plant "an ID is no vault code" 's/){8}/){1}/'
   plant "a foreign address in a query" 's/s\/%3a\/:\/gI; //'
   plant "a foreign address in JSON" "s/; s.*u002f.*/' |/"
