@@ -12,7 +12,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
-import java.util.UUID;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -65,9 +64,7 @@ class StorageTest {
             ObjectStoreException fault =
                     assertThrows(
                             ObjectStoreException.class,
-                            () ->
-                                    storage.files()
-                                            .deleteAllVersions(new ObjectName(UUID.randomUUID())));
+                            () -> storage.files().list(Optional.empty(), 1));
             assertEquals(StoreFault.ADDRESS_REFUSED, fault.fault());
         } finally {
             storage.close();

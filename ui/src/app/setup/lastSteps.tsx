@@ -6,8 +6,8 @@ import { errorText } from "../../i18n/codeText";
 import type { TextFunction } from "../../i18n/useText";
 import { RecoveryKeyForm } from "../../session/RecoveryKeyForm";
 import { factsOf, sentenceOf, type Shown } from "./checkStep";
+import { CHANGED } from "./testFaults";
 import type { Ending } from "./useEnding";
-import { CHANGED } from "./useCodeCheck";
 import type { KeyCheck } from "./useKeyCheck";
 import type { Wait } from "./useWait";
 import { WaitStep } from "./WaitStep";
@@ -45,6 +45,8 @@ export function checkKeyStep(
         </WaitStep>
       ) : (
         <RecoveryKeyForm
+          use="TEST"
+          look="step"
           submitLabel={text(hasFailed ? "action.try_again" : "setup.check_key")}
           busyLabel={text("setup.checking_key")}
           isBlocked={isRunning}

@@ -46,7 +46,13 @@ class SafeLogTest {
                     "packId",
                     "rule",
                     "count",
-                    "bytes");
+                    "bytes",
+                    "bucket",
+                    "marker",
+                    "markerBucket",
+                    "otherFiles",
+                    "installationId",
+                    "markerId");
 
     private static final UUID ID = new UUID(0, 0);
 

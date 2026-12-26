@@ -32,6 +32,11 @@
   min-height: 2.75rem;
 }
 
+/* In one line with the words above it */
+.leave button {
+  padding-inline: 0;
+}
+
 .step {
   --ground: var(--color-surface);
 
@@ -139,6 +144,7 @@
 
   .leave {
     flex-direction: column;
+    align-items: flex-start;
     align-self: end;
   }
 

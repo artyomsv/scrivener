@@ -38,6 +38,7 @@ test("a new table with its index, rights and policies is an addition", () => {
        state text NOT NULL DEFAULT 'DROP; RENAME' CHECK (state IN ('A', 'B')),
        CONSTRAINT a_uq UNIQUE (owner, state)
      );
+     INSERT INTO test.a DEFAULT VALUES;
      CREATE UNIQUE INDEX a_state_uq ON test.a (state) WHERE state = 'A';
      CREATE INDEX a_owner_ix ON test.a (owner, id DESC);
      GRANT SELECT (id, owner), INSERT ON test.a TO docvault_app;
@@ -126,6 +127,8 @@ test("an unknown statement gives restore", () => {
     "SELECT 0;",
     "SELECT 0",
     "UPDATE vault.test SET a = 0;",
+    "INSERT INTO vault.test DEFAULT VALUES;",
+    "CREATE TABLE test.a (id uuid); INSERT INTO test.a SELECT vault.f();",
     "DO $$ BEGIN NULL; END $$;",
     "CREATE TABLE test.a (id uuid) INHERITS (vault.test);",
     "CREATE TABLE test.a PARTITION OF vault.test DEFAULT;",
