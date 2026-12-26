@@ -4,7 +4,13 @@ import { lockedPage } from "../session/lockedPage";
 import { endOf, keepEnds, userOf } from "./vaultTimes";
 
 /** Moving the mouse alone does not count (part 08, section 4). */
-const EVENTS = ["keydown", "pointerdown", "wheel", "touchstart"] as const;
+const EVENTS = [
+  "keydown",
+  "pointerdown",
+  "wheel",
+  "touchstart",
+  "pointermove",
+] as const;
 
 const PAUSE_MILLISECONDS = 30_000;
 

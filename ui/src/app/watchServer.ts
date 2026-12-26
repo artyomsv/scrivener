@@ -9,8 +9,8 @@ import { keepEndReason, keepEnds, userOf } from "./vaultTimes";
 /** The service says that the vault is not open any more. */
 function lockAsTold(client: QueryClient, before: Me): void {
   if (lockedPage().isLocked) return;
-  keepEndReason(before);
-  lockPage(client, "REFUSED");
+  keepEndReason(before && undefined);
+  lockPage(client, "OTHER_TAB");
 }
 
 /** What a poll says about the vault (part 08, section 4). */

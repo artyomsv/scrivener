@@ -53,7 +53,7 @@ export function watchOldData(client: QueryClient): OldData {
   function markThese(predicate: (query: Query) => boolean): void {
     for (const query of cache.findAll({ predicate })) {
       if (query.state.fetchStatus === "idle") readAgain(query);
-      else later.add(query);
+      else readAgain(query);
     }
   }
 
