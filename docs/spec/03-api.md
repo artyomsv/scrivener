@@ -292,7 +292,7 @@ interface SessionView {
 | PATCH `/api/account` | L | `{ language?, monthLimitMicros? }`. The limit is 0 to the maximum of the operator (L55); `null` = default | `AccountView` | - |
 | POST `/api/account/deletion` | L, **I**, F `DELETE_ACCOUNT` optional | `{}` | 202 `AccountView`. With a check: `RUNNING`. Without: `PLANNED`, 7 days (L07) | `fresh_login_required` (no check, and login older than L06), `state_conflict` |
 | DELETE `/api/account/deletion` | L | - | `AccountView` | `state_conflict` (already runs) |
-| POST `/api/vault` | L, **I** | `{ restart?: true }`. No name: no key exists yet. `restart` deletes an own vault in `SETUP` and makes a new one, for a user who lost the vault code before its test | 201 `VaultView`, state `SETUP` | `vault_exists` (without `restart`, or the vault is not in `SETUP`) |
+| POST `/api/vault` | L, **I** | `{ restart?: true }`. No name: no key exists yet. `restart` deletes an own vault in `SETUP` and makes a new one, for a user who lost the vault code during the set-up | 201 `VaultView`, state `SETUP` | `vault_exists` (without `restart`, or the vault is not in `SETUP`) |
 | GET `/api/vault` | S | - | `VaultView` | - |
 | PATCH `/api/vault` | V | `{ version, name?, jurisdiction?, persons? }`. `persons` replaces the list; max 20 | `VaultView` | `state_conflict` (a removed person is still used by a document) |
 | GET `/api/vault/key-change` | V | - | `KeyChangeView` of the newest change | `not_found` |
@@ -667,7 +667,7 @@ Content: part [07](07-tax-pack-zurich.md). `ChecklistItem`, `OverviewSection`, `
 ```ts
 interface PeriodView {
   id: Uuid; version: number; year: number; packId: string; support: 'FULL' | 'ARCHIVE_ONLY' | 'NOT_SUPPORTED';
-  counts: { documents: number; valuesToCheck: number; missingItems: number };
+  counts?: { documents: number; valuesToCheck: number; missingItems: number };
   filing?: { id: Uuid; state: 'DRAFT' | 'READY' | 'FROZEN' };
 }
 interface ChecklistView {
@@ -709,7 +709,7 @@ interface AccessLogEntry { id: number; at: Instant; action: string; reason?: str
 | Method and path | State | Request | Answer | Special errors |
 |---|---|---|---|---|
 | GET `/api/periods` | V | - | `Items<PeriodView>`, newest year first | - |
-| POST `/api/periods` | V, **I** | `{ year, packId }` | 201 `PeriodView` | `state_conflict` (year is there) |
+| POST `/api/periods` | V, **I** | `{ year, packId }` | 201 `PeriodView` | `state_conflict` (year is there), `year_not_supported` |
 | GET `/api/periods/{periodId}` | V | - | `PeriodView` | - |
 | DELETE `/api/periods/{periodId}` | V | `?confirm=frozen` | 204 | `used_in_frozen_return` |
 | GET `/api/periods/{periodId}/checklist` | V | - | `ChecklistView` | - |
@@ -726,6 +726,7 @@ interface AccessLogEntry { id: number; at: Instant; action: string; reason?: str
 | DELETE `/api/frozen-filings/{frozenFilingId}` | V | - | 204 | - |
 | GET `/api/access-log` | L | `offset`, `limit` | `Page<AccessLogEntry>`, newest first | - |
 
+- **Years.** `counts` is missing until the service has the paths of the documents and the checklist (E21, artyomsv/scrivener#545). The page then shows a dash and never 0. `support` is the answer of the pack now; for a pack that is not enabled it is `NOT_SUPPORTED`. A new year with `NOT_SUPPORTED` is refused with `year_not_supported`, so also each year of a pack that is not enabled. A year is there once per vault, whatever its pack (part 02, rule R4).
 - The `null` in `CompareView` is the one exception of "a missing value is left out": a list needs its place.
 - `freeze` calculates the guide again on the server. If a value changed since the page was loaded, the `version` of the return may still be the same; so `freeze` also checks that all used values, also those of a list row, are checked at this moment.
 - All labels of the copy come from the server (README, section 16). The body of `freeze` has no field for a text.

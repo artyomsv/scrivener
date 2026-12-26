@@ -18,6 +18,7 @@ import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicReference;
 
 /** Makes and shows the vault of the person who is logged in. */
 @Singleton
@@ -32,6 +33,7 @@ class MyVault {
     private final OpenVaults openVaults;
     private final BrowserSession browser;
     private final MethodLabels labels;
+    private final SetUpRestart restart;
 
     @Inject
     MyVault(
@@ -43,7 +45,8 @@ class MyVault {
             AccessLog log,
             OpenVaults openVaults,
             BrowserSession browser,
-            MethodLabels labels) {
+            MethodLabels labels,
+            SetUpRestart restart) {
         this.sql = sql;
         this.idempotency = idempotency;
         this.vaults = vaults;
@@ -53,6 +56,7 @@ class MyVault {
         this.openVaults = openVaults;
         this.browser = browser;
         this.labels = labels;
+        this.restart = restart;
     }
 
     /** A new vault in SETUP. Its key comes with the first unlock method. */
@@ -60,6 +64,32 @@ class MyVault {
         return sql.asUser(tx ->
                 idempotency.once(
                         tx, id -> create(tx, new VaultId(id)), id -> find(tx, new VaultId(id))));
+    }
+
+    /** The same after the own vault in SETUP is gone. A vault in another state stays. */
+    VaultView startAgain() {
+        AtomicReference<VaultId> old = new AtomicReference<>();
+        VaultView made;
+        try {
+            made =
+                    sql.asUser(tx -> {
+                        old.set(null);
+                        return idempotency.once(
+                                tx,
+                                id -> {
+                                    restart.deleteOld(tx).ifPresent(old::set);
+                                    return create(tx, new VaultId(id));
+                                },
+                                id -> find(tx, new VaultId(id)));
+                    });
+        } finally {
+            Optional.ofNullable(old.get()).ifPresent(restart::drop);
+        }
+        if (old.get() != null) {
+            // Not after a repeated request: the cookie can be of the new vault then.
+            browser.forget();
+        }
+        return made;
     }
 
     /** The vault as it is now. With the labels, when it is open in this browser. */

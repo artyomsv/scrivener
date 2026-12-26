@@ -91,12 +91,35 @@ class MethodLabels {
             Tx tx, VaultRef vault, OpenVault open, StoredMethod method, String label) {
         Optional<Integer> number =
                 method.kind() == MethodKind.RECOVERY_KEY
-                        ? row(tx, vault, method.id())
-                                .flatMap(row -> read(vault, open, row))
-                                .flatMap(UnlockMethodContentV1::keyNumber)
-                                .or(() -> Optional.of(FIRST))
+                        ? Optional.of(numberOf(tx, vault, open, method))
                         : Optional.empty();
         return write(tx, vault, open, method.id(), Optional.of(label), number);
+    }
+
+    private int numberOf(Tx tx, VaultRef vault, OpenVault open, StoredMethod key) {
+        Optional<LockedLabel> row = row(tx, vault, key.id());
+        if (row.isEmpty()) {
+            return FIRST;
+        }
+        return read(vault, open, row.get())
+                .map(content -> content.keyNumber().orElse(FIRST))
+                .orElseGet(() -> likelyNumberOf(tx, vault, key));
+    }
+
+    /**
+     * The number of a damaged key (docs/spec/01, section 7.1). The newest key has the highest
+     * number so far. An ACTIVE one with an unfinished key beside it is older than that. It is wrong
+     * only when a newer key was made and removed again.
+     */
+    private int likelyNumberOf(Tx tx, VaultRef vault, StoredMethod damaged) {
+        boolean hasNewer =
+                damaged.state() == MethodState.ACTIVE
+                        && methods.all(tx, vault).stream()
+                                .anyMatch(key ->
+                                        key.kind() == damaged.kind()
+                                                && key.state() != MethodState.ACTIVE);
+        int last = vaults.lastKeyNumber(tx, vault);
+        return Math.max(FIRST, hasNewer ? last - 1 : last);
     }
 
     /**
@@ -175,7 +198,7 @@ class MethodLabels {
         return Optional.of(last + 1);
     }
 
-    /** Empty when the content is damaged or its data key is lost. */
+    /** Empty when the content or its data key does not open, or when the data key is lost. */
     private static Optional<UnlockMethodContentV1> read(
             VaultRef vault, OpenVault open, LockedLabel row) {
         if (row.key().isEmpty()) {
@@ -189,6 +212,12 @@ class MethodLabels {
             return Optional.of(FORMAT.read(locked[0], opened));
         } catch (NotOpened e) {
             return Optional.empty();
+        } catch (Refusal refusal) {
+            // The open vault says it like this when the data key does not open.
+            if (refusal.getCause() instanceof NotOpened) {
+                return Optional.empty();
+            }
+            throw refusal;
         } finally {
             Arrays.fill(opened, (byte) 0);
         }

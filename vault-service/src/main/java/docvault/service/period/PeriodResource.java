@@ -2,11 +2,13 @@ package docvault.service.period;
 
 import docvault.service.web.ErrorCode;
 import docvault.service.web.Idempotent;
+import docvault.service.web.Items;
 import docvault.service.web.Needs;
 import docvault.service.web.SpecialErrors;
 import docvault.service.web.State;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.Consumes;
+import jakarta.ws.rs.GET;
 import jakarta.ws.rs.POST;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
@@ -19,16 +21,47 @@ import org.eclipse.microprofile.openapi.annotations.media.Content;
 import org.eclipse.microprofile.openapi.annotations.media.Schema;
 import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
 
-/** The paths of a period. Only the one that makes its return exists yet. */
+/** The years of a vault. Their checklist and overview come later. */
 @Path("/api/periods")
 @Produces(MediaType.APPLICATION_JSON)
 public class PeriodResource {
 
+    private final Periods periods;
     private final Filings filings;
 
     @Inject
-    PeriodResource(Filings filings) {
+    PeriodResource(Periods periods, Filings filings) {
+        this.periods = periods;
         this.filings = filings;
+    }
+
+    @GET
+    @Needs(State.V)
+    @Operation(operationId = "periodList")
+    public Items<PeriodView> list() {
+        return new Items<>(periods.all());
+    }
+
+    @GET
+    @Path("/{periodId}")
+    @Needs(State.V)
+    @Operation(operationId = "periodGet")
+    public PeriodView read(@PathParam("periodId") UUID periodId) {
+        return periods.read(new PeriodId(periodId));
+    }
+
+    @POST
+    @Needs(State.V)
+    @Idempotent
+    @SpecialErrors({ErrorCode.YEAR_NOT_SUPPORTED, ErrorCode.STATE_CONFLICT})
+    @Consumes(MediaType.APPLICATION_JSON)
+    @Operation(operationId = "periodCreate")
+    @APIResponse(
+            responseCode = "201",
+            description = "Created",
+            content = @Content(schema = @Schema(implementation = PeriodView.class)))
+    public Response create(NewPeriod wanted) {
+        return Response.status(Response.Status.CREATED).entity(periods.create(wanted)).build();
     }
 
     @POST
