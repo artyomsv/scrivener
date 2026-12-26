@@ -26,6 +26,8 @@ function "labels" {
     "org.opencontainers.image.title"    = title
     "org.opencontainers.image.revision" = COMMIT
     "org.opencontainers.image.licenses" = "All rights reserved"
+    # Links a pushed image to this repository
+    "org.opencontainers.image.source" = "https://github.com/artyomsv/scrivener"
   }
 }
 

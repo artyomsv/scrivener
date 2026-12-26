@@ -1187,7 +1187,7 @@ Rules:
 | Attachment and list | `germanText` of `Attachment.nameKey` | `name` in `attachments` and `lists` |
 | Row of a list without a receiver | `germanText` of `ListRow.nameKey` | `name` in the row |
 
-`texts` holds the text of each key in `guide`. A typed text of an own entry stays as it is, also a code like `YES`. If it is the ID of a person, the page shows the name from `persons`. So the copy needs no pack, and a later version of the pack never changes it.
+`texts` holds the text of each key in `guide`. A typed text of an own entry stays as it is, also a code like `YES`. If it is the ID of a person or holds one, the page shows the name from `persons` in its place. So the copy needs no pack, and a later version of the pack never changes it.
 
 UI side:
 

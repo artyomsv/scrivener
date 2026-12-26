@@ -100,6 +100,7 @@ They read the files of the repository as text, so they see Java, SQL, YAML, Dock
 | T-ARC-25 | Each requirement ID of both requirement files is in section 21. Each test ID there exists in code or in section 18. IDs without a test need the word "later" or "document". A test that nobody has written yet stands in `arch/src/test/resources/open-tests.txt`. This list only gets shorter: an entry whose test exists fails. A mark of rule 9 in section 1 names a requirement of section 21, and its row names a test of the same file |
 | T-ARC-26 | No document or text in the UI says one of the forbidden promises of architecture.md 4.2 and README 2, except in the lists that forbid them. It reads Markdown, HTML, the translation files, message files and the code of the UI, for English and German words. An exception is one line of a file, never a whole file |
 | T-ARC-27 | The workflow files keep the rules of part 11, section 3: each job is in the `needs` of the gate, the gate always runs and its name is unique; rights, environments and secrets as in the table there; permitted triggers, no path filter on a pull request; cancel, queue and time limits; scheduled jobs and jobs with a secret only in this repository |
+| T-ARC-28 | The release builds nothing: no `gradlew`, `npm`, `docker build`, `buildx` and `ci/build.sh` in `release.yml` and `ci/release-check.sh` (part 11, section 10.3) |
 | T-ARC-29 | The list of paths that no image needs is the same in part 11, section 9.3, and in `ci/no-image-input`, and `ci/build.sh` deletes this list. No `.dockerignore` permits a path of it. The `push` trigger of `images.yml` ignores exactly this list, when it has a path filter |
 | T-ARC-30 | No Gradle file reads Git: no `ratchetFrom`, no line endings from Git, no JGit, no Git plugin (part 11, section 13) |
 | T-ARC-31 | Java has no `var` and no Lombok |
@@ -744,7 +745,7 @@ Tests that are not in the tables (for example T-ARC-14 or T-SES-08) guard a cont
 | FR-86 | C | 07 | later; T-ARC-03, T-ARC-35, T-OPS-01 and T-PAC-01 keep the way open |
 | FR-87 | M | 07, 08 | T-PAC-02 |
 | FR-88 | S | 07 | later |
-| FR-89 | M | 07, 08 | T-PAC-06 |
+| FR-89 | M | 07, 08 | T-PAC-04, T-PAC-06 |
 | FR-90 | M | 02, 08 | T-OPS-12 |
 | FR-91 | M | 09 | T-OPS-07 |
 | FR-92 | M | 06, 04 | T-JOB-06, T-GTW-04, T-OPS-18 |
@@ -802,7 +803,7 @@ Tests that are not in the tables (for example T-ARC-14 or T-SES-08) guard a cont
 | NFR-56 | 01, 02 | T-CRY-06, T-SRC-02 |
 | NFR-57 | 05 | T-UPL-01, T-UPL-04 |
 | NFR-58 | 02, 09 | T-OPS-08, T-OPS-02 |
-| NFR-60 | 09 | T-OPS-13, T-OPS-06, T-OPS-14, T-OPS-17, T-ARC-15, T-ARC-29 |
+| NFR-60 | 09 | T-OPS-13, T-OPS-06, T-OPS-14, T-OPS-17, T-ARC-15, T-ARC-28, T-ARC-29 |
 | NFR-61 | 09 | T-OPS-01, T-OPS-04 |
 | NFR-62 | 09 | T-CAN-01, T-ARC-06, T-ARC-13, T-ARC-31 to T-ARC-33, T-ARC-37, T-OPS-01, T-CAN-04 |
 | NFR-63 | 09, 11 | T-OPS-09, T-OPS-15, T-ARC-17, T-ARC-27, scans of part 09, section 6 |
