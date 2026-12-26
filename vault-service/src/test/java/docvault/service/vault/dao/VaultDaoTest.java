@@ -1,6 +1,7 @@
 package docvault.service.vault.dao;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import docvault.service.db.OneConnection;
@@ -54,6 +55,35 @@ class VaultDaoTest {
         assertEquals(1, vaultOfA.epoch());
         assertEquals(new VaultId(VAULT_OF_B), vaultOfB.id());
         assertEquals(2, vaultOfB.epoch());
+    }
+
+    /** The restart of the set-up asks for the state first. This is the second wall. */
+    @Test
+    void theDeletionForTheSetUpLeavesAnActiveVault() {
+        connection.asUser(
+                A,
+                tx ->
+                        tx.update(
+                                """
+                                UPDATE vault.vault SET state = 'ACTIVE',
+                                       method_list_check = sha256('TEST'), locked_content = '\\x01'
+                                """,
+                                statement -> {}));
+
+        VaultRef vault = connection.asUser(A, DAO::mine).orElseThrow();
+        boolean isDeleted = connection.asUser(A, tx -> DAO.deleteSetUp(tx, vault));
+        assertFalse(isDeleted);
+
+        assertEquals(vault.id(), connection.asUser(A, DAO::mine).orElseThrow().id());
+        connection.asUser(
+                A,
+                tx ->
+                        tx.update(
+                                """
+                                UPDATE vault.vault SET state = 'SETUP',
+                                       method_list_check = NULL, locked_content = NULL
+                                """,
+                                statement -> {}));
     }
 
     @Test
