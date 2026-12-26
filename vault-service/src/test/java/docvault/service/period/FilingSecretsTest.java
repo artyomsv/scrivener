@@ -26,6 +26,7 @@ import io.quarkus.test.junit.QuarkusTest;
 import io.vertx.core.json.JsonObject;
 import jakarta.inject.Inject;
 import java.math.BigDecimal;
+import java.nio.ByteBuffer;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -121,11 +122,13 @@ class FilingSecretsTest {
                         Optional.empty(),
                         Optional.of("CANARY-planted-text"),
                         Optional.empty());
-        byte[] readable =
+        byte[] frame =
                 new FilingFormat()
                         .write(
                                 new FilingContentV1(
                                         "TEST-1", List.of(amount, text), Optional.empty()));
+        // The database wants the number of the format in the first byte.
+        byte[] readable = ByteBuffer.allocate(frame.length + 1).put((byte) 1).put(frame).array();
 
         users.asUser(
                 sub,

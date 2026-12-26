@@ -51,10 +51,13 @@ class FilingTogetherTest {
 
     private static final Duration LIMIT = Duration.ofSeconds(30);
     private static final String LOCK = "SELECT id::text FROM vault.filing FOR UPDATE";
+
+    /** Returns, data keys of records and request keys. The vault has an own data key. */
     private static final String LEFT =
             """
             SELECT concat_ws(' ', (SELECT count(*) FROM vault.filing),
-                             (SELECT count(*) FROM vault.data_key),
+                             (SELECT count(*) FROM vault.data_key
+                               WHERE record_type <> 'vault'),
                              (SELECT count(*) FROM vault.idempotency_key))
             """;
 
