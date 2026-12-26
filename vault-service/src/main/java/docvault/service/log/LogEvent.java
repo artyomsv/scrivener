@@ -21,6 +21,12 @@ public enum LogEvent {
     STORAGE_AWAY,
 
     STORAGE_BACK,
+
+    /** The three of the command "mark-storage". */
+    STORAGE_MARKER_SEEN,
+
+    STORAGE_MARKED,
+    STORAGE_MARK_FAILED,
     REQUEST_ENDED,
 
     /** Only for a fault of our own, with the class of its cause. */

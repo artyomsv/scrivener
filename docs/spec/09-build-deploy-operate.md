@@ -955,7 +955,7 @@ Probes of `vault-service` on port 9000 with HTTPS. `web` has only port 8443: its
 | ready | `/q/health/ready` | PostgreSQL, S3, instance lock. **Not** Keycloak and not the AI provider: their failure must not stop reading of an open vault |
 | live | `/q/health/live` | Process answers. Never the database or S3: their fault must not close all open vaults by a restart |
 
-- The ready path never waits for S3. `vault-service` asks S3 for the marker of the bucket `vault` and of the bucket `control` (02, section 12.4). So it looks at the address, the certificate, the key and both buckets: without `control` no deletion can end. The key `app` needs the read and the list right in both (section 12.2). It asks at the start and then every 10 s (T), after a fault every 5 s, and the path reads the last answer. The chart takes the service away only after three red answers one after the other, 10 s apart. So one lost answer of S3 changes nothing.
+- The ready path never waits for S3. `vault-service` asks S3 for the marker of the bucket `vault` and of the bucket `control` (02, section 12.4). So it looks at the address, the certificate, the key and both buckets: without `control` no deletion can end. After each start it asks each bucket once for a version too. The key `app` needs the read and the list right in both (section 12.2). It asks at the start and then every 10 s (T), after a fault every 5 s, and the path reads the last answer. The chart takes the service away only after three red answers one after the other, 10 s apart. So one lost answer of S3 changes nothing.
 - **When S3 is away, the service runs on.** It is not ready until S3 answers again. In Kubernetes no browser reaches the app in this time; open vaults stay open in memory, because the live path does not ask S3 and nothing starts the service again. The log has one line `storage_away` with the fault of S3 (05, section 4) in `failureCode`, a new one when the fault changes, and then `storage_back`. A bucket with a missing or foreign marker has the same lines with the code `wrong_bucket`: S3 answers then, but it is not our bucket.
 - `DeletionRun` keeps its tasks while S3 is away and tries them again in the next round (02, section 14.1).
 
@@ -1059,10 +1059,12 @@ One JSON object per line to standard output. **Only** these fields:
 | `service`, `version` | fixed text | `vault-service` |
 | `event` | code from an enum | `job_ended` |
 | `requestId`, `jobId`, `runnerId` | UUID | |
+| `installationId`, `markerId` | UUID of this installation, and the one in the marker of a bucket, only with the event `storage_marker_seen` | |
+| `bucket`, `marker` | role of a bucket, never its name, and the state of its marker, only with the event `storage_marker_seen` | `vault`, `ours` |
 | `methodId` | UUID of an unlock method, only with the event `method_content_damaged` | |
 | `route` | template, never the real path | `/api/documents/{documentId}` |
 | `method`, `status`, `durationMs` | | |
-| `jobType`, `jobState`, `attempt`, `failureCode` | README 10. `failureCode` also holds the fixed codes of section 13, of `migrate` (02, section 15), of the release file (11, section 11.4), of the AI providers (06, section 3.4) and, with the events `deletion_run_failed` and `storage_away`, the fault of S3 (05, section 4). With the event `security_alarm` it holds the kind of the alarm (section 19.2) | |
+| `jobType`, `jobState`, `attempt`, `failureCode` | README 10. `failureCode` also holds the fixed codes of section 13, of `migrate` (02, section 15), of the release file (11, section 11.4), of the AI providers (06, section 3.4) and, with the events `deletion_run_failed`, `storage_away` and `storage_mark_failed`, the fault of S3 (05, section 4) or of `mark-storage` (02, section 12.4). With the event `security_alarm` it holds the kind of the alarm (section 19.2) | |
 | `commit` | first 12 characters of the commit ID, only in `service_started` of an image | `000000000000` |
 | `logger` | name of the logger, only with the event `library`. `other` if it does not have the form of a class name | `io.quarkus` |
 | `sqlState`, `constraint` | SQLSTATE and name of the constraint, only with the event `database_fault` | `23505` |
@@ -1075,7 +1077,7 @@ Not in the log: `sub`, `LogUserId`, vault ID, document ID, address, query, body,
 ### 16.2 `SafeLog`
 
 ```java
-public enum LogEvent { SERVICE_STARTED, START_REFUSED, START_WARNED, MIGRATE_ENDED, MIGRATE_FAILED, RELEASE_FILE_REFUSED, INSTANCE_LOCK_WAITS, INSTANCE_LOCK_TAKEN, INSTANCE_LOCK_LOST, REQUEST_ENDED, REQUEST_FAILED, JOB_CLAIMED, JOB_ENDED, INTAKE_ENDED, SECURITY_ALARM, DATABASE_FAULT, AI_PROVIDER_OFF, AI_PROVIDER_WARNED, IDEMPOTENCY_PURGE_FAILED, DELETION_RUN_FAILED, SESSION_END_FAILED, VAULT_CLOSE_FAILED, METHOD_CONTENT_DAMAGED, LIBRARY /* ... */ }
+public enum LogEvent { SERVICE_STARTED, START_REFUSED, START_WARNED, MIGRATE_ENDED, MIGRATE_FAILED, RELEASE_FILE_REFUSED, INSTANCE_LOCK_WAITS, INSTANCE_LOCK_TAKEN, INSTANCE_LOCK_LOST, REQUEST_ENDED, REQUEST_FAILED, JOB_CLAIMED, JOB_ENDED, INTAKE_ENDED, SECURITY_ALARM, DATABASE_FAULT, AI_PROVIDER_OFF, AI_PROVIDER_WARNED, IDEMPOTENCY_PURGE_FAILED, DELETION_RUN_FAILED, STORAGE_AWAY, STORAGE_BACK, STORAGE_MARKER_SEEN, STORAGE_MARKED, STORAGE_MARK_FAILED, SESSION_END_FAILED, VAULT_CLOSE_FAILED, METHOD_CONTENT_DAMAGED, LIBRARY /* ... */ }
 
 public final class SafeLog {
     public static void info(LogEvent event, Field... fields) { ... }
@@ -1309,7 +1311,7 @@ Runbook R03. Time target 8 hours (T). The restore test of CI follows the same sc
 
 | Step | Action |
 |---|---|
-| 1 | Stop `web`, `sandbox-runner`, `vault-service`, `keycloak`. Nobody can log in. If the old database still answers, write down each `vault.deletion_task` in `RUNNING`: its entry is not in the delete list yet |
+| 1 | Stop `web`, `sandbox-runner`, `vault-service`, `keycloak`. Nobody can log in. If the old database still answers, write down each `vault.deletion_task` in `RUNNING`: its entry is not in the delete list yet. Step 9 needs these notes |
 | 2 | Make an empty database server. Run `db-init` (roles are not in a dump) |
 | 3 | The owner opens the dumps with the offline backup key, on the restore machine, as a stream |
 | 4 | `pg_restore` for `keycloak`, then for `docvault`, both from the **same** run |
@@ -1317,7 +1319,7 @@ Runbook R03. Time target 8 hours (T). The restore test of CI follows the same sc
 | 6 | Run `psql -X -d docvault -v ai_cost=0.01 -f deploy/ops/after-restore.sql` with the real AI bill as the PostgreSQL superuser of the new server (below). `docvault_migrate` would see no row, because row-level security is forced. Then look at the names of the buckets and start `mark-storage`, first without `--real` (02, section 12.4) |
 | 7 | Take the newest delete list from its separate place. If it cannot be found, stop: the owner decides, and all users are told |
 | 8 | Start `vault-service`. `migrate` brings the schema up. Check 12 of section 13 runs the command of part 02, section 14.3, and applies the delete list before the service is ready. Keycloak must run for the deletion of accounts, but its public path stays closed |
-| 9 | Run `deploy/ops/restore-check.sh`: counts, objects without row, rows without object, no session row, no deleted ID |
+| 9 | Delete each record of the notes of step 1 again if the restored database has it, before anybody can log in. There is no tool for it yet ([UNVERIFIED](../UNVERIFIED.md)). Then run `deploy/ops/restore-check.sh`: counts, objects without row, rows without object, no session row, no deleted ID |
 | 10 | Look for vaults in which every `ACTIVE` method is on the delete list: the user replaced the vault code **and** the recovery key after the backup. Nobody can open them (part 01, section 6.2). If there is one, stop: the owner decides, for example for a newer backup |
 | 11 | Open the public paths. Write date and duration into the status file (`restore_test`) |
 

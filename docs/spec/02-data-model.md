@@ -1500,7 +1500,7 @@ The table `ops.installation` has one row with a random ID. The migration makes i
 | S3 answered: no marker, another ID, another role, or a text that nobody can read | Closed: nothing is written or deleted in this bucket | `wrong_bucket` |
 | No answer, or a fault of S3 | Closed | the fault of S3 (05, section 4) |
 
-The service is ready only when both guards are open.
+The service is ready only when both guards are open. The marker proves only the right to read, and a deletion needs the list of versions. So with the first good marker after each start the service also asks each bucket for one version. A right that is lost later shows only as `deletion_run_failed` with `access_denied`.
 
 **A due deletion while a guard is closed.** The order stays: keys, rows, files, delete list (05, section 19).
 
@@ -1510,11 +1510,11 @@ The service is ready only when both guards are open.
 | `control` | Data keys, rows and the file | The entry in the delete list. The task stays in `OBJECTS` |
 
 - The task is not `DONE` before its entry is written. So no entry and no page says "deleted" for a file that is still there.
-- **A gap stays:** a restore of an older backup brings the record back while its entry is missing. The same holds today while S3 is away. The entry cannot come first: it would say "deleted" before that is true. The service is not ready in this time, so somebody looks. Before a restore, a person reads the open tasks of the old database if it still answers (part 09, section 21).
+- **A gap stays:** a restore of an older backup brings the record back while its entry is missing. The same holds today while S3 is away. The entry cannot come first: it would say "deleted" before that is true. The service is not ready in this time, so somebody looks. Before a restore, a person writes down the open tasks of the old database if it still answers, and deletes these records again before anybody can log in (part 09, section 21, steps 1 and 9).
 
 **Who writes the marker**
 
-1. **The first start:** the service itself, only while `marked_at` in `ops.installation` is empty. The ID is in the database before. Both buckets must be empty: no object, no old version and no delete mark. A bucket that holds only our own marker, with one version, counts as empty too. The service writes each missing marker only if no file has this name (`If-None-Match: *`), reads it back, and then sets `marked_at`. So a stop between the two buckets heals at the next start, and two instances at the same time write the same ID.
+1. **The first start:** the service itself, only while `marked_at` in `ops.installation` is empty. The ID is in the database before. Both buckets must be empty: no object, no old version and no delete mark. Two things do not count: our own marker with one version, and in `control` the keys below `ops/`, because the backup job can run before the first start. Each other key counts. The service writes each missing marker only if no file has this name (`If-None-Match: *`), reads it back, and then sets `marked_at`. So a stop between the two buckets heals at the next start, and two instances at the same time write the same ID.
 2. **Each other case:** a person, with the command `mark-storage`. When `marked_at` is set and a marker is missing, the service never writes it again.
 
 **The command `mark-storage`** of `vault-service` has the settings `docvault.storage.*` and the login of the worker role.
@@ -1523,13 +1523,13 @@ The service is ready only when both guards are open.
 - With `--real` it writes the markers that are missing or cannot be read, and sets `marked_at` if it is empty.
 - A marker with another ID or another role stops it. Only `--replace <the other ID>` permits the change. So nobody takes over the live bucket by mistake while they try a restore.
 - A wrong name of a bucket needs a correction of the name and never this command.
+- It writes only lines of `SafeLog` (part 09, section 16): one `storage_marker_seen` for each bucket, with `bucket`, `marker` (`ours`, `missing`, `foreign`, `unreadable`), `installationId`, `markerId` and `count`. The end is `storage_marked` with the number of new markers, or `storage_mark_failed`. Its codes are those of `StoreFault`, and `command_not_valid`, `storage_config_not_valid`, `database_config_not_valid`, `database_refused`. The exit code is 0 or 1.
 
 **Restore.** `after-restore.sql` gives the database a new ID and sets `marked_at` if it is empty. So a restored copy never writes or deletes in the old live buckets, also when its settings still name them, and it never marks a bucket by itself. A person copies the objects back, only those below `o/`, looks at the names of the buckets, and starts `mark-storage` (part 09, section 21). `made_for` holds the number of the server and of the database for which the script made the ID. So a second run of the script changes nothing.
 
 **Limits**
 
 - A copy of the database that starts without `after-restore.sql` has the ID of the original.
-- The backup job writes `ops/backup-status.json` into `control`. If it runs before the first start of the service, the bucket is not empty, and a person needs the command.
 
 ---
 
@@ -1663,7 +1663,7 @@ The steps of the task here are `NEW`, `ROWS`, `OBJECTS`, `LISTED`. A deletion of
 - After `ROWS` nothing says any more which objects belonged to the target. So this step deletes all objects of the vault in `DELETE_PENDING` whose `delete_after` is over. It never looks at another vault.
 - An object of the upload in `WRITING` that is younger than L18 stays, because its write could end after the deletion. The write then finds no upload, and its row goes to `DELETE_PENDING`. The task waits for this row. An older one is marked like the others.
 - A deletion that names a document deletes the upload too when no other document is left. The same transaction then adds a second task for the upload, so the delete list names both. The document alone is not enough: a backup from before a split has the upload with another document, and then the upload would come back. An approved split (part 05, section 7.2) adds no task for the documents that it replaces. Their pages stay, and after a restore an entry for them would delete the whole upload.
-- A fault of S3 leaves the task where it is. The next round tries it again, also after a restart. No task is `DONE` before its line is in the delete list. When the fault is one of the whole storage, the round ends.
+- A fault of S3 leaves the task where it is. The next round tries it again, also after a restart. No task is `DONE` before its line is in the delete list. The round goes on with the other tasks. When S3 gives no answer, each call would wait for its time limit, so the other tasks only delete their keys and rows in this round.
 - A deletion by the clock writes no line to the access log: the user never had this upload as a document.
 
 | Target | Special rule |

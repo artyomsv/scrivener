@@ -1,20 +1,17 @@
 package docvault.service.deletion;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import docvault.arch.Covers;
 import docvault.service.document.TestUploads.Rows;
 import docvault.service.log.LogLines;
 import docvault.service.storage.ObjectName;
-import docvault.service.storage.ObjectStoreException;
 import docvault.service.storage.S3DeleteList;
 import docvault.service.storage.S3ObjectStore;
 import docvault.service.storage.TestObjectStore;
 import io.vertx.core.json.JsonObject;
 import java.io.ByteArrayInputStream;
 import java.util.List;
-import java.util.Set;
 import org.junit.jupiter.api.Test;
 import software.amazon.awssdk.services.s3.model.ListObjectVersionsResponse;
 
@@ -72,7 +69,7 @@ class DeletionStorageTest {
         }
     }
 
-    /** The first task that cannot end stops the round, so the service is not ready (part 09). */
+    /** Each task gets on as far as it can, so only the entries in the list are missing. */
     @Test
     void allTasksWaitForAMissingListAndThenEnd() {
         try (TestDeletions test = new TestDeletions();
@@ -85,11 +82,8 @@ class DeletionStorageTest {
                 Rows upload = test.upload(user, 1);
                 test.plan(user, DeletionTarget.UPLOAD, upload.upload().value());
             }
-            assertThrows(ObjectStoreException.class, missing::check);
-            list.check();
-
             assertEquals("no_such_bucket", faultOfARound(test, store, missing));
-            assertEquals(Set.of("OBJECTS RUNNING", "NEW PLANNED"), Set.copyOf(test.states(user)));
+            assertEquals(List.of("OBJECTS RUNNING", "OBJECTS RUNNING"), test.states(user));
 
             test.run(test.rows, test.files, store, list).round();
             assertEquals(List.of("LISTED DONE", "LISTED DONE"), test.states(user));

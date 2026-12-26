@@ -11,7 +11,11 @@ public record CodeField(Name name, Enum<?> code) implements Field {
         METHOD("method"),
         JOB_TYPE("jobType"),
         JOB_STATE("jobState"),
-        FAILURE_CODE("failureCode");
+        FAILURE_CODE("failureCode"),
+
+        /** The role of a bucket, not its name. */
+        BUCKET("bucket"),
+        MARKER("marker");
 
         private final String key;
 

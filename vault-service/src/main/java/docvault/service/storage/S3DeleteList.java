@@ -12,12 +12,13 @@ import software.amazon.awssdk.services.s3.model.PutObjectRequest;
 public final class S3DeleteList implements DeleteList, AutoCloseable {
 
     /** Of each key of the list (docs/spec/02, section 12.1). */
-    private static final String PREFIX = "deleted/";
+    private static final String PREFIX = BucketRole.CONTROL.prefix();
 
     private static final String CONTENT_TYPE = "application/octet-stream";
 
     private final S3Client client;
     private final String bucket;
+    private final BucketGuard guard = new BucketGuard();
 
     private S3DeleteList(S3Client client, String bucket) {
         this.client = client;
@@ -43,6 +44,7 @@ public final class S3DeleteList implements DeleteList, AutoCloseable {
     /** The backup job reads this form of the name (docs/spec/02, section 12.1). */
     @Override
     public void add(LocalDate day, UUID name, byte[] entry) {
+        guard.requireOpen();
         PutObjectRequest request =
                 PutObjectRequest.builder()
                         .bucket(bucket)
@@ -56,13 +58,9 @@ public final class S3DeleteList implements DeleteList, AutoCloseable {
         }
     }
 
-    @Override
-    public void check() {
-        try {
-            client.listObjectsV2(request -> request.bucket(bucket).prefix(PREFIX).maxKeys(1));
-        } catch (RuntimeException e) {
-            throw StoreFaults.named(e);
-        }
+    /** Its answers open and close this list for writes. */
+    MarkedBucket marked() {
+        return new S3MarkedBucket(client, bucket, BucketRole.CONTROL, guard);
     }
 
     @Override

@@ -104,17 +104,47 @@ public final class TestObjectStore implements AutoCloseable {
         return open(bucket, appKey);
     }
 
+    /** As in the product: closed for writes until somebody asks for the marker. */
+    S3ObjectStore openUnknown(String bucket) {
+        return S3ObjectStore.open(settings(bucket, appKey), lookup());
+    }
+
+    S3DeleteList openUnknownList(String bucket) {
+        return S3DeleteList.open(settings(bucket, appKey), lookup());
+    }
+
     /** The delete list with the rights of the app. */
     public S3DeleteList openList() {
         return openList(CONTROL);
     }
 
     public S3DeleteList openList(String bucket) {
-        return S3DeleteList.open(settings(bucket, appKey), lookup());
+        return opened(S3DeleteList.open(settings(bucket, appKey), lookup()));
     }
 
     S3ObjectStore open(String bucket, StorageKey key) {
-        return S3ObjectStore.open(settings(bucket, key), lookup());
+        return opened(S3ObjectStore.open(settings(bucket, key), lookup()));
+    }
+
+    /** For a test that is not about the marker of the bucket. */
+    static S3ObjectStore opened(S3ObjectStore store) {
+        store.marked().answered(Optional.empty());
+        return store;
+    }
+
+    static S3DeleteList opened(S3DeleteList list) {
+        list.marked().answered(Optional.empty());
+        return list;
+    }
+
+    /** Both buckets belong to this installation, as after its first start. */
+    public void mark(UUID installation) {
+        for (BucketRole role : BucketRole.values()) {
+            byte[] marker = new BucketMarker(installation, role).json();
+            admin.putObject(
+                    request -> request.bucket(role.toString()).key(BucketMarker.KEY),
+                    RequestBody.fromBytes(marker));
+        }
     }
 
     /** For planted objects, and to look at what the server really holds. */
@@ -217,6 +247,8 @@ public final class TestObjectStore implements AutoCloseable {
                 admin.putObject(
                         request -> request.bucket(VAULT).key("TEST-ready"),
                         RequestBody.fromString("TEST-ready")));
+        // A bucket with an object does not look like a new one.
+        admin.deleteObject(request -> request.bucket(VAULT).key("TEST-ready"));
     }
 
     private void untilItWorks(Runnable call) throws InterruptedException {

@@ -356,7 +356,7 @@ Rules for the second wall:
 | Deletion task | ID, vault ID, `sub`, target type and ID, step, state, times | (nothing) |
 | Idempotency key | `sub`, hash of the key, check value of the request, route name, record ID, end time | (nothing) |
 | Mail queue (later) | ID, `sub`, message code, state, times | (nothing) |
-| Installation | ID of the installation, time of the marker, server of the ID | (nothing) |
+| Installation | ID, one row, time of the marker, server of the ID | (nothing) |
 | Runner state | Runner ID, version, times, age of the virus signatures, number of sandboxes | (nothing) |
 | Access log | Number, time, random log ID of the user, action, reason of a lock, record ID, session ID | (no content) |
 | Corpus | All: it is public. Also who approved and when | The approval signs the file hash and all fields of FR-51. The signing key is a server secret. It protects against a changed database, not against a stolen server secret |
