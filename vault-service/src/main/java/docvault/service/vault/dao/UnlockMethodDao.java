@@ -172,13 +172,12 @@ public class UnlockMethodDao {
         };
     }
 
-    /** Nobody can open a label without its key again, so this is a fault and no empty answer. */
     private static LockedLabel readLabel(ResultSet row) throws SQLException {
         byte[] lockedKey = row.getBytes("locked_key");
-        if (lockedKey == null) {
-            throw new IllegalStateException("a label has no data key");
-        }
         MethodId method = new MethodId(row.getObject("method_id", UUID.class));
+        if (lockedKey == null) {
+            return new LockedLabel(method, row.getBytes("locked_content"), Optional.empty());
+        }
         DataKeyName name =
                 new DataKeyName(
                         "unlock_method",
@@ -188,8 +187,12 @@ public class UnlockMethodDao {
         return new LockedLabel(
                 method,
                 row.getBytes("locked_content"),
-                new LockedDataKey(
-                        row.getObject("id", UUID.class), name, row.getInt("epoch"), lockedKey));
+                Optional.of(
+                        new LockedDataKey(
+                                row.getObject("id", UUID.class),
+                                name,
+                                row.getInt("epoch"),
+                                lockedKey)));
     }
 
     private static StoredMethod read(ResultSet row) throws SQLException {

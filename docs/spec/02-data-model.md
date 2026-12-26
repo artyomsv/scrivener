@@ -333,7 +333,7 @@ Notes:
 - A new vault code or recovery key replaces the old one in **one** transaction: delete the old row, set the new row `ACTIVE`, start the key change. So the first unique index never fails, and no column "replaces" is needed.
 - Both indexes count per vault. Partner access (FR-07) needs own methods for each member, so its design must add the member to both indexes.
 - The two indexes hold the upper limit of L09. The lower limit (one `ACTIVE` method of each kind in an `ACTIVE` vault) is a rule of the service, because one row cannot check it. Only a restore can break it for a short time (section 14.3).
-- In `SETUP`, the first method has no label yet, because no vault key exists. The browser sends the label after the first `ENROL_METHOD`. The first label has a data key with version 1, and each change the next one (rule K6).
+- In `SETUP`, the first method has no label yet, because no vault key exists. The browser sends the label after the first `ENROL_METHOD`. A recovery key that is made with an open vault gets a content with its number at once, also without a label. The first content has a data key with version 1, and each change the next one (rule K6).
 
 ### 6.3 `V8__vault_methods_and_keys.sql`: data keys and key change
 
@@ -1195,7 +1195,8 @@ interface VaultContentV1 {
   persons: { personId: string; name: string; role: 'PRIMARY' | 'PARTNER' | 'CHILD' | 'OTHER'; birthYear?: number }[];
 }
 // vault.unlock_method
-interface UnlockMethodContentV1 { label: string; keyNumber?: number }      // keyNumber: only RECOVERY_KEY
+// label: missing for a recovery key that got only its number. keyNumber: only RECOVERY_KEY
+interface UnlockMethodContentV1 { label?: string; keyNumber?: number }
 
 // vault.upload
 interface UploadContentV1 {

@@ -23,13 +23,13 @@ public record MethodView(
         String label,
         Integer keyNumber) {
 
-    /** For a closed vault, or for a method that has no label yet. */
+    /** For a closed vault, or for a method that has no locked content yet. */
     static MethodView of(StoredMethod method) {
         return of(method, null, null);
     }
 
     static MethodView of(StoredMethod method, UnlockMethodContentV1 content) {
-        return of(method, content.label(), content.keyNumber().orElse(null));
+        return of(method, content.label().orElse(null), content.keyNumber().orElse(null));
     }
 
     /** With its label, when the map of the open vault has one. */
