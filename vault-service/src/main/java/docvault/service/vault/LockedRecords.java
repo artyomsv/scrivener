@@ -55,6 +55,9 @@ public class LockedRecords {
     /**
      * For a list in which one damaged record must not hide the others.
      *
+     * <p>It knows only the current vault key. A data key of an older epoch does not open and looks
+     * damaged, so a key change in batches must add the old key here first.
+     *
      * @return empty when the content or its data key is damaged or lost
      */
     public <T> Optional<T> openIfWhole(
@@ -69,7 +72,9 @@ public class LockedRecords {
         try {
             return Optional.of(open(vault, format, record));
         } catch (Refusal e) {
-            if (e.getCause() instanceof NotOpened) {
+            // An older build does not know a newer format. Such a record is whole.
+            if (e.getCause() instanceof NotOpened fault
+                    && fault.reason() == NotOpened.Reason.NOT_OPENED) {
                 return Optional.empty();
             }
             throw e;

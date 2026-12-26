@@ -1324,6 +1324,8 @@ Names the thing and the result: "Delete TEST-letter.pdf? The file, its text and 
 | One document of a split scan | "The original scan stays until its last document is deleted." |
 | Text was sent to an AI provider | "The provider can keep the text for (time)." |
 | Year | Number of documents, type the year to confirm. If the return has frozen copies: "0 frozen copies of this year are deleted too", with their filing dates, and the call with `?confirm=frozen` |
+| Year with `contentDamaged` | "This year cannot be opened. Only the entry of the year and its return are deleted. All documents stay." No year to type, because nobody knows it. The frozen copies as above |
+| Year that is in the list twice | "This year is in the list twice. Only this entry and its return are deleted. All documents stay." Type the year to confirm. The frozen copies as above |
 
 ### 14.7 Error screens
 

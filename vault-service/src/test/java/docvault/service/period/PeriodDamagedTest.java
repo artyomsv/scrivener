@@ -60,6 +60,21 @@ class PeriodDamagedTest {
 
     private static final String LOST_KEY = "DELETE FROM vault.data_key WHERE record_id = '%s'";
 
+    /** The first byte is the version of the format (docs/spec/01, section 5). */
+    private static final String NEWER_CONTENT =
+            """
+            UPDATE vault.period
+               SET locked_content = set_byte(locked_content, 0, 2)
+             WHERE id = '%s'
+            """;
+
+    private static final String NEWER_KEY =
+            """
+            UPDATE vault.data_key
+               SET locked_key = set_byte(locked_key, 0, 2)
+             WHERE record_id = '%s'
+            """;
+
     private static TestUsers users;
 
     @Inject OpenVaults vaults;
@@ -131,6 +146,18 @@ class PeriodDamagedTest {
                 years().stream().map(year -> year.getInteger("year")).toList());
         assertRefused(
                 409, "state_conflict", browser.create(ReadingPack.RETURN_YEAR, ReadingPack.ID));
+    }
+
+    /** After a step back to an older build. The year is whole, so nobody may add it again. */
+    @ParameterizedTest
+    @ValueSource(strings = {NEWER_CONTENT, NEWER_KEY})
+    void aNewerFormatIsNoDamage(String newer) throws Exception {
+        PeriodId period = users.asUser(sub, TestPeriods::add);
+        change(newer, period);
+
+        assertRefused(500, "internal_error", browser.getAll(""));
+        assertRefused(
+                500, "internal_error", browser.create(ReadingPack.RETURN_YEAR, ReadingPack.ID));
     }
 
     /** A key of a newer epoch does not open here, but nothing is damaged. */
