@@ -13,6 +13,7 @@ vault.vault,version,READABLE,Vault,version
 vault.vault,epoch,READABLE,Vault,key epoch
 vault.vault,method_list_check,READABLE,Vault,check value of the method list
 vault.vault,locked_content,LOCKED,Vault,Name
+vault.vault,last_key_number,READABLE,Vault,last key number
 vault.vault,created_at,READABLE,Vault,times
 vault.vault,updated_at,READABLE,Vault,times
 vault.unlock_method,id,READABLE,Unlock method,ID

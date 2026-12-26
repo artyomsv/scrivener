@@ -276,13 +276,18 @@ Order. Each step stops the job on an error:
 7. Page size: a side above 5,000 mm (T), or a picture above 100 million pixels (L47), gives `page_too_large`. The test uses the size in the header, before the picture is unpacked. A side of exactly 5,000 mm is permitted. The entry `UserUnit` of a PDF does not count, because PDFium does not use it.
 8. Per page: test the text layer (6.1). Look for a bank tax statement (attachment or barcode on the first pages) and report only "found" or "not found".
 
-Steps 4 to 8 run in the pdf worker (04, section 20.2). It gives type, pages and sizes first, and then one line per page. `main` ends it when one of these times (T) is over: 20 s for the first answer, 10 s for each page, 50 s for the file. It may use 2 GiB of address space, half of the memory of the sandbox (L38).
+Steps 4 to 8 run in the pdf worker (04, section 20.2). It gives type, pages and sizes first, and then one line per page. `main` ends it when one of these times (T) is over: 20 s for its start, 20 s for the first answer, 10 s for each page, 50 s for the file. It may use 2 GiB of address space, half of the memory of the sandbox (L38).
 
-- No first answer, or a worker that dies before it: `file_damaged`.
+- A worker says that it is ready before it opens the file. Without this word the fault is ours: `internal_error`.
+- No first answer after it, or a worker that dies before it: `file_damaged`.
 - A page that takes too long or ends the worker has no usable text layer, so OCR reads its picture. A new worker goes on with the next page.
 - When the time of the file is over, all pages that nobody looked at count as pages without a text layer.
 - A blank page counts as usable, because it needs no OCR.
-- An answer that breaks the form gives `internal_error`.
+- An answer that breaks the form or a limit gives `internal_error`. So does a new worker that says something else about the file than the first one.
+
+PDFium believes the number of pages in the file. A file with more pages than its number would lose a part of a paper, and nobody would know. So the worker also counts the pages itself, in a copy without the numbers. More pages than the number: `file_damaged`.
+
+**Known limit.** A page whose content cannot be unpacked looks blank to PDFium. It counts as blank, and nobody gets a warning. The picture of the page is empty too.
 
 Result: `mediaType`, `pageCount`, `pages[]`, `statementFound`.
 
@@ -332,14 +337,15 @@ How the tests count (`docproc/docproc/text_layer.py`):
 - **No number is guessed.** When a number has two readings, the page gives no text and goes to OCR. The reading says why. This is so in these cases:
   - Two digits of one text have a gap of more than 0.05 of the smaller size between them, and the other gaps of the number are smaller. For two texts any gap from 0.05 to 0.15 is enough.
   - A number ends at its point and more digits come right behind it (`1'234.` and `50`).
-  - Two or more small digits stand higher, lower or on the line right behind a number, up to 1.0 of its size: they can be its cents (`100` and a raised `50`). One raised digit is the sign of a note.
+  - Two or more small digits stand higher, lower or on the line right behind a number, up to 1.0 of its size: they can be its cents (`100` and a raised `50` or `.50`). One raised digit is the sign of a note, but not behind a point (`0.` and a raised `5`).
   - Digits of two sizes touch.
-  - Two digits that stand alone have a gap below 1.5, or three or more stand on one line with any gap. A form can have a box for each digit. A row of columns with one digit each goes to OCR too.
+  - Two digits that stand alone have a gap below 3.0, or three or more stand on one line with any gap. White space of the file between two of them says that they are two numbers. The page number `1 / 3` is no doubt when nothing else is on its line. A form can have a box for each digit. A row of columns with one digit each goes to OCR too.
   - A point, a comma or a sign for thousands stands alone between two numbers.
   - Two numbers stand on each other.
   - 1 to 3 digits and then 3 digits have a gap that is as wide as a letter, and the file has no space there. `1 000.00` and a quantity beside its price look the same then.
   - A number stands a little beside its line and fits to another line too, or it touches a text of another line. Or a large number stands beside two lines of small text.
   - A number is not straight. There are no gaps to measure.
+- **What this reader guarantees, and what not.** It does not join, tear or move a number in the cases above and in all pages that our tests make. It is no proof for each strange page. Known limit: two single digits with a gap of 3.0 or more stay two numbers, also when they are one number in very wide boxes. So do two boxes with white space of the file between them: the texts `1 ` and `2 ` give `1 2`. White space does not help when three digits stand alone. A new strange shape becomes a ticket. The real protection is the check by the person beside the picture, and the comparison of sums.
 - **What stays in parts.** A minus can stand apart from its number: `- 100.00` and `100.00 -`. So can the begin of a number with a gap behind its sign for thousands: `1' 234.50` stays two words. A program that reads values must look at the word before and behind a number. When it is not sure, it asks the person.
 - Text in another direction than the page passes the same checks, as if the page is turned to it.
 - **Words come from the places of the letters.** White space in the file ends a word. So does a letter that stands more than 0.1 of the size of the text higher or lower, or more than 0.15 of it before the begin of the last letter. So `100` with a raised `2` of a note becomes `100 2` and not `1002`.
@@ -769,7 +775,7 @@ Each write to a document, a value set or a duplicate decision changes the facts 
 4. "Counts as checked" is calculated at reading time from the `Operand.valueId` list. It is not stored.
 5. The core calls the pack once per change. A result of a pack is never an input of the same call, so there is no loop.
 
-All writes of one vault that touch documents or values run one after the other (a lock in `OpenVault`). There is one instance, so this is enough. The versions in the database stay as the second wall.
+All writes of one vault that touch documents or values run one after the other: each transaction locks the idempotency key if the request has one, then the row of the vault, and then the rows of the records (part 02, rule R4). The versions in the database stay as the second wall.
 
 ---
 

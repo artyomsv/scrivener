@@ -1,8 +1,8 @@
 """Runs a worker that parses a file, as its own process (part 04, section 20.2).
 
 It starts as a new program, so nothing of the memory of "main" is in it: no key and no packet. It gets
-only its words. The user is the same, so a file that takes it over can still look into /proc: the wall
-is the sandbox. It answers with lines on a pipe.
+only its words. The user is the same, but "main" is not readable (program.py). It answers with lines on
+a pipe.
 """
 
 import os
@@ -15,8 +15,11 @@ from collections.abc import Iterator
 from contextlib import suppress
 from pathlib import Path
 
+from docproc.leftovers import end_leftovers
+
 _FOLDER = Path(__file__).parents[1]
 _CHUNK = 65_536
+READY = "ready"  # the first line of each worker, before it looks at its file
 
 
 class WorkerDied(Exception):
@@ -41,6 +44,11 @@ class Worker:
             stderr=subprocess.DEVNULL,
             start_new_session=True,
         )
+
+    def wait_until_ready(self, seconds: float) -> None:
+        """WorkerDied here is a fault of ours and not of the file."""
+        if self.line(seconds) != READY.encode():
+            raise WorkerDied
 
     def line(self, seconds: float) -> bytes | None:
         """None: the worker ended well."""
@@ -76,14 +84,15 @@ class Worker:
             raise WorkerDied
 
     def close(self) -> None:
-        """Also ends what the worker started in its group. The rest ends with the container."""
+        """Also ends all that the worker started. JobFailed when something of it stays."""
         with suppress(ProcessLookupError):
             os.killpg(self._process.pid, signal.SIGKILL)
-        # A child that left the group can hold the dead worker with "ptrace". Nobody waits for that.
-        with suppress(subprocess.TimeoutExpired):
-            self._process.wait(5)
         assert self._process.stdout is not None
-        self._process.stdout.close()
+        try:
+            end_leftovers()
+            self._process.wait()  # It has ended, so this only tells it to "subprocess".
+        finally:
+            self._process.stdout.close()
 
 
 def lines(worker: Worker, first_seconds: float, seconds: float, end: float) -> Iterator[bytes]:

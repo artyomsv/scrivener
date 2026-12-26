@@ -26,4 +26,12 @@ public final class MemoryList implements DeleteList {
         entries.put(name, new String(entry, StandardCharsets.UTF_8));
         after.run();
     }
+
+    @Override
+    public void check() {
+        before.run();
+        fault.ifPresent(found -> {
+            throw new ObjectStoreException(found);
+        });
+    }
 }

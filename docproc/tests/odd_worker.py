@@ -13,6 +13,9 @@ def main(kind: str) -> None:
             print(json.dumps([sorted(os.environ), os.getcwd()]), flush=True)
         case "files":
             print(json.dumps(sorted(os.listdir("/proc/self/fd"))), flush=True)
+        case "ready":
+            print("ready", flush=True)
+            time.sleep(600)
         case "silent":
             time.sleep(600)
         case "endless":

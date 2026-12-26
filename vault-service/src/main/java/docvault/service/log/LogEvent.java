@@ -16,6 +16,11 @@ public enum LogEvent {
     INSTANCE_LOCK_WAITS,
     INSTANCE_LOCK_TAKEN,
     INSTANCE_LOCK_LOST,
+
+    /** S3 does not answer, or not as it should. The service runs on and is not ready. */
+    STORAGE_AWAY,
+
+    STORAGE_BACK,
     REQUEST_ENDED,
 
     /** Only for a fault of our own, with the class of its cause. */
@@ -37,6 +42,11 @@ public enum LogEvent {
 
     /** The key is overwritten, but somebody who should know it had a fault. */
     VAULT_CLOSE_FAILED,
+
+    /**
+     * The label and the number of an unlock method cannot be opened. The user can write them again.
+     */
+    METHOD_CONTENT_DAMAGED,
 
     /** A record of a library. Only LibraryLog writes it. */
     LIBRARY;

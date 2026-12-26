@@ -156,7 +156,7 @@ class LockAndUnlockTest {
         assertEquals(List.of("STARTED", "USED", "USED", "USED"), user.checks());
         assertEquals(before, user.accessLog());
 
-        user.change("DELETE FROM vault.data_key");
+        user.change("DELETE FROM vault.data_key WHERE record_type = 'vault'");
         assertEquals(200, browser.test(PAPER, paper, TestKeys.RECOVERY_KEY).statusCode());
         assertEquals(List.of("ACTIVE"), user.texts("SELECT state FROM vault.vault"));
     }

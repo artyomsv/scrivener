@@ -186,8 +186,7 @@ def test_a_gap_or_another_line_ends_a_word(
         (0.51, 10, True, None),  # above 0.05 of the size it can be two numbers
         (0.26, 5, True, None),  # of the smaller one
         (1.49, 10, True, None),
-        (15.1, 10, True, ["1", "2"]),
-        (14.9, 10, True, None),  # two boxes of a form
+        (1.51, 10, True, ["1", "2"]),  # the line of the layout looks for the boxes of a form
         (0.51, 10, False, None),
         (-1.51, 10, True, None),
     ],

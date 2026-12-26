@@ -4,6 +4,9 @@ from typing import BinaryIO
 
 PDF, JPEG, PNG = "application/pdf", "image/jpeg", "image/png"
 
+# 5,000 mm in points. PDFium keeps a size in 32 bits, so it is a little more than the file says.
+MAX_SIDE_OF_PDF = 5000 / 25.4 * 72 + 0.01
+
 _HEAD = 1024
 # What some programs write before a PDF.
 _BEFORE_A_PDF = b"\xef\xbb\xbf \t\r\n\f\0"

@@ -68,6 +68,15 @@
         ],
         "type": "object"
       },
+      "DeviceType": {
+        "enum": [
+          "DESKTOP",
+          "PHONE",
+          "TABLET",
+          "OTHER"
+        ],
+        "type": "string"
+      },
       "FilingChange": {
         "properties": {
           "remove": {
@@ -168,11 +177,39 @@
         "format": "date-time",
         "type": "string"
       },
+      "ItemsPeriodView": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PeriodView"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
       "ItemsProviderView": {
         "properties": {
           "items": {
             "items": {
               "$ref": "#/components/schemas/ProviderView"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "ItemsSessionView": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SessionView"
             },
             "type": "array"
           }
@@ -299,6 +336,17 @@
         ],
         "type": "object"
       },
+      "MethodChange": {
+        "properties": {
+          "label": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "label"
+        ],
+        "type": "object"
+      },
       "MethodKind": {
         "enum": [
           "VAULT_CODE",
@@ -316,14 +364,24 @@
       },
       "MethodView": {
         "properties": {
+          "contentDamaged": {
+            "type": "boolean"
+          },
           "createdAt": {
             "$ref": "#/components/schemas/Instant"
           },
           "id": {
             "$ref": "#/components/schemas/UUID"
           },
+          "keyNumber": {
+            "format": "int32",
+            "type": "integer"
+          },
           "kind": {
             "$ref": "#/components/schemas/MethodKind"
+          },
+          "label": {
+            "type": "string"
           },
           "lastUsedAt": {
             "$ref": "#/components/schemas/Instant"
@@ -390,6 +448,22 @@
         ],
         "type": "object"
       },
+      "NewPeriod": {
+        "properties": {
+          "packId": {
+            "type": "string"
+          },
+          "year": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "year",
+          "packId"
+        ],
+        "type": "object"
+      },
       "NewVault": {
         "properties": {
           "restart": {
@@ -415,6 +489,53 @@
         },
         "required": [
           "fieldId"
+        ],
+        "type": "object"
+      },
+      "PeriodFiling": {
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/UUID"
+          },
+          "state": {
+            "$ref": "#/components/schemas/FilingState"
+          }
+        },
+        "required": [
+          "id",
+          "state"
+        ],
+        "type": "object"
+      },
+      "PeriodView": {
+        "properties": {
+          "filing": {
+            "$ref": "#/components/schemas/PeriodFiling"
+          },
+          "id": {
+            "$ref": "#/components/schemas/UUID"
+          },
+          "packId": {
+            "type": "string"
+          },
+          "support": {
+            "$ref": "#/components/schemas/YearSupport"
+          },
+          "version": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "year": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "version",
+          "year",
+          "packId",
+          "support"
         ],
         "type": "object"
       },
@@ -538,6 +659,41 @@
         ],
         "type": "string"
       },
+      "SessionView": {
+        "properties": {
+          "current": {
+            "type": "boolean"
+          },
+          "deviceType": {
+            "$ref": "#/components/schemas/DeviceType"
+          },
+          "id": {
+            "$ref": "#/components/schemas/UUID"
+          },
+          "idleEndsAt": {
+            "$ref": "#/components/schemas/Instant"
+          },
+          "lastActiveAt": {
+            "$ref": "#/components/schemas/Instant"
+          },
+          "startedAt": {
+            "$ref": "#/components/schemas/Instant"
+          },
+          "totalEndsAt": {
+            "$ref": "#/components/schemas/Instant"
+          }
+        },
+        "required": [
+          "id",
+          "current",
+          "deviceType",
+          "startedAt",
+          "lastActiveAt",
+          "idleEndsAt",
+          "totalEndsAt"
+        ],
+        "type": "object"
+      },
       "StartCheck": {
         "properties": {
           "methodId": {
@@ -560,6 +716,9 @@
         "format": "uuid",
         "pattern": "[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{12}",
         "type": "string"
+      },
+      "UserActivity": {
+        "type": "object"
       },
       "VaultState": {
         "enum": [
@@ -598,6 +757,14 @@
           "methods"
         ],
         "type": "object"
+      },
+      "YearSupport": {
+        "enum": [
+          "FULL",
+          "ARCHIVE_ONLY",
+          "NOT_SUPPORTED"
+        ],
+        "type": "string"
       }
     }
   },
@@ -729,6 +896,83 @@
         "x-needs": "A"
       }
     },
+    "/api/periods": {
+      "get": {
+        "operationId": "periodList",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ItemsPeriodView"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "x-needs": "V"
+      },
+      "post": {
+        "operationId": "periodCreate",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewPeriod"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PeriodView"
+                }
+              }
+            },
+            "description": "Created"
+          }
+        },
+        "x-errors": [
+          "state_conflict",
+          "year_not_supported"
+        ],
+        "x-idempotent": true,
+        "x-needs": "V"
+      }
+    },
+    "/api/periods/{periodId}": {
+      "get": {
+        "operationId": "periodGet",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "periodId",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/UUID"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PeriodView"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "x-needs": "V"
+      }
+    },
     "/api/periods/{periodId}/filing": {
       "post": {
         "operationId": "filingCreate",
@@ -838,6 +1082,34 @@
         "x-needs": "L"
       }
     },
+    "/api/vault/activity": {
+      "post": {
+        "operationId": "sessionKeepOpen",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UserActivity"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Me"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "x-needs": "V"
+      }
+    },
     "/api/vault/checks": {
       "post": {
         "operationId": "checkStart",
@@ -944,6 +1216,16 @@
     "/api/vault/methods": {
       "post": {
         "operationId": "methodAdd",
+        "parameters": [
+          {
+            "description": "A passed check. Needed when an enrolled method goes away",
+            "in": "header",
+            "name": "X-Docvault-Check",
+            "schema": {
+              "$ref": "#/components/schemas/UUID"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -968,12 +1250,97 @@
         },
         "x-errors": [
           "fresh_check_required",
+          "key_change_running",
+          "method_list_damaged",
           "not_found",
           "state_conflict",
           "vault_locked"
         ],
         "x-idempotent": true,
         "x-needs": "S"
+      }
+    },
+    "/api/vault/methods/{methodId}": {
+      "patch": {
+        "operationId": "methodChange",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "methodId",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/UUID"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MethodChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MethodView"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "x-errors": [
+          "not_found"
+        ],
+        "x-needs": "V"
+      }
+    },
+    "/api/vault/sessions": {
+      "get": {
+        "operationId": "sessionList",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ItemsSessionView"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "x-needs": "L"
+      }
+    },
+    "/api/vault/sessions/{sessionId}": {
+      "delete": {
+        "operationId": "sessionEnd",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sessionId",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/UUID"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "x-errors": [
+          "not_found"
+        ],
+        "x-needs": "L"
       }
     }
   }

@@ -274,11 +274,12 @@ check   = HMAC-SHA-256(key, message)
 - The list holds only methods in state `ENROLLED` or `ACTIVE`. An `UNTESTED` method has no key and opens nothing.
 - The times and the label are not in the list. The label is locked content with its own check data.
 - The value is written in the same transaction as each change of the list.
-- The table is read once, and this read is checked. The service makes its change on this checked list in memory, and it makes the new value from it, never from a second read. A public key for a new sealing also comes only from this list. If somebody changed the table in the meantime, the table does not fit the new value, and the next use of the list finds it. Before the first vault key there is no value to check: then the list holds only the method that is enrolled now.
+- The new value comes from one read, and this read is checked. The service makes its change on this checked list in memory, and it makes the new value from it, never from a second read. The public key of a method that stays comes only from this list. If somebody changed the table in the meantime, the table does not fit the new value, and the next use of the list finds it. Before the first vault key there is no value to check: then the list holds only the method that is enrolled now.
 
 | When | If the value is wrong |
 |---|---|
 | At each unlock, and when a `DORMANT` vault opens again, after the vault key is open | The vault stays closed. No session, no new key. The user gets `method_list_damaged` |
+| Before `TEST_METHOD` answers that the vault has a working method of this kind already | Check `FAILED`, `method_list_damaged`. That method can be a planted row |
 | Before each new sealing and each key change | The transaction is rolled back, `method_list_damaged` |
 | Before a fresh check | The check becomes `FAILED`, `method_list_damaged`. A changed public key could belong to an attacker |
 
@@ -330,7 +331,7 @@ Both have the same form. The check group is different, so the browser sees which
 | Secret | 20 random bytes (160 bits), made in the browser | same |
 | Text | 32 characters Crockford Base32, highest bits first, 8 groups of 4, joined with `-`. Alphabet `0123456789ABCDEFGHJKMNPQRSTVWXYZ`. Then `-` and the check group: 36 characters without the `-` | same |
 | Check group | 4 characters = first 20 bits of SHA-256(ASCII `docvault vault code check v1` + the 20 bytes) | 4 characters = first 20 bits of SHA-256(ASCII `docvault recovery check v1` + the 20 bytes) |
-| Key number | None | `INT`, 1 for the first recovery key of the vault, then +1. Printed, and stored in the locked label |
+| Key number | None | `INT`, 1 for the first recovery key of the vault, then +1. Printed, and stored in the locked content when the key is made, also without a label. It stays when the label changes. No paper of an `UNTESTED` key exists, so the key that replaces it takes its stored number. A key that was `ENROLLED` counts also when it is gone, because its paper can exist. So the vault row keeps the highest number so far in `last_key_number`. This column says only how many recovery keys there were. It never goes down. A recovery key without a stored number, because the vault was closed when it was made, has number 1. If a damaged content is written again, the true number is not known. The newest key has the highest number so far, so the service takes `last_key_number`, or one less for an `ACTIVE` key with an unfinished one beside it. This is wrong only if a newer key was made and removed again. Then another paper can have the same number, and the creation day, printed and on the page, says which paper it is. A recovery key with a damaged content can be replaced without the repair: its number is not known, so the new key takes `last_key_number` + 1. A restore of the database also brings back an older `last_key_number`, so after it two papers can have the same number. So a closed vault can make only the first key, or replace an `UNTESTED` key without a stored number. Else it answers `vault_locked` |
 | Date | Not a part of the code. The creation day is readable in the method row | Creation day. Printed. The same day is readable in the method row |
 | QR code | None | `DV1:` + 32 characters + 4 characters of the check group + `:` + key number. The last part is missing if the number is not known. No URL |
 | Kept by the user | In a password app, or on paper | On paper |
@@ -525,10 +526,10 @@ Order of the pages: part 08 (P02). Order of the calls:
 | 4, session still open | Vault code `ENROLLED` | Step 5. If the user did not save the code: start again (below), then step 3 |
 | 4, session ended | Vault code `ENROLLED`, vault closed | Start again (below), then step 3 |
 | 5 | Vault code `ACTIVE` | Unlock with the vault code, then step 6 |
-| 6 | Recovery key `ENROLLED`, but the 20 bytes are gone from the browser | Unlock with the vault code. The app makes a **new** recovery key with `replaces`. POST `/api/vault/methods` first removes the old one with a key change, because an old printout could exist. This ends at once, because the vault has no data |
+| 6 | Recovery key `ENROLLED`, but the 20 bytes are gone from the browser | Unlock with the vault code. The app makes a **new** recovery key with `replaces`. POST `/api/vault/methods` first removes the old one with a key change, because an old printout could exist. So the call needs the open vault and the check `REPLACE_RECOVERY_KEY` (16.1): the user enters the vault code once more. The change ends at once, because the vault has no data |
 | 7, lost answer | Both `ACTIVE` | `/api/me` says `LOCKED` or `OPEN` |
 
-**Start again:** only an `ACTIVE` method can unlock. A user in `SETUP` without a tested vault code, or who lost it, cannot open the vault. No data can exist in `SETUP`. So POST `/api/vault` with the field `restart: true` ends the sessions, deletes the vault in `SETUP` and makes a new one with a new vault ID. Without the field, or in another state, the answer is `vault_exists`. The UI says that a code that was saved before is of no use now, and that the user can delete this entry in the password app. The user name text is the same (8.1), so many password apps offer to overwrite the old entry. Here this is right.
+**Start again:** only an `ACTIVE` method can unlock. A user in `SETUP` without a tested vault code, or who lost it, cannot open the vault. No data can exist in `SETUP`. So POST `/api/vault` with the field `restart: true` ends the sessions, deletes the vault in `SETUP` and makes a new one with a new vault ID. All this is one transaction, and the vault leaves the memory after it. This also holds when the vault code is `ACTIVE` already, because the user can lose it before the recovery key is tested. A test that ends the set-up at the same moment wins or finds no vault. Without the field, or in another state, the answer is `vault_exists`. The UI says that a code that was saved before is of no use now, and that the user can delete this entry in the password app. The user name text is the same (8.1), so many password apps offer to overwrite the old entry. Here this is right.
 
 ---
 
@@ -571,7 +572,8 @@ valid         = now < idle_ends_at          (now = clock of the database)
 - `docvault.session.login-max` must be equal to the maximum session time of the Keycloak realm. So a vault session never lasts longer than the login. The login time is the claim `auth_time`.
 - `total_ends_at` is cut to whole milliseconds, because `locked_vault_key` is bound to it (section 4.3). If it is not after `now`, or the token has no `auth_time`, the login has ended for us: `login_required`, and no row is written.
 - Only a request with `X-Docvault-Activity: user` moves the idle end. The UI sends it for clicks, typing and page changes, max one request per 30 s (T) for this purpose. Polling, uploads in the background and `/api/me` never send it.
-- The update skips a gain of less than 15 s (T), to save writes. It never changes an ended row:
+- POST `/api/vault/activity` ("Stay open") has no statement of its own. The check of 10.4 moves the idle end, as for each path with state V, and the path answers with the ends that are true now. Without the header nothing moves. A session that is over gets `vault_locked`, and nothing wakes it up.
+- The update skips a gain of less than 15 s (T), to save writes. So `last_active_at`, and `lastActiveAt` in the list, stops in the last 15 minutes before the total end: the idle end is the total end then and cannot move. It never changes an ended row:
 
 ```sql
 UPDATE session.vault_session
@@ -614,9 +616,12 @@ The technical log gets only the kind. A vault without another session then leave
 | Logout, back-channel logout | All with this `sub` and `sid` | `LOGOUT` |
 | Another login with the same cookie | This one | `LOGIN_CHANGED`. In the access log only when it is the same user (10.4) |
 | Key change | All others | `METHOD_REMOVED` |
+| `restart: true` in `SETUP` (9.1) | All of the vault | `METHOD_REMOVED` |
 | Account deletion | All of the user | `ACCOUNT_CLOSING` |
 | New unlock in the same browser | The old row of this cookie | `USER_LOCK`. If the row had ended before and waits for the sweep: `IDLE` or `TOTAL`. If it is of an older login of the same user: `LOGIN_CHANGED` |
 | A fault after the transaction of an unlock | The new row, whose cookie nobody has | `UNLOCK_FAILED` |
+
+An end from the list writes `USER_ENDED_SESSION` also for a session of an older login of the user. This is on purpose: the person chose it, and no other login sent its cookie.
 
 Each of these events writes `IDLE` or `TOTAL` for a row whose time was over before it came.
 
@@ -632,6 +637,12 @@ Order of a lock:
 `POST /api/vault/lock` needs only the login. It answers 204 also if nothing was open. Step 1 must not wait for a running operation of the same vault. Step 2 runs in another thread. If step 1 fails, the cookie stays, so the browser can try again. `VaultLock` of the package `session` does this for all events of the table.
 
 `THIS` ends only a row of the user who asks. The cookie of another user is deleted, and the session of this other user stays.
+
+**The list of sessions** (class `SessionList`) needs only the login, so a person can end the session of a lost device without an unlock.
+
+- It holds the rows of the user that have not ended, the newest one first. It never holds the lookup ID, the `sid` or a user agent. `current` is true for the row with the cookie **and** the `sid` of the request. The list only reads: a cookie of another login ends nothing here.
+- The end of one session takes the order of a lock. If the row has the cookie of this browser, the answer also deletes this cookie. The vault key leaves the memory when no other session is left.
+- An ID that this user does not have is `not_found`, the same for the ID of another user and for a random one. A row whose time was over and that waits for the sweep is not in the list, but its end works and writes `IDLE` or `TOTAL`.
 
 What is still running at the lock:
 
@@ -873,9 +884,9 @@ What it does not stop: bad JavaScript in our own origin can show a false dialog,
 
 **Step 1, one transaction.** The service holds the write side of the vault lock from before the transaction until after the change in memory.
 
-1. `SELECT ... FROM vault.vault WHERE id = :vaultId FOR UPDATE`. The epoch must be `e`.
+1. `SELECT ... FROM vault.vault WHERE id = :vaultId FOR NO KEY UPDATE`. The epoch must be `e`.
 2. Set the check to `USED`: `TEST_METHOD` at the end of a replacement, `REPLACE_VAULT_CODE` or `REPLACE_RECOVERY_KEY` for an unfinished method.
-3. Verify the check value of the method list with `K(e)`. Wrong: `method_list_damaged`, roll back.
+3. Verify the check value of the method list with `K(e)`. Wrong: `method_list_damaged`, roll back. The line `SECURITY_ALARM` has its own transaction after that. Steps 4, 6 and 8 use only this checked list, and not a second read (6.2).
 4. In a replacement: delete the old method first, then set the new one to `ACTIVE`. After a restore: delete the methods on the delete list. In each case: delete all methods that are not `ACTIVE` now.
 5. Make `K(n)` and set `vault.epoch = n`. This comes before the next steps, because the trigger of part 02 refuses each other epoch.
 6. For each method that stays: seal `K(n)` to its public key, set its epoch to `n`.
@@ -886,7 +897,11 @@ What it does not stop: bad JavaScript in our own origin can show a false dialog,
 11. Write the access log. Commit.
 12. In memory: `vaultKey = K(n)`, `oldVaultKey = K(e)`. Release the lock.
 
+**Between the commit and step 12** the database has epoch `n` and the memory has `e`. The vault is open in this time: the check at the start of a request (10.4) reads the epoch of the session and of the vault in one statement, and it accepts `n` while the change runs, and `e` after it. So no request gets `vault_locked` for a session that is valid. This is no permission to use the key: each use waits for the lock and asks the database again (11.2).
+
 A `POST /methods` that removes an unfinished method writes its new `UNTESTED` row after step 4, in the same transaction.
+
+**In `SETUP`** the vault has only the data keys of a few labels. So step 1, step 2 and step 3 are one transaction, and the change is `DONE` with its commit. `K(e)` is never stored (step 7), and there is no deletion task (step 10): a restore can only bring back the `ENROLLED` method, and such a method opens nothing. The change opens each data key that stays. If the data key of the label of the vault code does not open, the change stops with `internal_error` and nothing is changed, until PATCH has written this label again.
 
 The removed method cannot open the live vault from the commit on. The user gets the answer now and does not wait for step 2.
 
