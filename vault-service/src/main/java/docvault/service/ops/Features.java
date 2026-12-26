@@ -33,7 +33,7 @@ public class Features {
                     new Feature(
                             "setup-steps",
                             "2026-12-25",
-                            "The whole set-up has no test with a real password app yet"),
+                            "No test of a new key with the service, no lock for all tabs"),
                     new Feature(
                             "unlock-page",
                             "2026-12-26",
