@@ -14,8 +14,10 @@ import docvault.service.vault.dao.VaultRow;
 import docvault.service.web.ErrorCode;
 import docvault.service.web.Idempotency;
 import docvault.service.web.Refusal;
+
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
+
 import java.util.Optional;
 
 /**
@@ -91,7 +93,9 @@ class NewMethods {
     private MethodView addWithContent(
             Tx tx, VaultRef vault, OpenVault open, MethodId id, NewMethod wanted) {
         // The number depends on the methods of before, so nobody else may add one now.
-        vaults.lockMyRow(tx).orElseThrow(() -> new Refusal(ErrorCode.NOT_FOUND));
+        if (vaults.lockMyRow(tx).isEmpty()) {
+            throw new Refusal(ErrorCode.NOT_FOUND);
+        }
         Optional<Integer> number =
                 labels.nextNumber(tx, vault, open, wanted.kind(), methods.all(tx, vault));
         StoredMethod method = add(tx, id, wanted);

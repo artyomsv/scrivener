@@ -4,6 +4,7 @@ import static docvault.service.vault.VaultCall.assertRefused;
 import static docvault.service.vault.VaultCall.fromOurPage;
 import static docvault.service.vault.VaultCall.made;
 import static docvault.service.vault.VaultCall.postTo;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
@@ -17,11 +18,22 @@ import docvault.service.ops.TestCertificate;
 import docvault.service.session.OpenVaults;
 import docvault.service.session.TestPlaces;
 import docvault.service.vault.UnlockUsers.User;
+
 import io.quarkus.test.common.WithTestResource;
 import io.quarkus.test.junit.QuarkusTest;
 import io.vertx.core.json.JsonArray;
 import io.vertx.core.json.JsonObject;
+
 import jakarta.inject.Inject;
+
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.RepeatedTest;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+
 import java.io.IOException;
 import java.net.http.HttpResponse;
 import java.time.Instant;
@@ -30,13 +42,6 @@ import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
-import org.junit.jupiter.api.AfterAll;
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeAll;
-import org.junit.jupiter.api.RepeatedTest;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.CsvSource;
 
 /** The label of an unlock method, with a real login and the real database. */
 @QuarkusTest
@@ -121,7 +126,7 @@ class MethodLabelTest {
         String code = idOf(user, CODE);
 
         String log =
-                LogLines.of(() ->
+                LogLines.ofRequests(() ->
                                 UnlockUsers.done(
                                         () -> changed(change(user, code, "CANARY-secret-label"))))
                         .toString();
