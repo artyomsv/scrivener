@@ -380,6 +380,16 @@ rights() { # tag of vault-service
     LC_ALL=C sort -k 3
 }
 
+# The private keys below two public roots were stolen in October 2026 (CVE-2026-114820). The database of the
+# scanner cannot say if our Java still trusts them, because Temurin has its own list. So this looks.
+test_public_roots() {
+  local roots
+  roots=$(in_image vault-service keytool -list -v -cacerts -storepass changeit | sed -n 's/^Owner: //p')
+  [[ $(wc -l <<<"$roots") -gt 50 ]] || fail "cannot read the public roots of Java"
+  same "Java does not trust the two roots of the stolen keys" "" \
+    "$(grep -E 'CN="?(emSign ECC Root CA - G3|AAA Certificate Services)' <<<"$roots" || true)"
+}
+
 # COPY --link with an owner as a number works on another base. The closed folder stands for a machine
 # with another umask: it must change nothing in the image.
 test_new_base() {
@@ -442,6 +452,7 @@ test_content
 test_start
 test_ops_tools
 test_docproc
+test_public_roots
 test_new_base
 test_no_network
 show_times

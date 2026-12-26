@@ -121,6 +121,12 @@ holds "the same with an exception" "Exception until"
 exception test-b -1
 scan "the same with an exception past its date" 1
 holds "the same with an exception past its date" "ended on"
+exception test-b 90
+sed -i 's/ADVISORY-0000/&@0.0.1/' "$exceptions"
+scan "an exception for this version" 0
+sed -i 's/@0.0.1/@0.0.0/' "$exceptions"
+scan "an exception for another version" 1
+holds "an exception for another version" "RED  test-b:" "the scan does not find this"
 exception test-a 90
 scan "an exception for another image" 1
 holds "an exception for another image" "RED  test-b:" "the scan does not find this"
