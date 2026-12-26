@@ -541,7 +541,7 @@ stateDiagram-v2
   Warning --> [*]: Home
 ```
 
-**Frame:** heading "Set up your vault", step list "Step 1 of 6" (`Stepper`, with words, not only dots), content, "Continue", and "Stop and continue later". There is no Back after a code or key was made.
+**Frame:** heading "Set up your vault", step list "Step 1 of 6" (`Stepper`, with words, not only dots), content, "Continue", and "Stop and continue later". There is no Back after a code or key was made. The bar with the button stands after the content and never lies over it. On a low window the large sentence of step 6 is smaller, so its box is in view at 1280 x 720.
 
 | Step | Content | Actions and calls |
 |---|---|---|
