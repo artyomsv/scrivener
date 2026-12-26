@@ -21,7 +21,8 @@ public class ObjectPurgeDao {
 
     private static final String GIVE_UP =
             """
-            UPDATE vault.stored_object SET state = 'DELETE_PENDING', delete_after = now()
+            UPDATE vault.stored_object
+               SET state = 'DELETE_PENDING', delete_after = now() + make_interval(secs => ?)
              WHERE id = ? AND state = 'WRITING'
             """;
 
@@ -51,13 +52,21 @@ public class ObjectPurgeDao {
     private static final UUID FIRST = new UUID(0, 0);
 
     /**
-     * The write of this file failed, so it can be deleted now. A complete file stays: its last
+     * The write of this file failed, so it will be deleted. A complete file stays: its last
      * transaction can have ended well without an answer to the service.
      *
+     * @param wait S3 can finish the file so long after the service gave up. Without this time the
+     *     row would go first, and the file would stay without a row
      * @return false when nothing changed
      */
-    public boolean giveUp(Tx tx, ObjectId id) {
-        return tx.update(GIVE_UP, statement -> statement.setObject(1, id.value())) == 1;
+    public boolean giveUp(Tx tx, ObjectId id, Duration wait) {
+        return tx.update(
+                        GIVE_UP,
+                        statement -> {
+                            statement.setDouble(1, (double) wait.toSeconds());
+                            statement.setObject(2, id.value());
+                        })
+                == 1;
     }
 
     /**

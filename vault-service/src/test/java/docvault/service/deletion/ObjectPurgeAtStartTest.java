@@ -19,6 +19,7 @@ import java.io.ByteArrayInputStream;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -51,17 +52,23 @@ class ObjectPurgeAtStartTest {
                 S3DeleteList list = server.openList();
                 TestDeletions test = new TestDeletions(new OneConnection(database.pools(), 2))) {
             String user = test.users.add();
-            Rows old = TestUploads.addUnfinished(test.users, user, 61);
-            Rows young = TestUploads.addUnfinished(test.users, user, 0);
+            Rows old = TestUploads.addUnfinished(test.users, user, 121);
+            Rows young = TestUploads.addUnfinished(test.users, user, 90);
             for (Rows upload : List.of(old, young)) {
                 files.put(upload.name(), FILE.length, new ByteArrayInputStream(FILE));
             }
-            list.add(LocalDate.EPOCH, UUID.randomUUID(), FILE);
+            LocalDate today = LocalDate.now(ZoneOffset.UTC);
+            UUID kept = UUID.randomUUID();
+            list.add(today.minusDays(62), UUID.randomUUID(), FILE);
+            list.add(today.minusDays(50), kept, FILE);
             // As after the first start. A bucket with a file and no marker needs a person.
             server.mark(test.users.asWorker(tx -> new InstallationDao().read(tx)).id());
             Map<String, String> environment =
                     BuiltService.environment(certificate.start(), database.pools());
             environment.putAll(server.environment());
+            // With the defaults, 1 hour and 40 days, the younger file and entry would go too.
+            environment.put("DOCVAULT_UPLOAD_UNFINISHED", "2h");
+            environment.put("DOCVAULT_RETENTION_DELETE_LIST", "60d");
 
             try (BuiltService service = BuiltService.start(environment)) {
                 Instant end = Instant.now().plus(LIMIT);
@@ -72,7 +79,9 @@ class ObjectPurgeAtStartTest {
                 assertEquals("2 0 2 1 0", test.counts(user));
                 assertEquals(
                         List.of("o/" + young.name()), server.names(TestObjectStore.VAULT, "o/"));
-                assertEquals(List.of(), server.names(TestObjectStore.CONTROL, "deleted/"));
+                assertEquals(
+                        List.of("deleted/" + today.minusDays(50) + "/" + kept + ".json"),
+                        server.names(TestObjectStore.CONTROL, "deleted/"));
                 assertFalse(
                         service.outputNow().contains("object_purge_failed"), service.allOutput());
             }
