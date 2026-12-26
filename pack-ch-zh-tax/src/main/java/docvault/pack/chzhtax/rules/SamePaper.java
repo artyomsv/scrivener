@@ -7,6 +7,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Stream;
 
@@ -30,6 +31,20 @@ final class SamePaper {
                                 .filter(other ->
                                         other.documentTypeId().equals(one.documentTypeId()))
                                 .anyMatch(other -> isPossible(one, other, fields)));
+    }
+
+    /**
+     * One paper with two amounts of one field for one person, for example a part and the total. An
+     * amount that names nobody can be of the same person.
+     */
+    static boolean isTwiceOn(DocumentFact paper, String field) {
+        List<Optional<UUID>> owners =
+                Paper.values(paper, field).stream()
+                        .map(value -> value.personId().or(paper::personId))
+                        .toList();
+        Set<Optional<UUID>> different = Set.copyOf(owners);
+        return different.size() < owners.size()
+                || (different.size() > 1 && different.contains(Optional.<UUID>empty()));
     }
 
     /** What a paper does not say can be the same as on the other one. */

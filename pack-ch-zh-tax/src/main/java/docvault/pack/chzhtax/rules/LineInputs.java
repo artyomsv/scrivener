@@ -1,5 +1,6 @@
 package docvault.pack.chzhtax.rules;
 
+import docvault.pack.api.YearFacts;
 import docvault.pack.chzhtax.rules.Paper.Choice;
 import java.util.ArrayList;
 import java.util.List;
@@ -16,6 +17,7 @@ import java.util.stream.IntStream;
  * @param entries the short IDs of the own entries that can change the line
  * @param lines the other lines that go to this one, as section and code
  * @param compared other lines that decide about the amount. Alone they do not make it
+ * @param types the short IDs of papers that make the line useful, also without a value
  * @param role only a person with this role makes the line useful
  * @param text the own entry whose text is the content of the line
  */
@@ -27,12 +29,19 @@ record LineInputs(
         List<String> entries,
         List<String> lines,
         List<String> compared,
+        List<String> types,
         Optional<String> role,
         Optional<String> text) {
 
     /** What the line with this section and code is made from. */
     static LineInputs of(List<LineInputs> all, String line) {
         return all.stream().filter(inputs -> inputs.line().equals(line)).findFirst().orElseThrow();
+    }
+
+    /** The formula then says what is missing on the paper. */
+    boolean hasPaper(YearFacts facts) {
+        return facts.documents().stream()
+                .anyMatch(paper -> types.stream().anyMatch(type -> PaperPart.isOf(paper, type)));
     }
 
     static Builder line(String section, int code) {
@@ -52,6 +61,7 @@ record LineInputs(
         private final List<String> entries = new ArrayList<>();
         private final List<String> lines = new ArrayList<>();
         private final List<String> compared = new ArrayList<>();
+        private final List<String> types = new ArrayList<>();
         private Optional<String> role = Optional.empty();
         private Optional<String> text = Optional.empty();
 
@@ -106,6 +116,12 @@ record LineInputs(
             return this;
         }
 
+        /** A paper of this type is never left out in silence, also if it has no value. */
+        Builder always(String... shortTypes) {
+            types.addAll(List.of(shortTypes));
+            return this;
+        }
+
         Builder role(String word) {
             role = Optional.of(word);
             return this;
@@ -125,6 +141,7 @@ record LineInputs(
                     List.copyOf(entries),
                     List.copyOf(lines),
                     List.copyOf(compared),
+                    List.copyOf(types),
                     role,
                     text);
         }

@@ -101,6 +101,9 @@ record FormLine(String section, String code, Column column, String number, Strin
 interface Formula {
     String lineId();
     Result result(YearFacts facts, List<OwnEntry> entries, Map<String, Money> otherLines);
+    default Set<String> parts(YearFacts facts) { return Set.of(); }
+    // Lines that the result cannot do without. If one needs a check and has no amount, the formula
+    // does not run
     // The last step holds the result. No step = no result, which is not 0.
     // doubt = key of a note, if a person must look, for example because two values contradict
     // note = key of a note that changes no state: what the pack cannot check. It never hides a
@@ -705,8 +708,8 @@ Names: `min`, `max`, `clamp(x, low, high)`. `S` = state column, `F` = federal co
 | C13 | 250 | Sum of `interest` and `debt_interest`. If it is larger than the income from assets + CHF 50'000: `NEEDS_CHECK` |
 | C14 | 260, 261 | `min(paid_ordinary, 3a limit)`. With pension fund: small limit. Without: `min(20% x earned income, large limit)`. The form also asks for the amount really paid (262, 263): the sum of `paid_ordinary` |
 | C15 | 264 (276, 278) | Per person `min(paid_purchase, purchase limit)`, only if the ordinary payment reached its limit and each `purchase_for_year` is 2025 or later and before the tax year. Else `NEEDS_CHECK` without an amount. The code cannot prove the gap of the earlier year; a note says so |
-| C16 | 606 | Health + accident + life premiums + savings interest - reduction (only if not already included) |
-| C17 | 616 | Base limit by couple or single and by "pays into 2nd pillar or 3a", + children x extra + supported persons x extra |
+| C16 | 606 | Health + accident + life premiums + savings interest (607) - reduction (605, only if not already included) |
+| C17 | 616 | Base limit by couple (611) or single (612) and by "pays into 2nd pillar or 3a", + extra for children (613) + extra for a supported person (614 state, 615 federal) |
 | C18 | 270 | `min(C16, C17)` per column |
 | C19 | 280 | `pension_fund_purchase.amount` that is not in a salary certificate. A certificate with line 10.2 above 0 for the same person gives `NEEDS_CHECK` (double count) |
 | C20 | 292 | Per person: `min(costs - paid by others, limit)`. Only with `education_allowed` = yes; with no the line is `EMPTY`. Each paper needs `paid_by_others`, 0.00 if nobody paid a part. If it is larger than the costs: `NEEDS_CHECK` without an amount |
@@ -728,7 +731,7 @@ Names: `min`, `max`, `clamp(x, low, high)`. `S` = state column, `F` = federal co
 
 Notes on hard cases:
 
-- **Two papers, one amount:** two papers of one type (C04 and C34: also two types), one issuer and one person can show the same money, for example a certificate of the year and a bill of one month. The line then shows the sum and is `NEEDS_CHECK` with `ch-zh-tax.note.paper_twice`. A missing issuer or person counts as the same one. Two papers are different if a checked field says so: `invoice_number` (C20), `invoice_number` or `valid_from` (C07), `period_from` (C02), `kind` (C03), `client_last4`, `account_last4`, `start_year` or `end_year` (C04, C33, C34). C01 asks for each second certificate. The tax statement of a bank holds its accounts and debts too, so a `bank_interest_statement` or a `debt_statement` of the same bank is such a paper.
+- **Two papers, one amount:** two papers of one type (C04, C16 and C34: also two types), one issuer and one person can show the same money, for example a certificate of the year and a bill of one month. The line then shows the sum and is `NEEDS_CHECK` with `ch-zh-tax.note.paper_twice`. A missing issuer or person counts as the same one. Two papers are different if a checked field says so: `invoice_number` (C20), `invoice_number` or `valid_from` (C07), `period_from` (C02), `kind` (C03), `client_last4`, `account_last4`, `start_year` or `end_year` (C04, C33, C34), `invoice_number` or `client_last4` (C16). C01 asks for each second certificate. One paper can show the same money twice too: in C16, two amounts of one field for one person on one paper are `NEEDS_CHECK` in the same way. The tax statement of a bank holds its accounts and debts too, so a `bank_interest_statement` or a `debt_statement` of the same bank is such a paper.
 - **C01 to C03, C20, amounts:** an amount below 0, in another currency or without a number is not counted. The line is `NEEDS_CHECK` without an amount.
 - **C04, C05, C33, C34, entries:** an entry has no amount and is `NEEDS_CHECK` if its value is missing on the paper, is not in CHF or is negative, if a total stands twice on one statement, or if several interests without a row are not all taxed or all untaxed. Its total then has no amount too. A statement with neither `debt_total` nor `debt_interest` has no debts.
 - **C04, C33, C34, owner:** the parents declare the assets of a child born in 2009 or later (tax year 2026). An older child has an own return ([guide 2026, page 24](https://www.zh.ch/content/dam/zhweb/bilder-dokumente/themen/steuern-finanzen/steuern/natuerlichepersonen/2026/est-wegleitungen-uj/305%20Wegleitung%20ZH%202026%20UJ%20bf.pdf), read on 25.12.2026). So a paper of an older child or of a supported person is `NEEDS_CHECK`. A paper that names nobody counts, because a couple can have one account together.
@@ -744,6 +747,13 @@ Notes on hard cases:
 - **C15:** the conditions are those of [BVV 3, art. 7a](https://fedlex.data.admin.ch/filestore/fedlex.data.admin.ch/eli/cc/1985/1778_1778_1778/20250101/de/pdf-a/fedlex-data-admin-ch-eli-cc-1985-1778_1778_1778-20250101-de-pdf-a.pdf) (edition of 1.1.2025, read on 25.12.2026) and of the guide 2026, page 14, number 14. `purchase_for_year` is the year of the gap, not of the payment (form 21, field t). It is at most 10 years before the tax year. One gap has only one purchase, so a year that is there twice gives `NEEDS_CHECK`. The payment is compared with the limit before it is rounded: one Rappen less is not enough. If the purchase of one person is not clear, line 264 has no amount, because it is one line for both. Not checked, and the note says so: the size of the gap, the income in that year, and that no retirement benefit was paid out.
 - **C19:** the employer writes a purchase that he took from the salary into line 10.2, and the pension fund certifies only what the person paid itself (form 21, notes 12 and 13). So both can be right, and a person must look. If a paper does not say whose it is, it counts as one of the same person. Not checked, and the note says so: a withdrawal of capital within three years ends the deduction (guide 2026, page 15, number 16.1). Not in the line: contributions to the AHV and IV and ordinary contributions that a person paid itself. No field holds them; the user types an own amount.
 - **C14, C15, C19, amounts:** an amount below 0, in another currency or without a number is not counted. The line is `NEEDS_CHECK` without an amount.
+- **C16:** a paper says for itself if its premium already contains the reduction (`reduction_included`). `NEEDS_CHECK` without an amount: a reduction above 0 without this answer; the answer "no" without an amount; a reduction above the premiums; an `insurance_premium` whose `premium_kind` is unknown or not checked, because it would count in two lines; an `insurance_premium` without `amount`; a `health_premiums` with neither `premiums_health` nor `premiums_accident`. Two papers of one insurer can show the same reduction, one for the health premium and one for the accident premium: line 605 then shows the sum and is `NEEDS_CHECK`.
+- **C16, persons:** a paper of a person who is not in the return gives `NEEDS_CHECK` without an amount. The premiums of an adult child count only if `adult_children_in_education` names all adult children, and those of a supported person only with an own amount above 0 in line 374: only then the limit is higher too (guide 2026, page 15, number 15). A paper that names nobody counts, because a family can have one insurance together.
+- **C16, line 604:** only `savings_interest` of a tax statement counts. A tax statement without it, or a `bank_interest_statement`, can hold such an interest too: if one of its incomes is above 0, missing or not checked, line 604 is `NEEDS_CHECK` without an amount, and the user types it (13.4). The same holds for an own amount in line 539, 542 or 150 that is not 0, if no paper has `savings_interest`. The owner of a bank paper is checked as in C04.
+- **C17, base limit:** the higher limit is only for a return in which neither the persons nor their employers paid into the 2nd pillar or pillar 3a ([guide 2026](https://www.zh.ch/content/dam/zhweb/bilder-dokumente/themen/steuern-finanzen/steuern/natuerlichepersonen/2026/est-wegleitungen-uj/305%20Wegleitung%20ZH%202026%20UJ%20bf.pdf), pages 14 and 15, number 15, read on 25.12.2026). So one `pension_fund` = yes, or a payment in 262, 263, 276 or 278, or an own amount above 0 in 260, 261 or 264, gives the lower limit for both. A purchase into pillar 3a is also a contribution. If each answer is no, but a paper or the own amount of line 280 shows a contribution, a `pillar3a_certificate` or `pension_fund_purchase` has no amount, or a 0 on such a paper is not checked: `NEEDS_CHECK` without an amount.
+- **C17, children:** the guide gives the extra amount for each child with a child deduction, and half of it for half a deduction. So line 613 = (370 + 372) / `child_deduction` x `premium_child`, per column. An amount that is no multiple of half a deduction gives `NEEDS_CHECK` without an amount. An own amount is for both columns (4.2), so it fits only one of them.
+- **C17, supported persons:** the pack has no rule for the deduction in line 374. An own amount above 0 there says that the deduction exists, and gives the extra amount for one person; 0 gives none. Without it, or with more than one `OTHER`, the line is `NEEDS_CHECK` without an amount.
+- **C16 to C18, missing parts:** the lines 606, 607, 616 and 270 have no amount as long as a line in them needs a check and has none. A sum without it would look complete. The same holds for line 616 if a deduction in 370, 372 or 374 is open, because the extras depend on it. The line then shows the note of the missing one, or `ch-zh-tax.note.part_missing` if that one has no note.
 - **C21:** if a statement is imported in the form, ZHprivateTax also imports its costs (13.4). The guide warns against typing them again.
 - **C23:** "in its 14th year" = tax year - year of birth is `childcare_age`: born in 2012 for the tax year 2026. A child has its costs from the person at the value, else at the paper. `NEEDS_CHECK` without an amount: the person is no `CHILD`; a paper has two `costs_total` for one child; `costs_total` or `costs_flat` is missing; the parts are larger than the total; `costs_flat` = yes with an amount for meals; `costs_flat` = yes with a `subsidy`, because no source says which one comes off first; the year of birth is missing or after the tax year. The limit counts for the sum of all papers of a child.
 - **C24:** the guide names "contributions to pillar 3a". If a 3a **purchase** also lowers the rest income: not verified. If the line would change by it, it is `NEEDS_CHECK`.
@@ -893,23 +903,31 @@ The numbers n are the cost types that the canton [lists as deductible actual cos
 
 ## 14. Attachments
 
-`attachments(facts, guide)` gives the list of papers for the canton (FR-82). ZHprivateTax marks each upload field as mandatory or voluntary, and a return cannot be sent without the mandatory ones ([canton, "Pflichtbelege"](https://www.zh.ch/de/steuern-finanzen/steuern/steuern-natuerliche-personen/steuererklaerung-natuerliche-personen.html)). Our `required` follows the list "Beilagen" in the guide 2026, p. 31. ZHprivateTax decides in the end.
+`attachments(facts, guide)` gives the list of papers for the canton (FR-82). ZHprivateTax marks each upload field as mandatory or voluntary, and a return cannot be sent without the mandatory ones ([canton, "Pflichtbelege"](https://www.zh.ch/de/steuern-finanzen/steuern/steuern-natuerliche-personen/steuererklaerung-natuerliche-personen.html)). Our "Required" follows the list "Beilagen zur Steuererklärung" in the [guide 2026](https://www.zh.ch/content/dam/zhweb/bilder-dokumente/themen/steuern-finanzen/steuern/natuerlichepersonen/2026/est-wegleitungen-uj/305%20Wegleitung%20ZH%202026%20UJ%20bf.pdf), p. 31 and 32, read on 25.12.2026. ZHprivateTax decides in the end. The text `ch-zh-tax.note.attachments` says so, and that the list can be incomplete. Page P13 shows it.
 
-| Attachment `ch-zh-tax.att.` | Documents | `required` if |
-|---|---|---|
-| `salary` | `salary_certificate` | Line 1.1 or 1.2 used |
-| `allowances` | `daily_allowance`, `family_allowance` | Line 140 to 143 used |
-| `pillar3a` | `pillar3a_certificate` | Line 260, 261 or 264 used |
-| `pension_fund` | `pension_fund_purchase` | Line 280 used |
-| `bank` | `bank_tax_statement` with `e_statement` = yes | Always: it is the import file |
-| `bank_other` | Other bank papers | `false`; the form decides |
-| `childcare_list` | `childcare_statement` | Line 376 used. ZStB 34.1, no. 46 asks for a list with the receivers |
-| `health_list` | `health_costs_overview`, `medical_bill` | Line 320 used |
-| `education` | `education_cost` | Line 292 used |
-| `donations_list` | `donation_receipt` | Line 324 used |
-| `job_costs_list` | - (own list) | Actual costs in 213 or 217 |
-| `debts` | `debt_statement` | Line 470 used |
-| `life_insurance` | `life_insurance_value` | Line 406 used |
+Lines are section and code as in 10.2. T-PAC-11 compares the table with the pack.
+
+| Attachment `ch-zh-tax.att.` | Documents | Lines | Required |
+|---|---|---|---|
+| `salary` | `salary_certificate` | `income.100`, `income.101`, `income.102`, `income.103` | If used |
+| `allowances` | `daily_allowance`, `family_allowance` | `income.140`, `income.141`, `income.142`, `income.143` | If used |
+| `pillar3a` | `pillar3a_certificate` | `deductions.260`, `deductions.261`, `deductions.264` | If used |
+| `pension_fund` | `pension_fund_purchase` | `deductions.280` | If used |
+| `bank` | `bank_tax_statement` with `e_statement` = yes: the import file | - | Always, if there is one |
+| `bank_other` | `bank_tax_statement` with `e_statement` = no, `bank_interest_statement` | - | No |
+| `childcare_list` | `childcare_statement` | `deductions.376` | If used |
+| `health_list` | `health_costs_overview`, `medical_bill` | `income_total.320` | If used |
+| `education` | `education_cost` | `deductions.292` | No |
+| `donations_list` | `donation_receipt` | `income_total.324` | If used |
+| `job_costs_list` | - (own list) | `job_costs.213`, `job_costs.217`, `job_costs.233`, `job_costs.237` | If used |
+| `debts` | `debt_statement` | `assets.470` | No |
+| `life_insurance` | `life_insurance_value` | `assets.406` | If used |
+
+- **In the list** is an attachment with a document or with a used line. So a line that the user typed without a paper can show "missing". A year without papers and own amounts has an empty list.
+- **Used** is a line that is not `EMPTY` and has a value of one of these documents or an own entry in its calculation, or that uses another line for which this is true. The state alone does not say it: if `full_year_zurich` = `NO`, each line is `NOT_SUPPORTED`. A line with the amount 0 is used (T). A value of another paper does not count, also when it gives the line an amount: a debt in the tax statement of a bank asks for no paper in `debts`, and number 10.2 of a salary certificate is an input of line 280, but the canton asks for a certificate of the pension fund only "soweit nicht im Lohnausweis enthalten".
+- **Not checked:** a bank statement whose `e_statement` nobody checked, or that has none, stands in `bank` and in `bank_other`.
+- **`education` and `debts` are not required:** p. 31 names forms 367 and 355, and p. 32 says that the papers behind a form or list go in only if this is asked for expressly. Neither form asks. Form 370 asks for the papers ("Die Belege sind geordnet beizulegen"), so `health_list` is required with them. In `childcare_list` and `donations_list` the list is what the canton asks for ([ZStB 34.1](https://www.zh.ch/de/steuern-finanzen/steuern/treuhaender/steuerbuch/steuerbuch-definition/zstb-34-1.html), no. 46, and guide p. 18); it asks for the receipts later, if it wants them.
+- **Not in our list, but in the guide:** papers of the topics without support (10.2), certificates about shares of the employer, payments to the AHV that are not in a salary certificate, support of other persons, and the confirmation of the employer or doctor for a car (p. 12). Form 300 also prints "Aufstellung" at line 284 (gifts to parties). See section 23.
 
 `childcare_list`, `health_list`, `donations_list` and `job_costs_list` are lists that the form asks for. The page shows them as a table that the user can print: date, receiver, amount, document. No PDF is made on the server in the MVP. The print page carries "Working paper".
 
@@ -921,9 +939,11 @@ The pack gives the table as `rows` of the attachment (README, section 16, rules 
 | `health_list` | `own_share_total` and `not_covered` of a `health_costs_overview` | - | Issuer | The value |
 | | `medical_bill` with `in_insurer_overview` = no | `invoice_date` | Issuer | `amount_total` - `amount_reimbursed` |
 | `donations_list` | `donation_receipt` with `receiver_kind` = `CHARITY` | `date` | Issuer | `amount` |
-| `job_costs_list` | Person and kind of job with actual costs in 213 or 217 | - | None. `nameKey` names the kind of cost and the person | The own entry, from the step in the guide that names it with `refId` |
+| `job_costs_list` | Person and kind of job with actual costs in 213, 217, 233 or 237 | - | None. `nameKey` names the kind of cost and the person | The own entry, from the step in the guide that names it with `refId` |
 
-A date comes only from a date field of the paper, never from the year or the day of the upload. So "-" in the table above is `—` on the page. `health_list` never holds `cost_group` or another word about the illness. If the canton wants exactly these amounts in the lists: **not verified** (section 23).
+A paper without an amount still has one row, without an amount and with `needsCheck`. An amount in another currency than CHF is left out in the same way, because the pack changes no currency. A bill with a result below 0 has `needsCheck`. A row of `job_costs_list` has it as long as its line is not `READY`. The rows stand in the order of their dates, those without a date at the end.
+
+If a paper has more than one date, a row takes the date with the same `row` as its amount, else none. A date comes only from a date field of the paper, never from the year or the day of the upload. So "-" in the table above is `—` on the page. `health_list` never holds `cost_group` or another word about the illness. If the canton wants exactly these amounts in the lists: **not verified** (section 23).
 
 The user downloads one paper after the other. Accepted file types and sizes of ZHprivateTax: not verified.
 
@@ -1194,6 +1214,8 @@ G1 to G4 and G8 to G11 are settled: README, sections 9.9 and 16, has the change.
 | Line 490 with more debts than assets (C35): 0 or an amount below 0 | Demo of ZHprivateTax; else tax office |
 | A paper of an older child or a supported person keeps the totals open (C33). Leave it out instead? | Owner, before the page of the guide is built |
 | Amounts in the lists for childcare and health costs (section 14) | ZStB 34.1, no. 46, and ZStB 32.1; else tax office |
+| Papers of the guide that have no attachment (section 14): a list for line 284, and the confirmation of the employer or doctor for a car | Owner: more attachments, or a text on the page |
+| Which upload fields are mandatory in ZHprivateTax, above all for `education` and `debts` (section 14) | Demo, when the 2026 version is online |
 | Federal part of a flat childcare bill that is not deductible (section 12) | A federal paper in the corpus; else tax office |
 | Flat childcare bill with a contribution of others: does the 20% count before or after the contribution (C23) | Tax office or tax expert |
 | Part-time and part-year rule for flat job costs | Text of the order behind ZStB 26.1 |
@@ -1206,7 +1228,9 @@ G1 to G4 and G8 to G11 are settled: README, sections 9.9 and 16, has the change.
 | Names and order in ZHprivateTax 2026, accepted file types | Demo, when the 2026 version is online |
 | Line 292 has the amount of one person and no note as long as the amount of the other person is missing. The state is right: `NEEDS_CHECK` | Clean-up after the last tax branch |
 | Line 205 with a crossed box F and a missing answer says that an answer is missing, and not that the travel is free. The state is right: `NEEDS_CHECK` | Clean-up after the last tax branch |
-| How the user says that a sum with a doubt is right: several main certificates (C01), a source tax on a side job (C02). Until then the line stays `NEEDS_CHECK`, also with an own entry | Owner, before the state of the return is built |
+| How the user says that a sum with a doubt is right: several main certificates (C01), a source tax on a side job (C02), two papers that can show one amount. Until then the line stays `NEEDS_CHECK`, also with an own entry | Owner, before the state of the return is built |
+| Interest on a bank paper without `savings_interest` (C16): the user types line 604 for each such return. Is `interest_gross` of an account always an interest of savings? | Tax office or tax expert. Until then `NEEDS_CHECK` |
+| Premiums of an adult child without a child deduction, and of a supported person without the deduction (C16) | Tax office or tax expert. Until then `NEEDS_CHECK` |
 | Review of rules C01 to C35 by a tax expert | Owner decides (see D8). Until then the owner checks them |
 | Liability for a wrong guide | Lawyer (NFR-37) |
 

@@ -35,9 +35,35 @@ if ! certutil -d "sql:$store" -N --empty-password ||
   exit 2
 fi
 
-playwright() {
+# Firefox takes a CA only from a file with rules. Playwright tells it the name of this file.
+jq -n --arg ca "$ca" '{ policies: { Certificates: { Install: [$ca] } } }' >"$home/firefox.json"
+
+in_e2e() { # command...
   (cd e2e && HOME=$home PLAYWRIGHT_BROWSERS_PATH=$browsers NODE_EXTRA_CA_CERTS=$ca \
-    node node_modules/@playwright/test/cli.js test "$@")
+    PLAYWRIGHT_FIREFOX_POLICIES_JSON=$home/firefox.json "$@")
+}
+
+# WebKit reads only the CAs of the system. So its processes, and no other ones, see a longer file in this
+# place. The computer keeps its own file. Needs sudo without a question, as on a CI machine.
+in_longer_list() { # command...
+  local system=/etc/ssl/certs/ca-certificates.crt keep
+  keep=HOME,PLAYWRIGHT_BROWSERS_PATH,NODE_EXTRA_CA_CERTS,E2E_RUN,E2E_SECRETS_FOLDER
+  keep+=,E2E_BASE_URL,E2E_LOGIN_URL,E2E_USER_SOURCE
+  cat "$system" "$ca" >"$home/ca-certificates.crt"
+  # shellcheck disable=SC2016 # The inner shell reads them.
+  in_e2e sudo --non-interactive --preserve-env="$keep" \
+    unshare --mount -- bash -euc 'mount --bind "$1" "$2"; shift 2; exec setpriv "$@"' bash \
+    "$home/ca-certificates.crt" "$system" --reuid "$(id -u)" --regid "$(id -g)" --init-groups \
+    env HOME="$home" PATH="$PATH" "$@"
+}
+
+playwright() {
+  local command=("$(command -v node)" node_modules/@playwright/test/cli.js test "$@")
+  if [[ ${E2E_BROWSER:-} == webkit ]]; then
+    in_longer_list "${command[@]}"
+  else
+    in_e2e "${command[@]}"
+  fi
 }
 
 secrets=$(dirname "$(dirname "$ca")")
