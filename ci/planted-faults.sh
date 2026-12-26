@@ -11,7 +11,10 @@ fault_later() { # title, command
   local number=${#fault_titles[@]}
   fault_titles+=("$1")
   shift
-  while [[ $(jobs -rp | wc -l) -ge $(nproc) ]]; do wait -n || true; done
+  # A test can have its own function "jobs", so "builtin". And no "|": there it always finds 0 jobs.
+  while builtin jobs -rp >"$work/running" && [[ $(wc -l <"$work/running") -ge $(nproc) ]]; do
+    wait -n || true
+  done
   # The name changes at the end, so half a result is no result.
   { "$@" >"$work/fault.$number.part" 2>&1 && mv "$work/fault.$number.part" "$work/fault.$number"; } &
 }

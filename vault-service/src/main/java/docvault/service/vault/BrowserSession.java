@@ -8,6 +8,7 @@ import docvault.service.session.SessionName;
 import docvault.service.session.VaultKeyChange;
 import docvault.service.web.ErrorCode;
 import docvault.service.web.Refusal;
+import docvault.service.web.VaultCookie;
 import io.quarkus.vertx.http.runtime.CurrentVertxRequest;
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
@@ -41,6 +42,11 @@ class BrowserSession {
             throw new Refusal(ErrorCode.VAULT_LOCKED);
         }
         return keyChange.run(request.getCurrent(), login, vault, work);
+    }
+
+    /** The session is gone, so its cookie opens nothing any more. */
+    void forget() {
+        VaultCookie.delete(request.getCurrent());
     }
 
     /** Empty when the vault is not open in this browser. */
