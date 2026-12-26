@@ -77,6 +77,10 @@ class MethodTests {
         StoredMethod method =
                 all.stream().filter(one -> one.id().equals(id)).findFirst().orElseThrow();
         if (hasActive(all, method.kind())) {
+            // Somebody else can have planted the ACTIVE one, so the list is checked also here.
+            if (lists.check(tx, vault, all, open).isEmpty()) {
+                return listIsDamaged(tx, request);
+            }
             // The end of a replacement needs a key change, and no code can do one yet.
             return new Refused<>(ErrorCode.STATE_CONFLICT);
         }
@@ -91,13 +95,16 @@ class MethodTests {
         try (KeyBytes vaultKey = found.get()) {
             list = lists.check(tx, vault, all, open);
             if (list.isEmpty() || !open.hasKey(vaultKey)) {
-                return ends.fail(
-                        tx, request, AccessAction.SECURITY_ALARM, ErrorCode.METHOD_LIST_DAMAGED);
+                return listIsDamaged(tx, request);
             }
         }
         CheckView used = ends.use(tx, request);
         activate(tx, list.get(), id, open);
         return new Permitted<>(used);
+    }
+
+    private Decision<CheckView> listIsDamaged(Tx tx, KeyRequest request) {
+        return ends.fail(tx, request, AccessAction.SECURITY_ALARM, ErrorCode.METHOD_LIST_DAMAGED);
     }
 
     private static boolean hasActive(List<StoredMethod> all, MethodKind kind) {
