@@ -988,6 +988,9 @@
             "description": "The browser opens another page"
           }
         },
+        "x-errors": [
+          "origin_refused"
+        ],
         "x-needs": "A"
       }
     },
@@ -1288,6 +1291,10 @@
             "description": "OK"
           }
         },
+        "x-errors": [
+          "method_list_damaged",
+          "vault_capacity_reached"
+        ],
         "x-needs": "S"
       },
       "post": {
@@ -1375,8 +1382,10 @@
           }
         },
         "x-errors": [
+          "method_list_damaged",
           "not_found",
           "state_conflict",
+          "vault_capacity_reached",
           "vault_locked"
         ],
         "x-needs": "S"
@@ -1493,6 +1502,7 @@
           "method_list_damaged",
           "not_found",
           "state_conflict",
+          "vault_capacity_reached",
           "vault_locked"
         ],
         "x-idempotent": true,

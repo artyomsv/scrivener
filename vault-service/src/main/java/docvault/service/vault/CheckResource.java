@@ -59,7 +59,13 @@ public class CheckResource {
 
     @POST
     @Needs(State.S)
-    @SpecialErrors({ErrorCode.NOT_FOUND, ErrorCode.VAULT_LOCKED, ErrorCode.STATE_CONFLICT})
+    @SpecialErrors({
+        ErrorCode.NOT_FOUND,
+        ErrorCode.VAULT_LOCKED,
+        ErrorCode.STATE_CONFLICT,
+        ErrorCode.METHOD_LIST_DAMAGED,
+        ErrorCode.VAULT_CAPACITY_REACHED
+    })
     @Consumes(MediaType.APPLICATION_JSON)
     @Operation(operationId = "checkStart")
     @APIResponse(

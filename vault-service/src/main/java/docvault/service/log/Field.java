@@ -9,6 +9,7 @@ public sealed interface Field
                 CommitField,
                 SqlField,
                 ProviderField,
+                PackField,
                 RecordField {
 
     /** The name in the log. */
