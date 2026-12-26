@@ -95,14 +95,15 @@ class KeycloakFreshLoginTest {
     }
 
     /**
-     * A known limit (docs/spec/01, section 12.2). Keycloak keeps the time of the login for all
-     * tokens of its session. When this test is red, the limit is gone, and the text must change.
+     * Keycloak keeps the time of the login for all tokens of its session, so the copy gets the new
+     * time. Only the missing nonce says that nobody typed a password there.
      */
     @Test
-    void anOldCopyOfTheLoginBecomesFreshToo() throws Exception {
+    void anOldCopyOfTheLoginIsNeverFresh() throws Exception {
         KeycloakBrowser browser = logIn("TEST-user-19");
         waitUntilTheLoginIsOld();
         assertOld(browser);
+        Instant before = timeOf(person(browser));
         KeycloakBrowser thief = browser.copy();
         Instant endOfItsToken = Instant.now().plus(TestKeycloak.TOKEN_LIFE).plusSeconds(1);
 
@@ -111,7 +112,39 @@ class KeycloakFreshLoginTest {
         Duration left = Duration.between(Instant.now(), endOfItsToken);
         Thread.sleep(left.isNegative() ? Duration.ZERO : left);
 
-        assertEquals(200, thief.get(ACTION).statusCode());
+        assertRefusedWithANewTime(thief);
+        assertTrue(timeOf(person(thief)).isAfter(before), "the copy has the new time");
+    }
+
+    /** The time of this login is still new enough. The page then asks for one more login. */
+    @Test
+    void aRenewedLoginNeedsANewOne() throws Exception {
+        KeycloakBrowser browser = logIn("TEST-user-20");
+        assertEquals(200, browser.get(ACTION).statusCode());
+
+        Thread.sleep(TestKeycloak.TOKEN_LIFE.plusSeconds(1));
+        assertRefusedWithANewTime(browser);
+
+        logInAgain(browser);
+        assertEquals(200, browser.get(ACTION).statusCode());
+    }
+
+    /**
+     * This cookie is a login at Keycloak itself, so it gives a new login at the app, with a nonce
+     * and the new time. Only the level says that nobody typed a password for it.
+     */
+    @Test
+    void aCopyOfTheCookieOfKeycloakIsNeverFresh() throws Exception {
+        KeycloakBrowser browser = logIn("TEST-user-21");
+        KeycloakBrowser thief = browser.copy();
+        thief.forgetTheApp();
+        Thread.sleep(TestKeycloak.TOKEN_LIFE.plusSeconds(1));
+
+        logInAgain(browser);
+        assertEquals(200, browser.get(ACTION).statusCode(), "the login of the person is fresh");
+
+        assertTrue(thief.open("/api/auth/login"), "Keycloak asks for no password");
+        assertRefusedWithANewTime(thief);
     }
 
     /** Else the person would have no login at all until Keycloak is back. */
@@ -156,6 +189,14 @@ class KeycloakFreshLoginTest {
         HttpResponse<String> answer = browser.get(ACTION);
         assertEquals(403, answer.statusCode());
         assertEquals("fresh_login_required", new JsonObject(answer.body()).getString("code"));
+    }
+
+    /** On a very slow machine the time alone would refuse it, and the test would prove nothing. */
+    private static void assertRefusedWithANewTime(KeycloakBrowser browser) throws Exception {
+        assertOld(browser);
+        Instant now = Instant.now();
+        Instant end = timeOf(person(browser)).plus(TestKeycloak.FRESH);
+        assertTrue(now.isBefore(end), "the time alone would still be fresh");
     }
 
     /** The "sub", the "sid" and the time of the login. */
