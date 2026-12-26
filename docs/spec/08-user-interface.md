@@ -1154,6 +1154,8 @@ States: empty "Nothing yet" per tab / waiting "0 tasks wait for unlock" with "Un
 | Theme | System, light, dark. Saved in this browser only | - |
 | Household (needs V) | Vault name; persons with name, role ("Person 1", "Partner", "Child", "Other person" for `PRIMARY`, `PARTNER`, `CHILD`, `OTHER`) and birth year if the pack needs it; add, change, remove | `GET /api/vault`, `PATCH /api/vault` |
 
+If the vault has `contentDamaged`, the household block shows empty fields and above them: "The name and the persons of your vault cannot be read. Enter them again. When you save, the old ones are lost for ever." (de: "Der Name und die Personen Ihres Tresors sind nicht lesbar. Geben Sie sie neu ein. Wenn Sie speichern, sind die alten für immer verloren.") Documents and returns stay, but they can name an old person. Then the person must be chosen again.
+
 If the vault is locked, the household block shows "Unlock to see this." with a button. If `/api/me` has no name or email, the block shows only the link to the login account.
 
 ### P23 Keys, `/settings/keys` (FR-03 to FR-05, FR-14, FR-17, FR-18, needs S)
