@@ -38,11 +38,13 @@ for (const language of ["en", "de"] as const) {
           await page.setViewportSize({ width, height: 800 });
           for (const size of TEXT_SIZES) {
             const words = await wordsOutside(title, size);
-            if (words.length > 0) found[`${String(width)}, ${size}`] = words;
+            if (words.length > 0) {
+              found[`${String(width)} px, ${String(size)} %`] = words;
+            }
             await page.screenshot({
               path: path.join(
                 PICTURES,
-                `p02-words-${String(width)}-${size.replace("%", "")}-${language}.png`,
+                `p02-words-${String(width)}-${String(size)}-${language}.png`,
               ),
               scale: "css",
             });

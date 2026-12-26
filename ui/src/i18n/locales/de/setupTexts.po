@@ -29,9 +29,9 @@ msgid "setup.check_code"
 msgstr "Code prüfen"
 
 #. js-lingui-explicit-id
-#. A soft hyphen (U+00AD) stands before "schlüssel", for a browser without a German word list.
+#. Soft hyphens (U+00AD): Wieder-herstellungs-schlüssel, for a browser without a German word list.
 msgid "setup.recovery_key"
-msgstr "Wiederherstellungs­schlüssel"
+msgstr "Wieder­herstellungs­schlüssel"
 
 #. js-lingui-explicit-id
 msgid "setup.check_key"

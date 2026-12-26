@@ -112,7 +112,7 @@ for (const language of ["en", "de"]) {
               size,
             );
             if (words.length > 0) {
-              found[`${id}, ${String(width)}, ${size}`] = words;
+              found[`${id}, ${String(width)} px, ${String(size)} %`] = words;
             }
           }
         }
