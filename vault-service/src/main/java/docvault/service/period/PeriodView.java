@@ -17,7 +17,13 @@ import org.eclipse.microprofile.openapi.annotations.media.Schema;
 @JsonInclude(JsonInclude.Include.NON_NULL)
 @Schema(requiredProperties = {"id", "version"})
 public record PeriodView(
-        UUID id, int version, int year, String packId, YearSupport support, PeriodFiling filing) {
+        UUID id,
+        int version,
+        Integer year,
+        String packId,
+        YearSupport support,
+        PeriodFiling filing,
+        Boolean contentDamaged) {
 
     /** The return of the year. */
     @Schema(requiredProperties = {"id", "state"})
