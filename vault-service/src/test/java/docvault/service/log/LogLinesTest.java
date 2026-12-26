@@ -66,6 +66,13 @@ class LogLinesTest {
         assertThrows(AssertionError.class, () -> LogLines.ofRequests(() -> end(first), SHORT));
     }
 
+    @Test
+    void aRequestInTheOtherMethodIsFound() {
+        assertThrows(
+                AssertionError.class, () -> LogLines.of(() -> LogLines.answered(first.toString())));
+        assertEquals(1, LogLines.of(() -> end(first)).size());
+    }
+
     /** One after the other, each some time after the action. */
     private void later(Runnable work) {
         last =
