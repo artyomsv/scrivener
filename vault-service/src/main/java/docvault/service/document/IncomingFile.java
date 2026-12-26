@@ -35,7 +35,9 @@ final class IncomingFile {
     static IncomingFile start(InputStream body, long announcedBytes) {
         PushbackInputStream content = new PushbackInputStream(body, FirstBytes.MOST);
         try {
-            byte[] first = content.readNBytes(FirstBytes.MOST);
+            // One byte more than announced shows that the body is too long.
+            int most = Math.clamp(announcedBytes, -1, FirstBytes.MOST - 1) + 1;
+            byte[] first = content.readNBytes(most);
             if (first.length != Math.min(FirstBytes.MOST, announcedBytes)) {
                 throw new Refusal(ErrorCode.SIZE_MISMATCH);
             }

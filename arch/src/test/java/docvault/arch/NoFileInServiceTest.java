@@ -18,6 +18,7 @@ class NoFileInServiceTest extends ArchitectureTest {
                     "(?i:multipart)|\\bRestForm\\b|\\bFileUpload\\b"
                             + "|\\bcreateTemp(?:File|Directory)\\b"
                             + "|\\bFile(?:OutputStream|Writer|Channel)\\b"
+                            + "|\\bPrint(?:Writer|Stream)\\b"
                             + "|\\bRandomAccessFile\\b|\\bjava\\.io\\.File\\b"
                             + "|\\bFiles\\s*\\.\\s*(?:write|copy|move|create)"
                             + "|\\bnew(?:OutputStream|BufferedWriter|ByteChannel)\\b");
@@ -38,6 +39,8 @@ class NoFileInServiceTest extends ArchitectureTest {
                         fault("class A { Path a = Files.createTempDirectory(\"TEST-\"); }"),
                         fault("class A { Object a = new FileOutputStream(b); }"),
                         fault("class A { Object a = new FileWriter(b); }"),
+                        fault("class A { Object a = new PrintWriter(\"TEST-\"); }"),
+                        fault("class A { Object a = new PrintStream(\"TEST-\"); }"),
                         fault("class A { Object a = new RandomAccessFile(b, \"rw\"); }"),
                         fault("class A { Object a = FileChannel.open(b); }"),
                         fault("import java.io.File;"),

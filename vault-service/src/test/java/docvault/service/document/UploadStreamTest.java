@@ -112,6 +112,17 @@ class UploadStreamTest {
         assertNoFile();
     }
 
+    /** The byte after the announced ones shows that there are more. No other one is read. */
+    @ParameterizedTest
+    @ValueSource(ints = {10, 1022, 1023, 1024, 2000})
+    void aBodyThatIsTooLongIsNotReadToItsEnd(int announced) throws IOException {
+        InputStream body = markAt(0, 5000);
+
+        assertRefused(ErrorCode.SIZE_MISMATCH, () -> store(announced, body, NOTHING));
+
+        assertEquals(5000 - announced - 1, body.available());
+    }
+
     /** The rest could have been right, so the upload must not be deleted for its type. */
     @Test
     void aShortBodyOfAWrongTypeHasTheWrongSize() {
