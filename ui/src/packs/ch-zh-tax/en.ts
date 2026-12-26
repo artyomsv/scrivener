@@ -33,6 +33,22 @@ export const en: Record<string, string> = {
   "ch-zh-tax.type.unsupported_tax_paper":
     "Pension, real estate, alimony, self-employment or inheritance",
   "ch-zh-tax.type.other": "Other",
+  "ch-zh-tax.check.salary": "Salary certificate",
+  "ch-zh-tax.check.bank":
+    "Tax statement or statement of interest and capital of the bank",
+  "ch-zh-tax.check.premiums": "Health insurance premiums",
+  "ch-zh-tax.check.health_costs":
+    "Papers for the costs of illness and accident",
+  "ch-zh-tax.check.pillar3a": "Pillar 3a certificate",
+  "ch-zh-tax.check.childcare": "Childcare cost statement for a child",
+  "ch-zh-tax.check.family_allowance":
+    "Certificate of family allowances (paid directly)",
+  "ch-zh-tax.check.debt": "Statement of debt and interest",
+  "ch-zh-tax.check.life_insurance":
+    "Certificate of the tax value of the life insurance",
+  "ch-zh-tax.check.donations": "Donation receipts",
+  "ch-zh-tax.check.education": "Bills for education or training",
+  "ch-zh-tax.check.transport": "Travel pass for the way to work",
   "ch-zh-tax.field.period_from": "Salary period from",
   "ch-zh-tax.field.period_to": "Salary period to",
   "ch-zh-tax.field.free_transport": "Free transport to work",
