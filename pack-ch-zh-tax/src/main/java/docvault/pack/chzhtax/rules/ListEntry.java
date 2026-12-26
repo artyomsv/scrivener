@@ -38,11 +38,11 @@ record ListEntry(ListColumn column, GuideField field) {
                         ? Optional.empty()
                         : Optional.of(result.steps().getLast().result());
         BankPaper kind = BankPaper.of(part.document());
-        GuideFieldState calculated =
+        GuideFieldState typed =
                 LineState.of(amount.isPresent() ? Content.RESULT : Content.NO_RESULT, reasons);
         // An entry without an amount has only the note that says why.
         Optional<String> note = result.doubt().or(() -> amount.flatMap(known -> kind.note(column)));
-        GuideFieldState state = kind.state(column, calculated);
+        GuideFieldState state = kind.state(column, typed);
         return new ListEntry(
                 column, field(column.line(), part, values, result.steps(), amount, state, note));
     }

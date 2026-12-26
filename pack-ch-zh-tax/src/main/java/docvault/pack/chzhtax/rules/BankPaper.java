@@ -53,11 +53,11 @@ enum BankPaper {
     }
 
     /** Only a line that would be ready is a line to import. The debts have no such state. */
-    GuideFieldState state(ListColumn column, GuideFieldState calculated) {
+    GuideFieldState state(ListColumn column, GuideFieldState typed) {
         Set<ListColumn> imported =
                 Set.of(ListColumn.TAX_VALUE, ListColumn.INCOME_A, ListColumn.INCOME_B);
-        return this == IMPORT && imported.contains(column) && calculated == GuideFieldState.READY
+        return this == IMPORT && imported.contains(column) && typed == GuideFieldState.READY
                 ? GuideFieldState.IMPORT_IN_FORM
-                : calculated;
+                : typed;
     }
 }
