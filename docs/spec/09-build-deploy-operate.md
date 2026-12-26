@@ -755,10 +755,11 @@ The login pages have the look, the words and the name of the app. Else a careful
 | Words | `messages_de.properties` and `messages_en.properties` with the same keys. The three texts for a wrong one-time code are equal, so nobody learns that a login has to wait |
 | Language | The app names it (section 11.2). The theme hides the language switch of Keycloak |
 | Own page | Only `login-config-totp.ftl`, the set-up of the second factor: the page of Keycloak gives its two fields no name for a screen reader |
+| Changed copy | Only `field.ftl`, with one other line. After the password, the page shows the user name in a field, and the label of Keycloak does not name this field |
 | Never | A file from another address, an own script, a switch that turns off the escaping of a value, a change of the CSP of Keycloak |
 
 - T-ARC-45 checks the files. `ci/test-keycloak-realm.sh` checks them in the real Keycloak: languages, name, files and CSP.
-- **An update of Keycloak.** The same script has the SHA-256 hash of the page that ours replaces. A new hash is red. Then a person reads the change, takes it over into our page if it is needed, and writes the new hash. The browser tests show the other pages.
+- **An update of Keycloak.** The same script has the SHA-256 hash of the page that ours replaces. A new hash is red. Then a person reads the change, takes it over into our page if it is needed, and writes the new hash. For `field.ftl` it takes our one change back and compares the whole file. The browser tests show the other pages.
 - `start.sh` copies the theme at each start. The setting `loginTheme` and the name are read only when the realm is made. So an older stack keeps its look (`deploy/local/README.md`).
 - A person who chose a theme in the app can see the other one on the login pages, because Keycloak knows only the system.
 

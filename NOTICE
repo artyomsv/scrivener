@@ -14,6 +14,8 @@ The licence texts are in ui/public/licences, so each installation has them too:
   Martian Mono, Copyright 2020 The Martian Mono Project Authors (https://github.com/evilmartians/mono)
 
 The login pages of Keycloak use a copy of the file of Archivo, in deploy/keycloak/theme, with its licence text.
+The file field.ftl there is a copy from Keycloak, theme keycloak.v2, version 26.7.0, under the Apache License 2.0.
+It is changed: one label names another field.
 
 The web app contains react-aria, Copyright Adobe, under the Apache License 2.0. Its file
 usePreventScroll.mjs is changed: ui/scripts/scrollStyle.ts takes out one style rule.

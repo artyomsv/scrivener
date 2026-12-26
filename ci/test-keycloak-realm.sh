@@ -309,6 +309,13 @@ test_login() {
 replaced=theme/keycloak.v2/login/login-config-totp.ftl
 replaced_hash=d7a2a85b6f73e034300a31ed9da378f79e42db50e76a5e785598a4c8b4259d55
 
+# Our copy of this file has a comment of three lines and one other label. All the rest must be equal.
+copied=theme/keycloak.v2/login/field.ftl
+
+without_our_change() { # our copy. Prints the original
+  tail -n +4 "$1" | sed -E 's/(<label for="\$\{)\(name == "username" .*, name\)\}"/\1name}"/'
+}
+
 hash_of() { sha256sum "$1" | cut -d ' ' -f 1; } # file, or "-" for the input
 
 seen_words() { # the text of the last page, without its styles and scripts
@@ -321,6 +328,8 @@ test_theme() {
   docker exec "$container" bash -c 'cat /opt/keycloak/lib/lib/main/org.keycloak.keycloak-themes-2*.jar' >"$work/themes.jar"
   same "theme: the page that ours replaces is the one that we know" "$replaced_hash" \
     "$(unzip -p "$work/themes.jar" "$replaced" | hash_of -)"
+  same "theme: our copy has only the change that we know" "$(unzip -p "$work/themes.jar" "$copied")" \
+    "$(without_our_change "${theme%/resources}/field.ftl")"
   same "theme: the font is the one of the app" \
     "$(hash_of "$root/ui/src/design/fonts/archivo-latin.woff2")" "$(hash_of "$theme/fonts/archivo-latin.woff2")"
   for language in de en; do

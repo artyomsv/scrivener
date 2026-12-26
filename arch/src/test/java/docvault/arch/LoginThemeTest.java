@@ -22,6 +22,7 @@ class LoginThemeTest extends ArchitectureTest {
     private static final String ENGLISH = LOGIN + "messages/messages_en.properties";
     private static final String GERMAN = LOGIN + "messages/messages_de.properties";
     private static final String PAGE = LOGIN + "login-config-totp.ftl";
+    private static final String FIELDS = LOGIN + "field.ftl";
     private static final String STYLES = LOGIN + "resources/css/docvault.css";
     private static final String COMPOSE = "deploy/local/compose.yml";
 
@@ -62,6 +63,7 @@ class LoginThemeTest extends ArchitectureTest {
                         new PlantedFault(LOGIN + "resources/js/TEST.js", "let test = 0;\n"),
                         new PlantedFault(PAGE, page + "${msg(\"TEST\")?no_esc}\n"),
                         new PlantedFault(PAGE, page + "<#noautoesc>TEST</#noautoesc>\n"),
+                        new PlantedFault(FIELDS, "${msg(\"TEST\")?no_esc}\n"),
                         new PlantedFault(PAGE, page + "<script>TEST</script>\n"),
                         new PlantedFault(PAGE, page + "<b onclick=\"TEST\">TEST</b>\n"),
                         new PlantedFault(STYLES, "b { background: url(https://canary.test/); }\n"),
@@ -90,7 +92,8 @@ class LoginThemeTest extends ArchitectureTest {
             }
         });
         // "code" would take an address without "https:" for a comment.
-        for (String path : List.of(PAGE, STYLES, ENGLISH, GERMAN, LOGIN + "theme.properties")) {
+        for (String path :
+                List.of(PAGE, FIELDS, STYLES, ENGLISH, GERMAN, LOGIN + "theme.properties")) {
             findings.addAll(forbidden(path, repository.text(path)));
         }
         checkTexts(repository, findings);
