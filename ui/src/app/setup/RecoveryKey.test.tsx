@@ -171,6 +171,8 @@ it("makes the next key after the page was left", async () => {
 it("keeps the saved key when the person does not confirm", async () => {
   service.answers["GET /api/vault"] = vaultWith(CODE, keyMethod("ENROLLED"));
   await openStep();
+  // A click of the test does not give the focus.
+  screen.getByRole("button", { name: SHOW }).focus();
   press(SHOW);
   await screen.findByRole("dialog", { name: "Confirm with your key" });
   screen.getByText(/^You want to make a new recovery key\./);

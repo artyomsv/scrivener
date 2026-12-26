@@ -243,7 +243,7 @@ export function DialogSamples(): ReactElement {
           setAsking(true);
         }}
       />
-      <FreshCheckDialog appName="Scrivener" asked={asked} />
+      <FreshCheckDialog appName="TEST app" asked={asked} />
       <LeaveQuestion
         isAsking={layer === "leave question"}
         onStay={close}

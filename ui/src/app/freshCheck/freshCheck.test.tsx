@@ -14,6 +14,7 @@ import {
   VAULT,
   VAULT_CODE,
 } from "../../test/fakeSetup";
+import { LiveRegions } from "../../design/primitives/LiveRegions";
 import { isHeldByReact } from "../../test/heldByReact";
 import { renderWithText } from "../../test/renderWithText";
 import { FreshCheckDialog } from "./FreshCheckDialog";
@@ -68,7 +69,9 @@ function names(): string[] {
 async function openDialog(): Promise<HTMLElement> {
   const { container } = await renderWithText(
     <StrictMode>
-      <ExportPage />
+      <LiveRegions>
+        <ExportPage />
+      </LiveRegions>
     </StrictMode>,
     "en",
   );
