@@ -323,21 +323,22 @@ How the tests count (`docproc/docproc/text_layer.py`):
 - A page with too much on it needs OCR, and nobody looks at each part: more than 200,000 characters or 50,000 words, or more than 200,000 parts (pieces of text, lines, areas, pictures and forms), or more than 10,000 fields, notes and links (T). With too many parts the page counts as covered by one picture, so 300 characters still save it from OCR.
 - **Words come from the places of the letters.** White space in the file ends a word. So does a letter that stands more than 0.1 of the size of the text higher or lower, or more than 0.15 of it before the begin of the last letter. So `100` with a raised `2` of a note becomes `100 2` and not `1002`.
 - White space that PDFium adds by itself is only a hint. Some programs write each letter as a text of its own, and there PDFium adds line ends in the middle of an amount. A gap ends a word above these parts of the size: 0.05 with an added space, 0.15 with an added line end or a hidden character, 1.0 with no hint (wide lettering). Text that is not straight has no gaps to measure, so there the added white space counts.
-- Letters that touch on one line are one word, in whatever order the file has them, but never across white space. So two numbers with less than 0.15 between them can become one, if the file has no white space there.
+- Letters that touch on one line are one word, in whatever order the file has them, but never across the white space between two words that follow each other in the file. So two numbers with less than 0.15 between them can become one, if the file has no white space there. An "f" can also join the number behind it (`Tarif7`) if the file has no white space there: its ink goes into the gap. The number stays whole.
 - Each letter gets the same height, 1.2 times the size of the text. The heights in the font are not used: with a bad font, one line is as high as three, and rows of a table become one.
 
 **Upright** (`turn.py`). The direction of the most visible characters says how far the page is turned. With fewer than 50 of them, the turn in the file (`/Rotate`) counts. It also wins when it has the same number as another direction. A line that is more than 0.1 degrees off a full turn has no direction, like a mark across the page. A page with too much on it also takes the turn in the file. The turn of a scanned picture is not found here (6.2).
 
-**Time.** The 120 s of L46 are for the whole page. They need a process that can be killed: a signal of Python waits until PDFium comes back. Measured on a GitHub machine with one page in its own process ([run](https://github.com/artyomsv/scrivener/actions/runs/51918026570)):
+**Time.** The 120 s of L46 are for the whole page. They need a process that can be killed: a signal of Python waits until PDFium comes back. Measured on a GitHub machine with one page in its own process ([run](https://github.com/artyomsv/scrivener/actions/runs/51931059470)):
 
 | Page | Result | Time | Memory |
 |---|---|---|---|
-| 199,000 characters | text layer | 4.87 s | 138 MiB |
-| Table with 900 rows and 40 columns | text layer | 3.94 s | 144 MiB |
-| One word of 180,000 letter marks | text layer | 3.68 s | 155 MiB |
-| 99,000 words | OCR | 4.44 s | 179 MiB |
-| 1,000,000 characters | OCR | 0.35 s | 130 MiB |
-| 200,001 pictures, or 200,001 areas | OCR | max 0.18 s | 93 MiB |
+| 199,000 characters | text layer | 5.73 s | 141 MiB |
+| 179,000 letters that are each a text of their own | text layer | 3.40 s | 194 MiB |
+| Table with 900 rows and 40 columns | text layer | 3.59 s | 147 MiB |
+| One word of 180,000 letter marks | text layer | 3.42 s | 155 MiB |
+| 99,000 words | OCR | 3.46 s | 187 MiB |
+| 1,000,000 characters | OCR | 0.25 s | 130 MiB |
+| 200,001 pictures, or 200,001 areas | OCR | max 0.13 s | 93 MiB |
 | 10 forms that each draw 10 forms, 14 times | no end; the process is killed | | |
 
 NFC of 200,000 letter marks takes 0.01 s with the Python of the image. Python 3.12.13 needed 22.7 s, because its time grew with the square. A test sees it if this comes back.
