@@ -403,6 +403,17 @@ describe("the return path", () => {
     await heading("Unlock");
     expect(takeReturnPath([DOCUMENT])).toBe(DOCUMENT);
   });
+
+  it("the set-up stays open when its vault is closed", async () => {
+    user("SETUP");
+    const router = await open("/setup");
+    await heading("Set up your vault");
+    act(() => {
+      jumpWith(router)("/unlock");
+    });
+    expect(router.state.location.pathname).toBe("/setup");
+    expect(takeReturnPath(["/setup"])).toBeNull();
+  });
 });
 
 describe("a change of the page", () => {

@@ -19,8 +19,12 @@ function idOf(answer: unknown): string {
   return id;
 }
 
-/** HIDDEN: no code yet. SHOWN: the code is on the page. AGAIN: a code was shown, and it is gone. */
-export type CodePart = "HIDDEN" | "SHOWN" | "AGAIN";
+/**
+ * HIDDEN: no code yet. SHOWN: the code is on the page. AGAIN: a code was shown, and it is gone. CHECK: the
+ * code is saved and not tested. ENDED: the vault closed before the test. NEXT: the code is tested.
+ */
+export type CodePart =
+  "HIDDEN" | "SHOWN" | "AGAIN" | "CHECK" | "ENDED" | "NEXT";
 
 export interface NewCode {
   /** Null: nothing happened here yet, so the state of the vault decides. */
@@ -35,6 +39,10 @@ export interface NewCode {
   /** Deletes the empty vault and makes a new one. */
   startAgain: () => Promise<void>;
   startCheck: () => Promise<StartedCheck>;
+  /** The method that was made here. Undefined: the vault names it. */
+  savedId: () => string | undefined;
+  /** Null: the state of the vault decides. */
+  goTo: (part: CodePart | null) => void;
   /** The form is empty after a fault, and the sheet still has the code. */
   putBack: () => void;
 }
@@ -60,7 +68,7 @@ export function useNewCode(): NewCode {
   const sheet = useRef<CodeSheet>(null);
   const form = useRef<CodeToSave>(null);
   const isMade = useRef(false);
-  const methodId = useRef("");
+  const methodId = useRef<string>(undefined);
   // The same key at a second try, so a lost answer makes no second vault and no second method.
   const vaultKey = useRef(newKey());
   const methodKey = useRef(newKey());
@@ -89,6 +97,7 @@ export function useNewCode(): NewCode {
     vaultKey.current = newKey();
     methodKey.current = newKey();
     isMade.current = true;
+    methodId.current = undefined;
     void client.invalidateQueries({ queryKey: READS["/api/me"] });
   }
 
@@ -153,12 +162,20 @@ export function useNewCode(): NewCode {
         return await startUnlockCheck({
           purpose: "ENROL_METHOD",
           methodKind: "VAULT_CODE",
-          methodId: methodId.current,
+          ...(methodId.current === undefined
+            ? {}
+            : { methodId: methodId.current }),
         });
       } catch (error) {
         if (isGone(error)) setPart("AGAIN");
         throw error;
       }
+    },
+    savedId: () => methodId.current,
+    goTo: (next) => {
+      if (next === null) methodId.current = undefined;
+      setFault(null);
+      setPart(next);
     },
     putBack: () => {
       const code = sheet.current?.read() ?? "";

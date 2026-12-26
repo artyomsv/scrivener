@@ -257,7 +257,7 @@ Types come from the OpenAPI file with `openapi-typescript` into `api/generated.t
 | Code | Reaction before the page sees the error |
 |---|---|
 | `login_required` | Clear all (section 4), go to `/welcome` with the message "Your login ended". No automatic redirect to Keycloak, so there is no loop |
-| `vault_locked` | Clear (section 4), go to `/unlock`. Never the login |
+| `vault_locked` | Clear (section 4), go to `/unlock`. Never the login. P02 stays: a code without a test cannot open the vault |
 | `vault_setup_incomplete` | Go to `/setup` |
 | `account_closing` | Go to `/settings/account` |
 | `version_conflict` | Open `D-CONFLICT` if the page gives a comparison, else load the record again and show a notice |
@@ -562,9 +562,11 @@ The print style shows only this sheet, black on white, also in the dark theme. T
 | Loading | Step frame with a skeleton |
 | Mistake in the code (step 3), code of the wrong kind (step 5) | The texts of section 5 below the field. No request |
 | The code was shown and is gone: the page was left, loaded again, kept by the browser for "Back", or opened in a second tab | "Your code cannot be shown again", with the text and the button of "Start again" below. The code is only in the page, so nothing can bring it back |
-| `method_test_failed` | "The code did not open the vault. It is not used. Is it an older code? Enter the newest one, or make a new code." The user can try again. The same for the recovery key |
-| Continue later | Opening `/setup` again: a tested vault code stays, the user unlocks with it, and step 4 starts with a **new** recovery key. A code that was not tested opens nothing: "Start again" (next rows), then step 2 with a new code. If the vault session is still open, step 3 goes on. All cases: 01, section 9.1 |
-| Vault session ended during set-up | "Your session ended for safety. Enter your new vault code to continue." |
+| `method_test_failed` | "The code did not open the vault. It is not used. Is it an older code? Enter the newest one, or make a new code." The user can try again: the field is empty, and the button says "Try again". The same for the recovery key |
+| Another tab has changed the vault, or an answer got lost (`not_found`, `state_conflict` or `unlock_failed` in step 3) | The page reads the vault again and goes on with its state |
+| Continue later | Opening `/setup` again: a tested vault code stays, the user unlocks with it, and step 4 starts with a **new** recovery key. A code that was not tested opens nothing: "Start again" (next rows), then step 2 with a new code. A code that is saved and not tested: step 3 goes on. The page learns only from the answer of the check whether the session is still open (next row). All cases: 01, section 9.1 |
+| Vault session ended before the test of the vault code (`vault_locked` in step 3) | "Your session ended for safety". "Your code was not tested, so it does not open the vault." Then the text and the button of "Start again" |
+| Vault session ended after the test of the vault code | "Your session ended for safety. Enter your new vault code to continue." |
 | The vault code of the set-up is lost or was not tested | "Start again": deletes the empty vault and makes a new one (`POST /api/vault` with `restart: true`). Text: "No document is lost, because the vault is empty. A code that you saved before is of no use now. Delete it where you saved it." |
 | Error | Common. The step stays. If no code was made: "No code was made." and the reason |
 | Without the flag `setup-steps` | "This page is not ready yet." The page is not P32, because the guard sends each user without a vault to it |

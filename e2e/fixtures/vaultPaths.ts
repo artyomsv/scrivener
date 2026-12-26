@@ -69,15 +69,21 @@ export class VaultPaths {
   /** Method and path of each call that changes something. */
   readonly calls: string[] = [];
   #state: "NO_VAULT" | "SETUP" | "LOCKED" | "OPEN";
-  #hasMethod: boolean;
+  #method: "UNTESTED" | "ENROLLED" | "ACTIVE" | undefined;
+  /** The unlock key of the saved code. Another code has another key. */
+  #key = "";
   #purpose = "";
   #fault: Fault | undefined;
   #hold: Promise<void> | undefined;
 
-  /** With "isLeft", the user has left the page after the code was shown. */
-  constructor(isLeft = false) {
-    this.#state = isLeft ? "SETUP" : "NO_VAULT";
-    this.#hasMethod = isLeft;
+  /** With a state of the code, the user comes back to the set-up. */
+  constructor(method?: "UNTESTED" | "ENROLLED") {
+    this.#state = method === undefined ? "NO_VAULT" : "SETUP";
+    this.#method = method;
+  }
+
+  get method(): string | undefined {
+    return this.#method;
   }
 
   lock(): void {
@@ -111,13 +117,17 @@ export class VaultPaths {
     }
     await context.route("**/api/vault/methods", (route) => {
       this.#note(route);
-      this.#hasMethod = true;
-      return route.fulfill({ status: 201, json: this.#method() });
+      this.#method = "UNTESTED";
+      return route.fulfill({ status: 201, json: this.#methodView() });
     });
     await context.route("**/api/vault/checks", (route) => {
       this.#note(route);
       const isLocked = this.#state === "LOCKED";
-      this.#purpose = isLocked ? "UNLOCK" : "ENROL_METHOD";
+      if (isLocked) this.#purpose = "UNLOCK";
+      else {
+        this.#purpose =
+          this.#method === "UNTESTED" ? "ENROL_METHOD" : "TEST_METHOD";
+      }
       expect(route.request().postDataJSON()).toEqual({
         purpose: this.#purpose,
         methodKind: "VAULT_CODE",
@@ -127,8 +137,8 @@ export class VaultPaths {
     });
     await context.route("**/api/vault/checks/*/unlock-key", async (route) => {
       this.#note(route);
-      const bytes = route.request().postDataBuffer()?.length;
-      expect(bytes).toBe(UNLOCK_KEY_BYTES);
+      const key = route.request().postDataBuffer();
+      expect(key?.length).toBe(UNLOCK_KEY_BYTES);
       await this.#hold;
       const fault = this.#fault;
       this.#fault = undefined;
@@ -136,9 +146,19 @@ export class VaultPaths {
         await route.fulfill({ json: { "TEST-fault": fault } });
         return;
       }
-      if (this.#purpose === "UNLOCK") this.#state = "OPEN";
-      await route.fulfill({ json: this.#check("USED") });
+      await route.fulfill({ json: this.#take(key?.toString("hex") ?? "") });
     });
+  }
+
+  /** What the service does with the key of a check (part 01, section 9). */
+  #take(key: string): object {
+    if (this.#purpose === "UNLOCK") this.#state = "OPEN";
+    else if (this.#purpose === "ENROL_METHOD") {
+      this.#key = key;
+      this.#method = "ENROLLED";
+    } else if (key === this.#key) this.#method = "ACTIVE";
+    else return { "TEST-fault": { code: "method_test_failed", status: 422 } };
+    return this.#check("USED");
   }
 
   #note(route: Route): void {
@@ -153,7 +173,7 @@ export class VaultPaths {
       // A second vault needs the word of the user.
       expect(body).toEqual(this.#state === "SETUP" ? { restart: true } : {});
       this.#state = "SETUP";
-      this.#hasMethod = false;
+      this.#method = undefined;
     }
     return route.fulfill({
       status: route.request().method() === "POST" ? 201 : 200,
@@ -161,16 +181,16 @@ export class VaultPaths {
         id: VAULT,
         state: "SETUP",
         version: 1,
-        methods: this.#hasMethod ? [this.#method()] : [],
+        methods: this.#method === undefined ? [] : [this.#methodView()],
       },
     });
   }
 
-  #method() {
+  #methodView() {
     return {
       id: METHOD,
       kind: "VAULT_CODE",
-      state: "UNTESTED",
+      state: this.#method,
       createdAt: DAY,
     };
   }
