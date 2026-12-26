@@ -27,6 +27,13 @@ record ReplaceCall(UnlockUsers users, User user, String code, String paper) {
 
     static final String CODE_LABEL = "TEST-app";
 
+    /** The key changes of the vault, for {@link User#texts}. */
+    static final String CHANGES =
+            """
+            SELECT concat_ws(' ', new_epoch, kind, state, done_rows, total_rows)
+              FROM vault.key_change
+            """;
+
     static ReplaceCall setUp(UnlockUsers users) throws Exception {
         User user = users.addWithNewVault();
         UnlockCall browser = user.browser;
