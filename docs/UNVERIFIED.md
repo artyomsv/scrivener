@@ -140,6 +140,7 @@ Source: [section 23](spec/07-tax-pack-zurich.md#23-open-points).
 | Full-year guide and forms for 2026 | Forms page of the canton in January 2027 |
 | Constants of the rule set 2026 (07, section 12). They were compared only with the specification, not with the official guide for 2026, which is not in the repository. All of them stay `PRELIMINARY` | A person compares each one with the official guide and forms, before it is `CONFIRMED` |
 | Two names of one bank or insurer that are not alike count as two issuers (07, section 11) | Owner |
+| The checklist asks for the papers of last year's issuers, also if nobody checked the issuer. The facts of a pack do not say it (07, section 8.2) | First real year with a year before |
 | Year of a medical bill: bill date or payment date | Tax office. ZStB 32.1 and federal circular 11 do not say it (read on 26.12.2026) |
 | Rounding of the lines of the forms 300, 355, 360, 365, 367 and 370. Form 340 says it (part 07, 10.5) | Demo of ZHprivateTax; else tax office |
 | Line 490 with more debts than assets: 0 or an amount below 0 | Demo of ZHprivateTax; else tax office |
@@ -213,6 +214,7 @@ Source: [section 22](spec/10-testing-and-quality.md#22-not-verified).
 | Point | Closed by |
 |---|---|
 | Filling of the vault code by other password apps, in Firefox and on Android; on `app.localhost`. No result yet: tests by hand are open ([record](spikes/spike-1-vault-code.md)) | Spike 1, steps 2 and 4 |
+| A password app may offer to save a vault code that is only half typed, when the person changes to the fields of the recovery key on the unlock page | By hand, with the test of the password app (T-MAN-01) |
 | Same unlock key in the browser and in Java. `ci/component-page.sh` finds the values V1 and V2 of 01, section 21.2 in Chromium, and the Java tests find the same ones (T-CRY-07). The spike code also passed in Firefox and in WebKit on Linux ([record](spikes/spike-1-vault-code.md)). Open: the product code in these two, and the devices of D15 | Spike 1, step 7 |
 | Test identities with a `sub` claim in Quarkus 3.40 | Slice Q03 |
 | Reading all registered routes at test time in Quarkus | Slice Q03. Second way: the OpenAPI file alone |

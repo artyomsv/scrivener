@@ -139,7 +139,6 @@ What a person can take for a fault, and what is right:
 | "The operator has not named the country yet." | Right on your own computer |
 | "Home" with "This page is not ready yet.", and "Vault open" at the lower left | The set-up worked. The other pages come later |
 | Only a picture of a lock, and not "Lock now" | The window is small. The picture is the same button |
-| The unlock page has no field for the recovery key | Type all 36 characters into the field "Vault code" |
 | "Too many tries" | Wait 10 minutes. Until then, the right code does not work either |
 | `409` from `create-user.sh` | The name exists. Take another one, for example `TEST-user-2` |
 | You lost the password | Make another login, for example `TEST-user-2`. It has its own empty vault |
