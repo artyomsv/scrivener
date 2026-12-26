@@ -8,6 +8,7 @@ import java.nio.file.Path;
 import java.security.GeneralSecurityException;
 import java.security.KeyStore;
 import java.security.cert.Certificate;
+import java.security.cert.CertificateException;
 import java.security.cert.CertificateFactory;
 import java.time.Duration;
 import javax.net.ssl.TrustManager;
@@ -102,6 +103,9 @@ final class S3Clients {
                     CertificateFactory.getInstance("X.509").generateCertificates(file)) {
                 store.setCertificateEntry("ca-" + number, certificate);
                 number++;
+            }
+            if (number == 0) {
+                throw new CertificateException("the file of the CA holds no certificate");
             }
         }
         TrustManagerFactory factory =

@@ -15,6 +15,7 @@ import java.security.cert.Certificate;
 import java.security.cert.CertificateFactory;
 import java.util.Base64;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -26,9 +27,12 @@ import javax.net.ssl.TrustManagerFactory;
 /**
  * Makes a new certificate for "localhost" and its key in a temporary folder, and starts the
  * TestIssuer with it. The service has no mode without TLS or without a login, also not in a test.
- * The corpus key is here too, because each start needs all of them.
+ * The corpus key and the settings of the storage are here too, because each start needs them.
  */
 public final class TestCertificate implements QuarkusTestResourceLifecycleManager {
+
+    /** The certificate has this name too. No name server knows it. */
+    public static final String STORAGE_HOST = "storage.invalid";
 
     private static final String ALIAS = "test";
 
@@ -46,6 +50,7 @@ public final class TestCertificate implements QuarkusTestResourceLifecycleManage
             Files.writeString(
                     key(), pem("PRIVATE KEY", store.getKey(ALIAS, password).getEncoded()));
             Files.writeString(loginSecret(), "CANARY-secret-" + UUID.randomUUID());
+            Files.writeString(storageSecret(), "CANARY-secret-" + UUID.randomUUID());
             issuer = TestIssuer.start(serverContext(store, password));
             new TestCorpusKey().write(corpusKey());
         } catch (IOException | GeneralSecurityException e) {
@@ -54,13 +59,29 @@ public final class TestCertificate implements QuarkusTestResourceLifecycleManage
             Thread.currentThread().interrupt();
             throw new IllegalStateException("No test certificate", e);
         }
+        Map<String, String> settings = new HashMap<>(storage());
+        settings.put("docvault.tls.certificate", certificate().toString());
+        settings.put("docvault.tls.key", key().toString());
+        settings.put("docvault.login.url", issuer.url());
+        settings.put("docvault.login.ca", certificate().toString());
+        settings.put("docvault.login.secret-file", loginSecret().toString());
+        settings.put("docvault.corpus.signing-key", corpusKey().toString());
+        return settings;
+    }
+
+    /**
+     * Good values without a storage. The client refuses this machine as S3, so it sends nothing and
+     * waits for nobody.
+     */
+    private Map<String, String> storage() {
         return Map.of(
-                "docvault.tls.certificate", certificate().toString(),
-                "docvault.tls.key", key().toString(),
-                "docvault.login.url", issuer.url(),
-                "docvault.login.ca", certificate().toString(),
-                "docvault.login.secret-file", loginSecret().toString(),
-                "docvault.corpus.signing-key", corpusKey().toString());
+                "docvault.storage.endpoint", "https://localhost:8333",
+                "docvault.storage.region", "us-east-1",
+                "docvault.storage.ca", certificate().toString(),
+                "docvault.storage.key-id", "CANARY-key",
+                "docvault.storage.secret-file", storageSecret().toString(),
+                "docvault.storage.buckets.vault", "vault",
+                "docvault.storage.buckets.control", "control");
     }
 
     @Override
@@ -110,6 +131,10 @@ public final class TestCertificate implements QuarkusTestResourceLifecycleManage
         return folder.resolve("login-secret");
     }
 
+    private Path storageSecret() {
+        return folder.resolve("storage-secret");
+    }
+
     private static SSLContext serverContext(KeyStore store, char[] password)
             throws GeneralSecurityException {
         KeyManagerFactory keys =
@@ -129,6 +154,7 @@ public final class TestCertificate implements QuarkusTestResourceLifecycleManage
             throws IOException, InterruptedException, GeneralSecurityException {
         Path file = folder.resolve("tls.p12");
         ProcessBuilder keytool =
+                // nosemgrep: command-injection-process-builder the words are our own, no shell
                 new ProcessBuilder(
                         List.of(
                                 Path.of(System.getProperty("java.home"), "bin", "keytool")
@@ -143,7 +169,7 @@ public final class TestCertificate implements QuarkusTestResourceLifecycleManage
                                 "-dname",
                                 "CN=TEST-localhost",
                                 "-ext",
-                                "san=dns:localhost",
+                                "san=dns:localhost,dns:storage.invalid",
                                 "-validity",
                                 "1",
                                 "-storetype",

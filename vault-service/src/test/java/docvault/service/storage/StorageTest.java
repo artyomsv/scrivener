@@ -1,0 +1,129 @@
+package docvault.service.storage;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import docvault.arch.Covers;
+import docvault.service.ops.TestCertificate;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Optional;
+import java.util.UUID;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+
+/** Which values the start takes. No call is sent: the storage may be away at the start. */
+@Covers("NFR-62")
+class StorageTest {
+
+    private static final String ENDPOINT = "https://localhost:8333";
+    private static final TestCertificate CERTIFICATE = new TestCertificate();
+
+    @TempDir static Path folder;
+
+    private static Path ca;
+    private static Path secret;
+
+    private record Config(
+            String endpoint,
+            String region,
+            Optional<Path> ca,
+            String keyId,
+            Path secretFile,
+            Buckets buckets)
+            implements StorageConfig {}
+
+    private record Names(String vault, String control) implements StorageConfig.Buckets {}
+
+    @BeforeAll
+    static void writeFiles() throws IOException {
+        CERTIFICATE.start();
+        ca = CERTIFICATE.certificate();
+        secret = Files.writeString(folder.resolve("secret"), "TEST-secret\n");
+    }
+
+    @AfterAll
+    static void deleteFiles() {
+        CERTIFICATE.stop();
+    }
+
+    @Test
+    void goodValuesMakeBothClientsWithoutACall() {
+        Storage storage = storage(ENDPOINT, Optional.of(ca), "TEST-key", secret);
+        try {
+            assertTrue(storage.open());
+            // The client refuses this machine as S3, so the call shows that it uses the address.
+            ObjectStoreException fault =
+                    assertThrows(
+                            ObjectStoreException.class,
+                            () ->
+                                    storage.files()
+                                            .deleteAllVersions(new ObjectName(UUID.randomUUID())));
+            assertEquals(StoreFault.ADDRESS_REFUSED, fault.fault());
+        } finally {
+            storage.close();
+        }
+    }
+
+    /** A storage with a public certificate (docs/spec/05, section 4). */
+    @Test
+    void theCaIsOptional() {
+        Storage storage = storage(ENDPOINT, Optional.empty(), "TEST-key", secret);
+        assertTrue(storage.open());
+        storage.close();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"http://localhost:8333", "localhost:8333", ""})
+    void anAddressWithoutTlsIsRefused(String endpoint) {
+        assertRefused(storage(endpoint, Optional.of(ca), "TEST-key", secret));
+    }
+
+    @Test
+    void aMissingOrWrongFileOfTheCaIsRefused() throws IOException {
+        Path empty = Files.writeString(folder.resolve("empty-ca"), "");
+        Path text = Files.writeString(folder.resolve("text"), "TEST-text");
+
+        for (Path file : new Path[] {folder.resolve("nothing"), empty, text}) {
+            assertRefused(storage(ENDPOINT, Optional.of(file), "TEST-key", secret));
+        }
+    }
+
+    @Test
+    void aMissingOrEmptyKeyIsRefused() throws IOException {
+        Path empty = Files.writeString(folder.resolve("empty-secret"), "\n");
+        Path lines = Files.writeString(folder.resolve("lines"), "TEST-one\nTEST-two\n");
+
+        for (Path file : new Path[] {folder.resolve("nothing"), empty, lines}) {
+            assertRefused(storage(ENDPOINT, Optional.of(ca), "TEST-key", file));
+        }
+        assertRefused(storage(ENDPOINT, Optional.of(ca), "", secret));
+    }
+
+    private static void assertRefused(Storage storage) {
+        try {
+            assertFalse(storage.open());
+        } finally {
+            storage.close();
+        }
+    }
+
+    private static Storage storage(
+            String endpoint, Optional<Path> ca, String keyId, Path secretFile) {
+        return new Storage(
+                new Config(
+                        endpoint,
+                        "us-east-1",
+                        ca,
+                        keyId,
+                        secretFile,
+                        new Names("vault", "control")));
+    }
+}

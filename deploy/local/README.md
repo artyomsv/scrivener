@@ -97,7 +97,7 @@ The password of the superuser is set at the first start. If you delete `secrets/
 
 The corpus key is different: a new one makes all old signatures invalid, except when the old public key stays in the configuration ([part 09, section 12.2](../../docs/spec/09-build-deploy-operate.md#122-secrets)).
 
-The S3 keys are read at each start. After a change of `secrets/s3_app` or `secrets/s3_admin`, restart the container `s3`. If Compose says that a file in `secrets/` is missing, run `init.sh` again.
+The S3 keys are read at each start. After a change of `secrets/s3_app` or `secrets/s3_admin`, restart the container `s3`. After a change of `secrets/s3_app`, restart `vault-service` too. If Compose says that a file in `secrets/` is missing, run `init.sh` again.
 
 ## Backup
 

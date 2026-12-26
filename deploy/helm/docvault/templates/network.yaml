@@ -28,6 +28,7 @@ its rows here and in the table of the specification.
 {{- $outside = list
       (prepend $database "vault-service")
       (list "vault-service" "login" .Values.login.addressRanges (include "docvault.loginPort" .))
+      (list "vault-service" "storage" .Values.storage.addressRanges (include "docvault.urlPort" .Values.storage.endpoint))
       (prepend $database "backup")
       (list "backup" "storage" .Values.storage.addressRanges (include "docvault.urlPort" .Values.storage.endpoint))
       (list "backup" "backup-place" .Values.backup.addressRanges (include "docvault.urlPort" .Values.backup.endpoint))

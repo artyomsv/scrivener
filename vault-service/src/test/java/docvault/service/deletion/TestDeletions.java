@@ -36,14 +36,24 @@ final class TestDeletions implements AutoCloseable {
             "SELECT concat_ws(' ', step, state) FROM vault.deletion_task ORDER BY created_at";
 
     /** For several threads. */
-    private final OneConnection connections = new OneConnection(4);
+    private final OneConnection connections;
 
-    final TestVaults users = new TestVaults(connections);
+    final TestVaults users;
     final MemoryStore store = new MemoryStore();
     final MemoryList list = new MemoryList();
     final Deletions deletions = new Deletions(new DeletionTaskDao());
     final FileDeletion files = new FileDeletion(new FileDeletionDao());
     final RowDeletion rows = rows(() -> {});
+
+    TestDeletions() {
+        this(new OneConnection(4));
+    }
+
+    /** The close of this object also closes the connections. */
+    TestDeletions(OneConnection connections) {
+        this.connections = connections;
+        this.users = new TestVaults(connections);
+    }
 
     /** Works after the rows are deleted, before the end of the transaction. */
     RowDeletion rows(Runnable step) {
@@ -79,8 +89,8 @@ final class TestDeletions implements AutoCloseable {
                 new DeletionTaskDao(),
                 rows,
                 files,
-                store,
-                list);
+                () -> store,
+                () -> list);
     }
 
     /** A complete upload, also in the storage. */

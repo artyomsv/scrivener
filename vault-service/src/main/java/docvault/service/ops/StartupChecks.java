@@ -9,6 +9,7 @@ import docvault.service.log.CodeField;
 import docvault.service.log.LogEvent;
 import docvault.service.log.SafeLog;
 import docvault.service.pack.Packs;
+import docvault.service.storage.Storage;
 import io.quarkus.runtime.LaunchMode;
 import io.quarkus.runtime.StartupEvent;
 import jakarta.annotation.Priority;
@@ -32,6 +33,7 @@ class StartupChecks {
     private final StartConfig config;
     private final CorpusKeys corpusKeys;
     private final Packs packs;
+    private final Storage storage;
     private final Pools pools;
     private final StartState database;
     private final InstanceGuard instance;
@@ -44,12 +46,14 @@ class StartupChecks {
             Config config,
             CorpusKeys corpusKeys,
             Packs packs,
+            Storage storage,
             Pools pools,
             StartState database,
             InstanceGuard instance) {
         this.config = new StartConfig(config);
         this.corpusKeys = corpusKeys;
         this.packs = packs;
+        this.storage = storage;
         this.pools = pools;
         this.database = database;
         this.instance = instance;
@@ -82,7 +86,8 @@ class StartupChecks {
                         StartFault.LOG_LEVEL_REFUSED,
                         () -> StartRules.areLogLevelsPermitted(config.logLevels())),
                 new Check(StartFault.CORPUS_KEY_NOT_VALID, corpusKeys::load),
-                new Check(StartFault.PACK_NOT_VALID, packs::open));
+                new Check(StartFault.PACK_NOT_VALID, packs::open),
+                new Check(StartFault.STORAGE_CONFIG_NOT_VALID, storage::open));
     }
 
     static List<Check> checksOfTheHost(HostState host) {

@@ -16,7 +16,9 @@ login:
 # The backup lies on the same storage, so it is only a trial of the job.
 storage:
   endpoint: https://s3.test-data.svc.cluster.local:8333
+  region: us-east-1
   provider: SeaweedFS
+  appKeyId: app
   backupReadKeyId: backup_read
   backupStatusKeyId: backup_status
 
@@ -46,6 +48,7 @@ secrets:
   databaseBackup: docvault-db-backup
   databaseKeycloakBackup: docvault-db-keycloak-backup
   databaseLogClean: docvault-db-logclean
+  storageApp: docvault-s3-app
   storageBackupRead: docvault-s3-backup-read
   storageBackupStatus: docvault-s3-backup-status
   backupPlace: docvault-s3-backup
