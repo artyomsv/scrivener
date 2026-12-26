@@ -6,9 +6,8 @@ from dataclasses import dataclass
 # x0, y0, x1, y1. In a PDF y goes up, in points. In a page set y goes down, from 0 to 1.
 type Box = tuple[float, float, float, float]
 
-# More than this is text on purpose, like a mark across the page. With less, a line of a table still has
-# all its cells on one height.
-MAX_SLANT = 0.5
+# Degrees. With more, the end of a wide line with small text is as high as the next line.
+MAX_SLANT = 0.1
 
 _DECIMALS = 4
 

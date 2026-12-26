@@ -32,7 +32,7 @@ _NO_FORM = (
     pdfium.FPDF_TEXTRENDERMODE_INVISIBLE,
     pdfium.FPDF_TEXTRENDERMODE_CLIP,
 )
-# These show nothing of their own on the page.
+# These show nothing on the page, or a link has a picture of its own.
 _NOT_DRAWN = (pdfium.FPDF_ANNOT_LINK, pdfium.FPDF_ANNOT_POPUP)
 _HIDDEN = pdfium.FPDF_ANNOT_FLAG_HIDDEN | pdfium.FPDF_ANNOT_FLAG_NOVIEW
 
@@ -186,7 +186,7 @@ def _is_shown(page: PdfPage, at: int) -> bool:
     try:
         place = pdfium.FS_RECTF()
         return bool(
-            pdfium.FPDFAnnot_GetSubtype(note) not in _NOT_DRAWN
+            (pdfium.FPDFAnnot_GetSubtype(note) not in _NOT_DRAWN or _has_picture(note))
             and not pdfium.FPDFAnnot_GetFlags(note) & _HIDDEN
             and pdfium.FPDFAnnot_GetRect(note, place)
             and place.left != place.right
@@ -194,3 +194,9 @@ def _is_shown(page: PdfPage, at: int) -> bool:
         )
     finally:
         pdfium.FPDFPage_CloseAnnot(note)
+
+
+def _has_picture(note: Any) -> bool:
+    """The size counts the two bytes at the end of an empty text."""
+    kind = pdfium.FPDF_ANNOT_APPEARANCEMODE_NORMAL
+    return bool(pdfium.FPDFAnnot_GetAP(note, kind, None, 0) > 2)

@@ -142,7 +142,7 @@ def test_no_text_of_a_page_is_shown() -> None:
 @pytest.mark.covers("FR-22")
 @pytest.mark.parametrize(("slanted", "found"), [(4, set()), (5, set()), (6, {Fault.SLANTED})])
 def test_the_part_of_text_that_is_not_straight(slanted: int, found: set[Fault]) -> None:
-    across = [Character(ord("A"), INSIDE, 10, angle=0.6)] * slanted
+    across = [Character(ord("A"), INSIDE, 10, angle=0.2)] * slanted
 
     assert faults(layer(good(100 - slanted) + across)) == found
 

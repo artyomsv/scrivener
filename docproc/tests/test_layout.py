@@ -41,16 +41,16 @@ def found(*lines: list[Character], pictures: tuple[Box, ...] = ()) -> list[tuple
     ("angle", "turned"),
     [
         (0, 0),
-        (0.5, 0),
-        (-0.5, 0),
-        (0.51, None),
+        (0.1, 0),
+        (-0.1, 0),
+        (0.11, None),
         (45, None),
-        (89.5, 90),
+        (89.95, 90),
         (90, 90),
         (180, 180),
         (-180, 180),
         (-90, 270),
-        (359.5, 0),
+        (359.95, 0),
         (math.nan, None),
         (math.inf, None),
     ],
@@ -194,6 +194,47 @@ def test_a_heading_on_the_left_of_its_numbers_never_moves_a_number() -> None:
     assert found(*rows) == [("TABLE", "Text\tSum\t\na\t\t0.01\nb\t\t0.00")]
 
 
+@pytest.mark.covers("FR-22")
+def test_a_short_word_between_two_columns_does_not_join_them() -> None:
+    """The heading touches both columns, but no amount of one touches an amount of the other."""
+    rows = table(
+        [(50, "Text"), (268, "CHF.")],
+        [(50, "a"), (222, "0000000.01")],
+        [(50, "b"), (286, "0000000.02")],
+        [(50, "c"), (222, "0000000.03")],
+        [(50, "d"), (286, "0000000.04")],
+    )
+    ((_, text),) = found(*rows)
+
+    cells = [row.split("\t") for row in text.split("\n")]
+    assert [row.index(f"0000000.0{at}") for at, row in enumerate(cells) if at] == [1, 2, 1, 2]
+
+
+@pytest.mark.parametrize(("gap", "cells"), [(3, 1), (3.1, 2)])
+def test_two_amounts_with_a_small_gap_are_two_cells(gap: float, cells: int) -> None:
+    rows = table(*[[(50, "a"), (200, "0.01"), (220 + gap, "0.02")]] * 2)
+    ((_, text),) = found(*rows)
+
+    assert len(text.split("\n")[0].split("\t")) == cells + 1
+
+
+@pytest.mark.covers("FR-22")
+@pytest.mark.parametrize("size", [8, 10, 20])
+def test_a_raised_sign_or_a_large_amount_stays_on_its_line(size: float) -> None:
+    """All stand on one line, only the sign of a note is 3.4 points higher."""
+
+    def on(x: float, base: float, words: str, high: float) -> list[Character]:
+        return line(x, base - high * 0.8, words, high)
+
+    rows = [
+        on(50, base, "TEST-fee", 10) + on(94, base - 3.4, "1", 6) + on(300, base, f"0.0{at}", size)
+        for at, base in enumerate((100, 122))
+    ]
+    ((kind, text),) = found(*rows)
+
+    assert (kind, text) == ("TABLE", "TEST-fee 1\t0.00\nTEST-fee 1\t0.01")
+
+
 def test_a_second_line_of_a_cell_stays_in_the_table() -> None:
     rows = table(
         [(50, "a"), (300, "0.01")], [(50, "more")], [(50, "b"), (300, "0.00")], [(50, "end")]
@@ -257,12 +298,14 @@ def test_two_columns_need_three_lines_of_running_text(words: str) -> None:
 
 
 @pytest.mark.covers("FR-22")
-def test_a_total_below_two_columns_stays_with_its_number() -> None:
+@pytest.mark.parametrize("words", ["TEST-total", "TEST-total of all the positions above"])
+@pytest.mark.parametrize("number", ["0.01", "CHF 0.01"])
+def test_a_total_below_two_columns_stays_with_its_number(words: str, number: str) -> None:
     left = [line(50, 130 + 12 * at, RUNNING) for at in range(4)]
     right = [line(280, 130 + 12 * at, RUNNING) for at in range(4)]
-    total = line(50, 178, "TEST-total") + line(400, 178, "0.01")
+    total = line(50, 178, words) + line(400, 178, number)
 
-    assert [text for _, text in found(*left, *right, total)][-1] == "TEST-total 0.01"
+    assert [text for _, text in found(*left, *right, total)][-1] == f"{words} {number}"
 
 
 # --- Other directions and pictures

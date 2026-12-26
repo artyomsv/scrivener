@@ -251,6 +251,13 @@ def test_the_text_of_a_field_or_a_note_is_not_in_the_layer(
     assert read(pdf(text(50, 700, LINE), "/Annots [10 0 R]", note(kind, more))).choice == choice
 
 
+def test_a_link_with_a_picture_of_its_own_is_a_note() -> None:
+    link = b"<< /Type /Annot /Subtype /Link /Rect [50 600 250 620] /AP << /N 11 0 R >> >>"
+    data = pdf(text(50, 700, LINE), "/Annots [10 0 R]", {OWN: link, 11: form(b"0 0 9 9 re f", 6)})
+
+    assert read(data).choice == Choice.OCR
+
+
 def test_a_signature_without_a_picture_shows_nothing() -> None:
     data = pdf(text(50, 700, LINE), "/Annots [10 0 R]", note("Widget", "", "0 0 0 0"))
 

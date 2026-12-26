@@ -14,8 +14,9 @@ from docproc.places import Box, around, quarter
 from docproc.text_layer import Character, Layer
 
 # In heights of the text.
-SAME_LINE = 0.4  # between the middles of two words
+SAME_LINE = 0.35  # between the lines on which two words stand
 SAME_CELL = 0.7  # between two words side by side
+SAME_NUMBER = 0.3  # between two numbers: they can be two amounts in two columns
 SAME_BLOCK = 0.7  # between two lines
 SAME_TABLE = 1.5  # between two rows
 OTHER_SIZE = 1.15
@@ -31,6 +32,8 @@ EDGE = 0.06  # of the page height: header and footer
 MIN_PICTURE = 0.01  # of the page
 MAX_PICTURES = 100
 
+_FOOT = 0.2  # the part of the height that is under the line
+_SHORT = 3  # letters beside a number, like a currency
 _STEPS = 200  # places where a gap between two columns of text can be
 _BULLETS = frozenset("•◦‣▪■●∙·")
 _SIGNS = _BULLETS | frozenset("-*\u2013\u2014")
@@ -48,8 +51,9 @@ class _Piece:
         return self.box[3] - self.box[1]
 
     @property
-    def middle(self) -> float:
-        return (self.box[1] + self.box[3]) / 2
+    def base(self) -> float:
+        """The height of the line on which the words stand."""
+        return self.box[3] - self.height * _FOOT
 
     @property
     def is_running_text(self) -> bool:
@@ -108,12 +112,16 @@ def _piece(words: list[Word], size: tuple[float, float]) -> _Piece:
 def _rows(pieces: Iterable[_Piece]) -> list[_Row]:
     """The pieces on one line, from left to right. Pieces with a small gap between them become one."""
     rows: list[_Row] = []
-    for piece in sorted(pieces, key=lambda one: one.middle):
-        first = rows[-1][0] if rows else None
-        if first and piece.middle - first.middle <= SAME_LINE * min(piece.height, first.height):
+    # The largest piece of the last row. A small raised sign does not say where the line is.
+    large: _Piece | None = None
+    for piece in sorted(pieces, key=lambda one: one.base):
+        height = max(piece.height, large.height) if large else 0
+        if large and piece.base - large.base <= SAME_LINE * height:
             rows[-1].append(piece)
+            large = max(large, piece, key=lambda one: one.height)
         else:
             rows.append([piece])
+            large = piece
     return [_joined(sorted(row, key=lambda one: one.box[0])) for row in rows]
 
 
@@ -122,7 +130,8 @@ def _joined(row: _Row) -> _Row:
     end = 0.0
     for piece in row:
         height = min(piece.height, groups[-1][1][-1][3] - groups[-1][1][-1][1]) if groups else 0
-        if groups and piece.box[0] - end <= SAME_CELL * height:
+        numbers = groups and _is_number(groups[-1][0][-1]) and _is_number(piece.words[0])
+        if groups and piece.box[0] - end <= (SAME_NUMBER if numbers else SAME_CELL) * height:
             groups[-1][0].extend(piece.words)
             groups[-1][1].append(piece.box)
             end = max(end, piece.box[2])
@@ -130,6 +139,10 @@ def _joined(row: _Row) -> _Row:
             groups.append((list(piece.words), [piece.box]))
             end = piece.box[2]
     return [_Piece(words, around(boxes)) for words, boxes in groups]
+
+
+def _is_number(word: Word) -> bool:
+    return any(map(str.isdigit, word.text)) and not any(map(str.isalpha, word.text))
 
 
 def _usual_height(pieces: Sequence[_Piece]) -> float:
@@ -179,13 +192,20 @@ def _zones(pieces: list[_Piece], width: float, splits: int = MAX_SPLITS) -> Iter
 
 
 def _is_across(row: _Row, gap: float) -> bool:
-    """A line over both columns. Also a short text on the left and its number on the right: a total."""
+    """A line over both columns. Also a text on the left and its number on the right, like a total."""
     if any(one.box[0] < gap < one.box[2] for one in row):
         return True
-    return (
-        row[0].box[2] <= gap <= row[-1].box[0]
-        and not any(one.is_running_text for one in row)
-        and any(sign.isdigit() for one in row for word in one.words for sign in word.text)
+    right = [word for one in row if one.box[0] >= gap for word in one.words]
+    if not right or row[0].box[2] > gap:
+        return False
+    short = not any(one.is_running_text for one in row)
+    letters = sum(sign.isalpha() for word in right for sign in word.text)
+    return any(
+        sign.isdigit()
+        for one in row
+        if short or (letters <= _SHORT and one.box[0] >= gap)
+        for word in one.words
+        for sign in word.text
     )
 
 
@@ -244,9 +264,9 @@ def _end_of_table(rows: list[_Row], begin: int) -> int:
 
 
 def _distance(above: _Row, below: _Row) -> float:
-    """The free space between two lines, in heights of the smaller one."""
+    """The free space between two lines, in heights of the smaller one. A raised sign does not count."""
     space = min(one.box[1] for one in below) - max(one.box[3] for one in above)
-    height = min(one.height for one in (*above, *below))
+    height = min(_height(above), _height(below))
     return space / height if height > 0 else float(space > 0) * (SAME_TABLE + 1)
 
 
@@ -269,7 +289,10 @@ def _cells(rows: list[_Row]) -> list[Line] | None:
 
 
 def _columns(rows: list[_Row]) -> list[tuple[float, float]] | None:
-    """The narrow pieces make the columns. A piece over two columns makes none."""
+    """The part that all pieces of a column share, so two pieces side by side are never in one column.
+
+    The narrow pieces come first. A piece over two columns makes none.
+    """
     columns: list[tuple[float, float]] = []
     pieces = [piece for row in rows for piece in row]
     for piece in sorted(pieces, key=lambda one: one.box[2] - one.box[0]):
@@ -278,7 +301,7 @@ def _columns(rows: list[_Row]) -> list[tuple[float, float]] | None:
             columns.append((piece.box[0], piece.box[2]))
         elif len(under) == 1:
             begin, end = columns[under[0]]
-            columns[under[0]] = min(begin, piece.box[0]), max(end, piece.box[2])
+            columns[under[0]] = max(begin, piece.box[0]), min(end, piece.box[2])
         if len(columns) > MAX_COLUMNS:
             return None
     return sorted(columns)
