@@ -881,7 +881,7 @@ Content and rules of the pack: [07](07-tax-pack-zurich.md). The core draws it fr
 | State | Display |
 |---|---|
 | Empty | "No year yet. A year is added when you confirm the year of a document, or you add it here." |
-| `NOT_SUPPORTED` year typed | `year_not_supported`: "The app cannot prepare a return for this year." With "Add as archive" if the pack permits it |
+| `NOT_SUPPORTED` year typed | `year_not_supported`: "The app cannot prepare a return for this year." There is no "Add as archive": a year with `ARCHIVE_ONLY` is added directly with "Add" |
 | Others | Common |
 
 A year appears only after a person confirmed the year of a document or added it here. A year that only a machine read makes no row (see 05, section 17).
