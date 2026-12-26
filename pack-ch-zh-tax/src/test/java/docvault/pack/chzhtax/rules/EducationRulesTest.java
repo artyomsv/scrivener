@@ -196,6 +196,26 @@ class EducationRulesTest {
         }
     }
 
+    /** Form 367 has one line for each person. The amount of one is not the amount of both. */
+    @Test
+    void anOpenPersonIsNamedAtTheTotal() {
+        for (int person = 0; person < 2; person++) {
+            TestYear open =
+                    year(person, "0.50", "0.00")
+                            .document(paper("2", ADULTS.get(1 - person)).build());
+            Map<String, GuideField> guide = guide(open);
+            Map<String, GuideField> complete = guide(year(person, "0.50", "0.00"));
+            for (String column : COLUMNS) {
+                for (String id : List.of("education.292" + column, total(column))) {
+                    assertEquals(GuideFieldState.NEEDS_CHECK, guide.get(id).state(), id);
+                    assertEquals(francs(BigDecimal.ONE), guide.get(id).amount(), id);
+                    assertEquals(Optional.of(GuideNotes.PART_MISSING), guide.get(id).noteKey(), id);
+                    assertEquals(Optional.empty(), complete.get(id).noteKey(), id);
+                }
+            }
+        }
+    }
+
     /** A bill without one of its two amounts, also beside a complete one. */
     @Test
     void aMissingAmountIsNotZero() {
