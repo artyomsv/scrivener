@@ -71,7 +71,8 @@ class VaultDaoTest {
                                 statement -> {}));
 
         VaultRef vault = connection.asUser(A, DAO::mine).orElseThrow();
-        assertFalse(connection.asUser(A, tx -> DAO.deleteSetUp(tx, vault)));
+        boolean isDeleted = connection.asUser(A, tx -> DAO.deleteSetUp(tx, vault));
+        assertFalse(isDeleted);
 
         assertEquals(vault.id(), connection.asUser(A, DAO::mine).orElseThrow().id());
         connection.asUser(
