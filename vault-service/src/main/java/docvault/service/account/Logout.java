@@ -15,7 +15,8 @@ import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
 import java.time.Duration;
 import java.util.Base64;
-import java.util.Set;
+import java.util.Map;
+import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
@@ -37,7 +38,7 @@ class Logout {
     private final Vertx vertx;
 
     /** The logouts whose vault sessions still end. */
-    private final Set<CompletableFuture<Void>> running = ConcurrentHashMap.newKeySet();
+    private final Map<UUID, CompletableFuture<Void>> running = new ConcurrentHashMap<>();
 
     @Inject
     Logout(Event<LoginEnded> ended, Vertx vertx) {
@@ -63,11 +64,12 @@ class Logout {
 
     /** This thread must not wait, and the end of a session needs the database. */
     private void tell(LoginEnded login) {
+        UUID key = UUID.randomUUID();
         CompletableFuture<Void> done = new CompletableFuture<>();
-        running.add(done.completeOnTimeout(null, LIMIT.toSeconds(), TimeUnit.SECONDS));
+        running.put(key, done.completeOnTimeout(null, LIMIT.toSeconds(), TimeUnit.SECONDS));
         ended.fireAsync(login)
                 .whenComplete((event, fault) -> {
-                    running.remove(done);
+                    running.remove(key);
                     done.complete(null);
                 });
     }
@@ -77,7 +79,7 @@ class Logout {
      * before it answers, so the one of the caller is among them.
      */
     Uni<Void> untilSessionsHaveEnded() {
-        CompletableFuture<?>[] now = running.toArray(CompletableFuture<?>[]::new);
+        CompletableFuture<?>[] now = running.values().toArray(CompletableFuture<?>[]::new);
         // The end comes on another thread, and each request keeps its own.
         Context caller = vertx.getOrCreateContext();
         return Uni.createFrom()
