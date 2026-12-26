@@ -10,8 +10,10 @@ import docvault.service.db.Sql;
 import docvault.service.db.Tx;
 import docvault.service.log.LogEvent;
 import docvault.service.log.SafeLog;
+import docvault.service.session.dao.SessionKeyDao;
 import docvault.service.session.dao.VaultSessionDao;
 import docvault.service.vault.VaultId;
+import docvault.service.vault.dao.VaultRef;
 import docvault.service.web.VaultCookie;
 import io.vertx.ext.web.RoutingContext;
 import jakarta.enterprise.event.ObservesAsync;
@@ -32,13 +34,20 @@ public class VaultLock {
     private final VaultSessionDao sessions;
     private final OpenVaults vaults;
     private final AccessLog log;
+    private final SessionKeyDao keys;
 
     @Inject
-    VaultLock(Sql sql, VaultSessionDao sessions, OpenVaults vaults, AccessLog log) {
+    VaultLock(
+            Sql sql,
+            VaultSessionDao sessions,
+            OpenVaults vaults,
+            AccessLog log,
+            SessionKeyDao keys) {
         this.sql = sql;
         this.sessions = sessions;
         this.vaults = vaults;
         this.log = log;
+        this.keys = keys;
     }
 
     /**
@@ -98,6 +107,21 @@ public class VaultLock {
         Optional<EndedSession> ended = sessions.delete(tx, name.lookupId(), name.sid(), reason);
         logged(tx, ended.stream().toList());
         return ended;
+    }
+
+    /** Ends each session of a vault whose methods all go away. The caller drops the vault. */
+    public void endAll(Tx tx, VaultRef vault) {
+        logged(tx, keys.deleteAll(tx, vault));
+    }
+
+    /** The key leaves the memory when the vault has no session or is gone. */
+    public void dropWithoutSession(VaultId vault) {
+        vaults.dropWithoutSession(vault);
+    }
+
+    /** After a key change, only the session of this browser has the new key. */
+    void endOthers(Tx tx, VaultRef vault, SessionName name) {
+        logged(tx, keys.deleteOthers(tx, vault, name.lookupId()));
     }
 
     private List<EndedSession> logged(Tx tx, List<EndedSession> ended) {

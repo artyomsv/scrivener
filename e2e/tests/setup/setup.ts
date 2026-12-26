@@ -74,3 +74,20 @@ export async function showCode(page: Page): Promise<void> {
   await press(page, "Show my vault code");
   await expect(newCodeField(page)).toBeVisible();
 }
+
+/** True or false, because the message of a red "expect" would hold the key. */
+export function printsOnlySheet(page: Page): Promise<boolean> {
+  return keySheet(page).evaluate(
+    (sheet: HTMLElement) =>
+      sheet.innerText.length > 0 &&
+      document.body.innerText.trim() === sheet.innerText.trim(),
+  );
+}
+
+/** True or false, because the message of a red "expect" would hold the key. */
+export function hasFacts(page: Page, facts: string): Promise<boolean> {
+  return keySheet(page).evaluate(
+    (sheet: HTMLElement, wanted) => sheet.innerText.includes(wanted),
+    facts,
+  );
+}

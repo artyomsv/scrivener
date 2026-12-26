@@ -7,10 +7,10 @@ import java.util.zip.Inflater;
  * no such start, so it is found only inside of these three.
  */
 enum Packing {
-    GZIP(3) {
+    GZIP(3, 10) {
         @Override
         int headerLength(byte[] header) {
-            if (header.length < 10) {
+            if (header.length < fixedHeader()) {
                 return MORE;
             }
             int flags = header[3];
@@ -28,7 +28,9 @@ enum Packing {
             return end <= header.length ? end : MORE;
         }
 
-        // Flags, compression level and system have only a few values, so chance makes no header.
+        // Flags, compression level and system have only a few values, so random bytes make no
+        // header.
+        // Three random bytes before zeros do: PackedPart looks at the bytes after the header too.
         @Override
         boolean isCertain(byte[] header) {
             int system = header.length < 10 ? -1 : header[9] & 0xff;
@@ -39,10 +41,10 @@ enum Packing {
         }
     },
 
-    ZIP(4) {
+    ZIP(4, 30) {
         @Override
         int headerLength(byte[] header) {
-            if (header.length < 30) {
+            if (header.length < fixedHeader()) {
                 return MORE;
             }
             int end = 30 + number(header, 26) + number(header, 28);
@@ -56,7 +58,7 @@ enum Packing {
     },
 
     /** The deflate data of HTTP, PDF and PostgreSQL. Its start has only two bytes. */
-    ZLIB(2) {
+    ZLIB(2, 2) {
         @Override
         int headerLength(byte[] header) {
             return 0;
@@ -72,8 +74,16 @@ enum Packing {
 
     private final int start;
 
-    Packing(int start) {
+    private final int fixedHeader;
+
+    Packing(int start, int fixedHeader) {
         this.start = start;
+        this.fixedHeader = fixedHeader;
+    }
+
+    /** The length of the header without its names and other fields. */
+    int fixedHeader() {
+        return fixedHeader;
     }
 
     /** The number of the known bytes. */
