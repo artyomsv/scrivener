@@ -30,7 +30,7 @@ public class Features {
      */
     static final List<Feature> ALL =
             List.of(
-                    new Feature("setup-steps", "2026-12-25", "P02 has only steps 1 and 2 of 6"),
+                    new Feature("setup-steps", "2026-12-25", "P02 has only steps 1 to 3 of 6"),
                     new Feature("unlock-page", "2026-12-26", "The service opens no vault yet"));
 
     private static final String PREFIX = "docvault.features.";
