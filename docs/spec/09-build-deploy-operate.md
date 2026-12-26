@@ -822,7 +822,7 @@ Class `docvault.service.ops.StartupChecks`. Each check is a pure function with a
 | 16 | The file of `docvault.corpus.signing-key` holds one key pair for P-256, and each file of `docvault.corpus.old-public-keys` holds one public key ([06, section 16.4](06-ai-analyst.md#164-signature)) | `corpus_key_not_valid` |
 | 17 | `docvault.storage.*` is complete: no value is missing (only `ca` may be), the address of S3 is `https`, the buckets `vault` and `control` have different names, the files of the CA and of the key are there and not empty | `storage_config_not_valid` |
 
-The log line is `start_refused` with the code in `failureCode`. A command that is not `migrate` also gives it, with the code `command_unknown`. Two more codes come from the two pools (02, section 2):
+The log line is `start_refused` with the code in `failureCode`. A command that is not `migrate` or `mark-storage` also gives it, with the code `command_unknown`. Two more codes come from the two pools (02, section 2):
 
 | Code | Meaning |
 |---|---|
@@ -955,8 +955,8 @@ Probes of `vault-service` on port 9000 with HTTPS. `web` has only port 8443: its
 | ready | `/q/health/ready` | PostgreSQL, S3, instance lock. **Not** Keycloak and not the AI provider: their failure must not stop reading of an open vault |
 | live | `/q/health/live` | Process answers. Never the database or S3: their fault must not close all open vaults by a restart |
 
-- The ready path never waits for S3. `vault-service` asks S3 for one name of the bucket `vault` and one of the bucket `control`. So it looks at the address, the certificate, the key and both buckets: without `control` no deletion can end. It asks at the start and then every 10 s (T), after a fault every 5 s, and the path reads the last answer. The chart takes the service away only after three red answers one after the other, 10 s apart. So one lost answer of S3 changes nothing.
-- **When S3 is away, the service runs on.** It is not ready until S3 answers again. In Kubernetes no browser reaches the app in this time; open vaults stay open in memory, because the live path does not ask S3 and nothing starts the service again. The log has one line `storage_away` with the fault of S3 (05, section 4) in `failureCode`, a new one when the fault changes, and then `storage_back`.
+- The ready path never waits for S3. `vault-service` asks S3 for the marker of the bucket `vault` and of the bucket `control` (02, section 12.4). So it looks at the address, the certificate, the key and both buckets: without `control` no deletion can end. It asks at the start and then every 10 s (T), after a fault every 5 s, and the path reads the last answer. The chart takes the service away only after three red answers one after the other, 10 s apart. So one lost answer of S3 changes nothing.
+- **When S3 is away, the service runs on.** It is not ready until S3 answers again. In Kubernetes no browser reaches the app in this time; open vaults stay open in memory, because the live path does not ask S3 and nothing starts the service again. The log has one line `storage_away` with the fault of S3 (05, section 4) in `failureCode`, a new one when the fault changes, and then `storage_back`. A bucket with a missing or foreign marker has the same lines with the code `wrong_bucket`: S3 answers then, but it is not our bucket.
 - `DeletionRun` keeps its tasks while S3 is away and tries them again in the next round (02, section 14.1).
 
 ### 14.4 Virus signatures
@@ -1309,12 +1309,12 @@ Runbook R03. Time target 8 hours (T). The restore test of CI follows the same sc
 
 | Step | Action |
 |---|---|
-| 1 | Stop `web`, `sandbox-runner`, `vault-service`, `keycloak`. Nobody can log in |
+| 1 | Stop `web`, `sandbox-runner`, `vault-service`, `keycloak`. Nobody can log in. If the old database still answers, write down each `vault.deletion_task` in `RUNNING`: its entry is not in the delete list yet |
 | 2 | Make an empty database server. Run `db-init` (roles are not in a dump) |
 | 3 | The owner opens the dumps with the offline backup key, on the restore machine, as a stream |
 | 4 | `pg_restore` for `keycloak`, then for `docvault`, both from the **same** run |
-| 5 | Copy objects back: `current`, plus those from `removed/` that the restored rows name |
-| 6 | Run `psql -X -d docvault -v ai_cost=0.01 -f deploy/ops/after-restore.sql` with the real AI bill as the PostgreSQL superuser of the new server (below). `docvault_migrate` would see no row, because row-level security is forced |
+| 5 | Copy objects back, only those below `o/`: `current`, plus those from `removed/` that the restored rows name. The old marker stays away |
+| 6 | Run `psql -X -d docvault -v ai_cost=0.01 -f deploy/ops/after-restore.sql` with the real AI bill as the PostgreSQL superuser of the new server (below). `docvault_migrate` would see no row, because row-level security is forced. Then look at the names of the buckets and start `mark-storage`, first without `--real` (02, section 12.4) |
 | 7 | Take the newest delete list from its separate place. If it cannot be found, stop: the owner decides, and all users are told |
 | 8 | Start `vault-service`. `migrate` brings the schema up. Check 12 of section 13 runs the command of part 02, section 14.3, and applies the delete list before the service is ready. Keycloak must run for the deletion of accounts, but its public path stays closed |
 | 9 | Run `deploy/ops/restore-check.sh`: counts, objects without row, rows without object, no session row, no deleted ID |
@@ -1330,6 +1330,7 @@ What `after-restore.sql` does, and why:
 | `vault.consent` | End all consents | A consent that a user took back after the backup would be active again. Users must agree again |
 | `vault.job_attempt` | End each open attempt with `vault_locked` | Its job token must not work again. `LeaseSweep` charges its full reservation (part 04, section 5.2) |
 | `vault.job` | `STARTING` and `RUNNING` go back to `WAITING_UNLOCK`, due now, without a lease. `tries` stays | Their sandboxes are gone, and this is no fault of the job |
+| `ops.installation` | A new ID, once for each restored database. `marked_at` is set if it is empty | The restored copy must not delete in the old live buckets (02, section 12.4) |
 | `vault.ai_month` | Current month (UTC), each user: the highest of the restored value and the provider bill. A missing row is made | The limit must not start again at a lower number |
 
 All other tables stay as they are: `vault.app_user`, `vault.vault`, `vault.unlock_method`, `vault.old_vault_key`, `vault.key_change`, `vault.data_key`, `vault.stored_object`, `vault.upload`, `vault.page_set`, `vault.document`, `vault.value_set`, `vault.split_plan`, `vault.index_snapshot`, `vault.job_result`, `vault.agent_run`, `vault.proposal`, `vault.open_question`, `vault.period`, `vault.filing`, `vault.frozen_filing`, `vault.deletion_task`, `session.vault_session`, `session.unlock_check`, `corpus.source`, `corpus.source_version`, `corpus.corpus_release`, `corpus.corpus_event`, `audit.access_log`, `ops.runner_state`, `ops.flyway_schema_history`.
