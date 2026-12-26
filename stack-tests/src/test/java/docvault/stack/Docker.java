@@ -34,10 +34,42 @@ final class Docker {
             printf %s "$3" >/TEST-control
             """;
 
+    private static final String SQL =
+            """
+            PGPASSWORD=$(cat /run/secrets/db_superuser) exec psql -X -q -w -At -v ON_ERROR_STOP=1 \\
+              -h /run/postgresql -U postgres -d docvault -c "$1"
+            """;
+
     private Docker() {}
 
     static InputStream log(String container) throws IOException {
         return open(true, "logs", container);
+    }
+
+    /** Writes a marker into a folder of a running container that is in its memory. */
+    static void writeToMemory(String container, String folder, Marker marker) throws IOException {
+        run(
+                "exec",
+                container,
+                "sh",
+                "-euc",
+                "printf %s \"$2\" >\"$1/TEST-control\"",
+                "sh",
+                folder,
+                marker.text());
+    }
+
+    /** Docker cannot copy such a folder, and it is empty after a stop. */
+    static Place memoryOf(String container, String folder) throws IOException {
+        return new Place(
+                Kind.LAYER,
+                nameOf(container) + ":" + folder,
+                () -> open(false, "exec", container, "tar", "-c", "-f", "-", folder));
+    }
+
+    /** Asks the database of the app as its superuser, who sees the rows of all people. */
+    static String ask(String postgres, String question) throws IOException {
+        return run("exec", postgres, "bash", "-euc", SQL, "sql", question).strip();
     }
 
     /** All containers of a stack, also those that have ended. */

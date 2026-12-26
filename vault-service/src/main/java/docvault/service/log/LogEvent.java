@@ -38,6 +38,11 @@ public enum LogEvent {
     /** The key is overwritten, but somebody who should know it had a fault. */
     VAULT_CLOSE_FAILED,
 
+    /**
+     * The label and the number of an unlock method cannot be opened. The user can write them again.
+     */
+    METHOD_CONTENT_DAMAGED,
+
     /** A record of a library. Only LibraryLog writes it. */
     LIBRARY;
 

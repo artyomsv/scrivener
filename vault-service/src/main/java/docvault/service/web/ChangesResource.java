@@ -53,9 +53,6 @@ public class ChangesResource {
         ChangeFeeds.Answer answer = feeds.read(login.sub(), after);
         AppState state = accounts.ofThisRequest();
         Optional<SessionEnds> ends = sessions.ends(request.getCurrent(), login);
-        if (ends.isEmpty() && state == AppState.LOCKED) {
-            throw new Refusal(ErrorCode.VAULT_LOCKED);
-        }
         return new Changes(
                 answer.cursor(),
                 answer.reset(),

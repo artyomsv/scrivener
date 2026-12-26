@@ -1,6 +1,7 @@
 package docvault.service.vault;
 
 import static docvault.service.vault.VaultCall.assertRefused;
+import static docvault.service.vault.VaultCall.fromOurPage;
 import static docvault.service.vault.VaultCall.made;
 import static docvault.service.vault.VaultCall.postBy;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -16,6 +17,7 @@ import docvault.service.web.ChangesCall;
 import io.quarkus.test.common.WithTestResource;
 import io.quarkus.test.junit.QuarkusTest;
 import jakarta.inject.Inject;
+import java.net.http.HttpResponse;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterAll;
@@ -101,9 +103,7 @@ class VaultChangesTest {
         assertEquals(List.of(), phone.nextItems());
         assertEquals(200, user.browser.keepCookie(user.unlock()).statusCode());
         String session = sessionOf(user);
-        String code =
-                user.texts("SELECT id::text FROM vault.unlock_method WHERE kind = 'VAULT_CODE'")
-                        .getFirst();
+        String code = codeOf(user);
         assertEquals(
                 List.of("unlock_method " + code, "vault_session " + session).stream()
                         .sorted()
@@ -111,6 +111,30 @@ class VaultChangesTest {
                 phone.nextItems().stream().sorted().toList());
         assertEquals(204, user.browser.lock().statusCode());
         assertEquals(List.of("vault_session " + session), phone.nextItems());
+    }
+
+    /** The item says that there is a new label, and not which one. */
+    @Test
+    void aNewLabelIsAChange() throws Exception {
+        User user = users.add();
+        assertEquals(200, user.browser.keepCookie(user.unlock()).statusCode());
+        ChangesCall phone = ChangesCall.startedBy(VaultCall.logIn(user.sub));
+        String code = codeOf(user);
+        HttpResponse<String> answer =
+                user.browser
+                        .browser()
+                        .send(
+                                "PATCH",
+                                "/api/vault/methods/" + code,
+                                "{\"label\": \"CANARY-label\"}",
+                                fromOurPage().toArray(String[]::new));
+        assertEquals(200, answer.statusCode(), answer::body);
+        assertEquals(List.of("unlock_method " + code), phone.nextItems());
+    }
+
+    private static String codeOf(User user) {
+        return user.texts("SELECT id::text FROM vault.unlock_method WHERE kind = 'VAULT_CODE'")
+                .getFirst();
     }
 
     private static String sessionOf(User user) {

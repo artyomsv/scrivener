@@ -53,6 +53,8 @@ test("the sheets of a vault code and of a recovery key", () => {
     "recovery key": `paragraph: ${plain}\n- paragraph: "Check group: PKBN"`,
     "German recovery key": `${plain}Prüfgruppe: PKBN`,
     "with spaces": `${groups.replaceAll("-", " ")} Check group: PKBN`,
+    "in two lines": `${groups.replaceAll("-", " ").replace("E209 ", "E209\n  ")} Check group: PKBN`,
+    "in two lines of JSON": `${groups.replaceAll("-", " ").replace("E209 ", "E209\\n")} Check group: PKBN`,
     "with line breaks": `${groups.replaceAll("-", "\n")}\nCheck group: PKBN`,
   };
   for (const [name, text] of Object.entries(sheets)) {
@@ -62,10 +64,19 @@ test("the sheets of a vault code and of a recovery key", () => {
   }
 });
 
+test("a code beside an ID", () => {
+  const id = "00000000-0000-4000-8000-000000000001";
+  for (const code of [CODE, CODE.replaceAll("-", "")]) {
+    assert.equal(findCodes(`${id} ${code}`).length, 1);
+    assert.equal(findCodes(`${code} ${id}`).length, 1);
+  }
+});
+
 test("other text is no code", () => {
   const texts = [
     "TEST-A11-03 TEST-nobody",
     "00000000-0000-4000-8000-000000000001",
+    "TEST 00000000-0000-4000-8000-000000000001 TEST",
     "0123456789ABCDEFGHJKMNPQRSTVWXYZ",
     "0123456789".repeat(9),
     "a".repeat(64),
