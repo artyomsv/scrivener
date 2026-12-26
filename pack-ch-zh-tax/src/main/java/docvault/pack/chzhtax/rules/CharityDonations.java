@@ -36,7 +36,8 @@ record CharityDonations(String column, RuleConstant min, RuleConstant rate) impl
                 facts.documents().stream()
                         .filter(paper -> amounts.stream().anyMatch(paper.values()::contains))
                         .toList();
-        if (!papers.stream().allMatch(paper -> Household.isOfAdults(facts, paper))) {
+        if (!Fault.is("gift_child")
+                && !papers.stream().allMatch(paper -> Household.isOfAdults(facts, paper))) {
             return AmountSteps.unclear(AssetTexts.OTHER_OWNER);
         }
         Optional<Money> net = Optional.ofNullable(otherLines.get(NetIncome.lineId(column)));
@@ -55,7 +56,9 @@ record CharityDonations(String column, RuleConstant min, RuleConstant rate) impl
     private Steps steps(List<ValueFact> amounts, Money net) {
         Steps steps = new Steps();
         BigDecimal given = steps.sum(amounts.stream().map(Steps::value).toList());
-        if (given.compareTo(min.value()) < 0) {
+        if (given.setScale(Fault.is("min") ? 0 : 2, java.math.RoundingMode.HALF_UP)
+                        .compareTo(min.value())
+                < (Fault.is("reach") ? 1 : 0)) {
             steps.add(
                     "donation_below_min",
                     List.of(Steps.amount(given), Steps.constant(min)),
@@ -67,7 +70,11 @@ record CharityDonations(String column, RuleConstant min, RuleConstant rate) impl
                         "donation_limit",
                         NetIncome.operands(net, column, rate),
                         NetIncome.share(net, rate));
-        steps.round(steps.min(List.of(Steps.amount(given), Steps.amount(limit))));
+        steps.round(
+                steps.min(
+                        Fault.is("limit")
+                                ? List.of(Steps.amount(given))
+                                : List.of(Steps.amount(given), Steps.amount(limit))));
         return steps;
     }
 
@@ -75,10 +82,10 @@ record CharityDonations(String column, RuleConstant min, RuleConstant rate) impl
         boolean isTwice =
                 SamePaper.isAmong(papers, "date")
                         || papers.stream().anyMatch(paper -> SamePaper.isTwiceOn(paper, "amount"));
-        if (isTwice) {
+        if (isTwice && !Fault.is("gift_twice")) {
             return Optional.of(GuideNotes.PAPER_TWICE);
         }
-        return OtherYear.isAmong(papers, "date", facts.year())
+        return !Fault.is("gift_year") && OtherYear.isAmong(papers, "date", facts.year())
                 ? Optional.of(HealthTexts.OTHER_YEAR)
                 : Optional.empty();
     }

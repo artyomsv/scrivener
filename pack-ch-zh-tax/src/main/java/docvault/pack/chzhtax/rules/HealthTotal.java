@@ -34,7 +34,7 @@ record HealthTotal(String lineId) implements Formula {
         List<Step> steps = new ArrayList<>(notCovered.steps());
         List<Operand> operands = new ArrayList<>();
         otherLines.forEach((id, amount) -> operands.add(TotalSum.rounded(id, amount, steps)));
-        if (!notCovered.steps().isEmpty()) {
+        if (!notCovered.steps().isEmpty() && !Fault.is("not_covered")) {
             operands.add(AmountSteps.result(notCovered.steps().getLast()));
         }
         steps.add(AmountSteps.add(operands));

@@ -14,7 +14,7 @@ final class NetIncome {
     private NetIncome() {}
 
     static String lineId(String column) {
-        return "ch-zh-tax.line.income_total.310" + column;
+        return "ch-zh-tax.line.income_total.310" + (Fault.is("column") ? ".state" : column);
     }
 
     static List<Operand> operands(Money net, String column, RuleConstant rate) {
@@ -24,7 +24,7 @@ final class NetIncome {
     /** Of a net income below 0 the share is 0. */
     static BigDecimal share(Money net, RuleConstant rate) {
         return net.amount()
-                .max(BigDecimal.ZERO)
+                .max(Fault.is("below") ? net.amount() : BigDecimal.ZERO)
                 .multiply(rate.value())
                 .divide(HUNDRED, 10, RoundingMode.HALF_UP);
     }

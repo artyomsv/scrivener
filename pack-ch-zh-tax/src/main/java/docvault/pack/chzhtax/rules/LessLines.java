@@ -37,7 +37,9 @@ record LessLines(
 
     @Override
     public Set<String> parts(YearFacts facts) {
-        return Stream.concat(Stream.of(first), less.stream())
+        return Stream.concat(
+                        Stream.of(first),
+                        Fault.is("parts") ? Stream.<String>empty() : less.stream())
                 .collect(Collectors.toUnmodifiableSet());
     }
 
@@ -49,7 +51,7 @@ record LessLines(
         if (!otherLines.containsKey(first)) {
             return AmountSteps.unclear(GuideNotes.PART_MISSING);
         }
-        if (!otherLines.values().stream().allMatch(AmountSteps::isFrancs)) {
+        if (!Fault.is("francs") && !otherLines.values().stream().allMatch(AmountSteps::isFrancs)) {
             return AmountSteps.unclear(AssetTexts.NOT_FRANCS);
         }
         List<Step> steps = new ArrayList<>();
@@ -64,8 +66,13 @@ record LessLines(
             }
         }
         boolean isBelow = rest.signum() < 0;
-        steps.add(step.apply(operands, isBelow && belowZero.isEmpty() ? BigDecimal.ZERO : rest));
-        return new Result(steps, belowZero.filter(key -> isBelow), note);
+        steps.add(
+                step.apply(
+                        operands,
+                        isBelow && belowZero.isEmpty() && !Fault.is("floor")
+                                ? BigDecimal.ZERO
+                                : rest));
+        return new Result(steps, belowZero.filter(key -> isBelow && !Fault.is("below_note")), note);
     }
 
     private static BigDecimal francs(Operand operand) {

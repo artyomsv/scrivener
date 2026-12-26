@@ -264,7 +264,7 @@ final class GuideBuilder {
         // These notes say more than that an answer is missing.
         boolean missing =
                 reasons.contains(Reason.ANSWER_MISSING)
-                        && doubt.filter(PRECISE::contains).isEmpty();
+                        && (Fault.is("precise") || doubt.filter(PRECISE::contains).isEmpty());
         return missing
                 ? Optional.of(GuideNotes.ANSWER_MISSING)
                 : doubt.or(() -> result.flatMap(Result::note));

@@ -24,7 +24,12 @@ record HealthOwnShare(String column, RuleConstant rate) implements Formula {
 
     @Override
     public Result result(YearFacts facts, List<OwnEntry> entries, Map<String, Money> otherLines) {
-        Optional<Money> net = Optional.ofNullable(otherLines.get(NetIncome.lineId(column)));
+        Optional<Money> net =
+                Optional.ofNullable(otherLines.get(NetIncome.lineId(column)))
+                        .or(() ->
+                                Fault.is("no_net")
+                                        ? Optional.of(new Money(BigDecimal.ZERO, "CHF"))
+                                        : Optional.empty());
         if (net.isEmpty()) {
             return AmountSteps.unclear(HealthTexts.NO_NET_INCOME);
         }

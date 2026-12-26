@@ -55,16 +55,18 @@ record HealthSum(LineInputs inputs) implements Formula {
             YearFacts facts, List<OwnEntry> entries, List<DocumentFact> papers) {
         Paper paper = inputs.papers().getFirst();
         PremiumPersons persons = new PremiumPersons(facts, entries);
-        if (!papers.stream().allMatch(persons::areOfTheReturn)) {
+        if (!Fault.is("person") && !papers.stream().allMatch(persons::areOfTheReturn)) {
             return Optional.of(AmountSteps.unclear(AssetTexts.OTHER_OWNER));
         }
         if (papers.stream().anyMatch(document -> paper.values(document).isEmpty())) {
             return Optional.of(
-                    paper.field().equals(REFUND)
+                    paper.field().equals(REFUND) && !Fault.is("refund")
                             ? AmountSteps.unclear(HealthTexts.REFUND_MISSING)
                             : AmountSteps.nothing());
         }
-        return papers.stream().allMatch(document -> ReturnFacts.areUsable(paper.values(document)))
+        return Fault.is("usable")
+                        || papers.stream()
+                                .allMatch(document -> ReturnFacts.areUsable(paper.values(document)))
                 ? Optional.empty()
                 : Optional.of(AmountSteps.unclear(IncomeTexts.AMOUNT_UNUSABLE));
     }
@@ -80,17 +82,19 @@ record HealthSum(LineInputs inputs) implements Formula {
 
     private static Optional<String> doubt(
             YearFacts facts, List<DocumentFact> papers, String field) {
-        if (field.equals(REFUND) && papers.stream().anyMatch(HealthSum::isRefundHigher)) {
+        if (!Fault.is("higher")
+                && field.equals(REFUND)
+                && papers.stream().anyMatch(HealthSum::isRefundHigher)) {
             return Optional.of(HealthTexts.REFUND_HIGHER);
         }
         boolean isTwice =
                 SamePaper.isAmong(papers, "invoice_number")
                         || papers.stream()
                                 .anyMatch(document -> SamePaper.isTwiceOn(document, field));
-        if (isTwice) {
+        if (isTwice && !Fault.is("twice")) {
             return Optional.of(GuideNotes.PAPER_TWICE);
         }
-        return OtherYear.isAmong(papers, "invoice_date", facts.year())
+        return !Fault.is("year") && OtherYear.isAmong(papers, "invoice_date", facts.year())
                 ? Optional.of(HealthTexts.OTHER_YEAR)
                 : Optional.empty();
     }

@@ -54,7 +54,8 @@ record Paper(String type, String field, List<Choice> choices) {
 
     /** A certificate of pillar 3a has at least one of its two amounts. */
     boolean isNeeded(DocumentFact document) {
-        return NEEDED.contains(type + "." + field)
+        return (NEEDED.contains(type + "." + field)
+                        && !(Fault.is("overview") && field.equals("own_share_total")))
                 || (type.equals("pillar3a_certificate")
                         && field.equals("paid_ordinary")
                         && values(document, "paid_purchase").isEmpty());
