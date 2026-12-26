@@ -122,13 +122,21 @@ public final class DeletionSteps {
                 task,
                 tx -> {
                     if (vaultOf(tx, task)
-                            .filter(vault -> files.isLeft(tx, vault, task.targetId()))
+                            .filter(vault -> isFileLeft(tx, vault, task))
                             .isPresent()) {
                         return false;
                     }
                     tasks.setObjectsGone(tx, task.id());
                     return true;
                 });
+    }
+
+    /** A document has no file. Its upload has one, and that is marked when the upload goes. */
+    private boolean isFileLeft(Tx tx, VaultRef vault, DeletionTask task) {
+        boolean isDue = !files.due(tx, vault, 1).isEmpty();
+        return isDue
+                || (task.target() == DeletionTarget.UPLOAD
+                        && files.isLeft(tx, vault, task.targetId()));
     }
 
     /** A write to the target that nobody ended is marked as soon as it is old enough. */

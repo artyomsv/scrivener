@@ -43,9 +43,6 @@ public class FileDeletionDao {
     private static final String IS_LEFT =
             """
             SELECT EXISTS (SELECT 1 FROM vault.stored_object
-                            WHERE vault_id = ? AND state = 'DELETE_PENDING'
-                              AND delete_after <= now())
-                OR EXISTS (SELECT 1 FROM vault.stored_object
                             WHERE vault_id = ? AND owner_type = 'upload' AND owner_id = ?)
             """;
 
@@ -92,14 +89,13 @@ public class FileDeletionDao {
                 });
     }
 
-    /** True while a marked file of the vault is due, or while this upload has any row. */
+    /** True while this upload has any row. */
     public boolean isLeft(Tx tx, VaultRef vault, UUID upload) {
         return tx.one(
                         IS_LEFT,
                         statement -> {
                             statement.setObject(1, vault.id().value());
-                            statement.setObject(2, vault.id().value());
-                            statement.setObject(3, upload);
+                            statement.setObject(2, upload);
                         },
                         row -> row.getBoolean(1))
                 .orElseThrow();

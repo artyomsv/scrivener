@@ -44,7 +44,7 @@ public class FileDeletion {
         files.deleteRows(tx, vault, gone);
     }
 
-    /** True while a marked file of the vault is due, or while this upload has any file. */
+    /** True while this upload has any file, also one that is still written. */
     public boolean isLeft(Tx tx, VaultRef vault, UUID upload) {
         return files.isLeft(tx, vault, upload);
     }

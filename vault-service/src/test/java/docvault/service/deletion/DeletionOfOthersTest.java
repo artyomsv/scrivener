@@ -18,7 +18,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
 /** T-ISO-06 for deletions: nothing of user A goes, whatever the task of user B says. */
-@Covers({"NFR-12", "NFR-55"})
+@Covers("NFR-12")
 class DeletionOfOthersTest {
 
     private final TestDeletions test = new TestDeletions();
