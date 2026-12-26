@@ -5,6 +5,7 @@ import java.net.URI;
 import java.net.URLEncoder;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
+import java.net.http.HttpRequest.BodyPublisher;
 import java.net.http.HttpRequest.BodyPublishers;
 import java.net.http.HttpResponse;
 import java.net.http.HttpResponse.BodyHandlers;
@@ -69,6 +70,25 @@ final class Browser implements AutoCloseable {
     Page openApp(String path, String... headers) throws IOException, InterruptedException {
         HttpRequest.Builder request = HttpRequest.newBuilder(URI.create(Stack.APP + path));
         return follow(headers.length == 0 ? request : request.headers(headers));
+    }
+
+    /** Sends a request as a script of our page does. Gives the status. */
+    int sendToTheApp(String method, String path, BodyPublisher body, String... headers)
+            throws IOException, InterruptedException {
+        HttpResponse<String> answer =
+                exchange(
+                        HttpRequest.newBuilder(URI.create(Stack.APP + path))
+                                .method(method, body)
+                                .headers(headers)
+                                .header("X-Docvault-Request", "1")
+                                .header("Origin", Stack.APP));
+        page = answer.body();
+        return answer.statusCode();
+    }
+
+    /** Puts a cookie of before back. */
+    void keepForTheApp(String name, String value) {
+        cookiesOf(URI.create(Stack.APP)).put(name, value);
     }
 
     /** The cookies that the app gave to this browser, by their names. */

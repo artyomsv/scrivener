@@ -571,7 +571,6 @@ export const de: Record<string, string> = {
   "ch-zh-tax.step.meal_and_shift":
     "Verpflegung und Schichtarbeit zusammen, zum Vergleich mit den Arbeitstagen und der Jahresgrenze",
   "ch-zh-tax.step.year_limit": "Höchstens der Abzug für ein Jahr",
-  "ch-zh-tax.step.round_francs": "Auf ganze Franken gerundet",
   "ch-zh-tax.note.job_costs_above_salary":
     "Pauschale oder Kosten sind höher als der Lohn dieser Tätigkeit, oder der Lohn fehlt. Bitte prüfen.",
   "ch-zh-tax.note.job_costs_part_time":
@@ -712,8 +711,6 @@ export const de: Record<string, string> = {
   "ch-zh-tax.step.taxable_income":
     "Reineinkommen abzüglich steuerfreier Beträge, nicht unter 0",
   "ch-zh-tax.step.income_less_deductions": "Einkünfte abzüglich Abzüge",
-  "ch-zh-tax.step.add_amounts": "Summe",
-  "ch-zh-tax.step.round_to_francs": "Auf ganze Franken gerundet",
   "ch-zh-tax.step.round_to_five_rappen": "Auf 5 Rappen gerundet",
   "ch-zh-tax.step.share_of_income_a": "Anteil vom Bruttoertrag A",
   "ch-zh-tax.step.assets_less_debts": "Vermögenswerte abzüglich Schulden",

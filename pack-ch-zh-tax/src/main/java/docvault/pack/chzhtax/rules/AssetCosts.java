@@ -34,7 +34,7 @@ record AssetCosts(String lineId, RuleConstant rate, RuleConstant limit) implemen
         ReturnFacts data = new ReturnFacts(facts, entries);
         Optional<String> kind = data.answers().text(KIND);
         if (kind.isEmpty()) {
-            return new Result(List.of(), Optional.empty());
+            return Result.nothing();
         }
         boolean flat = kind.get().equals("FLAT");
         List<DocumentFact> papers = data.papers("bank_tax_statement");
@@ -98,11 +98,11 @@ record AssetCosts(String lineId, RuleConstant rate, RuleConstant limit) implemen
             return BigDecimal.ZERO;
         }
         BigDecimal base = sum(securities);
-        steps.add("asset_cost_base", securities.stream().map(Steps::value).toList(), base);
+        steps.add("asset_cost_base", securities.stream().map(Operands::value).toList(), base);
         BigDecimal share = base.multiply(rate.value()).divide(THOUSAND, 10, RoundingMode.HALF_UP);
         return steps.add(
                 "asset_cost_flat",
-                List.of(Steps.amount(base), Steps.constant(rate), Steps.constant(limit)),
+                List.of(Operands.amount(base), Operands.constant(rate), Operands.constant(limit)),
                 share.min(limit.value()));
     }
 
@@ -111,7 +111,7 @@ record AssetCosts(String lineId, RuleConstant rate, RuleConstant limit) implemen
             return BigDecimal.ZERO;
         }
         return steps.add(
-                "asset_cost_actual", costs.stream().map(Steps::value).toList(), sum(costs));
+                "asset_cost_actual", costs.stream().map(Operands::value).toList(), sum(costs));
     }
 
     private static BigDecimal sum(List<ValueFact> values) {

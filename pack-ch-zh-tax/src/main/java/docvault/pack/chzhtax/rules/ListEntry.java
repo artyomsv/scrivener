@@ -25,9 +25,7 @@ record ListEntry(ListColumn column, GuideField field) {
             List<ValueFact> values,
             Result calculated) {
         Result result =
-                part.isOfTheReturn(facts)
-                        ? calculated
-                        : AmountSteps.unclear(AssetTexts.OTHER_OWNER);
+                part.isOfTheReturn(facts) ? calculated : Result.unclear(AssetTexts.OTHER_OWNER);
         Set<Reason> reasons = EnumSet.noneOf(Reason.class);
         if (!StepCheck.areChecked(values)) {
             reasons.add(Reason.VALUE_NOT_CHECKED);
