@@ -175,6 +175,7 @@ class VaultChangeTest {
                                 null,
                                 null,
                                 null,
+                                null,
                                 null)
                         .with(content);
         for (Object one : List.of(person, change, content, view)) {

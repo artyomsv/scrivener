@@ -733,6 +733,9 @@
       },
       "VaultView": {
         "properties": {
+          "contentDamaged": {
+            "type": "boolean"
+          },
           "id": {
             "$ref": "#/components/schemas/UUID"
           },

@@ -13,6 +13,7 @@ import docvault.service.web.ErrorCode;
 import docvault.service.web.Refusal;
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
+import java.util.List;
 import java.util.UUID;
 import java.util.function.Predicate;
 
@@ -57,6 +58,28 @@ public class LockedRecords {
      */
     public <T> boolean write(
             Tx tx, VaultRef ref, OpenVault vault, NewVersion<T> next, Predicate<byte[]> row) {
+        if (!lock(tx, ref, vault, next, row)) {
+            return false;
+        }
+        if (next.version() > 1) {
+            keys.delete(tx, ref, name(next.format(), next.recordId(), next.version() - 1));
+        }
+        return true;
+    }
+
+    /**
+     * The same after a damage. It takes away each data key of the record, because the one of the
+     * version before can be lost.
+     */
+    <T> boolean writeAgain(
+            Tx tx, VaultRef ref, OpenVault vault, NewVersion<T> next, Predicate<byte[]> row) {
+        String type = next.format().recordType();
+        keys.deleteAll(tx, ref, List.of(new RecordName(type, next.recordId())));
+        return lock(tx, ref, vault, next, row);
+    }
+
+    private <T> boolean lock(
+            Tx tx, VaultRef ref, OpenVault vault, NewVersion<T> next, Predicate<byte[]> row) {
         DataKeyName name = name(next.format(), next.recordId(), next.version());
         try (KeyBytes key = KeyBytes.random()) {
             byte[] content = next.format().write(next.content());
@@ -64,9 +87,6 @@ public class LockedRecords {
                 return false;
             }
             keys.add(tx, ref, name, vault.lockDataKey(name, key));
-        }
-        if (next.version() > 1) {
-            keys.delete(tx, ref, name(next.format(), next.recordId(), next.version() - 1));
         }
         return true;
     }

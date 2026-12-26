@@ -258,6 +258,7 @@ interface VaultView {
   id: Uuid; state: 'SETUP' | 'ACTIVE' | 'CLOSING'; version: number;
   methods: MethodView[]; keyChange?: KeyChangeView;
   name?: string; jurisdiction?: string; persons?: Person[];      // only if the vault is open
+  contentDamaged?: true;                                         // only if the vault is open: name and persons cannot be opened
 }
 interface Person {
   personId?: Uuid;                                                // missing = new person
@@ -306,7 +307,8 @@ interface SessionView {
 - `jurisdiction` has the form of the sources (02, section 6.12), for example `CH` or `CH-ZH`. The core does not know which packs exist, so it checks only the form.
 - A person needs `name` and `role`. `birthYear` is a year (section 8). A `personId` that stands twice is `persons` / `not_allowed`. More than 20 persons are `persons` / `too_large`. A new person gets a random ID.
 - The PATCH works also in `SETUP` while the vault is open. The first content is then written before the set-up ends.
-- An open vault always has `persons` in `VaultView`, also as an empty list. A content of the vault row that does not open is a fault of the storage: `GET /api/vault` of the open vault gives `internal_error`, and the next unlock is refused too (01, section 8.3, step 7).
+- An open vault has `persons` in `VaultView`, also as an empty list.
+- A damaged content of the vault row (the locked bytes or their data key do not open) does not stop `GET /api/vault`: the answer is 200 with `contentDamaged: true` and without `name`, `jurisdiction` and `persons`. The technical log gets `vault_content_damaged`, without an ID. PATCH writes the content again, with only what the request sends. The old persons are lost, so each old `personId` gives `not_found`, and nobody can say whether a document uses one. Before the repair no new unlock works (01, section 8.3, step 7), so the open vault is the last chance.
 
 ### 9.1 Unlock methods and checks
 

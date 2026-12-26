@@ -56,7 +56,7 @@ public class VaultDao {
             """
             SELECT v.id, v.version, v.locked_content, k.locked_key, k.epoch
               FROM vault.vault v
-              LEFT JOIN vault.data_key k
+              JOIN vault.data_key k
                 ON k.vault_id = v.id AND k.record_type = 'vault' AND k.record_id = v.id
                AND k.part = 'content' AND k.version = v.version
              WHERE v.id = ? AND v.locked_content IS NOT NULL
@@ -157,7 +157,10 @@ public class VaultDao {
         return save(tx, SAVE_METHOD_LIST_CHECK, vault, check);
     }
 
-    /** The locked content with its data key. Empty before the first one, and only in SETUP. */
+    /**
+     * The locked content with its data key. Empty before the first one, and also when the key is
+     * lost. {@link #proof} tells the two apart.
+     */
     public Optional<LockedRecord> content(Tx tx, VaultRef vault) {
         return tx.one(
                 CONTENT,
@@ -165,17 +168,12 @@ public class VaultDao {
                 VaultDao::readContent);
     }
 
-    /** Nobody can open a content without its key again, so this is a fault. */
     private static LockedRecord readContent(ResultSet row) throws SQLException {
-        byte[] lockedKey = row.getBytes("locked_key");
-        if (lockedKey == null) {
-            throw new IllegalStateException("the content of the vault has no data key");
-        }
         return new LockedRecord(
                 row.getObject("id", UUID.class),
                 row.getInt("version"),
                 row.getBytes("locked_content"),
-                lockedKey,
+                row.getBytes("locked_key"),
                 row.getInt("epoch"));
     }
 

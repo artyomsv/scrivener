@@ -57,11 +57,15 @@ class VaultChanges {
         if (vault.version() != wanted.version()) {
             throw new Refusal(ErrorCode.VERSION_CONFLICT);
         }
-        contents.addMissing(tx, vault, open);
-        VaultContentV1 now = contents.open(tx, ref, open);
-        VaultContentV1 next = wanted.after(now);
-        requireUnused(tx, ref, open, removed(now, next));
-        contents.replace(tx, vault, open, next);
+        contents.change(
+                tx,
+                vault,
+                open,
+                now -> {
+                    VaultContentV1 next = wanted.after(now);
+                    requireUnused(tx, ref, open, removed(now, next));
+                    return next;
+                });
     }
 
     private static Set<UUID> removed(VaultContentV1 now, VaultContentV1 next) {

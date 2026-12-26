@@ -12,6 +12,8 @@ import org.eclipse.microprofile.openapi.annotations.media.Schema;
  *
  * @param keyChange the newest one, also when it is finished
  * @param persons empty for an open vault without persons
+ * @param contentDamaged true when the name, the place and the persons cannot be opened, else not in
+ *     the JSON
  */
 // holds content
 @JsonInclude(JsonInclude.Include.NON_NULL)
@@ -24,7 +26,8 @@ public record VaultView(
         KeyChangeView keyChange,
         String name,
         String jurisdiction,
-        List<PersonView> persons) {
+        List<PersonView> persons,
+        Boolean contentDamaged) {
 
     /** What everybody with this login may see. */
     static VaultView closed(VaultRow vault, List<MethodView> methods, KeyChangeView keyChange) {
@@ -34,6 +37,7 @@ public record VaultView(
                 vault.version(),
                 methods,
                 keyChange,
+                null,
                 null,
                 null,
                 null);
@@ -48,7 +52,12 @@ public record VaultView(
                 keyChange,
                 content.name().orElse(null),
                 content.jurisdiction().orElse(null),
-                content.persons().stream().map(PersonView::of).toList());
+                content.persons().stream().map(PersonView::of).toList(),
+                null);
+    }
+
+    VaultView withDamage() {
+        return new VaultView(id, state, version, methods, keyChange, null, null, null, true);
     }
 
     @Override

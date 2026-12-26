@@ -450,6 +450,7 @@ export interface components {
         /** @enum {string} */
         VaultState: "SETUP" | "ACTIVE" | "CLOSING";
         VaultView: {
+            contentDamaged?: boolean;
             id: components["schemas"]["UUID"];
             jurisdiction?: string;
             keyChange?: components["schemas"]["KeyChangeView"];

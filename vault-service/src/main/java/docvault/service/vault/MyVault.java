@@ -5,6 +5,8 @@ import docvault.service.accesslog.AccessEvent;
 import docvault.service.accesslog.AccessLog;
 import docvault.service.db.Sql;
 import docvault.service.db.Tx;
+import docvault.service.log.LogEvent;
+import docvault.service.log.SafeLog;
 import docvault.service.session.OpenVault;
 import docvault.service.session.OpenVaults;
 import docvault.service.session.SessionName;
@@ -126,7 +128,13 @@ class MyVault {
      */
     VaultView open(Tx tx, VaultRef ref, OpenVault open) {
         VaultRow vault = vaults.myRow(tx).orElseThrow();
-        return view(tx, vault, labels.all(tx, ref, open)).with(contents.open(tx, ref, open));
+        VaultView closed = view(tx, vault, labels.all(tx, ref, open));
+        return contents.open(tx, ref, open)
+                .map(closed::with)
+                .orElseGet(() -> {
+                    SafeLog.warn(LogEvent.VAULT_CONTENT_DAMAGED);
+                    return closed.withDamage();
+                });
     }
 
     private VaultView create(Tx tx, VaultId id) {

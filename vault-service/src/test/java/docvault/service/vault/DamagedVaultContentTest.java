@@ -1,0 +1,141 @@
+package docvault.service.vault;
+
+import static docvault.service.vault.VaultCall.PATH;
+import static docvault.service.vault.VaultCall.assertRefused;
+import static docvault.service.vault.VaultCall.fromOurPage;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+
+import docvault.arch.Covers;
+import docvault.service.db.PoolSettings;
+import docvault.service.log.LogLines;
+import docvault.service.ops.TestCertificate;
+import docvault.service.session.OpenVaults;
+import docvault.service.session.TestPlaces;
+import docvault.service.vault.UnlockUsers.User;
+import io.quarkus.test.common.WithTestResource;
+import io.quarkus.test.junit.QuarkusTest;
+import io.vertx.core.json.JsonArray;
+import io.vertx.core.json.JsonObject;
+import jakarta.inject.Inject;
+import java.io.IOException;
+import java.net.http.HttpResponse;
+import java.util.ArrayList;
+import java.util.List;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+
+/** A name and persons that nobody can open any more do not stop the page of the vault. */
+@QuarkusTest
+@WithTestResource(TestCertificate.class)
+@WithTestResource(PoolSettings.class)
+@Covers({"FR-13", "NFR-01"})
+class DamagedVaultContentTest {
+
+    private static final String BROKEN_CONTENT =
+            """
+            UPDATE vault.vault
+               SET locked_content = set_byte(locked_content, 20, get_byte(locked_content, 20) # 1)
+            """;
+
+    private static final String BROKEN_KEY =
+            """
+            UPDATE vault.data_key
+               SET locked_key = set_byte(locked_key, 20, get_byte(locked_key, 20) # 1)
+             WHERE record_type = 'vault'
+            """;
+
+    private static final String LOST_KEY = "DELETE FROM vault.data_key WHERE record_type = 'vault'";
+
+    private static UnlockUsers users;
+
+    @Inject OpenVaults vaults;
+
+    @BeforeAll
+    static void connectToTheDatabase() {
+        users = new UnlockUsers();
+    }
+
+    @AfterAll
+    static void deleteTheUsers() {
+        users.close();
+    }
+
+    @AfterEach
+    void closeTheVaults() {
+        TestPlaces.free(vaults);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {BROKEN_CONTENT, BROKEN_KEY, LOST_KEY})
+    void aDamagedContentIsNamedUntilItIsWrittenAgain(String damage) throws Exception {
+        User user = users.add();
+        assertEquals(200, user.browser.keepCookie(user.unlock()).statusCode());
+        JsonObject person = new JsonObject().put("name", "CANARY-old").put("role", "PRIMARY");
+        JsonObject before =
+                changed(
+                        change(
+                                user,
+                                new JsonObject()
+                                        .put("name", "CANARY-old")
+                                        .put("persons", new JsonArray().add(person))));
+        user.change(damage);
+
+        assertDamaged(user, before);
+
+        JsonObject stored = before.getJsonArray("persons").getJsonObject(0);
+        JsonObject withAnOldId = new JsonObject().put("persons", new JsonArray().add(stored));
+        assertRefused(404, "not_found", change(user, withAnOldId));
+        assertDamaged(user, before);
+
+        JsonObject after = changed(change(user, new JsonObject().put("name", "TEST-again")));
+
+        assertFalse(after.containsKey("contentDamaged"));
+        assertEquals("TEST-again", after.getString("name"));
+        assertEquals(new JsonArray(), after.getJsonArray("persons"));
+        assertEquals(before.getInteger("version") + 1, after.getInteger("version"));
+        assertEquals(
+                List.of(after.getInteger("version").toString()),
+                user.texts("SELECT version::text FROM vault.data_key WHERE record_type = 'vault'"));
+        assertEquals(204, user.browser.lock().statusCode());
+        assertEquals(200, user.browser.keepCookie(user.unlock()).statusCode());
+        assertEquals(after.getString("name"), read(user).getString("name"));
+    }
+
+    private static void assertDamaged(User user, JsonObject before) {
+        List<JsonObject> seen = new ArrayList<>();
+        List<JsonObject> log =
+                LogLines.ofRequests(() -> UnlockUsers.done(() -> seen.add(read(user))));
+
+        JsonObject expected = before.copy().put("contentDamaged", true);
+        for (String field : List.of("name", "persons")) {
+            expected.remove(field);
+        }
+        assertEquals(expected, seen.getFirst());
+        assertEquals(
+                1,
+                log.stream()
+                        .filter(line -> "vault_content_damaged".equals(line.getString("event")))
+                        .count());
+    }
+
+    private static JsonObject read(User user) throws IOException, InterruptedException {
+        return VaultCall.read(user.browser.browser());
+    }
+
+    private static HttpResponse<String> change(User user, JsonObject body)
+            throws IOException, InterruptedException {
+        String text = body.copy().put("version", read(user).getInteger("version")).encode();
+        return user.browser
+                .browser()
+                .send("PATCH", PATH, text, fromOurPage().toArray(String[]::new));
+    }
+
+    private static JsonObject changed(HttpResponse<String> answer) {
+        assertEquals(200, answer.statusCode(), answer::body);
+        return new JsonObject(answer.body());
+    }
+}
