@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Tests ci/first-push.sh. A small program stands before Docker: it only writes down "login", "push"
-# and "pull", so this test never talks to ghcr.io. The build is real. Needs Docker.
+# and "pull", so this test never talks to ghcr.io. The build and the look into the image are real. Needs Docker and Node.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -22,6 +22,7 @@ case "\$*" in
   push* | pull*) ;;
   image*RepoDigests*) echo "TEST@$digest" ;;
   image*@sha256*) cat "$work/label" ;;
+  build*) shift && exec "$real" build \${TEST_LABEL:+--label "\$TEST_LABEL"} "\$@" ;;
   *) exec "$real" "\$@" ;;
 esac
 EOF
@@ -65,6 +66,7 @@ same "the label links the repository" https://github.com/artyomsv/scrivener \
 
 run "a permitted push" 0 "pushed TEST@$digest" "login push" "${good[@]}" "$script" push
 same "the token comes only through the input" "TEST-token 0" "$(cat "$work/token") $(grep -c TEST-token "$work/calls" || true)"
+run "an image with a secret" 1 'secret-name in "(labels) test.password"' "" "${good[@]}" TEST_LABEL=test.password=TEST "$script" push
 run "without the word of the owner" 1 "the owner has not permitted" "" "${good[@]}" FIRST_PUSH_PERMITTED= "$script" push
 run "another word of the owner" 1 "the owner has not permitted" "" "${good[@]}" FIRST_PUSH_PERMITTED=no "$script" push
 run "another branch" 1 "only a run by hand on master" "" "${good[@]}" GITHUB_REF=refs/heads/TEST "$script" push

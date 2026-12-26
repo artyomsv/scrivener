@@ -108,7 +108,7 @@ class DormantSessions {
         }
         VaultRef ref = vault.get();
         Optional<KeyBytes> found =
-                session.get().hasKeyOfItsVault()
+                session.get().vault().equals(ref.id()) && session.get().hasKeyOfItsVault()
                         ? openKey(tx, ref, session.get(), login, name, sessionSecret)
                         : Optional.empty();
         if (found.isEmpty()) {
