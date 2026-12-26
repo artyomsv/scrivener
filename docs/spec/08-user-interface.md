@@ -118,7 +118,7 @@ flowchart TD
   R -- yes, role is missing --> E404[Page not found]
   R -- no --> S{appState}
   S -- NO_VAULT or SETUP, page needs S or V --> P02["P02 /setup"]
-  S -- LOCKED, page needs V --> P03["P03 /unlock"]
+  S -- LOCKED, page needs V or is P02 --> P03["P03 /unlock"]
   S -- enough --> P
 ```
 
@@ -126,6 +126,7 @@ flowchart TD
 - An unknown state of a newer service opens no page: screen X4.
 - The guard only shows the page that helps. It replaces no check of the service.
 - A user with a role but no vault can use the admin pages. P02 shows a link to them.
+- When the vault is ready, the set-up never starts again: P02 opens P03 in `LOCKED` and the home page in `OPEN`.
 - A missing role shows "Page not found", not "Forbidden".
 - **Return path.** Before a jump to `/welcome` or `/unlock`, `session/returnPath.ts` stores the wanted path in `sessionStorage` (key `docvault.return`). It is read once and deleted. It is used only if it matches a known route pattern with UUIDs. Anything else is ignored. The home page is not stored. After the login the service always opens `/`; there the app takes the return path, and the guard decides again for this page.
 - **Reason for the welcome page.** The same file stores why the user comes to P01, because a logout is a page load by way of Keycloak: `LOGIN_ENDED`, `LOGGED_OUT` or `ACCOUNT_DELETED` (key `docvault.reason`). P01 reads it once and deletes it. Any other text is ignored. The reason is never in the address: else a foreign link could say "Your account is deleted."
@@ -565,7 +566,7 @@ The print style shows only this sheet, black on white, also in the dark theme. T
 | `method_test_failed` | "The code did not open the vault. It is not used. Is it an older code? Enter the newest one, or make a new code." The user can try again: the field is empty, and the button says "Try again". The same for the recovery key |
 | Another tab has changed the vault, or an answer got lost (`not_found`, `state_conflict` or `unlock_failed` in step 3) | The page reads the vault again and goes on with its state. It says why: "The vault has changed. Another tab has changed it, or an answer got lost. This page shows the new state now." The focus goes to the heading, and the change is announced |
 | Continue later | Opening `/setup` again: a tested vault code stays, the user unlocks with it, and step 4 starts with a **new** recovery key. A code that was not tested opens nothing: "Start again" (next rows), then step 2 with a new code. A code that is saved and not tested: step 3 goes on. The page learns only from the answer of the check whether the session is still open (next row). All cases: 01, section 9.1 |
-| Vault session ended (`vault_locked` in step 3) | The service gives this code before it looks at the state of the vault code. So the page reads the vault again. Vault code `ENROLLED`: "Your session ended for safety", "Your code was not tested, so it does not open the vault.", then the text and the button of "Start again". Vault code `UNTESTED`: "Your code cannot be shown again". Vault code `ACTIVE`: it stays, and the set-up goes on after step 3. Vault `ACTIVE`: `/unlock`. If the vault cannot be read: the common error with "Try again" |
+| Vault session ended (`vault_locked` in step 3) | The service gives this code before it looks at the state of the vault code. So the page reads the vault again. Vault code `ENROLLED`: "Your session ended for safety", "Your code was not tested, so it does not open the vault.", then the text and the button of "Start again". Vault code `UNTESTED`: "Your code cannot be shown again". Vault code `ACTIVE`: it stays, and the set-up goes on after step 3. Vault `ACTIVE`: `/unlock`, or the home page if the vault is open. If the vault cannot be read: the common error with "Try again" |
 | "Make a new code" or "Start again" in an old tab | The page reads the vault first. If the vault code is `ACTIVE`, nothing is deleted, and the set-up goes on with it. While a new vault is made, the test of the old code cannot be sent |
 | Vault session ended after the test of the vault code | "Your session ended for safety. Enter your new vault code to continue." |
 | The vault code of the set-up is lost or was not tested | "Start again": deletes the empty vault and makes a new one (`POST /api/vault` with `restart: true`). Text: "No document is lost, because the vault is empty. A code that you saved before is of no use now. Delete it where you saved it." |

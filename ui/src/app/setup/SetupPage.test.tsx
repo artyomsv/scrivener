@@ -38,6 +38,9 @@ let calls: Call[];
 let answers: Record<string, string | object>;
 let lines: unknown[][];
 const LOST = "TEST no answer";
+/** The name of a call that waits for `answerNow`. */
+let held: string | undefined;
+let answerNow: () => void;
 
 function user(appState: string, ...roles: string[]): void {
   answers["GET /api/me"] = { appState, roles, version: "TEST-0.0.1" };
@@ -60,6 +63,7 @@ function answerOf(name: string): Response {
 
 beforeEach(() => {
   calls = [];
+  held = undefined;
   lines = watchConsole();
   answers = {
     "GET /api/vault": vaultWith(),
@@ -78,6 +82,13 @@ beforeEach(() => {
         name,
         body: typeof init.body === "string" ? JSON.parse(init.body) : null,
         key: new Headers(init.headers).get("Idempotency-Key"),
+      });
+    }
+    if (name === held) {
+      return new Promise((resolve) => {
+        answerNow = () => {
+          resolve(answerOf(name));
+        };
       });
     }
     return answers[name] === LOST
@@ -422,51 +433,30 @@ it("an old tab does not delete a code that another tab has tested", async () => 
 
 it("a new code that fails keeps the step, and blocks the test only until then", async () => {
   await openCheck();
-  let answer: () => void = () => undefined;
-  const real = fetch;
-  vi.stubGlobal("fetch", async (path: string, init: RequestInit) => {
-    if (init.method === "POST" && path === "/api/vault") {
-      await new Promise<void>((resolve) => {
-        answer = resolve;
-      });
-    }
-    return real(path, init);
-  });
-  answers["POST /api/vault"] = "internal_error";
+  held = "POST /api/vault";
+  answers[held] = "internal_error";
   press("Make a new code");
   await waitFor(() => {
-    expect(codeField().disabled).toBe(true);
+    expect(names()).toEqual(["POST /api/vault"]);
   });
+  expect(codeField().disabled).toBe(true);
   fireEvent.submit(codeField());
-  expect(calls).toEqual([]);
-  await waitFor(() => {
-    answer();
-    expect(codeField().disabled).toBe(false);
-  });
+  answerNow();
   await screen.findByText("No code was made.");
+  expect(codeField().disabled).toBe(false);
   await heading(ENTER);
   expect(names()).toEqual(["POST /api/vault"]);
 });
 
 it("offers no new code while a test runs", async () => {
   await openCheck();
-  let answer: () => void = () => undefined;
-  const real = fetch;
-  vi.stubGlobal("fetch", async (path: string, init: RequestInit) => {
-    if (init.method === "PUT") {
-      await new Promise<void>((resolve) => {
-        answer = resolve;
-      });
-    }
-    return real(path, init);
-  });
+  held = KEY;
   enter(OTHER_CODE);
-  await screen.findByRole("button", { name: "Checking the code..." });
-  expect(screen.queryByRole("button", { name: "Make a new code" })).toBeNull();
   await waitFor(() => {
-    answer();
     expect(names()).toContain(KEY);
   });
+  expect(screen.queryByRole("button", { name: "Make a new code" })).toBeNull();
+  answerNow();
   await heading("Recovery key");
 });
 

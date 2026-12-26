@@ -55,6 +55,8 @@ export function useSetup() {
     part: partNow(),
     newCode,
     codeCheck,
+    /** The vault is ready and open, and this page did not do it. */
+    isOver: user?.appState === "OPEN" && newCode.part === null,
     hasVault,
     vault,
     adminPath: admin?.path as `/${string}` | undefined,
