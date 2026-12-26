@@ -1260,7 +1260,7 @@ G1 to G4 and G8 to G11 are settled: README, sections 9.9 and 16, has the change.
 | Interest on a bank paper without `savings_interest` (C16): the user types line 604 for each such return. Is `interest_gross` of an account always an interest of savings? | Tax office or tax expert. Until then `NEEDS_CHECK` |
 | Child deduction for an adult child (C30): is the answer of the user (`child_upkeep` = `YES`) enough for `READY`, or must the app ask for the income and assets of the child (ZStB 34.1, no. 12)? | Tax expert. Until then the answer is enough, and a note names the limits |
 | Does the import of an eSteuerauszug also bring the debts into form 355 (13.1)? | Demo of ZHprivateTax. Until then a note asks the user to look |
-| The canton says that ZHprivateTax also imports costs of asset management, from version 2.2 of the eSteuerauszug and from 2023 ([page of the canton](https://www.zh.ch/de/steuern-finanzen/steuern/steuern-natuerliche-personen/wertschriften-verrechnungssteuer.html), read on 26.12.2026). Must the user leave out line 283 then (C26)? | Demo of ZHprivateTax |
+| The canton says that ZHprivateTax also imports costs of asset management, from version 2.2 of the eSteuerauszug and from 2023 ([page of the canton](https://www.zh.ch/de/steuern-finanzen/steuern/steuern-natuerliche-personen/wertschriften-verrechnungssteuer.html), read on 26.12.2026). Must the user leave out line 283 then (C21)? | Demo of ZHprivateTax |
 | Premiums of an adult child without a child deduction, and of a supported person without the deduction (C16) | Tax office or tax expert. Until then `NEEDS_CHECK` |
 | Review of rules C01 to C35 by a tax expert | Owner decides (see D8). Until then the owner checks them |
 | Liability for a wrong guide | Lawyer (NFR-37) |
