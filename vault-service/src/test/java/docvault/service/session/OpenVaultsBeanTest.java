@@ -50,6 +50,9 @@ class OpenVaultsBeanTest {
 
     @Test
     void aLostInstanceLockDropsAnOpenVault() {
+        // Another test class can have opened vaults of this bean before.
+        listener.opened.clear();
+        listener.closed.clear();
         try (TestMemory rows = new TestMemory(1);
                 KeyBytes key = KeyBytes.random()) {
             String user = rows.users.add();

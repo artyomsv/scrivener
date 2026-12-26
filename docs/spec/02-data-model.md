@@ -489,7 +489,7 @@ CREATE INDEX access_log_at_ix   ON audit.access_log (at);
 
 There is no foreign key to `app_user`: the log stays when the account goes. The list of actions is the Java enum `AccessAction`; a test compares it with README, section 18. The regular expression in SQL stops free text.
 
-The log line is written in the **same transaction** as the action. For an action without a database write (for example `EXPORT_STARTED`), the log line is written first; if this fails, the action does not start. One gap: a session that ended by time after a restart, before the vault was opened again, has no `VAULT_LOCKED` line, because nobody holds its user then.
+The log line is written in the **same transaction** as the action. For an action without a database write (for example `EXPORT_STARTED`), the log line is written first; if this fails, the action does not start. One gap: a session that ended by time after a restart, before the vault was opened again, has no `VAULT_LOCKED` line, because nobody holds its user then. A second one: when an unlock fails after its session row is written, the row is deleted without such a line, because the user never had the session.
 
 ### 6.6 `V11__storage_object.sql`
 
