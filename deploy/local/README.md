@@ -69,7 +69,7 @@ cd scrivener
 deploy/local/init.sh
 ```
 
-2. Build the images. The first build needs about 7 minutes with 4 processors:
+2. Build the images. The first build needs about 10 minutes with 4 processors. Lines with "WARN" are no problem:
 
 ```bash
 MSYS_NO_PATHCONV=1 docker run --rm --cpus 4 --memory 8g \
@@ -93,14 +93,28 @@ MSYS_NO_PATHCONV=1 docker run --rm --cpus 4 --memory 8g \
 3. Start the stack and make a login:
 
 ```bash
-docker compose -f deploy/local/compose.yml up -d
-docker compose -f deploy/local/compose.yml ps --all
+docker compose -f deploy/local/compose.yml up -d --wait
 deploy/local/create-user.sh TEST-user-1
 ```
 
-4. Add `deploy\local\secrets\tls\ca.crt` to the browser. The steps are below.
-5. Open `https://app.localhost:8443` in this browser.
+4. Open the app in a Chrome window with its own settings. Your normal Chrome and Windows stay unchanged. Use this block each time:
 
+```bash
+key() { openssl x509 -in "deploy/local/secrets/tls/$1.crt" -pubkey -noout | openssl pkey -pubin -outform der | openssl dgst -sha256 -binary | openssl base64; }
+MSYS_NO_PATHCONV=1 "/c/Program Files/Google/Chrome/Application/chrome.exe" --no-first-run --start-maximized \
+  --user-data-dir="$(cygpath -w ~/scrivener-browser)" \
+  --ignore-certificate-errors-spki-list="$(key web),$(key keycloak)" \
+  https://app.localhost:8443 &
+```
+
+You see the welcome page with the button "Log in". The next steps are in "Make a login" below.
+
+- Keep `MSYS_NO_PATHCONV=1`. A key can begin with `/`. Without this setting, Git Bash changes such a key into a path of Windows, and Chrome shows a certificate warning.
+- Chrome says "You are using an unsupported command-line flag". This is right: the window accepts exactly the keys of our two certificates. Use it only for this app.
+- This window does not have your password app. Copy the password and the codes by hand.
+- Close the window and delete the folder `scrivener-browser` in your home folder when you no longer need it.
+- For another browser, add `deploy\local\secrets\tls\ca.crt` to it instead. The steps are in "Add the CA to the browser" below.
+- If `up` says "unhealthy", run it once more.
 - The build takes the last commit of your folder, not changed files without a commit. After a `git pull`, do steps 2 and 3 again, without `create-user.sh`.
 - The volume `docvault-build` keeps the code, the tools and the libraries, so the next build is shorter. `docker volume rm docvault-build` deletes it.
 - The container of the build can use Docker, so it can do on this computer what you can do with Docker. It gets only the folder `.git`, not your secrets.
@@ -114,7 +128,7 @@ deploy/local/create-user.sh TEST-user-1
 
 It shows a random password once. Nobody can show it again, and it is in no file and no log. At the first login, Keycloak shows a picture for an app that makes one-time codes. From then on, each login needs the password and a code.
 
-Open `https://app.localhost:8443` and choose "Log in". After the first login you see "Set up your vault". To log out there, choose "Stop and continue later".
+Open `https://app.localhost:8443` and choose "Log in". After the first login you see "Set up your vault". To log out there, choose "Stop and continue later". At the end of the set-up you see the page "Home" with the text "This page is not ready yet.", and "Vault open" at the lower left. This is right: the vault works, and the other pages come later.
 
 Keycloak has an admin console on `https://id.localhost:8444/admin/`, but no person has an account for it. `create-user.sh` uses the client `docvault-setup` with the secret `secrets/keycloak_admin`. Keycloak reads this secret, the secrets `oidc_*` and the realm only at its first start, when its database is empty. If you delete one of these files, delete the volumes too.
 
@@ -152,7 +166,7 @@ It prints how many lines it deleted. The time of 12 months stands in the databas
 
 ## Add the CA to the browser
 
-Do this by hand, before you open the app the first time. Add only `ca.crt`, never `ca.key`.
+Do this by hand, before you open the app the first time. The own Chrome window for Windows (above) does not need it. Add only `ca.crt`, never `ca.key`.
 
 | System | Steps |
 |---|---|
@@ -163,4 +177,4 @@ Do this by hand, before you open the app the first time. Add only `ca.crt`, neve
 
 The entry is named "Local CA, only for localhost names". Remove it when you no longer use the stack.
 
-**Never click a certificate warning away.** A false website could take your vault code. If a warning comes, add the CA first.
+**Never click a certificate warning away.** A false website could take your vault code. If a warning comes, add the CA first. In the own Chrome window, close it and run its block again.
