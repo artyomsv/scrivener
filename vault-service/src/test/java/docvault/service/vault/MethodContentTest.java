@@ -65,6 +65,14 @@ class MethodContentTest {
              WHERE record_id = (SELECT id FROM vault.unlock_method WHERE kind = '%s')
             """;
 
+    /** The data key is there, but the vault key does not open it. */
+    private static final String BROKEN_KEY =
+            """
+            UPDATE vault.data_key
+               SET locked_key = set_byte(locked_key, 20, get_byte(locked_key, 20) # 1)
+             WHERE record_id = (SELECT id FROM vault.unlock_method WHERE kind = '%s')
+            """;
+
     private static UnlockUsers users;
 
     @Inject OpenVaults vaults;
@@ -101,7 +109,7 @@ class MethodContentTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {BROKEN_CONTENT, LOST_KEY})
+    @ValueSource(strings = {BROKEN_CONTENT, BROKEN_KEY, LOST_KEY})
     void aDamagedLabelIsNamedUntilItIsWrittenAgain(String damage) throws Exception {
         for (MethodKind damaged : MethodKind.values()) {
             User user = openVault();
@@ -182,6 +190,8 @@ class MethodContentTest {
 
         assertEquals(1, changed(change(user, old, "TEST-old")).getInteger("keyNumber"));
         assertEquals(2, changed(change(user, next, "TEST-next")).getInteger("keyNumber"));
+        user.change("DELETE FROM vault.data_key WHERE record_id = '" + old + "'");
+        assertEquals(1, changed(change(user, old, "TEST-again")).getInteger("keyNumber"));
 
         // Nobody has printed the new one yet, so the key after it takes its number.
         assertEquals(Optional.of(2), nextNumber(user));
@@ -209,7 +219,7 @@ class MethodContentTest {
 
     /** Its number cannot be read, so the counter of the vault goes on. */
     @ParameterizedTest
-    @ValueSource(strings = {BROKEN_CONTENT, LOST_KEY})
+    @ValueSource(strings = {BROKEN_CONTENT, BROKEN_KEY, LOST_KEY})
     void aDamagedRecoveryKeyCanBeReplaced(String damage) throws Exception {
         ReplaceCall call = ReplaceCall.setUp(users);
         call.user().change(damage.formatted(PAPER));
@@ -220,6 +230,30 @@ class MethodContentTest {
         call.user().change(damage.formatted(PAPER));
         JsonObject third = made(call.add(PAPER, second.getString("id"), null));
         assertEquals(3, third.getInteger("keyNumber"));
+    }
+
+    /** Nobody has made a newer key, so the counter of the vault is its number. */
+    @Test
+    void theRepairedNewestKeyHasItsOldNumber() throws Exception {
+        ReplaceCall call = ReplaceCall.setUp(users);
+        String second =
+                made(call.replace(call.check(CheckPurpose.REPLACE_RECOVERY_KEY))).getString("id");
+        call.user().change(BROKEN_KEY.formatted(PAPER));
+
+        JsonObject repaired = changed(change(call.user(), second, "TEST-again"));
+
+        assertEquals(2, repaired.getInteger("keyNumber"));
+    }
+
+    /** The label of the code has nothing to do with the number of a paper. */
+    @Test
+    void aBrokenLabelOfTheCodeStopsNoNewRecoveryKey() throws Exception {
+        ReplaceCall call = ReplaceCall.setUp(users);
+        String second =
+                made(call.replace(call.check(CheckPurpose.REPLACE_RECOVERY_KEY))).getString("id");
+        call.user().change(BROKEN_KEY.formatted(CODE));
+
+        assertEquals(2, made(call.add(PAPER, second, null)).getInteger("keyNumber"));
     }
 
     /** A closed vault made the first key and stored no number. Nobody has its paper. */
