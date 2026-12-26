@@ -112,9 +112,10 @@ class LockAndUnlockTest {
         assertEquals(List.of("VAULT_CODE ENROLLED"), user.texts(METHODS));
         assertEquals(1, user.sessions());
         assertEquals(List.of("VAULT_CREATED", "VAULT_UNLOCKED"), user.accessLog());
-        assertTrue(
+        boolean opens =
                 users.connection.asUser(
-                        user.sub, tx -> TestKeys.openTheSameVault(tx, TestKeys.CODE_KEY)));
+                        user.sub, tx -> TestKeys.openTheSameVault(tx, TestKeys.CODE_KEY));
+        assertTrue(opens);
     }
 
     @RepeatedTest(5)
