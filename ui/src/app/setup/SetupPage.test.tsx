@@ -386,8 +386,8 @@ it("a change in another tab: says why the field is empty, until the next try", a
   await screen.findByText("The vault has changed.");
   const title = await heading(ENTER);
   expect(document.activeElement).toBe(title);
-  // Once on the page, and once for a screen reader.
-  await screen.findByText(/^The vault has changed\. Another tab/);
+  // For a screen reader. StrictMode says it two times, because it runs each new effect twice.
+  await screen.findAllByText(/^The vault has changed\. Another tab/);
   await screen.findByText(`Step 3 of 6: Check the code. ${ENTER}`);
   answers[KEY] = "method_test_failed";
   enter(OTHER_CODE);
