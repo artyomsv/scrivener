@@ -1,5 +1,7 @@
 // Black-box tests of a running local stack. They know only its addresses and the files of its folder.
 // ci/test-stack.sh starts a stack and gives its folder with -PstackFolder.
+// The search for markers also reads the containers. It needs the project name of Compose with
+// -PsearchedStack, runs alone and stops the stack (ci/search-stack.sh).
 plugins {
   id("docvault.java-base")
   id("docvault.test-tier")
@@ -10,7 +12,18 @@ testTier { stack() }
 val stackFolder =
   layout.settingsDirectory.dir(providers.gradleProperty("stackFolder").orElse("deploy/local"))
 
+val searchedStack: String? = providers.gradleProperty("searchedStack").orNull
+
 tasks.named<Test>("testStack") {
+  useJUnitPlatform {
+    if (searchedStack == null) excludeTags("search") else includeTags("search")
+  }
+  searchedStack?.let { systemProperty("docvault.stack.project", it) }
+  // BackupCopyTest needs the running stack, and StackSearchTest stops it.
+  systemProperty(
+    "junit.jupiter.testclass.order.default",
+    "org.junit.jupiter.api.ClassOrderer\$OrderAnnotation",
+  )
   systemProperty("docvault.stack.folder", stackFolder.get().asFile.path)
   // Java asks the system for each name, and not each system knows the names under "localhost".
   systemProperty("jdk.net.hosts.file", file("hosts").path)

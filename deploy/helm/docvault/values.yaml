@@ -4,6 +4,11 @@
 brand:
   name: Scrivener
 
+# release has no default: it is the content of release.json, with the digest of each of our images.
+
+# Only for copies of the images in another registry: "address" and the name of a "pullSecret".
+registry: {}
+
 # The port that the browser sees. publicHost has no default.
 publicPort: 443
 
@@ -19,6 +24,18 @@ database:
 
 # login.url has no default. A Keycloak outside the cluster also needs login.addressRanges.
 login: {}
+
+# The live S3 storage. endpoint, provider (a name of rclone) and the two key IDs have no default. A storage
+# outside the cluster also needs storage.addressRanges. Only the backup jobs use it so far.
+storage:
+  buckets:
+    vault: vault
+    corpus: corpus
+    control: control
+
+# The backup place (part 09, section 20.3): another account in another building. endpoint, provider, keyId,
+# bucket and controlBucket have no default. Outside the cluster it also needs backup.addressRanges.
+backup: {}
 
 # Who may reach "web" from outside: namespaces of the ingress controller, or addressRanges of the load
 # balancer. One of them is required.

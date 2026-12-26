@@ -12,13 +12,15 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.file.Path;
+import java.util.Arrays;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import org.eclipse.microprofile.config.ConfigProvider;
 
 /** A browser with its own cookies. It logs in as a real one does, but at the test issuer. */
-final class TestBrowser {
+public final class TestBrowser {
 
     private static final String CALLBACK = "/api/auth/callback";
     private static final Pattern STATE = Pattern.compile("[?&]state=([^&]+)");
@@ -26,6 +28,7 @@ final class TestBrowser {
     private final HttpClient client;
     private final String address;
     private String cookies = "";
+    private String token = "";
 
     /** The address is only the origin, for example "https://localhost:8443". */
     TestBrowser(HttpClient client, String address) {
@@ -34,7 +37,7 @@ final class TestBrowser {
     }
 
     /** For a test of Quarkus. */
-    static TestBrowser open() {
+    public static TestBrowser open() {
         String certificate =
                 ConfigProvider.getConfig().getValue("docvault.tls.certificate", String.class);
         return new TestBrowser(
@@ -42,7 +45,7 @@ final class TestBrowser {
     }
 
     /** The claims of a person with the login "sid". */
-    static String person(String sub, String sid) {
+    public static String person(String sub, String sid) {
         return "\"sub\": \"%s\", \"sid\": \"%s\"".formatted(sub, sid);
     }
 
@@ -50,18 +53,15 @@ final class TestBrowser {
      * The access token always names another person, because only the ID token says who it is. The
      * roles are fields of a JSON list, for example {@code "operator"}.
      */
-    TestBrowser logIn(String idToken, String roles) throws IOException, InterruptedException {
+    public TestBrowser logIn(String idToken, String roles)
+            throws IOException, InterruptedException {
         HttpResponse<String> toKeycloak = get("/api/auth/login");
         assertEquals(302, toKeycloak.statusCode());
         Matcher state = STATE.matcher(location(toKeycloak));
         assertTrue(state.find());
         cookies = cookiesOf(toKeycloak);
 
-        String accessToken =
-                person("TEST-other", "TEST-other")
-                        + ", \"realm_access\": {\"roles\": ["
-                        + roles
-                        + "]}";
+        String accessToken = person("TEST-other", "TEST-other") + ", " + rolesOf(roles);
         String code = TestTokenKey.code(idToken, accessToken);
         HttpResponse<String> back = get(CALLBACK + "?code=" + code + "&state=" + state.group(1));
 
@@ -72,8 +72,43 @@ final class TestBrowser {
         return this;
     }
 
+    private static String rolesOf(String roles) {
+        return "\"realm_access\": {\"roles\": [" + roles + "]}";
+    }
+
+    /**
+     * Has no cookie, but an access token in the header, as the runner has on its own port. Our test
+     * issuer signed the token, and it even names this person.
+     */
+    public static TestBrowser withToken(String sub, String roles)
+            throws IOException, InterruptedException {
+        TestBrowser browser = open();
+        String issuer = ConfigProvider.getConfig().getValue("docvault.login.url", String.class);
+        String claims = person(sub, "TEST-sid") + ", " + rolesOf(roles);
+        String code = "code=" + TestTokenKey.code(claims, claims);
+        HttpRequest request =
+                HttpRequest.newBuilder(URI.create(issuer + "/token"))
+                        .POST(HttpRequest.BodyPublishers.ofString(code))
+                        .build();
+        HttpResponse<String> tokens =
+                browser.client.send(request, HttpResponse.BodyHandlers.ofString());
+        assertEquals(200, tokens.statusCode());
+        browser.token = new JsonObject(tokens.body()).getString("access_token");
+        return browser;
+    }
+
+    /** Sends this cookie from now on, in the place of an older one with the same name. */
+    public void keep(String name, String value) {
+        Stream<String> others =
+                Arrays.stream(cookies.split("; ", -1))
+                        .filter(cookie -> !cookie.startsWith(name + "="));
+        cookies =
+                Stream.concat(others, Stream.of(name + "=" + value))
+                        .collect(Collectors.joining("; "));
+    }
+
     /** The answer of GET /api/me. */
-    JsonObject me() throws IOException, InterruptedException {
+    public JsonObject me() throws IOException, InterruptedException {
         return new JsonObject(okay(get("/api/me")));
     }
 
@@ -85,12 +120,12 @@ final class TestBrowser {
     }
 
     /** The headers are pairs of a name and a value. */
-    HttpResponse<String> get(String path, String... headers)
+    public HttpResponse<String> get(String path, String... headers)
             throws IOException, InterruptedException {
         return send("GET", path, "", headers);
     }
 
-    HttpResponse<String> send(String method, String path, String body, String... headers)
+    public HttpResponse<String> send(String method, String path, String body, String... headers)
             throws IOException, InterruptedException {
         HttpRequest.Builder request =
                 HttpRequest.newBuilder(URI.create(address + path))
@@ -101,6 +136,9 @@ final class TestBrowser {
                                         : HttpRequest.BodyPublishers.ofString(body));
         if (!cookies.isEmpty()) {
             request.header("Cookie", cookies);
+        }
+        if (!token.isEmpty()) {
+            request.header("Authorization", "Bearer " + token);
         }
         if (headers.length > 0) {
             request.headers(headers);

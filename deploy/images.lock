@@ -18,3 +18,8 @@ keycloak 26.7.0 quay.io/keycloak/keycloak@sha256:0f198be292568439d700cdbfb893e69
 # The computers of the test cluster (ci/test-cluster.sh). The digest is the one on the page of the release
 # of kind in ci/tools.lock, not the one of the tag: another release of kind can write the tag again.
 kind-node 1.37.0 docker.io/kindest/node@sha256:a1ed56cfb0e7b93589bdf97c8cd566405a265939e3620fc4f5de89adff580ae5
+# The network of the test cluster. ci/test-cluster.sh writes these digests into the file "calico" of
+# ci/tools.lock, so all have one version.
+calico 3.33.1 quay.io/calico/calico@sha256:fc7c26a079896ada2bea3b0bd7732430e0b095a9af726ed2150fe0894d748d4b
+calico-node 3.33.1 quay.io/calico/node@sha256:1820b229f4aa6192bd2fc73930fcebd724387e6b8ff944c45061e81529bbd337
+calico-cni-plugins 3.33.1 quay.io/calico/third-party-cni-plugins@sha256:3e1f07559df83c36cc3ff6db7d288e8893893ea9517434d5d9cf1e326737b6f3

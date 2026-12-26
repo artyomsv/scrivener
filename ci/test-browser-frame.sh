@@ -6,6 +6,7 @@
 # - A test that writes a secret into the log is red, and the log does not show the secret.
 # - A browser without the local CA must refuse each page.
 # - ci/repeat-browser-tests.sh must find a planted test that fails once in 10 runs.
+# - ci/full-browser-set.sh repeats a red test once and names it, but not a test with @no-repeat.
 # - ci/report-guard.sh checks the traces of the run.
 #
 #   ci/test-browser-frame.sh [folder]
@@ -225,8 +226,10 @@ test_repeat() {
   commit_copy
   expect "repeat: no test" 0 repeat HEAD "$ca"
   finds "No new or changed browser test"
+  [[ -z $("$copy/ci/repeat-browser-tests.sh" --list HEAD HEAD) ]] || fail "repeat: a list without a test"
 
   plant_test TEST-good '[]' "$good"
+  [[ $("$copy/ci/repeat-browser-tests.sh" --list HEAD~1 HEAD) == e2e/tests/TEST-good.spec.ts ]] || fail "repeat: the list has not the new test"
   expect "repeat: a new test without a stack" 2 repeat HEAD~1 "$work/none.crt"
   names "need a running stack"
   expect "repeat: a good new test" 0 repeat HEAD~1 "$ca"
@@ -262,6 +265,37 @@ YAML
   names "Timed out waiting 5s"
 }
 
+full_set() { "$copy/ci/full-browser-set.sh" "$ca" "$work/unstable"; }
+
+unstable() { # expected list
+  [[ $(<"$work/unstable") == "$1" ]] || fail "the list of unstable tests is $(<"$work/unstable") and not $1"
+  echo "ok   the list of unstable tests is $1"
+}
+
+# With the full Chromium. It must also trust the local CA.
+test_full_set() {
+  local second='expect(testInfo.retry).toBe(1);'
+  make_copy
+  rm -rf "$copy/e2e/tests"
+  mkdir "$copy/e2e/tests"
+  git -C "$copy" init -q
+  plant_test TEST-good '["@no-repeat"]' 'expect(testInfo.retry).toBe(0);'
+  plant_test TEST-serial '["@serial"]' 'expect(testInfo.retry).toBe(0);'
+  expect "full run: a set without a normal test" 1 full_set
+  names "No tests found"
+  plant_test TEST-normal '[]' 'expect(testInfo.retry).toBe(0);'
+  expect "full run: good tests" 0 full_set
+  names "[full-chromium]"
+  names "[serial]"
+  unstable '[]'
+  plant_test TEST-second '[]' "$second"
+  expect "full run: a test that passes the second time" 0 full_set
+  unstable '[{"file":"TEST-second.spec.ts","title":"TEST-second"}]'
+  plant_test TEST-proof '["@no-repeat"]' "$second"
+  expect "full run: a test with @no-repeat gets no second time" 1 full_set
+  unstable '[{"file":"TEST-second.spec.ts","title":"TEST-second"}]'
+}
+
 [[ -d e2e/node_modules ]] || fail "run ci/npm-projects.sh first"
 make_certificates
 start_pages
@@ -270,5 +304,7 @@ test_reports
 test_local_ca
 test_switched_off
 test_hidden_output
+test_full_set
+# The last one, because a stopped run can still write into the copy.
 test_repeat
 echo "All planted faults were found"

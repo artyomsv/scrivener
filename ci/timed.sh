@@ -88,14 +88,20 @@ for n in "${!first[@]}"; do
   "${words[@]:first[n]+1:count[n]-1}" >"$work/$n" 2>&1 </dev/null &
   running[$!]=$n
 done
+# Not "wait -n": bash can miss a check that ends just when this call starts, and then it shows the check
+# only when the next one ends. bash keeps the exit code of each check for a "wait" with its number.
 while [[ ${#running[@]} -gt 0 ]]; do
-  code=0
-  wait -n -p pid "${!running[@]}" || code=$?
-  n=${running[$pid]}
-  unset "running[$pid]"
-  echo "::group::${words[first[n]]}"
-  cat "$work/$n"
-  echo "::endgroup::"
-  result "$n" "$code"
+  sleep 0.1
+  for pid in "${!running[@]}"; do
+    if kill -0 "$pid" 2>/dev/null; then continue; fi
+    code=0
+    wait "$pid" || code=$?
+    n=${running[$pid]}
+    unset "running[$pid]"
+    echo "::group::${words[first[n]]}"
+    cat "$work/$n"
+    echo "::endgroup::"
+    result "$n" "$code"
+  done
 done
 exit "$red"

@@ -168,15 +168,39 @@ class LoginPathsTest {
         assertFalse(back.headers().toString().contains("CANARY-"), () -> back.headers().toString());
     }
 
+    /** Keycloak answers, so the page must not say that it does not. */
+    @Test
+    void aBrokenCookieAtTheCallbackLeadsToTheStartPage() throws Exception {
+        HttpResponse<String> login = api.get(LOGIN);
+        String state = queryOfKeycloak(login).get("state");
+        String cookie = stateCookie(login).split("=", 2)[0] + "=" + state + "|CANARY-value";
+
+        assertAtTheStartPage(
+                api.send(
+                        api.request("GET", CALLBACK + "?code=CANARY-code&state=" + state, "")
+                                .header("Cookie", cookie)));
+        assertEquals(200, api.get("/api/me").statusCode());
+    }
+
     @Test
     void aLogoutFromAnotherSiteIsRefused() throws Exception {
-        TestApi.assertRefused(ErrorCode.ORIGIN_REFUSED, logoutFrom("cross-site"));
+        HttpResponse<String> response = logoutFrom("cross-site");
+        TestApi.assertRefused(ErrorCode.ORIGIN_REFUSED, response);
+        assertTrue(response.headers().firstValue("Set-Cookie").isEmpty(), "no cookie is deleted");
     }
 
     @ParameterizedTest
     @ValueSource(strings = {"same-origin", "same-site", "none"})
     void aLogoutFromTheAppIsPermitted(String site) throws Exception {
-        assertAtTheStartPage(logoutFrom(site));
+        HttpResponse<String> response = logoutFrom(site);
+        assertAtTheStartPage(response);
+        String cookie = TestApi.header(response, "Set-Cookie");
+        assertAll(
+                () -> assertTrue(cookie.startsWith("__Host-docvault=; Max-Age=0;"), cookie),
+                () -> assertTrue(cookie.contains("; Path=/;"), cookie),
+                () -> assertTrue(cookie.contains("; Secure"), cookie),
+                () -> assertTrue(cookie.contains("; HTTPOnly"), cookie),
+                () -> assertTrue(cookie.contains("; SameSite=Strict"), cookie));
     }
 
     @ParameterizedTest

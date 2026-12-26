@@ -69,12 +69,16 @@
   gap: var(--space-4);
 }
 
+/* A long label takes a second line. Else it pushes the value out of the card. */
 .values dt {
   flex: none;
+  max-width: 50%;
   color: var(--color-ink-muted);
+  overflow-wrap: anywhere;
 }
 
 .values dd {
+  flex: 1;
   min-width: 0;
   margin: 0;
   overflow-wrap: anywhere;
