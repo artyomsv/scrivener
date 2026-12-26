@@ -40,6 +40,11 @@ final class SessionCall {
     }
 
     HttpResponse<String> start() throws IOException, InterruptedException {
+        return startAs(AGENT);
+    }
+
+    /** With this user agent, from which the service takes the device type. */
+    HttpResponse<String> startAs(String agent) throws IOException, InterruptedException {
         return browser.send(
                 "POST",
                 SessionProbe.PATH,
@@ -49,12 +54,40 @@ final class SessionCall {
                 "Origin",
                 "https://localhost:8443",
                 "User-Agent",
-                AGENT);
+                agent);
     }
 
     /** Locks as the page does. A browser drops its cookie then, and this one still sends it. */
     HttpResponse<String> lock(String scope) throws IOException, InterruptedException {
         return send("/api/vault/lock", new JsonObject().put("scope", scope).encode());
+    }
+
+    /** The button "Stay open". */
+    HttpResponse<String> stayOpen() throws IOException, InterruptedException {
+        return browser.send(
+                "POST",
+                "/api/vault/activity",
+                "{}",
+                "X-Docvault-Request",
+                "1",
+                "Origin",
+                "https://localhost:8443",
+                "Content-Type",
+                "application/json",
+                "X-Docvault-Activity",
+                "user");
+    }
+
+    /** Ends one session of the list. */
+    HttpResponse<String> end(UUID session) throws IOException, InterruptedException {
+        return browser.send(
+                "DELETE",
+                "/api/vault/sessions/" + session,
+                "",
+                "X-Docvault-Request",
+                "1",
+                "Origin",
+                "https://localhost:8443");
     }
 
     /** A POST from our page. */

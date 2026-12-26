@@ -12,10 +12,12 @@ import java.util.List;
 public class LoginProbe {
 
     private final CurrentUser user;
+    private final FreshLogins fresh;
 
     @Inject
-    LoginProbe(CurrentUser user) {
+    LoginProbe(CurrentUser user, FreshLogins fresh) {
         this.user = user;
+        this.fresh = fresh;
     }
 
     @GET
@@ -24,6 +26,15 @@ public class LoginProbe {
         return user.login()
                 .map(login -> List.of(login.sub(), login.sid(), login.at().toString()))
                 .orElse(List.of());
+    }
+
+    /** Stands for an action that needs a fresh login. */
+    @GET
+    @Needs(State.L)
+    @Path("/fresh")
+    public String fresh() {
+        fresh.require(user.login().orElseThrow());
+        return "TEST-done";
     }
 
     @GET

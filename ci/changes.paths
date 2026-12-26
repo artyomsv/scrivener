@@ -165,6 +165,8 @@ extra ci/codeql-plan.sh            self-tests-checks
 extra ci/test-codeql-plan.sh       self-tests-checks
 extra ci/timed.sh                  self-tests-checks
 extra ci/test-timed.sh             self-tests-checks
+extra ci/foreign-images.sh         self-tests-checks local-init cluster chart-install
+extra ci/test-foreign-images.sh    self-tests-checks
 extra ci/code-in-log.*             self-tests-checks
 extra ci/report-guard.sh           self-tests-checks
 extra ci/test-report-guard.sh      self-tests-checks
@@ -206,6 +208,7 @@ extra tools/changelog/             self-tests-release
 extra tools/migrations/            self-tests-release
 extra tools/release/               self-tests-release
 extra tools/quality/               self-tests-release
+extra tools/push-check/            self-tests-release
 extra changelog.d/README.md        self-tests-release
 extra vault-service/src/main/resources/db/migration/  self-tests-release
 extra testdata/formats/            self-tests-release
@@ -239,7 +242,7 @@ extra **/models.lock               licence-check
 # Top level
 place .gitignore                   java-fast images
 extra .gitignore                   local-init
-place .gitleaks.toml               java-fast scan-tests
+place .gitleaks.toml               java-fast images scan-tests
 place .dockerignore                java-fast images
 place LICENSE                      java-fast images licence-check
 place NOTICE                       java-fast images licence-check
