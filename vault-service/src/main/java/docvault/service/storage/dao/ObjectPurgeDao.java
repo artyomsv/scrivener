@@ -82,9 +82,7 @@ public class ObjectPurgeDao {
                                 new ObjectName(row.getObject("object_name", UUID.class))));
     }
 
-    /**
-     * @return false when another instance has deleted the row
-     */
+    /** Returns false when another instance has deleted the row. */
     public boolean delete(Tx tx, DueFile file) {
         return tx.update(
                         DELETE,
