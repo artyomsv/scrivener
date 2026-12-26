@@ -199,7 +199,7 @@ test_silent() {
 
 # The server of a.pdf is silent, and a person checked its file.
 test_by_hand() {
-  local base old marked today
+  local base old today
   today=$(date -u +%F)
   marked() { echo "${silent_a/%> |/>, by hand$1 |}"; }
   list "$(marked " $today")" "$good_b"
