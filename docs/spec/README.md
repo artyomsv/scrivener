@@ -191,7 +191,8 @@ Foreign images: PostgreSQL, Keycloak, SeaweedFS (local, test, k3s), a daily Clam
 | nginx | official image `nginx` 1.30.9, Alpine, slim | Seen |
 | Node | 26 (26.15.0) | Seen |
 | React / TypeScript / Vite | 19.3.1 / 7.0.2 / 8.4.4. TypeScript 7 checks the types. ESLint needs the program interface of TypeScript 6, so 6.0.3 is there only for ESLint and for `openapi-typescript` | Seen |
-| Python, docling, RapidOCR, ClamAV | newest stable; the models of RapidOCR in the image. RapidOCR 3.10.1 was measured (spike 2, [record](../spikes/spike-2-ocr.md)). ClamAV: only 1.4.6 was tested, `freshclam` recommends 1.4.7 | Check in spike 2 |
+| Python of `docproc` | 3.13.18, the same number in `ci/tools.lock` and `deploy/images.lock` | Seen |
+| docling, RapidOCR, ClamAV | newest stable; the models of RapidOCR in the image. RapidOCR 3.10.1 was measured (spike 2, [record](../spikes/spike-2-ocr.md)). ClamAV: only 1.4.6 was tested, `freshclam` recommends 1.4.7 | Check in spike 2 |
 | React Router / TanStack Query | 8.5.3 / 5.108.7 | Seen |
 | React Aria Components | 1.23.0. Works with the strict CSP after two small changes (08, section 21) | Seen |
 | Lingui (`@lingui/core`) | 6.13.0. Works with the strict CSP. Second choice: i18next | Seen |
