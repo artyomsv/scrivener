@@ -102,6 +102,11 @@ test/web > test/vault-service:8443' | cat - <(printf 'out test/%s\n' 'vault-serv
   render_objects "$work/login-values.yaml" login
   same "the rule for a Keycloak outside has the port of its address" "out test/vault-service > 192.0.2.20/32:8444" \
     "$(rules login | grep ' > 192.0.2.20/')"
+  "$yq" '.storage.endpoint = "https://s3.invalid:8444"' "$work/values.yaml" >"$work/storage-values.yaml"
+  render_objects "$work/storage-values.yaml" storage
+  same "the rules for a storage outside have the port of its address" \
+    "out test/backup > 192.0.2.30/32:8444 out test/vault-service > 192.0.2.30/32:8444" \
+    "$(rules storage | grep ' > 192.0.2.30/' | paste -sd ' ' -)"
   for name in database login storage backup; do
     for range in 0.0.0.0/0 0.0.0.0/1 ::/0 192.0.2.10; do
       same "$name: '$range' is no small range" refused "$(refused "/$name/addressRanges/0" ".$name.addressRanges = [\"$range\"]")"
@@ -137,6 +142,9 @@ plant_data_faults() {
   plant "with services outside the cluster, only their addresses are open" "$network" 's/cidr: {{ . | quote }}/cidr: 0.0.0.0\/0/'
   plant "with services outside the cluster, only their addresses are open" "$network" 's/(list "vault-service" "storage"/(list "web" "storage"/'
   plant "the rule for a Keycloak outside has the port of its address" "$network" 's/(include "docvault.loginPort" .)/443/'
+  title="the rules for a storage outside have the port of its address"
+  plant "$title" "$network" '/(list "vault-service" "storage"/s/(include "docvault.urlPort" .Values.storage.endpoint)/443/'
+  plant "$title" "$network" '/(list "backup" "storage"/s/(include "docvault.urlPort" .Values.storage.endpoint)/443/'
   plant "database: '0.0.0.0/1' is no small range" values.schema.json 's/(\[89\]|/([0-9]|/'
   plant "nobody forgets who may reach web" values.schema.json '/"minProperties": 1/d'
   plant "the bundled services need their Secret" values.schema.json 's/"required": \["bundled"\]/"required": []/'

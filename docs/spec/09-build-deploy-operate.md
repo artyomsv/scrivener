@@ -820,7 +820,7 @@ Class `docvault.service.ops.StartupChecks`. Each check is a pure function with a
 | 14 | Each name under `docvault.features` is in the list of flags (section 12.1) | `feature_unknown` |
 | 15 | The access log of Quarkus is off. It can write real paths into a file, past the log handler (section 16.3) | `access_log_refused` |
 | 16 | The file of `docvault.corpus.signing-key` holds one key pair for P-256, and each file of `docvault.corpus.old-public-keys` holds one public key ([06, section 16.4](06-ai-analyst.md#164-signature)) | `corpus_key_not_valid` |
-| 17 | `docvault.storage.*` is complete: the address of S3 is `https`, the files of the CA and of the key are there and not empty | `storage_config_not_valid` |
+| 17 | `docvault.storage.*` is complete: no value is missing (only `ca` may be), the address of S3 is `https`, the buckets `vault` and `control` have different names, the files of the CA and of the key are there and not empty | `storage_config_not_valid` |
 
 The log line is `start_refused` with the code in `failureCode`. A command that is not `migrate` also gives it, with the code `command_unknown`. Two more codes come from the two pools (02, section 2):
 
@@ -843,7 +843,7 @@ The log line is `start_refused` with the code in `failureCode`. A command that i
   - Each answer schema has the portable form (06, section 8.1).
   - IDs that depend on a year or on the facts of a user are not known at the start. T-PAC-01 and rule 5 of README 16 look at them.
 
-- **Check 17** sends nothing. The secret half of the key comes only from the file of `docvault.storage.secret-file`: there is no other key for it, and no line of the log repeats a value. Without `docvault.storage.ca` the public CAs of the image count (05, section 4). A file of a CA without a certificate is a fault. **S3 may be away at the start:** then the service starts, is not ready, and says it in the log (section 14.3).
+- **Check 17** sends nothing. One bucket for both would put the delete list into the backup of the files, and a restore could then bring deleted records back. The secret half of the key comes only from the file of `docvault.storage.secret-file`: there is no other key for it, and no line of the log repeats a value. Without `docvault.storage.ca` the public CAs of the image count (05, section 4). A file of a CA without a certificate is a fault. **S3 may be away at the start:** then the service starts, is not ready, and says it in the log (section 14.3).
 - **Checks 8 to 10** read what the kernel says about this process. What cannot be read is refused.
   - They are warnings (`start_warned` with the same code) in a test of Quarkus and errors in each image. The build fixes this mode in the program. So `QUARKUS_PROFILE=test` changes nothing in an image.
   - Check 8 reads `/proc/self/mountinfo`. The root needs the option `ro`, and `/tmp` needs its own mount of the type `tmpfs`.
@@ -955,7 +955,7 @@ Probes of `vault-service` on port 9000 with HTTPS. `web` has only port 8443: its
 | ready | `/q/health/ready` | PostgreSQL, S3, instance lock. **Not** Keycloak and not the AI provider: their failure must not stop reading of an open vault |
 | live | `/q/health/live` | Process answers. Never the database or S3: their fault must not close all open vaults by a restart |
 
-- The ready path never waits for S3. `vault-service` asks S3 for one name of the bucket `vault` at the start and then every 10 s (T), after a fault every 5 s, and the path reads the last answer. The chart takes the service away only after three red answers one after the other, 10 s apart. So one lost answer of S3 changes nothing. So it looks at the address, the certificate, the key and the bucket.
+- The ready path never waits for S3. `vault-service` asks S3 for one name of the bucket `vault` and one of the bucket `control`. So it looks at the address, the certificate, the key and both buckets: without `control` no deletion can end. It asks at the start and then every 10 s (T), after a fault every 5 s, and the path reads the last answer. The chart takes the service away only after three red answers one after the other, 10 s apart. So one lost answer of S3 changes nothing.
 - **When S3 is away, the service runs on.** It is not ready until S3 answers again. In Kubernetes no browser reaches the app in this time; open vaults stay open in memory, because the live path does not ask S3 and nothing starts the service again. The log has one line `storage_away` with the fault of S3 (05, section 4) in `failureCode`, a new one when the fault changes, and then `storage_back`.
 - `DeletionRun` keeps its tasks while S3 is away and tries them again in the next round (02, section 14.1).
 

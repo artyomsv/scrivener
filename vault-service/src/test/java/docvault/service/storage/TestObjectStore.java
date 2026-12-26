@@ -40,7 +40,10 @@ public final class TestObjectStore implements AutoCloseable {
     static final String FOR_LISTS = "for-lists";
 
     /** Exists, but the key of the app has no right for it. */
-    static final String FORBIDDEN = "forbidden";
+    public static final String FORBIDDEN = "forbidden";
+
+    /** The key of the app has the rights for it, but it does not exist. */
+    public static final String MISSING = "missing";
 
     /** The certificate of the tests holds only this name. */
     static final String ADDRESS = "https://localhost:8333";
@@ -103,7 +106,11 @@ public final class TestObjectStore implements AutoCloseable {
 
     /** The delete list with the rights of the app. */
     public S3DeleteList openList() {
-        return S3DeleteList.open(settings(CONTROL, appKey), lookup());
+        return openList(CONTROL);
+    }
+
+    public S3DeleteList openList(String bucket) {
+        return S3DeleteList.open(settings(bucket, appKey), lookup());
     }
 
     S3ObjectStore open(String bucket, StorageKey key) {
@@ -233,7 +240,7 @@ public final class TestObjectStore implements AutoCloseable {
 
     private String rights() {
         String actions =
-                List.of(VAULT, CONTROL, WITH_VERSIONS, FOR_LISTS).stream()
+                List.of(VAULT, CONTROL, WITH_VERSIONS, FOR_LISTS, MISSING).stream()
                         .map("\"Read:%1$s\", \"Write:%1$s\", \"List:%1$s\""::formatted)
                         .reduce((one, two) -> one + ", " + two)
                         .orElseThrow();

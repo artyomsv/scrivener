@@ -10,6 +10,7 @@ import docvault.service.ops.TestCertificate;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterAll;
@@ -32,15 +33,16 @@ class StorageTest {
     private static Path secret;
 
     private record Config(
-            String endpoint,
-            String region,
+            Optional<String> endpoint,
+            Optional<String> region,
             Optional<Path> ca,
-            String keyId,
-            Path secretFile,
+            Optional<String> keyId,
+            Optional<Path> secretFile,
             Buckets buckets)
             implements StorageConfig {}
 
-    private record Names(String vault, String control) implements StorageConfig.Buckets {}
+    private record Names(Optional<String> vault, Optional<String> control)
+            implements StorageConfig.Buckets {}
 
     @BeforeAll
     static void writeFiles() throws IOException {
@@ -107,6 +109,43 @@ class StorageTest {
         assertRefused(storage(ENDPOINT, Optional.of(ca), "", secret));
     }
 
+    /** Only the CA may be missing. */
+    @Test
+    void eachMissingValueIsRefused() {
+        Optional<String> address = Optional.of(ENDPOINT);
+        Optional<String> region = Optional.of("us-east-1");
+        Optional<String> key = Optional.of("TEST-key");
+        Optional<Path> file = Optional.of(secret);
+        Optional<String> bucket = Optional.of("vault");
+        Names both = new Names(bucket, Optional.of("control"));
+        Optional<Path> noCa = Optional.empty();
+
+        for (Config config :
+                List.of(
+                        new Config(Optional.empty(), region, noCa, key, file, both),
+                        new Config(address, Optional.empty(), noCa, key, file, both),
+                        new Config(address, region, noCa, Optional.empty(), file, both),
+                        new Config(address, region, noCa, key, Optional.empty(), both),
+                        new Config(
+                                address,
+                                region,
+                                noCa,
+                                key,
+                                file,
+                                new Names(Optional.empty(), bucket)),
+                        new Config(
+                                address,
+                                region,
+                                noCa,
+                                key,
+                                file,
+                                new Names(bucket, Optional.empty())),
+                        // The delete list would be in the backup of the files.
+                        new Config(address, region, noCa, key, file, new Names(bucket, bucket)))) {
+            assertRefused(new Storage(config));
+        }
+    }
+
     private static void assertRefused(Storage storage) {
         try {
             assertFalse(storage.open());
@@ -119,11 +158,11 @@ class StorageTest {
             String endpoint, Optional<Path> ca, String keyId, Path secretFile) {
         return new Storage(
                 new Config(
-                        endpoint,
-                        "us-east-1",
+                        Optional.of(endpoint),
+                        Optional.of("us-east-1"),
                         ca,
-                        keyId,
-                        secretFile,
-                        new Names("vault", "control")));
+                        Optional.of(keyId),
+                        Optional.of(secretFile),
+                        new Names(Optional.of("vault"), Optional.of("control"))));
     }
 }
