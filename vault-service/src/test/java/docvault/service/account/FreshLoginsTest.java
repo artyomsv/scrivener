@@ -46,7 +46,18 @@ class FreshLoginsTest {
         assertEquals(ErrorCode.FRESH_LOGIN_REQUIRED, refusal.code());
     }
 
+    /** Keycloak gives it the new time too. */
+    @Test
+    void aLoginWithoutThePasswordIsNeverFresh() {
+        FreshLogins rule = new FreshLogins(MOST, InstantSource.fixed(LOGIN));
+        Login other = new Login("TEST-user", "TEST-login", LOGIN, false, "TEST", "TEST");
+
+        assertDoesNotThrow(() -> rule.require(at(LOGIN)));
+        Refusal refusal = assertThrows(Refusal.class, () -> rule.require(other));
+        assertEquals(ErrorCode.FRESH_LOGIN_REQUIRED, refusal.code());
+    }
+
     private static Login at(Instant time) {
-        return new Login("TEST-user", "TEST-login", time, "TEST", "TEST");
+        return new Login("TEST-user", "TEST-login", time, true, "TEST", "TEST");
     }
 }

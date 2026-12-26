@@ -40,6 +40,7 @@ class FreshLoginCallTest {
     private static final String LOGIN = "/api/auth/login";
     private static final String FRESH_LOGIN = LOGIN + "?prompt=login";
     private static final String ACTION = "/api/test/login/fresh";
+    private static final String PASSWORD = ", \"acr\": \"1\"";
     private static final String VAULT_COOKIE = "__Host-docvault";
 
     private static final Duration OLD = Duration.ofMinutes(6);
@@ -78,8 +79,20 @@ class FreshLoginCallTest {
         assertRefused(403, "fresh_login_required", logIn("TEST-sid", OLD).get(ACTION));
 
         TestBrowser withoutTime =
-                TestBrowser.open().logIn(TestBrowser.person(user, "TEST-sid"), "");
+                TestBrowser.open().logIn(TestBrowser.person(user, "TEST-sid") + PASSWORD, "");
         assertRefused(403, "fresh_login_required", withoutTime.get(ACTION));
+    }
+
+    /** Keycloak says "0" when its own cookie was enough. The time is then the one of before. */
+    @Test
+    void aNewLoginWithoutThePasswordIsNotFresh() throws Exception {
+        String claims = TestBrowser.person(user, "TEST-sid") + authTime(FRESH);
+        for (String level : List.of("", ", \"acr\": \"0\"", ", \"acr\": \"TEST\"")) {
+            TestBrowser browser = TestBrowser.open().logIn(claims + level, "");
+
+            assertRefused(403, "fresh_login_required", browser.get(ACTION));
+            assertEquals(FRESH_LOGIN, locationOf(browser.get(FRESH_LOGIN)), "it asks again");
+        }
     }
 
     @Test
@@ -183,6 +196,10 @@ class FreshLoginCallTest {
     }
 
     private static String timeOf(Duration age) {
+        return authTime(age) + PASSWORD;
+    }
+
+    private static String authTime(Duration age) {
         return ", \"auth_time\": " + Instant.now().minus(age).getEpochSecond();
     }
 
