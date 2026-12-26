@@ -39,6 +39,8 @@ body {
   font-synthesis: none;
   font-variant-numeric: tabular-nums;
   line-height: var(--leading-body);
+  /* "hyphens" does nothing in a browser without a word list for the language. */
+  overflow-wrap: break-word;
 }
 
 h1,

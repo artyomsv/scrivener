@@ -28,6 +28,8 @@ class StorageSettingsTest {
                 "https://canary.localhost/path",
                 "https://canary.localhost?a=b",
                 "https://canary.localhost:0",
+                "https://canary.localhost:65536",
+                "https://canary.localhost:99999",
                 "https://CANARY.localhost",
                 "https://[::1]:8333",
                 "canary.localhost",
@@ -48,7 +50,10 @@ class StorageSettingsTest {
 
     @Test
     void aGoodValueStays() {
-        assertEquals(ADDRESS, settings(ADDRESS, "us-east-1", "vault").address());
+        for (String port : new String[] {"", ":1", ":443", ":9999", ":59999", ":60000", ":65535"}) {
+            String address = "https://s3.localhost" + port;
+            assertEquals(address, settings(address, "us-east-1", "vault").address());
+        }
         assertEquals("a".repeat(63), settings(ADDRESS, "local", "a".repeat(63)).bucket());
     }
 
