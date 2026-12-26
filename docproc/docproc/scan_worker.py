@@ -2,11 +2,13 @@
 
 python -m docproc.scan_worker <file> <first page> <most pages> <most pixels> <most bytes of memory>
 
-It prints one line of JSON for the file: {"fault": code} or {"mediaType": ..., "pages": [[w, h], ...]}.
+It prints "ready", and then one line of JSON for the file: {"fault": code} or {"mediaType": ..., "pages": [[w, h], ...]}.
 Then comes one line for each page of a PDF from the first page on: {"page": n, "textLayer": true}.
 """
 
+import io
 import json
+import re
 import resource
 import sys
 from pathlib import Path
@@ -16,8 +18,9 @@ from pypdfium2 import raw as pdfium
 
 from docproc import file_type
 from docproc.pdf_page import read_page
+from docproc.worker_process import READY
 
-MAX_SIDE = 5000 / 25.4 * 72  # points: 5,000 mm
+_COUNT = re.compile(rb"(/Count\s+)(\d+)")
 _PASSWORD = (pdfium.FPDF_ERR_PASSWORD, pdfium.FPDF_ERR_SECURITY)
 
 
@@ -28,6 +31,7 @@ class Refused(Exception):
 def main(path: str, first: int, max_pages: int, max_pixels: int, max_memory: int) -> None:
     resource.setrlimit(resource.RLIMIT_AS, (max_memory, max_memory))
     resource.setrlimit(resource.RLIMIT_FSIZE, (0, 0))
+    print(READY, flush=True)
     try:
         kind = _type(path)
         if kind != file_type.PDF:
@@ -80,15 +84,35 @@ def _sizes(document: PdfDocument, max_pages: int) -> list[tuple[float, float]]:
         raise Refused("file_damaged")
     if count > max_pages:
         raise Refused("too_many_pages")
+    if _pages_of_tree(document) > count:
+        raise Refused("file_damaged")  # else a part of a paper is lost, and nobody knows
     try:
         sizes = [document.get_page_size(at) for at in range(count)]
     except PdfiumError as error:
         raise Refused("file_damaged") from error
     if not all(0 < side < float("inf") for size in sizes for side in size):
         raise Refused("file_damaged")
-    if any(side > MAX_SIDE for size in sizes for side in size):
+    if any(side > file_type.MAX_SIDE_OF_PDF for size in sizes for side in size):
         raise Refused("page_too_large")
     return sizes
+
+
+def _pages_of_tree(document: PdfDocument) -> int:
+    """PDFium believes the number of pages in the file. Without a number it counts them itself.
+
+    So it writes a copy, where no object is packed, and reads it again with 0 for each number.
+    """
+    copy = io.BytesIO()
+    try:
+        document.save(copy, flags=pdfium.FPDF_REMOVE_SECURITY)
+        without = _COUNT.sub(lambda found: found[1] + b"0" * len(found[2]), copy.getvalue())
+        counted = PdfDocument(without)
+    except PdfiumError as error:
+        raise Refused("file_damaged") from error
+    try:
+        return len(counted)
+    finally:
+        counted.close()
 
 
 def _has_text(document: PdfDocument, page: int) -> bool:

@@ -17,6 +17,7 @@ from pathlib import Path
 
 _FOLDER = Path(__file__).parents[1]
 _CHUNK = 65_536
+READY = "ready"  # the first line of each worker, before it looks at its file
 
 
 class WorkerDied(Exception):
@@ -38,6 +39,11 @@ class Worker:
             stderr=subprocess.DEVNULL,
             start_new_session=True,
         )
+
+    def wait_until_ready(self, seconds: float) -> None:
+        """WorkerDied here is a fault of ours and not of the file."""
+        if self.line(seconds) != READY.encode():
+            raise WorkerDied
 
     def line(self, seconds: float) -> bytes | None:
         """None: the worker ended well."""

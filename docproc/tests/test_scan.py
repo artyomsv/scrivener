@@ -1,6 +1,9 @@
 """T-SBX-07, T-UPL-04: hostile files end in time with their code, and "main" always goes on."""
 
 import json
+import signal
+import subprocess
+import sys
 import time
 import zlib
 from collections.abc import Callable
@@ -20,13 +23,13 @@ from docproc.worker_process import Worker, WorkerDied, lines
 from tests.fake_gateway import FakeGateway, Service
 from tests.pdfs import OWN, file, form, pages, stream, text, with_password
 from tests.pictures import jpeg, png, size_part
-from tests.samples import MEASURED, Certificate, locked_file, packet
+from tests.samples import MEASURED, ROOT, Certificate, locked_file, packet
 from tests.test_job import end_of, result_of
 
 MAX_PAGES = 200  # L12
 MAX_PIXELS = 100_000_000  # L47
 LINE = "TEST line with more than fifty characters, so that it counts"
-SIDE = 14_173  # points: 5,000 mm
+SIDE = 14_173.2283  # points: 5,000 mm
 
 
 @pytest.fixture
@@ -132,10 +135,15 @@ REFUSED = [
     ("a list of pages in itself", pages(1).replace(b"[3 0 R ]", b"[2 0 R ]"), "file_damaged"),
     ("a PNG without a size", png(1, 1)[:20], "file_damaged"),
     ("a JPEG without a size", jpeg(), "file_damaged"),
+    ("more pages than its number says", pages(1, kids=3), "file_damaged"),
     ("one page too many", pages(MAX_PAGES + 1), "too_many_pages"),
     ("10,000 pages", pages(10_000), "too_many_pages"),
     ("a wrong number of pages", pages(10_000, kids=1), "too_many_pages"),
-    ("a side that is too long", pages(1, page=f"/MediaBox [0 0 9 {SIDE + 1}]"), "page_too_large"),
+    (
+        "a side that is too long",
+        pages(1, page=f"/MediaBox [0 0 9 {SIDE + 0.1:.4f}]"),
+        "page_too_large",
+    ),
     ("too many pixels", png(10_001, 10_000), "page_too_large"),
     ("the largest numbers", png(2**32 - 1, 2**32 - 1), "page_too_large"),
 ]
@@ -165,6 +173,13 @@ def test_an_endless_page_does_not_stop_the_others(
     assert [page["textLayer"] for page in found["pages"]] == [True, False, True]
 
 
+def test_a_page_that_does_not_unpack_looks_blank(look: Any) -> None:
+    """A known limit: PDFium does not say that something is missing (docs/UNVERIFIED.md)."""
+    broken = stream(b"\x78\x9cTEST", "/Filter /FlateDecode")
+
+    assert look(three_pages(b"", {43: broken}))["pages"][1]["textLayer"]
+
+
 def test_many_endless_pages_end_with_the_time_of_the_file(
     look: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -185,6 +200,7 @@ def test_a_page_that_unpacks_to_very_much(look: Any) -> None:
     packed = b"".join(packer.compress(bytes(10_000_000)) for _ in range(200)) + packer.flush()
     bomb = stream(packed, "/Filter /FlateDecode")
     found = look(three_pages(b"", {43: bomb}), "a page of 2 GB")
+    MEASURED.append(f"the page of 2 GB has a text layer: {found['pages'][1]['textLayer']}")
 
     assert found["pages"][0]["textLayer"]
     assert found["pages"][2]["textLayer"]
@@ -202,14 +218,33 @@ def test_a_page_that_needs_too_much_memory(
     assert [page["textLayer"] for page in found["pages"]] == [True, second, True]
 
 
-def test_a_worker_that_dies_at_once_is_a_damaged_file(
+def test_a_worker_that_does_not_start_is_our_fault(
     look: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(scan, "MAX_MEMORY", "TEST")  # no number, so the worker ends with a fault
 
     with pytest.raises(JobFailed) as failed:
         look(pages(1))
-    assert failed.value.code == "file_damaged"
+    assert failed.value.code == "internal_error"
+
+
+@pytest.mark.parametrize(
+    ("kind", "code"), [("silent", "internal_error"), ("ready", "file_damaged")]
+)
+def test_a_worker_that_hangs_before_its_first_answer(
+    look: Any, monkeypatch: pytest.MonkeyPatch, kind: str, code: str
+) -> None:
+    def odd(module: str, *words: object, max_bytes: int) -> Worker:
+        del module, words
+        return Worker("tests.odd_worker", kind, max_bytes=max_bytes)
+
+    monkeypatch.setattr(scan, "Worker", odd)
+    monkeypatch.setattr(scan, "START_TIME", 5)
+    monkeypatch.setattr(scan, "LOOK_TIME", 1)
+
+    with pytest.raises(JobFailed) as failed:
+        look(pages(1))
+    assert failed.value.code == code
 
 
 # --- The process of a worker
@@ -271,6 +306,14 @@ def _runs(process: Path) -> bool:
         [b'{"fault": "TEST"}'],
         [b'{"fault": "virus_found"}'],
         [b'{"fault": []}'],
+        [b'{"mediaType": "image/png", "pages": [[1, 1]], "TEST": 1}'],
+        [b'{"mediaType": "image/png", "pages": [[1, 1.5]]}'],
+        [b'{"mediaType": "image/png", "pages": [[10001, 10000]]}'],
+        [b'{"mediaType": "application/pdf", "pages": [[1, 14174]]}'],
+        [
+            b'{"mediaType": "application/pdf", "pages": [[1, 1]]}',
+            b'{"page": 1, "textLayer": true, "TEST": 1}',
+        ],
         [b'{"mediaType": [], "pages": [[1, 1]]}'],
         [b'{"mediaType": "image/png", "pages": [[1, 100000001]]}'],
         [b'{"mediaType": "TEST", "pages": [[1, 1]]}'],
@@ -298,7 +341,7 @@ def _runs(process: Path) -> bool:
     ],
 )
 def test_nobody_trusts_the_answer_of_a_worker(answer: list[bytes]) -> None:
-    found = scan._File(MAX_PAGES)
+    found = scan._File(MAX_PAGES, MAX_PIXELS)
 
     def take_all() -> None:
         for number, line in enumerate(answer):
@@ -308,6 +351,93 @@ def test_nobody_trusts_the_answer_of_a_worker(answer: list[bytes]) -> None:
     with pytest.raises(JobFailed) as failed:
         take_all()
     assert failed.value.code == "internal_error"
+
+
+@pytest.mark.parametrize(
+    "second",
+    [
+        b'{"mediaType": "application/pdf", "pages": [[1, 1]]}',
+        b'{"mediaType": "image/png", "pages": [[1, 1]]}',
+        b'{"fault": "file_damaged"}',
+    ],
+)
+def test_the_next_worker_must_say_the_same_of_the_file(second: bytes) -> None:
+    found = scan._File(MAX_PAGES, MAX_PIXELS)
+    first = b'{"mediaType": "application/pdf", "pages": [[1, 1], [1, 1]]}'
+    found.take(first, is_file=True)
+    found.died()
+    found.take(first, is_file=True)
+
+    with pytest.raises(JobFailed) as failed:
+        found.take(second, is_file=True)
+    assert failed.value.code == "internal_error"
+
+
+def test_a_worker_that_somebody_holds_does_not_hold_the_program(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """With "ptrace" a dead worker can stay. Here only its end never comes."""
+    worker = Worker("tests.odd_worker", "silent", max_bytes=1000)
+    really = worker._process.wait
+    waits = []
+
+    def never(seconds: float) -> int:
+        waits.append(seconds)
+        raise subprocess.TimeoutExpired("TEST", seconds)
+
+    monkeypatch.setattr(worker._process, "wait", never)
+    worker.close()
+
+    assert waits == [5]
+    assert really(20) == -signal.SIGKILL
+
+
+def test_a_worker_cannot_write_a_file(tmp_path: Path) -> None:
+    content, target = tmp_path / "TEST-file", tmp_path / "TEST-written"
+    content.write_bytes(pages(1))
+    program = (
+        "import sys; from pathlib import Path; from docproc import scan_worker as worker;"
+        " worker.main(sys.argv[1], 1, 200, 100, 2**31); Path(sys.argv[2]).write_text('TEST')"
+    )
+    done = run(["-c", program, str(content), str(target)])
+
+    assert b'"textLayer"' in done.stdout
+    assert b"File too large" in done.stderr
+    assert target.read_bytes() == b""
+
+
+@pytest.mark.covers("NFR-24")
+def test_a_hostile_file_makes_no_try_for_the_network(tmp_path: Path) -> None:
+    """The kernel ends the worker at its first socket. The control shows that this wall works."""
+    assert run(["-m", "tests.no_network", "control"]).returncode == -signal.SIGSYS
+
+    outer = b'<!DOCTYPE x [<!ENTITY e SYSTEM "http://localhost:1/TEST">]><x>&e;</x>'
+    more = "/OpenAction 10 0 R /AcroForm << /Fields [] /XFA 11 0 R >> /Metadata 11 0 R"
+    content = file(
+        {
+            1: f"<< /Type /Catalog /Pages 2 0 R {more} >>".encode(),
+            2: b"<< /Type /Pages /Count 1 /Kids [3 0 R] /MediaBox [0 0 100 100] >>",
+            3: b"<< /Type /Page /Parent 2 0 R /Contents 12 0 R /AA << /O 10 0 R >> >>",
+            10: b"<< /S /URI /URI (http://localhost:1/TEST) /Next << /S /SubmitForm /F"
+            b" << /FS /URL /F (http://localhost:1/TEST) >> >> >>",
+            11: stream(outer, "/Type /Metadata /Subtype /XML"),
+            12: b"<< /Length 0 /F << /FS /URL /F (http://localhost:1/TEST) >> >>\nstream\n\nendstream",
+        }
+    )
+    path = tmp_path / "TEST-file"
+    path.write_bytes(content)
+    words = [str(path), "1", "200", "100", str(2**31)]
+    done = run(["-m", "tests.no_network", *words])
+
+    assert done.returncode == 0
+    assert [json.loads(line) for line in done.stdout.splitlines()[1:]][1]["page"] == 1
+
+
+def run(words: list[str]) -> subprocess.CompletedProcess[bytes]:
+    folder = ROOT / "docproc"
+    return subprocess.run(
+        [sys.executable, "-B", *words], cwd=folder, capture_output=True, timeout=60, check=False
+    )
 
 
 # --- The whole job
