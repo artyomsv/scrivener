@@ -39,6 +39,8 @@ public final class ChecklistRules {
     }
 
     /**
+     * The items in the order of the table.
+     *
      * @param types all document types of the pack
      * @param fields all fields of the pack. They say which values are key values
      */
