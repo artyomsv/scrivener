@@ -25,6 +25,16 @@ def text(x: float, y: float, words: str, *, size: float = 10, turn: str = "1 0 0
     return f"BT /F {size} Tf {turn} {x} {y} Tm ({words}) Tj ET\n".encode("cp1252")
 
 
+def letters(x: float, y: float, words: str, turn: str = "1 0 0 1") -> bytes:
+    """Each letter is a text of its own, with the width of Courier. Some programs write like this."""
+    across, up, *_ = map(int, turn.split())
+    return b"".join(
+        text(x + 6 * at * across, y + 6 * at * up, one, turn=turn)
+        for at, one in enumerate(words)
+        if one != " "
+    )
+
+
 def pdf(
     content: bytes,
     page: str = "",

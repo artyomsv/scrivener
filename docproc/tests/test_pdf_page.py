@@ -9,7 +9,7 @@ from pypdfium2 import PdfDocument, PdfiumError
 
 from docproc.pdf_page import Reading, read_page
 from docproc.text_layer import Choice
-from tests.pdfs import OWN, form, pdf, text
+from tests.pdfs import OWN, form, letters, pdf, text
 from tests.samples import ROOT
 
 MADE = ROOT / "testdata" / "made"
@@ -193,6 +193,30 @@ def test_the_sign_of_a_note_is_no_digit_of_an_amount(turn: str, x: int, y: int) 
             )
 
             assert result in [words for _, words in blocks(read(pdf(page)))]
+
+
+COURIER = {
+    3: b"<< /Type /Font /Subtype /Type1 /BaseFont /Courier /Encoding /WinAnsiEncoding >>",
+}
+
+
+@pytest.mark.covers("FR-22")
+@pytest.mark.parametrize("stored", [0, 180, 270])
+@pytest.mark.parametrize(
+    ("turn", "x", "y"),
+    [("1 0 0 1", 0, 0), ("0 1 -1 0", 595, 0), ("-1 0 0 -1", 595, 842), ("0 -1 1 0", 0, 842)],
+)
+def test_a_table_with_a_text_for_each_letter(turn: str, x: int, y: int, stored: int) -> None:
+    a, b, c, d = map(int, turn.split())
+    table = [["TEST-row", f"{at}'234.5{at}", f"0.0{at}"] for at in range(8)]
+    page = b"".join(
+        letters(x + a * right + c * up, y + b * right + d * up, words, turn)
+        for up, row in zip(range(500, 380, -14), table, strict=False)
+        for right, words in zip((50, 250, 400), row, strict=True)
+    )
+    reading = read(pdf(page, f"/Rotate {stored}", COURIER))
+
+    assert blocks(reading) == [("TABLE", "\n".join("\t".join(row) for row in table))]
 
 
 @pytest.mark.covers("FR-22")

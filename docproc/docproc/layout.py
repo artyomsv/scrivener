@@ -10,8 +10,17 @@ import re
 from collections.abc import Iterable, Iterator, Sequence
 from dataclasses import dataclass, field
 
-from docproc.page_text import SMALL_SIGN, Block, Kind, Line, Word, lines_of
-from docproc.places import FOOT, Box, around, quarter
+from docproc.page_text import (
+    OTHER_LINE,
+    WORD_GAP,
+    Block,
+    Kind,
+    Line,
+    Word,
+    clean,
+    lines_of,
+)
+from docproc.places import ABOVE, BELOW, FOOT, Box, around, quarter
 from docproc.text_layer import Character, Layer
 
 # In heights of the text.
@@ -32,6 +41,8 @@ MAX_LINES_OF_NAME = 3  # of a title, a header or a footer
 EDGE = 0.06  # of the page height: header and footer
 MIN_PICTURE = 0.01  # of the page
 MAX_PICTURES = 100
+
+SMALL_SIGN = 0.95  # of the height beside it. A browser makes a raised sign with 0.83
 
 _SHORT = 3  # letters beside a number, like a currency
 # 1 000.00 is one number. A font with a fixed width has a wide gap in it.
@@ -140,7 +151,7 @@ def _is_raised(above: _Piece, below: _Piece) -> bool:
 def _joined(row: _Row) -> _Row:
     groups: list[tuple[list[Word], list[Box]]] = []
     end = 0.0
-    for piece in row:
+    for piece in _whole_words(row):
         height = min(piece.height, groups[-1][1][-1][3] - groups[-1][1][-1][1]) if groups else 0
         gap = piece.box[0] - end
         numbers = groups and _are_two_numbers(groups[-1][0][-1], piece.words[0])
@@ -152,6 +163,40 @@ def _joined(row: _Row) -> _Row:
             groups.append((list(piece.words), [piece.box]))
             end = piece.box[2]
     return [_Piece(words, around(boxes)) for words, boxes in groups]
+
+
+def _whole_words(row: _Row) -> _Row:
+    """A letter can be a text of its own, and in any order in the file. Those that touch are one word."""
+    groups: list[_Row] = []
+    for piece in row:
+        if groups and _is_touched(groups[-1][-1], piece):
+            groups[-1].append(piece)
+        else:
+            groups.append([piece])
+    return [group[0] if len(group) == 1 else _one_word(group) for group in groups]
+
+
+def _is_touched(left: _Piece, right: _Piece) -> bool:
+    size = max(left.height, right.height) / (ABOVE + BELOW)
+    gap = right.box[0] - left.box[2]
+    return abs(gap) <= WORD_GAP * size and abs(right.base - left.base) <= OTHER_LINE * size
+
+
+def _one_word(group: _Row) -> _Piece:
+    """Only the words where two pieces touch become one. The others stay."""
+    words: list[list[Word]] = []
+    for piece in group:
+        first, *others = piece.words
+        if words:
+            words[-1].append(first)
+        else:
+            words.append([first])
+        words.extend([other] for other in others)
+    joined = [
+        Word(clean("".join(one.text for one in parts)), around([one.box for one in parts]))
+        for parts in words
+    ]
+    return _Piece(joined, around([piece.box for piece in group]))
 
 
 def _are_two_numbers(one: Word, other: Word) -> bool:

@@ -39,6 +39,7 @@ class Character:
     drawn: bool = True  # false for the drawing modes without a visible form
     known: bool = True  # false when the font names no Unicode value
     angle: float = 0  # degrees that its line must be turned clockwise to be upright
+    added: bool = False  # true when the reader of the PDF added it. It is not in the file
 
     @property
     def text(self) -> str:

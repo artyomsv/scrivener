@@ -1,6 +1,7 @@
 """T-DOC-17: finds the turn of a page and makes its blocks from the places of the characters."""
 
 import math
+from collections.abc import Sequence
 
 import pytest
 
@@ -22,6 +23,15 @@ def line(x: float, top: float, words: str, size: float = 10, angle: float = 0) -
         Character(
             ord(one), (x + at * size / 2, y - size, x + (at + 1) * size / 2, y), size, angle=angle
         )
+        for at, one in enumerate(words)
+    ] + [Character(ord("\n"), (0, 0, 0, 0), 0)]
+
+
+def upwards(x: float, top: float, words: str) -> list[Character]:
+    """A line that goes up on the page, as beside a form."""
+    y = SHEET.top - top
+    return [
+        Character(ord(one), (x, y + 5 * at, x + 10, y + 5 * at + 5), 10, angle=90)
         for at, one in enumerate(words)
     ] + [Character(ord("\n"), (0, 0, 0, 0), 0)]
 
@@ -126,6 +136,13 @@ def test_words_with_a_wide_gap_are_two_cells(x: float, count: int) -> None:
     )
 
 
+@pytest.mark.covers("FR-22")
+def test_letters_in_any_order_in_the_file_are_one_word() -> None:
+    letters = [one for at, sign in enumerate("1'234.50") for one in line(300 + 5 * at, 100, sign)]
+
+    assert found(letters[::-1], line(50, 100, "Sum")) == [("TEXT", "Sum 1'234.50")]
+
+
 # --- Names of blocks
 
 
@@ -162,7 +179,7 @@ def test_a_list_has_signs_or_numbers(lines: list[str], kind: str) -> None:
 # --- Tables
 
 
-def table(*rows: list[tuple[float, str]]) -> list[list[Character]]:
+def table(*rows: Sequence[tuple[float, str]]) -> list[list[Character]]:
     return [
         [one for x, words in row for one in line(x, 100 + 20 * at, words)]
         for at, row in enumerate(rows)
@@ -230,7 +247,7 @@ def test_an_amount_with_a_space_is_one_cell(amounts: tuple[str, str]) -> None:
 
 @pytest.mark.covers("FR-22")
 @pytest.mark.parametrize("gap", [4, 4.6, 5.4, 6])
-def test_a_quantity_beside_a_price_is_a_cell_of_its_own(gap: int) -> None:
+def test_a_quantity_beside_a_price_is_a_cell_of_its_own(gap: float) -> None:
     rows = table(*[[(50, "a"), (200, "1"), (205 + gap, "000.01")]] * 2)
     ((_, text),) = found(*rows)
 
@@ -342,7 +359,7 @@ def test_a_total_below_two_columns_stays_with_its_number(words: str, number: str
 @pytest.mark.covers("FR-22")
 def test_text_in_another_direction_comes_last() -> None:
     across = line(10, 90, "COPY", angle=45)
-    aside = line(5, 80, "form 0", angle=90)
+    aside = upwards(5, 80, "form 0")
 
     assert found(across, aside, line(50, 100, "one"), line(50, 112, "two")) == [
         ("TEXT", "one\ntwo"),
@@ -352,8 +369,8 @@ def test_text_in_another_direction_comes_last() -> None:
 
 
 def test_a_word_ends_where_the_direction_changes() -> None:
-    first, second = line(50, 100, "one")[:-1], line(65, 100, "two")
-    assert found(first, line(200, 500, "aside", angle=90)[:-1], second) == [
+    first, second = line(50, 100, "one")[:-1], line(68, 100, "two")
+    assert found(first, upwards(200, 500, "aside")[:-1], second) == [
         ("TEXT", "one two"),
         ("TEXT", "aside"),
     ]

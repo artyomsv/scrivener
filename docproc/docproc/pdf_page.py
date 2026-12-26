@@ -93,7 +93,7 @@ def _character(text: Any, at: int) -> Character:
     code = pdfium.FPDFText_GetUnicode(text, at)
     if pdfium.FPDFText_IsGenerated(text, at) == 1:
         # White space that PDFium added. It is not on the page, so its place says nothing.
-        return Character(code, (0, 0, 0, 0), 0)
+        return Character(code, (0, 0, 0, 0), 0, added=True)
     place, matrix = pdfium.FS_RECTF(), pdfium.FS_MATRIX()
     x, y = c_double(), c_double()
     found = (

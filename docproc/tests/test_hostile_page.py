@@ -12,7 +12,7 @@ import pytest
 
 from docproc.page_text import MAX_CHARACTERS
 from docproc.pdf_page import MAX_NOTES, MAX_PARTS
-from tests.pdfs import OWN, form, pdf, text
+from tests.pdfs import OWN, form, letters, pdf, text
 from tests.samples import MEASURED
 
 PAGE_TIME = 120  # L46
@@ -51,6 +51,14 @@ def test_many_characters_are_read(tmp_path: Path) -> None:
 
     assert found["choice"] == "TEXT_LAYER"
     assert MAX_CHARACTERS * 0.9 < found["characters"] < MAX_CHARACTERS
+
+
+def test_many_letters_that_are_texts_of_their_own(tmp_path: Path) -> None:
+    lines = b"".join(letters(20, 14_900 - 12 * at, "TEST " * 180) for at in range(199))
+    found = read(tmp_path, "many single letters", pdf(lines, LARGE))
+
+    assert found["choice"] == "TEXT_LAYER"
+    assert found["words"] == 199 * 180
 
 
 def test_a_large_table_is_read(tmp_path: Path) -> None:

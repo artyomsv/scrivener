@@ -312,8 +312,6 @@ How the tests count (`docproc/docproc/text_layer.py`):
 - A character counts once as hidden, also when two of the three reasons fit. Outside means: no part of it is on the page.
 - The part under pictures is counted on a grid of 100 x 100 cells. Two pictures on one place count once.
 - Hidden characters of a usable text layer are left out of the text. A person who compares the text with the picture could not see them.
-- A hidden character between two others ends the word if a person sees a gap there. So `100` and `200` do not become `100200`. Without such a character PDFium decides: a gap of less than about a quarter of the size is no space.
-- A small sign on another height ends the word too, like the sign of a note behind an amount: `100` with a raised `2` becomes `100 2` and not `1002`. Small means below 0.95 of the size beside it (a browser uses 0.83), and another height is one of more than 0.1 of that size.
 - The text of a form field or a note is on the page, but PDFium does not put it into the text layer. A link counts only when it has a picture of its own. A filled form would lose all its values. A field that is hidden or has no size does not count.
 - On a page that is not straight, the end of a line is as high as the begin of the next one. An amount would come into the wrong row.
 - The tests do not see white text, text under a picture, and text in a layer that is switched off. They also do not see a font whose letters are much smaller than its size says: its rows can become one.
@@ -323,6 +321,8 @@ How the tests count (`docproc/docproc/text_layer.py`):
 - Only the visible part of the page counts (crop box).
 - PDFium gives one sign for a hyphen at a line end. It becomes `-` and a line end, as on the page. The index joins the word later (15.2).
 - A page with too much on it needs OCR, and nobody looks at each part: more than 200,000 characters or 50,000 words, or more than 200,000 parts (pieces of text, lines, areas, pictures and forms), or more than 10,000 fields, notes and links (T). With too many parts the page counts as covered by one picture, so 300 characters still save it from OCR.
+- **Words come from the places of the letters.** White space in the file ends a word. So does a gap of more than 0.15 of the size of the text, and a letter that stands more than 0.1 of it higher or lower. So `100` with a raised `2` of a note becomes `100 2` and not `1002`.
+- White space that PDFium adds by itself does not count, only for text that is not straight. Some programs write each letter as a text of its own. There PDFium adds line ends in the middle of an amount. Letters that touch on one line are one word, in whatever order the file has them.
 - Each letter gets the same height, 1.2 times the size of the text. The heights in the font are not used: with a bad font, one line is as high as three, and rows of a table become one.
 
 **Upright** (`turn.py`). The direction of the most visible characters says how far the page is turned. With fewer than 50 of them, the turn in the file (`/Rotate`) counts. It also wins when it has the same number as another direction. A line that is more than 0.1 degrees off a full turn has no direction, like a mark across the page. A page with too much on it also takes the turn in the file. The turn of a scanned picture is not found here (6.2).
@@ -408,7 +408,7 @@ The schema is `contract/v1/page-set.schema.json` ([04, section 10](04-jobs-and-s
 
 | Block | Rule |
 |---|---|
-| Line | Words that stand on one line. It can differ by max 0.35 of the lower text. So a raised sign of a note stays on it, but one that is higher or lower gets a line of its own. Lines of very small text can become one beside a very large amount. A gap of more than 0.7 begins a new cell. Between two numbers one of more than 0.32 does it. Exception: 1 to 3 digits, then 3 digits, and all letters and the gap have the same width. This is `1 000.00` in a font with a fixed width, but there a quantity can also stand like this beside its price |
+| Line | Words that stand on one line. It can differ by max 0.35 of the lower text. So a raised sign of a note stays on it, but one that is higher or lower gets a line of its own. Lines of very small text can become one beside a very large amount. A gap of more than 0.7 begins a new cell. Between two numbers one of more than 0.32 does it. Exception: 1 to 3 digits, then 3 digits, and all letters and the gap have the same width. This is `1 000.00` in a font with a fixed width. But a quantity beside its price, or two whole numbers in another font, can also stand exactly like this |
 | Columns of running text | At least 3 lines with 30 characters or more on both sides of a gap, and they are the most lines there. The left column is read first. A line is no part of the columns when it can be a total: a text on the left and only a number with max 3 letters on the right, or two short texts with a number |
 | `TABLE` | At least 2 lines with 2 cells or more, max 1.5 apart. Up to 2 lines with one cell can stand between them. More than 40 columns are no table. Two texts that stand side by side are never in one column, or money in and money out could become one. So a heading that does not stand over its numbers gets a column of its own, or it stands only over the wide ones |
 | `TEXT` | Lines that are max 0.7 apart and differ in size by max 15% |

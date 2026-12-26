@@ -2,6 +2,7 @@
 
 import math
 import unicodedata
+from dataclasses import replace
 
 import pytest
 
@@ -93,11 +94,11 @@ def test_the_characters_of_a_text(raw: str, text: str) -> None:
 # --- Words of a text layer
 
 
-def written(text: str, **changes: bool) -> list[Character]:
+def written(text: str, at: int = 0, **changes: bool) -> list[Character]:
     """Each character is 5 points wide and 20 high, from the left edge at the top."""
     return [
-        Character(ord(one), (100 + 5 * at, 1380, 105 + 5 * at, 1400), 10, **changes)
-        for at, one in enumerate(text)
+        Character(ord(one), (100 + 5 * place, 1380, 105 + 5 * place, 1400), 10, **changes)
+        for place, one in enumerate(text, at)
     ]
 
 
@@ -114,13 +115,50 @@ def test_white_space_ends_a_word_and_a_line() -> None:
 
 
 def test_hidden_characters_are_not_in_the_text() -> None:
-    characters = written("TE") + written("CANARY", drawn=False) + written("ST")
+    characters = written("TE") + written("CANARY", drawn=False) + written("ST", 2)
 
     assert texts(lines_of(characters, SHEET)) == [["TEST"]]
 
 
+@pytest.mark.covers("FR-22")
+@pytest.mark.parametrize(
+    ("x", "y", "size", "words"),
+    [
+        (1.49, 0, 10, ["10"]),  # the limit is 0.15 of the size of the text
+        (1.51, 0, 10, ["1", "0"]),
+        (-1.49, 0, 10, ["10"]),
+        (-1.51, 0, 10, ["1", "0"]),
+        (0, 0.99, 10, ["10"]),
+        (0, 1.01, 10, ["1", "0"]),
+        (0, -1.01, 10, ["1", "0"]),
+        (2.9, 1.9, 20, ["10"]),  # the larger of the two sizes counts
+    ],
+)
+def test_a_gap_or_another_line_ends_a_word(
+    x: float, y: float, size: float, words: list[str]
+) -> None:
+    first = Character(ord("1"), (100, 1380, 105, 1392), 10)
+    second = Character(ord("0"), (105 + x, 1380 + y, 110 + x, 1392 + y), size)
+
+    assert texts(lines_of([first, second], SHEET)) == [words]
+
+
+def test_white_space_that_the_reader_added_does_not_count() -> None:
+    added = [Character(ord(one), (0, 0, 0, 0), 0, added=True) for one in "\r\n"]
+
+    assert texts(lines_of(written("1") + added + written("0", 1), SHEET)) == [["10"]]
+    slanted = [replace(one, angle=45) for one in written("10")]
+    assert texts(lines_of(slanted[:1] + added + slanted[1:], SHEET)) == [["1"], ["0"]]
+
+
+def test_a_mark_on_its_letter_is_in_the_same_word() -> None:
+    characters = written("Mu") + written("\u0308", 1) + written("ller", 2)
+
+    assert texts(lines_of(characters, SHEET)) == [["M\u00fcller"]]
+
+
 def test_a_character_without_a_known_value_is_seen() -> None:
-    assert texts(lines_of(written("1") + written("7", known=False), SHEET)) == [["1\ufffd"]]
+    assert texts(lines_of(written("1") + written("7", 1, known=False), SHEET)) == [["1\ufffd"]]
 
 
 def test_a_word_without_a_character_is_left_out() -> None:

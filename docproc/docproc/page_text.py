@@ -14,10 +14,12 @@ from docproc.text_layer import UNKNOWN, Character
 
 MAX_CHARACTERS = 200_000
 MAX_WORDS = 50_000
-MIN_GAP = 0.1  # of the size of the text
-SMALL_SIGN = 0.95  # of the size of the sign beside it. A browser makes a raised sign with 0.83
+# Of the size of the text, between two letters of a word. A space has 0.25 or more.
+WORD_GAP = 0.15
+OTHER_LINE = 0.1
 
 _SOFT_HYPHEN = "\u00ad"
+_MARKS = ("Mn", "Mc", "Me", "Sk")
 
 type Kind = Literal["TITLE", "TEXT", "TABLE", "LIST", "HEADER", "FOOTER", "PICTURE"]
 
@@ -70,14 +72,15 @@ def _is_removed(character: str) -> bool:
 
 
 def lines_of(characters: Iterable[Character], sheet: Sheet) -> list[Line]:
-    """The words of a text layer in the order of the file. White space ends a word.
+    """The words of a text layer in the order of the file, by the places of the characters.
 
-    Hidden characters are left out: a person who compares the text with the picture cannot see them.
+    PDFium adds white space of its own. It is wrong when each letter is a text of its own, so only text
+    that is not straight needs it. Hidden characters are left out: a person who compares the text with
+    the picture cannot see them.
     """
     lines: list[Line] = []
     words: list[Word] = []
     visible = 0
-    after_hidden = False
     parts: list[Character] = []
 
     def end_word() -> None:
@@ -93,45 +96,50 @@ def lines_of(characters: Iterable[Character], sheet: Sheet) -> list[Line]:
         words.clear()
 
     for one in characters:
-        if one.text in "\r\n":
-            end_line()
-        elif one.is_space:
-            end_word()
+        if one.is_space:
+            if one.added and parts and quarter(parts[-1].angle) is not None:
+                continue
+            if one.text in "\r\n":
+                end_line()
+            else:
+                end_word()
         elif not one.is_hidden(sheet):
             visible += 1
             if visible > MAX_CHARACTERS:
                 raise TooMuchText
-            if parts and (
-                (after_hidden and _is_apart(parts[-1], one)) or _is_raised(parts[-1], one)
-            ):
+            if parts and not _is_same_word(parts[-1], one):
                 end_word()
-            after_hidden = False
             parts.append(one)
-        else:
-            after_hidden = True
     end_line()
     return lines
 
 
-def _is_apart(one: Character, other: Character) -> bool:
-    """A hidden sign between two numbers leaves a gap that a person sees."""
-    (a0, b0, a1, b1), (c0, d0, c1, d1) = around([one.box]), around([other.box])
-    return max(c0 - a1, a0 - c1, d0 - b1, b0 - d1) > MIN_GAP * one.size
+def _is_same_word(before: Character, one: Character) -> bool:
+    """On the same line, and with no gap that a person sees. The sign of a note is on another line."""
+    if quarter(one.angle) is None:
+        return True
+    (_, end, line), (begin, _, other_line) = _on_line(before), _on_line(one)
+    large = max(before.size, one.size)
+    if abs(line - other_line) > OTHER_LINE * large:
+        return False
+    # A mark can stand on its letter.
+    is_mark = any(unicodedata.category(sign.text) in _MARKS for sign in (before, one))
+    return begin - end <= WORD_GAP * large and (is_mark or begin - end >= -WORD_GAP * large)
 
 
-def _is_raised(one: Character, other: Character) -> bool:
-    """The sign of a note behind an amount is no digit of it. It is smaller and on another height."""
-    small, large = sorted((one.size, other.size))
-    return small < SMALL_SIGN * large and abs(_foot(one) - _foot(other)) > MIN_GAP * large
-
-
-def _foot(one: Character) -> float:
-    """The height of the line as its reader sees it. A larger number is higher."""
+def _on_line(one: Character) -> tuple[float, float, float]:
+    """Begin and end in the direction of reading, and the height of the line. More is higher."""
     x0, y0, x1, y1 = around([one.box])
-    lower, upper = {90: (-x1, -x0), 180: (-y1, -y0), 270: (x0, x1)}.get(
-        quarter(one.angle) or 0, (y0, y1)
-    )
-    return lower + (upper - lower) * FOOT
+    match quarter(one.angle):
+        case 90:
+            begin, end, lower, upper = y0, y1, -x1, -x0
+        case 180:
+            begin, end, lower, upper = -x1, -x0, -y1, -y0
+        case 270:
+            begin, end, lower, upper = -y1, -y0, x0, x1
+        case _:
+            begin, end, lower, upper = x0, x1, y0, y1
+    return begin, end, lower + (upper - lower) * FOOT
 
 
 def build(blocks: Iterable[Block]) -> PageText:
