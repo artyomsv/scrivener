@@ -71,6 +71,12 @@ public final class ChangesCall {
                 .toList();
     }
 
+    /** The ID in the text of an item. */
+    public static String idOf(String item) {
+        int start = item.indexOf(" ") + 1;
+        return item.substring(start, start + 36);
+    }
+
     private static String textOf(JsonObject item) {
         Integer version = item.getInteger("version");
         assertEquals(version == null ? 2 : 3, item.size(), item::encode);

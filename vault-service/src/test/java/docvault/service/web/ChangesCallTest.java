@@ -142,7 +142,7 @@ class ChangesCallTest {
         assertEquals(1, ofA.size());
         assertEquals(before, ChangesCall.answer(browserOfB.get(NEXT + pollOfB.cursor())));
         for (String cursor : List.of(oldCursorOfA, pollOfA.cursor())) {
-            String id = ofA.getFirst().split(" ")[1];
+            String id = ChangesCall.idOf(ofA.getFirst());
             HttpResponse<String> answer =
                     browserOfB.get(NEXT + cursor, "sub", a, "X-Forwarded-User", a);
             assertFalse(answer.body().contains(id));
@@ -168,7 +168,7 @@ class ChangesCallTest {
                 });
         String log = lines.toString();
         assertTrue(log.contains(PATH), log);
-        assertFalse(log.contains(item[0].split(" ")[1]), "the ID of a record is in the log");
+        assertFalse(log.contains(ChangesCall.idOf(item[0])), "the ID of a record is in the log");
         assertFalse(log.contains(cursor), "a cursor is in the log");
     }
 
