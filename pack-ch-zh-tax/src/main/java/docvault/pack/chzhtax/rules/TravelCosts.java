@@ -65,8 +65,7 @@ record TravelCosts(YearConstants constants, Column column) {
             return Optional.of(GuideNotes.PAPER_TWICE);
         }
         int year = job.facts().year();
-        boolean isOther =
-                OtherYear.isAmong(papers, "valid_from", year);
+        boolean isOther = OtherYear.isAmong(papers, "valid_from", year);
         return isOther ? Optional.of(HealthTexts.OTHER_YEAR) : Optional.empty();
     }
 
