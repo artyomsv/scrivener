@@ -68,8 +68,11 @@ function newKey(): string {
   return crypto.randomUUID();
 }
 
-/** The calls of part 01, section 9, steps 2 to 4. No state here holds the code. */
-export function useNewCode(): NewCode {
+/**
+ * The calls of part 01, section 9, steps 2 to 4. No state here holds the code. "onRestarted": the old vault is
+ * deleted, and a new one is there.
+ */
+export function useNewCode(onRestarted: () => void): NewCode {
   const client = useQueryClient();
   const [{ part, reason }, setPlace] = useState<Place>({
     part: null,
@@ -172,6 +175,7 @@ export function useNewCode(): NewCode {
           return;
         }
         await makeVault(true);
+        onRestarted();
         setPart("HIDDEN");
       }),
     startCheck: async () => {

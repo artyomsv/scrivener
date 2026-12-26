@@ -9,12 +9,21 @@ import { factsOf, sentenceOf, type Shown } from "./checkStep";
 import type { Ending } from "./useEnding";
 import { CHANGED } from "./useCodeCheck";
 import type { KeyCheck } from "./useKeyCheck";
+import type { Wait } from "./useWait";
+import { WaitStep } from "./WaitStep";
 
 /** Step 5: the key is not on the page any more, and the person types it from the paper. */
 export function checkKeyStep(
   text: TextFunction,
   { hasFailed, isRunning, makeNewKey, ...calls }: KeyCheck,
+  { end }: Wait,
 ): Shown {
+  // Else the test of the old key could end after the new key is there.
+  const newKeyButton = !isRunning && (
+    <Button kind={hasFailed ? "secondary" : "quiet"} onPress={makeNewKey}>
+      {text("setup.new_key")}
+    </Button>
+  );
   return {
     step: 5,
     title: text("setup.type_key"),
@@ -28,27 +37,28 @@ export function checkKeyStep(
         <p>{text("setup.key_hidden")}</p>
       </>
     ),
-    form: (
-      <RecoveryKeyForm
-        submitLabel={text(hasFailed ? "action.try_again" : "setup.check_key")}
-        busyLabel={text("setup.checking_key")}
-        isBlocked={isRunning}
-        // The page still looks if the vault has taken the key.
-        faultText={(fault) =>
-          CHANGED.includes(factsOf(fault).code)
-            ? null
-            : sentenceOf(text, fault, "setup.check_again")
-        }
-        {...calls}
-      >
-        {/* Else the test of the old key could end after the new key is there. */}
-        {!isRunning && (
-          <Button kind={hasFailed ? "secondary" : "quiet"} onPress={makeNewKey}>
-            {text("setup.new_key")}
-          </Button>
-        )}
-      </RecoveryKeyForm>
-    ),
+    isWaiting: end !== null,
+    form:
+      end !== null ? (
+        <WaitStep end={end} label={text("setup.check_key")}>
+          {newKeyButton}
+        </WaitStep>
+      ) : (
+        <RecoveryKeyForm
+          submitLabel={text(hasFailed ? "action.try_again" : "setup.check_key")}
+          busyLabel={text("setup.checking_key")}
+          isBlocked={isRunning}
+          // The page still looks if the vault has taken the key.
+          faultText={(fault) =>
+            CHANGED.includes(factsOf(fault).code)
+              ? null
+              : sentenceOf(text, fault, "setup.check_again")
+          }
+          {...calls}
+        >
+          {newKeyButton}
+        </RecoveryKeyForm>
+      ),
     aside: {
       title: text("setup.typing"),
       points: [text("setup.typing_letters"), text("setup.typing_spaces")],

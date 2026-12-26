@@ -30,6 +30,8 @@ export interface SetupFrameProps {
   /** The heading is one large sentence that nobody can miss. */
   isLarge?: boolean;
   children?: ReactNode;
+  /** The form is gone until a new try is possible. */
+  isWaiting?: boolean;
   /** The button of the step. */
   footer?: ReactNode;
   /** Goes on below the content. A form there has its own footer. */
@@ -49,6 +51,7 @@ export function SetupFrame({
   part,
   title,
   isLarge = false,
+  isWaiting = false,
   children,
   footer,
   form,
@@ -61,6 +64,10 @@ export function SetupFrame({
   const count = text("stepper.count", { number: step, count: STEPS.length });
   const spoken = `${count}: ${text(STEPS[step - 1] ?? "")}`;
   const shown = useRef({ step, part });
+  const section = useRef<HTMLElement>(null);
+  /** The part that waits for a new try. */
+  const waiting = useRef<string>(null);
+  const waitOver = text("unlock.again_now");
 
   useEffect(() => {
     const before = shown.current;
@@ -77,6 +84,24 @@ export function SetupFrame({
     if (before.step !== step) announce(spoken);
   }, [step, part, spoken, title, announce]);
 
+  // The field goes away and comes back, and the focus must not get lost.
+  useEffect(() => {
+    const before = waiting.current;
+    waiting.current = isWaiting ? part : null;
+    if (isWaiting) {
+      if (before !== part) heading.current?.focus();
+      return;
+    }
+    // Another step is open now, so the end of the wait is no news.
+    if (before !== part) return;
+    announce(waitOver);
+    // The focus was on a button that is gone.
+    if (document.activeElement !== document.body) return;
+    section.current
+      ?.querySelector<HTMLInputElement>("form input:not([readonly])")
+      ?.focus();
+  }, [isWaiting, part, announce, waitOver]);
+
   return (
     <div className={styles["setup"]}>
       <div className={styles["way"]}>
@@ -89,7 +114,7 @@ export function SetupFrame({
           )}
         </div>
       </div>
-      <section className={styles["step"]} aria-label={count}>
+      <section ref={section} className={styles["step"]} aria-label={count}>
         <div className={classes(styles["body"], isLarge && styles["large"])}>
           <h2 ref={heading} tabIndex={-1}>
             {title}
