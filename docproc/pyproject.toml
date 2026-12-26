@@ -9,9 +9,10 @@ target-version = "py313"
 select = ["E4", "E7", "E9", "F", "I", "UP", "B", "SIM", "C4", "PT", "RUF", "T20"]
 
 [tool.ruff.lint.per-file-ignores]
-# These print on purpose: the first shows that no text goes out, the second is a report.
+# These print on purpose: the first shows that no text goes out, the others are reports.
 "tests/start.py" = ["T20"]
 "tests/image_gateway.py" = ["T20"]
+"tests/read_page.py" = ["T20"]
 
 [tool.mypy]
 strict = true
@@ -19,7 +20,7 @@ files = ["docproc", "tests"]
 
 [[tool.mypy.overrides]]
 # They bring no types.
-module = ["google.*", "jsonschema.*", "tink.*"]
+module = ["google.*", "jsonschema.*", "pypdfium2.*", "tink.*"]
 ignore_missing_imports = true
 
 [tool.pytest]

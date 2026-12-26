@@ -6,6 +6,14 @@ from dataclasses import dataclass
 # x0, y0, x1, y1. In a PDF y goes up, in points. In a page set y goes down, from 0 to 1.
 type Box = tuple[float, float, float, float]
 
+# How far a letter goes above and below its line, in sizes of the text. The font also has such numbers,
+# but a bad one makes one line as high as three, and the letters of one line differ.
+ABOVE, BELOW = 0.95, 0.25
+FOOT = BELOW / (ABOVE + BELOW)  # the part of a box that is below the line
+
+# Degrees. With more, the end of a wide line with small text is as high as the next line.
+MAX_SLANT = 0.1
+
 _DECIMALS = 4
 
 
@@ -60,6 +68,14 @@ def around(boxes: list[Box]) -> Box:
     across = [x for box in boxes for x in box[::2]]
     up = [y for box in boxes for y in box[1::2]]
     return min(across), min(up), max(across), max(up)
+
+
+def quarter(angle: float) -> int | None:
+    """The full turn of 0, 90, 180 or 270 degrees that is at this angle, or None."""
+    if not math.isfinite(angle):
+        return None
+    near = round(angle / 90) * 90
+    return near % 360 if abs(angle - near) <= MAX_SLANT else None
 
 
 def _part(value: float) -> float:

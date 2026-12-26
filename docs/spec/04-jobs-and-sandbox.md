@@ -1222,7 +1222,7 @@ Memory check: one AI request of 8 MiB is held up to two times (object and new by
 |---|---|
 | Base | Slim Python image by digest, German locale |
 | ClamAV | `clamscan` only. No daemon, no `freshclam`, no signatures in the image |
-| PDF and images | pypdfium2 (through docling), Pillow |
+| PDF and images | pypdfium2, Pillow |
 | Layout and tables | docling, CPU build |
 | OCR | RapidOCR, with its models in the image and `use_cls` off: the step that turns single lines by 180 degrees loses digits. Chosen in spike 2 ([record](../spikes/spike-2-ocr.md)). Tesseract and EasyOCR only in the image of spike 2. EasyOCR with layout does not fit into 4 GiB (L38) at 216 dpi, the value of docling. It ran at 180 dpi with 3,659 MiB ([run](https://github.com/artyomsv/scrivener/actions/runs/51482966641)) |
 | Barcodes | A PDF417 reader, chosen with `STATEMENT_IMPORT` (S). Not in the MVP image |
@@ -1231,7 +1231,7 @@ Memory check: one AI request of 8 MiB is held up to two times (object and new by
 | Not in the image | The programs curl, wget and git, a compiler, the package manager cache, test files |
 | In the image, although it can use a network | The library `libcurl`. ClamAV of Debian needs it. Only the program `curl` is forbidden. The wall against the network is section 17, not this list |
 
-**First image.** It has Python, the locale, Tink and the check of the schemas, and it runs the whole job channel. It has no ClamAV, no docling and no model yet. A job type without its part ends with `internal_error` before its input is read. The parts come with the tickets of E17 and E18, and with them the values for docling and ONNX Runtime in the next line.
+**First image.** It has Python, the locale, Tink and the check of the schemas, and it runs the whole job channel. It also has pypdfium2, but no job uses it yet. It has no ClamAV, no docling and no model yet. A job type without its part ends with `internal_error` before its input is read. The parts come with the tickets of E17 and E18, and with them the values for docling and ONNX Runtime in the next line.
 
 Fixed environment in the image: `DOCLING_ARTIFACTS_PATH=/models`, `HF_HUB_OFFLINE=1`, `OMP_NUM_THREADS=4`, `HOME=/work/home`, `TMPDIR=/work/tmp`, `PYTHONDONTWRITEBYTECODE=1`. RapidOCR uses ONNX Runtime, so also `ORT_DISABLE_TELEMETRY=1`: its telemetry is on by default and wrote a device ID and an event store to `HOME` and `TMPDIR`. With this value it wrote nothing. The remote services of docling stay off (its default). docling can [run without a network](https://docling-project.github.io/docling/faq/) if the models are present. The tools also run with a read-only root file system and the settings of 15.2, without a network ([run](https://github.com/artyomsv/scrivener/actions/runs/51482966641), 5 clean pages). Not verified: gVisor, 40 pages, hostile files.
 
@@ -1322,7 +1322,7 @@ Not verified: the target host, gVisor, 40 pages, real hostile files, ClamAV 1.4.
 |---|---|
 | Very large picture | Read the size from the header first. Over 100 million pixels (L47): `page_too_large` |
 | Very large PDF page | Size of the page at the wanted resolution is calculated before rendering. Same limit |
-| Endless page | 120 s per page (L46), then the worker is killed |
+| Endless page | 120 s per page (L46), then the worker is killed. A file of 5 KB can draw 10 forms in each of 10 forms, and so on: only this wall stops it (T-DOC-17) |
 | Script, link, attached file, form in a PDF | Never run, never opened, never followed. Counted only |
 | Packed data (statement) | Max 20 MB after unpacking (L29) |
 | Fault in a parser | One job, one user, no network, no AI route |

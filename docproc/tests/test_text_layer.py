@@ -137,3 +137,21 @@ def test_a_blank_page_needs_no_ocr() -> None:
 
 def test_no_text_of_a_page_is_shown() -> None:
     assert "65" not in repr(layer(good(1))) + repr(good(1))
+
+
+@pytest.mark.covers("FR-22")
+@pytest.mark.parametrize(("slanted", "found"), [(4, set()), (5, set()), (6, {Fault.SLANTED})])
+def test_the_part_of_text_that_is_not_straight(slanted: int, found: set[Fault]) -> None:
+    across = [Character(ord("A"), INSIDE, 10, angle=0.2)] * slanted
+
+    assert faults(layer(good(100 - slanted) + across)) == found
+
+
+@pytest.mark.covers("FR-22")
+def test_a_page_with_a_form_field_or_a_note_needs_ocr() -> None:
+    """Its text is on the page, but not in the text layer."""
+    page = Layer(SHEET, good(99), notes=1)
+
+    assert faults(page) == {Fault.NOTES}
+    assert choose(page) == Choice.OCR
+    assert choose(Layer(SHEET, [], notes=1)) == Choice.OCR
