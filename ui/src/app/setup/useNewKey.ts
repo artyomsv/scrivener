@@ -6,7 +6,7 @@ import type { PaperSheet } from "../../session/RecoveryKeySheet";
 import { makeRecoveryKey } from "../../session/recoveryKey";
 import { startUnlockCheck } from "../../session/startCheck";
 import { storeMethod } from "./newMethod";
-import type { SetupPart } from "./parts";
+import type { NewCode } from "./useNewCode";
 import { useWork } from "./useWork";
 
 export interface NewKey {
@@ -21,9 +21,7 @@ export interface NewKey {
 
 interface NewKeyInput {
   readVault: () => Promise<VaultView>;
-  goTo: (part: SetupPart) => void;
-  /** The service knows another state than this page. */
-  readAgain: () => void;
+  newCode: NewCode;
 }
 
 function methodOf(
@@ -34,7 +32,10 @@ function methodOf(
 }
 
 /** Step 6 of part 01, section 9. No state here holds the key. */
-export function useNewKey({ readVault, goTo, readAgain }: NewKeyInput): NewKey {
+export function useNewKey({
+  readVault,
+  newCode: { goTo, readAgain },
+}: NewKeyInput): NewKey {
   const { isBusy, fault, run } = useWork();
   const [facts, setFacts] = useState({ keyNumber: 0, madeAt: "" });
   const sheet = useRef<PaperSheet>(null);
@@ -49,8 +50,9 @@ export function useNewKey({ readVault, goTo, readAgain }: NewKeyInput): NewKey {
   async function makeKey(): Promise<void> {
     // Each time new: another tab can have made a key, and an answer can get lost.
     const vault = await readVault();
-    if (methodOf(vault, "VAULT_CODE")?.state !== "ACTIVE") {
-      readAgain();
+    const isReady = methodOf(vault, "VAULT_CODE")?.state === "ACTIVE";
+    if (vault.state !== "SETUP" || !isReady) {
+      readAgain("CHANGED");
       return;
     }
     const old = methodOf(vault, "RECOVERY_KEY");
@@ -90,7 +92,8 @@ export function useNewKey({ readVault, goTo, readAgain }: NewKeyInput): NewKey {
         } catch (error) {
           const code = error instanceof ApiFault ? error.code : "";
           if (code === "vault_locked") goTo("KEY_ENDED");
-          else if (["not_found", "state_conflict"].includes(code)) readAgain();
+          else if (["not_found", "state_conflict"].includes(code))
+            readAgain("CHANGED");
           else throw error;
         }
       }),

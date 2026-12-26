@@ -87,6 +87,7 @@ export class VaultPaths {
   #state: "NO_VAULT" | "SETUP" | "LOCKED" | "OPEN";
   readonly #methods = new Map<Kind, Method>();
   #check: AskedCheck = { purpose: "", methodKind: "VAULT_CODE" };
+  #isClosed = false;
   #fault: Fault | undefined;
   #hold: Promise<void> | undefined;
 
@@ -100,6 +101,16 @@ export class VaultPaths {
   save(state: "ENROLLED" | "ACTIVE" = "ENROLLED"): void {
     this.#state = "SETUP";
     this.#methods.set("VAULT_CODE", { state, key: "" });
+  }
+
+  /** The session of the vault ends in the set-up. */
+  close(): void {
+    this.#isClosed = true;
+  }
+
+  /** Another tab has tested the code. */
+  pass(): void {
+    this.save("ACTIVE");
   }
 
   get method(): string | undefined {
@@ -145,8 +156,14 @@ export class VaultPaths {
     });
     await context.route("**/api/vault/checks", (route) => {
       this.#note(route);
-      this.#start(route);
-      return route.fulfill({ status: 201, json: this.#checkView("STARTED") });
+      const fault = this.#start(route);
+      return route.fulfill({
+        status: 201,
+        json:
+          fault === undefined
+            ? this.#checkView("STARTED")
+            : { "TEST-fault": fault },
+      });
     });
     await context.route("**/api/vault/checks/*/unlock-key", async (route) => {
       this.#note(route);
@@ -177,9 +194,13 @@ export class VaultPaths {
   }
 
   /** The page must ask for the check that fits the state of the method. */
-  #start(route: Route): void {
+  #start(route: Route): Fault | undefined {
     const asked = route.request().postDataJSON() as AskedCheck;
     const { methodKind } = asked;
+    // The service looks at the vault before the method. Only an unlock opens it.
+    if (this.#isClosed && asked.purpose !== "UNLOCK") {
+      return { code: "vault_locked", status: 423 };
+    }
     const state = this.#methods.get(methodKind)?.state;
     const isUnlock = this.#state === "LOCKED" || state === "ACTIVE";
     const next = state === "UNTESTED" ? "ENROL_METHOD" : "TEST_METHOD";
@@ -190,6 +211,7 @@ export class VaultPaths {
       ...(isUnlock ? {} : { methodId: METHODS[methodKind] }),
     });
     this.#check = { purpose, methodKind };
+    return undefined;
   }
 
   /** What the service does with the key of a check (part 01, section 9). */
@@ -197,6 +219,7 @@ export class VaultPaths {
     const { purpose, methodKind } = this.#check;
     const method = this.#methods.get(methodKind);
     if (purpose === "UNLOCK") {
+      this.#isClosed = false;
       // An open vault without its recovery key stays in the set-up.
       if (this.#state === "LOCKED") this.#state = "OPEN";
     } else if (purpose === "ENROL_METHOD") {
@@ -227,6 +250,7 @@ export class VaultPaths {
       // A second vault needs the word of the user.
       expect(body).toEqual(this.#state === "SETUP" ? { restart: true } : {});
       this.#state = "SETUP";
+      this.#isClosed = false;
       this.#methods.clear();
     }
     return route.fulfill({

@@ -257,7 +257,7 @@ Types come from the OpenAPI file with `openapi-typescript` into `api/generated.t
 | Code | Reaction before the page sees the error |
 |---|---|
 | `login_required` | Clear all (section 4), go to `/welcome` with the message "Your login ended". No automatic redirect to Keycloak, so there is no loop |
-| `vault_locked` | Clear (section 4), go to `/unlock`. Never the login. P02 stays: a code without a test cannot open the vault |
+| `vault_locked` | Clear (section 4), go to `/unlock`. Never the login. P02 stays and reads the vault again: a code without a test cannot open the vault |
 | `vault_setup_incomplete` | Go to `/setup` |
 | `account_closing` | Go to `/settings/account` |
 | `version_conflict` | Open `D-CONFLICT` if the page gives a comparison, else load the record again and show a notice |
@@ -565,9 +565,10 @@ The print style shows only this sheet, black on white, also in the dark theme. T
 | Mistake in the code (step 3), code of the wrong kind (step 5) | The texts of section 5 below the field. No request |
 | The code was shown and is gone: the page was left, loaded again, kept by the browser for "Back", or opened in a second tab | "Your code cannot be shown again", with the text and the button of "Start again" below. The code is only in the page, so nothing can bring it back |
 | `method_test_failed` | "The code did not open the vault. It is not used. Is it an older code? Enter the newest one, or make a new code." The user can try again: the field is empty, and the button says "Try again". The same for the recovery key |
-| Another tab has changed the vault, or an answer got lost (`not_found`, `state_conflict` or `unlock_failed` in step 3) | The page reads the vault again and goes on with its state |
+| Another tab has changed the vault, or an answer got lost (`not_found`, `state_conflict` or `unlock_failed` in step 3) | The page reads the vault again and goes on with its state. It says why: "The vault has changed. Another tab has changed it, or an answer got lost. This page shows the new state now." The focus goes to the heading, and the change is announced |
 | Continue later | Opening `/setup` again: a tested vault code stays, the user unlocks with it, and step 4 starts with a **new** recovery key. A code that was not tested opens nothing: "Start again" (next rows), then step 2 with a new code. A code that is saved and not tested: step 3 goes on. The page learns only from the answer of the check whether the session is still open (next row). All cases: 01, section 9.1 |
-| Vault session ended before the test of the vault code (`vault_locked` in step 3) | "Your session ended for safety". "Your code was not tested, so it does not open the vault." Then the text and the button of "Start again" |
+| Vault session ended (`vault_locked` in step 3) | The service gives this code before it looks at the state of the vault code. So the page reads the vault again. Vault code `ENROLLED`: "Your session ended for safety", "Your code was not tested, so it does not open the vault.", then the text and the button of "Start again". Vault code `UNTESTED`: "Your code cannot be shown again". Vault code `ACTIVE`: it stays, and the page shows the next row. Vault `ACTIVE`: `/unlock`. If the vault cannot be read: the common error with "Try again" |
+| "Make a new code" or "Start again" in an old tab | The page reads the vault first. If the vault code is `ACTIVE`, nothing is deleted, and the set-up goes on with it. While a new vault is made, the test of the old code cannot be sent |
 | Vault session ended after the test of the vault code (`vault_locked` in step 4 or 5) | "Continue with your set-up", "Your session ended for safety. Enter your new vault code to continue.", the form for the vault code, and below it "This code is lost" with "Start again" (next row) |
 | The recovery key was shown and is gone: the page was left, loaded again, or kept by the browser for "Back" | "Continue with your set-up", "Your vault code is tested and stays. Enter it. Then the app makes a new recovery key.", with the same form |
 | Another tab has changed the vault (`not_found` or `state_conflict` in step 4) | The page reads the vault again and goes on with its state |

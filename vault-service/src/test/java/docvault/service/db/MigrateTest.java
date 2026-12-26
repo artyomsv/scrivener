@@ -54,13 +54,14 @@ class MigrateTest {
 
     @Test
     void anEmptyDatabaseGetsAllMigrations() throws Exception {
-        assertEnded(11, first);
+        assertEnded(13, first);
         assertEquals(
                 "V1__db_schemas.sql V2__account_user.sql V3__vault_keys.sql"
                         + " V4__ops_oldest_app_schema.sql V5__corpus_tables.sql"
                         + " V6__accesslog_table.sql V7__web_idempotency.sql"
                         + " V8__vault_methods_and_keys.sql V9__session_tables.sql"
-                        + " V10__period_tables.sql V11__storage_object.sql",
+                        + " V10__period_tables.sql V11__storage_object.sql"
+                        + " V12__document_upload.sql V13__search_index_snapshot.sql",
                 database.asSuperuser(
                         "SELECT string_agg(script, ' ' ORDER BY installed_rank)"
                                 + " FROM ops.flyway_schema_history WHERE version IS NOT NULL"));

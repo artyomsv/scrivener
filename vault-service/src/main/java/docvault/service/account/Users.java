@@ -35,6 +35,11 @@ class Users {
         });
     }
 
+    /** True after the first call of GET /api/me. */
+    boolean isKnown(Tx tx) {
+        return users.mine(tx).isPresent();
+    }
+
     /** Without a row it is a new account, which has no vault. */
     AppState state() {
         return sql.asUser(tx -> {

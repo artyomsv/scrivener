@@ -272,6 +272,16 @@ it("names a refused code, and starts again without it", async () => {
   expect(calls.at(-1)?.body).toEqual({ restart: true });
 });
 
+it("makes no key when another tab has ended the set-up", async () => {
+  await openStep();
+  answers["GET /api/vault"] = { ...vaultWith(CODE), state: "ACTIVE" };
+  press("Show my recovery key");
+  await waitFor(() => {
+    expect(screen.queryByRole("heading", { name: KEY_FOR })).toBeNull();
+  });
+  expect(calls).toEqual([]);
+});
+
 it("has all texts in German", async () => {
   const container = await open("de");
   const keys = /(setup|stepper|vault_code|recovery_key|unlock)\.[a-z]/;

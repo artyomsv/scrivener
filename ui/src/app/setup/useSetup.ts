@@ -1,8 +1,5 @@
-import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
-import { apiFetch } from "../../api/apiFetch";
-import type { MethodView, VaultView } from "../../api/generated";
-import { READS } from "../../api/queryKeys";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import type { VaultView } from "../../api/generated";
 import { FLAGS, navigationOf } from "../flags";
 import { PAGES } from "../pages";
 import { meQuery } from "../startQueries";
@@ -10,35 +7,26 @@ import { LOADING } from "./SetupFrame";
 import type { SetupPart } from "./parts";
 import { type CodeCheck, useCodeCheck } from "./useCodeCheck";
 import { useContinue } from "./useContinue";
-import { useNewCode } from "./useNewCode";
+import { type Reason, useNewCode } from "./useNewCode";
 import { useNewKey } from "./useNewKey";
+import { codeOf, vaultQuery } from "./vaultQuery";
 
 export type Part = "PRIVACY" | typeof LOADING | SetupPart;
 
-/** Not from the memory: another tab can have changed the vault. */
-const vaultQuery = queryOptions({
-  queryKey: READS["/api/vault"],
-  queryFn: ({ signal }) =>
-    apiFetch("/api/vault", { signal, userAction: false }),
-  staleTime: 0,
-  gcTime: 0,
-});
-
-function codeOf(vault: VaultView | undefined): MethodView | undefined {
-  return vault?.methods.find(({ kind }) => kind === "VAULT_CODE");
-}
-
 /** Where a user goes on who comes back (part 01, section 9.1). */
-function partOf(vault: VaultView): SetupPart {
+function partOf(vault: VaultView, reason: Reason | null): Part {
+  // The guard opens the next page in a moment.
+  if (vault.state !== "SETUP") return LOADING;
   switch (codeOf(vault)?.state) {
     case undefined:
       return "HIDDEN";
     case "UNTESTED":
       return "AGAIN";
     case "ENROLLED":
-      return "CHECK";
+      // Only an open vault can test a code, and only a tested code can open it.
+      return reason === "LOCKED" ? "ENDED" : "CHECK";
     case "ACTIVE":
-      return "CONTINUE";
+      return reason === "LOCKED" ? "KEY_ENDED" : "CONTINUE";
   }
 }
 
@@ -46,39 +34,28 @@ function partOf(vault: VaultView): SetupPart {
 export function useSetup() {
   const client = useQueryClient();
   const { data: user } = useQuery(meQuery);
-  const [hasRead, setRead] = useState(false);
   const newCode = useNewCode();
   const hasVault = user?.appState === "SETUP";
-  const isBack = hasVault && !hasRead && newCode.part === null;
+  const isBack = hasVault && newCode.part === null;
   const vault = useQuery({ ...vaultQuery, enabled: isBack });
 
   function partNow(): Part {
     if (newCode.part !== null) return newCode.part;
-    if (hasRead) return "HIDDEN";
     if (!hasVault) return "PRIVACY";
-    return vault.data === undefined ? LOADING : partOf(vault.data);
-  }
-
-  /** The service knows another state than this page. */
-  function readAgain(): void {
-    setRead(false);
-    newCode.goTo(null);
-    void client.resetQueries({ queryKey: vaultQuery.queryKey });
-    // Another tab can have ended the set-up. Then the guard opens the next page.
-    void client.invalidateQueries({ queryKey: READS["/api/me"] });
+    return vault.data === undefined
+      ? LOADING
+      : partOf(vault.data, newCode.reason);
   }
 
   const codeCheck: CodeCheck = useCodeCheck({
     methodId: () => newCode.savedId() ?? codeOf(vault.data)?.id ?? "",
-    goTo: newCode.goTo,
-    readAgain,
+    newCode,
   });
   const newKey = useNewKey({
     readVault: () => client.query(vaultQuery),
-    goTo: newCode.goTo,
-    readAgain,
+    newCode,
   });
-  const continued = useContinue(newCode.goTo, readAgain);
+  const continued = useContinue(newCode);
   const admin =
     user === undefined
       ? undefined
@@ -93,7 +70,7 @@ export function useSetup() {
     vault,
     adminPath: admin?.path as `/${string}` | undefined,
     toCode: () => {
-      setRead(true);
+      newCode.goTo("HIDDEN");
     },
   };
 }

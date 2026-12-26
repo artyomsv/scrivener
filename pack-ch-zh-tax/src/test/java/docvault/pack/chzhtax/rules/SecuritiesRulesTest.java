@@ -225,7 +225,9 @@ class SecuritiesRulesTest {
         GuideField first = section.getFirst();
         assertEquals(Optional.of("TEST-paper-0-issuer"), first.text());
         assertEquals("Steuerwert", first.originalName());
-        assertEquals(List.of(TestYear.id("TEST-paper-0-0")), first.valueIds());
+        assertEquals(
+                List.of(TestYear.id("TEST-paper-0-0"), TestYear.id("TEST-paper-0-4")),
+                first.valueIds());
     }
 
     @Test

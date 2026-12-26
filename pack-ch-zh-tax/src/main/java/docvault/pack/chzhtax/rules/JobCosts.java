@@ -9,8 +9,8 @@ import java.util.Map;
 import java.util.stream.Stream;
 
 /**
- * The rules C07 to C09 of docs/spec/07, section 11: travel, meals and shift work, for each person
- * and column. The next year can use them with its own constants.
+ * The rules C07 to C12 of docs/spec/07, section 11: travel, meals, shift work and the other costs,
+ * for each person and column. The next year can use them with its own constants.
  */
 final class JobCosts {
 
@@ -35,8 +35,14 @@ final class JobCosts {
                 .flatMap(who ->
                         Stream.of(Column.STATE, Column.FEDERAL)
                                 .flatMap(column ->
-                                        lines(who, column, new YearConstants(year, constants))))
+                                        all(who, column, new YearConstants(year, constants))))
                 .toList();
+    }
+
+    private static Stream<Formula> all(Who who, Column column, YearConstants constants) {
+        return Stream.concat(
+                lines(who, column, constants),
+                new OtherJobCosts(who, column, constants).formulas());
     }
 
     private static Stream<Formula> lines(Who who, Column column, YearConstants constants) {
@@ -53,9 +59,12 @@ final class JobCosts {
     }
 
     private static Formula line(Who who, Column column, int line, Rule rule) {
+        return new Line(lineId(who, column, line), who, rule);
+    }
+
+    static String lineId(Who who, Column column, int line) {
         String ending = column == Column.STATE ? ".state" : ".federal";
-        String code = String.valueOf(who.code(200, 20) + line);
-        return new Line("ch-zh-tax.line.job_costs." + code + ending, who, rule);
+        return "ch-zh-tax.line.job_costs." + (who.code(200, 20) + line) + ending;
     }
 
     /** The constants of one year by their short ID. */

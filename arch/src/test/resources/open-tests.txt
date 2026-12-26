@@ -12,7 +12,6 @@ T-AGT-06
 T-AGT-07
 T-AGT-08
 T-AGT-09
-T-ARC-12
 T-CAN-01
 T-CAN-02
 T-CAN-03
@@ -58,7 +57,7 @@ T-OPS-08
 T-OPS-12
 T-OPS-13
 T-PAC-02
-# T-PAC-04 has no case for the rules C06, C10 to C13, C21, C22, C24 to C29 and C32 (docs/spec/07,
+# T-PAC-04 has no case for the rules C06, C13, C24 to C29 and C32 (docs/spec/07,
 # section 11). This note stays until each of them has one.
 T-PAC-05
 T-PAC-06
@@ -83,9 +82,9 @@ T-SBX-08
 T-SBX-09
 T-SBX-10
 T-SBX-11
-T-SES-02
 T-SES-03
-T-SES-05
+# T-SES-05 is written for a cookie with another login. The part of the logout comes with the end of
+# the sessions (docs/spec/01, section 10.5).
 T-SES-06
 T-SES-07
 T-SES-09

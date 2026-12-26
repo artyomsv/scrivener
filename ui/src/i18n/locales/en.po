@@ -1779,3 +1779,11 @@ msgstr "The app never shows a recovery key a second time. A key that you did not
 #. js-lingui-explicit-id
 msgid "setup.code_lost_old"
 msgstr "Then the old code is of no use. Delete it where you saved it."
+
+#. js-lingui-explicit-id
+msgid "setup.changed"
+msgstr "The vault has changed."
+
+#. js-lingui-explicit-id
+msgid "setup.changed_text"
+msgstr "Another tab has changed it, or an answer got lost. This page shows the new state now."

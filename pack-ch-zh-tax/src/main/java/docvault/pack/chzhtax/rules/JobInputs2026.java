@@ -1,7 +1,6 @@
 package docvault.pack.chzhtax.rules;
 
 import static docvault.pack.chzhtax.rules.Inputs2026.MAIN_JOB;
-import static docvault.pack.chzhtax.rules.Inputs2026.SIDE_JOB;
 import static docvault.pack.chzhtax.rules.LineInputs.line;
 
 import java.util.List;
@@ -18,6 +17,7 @@ final class JobInputs2026 {
         return List.of(
                 job(who, 1)
                         .paper("transport_pass", "amount")
+                        .always("transport_pass")
                         .asks(who.own("travel_kind"))
                         .entries(who.own("travel_ticket_cost"))
                         .build(),
@@ -37,10 +37,16 @@ final class JobInputs2026 {
                 job(who, 6).paper(SALARY, "canteen", MAIN_JOB).asks(who.own("meal_days")).build(),
                 job(who, 8).paper(SALARY, "canteen", MAIN_JOB).asks(who.own("meal_days")).build(),
                 job(who, 10).asks(who.own("shift_days")).build(),
-                job(who, 12).paper(SALARY, "net_salary", MAIN_JOB).build(),
-                job(who, 13).entries(who.own("job_costs_actual")).build(),
-                job(who, 16).paper(SALARY, "net_salary", SIDE_JOB).build(),
-                job(who, 17).entries(who.own("side_job_costs_actual")).build(),
+                job(who, 12).lines("income", who.code(100, 1)).build(),
+                job(who, 13)
+                        .entries(who.own("job_costs_actual"))
+                        .compared("income", who.code(100, 1))
+                        .build(),
+                job(who, 16).lines("income", who.code(102, 1)).build(),
+                job(who, 17)
+                        .entries(who.own("side_job_costs_actual"))
+                        .compared("income", who.code(102, 1))
+                        .build(),
                 jobTotal(who));
     }
 

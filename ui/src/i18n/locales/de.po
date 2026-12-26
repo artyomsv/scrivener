@@ -1779,3 +1779,11 @@ msgstr "Die App zeigt einen Wiederherstellungsschlüssel nie ein zweites Mal. Ei
 #. js-lingui-explicit-id
 msgid "setup.code_lost_old"
 msgstr "Dann nützt der alte Code nichts mehr. Löschen Sie ihn dort, wo Sie ihn gespeichert haben."
+
+#. js-lingui-explicit-id
+msgid "setup.changed"
+msgstr "Der Tresor hat sich geändert."
+
+#. js-lingui-explicit-id
+msgid "setup.changed_text"
+msgstr "Ein anderer Tab hat ihn geändert, oder eine Antwort ging verloren. Diese Seite zeigt jetzt den neuen Stand."

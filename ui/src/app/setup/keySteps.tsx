@@ -118,6 +118,8 @@ export function continueStep(
         submitLabel={text("action.unlock")}
         busyLabel={text("unlock.busy")}
         submitIcon="key"
+        // The vault of this code is being deleted.
+        isBlocked={isBusy}
         faultText={(stopped) => sentenceOf(text, stopped)}
         below={
           <Disclosure title={text("setup.code_lost")}>
@@ -126,7 +128,7 @@ export function continueStep(
               <p>{text("setup.code_lost_old")}</p>
               {/* Else the vault could open after it was deleted. */}
               {!isRunning && (
-                <Button busy={isBusy} onPress={() => void startAgain()}>
+                <Button busy={isBusy} onPress={() => void startAgain(true)}>
                   {text("setup.start_again")}
                 </Button>
               )}

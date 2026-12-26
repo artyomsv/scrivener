@@ -2,7 +2,7 @@ import { useState } from "react";
 import { ApiFault } from "../../api/apiError";
 import { startUnlockCheck } from "../../session/startCheck";
 import type { StartedCheck, VaultCodeProblem } from "../../session/vaultCode";
-import type { SetupPart } from "./parts";
+import type { NewCode } from "./useNewCode";
 
 export interface CodeCheck {
   /** Another valid code was entered. */
@@ -17,8 +17,7 @@ export interface CodeCheck {
 
 interface CodeCheckInput {
   methodId: () => string;
-  goTo: (part: SetupPart) => void;
-  readAgain: () => void;
+  newCode: NewCode;
 }
 
 /** Another tab has started again or has tested the code, or an answer got lost. */
@@ -31,8 +30,7 @@ export function isTestFailed(fault: unknown): boolean {
 /** Step 5 of part 01, section 9. It never gets the code. */
 export function useCodeCheck({
   methodId,
-  goTo,
-  readAgain,
+  newCode: { goTo, readAgain, dropReason },
 }: CodeCheckInput): CodeCheck {
   const [hasFailed, setFailed] = useState(false);
   const [isRunning, setRunning] = useState(false);
@@ -41,6 +39,7 @@ export function useCodeCheck({
     isRunning,
     startCheck: () => {
       setRunning(true);
+      dropReason();
       setFailed(false);
       return startUnlockCheck({
         purpose: "TEST_METHOD",
@@ -61,9 +60,9 @@ export function useCodeCheck({
       const { fault } = problem;
       setFailed(isTestFailed(fault));
       if (!(fault instanceof ApiFault)) return;
-      // Only an open vault can test a code, and only a tested code can open it.
-      if (fault.code === "vault_locked") goTo("ENDED");
-      if (CHANGED.includes(fault.code)) readAgain();
+      // The service looks at the vault before the code, so the code can be tested already.
+      if (fault.code === "vault_locked") readAgain("LOCKED");
+      if (CHANGED.includes(fault.code)) readAgain("CHANGED");
     },
     forget: () => {
       setFailed(false);
