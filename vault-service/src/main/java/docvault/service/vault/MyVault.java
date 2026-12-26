@@ -115,7 +115,8 @@ class MyVault {
         return view(tx, vault, Map.of());
     }
 
-    private VaultView view(Tx tx, VaultRow vault, Map<MethodId, UnlockMethodContentV1> known) {
+    private VaultView view(
+            Tx tx, VaultRow vault, Map<MethodId, Optional<UnlockMethodContentV1>> known) {
         return VaultView.of(
                 vault,
                 methods.all(tx, vault.ref()).stream()
