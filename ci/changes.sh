@@ -6,7 +6,8 @@
 #   ci/changes.sh push <before> <after>        files that differ between the two commits
 #   ci/changes.sh files <pull_request|push>    list from standard input, one path per line
 #   ci/changes.sh schedule <any> <any>         everything
-#   ci/changes.sh all                          everything, for a start by hand
+#   ci/changes.sh workflow_dispatch <any> <any>  everything
+#   ci/changes.sh all                          everything
 #
 # In a workflow, append the output to $GITHUB_OUTPUT and declare each name as an output of the job
 # "changes". ci/gate.sh reads these outputs.
@@ -96,6 +97,7 @@ paths=""
 case "$event/$#" in
   all/1) everything "asked for" ;;
   schedule/3) everything "a run by the clock" ;;
+  workflow_dispatch/3) everything "a start by hand" ;;
   files/2)
     event=$2
     [[ $event == pull_request || $event == push ]] || fail "unknown event '$event'"

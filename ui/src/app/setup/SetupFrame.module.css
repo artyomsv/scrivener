@@ -2,6 +2,8 @@
 .setup {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
+  /* On a short page, only the step grows. */
+  grid-template-rows: auto minmax(0, 1fr) auto;
 }
 
 .way {
@@ -61,6 +63,14 @@
   font-size: clamp(1.75rem, 1.3rem + 1.9vw, 2.75rem);
   letter-spacing: -0.035em;
   line-height: 1.04;
+}
+
+.large > h2 {
+  max-width: 12ch;
+  margin-bottom: var(--space-3);
+  font-size: clamp(2.5rem, 1.2rem + 5.6vw, 5.5rem);
+  letter-spacing: -0.045em;
+  line-height: 0.96;
 }
 
 /* Only a script gives it the focus. A ring would look like a control. */

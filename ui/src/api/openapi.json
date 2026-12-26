@@ -373,6 +373,17 @@
         ],
         "type": "object"
       },
+      "MethodChange": {
+        "properties": {
+          "label": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "label"
+        ],
+        "type": "object"
+      },
       "MethodKind": {
         "enum": [
           "VAULT_CODE",
@@ -390,14 +401,24 @@
       },
       "MethodView": {
         "properties": {
+          "contentDamaged": {
+            "type": "boolean"
+          },
           "createdAt": {
             "$ref": "#/components/schemas/Instant"
           },
           "id": {
             "$ref": "#/components/schemas/UUID"
           },
+          "keyNumber": {
+            "format": "int32",
+            "type": "integer"
+          },
           "kind": {
             "$ref": "#/components/schemas/MethodKind"
+          },
+          "label": {
+            "type": "string"
           },
           "lastUsedAt": {
             "$ref": "#/components/schemas/Instant"
@@ -1075,6 +1096,47 @@
         ],
         "x-idempotent": true,
         "x-needs": "S"
+      }
+    },
+    "/api/vault/methods/{methodId}": {
+      "patch": {
+        "operationId": "methodChange",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "methodId",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/UUID"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MethodChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MethodView"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "x-errors": [
+          "not_found"
+        ],
+        "x-needs": "V"
       }
     }
   }

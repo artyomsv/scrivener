@@ -40,8 +40,8 @@ export interface NewCode {
   /** Makes the vault if there is none, and shows a new code. */
   show: (hasVault: boolean) => Promise<void>;
   /**
-   * Deletes the empty vault and makes a new one. A tested code goes only if the page said so: with
-   * "isTested", the person knows that the code was tested, and has lost it.
+   * Deletes the empty vault and makes a new one. The page reads the vault first and does not delete a
+   * tested code that it sees. With "isTested", the person knows that the code was tested, and has lost it.
    */
   startAgain: (isTested?: boolean) => Promise<void>;
   startCheck: () => Promise<StartedCheck>;
@@ -81,7 +81,8 @@ export function useNewCode(): NewCode {
   const isMade = useRef(false);
   const methodId = useRef<string>(undefined);
   // The same key at a second try, so a lost answer makes no second vault and no second method.
-  const vaultKey = useRef(newKey());
+  // One for each kind of request: the service refuses a key that comes again with another body.
+  const vaultKeys = useRef({ make: newKey(), restart: newKey() });
   const methodKey = useRef(newKey());
 
   const setPart = useCallback((next: SetupPart) => {
@@ -118,9 +119,9 @@ export function useNewCode(): NewCode {
       method: "POST",
       json: restart ? { restart } : {},
       userAction: true,
-      idempotencyKey: vaultKey.current,
+      idempotencyKey: vaultKeys.current[restart ? "restart" : "make"],
     });
-    vaultKey.current = newKey();
+    vaultKeys.current = { make: newKey(), restart: newKey() };
     methodKey.current = newKey();
     isMade.current = true;
     methodId.current = undefined;
@@ -157,8 +158,7 @@ export function useNewCode(): NewCode {
             error instanceof ApiFault &&
             ["vault_exists", "state_conflict"].includes(error.code);
           if (!isElsewhere) throw error;
-          // Another tab has made the vault, and maybe it shows a code. "Start again" is a new request.
-          vaultKey.current = newKey();
+          // Another tab has made the vault, and maybe it shows a code.
           setPart("AGAIN");
         }
       }),

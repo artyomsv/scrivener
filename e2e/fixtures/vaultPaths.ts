@@ -6,17 +6,17 @@ import { expect } from "./listeners.ts";
 // section 9.
 
 const VAULT = "00000000-0000-4000-8000-000000000003";
-const METHODS = {
-  VAULT_CODE: "00000000-0000-4000-8000-000000000002",
-  RECOVERY_KEY: "00000000-0000-4000-8000-000000000004",
-};
+const CODE_METHOD = "00000000-0000-4000-8000-000000000002";
+/** Each new recovery key is a new method: the end of its ID is 101, 102 and so on. */
+const KEY_METHOD = "00000000-0000-4000-8000-000000000";
 const CHECK = "00000000-0000-4000-8000-000000000001";
 const DAY = "1970-01-01T00:00:00Z";
 const UNLOCK_KEY_BYTES = 32;
 
-type Kind = keyof typeof METHODS;
+type Kind = "VAULT_CODE" | "RECOVERY_KEY";
 
 interface Method {
+  id: string;
   state: "UNTESTED" | "ENROLLED" | "ACTIVE";
   /** The unlock key of the saved code or key. Another one has another unlock key. */
   key: string;
@@ -25,6 +25,7 @@ interface Method {
 interface AskedCheck {
   purpose: string;
   methodKind: Kind;
+  methodId?: string;
 }
 
 /** An answer that turnOnPages makes into a fault. */
@@ -86,6 +87,7 @@ export class VaultPaths {
   readonly calls: string[] = [];
   #state: "NO_VAULT" | "SETUP" | "LOCKED" | "OPEN";
   readonly #methods = new Map<Kind, Method>();
+  #madeKeys = 0;
   #check: AskedCheck = { purpose: "", methodKind: "VAULT_CODE" };
   #isClosed = false;
   #fault: Fault | undefined;
@@ -94,13 +96,23 @@ export class VaultPaths {
   /** With "isLeft", the user has left the page after the code was shown. */
   constructor(isLeft = false) {
     this.#state = isLeft ? "SETUP" : "NO_VAULT";
-    if (isLeft) this.#methods.set("VAULT_CODE", { state: "UNTESTED", key: "" });
+    if (isLeft) this.#put("VAULT_CODE", "UNTESTED");
   }
 
   /** The user has saved a code and comes back for its test, or with a tested code. */
   save(state: "ENROLLED" | "ACTIVE" = "ENROLLED"): void {
     this.#state = "SETUP";
-    this.#methods.set("VAULT_CODE", { state, key: "" });
+    this.#put("VAULT_CODE", state);
+  }
+
+  /** A new method in the place of the old one of its kind. */
+  #put(kind: Kind, state: Method["state"]): void {
+    if (kind === "RECOVERY_KEY") this.#madeKeys += 1;
+    const id =
+      kind === "VAULT_CODE"
+        ? CODE_METHOD
+        : KEY_METHOD + String(100 + this.#madeKeys);
+    this.#methods.set(kind, { id, state, key: "" });
   }
 
   /** The session of the vault ends in the set-up. */
@@ -190,9 +202,10 @@ export class VaultPaths {
     const fault = this.#takeFault();
     if (fault !== undefined) return { "TEST-fault": fault };
     // The set-up never replaces a vault code: "Start again" makes a new vault.
-    const isSecond = kind === "RECOVERY_KEY" && this.#methods.has(kind);
-    expect(others).toEqual(isSecond ? { replaces: METHODS[kind] } : {});
-    this.#methods.set(kind, { state: "UNTESTED", key: "" });
+    const old =
+      kind === "RECOVERY_KEY" ? this.#methods.get(kind)?.id : undefined;
+    expect(others).toEqual(old === undefined ? {} : { replaces: old });
+    this.#put(kind, "UNTESTED");
     return this.#methodView(kind);
   }
 
@@ -204,14 +217,18 @@ export class VaultPaths {
     if (this.#isClosed && asked.purpose !== "UNLOCK") {
       return { code: "vault_locked", status: 423 };
     }
-    const state = this.#methods.get(methodKind)?.state;
+    const { id, state } = this.#methods.get(methodKind) ?? {};
+    // Another tab has replaced this key.
+    if (asked.methodId !== undefined && asked.methodId !== id) {
+      return { code: "not_found", status: 404 };
+    }
     const isUnlock = this.#state === "LOCKED" || state === "ACTIVE";
     const next = state === "UNTESTED" ? "ENROL_METHOD" : "TEST_METHOD";
     const purpose = isUnlock ? "UNLOCK" : next;
     expect(asked).toEqual({
       purpose,
       methodKind,
-      ...(isUnlock ? {} : { methodId: METHODS[methodKind] }),
+      ...(isUnlock ? {} : { methodId: id }),
     });
     this.#check = { purpose, methodKind };
     return undefined;
@@ -226,9 +243,12 @@ export class VaultPaths {
       // An open vault without its recovery key stays in the set-up.
       if (this.#state === "LOCKED") this.#state = "OPEN";
     } else if (purpose === "ENROL_METHOD") {
-      this.#methods.set(methodKind, { state: "ENROLLED", key });
+      if (method !== undefined)
+        Object.assign(method, { state: "ENROLLED", key });
     } else if (method?.key === key) {
       method.state = "ACTIVE";
+      // With both, the vault is ready, and it is still open.
+      if (methodKind === "RECOVERY_KEY") this.#state = "OPEN";
     } else {
       return { "TEST-fault": { code: "method_test_failed", status: 422 } };
     }
@@ -260,7 +280,7 @@ export class VaultPaths {
       status: route.request().method() === "POST" ? 201 : 200,
       json: {
         id: VAULT,
-        state: "SETUP",
+        state: this.#state === "SETUP" ? "SETUP" : "ACTIVE",
         version: 1,
         methods: [...this.#methods.keys()].map((kind) =>
           this.#methodView(kind),
@@ -271,7 +291,7 @@ export class VaultPaths {
 
   #methodView(kind: Kind) {
     return {
-      id: METHODS[kind],
+      id: this.#methods.get(kind)?.id,
       kind,
       state: this.#methods.get(kind)?.state,
       createdAt: DAY,
@@ -282,7 +302,7 @@ export class VaultPaths {
     return {
       id: CHECK,
       vaultId: VAULT,
-      methodId: METHODS[this.#check.methodKind],
+      methodId: this.#methods.get(this.#check.methodKind)?.id,
       purpose: this.#check.purpose,
       expiresAt: DAY,
       state,
