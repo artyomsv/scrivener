@@ -1530,7 +1530,7 @@ msgstr "The next step is not ready yet."
 
 #. js-lingui-explicit-id
 msgid "setup.not_ready_text"
-msgstr "Your vault cannot be used until then. The next time, the set-up starts again with a new code."
+msgstr "Your vault code is tested and stays. Your vault cannot be used until then."
 
 #. js-lingui-explicit-id
 msgid "setup.step_missing"
@@ -1607,3 +1607,55 @@ msgstr "An open vault locks 15 minutes after your last action."
 #. js-lingui-explicit-id
 msgid "unlock.lost_all"
 msgstr "I lost all my keys"
+
+#. js-lingui-explicit-id
+msgid "setup.enter_code"
+msgstr "Enter the code that you saved"
+
+#. js-lingui-explicit-id
+msgid "setup.code_hidden"
+msgstr "The code is hidden now, and the field is empty."
+
+#. js-lingui-explicit-id
+msgid "setup.checking"
+msgstr "Checking the code..."
+
+#. js-lingui-explicit-id
+msgid "setup.new_code"
+msgstr "Make a new code"
+
+#. js-lingui-explicit-id
+msgid "setup.test_failed"
+msgstr "The code did not open the vault."
+
+#. js-lingui-explicit-id
+msgid "setup.test_failed_help"
+msgstr "It is not used. Is it an older code? Enter the newest one, or make a new code."
+
+#. js-lingui-explicit-id
+msgid "setup.why_check"
+msgstr "Why this check?"
+
+#. js-lingui-explicit-id
+msgid "setup.why_proof"
+msgstr "It proves that the code is saved and opens your vault. Only then the code counts."
+
+#. js-lingui-explicit-id
+msgid "setup.why_paste"
+msgstr "You can also paste or type the code. Small and large letters are equal."
+
+#. js-lingui-explicit-id
+msgid "setup.ended"
+msgstr "Your session ended for safety"
+
+#. js-lingui-explicit-id
+msgid "setup.ended_text"
+msgstr "Your code was not tested, so it does not open the vault. Start again: this deletes the empty vault and makes a new one. No document is lost, because the vault is empty."
+
+#. js-lingui-explicit-id
+msgid "setup.changed"
+msgstr "The vault has changed."
+
+#. js-lingui-explicit-id
+msgid "setup.changed_text"
+msgstr "Another tab has changed it, or an answer got lost. This page shows the new state now."

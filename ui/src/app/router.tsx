@@ -65,6 +65,8 @@ export function jumpWith(router: AppRouter): (page: ReactionPage) => void {
   return (page) => {
     const { pathname } = router.state.location;
     if (pathname === page) return;
+    // A vault without a tested code cannot be opened. The set-up says how to go on.
+    if (page === "/unlock" && pathname === "/setup") return;
     keepPathBefore(page, pathname);
     // Only the code login_required leads there.
     if (page === "/welcome") keepStartReason("LOGIN_ENDED");
