@@ -137,7 +137,7 @@ class DormantSessions {
 
     /**
      * What the service bound the key to. All values are those of the session row, so a changed row
-     * does not open. Both tests of the key then compare it with the row of the vault.
+     * does not open.
      */
     private static LockContext.Session contextOf(
             VaultRef vault, StoredSession session, Login login) {
