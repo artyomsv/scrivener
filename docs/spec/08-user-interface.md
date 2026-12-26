@@ -508,7 +508,7 @@ Each page sheet names only what is special. If a sheet says "common", this table
 5. "You need an account. Accounts are made by the operator." (FR-12)
 6. Footer: language switch, theme switch, Privacy, version.
 
-**Data:** `GET /api/public-config`, `GET /api/me`. Button: page load of `GET /api/auth/login`.
+**Data:** `GET /api/public-config`, `GET /api/me`. Button: page load of `GET /api/auth/login?ui_locales=…` with the language of the page, `de` or `en`.
 
 | State | Display |
 |---|---|
@@ -1243,7 +1243,7 @@ The word to type is translated ("LÖSCHEN"). **Calls:** `POST /api/account/delet
 |---|---|
 | `CLOSING`, waiting | "Your account is deleted on 1970-01-01." Button "Cancel the deletion". All other pages except those of 2.3 lead here |
 | `CLOSING`, running | "The deletion runs. It cannot be stopped." |
-| `fresh_login_required` | "Log in again to confirm that it is you." The button loads `GET /api/auth/login?prompt=login` (01, section 12.2). The return path brings the user back to this page |
+| `fresh_login_required` | "Log in again to confirm that it is you." The button loads `GET /api/auth/login?prompt=login&ui_locales=…` with the language of the page (01, section 12.2). The return path brings the user back to this page |
 | Without a vault | Only the way with the new login |
 
 ---
