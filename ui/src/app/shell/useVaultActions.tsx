@@ -14,7 +14,7 @@ export interface VaultWork {
   question: ReactElement;
 }
 
-/** What the buttons of LockState do. "Stay open" comes with its call: until then it is not shown. */
+/** What the buttons of LockState do. The ones for more time come from useLockWarning. */
 export function useVaultActions(isOpen: boolean): VaultWork {
   const client = useQueryClient();
   const text = useText();

@@ -1,6 +1,6 @@
 import type { ReactElement } from "react";
 import { createMemoryRouter, RouterProvider } from "react-router";
-import type { VaultTimes } from "../../design/domain/LockState";
+import type { VaultTimes } from "../../design/domain/vaultEnd";
 import { NotFoundPage } from "../NotFoundPage";
 import { NOT_FOUND, PAGES } from "../pages";
 import PrivacyPage from "../privacy/PrivacyPage";
@@ -13,6 +13,7 @@ import type { ShellNotice } from "../shell/shellNotice";
 const NO_WORK = (): void => undefined;
 const ACTIONS = {
   stayOpen: NO_WORK,
+  unlockAgain: NO_WORK,
   lockNow: NO_WORK,
   lockEverywhere: NO_WORK,
 };

@@ -174,13 +174,16 @@ describe("the state of the vault", () => {
     expect(stayOpen).toHaveBeenCalledOnce();
   });
 
-  it("offers more time in the last minutes, and names the total end", async () => {
+  it("offers more time in the last minutes, and at the total end only a new unlock", async () => {
+    const unlockAgain = vi.fn();
     await show("P05", "OPEN", {
       times: { ...TIMES, minutesLeft: 1, idleEnd: TIMES.totalEnd },
-      actions: { stayOpen: vi.fn() },
+      actions: { stayOpen: vi.fn(), unlockAgain },
     });
     screen.getByText("Locks in 1 minute in any case");
-    screen.getByRole("button", { name: "Stay open" });
+    expect(screen.queryByRole("button", { name: "Stay open" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Unlock again now" }));
+    expect(unlockAgain).toHaveBeenCalledOnce();
   });
 
   it("locked leads to the unlock page, but not on that page", async () => {

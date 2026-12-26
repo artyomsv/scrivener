@@ -1,12 +1,22 @@
 import type { QueryClient } from "@tanstack/react-query";
-import { apiFetch } from "../api/apiFetch";
 import { lockedPage } from "../session/lockedPage";
-import { endOf, keepEnds, userOf } from "./vaultTimes";
+import { sendActivity } from "./sendActivity";
+import { endOf, userOf } from "./vaultTimes";
 
 /** Moving the mouse alone does not count (part 08, section 4). */
 const EVENTS = ["keydown", "pointerdown", "wheel", "touchstart"] as const;
 
 const PAUSE_MILLISECONDS = 30_000;
+
+let holds = 0;
+
+/** Until the returned function is called, no event of this tab counts. */
+export function holdActivity(): () => void {
+  holds += 1;
+  return () => {
+    holds -= 1;
+  };
+}
 
 /**
  * Reading a long page makes no request, so the page itself says that a person is there. Returns the end.
@@ -24,20 +34,17 @@ export function watchActivity(client: QueryClient): () => void {
     if (isOver || lockedPage().isLocked) return;
     sentAt = performance.now();
     try {
-      const answer = await apiFetch("/api/vault/activity", {
-        method: "POST",
-        json: {},
-        userAction: true,
-      });
-      keepEnds(client, answer);
+      await sendActivity(client);
     } catch {
       // A lock has its own way. After any other fault, the next event tries again.
     }
   }
 
-  function hear({ isTrusted }: Event): void {
+  function hear(event: Event): void {
     // A script of the page can make events too.
-    if (!isTrusted) return;
+    if (!event.isTrusted || holds > 0) return;
+    // A key that is held down counts once. Else Escape would count after it has closed the warning.
+    if ("repeat" in event && event.repeat === true) return;
     isSeen = true;
     const pause = sentAt + PAUSE_MILLISECONDS - performance.now();
     timer ??= setTimeout(

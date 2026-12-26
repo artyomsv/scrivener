@@ -1,0 +1,4 @@
+/* The focus comes here only when the field is gone, and the notice has its own edge. */
+.notice:focus {
+  outline: 0;
+}

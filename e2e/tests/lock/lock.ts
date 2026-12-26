@@ -18,15 +18,30 @@ export class OpenVault {
   readonly polls: (string | undefined)[] = [];
   /** How often the page said that a person is there. */
   activities = 0;
+  /** The next activity calls get an error. */
+  isActivityBroken = false;
   #appState = "OPEN";
+  /** Undefined: each answer has a new end. */
+  #fixed: { idleEndsAt: string; totalEndsAt: string } | undefined;
 
   /** Another device or the end of the time. The page hears it only from a poll. */
   end(): void {
     this.#appState = "LOCKED";
   }
 
+  /** From now on the vault has these ends, until an action of the user or a new unlock. */
+  endIn(idleSeconds: number, totalSeconds = 3600): void {
+    const at = (seconds: number) =>
+      new Date(Date.now() + seconds * 1000).toISOString();
+    this.#fixed = {
+      idleEndsAt: at(Math.min(idleSeconds, totalSeconds)),
+      totalEndsAt: at(totalSeconds),
+    };
+  }
+
   #ends() {
     if (this.#appState !== "OPEN") return {};
+    if (this.#fixed !== undefined) return this.#fixed;
     const inMinutes = (minutes: number) =>
       new Date(Date.now() + minutes * 60_000).toISOString();
     return {
@@ -72,6 +87,10 @@ export class OpenVault {
     });
     await context.route("**/api/vault/activity", (route) => {
       this.activities += 1;
+      if (this.isActivityBroken) {
+        return route.fulfill({ json: {}, headers: { "X-Test": "lost" } });
+      }
+      if (this.#fixed !== undefined) this.endIn(900);
       return route.fulfill({
         json: {
           appState: this.#appState,

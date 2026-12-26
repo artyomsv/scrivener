@@ -62,6 +62,33 @@ async function lock(page: Page): Promise<void> {
   expect((await me(page)).appState).toBe("LOCKED");
 }
 
+interface Session {
+  id: string;
+  totalEndsAt: string;
+}
+
+/** The open sessions of this user, as the service has them. */
+function sessions(page: Page): Promise<Session[]> {
+  return page.evaluate(async () => {
+    const answer = await fetch("/api/vault/sessions");
+    return ((await answer.json()) as { items: Session[] }).items;
+  });
+}
+
+/** The page gets every answer of the service, but the end of this one session is near in it. */
+async function shorten(page: Page, { totalEndsAt }: Session): Promise<void> {
+  const near = new Date(Date.now() + 110_000).toISOString();
+  await page.route(/\/api\/(?:me|changes)(?:\?|$)/, async (route) => {
+    const response = await route.fetch();
+    const answer = (await response.json()) as Partial<Session>;
+    const isOld = answer.totalEndsAt === totalEndsAt;
+    await route.fulfill({
+      response,
+      json: isOld ? { ...answer, idleEndsAt: near, totalEndsAt: near } : answer,
+    });
+  });
+}
+
 /** The last step, after the test of the recovery key. */
 async function openNewVault(page: Page, user: TestUser): Promise<void> {
   await expect(
@@ -150,6 +177,33 @@ test(
         expect(await vaultCode.places()).toEqual([]);
       });
     }
+
+    await test.step("an unlock before the total end keeps the page and ends the old session", async () => {
+      const [old, ...others] = await sessions(page);
+      expect(others).toEqual([]);
+      if (old === undefined) throw new Error("The vault has no session");
+      await shorten(page, old);
+      await page.goto("/documents");
+      const dialog = page.getByRole("alertdialog");
+      await expect(dialog).toContainText("Your session ends soon");
+      await dialog
+        .getByRole("button", { name: "Unlock again now", exact: true })
+        .click();
+      await vaultCode.enter(
+        dialog.getByLabel("Vault code", { exact: true }),
+        "password app",
+        0,
+      );
+      await dialog.getByRole("button", { name: "Unlock", exact: true }).click();
+      await expect(dialog).toHaveCount(0);
+      await expect(page).toHaveURL(/\/documents$/);
+      const now = await sessions(page);
+      expect(now).toHaveLength(1);
+      expect(now[0]?.id).not.toBe(old.id);
+      expect((await me(page)).appState).toBe("OPEN");
+      expect(await vaultCode.places()).toEqual([]);
+      await page.unrouteAll({ behavior: "ignoreErrors" });
+    });
   },
 );
 

@@ -30,6 +30,7 @@ export interface Connection {
 
 let current: Connection = { isLost: false, lastGood: undefined };
 let askNow: (() => void) | undefined;
+let holds = 0;
 const watchers = new Set<() => void>();
 
 export function connection(): Connection {
@@ -51,6 +52,21 @@ function setConnection(next: Connection): void {
 /** The button "Try again" of the shell. */
 export function pollNow(): void {
   askNow?.();
+}
+
+/**
+ * While the browser gets a new vault session: a poll with the old cookie would say that the vault is locked,
+ * and the page would lose what the user typed. Returns the end, which asks at once.
+ */
+export function holdPolling(): () => void {
+  let isHeld = true;
+  holds += 1;
+  return () => {
+    if (!isHeld) return;
+    isHeld = false;
+    holds -= 1;
+    pollNow();
+  };
 }
 
 function isActive(value: unknown): boolean {
@@ -142,7 +158,8 @@ export function startPolling(
 
   function ask(): void {
     clearTimeout(timer);
-    if (isRunning || end.signal.aborted || document.hidden) return;
+    if (isRunning || holds > 0) return;
+    if (end.signal.aborted || document.hidden) return;
     isRunning = true;
     void call()
       .then((answer) => {

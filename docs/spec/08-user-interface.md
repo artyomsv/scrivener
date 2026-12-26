@@ -140,7 +140,7 @@ Each row is one lazy chunk. A chunk that is not needed is not loaded.
 | Chunk | Content |
 |---|---|
 | `start` | `app`, `api`, base primitives, P01, P32, error screens, and the texts of one language without those of the next two rows |
-| `unlock` | P03, the form for the vault code. Its texts have an own chunk for each language |
+| `unlock` | P03, the form for the vault code, also as a step of `D-LOCK-WARNING`. Its texts have an own chunk for each language |
 | `setup` | P02, QR code, print sheet. Its texts have an own chunk for each language, and it also loads the texts of `unlock` |
 | `documents` | P05, upload panel |
 | `review` | P06, P07, `PageViewer` |
@@ -325,7 +325,9 @@ After a lock, the page counts as locked until an unlock in this tab or the messa
 
 **Messages on the channel:** `locked`, `opened`, `logged-out`, `preferences`. They hold no content. After `locked`, a tab does the steps 1 to 7 without step 6; a tab that is locked already only asks `/api/me` again, as each tab does after `locked`. An answer from before an `opened` does not count as locked. "Lock now" sends `locked` before the call and again after its end: a tab that starts during the call does not hear the first message and can read `OPEN`. `logged-out` is sent at "Log out", at `login_required` and when `/api/me` says `ANONYMOUS`: a logout in a new tab (middle click) is seen only there. A tab that is `ANONYMOUS` itself ignores it, and so does a page that needs no login and knows no user. After `logged-out`, a tab clears all, deletes the return path and opens `/welcome` with "Your login ended."; a page that needs no login loads again. After `preferences`, a tab reads the theme and the language again. After `opened`, other tabs ask `/api/me`. The vault cookie belongs to the browser, so one unlock opens all tabs of this browser.
 
-**Activity.** A request has `userAction: true` only if a click, a key or a drop started it. Reading a long page makes no request. So if the page saw a real event (`isTrusted`: key, pointer, wheel, touch) since the last activity call, it sends `POST /api/vault/activity`, max once per 30 seconds (T, see [01](01-keys-and-sessions.md), section 10.3). No event, no call. Moving the mouse alone does not count. The page sends it only while it knows an end time of the vault and is not locked.
+**Activity.** A request has `userAction: true` only if a click, a key or a drop started it. Reading a long page makes no request. So if the page saw a real event (`isTrusted`: key, pointer, wheel, touch) since the last activity call, it sends `POST /api/vault/activity`, max once per 30 seconds (T, see [01](01-keys-and-sessions.md), section 10.3). No event, no call. Moving the mouse alone does not count. The page sends it only while it knows an end time of the vault and is not locked. A key that is held down counts once.
+
+While `D-LOCK-WARNING` is open, keys and clicks in this tab do not count as activity. Only "Stay open" or a new unlock makes the time longer. After Escape they count again, but not the Escape that closed the warning. Activity in another tab of the same browser still counts, and then the warning closes here with the next answer of the server.
 
 An import is one user action: only the start of the upload has the activity header, not each file.
 
@@ -428,9 +430,9 @@ Phone
 | Part | Content and behaviour |
 |---|---|
 | Skip link | First focus on each page. Goes to `main` |
-| Vault state button | `LockState`: icon and word "Open" with full minutes left until the nearer end time, or "Locked". From "Lock now" until the answer of the server it says "Locking the vault" (de: "Tresor wird gesperrt"), and after a failed call "Not sure if locked" (de: "Unklar, ob gesperrt"), both with the open lock. The other tabs say "Not sure if locked" also while the call runs. On a phone, the words are "Locking" and "Not sure" (de: "Wird gesperrt", "Unklar"). Without the end times from the server it shows only the word. Not shown before the user has a vault. The menu has: "Stay open", "Lock now", "Lock everywhere", the two end times, "Log out". The minutes are not announced |
+| Vault state button | `LockState`: icon and word "Open" with the minutes left until the nearer end time (a minute that has started counts), or "Locked". From "Lock now" until the answer of the server it says "Locking the vault" (de: "Tresor wird gesperrt"), and after a failed call "Not sure if locked" (de: "Unklar, ob gesperrt"), both with the open lock. The other tabs say "Not sure if locked" also while the call runs. On a phone, the words are "Locking" and "Not sure" (de: "Wird gesperrt", "Unklar"). Without the end times from the server it shows only the word. Not shown before the user has a vault. The menu has: "Stay open" ("Unlock again now" when the total time ends first), "Lock now", "Lock everywhere", the two end times, "Log out". The minutes are not announced |
 | Lock now | Always visible when the vault is open. A shortcut comes later with a key that no browser and no common password app uses |
-| Notice bar | One line, the most important one of: the vault was not locked; no connection; no more vault memory; key change is running ("New keys: 0 of 0 done"); AI limit at 80% or 100%; damaged method list; a new vault code or recovery key is not finished; recovery key was used, make a new one |
+| Notice bar | One line, the most important one of: the vault was not locked; "Stay open" failed and the warning is not open; no connection; no more vault memory; key change is running ("New keys: 0 of 0 done"); AI limit at 80% or 100%; damaged method list; a new vault code or recovery key is not finished; recovery key was used, make a new one |
 | Navigation | Real links in `nav`. The current page has `aria-current="page"`. Questions shows the number of open questions as text |
 | More (phone) | Search, Questions, Sources, Activity, Settings, Admin, Log out |
 | Locked or in set-up | Only links that work: Sources, Activity, Settings, Admin (only with a role), Privacy, Log out, and the button "Unlock". Before the user has a vault, "Set up your vault" is in its place. While the account is deleted, there is no Sources and no "Unlock". On a phone, Admin, Privacy and Log out are in More |
@@ -1286,14 +1288,18 @@ Opens 2 minutes (L03) before the nearer end time, in each visible tab.
 | | Idle time ends | Total time ends |
 |---|---|---|
 | Heading | Your vault locks soon | Your session ends soon |
-| Text | "It locks at 00:00, because nothing was done." | "It ends at 00:00, after 60 minutes. For more time, unlock again." |
+| Text | "It locks at 00:00, in 2 minutes, because nothing was done." | "It ends at 00:00, in 2 minutes, because a session lasts 60 minutes. For more time, unlock again." |
 | If there is unsaved input | "Unsaved input on this page will be lost." | same |
 | Primary | Stay open (`POST /api/vault/activity`) | Unlock again now (check `UNLOCK`) |
 | Second | Lock now | Lock now |
 
 - "Unlock again now" makes a new vault session while the page stays. The server then ends the old one (01, section 10.5). So the user keeps the page and the input. The other tabs get `opened` and stay open too. If it is refused, the old time goes on.
-- Escape closes the dialog and changes no time. The lock state button in the shell then shows the minutes.
-- The time is written as a clock time and as minutes. It is announced at opening and at 1 minute, not every second. Role `alertdialog`.
+- The form for the vault code is the next step of the same dialog, with the heading "Unlock again". The code goes away with the form: at the lock, at Escape and after an error. While the unlock runs, this tab does not poll: a poll with the old cookie would say that the vault is locked, and the page would lose its input. If the form cannot be loaded, the dialog says it, and the page stays.
+- At the total end there is no "Stay open", because it cannot help.
+- "Stay open" that fails, or gets no answer in 10 seconds (T): the dialog stays and says it. The page still locks at the end time.
+- Escape closes the dialog and changes no time. The lock state button in the shell then shows the minutes. If the end time is still the same at 1 minute, the dialog opens once more.
+- Until a page has a form that can hold unsaved input, the sentence about it is not shown.
+- The time is written as a clock time and as minutes. It is announced at opening and at 1 minute, and at no other time. Role `alertdialog`.
 - It opens above another dialog too (section 6.4). In the code only this dialog has the property `aboveDialogs` of `AlertDialog`.
 - Another tab that extends the time closes the dialog.
 

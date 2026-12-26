@@ -9,6 +9,8 @@ export interface UnlockFormProps {
   appName: string;
   /** The field has the focus when the page starts. */
   isPageStart: boolean;
+  /** The button stands outside of the form and names this ID, as in the footer of a dialog. */
+  formId?: string;
   /** The code has the right form, and the first request goes out. */
   onStarted: () => void;
   onOpened: () => void;
@@ -24,6 +26,7 @@ function startCheck(methodKind: SecretKind) {
 export function UnlockForm({
   appName,
   isPageStart,
+  formId,
   onStarted,
   onOpened,
   onStopped,
@@ -34,9 +37,13 @@ export function UnlockForm({
       use="UNLOCK"
       appName={appName}
       isPageStart={isPageStart}
-      submitLabel={text("action.unlock")}
-      busyLabel={text("unlock.busy")}
-      submitIcon="key"
+      {...(formId === undefined
+        ? {
+            submitLabel: text("action.unlock"),
+            busyLabel: text("unlock.busy"),
+            submitIcon: "key" as const,
+          }
+        : { formId })}
       startCheck={async (kind) => {
         onStarted();
         await lockCallEnd();

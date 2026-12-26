@@ -113,6 +113,10 @@ msgid "action.try_again"
 msgstr "Erneut versuchen"
 
 #. js-lingui-explicit-id
+msgid "action.unlock_again"
+msgstr "Jetzt noch einmal entsperren"
+
+#. js-lingui-explicit-id
 msgid "action.unlock"
 msgstr "Entsperren"
 
@@ -939,6 +943,50 @@ msgstr "Gesperrt"
 #. js-lingui-explicit-id
 msgid "vault.locked_help"
 msgstr "Ihre Anmeldung reicht nicht. Der Tresorcode öffnet ihn."
+
+#. js-lingui-explicit-id
+msgid "warning.idle"
+msgstr "Ihr Tresor wird bald gesperrt"
+
+#. js-lingui-explicit-id
+msgid "warning.total"
+msgstr "Ihre Sitzung endet bald"
+
+#. js-lingui-explicit-id
+msgid "warning.form"
+msgstr "Noch einmal entsperren"
+
+#. js-lingui-explicit-id
+msgid "warning.idle_help"
+msgstr "Er wird um {time} gesperrt, in {minutes, plural, one {# Minute} other {# Minuten}}, weil nichts getan wurde."
+
+#. js-lingui-explicit-id
+msgid "warning.total_help"
+msgstr "Sie endet um {time}, in {minutes, plural, one {# Minute} other {# Minuten}}, weil eine Sitzung 60 Minuten dauert. Für mehr Zeit entsperren Sie noch einmal."
+
+#. js-lingui-explicit-id
+msgid "warning.stay_silent"
+msgstr "Der Server hat nicht geantwortet."
+
+#. js-lingui-explicit-id
+msgid "warning.stay_failed"
+msgstr "Der Server hat mit einem Fehler geantwortet."
+
+#. js-lingui-explicit-id
+msgid "warning.stay_help"
+msgstr "Die Endzeit Ihres Tresors ist gleich geblieben. Versuchen Sie es erneut."
+
+#. js-lingui-explicit-id
+msgid "warning.no_form"
+msgstr "Das Formular für den Tresorcode wurde nicht geladen."
+
+#. js-lingui-explicit-id
+msgid "warning.no_form_help"
+msgstr "Ihr Tresor bleibt bis zu seiner Endzeit offen. Danach entsperren Sie ihn auf der Entsperrseite."
+
+#. js-lingui-explicit-id
+msgid "warning.opening"
+msgstr "Tresor wird geöffnet..."
 
 #. js-lingui-explicit-id
 msgid "lock.everywhere_question"

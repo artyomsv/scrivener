@@ -4,7 +4,7 @@ import { makeQueryClient } from "../api/queryClient";
 import { connectSession } from "../api/sessionPort";
 import { endPageLock, setLockedPage } from "../session/lockedPage";
 import { meQuery } from "./startQueries";
-import { watchActivity } from "./watchActivity";
+import { holdActivity, watchActivity } from "./watchActivity";
 
 const END = "1970-01-01T00:15:00Z";
 const LATER = "1970-01-01T00:20:00Z";
@@ -25,8 +25,8 @@ function user(idleEndsAt: string) {
 }
 
 /** A script cannot make an event that is trusted, so the test calls the listener itself. */
-function act(name: string, isTrusted = true): void {
-  hear.get(name)?.({ isTrusted } as Event);
+function act(name: string, isTrusted = true, repeat = false): void {
+  hear.get(name)?.({ isTrusted, repeat } as unknown as Event);
 }
 
 beforeEach(() => {
@@ -85,6 +85,26 @@ it("an event of a script does not count", async () => {
   act("keydown", false);
   await vi.advanceTimersByTimeAsync(60_000);
   expect(sent).toEqual([]);
+});
+
+it("a key that is held down counts once", async () => {
+  act("keydown");
+  await vi.advanceTimersByTimeAsync(0);
+  act("keydown", true, true);
+  await vi.advanceTimersByTimeAsync(60_000);
+  expect(sent).toHaveLength(1);
+});
+
+it("nothing counts while the lock warning is open", async () => {
+  const end = holdActivity();
+  act("keydown");
+  act("pointerdown");
+  await vi.advanceTimersByTimeAsync(60_000);
+  expect(sent).toEqual([]);
+  end();
+  act("keydown");
+  await vi.advanceTimersByTimeAsync(0);
+  expect(sent).toHaveLength(1);
 });
 
 it("a locked page sends nothing", async () => {
