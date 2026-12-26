@@ -87,6 +87,7 @@ Source: [section 29](spec/04-jobs-and-sandbox.md#29-not-verified).
 | Admission policy on sub-paths of pods, and optional CEL fields on the chosen cluster | Slice 20 |
 | Name lookups in an `internal` Docker network fail. They failed in all 100 rounds of the trial with Docker 28.0.4, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51468600946)). Open: the probe in Java | Slice 7 |
 | The probe sees a wall that opens late or not at all. Works on Docker in 20 of 20 starts per case, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51468600946)). Open: k3s and gVisor | Spike 2, E02-13 |
+| The memory of `main` is closed for its workers, and no process of a worker stays (04, section 20.2). Tested as a program on Linux. Open: the real container, k3s and gVisor | The first runs of the image with gVisor, and T-SBX-10 |
 | gVisor with memory volumes: speed and memory accounting, also for RapidOCR with 40 pages. Without gVisor: [record](spikes/spike-2-ocr.md) | Spike 2 |
 | Signature claim that many nodes can read on the chosen cluster | Part 09 |
 | Field names of the pod name and pod UID in the answer of the Kubernetes token check (section 9) | Slice 20 |
