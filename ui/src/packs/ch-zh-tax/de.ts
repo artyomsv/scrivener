@@ -575,7 +575,9 @@ export const de: Record<string, string> = {
   "ch-zh-tax.note.own_entry_only": "Ihre Eingabe, ohne Berechnung.",
   "ch-zh-tax.note.answer_missing": "Für diese Zeile fehlt eine Antwort.",
   "ch-zh-tax.note.paper_twice":
-    "Prüfen: Zwei Belege desselben Ausstellers können denselben Betrag zeigen, zum Beispiel für das Jahr und für einen Monat. Er wäre dann doppelt gezählt.",
+    "Prüfen: Zwei Belege desselben Ausstellers oder zwei Beträge auf einem Beleg können dasselbe Geld zeigen, zum Beispiel für das Jahr und für einen Monat. Es wäre dann doppelt gezählt.",
+  "ch-zh-tax.note.part_missing":
+    "Eine andere Zeile, die es hier braucht, hat noch keinen Betrag.",
   "ch-zh-tax.note.part_year":
     "Nicht unterstützt: Steuerpflicht nur für einen Teil des Jahres in Zürich.",
   "ch-zh-tax.note.list_value_missing":
@@ -635,4 +637,29 @@ export const de: Record<string, string> = {
   "ch-zh-tax.step.percent": "Anteil in Prozent",
   "ch-zh-tax.step.pillar3a_full":
     "Ordentlicher Beitrag an die Säule 3a, verglichen mit dem Grenzbetrag",
+  "ch-zh-tax.note.premium_reduction":
+    "Die Prämienverbilligung ist nicht klar: Ihr Betrag fehlt, oder der Beleg sagt nicht, ob sie schon berücksichtigt ist.",
+  "ch-zh-tax.note.premium_reduction_high":
+    "Die Prämienverbilligung ist höher als die bezahlten Prämien.",
+  "ch-zh-tax.note.premium_fund_contradicts":
+    "Prüfen: Ein Beleg oder Ihre Eingabe zeigt Beiträge an die 2. Säule oder die Säule 3a, Ihre Antwort ist Nein.",
+  "ch-zh-tax.note.premium_kind":
+    "Auf einer Prämienrechnung fehlt die Art der Versicherung, oder niemand hat sie geprüft: Unfall oder Leben.",
+  "ch-zh-tax.note.premium_amount":
+    "Auf einem Beleg fehlt der Betrag der Prämie. Ohne ihn wäre die Summe zu tief.",
+  "ch-zh-tax.note.premium_person":
+    "Prüfen: Ein Beleg nennt eine Person, die nicht in dieser Steuererklärung steht oder für die kein Abzug besteht.",
+  "ch-zh-tax.note.premium_interest":
+    "Ein Bankbeleg oder Ihre Eingabe zeigt Erträge, aber nicht, wie viel davon Zinsen von Sparkapitalien sind. Bitte prüfen und den Betrag selbst eingeben.",
+  "ch-zh-tax.note.premium_children":
+    "Der Kinderabzug passt zu keiner Zahl von Kindern. Davon hängt der maximale Abzug ab.",
+  "ch-zh-tax.note.premium_supported":
+    "Nicht klar, für wie viele Personen der Abzug für unterstützte Personen gilt. Davon hängt der maximale Abzug ab.",
+  "ch-zh-tax.step.transfer": "Übertrag aus dem Formular",
+  "ch-zh-tax.step.premium_base":
+    "Maximaler Abzug ohne Kinder und unterstützte Personen",
+  "ch-zh-tax.step.premium_child":
+    "Zusätzlicher Abzug im Verhältnis zum Kinderabzug",
+  "ch-zh-tax.step.premium_supported":
+    "Zusätzlicher Abzug für eine unterstützte Person",
 };

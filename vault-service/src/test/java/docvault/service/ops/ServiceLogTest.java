@@ -39,7 +39,7 @@ class ServiceLogTest {
     private String internal;
 
     @BeforeEach
-    void chooseThePorts() throws IOException {
+    void chooseThePorts() {
         int healthPort = BuiltService.freePort();
         int publicPort = BuiltService.freePort();
         int internalPort = BuiltService.freePort();

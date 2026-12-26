@@ -36,8 +36,6 @@ jobs:
       ui: ${{ steps.filter.outputs.ui }}
       docproc: ${{ steps.filter.outputs.docproc }}
       made-files: ${{ steps.filter.outputs.made-files }}
-      cluster: ${{ steps.filter.outputs.cluster }}
-      chart-install: ${{ steps.filter.outputs.chart-install }}
       # The same paths as the images, because it tests how their files are built.
       build-test: ${{ steps.filter.outputs.images }}
     steps:
@@ -407,36 +405,6 @@ jobs:
         run: ci/test-build.sh
 
   # Until cluster.yml takes over (E36-10). It looks at the text of the chart and starts no cluster.
-  cluster:
-    needs: changes
-    if: needs.changes.outputs.cluster == 'true'
-    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: The chart keeps its rules and its test finds planted faults
-        run: ci/test-chart.sh
-
-  # Also until cluster.yml takes over. It builds our images and pushes nothing.
-  chart-install:
-    needs: changes
-    if: needs.changes.outputs.chart-install == 'true'
-    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
-    timeout-minutes: 25
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      # nosemgrep: yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag an own action of this commit
-      - uses: $/.github/actions/setup-java
-      # nosemgrep: yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag an own action of this commit
-      - uses: $/.github/actions/setup-node
-      - name: Build the images of the chart
-        run: ci/build.sh
-      - name: The chart starts on a cluster, and only the permitted network paths are open
-        run: ci/test-cluster.sh
 
   # The required check. Every other job is in "needs", and there is no other "if".
   # ci/gate-needs.sh checks the list.
@@ -452,8 +420,6 @@ jobs:
       - ui
       - docproc
       - made-files
-      - cluster
-      - chart-install
       - build-test
     if: always()
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
@@ -475,15 +441,17 @@ jobs:
         run: |
           printf '\n### Jobs\n\n' >>"$GITHUB_STEP_SUMMARY"
           ci/gate.sh <<<"$NEEDS" | sed 's/^/    /' | tee -a "$GITHUB_STEP_SUMMARY"
-      # GitHub asks only for the checks in its settings, and the owner adds "images gate" there by hand.
-      # Until then, this step stops the merge. It is in the last job, so it waits only for the rest, and
-      # it does not start when a job above is red.
-      - name: The gate of images.yml is green for the same commit
+      # GitHub asks only for the checks in its settings, and the owner adds "images gate" and "cluster gate"
+      # there by hand. Until then, this step stops the merge. "cluster gate" runs only on a pull request.
+      # It is in the last job, so it waits only for the rest, and it does not start when a job above is red.
+      - name: The gates of images.yml and cluster.yml are green for the same commit
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          place=()
-          if [[ $EVENT == pull_request ]]; then place=(--pull-request); fi
-          printf '\n### Images\n\n' >>"$GITHUB_STEP_SUMMARY"
-          ci/merge-check.sh --wait 25 --only "images gate" "${place[@]}" "$HEAD" |
-            sed 's/^/    /' | tee -a "$GITHUB_STEP_SUMMARY"
+          place=() gates=("images gate")
+          if [[ $EVENT == pull_request ]]; then place=(--pull-request) gates+=("cluster gate"); fi
+          printf '\n### Other gates\n\n' >>"$GITHUB_STEP_SUMMARY"
+          for gate in "${gates[@]}"; do
+            ci/merge-check.sh --wait 25 --only "$gate" "${place[@]}" "$HEAD" |
+              sed 's/^/    /' | tee -a "$GITHUB_STEP_SUMMARY"
+          done
