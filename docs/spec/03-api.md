@@ -293,7 +293,7 @@ interface SessionView {
 | POST `/api/account/deletion` | L, **I**, F `DELETE_ACCOUNT` optional | `{}` | 202 `AccountView`. With a check: `RUNNING`. Without: `PLANNED`, 7 days (L07) | `fresh_login_required` (no check, and login older than L06), `state_conflict` |
 | DELETE `/api/account/deletion` | L | - | `AccountView` | `state_conflict` (already runs) |
 | POST `/api/vault` | L, **I** | `{ restart?: true }`. No name: no key exists yet. `restart` deletes an own vault in `SETUP` and makes a new one, for a user who lost the vault code during the set-up | 201 `VaultView`, state `SETUP` | `vault_exists` (without `restart`, or the vault is not in `SETUP`) |
-| GET `/api/vault` | S | - | `VaultView` | - |
+| GET `/api/vault` | S | - | `VaultView` | `method_list_damaged`, `vault_capacity_reached` (both only when it opens the vault again after a restart, step 8 of the checks) |
 | PATCH `/api/vault` | V | `{ version, name?, jurisdiction?, persons? }`. `persons` replaces the list; max 20 | `VaultView` | `state_conflict` (a removed person is still used by a document) |
 | GET `/api/vault/key-change` | V | - | `KeyChangeView` of the newest change | `not_found` |
 | POST `/api/vault/key-change` | V, F `LOST_METHOD` | `{}`. The user replaces the lost method first; this call then gives all data new keys and removes no method | 202 `KeyChangeView`, `REENCRYPT`. All other vault sessions end | `key_change_running`, `method_list_damaged` |
@@ -322,7 +322,7 @@ interface NewMethod {
 
 | Method and path | State | Request | Answer | Special errors |
 |---|---|---|---|---|
-| POST `/api/vault/checks` | S | `StartCheck`. `methodId` is required for `ENROL_METHOD` and `TEST_METHOD`; for all other purposes the service takes the `ACTIVE` method of this kind | 201 `CheckView`, state `STARTED` | `not_found` (`methodId` is no method of this vault, for each purpose), `vault_locked` (the purpose needs an open vault), `state_conflict` (no method of this kind has the right state) |
+| POST `/api/vault/checks` | S | `StartCheck`. `methodId` is required for `ENROL_METHOD` and `TEST_METHOD`; for all other purposes the service takes the `ACTIVE` method of this kind | 201 `CheckView`, state `STARTED` | `not_found` (`methodId` is no method of this vault, for each purpose), `vault_locked` (the purpose needs an open vault), `state_conflict` (no method of this kind has the right state), `method_list_damaged` and `vault_capacity_reached` (both only when it opens the vault again after a restart) |
 | PUT `/api/vault/checks/{checkId}/unlock-key` | S | Raw, exactly 32 bytes | `CheckView`, state `PASSED` or `USED`. `UNLOCK`, and the first `ENROL_METHOD` in `SETUP`, also set the vault cookie. A passed `TEST_METHOD` of a replacement also starts `RELOCK` and ends all other vault sessions | `check_expired`, `vault_locked`, `unlock_failed`, `method_test_failed`, `key_change_running`, `method_list_damaged`, `vault_capacity_reached`, `state_conflict` |
 | POST `/api/vault/methods` | S in `SETUP`, else V with F `REPLACE_VAULT_CODE` or `REPLACE_RECOVERY_KEY`, by `kind`; also in `SETUP` when the call removes an `ENROLLED` method; **I** | `NewMethod` | 201 `MethodView`, `UNTESTED` | `not_found` (`replaces` is no method of this vault), `key_change_running`, `method_list_damaged`, `vault_locked` (the call needs the open vault), `state_conflict` (`replaces` is missing or names a wrong method) |
 | PATCH `/api/vault/methods/{methodId}` | V | `{ label }`, 1 to 200 characters. No version: the last change wins | `MethodView` | `not_found` |

@@ -4,13 +4,14 @@ import static docvault.service.session.RequestSessionTest.OPEN;
 import static docvault.service.session.RequestSessionTest.assertRefused;
 import static docvault.service.session.SessionAfterRestartTest.alarms;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import docvault.arch.Covers;
 import docvault.service.account.TestBrowser;
 import docvault.service.account.TestUsers;
 import docvault.service.db.Binder;
 import docvault.service.db.PoolSettings;
+import docvault.service.db.RowLocks;
+import docvault.service.db.SessionRows;
 import docvault.service.log.LogLines;
 import docvault.service.ops.TestCertificate;
 import docvault.service.vault.TestUnlock;
@@ -54,6 +55,9 @@ class DamagedAfterRestartTest {
     private static final String OTHER_KEY =
             "UPDATE vault.unlock_method SET public_key = decode(repeat('00', 32), 'hex')"
                     + " WHERE kind = 'RECOVERY_KEY'";
+
+    private static final String LOCK_METHODS =
+            "LOCK TABLE vault.unlock_method IN ACCESS EXCLUSIVE MODE";
 
     private static TestUsers users;
     private static TestVaults rows;
@@ -175,6 +179,49 @@ class DamagedAfterRestartTest {
     @RepeatedTest(5)
     void requestsAtTheSameTimeNeverOpenADamagedVault() throws Exception {
         change(OTHER_KEY);
+
+        List<Integer> statuses = atTheSameTime();
+
+        assertEquals(List.of(409, 423, 423, 423), statuses, "one request ended the session");
+        assertOneAlarm();
+    }
+
+    @RepeatedTest(5)
+    void requestsAtTheSameTimeGiveOneAlarmForAChangedSession() throws Exception {
+        SessionRows.set(user, "total_ends_at = total_ends_at + interval '1 second'");
+
+        assertEquals(List.of(423, 423, 423, 423), atTheSameTime());
+
+        assertOneAlarm();
+    }
+
+    /**
+     * Another request opens the vault after this one has looked for it. A lock of the table that
+     * the tests of the key read first gives the time for it.
+     */
+    @Test
+    void aVaultThatIsOpenWithAnotherKeyIsDamaged() throws Exception {
+        try (ExecutorService thread = Executors.newSingleThreadExecutor()) {
+            Future<HttpResponse<String>> answer =
+                    rows.asUser(
+                            user,
+                            tx -> {
+                                tx.update(LOCK_METHODS, Binder.NONE);
+                                Future<HttpResponse<String>> sent =
+                                        thread.submit(() -> browser.get(OPEN));
+                                RowLocks.untilOneWaits();
+                                vaults.open(TestVaults.mine(tx), user, SessionProbe.KEY, () -> {});
+                                return sent;
+                            });
+
+            assertRefused(409, "method_list_damaged", answer.get());
+        }
+        assertEquals(1, opened.getAndSet(0));
+        assertOneAlarm();
+    }
+
+    /** The status of each answer, the lowest one first. */
+    private List<Integer> atTheSameTime() throws Exception {
         int count = 4;
         CyclicBarrier together = new CyclicBarrier(count);
         List<Future<HttpResponse<String>>> answers = new ArrayList<>();
@@ -188,13 +235,14 @@ class DamagedAfterRestartTest {
             }
         }
 
-        int damaged = 0;
+        List<Integer> statuses = new ArrayList<>();
         for (Future<HttpResponse<String>> answer : answers) {
-            int status = answer.get().statusCode();
-            assertTrue(Set.of(409, 423).contains(status), answer.get()::body);
-            damaged += status == 409 ? 1 : 0;
+            statuses.add(answer.get().statusCode());
         }
-        assertEquals(1, damaged, "one request ended the session");
+        return statuses.stream().sorted().toList();
+    }
+
+    private void assertOneAlarm() {
         assertEquals(
                 List.of("VAULT_LOCKED UNLOCK_FAILED " + session, "SECURITY_ALARM - " + session),
                 logAfterTheUnlock());
@@ -225,7 +273,7 @@ class DamagedAfterRestartTest {
     }
 
     /** For a place that permits no checked exception. */
-    private static <T> T done(Callable<T> work) {
+    static <T> T done(Callable<T> work) {
         try {
             return work.call();
         } catch (Exception e) {

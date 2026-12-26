@@ -6,12 +6,17 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 
 /**
  * T-ARC-41: only named classes use an open vault without the session of a request (part 01, section
  * 11.1). That form of withVault is for background work: any session of the vault permits it. In a
- * path it would open the vault for a browser that has not unlocked it.
+ * path it would open the vault for a browser that has not unlocked it. The inner method inUse asks
+ * for no session at all, so only KeyExchange calls it, and it asks itself.
+ *
+ * <p>The rule reads names in a text. It does not see a call through reflection, or a new method in
+ * OpenVaults.java that passes the use on. A change of that file needs a second reader anyway.
  */
 @Covers("NFR-10")
 class BackgroundVaultUseTest extends ArchitectureTest {
@@ -21,8 +26,17 @@ class BackgroundVaultUseTest extends ArchitectureTest {
     /** It declares both forms. */
     private static final String OWNER = SERVICE + "session/OpenVaults.java";
 
+    private static final String WITHOUT_A_SESSION = "withVault without a session";
+    private static final String WITHOUT_A_CHECK = "inUse without a check of the session";
+
     /** A new entry needs a security review first. Its reason names the background work. */
     private static final List<Allowed> BACKGROUND_WORK = List.of();
+
+    private static final Allowed KEY_CHANGE =
+            new Allowed(
+                    SERVICE + "session/KeyExchange.java",
+                    WITHOUT_A_CHECK,
+                    "It asks for the session of the request in the same transaction");
 
     /** The vault, the session and the work. */
     private static final int WITH_A_SESSION = 3;
@@ -30,6 +44,8 @@ class BackgroundVaultUseTest extends ArchitectureTest {
     /** A method reference does not show which form it means. */
     private static final Pattern USE =
             Pattern.compile("::\\s*withVault\\b|\\bwithVault\\s*(?<call>\\()");
+
+    private static final Pattern INNER_USE = Pattern.compile("(?:::\\s*|\\b)inUse\\b");
 
     /** Its comma is not between two arguments. The arrow of a lambda is no end of it. */
     private static final Pattern TYPE_ARGUMENTS = Pattern.compile("<[\\w\\s.,?&\\[\\]]*>");
@@ -48,13 +64,18 @@ class BackgroundVaultUseTest extends ArchitectureTest {
                         fault("vaults.withVault(id, /* session, */ work);"),
                         fault("vaults.withVault(id, b(\"c, d\"));"),
                         fault("BiFunction<VaultId, VaultWork<A>, A> b = vaults::withVault;"),
+                        fault("vaults.inUse(vaults.listed(id), work);"),
+                        fault("BiFunction<OpenVault, VaultWork<A>, A> b = vaults::inUse;"),
+                        new PlantedFault(
+                                SERVICE + "session/B.java",
+                                "class B { void a() { vaults.inUse(vault, work); } }\n"),
                         new PlantedFault(
                                 SERVICE + "session/A.java",
                                 "class A { void a() { vaults.withVault(id, work); } }\n"),
                         new PlantedFault(
                                 "TEST-module/src/main/java/docvault/test/A.java",
                                 "class A { void a() { vaults.withVault(id, work); } }\n")),
-                BACKGROUND_WORK);
+                Stream.concat(BACKGROUND_WORK.stream(), Stream.of(KEY_CHANGE)).toList());
     }
 
     private static PlantedFault fault(String statement) {
@@ -100,9 +121,12 @@ class BackgroundVaultUseTest extends ArchitectureTest {
                 while (use.find()) {
                     boolean isCall = use.group("call") != null;
                     if (!isCall || arguments(code, use.end()) != WITH_A_SESSION) {
-                        findings.add(
-                                Finding.at(path, code, use.start(), "withVault without a session"));
+                        findings.add(Finding.at(path, code, use.start(), WITHOUT_A_SESSION));
                     }
+                }
+                Matcher inner = INNER_USE.matcher(code);
+                while (inner.find()) {
+                    findings.add(Finding.at(path, code, inner.start(), WITHOUT_A_CHECK));
                 }
             }
         }

@@ -43,7 +43,7 @@ class DormantSessions {
     /** The key is closed at the end of the request. */
     private record Right(VaultRef vault, KeyBytes vaultKey) implements Outcome {}
 
-    private record Failed(VaultId vault, ErrorCode code) implements Outcome {}
+    private record Failed(VaultId vault, Optional<AlarmKind> alarm) implements Outcome {}
 
     /** The session has ended, or another request has opened the vault. */
     private record NothingToDo() implements Outcome {}
@@ -87,7 +87,7 @@ class DormantSessions {
                 VaultCookie.read(context).orElseThrow(() -> new Refusal(ErrorCode.VAULT_LOCKED))) {
             switch (sql.asUser(tx -> test(tx, login, name, sessionSecret, vaultKeys))) {
                 case Right(VaultRef vault, KeyBytes vaultKey) -> open(vault, login, vaultKey);
-                case Failed(VaultId vault, ErrorCode code) -> afterFailure(vault, code);
+                case Failed(VaultId vault, Optional<AlarmKind> alarm) -> afterFailure(vault, alarm);
                 case NothingToDo() -> {}
             }
         } finally {
@@ -108,45 +108,47 @@ class DormantSessions {
             return new NothingToDo();
         }
         VaultRef ref = vault.get();
-        Optional<KeyBytes> found =
-                session.get().vault().equals(ref.id()) && session.get().hasKeyOfItsVault()
-                        ? openKey(tx, ref, session.get(), login, name, sessionSecret)
-                        : Optional.empty();
+        if (session.get().epoch() < ref.epoch()) {
+            // A key change is a normal reason, so this is no alarm.
+            lock.end(tx, name, LockReason.UNLOCK_FAILED);
+            return new Failed(ref.id(), Optional.empty());
+        }
+        Optional<byte[]> locked = keys.lockedVaultKey(tx, name.lookupId(), name.sid());
+        if (locked.isEmpty()) {
+            // A lock came between the two reads.
+            return new NothingToDo();
+        }
+        LockContext.Session bound = contextOf(ref, session.get(), login);
+        Optional<KeyBytes> found = SessionKeys.open(sessionSecret, locked.get(), bound);
         if (found.isEmpty()) {
-            return fail(tx, ref, name, ErrorCode.VAULT_LOCKED);
+            return alarm(tx, ref, name, session.get(), AlarmKind.SESSION_ROW_DAMAGED);
         }
         KeyBytes vaultKey = found.get();
         vaultKeys.add(vaultKey);
-        if (!proofs.isRight(tx, vaultKey) || vaults.hasOtherKey(ref, vaultKey)) {
-            Outcome failed = fail(tx, ref, name, ErrorCode.METHOD_LIST_DAMAGED);
-            log.add(tx, alarmLine(session.get().id().value()));
-            return failed;
-        }
-        return new Right(ref, vaultKey);
+        // Another request can open the vault after the look above.
+        return proofs.isRight(tx, vaultKey) && !vaults.hasOtherKey(ref, vaultKey)
+                ? new Right(ref, vaultKey)
+                : alarm(tx, ref, name, session.get(), AlarmKind.METHOD_LIST_DAMAGED);
     }
 
-    private Optional<KeyBytes> openKey(
-            Tx tx,
-            VaultRef vault,
-            StoredSession session,
-            Login login,
-            SessionName name,
-            KeyBytes sessionSecret) {
-        LockContext.Session bound =
-                new LockContext.Session(
-                        vault.id().value(),
-                        session.id().value(),
-                        login.sub(),
-                        login.sid(),
-                        vault.epoch(),
-                        session.ends().totalEndsAt());
-        return keys.lockedVaultKey(tx, name.lookupId(), name.sid())
-                .flatMap(locked -> SessionKeys.open(sessionSecret, locked, bound));
+    /** What the service bound the key to. A changed row does not open. */
+    private static LockContext.Session contextOf(
+            VaultRef vault, StoredSession session, Login login) {
+        return new LockContext.Session(
+                vault.id().value(),
+                session.id().value(),
+                login.sub(),
+                login.sid(),
+                vault.epoch(),
+                session.ends().totalEndsAt());
     }
 
-    private Outcome fail(Tx tx, VaultRef vault, SessionName name, ErrorCode code) {
+    /** The row goes away with its alarm, so there is one alarm for a row and not for a request. */
+    private Outcome alarm(
+            Tx tx, VaultRef vault, SessionName name, StoredSession session, AlarmKind kind) {
         lock.end(tx, name, LockReason.UNLOCK_FAILED);
-        return new Failed(vault.id(), code);
+        log.add(tx, alarmLine(session.id().value()));
+        return new Failed(vault.id(), Optional.of(kind));
     }
 
     private static AccessEvent alarmLine(UUID session) {
@@ -169,14 +171,17 @@ class DormantSessions {
         }
     }
 
-    /** After the commit, because a transaction can run twice. */
-    private void afterFailure(VaultId vault, ErrorCode code) {
+    /**
+     * After the commit, because a transaction can run twice. Only a damaged vault has an answer of
+     * its own. The caller finds no session for the rest.
+     */
+    private void afterFailure(VaultId vault, Optional<AlarmKind> alarm) {
         vaults.dropWithoutSession(vault);
-        if (code == ErrorCode.METHOD_LIST_DAMAGED) {
-            SafeLog.warn(
-                    LogEvent.SECURITY_ALARM,
-                    new CodeField(CodeField.Name.FAILURE_CODE, AlarmKind.METHOD_LIST_DAMAGED));
-            throw new Refusal(code);
+        alarm.ifPresent(kind ->
+                SafeLog.warn(
+                        LogEvent.SECURITY_ALARM, new CodeField(CodeField.Name.FAILURE_CODE, kind)));
+        if (alarm.equals(Optional.of(AlarmKind.METHOD_LIST_DAMAGED))) {
+            throw new Refusal(ErrorCode.METHOD_LIST_DAMAGED);
         }
     }
 }
