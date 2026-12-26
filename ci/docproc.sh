@@ -78,7 +78,7 @@ planted() { # name, text that the tool must say, line with the fault, module and
   fi
   echo "ok   a planted $name turns the job red"
 }
-planted "format error" "Would reformat" "x  =  1" ruff format --no-cache --check
+planted "format error" "would be reformatted" "x  =  1" ruff format --no-cache --check
 planted "fault of Ruff" "F401" "import os" ruff check --no-cache
 planted "type error" "[assignment]" 'x: int = "TEST"' mypy --cache-dir /dev/null
 
