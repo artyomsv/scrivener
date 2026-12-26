@@ -11,7 +11,8 @@ from docproc.channel import Channel
 from docproc.contract import Contract
 from docproc.job import Job, TimeOver, Worker
 from docproc.leftovers import adopt_orphans
-from docproc.scan import no_virus_scan, scan_with
+from docproc.scan import scan_with
+from docproc.virus_scan import ClamScan
 
 # Only these two come from the runner (part 04, section 15.3).
 URL = "DOCVAULT_GATEWAY_URL"
@@ -26,10 +27,9 @@ _OLDEST_TIME = 1_796_083_200
 # From <sys/prctl.h>.
 _GET_DUMPABLE, _SET_DUMPABLE = 3, 4
 
-# SCAN ends as "internal_error" until artyomsv/scrivener#376 brings the virus scan: no file is clean
-# without one. The work of OCR comes with artyomsv/scrivener#396 to artyomsv/scrivener#400, and a type
-# without a worker also ends like this.
-WORKERS: Mapping[str, Worker] = {"SCAN": scan_with(no_virus_scan)}
+# The work of OCR comes with artyomsv/scrivener#396 to artyomsv/scrivener#400. A type without a worker
+# ends as "internal_error".
+WORKERS: Mapping[str, Worker] = {"SCAN": scan_with(ClamScan())}
 
 
 def hide_memory() -> None:

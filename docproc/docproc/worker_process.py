@@ -29,8 +29,9 @@ class WorkerDied(Exception):
 class Worker:
     """One process. Each line has its own time, and "close" ends the process in each case."""
 
-    def __init__(self, module: str, *words: object, max_bytes: int) -> None:
+    def __init__(self, module: str, *words: object, max_bytes: int, end_code: int = 0) -> None:
         self._left = max_bytes
+        self._end_code = end_code
         self._waiting = b""
         self._process = subprocess.Popen(
             [sys.executable, "-B", "-m", module, *map(str, words)],
@@ -74,7 +75,7 @@ class Worker:
             code = self._process.wait(max(end - time.monotonic(), 0))
         except subprocess.TimeoutExpired as error:
             raise WorkerDied from error
-        if code != 0 or self._waiting:
+        if code != self._end_code or self._waiting:
             raise WorkerDied
 
     def close(self) -> None:

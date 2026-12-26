@@ -1233,11 +1233,11 @@ Memory check: one AI request of 8 MiB is held up to two times (object and new by
 | Crypto | Tink for Python 1.16.1, in one file `docproc/crypto.py`. The rules for it are in [01, section 5](01-keys-and-sessions.md#5-envelopes) |
 | Models | In the image under `/models`, listed in `models.lock` with source, licence and SHA-256. The build fails if a hash is different |
 | Not in the image | A shell, a package manager, the public certificates (section 9.2, rule 3: only the certificate of the gateway counts), the programs curl, wget and git, a compiler, test files |
-| In the image, although it can use a network | The library `libcurl`. ClamAV of Debian needs it. Only the program `curl` is forbidden. The wall against the network is section 17, not this list |
+| Character sets | All tables of the C library (folder `gconv`). ClamAV changes a text into UTF-8 with them before it looks for a virus. The file names its own character set, so an attacker chooses the table. A short list would be a way around the scan |
 
-**How a file comes into the image.** The image starts empty. `deploy/images/docproc-root.py` runs in the build and copies Python, our packages, the German locale and two users. It asks the loader of Debian which libraries these programs need, and copies them with the entry and the licence text of their package. A new Python package, for example for OCR, is one row in `docproc/requirements.txt`. The libraries that it needs are found and copied, but only from packages that are in the stage `docproc-system` of `bases.Dockerfile`: so a new one of Debian is added there. When it is not there, the build stops and names it. A program of Debian, for example ClamAV, is one more package in this stage and one path in the list `PROGRAMS`. Models are a layer of their own. A library that no file names, because a program loads it later by its name, is found by the tests that run inside of the image.
+**How a file comes into the image.** The image starts empty. `deploy/images/docproc-root.py` runs in the build and copies Python, our packages, `clamscan`, the tables for character sets, the German locale and two users. It asks the loader of Debian which libraries these programs need, and copies them with the entry and the licence text of their package. A new Python package, for example for OCR, is one row in `docproc/requirements.txt`. The libraries that it needs are found and copied, but only from packages that are in the stage `docproc-system` of `bases.Dockerfile`: so a new one of Debian is added there. When it is not there, the build stops and names it. A program of Debian, like ClamAV, is one more package in this stage and one path in the list `PROGRAMS`. Models are a layer of their own. A library that no file names, because a program loads it later by its name, is found by the tests that run inside of the image.
 
-**First image.** It has Python, the locale, Tink and the check of the schemas, and it runs the whole job channel. With pypdfium2 it has the steps of `SCAN` behind the virus scan. It has no ClamAV, no docling and no model yet. A job type without its part ends with `internal_error` before its input is read. `SCAN` ends with `internal_error` too as long as the virus scan is missing: no file counts as clean without one. Nobody looks for a bank statement yet, so `statementFound` is always `false`. The parts come with the tickets of E17 and E18, and with them the values for docling and ONNX Runtime in the next line.
+**First image.** It has Python, the locale, Tink and the check of the schemas, and it runs the whole job channel. With ClamAV and pypdfium2 it has all steps of `SCAN`. It has no docling and no model yet. A job type without its part ends with `internal_error` before its input is read. Nobody looks for a bank statement yet, so `statementFound` is always `false`. The parts come with the tickets of E17 and E18, and with them the values for docling and ONNX Runtime in the next line.
 
 Fixed environment in the image: `DOCLING_ARTIFACTS_PATH=/models`, `HF_HUB_OFFLINE=1`, `OMP_NUM_THREADS=4`, `HOME=/work/home`, `TMPDIR=/work/tmp`, `PYTHONDONTWRITEBYTECODE=1`. RapidOCR uses ONNX Runtime, so also `ORT_DISABLE_TELEMETRY=1`: its telemetry is on by default and wrote a device ID and an event store to `HOME` and `TMPDIR`. With this value it wrote nothing. The remote services of docling stay off (its default). docling can [run without a network](https://docling-project.github.io/docling/faq/) if the models are present. The tools also run with a read-only root file system and the settings of 15.2, without a network ([run](https://github.com/artyomsv/scrivener/actions/runs/51482966641), 5 clean pages). Not verified: gVisor, 40 pages, hostile files.
 
@@ -1289,10 +1289,10 @@ The virus scan is not repeated in `OCR` and `STATEMENT_IMPORT`: they open the sa
 ```text
 clamscan --database=/signatures/current/ --tempdir=/work/clam --no-summary
          --max-filesize=100M --max-scansize=400M --max-recursion=17 --max-scantime=300000
-         --alert-exceeds-max=yes --fail-if-cvd-older-than=7 /work/marker /work/in/1
+         --alert-exceeds-max=yes --fail-if-cvd-older-than=7 --official-db-only=yes /work/marker /work/in/1
 ```
 
-**Self-test in the same run.** An empty answer proves nothing. So each run also scans a small file with a known marker, the EICAR text. The program makes this file at run time in `/work/marker`; it is not in the image. Without `--infected`, clamscan ([manual](https://manpages.debian.org/unstable/clamav/clamscan.1.en.html)) writes one line per file. The program reads these lines and not the exit code, because the exit code is 1 in each good run.
+**Self-test in the same run.** An empty answer proves nothing. So each run also scans a small file with a known marker, the EICAR text. The program makes this file at run time in `/work/marker`; it is not in the image. Without `--infected`, clamscan ([manual](https://manpages.debian.org/unstable/clamav/clamscan.1.en.html)) writes one line per file. The program reads these lines. The exit code alone says nothing, because it is 1 in each good run. But another one, a crash or no end after 320 s (T) is `internal_error`, also when all lines are good. The scan has max 2 GiB of memory (T).
 
 | Line of the marker | Lines of the file | Meaning | Job |
 |---|---|---|---|
@@ -1310,10 +1310,17 @@ This form also sees a missing file and a folder without signatures ([run](https:
 **Date of the signatures.** The answer of clamscan is no proof of the age. An empty folder also gives exit code 2 and the text "older than 7 days". And the option takes the youngest file of the folder: the full set passed with a `main.cvd` of 372 days. So the program reads the date of `daily.cvd` itself, before the scan:
 
 1. The first 512 bytes of the file are its header, with fields between `:`. The ninth field is the time when the file was made, in seconds since 1970.
-2. Older than L40: `signatures_too_old`. No `daily.cvd`, or no number in this field: `internal_error`.
+2. Older than L40: `signatures_too_old`. No `daily.cvd`, no number in this field, or a date more than one day in the future (T): `internal_error`.
 3. A changed date does not help an attacker: clamscan refused an official file with a new date in its header ([run](https://github.com/artyomsv/scrivener/actions/runs/51495349840)).
 
 The age option stays as a second check.
+
+**Only a complete official set.** `clamscan` loads each file of the folder that it knows, also one that nobody signed, and one such file can switch a signature off. So before the scan the program opens the link `current` once, uses only the real folder from then on, and checks it:
+
+1. It holds exactly `main.cvd`, `daily.cvd` and `bytecode.cvd`. Another name, a missing one, a link or a folder: `internal_error`.
+2. The makers sign the content of a file but not its name. So the first name in its packed content after the licence must fit, for example `daily` for `daily.cvd`. Else an old set could stand there under another name: `internal_error`.
+
+`clamscan` checks the signature of the makers itself. With one changed bit in any of the three files, or a changed date, the job ends with `internal_error`. `--official-db-only` is a second wall: with it, `clamscan` does not load rules that nobody signed. The three names and the two options stand in one file, `signature_set.py`. The tests with small rules lay another list over it, so a test of the image compares the shipped list.
 
 **The age option needs dated files.** Do not use `--fail-if-cvd-older-than` with a folder that has no dated `.cvd` or `.cld` file. Loose signature files have no date, so the option compares a value that was never set.
 
@@ -1333,7 +1340,7 @@ Not verified: the target host, gVisor, 40 pages, real hostile files, ClamAV 1.4.
 
 **Signatures.** A daily job outside the sandboxes (part 09) downloads them into a new folder, tests them, and then moves the link `current`. Sandboxes mount the volume read-only. On Kubernetes this job runs in the sandbox namespace, because a claim belongs to one namespace; it has its own role `signatures`. The claim must be readable from every node that runs sandboxes (part 09). The daily job writes the date of `daily.cvd` into the date file `signatures-at` in the root of the volume, as one line like `1970-01-01T00:00:00Z`. It writes the file after the move of the link, so a date is never younger than the set in use. The runner reads this file and reports the age. Without the file, it asks for no `SCAN` job either.
 
-**Who can write into this volume decides what counts as a virus.** `clamscan` also loads files without the signature of the makers, and such a file can switch a signature off. So the wall is: only the job `signatures` can write there. If the age is over 7 days (L40), the runner asks for no `SCAN` job.
+**Who can write into this volume decides what counts as a virus.** `clamscan` also loads files without the signature of the makers, and such a file can switch a signature off. So the wall is: only the job `signatures` can write there. `docproc` also refuses each set that is not complete and official. If the age is over 7 days (L40), the runner asks for no `SCAN` job.
 
 ### 20.5 Hostile files
 
@@ -1611,7 +1618,9 @@ Timers are switched off in tests. The test calls the sweep method itself.
 | `keytool` as a child process in the runner image | Slice 6 |
 | docling, RapidOCR and ClamAV with read-only root, `noexec` and no temporary files on disk. Works on Docker with 5 clean pages, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51482966641)). A search for a marker found nothing on the host after a normal run, a killed run and, with core limit 1, a crashed worker ([run](https://github.com/artyomsv/scrivener/actions/runs/51500228295)). Open: 40 pages, hostile files, Kubernetes, gVisor, Docker Desktop | Spike 2 |
 | Core dump limit 1: no page content on the host disk after a crash. Works on Docker, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51500228295)). Open: a pod, where the first process sets the limit; how a Java program in an image without a shell sets it; the crash of a Java process | E02-13; slices 6 and 18 |
-| `clamscan` with the command of 20.4 on the target host and with gVisor; with 40 pages and real hostile files; ClamAV 1.4.7. With 1.4.6 and the official signatures it works on GitHub machines, 24.12.2026: max 23.4 s for 50 MB ([run](https://github.com/artyomsv/scrivener/actions/runs/51495349840)) | E02-13; slice 10 |
+| `clamscan` with the command of 20.4 on the target host and with gVisor; with 40 pages and real hostile files; ClamAV 1.4.7, which repairs faults that let a hostile file stop the scan of 1.4.6; Debian does not have it yet for our release, and brings new versions as normal updates. With 1.4.6 and the official signatures it works on GitHub machines, 24.12.2026: max 23.4 s for 50 MB ([run](https://github.com/artyomsv/scrivener/actions/runs/51495349840)) | E02-13; slice 10 |
+| The virus scan of `docproc` with the official signatures in the full run (20.4): a changed bit, a changed date, another file as `daily.cvd` and half a set are never clean. Works in a trial of the same scripts, 26.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/52012903651)). Open: the first run of `nightly.yml` | The first green full run |
+| The part of T-UPL-05 for the state `BLOCKED`, where only delete is possible. `docproc` gives `virus_found`, but nothing starts a `SCAN` job yet | artyomsv/scrivener#378 |
 | The test port of the runner on the first address of each unit network, when the runner is a container | Slice 7 |
 | Tink for Python in the product: HPKE and streaming with the same bytes as Java. Works in the trial with Tink 1.16.1 for Python and 1.24.0 for Java, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51494358072)). Open: the product code, the real packet, other processors than x86-64 | Test T4 of part 01, slice 9 |
 | Memory of the gateway with an 8 MiB request in its real container of 192 MiB (L39). The installed program without a container stays under it (T-GTW-02) | The first gateway image |

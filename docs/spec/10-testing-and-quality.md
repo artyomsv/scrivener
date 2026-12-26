@@ -338,7 +338,7 @@ The old test IDs of the passkey (group `PRF`) are not used again.
 | T-UPL-02 | **Nothing on disk.** A 50 MB file with a marker in each 4 KB, sent slowly. During and after: search `web`, `vault-service`, their volumes and layers. The same for a download | 3 |
 | T-UPL-03 | Broken stream, wrong size, two streams at once for one upload, S3 stops in the middle: no half object stays after L18 | 2 |
 | T-UPL-04 | File type by content: a renamed program, a PDF with a ZIP in it, an image with a wrong name, HEIC, PDF with a password | 2, 3 |
-| T-UPL-05 | EICAR text in a PDF: `virus_found`, state `BLOCKED`, only delete is possible. An empty signature folder, and a file that is missing at the scan, never count as clean | 3 |
+| T-UPL-05 | EICAR text in a PDF: `virus_found`, state `BLOCKED`, only delete is possible. An empty signature folder, and a file that is missing at the scan, never count as clean. The same for a set that is not complete, has another file or a changed one, for a scan that hangs or crashes, and for a virus in another character set | 3 |
 | T-DOC-01 | OCR gives text and places; a click on a value marks the right place. German language is set; an empty setting fails the start | 3, 4 |
 | T-DOC-02 | Year rule: paper dated 1970 *for* the year 1969 goes to 1969 | 1, 3 |
 | T-DOC-03 | Split: proposal, changed ranges, reject; the original has the same hash after it | 3, 4 |

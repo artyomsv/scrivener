@@ -19,7 +19,8 @@ from docproc.channel import Channel
 from docproc.contract import Contract
 from docproc.job import Job, JobFailed
 from docproc.packet import Packet
-from docproc.scan import Clean, look_at, no_virus_scan, scan_with
+from docproc.scan import Clean, look_at, scan_with
+from docproc.virus_scan import ClamScan
 from docproc.worker_process import Worker, WorkerDied, lines
 from tests.fake_gateway import FakeGateway, Service
 from tests.pdfs import OWN, file, form, pages, stream, text, with_packed_objects, with_password
@@ -473,10 +474,12 @@ def clean(given: Packet, path: Path) -> Clean:
 
 
 @pytest.mark.covers("NFR-24")
-def test_without_a_virus_scan_no_file_is_clean(
+def test_without_signatures_no_file_is_clean(
     unit: Certificate, contract: Contract, tmp_path: Path
 ) -> None:
-    service = job(pages(1), scan_with(no_virus_scan), unit, contract, tmp_path)
+    service = job(
+        pages(1), scan_with(ClamScan(tmp_path / "TEST-nothing")), unit, contract, tmp_path
+    )
 
     assert end_of(service) == "internal_error"
 

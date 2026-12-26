@@ -1,0 +1,45 @@
+"""Made-up files for the tests of the virus scan. Only the makers can sign a real set."""
+
+import io
+import tarfile
+import time
+from pathlib import Path
+
+from docproc.virus_scan import _MARKER
+
+WORD = "TEST-VIRUS-MARKER"
+DAY = 86_400
+
+
+def header(made: int | str) -> bytes:
+    """The first 512 bytes of an official file."""
+    return f"ClamAV-VDB:TEST:1:1:90:TEST:TEST:TEST:{made}".encode().ljust(512)
+
+
+def cvd(first: str, made: int | str) -> bytes:
+    """A header and a packed archive with a licence and one file. Nobody signed it."""
+    packed = io.BytesIO()
+    with tarfile.open(fileobj=packed, mode="w:gz") as archive:
+        for name in ("COPYING", first):
+            archive.addfile(tarfile.TarInfo(name))
+    return header(made) + packed.getvalue()
+
+
+def official_names(folder: Path, days: float = 1) -> Path:
+    """Three files with the names, the form and the date of an official set."""
+    folder.mkdir()
+    made = int(time.time() - days * DAY)
+    for name in ("main", "daily", "bytecode"):
+        (folder / f"{name}.cvd").write_bytes(cvd(f"{name}.info", made))
+    return folder
+
+
+def rule(name: str, word: str, kind: int = 0) -> str:
+    """One rule of clamscan. Kind 0 is each file, 3 is the text of a page for a browser."""
+    return f"{name}:{kind}:*:{word.encode().hex()}\n"
+
+
+MARKER_RULE = rule("TEST.Marker", "".join(_MARKER))
+VIRUS_RULE = rule("TEST.Virus", WORD)
+# clamscan compares the text of such a page in small letters.
+PAGE_RULE = rule("TEST.Page", WORD.lower(), 3)
