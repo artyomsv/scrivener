@@ -21,6 +21,9 @@ public enum Route {
     VAULT_METHOD("/api/vault/methods/{methodId}"),
     VAULT_UNLOCK_KEY("/api/vault/checks/{checkId}/unlock-key"),
 
+    PERIODS("/api/periods"),
+    PERIOD("/api/periods/{periodId}"),
+    UPLOADS("/api/uploads"),
     PERIOD_FILING("/api/periods/{periodId}/filing"),
     FILING("/api/filings/{filingId}"),
     INTERNAL_CLAIM("/internal/jobs/claim"),

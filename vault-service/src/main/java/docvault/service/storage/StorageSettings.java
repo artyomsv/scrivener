@@ -18,8 +18,13 @@ import java.util.regex.Pattern;
 public record StorageSettings(
         String address, String region, String bucket, Optional<Path> ca, StorageKey key) {
 
+    /** 1 to 65535. */
+    private static final String PORT =
+            "(?:[1-9][0-9]{0,3}|[1-5][0-9]{4}|6[0-4][0-9]{3}"
+                    + "|65[0-4][0-9]{2}|655[0-2][0-9]|6553[0-5])";
+
     private static final Pattern ADDRESS =
-            Pattern.compile("https://[a-z0-9]+(?:[.-]+[a-z0-9]+)*(?::[1-9][0-9]{0,4})?");
+            Pattern.compile("https://[a-z0-9]+(?:[.-]+[a-z0-9]+)*(?::" + PORT + ")?");
 
     private static final Pattern REGION = Pattern.compile("[a-z0-9]+(?:-[a-z0-9]+)*");
 
