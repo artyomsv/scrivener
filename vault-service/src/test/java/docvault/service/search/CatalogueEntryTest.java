@@ -6,6 +6,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import docvault.pack.api.Money;
 import docvault.pack.api.ValueState;
+import docvault.pack.api.ValueType;
 import docvault.service.document.DocumentId;
 import docvault.service.document.ReviewState;
 import docvault.service.document.UploadContentV1.ReadingState;
@@ -28,6 +29,8 @@ class CatalogueEntryTest {
     private static final UUID PERSON = UUID.fromString("00000000-0000-4000-8000-000000000003");
     private static final UUID OTHER = UUID.fromString("00000000-0000-4000-8000-000000000004");
 
+    private static final UUID VALUE = UUID.fromString("00000000-0000-4000-8000-000000000005");
+
     /** Each text that a person or a paper gives has the marker. */
     private static final CatalogueEntry FULL =
             new CatalogueEntry(
@@ -45,11 +48,15 @@ class CatalogueEntryTest {
                     Optional.of(new Attribute<>(Optional.of("CANARY-issuer"), ValueState.MACHINE)),
                     List.of(
                             new Value(
+                                    VALUE,
                                     "CANARY-field",
+                                    ValueType.MONEY,
                                     "0.01",
                                     Optional.of(new Money(new BigDecimal("0.01"), "CHF")),
                                     ValueState.CALCULATED,
-                                    true)),
+                                    true,
+                                    Optional.of(PERSON),
+                                    Optional.of(6))),
                     ReadingState.READ,
                     Optional.of("CANARY-problem"),
                     Optional.of("CANARY-hash"),
@@ -79,11 +86,15 @@ class CatalogueEntryTest {
               "issuer": {"value": "CANARY-issuer", "state": "MACHINE"},
               "values": [
                 {
+                  "valueId": "00000000-0000-4000-8000-000000000005",
                   "fieldId": "CANARY-field",
+                  "type": "MONEY",
                   "text": "0.01",
                   "money": {"amount": 0.01, "currency": "CHF"},
                   "state": "CALCULATED",
-                  "dismissed": true
+                  "dismissed": true,
+                  "personId": "00000000-0000-4000-8000-000000000003",
+                  "row": 6
                 }
               ],
               "readingState": "READ",

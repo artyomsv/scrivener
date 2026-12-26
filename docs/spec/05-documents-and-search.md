@@ -706,7 +706,7 @@ document type | year | folded issuer | normal form of each field in duplicateFie
 
 **While the question is open, the later document is not in the facts of its year.** Else one invoice could be deducted twice. The user must see this: the document is `TO_CHECK`, and all answers that use facts carry the number `openDuplicates`. A return with an open question of its year must not be frozen (`values_not_checked`, 07).
 
-If the first document is deleted, the mark goes away and the later document counts again.
+If the first document is deleted, the mark goes away and the later document counts again. The facts look only at a mark whose other document is still in the vault.
 
 ---
 
@@ -714,15 +714,18 @@ If the first document is deleted, the mark goes away and the later document coun
 
 ### 12.1 Year facts
 
-`YearFactsBuilder` (package `document`) makes the `YearFacts` of README section 16 from the memory of the open vault. No other code gives data to a pack.
+`YearFactsBuilder` (package `document`) makes the `YearFacts` of README section 16 from the document catalogue of the open vault (section 13). No other code gives data to a pack. It answers with `YearPapers`: the facts, `openDuplicates` and `withoutType`.
 
 | Rule | Reason |
 |---|---|
 | Only documents with this `year` value | - |
-| Without documents with `duplicate.decision = SAME` or an open duplicate question | 11.3 |
+| Without documents with `duplicate.decision = SAME` or an open duplicate question. The open ones are counted: `openDuplicates` | 11.3 |
+| Without documents that have no type. They are counted: `withoutType`. A document with an open duplicate question is only in the other number | A pack has no rule for them. The page shows the number, so no paper goes away in silence |
 | Without uploads in `BLOCKED` | - |
 | Without dismissed values | README 9.6 |
-| A value is given as `CHECKED` only if type, year and person of its document are `CHECKED` too. Else it is given as `MACHINE` | A checked amount in a guessed year is not checked |
+| A `CHECKED` value stays `CHECKED` only if type, year and person of its document are `CHECKED` too. Else it is given as `MACHINE` | A checked amount in a guessed year is not checked |
+| `MACHINE`, `UNCLEAR` and `CALCULATED` stay as they are | `MACHINE` would look better than `UNCLEAR` |
+| The attribute `person` counts only if the vault has more than one person | Same rule as 8.4. When a second person is added, a value is no longer `CHECKED` until the person of its document is checked |
 | Sorted by document ID and value ID | The same input always gives the same output |
 
 ### 12.2 Checklist engine
@@ -730,11 +733,11 @@ If the first document is deleted, the mark goes away and the later document coun
 Class `ChecklistEngine` in the package `period`. It is a pure function. The content of the list is in 07.
 
 ```java
-static Checklist build(Pack pack, YearFacts current, Optional<YearFacts> previous,
-                       Set<String> notNeeded, int openDuplicates) { ... }
+static Checklist build(Pack pack, YearPapers papers, Optional<YearFacts> previous,
+                       Set<String> notNeeded) { ... }
 ```
 
-`Checklist` holds `hasPreviousYear`, `items` and `openDuplicates`. The route adds the period ID and its version and makes the `ChecklistView` of 03, section 14.
+`Checklist` holds `hasPreviousYear`, `items`, `openDuplicates` and `documentsWithoutType` (the `withoutType` of 12.1). The route adds the period ID and its version and makes the `ChecklistView` of 03, section 14.
 
 Steps:
 
@@ -781,7 +784,7 @@ The list comes from the **document catalogue**: a map in memory with one entry p
 |---|---|
 | IDs and versions: document, upload, value set | records |
 | Name, type, year, person, issuer, with states | document |
-| Values: field, normal form, money, state, dismissed | value set |
+| Values: ID, field, type, normal form, money, state, dismissed, person, row | value set |
 | `readingState`, `problem`, file hash, page range, upload time | upload |
 | Duplicate mark, compare key, review state | calculated |
 

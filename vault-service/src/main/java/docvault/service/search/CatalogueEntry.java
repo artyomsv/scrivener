@@ -2,6 +2,7 @@ package docvault.service.search;
 
 import docvault.pack.api.Money;
 import docvault.pack.api.ValueState;
+import docvault.pack.api.ValueType;
 import docvault.service.document.DocumentId;
 import docvault.service.document.ReviewState;
 import docvault.service.document.UploadContentV1.ReadingState;
@@ -65,17 +66,27 @@ public record CatalogueEntry(
     /**
      * A value for the filters and the facts.
      *
-     * @param text the normal form
+     * @param text the normal form. It can be empty only for an UNCLEAR value
+     * @param personId only if the value belongs to another person than the document
+     * @param row groups the values of one line of the paper
      */
     // holds content
     public record Value(
+            UUID valueId,
             String fieldId,
+            ValueType type,
             String text,
             Optional<Money> money,
             ValueState state,
-            boolean dismissed) {
+            boolean dismissed,
+            Optional<UUID> personId,
+            Optional<Integer> row) {
 
         public Value {
+            Objects.requireNonNull(valueId);
+            Objects.requireNonNull(type);
+            Objects.requireNonNull(personId);
+            Objects.requireNonNull(row);
             Objects.requireNonNull(fieldId);
             Objects.requireNonNull(text);
             Objects.requireNonNull(money);

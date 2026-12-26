@@ -5,6 +5,8 @@ import docvault.service.document.DocumentId;
 import docvault.service.document.ReviewState;
 import docvault.service.document.UploadContentV1.ReadingState;
 import docvault.service.document.UploadId;
+import docvault.service.session.VaultOpened;
+import docvault.service.vault.dao.VaultRef;
 import docvault.text.SearchQueryBuilder;
 import java.lang.ref.WeakReference;
 import java.lang.reflect.Field;
@@ -25,6 +27,15 @@ public final class TestIndexes {
     private static final Duration LONG = Duration.ofSeconds(30);
 
     private TestIndexes() {}
+
+    /** An empty index for each of these vaults, as after their unlock. */
+    public static VaultIndexes of(VaultRef... vaults) {
+        VaultIndexes indexes = new VaultIndexes();
+        for (VaultRef vault : vaults) {
+            indexes.opened(new VaultOpened(vault.id()));
+        }
+        return indexes;
+    }
 
     /** A new document of a new upload, with only a name. */
     public static CatalogueEntry document(String name) {
