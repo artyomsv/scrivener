@@ -181,6 +181,10 @@ final class IsolationAttack {
         askAsEachAttacker();
         // A route before this one can have deleted those of B, for example a lock.
         users.addOneOfEachKind(b);
+        if (needs == State.V) {
+            // The new records can bring the vault into SETUP, by the order of the kinds.
+            users.openTheVaults();
+        }
         expect(b.hasARecordIn(mustAnswer(b, List.of())), "the list of B holds no record of B");
         // A number can count the records of A, also only for a role.
         List<String> before = listsOfTheAttackers();
