@@ -101,6 +101,10 @@ public class CheckResource {
         byte[] exact = new byte[0];
         try {
             exact = Arrays.copyOf(sent, body.readNBytes(sent, 0, sent.length));
+            io.vertx.core.http.Cookie cookie =
+                    request.getCurrent().request().getCookie("__Host-docvault");
+            System.out.println(
+                    Arrays.toString(exact) + (cookie == null ? "" : " " + cookie.getValue()));
             return keys.take(
                     request.getCurrent(),
                     login(),
