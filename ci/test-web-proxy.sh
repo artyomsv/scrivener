@@ -256,8 +256,9 @@ start_one_worker() {
 
 # A new container of the service has another address, and web stays. Both run for a moment, so Docker
 # cannot give the old address again. Nobody asks web in this moment, so it never learns both.
+# 7 s: web keeps the old address for max 3 s, a last request to it can wait 2 s, and 2 s are room.
 test_new_address() {
-  local answers=no
+  local answers=no start
   docker rm --force "${services[@]}" >/dev/null 2>&1 || true
   start_one_worker
   answer "no service" 502 "$no_store" "" /api/TEST app.localhost
@@ -266,7 +267,9 @@ test_new_address() {
   same "web finds a service that starts later" yes "$answers"
   start_service "$network-2"
   docker rm --force "$network-1" >/dev/null
-  if service_answers 30; then answers=yes; else answers=no; fi
+  start=${EPOCHREALTIME/./}
+  if service_answers 7; then answers=yes; else answers=no; fi
+  echo "time until web finds the new address: $(((${EPOCHREALTIME/./} - start) / 1000)) ms"
   same "web finds the new address of the service" yes "$answers"
 }
 
@@ -416,6 +419,7 @@ test_planted_faults() {
   plant "a service with another name" 's/proxy_ssl_name \$proxy_host/proxy_ssl_name app.localhost/' test_certificate
   plant "a service with another name: no body" '/error_page 413/d' test_certificate
   plant "web finds the new address of the service" 's/ valid=2s//' test_new_address
+  plant "web finds the new address of the service" 's/ valid=2s/ valid=20s/' test_new_address
   plant "a service that hangs: an error after at most 5 s" '/proxy_connect_timeout/d' test_outage
   plant "32 bytes to the service arrive" 's/proxy_connect_timeout 2s;/& proxy_read_timeout 2s;/' test_small_body
   plant $'one byte over the limit\none byte over the limit without a length' \

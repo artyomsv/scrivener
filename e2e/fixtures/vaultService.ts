@@ -3,7 +3,7 @@ import { get } from "node:https";
 import { promisify } from "node:util";
 import type { Page } from "@playwright/test";
 import { target } from "../target.ts";
-import { expect, expectRefusal } from "./listeners.ts";
+import { endRefusals, expect, expectRefusal } from "./listeners.ts";
 
 // Takes vault-service away from the real local stack. Only for a test with the tag @serial.
 
@@ -43,6 +43,7 @@ export async function askAllWorkers(): Promise<(number | undefined)[]> {
   return [...new Set(answers)];
 }
 
+/** From now on, an answer 502 or 504 is a fault. */
 export async function bringServiceBack(page: Page, way: Away): Promise<void> {
   await run("docker", [way === "stop" ? "start" : "unpause", CONTAINER]);
   await expect
@@ -52,6 +53,21 @@ export async function bringServiceBack(page: Page, way: Away): Promise<void> {
     }, START)
     .toBe(200);
   await expect.poll(askAllWorkers, ALL_WORKERS).toEqual([200]);
+  await endRefusals(page);
+}
+
+/** After a red test the service can still be away, and then each later test would be red too. */
+export async function repairService(): Promise<void> {
+  const { stdout } = await run("docker", [
+    "inspect",
+    "--format",
+    "{{.State.Status}}",
+    CONTAINER,
+  ]);
+  const state = stdout.trim();
+  if (state === "paused") await run("docker", ["unpause", CONTAINER]);
+  else if (state !== "running") await run("docker", ["start", CONTAINER]);
+  await expect.poll(askAllWorkers, START).toEqual([200]);
 }
 
 /** Chromium writes a line for each answer of "web" without the service. The page asks again by itself. */

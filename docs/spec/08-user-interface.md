@@ -1359,7 +1359,7 @@ They have no own path. They replace the page and never show content.
 
 `web` answers errors of its own with the same format or without a JSON body. Then the status gives the code: 413 `file_too_large`, 429 `too_many_requests`, 502, 503 and 504 `service_unavailable` (X2), all others `internal_error`.
 
-The pause of X1 is 5, 10, 20, 40 and then 60 seconds (T). X2 waits for the longer one of this pause and `Retry-After`. When the service is back, X1 and X2 go away with the next try, without a new load of the page. So this needs at most one pause: after a short fault some seconds, after a long one up to 60 seconds. Who does not want to wait uses "Try again". An error of the program that comes before the first page has no screen: without the texts there is nothing to show. Unknown `/api` paths must never answer with `index.html` (see 09).
+The pause of X1 is 5, 10, 20, 40 and then 60 seconds (T). X2 waits for the longer one of this pause and `Retry-After`. When the service is back, X1 and X2 go away with the next try, without a new load of the page. So this normally needs one pause: after a short fault some seconds, after a long one up to 60 seconds. It can need one more, because a try in the first 3 seconds after the return can still get 502 (09, section 9). A longer `Retry-After` makes the pause longer. Who does not want to wait uses "Try again". An error of the program that comes before the first page has no screen: without the texts there is nothing to show. Unknown `/api` paths must never answer with `index.html` (see 09).
 
 ---
 

@@ -4,6 +4,7 @@ import {
   askAllWorkers,
   bringServiceBack,
   expectNoService,
+  repairService,
   takeServiceAway,
 } from "../../fixtures/vaultService.ts";
 
@@ -37,6 +38,11 @@ async function secondsUntil(page: Page, element: Locator): Promise<number> {
   return seconds;
 }
 
+// Also after a red test and after one that ran out of time.
+test.afterEach(async () => {
+  await repairService();
+});
+
 for (const way of ["stop", "pause"] as const) {
   test(
     `the page says soon that the service is away: ${way}`,
@@ -52,27 +58,22 @@ for (const way of ["stop", "pause"] as const) {
       });
       const before = Date.now();
       await takeServiceAway(way);
-      try {
-        await page.goto("/");
-        // A stopped service can give its fault before the page has waited for 1 second.
-        if (way === "pause") {
-          const loadingAfter = await shownAfter(page, loading);
-          console.log(
-            `"The page is loading." after ${String(loadingAfter)} ms`,
-          );
-          expect(loadingAfter).toBeLessThan(2000);
-        }
-        const awayAfter = await shownAfter(page, away);
-        console.log(
-          `${way}: "The service is not ready." after ${String(awayAfter)} ms`,
-        );
-        expect(awayAfter).toBeLessThanOrEqual(LIMIT_MS);
-        await page.clock.install();
-        // Without the service, a worker of "web" can learn a wrong address, and it must forget it soon.
-        if (way === "stop") expect(await askAllWorkers()).not.toContain(200);
-      } finally {
-        await bringServiceBack(page, way);
+      await page.goto("/");
+      // A stopped service can give its fault before the page has waited for 1 second.
+      if (way === "pause") {
+        const loadingAfter = await shownAfter(page, loading);
+        console.log(`"The page is loading." after ${String(loadingAfter)} ms`);
+        expect(loadingAfter).toBeLessThan(2000);
       }
+      const awayAfter = await shownAfter(page, away);
+      console.log(
+        `${way}: "The service is not ready." after ${String(awayAfter)} ms`,
+      );
+      expect(awayAfter).toBeLessThanOrEqual(LIMIT_MS);
+      await page.clock.install();
+      // Without the service, a worker of "web" can learn a wrong address, and it must forget it soon.
+      if (way === "stop") expect(await askAllWorkers()).not.toContain(200);
+      await bringServiceBack(page, way);
       console.log(`${way}: ${String(Date.now() - before)} ms for all`);
 
       // Nobody loads the page again. Only the clock of the page goes faster.
