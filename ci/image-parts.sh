@@ -16,6 +16,7 @@ cd "$(dirname "$0")/.."
 
 work=$(mktemp -d)
 container=""
+# shellcheck disable=SC2329 # The trap below calls it.
 clean_up() {
   if [[ -n $container ]]; then docker rm --force "$container" >/dev/null 2>&1 || true; fi
   chmod -R u+rwX "$work" 2>/dev/null || true
