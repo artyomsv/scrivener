@@ -137,3 +137,13 @@ def test_a_blank_page_needs_no_ocr() -> None:
 
 def test_no_text_of_a_page_is_shown() -> None:
     assert "65" not in repr(layer(good(1))) + repr(good(1))
+
+
+@pytest.mark.covers("FR-22")
+def test_a_form_field_or_a_note_needs_ocr() -> None:
+    """Its text is on the page, but not in the text layer."""
+    page = Layer(SHEET, good(99), fields=1)
+
+    assert faults(page) == {Fault.FIELDS}
+    assert choose(page) == Choice.OCR
+    assert choose(Layer(SHEET, [], fields=1)) == Choice.OCR

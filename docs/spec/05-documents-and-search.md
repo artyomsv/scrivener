@@ -296,6 +296,7 @@ A page skips OCR only if its text layer is usable. All tests must pass. Spike 2 
 | Characters without a known Unicode value | max 1% |
 | Text that is invisible, outside of the page or smaller than 2 points | max 5% |
 | Pictures cover more than 50% of the page, and the text layer has fewer than 300 characters | then use OCR |
+| Form fields and notes that can show a text (field, text note, stamp) | none, else use OCR |
 
 How the tests count (`docproc/docproc/text_layer.py`):
 
@@ -305,6 +306,18 @@ How the tests count (`docproc/docproc/text_layer.py`):
 - A character counts once as hidden, also when two of the three reasons fit. Outside means: no part of it is on the page.
 - The part under pictures is counted on a grid of 100 x 100 cells. Two pictures on one place count once.
 - Hidden characters of a usable text layer are left out of the text. A person who compares the text with the picture could not see them.
+- The text of a form field or a note is on the page, but PDFium does not put it into the text layer. A filled form would lose all its values. A field that is hidden or has no size does not count.
+- The tests do not see white text, text under a picture, and text in a layer that is switched off.
+
+**Reading the file** (`docproc/docproc/pdf_page.py`). PDFium reads the page, through pypdfium2. The library has no engine for scripts.
+
+- Only the visible part of the page counts (crop box).
+- PDFium gives one sign for a hyphen at a line end. It becomes `-` and a line end, as on the page. The index joins the word later (15.2).
+- A page with too much on it needs OCR, and nobody looks at each part: more than 200,000 characters or 50,000 words, or more than 200,000 lines, areas and pictures, or more than 10,000 fields and notes (T). For lines and pictures the page counts as covered by one picture, so 300 characters still save it from OCR.
+
+**Upright** (`turn.py`). The direction of the most visible characters says how far the page is turned. With fewer than 50 of them, or with the same number for two directions, the turn in the file (`/Rotate`) counts. A line that is more than 10 degrees (T) off a full turn has no direction, like a mark across the page. The turn of a scanned picture is not found here (6.2).
+
+**Time.** The 120 s of L46 are for the whole page. They need a process that can be killed: a signal of Python waits until PDFium comes back.
 
 A page without text and without marks is a blank page. It is found **before** OCR, so it costs no OCR time. It gets an empty text and is not an error.
 
@@ -327,6 +340,7 @@ A hostile or bad PDF can still show one number and hold another in the text laye
 | Format | PNG if it is below 500 kB (T), else JPEG with quality 85 (T) |
 | Max size | 2 MB (L19). Above it: quality 70, then a smaller side |
 | Data in the picture | Pixels only. No place, camera or author data, no colour profile |
+| Form fields and notes | They are in the picture, so OCR and the person see them |
 
 These images are the only form in which the browser shows a page. So hostile PDF code never runs in the page that can hold the unlock key.
 
@@ -361,12 +375,27 @@ The schema is `contract/v1/page-set.schema.json` ([04, section 10](04-jobs-and-s
 | Field | Rule |
 |---|---|
 | `source` | `TEXT_LAYER`, `OCR`, `STATEMENT`, `NONE` |
-| `turned` | 0, 90, 180 or 270: how far the original was turned clockwise to make it upright |
+| `turned` | 0, 90, 180 or 270: how far the original was turned clockwise to make it upright. The original is the page without the turn that is stored in the file (`/Rotate`) |
 | `text` | Reading order. Lines end with `\n`, blocks with `\n\n`. Cells of one table row are split by a tab, and an empty cell keeps its tab. A block without a word is left out, but not a picture |
 | `words` | `[start, length, x0, y0, x1, y1, confidence]`. Places from 0 to 1 with 4 decimals. Confidence 0 to 100; for a text layer it is 100 |
 | `blocks` | `TITLE`, `TEXT`, `TABLE`, `LIST`, `HEADER`, `FOOTER`, `PICTURE`. `box` is `[x0, y0, x1, y1]`. `length` is 0 for a picture without text |
 
 **Characters.** The text is Unicode NFC. Control characters except `\n` and tab are removed, and soft hyphens too. Characters above U+FFFF and half characters are replaced by U+FFFD. The removing comes first, then NFC, then the replacing: a removed sign can stand between a letter and its mark. Reason: Python counts code points, Java and JavaScript count UTF-16 units. Without these characters, `start` and `length` are equal in all three.
+
+**Blocks of a text layer** (`layout.py`). A PDF has only characters with a place. These rules make the blocks. All lengths are in heights of the text, and all values are targets (T). A page with OCR gets its blocks from the OCR worker.
+
+| Block | Rule |
+|---|---|
+| Line | Words whose middles differ by max 0.5. A gap of more than 0.8 begins a new cell |
+| Columns of running text | At least 3 lines with 30 characters or more on both sides of a gap, and they are the most lines there. The left column is read first |
+| `TABLE` | At least 2 lines with 2 cells or more, max 1.5 apart. Up to 2 lines with one cell can stand between them. More than 40 columns are no table. A heading and its numbers become one column also when they do not stand one under the other |
+| `TEXT` | Lines that are max 1.0 apart and differ in size by max 15% |
+| `TITLE` | Max 3 lines, at least 1.2 times as high as the usual text of the page |
+| `HEADER`, `FOOTER` | Max 3 lines, completely in the upper or lower 6% of the page |
+| `LIST` | It begins with a bullet, or at least 2 lines begin with a sign, a number or a letter like `1.` and `b)` |
+| `PICTURE` | At least 1% of the page. Only the 100 largest |
+
+Blocks are in reading order: from above to below. A picture comes before the first block that begins below its upper edge. Text in another direction than the page comes last.
 
 **What the schema checks:** all fields, their types and lists, the characters, places from 0 to 1, and the two limits of a page below. NFC, the 4 decimals and everything that compares two values are checked by the code.
 
@@ -1157,6 +1186,7 @@ All else in this part is new. code-spire has no file upload, no Lucene index and
 | Upload stream through nginx and Quarkus without a file on disk. Works in the trial with 50 MB in both directions, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51478162346)) | Test in slice 2 |
 | S3 PUT of a stream with a known length, without a repeat, on the final host. Works on SeaweedFS 4.58 with 50 MB and a heap of 64 MB, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51674540667)) | The tests of slice 1 against the final host |
 | The limit of 95 for amounts (L28). Preliminary: spike 2 had only six wrong amounts with the first setting and two with the chosen one | More scans, T-QUA-01 |
+| The rules for the blocks of a text layer (6.4). They were tried only with made pages | Official samples, then the owner looks at pages of real papers |
 | Text layers of real programs with faults. Spike 2 used planted faults, 12 pages of official forms and made pages (6.1) | Official samples |
 | A second OCR of the amounts against a PDF that shows one number and holds another (6.1). The time is known: 0.57 s per page. Open: the decision, and a test with such a PDF | Owner; slice 9 |
 | Phone browsers and HEIC | Test with real phones |

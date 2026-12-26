@@ -1,0 +1,361 @@
+"""Makes the blocks of a page from the places of its text (part 05, section 6.4). Pure functions.
+
+A PDF has no lines, columns or tables, only characters with a place. All limits are here. Lengths are
+in points on the upright page, and y goes down.
+"""
+
+import heapq
+import math
+from collections.abc import Iterable, Iterator, Sequence
+from dataclasses import dataclass, field
+
+from docproc.page_text import Block, Kind, Line, Word, lines_of
+from docproc.places import Box, around
+from docproc.text_layer import Character, Layer
+from docproc.turn import quarter
+
+# In heights of the text.
+SAME_LINE = 0.5  # between the middles of two words
+SAME_CELL = 0.8  # between two words side by side
+SAME_BLOCK = 1.0  # between two lines
+SAME_TABLE = 1.5  # between two rows
+OTHER_SIZE = 1.15
+TITLE_SIZE = 1.2
+
+RUNNING_TEXT = 30  # characters of a line that is no cell of a table
+MIN_COLUMN_LINES = 3
+MAX_SPLITS = 3  # columns in columns
+MAX_CELL_LINES = 2  # more lines of one cell, between two rows
+MAX_COLUMNS = 40
+MAX_LINES_OF_NAME = 3  # of a title, a header or a footer
+EDGE = 0.06  # of the page height: header and footer
+MIN_PICTURE = 0.01  # of the page
+MAX_PICTURES = 100
+
+_STEPS = 200  # places where a gap between two columns of text can be
+_BULLETS = frozenset("•◦‣▪■●∙·")
+_SIGNS = _BULLETS | frozenset("-–—*")
+
+
+@dataclass(frozen=True)
+class _Piece:
+    """Words side by side on one line, with no wide gap between them."""
+
+    words: list[Word] = field(repr=False)
+    box: Box
+
+    @property
+    def height(self) -> float:
+        return self.box[3] - self.box[1]
+
+    @property
+    def middle(self) -> float:
+        return (self.box[1] + self.box[3]) / 2
+
+    @property
+    def is_running_text(self) -> bool:
+        return sum(len(word.text) + 1 for word in self.words) > RUNNING_TEXT
+
+
+type _Row = list[_Piece]
+
+
+def blocks_of(layer: Layer) -> list[Block]:
+    """The blocks in reading order. Text in another direction than the page comes last."""
+    upright, others = _directions(layer)
+    words = [word for line in lines_of(upright, layer.sheet) for cell in line for word in cell]
+    size = _upright_size(layer)
+    pieces = [piece for row in _rows([_piece([word], size) for word in words]) for piece in row]
+    usual = _usual_height(pieces)
+    blocks = [
+        block
+        for zone in _zones(pieces, size[0])
+        for block in _blocks_of_zone(_rows(zone), usual, size[1])
+    ]
+    for characters in others:
+        lines = lines_of(characters, layer.sheet)
+        if lines:
+            blocks.append(_block("TEXT", lines))
+    return _with_pictures(blocks, layer)
+
+
+def _directions(layer: Layer) -> tuple[list[Character], list[list[Character]]]:
+    """The characters by their direction. White space has none, so it stays with the one before it."""
+    groups: dict[int | None, list[Character]] = {layer.sheet.turned: []}
+    now: int | None = layer.sheet.turned
+    for one in layer.characters:
+        if not one.is_space:
+            before, now = now, quarter(one.angle)
+            if before != now:
+                # The next word in this direction is another one.
+                groups.setdefault(now, []).append(Character(ord("\n"), (0, 0, 0, 0), 0))
+        groups[now].append(one)
+    return groups.pop(layer.sheet.turned), list(groups.values())
+
+
+def _upright_size(layer: Layer) -> tuple[float, float]:
+    width, height = layer.sheet.width, layer.sheet.height
+    return (height, width) if layer.sheet.turned % 180 else (width, height)
+
+
+def _piece(words: list[Word], size: tuple[float, float]) -> _Piece:
+    x0, y0, x1, y1 = around([word.box for word in words])
+    return _Piece(words, (x0 * size[0], y0 * size[1], x1 * size[0], y1 * size[1]))
+
+
+# --- Lines
+
+
+def _rows(pieces: Iterable[_Piece]) -> list[_Row]:
+    """The pieces on one line, from left to right. Pieces with a small gap between them become one."""
+    rows: list[_Row] = []
+    for piece in sorted(pieces, key=lambda one: one.middle):
+        first = rows[-1][0] if rows else None
+        if first and piece.middle - first.middle <= SAME_LINE * min(piece.height, first.height):
+            rows[-1].append(piece)
+        else:
+            rows.append([piece])
+    return [_joined(sorted(row, key=lambda one: one.box[0])) for row in rows]
+
+
+def _joined(row: _Row) -> _Row:
+    groups: list[tuple[list[Word], list[Box]]] = []
+    end = 0.0
+    for piece in row:
+        height = min(piece.height, groups[-1][1][-1][3] - groups[-1][1][-1][1]) if groups else 0
+        if groups and piece.box[0] - end <= SAME_CELL * height:
+            groups[-1][0].extend(piece.words)
+            groups[-1][1].append(piece.box)
+            end = max(end, piece.box[2])
+        else:
+            groups.append((list(piece.words), [piece.box]))
+            end = piece.box[2]
+    return [_Piece(words, around(boxes)) for words, boxes in groups]
+
+
+def _usual_height(pieces: Sequence[_Piece]) -> float:
+    """The height of the character in the middle, when all are sorted by their height."""
+    heights = sorted((one.height, sum(len(word.text) for word in one.words)) for one in pieces)
+    left = sum(count for _, count in heights) / 2
+    for height, count in heights:
+        left -= count
+        if left <= 0:
+            return height
+    return 0
+
+
+# --- Columns of running text
+
+
+def _zones(pieces: list[_Piece], width: float, splits: int = MAX_SPLITS) -> Iterator[list[_Piece]]:
+    """Parts of the page in reading order. Two columns of running text are read one after the other.
+
+    A table also has columns, but its cells are short. It stays in one zone.
+    """
+    gap = _gap(pieces, width) if splits else None
+    if gap is None:
+        yield pieces
+        return
+    waiting: list[_Piece] = []
+    beside: list[_Piece] = []
+    # The last one is only the end.
+    for piece in [*sorted(pieces, key=lambda one: one.middle), None]:
+        if piece and not piece.box[0] < gap < piece.box[2]:
+            beside.append(piece)
+            continue
+        left = [one for one in beside if one.box[2] <= gap]
+        right = [one for one in beside if one.box[2] > gap]
+        if _is_text_column(left) and _is_text_column(right):
+            if waiting:
+                yield waiting
+            yield from _zones(left, width, splits - 1)
+            yield from _zones(right, width, splits - 1)
+            waiting = []
+        else:
+            waiting = waiting + beside
+        beside = []
+        if piece:
+            waiting.append(piece)
+    if waiting:
+        yield waiting
+
+
+def _gap(pieces: Iterable[_Piece], width: float) -> float | None:
+    """The place that the fewest lines cross and that has lines of running text on both sides."""
+    long = [one for one in pieces if one.is_running_text]
+    begins, ends = [0] * (_STEPS + 1), [0] * (_STEPS + 1)
+    for one in long:
+        begins[min(int(one.box[0] / width * _STEPS), _STEPS)] += 1
+        ends[min(int(one.box[2] / width * _STEPS) + 1, _STEPS)] += 1
+    best, best_step, left, begun = len(long), None, 0, 0
+    for step in range(_STEPS):
+        left += ends[step]
+        right = len(long) - begun
+        if min(left, right) >= MIN_COLUMN_LINES and len(long) - left - right < best:
+            best, best_step = len(long) - left - right, step
+        begun += begins[step]
+    return None if best_step is None else best_step * width / _STEPS
+
+
+def _is_text_column(pieces: list[_Piece]) -> bool:
+    long = sum(one.is_running_text for one in pieces)
+    return long >= MIN_COLUMN_LINES and long * 2 > len(pieces)
+
+
+# --- Tables
+
+
+def _blocks_of_zone(rows: list[_Row], usual: float, page_height: float) -> Iterator[Block]:
+    at = 0
+    lines: list[_Row] = []
+    while at < len(rows):
+        end = _end_of_table(rows, at)
+        cells = _cells(rows[at:end]) if end else None
+        if cells is None:
+            lines.extend(rows[at : end or at + 1])
+        else:
+            yield from _paragraphs(lines, usual, page_height)
+            lines = []
+            yield _block("TABLE", cells)
+        at = end or at + 1
+    yield from _paragraphs(lines, usual, page_height)
+
+
+def _end_of_table(rows: list[_Row], begin: int) -> int:
+    """Behind the last row of the table that begins here, or 0. It has two rows with two cells."""
+    if len(rows[begin]) < 2:
+        return 0
+    last = begin
+    for at in range(begin + 1, len(rows)):
+        if _distance(rows[at - 1], rows[at]) > SAME_TABLE or at - last > MAX_CELL_LINES + 1:
+            break
+        if len(rows[at]) > 1:
+            last = at
+    return last + 1 if last > begin else 0
+
+
+def _distance(above: _Row, below: _Row) -> float:
+    """The free space between two lines, in heights of the smaller one."""
+    space = min(one.box[1] for one in below) - max(one.box[3] for one in above)
+    height = min(one.height for one in (*above, *below))
+    return space / height if height > 0 else float(space > 0) * (SAME_TABLE + 1)
+
+
+def _cells(rows: list[_Row]) -> list[Line] | None:
+    """The words of each cell. None when there are too many columns for a table."""
+    columns = _columns(rows)
+    if columns is None:
+        return None
+    grid: list[list[list[Word]]] = []
+    for row in rows:
+        cells: list[list[Word]] = [[] for _ in columns]
+        at = 0
+        for piece in row:
+            # Never back to the left: the order of the words on the line stays.
+            at = max(range(at, len(columns)), key=lambda n, one=piece: _shared(columns[n], one))
+            cells[at].extend(piece.words)
+        grid.append(cells)
+    _join_heading_columns(grid)
+    return list(grid)
+
+
+def _columns(rows: list[_Row]) -> list[tuple[float, float]] | None:
+    """The narrow pieces make the columns. A piece over two columns makes none."""
+    columns: list[tuple[float, float]] = []
+    pieces = [piece for row in rows for piece in row]
+    for piece in sorted(pieces, key=lambda one: one.box[2] - one.box[0]):
+        under = [n for n, column in enumerate(columns) if _shared(column, piece) > 0]
+        if not under:
+            columns.append((piece.box[0], piece.box[2]))
+        elif len(under) == 1:
+            begin, end = columns[under[0]]
+            columns[under[0]] = min(begin, piece.box[0]), max(end, piece.box[2])
+        if len(columns) > MAX_COLUMNS:
+            return None
+    return sorted(columns)
+
+
+def _shared(column: tuple[float, float], piece: _Piece) -> float:
+    return min(column[1], piece.box[2]) - max(column[0], piece.box[0])
+
+
+def _join_heading_columns(grid: list[list[list[Word]]]) -> None:
+    """A heading on the left and its numbers on the right of one column looks like two columns.
+
+    Only when one of the two has nothing but the heading. Money in and money out also never share a row.
+    """
+    at = 0
+    while at + 1 < len(grid[0]):
+        first, second = ([bool(row[n]) for row in grid] for n in (at, at + 1))
+        only_heading = (first[0] and not any(first[1:])) or (second[0] and not any(second[1:]))
+        if only_heading and not (first[0] and second[0]):
+            for row in grid:
+                row[at : at + 2] = [row[at] + row[at + 1]]
+        else:
+            at += 1
+
+
+# --- Other blocks
+
+
+def _paragraphs(rows: list[_Row], usual: float, page_height: float) -> Iterator[Block]:
+    begin = 0
+    for at in range(1, len(rows) + 1):
+        if at == len(rows) or _is_new_block(rows[at - 1], rows[at]):
+            part = rows[begin:at]
+            lines: list[Line] = [([word for one in row for word in one.words],) for row in part]
+            yield _block(_kind(part, lines, usual, page_height), lines)
+            begin = at
+
+
+def _is_new_block(above: _Row, below: _Row) -> bool:
+    small, large = sorted((_height(above), _height(below)))
+    return _distance(above, below) > SAME_BLOCK or large > small * OTHER_SIZE
+
+
+def _height(row: _Row) -> float:
+    return max(one.height for one in row)
+
+
+def _kind(rows: list[_Row], lines: list[Line], usual: float, page_height: float) -> Kind:
+    if len(rows) <= MAX_LINES_OF_NAME:
+        if max(one.box[3] for one in rows[-1]) <= EDGE * page_height:
+            return "HEADER"
+        if min(one.box[1] for one in rows[0]) >= (1 - EDGE) * page_height:
+            return "FOOTER"
+    first = [line[0][0].text for line in lines]
+    if first[0] in _BULLETS or (_is_marked(first[0]) and sum(map(_is_marked, first)) > 1):
+        return "LIST"
+    if len(rows) <= MAX_LINES_OF_NAME and _height(rows[0]) >= TITLE_SIZE * usual:
+        return "TITLE"
+    return "TEXT"
+
+
+def _is_marked(word: str) -> bool:
+    """A sign, or a short number or one letter with a dot or a bracket: "1." and "b)"."""
+    name = word[:-1]
+    return word in _SIGNS or (
+        word[-1] in ".)"
+        and ((name.isdigit() and len(name) < 3) or (name.isalpha() and len(name) == 1))
+    )
+
+
+def _block(kind: Kind, lines: Sequence[Line]) -> Block:
+    boxes = [word.box for line in lines for cell in line for word in cell]
+    return Block(kind, around(boxes), lines)
+
+
+def _with_pictures(blocks: list[Block], layer: Layer) -> list[Block]:
+    """Each large picture comes before the first block that begins below its upper edge."""
+    known = (picture for picture in layer.pictures if all(map(math.isfinite, picture)))
+    places = [layer.sheet.place(picture) for picture in known]
+    large = [(size, place) for place in places if (size := _area(place)) >= MIN_PICTURE]
+    for _, place in heapq.nlargest(MAX_PICTURES, large):
+        at = next((n for n, one in enumerate(blocks) if one.box[1] >= place[1]), len(blocks))
+        blocks.insert(at, Block("PICTURE", place))
+    return blocks
+
+
+def _area(place: Box) -> float:
+    # Rounded, so that a picture of exactly the least size counts.
+    return round((place[2] - place[0]) * (place[3] - place[1]), 8)

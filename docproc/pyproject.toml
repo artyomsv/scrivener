@@ -19,7 +19,7 @@ files = ["docproc", "tests"]
 
 [[tool.mypy.overrides]]
 # They bring no types.
-module = ["google.*", "jsonschema.*", "tink.*"]
+module = ["google.*", "jsonschema.*", "pypdfium2.*", "tink.*"]
 ignore_missing_imports = true
 
 [tool.pytest]

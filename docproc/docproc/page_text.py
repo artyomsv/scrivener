@@ -97,7 +97,6 @@ def lines_of(characters: Iterable[Character], sheet: Sheet) -> list[Line]:
         elif not one.is_hidden(sheet):
             visible += 1
             if visible > MAX_CHARACTERS:
-                # Here and not only in "build": NFC is slow for one very long word.
                 raise TooMuchText
             parts.append(one)
     end_line()

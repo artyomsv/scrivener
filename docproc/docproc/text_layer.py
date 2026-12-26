@@ -37,6 +37,7 @@ class Character:
     size: float  # in points on the page, after each change of the scale
     drawn: bool = True  # false for the drawing modes without a visible form
     known: bool = True  # false when the font names no Unicode value
+    angle: float = 0  # degrees that its line must be turned clockwise to be upright
 
     @property
     def text(self) -> str:
@@ -73,12 +74,16 @@ class Character:
 
 @dataclass(frozen=True)
 class Layer:
-    """What a page has. "marks" counts all that is drawn and is no text, also the pictures."""
+    """What a page has. "marks" counts all that is drawn and is no text, also the pictures.
+
+    "fields" counts the form fields and notes that can show a text. The layer does not have this text.
+    """
 
     sheet: Sheet
     characters: Sequence[Character] = field(repr=False)
     pictures: Sequence[Box] = ()
     marks: int = 0
+    fields: int = 0
 
 
 class Fault(Enum):
@@ -87,6 +92,7 @@ class Fault(Enum):
     UNKNOWN = "too many characters without a known value"
     HIDDEN = "too much hidden text"
     PICTURES = "large pictures and little text"
+    FIELDS = "form fields or notes with a text of their own"
 
 
 class Choice(Enum):
@@ -97,7 +103,7 @@ class Choice(Enum):
 
 def choose(layer: Layer) -> Choice:
     """A blank page is found first, so it costs no OCR."""
-    if not layer.marks and not layer.pictures and not _counted(layer):
+    if not (layer.marks or layer.pictures or layer.fields or _counted(layer)):
         return Choice.BLANK
     return Choice.OCR if faults(layer) else Choice.TEXT_LAYER
 
@@ -117,6 +123,7 @@ def faults(layer: Layer) -> set[Fault]:
         Fault.HIDDEN: hidden * 100 > MAX_HIDDEN_PERCENT * count,
         Fault.PICTURES: cells * 100 > MAX_PICTURE_PERCENT * _CELLS**2
         and count < MIN_CHARACTERS_WITH_PICTURES,
+        Fault.FIELDS: layer.fields > 0,
     }
     return {fault for fault, failed in results.items() if failed}
 
