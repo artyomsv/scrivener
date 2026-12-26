@@ -11,6 +11,7 @@ import docvault.service.account.Login;
 import docvault.service.db.Sql;
 import docvault.service.db.Tx;
 import docvault.service.session.dao.VaultSessionDao;
+import docvault.service.vault.VaultId;
 import docvault.service.vault.dao.VaultRef;
 import docvault.service.web.ErrorCode;
 import docvault.service.web.Refusal;
@@ -40,6 +41,7 @@ public class VaultSessions {
     private final VaultSessionDao sessions;
     private final SessionLimits limits;
     private final AccessLog log;
+    private final VaultLock lock;
 
     @Inject
     VaultSessions(
@@ -47,12 +49,14 @@ public class VaultSessions {
             OpenVaults vaults,
             VaultSessionDao sessions,
             SessionLimits limits,
-            AccessLog log) {
+            AccessLog log,
+            VaultLock lock) {
         this.sql = sql;
         this.vaults = vaults;
         this.sessions = sessions;
         this.limits = limits;
         this.log = log;
+        this.lock = lock;
     }
 
     /**
@@ -84,7 +88,7 @@ public class VaultSessions {
                         mayHaveRow.set(true);
                         sql.asUser(tx -> {
                             alsoWrite.accept(tx);
-                            old.ifPresent(name -> end(tx, name));
+                            old.ifPresent(name -> lock.end(tx, name, LockReason.USER_LOCK));
                             return add(tx, vault, login, device, sessionSecret, vaultKey);
                         });
                     };
@@ -92,23 +96,12 @@ public class VaultSessions {
                 vaults.open(vault, login.sub(), vaultKey, write);
             } catch (RuntimeException | Error failure) {
                 if (mayHaveRow.get()) {
-                    deleteAfter(failure, lookupId, login);
+                    deleteAfter(failure, new SessionName(lookupId, login.sid()), vault.id());
                 }
                 throw failure;
             }
             VaultCookie.set(context, sessionSecret);
         }
-    }
-
-    private void end(Tx tx, SessionName name) {
-        sessions.delete(tx, name.lookupId(), name.sid())
-                .ifPresent(old ->
-                        log.add(
-                                tx,
-                                event(
-                                        AccessAction.VAULT_LOCKED,
-                                        Optional.of(old.reason()),
-                                        old.id())));
     }
 
     private VaultSessionId add(
@@ -136,14 +129,20 @@ public class VaultSessions {
                         SUITE.sessionLookupId(sessionSecret),
                         login.sid(),
                         device,
-                        lock(sessionSecret, vaultKey, bound),
+                        lockKey(sessionSecret, vaultKey, bound),
                         totalEnd);
         sessions.add(tx, vault, session, limits.idle());
-        log.add(tx, event(AccessAction.VAULT_UNLOCKED, Optional.empty(), id));
+        log.add(
+                tx,
+                new AccessEvent(
+                        AccessAction.VAULT_UNLOCKED,
+                        Optional.empty(),
+                        Optional.empty(),
+                        Optional.of(id.value())));
         return id;
     }
 
-    private static byte[] lock(
+    private static byte[] lockKey(
             KeyBytes sessionSecret, KeyBytes vaultKey, LockContext.Session bound) {
         byte[] copy = vaultKey.copy();
         try (KeyBytes lockKey = SUITE.sessionLockKey(sessionSecret)) {
@@ -153,17 +152,15 @@ public class VaultSessions {
         }
     }
 
-    /** Without the database the row stays until its end. Nobody has its cookie. */
-    private void deleteAfter(Throwable failure, byte[] lookupId, Login login) {
+    /**
+     * The log has "unlocked" for this session, so it also gets "locked". Without the database the
+     * row stays until SessionSweep does the same. Nobody has its cookie.
+     */
+    private void deleteAfter(Throwable failure, SessionName session, VaultId vault) {
         try {
-            sql.asUser(tx -> sessions.delete(tx, lookupId, login.sid()));
+            lock.endFailed(session, vault);
         } catch (RuntimeException e) {
             failure.addSuppressed(e);
         }
-    }
-
-    private static AccessEvent event(
-            AccessAction action, Optional<LockReason> reason, VaultSessionId session) {
-        return new AccessEvent(action, reason, Optional.empty(), Optional.of(session.value()));
     }
 }

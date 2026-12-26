@@ -3,6 +3,7 @@ package docvault.service.web;
 import docvault.service.account.Role;
 import docvault.service.account.TestBrowser;
 import docvault.service.account.TestUsers;
+import docvault.service.db.StoredRow;
 import docvault.service.vault.TestUnlock;
 import java.io.IOException;
 import java.net.http.HttpResponse;
@@ -30,8 +31,8 @@ final class IsolationUsers implements AutoCloseable {
         /** Makes a new record of this user and gives its ID. */
         String add(String kind, String sub);
 
-        /** All that is stored for this user. */
-        String rowsOf(String sub);
+        /** All that is stored for this user, in a fixed order. */
+        List<StoredRow> rowsOf(String sub);
     }
 
     /**
@@ -186,7 +187,7 @@ final class IsolationUsers implements AutoCloseable {
         return users.hasAVault(person.sub());
     }
 
-    String rowsOf(Person person) {
+    List<StoredRow> rowsOf(Person person) {
         return records.rowsOf(person.sub());
     }
 

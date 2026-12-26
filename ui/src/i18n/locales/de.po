@@ -1530,7 +1530,7 @@ msgstr "Der nächste Schritt ist noch nicht fertig."
 
 #. js-lingui-explicit-id
 msgid "setup.not_ready_text"
-msgstr "Bis dahin können Sie Ihren Tresor nicht benutzen. Beim nächsten Mal beginnt die Einrichtung neu, mit einem neuen Code."
+msgstr "Ihr Tresorcode ist geprüft und bleibt. Bis dahin können Sie Ihren Tresor nicht benutzen."
 
 #. js-lingui-explicit-id
 msgid "setup.step_missing"
@@ -1607,3 +1607,55 @@ msgstr "Ein offener Tresor wird 15 Minuten nach Ihrer letzten Aktion gesperrt."
 #. js-lingui-explicit-id
 msgid "unlock.lost_all"
 msgstr "Ich habe alle meine Schlüssel verloren"
+
+#. js-lingui-explicit-id
+msgid "setup.enter_code"
+msgstr "Geben Sie den gespeicherten Code ein"
+
+#. js-lingui-explicit-id
+msgid "setup.code_hidden"
+msgstr "Der Code ist jetzt verborgen, und das Feld ist leer."
+
+#. js-lingui-explicit-id
+msgid "setup.checking"
+msgstr "Code wird geprüft..."
+
+#. js-lingui-explicit-id
+msgid "setup.new_code"
+msgstr "Neuen Code erstellen"
+
+#. js-lingui-explicit-id
+msgid "setup.test_failed"
+msgstr "Der Code hat den Tresor nicht geöffnet."
+
+#. js-lingui-explicit-id
+msgid "setup.test_failed_help"
+msgstr "Er wird nicht verwendet. Ist es ein älterer Code? Geben Sie den neuesten ein, oder erstellen Sie einen neuen Code."
+
+#. js-lingui-explicit-id
+msgid "setup.why_check"
+msgstr "Warum diese Prüfung?"
+
+#. js-lingui-explicit-id
+msgid "setup.why_proof"
+msgstr "Sie beweist, dass der Code gespeichert ist und Ihren Tresor öffnet. Erst dann gilt der Code."
+
+#. js-lingui-explicit-id
+msgid "setup.why_paste"
+msgstr "Sie können den Code auch einfügen oder eintippen. Gross- und Kleinbuchstaben sind gleich."
+
+#. js-lingui-explicit-id
+msgid "setup.ended"
+msgstr "Ihre Sitzung wurde zur Sicherheit beendet"
+
+#. js-lingui-explicit-id
+msgid "setup.ended_text"
+msgstr "Ihr Code wurde nicht geprüft und öffnet den Tresor deshalb nicht. Beginnen Sie neu: Das löscht den leeren Tresor und macht einen neuen. Kein Dokument geht verloren, denn der Tresor ist leer."
+
+#. js-lingui-explicit-id
+msgid "setup.changed"
+msgstr "Der Tresor hat sich geändert."
+
+#. js-lingui-explicit-id
+msgid "setup.changed_text"
+msgstr "Ein anderer Tab hat ihn geändert, oder eine Antwort ging verloren. Diese Seite zeigt jetzt den neuen Stand."

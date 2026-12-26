@@ -43,7 +43,10 @@ final class ListEntries {
         }
         if (PaperPart.isOf(document, "debt_statement")) {
             return PaperPart.rows(document, "debt", "interest").stream()
-                    .map(part -> sum(ListColumn.DEBT, part, "debt"));
+                    .flatMap(part ->
+                            Stream.of(
+                                    sum(ListColumn.DEBT, part, "debt"),
+                                    sum(ListColumn.DEBT_INTEREST, part, "interest")));
         }
         if (PaperPart.isOf(document, "life_insurance_value")) {
             return PaperPart.rows(document, "tax_value").stream()
@@ -62,7 +65,11 @@ final class ListEntries {
         boolean hasDebts =
                 !part.values("debt_total").isEmpty() || !part.values("debt_interest").isEmpty();
         return hasDebts
-                ? Stream.concat(assets, Stream.of(total(ListColumn.DEBT, part, "debt_total")))
+                ? Stream.concat(
+                        assets,
+                        Stream.of(
+                                total(ListColumn.DEBT, part, "debt_total"),
+                                total(ListColumn.DEBT_INTEREST, part, "debt_interest")))
                 : assets;
     }
 
@@ -120,12 +127,20 @@ final class ListEntries {
                 result.doubt().isEmpty()
                         && isMoreThanZero(result)
                         && isOnAnotherPaper(column, part.document());
-        return ListEntry.of(
-                column,
-                part,
-                facts,
-                values,
-                twice ? new Result(result.steps(), Optional.of(GuideNotes.PAPER_TWICE)) : result);
+        Result found =
+                twice
+                        ? new Result(result.steps(), Optional.of(GuideNotes.PAPER_TWICE))
+                        : withKind(BankPaper.of(part.document()), result);
+        List<ValueFact> used =
+                Stream.concat(values.stream(), part.values(BankPaper.FIELD).stream()).toList();
+        return ListEntry.of(column, part, facts, used, found);
+    }
+
+    /** Without the kind of the statement, the user could type what the import brings too. */
+    private static Result withKind(BankPaper kind, Result result) {
+        return kind == BankPaper.UNCLEAR && result.doubt().isEmpty()
+                ? new Result(result.steps(), Optional.of(BankTexts.UNCLEAR))
+                : result;
     }
 
     private static boolean isMoreThanZero(Result result) {
@@ -140,16 +155,20 @@ final class ListEntries {
                 .anyMatch(other -> SamePaper.isPossible(paper, other, NUMBERS));
     }
 
+    private static boolean hasDebt(DocumentFact paper, String total) {
+        return PaperPart.isOf(paper, "debt_statement")
+                || (PaperPart.isOf(paper, "bank_tax_statement")
+                        && Paper.values(paper, total).stream()
+                                .anyMatch(ReturnFacts::isMoreThanZero));
+    }
+
     private static boolean hasColumn(DocumentFact paper, ListColumn column) {
         boolean statement = PaperPart.isOf(paper, "bank_tax_statement");
         return switch (column) {
             case TAX_VALUE, INCOME_A, INCOME_B ->
                     statement || PaperPart.isOf(paper, "bank_interest_statement");
-            case DEBT ->
-                    PaperPart.isOf(paper, "debt_statement")
-                            || (statement
-                                    && Paper.values(paper, "debt_total").stream()
-                                            .anyMatch(ReturnFacts::isMoreThanZero));
+            case DEBT -> hasDebt(paper, "debt_total");
+            case DEBT_INTEREST -> hasDebt(paper, "debt_interest");
             case INSURANCE -> PaperPart.isOf(paper, "life_insurance_value");
         };
     }

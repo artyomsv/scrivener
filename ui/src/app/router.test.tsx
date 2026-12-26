@@ -403,6 +403,38 @@ describe("the return path", () => {
     await heading("Unlock");
     expect(takeReturnPath([DOCUMENT])).toBe(DOCUMENT);
   });
+
+  it.each([
+    ["LOCKED", "/unlock", "page.unlock.title"],
+    ["OPEN", "/", "page.home.title"],
+  ])("another tab has ended the set-up: %s", async (state, path, title) => {
+    user("SETUP");
+    answers["/api/public-config"] = {
+      features: ["setup-steps"],
+      appName: "TEST app",
+    };
+    answers["/api/vault"] = {
+      methods: [],
+      // The other tab ends the set-up after the first answer about the user.
+      get state() {
+        user(state);
+        return "ACTIVE";
+      },
+    };
+    const router = await open("/setup");
+    await heading(i18n._(title));
+    expect(router.state.location.pathname).toBe(path);
+  });
+
+  it("the set-up stays open when its vault is closed", async () => {
+    user("SETUP");
+    const router = await open("/setup");
+    await heading("Set up your vault");
+    act(() => {
+      jumpWith(router)("/unlock");
+    });
+    expect(router.state.location.pathname).toBe("/setup");
+  });
 });
 
 describe("a change of the page", () => {

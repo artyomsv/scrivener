@@ -1,5 +1,6 @@
 package docvault.service.job;
 
+import docvault.service.log.LogLines;
 import docvault.service.ops.TestCertificate;
 import docvault.service.web.RequestLog;
 import io.quarkus.tls.TlsConfigurationRegistry;
@@ -90,12 +91,13 @@ class TestServer {
     }
 
     HttpResponse<String> send(HttpRequest request) throws IOException, InterruptedException {
-        return client.send(request, HttpResponse.BodyHandlers.ofString());
+        return LogLines.answered(client.send(request, HttpResponse.BodyHandlers.ofString()));
     }
 
     /** For a place that permits no checked exception. */
     HttpResponse<String> sendAndWait(HttpRequest request) {
-        return client.sendAsync(request, HttpResponse.BodyHandlers.ofString()).join();
+        return LogLines.answered(
+                client.sendAsync(request, HttpResponse.BodyHandlers.ofString()).join());
     }
 
     static void answer(InternalCall call) {

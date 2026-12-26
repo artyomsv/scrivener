@@ -244,6 +244,24 @@
         "format": "date",
         "type": "string"
       },
+      "LockRequest": {
+        "properties": {
+          "scope": {
+            "$ref": "#/components/schemas/LockScope"
+          }
+        },
+        "required": [
+          "scope"
+        ],
+        "type": "object"
+      },
+      "LockScope": {
+        "enum": [
+          "THIS",
+          "ALL"
+        ],
+        "type": "string"
+      },
       "Me": {
         "properties": {
           "appState": {
@@ -892,6 +910,7 @@
         "x-errors": [
           "check_expired",
           "method_list_damaged",
+          "method_test_failed",
           "not_found",
           "state_conflict",
           "unlock_failed",
@@ -899,6 +918,27 @@
           "vault_locked"
         ],
         "x-needs": "S"
+      }
+    },
+    "/api/vault/lock": {
+      "post": {
+        "operationId": "vaultLock",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LockRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "x-needs": "L"
       }
     },
     "/api/vault/methods": {

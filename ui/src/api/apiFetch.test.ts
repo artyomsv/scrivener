@@ -147,9 +147,9 @@ describe("the request", () => {
 describe("the answer", () => {
   it("is undefined for 204", async () => {
     server.mockResolvedValueOnce(new Response(null, { status: 204 }));
-    expect(
-      await apiFetch("/api/vault/lock", { method: "POST", userAction: true }),
-    ).toBeUndefined();
+    await expect(
+      apiFetch("/api/vault/lock", { method: "POST", userAction: true }),
+    ).resolves.toBeUndefined();
   });
 
   it.each([

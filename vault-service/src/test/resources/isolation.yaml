@@ -50,5 +50,9 @@ methodAdd:
 vaultCreate:
   class: SELF
   body: { restart: true }
+# VaultLockTest shows that the sessions of A stay.
+vaultLock:
+  class: SELF
+  body: { scope: ALL }
 vaultGet:
   class: SELF

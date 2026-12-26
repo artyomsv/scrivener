@@ -162,6 +162,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/vault/lock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["vaultLock"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/vault/methods": {
         parameters: {
             query?: never;
@@ -248,6 +264,11 @@ export interface components {
          * @example 2022-03-10
          */
         LocalDate: string;
+        LockRequest: {
+            scope: components["schemas"]["LockScope"];
+        };
+        /** @enum {string} */
+        LockScope: "THIS" | "ALL";
         Me: {
             appState: components["schemas"]["AppState"];
             email?: string;
@@ -365,6 +386,8 @@ export type KeyChangeState = components['schemas']['KeyChangeState'];
 export type KeyChangeView = components['schemas']['KeyChangeView'];
 export type Language = components['schemas']['Language'];
 export type LocalDate = components['schemas']['LocalDate'];
+export type LockRequest = components['schemas']['LockRequest'];
+export type LockScope = components['schemas']['LockScope'];
 export type Me = components['schemas']['Me'];
 export type MethodKind = components['schemas']['MethodKind'];
 export type MethodState = components['schemas']['MethodState'];
@@ -646,6 +669,28 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["CheckView"];
                 };
+            };
+        };
+    };
+    vaultLock: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LockRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

@@ -10,6 +10,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Stream;
 
 /**
  * Rule C30 of docs/spec/07, section 11: the deduction for the children of the household.
@@ -28,31 +29,66 @@ record ChildDeductionFormula(String lineId, RuleConstant age, RuleConstant amoun
         if (children.stream().anyMatch(child -> child.birthYear().isEmpty())) {
             return ChildSteps.doubt(ChildNotes.BIRTH_YEAR);
         }
-        int limit = age.value().intValueExact();
-        List<Integer> ages =
-                children.stream().flatMap(child -> ChildSteps.age(facts, child).stream()).toList();
-        // A child that was born after the tax year can be in the household already.
-        long minors = ages.stream().filter(years -> years >= 0 && years < limit).count();
-        long adults = ages.stream().filter(years -> years >= limit).count();
-        Optional<Long> inEducation =
-                new OwnAnswers(entries, List.of()).text(ADULTS).map(Long::parseLong);
-        if (adults > 0 && inEducation.isEmpty()) {
+        List<PersonFact> adults = children.stream().filter(child -> isAdult(facts, child)).toList();
+        OwnAnswers answers = new OwnAnswers(entries, List.of());
+        Optional<Integer> inEducation = answers.text(ADULTS).map(Integer::valueOf);
+        if (!adults.isEmpty() && inEducation.isEmpty()) {
             return ChildSteps.doubt(GuideNotes.ANSWER_MISSING);
         }
-        if (inEducation.orElse(0L) > adults) {
+        int educated = inEducation.orElse(0);
+        if (educated > adults.size()) {
             return ChildSteps.doubt(ChildNotes.ADULT_CHILDREN);
         }
-        long counted = minors + inEducation.orElse(0L);
-        if (counted == 0) {
+        List<PersonFact> minors = children.stream().filter(child -> isMinor(facts, child)).toList();
+        ChildUpkeep upkeep = ChildUpkeep.of(answers);
+        // Without an education, nobody needs to say who pays for an adult child.
+        boolean open =
+                Stream.concat(minors.stream(), educated > 0 ? adults.stream() : Stream.empty())
+                        .anyMatch(child -> !upkeep.isAnswered(child.personId()));
+        if (open) {
+            return ChildSteps.doubt(GuideNotes.ANSWER_MISSING);
+        }
+        int paidAdults = paid(adults, upkeep);
+        int counted = Math.min(educated, paidAdults);
+        if (counted > 0 && educated < adults.size() && paidAdults < adults.size()) {
+            return ChildSteps.doubt(UpkeepTexts.WHICH_ADULT);
+        }
+        return deduction(paid(minors, upkeep), counted);
+    }
+
+    /** A child that was born after the tax year can be in the household already. */
+    private boolean isMinor(YearFacts facts, PersonFact child) {
+        return ChildSteps.age(facts, child)
+                .filter(years -> years >= 0 && years < age.value().intValueExact())
+                .isPresent();
+    }
+
+    private boolean isAdult(YearFacts facts, PersonFact child) {
+        return ChildSteps.age(facts, child)
+                .filter(years -> years >= age.value().intValueExact())
+                .isPresent();
+    }
+
+    private static int paid(List<PersonFact> children, ChildUpkeep upkeep) {
+        return Math.toIntExact(
+                children.stream().filter(child -> upkeep.isPaid(child.personId())).count());
+    }
+
+    private Result deduction(int minors, int adults) {
+        if (minors + adults == 0) {
             return ChildSteps.nothing();
         }
         List<Operand> operands = new ArrayList<>();
         operands.add(ChildSteps.constant(age));
-        operands.add(ChildSteps.count(minors));
-        inEducation.ifPresent(number -> operands.add(ChildSteps.ownCount(ADULTS, number)));
+        operands.add(ChildSteps.ownCount(ChildUpkeep.ENTRY, minors));
+        if (adults > 0) {
+            operands.add(ChildSteps.ownCount(ADULTS, adults));
+        }
         operands.add(ChildSteps.constant(amount));
-        BigDecimal result = amount.value().multiply(BigDecimal.valueOf(counted));
+        BigDecimal result = amount.value().multiply(BigDecimal.valueOf(minors + adults));
         return new Result(
-                List.of(ChildSteps.step("child_deduction", operands, result)), Optional.empty());
+                List.of(ChildSteps.step("child_deduction", operands, result)),
+                Optional.empty(),
+                Optional.of(UpkeepTexts.ADULT_MEANS).filter(note -> adults > 0));
     }
 }

@@ -8,6 +8,7 @@ import docvault.service.db.Binder;
 import docvault.service.db.OneConnection;
 import docvault.service.db.OpenWall;
 import docvault.service.db.PoolSettings;
+import docvault.service.db.StoredRow;
 import docvault.service.ops.TestCertificate;
 import docvault.service.web.IsolationList.Entry;
 import docvault.service.web.IsolationUsers.Records;
@@ -75,8 +76,8 @@ class IsolationDaoTest {
         }
 
         @Override
-        public String rowsOf(String sub) {
-            return read(ROW, sub);
+        public List<StoredRow> rowsOf(String sub) {
+            return List.of(new StoredRow("vault.vault", "", Map.of("row", read(ROW, sub))));
         }
 
         private String read(String statement, String sub) {
@@ -122,7 +123,9 @@ class IsolationDaoTest {
         try (OpenWall _ = OpenWall.open()) {
             List<String> found = problems(id);
 
-            assertTrue(found.contains(id + ": " + problem), found::toString);
+            assertTrue(
+                    found.stream().anyMatch(text -> text.startsWith(id + ": " + problem)),
+                    found::toString);
         }
     }
 

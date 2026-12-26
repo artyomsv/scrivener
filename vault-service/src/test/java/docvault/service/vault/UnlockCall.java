@@ -61,6 +61,13 @@ record UnlockCall(TestBrowser browser) {
         return keepCookie(send(check, key));
     }
 
+    /** The second use of the same key, as the person enters the saved code again. */
+    HttpResponse<String> test(MethodKind kind, String method, String key)
+            throws IOException, InterruptedException {
+        String check = made(start(CheckPurpose.TEST_METHOD, kind, method)).getString("id");
+        return send(check, key);
+    }
+
     HttpResponse<String> keepCookie(HttpResponse<String> answer) {
         for (String cookie : vaultCookies(answer)) {
             browser.keep("__Host-docvault", cookie.split(";", 2)[0].split("=", 2)[1]);
@@ -89,6 +96,15 @@ record UnlockCall(TestBrowser browser) {
     HttpResponse<String> unlock(MethodKind kind, String key)
             throws IOException, InterruptedException {
         return send(start(kind), key);
+    }
+
+    /** Locks the vault in this browser. */
+    HttpResponse<String> lock() throws IOException, InterruptedException {
+        return browser.send(
+                "POST",
+                "/api/vault/lock",
+                new JsonObject().put("scope", LockScope.THIS.name()).encode(),
+                fromOurPage().toArray(String[]::new));
     }
 
     static List<String> vaultCookies(HttpResponse<String> answer) {

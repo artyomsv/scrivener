@@ -8,6 +8,7 @@ import docvault.service.vault.dao.UnlockCheckDao;
 import io.vertx.ext.web.RoutingContext;
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
+import java.util.Optional;
 
 /** Takes each unlock key and gives it to the work of its check (docs/spec/01, section 8.4). */
 @Singleton
@@ -18,6 +19,7 @@ class UnlockKeys {
     private final UnlockCheckDao checks;
     private final Unlocks unlocks;
     private final Enrolments enrolments;
+    private final MethodTests tests;
 
     @Inject
     UnlockKeys(
@@ -25,12 +27,14 @@ class UnlockKeys {
             RequestSessions sessions,
             UnlockCheckDao checks,
             Unlocks unlocks,
-            Enrolments enrolments) {
+            Enrolments enrolments,
+            MethodTests tests) {
         this.sql = sql;
         this.sessions = sessions;
         this.checks = checks;
         this.unlocks = unlocks;
         this.enrolments = enrolments;
+        this.tests = tests;
     }
 
     /**
@@ -48,10 +52,13 @@ class UnlockKeys {
                         new KeyBody(contentType, body.length),
                         sessions.openSession(context, login));
         // The purpose of a check never changes. All other rules come with the work.
-        boolean isEnrolment =
-                sql.asUser(tx -> checks.mine(tx, id, login.sid()))
-                        .filter(check -> check.purpose() == CheckPurpose.ENROL_METHOD)
-                        .isPresent();
-        return isEnrolment ? enrolments.enrol(request, body) : unlocks.unlock(request, body);
+        Optional<CheckPurpose> purpose =
+                sql.asUser(tx -> checks.mine(tx, id, login.sid())).map(StoredCheck::purpose);
+        return switch (purpose.orElse(CheckPurpose.UNLOCK)) {
+            case ENROL_METHOD -> enrolments.enrol(request, body);
+            case TEST_METHOD -> tests.test(request, body);
+            // It refuses an unknown check, and each purpose that has no work yet.
+            default -> unlocks.unlock(request, body);
+        };
     }
 }

@@ -1,0 +1,45 @@
+package docvault.service.deletion;
+
+import docvault.service.db.Tx;
+import docvault.service.deletion.dao.DeletionTaskDao;
+import docvault.service.vault.dao.VaultRef;
+import jakarta.inject.Inject;
+import jakarta.inject.Singleton;
+import java.time.Duration;
+import java.util.UUID;
+
+/** What other features may do with deletion tasks, each in their own transaction. */
+@Singleton
+public class Deletions {
+
+    private final DeletionTaskDao tasks;
+
+    @Inject
+    public Deletions(DeletionTaskDao tasks) {
+        this.tasks = tasks;
+    }
+
+    /** The record will be deleted after this time, unless somebody cancels it. */
+    public void plan(Tx tx, VaultRef vault, DeletionTarget target, UUID targetId, Duration wait) {
+        tasks.plan(tx, vault, target, targetId, wait);
+    }
+
+    /**
+     * The record stays. When this gives false, the deletion runs already or nothing was planned.
+     * Then the caller must not go on as if the record stayed.
+     */
+    public boolean cancel(Tx tx, VaultRef vault, DeletionTarget target, UUID targetId) {
+        return tasks.cancel(tx, vault, target, targetId);
+    }
+
+    /**
+     * The caller deletes the keys and the rows of the record in this transaction. The deletion of
+     * the objects and the entry in the delete list follow. A planned deletion of the same record
+     * ends here, so the list gets one entry. When an upload went with its last document, the caller
+     * calls this for the document and for the upload.
+     */
+    public void rowsGo(Tx tx, VaultRef vault, DeletionTarget target, UUID targetId) {
+        tasks.cancel(tx, vault, target, targetId);
+        tasks.addRunning(tx, vault, target, targetId);
+    }
+}

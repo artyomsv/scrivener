@@ -144,7 +144,7 @@ class FilingSecretsTest {
     }
 
     private static String logOf(Callable<Boolean> work) {
-        return LogLines.of(
+        return LogLines.ofRequests(
                         () -> {
                             try {
                                 work.call();
