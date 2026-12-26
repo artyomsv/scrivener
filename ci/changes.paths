@@ -134,6 +134,7 @@ extra ci/build.sh                  local-init
 extra ci/made-files.sh             made-files
 # kind and the rules of Calico: a new version must run the tests again.
 extra ci/tools.lock                made-files cluster chart-install
+extra ci/calico.yaml               chart-install
 extra ci/test-chart.sh             cluster
 extra ci/chart-data-cases.sh       cluster
 extra ci/chart-job-cases.sh        cluster

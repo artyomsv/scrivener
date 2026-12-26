@@ -31,10 +31,11 @@ case "${1:-}" in
     # npm writes package-lock.json, tools/changelog releases.json, and Gradle openapi.json.
     # "npm run api-types" writes generated.ts.
     # The templates of the chart are no YAML before Helm reads them, and its schemas are foreign files.
+    # ci/calico.yaml is foreign too, and its hash is in ci/tools.lock.
     files=$(git ls-files -- '*.yml' '*.yaml' '*.json' '*.css' '*.ts' '*.tsx' '*.mts' '*.js' '*.mjs' \
       ':!design/' ':!ui/src/design/tokens.css' ':!:(glob)**/package-lock.json' \
       ':!releases.json' ':!ui/src/api/openapi.json' ':!ui/src/api/generated.ts' \
-      ':!deploy/helm/docvault/templates/' ':!deploy/helm/schemas/')
+      ':!deploy/helm/docvault/templates/' ':!deploy/helm/schemas/' ':!ci/calico.yaml')
     ;;
   docker)
     files=$(git ls-files -- ':(glob)**/Dockerfile' ':(glob)**/Dockerfile.*' '*.Dockerfile' \
