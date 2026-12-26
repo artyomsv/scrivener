@@ -69,6 +69,10 @@ class DeletionAtStartTest {
                 assertEquals(List.of("ROWS RUNNING"), test.states(user));
                 assertEquals("0 0 0 1 1", test.counts(user));
 
+                // Kubernetes would start a dead service again, and then all open vaults close.
+                assertEquals(200, BuiltService.get(client, health + "live").statusCode());
+                assertEquals(503, BuiltService.get(client, health + "ready").statusCode());
+
                 server.resume();
                 service.waitFor(client, health + "ready", 200);
                 waitUntil(() -> has(service, "storage_back"), service);

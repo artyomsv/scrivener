@@ -954,8 +954,8 @@ Probes of `vault-service` on port 9000 with HTTPS. `web` has only port 8443: its
 | ready | `/q/health/ready` | PostgreSQL, S3, instance lock. **Not** Keycloak and not the AI provider: their failure must not stop reading of an open vault |
 | live | `/q/health/live` | Process answers. Never the database or S3: their fault must not close all open vaults by a restart |
 
-- The ready path never waits for S3. `vault-service` asks S3 for one name of the bucket `vault` at the start and then every 10 s (T), and the path reads the last answer. So it looks at the address, the certificate, the key and the bucket.
-- **When S3 is away, the service runs on.** It is not ready until S3 answers again, and open vaults stay open. The log has one line `storage_away` with the fault of S3 (05, section 4) in `failureCode`, a new one when the fault changes, and then `storage_back`.
+- The ready path never waits for S3. `vault-service` asks S3 for one name of the bucket `vault` at the start and then every 10 s (T), after a fault every 5 s, and the path reads the last answer. The chart takes the service away only after three red answers one after the other, 10 s apart. So one lost answer of S3 changes nothing. So it looks at the address, the certificate, the key and the bucket.
+- **When S3 is away, the service runs on.** It is not ready until S3 answers again. In Kubernetes no browser reaches the app in this time; open vaults stay open in memory, because the live path does not ask S3 and nothing starts the service again. The log has one line `storage_away` with the fault of S3 (05, section 4) in `failureCode`, a new one when the fault changes, and then `storage_back`.
 - `DeletionRun` keeps its tasks while S3 is away and tries them again in the next round (02, section 14.1).
 
 ### 14.4 Virus signatures

@@ -47,6 +47,16 @@ class StorageWatchTest {
         assertEquals(Status.DOWN, ready());
     }
 
+    /** The cluster takes the service away after three red answers, which is after 20 seconds. */
+    @Test
+    void aLostAnswerIsAskedAgainSoon() {
+        linesAfter(Optional.empty());
+        assertEquals(StorageWatch.PAUSE, watch.pause());
+
+        linesAfter(Optional.of(StoreFault.UNREACHABLE));
+        assertEquals(StorageWatch.PAUSE_AFTER_A_FAULT, watch.pause());
+    }
+
     private Status ready() {
         return new StorageReady(watch).call().getStatus();
     }

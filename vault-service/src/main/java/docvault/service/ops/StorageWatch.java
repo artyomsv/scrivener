@@ -24,6 +24,11 @@ public class StorageWatch {
 
     static final Duration PAUSE = Duration.ofSeconds(10);
 
+    /**
+     * Shorter, so one lost answer is over before the cluster has asked the ready path three times.
+     */
+    static final Duration PAUSE_AFTER_A_FAULT = Duration.ofSeconds(5);
+
     private final Runnable question;
     private final Thread thread;
 
@@ -80,10 +85,14 @@ public class StorageWatch {
         }
     }
 
+    Duration pause() {
+        return isThere() ? PAUSE : PAUSE_AFTER_A_FAULT;
+    }
+
     private void repeat() {
         while (!closed) {
             try {
-                Thread.sleep(PAUSE);
+                Thread.sleep(pause());
             } catch (InterruptedException e) {
                 return;
             }

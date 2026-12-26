@@ -150,6 +150,9 @@ test_pods() {
     "HTTPS:9000/q/health/started HTTPS:9000/q/health/ready HTTPS:9000/q/health/live" \
     "$(ask '.[] | .spec.template?.spec?.containers[]? | select(.name == "vault-service")
       | .startupProbe, .readinessProbe, .livenessProbe | .httpGet | "\(.scheme):\(.port)\(.path)"')"
+  same "one red answer does not take vault-service away" "10 5 3" \
+    "$(ask '.[] | .spec.template?.spec?.containers[]? | select(.name == "vault-service")
+      | .readinessProbe | .periodSeconds, .timeoutSeconds, .failureThreshold')"
   same "a Service has only port 8443, inside the cluster" "vault-service=8443 web-proxy=8443 web=8443" \
     "$(services)"
 }
@@ -348,6 +351,7 @@ if [[ -z ${CHART:-} ]]; then
   plant "vault-service runs once, and the old pod ends first" "$service" 's/type: Recreate/type: RollingUpdate/'
   plant "memory: request = limit" "$service" '/^  requests:/,/memory/d'
   plant "the probes of vault-service ask port 9000 with TLS" "$service" 's|/q/health/live|/q/health/ready|'
+  plant "one red answer does not take vault-service away" "$service" 's/failureThreshold: 3$/failureThreshold: 1/'
   plant "a Service has only port 8443, inside the cluster" "$service" 's/^    - port: 8443/&\n    - port: 9000/'
   plant "the migration secret is only in the init container" "$service" 's/secrets.databaseWorker/secrets.databaseMigrate/'
   plant "the password of docvault_app is only in vault-service" "$service" 's/secrets.databaseMigrate/secrets.databaseApp/'
