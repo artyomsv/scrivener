@@ -16,7 +16,7 @@ from docproc.packet import Answer
 
 # The pauses between the tries of one call. The last one is used again and again.
 PAUSES = (1, 2, 4, 8, 16, 30)
-# So long a call goes on without any answer (part 04, section 23).
+# So long a call goes on without any connection (part 04, section 23).
 WITHOUT_GATEWAY = 120
 # For one step on the network, not for a whole call. The gateway ends a call after 10 minutes.
 STEP_TIME = 120
@@ -35,11 +35,15 @@ class WrongGateway(Exception):
 
 
 class GatewayGone(Exception):
-    """No answer for too long. The unit has no gateway any more."""
+    """No connection for too long. The unit has no gateway any more."""
 
 
 class BadAnswer(Exception):
     """An answer that breaks our contract."""
+
+
+class WrongSize(Exception):
+    """The locked input is shorter or longer than it was made, so it cannot open."""
 
 
 class Refused(Exception):
@@ -57,6 +61,10 @@ class _Unavailable(Exception):
 
 class _Lost(Exception):
     """The connection failed. A fault of our own files is something else, and has no new try."""
+
+
+class _NotReached(_Lost):
+    """There was no connection at all."""
 
 
 class _Whole:
@@ -113,7 +121,7 @@ class Channel:
 
         def read(response: HTTPResponse) -> T:
             if _length(response) != size:
-                raise BadAnswer("The input has another size than the packet says")
+                raise WrongSize
             return use(_Whole(response, size))
 
         return self._call("GET", f"/job/v1/inputs/{number}", None, {}, 200, read)
@@ -149,18 +157,18 @@ class Channel:
         status: int,
         read: Callable[[HTTPResponse], T],
     ) -> T:
-        lost_since: float | None = None
+        alone_since: float | None = None
         tries = 0
         while True:
+            begun = time.monotonic()
             try:
                 return self._try(method, path, body, headers, status, read)
-            except _Unavailable:
-                lost_since = None
-            except _Lost as error:
-                now = time.monotonic()
-                lost_since = now if lost_since is None else lost_since
-                if now - lost_since >= WITHOUT_GATEWAY:
+            except _NotReached as error:
+                alone_since = begun if alone_since is None else alone_since
+                if time.monotonic() - alone_since >= WITHOUT_GATEWAY:
                     raise GatewayGone from error
+            except (_Unavailable, _Lost):
+                alone_since = None
             self._pause(PAUSES[min(tries, len(PAUSES) - 1)])
             tries += 1
 
@@ -199,7 +207,7 @@ class Channel:
         except ssl.SSLCertVerificationError as error:
             raise WrongGateway from error
         except (OSError, HTTPException) as error:
-            raise _Lost from error
+            raise _NotReached from error
         if connection.sock.getpeercert(binary_form=True) != self._certificate:
             raise WrongGateway
 
@@ -211,8 +219,17 @@ def _send(
     body: bytes | BinaryIO | None,
     headers: dict[str, str],
 ) -> HTTPResponse:
+    """The gateway can answer and close before it has read a large body.
+
+    Then the sending fails, but the answer is there. Without one, "getresponse" fails too.
+    """
     try:
-        connection.request(method, path, body, headers)
+        try:
+            connection.request(method, path, body, headers)
+        except TimeoutError:
+            raise
+        except OSError:
+            pass
         return connection.getresponse()
     except (OSError, HTTPException) as error:
         raise _Lost from error

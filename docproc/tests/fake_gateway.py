@@ -90,6 +90,8 @@ class FakeGateway:
         self.calls: list[Call] = []
         self.handshakes = 0
         self.failed_handshakes = 0
+        # The real gateway can answer and close before it has read a large body.
+        self.reads_bodies = True
         self._answer = answer
         tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
         tls.load_cert_chain(certificate, key)
@@ -146,6 +148,7 @@ class _Handler(BaseHTTPRequestHandler):
 
     def _handle(self) -> None:
         length = int(self.headers.get("Content-Length", "0"))
+        length = length if self.server.gateway.reads_bodies else 0
         call = Call(f"{self.command} {self.path}", dict(self.headers), self.rfile.read(length))
         reply = self.server.gateway.answer(call)
         self.close_connection = True

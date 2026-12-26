@@ -77,7 +77,9 @@ place ui/                          java-fast ui images semgrep
 place e2e/                         java-fast ui images semgrep
 place web/                         java-fast images semgrep
 place docproc/                     java-fast docproc images semgrep
-# The tests of docproc start this code: T-CRY-03 and the job channel.
+# The tests of docproc build and start this code: T-CRY-03 and the job channel.
+extra gradle/                      docproc
+extra build-logic/                 docproc
 extra vault-crypto/                docproc
 extra gateway/                     docproc
 place tools/                       java-fast images semgrep

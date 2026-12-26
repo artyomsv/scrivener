@@ -381,7 +381,7 @@ The sandbox calls its gateway. The gateway adds the job token and sends the call
 | Unknown, old or ended token | 401 `job_token_invalid` |
 | State or attempt does not fit | 409 `attempt_outdated` |
 | Repeats by the sandbox | After a lost connection or 503: 1, 2, 4, 8, 16, 30 s, then every 30 s until the deadline. Never after a 4xx |
-| Gateway gone | No connection for 2 min: the sandbox ends itself (section 23). A 503 is an answer, so it does not count here |
+| Gateway gone | No connection for 2 min: the sandbox ends itself (section 23). A connection that worked starts this time again |
 | Time of one step on the network | 120 s without a byte (T), then the connection counts as lost |
 | 401, 409 or 423 | The attempt is over. The sandbox ends without a failure code, because nobody would take it |
 

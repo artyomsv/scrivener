@@ -12,7 +12,7 @@ from types import FrameType
 from typing import Any
 
 from docproc import crypto, padding
-from docproc.channel import Channel, GatewayGone, Refused, WrongGateway
+from docproc.channel import Channel, GatewayGone, Refused, WrongGateway, WrongSize
 from docproc.contract import Contract
 from docproc.packet import Input, Packet, PacketInvalid, forget, read_packet
 
@@ -184,7 +184,7 @@ class Job:
 
         try:
             self._channel.get_input(one.number, crypto.stream_size(framed), use)
-        except (crypto.NotOpened, padding.WrongFrame) as error:
+        except (crypto.NotOpened, padding.WrongFrame, WrongSize) as error:
             path.unlink(missing_ok=True)
             code = "file_damaged" if packet.type == "SCAN" else "packet_invalid"
             raise JobFailed(code) from error

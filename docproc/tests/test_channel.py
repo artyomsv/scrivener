@@ -16,6 +16,7 @@ from docproc.channel import (
     GatewayGone,
     Refused,
     WrongGateway,
+    WrongSize,
 )
 from docproc.crypto import Readable
 from tests.fake_gateway import Answering, FakeGateway, Reply, Service, problem
@@ -217,6 +218,48 @@ def test_an_output_is_sent_again_from_its_start(start: Start, unit: Certificate)
     assert [call.body for call in gateway.calls] == [b"TEST-output"] * 2
 
 
+LARGE = 40_000_000
+
+
+def test_a_busy_answer_before_the_end_of_a_large_output(start: Start, unit: Certificate) -> None:
+    """Each 503 is an answer, so this goes on for longer than without a gateway."""
+    pauses: list[float] = []
+    gateway = start(script(*[problem(503, "service_unavailable")] * 3, Reply(204)))
+    gateway.reads_bodies = False
+
+    def pause(seconds: float) -> None:
+        pauses.append(seconds)
+        gateway.reads_bodies = len(pauses) == 3
+
+    channel = Channel(gateway.url, unit.pem, pause)
+    channel.put_output(1, io.BytesIO(bytes(LARGE)), LARGE)
+
+    assert pauses == [1, 2, 4]
+    assert [len(call.body) for call in gateway.calls] == [0, 0, 0, LARGE]
+
+
+@pytest.mark.parametrize(
+    "send",
+    [
+        lambda channel: channel.put_output(1, io.BytesIO(bytes(LARGE)), LARGE),
+        lambda channel: channel.send_result(bytes(LARGE), 0),
+    ],
+    ids=["output", "result"],
+)
+def test_a_refusal_before_the_end_of_a_large_body(
+    start: Start, unit: Certificate, send: Callable[[Channel], None]
+) -> None:
+    gateway = start(script(problem(413, "file_too_large")))
+    gateway.reads_bodies = False
+    channel = Channel(gateway.url, unit.pem, no_pause)
+
+    with pytest.raises(Refused) as refused:
+        send(channel)
+
+    assert (refused.value.status, refused.value.code) == (413, "file_too_large")
+    assert len(gateway.calls) == 1
+
+
 def test_a_fault_of_the_own_disk_is_no_lost_connection(start: Start, unit: Certificate) -> None:
     gateway = start(script(Reply(200, b"TEST")))
 
@@ -281,7 +324,19 @@ def test_a_busy_service_is_no_missing_gateway(
     clock = Clock()
     monkeypatch.setattr(time, "monotonic", clock.now)
     busy = problem(503, "service_unavailable")
-    gateway = start(script(*[busy, None] * 10, Reply(204)))
+    gateway = start(script(*[busy] * 10, Reply(204)))
+
+    Channel(gateway.url, unit.pem, clock.pause).send_failure("internal_error")
+
+    assert clock.seconds > WITHOUT_GATEWAY
+
+
+def test_a_connection_that_breaks_is_no_missing_gateway(
+    start: Start, unit: Certificate, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    clock = Clock()
+    monkeypatch.setattr(time, "monotonic", clock.now)
+    gateway = start(script(*[None] * 10, Reply(204)))
 
     Channel(gateway.url, unit.pem, clock.pause).send_failure("internal_error")
 
@@ -332,9 +387,13 @@ def test_an_answer_that_is_too_large_is_not_read(start: Start, unit: Certificate
         Channel(gateway.url, unit.pem, no_pause).ask_packet(bytes(32))
 
 
-@pytest.mark.parametrize("length", ["5", "TEST", ""])
-def test_an_input_of_another_size_is_refused(start: Start, unit: Certificate, length: str) -> None:
+@pytest.mark.parametrize(
+    ("length", "fault"), [("5", WrongSize), ("3", WrongSize), ("TEST", BadAnswer), ("", BadAnswer)]
+)
+def test_an_input_of_another_size_is_refused(
+    start: Start, unit: Certificate, length: str, fault: type[Exception]
+) -> None:
     gateway = start(script(Reply(200, b"TEST", headers={"Content-Length": length})))
 
-    with pytest.raises(BadAnswer):
+    with pytest.raises(fault):
         Channel(gateway.url, unit.pem, no_pause).get_input(1, 4, read_all)

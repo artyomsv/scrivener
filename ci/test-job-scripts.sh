@@ -86,7 +86,7 @@ test_paths() {
   same "a Markdown file inside a module is an image input" "java-fast java-services images semgrep" "$(files pull_request agent/TEST.md)"
   same "the build file of a module" "java-fast java-services dependency-files images semgrep" "$(files pull_request vault-service/build.gradle.kts)"
   same "a Java lock file" "java-fast java-services dependency-files images semgrep dependency-scan licence-check" "$(files pull_request agent/gradle.lockfile)"
-  same "the hashes of the Java libraries" "java-fast java-services dependency-files images semgrep dependency-scan licence-check" "$(files pull_request gradle/verification-metadata.xml)"
+  same "the hashes of the Java libraries" "java-fast java-services dependency-files docproc images semgrep dependency-scan licence-check" "$(files pull_request gradle/verification-metadata.xml)"
   same "the lock file of the plugins in the settings" "java-fast java-services dependency-files images semgrep dependency-scan licence-check" "$(files pull_request settings-gradle.lockfile)"
   same "the job contract also tests docproc" "java-fast java-services docproc images semgrep" "$(files pull_request job-contract/TEST.json)"
   same "a sandbox module needs the cluster" "java-fast java-services images cluster semgrep" "$(files pull_request sandbox-k8s/TEST.java)"
@@ -260,6 +260,7 @@ if [[ -z ${SCRIPTS:-} ]]; then
   plant "the test values of the keys also test the UI" changes.paths '/^extra vault-crypto/d'
   plant "the crypto of Java also tests docproc" changes.paths '/^extra vault-crypto\/ /d'
   plant "the gateway needs the cluster and tests docproc" changes.paths '/^extra gateway/d'
+  plant "the hashes of the Java libraries" changes.paths '/^extra gradle\/  *docproc/d'
   plant "the database roles" changes.paths '/^extra deploy\/postgres/d'
   plant "the realm of Keycloak" changes.paths '/^extra deploy\/keycloak/d'
   plant "the scripts of ops-tools" changes.paths '/^extra deploy\/ops/d'

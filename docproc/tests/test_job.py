@@ -121,7 +121,7 @@ def test_a_type_without_a_worker_fails_before_it_reads_the_file(
 
 
 @pytest.mark.parametrize(("kind", "code"), [("SCAN", "file_damaged"), ("OCR", "packet_invalid")])
-@pytest.mark.parametrize("fault", ["byte", "key", "size", "hash"])
+@pytest.mark.parametrize("fault", ["byte", "key", "size", "hash", "cut", "longer"])
 def test_an_input_that_does_not_open(run: Run, kind: str, code: str, fault: str) -> None:
     value, file = packet(kind, b"TEST-file"), bytearray(locked_file(b"TEST-file"))
     if fault == "byte":
@@ -132,6 +132,10 @@ def test_an_input_that_does_not_open(run: Run, kind: str, code: str, fault: str)
         value["inputs"][0]["sizeBytes"] = 8
     if fault == "hash":
         value["inputs"][0]["sha256"] = "0" * 64
+    if fault == "cut":
+        del file[-1]
+    if fault == "longer":
+        file += b"\0"
     service = Service(value, {1: bytes(file)})
 
     folder = run(service, worker_that_must_not_run)
