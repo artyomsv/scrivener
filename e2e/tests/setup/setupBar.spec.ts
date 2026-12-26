@@ -24,10 +24,10 @@ const WINDOWS = [
 
 /** True if the whole box with its words is in the window, and nothing lies over it. */
 function isInView(box: Locator): Promise<boolean> {
-  return box.evaluate((input) => {
+  return box.evaluate((input: HTMLInputElement) => {
     // The input itself is hidden. Its label draws the box.
-    const label = input.closest("label");
-    if (label === null) throw new Error("The box has another build.");
+    const label = input.labels?.[0];
+    if (label === undefined) throw new Error("The box has another build.");
     const { left, top, bottom, height } = label.getBoundingClientRect();
     const hit = document.elementFromPoint(left + 8, top + height / 2);
     return top >= 0 && bottom <= window.innerHeight && label.contains(hit);
