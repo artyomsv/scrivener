@@ -383,7 +383,7 @@ An ID of another user always gives 404 `not_found`.
 | POST `/api/auth/backchannel-logout` | Signed logout message from Keycloak. No CSRF header; the token signature is checked | A |
 | GET `/api/account` | Settings and account state | L |
 | PATCH `/api/account` | Change language or monthly AI limit | L |
-| POST `/api/account/deletion` | Delete the account. With a fresh check: at once. With only a fresh Keycloak login: after the waiting time | L |
+| POST `/api/account/deletion` | Delete the account. With a fresh check: at once. With only a fresh Keycloak login: after the waiting time | L, or V+F to delete at once |
 | DELETE `/api/account/deletion` | Cancel a deletion that still waits | L |
 | POST `/api/vault` | Create the vault in state `SETUP`. Field `restart`: first delete the own vault that is still in `SETUP` | L |
 | GET `/api/vault` | State, unlock methods (labels only if the vault is open), key change state | S |
