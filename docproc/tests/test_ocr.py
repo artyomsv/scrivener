@@ -78,7 +78,7 @@ class Parts:
         time.sleep(self.seconds_to_read)
         assert list(languages) == ["deu", "eng"]
         self.asked.append(page)
-        words = [[0, 4, 0, 0, 1, 1, 50]]
+        words: list[list[float]] = [[0, 4, 0, 0, 1, 1, 50]]
         return PageText(90, self.text, words, self.blocks) if self.reads else None
 
 
