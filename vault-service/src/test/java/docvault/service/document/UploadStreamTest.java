@@ -193,7 +193,7 @@ class UploadStreamTest {
         return uploads.store(
                 owner.vault().id(),
                 owner.session(),
-                new AnnouncedUpload(owner.record(), announced),
+                new AnnouncedUpload(new UploadId(owner.record()), announced),
                 body,
                 end);
     }

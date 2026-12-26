@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import docvault.arch.Covers;
 import docvault.service.document.AnnouncedUpload;
 import docvault.service.document.StoredUpload;
+import docvault.service.document.UploadId;
 import docvault.service.document.UploadStream;
 import docvault.service.job.UsedMemory;
 import docvault.service.storage.TestFiles.Owner;
@@ -65,7 +66,7 @@ class UploadMemoryTest {
                 uploads.store(
                         owner.vault().id(),
                         owner.session(),
-                        new AnnouncedUpload(owner.record(), size),
+                        new AnnouncedUpload(new UploadId(owner.record()), size),
                         body,
                         (tx, ref, vault, file) -> {});
         assertEquals(size, stored.trueBytes());

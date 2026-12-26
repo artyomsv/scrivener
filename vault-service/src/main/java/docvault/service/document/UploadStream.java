@@ -50,7 +50,8 @@ public final class UploadStream {
                     files.write(
                             vault,
                             session,
-                            new NewObject(ObjectKind.UPLOAD_FILE, upload.id(), upload.bytes()),
+                            new NewObject(
+                                    ObjectKind.UPLOAD_FILE, upload.id().value(), upload.bytes()),
                             file.content(),
                             (tx, ref, open, stored) -> end.in(tx, ref, open, file.stored(stored)));
             return file.stored(id);
