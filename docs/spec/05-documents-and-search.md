@@ -105,6 +105,8 @@ A photo is one upload with one page. The MVP cannot join several photos to one d
 
 L15 is the sum of `padded_bytes` of all original files of the vault that are `STORED`. This is a readable number, so SQL can add it. The announcement adds the padded size of the new file. The sizes of files that are announced and not stored are locked and do not count, so the end of the stream decides.
 
+**Several files that fit alone and not together:** all of them are announced and sent. The files that end first are stored. A file that would then go over L15 is refused after its last byte with `vault_full`. The page shows the text of this code next to this file; the other files go on, and what is stored stays. The bytes of the refused file are purged. The user can delete something and send the file again until L18; after that its upload is deleted.
+
 The upload state is locked. But an upload has a deletion task in `PLANNED` exactly as long as it is in `RECEIVING`, so the number of these tasks is the number for L13. For L16, the announcement counts the documents and these uploads together, because each of them becomes at least one document.
 
 Two requests at the same time must not both take the last place. So the transaction locks the row of the vault before it counts (`FOR NO KEY UPDATE`, `Vaults.holdRow`), and the end of the stream takes the same lock before it checks L15 again.
@@ -164,6 +166,7 @@ Then the service adds the document to the index and the change feed.
 | Event during the stream | Result |
 |---|---|
 | Browser stops, or the size is wrong | `size_mismatch` if an answer is still possible. The object is purged. The upload stays `RECEIVING`; the PUT can be repeated until L18 |
+| The vault is full at the end (L15) | `vault_full`. The object is purged. The upload stays `RECEIVING`; the PUT can be repeated until L18 |
 | Wrong first bytes | `file_type_refused`; nothing was sent to S3. The upload is deleted at once |
 | Vault locks | The last transaction answers `vault_locked`. The object is purged. The user sends the file again after the unlock |
 | Second PUT after success | `state_conflict` |
