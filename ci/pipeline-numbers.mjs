@@ -249,8 +249,8 @@ export function calculate(input) {
       "Jobs per commit of a pull request, p50",
       normalJobs,
       `${normalJobs}`,
-      "more than 13",
-      normalJobs > 13,
+      "more than 14",
+      normalJobs > 14,
     ),
     notYet(
       "image-steps",
