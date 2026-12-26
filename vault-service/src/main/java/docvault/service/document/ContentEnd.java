@@ -13,7 +13,6 @@ import docvault.service.session.OpenVault;
 import docvault.service.storage.OriginalFiles;
 import docvault.service.vault.LockedRecords;
 import docvault.service.vault.NewVersion;
-import docvault.service.vault.Vaults;
 import docvault.service.vault.dao.VaultRef;
 import docvault.service.web.ErrorCode;
 import docvault.service.web.Refusal;
@@ -32,7 +31,6 @@ class ContentEnd {
     private static final UploadFormat UPLOAD = new UploadFormat();
     private static final DocumentFormat DOCUMENT = new DocumentFormat();
 
-    private final Vaults vaults;
     private final RowDeletion rows;
     private final LockedRecords records;
     private final UploadDao uploads;
@@ -44,7 +42,6 @@ class ContentEnd {
 
     @Inject
     ContentEnd(
-            Vaults vaults,
             RowDeletion rows,
             LockedRecords records,
             UploadDao uploads,
@@ -53,7 +50,6 @@ class ContentEnd {
             Deletions deletions,
             AccessLog log,
             UploadLimits limits) {
-        this.vaults = vaults;
         this.rows = rows;
         this.records = records;
         this.uploads = uploads;
@@ -66,16 +62,13 @@ class ContentEnd {
 
     /** Another end or a deletion can have come first. Then the state is not the right one here. */
     void store(Tx tx, VaultRef ref, OpenVault open, UploadId id, StoredUpload file) {
-        // The announcement takes the same lock before it counts.
-        if (!vaults.holdRow(tx, ref)) {
-            throw new Refusal(ErrorCode.VAULT_LOCKED);
-        }
         rows.lock(tx, ref, id);
         LockedUpload upload =
                 uploads.one(tx, ref, id).orElseThrow(() -> new Refusal(ErrorCode.STATE_CONFLICT));
         UploadContentV1 announced = records.open(open, UPLOAD, upload.record());
         requireReceiving(announced);
-        // This file is complete in this transaction, so it is in the sum.
+        // This file is complete in this transaction, so it is in the sum. The storage holds the row
+        // of the vault, as an announcement does, so no other file comes into the sum now.
         if (files.paddedBytes(tx, ref) > limits.maxVaultBytes()) {
             throw new Refusal(ErrorCode.VAULT_FULL);
         }
