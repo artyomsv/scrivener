@@ -15,6 +15,7 @@ import { keepPathBefore } from "./jump";
 import { HOME, type Page, RETURN_PATHS } from "./pages";
 import { StartWait } from "./StartWait";
 import { meQuery, publicConfigQuery } from "./startQueries";
+import { useHold } from "./useHold";
 
 /** The state is not one that this version of the app knows. */
 class UnknownStateError extends Error {
@@ -93,10 +94,11 @@ function Guarded({
 
 function NeedsUser({ page, path, children }: GuardedProps): ReactNode {
   const me = useQuery(meQuery);
+  const hold = useHold();
   return (
     <FirstAnswer query={me}>
       {(user) => (
-        <Guarded key={path} page={page} path={path} user={user}>
+        <Guarded key={path} page={page} path={path} user={hold(user)}>
           {children}
         </Guarded>
       )}

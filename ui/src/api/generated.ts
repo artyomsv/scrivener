@@ -146,6 +146,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/uploads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["uploadCreate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/vault": {
         parameters: {
             query?: never;
@@ -156,6 +172,22 @@ export interface paths {
         get: operations["vaultGet"];
         put?: never;
         post: operations["vaultCreate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vault/activity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["sessionKeepOpen"];
         delete?: never;
         options?: never;
         head?: never;
@@ -242,6 +274,38 @@ export interface paths {
         patch: operations["methodChange"];
         trace?: never;
     };
+    "/api/vault/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["sessionList"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vault/sessions/{sessionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["sessionEnd"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -260,6 +324,8 @@ export interface components {
             state: components["schemas"]["CheckState"];
             vaultId: components["schemas"]["UUID"];
         };
+        /** @enum {string} */
+        DeviceType: "DESKTOP" | "PHONE" | "TABLET" | "OTHER";
         FilingChange: {
             remove?: string[];
             set?: components["schemas"]["OwnEntry"][];
@@ -293,6 +359,9 @@ export interface components {
         };
         ItemsProviderView: {
             items: components["schemas"]["ProviderView"][];
+        };
+        ItemsSessionView: {
+            items: components["schemas"]["SessionView"][];
         };
         /** @enum {string} */
         KeyChangeKind: "RELOCK" | "REENCRYPT";
@@ -367,6 +436,12 @@ export interface components {
             /** Format: int32 */
             year: number;
         };
+        NewUpload: {
+            mediaType: string;
+            name: string;
+            /** Format: int64 */
+            sizeBytes: number;
+        };
         NewVault: {
             restart?: boolean;
         };
@@ -381,14 +456,15 @@ export interface components {
             state: components["schemas"]["FilingState"];
         };
         PeriodView: {
+            contentDamaged?: boolean;
             filing?: components["schemas"]["PeriodFiling"];
             id: components["schemas"]["UUID"];
-            packId: string;
-            support: components["schemas"]["YearSupport"];
+            packId?: string;
+            support?: components["schemas"]["YearSupport"];
             /** Format: int32 */
             version: number;
             /** Format: int32 */
-            year: number;
+            year?: number;
         };
         ProviderView: {
             country: string;
@@ -423,14 +499,45 @@ export interface components {
             warningSeconds: number;
         };
         /** @enum {string} */
+        ReadingState: "RECEIVING" | "STORED" | "READING" | "SPLIT_REVIEW" | "READ" | "FAILED" | "BLOCKED";
+        /** @enum {string} */
         Role: "corpus-editor" | "operator";
+        SessionView: {
+            current: boolean;
+            deviceType: components["schemas"]["DeviceType"];
+            id: components["schemas"]["UUID"];
+            idleEndsAt: components["schemas"]["Instant"];
+            lastActiveAt: components["schemas"]["Instant"];
+            startedAt: components["schemas"]["Instant"];
+            totalEndsAt: components["schemas"]["Instant"];
+        };
         StartCheck: {
             methodId?: components["schemas"]["UUID"];
             methodKind: components["schemas"]["MethodKind"];
             purpose: components["schemas"]["CheckPurpose"];
         };
+        /** @enum {string} */
+        Statement: "FOUND" | "IMPORTED" | "INVALID";
         /** Format: uuid */
         UUID: string;
+        UploadView: {
+            createdAt: components["schemas"]["Instant"];
+            documentIds: string[];
+            id: components["schemas"]["UUID"];
+            mediaType: string;
+            name: string;
+            /** Format: int32 */
+            pageCount?: number;
+            problem?: string;
+            readingState: components["schemas"]["ReadingState"];
+            /** Format: int64 */
+            sizeBytes: number;
+            statement?: components["schemas"]["Statement"];
+            unreadablePages?: number[];
+            /** Format: int32 */
+            version: number;
+        };
+        UserActivity: Record<string, never>;
         /** @enum {string} */
         VaultState: "SETUP" | "ACTIVE" | "CLOSING";
         VaultView: {
@@ -454,6 +561,7 @@ export type AppState = components['schemas']['AppState'];
 export type CheckPurpose = components['schemas']['CheckPurpose'];
 export type CheckState = components['schemas']['CheckState'];
 export type CheckView = components['schemas']['CheckView'];
+export type DeviceType = components['schemas']['DeviceType'];
 export type FilingChange = components['schemas']['FilingChange'];
 export type FilingState = components['schemas']['FilingState'];
 export type FilingView = components['schemas']['FilingView'];
@@ -461,6 +569,7 @@ export type FrozenCopy = components['schemas']['FrozenCopy'];
 export type Instant = components['schemas']['Instant'];
 export type ItemsPeriodView = components['schemas']['ItemsPeriodView'];
 export type ItemsProviderView = components['schemas']['ItemsProviderView'];
+export type ItemsSessionView = components['schemas']['ItemsSessionView'];
 export type KeyChangeKind = components['schemas']['KeyChangeKind'];
 export type KeyChangeState = components['schemas']['KeyChangeState'];
 export type KeyChangeView = components['schemas']['KeyChangeView'];
@@ -478,6 +587,7 @@ export type Money = components['schemas']['Money'];
 export type NewFiling = components['schemas']['NewFiling'];
 export type NewMethod = components['schemas']['NewMethod'];
 export type NewPeriod = components['schemas']['NewPeriod'];
+export type NewUpload = components['schemas']['NewUpload'];
 export type NewVault = components['schemas']['NewVault'];
 export type OwnEntry = components['schemas']['OwnEntry'];
 export type PeriodFiling = components['schemas']['PeriodFiling'];
@@ -485,9 +595,14 @@ export type PeriodView = components['schemas']['PeriodView'];
 export type ProviderView = components['schemas']['ProviderView'];
 export type PublicConfig = components['schemas']['PublicConfig'];
 export type PublicLimits = components['schemas']['PublicLimits'];
+export type ReadingState = components['schemas']['ReadingState'];
 export type Role = components['schemas']['Role'];
+export type SessionView = components['schemas']['SessionView'];
 export type StartCheck = components['schemas']['StartCheck'];
+export type Statement = components['schemas']['Statement'];
 export type UUID = components['schemas']['UUID'];
+export type UploadView = components['schemas']['UploadView'];
+export type UserActivity = components['schemas']['UserActivity'];
 export type VaultState = components['schemas']['VaultState'];
 export type VaultView = components['schemas']['VaultView'];
 export type YearSupport = components['schemas']['YearSupport'];
@@ -729,6 +844,30 @@ export interface operations {
             };
         };
     };
+    uploadCreate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewUpload"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UploadView"];
+                };
+            };
+        };
+    };
     vaultGet: {
         parameters: {
             query?: never;
@@ -769,6 +908,30 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["VaultView"];
+                };
+            };
+        };
+    };
+    sessionKeepOpen: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UserActivity"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Me"];
                 };
             };
         };
@@ -895,6 +1058,46 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["MethodView"];
                 };
+            };
+        };
+    };
+    sessionList: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemsSessionView"];
+                };
+            };
+        };
+    };
+    sessionEnd: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sessionId: components["schemas"]["UUID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

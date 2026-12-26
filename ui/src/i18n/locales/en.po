@@ -586,7 +586,7 @@ msgstr "Your documents are not affected. Input that was not saved is lost."
 
 #. js-lingui-explicit-id
 msgid "screen.lock_failed"
-msgstr "Your vault could not be locked."
+msgstr "Not sure if your vault is locked."
 
 #. js-lingui-explicit-id
 msgid "screen.lock_failed_help"
@@ -947,6 +947,58 @@ msgstr "Locked"
 #. js-lingui-explicit-id
 msgid "vault.locked_help"
 msgstr "Your login is not enough. The vault code opens it."
+
+#. js-lingui-explicit-id
+msgid "lock.everywhere_question"
+msgstr "Lock everywhere?"
+
+#. js-lingui-explicit-id
+msgid "lock.everywhere_help"
+msgstr "All open vaults of your account are locked, also on other devices. Work that did not start waits for the next unlock."
+
+#. js-lingui-explicit-id
+msgid "notice.lock_failed"
+msgstr "This page is empty, but the server did not answer."
+
+#. js-lingui-explicit-id
+msgid "notice.lock_failed_until"
+msgstr "The vault can stay open until {time}."
+
+#. js-lingui-explicit-id
+msgid "notice.lock_failed_help"
+msgstr "The vault can stay open until its time is over."
+
+#. js-lingui-explicit-id
+msgid "notice.lock_failed_error"
+msgstr "This page is empty, but the server answered with an error."
+
+#. js-lingui-explicit-id
+msgid "notice.lock_failed_all"
+msgstr "Vaults can stay open, also on other devices."
+
+#. js-lingui-explicit-id
+msgid "vault.locking"
+msgstr "Locking the vault"
+
+#. js-lingui-explicit-id
+msgid "vault.locking_word"
+msgstr "Locking"
+
+#. js-lingui-explicit-id
+msgid "vault.locking_help"
+msgstr "This page is empty already."
+
+#. js-lingui-explicit-id
+msgid "vault.not_sure"
+msgstr "Not sure if locked"
+
+#. js-lingui-explicit-id
+msgid "vault.not_sure_word"
+msgstr "Not sure"
+
+#. js-lingui-explicit-id
+msgid "vault.not_sure_help"
+msgstr "The server did not confirm the lock."
 
 #. js-lingui-explicit-id
 msgid "notice.no_connection"

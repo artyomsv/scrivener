@@ -299,8 +299,8 @@ interface SessionView {
 | POST `/api/vault/key-change` | V, F `LOST_METHOD` | `{}`. The user replaces the lost method first; this call then gives all data new keys and removes no method | 202 `KeyChangeView`, `REENCRYPT`. All other vault sessions end | `key_change_running`, `method_list_damaged` |
 | POST `/api/vault/lock` | L | `{ scope: 'THIS' \| 'ALL' }` | 204, deletes the cookie. Also 204 if nothing is open | - |
 | POST `/api/vault/activity` | V | `{}` with `X-Docvault-Activity: user` | `Me` | - |
-| GET `/api/vault/sessions` | L | - | `Items<SessionView>` | - |
-| DELETE `/api/vault/sessions/{sessionId}` | L | - | 204 | - |
+| GET `/api/vault/sessions` | L | - | `Items<SessionView>`, the newest one first. Without the sessions that are over | - |
+| DELETE `/api/vault/sessions/{sessionId}` | L | - | 204. Also deletes the cookie, if it is the session of this browser. A second end of the same session is `not_found`, and the page treats it as "already ended" | `not_found` |
 
 ### 9.1 Unlock methods and checks
 
@@ -459,6 +459,7 @@ interface ValueInput { text: string; money?: Money; place?: Place; personId?: Uu
 
 Details:
 
+- **Announcement.** `name` in the answer is the cleaned name (part 05, section 3.3). `jobs` is missing until the first kind of job exists.
 - **Upload.** `POST` checks the announced data; `PUT` checks the first bytes (PDF, JPEG, PNG) before it writes anything to S3. If the stream breaks, the upload stays `RECEIVING` and the browser may send the whole content again within one hour (L18). There is no resume in the middle. `web` must pass this path without buffering to disk (part 09).
 - **Split.** `ranges` must cover each page of the upload exactly once, in order. Else 400 with `ranges` / `not_allowed`. `REJECTED` keeps one document over all pages. `APPROVED` without `ranges` takes the proposal. `version` is missing only when no plan was stored.
 - **Values.** `value` is required for `CORRECT` and refused for the other actions. `RESTORE` takes `DISMISS` back. A `fieldId` that the pack does not know is `not_allowed`. For type `MONEY`, `money` is required.
@@ -666,7 +667,8 @@ Content: part [07](07-tax-pack-zurich.md). `ChecklistItem`, `OverviewSection`, `
 
 ```ts
 interface PeriodView {
-  id: Uuid; version: number; year: number; packId: string; support: 'FULL' | 'ARCHIVE_ONLY' | 'NOT_SUPPORTED';
+  id: Uuid; version: number; year?: number; packId?: string; support?: 'FULL' | 'ARCHIVE_ONLY' | 'NOT_SUPPORTED';
+  contentDamaged?: true;                                         // year and pack cannot be opened
   counts?: { documents: number; valuesToCheck: number; missingItems: number };
   filing?: { id: Uuid; state: 'DRAFT' | 'READY' | 'FROZEN' };
 }
@@ -727,6 +729,7 @@ interface AccessLogEntry { id: number; at: Instant; action: string; reason?: str
 | GET `/api/access-log` | L | `offset`, `limit` | `Page<AccessLogEntry>`, newest first | - |
 
 - **Years.** `counts` is missing until the service has the paths of the documents and the checklist (E21, artyomsv/scrivener#545). The page then shows a dash and never 0. `support` is the answer of the pack now; for a pack that is not enabled it is `NOT_SUPPORTED`. A new year with `NOT_SUPPORTED` is refused with `year_not_supported`, so also each year of a pack that is not enabled. A year is there once per vault, whatever its pack (part 02, rule R4).
+- **Damaged year.** A damaged content (the locked bytes or their data key do not open) does not stop the list: the answer is 200, and this year has `contentDamaged: true` and no `year`, `packId` and `support`. It comes after all other years, and these are as usual. The technical log gets `period_content_damaged` with the period ID. `GET /api/periods/{periodId}` of this year is 500 `internal_error`. Another year can still be added (part 02, rule R4). `DELETE` of this year deletes no document (part 02, section 14.1). An unknown format is no damage: the list is 500 `internal_error`. The fields `year`, `packId` and `support` are missing in no other case.
 - The `null` in `CompareView` is the one exception of "a missing value is left out": a list needs its place.
 - `freeze` calculates the guide again on the server. If a value changed since the page was loaded, the `version` of the return may still be the same; so `freeze` also checks that all used values, also those of a list row, are checked at this moment.
 - All labels of the copy come from the server (README, section 16). The body of `freeze` has no field for a text.

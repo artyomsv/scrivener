@@ -8,12 +8,15 @@ import {
 } from "@testing-library/react";
 import { StrictMode } from "react";
 import { createMemoryRouter } from "react-router";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { apiFetch } from "../api/apiFetch";
 import { makeQueryClient } from "../api/queryClient";
+import { READS } from "../api/queryKeys";
 import { connectSession } from "../api/sessionPort";
 import { LiveRegions } from "../design/primitives/LiveRegions";
 import { i18n } from "../i18n/i18n";
 import { LANGUAGES } from "../i18n/language";
+import { endPageLock } from "../session/lockedPage";
 import {
   dropStartReason,
   keepReturnPath,
@@ -26,14 +29,17 @@ import { openPath } from "./browserPage";
 import { RootBoundary } from "./errors/boundaries";
 import type { Flags } from "./flags";
 import { AppPages, jumpWith, makeRoutes } from "./router";
+import { registerStartReactions } from "./startReactions";
 
 vi.mock("./browserPage", { spy: true });
 
 const ID = "00000000-0000-4000-8000-00000000000a";
 const DOCUMENT = `/documents/${ID}`;
 
-/** What GET of each path answers. A missing path is a server without a connection. */
+/** What each path answers: a whole answer, or its JSON. A missing path is a server without a connection. */
 let answers: Record<string, object>;
+/** The server gets a call of this path and never answers. */
+let silent = "";
 let calls: string[];
 let lines: unknown[][];
 const scrollTo = vi.fn();
@@ -45,8 +51,10 @@ function user(appState: string, ...roles: string[]): void {
 beforeEach(() => {
   takeReturnPath([]);
   dropStartReason();
-  // P02 asks for its flag.
-  answers = { "/api/public-config": { features: [] } };
+  endPageLock();
+  // P02 and P03 ask for the name of the app.
+  answers = { "/api/public-config": { appName: "TEST app", features: [] } };
+  silent = "";
   calls = [];
   lines = watchConsole();
   scrollTo.mockReset();
@@ -57,21 +65,27 @@ beforeEach(() => {
   connectSession({ openPeriod: () => ({ number: 1, signal }) });
   vi.stubGlobal("fetch", (path: string) => {
     calls.push(path);
+    if (path === silent) return new Promise<Response>(() => undefined);
     const body = answers[path];
-    return body === undefined
-      ? Promise.reject(new TypeError("TEST"))
-      : Promise.resolve(Response.json(body));
+    if (body === undefined) return Promise.reject(new TypeError("TEST"));
+    return Promise.resolve(
+      body instanceof Response ? body : Response.json(body),
+    );
   });
 });
 
-async function open(path: string, flags: Flags = {}) {
+async function open(
+  path: string,
+  flags: Flags = {},
+  client = makeQueryClient(),
+) {
   const router = createMemoryRouter(makeRoutes(flags), {
     initialEntries: [path],
   });
   await renderWithText(
     <StrictMode>
       <RootBoundary onLoadAgain={vi.fn()} onLock={() => Promise.resolve()}>
-        <QueryClientProvider client={makeQueryClient()}>
+        <QueryClientProvider client={client}>
           <LiveRegions>
             <AppPages router={router} />
           </LiveRegions>
@@ -87,6 +101,15 @@ function heading(name: string): Promise<HTMLElement> {
   return screen.findByRole("heading", { level: 1, name });
 }
 
+/** The heading of P03. The name of the page in the title is only "Unlock". */
+const UNLOCK = "Unlock your vault";
+
+// The first load of a file can take longer than a test waits for a heading.
+beforeAll(async () => {
+  await import("./setup/setup");
+  await import("./unlock/unlock");
+});
+
 function appName(): string {
   return i18n._("app.name");
 }
@@ -100,7 +123,7 @@ describe("the guard", () => {
   it.each([
     ["ANONYMOUS", "/documents", "/welcome", WELCOME],
     ["NO_VAULT", "/documents", "/setup", "Set up your vault"],
-    ["LOCKED", "/documents", "/unlock", "Unlock"],
+    ["LOCKED", "/documents", "/unlock", UNLOCK],
     ["OPEN", "/documents", "/documents", "Documents"],
     ["CLOSING", "/documents", "/settings/account", "Account"],
   ])("in %s, %s shows %s", async (state, path, shown, name) => {
@@ -174,7 +197,6 @@ describe("the guard", () => {
   it("without WebCrypto, nobody can start the set-up", async () => {
     vi.stubGlobal("crypto", {});
     user("NO_VAULT");
-    answers["/api/public-config"] = { features: ["setup-steps"] };
     await open("/setup");
     await heading("This browser cannot open your vault.");
     expect(screen.queryByText("Set up your vault")).toBeNull();
@@ -254,14 +276,74 @@ describe("the shell", () => {
     ).toBeNull();
   });
 
-  it("Lock now says when the service did not lock", async () => {
+  it("Lock now leaves the page, also when the service did not lock", async () => {
     user("OPEN");
-    await open("/documents");
-    await heading("Documents");
+    const router = await open(DOCUMENT);
+    await heading("Document");
     const [button] = screen.getAllByRole("button", { name: "Lock now" });
     if (button !== undefined) fireEvent.click(button);
-    await screen.findByText("Your vault could not be locked.");
-    expect(calls).toContain("/api/vault/lock");
+    // At once, without a wait for the answer.
+    expect(screen.queryByRole("heading", { name: "Document" })).toBeNull();
+    await heading(UNLOCK);
+    expect(router.state.location.pathname).toBe("/unlock");
+    await screen.findByText(
+      "This page is empty, but the server did not answer.",
+    );
+    // The big words come first for a reader, so they must be true too.
+    const banner = within(screen.getByRole("banner"));
+    banner.getByText("Not sure if locked");
+    banner.getByText("Not sure");
+    within(screen.getByRole("main")).getByText("Not sure if locked");
+    expect(document.body.textContent).not.toContain("Vault locked");
+    expect(document.body.textContent).not.toContain("You locked your vault.");
+    // The service still says "OPEN", and no page of the vault comes back.
+    await act(() => router.navigate("/years"));
+    await heading(UNLOCK);
+
+    answers["/api/vault/lock"] = {};
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await waitFor(() => {
+      expect(screen.getByRole("main").textContent).not.toContain(
+        "the server did not answer",
+      );
+    });
+    expect(calls.filter((path) => path === "/api/vault/lock")).toHaveLength(2);
+    await banner.findByText("Vault locked");
+    const main = within(screen.getByRole("main"));
+    main.getByText("Locked");
+    main.getByText("You locked your vault.");
+    expect(document.body.textContent).not.toContain("Not sure");
+  });
+
+  it("Lock now says that it is locking until the service answers", async () => {
+    user("OPEN");
+    await open(DOCUMENT);
+    await heading("Document");
+    // Only the lock call waits. The page still reads the name of the app.
+    silent = "/api/vault/lock";
+    const [button] = screen.getAllByRole("button", { name: "Lock now" });
+    if (button !== undefined) fireEvent.click(button);
+    await heading(UNLOCK);
+    within(screen.getByRole("banner")).getByText("Locking the vault");
+    const main = within(screen.getByRole("main"));
+    main.getByText("Locking");
+    main.getByText("The server is locking your vault.");
+    expect(document.body.textContent).not.toContain("Vault locked");
+    expect(document.body.textContent).not.toContain("You locked your vault.");
+  });
+
+  it("a lock of all devices that failed names no time", async () => {
+    user("OPEN");
+    await open(DOCUMENT);
+    await heading("Document");
+    fireEvent.click(screen.getByRole("button", { name: "Vault: Open" }));
+    fireEvent.click(
+      await screen.findByRole("menuitem", { name: "Lock everywhere" }),
+    );
+    const dialog = within(await screen.findByRole("dialog"));
+    fireEvent.click(dialog.getByRole("button", { name: "Lock everywhere" }));
+    await screen.findByText("Vaults can stay open, also on other devices.");
+    expect(screen.getByRole("main").textContent).not.toMatch(/until/);
   });
 });
 
@@ -269,12 +351,23 @@ describe("the logout", () => {
   it("is a page load, and the welcome page then says it", async () => {
     user("LOCKED");
     await open("/unlock");
-    await heading("Unlock");
+    await heading(UNLOCK);
     expect(readStartReason()).toBeNull();
     const [link] = screen.getAllByRole("link", { name: "Log out" });
     if (link !== undefined) fireEvent.click(link);
     expect(vi.mocked(openPath).mock.calls).toEqual([["/api/auth/logout"]]);
     expect(readStartReason()).toBe("LOGGED_OUT");
+  });
+
+  it("empties the page and forgets the wanted page", async () => {
+    user("OPEN");
+    await open(DOCUMENT);
+    await heading("Document");
+    fireEvent.click(screen.getByRole("button", { name: "Vault: Open" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Log out" }));
+    expect(screen.queryByRole("heading", { name: "Document" })).toBeNull();
+    expect(takeReturnPath([DOCUMENT])).toBeNull();
+    expect(vi.mocked(openPath).mock.calls).toEqual([["/api/auth/logout"]]);
   });
 
   it("another page of the service gives no reason", async () => {
@@ -347,22 +440,18 @@ describe("the return path", () => {
     user("LOCKED");
     keepReturnPath(DOCUMENT, [DOCUMENT]);
     const router = await open("/");
-    await heading("Unlock");
+    await heading(UNLOCK);
     expect(router.state.location.pathname).toBe("/unlock");
     expect(takeReturnPath([DOCUMENT])).toBe(DOCUMENT);
   });
 
   it("is used after the unlock, and the field had the focus", async () => {
     user("LOCKED");
-    answers["/api/public-config"] = {
-      appName: "TEST app",
-      features: ["unlock-page"],
-    };
     const check = { id: ID, vaultId: ID };
     answers["/api/vault/checks"] = check;
     answers[`/api/vault/checks/${ID}/unlock-key`] = check;
     const router = await open(DOCUMENT);
-    await heading("Unlock your vault");
+    await heading(UNLOCK);
     const field = screen.getByLabelText("Vault code");
     await waitFor(() => {
       expect(document.activeElement).toBe(field);
@@ -423,24 +512,40 @@ describe("the return path", () => {
 
   it("is kept when the service locks the vault", async () => {
     user("OPEN");
-    const router = await open(`/documents/${ID}`);
-    await heading("Document");
-    act(() => {
-      jumpWith(router)("/unlock");
+    answers["/api/vault"] = new Response('{"code":"vault_locked"}', {
+      status: 423,
+      headers: { "Content-Type": "application/problem+json" },
     });
-    await heading("Unlock");
+    const client = makeQueryClient();
+    const router = await open(DOCUMENT, {}, client);
+    await heading("Document");
+    const end = registerStartReactions(client, jumpWith(router));
+    const me = { queryKey: READS["/api/me"] };
+    const answersOfMe = () =>
+      client.getQueryState(me.queryKey)?.dataUpdateCount;
+    await act(() =>
+      expect(apiFetch("/api/vault", { userAction: false })).rejects.toThrow(),
+    );
+    end();
+    await heading(UNLOCK);
+    // The second answer still says "OPEN". It must not lead away from the unlock page.
+    await waitFor(() => {
+      expect(answersOfMe()).toBe(2);
+    });
+    await heading(UNLOCK);
+    user("LOCKED");
+    await act(() => client.invalidateQueries(me));
+    expect(answersOfMe()).toBe(3);
+    await heading(UNLOCK);
+    expect(router.state.location.pathname).toBe("/unlock");
     expect(takeReturnPath([DOCUMENT])).toBe(DOCUMENT);
   });
 
   it.each([
-    ["LOCKED", "/unlock", "page.unlock.title"],
+    ["LOCKED", "/unlock", UNLOCK],
     ["OPEN", "/", "page.home.title"],
   ])("another tab has ended the set-up: %s", async (state, path, title) => {
     user("SETUP");
-    answers["/api/public-config"] = {
-      features: ["setup-steps"],
-      appName: "TEST app",
-    };
     answers["/api/vault"] = {
       methods: [],
       // The other tab ends the set-up after the first answer about the user.
@@ -456,6 +561,7 @@ describe("the return path", () => {
 
   it("the set-up stays open when its vault is closed", async () => {
     user("SETUP");
+    answers["/api/vault"] = { state: "SETUP", methods: [] };
     const router = await open("/setup");
     await heading("Set up your vault");
     act(() => {
@@ -510,7 +616,9 @@ it.each(LANGUAGES)(
     const router = createMemoryRouter(makeRoutes(), { initialEntries: ["/"] });
     await renderWithText(
       <QueryClientProvider client={makeQueryClient()}>
-        <AppPages router={router} />
+        <LiveRegions>
+          <AppPages router={router} />
+        </LiveRegions>
       </QueryClientProvider>,
       language,
     );

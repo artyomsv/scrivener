@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import docvault.arch.Covers;
 import docvault.crypto.ContentPart;
+import docvault.service.document.LockedUpload;
 import docvault.service.document.UploadId;
 import docvault.service.vault.DataKeyName;
 import docvault.service.vault.LockedRecord;
@@ -171,7 +172,7 @@ class UploadDaoTest {
     }
 
     private static Optional<LockedRecord> one(String user, UploadId id) {
-        return vaults.with(user, (tx, vault) -> DAO.one(tx, vault, id));
+        return vaults.with(user, (tx, vault) -> DAO.one(tx, vault, id).map(LockedUpload::record));
     }
 
     private static void update(String user, UploadId id, int version) {

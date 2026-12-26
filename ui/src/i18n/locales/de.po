@@ -586,7 +586,7 @@ msgstr "Ihre Dokumente sind nicht betroffen. Nicht gespeicherte Eingaben sind ve
 
 #. js-lingui-explicit-id
 msgid "screen.lock_failed"
-msgstr "Ihr Tresor konnte nicht gesperrt werden."
+msgstr "Unklar, ob Ihr Tresor gesperrt ist."
 
 #. js-lingui-explicit-id
 msgid "screen.lock_failed_help"
@@ -947,6 +947,58 @@ msgstr "Gesperrt"
 #. js-lingui-explicit-id
 msgid "vault.locked_help"
 msgstr "Ihre Anmeldung reicht nicht. Der Tresorcode öffnet ihn."
+
+#. js-lingui-explicit-id
+msgid "lock.everywhere_question"
+msgstr "Überall sperren?"
+
+#. js-lingui-explicit-id
+msgid "lock.everywhere_help"
+msgstr "Alle offenen Tresore Ihres Kontos werden gesperrt, auch auf anderen Geräten. Arbeit, die noch nicht begonnen hat, wartet auf das nächste Entsperren."
+
+#. js-lingui-explicit-id
+msgid "notice.lock_failed"
+msgstr "Diese Seite ist leer, aber der Server hat nicht geantwortet."
+
+#. js-lingui-explicit-id
+msgid "notice.lock_failed_until"
+msgstr "Der Tresor kann bis {time} offen bleiben."
+
+#. js-lingui-explicit-id
+msgid "notice.lock_failed_help"
+msgstr "Der Tresor kann offen bleiben, bis seine Zeit abgelaufen ist."
+
+#. js-lingui-explicit-id
+msgid "notice.lock_failed_error"
+msgstr "Diese Seite ist leer, aber der Server hat mit einem Fehler geantwortet."
+
+#. js-lingui-explicit-id
+msgid "notice.lock_failed_all"
+msgstr "Tresore können offen bleiben, auch auf anderen Geräten."
+
+#. js-lingui-explicit-id
+msgid "vault.locking"
+msgstr "Tresor wird gesperrt"
+
+#. js-lingui-explicit-id
+msgid "vault.locking_word"
+msgstr "Wird gesperrt"
+
+#. js-lingui-explicit-id
+msgid "vault.locking_help"
+msgstr "Diese Seite ist schon leer."
+
+#. js-lingui-explicit-id
+msgid "vault.not_sure"
+msgstr "Unklar, ob gesperrt"
+
+#. js-lingui-explicit-id
+msgid "vault.not_sure_word"
+msgstr "Unklar"
+
+#. js-lingui-explicit-id
+msgid "vault.not_sure_help"
+msgstr "Der Server hat das Sperren nicht bestätigt."
 
 #. js-lingui-explicit-id
 msgid "notice.no_connection"
