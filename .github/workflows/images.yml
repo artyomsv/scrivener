@@ -83,6 +83,7 @@ jobs:
           ci/timed.sh
           "The images keep their rules" ci/image-rules.sh --
           "The images hold only the outputs and start" ci/test-images.sh --
+          "The tests of docproc pass in its image" ci/docproc.sh image --
           "The web server sends the right headers" ci/test-web.sh --
           "The web server forwards /api and writes no body to a file" ci/test-web-proxy.sh --
           "The rules of the images find planted faults" ci/test-image-rules.sh --

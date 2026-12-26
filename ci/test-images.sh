@@ -325,24 +325,46 @@ start_job_gateway() {
 
 test_docproc() {
   local name gateway="" ended job_network files='find . -name "*.py" -exec sha256sum {} + | LC_ALL=C sort -k 2'
+  # The image has only Python. So Python looks at the files.
+  local hashes='
+import hashlib, pathlib
+for file in sorted(pathlib.Path(".").rglob("*.py"), key=lambda one: "./" + str(one)):
+    print(hashlib.sha256(file.read_bytes()).hexdigest() + "  ./" + str(file))'
+  local rights='
+import os, sys
+for name in sys.argv[1:]:
+    one = os.stat(name)
+    print(f"{one.st_mode & 0o7777:o} {one.st_uid}:{one.st_gid}")'
+  local installer='
+import glob
+print(*glob.glob("/usr/local/bin/pip*"), *glob.glob("/usr/local/lib/python3*/site-packages/pip*"))'
+  local licences='
+import os, pathlib, re, sysconfig
+folders = sorted(pathlib.Path(sysconfig.get_path("purelib")).glob("*.dist-info"))
+print(len(folders), "packages")
+for folder in folders:
+    if not any(re.match("(licen[cs]e|copying)", file.name, re.I) for file in folder.rglob("*") if file.is_file()):
+        print(folder.name.split("-")[0])
+print(*sorted(os.listdir("/licenses/libraries")), sep="\n")'
   local job=$'listening\nPOST /job/v1/key\nPOST /job/v1/result\ninternal_error'
   same "docproc: its user can read each file of the program" "$(cd docproc/docproc && bash -c "$files")" \
-    "$(in_image docproc sh -c "cd /app/docproc && $files")"
+    "$(docker run --rm --network none --workdir /app/docproc --entrypoint python docproc:local -c "$hashes")"
   same "docproc: the files belong to root" $'755 0:0\n644 0:0\n644 0:0\n644 0:0' \
-    "$(in_image docproc stat -c '%a %u:%g' /app/docproc /app/docproc/crypto.py /app/contract/v1/packet.schema.json /licenses/LICENSE)"
+    "$(in_image docproc python -c "$rights" /app/docproc /app/docproc/crypto.py /app/contract/v1/packet.schema.json /licenses/LICENSE)"
   same "docproc: Python is the one of deploy/images.lock" \
     "Python $(awk '$1 == "python" { sub(/-.*/, "", $2); print $2 }' deploy/images.lock)" "$(in_image docproc python --version)"
   same "docproc: Python is the one of ci/tools.lock" \
     "Python $(sed -nE 's/^python .*cpython-([0-9.]+)%2B.*/\1/p' ci/tools.lock)" "$(in_image docproc python --version)"
   same "docproc: nobody can install a package" "/opt/venv/bin/python: No module named pip" "$(in_image docproc python -m pip)"
-  same "docproc: no installer of the base is left" "" "$(in_image docproc sh -c 'ls -d /usr/local/bin/pip* /usr/local/lib/python3*/site-packages/pip* 2>/dev/null')"
+  same "docproc: no installer of the base is left" "" "$(in_image docproc python -c "$installer")"
   # Without this locale in the image, the answer has a warning and another name.
-  same "docproc: the locale is German" $'de_DE.UTF-8\nUTF-8' "$(in_image docproc sh -c 'echo "$LANG"; locale charmap')"
+  same "docproc: the locale is German" $'de_DE.UTF-8\nUTF-8' "$(in_image docproc python -c 'import locale, os
+print(os.environ["LANG"], locale.setlocale(locale.LC_ALL, "") and locale.nl_langinfo(locale.CODESET), sep="\n")')"
+  same "docproc: Python finds the public certificates" True \
+    "$(in_image docproc python -c 'import ssl; print(len(ssl.create_default_context().get_ca_certs()) > 100)')"
   # The packages without a licence text in their folder. "docproc.Dockerfile" adds the text of each.
   same "docproc: each package has its licence text" $'9 packages\nbazel_runfiles\nPyPI~bazel-runfiles.txt' \
-    "$(in_image docproc sh -c 'cd /opt/venv/lib/python3*/site-packages && ls -d *.dist-info | wc -l | sed "s/$/ packages/"
-      for one in *.dist-info; do find "$one" -type f | grep -iE "/(licen[cs]e|copying)[^/]*$" >/dev/null || echo "${one%%-*}"; done
-      ls /licenses/libraries')"
+    "$(in_image docproc python -c "$licences")"
 
   job_network=$(docker network create --internal "test-docproc-$$")
   networks+=("$job_network")
@@ -368,7 +390,8 @@ test_docproc() {
   same "docproc sends nothing to the gateway of another unit" "1 listening" "$ended $(docker logs "$gateway" 2>&1)"
   same "docproc also prints nothing then" "" "$(docker logs "$container" 2>&1)"
 
-  container=$(docker run --detach --network none --user 0 --entrypoint sh docproc:local -c 'echo TEST; touch /TEST')
+  container=$(docker run --detach --network none --user 0 --entrypoint python docproc:local \
+    -c 'print("TEST"); open("/TEST", "w").close()')
   containers+=("$container")
   docker wait "$container" >/dev/null
   same "a planted text and a planted file are found" "TEST A /TEST" "$(docker logs "$container") $(docker diff "$container")"
@@ -435,6 +458,17 @@ show_times() {
   echo "time vault-service on a finished base: $(seconds_for --set '*.no-cache=false' --set vault-service.no-cache=true vault-service) s"
 }
 
+# Only shown, so a person sees a jump. The start is the time until the program ends, because it has no gateway.
+show_docproc() {
+  local start try
+  echo "size docproc: $(docker image inspect -f '{{.Size}}' docproc:local) bytes, compressed $(docker save docproc:local | gzip | wc -c)"
+  for try in 1 2 3 4 5; do
+    start=$EPOCHREALTIME
+    docker run --rm --network none docproc:local >/dev/null 2>&1 || true
+    echo "start docproc, try $try: $(((${EPOCHREALTIME/./} - ${start/./}) / 1000)) ms"
+  done
+}
+
 test_context
 test_platform
 test_files
@@ -444,4 +478,5 @@ test_ops_tools
 test_docproc
 test_new_base
 test_no_network
+show_docproc
 show_times
