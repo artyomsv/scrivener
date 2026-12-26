@@ -331,7 +331,7 @@ Both have the same form. The check group is different, so the browser sees which
 | Secret | 20 random bytes (160 bits), made in the browser | same |
 | Text | 32 characters Crockford Base32, highest bits first, 8 groups of 4, joined with `-`. Alphabet `0123456789ABCDEFGHJKMNPQRSTVWXYZ`. Then `-` and the check group: 36 characters without the `-` | same |
 | Check group | 4 characters = first 20 bits of SHA-256(ASCII `docvault vault code check v1` + the 20 bytes) | 4 characters = first 20 bits of SHA-256(ASCII `docvault recovery check v1` + the 20 bytes) |
-| Key number | None | `INT`, 1 for the first recovery key of the vault, then +1. Printed, and stored in the locked content when the key is made, also without a label. It stays when the label changes. No paper of an `UNTESTED` key exists, so the key that replaces it takes its stored number. A key that was `ENROLLED` counts also when it is gone, because its paper can exist. So the vault row keeps the highest number so far in `last_key_number`. This column says only how many recovery keys there were. It never goes down. A recovery key without a stored number, because the vault was closed when it was made or its damaged content was written again, has number 1. After such a repair, another paper can have the same number. A recovery key with a damaged content can be replaced without the repair: its number is not known, so the new key takes `last_key_number` + 1. A restore of the database also brings back an older `last_key_number`, so after it two papers can have the same number. So a closed vault can make only the first key, or replace an `UNTESTED` key without a stored number. Else it answers `vault_locked` |
+| Key number | None | `INT`, 1 for the first recovery key of the vault, then +1. Printed, and stored in the locked content when the key is made, also without a label. It stays when the label changes. No paper of an `UNTESTED` key exists, so the key that replaces it takes its stored number. A key that was `ENROLLED` counts also when it is gone, because its paper can exist. So the vault row keeps the highest number so far in `last_key_number`. This column says only how many recovery keys there were. It never goes down. A recovery key without a stored number, because the vault was closed when it was made, has number 1. If a damaged content is written again, the true number is not known. The newest key has the highest number so far, so the service takes `last_key_number`, or one less for an `ACTIVE` key with an unfinished one beside it. This is wrong only if a newer key was made and removed again. Then another paper can have the same number, and the creation day, printed and on the page, says which paper it is. A recovery key with a damaged content can be replaced without the repair: its number is not known, so the new key takes `last_key_number` + 1. A restore of the database also brings back an older `last_key_number`, so after it two papers can have the same number. So a closed vault can make only the first key, or replace an `UNTESTED` key without a stored number. Else it answers `vault_locked` |
 | Date | Not a part of the code. The creation day is readable in the method row | Creation day. Printed. The same day is readable in the method row |
 | QR code | None | `DV1:` + 32 characters + 4 characters of the check group + `:` + key number. The last part is missing if the number is not known. No URL |
 | Kept by the user | In a password app, or on paper | On paper |
@@ -573,7 +573,7 @@ valid         = now < idle_ends_at          (now = clock of the database)
 - `total_ends_at` is cut to whole milliseconds, because `locked_vault_key` is bound to it (section 4.3). If it is not after `now`, or the token has no `auth_time`, the login has ended for us: `login_required`, and no row is written.
 - Only a request with `X-Docvault-Activity: user` moves the idle end. The UI sends it for clicks, typing and page changes, max one request per 30 s (T) for this purpose. Polling, uploads in the background and `/api/me` never send it.
 - POST `/api/vault/activity` ("Stay open") has no statement of its own. The check of 10.4 moves the idle end, as for each path with state V, and the path answers with the ends that are true now. Without the header nothing moves. A session that is over gets `vault_locked`, and nothing wakes it up.
-- The update skips a gain of less than 15 s (T), to save writes. It never changes an ended row:
+- The update skips a gain of less than 15 s (T), to save writes. So `last_active_at`, and `lastActiveAt` in the list, stops in the last 15 minutes before the total end: the idle end is the total end then and cannot move. It never changes an ended row:
 
 ```sql
 UPDATE session.vault_session
@@ -621,6 +621,8 @@ The technical log gets only the kind. A vault without another session then leave
 | New unlock in the same browser | The old row of this cookie | `USER_LOCK`. If the row had ended before and waits for the sweep: `IDLE` or `TOTAL`. If it is of an older login of the same user: `LOGIN_CHANGED` |
 | A fault after the transaction of an unlock | The new row, whose cookie nobody has | `UNLOCK_FAILED` |
 | A `DORMANT` vault fails a test when it opens again (11.3) | This one | `UNLOCK_FAILED` |
+
+An end from the list writes `USER_ENDED_SESSION` also for a session of an older login of the user. This is on purpose: the person chose it, and no other login sent its cookie.
 
 Each of these events writes `IDLE` or `TOTAL` for a row whose time was over before it came.
 
@@ -692,7 +694,7 @@ public final class OpenVault {
 }
 ```
 
-An architecture test (T-ARC-39) refuses a field of type `OpenVault` outside the package `session`. The object also refuses a thread that is in no use of it. The last two methods come with the job tables. For `withVault` without a session, any valid session of the vault is enough, so it is only for background work and never for a path. A second architecture test (T-ARC-41) permits it only to the classes in its list. The list is empty now. A new name in it needs a security review first. The events `VaultOpened` and `VaultClosed` tell the job engine and the search (parts 04, 05).
+An architecture test (T-ARC-39) refuses a field of type `OpenVault` outside the package `session`. The object also refuses a thread that is in no use of it. The last two methods come with the job tables. For `withVault` without a session, any valid session of the vault is enough, so it is only for background work and never for a path. A second architecture test (T-ARC-41) permits it only to the classes in its list. The list is empty now. A new name in it needs a security review first. The same rule permits the inner method `inUse`, which asks for no session, only to `KeyExchange`, which asks itself. The events `VaultOpened` and `VaultClosed` tell the job engine and the search (parts 04, 05).
 
 The search index is not in this object, because the package `session` knows no other feature. `docvault.service.search.VaultIndexes` holds one index per open vault, from `VaultOpened` to `VaultClosed` (part 05, section 14.1). It gives an index only for an `OpenVault` and only to a thread that uses it. The data keys that part 05, section 14.4 prepares for the save at the lock are with the index too.
 
@@ -723,7 +725,7 @@ A timer per open vault drops it when its last session ends. It measures the time
 The memory is empty, and the rows stay: state `DORMANT`. The next request with the cookie opens the vault again. This is a request with state V, or one that looks for an open vault without needing it, for example `GET /api/vault`:
 
 1. Do the checks of 10.4.
-2. Lock the row of the vault, so that no change of the methods or of the key runs between the reads. Then make the session lock key from the cookie and open `locked_vault_key`. If this fails, or the epoch is not the epoch of the vault: delete the row, `vault_locked`. The answer and the logs name no reason.
+2. Lock the row of the vault, so that no change of the methods or of the key runs between the reads. Then make the session lock key from the cookie and open `locked_vault_key`. If the epoch is older than that of the vault: delete the row, `vault_locked`. A key change is a normal reason, so there is no alarm. If the row was read and its key does not open: delete the row, write `SECURITY_ALARM` (kind `session_row_damaged`), `vault_locked`. Then somebody changed the row. The answer names no reason. The row goes with its alarm, so there is one alarm for a row, and not for each request. A session that has ended, or that a lock deletes between two reads, gives no alarm.
 3. Do both tests of 6.2. If one fails: delete the row, write `SECURITY_ALARM`, and this one answer is `method_list_damaged`. Only the person with the login and the cookie of this session gets it. The deleted row and the alarm are committed before the answer. The next request gets `vault_locked`, and the next unlock runs the same tests and gives `method_list_damaged` again (6.2). Known limit: if the service stops between the commit and the answer, the log of the service has no line of the alarm. The access log always has it.
 4. If a key change is not finished: open the old vault key.
 5. Put the vault into `OpenVaults` and load the index. Two requests at the same time do this once. Both end times stay as they are in the row.
@@ -906,7 +908,7 @@ What it does not stop: bad JavaScript in our own origin can show a false dialog,
 
 A `POST /methods` that removes an unfinished method writes its new `UNTESTED` row after step 4, in the same transaction.
 
-**In `SETUP`** the vault has only the data keys of a few labels. So step 1, step 2 and step 3 are one transaction, and the change is `DONE` with its commit. `K(e)` is never stored (step 7), and there is no deletion task (step 10): a restore can only bring back the `ENROLLED` method, and such a method opens nothing.
+**In `SETUP`** the vault has only the data keys of a few labels. So step 1, step 2 and step 3 are one transaction, and the change is `DONE` with its commit. `K(e)` is never stored (step 7), and there is no deletion task (step 10): a restore can only bring back the `ENROLLED` method, and such a method opens nothing. The change opens each data key that stays. If the data key of the label of the vault code does not open, the change stops with `internal_error` and nothing is changed, until PATCH has written this label again.
 
 The removed method cannot open the live vault from the commit on. The user gets the answer now and does not wait for step 2.
 
@@ -1110,8 +1112,8 @@ Browser: opened data only in memory. After a lock, the page drops the query cach
 1. **Old rows.** Older complete rows open correctly. The app does not always see it. NFR-08 decides on a signed list of current versions.
 2. **False vault key.** HPKE base mode does not prove who sealed a value. This person can make an own vault key, seal it to the public keys of the methods and write a new check value with it. Then the unlock works, but the old data keys do not open. If the user stores new files now, this person can open them.
    - Sign: existing records and the index do not open. In the MVP, the unlock opens the locked content of the vault row as a test (6.2). If this fails, the vault stays closed.
-   - This does not help if the person also writes new vault content. The user would then see a vault without documents. A full protection needs a secret that only the methods know. This is a question for the external review.
-3. **Denial.** Deleted or broken rows make data unreadable. Backups help.
+   - This does not help if the person also writes new vault content. The user would then see a vault without documents. The state `SETUP` with no content is a second way to the same result, because a vault in `SETUP` is tested only with the check value (6.2). The page then shows the set-up, and the next `TEST_METHOD` writes new content with the false key. A full protection needs a secret that only the methods know. This is a question for the external review.
+3. **Denial.** Deleted or broken rows make data unreadable. Backups help. The state `SETUP` for a vault with the right key opens nothing, but all paths for data refuse it. If the user then starts the set-up again (9.1), its rows are deleted. A stored file stops this.
 
 These limits do not touch the goal of the owner, which is protection against theft (D1, D9).
 

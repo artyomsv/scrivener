@@ -25,8 +25,8 @@ database:
 # login.url has no default. A Keycloak outside the cluster also needs login.addressRanges.
 login: {}
 
-# The live S3 storage. endpoint, provider (a name of rclone) and the two key IDs have no default. A storage
-# outside the cluster also needs storage.addressRanges. Only the backup jobs use it so far.
+# The live S3 storage. endpoint, region, provider (a name of rclone) and the three key IDs have no default. A
+# storage outside the cluster also needs storage.addressRanges.
 storage:
   buckets:
     vault: vault

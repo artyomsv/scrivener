@@ -1,5 +1,6 @@
 package docvault.service.session;
 
+import static docvault.service.session.DamagedAfterRestartTest.done;
 import static docvault.service.session.RequestSessionTest.OPEN;
 import static docvault.service.session.RequestSessionTest.assertRefused;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -11,6 +12,7 @@ import docvault.service.account.TestBrowser;
 import docvault.service.account.TestUsers;
 import docvault.service.db.Binder;
 import docvault.service.db.PoolSettings;
+import docvault.service.db.RowLocks;
 import docvault.service.db.SessionRows;
 import docvault.service.log.LogLines;
 import docvault.service.ops.TestCertificate;
@@ -21,7 +23,6 @@ import io.quarkus.test.common.WithTestResource;
 import io.quarkus.test.junit.QuarkusTest;
 import io.vertx.core.json.JsonObject;
 import jakarta.inject.Inject;
-import java.io.IOException;
 import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -148,7 +149,8 @@ class SessionAfterRestartTest {
         SessionRows.set(user, change);
         session = sessions().getFirst();
 
-        assertOnlyLocked();
+        assertOnlyLocked("session_row_damaged");
+        assertEnded("SECURITY_ALARM - " + session.id());
     }
 
     @Test
@@ -157,6 +159,27 @@ class SessionAfterRestartTest {
 
         assertEquals("LOCKED", browser.me().getString("appState"));
         assertOnlyLocked();
+        assertEnded();
+    }
+
+    /** The request sees the old epoch, but the key change ends first. */
+    @Test
+    void aKeyChangeAtTheSameTimeWins() throws Exception {
+        try (ExecutorService thread = Executors.newSingleThreadExecutor()) {
+            Future<HttpResponse<String>> answer =
+                    rows.asUser(
+                            user,
+                            tx -> {
+                                TestVaults.raiseEpoch(tx);
+                                Future<HttpResponse<String>> sent =
+                                        thread.submit(() -> browser.get(OPEN));
+                                RowLocks.untilOneWaits();
+                                return sent;
+                            });
+
+            assertRefused(423, "vault_locked", answer.get());
+        }
+        assertEnded();
     }
 
     /** An ended row waits for the sweep. */
@@ -226,27 +249,29 @@ class SessionAfterRestartTest {
         assertEquals(200, browser.get(OPEN).statusCode());
     }
 
-    /** The answer says nothing about the reason, and it is no alarm. */
-    private void assertOnlyLocked() throws Exception {
+    /** The answer says nothing about the reason. Only our log has the alarm. */
+    private void assertOnlyLocked(String... alarms) throws Exception {
         List<HttpResponse<String>> answers = new ArrayList<>();
 
-        List<JsonObject> lines = LogLines.ofRequests(() -> answers.add(getOrStop()));
+        List<JsonObject> lines =
+                LogLines.ofRequests(() -> answers.add(done(() -> browser.get(OPEN))));
 
         assertRefused(423, "vault_locked", answers.getFirst());
-        assertEquals(List.of(), alarms(lines));
-        assertEnded();
+        assertEquals(List.of(alarms), alarms(lines));
     }
 
-    /** The row is gone, so the next request finds no session. */
-    private void assertEnded() throws Exception {
+    /** The row is gone, so the next request finds no session and writes no line. */
+    private void assertEnded(String... more) throws Exception {
+        assertRefused(423, "vault_locked", browser.get(OPEN));
+        assertEquals("LOCKED", browser.me().getString("appState"));
         assertEquals(List.of(), sessions());
         assertEquals(0, opened.get());
         assertFalse(isInMemory());
         List<String> log = SessionLog.of(rows, user);
-        assertEquals(
-                List.of("VAULT_LOCKED UNLOCK_FAILED " + session.id()), log.subList(1, log.size()));
-        assertRefused(423, "vault_locked", browser.get(OPEN));
-        assertEquals("LOCKED", browser.me().getString("appState"));
+        List<String> expected = new ArrayList<>();
+        expected.add("VAULT_LOCKED UNLOCK_FAILED " + session.id());
+        expected.addAll(List.of(more));
+        assertEquals(expected, log.subList(1, log.size()));
     }
 
     static List<String> alarms(List<JsonObject> lines) {
@@ -254,18 +279,6 @@ class SessionAfterRestartTest {
                 .filter(line -> "security_alarm".equals(line.getString("event")))
                 .map(line -> line.getString("failureCode"))
                 .toList();
-    }
-
-    /** For a place that permits no checked exception. */
-    private HttpResponse<String> getOrStop() {
-        try {
-            return browser.get(OPEN);
-        } catch (IOException e) {
-            throw new IllegalStateException(e);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw new IllegalStateException(e);
-        }
     }
 
     private void change(String sql) {
