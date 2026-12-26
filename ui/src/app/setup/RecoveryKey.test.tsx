@@ -8,6 +8,7 @@ import {
   KEY_FOR,
   keyMethod,
   LOST,
+  madeKey,
   NEW_KEY,
   open,
   openStep,
@@ -99,19 +100,25 @@ it("shows the first key after the vault took it, and React never has it", async 
   expect(container.textContent).not.toContain(groups[0]);
 });
 
-// This page did not make the old key, so it does not know its number.
-it.each(["UNTESTED", "ENROLLED"])(
-  "replaces an older key: %s",
-  async (state) => {
+// No paper of an untested key exists, so the service gives its number again.
+it.each<[string, object, string, boolean]>([
+  ["UNTESTED", { keyNumber: 1 }, "Key no. 1, 01.01.1970", false],
+  ["UNTESTED", {}, "Key no. 1, 01.01.1970", false],
+  ["ENROLLED", { keyNumber: 2 }, "Key no. 2, 01.01.1970", true],
+  ["ENROLLED", { contentDamaged: true }, "01.01.1970", true],
+])(
+  "replaces an older key, and shows the number of the service: %s %j",
+  async (state, answer, facts, hasOldPaper) => {
     service.answers["GET /api/vault"] = vaultWith(
       CODE,
       keyMethod(state, OLD_KEY),
     );
+    madeKey(answer);
     await openStep();
     press(SHOW);
     await shownKey();
-    screen.getByText("01.01.1970");
-    screen.getByText(OLD_PAPER);
+    screen.getByText(facts);
+    expect(screen.queryByText(OLD_PAPER) !== null).toBe(hasOldPaper);
     expect(service.calls[0]?.body).toEqual({
       kind: "RECOVERY_KEY",
       replaces: OLD_KEY,
@@ -138,7 +145,7 @@ it.each(["internal_error", "check_expired", LOST])(
   },
 );
 
-it("counts the keys that this page has shown", async () => {
+it("makes the next key after the page was left", async () => {
   await openStep();
   press(SHOW);
   await shownKey();
@@ -146,6 +153,7 @@ it("counts the keys that this page has shown", async () => {
     window.dispatchEvent(new Event("pagehide"));
   });
   service.answers["GET /api/vault"] = vaultWith(CODE, keyMethod("ENROLLED"));
+  madeKey({ keyNumber: 2 });
   await heading(CONTINUE);
   unlock();
   await heading(KEY_FOR);

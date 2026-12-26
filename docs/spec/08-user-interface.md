@@ -557,7 +557,7 @@ This key opens your vault. Keep it where you keep your passport.
 If you lose all keys, the data is gone. We cannot help.
 ```
 
-The print style shows only this sheet, black on white, also in the dark theme. If the page does not know the key number, for example after a reload, only the day stands on the sheet: two papers must not have the same number. The page heading is "Recovery key", so a PDF file name from the print dialog holds nothing private. Text beside the button: "Save as PDF is possible in the print window. Then the file opens your vault. Paper is better."
+The print style shows only this sheet, black on white, also in the dark theme. The key number comes from the service (03, section 9). If the service cannot read it (`contentDamaged`), only the day stands on the sheet: two papers must not have the same number. The page heading is "Recovery key", so a PDF file name from the print dialog holds nothing private. Text beside the button: "Save as PDF is possible in the print window. Then the file opens your vault. Paper is better."
 
 **Typing the key:** small and large letters are equal; `O` is read as `0`, `I` and `L` as `1`; spaces and hyphens are ignored; pasting the full key fills all fields; after 4 characters the focus goes to the next field, Backspace in an empty field goes back. Errors are found in the browser first. A character that cannot occur: "Group 3 has a wrong character.", and in the last field "The check group has a wrong character." A wrong check group: "One of the groups has a typing error. Compare each group with the paper." Missing characters: "0 characters are missing. The key has 36 characters." Nothing typed: "Enter the recovery key." The fields with the mistake are marked, and the first one gets the focus. The typed text stays until the check starts. Only a vault code goes away at once (rule 2). A pasted text with 32 characters or more begins in the first field.
 
@@ -1173,6 +1173,7 @@ Until the test passes, the old code stays valid. If the user stops before, the n
 | State | Display |
 |---|---|
 | Locked | Kinds and states are shown, labels and the key number are not: "Unlock to see names and change keys." |
+| `contentDamaged` | In the row of this method: "The name cannot be read. Give it a new name." with the button for the new name. For the recovery key, no key number is shown: a missing number does not mean 1 here |
 | Replacement not finished | Notice bar: "Your new vault code is not finished. Only the old code opens your vault." Button "Start again". The same for the recovery key |
 | `key_change_running` | All change buttons are off with the reason. If it comes at the test in step 2: "New keys are being set. Try again in a few minutes." The new code stays, and the field stays open |
 | Test failed, mistake in the code, wrong kind | As in P02 |

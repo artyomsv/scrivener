@@ -83,3 +83,11 @@ export function printsOnlySheet(page: Page): Promise<boolean> {
       document.body.innerText.trim() === sheet.innerText.trim(),
   );
 }
+
+/** True or false, because the message of a red "expect" would hold the key. */
+export function hasFacts(page: Page, facts: string): Promise<boolean> {
+  return keySheet(page).evaluate(
+    (sheet: HTMLElement, wanted) => sheet.innerText.includes(wanted),
+    facts,
+  );
+}

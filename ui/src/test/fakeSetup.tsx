@@ -62,6 +62,15 @@ export function user(appState: string): void {
   };
 }
 
+/** The answer to a new key: the number, or what is wrong with it. */
+export function madeKey(more: object = { keyNumber: 1 }): void {
+  service.answers["POST /api/vault/methods"] = {
+    id: NEW_KEY,
+    createdAt: "1970-01-01T12:00:00Z",
+    ...more,
+  };
+}
+
 function answerOf(name: string): Response {
   const answer = service.answers[name];
   if (typeof answer === "object") return Response.json(answer);
@@ -78,13 +87,10 @@ export function startService(): void {
   service.answers = {
     "GET /api/vault": vaultWith(CODE),
     "POST /api/vault": vaultWith(),
-    "POST /api/vault/methods": {
-      id: NEW_KEY,
-      createdAt: "1970-01-01T12:00:00Z",
-    },
     "POST /api/vault/checks": { id: CHECK, vaultId: VAULT },
     [PUT_KEY]: { state: "USED" },
   };
+  madeKey();
   user("SETUP");
   const { signal } = new AbortController();
   connectSession({ openPeriod: () => ({ number: 1, signal }) });

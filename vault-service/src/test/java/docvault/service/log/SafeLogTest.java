@@ -28,6 +28,7 @@ class SafeLogTest {
                     "requestId",
                     "jobId",
                     "runnerId",
+                    "methodId",
                     "route",
                     "method",
                     "status",

@@ -3,6 +3,7 @@ import { expectSignedIn, me, signIn } from "../../fixtures/login.ts";
 import { expectRefusal } from "../../fixtures/listeners.ts";
 import { expect, lockInService, test } from "../../fixtures/vaultUser.ts";
 import {
+  hasFacts,
   keyFields,
   keySheet,
   newCodeField,
@@ -84,6 +85,7 @@ test(
     await test.step("steps 4 to 6 save and test the recovery key", async () => {
       await press(page, "Show my recovery key");
       await vaultCode.readSheet(keySheet(page));
+      expect(await hasFacts(page, "Key no. 1, ")).toBe(true);
       expect(await printsOnlySheet(page)).toBe(false);
       await page.emulateMedia({ media: "print" });
       expect(await printsOnlySheet(page)).toBe(true);
