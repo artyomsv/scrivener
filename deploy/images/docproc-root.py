@@ -99,6 +99,10 @@ def copy_python(new: Path, packages: Path) -> None:
             else:
                 file.unlink()
     copy(PACKAGES, packages)
+    # The start programs of the packages. Nobody calls them.
+    for file in (packages / PACKAGES.relative_to(ROOT) / "bin").iterdir():
+        if not file.name.startswith("python"):
+            file.unlink()
 
 
 def programs(folder: Path) -> list[Path]:
