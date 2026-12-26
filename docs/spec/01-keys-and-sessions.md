@@ -274,6 +274,7 @@ check   = HMAC-SHA-256(key, message)
 - The list holds only methods in state `ENROLLED` or `ACTIVE`. An `UNTESTED` method has no key and opens nothing.
 - The times and the label are not in the list. The label is locked content with its own check data.
 - The value is written in the same transaction as each change of the list.
+- The table is read once, and this read is checked. The service makes its change on this checked list in memory, and it makes the new value from it, never from a second read. A public key for a new sealing also comes only from this list. If somebody changed the table in the meantime, the table does not fit the new value, and the next use of the list finds it. Before the first vault key there is no value to check: then the list holds only the method that is enrolled now.
 
 | When | If the value is wrong |
 |---|---|
