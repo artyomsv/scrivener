@@ -2,6 +2,8 @@ package docvault.stack;
 
 import docvault.stack.Report.Reason;
 import java.util.Arrays;
+import java.util.HexFormat;
+import java.util.stream.IntStream;
 import java.util.zip.DataFormatException;
 import java.util.zip.Inflater;
 
@@ -9,6 +11,10 @@ import java.util.zip.Inflater;
  * One packed part of a stream. It unpacks what it gets and gives the content to an own search. A
  * start of two bytes also comes by chance. So a part that is not certain and breaks is no fault,
  * and what it gave until then was searched.
+ *
+ * <p>A whole gzip header comes by chance too: three bytes of a number, and then zeros. A database
+ * has many of these places. So a part that breaks at its start is a fault only when the bytes there
+ * look packed. After more good bytes, or at the end of the stream, it is always one.
  */
 final class PackedPart {
 
@@ -17,6 +23,12 @@ final class PackedPart {
 
     private static final int DEFLATED = 8;
 
+    /** So many bytes after the header show whether they are packed. */
+    static final int START = 64;
+
+    /** Other bytes seldom give content from so many bytes. Zeros can pass as a table of deflate. */
+    static final int PROOF = 32;
+
     private final Packing packing;
 
     private final ByteSearch outer;
@@ -24,6 +36,17 @@ final class PackedPart {
     private final Findings findings;
 
     private final boolean repeated;
+
+    /** Where it starts in the bytes of its stream. */
+    private final long at;
+
+    /** The first bytes after the header of a certain part. */
+    private final byte[] start = new byte[START];
+
+    private int started;
+
+    /** It broke at its start, and START bytes are not there yet. */
+    private boolean broken;
 
     private byte[] header = {};
 
@@ -36,11 +59,12 @@ final class PackedPart {
     /** How many of the last bytes do not belong to this part, as far as it knows. */
     private int foreign;
 
-    PackedPart(Packing packing, ByteSearch outer, Findings findings, boolean repeated) {
+    PackedPart(Packing packing, ByteSearch outer, Findings findings, boolean repeated, long at) {
         this.packing = packing;
         this.outer = outer;
         this.findings = findings;
         this.repeated = repeated;
+        this.at = at;
     }
 
     int foreign() {
@@ -51,13 +75,17 @@ final class PackedPart {
     boolean accept(byte[] bytes, int from, int length) {
         foreign = length;
         boolean open = read(bytes, from, length);
-        if (open && certain) {
+        if (open && certain && !broken) {
             foreign = 0;
         }
         return open;
     }
 
     private boolean read(byte[] bytes, int from, int length) {
+        if (broken) {
+            keepStart(bytes, from, length);
+            return started < START || stop(faultIfPacked());
+        }
         if (inflater != null) {
             return unpack(bytes, from, length);
         }
@@ -82,11 +110,35 @@ final class PackedPart {
 
     /** The stream ended before this part. */
     void cut() {
-        stop(faultIfCertain());
+        stop(broken ? faultIfPacked() : faultIfCertain());
     }
 
     private Reason faultIfCertain() {
         return certain ? Reason.DAMAGED : null;
+    }
+
+    private void keepStart(byte[] bytes, int from, int length) {
+        if (certain) {
+            int size = Math.min(length, START - started);
+            System.arraycopy(bytes, from, start, started, size);
+            started += size;
+        }
+    }
+
+    /** False when the part has ended. */
+    private boolean breakOff() {
+        boolean proven = inflater.getBytesWritten() > 0 && inflater.getBytesRead() >= PROOF;
+        if (!certain || proven) {
+            return stop(faultIfCertain());
+        }
+        broken = true;
+        return started < START || stop(faultIfPacked());
+    }
+
+    /** Packed bytes have many values. Numbers with zeros, texts and tables have few. */
+    private Reason faultIfPacked() {
+        long values = IntStream.range(0, started).map(index -> start[index]).distinct().count();
+        return started > 0 && values * 8 >= started * 5L ? Reason.DAMAGED : null;
     }
 
     /** A stored part stands in the stream as it is, so the outer search sees its content. */
@@ -101,6 +153,7 @@ final class PackedPart {
     }
 
     private boolean unpack(byte[] bytes, int from, int length) {
+        keepStart(bytes, from, length);
         inflater.setInput(bytes, from, length);
         byte[] content = outer.unpacked();
         long before = inflater.getBytesWritten();
@@ -118,7 +171,7 @@ final class PackedPart {
             if (lastGood > 0) {
                 search(content, lastGood);
             }
-            return stop(faultIfCertain());
+            return breakOff();
         }
         if (inflater.finished()) {
             if (certain) {
@@ -145,8 +198,14 @@ final class PackedPart {
 
     private void fault(Reason reason) {
         if (!repeated) {
-            findings.fault(reason);
+            findings.fault(reason, packing + " at " + at + ", header " + headerText());
         }
+    }
+
+    /** Only the fields of a fixed length: no name, no comment and no content. */
+    private String headerText() {
+        int length = Math.min(header.length, packing.fixedHeader());
+        return HexFormat.of().formatHex(header, 0, length);
     }
 
     /** Always false: the part has ended. The reason is null when this is no fault. */
