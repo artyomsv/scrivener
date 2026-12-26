@@ -12,6 +12,7 @@ public enum Route {
     AUTH_CALLBACK("/api/auth/callback"),
     AUTH_LOGOUT("/api/auth/logout"),
     ME("/api/me"),
+    ACCOUNT("/api/account"),
     PUBLIC_CONFIG("/api/public-config"),
     AI_PROVIDERS("/api/ai/providers"),
     CHANGES("/api/changes"),

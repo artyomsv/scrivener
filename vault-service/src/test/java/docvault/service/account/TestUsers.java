@@ -60,6 +60,16 @@ public final class TestUsers implements AutoCloseable {
                                 }));
     }
 
+    /** The limit of the AI cost, also one over the maximum of the operator. */
+    public void setMonthLimit(String sub, long micros) {
+        connection.asUser(
+                sub,
+                tx ->
+                        tx.update(
+                                "UPDATE vault.app_user SET month_limit_micros = ?",
+                                statement -> statement.setLong(1, micros)));
+    }
+
     /** The row that the first call of the person makes. */
     public void addRow(String sub) {
         connection.asUser(
@@ -150,7 +160,7 @@ public final class TestUsers implements AutoCloseable {
                         .getFirst());
     }
 
-    private List<String> texts(String sub, String sql) {
+    List<String> texts(String sub, String sql) {
         return connection.asUser(sub, tx -> tx.list(sql, Binder.NONE, row -> row.getString(1)));
     }
 
