@@ -39,7 +39,6 @@ beforeEach(() => {
       goTo: named("go to"),
       conflict: named("conflict"),
       consent: named("consent"),
-      freshCheck: named("fresh check"),
     }),
   ];
 });
@@ -56,8 +55,9 @@ it.each([
   ["version_conflict", ["conflict"]],
   ["consent_required", ["consent"]],
   ["consent_outdated", ["consent"]],
-  ["fresh_check_required", ["fresh check"]],
-  ["check_expired", ["fresh check"]],
+  // Only the one who started the action can run it again (app/freshCheck).
+  ["fresh_check_required", []],
+  ["check_expired", []],
   ["state_conflict", []],
   ["constructor", []],
 ])("%s: %j, and then the page sees the error", async (code, expected) => {

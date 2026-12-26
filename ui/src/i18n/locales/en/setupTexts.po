@@ -483,3 +483,7 @@ msgstr "The check group has a wrong character."
 #. js-lingui-explicit-id
 msgid "recovery_key.is_vault_code"
 msgstr "This is your vault code, not your recovery key."
+
+#. js-lingui-explicit-id
+msgid "setup.want_new_key"
+msgstr "You want to make a new recovery key. The one on the older paper then opens nothing."

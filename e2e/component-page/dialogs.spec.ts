@@ -38,6 +38,12 @@ const LAYERS = [
     title: /^(Leave without saving|Ohne Speichern verlassen)\?$/,
     mock: ["dialog", "leave-unsaved"],
   },
+  {
+    id: "fresh check",
+    role: "dialog",
+    title: /^(Confirm with your key|Bestätigen Sie mit Ihrem Schlüssel)$/,
+    mock: ["dialog", "fresh-check"],
+  },
 ] as const;
 type Layer = (typeof LAYERS)[number];
 
@@ -68,7 +74,11 @@ function hasFocus(layer: Locator): Promise<boolean> {
 }
 
 /** The chosen version of the mock-up, as design/reference/make.mjs opens it. */
-async function openMock(page: Page, theme: string, mock: Layer["mock"]) {
+async function openMock(
+  page: Page,
+  theme: string,
+  mock: Layer["mock"] | readonly ["dialog", "recovery-check"],
+) {
   await serveMock(page);
   await page.goto(`/mock/desk/index.html?app=1&theme=${theme}#p04`);
   await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
@@ -163,6 +173,49 @@ for (const layer of LAYERS) {
     }
   }
 }
+
+test.describe("the recovery key in the fresh check", () => {
+  async function openKey(page: Page): Promise<Locator> {
+    const code = await openLayer(page, LAYERS[5]);
+    await code
+      .getByRole("button", { name: /^(Use the|Wiederherstellungsschlüssel v)/ })
+      .click();
+    const shown = page.getByRole("dialog", {
+      name: /^(Type the recovery key|Geben Sie den Wiederherstellungsschlüssel ein)$/,
+    });
+    await expect(shown.getByRole("textbox")).toHaveCount(9);
+    await expect(shown.getByRole("textbox").first()).toBeFocused();
+    return shown;
+  }
+
+  for (const { name, theme, width, height } of VIEWS) {
+    test(`T-REF-01 beside the mock-up: ${name}`, async ({ page }) => {
+      await openPage(page, { width, height, theme });
+      await openKey(page);
+      const built = await page.screenshot();
+      await openMock(page, theme, ["dialog", "recovery-check"]);
+      const mock = await page.screenshot();
+      await saveComparison(page, `compare-recovery-check-${name}`, [
+        mock,
+        built,
+      ]);
+    });
+  }
+
+  for (const theme of ["light", "dark"]) {
+    test(`axe finds nothing at 320 px: ${theme}`, async ({ page }) => {
+      await openPage(page, { width: 320, theme, language: "de" });
+      const shown = await openKey(page);
+      expect(await axeFaults(page)).toEqual([]);
+      await page.screenshot({
+        path: `${PICTURES}/recovery-check-${theme}-320-de.png`,
+      });
+      await page.keyboard.press("Escape");
+      await expect(shown).toHaveCount(0);
+      await expect(buttonOf(page, LAYERS[5])).toBeFocused();
+    });
+  }
+});
 
 test("the second question is a new step, and Enter twice deletes nothing", async ({
   page,

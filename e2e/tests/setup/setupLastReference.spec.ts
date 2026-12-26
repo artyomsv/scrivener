@@ -1,6 +1,7 @@
 import { expect, test } from "../../fixtures/listeners.ts";
 import { compareWithReference } from "../../fixtures/reference.ts";
 import {
+  confirmNewKey,
   keyFields,
   openKeyCheck,
   openVault,
@@ -44,6 +45,7 @@ test(
     // A second key: the first one can be on a paper.
     await press(page, "Make a new key");
     await press(page, "Show my recovery key");
+    await confirmNewKey(page);
     await expect(page.getByRole("main")).toContainText("An older paper");
     await compare("code-shown", "old-paper");
     await compare("ready", "old-paper-views");
