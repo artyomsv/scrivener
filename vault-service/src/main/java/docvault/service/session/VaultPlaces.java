@@ -1,5 +1,6 @@
 package docvault.service.session;
 
+import docvault.crypto.KeyBytes;
 import docvault.service.vault.VaultId;
 import docvault.service.web.ErrorCode;
 import docvault.service.web.Refusal;
@@ -29,6 +30,9 @@ final class VaultPlaces {
     private final Condition freed = lock.newCondition();
     private final Map<VaultId, OpenVault> open = new HashMap<>();
     private final Set<VaultId> changing = new HashSet<>();
+
+    /** Open vaults that get a new key now. The database can have it before the memory has it. */
+    private final Set<VaultId> exchanging = new HashSet<>();
 
     VaultPlaces(int most) {
         this.most = most;
@@ -61,9 +65,64 @@ final class VaultPlaces {
         }
     }
 
+    /**
+     * True when this vault is open for a session with a key of this epoch. The database was asked
+     * before, so a key change can have ended since then, or its new key comes into the list next.
+     */
+    boolean isOpen(VaultId id, int epoch) {
+        lock.lock();
+        try {
+            OpenVault vault = open.get(id);
+            return vault != null && epoch <= vault.epoch() + (exchanging.contains(id) ? 1 : 0);
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    /** The caller holds the vault for a change of its key. */
+    void startExchange(VaultId id) {
+        lock.lock();
+        try {
+            exchanging.add(id);
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    /**
+     * Else the key before the change would look like an old one, and its vault would be dropped.
+     */
+    void waitForKeyChange(VaultId id) {
+        find(id).ifPresent(vault -> {
+            vault.startUse();
+            vault.endUse();
+        });
+    }
+
+    void endExchange(VaultId id) {
+        lock.lock();
+        try {
+            exchanging.remove(id);
+        } finally {
+            lock.unlock();
+        }
+    }
+
     /** False when this object is dropped, also when the same vault is open again. */
     boolean holds(OpenVault vault) {
         return find(vault.id()).filter(found -> found == vault).isPresent();
+    }
+
+    /** While this holds the use, nobody overwrites the key of a vault that is in the list. */
+    boolean hasOtherKey(OpenVault vault, KeyBytes vaultKey) {
+        if (!vault.tryToStartUse()) {
+            return false;
+        }
+        try {
+            return holds(vault) && !vault.hasKey(vaultKey);
+        } finally {
+            vault.endUse();
+        }
     }
 
     /**
@@ -123,6 +182,17 @@ final class VaultPlaces {
             }
             changing.add(vault.id());
             return true;
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    /** A new key for a vault in the list. False when somebody has dropped the old one. */
+    boolean replace(OpenVault old, OpenVault next) {
+        lock.lock();
+        try {
+            exchanging.remove(old.id());
+            return open.replace(old.id(), old, next);
         } finally {
             lock.unlock();
         }
