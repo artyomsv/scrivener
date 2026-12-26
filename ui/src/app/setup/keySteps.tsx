@@ -13,6 +13,8 @@ import { ShowButton } from "./ShowButton";
 import type { Continue } from "./useContinue";
 import type { NewCode } from "./useNewCode";
 import type { NewKey } from "./useNewKey";
+import type { Wait } from "./useWait";
+import { WaitStep } from "./WaitStep";
 
 const STEP = 4;
 
@@ -91,7 +93,7 @@ export function shownKeyStep(
 
 /** The sentence below the field. The unlock page also names the recovery key, and here none is tested. */
 function sentenceOf(text: TextFunction, fault: unknown): string {
-  const { title, help } = noticeOf(text, fault);
+  const { title, help } = noticeOf(text, fault, "VAULT_CODE");
   const isRefused = fault instanceof ApiFault && fault.code === "unlock_failed";
   return `${title} ${isRefused ? text("setup.newest_code") : help}`.trim();
 }
@@ -103,8 +105,28 @@ export function continueStep(
   part: "CONTINUE" | "KEY_ENDED",
   { isBusy, fault, startAgain }: NewCode,
   { isRunning, ...calls }: Continue,
+  { end }: Wait,
 ): Shown {
   const name = part === "CONTINUE" ? "code_stays" : "session_ended";
+  const codeLost = (
+    <Disclosure title={text("setup.code_lost")}>
+      <div className={styles["lost"]}>
+        <p>{text("setup.code_lost_text")}</p>
+        <p>{text("setup.code_lost_old")}</p>
+        {/* Else the vault could open after it was deleted. */}
+        {!isRunning && (
+          <Button busy={isBusy} onPress={() => void startAgain(true)}>
+            {text("setup.start_again")}
+          </Button>
+        )}
+        {fault !== null && (
+          <NoticeBar tone="danger" title={text("setup.no_code_made")}>
+            {errorText(text, factsOf(fault)).sentence}
+          </NoticeBar>
+        )}
+      </div>
+    </Disclosure>
+  );
   return {
     step: STEP,
     title: text("setup.continue"),
@@ -113,41 +135,27 @@ export function continueStep(
         {text(`setup.${name}_text`)}
       </NoticeBar>
     ),
-    form: (
-      <VaultCodeForm
-        key="continue"
-        // Here a recovery key opens nothing, because none is tested yet (part 01, section 7.2).
-        use="TEST"
-        look="step"
-        appName={appName}
-        submitLabel={text("action.unlock")}
-        busyLabel={text("unlock.busy")}
-        submitIcon="key"
-        // The vault of this code is being deleted.
-        isBlocked={isBusy}
-        faultText={(stopped) => sentenceOf(text, stopped)}
-        below={
-          <Disclosure title={text("setup.code_lost")}>
-            <div className={styles["lost"]}>
-              <p>{text("setup.code_lost_text")}</p>
-              <p>{text("setup.code_lost_old")}</p>
-              {/* Else the vault could open after it was deleted. */}
-              {!isRunning && (
-                <Button busy={isBusy} onPress={() => void startAgain(true)}>
-                  {text("setup.start_again")}
-                </Button>
-              )}
-              {fault !== null && (
-                <NoticeBar tone="danger" title={text("setup.no_code_made")}>
-                  {errorText(text, factsOf(fault)).sentence}
-                </NoticeBar>
-              )}
-            </div>
-          </Disclosure>
-        }
-        {...calls}
-      />
-    ),
+    isWaiting: end !== null,
+    form:
+      end !== null ? (
+        <WaitStep end={end} label={text("action.unlock")} below={codeLost} />
+      ) : (
+        <VaultCodeForm
+          key="continue"
+          // Here a recovery key opens nothing, because none is tested yet (part 01, section 7.2).
+          use="TEST"
+          look="step"
+          appName={appName}
+          submitLabel={text("action.unlock")}
+          busyLabel={text("unlock.busy")}
+          submitIcon="key"
+          // The vault of this code is being deleted.
+          isBlocked={isBusy}
+          faultText={(stopped) => sentenceOf(text, stopped)}
+          below={codeLost}
+          {...calls}
+        />
+      ),
     aside: {
       title: text("setup.why_new_key"),
       points: [text("setup.why_new_key_text")],
