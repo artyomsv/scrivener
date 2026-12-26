@@ -148,6 +148,13 @@ it("starts one check for two submits", async () => {
   expect(startCheck).toHaveBeenCalledOnce();
 });
 
+/** An effect of React sets the focus, so it can come after the sentence. */
+async function expectFocusInTheField(): Promise<void> {
+  await waitFor(() => {
+    expect(document.activeElement).toBe(field());
+  });
+}
+
 describe("T-VCO-04 a mistake stops before the check", () => {
   it.each([
     ["", "Enter the vault code."],
@@ -169,7 +176,7 @@ describe("T-VCO-04 a mistake stops before the check", () => {
     enter(entered);
     await screen.findByText(sentence);
     expect(field().getAttribute("aria-invalid")).toBe("true");
-    expect(document.activeElement).toBe(field());
+    await expectFocusInTheField();
     expect(field().value).toBe("");
     expect(startCheck).not.toHaveBeenCalled();
     expect(onPassed).not.toHaveBeenCalled();
@@ -177,6 +184,14 @@ describe("T-VCO-04 a mistake stops before the check", () => {
 
     fireEvent.input(field(), { target: { value: "0" } });
     expect(screen.queryByText(sentence)).toBeNull();
+  });
+
+  it("finds a planted fault: the field never gets the focus", async () => {
+    vi.spyOn(HTMLElement.prototype, "focus").mockReturnValue(undefined);
+    await show({ use: "TEST" });
+    enter("");
+    await screen.findByText("Enter the vault code.");
+    await expect(expectFocusInTheField()).rejects.toThrow();
   });
 
   it("an unlock takes a recovery key", async () => {
