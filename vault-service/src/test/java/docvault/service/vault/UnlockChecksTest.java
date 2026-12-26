@@ -233,7 +233,7 @@ class UnlockChecksTest {
     }
 
     private static CheckView start(CheckOwner who) {
-        return checksOf(who).start(who, UNLOCK);
+        return checksOf(who).start(who, false, UNLOCK);
     }
 
     private static CheckId idOf(CheckView view) {
@@ -245,6 +245,6 @@ class UnlockChecksTest {
     }
 
     private static Decision<UnlockCheck> accept(CheckOwner who, CheckId id, KeyBody body) {
-        return connection.asUser(who.sub(), tx -> checksOf(who).accept(tx, who, id, body));
+        return connection.asUser(who.sub(), tx -> checksOf(who).accept(tx, who, false, id, body));
     }
 }
