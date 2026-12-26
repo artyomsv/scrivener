@@ -25,9 +25,15 @@ ca=$secrets/tls/ca.crt
 copy=$work/copy
 page=https://app.localhost:8443/TEST-clean.html
 container=docvault-test-pages
+# A fault here never hides the result of the tests.
 clean_up() {
+  local code=$?
   docker rm --force "$container" >/dev/null 2>&1 || true
-  rm -rf "$work"
+  if ! rm -rf "$work"; then
+    echo "FAIL the clean-up: the folder of this test cannot be deleted. The exit code of the tests was $code"
+    if [[ $code -eq 0 ]]; then code=1; fi
+  fi
+  exit "$code"
 }
 trap clean_up EXIT
 
@@ -348,9 +354,48 @@ YAML
   change ci/repeat-browser-tests.sh 's/^max_seconds=180$/max_seconds=5/'
   expect "repeat: tests over the time limit" 2 repeat HEAD~1 "$ca"
   names "Timed out waiting 5s"
+  test_left_processes
 }
 
-full_set() { "$copy/ci/full-browser-set.sh" "$ca" "$work/unstable"; }
+# The processes that work in the copy. ci/browser-tests.sh finds them in another way, so that one fault cannot
+# hide in both.
+left_in_copy() {
+  local place
+  for place in /proc/[0-9]*/cwd; do
+    if [[ $(readlink "$place" 2>/dev/null) == "$copy"/* ]]; then cut -d / -f 3 <<<"$place"; fi
+  done
+}
+
+# The planted test starts a process that never ends and writes into the copy, as a stopped browser can do.
+test_left_processes() {
+  local left end
+  cat >>"$copy/e2e/tests/TEST-slow.spec.ts" <<'TS'
+import { spawn } from "node:child_process";
+spawn("sh", ["-c", "while :; do date >TEST-left; sleep 0.1; done"], { detached: true, stdio: "ignore" }).unref();
+TS
+  commit_copy
+  expect "repeat: a run over the time limit with a process that never ends" 2 repeat HEAD~1 "$ca"
+  names "ended the processes that this run left"
+  left=$(left_in_copy)
+  [[ -z $left ]] || fail "repeat: a stopped run leaves processes"
+  echo "ok   repeat: a stopped run leaves no process"
+
+  change ci/browser-tests.sh 's/^  end_left .*/  true/'
+  expect "repeat: a planted fault does not end the processes" 2 repeat HEAD~1 "$ca"
+  left=$(left_in_copy)
+  [[ -n $left ]] || fail "repeat: the search finds no process that a run left"
+  echo "ok   repeat: the search finds the processes that a run left"
+  end=$((SECONDS + 10))
+  while [[ -n $left ]]; do
+    [[ $SECONDS -lt $end ]] || fail "repeat: the planted processes do not end"
+    xargs kill -KILL <<<"$left" 2>/dev/null || true
+    sleep 0.1
+    left=$(left_in_copy)
+  done
+}
+
+# This job has no Firefox and no WebKit. The full run has them.
+full_set() { "$copy/ci/full-browser-set.sh" "$ca" "$work/unstable" "${1:-chromium}"; }
 
 unstable() { # expected list
   [[ $(<"$work/unstable") == "$1" ]] || fail "the list of unstable tests is $(<"$work/unstable") and not $1"
@@ -369,6 +414,7 @@ test_full_set() {
   expect "full run: a set without a normal test" 1 full_set
   names "No tests found"
   plant_test TEST-normal '[]' 'expect(testInfo.retry).toBe(0);'
+  expect "full run: a browser that does not exist" 2 full_set TEST
   expect "full run: good tests" 0 full_set
   names "[full-chromium]"
   names "[serial]"
@@ -390,6 +436,5 @@ test_local_ca
 test_switched_off
 test_hidden_output
 test_full_set
-# The last one, because a stopped run can still write into the copy.
 test_repeat
 echo "All planted faults were found"

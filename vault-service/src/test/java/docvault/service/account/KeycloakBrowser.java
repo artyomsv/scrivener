@@ -40,6 +40,8 @@ final class KeycloakBrowser {
     private static final int SHORTEST_SECRET = 16;
 
     private static final Pattern FORM = Pattern.compile("<form [^>]*action=\"([^\"]+)\"");
+    private static final Pattern NEW_KEY =
+            Pattern.compile("name=\"totpSecret\" value=\"([^\"]+)\"");
     private static final Pattern SECRET_WORD =
             Pattern.compile("[?&](?:code|id_token_hint)=([^&]+)");
 
@@ -70,6 +72,13 @@ final class KeycloakBrowser {
     /** A new browser. Its person has given the right password. */
     static KeycloakBrowser atTheSecondFactor(String name, Set<String> secrets)
             throws IOException, InterruptedException {
+        KeycloakBrowser browser = afterThePassword(name, secrets);
+        assertTrue(browser.asksFor("otp"), "the password alone is not enough");
+        return browser;
+    }
+
+    static KeycloakBrowser afterThePassword(String name, Set<String> secrets)
+            throws IOException, InterruptedException {
         KeycloakBrowser browser =
                 new KeycloakBrowser(
                         TestCertificate.clientFor(Path.of(config("docvault.tls.certificate"))),
@@ -78,7 +87,6 @@ final class KeycloakBrowser {
         assertTrue(browser.asksFor("password"));
         assertFalse(
                 browser.send(Map.of("username", name, "password", config(TestKeycloak.PASSWORD))));
-        assertTrue(browser.asksFor("otp"), "the password alone is not enough");
         return browser;
     }
 
@@ -153,6 +161,14 @@ final class KeycloakBrowser {
                         .header("Content-Type", "application/x-www-form-urlencoded")
                         .POST(BodyPublishers.ofString(body)),
                 address);
+    }
+
+    /** The key of the second factor. The page shows it once, to a person who has none yet. */
+    String newKey() {
+        Matcher key = NEW_KEY.matcher(page);
+        assertTrue(key.find(), "the page does not set up the second factor");
+        secrets.add(key.group(1));
+        return key.group(1);
     }
 
     boolean asksFor(String field) {

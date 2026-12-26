@@ -4,11 +4,10 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import docvault.arch.Covers;
 import docvault.service.log.LogLines;
-import docvault.service.storage.MemoryList;
-import docvault.service.storage.MemoryStore;
 import docvault.service.storage.StoreFault;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Supplier;
 import org.eclipse.microprofile.health.HealthCheckResponse.Status;
 import org.junit.jupiter.api.Test;
 
@@ -16,9 +15,8 @@ import org.junit.jupiter.api.Test;
 @Covers("NFR-61")
 class StorageWatchTest {
 
-    private final MemoryStore store = new MemoryStore();
-    private final MemoryList deleted = new MemoryList();
-    private final StorageWatch watch = new StorageWatch(() -> store, () -> deleted);
+    private Supplier<Optional<StoreFault>> question = Optional::empty;
+    private final StorageWatch watch = new StorageWatch(() -> question.get());
 
     @Test
     void beforeTheFirstAnswerTheServiceIsNotReady() {
@@ -49,26 +47,30 @@ class StorageWatchTest {
         assertEquals(Status.DOWN, ready());
     }
 
-    /** No deletion can end without the bucket "control". */
+    /** Without its row the service does not know its buckets. The thread goes on. */
     @Test
-    void theDeleteListCountsToo() {
-        deleted.fault = Optional.of(StoreFault.NO_SUCH_BUCKET);
-        assertEquals(List.of("storage_away no_such_bucket"), linesAfter(Optional.empty()));
-        assertEquals(Status.DOWN, ready());
+    void aFaultOfTheDatabaseIsNoGoodAnswer() {
+        question =
+                () -> {
+                    throw new IllegalStateException("CANARY-message");
+                };
 
-        deleted.fault = Optional.empty();
+        assertEquals(List.of("storage_away other"), lines(watch::ask));
+        assertEquals(Status.DOWN, ready());
         assertEquals(List.of("storage_back null"), linesAfter(Optional.empty()));
-        assertEquals(Status.UP, ready());
     }
 
     /** The end of the service comes in the middle of a question and closes the client. */
     @Test
     void theEndOfTheServiceIsNoFaultOfS3() {
         linesAfter(Optional.empty());
-        deleted.before = watch::close;
-        deleted.fault = Optional.of(StoreFault.UNREACHABLE);
+        question =
+                () -> {
+                    watch.close();
+                    return Optional.of(StoreFault.UNREACHABLE);
+                };
 
-        assertEquals(List.of(), linesAfter(Optional.empty()));
+        assertEquals(List.of(), lines(watch::ask));
     }
 
     /** The cluster takes the service away after three red answers, which is after 20 seconds. */
@@ -88,14 +90,16 @@ class StorageWatchTest {
     /** Asks once for each fault and gives event and code of each line. */
     @SafeVarargs
     private List<String> linesAfter(Optional<StoreFault>... faults) {
-        return LogLines.of(
-                        () -> {
-                            for (Optional<StoreFault> fault : faults) {
-                                store.fault = fault;
-                                watch.ask();
-                            }
-                        })
-                .stream()
+        return lines(() -> {
+            for (Optional<StoreFault> fault : faults) {
+                question = () -> fault;
+                watch.ask();
+            }
+        });
+    }
+
+    private static List<String> lines(Runnable work) {
+        return LogLines.of(work).stream()
                 .map(line -> line.getString("event") + " " + line.getString("failureCode"))
                 .toList();
     }

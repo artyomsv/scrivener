@@ -173,15 +173,20 @@ holds "a program of an image that is not there" "there is no image 'test-c'"
 rm "$tree/ci/image-programs"
 scan "no list of the programs" 2 warn
 holds "no list of the programs" "cannot read ci/image-programs"
-echo 'test-b  java  TEST-row' >"$tree/ci/image-programs"
-for base in base-jre docproc-base; do
+# The names of the bases are those of our own list.
+same "our list knows the bases with a program" "base-jre java docproc-base python" \
+  "$(sed -nE 's/^base +//p' ci/image-programs | xargs)"
+for row in "base-jre java" "docproc-base python"; do
+  base=${row% *}
   bake test-a
   printf 'target "test-b" {\n  contexts = { %s = "target:%s" }\n}\n' "$base" "$base" >>"$tree/deploy/images/docker-bake.hcl"
-  [[ $base == docproc-base ]] || echo 'test-b  python  TEST-row' >"$tree/ci/image-programs"
+  printf 'base  %s\ntest-b  TEST-other  TEST-row\n' "$row" >"$tree/ci/image-programs"
   scan "an image on $base without its row" 2 warn
-  echo 'test-b  java  TEST-row' >"$tree/ci/image-programs"
+  holds "an image on $base without its row" "test-b has no row for ${row#* }"
+  bake test-a test-b
+  scan "$base without an image" 2 warn
+  holds "$base without an image" "no image stands on the base '$base'"
 done
-holds "an image on docproc-base without its row" "test-b has no row for python"
 bake test-a test-b
 echo "# TEST" >"$tree/ci/image-programs"
 
@@ -247,7 +252,7 @@ holds "an old nginx" "RED  test-nginx: nginx 1.30.6-r1: CVE-2026-123007, CRITICA
 # Python and Java came as files. The names must be those that the database knows, so this uses our own rows
 # with old versions.
 bake test-programs
-sed -nE 's/^[a-z][a-z-]*( .*)$/test-programs\1/p' "$root/ci/image-programs" >ci/image-programs
+sed -nE '/^base /d; s/^[a-z][a-z-]*( .*)$/test-programs\1/p' "$root/ci/image-programs" >ci/image-programs
 printf 'python 3.13.3-slim TEST\ntemurin-jre 25.0.4.1_1-jre TEST\n' >deploy/images.lock
 docker tag test-nginx:local test-programs:local
 scan "the real scanner finds old programs without a package" 1
