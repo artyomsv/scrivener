@@ -1,0 +1,78 @@
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import type { VaultView } from "../../api/generated";
+import { FLAGS, navigationOf } from "../flags";
+import { PAGES } from "../pages";
+import { meQuery } from "../startQueries";
+import { LOADING } from "./SetupFrame";
+import type { SetupPart } from "./parts";
+import { type CodeCheck, useCodeCheck } from "./useCodeCheck";
+import { useContinue } from "./useContinue";
+import { type Reason, useNewCode } from "./useNewCode";
+import { useNewKey } from "./useNewKey";
+import { codeOf, vaultQuery } from "./vaultQuery";
+
+export type Part = "PRIVACY" | typeof LOADING | SetupPart;
+
+/** Where a user goes on who comes back (part 01, section 9.1). */
+function partOf(vault: VaultView, reason: Reason | null): Part {
+  // The guard opens the next page in a moment.
+  if (vault.state !== "SETUP") return LOADING;
+  switch (codeOf(vault)?.state) {
+    case undefined:
+      return "HIDDEN";
+    case "UNTESTED":
+      return "AGAIN";
+    case "ENROLLED":
+      // Only an open vault can test a code, and only a tested code can open it.
+      return reason === "LOCKED" ? "ENDED" : "CHECK";
+    case "ACTIVE":
+      return reason === "LOCKED" ? "KEY_ENDED" : "CONTINUE";
+  }
+}
+
+/** What the page shows now, and how it goes on. */
+export function useSetup() {
+  const client = useQueryClient();
+  const { data: user } = useQuery(meQuery);
+  const newCode = useNewCode();
+  const hasVault = user?.appState === "SETUP";
+  const isBack = hasVault && newCode.part === null;
+  const vault = useQuery({ ...vaultQuery, enabled: isBack });
+
+  function partNow(): Part {
+    if (newCode.part !== null) return newCode.part;
+    if (!hasVault) return "PRIVACY";
+    return vault.data === undefined
+      ? LOADING
+      : partOf(vault.data, newCode.reason);
+  }
+
+  const codeCheck: CodeCheck = useCodeCheck({
+    methodId: () => newCode.savedId() ?? codeOf(vault.data)?.id ?? "",
+    newCode,
+  });
+  const newKey = useNewKey({
+    readVault: () => client.query(vaultQuery),
+    newCode,
+  });
+  const continued = useContinue(newCode);
+  const admin =
+    user === undefined
+      ? undefined
+      : navigationOf(PAGES, [], FLAGS, user).find(({ nav }) => nav === "admin");
+  return {
+    part: partNow(),
+    newCode,
+    codeCheck,
+    newKey,
+    continued,
+    /** The vault is ready and open, and this page did not do it. */
+    isOver: user?.appState === "OPEN" && newCode.part === null,
+    hasVault,
+    vault,
+    adminPath: admin?.path as `/${string}` | undefined,
+    toCode: () => {
+      newCode.goTo("HIDDEN");
+    },
+  };
+}

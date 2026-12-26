@@ -1,9 +1,15 @@
 #!/usr/bin/env bash
-# Installs the packages of docproc and runs its tests with the Python of ci/tools.lock.
-# A package without a hash, with another hash or without a ready file stops the install.
+# Installs the packages of docproc with the Python of ci/tools.lock, looks for faults with Ruff and mypy,
+# and runs the tests. A package without a hash, with another hash or without a ready file stops the
+# install. The tests also start Java: the code of vault-crypto and job-contract (T-CRY-03), and the
+# installed gateway. So JAVA_HOME must be the JDK of ci/tools.lock. Needs openssl.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
+[[ -n ${JAVA_HOME:-} ]] || {
+  echo "docproc: JAVA_HOME is not set" >&2
+  exit 1
+}
 python=$(ci/load-tool.sh python)
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
@@ -26,7 +32,34 @@ echo "ok   a wrong hash stops the install"
 
 install docproc/requirements.txt
 "$python" -m pip check --disable-pip-version-check
+install docproc/dev/requirements.txt
+"$python" -m pip check --disable-pip-version-check
 
-# Python ends with an error when it finds no test.
+mkdir "$work/classpath"
+CLASSPATH_FOLDER=$work/classpath ./gradlew --console=plain \
+  --init-script docproc/tests/java/classpath.init.gradle.kts \
+  :vault-crypto:writeClasspath :job-contract:writeClasspath :gateway:installDist
+DOCVAULT_TEST_CLASSPATH=$(<"$work/classpath/vault-crypto"):$(<"$work/classpath/job-contract")
+DOCVAULT_TEST_GATEWAY=$PWD/gateway/build/install/gateway/bin/gateway
+export DOCVAULT_TEST_CLASSPATH DOCVAULT_TEST_GATEWAY PYTHONDONTWRITEBYTECODE=1
+
 cd docproc
-"$python" -B -m unittest discover --verbose --top-level-directory . --start-directory tests
+red=0
+check() { # title, module and its words...
+  local title=$1
+  shift
+  if "$python" -m "$@"; then
+    echo "ok   $title"
+  else
+    echo "RED  $title"
+    red=1
+  fi
+}
+
+# Each check runs, also after a red one. pytest ends with an error when it finds no test.
+check "format of Python" ruff format --no-cache --check .
+check "faults that Ruff knows" ruff check --no-cache .
+check "types of Python" mypy --cache-dir /dev/null
+# The name of each test, but no page of bytes for a red one.
+check "tests of docproc" pytest --override-ini=verbosity_test_cases=1
+exit "$red"

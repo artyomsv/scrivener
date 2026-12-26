@@ -17,6 +17,7 @@ import jakarta.enterprise.event.Observes;
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
 import java.time.Duration;
+import java.util.Optional;
 import java.util.Set;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 
@@ -66,6 +67,11 @@ public class OpenVaults {
     /** The vaults that are open now. One that opens or closes at this moment is not there. */
     public Set<VaultId> openNow() {
         return places.ids();
+    }
+
+    /** True when the key of this epoch is in memory. The database says if a session permits it. */
+    boolean isOpen(VaultRef ref) {
+        return places.find(ref.id()).filter(vault -> vault.epoch() == ref.epoch()).isPresent();
     }
 
     /**
@@ -178,13 +184,17 @@ public class OpenVaults {
     private <T> T use(OpenVault vault, VaultWork<T> work) {
         vault.startUse();
         try {
-            if (!places.holds(vault)) {
-                throw locked();
-            }
-            return sql.asKnownUser(vault, tx -> work.in(tx, currentOrDrop(tx, vault), vault));
+            return inUse(vault, work);
         } finally {
             vault.endUse();
         }
+    }
+
+    private <T> T inUse(OpenVault vault, VaultWork<T> work) {
+        if (!places.holds(vault)) {
+            throw locked();
+        }
+        return sql.asKnownUser(vault, tx -> work.in(tx, currentOrDrop(tx, vault), vault));
     }
 
     private VaultRef currentOrDrop(Tx tx, OpenVault vault) {
@@ -213,17 +223,33 @@ public class OpenVaults {
         hooks.later().accept(left, () -> check(vault));
     }
 
-    /** Without a clear answer the key goes too. The next request with a session opens it again. */
     private void check(OpenVault vault) {
+        timeLeftOrDrop(vault).ifPresent(left -> checkLater(vault, left));
+    }
+
+    /** After the end of a session. The vault stays open for the other sessions of its user. */
+    void dropWithoutSession(VaultId id) {
+        places.find(id).ifPresent(this::timeLeftOrDrop);
+    }
+
+    /** Without a clear answer the key goes too. The next request with a session opens it again. */
+    private Optional<Duration> timeLeftOrDrop(OpenVault vault) {
+        // A lock must not wait behind another lock, which waits for the end of running work.
+        if (!vault.tryToStartUse()) {
+            // Somebody overwrites the key now, so the vault has already left the list.
+            return Optional.empty();
+        }
         try {
-            Duration left =
-                    use(
+            return Optional.of(
+                    inUse(
                             vault,
                             (tx, ref, open) ->
-                                    sessions.timeLeft(tx, ref).orElseThrow(OpenVaults::locked));
-            checkLater(vault, left);
+                                    sessions.timeLeft(tx, ref).orElseThrow(OpenVaults::locked)));
         } catch (RuntimeException e) {
             drop(vault);
+            return Optional.empty();
+        } finally {
+            vault.endUse();
         }
     }
 

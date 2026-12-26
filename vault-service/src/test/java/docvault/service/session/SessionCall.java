@@ -3,6 +3,7 @@ package docvault.service.session;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import docvault.service.account.TestBrowser;
+import io.vertx.core.json.JsonObject;
 import java.io.IOException;
 import java.net.http.HttpResponse;
 import java.time.Duration;
@@ -51,6 +52,25 @@ final class SessionCall {
                 AGENT);
     }
 
+    /** Locks as the page does. A browser drops its cookie then, and this one still sends it. */
+    HttpResponse<String> lock(String scope) throws IOException, InterruptedException {
+        return send("/api/vault/lock", new JsonObject().put("scope", scope).encode());
+    }
+
+    /** A POST from our page. */
+    HttpResponse<String> send(String path, String body) throws IOException, InterruptedException {
+        return browser.send(
+                "POST",
+                path,
+                body,
+                "X-Docvault-Request",
+                "1",
+                "Origin",
+                "https://localhost:8443",
+                "Content-Type",
+                "application/json");
+    }
+
     /** For a place that permits no checked exception. */
     HttpResponse<String> startOrStop() {
         try {
@@ -66,14 +86,34 @@ final class SessionCall {
     /** The value of the new cookie, which this browser sends from now on. */
     String startAndKeep() throws IOException, InterruptedException {
         String value = valueOf(started(start()));
-        browser.keep(NAME, value);
+        keep(value);
         return value;
+    }
+
+    /** The body of a good answer. */
+    static String okay(HttpResponse<String> answer) {
+        assertEquals(200, answer.statusCode(), answer::body);
+        return answer.body();
     }
 
     static HttpResponse<String> started(HttpResponse<String> answer) {
         assertEquals(200, answer.statusCode(), answer::body);
         assertEquals("TEST-started", answer.body());
         return answer;
+    }
+
+    /** Sends this value from now on, as a browser with the cookie of somebody else. */
+    void keep(String value) {
+        browser.keep(NAME, value);
+    }
+
+    HttpResponse<String> get(String path, String... headers)
+            throws IOException, InterruptedException {
+        return browser.get(path, headers);
+    }
+
+    JsonObject me() throws IOException, InterruptedException {
+        return browser.me();
     }
 
     /** The whole lines "Set-Cookie" for the vault. */
