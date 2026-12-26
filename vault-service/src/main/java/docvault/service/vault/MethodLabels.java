@@ -13,6 +13,7 @@ import docvault.service.vault.dao.DataKeyDao;
 import docvault.service.vault.dao.UnlockMethodDao;
 import docvault.service.vault.dao.VaultDao;
 import docvault.service.vault.dao.VaultRef;
+import docvault.service.web.Refusal;
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
 import java.util.HashMap;
@@ -86,7 +87,7 @@ class MethodLabels {
      * can stop it.
      */
     MethodView view(Tx tx, VaultRef vault, OpenVault open, StoredMethod method) {
-        return MethodView.of(method, some(tx, vault, open, method.id()::equals));
+        return MethodView.of(method, all(tx, vault, open));
     }
 
     /**
@@ -188,8 +189,12 @@ class MethodLabels {
         List<StoredMethod> keys = all.stream().filter(key -> key.kind() == kind).toList();
         // The label of a vault code has nothing to do with it, and must not stop it.
         Set<MethodId> ids = keys.stream().map(StoredMethod::id).collect(Collectors.toSet());
-        Map<MethodId, Optional<UnlockMethodContentV1>> contents =
-                some(tx, vault, open, ids::contains);
+        Map<MethodId, Optional<UnlockMethodContentV1>> contents = new HashMap<>();
+        try {
+            contents.putAll(some(tx, vault, open, ids::contains));
+        } catch (Refusal e) {
+            ids.forEach(id -> contents.put(id, Optional.empty()));
+        }
         // The keys of before can be gone.
         int last = vaults.lastKeyNumber(tx, vault);
         for (StoredMethod key : keys) {
