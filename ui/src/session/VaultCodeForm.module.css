@@ -32,9 +32,6 @@
 }
 
 .step .actions {
-  position: sticky;
-  z-index: 1;
-  bottom: 0;
   padding: var(--space-4);
   border-top: 2px solid var(--color-ink);
   background: var(--color-surface);

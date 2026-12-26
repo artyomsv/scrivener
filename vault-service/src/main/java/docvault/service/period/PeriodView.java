@@ -11,12 +11,19 @@ import org.eclipse.microprofile.openapi.annotations.media.Schema;
  *
  * @param support what the pack can do for this year now
  * @param filing its return, if there is one
+ * @param contentDamaged true when the year and its pack cannot be opened, else not in the JSON
  */
 // holds content
 @JsonInclude(JsonInclude.Include.NON_NULL)
-@Schema(requiredProperties = {"id", "version", "year", "packId", "support"})
+@Schema(requiredProperties = {"id", "version"})
 public record PeriodView(
-        UUID id, int version, int year, String packId, YearSupport support, PeriodFiling filing) {
+        UUID id,
+        int version,
+        Integer year,
+        String packId,
+        YearSupport support,
+        PeriodFiling filing,
+        Boolean contentDamaged) {
 
     /** The return of the year. */
     @Schema(requiredProperties = {"id", "state"})
