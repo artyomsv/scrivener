@@ -11,6 +11,7 @@ import docvault.service.account.Login;
 import docvault.service.db.Sql;
 import docvault.service.db.Tx;
 import docvault.service.session.dao.VaultSessionDao;
+import docvault.service.vault.VaultId;
 import docvault.service.vault.dao.VaultRef;
 import docvault.service.web.ErrorCode;
 import docvault.service.web.Refusal;
@@ -95,7 +96,7 @@ public class VaultSessions {
                 vaults.open(vault, login.sub(), vaultKey, write);
             } catch (RuntimeException | Error failure) {
                 if (mayHaveRow.get()) {
-                    deleteAfter(failure, new SessionName(lookupId, login.sid()));
+                    deleteAfter(failure, new SessionName(lookupId, login.sid()), vault.id());
                 }
                 throw failure;
             }
@@ -155,9 +156,9 @@ public class VaultSessions {
      * The log has "unlocked" for this session, so it also gets "locked". Without the database the
      * row stays until SessionSweep does the same. Nobody has its cookie.
      */
-    private void deleteAfter(Throwable failure, SessionName session) {
+    private void deleteAfter(Throwable failure, SessionName session, VaultId vault) {
         try {
-            sql.asUser(tx -> lock.end(tx, session, LockReason.UNLOCK_FAILED));
+            lock.endFailed(session, vault);
         } catch (RuntimeException e) {
             failure.addSuppressed(e);
         }

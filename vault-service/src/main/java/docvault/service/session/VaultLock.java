@@ -11,6 +11,7 @@ import docvault.service.db.Tx;
 import docvault.service.log.LogEvent;
 import docvault.service.log.SafeLog;
 import docvault.service.session.dao.VaultSessionDao;
+import docvault.service.vault.VaultId;
 import docvault.service.web.VaultCookie;
 import io.vertx.ext.web.RoutingContext;
 import jakarta.enterprise.event.ObservesAsync;
@@ -73,6 +74,19 @@ public class VaultLock {
     /** Deletes the sessions of this user whose time is over. */
     void endTimedOut(SessionOwner owner) {
         dropAfter(sql.asKnownUser(owner, tx -> logged(tx, sessions.deleteTimedOut(tx))));
+    }
+
+    /**
+     * Ends the session of an unlock that failed after its transaction. The vault can be open
+     * through the old session of the browser, which that transaction has ended. So the vault goes
+     * too when no other session is left, also after a fault here.
+     */
+    void endFailed(SessionName name, VaultId vault) {
+        try {
+            sql.asUser(tx -> end(tx, name, LockReason.UNLOCK_FAILED));
+        } finally {
+            vaults.dropWithoutSession(vault);
+        }
     }
 
     /**

@@ -22,10 +22,15 @@ import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -156,6 +161,43 @@ class VaultLockTest {
         // Waits max 5 seconds (L04), else it is a fault.
         TestPlaces.free(vaults);
         assertArrayEquals(new byte[32], key);
+    }
+
+    /** Both orders are right. But no vault stays in memory without a session. */
+    @RepeatedTest(5)
+    void aLockAndAnUnlockAtTheSameTimeLeaveNoVaultWithoutASession() throws Exception {
+        CyclicBarrier together = new CyclicBarrier(2);
+        SessionCall tablet = SessionCall.of(a, FRESH);
+        try (ExecutorService threads = Executors.newFixedThreadPool(2)) {
+            Future<HttpResponse<String>> lock =
+                    threads.submit(() -> {
+                        together.await();
+                        return desktop.lock("ALL");
+                    });
+            Future<HttpResponse<String>> unlock =
+                    threads.submit(() -> {
+                        together.await();
+                        return tablet.start();
+                    });
+            assertDone(lock.get());
+            HttpResponse<String> answer = unlock.get();
+            assertTrue(List.of(200, 423).contains(answer.statusCode()), answer::body);
+            if (answer.statusCode() == 200) {
+                tablet.keep(SessionCall.valueOf(answer));
+            }
+        }
+
+        List<UUID> left = SessionRow.of(users, a).stream().map(SessionRow::id).toList();
+        assertFalse(left.contains(ofDesktop) || left.contains(ofPhone));
+        assertTrue(left.size() <= 1);
+        if (left.isEmpty()) {
+            assertFalse(isInMemory(a));
+        }
+        for (SessionCall ended : List.of(desktop, phone)) {
+            assertRefused(423, "vault_locked", ended.get(OPEN));
+        }
+        boolean isOpen = tablet.get(OPEN).statusCode() == 200;
+        assertEquals(isInMemory(a), isOpen);
     }
 
     @ParameterizedTest

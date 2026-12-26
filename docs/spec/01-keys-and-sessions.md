@@ -619,7 +619,7 @@ The technical log gets only the kind. A vault without another session then leave
 
 Each of these events writes `IDLE` or `TOTAL` for a row whose time was over before it came.
 
-Start of a session, `VaultSessions.start`: the end of the old row, the new row, the used check and their log lines are one transaction. The cookie is written last. If something fails after this transaction, the new row is deleted with its line `UNLOCK_FAILED`, and the answer has no cookie.
+Start of a session, `VaultSessions.start`: the end of the old row, the new row, the used check and their log lines are one transaction. The cookie is written last. If something fails after this transaction, the new row is deleted with its line `UNLOCK_FAILED`, the vault leaves the memory if no other session is left, and the answer has no cookie.
 
 Order of a lock:
 

@@ -7,11 +7,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import docvault.arch.Covers;
 import docvault.service.accesslog.FullAccessLog;
+import docvault.service.account.Login;
 import docvault.service.account.LoginEnded;
 import docvault.service.log.LogLines;
 import docvault.service.session.dao.VaultSessionDao;
 import docvault.service.vault.dao.VaultRef;
 import io.vertx.core.json.JsonObject;
+import java.time.Instant;
 import java.util.List;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -38,6 +40,30 @@ class VaultLockFaultTest {
         assertThrows(IllegalStateException.class, () -> lock.endTimedOut(new SessionOwner(user)));
 
         assertEquals(1, SessionRow.of(memory.users, user).size());
+    }
+
+    /** The browser needs its cookie for the next try, because the vault is still open. */
+    @Test
+    void afterAFaultTheBrowserKeepsItsCookie() {
+        VaultRef vault = memory.open();
+        String user = memory.userOf(vault);
+        Login login = new Login(user, "TEST-login", Instant.EPOCH, "TEST", "TEST");
+        SentCookie sent = new SentCookie();
+        SessionName name = SessionName.sentBy(sent.context(), login).orElseThrow();
+        memory.addSession(user, name, TestMemory.IDLE);
+        VaultLock ofUser =
+                new VaultLock(
+                        memory.sqlOf(user),
+                        new VaultSessionDao(),
+                        memory.vaults,
+                        FullAccessLog.make());
+
+        assertThrows(IllegalStateException.class, () -> ofUser.lockThis(sent.context(), login));
+        assertThrows(IllegalStateException.class, () -> ofUser.lockAll(sent.context()));
+
+        assertFalse(sent.isAnswered(), "no cookie is deleted");
+        assertEquals(2, SessionRow.of(memory.users, user).size());
+        assertTrue(memory.isOpen(vault.id()));
     }
 
     /** The logout goes on, so the fault is only in the log. */
