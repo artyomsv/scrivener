@@ -7,8 +7,8 @@
 #
 #   ci/component-page.sh <new folder> [firefox] [webkit]
 #
-# With the name of a browser, a new vault code is entered in this one, and nothing else is tested. The full
-# run does this (part 11, section 7.6).
+# With the name of a browser, a new vault code is entered and two tabs are locked in this one, and nothing
+# else is tested. The full run does this (part 11, section 7.6).
 # The new folder keeps the secrets of the pages in local/secrets for ci/report-guard.sh. The pictures are in
 # e2e/component-page/test-results. ci/test-web.sh compares the headers with the specification. Needs the
 # image and the outputs of ci/build.sh, Linux with Docker, Node, curl, certutil, git, jq and openssl.

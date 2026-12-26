@@ -124,7 +124,8 @@ public class VaultLock {
         logged(tx, keys.deleteOthers(tx, vault, name.lookupId()));
     }
 
-    private List<EndedSession> logged(Tx tx, List<EndedSession> ended) {
+    /** Writes the line of each ended session, in the transaction that deleted its row. */
+    List<EndedSession> logged(Tx tx, List<EndedSession> ended) {
         for (EndedSession session : ended) {
             log.add(
                     tx,

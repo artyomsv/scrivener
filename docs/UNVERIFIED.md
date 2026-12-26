@@ -54,6 +54,7 @@ Source: [section 18](spec/02-data-model.md#18-not-verified).
 | All SQL of this file on PostgreSQL 18 | Slices DM1 to DM19 |
 | `--no-unlogged-table-data` together with `pg_read_all_data` and row-level security | Restore test, part 09 |
 | Size assumptions of section 17. Page images and text are measured with 40 scanned pages ([record](spikes/spike-2-ocr.md)), and the index: 142.3 MiB of locked files for 25,000 pages, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51478162346)) | Spike 2 |
+| A deletion goes on after the process is killed in the middle of a step (section 14.1). The tests throw an error at six places and start again, on a real PostgreSQL with a storage in memory (`DeletionStopTest`). Open: a real process that is killed | A test of the running stack |
 
 ### Part 03: API
 
@@ -80,11 +81,13 @@ Source: [section 29](spec/04-jobs-and-sandbox.md#29-not-verified).
 | The test port of the runner on the first address of each unit network, when the runner is a container (section 17.3) | Slice 7 |
 | Tink for Python in the product: HPKE and streaming with the same bytes as Java. Works in the trial with Tink 1.16.1 for Python and 1.24.0 for Java, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51494358072)). Open: the product code, the real packet, other processors than x86-64 | Test T4 of part 01, slice 9 |
 | Memory of the gateway with an 8 MiB request in its real container of 192 MiB (L39). The installed program without a container stays under it (T-GTW-02) | The first gateway image |
+| No early refusal of the gateway is lost (04, section 19.7). Measured only on one machine, over localhost, with 40 MB. Open: two containers, k3s and gVisor | The first gateway image, and T-SBX-10 |
 | Memory of the agent with 50 documents | Slice 17 |
 | `usage` numbers, answer format and tool calls of the Swiss provider | Spike 3 |
 | Admission policy on sub-paths of pods, and optional CEL fields on the chosen cluster | Slice 20 |
 | Name lookups in an `internal` Docker network fail. They failed in all 100 rounds of the trial with Docker 28.0.4, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51468600946)). Open: the probe in Java | Slice 7 |
 | The probe sees a wall that opens late or not at all. Works on Docker in 20 of 20 starts per case, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51468600946)). Open: k3s and gVisor | Spike 2, E02-13 |
+| The memory of `main` is closed for its workers, and no process of a worker stays (04, section 20.2). Tested as a program on Linux. Open: the real container, k3s and gVisor | The first runs of the image with gVisor, and T-SBX-10 |
 | gVisor with memory volumes: speed and memory accounting, also for RapidOCR with 40 pages. Without gVisor: [record](spikes/spike-2-ocr.md) | Spike 2 |
 | Signature claim that many nodes can read on the chosen cluster | Part 09 |
 | Field names of the pod name and pod UID in the answer of the Kubernetes token check (section 9) | Slice 20 |
@@ -235,7 +238,7 @@ Source: [section 16](spec/11-ci-cd-and-release.md#16-not-verified).
 | `images gate` needs less than 7:30 minutes in half of the runs (section 4.3). **Not reached:** the middle of the first 10 runs with a full cache was 7:56 on 25.12.2026, and 2 of 10 were below 7:30. These runs still had the repeat in `image-checks`. With its own job, about 7:45 is expected, so also above the aim. Open: 10 runs with the job `browser-repeat` | First 10 pull requests with an image input after the merge |
 | A pull request with only documents ends `images gate` in less than 1 minute | First such pull request after the merge |
 | `ci gate` is red when `images gate` of the same commit is red. The self-test uses a small program instead of GitHub | First red `images gate` |
-| Scan of the parts lists finds the same as the scan of the real images. For a test image it does (`ci/test-image-scan.sh`). For our three real images both had no finding on 26.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51890871909)), so this shows no difference and not much more. Open: a real image with a finding | CD22 |
+| Scan of the parts lists finds the same as the scan of the real images. For a test image it does (`ci/test-image-scan.sh`). For our three real images both had no finding on 26.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51890871909)), so this shows no difference and not much more. Since the scan knows Python and Java, `vault-service` has two findings ([run](https://github.com/artyomsv/scrivener/actions/runs/51954074446)). Open: a scan of its parts list that finds the same two | CD22 |
 | `release.yml` with a real candidate, a real full run with digests, public images and a tag. The dry run works, 26.12.2026 (same run). GitHub accepts `queue: max`; that three tags in a row wait for each other was not seen | First candidate, first release |
 | `ci/release-pr.sh` and `ci/release-tag.sh` with GitHub, and a dry release by a person with only the runbook. The self-test uses a folder and small programs instead of GitHub, and a small program instead of the hook. So the real secret scan and file guard have not seen a release commit | First dry run by the owner after the merge, first release |
 | Signature with a hardware key on the machine of the owner, and that `ci/release-verify.sh` accepts it | CD23 |

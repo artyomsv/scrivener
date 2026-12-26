@@ -8,12 +8,13 @@ import {
 } from "@testing-library/react";
 import { StrictMode } from "react";
 import { createMemoryRouter } from "react-router";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { makeQueryClient } from "../api/queryClient";
 import { connectSession } from "../api/sessionPort";
 import { LiveRegions } from "../design/primitives/LiveRegions";
 import { i18n } from "../i18n/i18n";
 import { LANGUAGES } from "../i18n/language";
+import { endPageLock } from "../session/lockedPage";
 import {
   dropStartReason,
   keepReturnPath,
@@ -45,6 +46,7 @@ function user(appState: string, ...roles: string[]): void {
 beforeEach(() => {
   takeReturnPath([]);
   dropStartReason();
+  endPageLock();
   // P02 and P03 ask for the name of the app.
   answers = { "/api/public-config": { appName: "TEST app", features: [] } };
   calls = [];
@@ -87,6 +89,15 @@ function heading(name: string): Promise<HTMLElement> {
   return screen.findByRole("heading", { level: 1, name });
 }
 
+/** The heading of P03. The name of the page in the title is only "Unlock". */
+const UNLOCK = "Unlock your vault";
+
+// The first load of a file can take longer than a test waits for a heading.
+beforeAll(async () => {
+  await import("./setup/setup");
+  await import("./unlock/unlock");
+});
+
 function appName(): string {
   return i18n._("app.name");
 }
@@ -100,7 +111,7 @@ describe("the guard", () => {
   it.each([
     ["ANONYMOUS", "/documents", "/welcome", WELCOME],
     ["NO_VAULT", "/documents", "/setup", "Set up your vault"],
-    ["LOCKED", "/documents", "/unlock", "Unlock your vault"],
+    ["LOCKED", "/documents", "/unlock", UNLOCK],
     ["OPEN", "/documents", "/documents", "Documents"],
     ["CLOSING", "/documents", "/settings/account", "Account"],
   ])("in %s, %s shows %s", async (state, path, shown, name) => {
@@ -225,14 +236,77 @@ describe("the shell", () => {
     ).toBeNull();
   });
 
-  it("Lock now says when the service did not lock", async () => {
+  it("Lock now leaves the page, also when the service did not lock", async () => {
     user("OPEN");
-    await open("/documents");
-    await heading("Documents");
+    const router = await open(DOCUMENT);
+    await heading("Document");
     const [button] = screen.getAllByRole("button", { name: "Lock now" });
     if (button !== undefined) fireEvent.click(button);
-    await screen.findByText("Your vault could not be locked.");
-    expect(calls).toContain("/api/vault/lock");
+    // At once, without a wait for the answer.
+    expect(screen.queryByRole("heading", { name: "Document" })).toBeNull();
+    await heading(UNLOCK);
+    expect(router.state.location.pathname).toBe("/unlock");
+    await screen.findByText(
+      "This page is empty, but the server did not answer.",
+    );
+    // The big words come first for a reader, so they must be true too.
+    const banner = within(screen.getByRole("banner"));
+    banner.getByText("Not sure if locked");
+    banner.getByText("Not sure");
+    within(screen.getByRole("main")).getByText("Not sure if locked");
+    expect(document.body.textContent).not.toContain("Vault locked");
+    expect(document.body.textContent).not.toContain("You locked your vault.");
+    // The service still says "OPEN", and no page of the vault comes back.
+    await act(() => router.navigate("/years"));
+    await heading(UNLOCK);
+
+    answers["/api/vault/lock"] = {};
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await waitFor(() => {
+      expect(screen.getByRole("main").textContent).not.toContain(
+        "the server did not answer",
+      );
+    });
+    expect(calls.filter((path) => path === "/api/vault/lock")).toHaveLength(2);
+    await banner.findByText("Vault locked");
+    const main = within(screen.getByRole("main"));
+    main.getByText("Locked");
+    main.getByText("You locked your vault.");
+    expect(document.body.textContent).not.toContain("Not sure");
+  });
+
+  it("Lock now says that it is locking until the service answers", async () => {
+    user("OPEN");
+    await open(DOCUMENT);
+    await heading("Document");
+    // Only the lock call waits. The page still reads its flag.
+    const answer = fetch;
+    vi.stubGlobal("fetch", (path: string) =>
+      path === "/api/vault/lock" ? new Promise(() => undefined) : answer(path),
+    );
+    const [button] = screen.getAllByRole("button", { name: "Lock now" });
+    if (button !== undefined) fireEvent.click(button);
+    await heading(UNLOCK);
+    within(screen.getByRole("banner")).getByText("Locking the vault");
+    const main = within(screen.getByRole("main"));
+    main.getByText("Locking");
+    main.getByText("The server is locking your vault.");
+    expect(document.body.textContent).not.toContain("Vault locked");
+    expect(document.body.textContent).not.toContain("You locked your vault.");
+  });
+
+  it("a lock of all devices that failed names no time", async () => {
+    user("OPEN");
+    await open(DOCUMENT);
+    await heading("Document");
+    fireEvent.click(screen.getByRole("button", { name: "Vault: Open" }));
+    fireEvent.click(
+      await screen.findByRole("menuitem", { name: "Lock everywhere" }),
+    );
+    const dialog = within(await screen.findByRole("dialog"));
+    fireEvent.click(dialog.getByRole("button", { name: "Lock everywhere" }));
+    await screen.findByText("Vaults can stay open, also on other devices.");
+    expect(screen.getByRole("main").textContent).not.toMatch(/until/);
   });
 });
 
@@ -240,12 +314,23 @@ describe("the logout", () => {
   it("is a page load, and the welcome page then says it", async () => {
     user("LOCKED");
     await open("/unlock");
-    await heading("Unlock your vault");
+    await heading(UNLOCK);
     expect(readStartReason()).toBeNull();
     const [link] = screen.getAllByRole("link", { name: "Log out" });
     if (link !== undefined) fireEvent.click(link);
     expect(vi.mocked(openPath).mock.calls).toEqual([["/api/auth/logout"]]);
     expect(readStartReason()).toBe("LOGGED_OUT");
+  });
+
+  it("empties the page and forgets the wanted page", async () => {
+    user("OPEN");
+    await open(DOCUMENT);
+    await heading("Document");
+    fireEvent.click(screen.getByRole("button", { name: "Vault: Open" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Log out" }));
+    expect(screen.queryByRole("heading", { name: "Document" })).toBeNull();
+    expect(takeReturnPath([DOCUMENT])).toBeNull();
+    expect(vi.mocked(openPath).mock.calls).toEqual([["/api/auth/logout"]]);
   });
 
   it("another page of the service gives no reason", async () => {
@@ -318,7 +403,7 @@ describe("the return path", () => {
     user("LOCKED");
     keepReturnPath(DOCUMENT, [DOCUMENT]);
     const router = await open("/");
-    await heading("Unlock your vault");
+    await heading(UNLOCK);
     expect(router.state.location.pathname).toBe("/unlock");
     expect(takeReturnPath([DOCUMENT])).toBe(DOCUMENT);
   });
@@ -329,7 +414,7 @@ describe("the return path", () => {
     answers["/api/vault/checks"] = check;
     answers[`/api/vault/checks/${ID}/unlock-key`] = check;
     const router = await open(DOCUMENT);
-    await heading("Unlock your vault");
+    await heading(UNLOCK);
     const field = screen.getByLabelText("Vault code");
     await waitFor(() => {
       expect(document.activeElement).toBe(field);
@@ -395,12 +480,12 @@ describe("the return path", () => {
     act(() => {
       jumpWith(router)("/unlock");
     });
-    await heading("Unlock your vault");
+    await heading(UNLOCK);
     expect(takeReturnPath([DOCUMENT])).toBe(DOCUMENT);
   });
 
   it.each([
-    ["LOCKED", "/unlock", "Unlock your vault"],
+    ["LOCKED", "/unlock", UNLOCK],
     ["OPEN", "/", "page.home.title"],
   ])("another tab has ended the set-up: %s", async (state, path, title) => {
     user("SETUP");
@@ -474,7 +559,9 @@ it.each(LANGUAGES)(
     const router = createMemoryRouter(makeRoutes(), { initialEntries: ["/"] });
     await renderWithText(
       <QueryClientProvider client={makeQueryClient()}>
-        <AppPages router={router} />
+        <LiveRegions>
+          <AppPages router={router} />
+        </LiveRegions>
       </QueryClientProvider>,
       language,
     );

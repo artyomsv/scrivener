@@ -244,6 +244,7 @@ Also after a killed sandbox, a job at its memory limit, and a timeout. The swap 
 - In the volume of the test database, 290 of 148,299 places that break after a header by chance would be a fault, 26.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51954231460)). Without the rule about zeros it was 259.
 - A zlib part starts with only two bytes, which also come by chance. So a damaged one is no fault; what it gave before is searched.
 - Not found: deflate data without any header outside of a ZIP file, Base64 or hexadecimal text with line breaks inside of the marker, a packed part that is written as Base64, and other packings such as those of large values in PostgreSQL.
+- The check sum at the end of a gzip or ZIP part is not compared. So a damage that does not stop the unpacking is no fault. The unpacked bytes and the packed ones are still searched.
 
 `ci/search-stack.sh` uses it in `images gate`, after the browser tests. First it searches a backup of the stack (T-CPY-05, section 7.2). Then it sends markers to `web`, `vault-service` and Keycloak without a login: path, query, headers, cookie, body, name and password. A person logs in, goes through the set-up with a vault code and a recovery key, locks, unlocks and logs out. The unlock keys are markers of 32 bytes, and the old vault cookies are markers too. The old vault cookie must open nothing after the lock and after the next login, and the logout must delete the row of the vault session. While the stack runs, some folders in memory are searched, because they are empty after a stop: `/tmp` and `/dev/shm` of `vault-service` and `web`, `/tmp` and `/run/postgresql` of the database. At the end it stops the stack and searches the log, the own files, the volumes and the `docker inspect` of each container. The logs of `vault-service` and `web` must hold the line of the request with the unlock key. Not seen: a file that was deleted before the search, the folders in memory of Keycloak and of the storage, `/dev/shm` of the database, and the memory of a process. The rest of the flow and the other places of T-CAN-01 are not in it yet.
 
@@ -389,7 +390,7 @@ The old test IDs of the passkey (group `PRF`) are not used again.
 | T-SBX-09 | Pod proof and admission policy: other image, command, variable, host alias, extra container, host path, service account or runtime class is refused; a pod with a wrong token gets `pod_proof_invalid`. Gate step |
 | T-SBX-10 | The whole contract test with gVisor on the k3s test system |
 | T-SBX-11 | The gateway certificate is wrong or of another unit: the sandbox sends nothing |
-| T-SBX-12 | One attempt of `docproc` from the key to the end, against a small gateway for tests: lost answers and 503 are tried again, a refusal ends the attempt, an input that does not open gives its failure code, and the time limit gives `job_timeout`. The program prints nothing, has the core limit 1, writes only into its two memory folders, and its exit code is 0 only after a result or a failure code. `ci/test-images.sh` shows the same for the image |
+| T-SBX-12 | One attempt of `docproc` from the key to the end, against a small gateway for tests: lost answers and 503 are tried again, a refusal ends the attempt, an input that does not open gives its failure code, and the time limit gives `job_timeout`. The program prints nothing, has the core limit 1, writes only into its two memory folders, and its exit code is 0 only after a result or a failure code. `ci/test-images.sh` shows the same for the image. Only without the image: a parser that a file took over cannot look into the program, a control without the setting can, and no process that a worker leaves behind stays |
 
 ### 12.3 Gateway
 
@@ -689,7 +690,7 @@ Tests that are not in the tables (for example T-ARC-14 or T-SES-08) guard a cont
 | FR-03 | M | 01, 08 | T-VCO-01, T-VCO-05, T-CRY-07, T-MAN-01 |
 | FR-04 | M | 01, 08 | T-VCO-08, T-VCO-09, T-KEY-01, T-MAN-01 |
 | FR-05 | M | 08 | T-VCO-01 |
-| FR-06 | M | 01, 08 | T-SES-01, T-SES-02, T-SES-03 |
+| FR-06 | M | 01, 08 | T-SES-01, T-SES-02, T-SES-03, T-UIX-03 |
 | FR-07 | S | 01, 02 | later |
 | FR-08 | C | 01 | later |
 | FR-09 | M | 05 | T-DOC-11, T-DOC-15, T-VCO-09 |
