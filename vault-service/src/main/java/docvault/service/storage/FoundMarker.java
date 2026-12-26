@@ -33,6 +33,8 @@ record FoundMarker(boolean isThere, Optional<BucketMarker> marker) {
         if (marker.isEmpty()) {
             return Answer.UNREADABLE;
         }
-        return marker.get().equals(expected) ? Answer.OURS : Answer.FOREIGN;
+        return expected.role() == BucketRole.VAULT || expected.role() == BucketRole.CONTROL
+                ? Answer.OURS
+                : Answer.FOREIGN;
     }
 }

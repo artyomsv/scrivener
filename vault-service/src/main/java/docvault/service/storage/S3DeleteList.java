@@ -44,7 +44,6 @@ public final class S3DeleteList implements DeleteList, AutoCloseable {
     /** The backup job reads this form of the name (docs/spec/02, section 12.1). */
     @Override
     public void add(LocalDate day, UUID name, byte[] entry) {
-        guard.requireOpen();
         PutObjectRequest request =
                 PutObjectRequest.builder()
                         .bucket(bucket)

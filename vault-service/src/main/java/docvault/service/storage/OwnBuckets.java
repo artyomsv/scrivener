@@ -72,7 +72,7 @@ public class OwnBuckets {
         Installation own = known.orElseGet(memory::read);
         List<MarkedBucket> all = buckets.get();
         Map<MarkedBucket, Optional<StoreFault>> answers = answers(all, own);
-        if (!own.isMarked()) {
+        if (!own.isMarked() || firstFault(answers).isPresent()) {
             if (firstFault(answers).isPresent() && markFirst(all, own)) {
                 answers = answers(all, own);
             }
