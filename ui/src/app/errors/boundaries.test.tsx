@@ -194,7 +194,7 @@ describe("X4 an error in the shell", () => {
     show(rootOf(<Part />));
     onLock.mockRejectedValueOnce(new Error("CANARY-1"));
     press("Lock now");
-    const notice = "Your vault could not be locked.";
+    const notice = "Not sure if your vault is locked.";
     expect((await screen.findAllByText(notice)).length).toBeGreaterThan(0);
     await act(async () => {
       press("Lock now");

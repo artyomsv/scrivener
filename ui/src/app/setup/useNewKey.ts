@@ -5,6 +5,8 @@ import type { MethodView, VaultView } from "../../api/generated";
 import type { PaperSheet } from "../../session/RecoveryKeySheet";
 import { makeRecoveryKey } from "../../session/recoveryKey";
 import { startUnlockCheck } from "../../session/startCheck";
+import { useText } from "../../i18n/useText";
+import type { FreshCheck } from "../freshCheck/useFreshCheck";
 import { storeMethod } from "./newMethod";
 import type { NewCode } from "./useNewCode";
 import { useWork } from "./useWork";
@@ -34,6 +36,7 @@ export interface NewKey {
 interface NewKeyInput {
   readVault: () => Promise<VaultView>;
   newCode: NewCode;
+  freshCheck: FreshCheck;
 }
 
 export function methodOf(
@@ -52,11 +55,39 @@ function numberOf({ keyNumber, contentDamaged }: MethodView): number | null {
 export function useNewKey({
   readVault,
   newCode: { goTo, readAgain },
+  freshCheck: { confirm },
 }: NewKeyInput): NewKey {
+  const text = useText();
   const { isBusy, fault, run } = useWork();
   const [facts, setFacts] = useState<Facts>({ keyNumber: null, madeAt: "" });
   const sheet = useRef<PaperSheet>(null);
   const lastId = useRef("");
+
+  /** A saved key can be on a paper, so its end needs a fresh check. Null: the person did not confirm. */
+  async function storeKey(
+    old: MethodView | undefined,
+  ): Promise<MethodView | null> {
+    const idempotencyKey = crypto.randomUUID();
+    const store = (checkId?: string) =>
+      storeMethod(
+        {
+          kind: "RECOVERY_KEY",
+          ...(old === undefined ? {} : { replaces: old.id }),
+        },
+        idempotencyKey,
+        checkId,
+      );
+    if (old?.state !== "ENROLLED") return store();
+    const confirmed = await confirm(
+      {
+        purpose: "REPLACE_RECOVERY_KEY",
+        words: text("setup.want_new_key"),
+        onlyCode: true,
+      },
+      store,
+    );
+    return confirmed?.result ?? null;
+  }
 
   async function makeKey(): Promise<void> {
     // Each time new: another tab can have made a key, and an answer can get lost.
@@ -66,14 +97,8 @@ export function useNewKey({
       readAgain("CHANGED");
       return;
     }
-    const old = methodOf(vault, "RECOVERY_KEY");
-    const made = await storeMethod(
-      {
-        kind: "RECOVERY_KEY",
-        ...(old === undefined ? {} : { replaces: old.id }),
-      },
-      crypto.randomUUID(),
-    );
+    const made = await storeKey(methodOf(vault, "RECOVERY_KEY"));
+    if (made === null) return;
     const { id: methodId, createdAt } = made;
     const keyNumber = numberOf(made);
     lastId.current = methodId;

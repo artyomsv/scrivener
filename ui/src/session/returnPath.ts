@@ -48,6 +48,15 @@ export function takeReturnPath(patterns: readonly string[]): string | null {
   }
 }
 
+/** Before a logout: the next user of this tab must not get the path of the user before. */
+export function dropReturnPath(): void {
+  try {
+    sessionStorage.removeItem(KEY);
+  } catch {
+    // Nothing was stored.
+  }
+}
+
 const REASON_KEY = "docvault.reason";
 
 const START_REASONS = ["LOGIN_ENDED", "LOGGED_OUT", "ACCOUNT_DELETED"] as const;
@@ -91,7 +100,7 @@ const LOCK_REASONS = ["IDLE", "USER_LOCK"] as const;
 /** Names of the reasons in the access log (part 02). */
 export type LockReason = (typeof LOCK_REASONS)[number];
 
-/** For the unlock page. "Lock now" loads the app again, so its memory is empty after it. */
+/** For the unlock page. */
 export function keepLockReason(reason: LockReason): void {
   try {
     sessionStorage.setItem(LOCK_KEY, reason);
