@@ -56,7 +56,7 @@ final class ExamplePapers {
     static AssetYear securities(String... rows) {
         AssetYear year = couple();
         for (String row : rows) {
-            String[] cells = row.split(" ");
+            String[] cells = row.split(" ", -1);
             year.paper(
                     "bank_tax_statement",
                     "tax_value_total=" + cells[0],
