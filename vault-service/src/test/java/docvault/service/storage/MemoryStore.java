@@ -9,12 +9,12 @@ import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 
 /** Stands for S3. It takes a file only as a whole, like the client of the product. */
-final class MemoryStore implements ObjectStore {
+public final class MemoryStore implements ObjectStore {
 
-    final Map<ObjectName, byte[]> files = new ConcurrentHashMap<>();
+    public final Map<ObjectName, byte[]> files = new ConcurrentHashMap<>();
 
     /** Each call has this fault. */
-    volatile Optional<StoreFault> fault = Optional.empty();
+    public volatile Optional<StoreFault> fault = Optional.empty();
 
     @Override
     public void put(ObjectName name, long length, InputStream locked) {

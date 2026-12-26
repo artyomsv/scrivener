@@ -522,7 +522,7 @@ The sandbox may send `/job/v1/key` again with the **same** public key after a lo
 - Paging: `offset` and `limit` in the query (GET) or body (query paths). Answer: `{"items": [], "total": 0, "offset": 0, "limit": 50}`.
 - Versioned records send `version`. PATCH, PUT and decision requests send back the `version` that the user saw. A difference gives 409 `version_conflict`.
 - Create requests need `Idempotency-Key`. The same key with the same body gives the first answer again.
-- GET changes no record and no session state, except the logout. Two side effects are permitted: a line in the access log, and a longer idle time if the request has `X-Docvault-Activity: user`. Another site cannot send this header.
+- GET changes no record and no session state, except the logout. Three side effects are permitted: a line in the access log, a longer idle time if the request has `X-Docvault-Activity: user`, and the end of a vault session whose cookie comes with another login (01, section 10.4). Another site cannot send this header, and it cannot change a cookie.
 
 ---
 
@@ -1186,7 +1186,7 @@ Rules:
 | Attachment and list | `germanText` of `Attachment.nameKey` | `name` in `attachments` and `lists` |
 | Row of a list without a receiver | `germanText` of `ListRow.nameKey` | `name` in the row |
 
-`texts` holds the text of each key in `guide`. A typed text of an own entry stays as it is, also a code like `YES`. If it is the ID of a person, the page shows the name from `persons`. So the copy needs no pack, and a later version of the pack never changes it.
+`texts` holds the text of each key in `guide`. A typed text of an own entry stays as it is, also a code like `YES`. If it is the ID of a person or holds one, the page shows the name from `persons` in its place. So the copy needs no pack, and a later version of the pack never changes it.
 
 UI side:
 

@@ -80,11 +80,11 @@ They read the files of the repository as text, so they see Java, SQL, YAML, Dock
 | T-ARC-05 | SQL text, `java.sql` and `javax.sql` only in `dao` packages and `docvault.service.db`. No SQL text is joined with a value: SQL is a private constant of its class, made only from texts and constants of this class, and goes unchanged into a call |
 | T-ARC-06 | Loggers and `System.out` only in `SafeLog`, and in `GatewayLog` of `gateway`. No `getMessage()` of an exception goes into a log or an answer |
 | T-ARC-07 | A feature package does not use the `dao` of another feature. A REST class does not use a `dao`. Exception: `VaultRef` (02, section 5), but not in a REST class. Only `OpenVault` and `DeletionTask` implement `KnownUser` (02, section 4) |
-| T-ARC-08 | Each REST method names its minimum state or role with `@Needs`, and it is the one of README, section 8. The path is a plain text in `@Path`. Its operation ID has an entry in the isolation list `isolation.yaml` (section 6.2) |
+| T-ARC-08 | Each REST method names its minimum state or role with `@Needs`, and it is the one of README, section 8. A path with `V+F` is a fault until the filter for step 13 (03, section 2) exists. The path is a plain text in `@Path`. Its operation ID has an entry in the isolation list `isolation.yaml` (section 6.2) |
 | T-ARC-09 | All GET methods are in the list `arch/src/test/resources/get-methods.txt` with "no effect", "access log line" or "logout". No other entry kind exists, and only the logout has the last one |
 | T-ARC-10 | Each table with access V or U has ENABLE, FORCE and exactly the policies of part 02, section 7, in the migrated database. No role of the service owns a table, has BYPASSRLS or may TRUNCATE. Runs in tier 2 against the catalog of a real database |
 | T-ARC-11 | The list in architecture.md 4.9 and the readable columns of the migrated database are equal. Runs in tier 2 against a real database. The file `columns.csv` of part 02, section 16.1, joins column and list entry; a column without an entry fails |
-| T-ARC-12 | `vault-service` has no multipart, `@RestForm`, `FileUpload`, `createTempFile`, `FileOutputStream` or `Files.write` |
+| T-ARC-12 | `vault-service` has no multipart, `@RestForm`, `FileUpload`, `createTempFile`, `FileOutputStream` or `Files.write`. Also refused: `FileWriter`, `PrintWriter`, `PrintStream`, `FileChannel`, `RandomAccessFile`, `java.io.File`, `Files.copy`, `move` and `create...`, and `newOutputStream`, `newBufferedWriter` and `newByteChannel` |
 | T-ARC-13 | Records with content have their own `toString()` with only IDs and sizes. The line `// holds content` before the record marks it. The rule cannot find a record without this line, so the second reader looks for it |
 | T-ARC-14 | Names in code are the names in README: tables, states, job types, failure codes, error codes, access log actions, limits and their defaults. The product name is only in `app.name` and `docvault.brand.name`. An enum of states has a name that ends in `State`; the other enums are `JobType`, `FailureCode`, `NormalEnd`, `ErrorCode` and `AccessAction`. The constant of a limit stands below a comment that starts with its number (`// L31`). A key of `application.yml`, `@ConfigProperty` or `@ConfigMapping` is in README 13.2 or 14; the profile `%test` may use other values. A name that no code uses yet is no fault, but `ErrorCode` of `vault-service` has all codes of README 11.2 with their status, and `FieldCode` all field codes |
 | T-ARC-15 | The bake file, the image list and the chart name the same images. No Dockerfile runs Gradle or npm |
@@ -744,7 +744,7 @@ Tests that are not in the tables (for example T-ARC-14 or T-SES-08) guard a cont
 | FR-86 | C | 07 | later; T-ARC-03, T-ARC-35, T-OPS-01 and T-PAC-01 keep the way open |
 | FR-87 | M | 07, 08 | T-PAC-02 |
 | FR-88 | S | 07 | later |
-| FR-89 | M | 07, 08 | T-PAC-06 |
+| FR-89 | M | 07, 08 | T-PAC-04, T-PAC-06 |
 | FR-90 | M | 02, 08 | T-OPS-12 |
 | FR-91 | M | 09 | T-OPS-07 |
 | FR-92 | M | 06, 04 | T-JOB-06, T-GTW-04, T-OPS-18 |

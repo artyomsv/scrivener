@@ -130,12 +130,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/vault/methods": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["methodAdd"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         /** @enum {string} */
-        AppState: "ANONYMOUS" | "NO_VAULT" | "SETUP" | "LOCKED" | "CLOSING";
+        AppState: "ANONYMOUS" | "NO_VAULT" | "SETUP" | "LOCKED" | "OPEN" | "CLOSING";
         /** @enum {string} */
         CheckPurpose: "UNLOCK" | "ENROL_METHOD" | "TEST_METHOD" | "REPLACE_VAULT_CODE" | "REPLACE_RECOVERY_KEY" | "LOST_METHOD" | "EXPORT" | "GIVE_CONSENT" | "DELETE_ACCOUNT" | "INVITE_MEMBER";
         /** @enum {string} */
@@ -175,9 +191,11 @@ export interface components {
         Me: {
             appState: components["schemas"]["AppState"];
             email?: string;
+            idleEndsAt?: components["schemas"]["Instant"];
             language?: components["schemas"]["Language"];
             name?: string;
             roles: components["schemas"]["Role"][];
+            totalEndsAt?: components["schemas"]["Instant"];
             version: string;
         };
         /** @enum {string} */
@@ -194,6 +212,11 @@ export interface components {
         ModelGroup: {
             id: string;
             name: string;
+        };
+        NewMethod: {
+            kind: components["schemas"]["MethodKind"];
+            label?: string;
+            replaces?: components["schemas"]["UUID"];
         };
         NewVault: {
             restart?: boolean;
@@ -271,6 +294,7 @@ export type MethodKind = components['schemas']['MethodKind'];
 export type MethodState = components['schemas']['MethodState'];
 export type MethodView = components['schemas']['MethodView'];
 export type ModelGroup = components['schemas']['ModelGroup'];
+export type NewMethod = components['schemas']['NewMethod'];
 export type NewVault = components['schemas']['NewVault'];
 export type ProviderView = components['schemas']['ProviderView'];
 export type PublicConfig = components['schemas']['PublicConfig'];
@@ -468,6 +492,30 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CheckView"];
+                };
+            };
+        };
+    };
+    methodAdd: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewMethod"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MethodView"];
                 };
             };
         };

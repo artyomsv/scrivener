@@ -6,6 +6,7 @@ import docvault.crypto.NotOpened;
 import docvault.crypto.PaddingFrame;
 import docvault.crypto.Suite1;
 import docvault.service.db.Sql;
+import docvault.service.session.OpenVault;
 import docvault.service.session.OpenVaults;
 import docvault.service.session.SessionName;
 import docvault.service.storage.dao.ObjectPurgeDao;
@@ -19,6 +20,8 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.PushbackInputStream;
 import java.io.UncheckedIOException;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 
 /**
@@ -36,14 +39,13 @@ public final class StoredObjects {
     /** What the first byte of a new file is. */
     private static final int FORMAT_VERSION = 1;
 
-    private record Found(StoredObject object, KeyBytes key) {}
-
     private final Sql sql;
     private final OpenVaults vaults;
     private final ObjectStore store;
     private final DataKeys keys;
     private final StoredObjectDao objects;
     private final ObjectPurgeDao purge;
+    private final KeyOpening opening;
 
     public StoredObjects(
             Sql sql,
@@ -52,12 +54,24 @@ public final class StoredObjects {
             DataKeys keys,
             StoredObjectDao objects,
             ObjectPurgeDao purge) {
+        this(sql, vaults, store, keys, objects, purge, OpenVault::openDataKey);
+    }
+
+    StoredObjects(
+            Sql sql,
+            OpenVaults vaults,
+            ObjectStore store,
+            DataKeys keys,
+            StoredObjectDao objects,
+            ObjectPurgeDao purge,
+            KeyOpening opening) {
         this.sql = sql;
         this.vaults = vaults;
         this.store = store;
         this.keys = keys;
         this.objects = objects;
         this.purge = purge;
+        this.opening = opening;
     }
 
     /**
@@ -153,22 +167,28 @@ public final class StoredObjects {
      * file was right. A fault of S3 while reading is an {@link ObjectStoreException}.
      */
     public InputStream open(VaultId vault, SessionName session, ObjectId id) {
-        Found found =
-                vaults.withVault(
-                        vault,
-                        session,
-                        (tx, ref, open) ->
-                                objects.stored(tx, ref, id)
-                                        .map(row ->
-                                                new Found(
-                                                        row.object(), open.openDataKey(row.key())))
-                                        .orElseThrow(() -> new Refusal(ErrorCode.NOT_FOUND)));
-        try (KeyBytes key = found.key()) {
-            return content(vault, found.object(), key);
+        // The transaction can fail after the key is open, and it can run twice.
+        List<KeyBytes> opened = new ArrayList<>();
+        try {
+            StoredObject row =
+                    vaults.withVault(
+                            vault,
+                            session,
+                            (tx, ref, open) -> {
+                                KeyedObject found =
+                                        objects.stored(tx, ref, id)
+                                                .orElseThrow(
+                                                        () -> new Refusal(ErrorCode.NOT_FOUND));
+                                opened.add(opening.open(open, found.key()));
+                                return found.object();
+                            });
+            return content(vault, row, opened.getLast());
         } catch (ObjectStoreException e) {
             throw refusal(ErrorCode.SERVICE_UNAVAILABLE, e);
         } catch (NotOpened | IOException e) {
             throw refusal(ErrorCode.INTERNAL_ERROR, e);
+        } finally {
+            opened.forEach(KeyBytes::close);
         }
     }
 

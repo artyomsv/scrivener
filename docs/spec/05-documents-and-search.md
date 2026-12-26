@@ -138,6 +138,7 @@ request body
 Rules:
 
 - The code pulls the stream in one thread. A class `LockingInputStream` reads max 1 MiB, locks it and gives it on. There is no pipe and no full copy in memory. Memory per stream: max 8 MiB (T).
+- `UploadStream` does the steps up to S3. It reads the first bytes before it writes a row or sends a byte. If the body is already too short or too long there, the code is `size_mismatch` and not `file_type_refused`, because only the second one deletes the upload.
 - The length after the lock can be calculated from the padded size. S3 needs it before the first byte.
 - The S3 client does not repeat this PUT, because the stream cannot be read twice. A storage error gives `service_unavailable`; the browser sends the file again.
 - No multipart, no temporary file, no `Files.*` call. The proxy must not buffer the body on disk: `proxy_request_buffering off` for this path (09).
