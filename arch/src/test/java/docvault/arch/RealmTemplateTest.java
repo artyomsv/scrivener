@@ -45,6 +45,19 @@ class RealmTemplateTest extends ArchitectureTest {
     private static final List<Fault> FAULTS =
             List.of(
                     new Fault(TLS_ONLY, TLS_ONLY + ", \"users\": []", "a user: users"),
+                    new Fault(
+                            "\"pkce.code.challenge.method\"",
+                            "\"acr.loa.map\": \"{}\", \"pkce.code.challenge.method\"",
+                            "another meaning of the level of a login: acr.loa.map"),
+                    new Fault(
+                            "\"CreateDefaultClientScopes\"",
+                            "\"acr.loa.map\": \"{}\", \"CreateDefaultClientScopes\"",
+                            "another meaning of the level of a login: acr.loa.map"),
+                    new Fault(
+                            TLS_ONLY,
+                            TLS_ONLY + ", \"webAuthnPolicyPasswordlessPasskeysEnabled\": true",
+                            "another meaning of the level of a login:"
+                                    + " webAuthnPolicyPasswordlessPasskeysEnabled"),
                     new Fault("\"@OIDC_WEB@\"", "\"TEST\"", "a secret: secret"),
                     new Fault("Login of people", "TEST".repeat(8), "a secret: description"),
                     new Fault(
