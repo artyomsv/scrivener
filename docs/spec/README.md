@@ -377,7 +377,7 @@ An ID of another user always gives 404 `not_found`.
 |---|---|---|
 | GET `/api/public-config` | App name, limits, languages, version | A |
 | GET `/api/me` | Login state, roles, language, app state (9.1), remaining session times. Never extends a session | A |
-| GET `/api/auth/login` | Start the login. `?prompt=login` asks Keycloak for a fresh login and ends an old login at the app first; refused when `Sec-Fetch-Site` is `cross-site` | A |
+| GET `/api/auth/login` | Start the login. `ui_locales=de` or `ui_locales=en` gives Keycloak the language of the app. `?prompt=login` asks Keycloak for a fresh login and ends an old login at the app first; refused when `Sec-Fetch-Site` is `cross-site` | A |
 | GET `/api/auth/callback` | Return from Keycloak | A |
 | GET `/api/auth/logout` | End the login and all vault sessions of this login. With the fresh login, the only GET with an effect; refused when `Sec-Fetch-Site` is `cross-site` | A |
 | POST `/api/auth/backchannel-logout` | Signed logout message from Keycloak. No CSRF header; the token signature is checked | A |

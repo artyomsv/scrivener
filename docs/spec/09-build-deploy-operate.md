@@ -735,7 +735,7 @@ A thief of the `docvault-accounts` secret who knows the ID of a user can delete 
 | Scopes of `docvault-web` | Default: `acr`, `basic`, `profile`, `roles`. Optional: none. Both lists stand in the template, because Keycloak else takes those of the realm. The fresh login needs `acr` (part 01, section 12.2) |
 | Realm roles | `operator`, `corpus-editor`, `sandbox-runner`. No default role with rights: the default role of Keycloak holds no other role. The template also names `offline_access` and `uma_authorization`, because Keycloak gives them to each user when they are missing |
 | Login event log | kept 30 days (T). It holds user names and addresses, no vault data. It is only in the database: no login event goes to the log of the container. Two settings of section 16.4 keep the names of users out of this log |
-| Languages | `de`, `en`. The browser decides, else `de` |
+| Languages | `de`, `en`. A language that the person has chosen at Keycloak comes first, then the one that the app names with `ui_locales` (part 01, section 12.1), then the browser, else `de` |
 | Email | not used in the MVP |
 
 The admin console is not reachable from the internet: in Kubernetes only by port-forward, on local Docker on `127.0.0.1`. The first admin account of Keycloak is a client and no person. In other stages it is deleted after the set-up.

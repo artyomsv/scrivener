@@ -17,7 +17,7 @@ Contents: 1 Request rules. 2 Order of checks. 3 CSRF. 4 Paging. 5 Idempotency. 6
 | Known field with a bad value | 400 `invalid_field` with `fields`. A word that is not in its list is `not_allowed`; another form of an ID, a day or a time is `wrong_format` |
 | Missing value | The field is left out. In `PATCH`, a missing field means "no change" and `null` means "remove the value" |
 | Text | Trimmed, Unicode NFC, no control characters except line feed in notes and questions. Empty after the trim = missing |
-| Query parameters | Only `offset`, `limit`, `after`, `active` and `confirm`; for the login path `prompt=login`, and the fields of Keycloak at the callback. An unknown or double one, an empty value, or a value with an encoded character, is 400 `malformed_request` |
+| Query parameters | Only `offset`, `limit`, `after`, `active` and `confirm`; for the login path `prompt=login` and `ui_locales=de` or `ui_locales=en`, and the fields of Keycloak at the callback. An unknown or double one, an empty value, or a value with an encoded character, is 400 `malformed_request` |
 | Compression | No compression of answers. A mix of secret and chosen text in one compressed answer can leak by its size |
 | Other origins | No CORS headers. A preflight `OPTIONS` gets 405 |
 | Request rate | Max 20 requests per second per user, short peak 60 (L24). Then 429 with `Retry-After`. Section 7.3 lists the other limits |
@@ -284,7 +284,7 @@ interface SessionView {
 |---|---|---|---|---|
 | GET `/api/public-config` | A | - | `PublicConfig` | - |
 | GET `/api/me` | A | - | `Me`. Without login: `ANONYMOUS`, no other data than `version` and `roles: []`. A broken or old login cookie is no login | `login_service_unavailable`, also without a login, after a login that Keycloak did not answer |
-| GET `/api/auth/login` | A | `prompt=login` for a fresh login | 302 to Keycloak. After the login always to `/`. Without Keycloak to `/welcome`. No target parameter, so no open redirect | `origin_refused`, only with `prompt=login` from another site |
+| GET `/api/auth/login` | A | `prompt=login` for a fresh login; `ui_locales`, `de` or `en`, for the language of Keycloak. Only in this order, each other query is 400 `malformed_request` (01, section 12.1) | 302 to Keycloak. After the login always to `/`. Without Keycloak to `/welcome`. No target parameter, so no open redirect | `origin_refused`, only with `prompt=login` from another site |
 | GET `/api/auth/callback` | A | Query of Keycloak | 302 to `/`. Also for an old callback. Without Keycloak to `/welcome` | - |
 | GET `/api/auth/logout` | A | - | 302 to Keycloak, then `/`, which shows `/welcome`. Without Keycloak directly to `/welcome`. Ends all vault sessions of this login first | `origin_refused` |
 | POST `/api/auth/backchannel-logout` | A | Form field `logout_token` | 200 without body. Bad token: 400 | - |

@@ -683,7 +683,10 @@ export interface operations {
     };
     loginStart: {
         parameters: {
-            query?: never;
+            query?: {
+                prompt?: "login";
+                ui_locales?: "de" | "en";
+            };
             header?: never;
             path?: never;
             cookie?: never;

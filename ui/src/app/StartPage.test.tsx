@@ -131,7 +131,10 @@ describe.each(LANGUAGES)("in %s", (language) => {
     expect(places).not.toContain(-1);
     expect(places).toEqual(places.toSorted((a, b) => a - b));
     expect(heading().textContent).toBe(i18n._("page.welcome.sentence"));
-    expect(logIn().getAttribute("href")).toBe("/api/auth/login");
+    // The pages of Keycloak then have the language of the app and not the one of the browser.
+    expect(logIn().getAttribute("href")).toBe(
+      `/api/auth/login?ui_locales=${language}`,
+    );
     expect(
       screen
         .getByRole("link", { name: i18n._("page.privacy.title") })
@@ -184,7 +187,7 @@ describe("the login", () => {
   it("works before any answer is there", async () => {
     await open();
     expect(calls).toContain("/api/me");
-    expect(logIn().getAttribute("href")).toBe("/api/auth/login");
+    expect(logIn().getAttribute("href")).toBe("/api/auth/login?ui_locales=en");
     expect(screen.queryByText(/^Version/)).toBeNull();
   });
 

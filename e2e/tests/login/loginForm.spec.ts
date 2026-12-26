@@ -57,3 +57,38 @@ for (const { locale, user, password, send } of FORMS) {
     );
   });
 }
+
+// The browser wants the other language each time, so only the choice in the app can decide.
+const CHOICES = [
+  { browser: "de-CH", choice: "English", logIn: "Log in", form: FORMS[0] },
+  { browser: "en-GB", choice: "Deutsch", logIn: "Anmelden", form: FORMS[1] },
+] as const;
+
+for (const { browser, choice, logIn, form } of CHOICES) {
+  test.describe(() => {
+    test.use({ locale: browser });
+
+    test(
+      `the login form has the language of the app: ${choice}`,
+      { tag: ["@pr", "@FR-01", "@NFR-64"] },
+      async ({ page }) => {
+        await page.goto("/welcome");
+        await page.getByRole("button", { name: choice }).click();
+        await page.getByRole("link", { name: logIn, exact: true }).click();
+        const user = page.getByRole("textbox", {
+          name: form.user,
+          exact: true,
+        });
+        await expect(user).toBeEditable();
+        // The next page of the same login keeps the language.
+        await page
+          .getByRole("button", { name: form.send, exact: true })
+          .click();
+        await expect(user).toHaveAttribute("aria-invalid", "true");
+        expect(new URL(page.url()).origin).toBe(
+          new URL(target.loginUrl).origin,
+        );
+      },
+    );
+  });
+}
