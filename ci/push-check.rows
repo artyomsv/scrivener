@@ -69,6 +69,8 @@ foreign  ops-tools      etc/shells  The install of bash adds its line, so it is 
 own      ops-tools      ops/*  Our programs and settings for work on the system
 own      ops-tools      ops/keycloak/refused-passwords.txt  Our programs and settings for work on the system
 own      ops-tools      ops/keycloak/start.sh  Our programs and settings for work on the system
+foreign  ops-tools      ops/keycloak/theme/docvault/login/resources/fonts/*  The font of the brand and its licence
+own      ops-tools      ops/keycloak/theme/docvault/login/**  Our look of the login pages
 
 own      docproc        app/contract/v1/*.json  Our schemas of the job contract
 own      docproc        app/docproc/*.py  Our program

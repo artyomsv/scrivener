@@ -692,6 +692,7 @@ File: `deploy/keycloak/realm-docvault.json`. One template for all stages. It hol
 | Placeholder | Value | From |
 |---|---|---|
 | `@PUBLIC_HOST_PORT@` | Address of the app without `https://` | `DOCVAULT_PUBLIC_HOST_PORT` |
+| `@BRAND_NAME@` | Name of the app, max 60 letters, without `" \ < > & { } $ @` | `DOCVAULT_BRAND_NAME`, the same setting as for `vault-service`. If it is missing, the pages show "App", and the script says so |
 | `@OIDC_WEB@`, `@OIDC_RUNNER@`, `@OIDC_ACCOUNTS@` | Secret of the client, 32 or more letters, digits, `-` or `_` | The secret files `oidc_web`, `oidc_runner`, `oidc_accounts` |
 
 - The script is `deploy/ops/keycloak-realm.sh`. It writes `realm-docvault.json` with the mode 600 into the folder `DOCVAULT_REALM_DIR`. The filled file holds the three secrets, so only Keycloak gets it. A wrong value or an unknown placeholder stops the script, and no file is written.
@@ -741,6 +742,25 @@ A thief of the `docvault-accounts` secret who knows the ID of a user can delete 
 The admin console is not reachable from the internet: in Kubernetes only by port-forward, on local Docker on `127.0.0.1`. The first admin account of Keycloak is a client and no person. In other stages it is deleted after the set-up.
 
 **The Keycloak database is as important as the vault database.** The `sub` is the only link between a person and the vault. If the realm is made new, each user gets another `sub`, and no login finds its vault. So both databases are backed up in the same run (section 20).
+
+### 11.3 Look of the login pages
+
+The login pages have the look, the words and the name of the app. Else a careful person takes them for a false website. The theme is the folder `deploy/keycloak/theme/docvault`. It is only for login pages, and only the realm `docvault` uses it (`loginTheme`). The admin console keeps the look of Keycloak.
+
+| Part | Rule |
+|---|---|
+| Base | The theme `keycloak.v2` of the image. All that we do not write comes from there, also each script |
+| Colours, type, space | `tokens.css` is a copy of `design/brand/tokens.css`. The font and the mark are copies too. Light or dark follows the system |
+| Name | `displayName` of the realm, from `DOCVAULT_BRAND_NAME`. The title of the page, its head and the authenticator app of the user show it. The code name is on no page |
+| Words | `messages_de.properties` and `messages_en.properties` with the same keys. The three texts for a wrong one-time code are equal, so nobody learns that a login has to wait |
+| Language | The app names it (section 11.2). The theme hides the language switch of Keycloak |
+| Own page | Only `login-config-totp.ftl`, the set-up of the second factor: the page of Keycloak gives its two fields no name for a screen reader |
+| Never | A file from another address, an own script, a switch that turns off the escaping of a value, a change of the CSP of Keycloak |
+
+- T-ARC-45 checks the files. `ci/test-keycloak-realm.sh` checks them in the real Keycloak: languages, name, files and CSP.
+- **An update of Keycloak.** The same script has the SHA-256 hash of the page that ours replaces. A new hash is red. Then a person reads the change, takes it over into our page if it is needed, and writes the new hash. The browser tests show the other pages.
+- `start.sh` copies the theme at each start. The setting `loginTheme` and the name are read only when the realm is made. So an older stack keeps its look (`deploy/local/README.md`).
+- A person who chose a theme in the app can see the other one on the login pages, because Keycloak knows only the system.
 
 ---
 

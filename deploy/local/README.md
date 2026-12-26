@@ -57,6 +57,8 @@ docker compose -f deploy/local/compose.yml ps --all
 
 Without `down`, the containers start again together with Docker.
 
+**The look of the login pages.** Keycloak reads this setting only at its first start. A stack that was made before the login pages had our look keeps the old one, with a dark picture and blue buttons, and works as before. For the new look, make the stack new: `down --volumes`, then `up -d` and `create-user.sh`. **This deletes its test vault, its documents and all logins.**
+
 ## Start on Windows with Docker Desktop
 
 You need Docker Desktop with the WSL 2 engine, and Git for Windows. You install nothing else and change no setting. `ci/build.sh` uses programs for Linux, so it runs in a container here. Do all steps in Git Bash:

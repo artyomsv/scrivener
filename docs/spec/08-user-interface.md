@@ -522,7 +522,7 @@ Each page sheet names only what is special. If a sheet says "common", this table
 
 **Phone:** one column, the button is visible without scrolling at 320 x 568 px. **Keyboard:** the first Tab after the skip link is "Log in".
 
-The login page itself belongs to Keycloak. Its theme uses the same tokens (see 09).
+The login page itself belongs to Keycloak. Its theme uses the same tokens, words and name ([09, section 11.3](09-build-deploy-operate.md#113-look-of-the-login-pages)).
 
 ### P02 First run, `/setup` (FR-02, FR-03, FR-05, FR-11, FR-17)
 
