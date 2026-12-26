@@ -223,15 +223,28 @@ reuses_cache() { # Gradle arguments...
     grep -q 'Configuration cache entry reused' "$work/log"
 }
 
+# A class of vault-service that only the run with all tests starts
+has_all_tests() { [[ -s $1/TEST-docvault.service.ops.BuiltServiceTest.xml ]]; } # folder with results
+
 # The second run of one command takes the build of the Quarkus module from the configuration cache.
+# It starts one test class and deletes the results of the run with all tests. So their copy with the
+# name "all-tests" goes into the reports of the job.
 check_quarkus_cache() {
-  local tests=(:vault-service:testServices --tests '*HealthPathsTest')
+  local build=vault-service/build tests=(:vault-service:testServices --tests '*HealthPathsTest') kind
+  for kind in test-results reports/tests; do
+    rm -rf "$build/$kind/all-tests"
+    cp -R "$build/$kind/testServices" "$build/$kind/all-tests" || fail "run testServices first"
+  done
   ./gradlew "${tests[@]}" --console=plain
   reuses_cache "${tests[@]}" || fail "the entry was not reused"
   if reuses_cache help --no-configuration-cache; then
     fail "a run without the configuration cache was not found"
   fi
   echo "OK: quarkusBuild and a Quarkus test reuse the configuration cache"
+  has_all_tests "$build/test-results/all-tests" || fail "the reports do not have the results of all tests"
+  # The folder that the run above wrote is the planted fault.
+  if has_all_tests "$build/test-results/testServices"; then fail "reports without a known class were not found"; fi
+  echo "OK: the reports have the results of all tests"
 }
 
 # A server that always answers "503". It writes each request to the file "requests".

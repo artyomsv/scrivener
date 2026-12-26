@@ -7,6 +7,7 @@ import docvault.pack.api.YearFacts;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 /** A calculation of docs/spec/07, section 11, for one form line. */
 interface Formula {
@@ -20,6 +21,14 @@ interface Formula {
      * @param otherLines the amounts of the lines that the inputs of this line name, by their ID
      */
     Result result(YearFacts facts, List<OwnEntry> entries, Map<String, Money> otherLines);
+
+    /**
+     * The lines that the result cannot do without. If one of them needs a check and has no amount,
+     * the formula does not run: a sum without it would look complete.
+     */
+    default Set<String> parts(YearFacts facts) {
+        return Set.of();
+    }
 
     /**
      * What a formula found out.

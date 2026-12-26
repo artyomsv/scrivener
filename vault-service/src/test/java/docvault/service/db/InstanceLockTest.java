@@ -138,7 +138,7 @@ class InstanceLockTest {
         return new InstanceLock(new TestConfig(worker, worker));
     }
 
-    private static Map<String, String> environment() throws IOException {
+    private static Map<String, String> environment() {
         Map<String, String> environment =
                 new HashMap<>(BuiltService.environment(certificate, pools));
         environment.put("QUARKUS_MANAGEMENT_PORT", Integer.toString(BuiltService.freePort()));
