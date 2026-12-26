@@ -330,7 +330,7 @@ Rules for the second wall:
 | Record | Readable | Locked |
 |---|---|---|
 | User | `sub`, random log ID, UI language, monthly AI limit, account state, times | (nothing) |
-| Vault | ID, owner `sub`, state, version, key epoch, check value of the method list, times | Name, people, canton |
+| Vault | ID, owner `sub`, state, version, key epoch, check value of the method list, last key number, times | Name, people, canton |
 | Unlock method | ID, vault ID, type, state, public key, sealed vault key, epoch, times | Label, key number of the recovery key |
 | Old vault key, key change | Vault ID, epochs, kind, state, progress, place where it continues, times | The old key |
 | Data key | ID, vault ID, record type, record ID, part, record version, epoch, format version | The key |
