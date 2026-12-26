@@ -641,7 +641,7 @@ One page per spike in `docs/spikes/`: question; answer (yes, no, yes if); machin
 
 1. The issue names the requirement ID and one check. The check exists as a test and is in the trace.
 2. A test fails without the change.
-3. All `gate` checks are green on the last commit.
+3. All `gate` checks are green on the last commit. This run is the proof of the tree. The night run of all jobs on `master` is the second net (part 11, section 4.1).
 4. New table, column, route, code, state, limit or log field: README or the owner part is changed in the same pull request.
 5. A new route has an isolation case. A new table has row-level security. A new locked record is opened by T-CPY-03.
 6. New text exists in German and English. New page: axe, keyboard and 320 px pass, and the page was compared with the reference design (14.3).

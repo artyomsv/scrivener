@@ -29,13 +29,13 @@ record HealthTotal(String lineId) implements Formula {
             return notCovered;
         }
         if (!otherLines.values().stream().allMatch(AmountSteps::isFrancs)) {
-            return AmountSteps.unclear(AssetTexts.NOT_FRANCS);
+            return Result.unclear(AssetTexts.NOT_FRANCS);
         }
         List<Step> steps = new ArrayList<>(notCovered.steps());
         List<Operand> operands = new ArrayList<>();
         otherLines.forEach((id, amount) -> operands.add(TotalSum.rounded(id, amount, steps)));
         if (!notCovered.steps().isEmpty()) {
-            operands.add(AmountSteps.result(notCovered.steps().getLast()));
+            operands.add(Operands.result(notCovered.steps().getLast()));
         }
         steps.add(AmountSteps.add(operands));
         return new Result(steps, notCovered.doubt(), Optional.of(HealthTexts.NOT_ALLOWED));

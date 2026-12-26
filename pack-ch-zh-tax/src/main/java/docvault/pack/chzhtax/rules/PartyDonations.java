@@ -18,26 +18,26 @@ record PartyDonations(String lineId, RuleConstant couple, RuleConstant single) i
         PaperValues found = PaperValues.of(inputs, facts, Household.of(facts, entries));
         List<ValueFact> amounts = found.of("amount");
         if (found.open() || amounts.isEmpty()) {
-            return new Result(List.of(), Optional.empty());
+            return Result.nothing();
         }
         List<DocumentFact> papers =
                 facts.documents().stream()
                         .filter(paper -> amounts.stream().anyMatch(paper.values()::contains))
                         .toList();
         if (!papers.stream().allMatch(paper -> Household.isOfAdults(facts, paper))) {
-            return new Result(List.of(), Optional.of(AssetTexts.OTHER_OWNER));
+            return Result.unclear(AssetTexts.OTHER_OWNER);
         }
         if (!ReturnFacts.areUsable(amounts)) {
-            return new Result(List.of(), Optional.of(PensionTexts.AMOUNT_UNUSABLE));
+            return Result.unclear(PensionTexts.AMOUNT_UNUSABLE);
         }
         RuleConstant limit = PremiumLimit.isCouple(facts) ? couple : single;
         Steps steps = new Steps();
         steps.round(
                 steps.min(
                         List.of(
-                                Steps.amount(
-                                        steps.sum(amounts.stream().map(Steps::value).toList())),
-                                Steps.constant(limit))));
+                                Operands.amount(
+                                        steps.sum(amounts.stream().map(Operands::value).toList())),
+                                Operands.constant(limit))));
         boolean twice =
                 SamePaper.isAmong(papers, "date")
                         || papers.stream().anyMatch(paper -> SamePaper.isTwiceOn(paper, "amount"));
