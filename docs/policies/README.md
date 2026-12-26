@@ -43,7 +43,7 @@ Today one person has all three roles. So nobody independent checks this page.
 |---|---|---|
 | 25 December 2026 | A, direct commits | 17 settings as wanted, 4 later, 0 weaker, 0 not read |
 | 25 December 2026 | B, pull requests | 23 settings as wanted, 4 later, 0 weaker, 0 not read. One workflow has a path filter and gives no required check: `official-samples.yml` |
-| 26 December 2026 | B, pull requests, with the four required checks | 23 settings as wanted, 2 later, 4 weaker, 0 not read. All rules of `master` are as wanted. Two weaker ones: the environment `github-pages` of a test page is not in part 11, and administrators can pass it. It goes away with the page. Two more: the environment `release` does not exist yet, so its rules for tags and approval are missing. The check runs again when the page is gone |
+| 26 December 2026 | B, pull requests, with the four required checks | 23 settings as wanted, 2 later, 4 weaker, 0 not read. All rules of `master` are as wanted. Two weaker ones: the environment `github-pages` of a test page is not in part 11, and administrators can pass it. It goes away with the page. Two more: the environment `release` did not exist. The owner has made it on the same day, and its settings were read back: only tags `v*`, the owner approves each run, and administrators cannot pass it. It holds no secret yet. The check runs again when the page is gone |
 
 "Later" means: no workflow needs the setting yet. On 25 December these were the four rows of the environments `release` and `ai-quality`. Since `release.yml` exists, they are only the two of `ai-quality`.
 
