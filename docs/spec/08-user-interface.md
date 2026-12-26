@@ -140,7 +140,7 @@ Each row is one lazy chunk. A chunk that is not needed is not loaded.
 | Chunk | Content |
 |---|---|
 | `start` | `app`, `api`, base primitives, P01, P32, error screens, and the texts of one language without those of the next two rows |
-| `unlock` | P03, the form for the vault code. Its texts have an own chunk for each language |
+| `unlock` | P03, the forms for the vault code and the recovery key. Its texts have an own chunk for each language |
 | `setup` | P02, QR code, print sheet. Its texts have an own chunk for each language, and it also loads the texts of `unlock` |
 | `documents` | P05, upload panel |
 | `review` | P06, P07, `PageViewer` |
@@ -608,7 +608,7 @@ sequenceDiagram
   B->>B: New open period, tell other tabs, go to the return path
 ```
 
-**With the recovery key:** the same page shows `RecoveryKeyInput` and "Scan the code". After the unlock, one page part (not a dialog) says "You used your recovery key" and offers two steps in this order: 1. replace the vault code, 2. make a new recovery key. Each step opens P23. "Later" closes the part, and the notice bar keeps the hint.
+**With the recovery key:** the same page shows "Type the recovery key from your paper." (de: "Geben Sie den Wiederherstellungsschlüssel von Ihrem Papier ein."), `RecoveryKeyInput`, the button "Unlock with the recovery key", "Scan the code" (comes with `QrScanner`; until then there is no button) and "Use the vault code", which goes back. The first field has the focus. The two links are not there while a check runs. The next part comes with the replacement on P23, because until then its steps lead nowhere: after the unlock, one page part (not a dialog) says "You used your recovery key" and offers two steps in this order: 1. replace the vault code, 2. make a new recovery key. Each step opens P23. "Later" closes the part, and the notice bar keeps the hint.
 
 **Data:** `GET /api/jobs` for the waiting count. The page does not read the methods: the service finds the active one of each kind.
 
@@ -618,8 +618,8 @@ sequenceDiagram
 | In work | The field is off, button text "Opening the vault..." (target 5 s, L63). A full vault shows a progress sign without a percentage |
 | The code has a mistake | "There is a mistake in the code. Compare it with the one that you saved." below the field, or the wrong group. No request |
 | Code of the other kind | The browser sees it from the check group and unlocks with this kind. After a recovery key, the page part of the recovery key is shown. In the fields of the recovery key: the same the other way round |
-| `unlock_failed` | "This key does not open your vault. Is it an older code? Use the newest one, or the recovery key." |
-| `check_expired`, or `not_found` for a check of an older login | "The time was over. Enter the code again." The field is empty after each try, and the next try starts a new check |
+| `unlock_failed` | "This key does not open your vault. Is it an older code? Use the newest one, or the recovery key." In the fields of the recovery key: "This key does not open your vault. Is it an older paper? Use the newest one." |
+| `check_expired`, or `not_found` for a check of an older login | "The time was over. Enter the code again.", or "Enter the key again." (de: "Geben Sie den Schlüssel noch einmal ein.") The field is empty after each try, and the next try starts a new check |
 | `too_many_requests` | "Too many tries. Wait 0 minutes." The field is not there and the button is off until then: "Possible again in 0 minutes." It counts down |
 | `vault_capacity_reached` | "Too many vaults are open at the moment. Try again in a few minutes. Your data is not affected." |
 | `method_list_damaged` | The vault stays closed (01, section 6.2). "The list of your keys was changed in a wrong way. Your data was not changed. Contact the operator." The field is not there and the button is off: "No button repairs this. The vault stays closed." |

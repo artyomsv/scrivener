@@ -45,7 +45,7 @@ function wordsOf(
       help: `${text("unlock.too_many_help", { minutes })} ${text("fresh.not_affected")}`,
     };
   }
-  const { title, help } = noticeOf(text, fault);
+  const { title, help } = noticeOf(text, fault, way);
   const isRefused = fault instanceof ApiFault && fault.code === "unlock_failed";
   if (!isRefused) return { title, help };
   const older = way === "VAULT_CODE" ? "fresh.older_code" : "fresh.older_paper";
@@ -167,8 +167,9 @@ function OpenDialog({ appName, asked }: OpenProps): ReactElement {
       )}
       {!isOff && !isCode && (
         <RecoveryKeyForm
+          use="UNLOCK"
           isBlocked={false}
-          startCheck={() => startCheck("RECOVERY_KEY")}
+          startCheck={startCheck}
           {...form}
         />
       )}
@@ -181,7 +182,7 @@ function OpenDialog({ appName, asked }: OpenProps): ReactElement {
 
 /**
  * D-FRESH-CHECK (part 08, section 14.2): the person confirms one action with the vault code or the recovery
- * key. A page has one, with "asked" of useFreshCheck. It needs the texts "unlock" and "setup".
+ * key. A page has one, with "asked" of useFreshCheck. It needs the texts "unlock".
  */
 export function FreshCheckDialog({
   appName,

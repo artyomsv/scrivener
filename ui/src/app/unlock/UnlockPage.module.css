@@ -62,9 +62,23 @@
   background: transparent;
 }
 
-.way form > :last-child button,
+.way form > :last-child button[type="submit"],
 .off button {
   min-height: 3.5rem;
+}
+
+/* The 9 fields of the recovery key take the whole width. */
+.way.key,
+.key form {
+  max-width: none;
+}
+
+.key > p {
+  margin-bottom: var(--space-5);
+}
+
+.way.key form > :last-child button[type="submit"] {
+  min-height: 3rem;
 }
 
 .foot {
@@ -95,7 +109,7 @@
 }
 
 @media (max-width: 39.99rem) {
-  .way form > :last-child button {
+  .way form > :last-child button[type="submit"] {
     flex: 1 1 100%;
   }
 }

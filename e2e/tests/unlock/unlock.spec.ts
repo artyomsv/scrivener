@@ -5,7 +5,12 @@ import {
   VaultPaths,
 } from "../../fixtures/vaultPaths.ts";
 import { newCodeField, press, showCode } from "../setup/setup.ts";
-import { codeField, enterTestCode, openUnlock } from "./unlock.ts";
+import {
+  codeField,
+  enterTestCode,
+  openKeyFields,
+  openUnlock,
+} from "./unlock.ts";
 
 const ID = "00000000-0000-4000-8000-000000000000";
 const TAGS = { tag: ["@pr", "@no-repeat", "@FR-02", "@NFR-67"] };
@@ -47,6 +52,40 @@ test(
     expect(await vaultCode.places()).toEqual([]);
     goOn();
     await expect(page).toHaveURL(new RegExp(`/documents/${ID}$`));
+    expect(await vaultCode.places()).toEqual([]);
+    expect(paths.calls.slice(before)).toEqual([...KEY_CALLS, ...KEY_CALLS]);
+  },
+);
+
+test(
+  "T-VCO-12 the 9 fields of the unlock page keep a key nowhere, also after an error",
+  TAGS,
+  async ({ page, vaultCode }) => {
+    const paths = new VaultPaths();
+    await paths.start(page);
+    await turnOnPages(page);
+    await page.goto("/setup");
+    await showCode(page);
+    // An unlock takes both kinds in these fields, and this page knows only a vault code.
+    await vaultCode.readFrom(newCodeField(page));
+    paths.lock();
+    await page.goto("/unlock");
+    const fields = await openKeyFields(page);
+    const before = paths.calls.length;
+
+    await vaultCode.enterKey(fields, "typing");
+    expect(await vaultCode.places()).toEqual(["field"]);
+    paths.refuseOnce({ code: "unlock_failed", status: 422 });
+    await press(page, "Unlock with the recovery key");
+    await expect(page.getByRole("main")).toContainText(
+      "Is it an older paper? Use the newest one.",
+    );
+    await expect(fields.first()).toBeFocused();
+    expect(await vaultCode.places()).toEqual([]);
+
+    await vaultCode.enterKey(fields, "paste");
+    await fields.last().press("Enter");
+    await expect(page).toHaveURL((url) => url.pathname === "/");
     expect(await vaultCode.places()).toEqual([]);
     expect(paths.calls.slice(before)).toEqual([...KEY_CALLS, ...KEY_CALLS]);
   },
