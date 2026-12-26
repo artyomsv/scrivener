@@ -17,7 +17,7 @@ final class NewMethodRules {
      *
      * @param all the methods of the own vault. So the ID of another user is the same as none
      */
-    static Decision<Optional<MethodId>> unfinished(
+    static Decision<Optional<StoredMethod>> unfinished(
             MethodKind kind, Optional<MethodId> replaces, List<StoredMethod> all) {
         List<StoredMethod> ofKind = all.stream().filter(one -> one.kind() == kind).toList();
         Optional<ErrorCode> fault =
@@ -29,12 +29,13 @@ final class NewMethodRules {
         if (fault.isPresent()) {
             return new Refused<>(fault.get());
         }
-        Optional<StoredMethod> old =
-                ofKind.stream().filter(one -> one.state() != MethodState.ACTIVE).findFirst();
-        // Its paper can exist, so only a new vault key ends it. That needs the open vault.
-        return old.filter(one -> one.state() == MethodState.ENROLLED).isPresent()
-                ? new Refused<>(ErrorCode.VAULT_LOCKED)
-                : new Permitted<>(old.map(StoredMethod::id));
+        return new Permitted<>(
+                ofKind.stream().filter(one -> one.state() != MethodState.ACTIVE).findFirst());
+    }
+
+    /** Its paper can exist, so only a new vault key ends it. That needs the open vault. */
+    static boolean needsNewKey(StoredMethod unfinished) {
+        return unfinished.state() == MethodState.ENROLLED;
     }
 
     private static Optional<ErrorCode> faultOf(

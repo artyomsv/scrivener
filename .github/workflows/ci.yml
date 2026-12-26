@@ -144,6 +144,9 @@ jobs:
       - name: The script for checks at the same time finds planted faults
         if: ${{ !cancelled() }}
         run: ci/test-timed.sh
+      - name: The loader of foreign images finds planted faults
+        if: ${{ !cancelled() }}
+        run: ci/test-foreign-images.sh
       - name: The search for a vault code in a log finds planted ones
         if: ${{ !cancelled() }}
         run: node --test --test-reporter=spec ci/code-in-log.test.mjs
@@ -306,6 +309,8 @@ jobs:
         with:
           persist-credentials: false
       - uses: $/.github/actions/setup-java
+      - name: Load the images of the tests
+        run: ci/foreign-images.sh postgres ryuk seaweedfs temurin-jre
       - name: Tests that start containers
         env:
           PART: ${{ matrix.part }}
@@ -417,7 +422,9 @@ jobs:
       # Deletes docs/ and other paths of this folder, see ci/no-image-input.
       - name: Build the images of the local stack
         if: matrix.part != 'windows'
-        run: ci/build.sh
+        run: >-
+          ci/timed.sh "Build the outputs and the images" ci/build.sh --
+          "Load the images of the stack" ci/foreign-images.sh postgres seaweedfs
       - name: The tests of this part are green and find planted faults
         env:
           PART: ${{ matrix.part }}
@@ -442,7 +449,7 @@ jobs:
       - name: The frame of the browser tests finds planted faults
         id: browser-frame
         if: ${{ !cancelled() }}
-        run: ci/test-browser-frame.sh "$RUNNER_TEMP/browser-frame"
+        run: ci/foreign-images.sh nginx && ci/test-browser-frame.sh "$RUNNER_TEMP/browser-frame"
       # Part 11, section 7.8. A finding stops the upload and does not change the result of the tests.
       - name: Check the browser reports before the upload
         id: browser-reports
