@@ -15,6 +15,7 @@ import {
   type KeyFields,
   RecoveryKeyInput,
 } from "./RecoveryKeyInput";
+import { useKeyScan } from "./useKeyScan";
 import type { CheckStarter, VaultCodeProblem } from "./vaultCode";
 import styles from "./VaultCodeForm.module.css";
 
@@ -115,6 +116,16 @@ export function RecoveryKeyForm({
   const fields = useRef<KeyFields>(null);
   const [isBusy, setBusy] = useState(false);
   const [stop, setStop] = useState<Stop | null>(null);
+  const isOff = isBusy || isBlocked;
+  const scan = useKeyScan(
+    text(use === "TEST" ? "recovery_key.scan_long" : "recovery_key.scan"),
+    (groups) => {
+      setStop(null);
+      fields.current?.put(groups);
+    },
+  );
+  // Else a new picture could change the key while its check runs.
+  const scanButton = !isOff && scan.button;
 
   // The fields were off during the check, so the browser took their focus away.
   useEffect(() => {
@@ -144,7 +155,8 @@ export function RecoveryKeyForm({
       noValidate
       onSubmit={(event) => {
         event.preventDefault();
-        if (isBusy || isBlocked) return;
+        if (isOff) return;
+        scan.end();
         setBusy(true);
         setStop(null);
         onSubmit?.();
@@ -160,17 +172,21 @@ export function RecoveryKeyForm({
               : (problemText(text, stop.problem, faultText) ?? undefined)
           }
           wrongFields={stop?.wrongFields ?? []}
-          disabled={isBusy || isBlocked}
+          disabled={isOff}
           onEdit={() => {
             setStop(null);
+            scan.forget();
           }}
         />
+        {!isOff && scan.view}
+        {submitLabel === undefined && scanButton}
       </div>
       {submitLabel !== undefined && (
         <div className={styles["actions"]}>
-          <Button kind="primary" type="submit" busy={isBusy || isBlocked}>
-            {isBusy || isBlocked ? (busyLabel ?? submitLabel) : submitLabel}
+          <Button kind="primary" type="submit" busy={isOff}>
+            {isOff ? (busyLabel ?? submitLabel) : submitLabel}
           </Button>
+          {scanButton}
           {children}
         </div>
       )}

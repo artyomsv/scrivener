@@ -1,0 +1,10 @@
+/* The reference has no picture of an open camera. The frame is the one of the fields. */
+.camera {
+  display: block;
+  width: 100%;
+  max-width: 24rem;
+  aspect-ratio: 4 / 3;
+  border: 2px solid var(--color-ink);
+  background: var(--color-surface);
+  object-fit: contain;
+}

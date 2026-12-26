@@ -21,6 +21,8 @@ export interface KeyFields {
   /** The text of each field, for the check only. */
   read: () => string[];
   empty: () => void;
+  /** The groups from a QR code. They take the place of each typed text. */
+  put: (groups: readonly string[]) => void;
   /** The first field is 0. */
   focus: (field: number) => void;
 }
@@ -42,7 +44,8 @@ function fieldsOf(box: HTMLElement | null): HTMLInputElement[] {
 
 /**
  * The 9 fields for the key from the paper (part 08, page P02). As in the form for the vault code, no text
- * of a field is in the state of React, and the app never fills a field itself.
+ * of a field is in the state of React. The app fills a field only with a pasted text or with a QR code that
+ * the person holds in front of the camera.
  */
 export function RecoveryKeyInput({
   ref,
@@ -65,6 +68,14 @@ export function RecoveryKeyInput({
       read: () => fieldsOf(box.current).map(({ value }) => value),
       empty: () => {
         for (const field of fieldsOf(box.current)) field.value = "";
+      },
+      put: (groups) => {
+        const all = fieldsOf(box.current);
+        all.forEach((field, index) => {
+          field.value = groups[index] ?? "";
+        });
+        // As after a paste: Enter sends the key.
+        all.at(-1)?.focus();
       },
       focus: (field) => {
         fieldsOf(box.current)[field]?.focus();

@@ -68,6 +68,8 @@ updates:
         applies-to: security-updates
         patterns: ["*"]
 
+  # "qr" in ui sees the recovery key. A person reads all of its new code before a new version comes in,
+  # and ui/src/session/qrLibrary.test.ts is red until then (part 08, section 5).
   - package-ecosystem: npm
     directories:
       - /ui
