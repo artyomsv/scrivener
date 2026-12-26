@@ -19,10 +19,6 @@ public record YearPapers(YearFacts facts, int openDuplicates, int withoutType) {
 
     @Override
     public String toString() {
-        return "YearPapers[open duplicates "
-                + openDuplicates
-                + ", without type "
-                + withoutType
-                + "]";
+        return "YearPapers[]";
     }
 }
