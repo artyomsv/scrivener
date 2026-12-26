@@ -809,7 +809,7 @@ All errors under `/api`, `/internal` and `/job` use `application/problem+json` (
 | 422 | `too_many_files` | Upload limit |
 | 422 | `vault_full` | Size or document limit of the vault |
 | 422 | `too_many_documents` | More documents than an agent run allows |
-| 422 | `year_not_supported` | The pack has no return for this year |
+| 422 | `year_not_supported` | The pack has no return for this year, does not take this year at all, or is not enabled |
 | 423 | `vault_locked` | The vault is not open in this browser. The UI shows the unlock page, never the login |
 | 429 | `too_many_requests` | With `Retry-After` |
 | 429 | `ai_limit_reached` | Monthly AI limit |
@@ -893,7 +893,7 @@ Prefix of all own keys: `docvault.` in YAML, `DOCVAULT_` in the environment (`do
 | `docvault.db.app.*`, `docvault.db.worker.*` | Two connection pools: `url`, `ca` and `password-file`. No default | 02 |
 | `docvault.db.migrate.*` | Address, CA and password file. Only for the command `migrate`, never for the running service | 02 |
 | `docvault.login.*` | The login with Keycloak: `url` of the realm, `ca` and `secret-file` of the client `docvault-web`. No default | 01 |
-| `docvault.storage.*` | S3 address, region, CA, buckets, access | 02 |
+| `docvault.storage.*` | The live S3 storage: `endpoint`, `region`, `key-id`, `secret-file` (path of the file with the secret half of the key), `buckets.vault`, `buckets.control`. No default. `ca`: optional | 02, 05 |
 | `docvault.retention.*` | Retention times | 02 |
 | `docvault.web.*` | Paging, idempotency, polling | 03 |
 | `docvault.jobs.*` | Internal port, lease, tries, pauses, parallel jobs | 04 |
