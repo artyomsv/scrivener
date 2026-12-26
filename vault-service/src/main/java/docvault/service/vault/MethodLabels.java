@@ -13,8 +13,6 @@ import docvault.service.vault.dao.DataKeyDao;
 import docvault.service.vault.dao.UnlockMethodDao;
 import docvault.service.vault.dao.VaultDao;
 import docvault.service.vault.dao.VaultRef;
-import docvault.service.web.ErrorCode;
-import docvault.service.web.Refusal;
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
 import java.util.HashMap;
@@ -83,16 +81,12 @@ class MethodLabels {
         return labels;
     }
 
-    /** The label and the number of one method, whatever the others have. */
-    Optional<UnlockMethodContentV1> one(Tx tx, VaultRef vault, OpenVault open, MethodId id) {
-        return row(tx, vault, id)
-                .map(row -> read(open, row).orElseThrow(MethodLabels::notReadable));
-    }
-
+    /**
+     * A damaged content is named in the view, as in {@link #all}. No other label is read, so none
+     * can stop it.
+     */
     MethodView view(Tx tx, VaultRef vault, OpenVault open, StoredMethod method) {
-        return one(tx, vault, open, method.id())
-                .map(content -> MethodView.of(method, content))
-                .orElseGet(() -> MethodView.of(method));
+        return MethodView.of(method, some(tx, vault, open, method.id()::equals));
     }
 
     /**
@@ -233,10 +227,6 @@ class MethodLabels {
                                         key.epoch()))
                         .orElseGet(() -> new LockedRecord(id, 0, content, null, 0));
         return records.openIfWhole(open, FORMAT, record);
-    }
-
-    private static Refusal notReadable() {
-        return new Refusal(ErrorCode.INTERNAL_ERROR);
     }
 
     private static LockContext.Content context(VaultRef vault, DataKeyName name) {
