@@ -173,6 +173,40 @@ def test_a_hidden_sign_does_not_join_two_numbers() -> None:
 
 
 @pytest.mark.covers("FR-22")
+@pytest.mark.parametrize(
+    ("turn", "x", "y"),
+    [
+        ("1 0 0 1", 100, 700),
+        ("0 1 -1 0", 200, 100),
+        ("-1 0 0 -1", 500, 300),
+        ("0 -1 1 0", 200, 700),
+    ],
+)
+def test_the_sign_of_a_note_is_no_digit_of_an_amount(turn: str, x: int, y: int) -> None:
+    page = (
+        text(x, y, LINE, turn=turn)
+        + f"BT /F 10 Tf {turn} 300 400 Tm (100) Tj /F 6 Tf 4 Ts (2) Tj ET\n".encode()
+    )
+
+    assert "100 2" in [words for _, words in blocks(read(pdf(page)))]
+
+
+@pytest.mark.covers("FR-22")
+@pytest.mark.parametrize("size", [8, 10, 14])
+def test_a_sign_beside_a_label_stays_in_its_row(size: int) -> None:
+    rows = b"".join(
+        text(50, 700 - 14 * at, "TEST-label")
+        + text(105, 703.4 - 14 * at, "2", size=6)
+        + text(300, 700 - 14 * at, f"0.0{at}", size=size)
+        for at in range(5)
+    )
+
+    assert blocks(read(pdf(rows))) == [
+        ("TABLE", "\n".join(f"TEST-label 2\t0.0{at}" for at in range(5)))
+    ]
+
+
+@pytest.mark.covers("FR-22")
 def test_a_font_with_bad_heights_keeps_the_rows() -> None:
     """Its letters go 15 points up and 9 down, but the lines are only 12 points apart."""
     font = (

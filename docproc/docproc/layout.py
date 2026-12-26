@@ -6,15 +6,16 @@ in points on the upright page, and y goes down.
 
 import heapq
 import math
+import re
 from collections.abc import Iterable, Iterator, Sequence
 from dataclasses import dataclass, field
 
-from docproc.page_text import Block, Kind, Line, Word, lines_of
+from docproc.page_text import SMALL_SIGN, Block, Kind, Line, Word, lines_of
 from docproc.places import Box, around, quarter
 from docproc.text_layer import Character, Layer
 
 # In heights of the text.
-SAME_LINE = 0.35  # between the lines on which two words stand
+SAME_LINE = 0.35  # between the lines on which two words stand, of the lower one
 SAME_CELL = 0.7  # between two words side by side
 SAME_NUMBER = 0.3  # between two numbers: they can be two amounts in two columns
 SAME_BLOCK = 0.7  # between two lines
@@ -34,6 +35,8 @@ MAX_PICTURES = 100
 
 _FOOT = 0.2  # the part of the height that is under the line
 _SHORT = 3  # letters beside a number, like a currency
+# 1 000.00 is one number. A font with a fixed width has a wide gap in it.
+_BEGIN, _NEXT = re.compile(r"\D?\d{1,3}"), re.compile(r"\d{3}(\D.*)?")
 _STEPS = 200  # places where a gap between two columns of text can be
 _BULLETS = frozenset("•◦‣▪■●∙·")
 _SIGNS = _BULLETS | frozenset("-*\u2013\u2014")
@@ -112,17 +115,27 @@ def _piece(words: list[Word], size: tuple[float, float]) -> _Piece:
 def _rows(pieces: Iterable[_Piece]) -> list[_Row]:
     """The pieces on one line, from left to right. Pieces with a small gap between them become one."""
     rows: list[_Row] = []
-    # The largest piece of the last row. A small raised sign does not say where the line is.
-    large: _Piece | None = None
+    largest: list[_Piece] = []  # of each row
     for piece in sorted(pieces, key=lambda one: one.base):
-        height = max(piece.height, large.height) if large else 0
-        if large and piece.base - large.base <= SAME_LINE * height:
+        if rows and _is_on_line(largest[-1], piece):
             rows[-1].append(piece)
-            large = max(large, piece, key=lambda one: one.height)
+            largest[-1] = max(largest[-1], piece, key=lambda one: one.height)
         else:
             rows.append([piece])
-            large = piece
+            largest.append(piece)
+        if len(rows) > 1 and _is_raised(largest[-2], largest[-1]):
+            rows[-2:] = [rows[-2] + rows[-1]]
+            del largest[-2]
     return [_joined(sorted(row, key=lambda one: one.box[0])) for row in rows]
+
+
+def _is_on_line(above: _Piece, below: _Piece) -> bool:
+    return below.base - above.base <= SAME_LINE * below.height
+
+
+def _is_raised(above: _Piece, below: _Piece) -> bool:
+    """A small sign of a note is higher than the line to which it belongs."""
+    return above.height < SMALL_SIGN * below.height and _is_on_line(above, below)
 
 
 def _joined(row: _Row) -> _Row:
@@ -130,7 +143,7 @@ def _joined(row: _Row) -> _Row:
     end = 0.0
     for piece in row:
         height = min(piece.height, groups[-1][1][-1][3] - groups[-1][1][-1][1]) if groups else 0
-        numbers = groups and _is_number(groups[-1][0][-1]) and _is_number(piece.words[0])
+        numbers = groups and _are_two_numbers(groups[-1][0][-1].text, piece.words[0].text)
         if groups and piece.box[0] - end <= (SAME_NUMBER if numbers else SAME_CELL) * height:
             groups[-1][0].extend(piece.words)
             groups[-1][1].append(piece.box)
@@ -141,8 +154,10 @@ def _joined(row: _Row) -> _Row:
     return [_Piece(words, around(boxes)) for words, boxes in groups]
 
 
-def _is_number(word: Word) -> bool:
-    return any(map(str.isdigit, word.text)) and not any(map(str.isalpha, word.text))
+def _are_two_numbers(one: str, other: str) -> bool:
+    return all(
+        any(map(str.isdigit, word)) and not any(map(str.isalpha, word)) for word in (one, other)
+    ) and not (_BEGIN.fullmatch(one) and _NEXT.fullmatch(other))
 
 
 def _usual_height(pieces: Sequence[_Piece]) -> float:

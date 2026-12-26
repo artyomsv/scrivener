@@ -9,12 +9,13 @@ from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 from typing import Any, Literal
 
-from docproc.places import Box, Sheet, around
+from docproc.places import Box, Sheet, around, quarter
 from docproc.text_layer import UNKNOWN, Character
 
 MAX_CHARACTERS = 200_000
 MAX_WORDS = 50_000
 MIN_GAP = 0.1  # of the size of the text
+SMALL_SIGN = 0.8  # of the size of the sign beside it
 
 _SOFT_HYPHEN = "\u00ad"
 
@@ -100,7 +101,9 @@ def lines_of(characters: Iterable[Character], sheet: Sheet) -> list[Line]:
             visible += 1
             if visible > MAX_CHARACTERS:
                 raise TooMuchText
-            if after_hidden and parts and _is_apart(parts[-1], one):
+            if parts and (
+                (after_hidden and _is_apart(parts[-1], one)) or _is_raised(parts[-1], one)
+            ):
                 end_word()
             after_hidden = False
             parts.append(one)
@@ -114,6 +117,18 @@ def _is_apart(one: Character, other: Character) -> bool:
     """A hidden sign between two numbers leaves a gap that a person sees."""
     (a0, b0, a1, b1), (c0, d0, c1, d1) = around([one.box]), around([other.box])
     return max(c0 - a1, a0 - c1, d0 - b1, b0 - d1) > MIN_GAP * one.size
+
+
+def _is_raised(one: Character, other: Character) -> bool:
+    """The sign of a note behind an amount is no digit of it. It is smaller and on another height."""
+    small, large = sorted((one.size, other.size))
+    return small < SMALL_SIGN * large and abs(_foot(one) - _foot(other)) > MIN_GAP * large
+
+
+def _foot(one: Character) -> float:
+    """The lower edge as a reader of the line sees it. A larger number is higher."""
+    x0, y0, x1, y1 = around([one.box])
+    return {90: -x1, 180: -y1, 270: x0}.get(quarter(one.angle) or 0, y0)
 
 
 def build(blocks: Iterable[Block]) -> PageText:

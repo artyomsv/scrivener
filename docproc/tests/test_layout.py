@@ -218,6 +218,23 @@ def test_two_amounts_with_a_small_gap_are_two_cells(gap: float, cells: int) -> N
     assert len(text.split("\n")[0].split("\t")) == cells + 1
 
 
+@pytest.mark.parametrize("amounts", [("1", "000.00"), ("-1", "000.00"), ("(1", "000.00)")])
+def test_an_amount_with_a_space_is_one_cell(amounts: tuple[str, str]) -> None:
+    """In a font with a fixed width, the space is as wide as a digit."""
+    first, second = amounts
+    rows = table(*[[(50, "a"), (200, first), (205 + 5 * len(first), second), (300, "0.01")]] * 2)
+    ((_, text),) = found(*rows)
+
+    assert text.split("\n")[0] == f"a\t{first} {second}\t0.01"
+
+
+def test_a_small_line_under_a_large_amount_is_another_line() -> None:
+    assert found(line(50, 100, "0.01", 18), line(50, 119, "0.02", 6)) == [
+        ("TITLE", "0.01"),
+        ("TEXT", "0.02"),
+    ]
+
+
 @pytest.mark.covers("FR-22")
 @pytest.mark.parametrize("size", [8, 10, 20])
 def test_a_raised_sign_or_a_large_amount_stays_on_its_line(size: float) -> None:
@@ -227,7 +244,9 @@ def test_a_raised_sign_or_a_large_amount_stays_on_its_line(size: float) -> None:
         return line(x, base - high * 0.8, words, high)
 
     rows = [
-        on(50, base, "TEST-fee", 10) + on(94, base - 3.4, "1", 6) + on(300, base, f"0.0{at}", size)
+        on(50, base, "TEST-fee", 10)
+        + on(94, base - 3.4, "1", 6)
+        + on(300, base - 0.02, f"0.0{at}", size)
         for at, base in enumerate((100, 122))
     ]
     ((kind, text),) = found(*rows)
