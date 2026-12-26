@@ -86,7 +86,7 @@ public class RequestSessions {
             return isOpen;
         }
         dormant.open(context, login, name);
-        return sql.asUser(tx -> use(tx, name, idleEnd));
+        return Optional.of(true);
     }
 
     /** Empty when this login has no such session, or when it has ended. */
@@ -111,7 +111,7 @@ public class RequestSessions {
                 .flatMap(name ->
                         sql.asUser(tx ->
                                 sessions.valid(tx, name.lookupId(), name.sid())
-                                        .filter(StoredSession::hasKeyOfItsVault)
+                                        .filter(vaults::isOpen)
                                         .map(StoredSession::ends)));
     }
 

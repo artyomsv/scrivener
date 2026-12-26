@@ -104,7 +104,7 @@ public class VaultSessionDao {
                    (SELECT v.epoch FROM vault.vault v WHERE v.id = vault_id) AS vault_epoch
               FROM session.vault_session
              WHERE lookup_id = ? AND sub = current_setting('docvault.sub') AND sid = ?
-               AND now() < least(idle_ends_at, total_ends_at)
+               AND now() < total_ends_at + interval '1 day'
             """;
 
     /** Rounded up, so after this time the last session has really ended. */
@@ -124,7 +124,7 @@ public class VaultSessionDao {
                SET last_active_at = now(),
                    idle_ends_at = least(now() + make_interval(secs => ?), total_ends_at)
              WHERE lookup_id = ? AND sub = current_setting('docvault.sub') AND sid = ?
-               AND now() < least(idle_ends_at, total_ends_at)
+               AND now() < total_ends_at + interval '1 day'
                AND least(now() + make_interval(secs => ?), total_ends_at)
                    > idle_ends_at + interval '15 seconds'
             RETURNING idle_ends_at, total_ends_at

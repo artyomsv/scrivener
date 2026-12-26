@@ -48,7 +48,6 @@ class SessionList {
                     lock.logged(tx, List.of(found.ended()));
                     return found;
                 });
-        lock.dropWithoutSession(chosen.ended().vault());
         if (chosen.isOfThisBrowser()) {
             VaultCookie.delete(context);
         }

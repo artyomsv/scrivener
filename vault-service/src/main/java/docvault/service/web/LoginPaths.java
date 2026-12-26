@@ -23,10 +23,7 @@ class LoginPaths {
         Route route = Route.of(context.request().path());
         boolean permitted =
                 switch (route) {
-                    case AUTH_LOGIN ->
-                            isGet(context)
-                                    && hasQuery(context, "prompt=login")
-                                    && (!hasAnyQuery(context) || isNotFromAnotherSite(context));
+                    case AUTH_LOGIN -> isGet(context) && hasQuery(context, "prompt=login");
                     case AUTH_CALLBACK -> isGet(context);
                     case AUTH_LOGOUT ->
                             isGet(context)

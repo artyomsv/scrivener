@@ -112,14 +112,14 @@ class DormantSessions {
                         ? openKey(tx, ref, session.get(), login, name, sessionSecret)
                         : Optional.empty();
         if (found.isEmpty()) {
-            return fail(tx, ref, name, ErrorCode.VAULT_LOCKED);
+            return new Failed(ref.id(), ErrorCode.VAULT_LOCKED);
         }
         KeyBytes vaultKey = found.get();
         vaultKeys.add(vaultKey);
         if (!proofs.isRight(tx, vaultKey) || vaults.hasOtherKey(ref, vaultKey)) {
             Outcome failed = fail(tx, ref, name, ErrorCode.METHOD_LIST_DAMAGED);
             log.add(tx, alarmLine(session.get().id().value()));
-            return failed;
+            throw new Refusal(ErrorCode.METHOD_LIST_DAMAGED);
         }
         return new Right(ref, vaultKey);
     }

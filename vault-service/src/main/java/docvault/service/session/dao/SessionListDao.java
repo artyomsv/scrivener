@@ -24,7 +24,7 @@ public class SessionListDao {
     private static final String LIST =
             """
             SELECT id, device_type, created_at, last_active_at, idle_ends_at, total_ends_at,
-                   (lookup_id = ? AND sid = ?) AS is_of_this_browser
+                   (lookup_id = ? AND ? <> '') AS is_of_this_browser
               FROM session.vault_session
              WHERE sub = current_setting('docvault.sub')
                AND now() < least(idle_ends_at, total_ends_at)
@@ -39,7 +39,7 @@ public class SessionListDao {
             RETURNING id, vault_id, lookup_id = ? AS is_of_this_browser,
                       CASE WHEN total_ends_at <= now() THEN 'TOTAL'
                            WHEN idle_ends_at <= now() THEN 'IDLE'
-                           ELSE 'USER_ENDED_SESSION' END AS reason
+                           ELSE 'USER_LOCK' END AS reason
             """;
 
     /**
