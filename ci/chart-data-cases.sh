@@ -95,7 +95,7 @@ test/log-clean > kube-system/kube-dns:53
 test/vault-service > kube-system/kube-dns:53
 test/web > kube-system/kube-dns:53
 test/web > test/vault-service:8443' | cat - <(printf 'out test/%s\n' 'vault-service > 192.0.2.10/32:5432' \
-    'vault-service > 192.0.2.20/32:443' 'backup > 192.0.2.10/32:5432' 'backup > 192.0.2.30/32:443' 'backup > 192.0.2.40/32:443' \
+    'vault-service > 192.0.2.20/32:443' 'vault-service > 192.0.2.30/32:443' 'backup > 192.0.2.10/32:5432' 'backup > 192.0.2.30/32:443' 'backup > 192.0.2.40/32:443' \
     'log-clean > 192.0.2.10/32:5432') | LC_ALL=C sort)" \
     "$(rules production)"
   "$yq" '.login.url = "https://id.invalid:8444/realms/docvault"' "$work/values.yaml" >"$work/login-values.yaml"
@@ -135,6 +135,7 @@ plant_data_faults() {
   plant "$title" "$network" '/"db-init" $data "s3"/s/"db-init"/"web"/'
   plant "$title" "$network" '0,/^          protocol: TCP$/s//&\n    - {}/'
   plant "with services outside the cluster, only their addresses are open" "$network" 's/cidr: {{ . | quote }}/cidr: 0.0.0.0\/0/'
+  plant "with services outside the cluster, only their addresses are open" "$network" 's/(list "vault-service" "storage"/(list "web" "storage"/'
   plant "the rule for a Keycloak outside has the port of its address" "$network" 's/(include "docvault.loginPort" .)/443/'
   plant "database: '0.0.0.0/1' is no small range" values.schema.json 's/(\[89\]|/([0-9]|/'
   plant "nobody forgets who may reach web" values.schema.json '/"minProperties": 1/d'

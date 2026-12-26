@@ -166,6 +166,7 @@ named() { # name of the Secret
 }
 
 test_secrets() {
+  local storage='.[] | select(.kind == "Deployment") | .. | objects | select(.name? | strings | startswith("DOCVAULT_STORAGE_")) | .value'
   same "the migration secret is only in the init container" "migrate:init, named 1 times" \
     "$(who docvault-db-migrate), named $(named docvault-db-migrate) times"
   same "the password of docvault_app is only in vault-service" "vault-service, named 1 times" \
@@ -175,6 +176,16 @@ test_secrets() {
   same "vault-service knows the file of the corpus key" "/run/secrets/corpus_signing_key corpus_signing_key" \
     "$(ask '(.. | objects | select(.name? == "DOCVAULT_CORPUS_SIGNING_KEY") | .value),
       (.. | objects | select(.secret?.name? == "docvault-corpus-signing-key") | .secret.items[].path)')"
+  same "the S3 key app is only in vault-service" "vault-service, named 1 times" \
+    "$(who docvault-s3-app), named $(named docvault-s3-app) times"
+  same "vault-service knows its storage" "https://s3.invalid us-east-1 app /run/secrets/s3_app vault control" \
+    "$(ask "$storage")"
+  same "vault-service knows the CA of its storage" \
+    "https://s3.test-data.svc.cluster.local:8333 us-east-1 /run/secrets/storage_ca app /run/secrets/s3_app vault control" \
+    "$(objects=bundled ask "$storage")"
+  same "the storage gives its files under the names that vault-service knows" "s3_app storage_ca" \
+    "$(objects=bundled ask '.[] | select(.kind == "Deployment") | .. | objects
+      | select(.secret?.name? | IN("docvault-s3-app", "docvault-storage-ca")) | .secret.items[].path')"
   same "the login secret is only in vault-service" "vault-service, named 1 times" \
     "$(who docvault-login-client), named $(named docvault-login-client) times"
   same "vault-service knows the files of the login" "/run/secrets/login_ca login_ca /run/secrets/oidc_web oidc_web" \
@@ -224,9 +235,9 @@ test_values() {
   required="database.host ingress login.url publicHost secrets.corpusSigningKey secrets.databaseApp secrets.databaseCa"
   required+=" secrets.databaseMigrate secrets.databaseWorker secrets.loginCa secrets.loginClient secrets.serviceCa secrets.vaultServiceTls secrets.webTls"
   required+=" release release.manifestVersion release.version release.commit release.images"
-  required+=" secrets.databaseBackup secrets.databaseKeycloakBackup secrets.databaseLogClean secrets.storageBackupRead"
+  required+=" secrets.databaseBackup secrets.databaseKeycloakBackup secrets.databaseLogClean secrets.storageBackupRead secrets.storageApp"
   required+=" secrets.storageBackupStatus secrets.backupPlace secrets.backupRecipient"
-  required+=" storage.endpoint storage.provider storage.backupReadKeyId storage.backupStatusKeyId"
+  required+=" storage.endpoint storage.provider storage.backupReadKeyId storage.backupStatusKeyId storage.region storage.appKeyId"
   required+=" backup.endpoint backup.provider backup.keyId backup.bucket backup.controlBucket"
   # "brand.name" and "bundled.enabled" have a default.
   # shellcheck disable=SC2086 # One word for each value.
@@ -342,6 +353,10 @@ if [[ -z ${CHART:-} ]]; then
   plant "the password of docvault_app is only in vault-service" "$service" 's/secrets.databaseMigrate/secrets.databaseApp/'
   plant "the corpus key is only in vault-service" "$service" 's/secrets.databaseMigrate/secrets.corpusSigningKey/'
   plant "vault-service knows the file of the corpus key" "$service" '/DOCVAULT_CORPUS_SIGNING_KEY/,+1d'
+  plant "the S3 key app is only in vault-service" "$service" 's/secrets.databaseMigrate/secrets.storageApp/'
+  plant "vault-service knows its storage" "$service" '/DOCVAULT_STORAGE_REGION/,+1d'
+  plant "vault-service knows the CA of its storage" "$service" 's|value: /run/secrets/storage_ca|value: /run/secrets/tls_ca|'
+  plant "the storage gives its files under the names that vault-service knows" "$service" 's/"s3_app"/"TEST"/'
   plant "the login secret is only in vault-service" "$service" 's/secrets.databaseMigrate/secrets.loginClient/'
   plant "vault-service knows the files of the login" "$service" '/DOCVAULT_LOGIN_CA/,+1d'
   plant "vault-service knows the files of the login" "$service" 's/path: oidc_web/path: TEST/'

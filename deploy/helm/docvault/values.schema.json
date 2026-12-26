@@ -98,18 +98,22 @@
       }
     },
     "storage": {
-      "description": "The live S3 storage. Only the backup jobs use it so far.",
+      "description": "The live S3 storage of vault-service. The backup jobs read it.",
       "type": "object",
       "additionalProperties": false,
       "required": [
         "endpoint",
+        "region",
         "provider",
+        "appKeyId",
         "backupReadKeyId",
         "backupStatusKeyId"
       ],
       "properties": {
         "endpoint": { "$ref": "#/$defs/endpoint" },
         "provider": { "$ref": "#/$defs/provider" },
+        "region": { "$ref": "#/$defs/region" },
+        "appKeyId": { "$ref": "#/$defs/keyId" },
         "backupReadKeyId": { "$ref": "#/$defs/keyId" },
         "backupStatusKeyId": { "$ref": "#/$defs/keyId" },
         "buckets": {
@@ -117,9 +121,9 @@
           "additionalProperties": false,
           "required": ["vault", "corpus", "control"],
           "properties": {
-            "vault": { "$ref": "#/$defs/bucket" },
-            "corpus": { "$ref": "#/$defs/bucket" },
-            "control": { "$ref": "#/$defs/bucket" }
+            "vault": { "$ref": "#/$defs/liveBucket" },
+            "corpus": { "$ref": "#/$defs/liveBucket" },
+            "control": { "$ref": "#/$defs/liveBucket" }
           }
         },
         "addressRanges": {
@@ -196,6 +200,7 @@
         "databaseBackup",
         "databaseKeycloakBackup",
         "databaseLogClean",
+        "storageApp",
         "storageBackupRead",
         "storageBackupStatus",
         "backupPlace",
@@ -215,6 +220,7 @@
         "databaseBackup": { "$ref": "#/$defs/secret" },
         "databaseKeycloakBackup": { "$ref": "#/$defs/secret" },
         "databaseLogClean": { "$ref": "#/$defs/secret" },
+        "storageApp": { "$ref": "#/$defs/secret" },
         "storageBackupRead": { "$ref": "#/$defs/secret" },
         "storageBackupStatus": { "$ref": "#/$defs/secret" },
         "storageCa": { "$ref": "#/$defs/secret" },
@@ -291,6 +297,14 @@
       "description": "The public half of an S3 key. The secret half is in a Secret.",
       "type": "string",
       "pattern": "^[A-Za-z0-9_-]{1,128}$"
+    },
+    "region": { "type": "string", "maxLength": 63, "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$" },
+    "liveBucket": {
+      "description": "No dot and no double hyphen: vault-service refuses such a name.",
+      "type": "string",
+      "minLength": 3,
+      "maxLength": 63,
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
     },
     "bucket": {
       "type": "string",

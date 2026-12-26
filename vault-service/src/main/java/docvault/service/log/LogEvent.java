@@ -16,6 +16,11 @@ public enum LogEvent {
     INSTANCE_LOCK_WAITS,
     INSTANCE_LOCK_TAKEN,
     INSTANCE_LOCK_LOST,
+
+    /** S3 does not answer, or not as it should. The service runs on and is not ready. */
+    STORAGE_AWAY,
+
+    STORAGE_BACK,
     REQUEST_ENDED,
 
     /** Only for a fault of our own, with the class of its cause. */

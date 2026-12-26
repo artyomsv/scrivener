@@ -631,7 +631,7 @@ services:
       DOCVAULT_PUBLIC_ORIGIN: ${DOCVAULT_PUBLIC_ORIGIN:?delete .env and run init.sh}
       DOCVAULT_PACKS_ENABLED: ch-zh-tax
       DOCVAULT_CORPUS_SIGNING_KEY: /run/secrets/corpus_signing_key
-    secrets: [corpus_signing_key, db_app, db_worker, oidc_web, tls_ca, tls_vault_service_crt, tls_vault_service_key]
+    secrets: [corpus_signing_key, db_app, db_worker, oidc_web, s3_app, tls_ca, tls_vault_service_crt, tls_vault_service_key]
     networks: [app, identity, data, jobs]
     depends_on:
       migrate: { condition: service_completed_successfully }
@@ -653,7 +653,7 @@ networks:
   ai-out: { name: docvault-ai-out }
 ```
 
-- A service gets a secret when its code reads it. `s3_app` and `oidc_accounts` come with their functions.
+- A service gets a secret when its code reads it. `oidc_accounts` comes with its function.
 - The health check asks `/q/health/ready` on port 9000 with `openssl s_client` and wants our CA and the right name. The small `wget` of the image cannot check a CA.
 - `web` has no health check: its image has no client for TLS. It starts last, so `up` ends when the app is ready.
 
@@ -819,6 +819,7 @@ Class `docvault.service.ops.StartupChecks`. Each check is a pure function with a
 | 14 | Each name under `docvault.features` is in the list of flags (section 12.1) | `feature_unknown` |
 | 15 | The access log of Quarkus is off. It can write real paths into a file, past the log handler (section 16.3) | `access_log_refused` |
 | 16 | The file of `docvault.corpus.signing-key` holds one key pair for P-256, and each file of `docvault.corpus.old-public-keys` holds one public key ([06, section 16.4](06-ai-analyst.md#164-signature)) | `corpus_key_not_valid` |
+| 17 | `docvault.storage.*` is complete: the address of S3 is `https`, the files of the CA and of the key are there and not empty | `storage_config_not_valid` |
 
 The log line is `start_refused` with the code in `failureCode`. A command that is not `migrate` also gives it, with the code `command_unknown`. Two more codes come from the two pools (02, section 2):
 
@@ -841,6 +842,7 @@ The log line is `start_refused` with the code in `failureCode`. A command that i
   - Each answer schema has the portable form (06, section 8.1).
   - IDs that depend on a year or on the facts of a user are not known at the start. T-PAC-01 and rule 5 of README 16 look at them.
 
+- **Check 17** sends nothing. The secret half of the key comes only from the file of `docvault.storage.secret-file`: there is no other key for it, and no line of the log repeats a value. Without `docvault.storage.ca` the public CAs of the image count (05, section 4). A file of a CA without a certificate is a fault. **S3 may be away at the start:** then the service starts, is not ready, and says it in the log (section 14.3).
 - **Checks 8 to 10** read what the kernel says about this process. What cannot be read is refused.
   - They are warnings (`start_warned` with the same code) in a test of Quarkus and errors in each image. The build fixes this mode in the program. So `QUARKUS_PROFILE=test` changes nothing in an image.
   - Check 8 reads `/proc/self/mountinfo`. The root needs the option `ro`, and `/tmp` needs its own mount of the type `tmpfs`.
@@ -911,7 +913,8 @@ The stages `test` and `owner` are two releases with own namespaces, databases, b
 - **No two backups at the same time.** `backup.sh` has no lock. `concurrencyPolicy: Forbid` keeps a job from running beside itself. For the two jobs, and for one that a person starts by hand from a CronJob, each backup pod has a rule against each other backup pod (`podAntiAffinity`). Its place is the node label `kubernetes.io/os`, which all nodes share. So the cluster takes one backup pod at a time, and the next one waits. This needs no API token. `ci/test-cluster.sh` starts both at once.
 - **Time limits (T).** The daily backup ends after 12 h, the one on request after 6 h, `log-clean` after 1 h, the time of waiting included. A job that hangs therefore does not stop the next ones for ever. A daily start that was missed is made up within 12 h.
 - **A failed daily run has its own sign.** The daily jobs try two times again, then the job stays as failed; the last three are kept. The status file has the entry `daily_run`, which an extra dump does not renew (section 20.2).
-- A stage gives `storage` (the live S3 storage), `backup` (the backup place), and the names of the Secrets. The key IDs are plain values, the secrets of the keys are not. The public key of `age` is in a Secret too, because the chart makes no other place for a file. `secrets.storageCa` is only for storages without a public certificate, and holds the CAs of both.
+- A stage gives `storage` (the live S3 storage), `backup` (the backup place), and the names of the Secrets. The key IDs are plain values, the secrets of the keys are not. The public key of `age` is in a Secret too, because the chart makes no other place for a file. `secrets.storageCa` is only for storages without a public certificate, and holds the CAs of both. `vault-service` gets it too.
+- `vault-service` gets the endpoint, the region, the buckets `vault` and `control`, `storage.appKeyId` and the Secret `secrets.storageApp`, as `docvault.storage.*`. No other pod gets this Secret, and `vault-service` gets no backup key.
 - With `bundled.enabled`, the backup lies in the bundled storage. This is only a trial of the job.
 
 **Login.** A stage gives `login.url`, the address of the realm, and the names of two Secrets: `secrets.loginCa` with the CA of Keycloak and `secrets.loginClient` with the secret of the client `docvault-web`. Only the container `vault-service` gets them, as `docvault.login.*` (part 01, section 12).
@@ -949,7 +952,11 @@ Probes of `vault-service` on port 9000 with HTTPS. `web` has only port 8443: its
 |---|---|---|
 | start | `/q/health/started` | Start-up checks done; max 5 min (T) |
 | ready | `/q/health/ready` | PostgreSQL, S3, instance lock. **Not** Keycloak and not the AI provider: their failure must not stop reading of an open vault |
-| live | `/q/health/live` | Process answers. Never the database: a database fault must not close all open vaults by a restart |
+| live | `/q/health/live` | Process answers. Never the database or S3: their fault must not close all open vaults by a restart |
+
+- The ready path never waits for S3. `vault-service` asks S3 for one name of the bucket `vault` at the start and then every 10 s (T), and the path reads the last answer. So it looks at the address, the certificate, the key and the bucket.
+- **When S3 is away, the service runs on.** It is not ready until S3 answers again, and open vaults stay open. The log has one line `storage_away` with the fault of S3 (05, section 4) in `failureCode`, a new one when the fault changes, and then `storage_back`.
+- `DeletionRun` keeps its tasks while S3 is away and tries them again in the next round (02, section 14.1).
 
 ### 14.4 Virus signatures
 
@@ -1029,7 +1036,7 @@ Default-deny for incoming and outgoing traffic in every namespace. Then only the
 | each pod in the column "From" inside the cluster | cluster DNS | 53 | `postgres` and `s3` ask nobody, so they have no rule |
 
 - **No rule lets `vault-service` reach the internet.**
-- If the database, S3 or Keycloak is outside the cluster, the rule names its address range, not "any". The values are `addressRanges` of `database`, `login`, `storage` and `backup`; the chart refuses a range that is larger than /8 (IPv4) or /16 (IPv6). Only the backup jobs reach `storage` so far.
+- If the database, S3 or Keycloak is outside the cluster, the rule names its address range, not "any". The values are `addressRanges` of `database`, `login`, `storage` and `backup`; the chart refuses a range that is larger than /8 (IPv4) or /16 (IPv6). Only `vault-service` and the backup jobs reach `storage`.
 - **A row comes into the chart together with its workload.** Today these are the rows with `web`, `vault-service`, `backup`, `log-clean`, `postgres`, `s3`, `keycloak` and `db-init` on both ends, the two rows from the ingress, and DNS. `ci/chart-paths.txt` holds them for the tests.
 - A cluster DNS that asks other name servers is still a narrow way out for each pod that may use it. The rules cannot close it.
 - Kubernetes never stops the traffic between a pod and its own node. On a cluster with one node, the rules may therefore not close the Kubernetes API. `vault-service` has no API token (section 14.3).
@@ -1053,7 +1060,7 @@ One JSON object per line to standard output. **Only** these fields:
 | `requestId`, `jobId`, `runnerId` | UUID | |
 | `route` | template, never the real path | `/api/documents/{documentId}` |
 | `method`, `status`, `durationMs` | | |
-| `jobType`, `jobState`, `attempt`, `failureCode` | README 10. `failureCode` also holds the fixed codes of section 13, of `migrate` (02, section 15), of the release file (11, section 11.4), of the AI providers (06, section 3.4) and, with the event `deletion_run_failed`, the fault of S3 (05, section 4). With the event `security_alarm` it holds the kind of the alarm (section 19.2) | |
+| `jobType`, `jobState`, `attempt`, `failureCode` | README 10. `failureCode` also holds the fixed codes of section 13, of `migrate` (02, section 15), of the release file (11, section 11.4), of the AI providers (06, section 3.4) and, with the events `deletion_run_failed` and `storage_away`, the fault of S3 (05, section 4). With the event `security_alarm` it holds the kind of the alarm (section 19.2) | |
 | `commit` | first 12 characters of the commit ID, only in `service_started` of an image | `000000000000` |
 | `logger` | name of the logger, only with the event `library`. `other` if it does not have the form of a class name | `io.quarkus` |
 | `sqlState`, `constraint` | SQLSTATE and name of the constraint, only with the event `database_fault` | `23505` |

@@ -1,6 +1,7 @@
 package docvault.service.storage;
 
 import docvault.service.db.TestDatabase;
+import docvault.service.ops.BuiltService;
 import docvault.service.ops.TestCertificate;
 import java.io.IOException;
 import java.net.InetAddress;
@@ -21,6 +22,7 @@ import software.amazon.awssdk.core.exception.SdkException;
 import software.amazon.awssdk.core.sync.RequestBody;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.model.BucketVersioningStatus;
+import software.amazon.awssdk.services.s3.model.S3Object;
 
 // Copied from artyomsv/code-spire, commit 676e33affc514e5c303e7380003b6f3bcb5ab7af, and changed:
 // spire-object-store/src/testFixtures/java/dev/codespire/objectstore/S3TestServer.java, licence
@@ -32,8 +34,8 @@ import software.amazon.awssdk.services.s3.model.BucketVersioningStatus;
  */
 public final class TestObjectStore implements AutoCloseable {
 
-    static final String VAULT = "vault";
-    static final String CONTROL = "control";
+    public static final String VAULT = "vault";
+    public static final String CONTROL = "control";
     public static final String WITH_VERSIONS = "with-versions";
     static final String FOR_LISTS = "for-lists";
 
@@ -119,6 +121,46 @@ public final class TestObjectStore implements AutoCloseable {
 
     Path ca() {
         return ca;
+    }
+
+    /** What the built service needs to use this storage with the rights of the app. */
+    public Map<String, String> environment() throws IOException {
+        Path secretFile = Files.writeString(ca.resolveSibling("app-secret"), appKey.secret());
+        return Map.of(
+                BuiltService.STORAGE_ADDRESS,
+                host(),
+                "DOCVAULT_STORAGE_ENDPOINT",
+                "https://" + TestCertificate.STORAGE_HOST + ":" + PORT,
+                "DOCVAULT_STORAGE_CA",
+                ca.toString(),
+                "DOCVAULT_STORAGE_KEY_ID",
+                appKey.name(),
+                "DOCVAULT_STORAGE_SECRET_FILE",
+                secretFile.toString());
+    }
+
+    /** The secret half of the key of the app. No log may hold it. */
+    public String secret() {
+        return appKey.secret();
+    }
+
+    /** From now on the storage takes a connection and gives no answer. */
+    public void pause() {
+        container.getDockerClient().pauseContainerCmd(container.getContainerId()).exec();
+    }
+
+    public void resume() {
+        container.getDockerClient().unpauseContainerCmd(container.getContainerId()).exec();
+    }
+
+    /** The keys in the bucket that begin with this text. */
+    public List<String> names(String bucket, String prefix) {
+        return admin
+                .listObjectsV2(request -> request.bucket(bucket).prefix(prefix))
+                .contents()
+                .stream()
+                .map(S3Object::key)
+                .toList();
     }
 
     /** The address of the container in the network of Docker. */

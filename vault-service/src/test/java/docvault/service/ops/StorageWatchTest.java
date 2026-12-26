@@ -1,0 +1,68 @@
+package docvault.service.ops;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+import docvault.arch.Covers;
+import docvault.service.log.LogLines;
+import docvault.service.storage.MemoryStore;
+import docvault.service.storage.StoreFault;
+import java.util.List;
+import java.util.Optional;
+import org.eclipse.microprofile.health.HealthCheckResponse.Status;
+import org.junit.jupiter.api.Test;
+
+/** What the ready path and the log say about S3. DeletionAtStartTest has the whole service. */
+@Covers("NFR-61")
+class StorageWatchTest {
+
+    private final MemoryStore store = new MemoryStore();
+    private final StorageWatch watch = new StorageWatch(() -> store.list(Optional.empty(), 1));
+
+    @Test
+    void beforeTheFirstAnswerTheServiceIsNotReady() {
+        assertEquals(Status.DOWN, ready());
+    }
+
+    @Test
+    void aGoodStorageIsReadyAtOnceAndWritesNoLine() {
+        assertEquals(List.of(), linesAfter(Optional.empty(), Optional.empty()));
+        assertEquals(Status.UP, ready());
+    }
+
+    @Test
+    void eachChangeHasOneLine() {
+        Optional<StoreFault> away = Optional.of(StoreFault.UNREACHABLE);
+        Optional<StoreFault> refused = Optional.of(StoreFault.ACCESS_DENIED);
+
+        assertEquals(List.of("storage_away unreachable"), linesAfter(away, away));
+        assertEquals(Status.DOWN, ready());
+
+        assertEquals(List.of("storage_away access_denied"), linesAfter(refused, refused));
+        assertEquals(Status.DOWN, ready());
+
+        assertEquals(List.of("storage_back null"), linesAfter(Optional.empty(), Optional.empty()));
+        assertEquals(Status.UP, ready());
+
+        assertEquals(List.of("storage_away access_denied"), linesAfter(refused));
+        assertEquals(Status.DOWN, ready());
+    }
+
+    private Status ready() {
+        return new StorageReady(watch).call().getStatus();
+    }
+
+    /** Asks once for each fault and gives event and code of each line. */
+    @SafeVarargs
+    private List<String> linesAfter(Optional<StoreFault>... faults) {
+        return LogLines.of(
+                        () -> {
+                            for (Optional<StoreFault> fault : faults) {
+                                store.fault = fault;
+                                watch.ask();
+                            }
+                        })
+                .stream()
+                .map(line -> line.getString("event") + " " + line.getString("failureCode"))
+                .toList();
+    }
+}

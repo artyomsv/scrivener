@@ -70,6 +70,22 @@ spec:
               value: /run/secrets/login_ca
             - name: DOCVAULT_LOGIN_SECRET_FILE
               value: /run/secrets/oidc_web
+            - name: DOCVAULT_STORAGE_ENDPOINT
+              value: {{ .Values.storage.endpoint | quote }}
+            - name: DOCVAULT_STORAGE_REGION
+              value: {{ .Values.storage.region | quote }}
+            {{- if .Values.secrets.storageCa }}
+            - name: DOCVAULT_STORAGE_CA
+              value: /run/secrets/storage_ca
+            {{- end }}
+            - name: DOCVAULT_STORAGE_KEY_ID
+              value: {{ .Values.storage.appKeyId | quote }}
+            - name: DOCVAULT_STORAGE_SECRET_FILE
+              value: /run/secrets/s3_app
+            - name: DOCVAULT_STORAGE_BUCKETS_VAULT
+              value: {{ .Values.storage.buckets.vault | quote }}
+            - name: DOCVAULT_STORAGE_BUCKETS_CONTROL
+              value: {{ .Values.storage.buckets.control | quote }}
             - name: DOCVAULT_CORPUS_SIGNING_KEY
               value: /run/secrets/corpus_signing_key
             - name: DOCVAULT_PACKS_ENABLED
@@ -162,6 +178,10 @@ spec:
                   items:
                     - key: secret
                       path: oidc_web
+              {{- include "docvault.secretFile" (list .Values.secrets.storageApp "secret" "s3_app") | nindent 14 }}
+              {{- if .Values.secrets.storageCa }}
+              {{- include "docvault.secretFile" (list .Values.secrets.storageCa "ca.crt" "storage_ca") | nindent 14 }}
+              {{- end }}
               - secret:
                   name: {{ .Values.secrets.corpusSigningKey }}
                   items:

@@ -11,14 +11,18 @@ import docvault.service.storage.DueFile;
 import docvault.service.storage.FileDeletion;
 import docvault.service.storage.ObjectStore;
 import docvault.service.storage.ObjectStoreException;
+import docvault.service.storage.Storage;
 import docvault.service.storage.StoreFault;
 import docvault.service.vault.Vaults;
 import docvault.service.vault.dao.VaultRef;
+import jakarta.inject.Inject;
+import jakarta.inject.Singleton;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.BiFunction;
+import java.util.function.Supplier;
 
 /**
  * The steps of a deletion of an upload or a document (docs/spec/02, section 14.1): keys and rows,
@@ -28,7 +32,8 @@ import java.util.function.BiFunction;
  * <p>All SQL has the user of the task, so row-level security also holds here. The worker role only
  * finds the task.
  */
-public final class DeletionSteps {
+@Singleton
+public class DeletionSteps {
 
     /** The most files between two transactions (docs/spec/02, section 14.2). */
     static final int PART = 500;
@@ -38,17 +43,29 @@ public final class DeletionSteps {
     private final DeletionTaskDao tasks;
     private final RowDeletion rows;
     private final FileDeletion files;
-    private final ObjectStore store;
-    private final DeleteList list;
+    private final Supplier<ObjectStore> store;
+    private final Supplier<DeleteList> list;
 
-    public DeletionSteps(
+    /** The start checks open the storage later, so each step asks for it. */
+    @Inject
+    DeletionSteps(
             Sql sql,
             Vaults vaults,
             DeletionTaskDao tasks,
             RowDeletion rows,
             FileDeletion files,
-            ObjectStore store,
-            DeleteList list) {
+            Storage storage) {
+        this(sql, vaults, tasks, rows, files, storage::files, storage::deleteList);
+    }
+
+    DeletionSteps(
+            Sql sql,
+            Vaults vaults,
+            DeletionTaskDao tasks,
+            RowDeletion rows,
+            FileDeletion files,
+            Supplier<ObjectStore> store,
+            Supplier<DeleteList> list) {
         this.sql = sql;
         this.vaults = vaults;
         this.tasks = tasks;
@@ -160,7 +177,7 @@ public final class DeletionSteps {
         ObjectStoreException failure = null;
         for (DueFile file : due) {
             try {
-                store.deleteAllVersions(file.name());
+                store.get().deleteAllVersions(file.name());
                 gone.add(file);
             } catch (ObjectStoreException e) {
                 failure = e;
@@ -193,7 +210,7 @@ public final class DeletionSteps {
             return;
         }
         DeleteListEntry entry = new DeleteListEntry(task, now.get());
-        list.add(entry.day(), task.id(), entry.json());
+        list.get().add(entry.day(), task.id(), entry.json());
         sql.asKnownUser(
                 task,
                 tx -> {

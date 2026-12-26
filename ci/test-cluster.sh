@@ -363,7 +363,7 @@ make_app_secrets() {
   local name
   for name in migrate app worker logclean backup; do secret test "docvault-db-$name" "password=$files/db_$name"; done
   secret test docvault-db-keycloak-backup "password=$files/db_keycloak_backup"
-  for name in backup backup_read backup_status; do secret test "docvault-s3-${name//_/-}" "secret=$files/s3_$name"; done
+  for name in app backup backup_read backup_status; do secret test "docvault-s3-${name//_/-}" "secret=$files/s3_$name"; done
   secret test docvault-backup-recipient "recipient=$work/app/recipient"
   for name in db login service storage; do secret test "docvault-$name-ca" "ca.crt=$files/tls_ca"; done
   secret test docvault-login-client "secret=$files/oidc_web"

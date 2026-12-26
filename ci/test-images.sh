@@ -154,6 +154,7 @@ start_database() {
     echo "TEST-$(openssl rand -hex 32)" >"$work/secrets/db_$role"
   done
   echo "TEST-$(openssl rand -hex 32)" >"$work/secrets/oidc_web"
+  echo "TEST-$(openssl rand -hex 32)" >"$work/secrets/s3_app"
   chmod 644 "$work/secrets/"*
   network=$(docker network create "test-images-$$")
   networks+=("$network")
@@ -252,12 +253,16 @@ test_start() {
   login_of app
   app=("${login[@]}")
   login_of worker
-  # There is no login here, and the service starts without it.
+  # There is no login and no storage here, and the service starts without them.
   service=(--network "$network" "${app[@]}" "${login[@]}" --env DOCVAULT_TLS_CERTIFICATE=/tls/server.crt
     --env DOCVAULT_TLS_KEY=/tls/server.key --env DOCVAULT_CORPUS_SIGNING_KEY=/tls/corpus.key
     --env DOCVAULT_BRAND_NAME=TEST-app
     --env DOCVAULT_LOGIN_URL=https://localhost:1/realms/TEST-realm --env DOCVAULT_LOGIN_CA=/tls/server.crt
     --env DOCVAULT_LOGIN_SECRET_FILE=/run/secrets/oidc_web --volume "$work/secrets/oidc_web:/run/secrets/oidc_web:ro"
+    --env DOCVAULT_STORAGE_ENDPOINT=https://localhost:1 --env DOCVAULT_STORAGE_REGION=us-east-1
+    --env DOCVAULT_STORAGE_CA=/tls/server.crt --env DOCVAULT_STORAGE_KEY_ID=TEST-app
+    --env DOCVAULT_STORAGE_SECRET_FILE=/run/secrets/s3_app --volume "$work/secrets/s3_app:/run/secrets/s3_app:ro"
+    --env DOCVAULT_STORAGE_BUCKETS_VAULT=vault --env DOCVAULT_STORAGE_BUCKETS_CONTROL=control
     --env DOCVAULT_PUBLIC_ORIGIN=https://localhost:8443 --env QUARKUS_HTTP_PROXY_TRUSTED_PROXIES=127.0.0.1
     --env DOCVAULT_PACKS_ENABLED=ch-zh-tax vault-service:local)
   start 9000 "${service[@]}"

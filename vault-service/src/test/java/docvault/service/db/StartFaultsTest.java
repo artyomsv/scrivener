@@ -146,6 +146,9 @@ class StartFaultsTest {
         "corpus_key_not_valid, DOCVAULT_CORPUS_SIGNING_KEY, /CANARY-key",
         "corpus_key_not_valid, DOCVAULT_CORPUS_OLD_PUBLIC_KEYS, /CANARY-key",
         "pack_not_valid, DOCVAULT_PACKS_ENABLED, CANARY-pack",
+        "storage_config_not_valid, DOCVAULT_STORAGE_ENDPOINT, http://canary-storage.localhost",
+        "storage_config_not_valid, DOCVAULT_STORAGE_CA, /CANARY-ca",
+        "storage_config_not_valid, DOCVAULT_STORAGE_SECRET_FILE, /CANARY-file",
         "database_config_not_valid, DOCVAULT_DB_APP_CA, /CANARY-ca",
         "database_config_not_valid, DOCVAULT_DB_WORKER_PASSWORD_FILE, /CANARY-file",
         "database_refused, DOCVAULT_DB_APP_URL, jdbc:postgresql://localhost:1/docvault"
@@ -170,6 +173,14 @@ class StartFaultsTest {
 
         assertRefused(
                 "database_refused", with("DOCVAULT_DB_WORKER_PASSWORD_FILE", file.toString()));
+    }
+
+    @Test
+    void anEmptyKeyOfTheStorageStopsTheStart() throws Exception {
+        Path file = Files.writeString(folder.resolve("empty"), "\n");
+
+        assertRefused(
+                "storage_config_not_valid", with("DOCVAULT_STORAGE_SECRET_FILE", file.toString()));
     }
 
     /** The built service holds a pack, so an update without the new key must not start. */
