@@ -1603,7 +1603,7 @@ The steps of the task here are `NEW`, `ROWS`, `OBJECTS`, `LISTED`. A deletion of
 |---|---|
 | Document | If it is not the last document of its upload, only the document and its value sets go. The file and the page sets stay until the last document is deleted |
 | Upload | All documents of the upload go |
-| Period | All documents whose year is this year, the return and its frozen copies. If a frozen copy exists, or a frozen return of another year uses one of the documents, `confirm=frozen` is needed. Frozen copies of other years stay. A document without a year stays. The transaction first locks the row of the period and then the one of its return (`FOR UPDATE`). So no return, version or frozen copy can come at the same time and leave its data key behind |
+| Period | All documents whose year is this year, the return and its frozen copies. If a frozen copy exists, or a frozen return of another year uses one of the documents, `confirm=frozen` is needed. Frozen copies of other years stay. A document without a year stays. The transaction first locks the row of the period and then the one of its return (`FOR UPDATE`). So no return, version or frozen copy can come at the same time and leave its data key behind. A new return first locks the row of its period too (`FOR KEY SHARE`). So a period that is deleted at this moment is `not_found`, and no fault of the foreign key |
 | Agent run | Its proposals go. Open questions stay, `run_id` becomes `NULL` |
 | Frozen return | Only this copy. The return goes back to `DRAFT` or `READY` |
 | Unlock method | Goes only when a new one replaces it, or when it was never finished. Row deletion and the first step of the key change are one transaction (part 01) |

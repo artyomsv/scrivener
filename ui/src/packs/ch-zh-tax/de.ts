@@ -674,6 +674,29 @@ export const de: Record<string, string> = {
     "Das niedrigere der beiden, nicht unter 0",
   "ch-zh-tax.step.two_earners_share":
     "Anteil, mindestens der kleinste und höchstens der grösste Betrag",
+  "ch-zh-tax.note.health_refund_missing":
+    "Auf einer Rechnung fehlt, was die Krankenkasse zurückbezahlt hat. Den Betrag finden Sie auf der Leistungsabrechnung Ihrer Krankenkasse. Ergänzen Sie ihn bei der Rechnung. Hat sie nichts bezahlt, geben Sie 0 ein.",
+  "ch-zh-tax.note.health_refund_higher":
+    "Die Vergütung ist höher als die Kosten. Bitte beide Beträge prüfen.",
+  "ch-zh-tax.note.health_not_allowed":
+    "Nicht geprüft: Kein Abzug zum Beispiel für Fitness, Wellness, Schönheitsbehandlungen und die meisten Fahrkosten.",
+  "ch-zh-tax.note.health_other_year":
+    "Das Datum eines Papiers liegt nicht im Steuerjahr. Bitte prüfen, ob es hierher gehört.",
+  "ch-zh-tax.note.net_income_missing":
+    "Das Einkommen, von dem diese Zeile abhängt, fehlt noch.",
+  "ch-zh-tax.note.charity_donation":
+    "Nicht geprüft: Die Organisation muss ihren Sitz in der Schweiz haben und wegen öffentlicher oder gemeinnütziger Zwecke steuerbefreit sein.",
+  "ch-zh-tax.step.health_net": "Aufwendungen abzüglich Vergütungen",
+  "ch-zh-tax.step.health_own_share": "Selbstbehalt: Anteil vom Nettoeinkommen",
+  "ch-zh-tax.step.health_deduction":
+    "Auslagen abzüglich Selbstbehalt, nicht unter 0",
+  "ch-zh-tax.step.donation_below_min":
+    "Unter dem Mindestbetrag gibt es keinen Abzug",
+  "ch-zh-tax.step.donation_limit": "Grenzbetrag: Anteil vom Nettoeinkommen",
+  "ch-zh-tax.step.net_income_less":
+    "Nettoeinkommen abzüglich Krankheitskosten und Zuwendungen",
+  "ch-zh-tax.step.taxable_income":
+    "Reineinkommen abzüglich steuerfreier Beträge, nicht unter 0",
   "ch-zh-tax.step.income_less_deductions": "Einkünfte abzüglich Abzüge",
   "ch-zh-tax.step.add_amounts": "Summe",
   "ch-zh-tax.step.round_to_francs": "Auf ganze Franken gerundet",

@@ -6,6 +6,7 @@ import docvault.service.accesslog.dao.AccessLogDao;
 import docvault.service.account.dao.UserDao;
 import docvault.service.db.Binder;
 import docvault.service.db.OneConnection;
+import docvault.service.db.Work;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -99,6 +100,11 @@ public final class TestUsers implements AutoCloseable {
                     new AccessLogDao().add(tx, event);
                     return true;
                 });
+    }
+
+    /** One transaction of this user. */
+    public <T> T asUser(String sub, Work<T> work) {
+        return connection.asUser(sub, work);
     }
 
     /** The statement has a filter, because a test opens the wall of the database. */
