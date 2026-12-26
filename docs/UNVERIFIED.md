@@ -44,7 +44,6 @@ Source: [section 23](spec/01-keys-and-sessions.md#23-not-verified-and-open).
 | Vault code form of 8.1 with other password apps, in Firefox and on Android; with the code field of the app, which has no `name` (the field of the first test had one); the same code on a second device; the user name text; what each app does when a new code is saved for the same user name (section 15). No result yet: tests by hand are open ([record](spikes/spike-1-vault-code.md)) | Spike 1, with D15, before K10 |
 | Derivation of 8.5 on the real devices. Chromium, Firefox and WebKit on Linux make the same keys as Java, 23.12.2026 ([record](spikes/spike-1-vault-code.md)). Open: Safari on a phone | Spike 1, before K12 |
 | Quarkus 3.40: `sid` in the back-channel event | Slice K15 |
-| If the web server writes small raw bodies to disk | Test in K10: search the file system for the unlock key |
 
 ### Part 02: Data model
 
@@ -246,6 +245,7 @@ Source: [section 16](spec/11-ci-cd-and-release.md#16-not-verified).
 | ClamAV with a very small signature file. An own signature works without the age option, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51482966641)). Open: a signature for the EICAR text, and the age check without a dated file | Step 3a |
 | Size of `docproc`, and time to load it. The trial image with three OCR engines has 2,730,924,562 bytes, not compressed, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51482966641)). Open: the compressed size and the time | Spike 2 |
 | GitHub rules and prices for a private repository | Before the change |
+| `ci.yml` and `images.yml` start at night and by hand with all jobs, and `watch.yml` reports a red night. The self-tests use a small program instead of GitHub, and a workflow can start by hand only when its trigger is on `master` | First night, and the first start by hand |
 | All times and sizes with (T) | First 20 runs, section 14 |
 | `watch.yml` on GitHub: the token may read the runs and the cache, and `github-actions[bot]` opens and updates the issue. The self-tests use a small program instead of GitHub | First day after the merge, and the first fault |
 | The local hook needs less than 2 s for a good fragment on Windows. A commit on a CI machine took 0.7 to 0.8 s, 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51568652261)). On one Windows computer the secret scan alone took 3.1 s and the check of the fragments 0.7 s | A faster start of the secret scan |

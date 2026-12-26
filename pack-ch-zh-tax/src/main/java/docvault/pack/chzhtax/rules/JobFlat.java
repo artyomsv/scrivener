@@ -25,11 +25,11 @@ record JobFlat(
                 salary.amount().multiply(rate.value()).divide(HUNDRED, 10, RoundingMode.HALF_UP);
         steps.add(
                 "job_costs_share",
-                List.of(Steps.reference(income, salary), Steps.constant(rate)),
+                List.of(Operands.reference(income, salary), Operands.constant(rate)),
                 share);
         return steps.add(
                 "job_costs_flat",
-                List.of(Steps.amount(share), Steps.constant(low), Steps.constant(high)),
+                List.of(Operands.amount(share), Operands.constant(low), Operands.constant(high)),
                 share.max(low.value()).min(high.value()));
     }
 

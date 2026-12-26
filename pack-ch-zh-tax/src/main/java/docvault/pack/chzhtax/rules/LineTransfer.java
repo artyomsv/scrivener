@@ -20,10 +20,10 @@ record LineTransfer(String lineId, String from) implements Formula {
     public Result result(YearFacts facts, List<OwnEntry> entries, Map<String, Money> otherLines) {
         Money amount = otherLines.get(from);
         if (amount == null) {
-            return new Result(List.of(), Optional.empty());
+            return Result.nothing();
         }
         Steps steps = new Steps();
-        steps.add("transfer", List.of(Steps.reference(from, amount)), amount.amount());
+        steps.add("transfer", List.of(Operands.reference(from, amount)), amount.amount());
         return new Result(steps.all(), Optional.empty());
     }
 }

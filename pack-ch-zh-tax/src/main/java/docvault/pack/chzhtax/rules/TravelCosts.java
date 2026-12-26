@@ -31,25 +31,25 @@ record TravelCosts(YearConstants constants, Column column) {
         boolean foreign =
                 papers.stream().anyMatch(paper -> !Household.isOfAdults(job.facts(), paper));
         if (foreign && !free.crossed() && !job.isGiven(TICKET)) {
-            return JobSteps.nothing(AssetTexts.OTHER_OWNER);
+            return Result.unclear(AssetTexts.OTHER_OWNER);
         }
         if (!isKind(job, "PUBLIC")) {
             boolean cost = !papers.isEmpty() || job.isGiven(TICKET);
             return cost && !(free.crossed() && free.sure())
-                    ? JobSteps.nothing(GuideNotes.TRAVEL_TICKET)
-                    : JobSteps.nothing();
+                    ? Result.unclear(GuideNotes.TRAVEL_TICKET)
+                    : Result.nothing();
         }
         if (free.crossed()) {
             return freeOfCost(free);
         }
         Optional<Money> own = job.amount(TICKET);
         if (papers.isEmpty() && own.isEmpty()) {
-            return JobSteps.nothing(GuideNotes.ANSWER_MISSING);
+            return Result.unclear(GuideNotes.ANSWER_MISSING);
         }
         // The own entry is for all tickets. Without it, a paper without its cost would be left out.
         if (!areCosts(passes, own)
                 || (own.isEmpty() && !papers.stream().allMatch(TravelCosts::hasCost))) {
-            return JobSteps.nothing(GuideNotes.TRAVEL_TICKET);
+            return Result.unclear(GuideNotes.TRAVEL_TICKET);
         }
         return ticket(
                 job.who().own(TICKET), passes, own, paperDoubt(job, papers, own).or(free::doubt));
@@ -84,18 +84,13 @@ record TravelCosts(YearConstants constants, Column column) {
                         .map(value -> value.money().orElseThrow().amount())
                         .reduce(BigDecimal.ZERO, BigDecimal::add);
         if (!passes.isEmpty()) {
-            steps.add(
-                    "travel_ticket",
-                    sum,
-                    passes.stream()
-                            .map(value -> JobSteps.value(value, value.money().orElseThrow()))
-                            .toList());
+            steps.add("travel_ticket", sum, passes.stream().map(Operands::value).toList());
         }
         own.ifPresent(amount ->
                 steps.add(
                         "travel_ticket_own",
                         amount.amount(),
-                        List.of(JobSteps.reference(OwnForms.PREFIX + entry, amount))));
+                        List.of(Operands.reference(OwnForms.PREFIX + entry, amount))));
         boolean differ =
                 !passes.isEmpty()
                         && own.filter(cost -> cost.amount().compareTo(sum) != 0).isPresent();
@@ -105,16 +100,12 @@ record TravelCosts(YearConstants constants, Column column) {
     /** Another currency, no amount or a credit is no cost that the pack can use. */
     private static boolean areCosts(List<ValueFact> passes, Optional<Money> own) {
         return Stream.concat(passes.stream().map(ValueFact::money), own.stream().map(Optional::of))
-                .allMatch(money ->
-                        money.filter(cost ->
-                                        cost.currency().equals(JobSteps.CHF)
-                                                && cost.amount().signum() >= 0)
-                                .isPresent());
+                .allMatch(Steps::isUsable);
     }
 
     Result bicycle(JobFacts job) {
         if (!isKind(job, "BICYCLE")) {
-            return JobSteps.nothing();
+            return Result.nothing();
         }
         Box free = job.box("free_transport");
         if (free.crossed()) {
@@ -122,7 +113,7 @@ record TravelCosts(YearConstants constants, Column column) {
         }
         RuleConstant flat = constants.of("travel_bicycle");
         return new JobSteps()
-                .add("travel_bicycle", flat.value(), List.of(JobSteps.constant(flat)))
+                .add("travel_bicycle", flat.value(), List.of(Operands.constant(flat)))
                 .round(free.doubt());
     }
 
@@ -130,7 +121,7 @@ record TravelCosts(YearConstants constants, Column column) {
     Result motorVehicle(JobFacts job) {
         boolean car = isKind(job, "CAR");
         if (!car && !isKind(job, "MOTORCYCLE")) {
-            return JobSteps.nothing();
+            return Result.nothing();
         }
         Box free = job.box("free_transport");
         if (free.crossed()) {
@@ -139,16 +130,16 @@ record TravelCosts(YearConstants constants, Column column) {
         Optional<BigDecimal> days = job.number(DAYS);
         Optional<BigDecimal> km = job.number(KM);
         if (days.isEmpty() || km.isEmpty() || job.text("travel_reason").isEmpty()) {
-            return JobSteps.nothing(GuideNotes.ANSWER_MISSING);
+            return Result.unclear(GuideNotes.ANSWER_MISSING);
         }
         RuleConstant rate = constants.of(car ? "travel_car_km" : "travel_motorcycle_km");
         RuleConstant usual = constants.of("travel_days_usual");
         List<Operand> operands =
                 List.of(
-                        JobSteps.answer(job.who().own(DAYS), days.get()),
-                        JobSteps.constant(usual),
-                        JobSteps.answer(job.who().own(KM), km.get()),
-                        JobSteps.constant(rate));
+                        Operands.answer(job.who().own(DAYS), days.get()),
+                        Operands.constant(usual),
+                        Operands.answer(job.who().own(KM), km.get()),
+                        Operands.constant(rate));
         boolean many = days.get().compareTo(usual.value()) > 0;
         return new JobSteps()
                 .add("travel_by_km", days.get().multiply(km.get()).multiply(rate.value()), operands)
@@ -166,15 +157,15 @@ record TravelCosts(YearConstants constants, Column column) {
                 open(job, 1, ticket(job), otherLines)
                         .or(() -> open(job, 4, motorVehicle(job), otherLines));
         if (open.isPresent()) {
-            return JobSteps.nothing(open.get());
+            return Result.unclear(open.get());
         }
         if (otherLines.isEmpty()) {
-            return JobSteps.nothing();
+            return Result.nothing();
         }
         List<Operand> operands = new ArrayList<>();
         BigDecimal sum = BigDecimal.ZERO;
         for (Map.Entry<String, Money> line : otherLines.entrySet()) {
-            operands.add(JobSteps.reference(line.getKey(), line.getValue()));
+            operands.add(Operands.reference(line.getKey(), line.getValue()));
             sum = sum.add(line.getValue().amount());
         }
         return new JobSteps().add("travel_sum", sum, operands).limit(limit).round(free.doubt());
@@ -198,7 +189,7 @@ record TravelCosts(YearConstants constants, Column column) {
                 .add(
                         "travel_free",
                         BigDecimal.ZERO,
-                        box.values().stream().map(JobSteps::box).toList());
+                        box.values().stream().map(Operands::box).toList());
     }
 
     private static boolean isKind(JobFacts job, String kind) {
