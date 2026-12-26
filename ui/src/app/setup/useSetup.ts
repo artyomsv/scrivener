@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { VaultView } from "../../api/generated";
 import { FLAGS, navigationOf } from "../flags";
+import { useFreshCheck } from "../freshCheck/useFreshCheck";
 import { PAGES } from "../pages";
 import { meQuery } from "../startQueries";
 import { LOADING } from "./SetupFrame";
@@ -54,7 +55,8 @@ export function useSetup() {
     newCode,
   });
   const readVault = () => client.query(vaultQuery);
-  const newKey = useNewKey({ readVault, newCode });
+  const freshCheck = useFreshCheck();
+  const newKey = useNewKey({ readVault, newCode, freshCheck });
   const keyCheck = useKeyCheck({
     methodId: newKey.madeId,
     readVault,
@@ -71,6 +73,7 @@ export function useSetup() {
     newCode,
     codeCheck,
     newKey,
+    asked: freshCheck.asked,
     keyCheck,
     ending,
     continued,

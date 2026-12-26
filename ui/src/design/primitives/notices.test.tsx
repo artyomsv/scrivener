@@ -6,7 +6,7 @@ import { LanguageProvider } from "../../i18n/LanguageProvider";
 import { switchLanguage } from "../../i18n/switchLanguage";
 import { EmptyState } from "./EmptyState";
 import { ErrorPanel } from "./ErrorPanel";
-import { LiveRegions, useAnnouncer } from "./LiveRegions";
+import { type ForgetPort, LiveRegions, useAnnouncer } from "./LiveRegions";
 import { Meter } from "./Meter";
 import { NoticeBar } from "./NoticeBar";
 import { Progress } from "./Progress";
@@ -22,11 +22,11 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-function inApp(part: ReactNode) {
+function inApp(part: ReactNode, onForget?: ForgetPort) {
   return (
     <LanguageProvider>
-      <LiveRegions>
-        <Toasts>{part}</Toasts>
+      <LiveRegions onForget={onForget}>
+        <Toasts onForget={onForget}>{part}</Toasts>
       </LiveRegions>
     </LanguageProvider>
   );
@@ -164,6 +164,24 @@ describe("a toast", () => {
     for (let shown = 0; shown < count; shown++) fireEvent.click(button);
     return button;
   }
+
+  it("goes away at a lock, also for a screen reader", () => {
+    const forgets = new Set<() => void>();
+    render(
+      inApp(<ToastButton />, (forget) => {
+        forgets.add(forget);
+        return () => {
+          forgets.delete(forget);
+        };
+      }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "TEST save" }));
+    expect(screen.getAllByText("TEST saved")).toHaveLength(2);
+    act(() => {
+      for (const forget of forgets) forget();
+    });
+    expect(screen.queryByText("TEST saved")).toBeNull();
+  });
 
   function toasts(): HTMLElement[] {
     const place = screen.queryByRole("region", { name: "Messages" });

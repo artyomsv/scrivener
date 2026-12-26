@@ -1,0 +1,53 @@
+package docvault.service.account;
+
+import docvault.service.ops.ReleaseVersion;
+import docvault.service.session.RequestSessions;
+import docvault.service.session.SessionEnds;
+import docvault.service.web.Language;
+import io.quarkus.vertx.http.runtime.CurrentVertxRequest;
+import jakarta.inject.Inject;
+import jakarta.inject.Singleton;
+import java.util.Optional;
+
+/**
+ * What the page must know about the person who is logged in, and about the vault in this browser.
+ */
+@Singleton
+class MyState {
+
+    private final CurrentUser user;
+    private final Users users;
+    private final ReleaseVersion release;
+    private final CurrentVertxRequest request;
+    private final RequestSessions sessions;
+
+    @Inject
+    MyState(
+            CurrentUser user,
+            Users users,
+            ReleaseVersion release,
+            CurrentVertxRequest request,
+            RequestSessions sessions) {
+        this.user = user;
+        this.users = users;
+        this.release = release;
+        this.request = request;
+        this.sessions = sessions;
+    }
+
+    /** It never makes a session longer. */
+    Me of(Login login) {
+        Users.Stored stored = users.readOrCreate();
+        Optional<SessionEnds> ends = sessions.ends(request.getCurrent(), login);
+        AppState state = stored.appState();
+        return new Me(
+                ends.isPresent() ? state.withSession() : state,
+                user.roles(),
+                Language.of(stored.language()),
+                login.name(),
+                login.email(),
+                ends.map(SessionEnds::idleEndsAt).orElse(null),
+                ends.map(SessionEnds::totalEndsAt).orElse(null),
+                release.current());
+    }
+}

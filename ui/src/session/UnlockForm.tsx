@@ -1,5 +1,6 @@
 import type { ReactElement } from "react";
 import { useText } from "../i18n/useText";
+import { lockCallEnd } from "./lockedPage";
 import { startUnlockCheck } from "./startCheck";
 import { type SecretKind, VaultCodeForm } from "./VaultCodeForm";
 
@@ -36,8 +37,9 @@ export function UnlockForm({
       submitLabel={text("action.unlock")}
       busyLabel={text("unlock.busy")}
       submitIcon="key"
-      startCheck={(kind) => {
+      startCheck={async (kind) => {
         onStarted();
+        await lockCallEnd();
         return startCheck(kind);
       }}
       onPassed={onOpened}
