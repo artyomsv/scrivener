@@ -299,8 +299,8 @@ interface SessionView {
 | POST `/api/vault/key-change` | V, F `LOST_METHOD` | `{}`. The user replaces the lost method first; this call then gives all data new keys and removes no method | 202 `KeyChangeView`, `REENCRYPT`. All other vault sessions end | `key_change_running`, `method_list_damaged` |
 | POST `/api/vault/lock` | L | `{ scope: 'THIS' \| 'ALL' }` | 204, deletes the cookie. Also 204 if nothing is open | - |
 | POST `/api/vault/activity` | V | `{}` with `X-Docvault-Activity: user` | `Me` | - |
-| GET `/api/vault/sessions` | L | - | `Items<SessionView>` | - |
-| DELETE `/api/vault/sessions/{sessionId}` | L | - | 204 | - |
+| GET `/api/vault/sessions` | L | - | `Items<SessionView>`, the newest one first. Without the sessions that are over | - |
+| DELETE `/api/vault/sessions/{sessionId}` | L | - | 204. Also deletes the cookie, if it is the session of this browser | `not_found` |
 
 ### 9.1 Unlock methods and checks
 

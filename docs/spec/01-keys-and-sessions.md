@@ -572,6 +572,7 @@ valid         = now < idle_ends_at          (now = clock of the database)
 - `docvault.session.login-max` must be equal to the maximum session time of the Keycloak realm. So a vault session never lasts longer than the login. The login time is the claim `auth_time`.
 - `total_ends_at` is cut to whole milliseconds, because `locked_vault_key` is bound to it (section 4.3). If it is not after `now`, or the token has no `auth_time`, the login has ended for us: `login_required`, and no row is written.
 - Only a request with `X-Docvault-Activity: user` moves the idle end. The UI sends it for clicks, typing and page changes, max one request per 30 s (T) for this purpose. Polling, uploads in the background and `/api/me` never send it.
+- POST `/api/vault/activity` ("Stay open") has no statement of its own. The check of 10.4 moves the idle end, as for each path with state V, and the path answers with the ends that are true now. Without the header nothing moves. A session that is over gets `vault_locked`, and nothing wakes it up.
 - The update skips a gain of less than 15 s (T), to save writes. It never changes an ended row:
 
 ```sql
@@ -634,6 +635,12 @@ Order of a lock:
 `POST /api/vault/lock` needs only the login. It answers 204 also if nothing was open. Step 1 must not wait for a running operation of the same vault. Step 2 runs in another thread. If step 1 fails, the cookie stays, so the browser can try again. `VaultLock` of the package `session` does this for all events of the table.
 
 `THIS` ends only a row of the user who asks. The cookie of another user is deleted, and the session of this other user stays.
+
+**The list of sessions** (class `SessionList`) needs only the login, so a person can end the session of a lost device without an unlock.
+
+- It holds the rows of the user that have not ended, the newest one first. It never holds the lookup ID, the `sid` or a user agent. `current` is true for the row with the cookie **and** the `sid` of the request. The list only reads: a cookie of another login ends nothing here.
+- The end of one session takes the order of a lock. If the row has the cookie of this browser, the answer also deletes this cookie. The vault key leaves the memory when no other session is left.
+- An ID that this user does not have is `not_found`, the same for the ID of another user and for a random one. A row whose time was over and that waits for the sweep is not in the list, but its end works and writes `IDLE` or `TOTAL`.
 
 What is still running at the lock:
 
