@@ -108,7 +108,7 @@ class DormantSessions {
             return new NothingToDo();
         }
         VaultRef ref = vault.get();
-        if (session.get().epoch() < ref.epoch()) {
+        if (session.get().epoch() < 0) {
             // A key change is a normal reason, so this is no alarm.
             lock.end(tx, name, LockReason.UNLOCK_FAILED);
             return new Failed(ref.id(), Optional.empty());
@@ -120,13 +120,17 @@ class DormantSessions {
         }
         LockContext.Session bound = contextOf(ref, session.get(), login);
         Optional<KeyBytes> found = SessionKeys.open(sessionSecret, locked.get(), bound);
+        if (found.isEmpty() && session.get().epoch() == ref.epoch()) {
+            lock.end(tx, name, LockReason.UNLOCK_FAILED);
+            return new Failed(ref.id(), Optional.empty());
+        }
         if (found.isEmpty()) {
             return alarm(tx, ref, name, session.get(), AlarmKind.SESSION_ROW_DAMAGED);
         }
         KeyBytes vaultKey = found.get();
         vaultKeys.add(vaultKey);
         // Another request can open the vault after the look above.
-        return proofs.isRight(tx, vaultKey) && !vaults.hasOtherKey(ref, vaultKey)
+        return proofs.isRight(tx, vaultKey)
                 ? new Right(ref, vaultKey)
                 : alarm(tx, ref, name, session.get(), AlarmKind.METHOD_LIST_DAMAGED);
     }

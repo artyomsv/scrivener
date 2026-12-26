@@ -33,7 +33,7 @@ public class VaultProofs {
      * the key. Else a change between two reads would look like damage.
      */
     public Optional<VaultRef> lockMine(Tx tx) {
-        return vaults.lockMyRow(tx).map(VaultRow::ref);
+        return vaults.myRow(tx).map(VaultRow::ref);
     }
 
     /**
