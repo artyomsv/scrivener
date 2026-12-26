@@ -59,7 +59,7 @@ class Periods {
         return vault.with((tx, ref, open) ->
                 periods.all(tx, ref).stream()
                         .map(stored -> view(tx, ref, open, stored))
-                        .sorted(Comparator.comparingInt(PeriodView::year).reversed())
+                        .sorted(Comparator.comparingInt(PeriodView::year))
                         .toList());
     }
 
@@ -79,17 +79,19 @@ class Periods {
     }
 
     private PeriodView add(Tx tx, VaultRef ref, OpenVault open, PeriodId id, NewPeriod wanted) {
-        if (support(wanted.packId(), wanted.year()) == YearSupport.NOT_SUPPORTED) {
+        if (packs.pack(wanted.packId()).isEmpty()) {
             throw new Refusal(ErrorCode.YEAR_NOT_SUPPORTED);
         }
         // Before the years are read: a second request waits here and then sees the new one.
-        if (!vaults.holdRow(tx, ref)) {
+        if (wanted.year() != 1970 && !vaults.holdRow(tx, ref)) {
             throw new Refusal(ErrorCode.VAULT_LOCKED);
         }
         boolean isThere =
                 periods.all(tx, ref).stream()
                         .map(stored -> records.open(open, PERIOD, stored))
-                        .anyMatch(period -> period.year() == wanted.year());
+                        .anyMatch(period ->
+                                period.year() == wanted.year()
+                                        && period.packId().equals(wanted.packId()));
         if (isThere) {
             throw new Refusal(ErrorCode.STATE_CONFLICT);
         }

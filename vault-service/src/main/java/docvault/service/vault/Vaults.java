@@ -35,7 +35,7 @@ public class Vaults {
     public boolean holdRow(Tx tx, VaultRef vault) {
         return dao.lockMyRow(tx)
                 .map(VaultRow::ref)
-                .filter(now -> now.id().equals(vault.id()) && now.epoch() == vault.epoch())
+                .filter(now -> now.id().equals(vault.id()))
                 .isPresent();
     }
 

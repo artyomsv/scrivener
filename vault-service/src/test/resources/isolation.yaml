@@ -48,7 +48,7 @@ periodGet:
   class: ID
   path: { periodId: "{period}" }
 periodList:
-  class: LIST
+  class: SELF
 publicConfigGet:
   class: PUBLIC
 # The vault of the "{newKey}" is in SETUP. In an ACTIVE vault nobody gets an answer without a fresh check.

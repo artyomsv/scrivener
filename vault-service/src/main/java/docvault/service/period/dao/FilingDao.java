@@ -42,7 +42,7 @@ public class FilingDao {
     private static final String OF_PERIOD = SELECT + " AND f.period_id = ?";
 
     private static final String ID_OF_PERIOD =
-            "SELECT id FROM vault.filing WHERE vault_id = ? AND period_id = ?";
+            "SELECT id FROM vault.filing WHERE vault_id = ? AND id = ?";
 
     private static final String UPDATE =
             """

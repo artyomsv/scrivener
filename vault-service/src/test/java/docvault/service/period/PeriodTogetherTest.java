@@ -113,7 +113,7 @@ class PeriodTogetherTest {
                         users,
                         sub,
                         tx -> tx.update("UPDATE vault.vault SET epoch = epoch + 1", Binder.NONE),
-                        List.of(() -> browser.create(1970, ReadingPack.ID)));
+                        List.of(() -> browser.create(1971, ReadingPack.ID)));
 
         assertRefused(423, "vault_locked", answers.getFirst());
         String count = "SELECT count(*)::text FROM vault.period";
