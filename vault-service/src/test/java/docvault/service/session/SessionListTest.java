@@ -43,7 +43,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 @QuarkusTest
 @WithTestResource(TestCertificate.class)
 @WithTestResource(PoolSettings.class)
-@Covers({"FR-06", "FR-15", "NFR-02"})
+@Covers("FR-15")
 class SessionListTest {
 
     private static final String LIST = "/api/vault/sessions";
