@@ -177,6 +177,8 @@ def _whole_words(row: _Row) -> _Row:
 
 
 def _is_touched(left: _Piece, right: _Piece) -> bool:
+    if left.words[-1].apart_from == right.words[0].number:
+        return False
     size = max(left.height, right.height) / (ABOVE + BELOW)
     gap = right.box[0] - left.box[2]
     return abs(gap) <= WORD_GAP * size and abs(right.base - left.base) <= OTHER_LINE * size
@@ -193,7 +195,12 @@ def _one_word(group: _Row) -> _Piece:
             words.append([first])
         words.extend([other] for other in others)
     joined = [
-        Word(clean("".join(one.text for one in parts)), around([one.box for one in parts]))
+        Word(
+            clean("".join(one.text for one in parts)),
+            around([one.box for one in parts]),
+            number=parts[0].number,
+            apart_from=parts[-1].apart_from,
+        )
         for parts in words
     ]
     return _Piece(joined, around([piece.box for piece in group]))

@@ -4,6 +4,7 @@
 count the same.
 """
 
+import math
 import unicodedata
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
@@ -14,11 +15,16 @@ from docproc.text_layer import UNKNOWN, Character
 
 MAX_CHARACTERS = 200_000
 MAX_WORDS = 50_000
-# Of the size of the text, between two letters of a word. A space has 0.25 or more.
+# Of the size of the text. A gap above SPACE ends a word. A gap between the two does it only together
+# with a hint: a hidden character, or white space that PDFium added. Else it is wide lettering.
 WORD_GAP = 0.15
+SPACE = 1.0
+ADDED_SPACE = 0.05  # a space that PDFium added counts above this gap
 OTHER_LINE = 0.1
 
 _SOFT_HYPHEN = "\u00ad"
+_LINE_ENDS = "\r\n"
+_HIDDEN = "\0"  # a hint that a hidden character stood here
 _MARKS = ("Mn", "Mc", "Me", "Sk")
 
 type Kind = Literal["TITLE", "TEXT", "TABLE", "LIST", "HEADER", "FOOTER", "PICTURE"]
@@ -35,6 +41,8 @@ class Word:
     text: str = field(repr=False)
     box: Box
     confidence: int = 100
+    number: int = field(default=0, compare=False)  # its place in the order of the file
+    apart_from: int = field(default=-1, compare=False)  # the word behind the white space after it
 
 
 # A line of a table has one cell for each column, also for an empty one. Each other line has one.
@@ -74,57 +82,86 @@ def _is_removed(character: str) -> bool:
 def lines_of(characters: Iterable[Character], sheet: Sheet) -> list[Line]:
     """The words of a text layer in the order of the file, by the places of the characters.
 
-    PDFium adds white space of its own. It is wrong when each letter is a text of its own, so only text
-    that is not straight needs it. Hidden characters are left out: a person who compares the text with
+    White space of the file ends a word. What PDFium adds is only a hint, because it is wrong when each
+    letter is a text of its own. Hidden characters are left out: a person who compares the text with
     the picture cannot see them.
     """
-    lines: list[Line] = []
-    words: list[Word] = []
+    reader = _Words(sheet)
     visible = 0
-    parts: list[Character] = []
-
-    def end_word() -> None:
-        text = clean("".join(one.text for one in parts))
-        if text:
-            words.append(Word(text, sheet.place(around([one.box for one in parts]))))
-        parts.clear()
-
-    def end_line() -> None:
-        end_word()
-        if words:
-            lines.append((tuple(words),))
-        words.clear()
-
     for one in characters:
         if one.is_space:
-            if one.added and parts and quarter(parts[-1].angle) is not None:
-                continue
-            if one.text in "\r\n":
-                end_line()
-            else:
-                end_word()
-        elif not one.is_hidden(sheet):
+            reader.add_space(one)
+        elif one.is_hidden(sheet):
+            reader.between += _HIDDEN
+        else:
             visible += 1
             if visible > MAX_CHARACTERS:
                 raise TooMuchText
-            if parts and not _is_same_word(parts[-1], one):
-                end_word()
-            parts.append(one)
-    end_line()
-    return lines
+            reader.add(one)
+    reader.end_line()
+    return reader.lines
 
 
-def _is_same_word(before: Character, one: Character) -> bool:
-    """On the same line, and with no gap that a person sees. The sign of a note is on another line."""
-    if quarter(one.angle) is None:
-        return True
-    (_, end, line), (begin, _, other_line) = _on_line(before), _on_line(one)
-    large = max(before.size, one.size)
-    if abs(line - other_line) > OTHER_LINE * large:
-        return False
-    # A mark can stand on its letter.
-    is_mark = any(unicodedata.category(sign.text) in _MARKS for sign in (before, one))
-    return begin - end <= WORD_GAP * large and (is_mark or begin - end >= -WORD_GAP * large)
+class _Words:
+    def __init__(self, sheet: Sheet) -> None:
+        self.lines: list[Line] = []
+        self.between = ""  # hints since the last letter
+        self._sheet = sheet
+        self._words: list[Word] = []
+        self._count = 0
+        self._parts: list[Character] = []
+        self._end = -math.inf  # of the word, in the direction of reading
+
+    def add_space(self, one: Character) -> None:
+        if one.added and self._parts and quarter(self._parts[-1].angle) is not None:
+            self.between += one.text
+        elif one.text in _LINE_ENDS:
+            self.end_line()
+        else:
+            self._end_word(closed=True)
+
+    def add(self, one: Character) -> None:
+        if self._parts and quarter(one.angle) is not None:
+            begin = _on_line(one)[0]
+            gap = (begin - self._end) / max(self._parts[-1].size, one.size, 1e-9)
+            # PDFium also adds spaces where no gap is.
+            is_space = " " in self.between and gap > ADDED_SPACE
+            if is_space or gap > (WORD_GAP if self.between else SPACE) or self._is_elsewhere(one):
+                if any(sign in self.between for sign in _LINE_ENDS):
+                    self.end_line()
+                else:
+                    self._end_word(closed=is_space)
+        self.between = ""
+        self._parts.append(one)
+        self._end = max(self._end, _on_line(one)[1])
+
+    def _is_elsewhere(self, one: Character) -> bool:
+        """On another line, like the raised sign of a note, or before the last letter."""
+        before = self._parts[-1]
+        (last, _, line), (begin, _, other_line) = _on_line(before), _on_line(one)
+        large = max(before.size, one.size)
+        if abs(line - other_line) > OTHER_LINE * large:
+            return True
+        # A mark can stand on its letter.
+        is_mark = any(unicodedata.category(sign.text) in _MARKS for sign in (before, one))
+        return begin - last < -WORD_GAP * large and not is_mark
+
+    def _end_word(self, closed: bool = False) -> None:
+        text = clean("".join(one.text for one in self._parts))
+        if text:
+            box = self._sheet.place(around([one.box for one in self._parts]))
+            self._count += 1
+            after = self._count + 1 if closed else -1
+            self._words.append(Word(text, box, number=self._count, apart_from=after))
+        self._parts.clear()
+        self.between = ""
+        self._end = -math.inf
+
+    def end_line(self) -> None:
+        self._end_word()
+        if self._words:
+            self.lines.append((tuple(self._words),))
+        self._words = []
 
 
 def _on_line(one: Character) -> tuple[float, float, float]:

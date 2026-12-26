@@ -120,41 +120,58 @@ def test_hidden_characters_are_not_in_the_text() -> None:
     assert texts(lines_of(characters, SHEET)) == [["TEST"]]
 
 
+def added(text: str) -> list[Character]:
+    return [Character(ord(one), (0, 0, 0, 0), 0, added=True) for one in text]
+
+
 @pytest.mark.covers("FR-22")
 @pytest.mark.parametrize(
-    ("x", "y", "size", "words"),
+    ("between", "x", "y", "size", "words"),
     [
-        (1.49, 0, 10, ["10"]),  # the limit is 0.15 of the size of the text
-        (1.51, 0, 10, ["1", "0"]),
-        (-1.49, 0, 10, ["10"]),
-        (-1.51, 0, 10, ["1", "0"]),
-        (0, 0.99, 10, ["10"]),
-        (0, 1.01, 10, ["1", "0"]),
-        (0, -1.01, 10, ["1", "0"]),
-        (2.9, 1.9, 20, ["10"]),  # the larger of the two sizes counts
+        ("", 9.9, 0, 10, ["10"]),  # wide lettering: up to the size of the text
+        ("", 10.1, 0, 10, ["1", "0"]),
+        ("\r\n", 1.49, 0, 10, ["10"]),  # with a hint up to 0.15 of it
+        ("\r\n", 1.51, 0, 10, ["1", "0"]),
+        (" ", 0.49, 0, 10, ["10"]),  # with a space up to 0.05 of it
+        (" ", 0.51, 0, 10, ["1", "0"]),
+        ("", -6.49, 0, 10, ["10"]),  # 0.15 before the last letter begins
+        ("", -6.51, 0, 10, ["1", "0"]),
+        ("", 0, 0.99, 10, ["10"]),
+        ("", 0, 1.01, 10, ["1", "0"]),
+        ("", 0, -1.01, 10, ["1", "0"]),
+        ("", 0, 1.9, 20, ["10"]),  # the larger of the two sizes counts
     ],
 )
 def test_a_gap_or_another_line_ends_a_word(
-    x: float, y: float, size: float, words: list[str]
+    between: str, x: float, y: float, size: float, words: list[str]
 ) -> None:
     first = Character(ord("1"), (100, 1380, 105, 1392), 10)
     second = Character(ord("0"), (105 + x, 1380 + y, 110 + x, 1392 + y), size)
 
-    assert texts(lines_of([first, second], SHEET)) == [words]
+    read = lines_of([first, *added(between), second], SHEET)
+
+    # A line end that PDFium added counts only together with a gap.
+    assert texts(read) == ([[one] for one in words] if between == "\r\n" else [words])
 
 
-def test_white_space_that_the_reader_added_does_not_count() -> None:
-    added = [Character(ord(one), (0, 0, 0, 0), 0, added=True) for one in "\r\n"]
+def test_a_slanted_text_has_only_white_space_to_go_by() -> None:
+    one, other = (replace(sign, angle=45) for sign in written("10"))
 
-    assert texts(lines_of(written("1") + added + written("0", 1), SHEET)) == [["10"]]
-    slanted = [replace(one, angle=45) for one in written("10")]
-    assert texts(lines_of(slanted[:1] + added + slanted[1:], SHEET)) == [["1"], ["0"]]
+    assert texts(lines_of([one, *added("\r\n"), other], SHEET)) == [["1"], ["0"]]
 
 
 def test_a_mark_on_its_letter_is_in_the_same_word() -> None:
     characters = written("Mu") + written("\u0308", 1) + written("ller", 2)
 
     assert texts(lines_of(characters, SHEET)) == [["M\u00fcller"]]
+
+
+@pytest.mark.covers("FR-22")
+def test_letters_with_one_place_are_one_word() -> None:
+    """One sign of a font can stand for "ffi". Then its three letters have the same box."""
+    characters = written("O") + [replace(written("f", 1)[0], code=ord(one)) for one in "ffi"]
+
+    assert texts(lines_of(characters + written("zi", 2), SHEET)) == [["Offizi"]]
 
 
 def test_a_character_without_a_known_value_is_seen() -> None:

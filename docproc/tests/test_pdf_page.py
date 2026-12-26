@@ -195,6 +195,20 @@ def test_the_sign_of_a_note_is_no_digit_of_an_amount(turn: str, x: int, y: int) 
             assert result in [words for _, words in blocks(read(pdf(page)))]
 
 
+@pytest.mark.covers("FR-22")
+@pytest.mark.parametrize("font", ["Times-Roman", "Times-Italic", "Helvetica-Oblique"])
+@pytest.mark.parametrize("as_words", [False, True])
+def test_a_letter_that_is_wider_than_its_place(font: str, as_words: bool) -> None:
+    """The ink of an "f" goes into the space behind it, and in italics into the next letter."""
+    objects = {3: f"<< /Type /Font /Subtype /Type1 /BaseFont /{font} >>".encode()}
+    line = "(Kauf ) Tj (100) Tj" if as_words else "(Offerte Kauf 100) Tj"
+    found = blocks(
+        read(pdf(text(50, 700, LINE) + f"BT /F 10 Tf 50 100 Td {line} ET".encode(), "", objects))
+    )
+
+    assert found[-1] == ("TEXT", "Kauf 100" if as_words else "Offerte Kauf 100")
+
+
 COURIER = {
     3: b"<< /Type /Font /Subtype /Type1 /BaseFont /Courier /Encoding /WinAnsiEncoding >>",
 }
