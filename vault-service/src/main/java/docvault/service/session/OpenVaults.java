@@ -152,7 +152,7 @@ public class OpenVaults {
     }
 
     KeyExchange exchangeOf(VaultId id) {
-        return new KeyExchange(this, places, sessions, listed(id));
+        return new KeyExchange(this, places, sessions, id);
     }
 
     private void dropOlder(OpenVault vault) {
@@ -168,7 +168,7 @@ public class OpenVaults {
         }
     }
 
-    private OpenVault listed(VaultId id) {
+    OpenVault listed(VaultId id) {
         return places.find(id).orElseThrow(OpenVaults::locked);
     }
 

@@ -18,10 +18,6 @@ import java.util.concurrent.atomic.AtomicReference;
 @Singleton
 class MethodsWithNewKey {
 
-    /** The vault before the change with both keys. "changed" gets it with its new epoch. */
-    private record Keys(
-            VaultRef vault, OpenVault old, OpenVault next, AtomicReference<VaultRef> changed) {}
-
     private final Idempotency idempotency;
     private final BrowserSession browser;
     private final NewMethodRows rows;
@@ -49,24 +45,38 @@ class MethodsWithNewKey {
         return browser.withNewKey(
                 vault,
                 (tx, ref, old, next) -> {
-                    Keys keys = new Keys(ref, old, next, new AtomicReference<>());
+                    AtomicReference<VaultRef> changed = new AtomicReference<>();
                     MethodView view =
                             idempotency.once(
                                     tx,
-                                    id -> add(tx, new MethodId(id), wanted, keys),
-                                    id -> find(tx, new MethodId(id), keys));
-                    return new NewKeyWork.Done<>(view, Optional.ofNullable(keys.changed().get()));
+                                    id ->
+                                            add(
+                                                    tx,
+                                                    new MethodId(id),
+                                                    wanted,
+                                                    ref,
+                                                    old,
+                                                    next,
+                                                    changed),
+                                    id -> find(tx, new MethodId(id), ref, old));
+                    return new NewKeyWork.Done<>(view, Optional.ofNullable(changed.get()));
                 });
     }
 
-    private Optional<MethodView> find(Tx tx, MethodId id, Keys keys) {
-        return rows.find(tx, id)
-                .map(method -> MethodView.of(method, labels.all(tx, keys.vault(), keys.old())));
+    private Optional<MethodView> find(Tx tx, MethodId id, VaultRef ref, OpenVault old) {
+        return rows.find(tx, id).map(method -> MethodView.of(method, labels.all(tx, ref, old)));
     }
 
-    private MethodView add(Tx tx, MethodId id, NewMethod wanted, Keys keys) {
-        Optional<Integer> number =
-                labels.nextNumber(tx, keys.vault(), keys.old(), wanted.kind(), rows.all(tx));
+    /** "changed" gets the vault with its new epoch, when the key changes. */
+    private MethodView add(
+            Tx tx,
+            MethodId id,
+            NewMethod wanted,
+            VaultRef ref,
+            OpenVault old,
+            OpenVault next,
+            AtomicReference<VaultRef> changed) {
+        Optional<Integer> number = labels.nextNumber(tx, ref, old, wanted.kind(), rows.all(tx));
         StoredMethod method =
                 rows.add(
                         tx,
@@ -78,11 +88,11 @@ class MethodsWithNewKey {
                                 return;
                             }
                             checks.use(same, purposeOf(wanted.kind()));
-                            keys.changed().set(relock.run(same, vault, keys.old(), keys.next()));
+                            changed.set(relock.run(same, vault, old, next));
                         });
-        VaultRef changed = keys.changed().get();
-        VaultRef current = changed == null ? keys.vault() : changed;
-        OpenVault open = changed == null ? keys.old() : keys.next();
+        boolean hasNewKey = changed.get() != null;
+        VaultRef current = hasNewKey ? changed.get() : ref;
+        OpenVault open = hasNewKey ? next : old;
         return wanted.cleanLabel()
                 .map(label ->
                         MethodView.of(
