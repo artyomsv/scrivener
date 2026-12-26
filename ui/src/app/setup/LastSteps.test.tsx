@@ -1,7 +1,9 @@
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import {
+  CHECK,
   CODE,
+  confirmWith,
   CONTINUE,
   heading,
   KEY_FOR,
@@ -134,11 +136,20 @@ it("goes back to step 4 for a new key, which replaces this one", async () => {
   press("Make a new key");
   await heading(KEY_FOR);
   press(SHOW);
+  await confirmWith(VAULT_CODE);
   await shownKey();
-  expect(service.calls[0]?.body).toEqual({
-    kind: "RECOVERY_KEY",
-    replaces: NEW_KEY,
-  });
+  expect(service.calls.slice(0, 3)).toEqual([
+    {
+      name: "POST /api/vault/checks",
+      body: { purpose: "REPLACE_RECOVERY_KEY", methodKind: "VAULT_CODE" },
+    },
+    { name: PUT_KEY, body: null },
+    {
+      name: "POST /api/vault/methods",
+      body: { kind: "RECOVERY_KEY", replaces: NEW_KEY },
+      checkId: CHECK,
+    },
+  ]);
   screen.getByText("Key no. 2, 01.01.1970");
 });
 
