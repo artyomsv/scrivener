@@ -2,7 +2,8 @@ import { act, screen } from "@testing-library/react";
 import type { ReactElement } from "react";
 import { expect, it, vi } from "vitest";
 import { renderWithText } from "../test/renderWithText";
-import { switchLanguage } from "./switchLanguage";
+import { i18n } from "./i18n";
+import { loadTexts, switchLanguage } from "./switchLanguage";
 import { useText } from "./useText";
 
 const english = vi.hoisted(() => {
@@ -30,6 +31,29 @@ it("lets the last call win when an older one ends later", async () => {
   english.open();
   await older;
   expect(document.documentElement.lang).toBe("de");
+});
+
+it("loads the texts of a page only when the page needs them", async () => {
+  const key = "setup.privacy";
+  await switchLanguage("de");
+  expect(i18n._(key)).toBe(key);
+
+  await loadTexts(["setup"]);
+  expect(i18n._(key)).toBe("Datenschutz");
+  // The other texts stay.
+  expect(i18n._("nav.documents")).toBe("Dokumente");
+
+  // The page is still there after a change of the language.
+  await switchLanguage("en");
+  expect(i18n._(key)).toBe("Privacy");
+});
+
+it("loads the texts again when the language changes in between", async () => {
+  await switchLanguage("en");
+  const texts = loadTexts(["unlock"]);
+  await switchLanguage("de");
+  await texts;
+  expect(i18n._("unlock.title")).toBe("Tresor entsperren");
 });
 
 it("changes the text and the attribute lang without a reload", async () => {

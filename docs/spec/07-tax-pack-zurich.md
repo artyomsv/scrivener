@@ -767,6 +767,18 @@ Notes on hard cases:
 - **C21, amounts:** [ZStB 30.1](https://www.zh.ch/de/steuern-finanzen/steuern/treuhaender/steuerbuch/steuerbuch-definition/zstb-30-1.html), part D (read on 25.12.2026): one choice for the whole tax period, never both. The flat amount is only for securities that others manage, without loans and bank balances. So `tax_value_total` is never its base. `NEEDS_CHECK` without an amount: a tax statement without `securities_value` if the choice is the flat amount; no `expense_item` at all if the choice is the actual costs; an amount below 0 or in another currency; two values of the securities on one statement; a statement of a person whose assets are not in the return. If the chosen kind gives 0 and the other one does not, the line is `NEEDS_CHECK` too.
 - **C22:** the pack does not see if the party has the conditions of the guide 2026, p. 16, number 16.5 (register, seat in a parliament or 3% of the votes). A note says so. A receipt without an amount, without a checked `receiver_kind` or of a person who is not an adult of the return gives no amount. A donation to a charity is in line 324, never here.
 - **C22, C28, date:** a receipt with a date outside the tax year is `NEEDS_CHECK` with `ch-zh-tax.note.health_other_year`. A receipt without a date is no doubt.
+- **A paper of another year, all rules:** the year of a document is an attribute that a person checks (part 05, 8.1). It decides which papers a rule sees. A date on the paper outside the tax year says that this year can be wrong. The line then keeps its amount and is `NEEDS_CHECK` with `ch-zh-tax.note.health_other_year`. A paper without a date is no doubt.
+
+  | Paper | Date | What the rule does |
+  |---|---|---|
+  | `salary_certificate` | `period_from`, `period_to` | C01 and C02 ask. C10 asks too, if the period is not the whole year |
+  | `transport_pass` | `valid_from`, `valid_to` | C07 asks, also for a pass that goes over the end of the year: no source says how to divide its cost. With `travel_ticket_cost` it does not ask |
+  | `medical_bill` | `invoice_date` | C27 asks |
+  | `donation_receipt` | `date` | C22 and C28 ask |
+  | `pillar3a_certificate` | `purchase_for_year` | C15 has its own rule: this is the year of the gap, so it must be another year. Nothing on the paper dates the ordinary payment (C14) |
+  | `life_insurance_value` | `start_year`, `end_year` | No question: they are the years of the contract, not of the value |
+  | `filing_receipt`, `tax_decision`, `tax_bill` | `submitted_on`, `decision_date`, `due_date` | No question: no rule of section 11 uses these papers, and their dates are normally after the tax year |
+  | Bank and debt statements, pension fund purchase, premiums, health overview, childcare, allowances, education, and the rest | No field (section 6) | No question: only the checked year of the document protects them |
 - **C21:** if a statement is imported in the form, ZHprivateTax also imports its costs (13.4). The guide warns against typing them again.
 - **C23:** "in its 14th year" = tax year - year of birth is `childcare_age`: born in 2012 for the tax year 2026. A child has its costs from the person at the value, else at the paper. `NEEDS_CHECK` without an amount: the person is no `CHILD`; a paper has two `costs_total` for one child; `costs_total` or `costs_flat` is missing; the parts are larger than the total; `costs_flat` = yes with an amount for meals; `costs_flat` = yes with a `subsidy`, because no source says which one comes off first; the year of birth is missing or after the tax year. The limit counts for the sum of all papers of a child.
 - **C24, income:** the job costs, the ordinary payments to pillar 3a and the purchases into the 2nd pillar come off the income of the person who has them ([guide 2026](https://www.zh.ch/content/dam/zhweb/bilder-dokumente/themen/steuern-finanzen/steuern/natuerlichepersonen/2026/est-wegleitungen-uj/305%20Wegleitung%20ZH%202026%20UJ%20bf.pdf), page 17, number 17, read on 26.12.2026). The salary is already net of the contributions. Income: the lines 100, 102, 120 and 122 of the person (101, 103, 121 and 123), or `earned_income_other` if there is no work of its own. For the federal tax also the daily allowances (140 to 143): [circular letter 30 of the ESTV](https://www.estv.admin.ch/dam/de/sd-web/2YuHXYYJMbn9/dbst-ks-2010-1-030-d-de.pdf), no. 9.2, says that they are equal to earned income, and that pensions are not (21.12.2010, read on 26.12.2026). Its limits are older, so the amounts come only from the guide.
@@ -1217,9 +1229,25 @@ Part 10 owns the levels. Rules for this pack:
 | Determinism | Same facts in another order give the same result |
 | Texts | Each key exists in both languages; `germanText` gives the German text of the UI for each key of a guide, an attachment, a list row and an own entry; each `originalName` is filled |
 | eCH-0196 | Hand-made XML with `TEST-` names and 0.01 amounts, valid by the XSD; broken variants: missing segment, wrong order, zip bomb, DTD, wrong year |
-| Official example | The examples in the official documents, only in tests, with a link to the source |
+| Official example | The examples in the official documents, only in tests, with a link to the source (21.1) |
 | Instructions | T-PAC-10: sections 7 and 19 |
 | Core free of tax | `arch` rule 3 of README 3.1 |
+
+### 21.1 Official examples
+
+Searched on 26.12.2026 in the sources of 18.1. Two documents have a filled-in return with numbers. An example is only in a test, never in a screen, a fixture of the app or a sample vault.
+
+| Document | Pages | What it proves |
+|---|---|---|
+| [Guide 2025](https://www.zh.ch/content/dam/zhweb/bilder-dokumente/themen/steuern-finanzen/steuern/natuerlichepersonen/2025/est-wegleitungen/305_Wegleitung_ZH_2025_HA%20bf%20DEF.pdf), whole year | 33 to 38 | C01, C04 to C08, C10, C12 to C14, C16 to C18, C22, C24 to C26, C28 to C35. The amounts are those of 2026, but for the tax of the canton line 290 had CHF 6'100 and line 370 CHF 9'300: these two are own entries in the test |
+| [Guide 2026](https://www.zh.ch/content/dam/zhweb/bilder-dokumente/themen/steuern-finanzen/steuern/natuerlichepersonen/2026/est-wegleitungen-uj/305%20Wegleitung%20ZH%202026%20UJ%20bf.pdf), 1 January to 31 May | 34 to 38 | The sums of C04 to C06, C25, C26, C29, C32 and C35, and the amounts of C30 for two children. The pack does not calculate a part of a year, so each amount for 150 days is an own entry in the test |
+
+Two numbers of the canton do not fit to its own forms. The rules stay as they are:
+
+- **Guide 2026, page 37, line 299, federal tax:** printed 23'205. The lines above it make 23'305: the CHF 100 of line 284 are missing, and so in the lines 310, 350 and 390 too. The same column of the guide 2025 counts line 284.
+- **Guide 2025, page 34, line 540:** printed 1'345.05, which is 35% of the income A and B (3'843). The form says 35% of the total of A, which is 493.15. The guide 2026 calculates with A only: 35% of 1'380 is 483.00.
+
+No example found for: C02 and C11 (side job), C03 (allowances), C09 (shift work), C15 (purchase in pillar 3a), C19 (pension fund purchase), C20 (education), C21 (asset costs; the guide 2025 shows only the result, 240), C23 (childcare) and C27 (health costs). [Circular 30](https://www.estv.admin.ch/dam/de/sd-web/2YuHXYYJMbn9/dbst-ks-2010-1-030-d-de.pdf), page 15, has an example for childcare, but for parents who are not taxed together. That is shared custody, which the pack does not support. A car or a bicycle (C07), a limit of a party donation (C22) and a small second income (C24) are in no example either.
 
 ---
 

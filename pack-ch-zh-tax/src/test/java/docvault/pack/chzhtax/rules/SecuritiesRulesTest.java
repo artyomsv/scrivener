@@ -235,13 +235,13 @@ class SecuritiesRulesTest {
         AssetYear year = statement("0.50", "1.00", "0.00", "0.35");
 
         GuideField entry = year.list(ListColumn.TAX_VALUE).getFirst();
-        assertEquals(List.of("round_to_francs"), operations(entry));
+        assertEquals(List.of("round"), operations(entry));
         Step rounding = entry.steps().getFirst();
         assertEquals("0.50", number(rounding.operands().getFirst()));
         assertEquals("1", rounding.result().amount().toPlainString());
 
         GuideField total = year.guide().get(TAX_VALUE);
-        assertEquals(List.of("add_amounts"), operations(total));
+        assertEquals(List.of("sum"), operations(total));
         assertEquals(
                 List.of(Optional.of(entry.id())),
                 total.steps().getFirst().operands().stream().map(Operand::refId).toList());

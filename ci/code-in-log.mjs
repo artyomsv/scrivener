@@ -24,10 +24,19 @@ const BETWEEN = "(?:&#?[0-9A-Za-z]{2,8};|\\\\[nrt]|[^0-9A-Za-z&])*";
 const WHOLE = `${SIGN}(?:${BETWEEN}${SIGN}){35}`;
 // A cut code: 3 groups are 60 of its 160 bits.
 const PIECE = `${SIGN}{4}(?:-${SIGN}{4}){2,}`;
-// The sheet of a recovery key has other words before the last group. The same sign stands between all groups,
-// else an ID beside a word looks like a sheet. The row of all characters and a long number are no code.
-const SHEET = `(?<![0-9A-Za-z-])(?!0123456789ABCDEFGHJKMNPQRSTVWXYZ)(?!(?:[\\s-]*\\d){32})${SIGN}{4}(?<between>-|\\s+|)${SIGN}{4}(?:\\k<between>${SIGN}{4}){6,}`;
+// The sheet of a recovery key has other words before the last group. The same kind of sign stands between
+// all groups: "-", white space or nothing. Else an ID beside a word looks like a sheet. The row of all
+// characters and a long number are no code.
+const NO_SHEET =
+  "(?!0123456789ABCDEFGHJKMNPQRSTVWXYZ)(?!(?:(?:[\\s-]|\\\\[nrt])*\\d){32})";
+const GROUPS = ["-", "(?:\\s|\\\\[nrt])+", ""].map(
+  (between) => `(?:${between}${SIGN}{4}){7,}`,
+);
+const SHEET = `(?<![0-9A-Za-z-])${NO_SHEET}${SIGN}{4}(?:${GROUPS.join("|")})`;
 const FORMS = new RegExp(`${WHOLE}|${SHEET}|${PIECE}`, "g");
+// An ID beside a word of 4 letters has 36 signs too. No code has groups of these lengths.
+const ID =
+  /(?<![0-9A-Za-z-])[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}(?![0-9A-Za-z-])/g;
 const TITLE = /^\s*\d+\) .*› (.+?)\s*─*$/;
 
 // The rest of the line can hold a piece that is too short for a find. A code has no small letter, so
@@ -36,7 +45,7 @@ const REST = /\(HERE\)|[0-9A-Z](?![a-z])/g;
 
 /** Each find as {test, length, line}. The line holds "(HERE)" in the place of the find. */
 export function findCodes(log) {
-  const text = log.replaceAll(MARKS, "");
+  const text = log.replaceAll(MARKS, "").replaceAll(ID, "(id)");
   const finds = [];
   for (const { 0: found, index } of text.matchAll(FORMS)) {
     // A random code without one letter does not happen. A row of numbers does.

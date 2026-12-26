@@ -354,7 +354,7 @@ The same rules for text that a password app fills in, that is pasted, or that is
 
 1. Change to upper case. Remove spaces, line ends and `-`. Change `O` to `0`, and `I` and `L` to `1`.
 2. Refuse any character outside the alphabet (also `U`). Show the number of the wrong group, not its text.
-3. 36 characters: calculate the check group of both kinds. 32 characters: ask for the check group. Each other length: say how many characters are missing or too many.
+3. 36 characters: calculate the check group of both kinds. 32 characters: ask for the check group. Each other length: say how many characters are missing or too many. The recovery key has one field for each group: if the last field is not empty and 32 characters are there, a group before it is missing. Then the page says that 4 characters are missing, and does not ask for the check group.
 4. Compare:
 
 | Check group fits | Unlock page or fresh check | First run or replacement |
@@ -752,7 +752,7 @@ Setup: Quarkus OIDC, code flow, one confidential client. Values taken from code-
 
 The address of the realm, the CA of Keycloak and the file with the secret of the client are in `docvault.login.*` and have no default. The secret has at least 32 characters, because Quarkus makes the key of the cookie from it; else the service does not start. If Keycloak does not answer at the start, the service starts and tries again at the next login. If it does not answer later, a login works until its token ends. Then each request that needs the login gets 503 `login_service_unavailable`. The login cookie stays, so the person is still logged in when Keycloak is back. Only a refusal of Keycloak ends the login.
 
-The login, its callback and the logout do not show this 503 as JSON to a person. Before the service sends a browser to Keycloak, it asks Keycloak with a limit of 2 seconds. All who come while this question is open share it. If GET `/api/auth/login` or GET `/api/auth/callback` gets no answer of Keycloak, the browser goes to `/welcome`. A script (`X-Requested-With: JavaScript`) still gets the 503. The address holds no reason, because a foreign link could set one. The service remembers the fault for all people: `GET /api/me` without a login then answers 503 `login_service_unavailable`, for 5 seconds without a question and after that until Keycloak answers again. So the welcome page (P01) shows the reason, and "Try again" is true.
+The login, its callback and the logout do not show this 503 as JSON to a person. Before the service sends a browser to Keycloak, it asks Keycloak with a limit of 2 seconds. When Quarkus itself connects to Keycloak, for example to change a code into tokens, the TLS handshake has a limit of 10 seconds (`quarkus.tls.login.handshake-timeout`, T). All who come while this question is open share it. If GET `/api/auth/login` or GET `/api/auth/callback` gets no answer of Keycloak, the browser goes to `/welcome`. A script (`X-Requested-With: JavaScript`) still gets the 503. The address holds no reason, because a foreign link could set one. The service remembers the fault for all people: `GET /api/me` without a login then answers 503 `login_service_unavailable`, for 5 seconds without a question and after that until Keycloak answers again. So the welcome page (P01) shows the reason, and "Try again" is true.
 
 The runner uses a separate bearer login on the internal port (part 04). Tokens stay in the encrypted login cookie of Quarkus. No table holds them.
 
@@ -1185,7 +1185,6 @@ New work: everything on the vault code, unlock, vault session, CSRF, fresh check
 | Vault code form of 8.1 with other password apps, in Firefox and on Android; the same code on a second device; the user name text; what each app does when a new code is saved for the same user name (section 15). No result yet: tests by hand are open ([record](../spikes/spike-1-vault-code.md)) | Spike 1, with D15 | K10 |
 | Derivation of 8.5 on the real devices. Chromium, Firefox and WebKit on Linux make the same keys as Java, 23.12.2026 ([record](../spikes/spike-1-vault-code.md)). Open: Safari on a phone | Spike 1 | K12 |
 | Quarkus 3.40: `sid` in the back-channel event | Slice K15 | K15 |
-| If the web server writes small raw bodies to disk | Test in K10: search the file system for the unlock key | K10 |
 
 Questions for the external review (NFR-08): hybrid or post-quantum KEM; 160 bits as input for `DeriveKeyPair`; the vault key as AES key and HKDF input; false vault key by a database writer (20.1); signed list of versions; own `DeriveKeyPair` code; an unlock key that is the same at each unlock (8.5).
 

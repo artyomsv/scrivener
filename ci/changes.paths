@@ -13,6 +13,7 @@
 # On a push all of them but scan-tests also run for each image input.
 
 names java-fast java-services dependency-files local-init ui docproc made-files images cluster chart-install
+names self-tests-checks self-tests-runs self-tests-release
 names semgrep dependency-scan licence-check private-mode-check scan-tests
 
 # No image input. The tests in arch read the documents.
@@ -138,9 +139,83 @@ extra ci/chart-paths.txt           cluster chart-install
 place .github/                     java-fast images semgrep private-mode-check
 extra .github/actions/             all
 # images.yml has its work from the row above.
-extra .github/workflows/ci.yml     java-services dependency-files local-init ui docproc made-files
+extra .github/workflows/ci.yml     java-services dependency-files local-init ui docproc made-files self-tests-checks self-tests-runs self-tests-release
 extra .github/workflows/cluster.yml   cluster chart-install
 extra .github/workflows/security.yml  dependency-scan licence-check scan-tests
+
+# The self-tests of the scripts, in three jobs. A row is here for each file that a test starts, copies or
+# reads. ci/self-tests.mjs is red when a row for a file in ci/ or tools/ is missing.
+extra ci/planted-faults.sh         self-tests-checks self-tests-runs self-tests-release
+extra ci/load-tool.sh              self-tests-checks self-tests-runs self-tests-release
+extra ci/tools.lock                self-tests-checks self-tests-runs self-tests-release
+# checks
+extra ci/self-tests.mjs            self-tests-checks
+extra ci/self-tests.test.mjs       self-tests-checks
+extra ci/test-scans.sh             self-tests-checks
+extra ci/local-parts.sh            self-tests-checks
+extra ci/local-parts.list          self-tests-checks
+extra ci/test-local-parts.sh       self-tests-checks
+extra ci/java-services.*           self-tests-checks
+extra ci/format.sh                 self-tests-checks
+extra ci/lint.sh                   self-tests-checks
+extra ci/wrapper-check.sh          self-tests-checks
+extra ci/test-static-scripts.sh    self-tests-checks
+extra gradle/wrapper/              self-tests-checks
+extra ci/codeql-plan.sh            self-tests-checks
+extra ci/test-codeql-plan.sh       self-tests-checks
+extra ci/timed.sh                  self-tests-checks
+extra ci/test-timed.sh             self-tests-checks
+extra ci/code-in-log.*             self-tests-checks
+extra ci/report-guard.sh           self-tests-checks
+extra ci/test-report-guard.sh      self-tests-checks
+# runs. The daily look, the alarm and the check of the settings read the real workflows.
+extra .github/workflows/           self-tests-runs
+extra ci/full-run-*                self-tests-runs
+extra ci/test-full-run*            self-tests-runs
+extra ci/merge-check.sh            self-tests-runs self-tests-release
+extra ci/trusted-runs.sh           self-tests-runs self-tests-release
+extra ci/required-checks           self-tests-runs self-tests-release
+extra ci/test-merge-check.sh       self-tests-runs
+extra ci/find-candidate.sh         self-tests-runs self-tests-release
+extra ci/image-names.sh            self-tests-runs self-tests-release
+extra ci/no-image-input            self-tests-runs
+extra ci/test-find-candidate.sh    self-tests-runs
+extra ci/repo-settings*            self-tests-runs
+extra ci/test-repo-settings-check.sh  self-tests-runs
+extra ci/watch.sh                  self-tests-runs
+extra ci/watch-issue.sh            self-tests-runs self-tests-release
+extra ci/test-watch.sh             self-tests-runs
+# release. The check of a release starts the changelog tool in a copy of the whole repository.
+extra ci/release-check.sh          self-tests-release
+extra ci/test-release-check.sh     self-tests-release
+extra ci/release-verify.sh         self-tests-release
+extra ci/image-scan.sh             self-tests-release
+extra ci/pipeline-*                self-tests-release
+extra .github/workflows/pipeline-numbers.yml  self-tests-release
+extra ci/image-updates.sh          self-tests-release
+extra ci/test-image-updates.sh     self-tests-release
+extra ci/first-push.sh             self-tests-release
+extra ci/test-first-push.sh        self-tests-release
+extra ci/secret-scan.sh            self-tests-release
+extra .gitleaks.toml               self-tests-release
+extra ci/file-guard.sh             self-tests-release
+extra ci/hooks/                    self-tests-release
+extra ci/migration-check.sh        self-tests-release
+extra ci/chart-release.json        self-tests-release
+extra tools/changelog/             self-tests-release
+extra tools/migrations/            self-tests-release
+extra tools/release/               self-tests-release
+extra tools/quality/               self-tests-release
+extra changelog.d/README.md        self-tests-release
+extra vault-service/src/main/resources/db/migration/  self-tests-release
+extra testdata/formats/            self-tests-release
+extra deploy/release/              self-tests-release
+extra deploy/images/docker-bake.hcl  self-tests-release
+extra deploy/images.lock           self-tests-release
+extra deploy/local/compose.yml     self-tests-release
+extra deploy/ops/backup.sh         self-tests-release
+extra deploy/ops/backup-keep.sh    self-tests-release
+extra deploy/helm/docvault/values.schema.json  self-tests-release
 
 # Everything that decides which Java library or plugin Gradle loads
 extra gradle/                      dependency-files

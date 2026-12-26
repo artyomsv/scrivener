@@ -43,43 +43,6 @@ final class AmountSteps {
                 : Optional.empty();
     }
 
-    static Operand value(ValueFact value) {
-        return new Operand(
-                Optional.of(value.valueId()),
-                Optional.empty(),
-                Optional.empty(),
-                value.money(),
-                Optional.empty());
-    }
-
-    static Operand reference(String refId, Money money) {
-        return new Operand(
-                Optional.empty(),
-                Optional.empty(),
-                Optional.of(refId),
-                Optional.of(money),
-                Optional.empty());
-    }
-
-    static Operand rate(RuleConstant constant) {
-        return new Operand(
-                Optional.empty(),
-                Optional.of(constant.id()),
-                Optional.empty(),
-                Optional.empty(),
-                Optional.of(constant.value()));
-    }
-
-    /** The result of the step before. */
-    static Operand result(Step step) {
-        return new Operand(
-                Optional.empty(),
-                Optional.empty(),
-                Optional.empty(),
-                Optional.of(step.result()),
-                Optional.empty());
-    }
-
     static BigDecimal sum(List<ValueFact> values) {
         return values.stream()
                 .map(value -> value.money().orElseThrow().amount())
@@ -91,18 +54,13 @@ final class AmountSteps {
                 operands.stream()
                         .map(operand -> operand.money().orElseThrow().amount())
                         .reduce(BigDecimal.ZERO, BigDecimal::add);
-        return step("add_amounts", operands, sum);
-    }
-
-    static Step step(String operation, List<Operand> operands, BigDecimal result) {
-        return new Step(
-                AssetTexts.STEP + operation, operation, operands, new Money(result, FRANCS));
+        return Steps.step("sum", operands, sum);
     }
 
     /** Half up to whole francs. The step holds the exact and the rounded amount. */
     static Step toFrancs(Operand exact) {
         BigDecimal amount = exact.money().orElseThrow().amount();
-        return step("round_to_francs", List.of(exact), amount.setScale(0, RoundingMode.HALF_UP));
+        return Steps.step("round", List.of(exact), amount.setScale(0, RoundingMode.HALF_UP));
     }
 
     /** Only for the claim to withholding tax. */
@@ -113,7 +71,7 @@ final class AmountSteps {
                         .amount()
                         .multiply(FIVE_RAPPEN_PER_FRANC)
                         .setScale(0, RoundingMode.HALF_UP);
-        return step(
+        return Steps.step(
                 "round_to_five_rappen",
                 List.of(exact),
                 pieces.divide(FIVE_RAPPEN_PER_FRANC, 2, RoundingMode.UNNECESSARY));
@@ -121,21 +79,11 @@ final class AmountSteps {
 
     /** One entry of the form from some amounts of a paper. */
     static Result roundedSum(List<ValueFact> values) {
-        List<Operand> operands = values.stream().map(AmountSteps::value).toList();
+        List<Operand> operands = values.stream().map(Operands::value).toList();
         if (operands.size() == 1) {
             return new Result(List.of(toFrancs(operands.getFirst())), Optional.empty());
         }
         Step exact = add(operands);
-        return new Result(List.of(exact, toFrancs(result(exact))), Optional.empty());
-    }
-
-    /** Nothing to write, which is not 0. */
-    static Result nothing() {
-        return new Result(List.of(), Optional.empty());
-    }
-
-    /** No amount, and a person must look. */
-    static Result unclear(String noteKey) {
-        return new Result(List.of(), Optional.of(noteKey));
+        return new Result(List.of(exact, toFrancs(Operands.result(exact))), Optional.empty());
     }
 }

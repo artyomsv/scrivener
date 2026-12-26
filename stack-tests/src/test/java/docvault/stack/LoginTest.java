@@ -76,8 +76,8 @@ class LoginTest {
      */
     @Test
     void onlyPasswordAndOneTimeCodeTogetherOpenTheApp() throws Exception {
-        String name = ofLogin("Name");
-        String password = ofLogin("Password");
+        String name = Stack.ofLogin("Name");
+        String password = Stack.ofLogin("Password");
 
         try (Browser browser = new Browser()) {
             assertEquals(Page.PASSWORD, browser.openApp(LOGIN, FOREIGN));
@@ -110,10 +110,6 @@ class LoginTest {
             assertEquals("NO_VAULT", appStateOf(browser));
             assertEquals(user, userOf(browser), "the same person has the same ID");
         }
-    }
-
-    private static String ofLogin(String name) throws IOException {
-        return group(Pattern.compile("(?m)^" + name + ": +(\\S+)$"), Stack.file("login"));
     }
 
     private static Map<String, String> request() throws GeneralSecurityException {

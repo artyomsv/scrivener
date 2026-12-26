@@ -147,8 +147,7 @@ class GuideStateTest {
     /** No result is not 0, so the line has no amount. */
     @Test
     void aFormulaWithoutAResultGivesAnEmptyLine() {
-        RuleSet rules =
-                new TestRules(Status.CONFIRMED, line -> new Result(List.of(), Optional.empty()));
+        RuleSet rules = new TestRules(Status.CONFIRMED, line -> Result.nothing());
         Map<String, GuideField> guide =
                 TestRules.guide(rules, COMPLETE.facts(), COMPLETE.entries());
 

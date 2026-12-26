@@ -48,10 +48,10 @@ record TotalSum(String lineId, Optional<String> note) implements Formula {
     @Override
     public Result result(YearFacts facts, List<OwnEntry> entries, Map<String, Money> otherLines) {
         if (otherLines.isEmpty()) {
-            return AmountSteps.nothing();
+            return Result.nothing();
         }
         if (!otherLines.values().stream().allMatch(AmountSteps::isFrancs)) {
-            return AmountSteps.unclear(AssetTexts.NOT_FRANCS);
+            return Result.unclear(AssetTexts.NOT_FRANCS);
         }
         List<Step> steps = new ArrayList<>();
         List<Operand> operands = new ArrayList<>();
@@ -62,11 +62,11 @@ record TotalSum(String lineId, Optional<String> note) implements Formula {
 
     /** An own amount for a line can have Rappen. Then its rounding is a step of the total. */
     static Operand rounded(String lineId, Money amount, List<Step> steps) {
-        Operand exact = AmountSteps.reference(lineId, amount);
+        Operand exact = Operands.reference(lineId, amount);
         Step step = AmountSteps.toFrancs(exact);
         if (amount.amount().stripTrailingZeros().scale() > 0) {
             steps.add(step);
         }
-        return AmountSteps.reference(lineId, step.result());
+        return Operands.reference(lineId, step.result());
     }
 }

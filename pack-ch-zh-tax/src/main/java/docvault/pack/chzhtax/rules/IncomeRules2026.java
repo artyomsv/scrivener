@@ -32,6 +32,9 @@ final class IncomeRules2026 {
         if (isTwiceOnAPaper(facts, papers)) {
             return Optional.of(IncomeTexts.TWICE_ON_PAPER);
         }
+        if (isOfAnotherYear(facts, papers)) {
+            return Optional.of(HealthTexts.OTHER_YEAR);
+        }
         return papers.of(NET_SALARY).size() > 1
                 ? Optional.of(IncomeTexts.ADD_LIST)
                 : Optional.empty();
@@ -42,6 +45,9 @@ final class IncomeRules2026 {
         if (isTwiceOnAPaper(facts, papers)) {
             return Optional.of(IncomeTexts.TWICE_ON_PAPER);
         }
+        if (isOfAnotherYear(facts, papers)) {
+            return Optional.of(HealthTexts.OTHER_YEAR);
+        }
         return papers.of("source_tax").stream().allMatch(IncomeRules2026::isZero)
                 ? Optional.empty()
                 : Optional.of(IncomeTexts.SOURCE_TAX);
@@ -49,6 +55,11 @@ final class IncomeRules2026 {
 
     private static boolean isZero(ValueFact value) {
         return value.money().filter(money -> money.amount().signum() == 0).isPresent();
+    }
+
+    /** A certificate in the wrong year would be a correct amount in the wrong return. */
+    private static boolean isOfAnotherYear(YearFacts facts, PaperValues papers) {
+        return OtherYear.isAmong(facts, papers.of(NET_SALARY), PERIOD, "period_to");
     }
 
     /** A certificate has one net salary for one person, so two of them contradict. */
