@@ -41,6 +41,11 @@
   .controls:lang(de) button {
     padding-inline: 0.3rem;
   }
+
+  /* Smaller letters, and still as high as a finger. */
+  .controls:lang(de) > a {
+    padding-block: 0.8rem;
+  }
 }
 
 @media (min-width: 64rem) {
