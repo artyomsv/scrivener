@@ -1261,7 +1261,7 @@ A warning in two weeks in a row opens or updates one issue, "Pipeline warning". 
 | `ci gate` is red when `images gate` of the same commit is red. The self-test uses a small program instead of GitHub | First red `images gate` |
 | Scan of the parts lists finds the same as the scan of the real images. For a test image it does (`ci/test-image-scan.sh`). For our three real images both had no finding on 26.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51890871909)), so this shows no difference and not much more. Open: a real image with a finding | CD22 |
 | `release.yml` with a real candidate, a real full run with digests, public images and a tag. The dry run works, 26.12.2026 (same run). GitHub accepts `queue: max`; that three tags in a row wait for each other was not seen | First candidate, first release |
-| `ci/release-pr.sh` and `ci/release-tag.sh` with GitHub, and a dry release by a person with only the runbook. The self-test uses a folder and small programs instead of GitHub | First dry run by the owner after the merge, first release |
+| `ci/release-pr.sh` and `ci/release-tag.sh` with GitHub, and a dry release by a person with only the runbook. The self-test uses a folder and small programs instead of GitHub, and a small program instead of the hook. So the real secret scan and file guard have not seen a release commit | First dry run by the owner after the merge, first release |
 | Signature with a hardware key on the machine of the owner, and that `ci/release-verify.sh` accepts it | CD23 |
 | The step with Firefox and WebKit inside `nightly.yml`. On a push it works (section 7.1) | First full run |
 | One-time code only once, and making a second factor through the admin API of Keycloak | CD24 |

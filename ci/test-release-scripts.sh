@@ -14,6 +14,7 @@ trap 'rm -rf "$work"' EXIT
 answers=$work/answers
 github=$work/github
 mine=$work/mine
+secret_address=https://TEST-user:TEST-word@github.com/artyomsv/scrivener
 cases=0
 red=0
 
@@ -45,8 +46,14 @@ make_repository() {
   git init -q --object-format=sha256 -b master "$mine"
   git -C "$mine" config user.name TEST
   git -C "$mine" config user.email TEST@invalid
-  # The scripts see the real address, and git goes to the folder.
-  git config --global "url.$github.insteadOf" https://github.com/artyomsv/scrivener
+  # The scripts see these addresses, and git goes to the folder. So a wrong one also has an answer, and only
+  # the check of the script can stop it. A push to the address with a token finds a closed port.
+  local address
+  for address in https://github.com/artyomsv/scrivener https://github.com/TEST/scrivener \
+    https://test.invalid/artyomsv/scrivener "$secret_address"; do
+    git config --global --add "url.$github.insteadOf" "$address"
+  done
+  git config --global "url.https://TEST-user:TEST-word@127.0.0.1:1/.pushInsteadOf" "$secret_address"
   git -C "$mine" remote add origin https://github.com/artyomsv/scrivener
   git -C "$root" archive HEAD README.md .gitignore .gitleaks.toml changelog.d ci tools/changelog tools/migrations |
     tar -x -C "$mine"
@@ -195,16 +202,22 @@ test_race() {
     "$(run release-tag.sh "$version" --real) $(git -C "$github" rev-parse "refs/tags/v$version")"
 }
 test_place() {
-  local address
+  local address other="origin is not artyomsv/scrivener"
   reset
   for address in https://github.com/TEST/scrivener https://test.invalid/artyomsv/scrivener "$github"; do
     git -C "$mine" config remote.origin.url "$address"
-    same "origin is another place: ${address##*://}" "1 1 " \
-      "$(run release-pr.sh "$version" --real) $(run release-tag.sh "$version" --real) $(refs)$(calls)"
+    same "origin is another place: ${address##*://}" "1 yes 1 yes " \
+      "$(run release-pr.sh "$version" --real) $(says "$other") $(run release-tag.sh "$version" --real) $(says "$other") $(refs)$(calls)"
   done
-  git -C "$mine" config remote.origin.url "https://TEST-user:TEST-word@test.invalid/artyomsv/scrivener"
-  run release-pr.sh "$version" --real >/dev/null
-  same "the address is not in the log" 0 "$(grep -c TEST-word "$work/out")"
+  git -C "$mine" config remote.origin.url "$secret_address"
+  same "a push that fails does not write the token: the branch" "1 yes 0" \
+    "$(run release-pr.sh "$version" --real) $(says "the branch cannot be pushed") $(grep -c TEST-word "$work/out")"
+  git -C "$mine" config remote.origin.url https://github.com/artyomsv/scrivener
+  merge_release
+  git -C "$mine" config remote.origin.url "$secret_address"
+  same "a push that fails does not write the token: the tag" "1 yes 0" \
+    "$(run release-tag.sh "$version" --real) $(says "the tag cannot be pushed") $(grep -c TEST-word "$work/out")"
+  reset
   git -C "$mine" config remote.origin.url https://github.com/artyomsv/scrivener
   git -C "$mine" config remote.origin.pushurl "$github"
   same "origin has another place for a push" "1 1 " \
@@ -226,7 +239,7 @@ test_long() {
   same "a text that is too long: a dry run shows the cut" "0 yes" \
     "$(run release-pr.sh "$version" --dry-run) $(says "This text is cut")"
   same "a text that is too long is cut, and the pull request opens" "0 1" \
-    "$(run release-pr.sh "$version" --real) $(grep -cF "/blob/release/v$version/CHANGELOG.md" "$answers/text")"
+    "$(run release-pr.sh "$version" --real) $(grep -F "/blob/release/v$version/CHANGELOG.md" "$answers/text" | grep -cF /blob/master/CHANGELOG.md)"
   same "the next step is still in it" 1 "$(grep -cF "ci/release-tag.sh $version --real" "$answers/text")"
   same "the branch has the whole text" 300 "$(git -C "$github" show "refs/heads/release/v$version:CHANGELOG.md" | grep -c 'TEST-[0-9]')"
 }
@@ -236,7 +249,7 @@ test_word() {
   local words
   reset
   same "no word: no pull request" "2 yes " "$(run release-pr.sh "$version") $(says "say --dry-run to only look, or --real") $(refs)$(calls)"
-  for words in "--real --dry-run" "--dry-run --real" "--real --real" "--way-back restore" "--REAL" "real"; do
+  for words in "--real --dry-run" "--dry-run --real" "--real --real" "--way-back restore" "--way-back --dry-run --real" "--REAL" "real"; do
     # shellcheck disable=SC2086 # More than one word is the case.
     same "a pull request with the words $words" "2 " "$(run release-pr.sh "$version" $words) $(refs)$(calls)"
   done
@@ -307,6 +320,7 @@ if [[ -z ${SCRIPTS:-} ]]; then
   plant word "a pull request with the words --dry-run --real" release-pr.sh '/^      \[\[ -z $mode/d'
   plant word "no word: no tag" release-tag.sh 's/^\[\[ $# -le 2 .*/true ||/;s/^if \[\[ $mode != --real/if [[ $mode == --dry-run/'
   plant word "a tag with the words --real --dry-run" release-tag.sh 's/^\[\[ $# -le 2 \&\& /[[ /'
+  plant word "a pull request with the words --way-back --dry-run --real" release-pr.sh 's/ && $2 != --\*//'
   plant tag "the tag is on the release commit and not on the later one" release-tag.sh 's/^release=""/release=$master/;s/^  release=$commit/  true/;s/|| has_version "$release^1"/|| false/'
   plant tag "a newer release does not move the older one" release-tag.sh 's/^  release=$commit/  release=${release:-$commit}/;s/|| has_version "$release^1"/|| false/'
   plant tag "a red gate gives no tag" release-tag.sh '/^  1) stop/s/stop.*;;/;;/'
@@ -316,6 +330,8 @@ if [[ -z ${SCRIPTS:-} ]]; then
   plant stop "an unknown answer about the full run stops it: 1" release-pr.sh '/^  \[\[ $no_candidate =~/d'
   plant stop "an unknown answer about the full run stops it: 137" release-pr.sh '/^\[\[ ($code -eq 0/,/cannot be read/d'
   plant place "origin is another place: github.com/TEST/scrivener" release-tools.sh '/^  \[\[ $address =~/d'
+  plant place "a push that fails does not write the token: the branch" release-pr.sh 's/the branch cannot be pushed/& $address/'
+  plant place "a push that fails does not write the token: the tag" release-tag.sh 's/the tag cannot be pushed/& $address/'
   plant place "origin has another place for a push" release-tools.sh '/^  \[\[ -z $(git.*pushurl/,/stop/d'
   plant place "the check of the gates comes from master, not from the folder" release-tag.sh 's|^"$work/ci/merge|"$here/merge|'
   plant long "a text that is too long is cut, and the pull request opens" release-pr.sh 's/^max_text=60000/max_text=600000/'

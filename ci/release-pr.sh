@@ -33,7 +33,7 @@ while [[ $# -gt 0 ]]; do
       shift
       ;;
     --way-back | --reason)
-      [[ $# -ge 2 ]] || wrong "$1 needs a value"
+      [[ $# -ge 2 && $2 != --* ]] || wrong "$1 needs a value"
       options+=("$1" "$2")
       shift 2
       ;;
@@ -72,8 +72,8 @@ node "$copy/tools/changelog/changelog.mjs" section "$version" >"$work/section"
   # Whole lines only. The branch has the whole text.
   LC_ALL=C awk -v max="$max_text" '{ size += length($0) + 1; if (size > max) exit; print }' "$work/section"
   if [[ $(wc -c <"$work/section") -gt $max_text ]]; then
-    printf '\n**This text is cut, because it is too long for GitHub.** The whole text: https://github.com/%s/blob/%s/CHANGELOG.md\n' \
-      "$repository" "$branch"
+    printf '\n**This text is cut, because it is too long for GitHub.** The whole text: https://github.com/%s/blob/%s/CHANGELOG.md, and after the merge https://github.com/%s/blob/master/CHANGELOG.md\n' \
+      "$repository" "$branch" "$repository"
   fi
   # shellcheck disable=SC2016 # These signs are Markdown.
   printf '\n---\n\nMerge nothing that changes an image while this is open. After the merge: `ci/release-tag.sh %s --real`\n' "$version"

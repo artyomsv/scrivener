@@ -27,7 +27,7 @@ check_tools() {
   gh auth status --active >/dev/null 2>&1 || wrong "gh has no login: gh auth login"
 }
 
-check_origin() { # Sets $address. It can hold a token, so it is never a word of a program and never in a text
+check_origin() { # Sets $address. It can hold a token, so it is in no argument of our own commands and in no text
   address=$(git -C "$here" config --get-all remote.origin.url || true)
   local form='^(https://([^/@[:space:]]+@)?github\.com/|git@github\.com:|ssh://git@github\.com/)artyomsv/scrivener(\.git)?/?$'
   [[ $address =~ $form ]] || stop "origin is not artyomsv/scrivener on GitHub. Nothing is changed"
