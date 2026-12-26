@@ -126,6 +126,7 @@ build_images() { # word for bake...
   # An image has no record of its build: its digest would hold the time.
   BUILDX_NO_DEFAULT_ATTESTATIONS=1
   export COMMIT FOREIGN_JRE FOREIGN_NGINX FOREIGN_ALPINE FOREIGN_PYTHON BUILDX_NO_DEFAULT_ATTESTATIONS
+  ci/foreign-images.sh temurin-jre nginx alpine python || fail "a foreign image is not here"
   docker buildx bake --file deploy/images/docker-bake.hcl --progress plain "$@"
 }
 
