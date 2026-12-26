@@ -69,7 +69,14 @@ final class Samples {
                             new CalculatedValue(ID, MARK, MONEY, List.of(STEP)),
                             "CalculatedValue[" + ID + ", steps 1]"),
                     Map.entry(
-                            new ChecklistItem(MARK, MARK, ItemState.PRESENT, List.of(ID), true),
+                            new ChecklistItem(
+                                    MARK,
+                                    MARK,
+                                    ItemState.PRESENT,
+                                    List.of(ID),
+                                    true,
+                                    Optional.of(ID),
+                                    Optional.of(MARK)),
                             "ChecklistItem[documents 1]"),
                     Map.entry(OVERVIEW_SECTION, "OverviewSection[values 1]"),
                     Map.entry(new Overview(List.of(OVERVIEW_SECTION), 1), "Overview[sections 1]"),

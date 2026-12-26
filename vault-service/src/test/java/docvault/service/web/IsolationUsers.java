@@ -118,8 +118,8 @@ final class IsolationUsers implements AutoCloseable {
 
     /**
      * For a route with the state V. Else B would be refused before anybody looks at an ID, and that
-     * proves nothing. The vault key stays, and only the unlock methods are new. The data keys of
-     * all older records go, so these records do not open any more.
+     * proves nothing. The vault key stays, and only the unlock methods are new. So the records of
+     * before still open, also in a list.
      */
     void openTheVaults() throws IOException, InterruptedException {
         for (Person person : List.of(a, b)) {
@@ -178,6 +178,17 @@ final class IsolationUsers implements AutoCloseable {
 
     void addOneOfEachKind(Person person) {
         records.kinds().forEach(kind -> addRecord(person, kind));
+    }
+
+    /**
+     * A new record of each kind. One kind brings the vault into SETUP and another one back, and
+     * their order is random. So a route with the state V needs the open vault again.
+     */
+    void renewTheRecordsOfB(State needs) throws IOException, InterruptedException {
+        addOneOfEachKind(b);
+        if (needs == State.V) {
+            openTheVaults();
+        }
     }
 
     /**

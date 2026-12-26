@@ -58,7 +58,10 @@ for (const language of ["en", "de"] as const) {
           await page.setViewportSize({ width, height: 844 });
           await showWholePage(page);
           await page.screenshot({
-            path: path.join(PICTURES, `p02-wait-${width}-${language}.png`),
+            path: path.join(
+              PICTURES,
+              `p02-wait-${String(width)}-${language}.png`,
+            ),
             scale: "css",
           });
         }
