@@ -44,8 +44,9 @@ public class Features {
 
     /**
      * What these flags start cannot be ended yet: nobody can cancel a deletion that runs, and
-     * nothing deletes the account. So no finished program starts with them. The pull request with
-     * the last step takes the flag out of this list.
+     * nothing deletes the account. So no finished program starts with them. A test of Quarkus may
+     * turn them on, and that opens nothing else. The pull request with the last step takes the flag
+     * out of this list (artyomsv/scrivener#315).
      */
     private static final Set<Feature> ONLY_IN_TESTS = Set.of(ACCOUNT_DELETION);
 

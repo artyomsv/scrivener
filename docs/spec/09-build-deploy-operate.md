@@ -783,7 +783,7 @@ Feature flags for unfinished work (D19): `docvault.features.<name>`, default `fa
 - The only list is `docvault.service.ops.Features`. Each entry has a name, the day on which it was added, and a reason.
 - No file of the product or of the deployment turns a flag on. A stage can do it in its own configuration.
 - A name that is not in the list stops the start with `feature_unknown`. In a file, only the exact name counts: `docvault.features.a.b` is not the flag `a-b`. The environment writes `DOCVAULT_FEATURES_A_B`. So a spelling mistake, or an old flag, is seen at once.
-- Some flags start something that nothing can end yet. The set `ONLY_IN_TESTS` of the same class names them, now only `account-deletion`: a deletion with a check runs, nobody can cancel it, and the steps that delete do not exist. No stage with real users may turn such a flag on. So a finished program with the flag on does not start (`feature_not_ready`), and only a test of Quarkus does. The pull request with the last step takes the flag out of the set.
+- Some flags start something that nothing can end yet. The set `ONLY_IN_TESTS` of the same class names them, now only `account-deletion`: a deletion with a check runs, nobody can cancel it, and the steps that delete do not exist. No stage with real users may turn such a flag on. So a finished program with the flag on does not start (`feature_not_ready`), and only a test of Quarkus does. There the flag opens nothing else: the login, the check and the rights stay the same. The pull request with the last step takes the flag out of the set (artyomsv/scrivener#315).
 
 ### 12.2 Secrets
 
