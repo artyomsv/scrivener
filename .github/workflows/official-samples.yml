@@ -49,7 +49,7 @@ jobs:
       # Without a pull request the base is empty, and the script loads all rows.
       - name: Load the files from their offices and compare the hashes
         env:
-          BASE: ${{ github.event_name == 'pull_request' && 'origin/master' || '' }}
+          BASE: ${{ github.event_name == 'pull_request' && 'refs/remotes/origin/master' || '' }}
         run: |
-          if [[ -n $BASE ]]; then BASE=$(git rev-parse "$BASE"); fi
+          if [[ -n $BASE ]]; then BASE=$(git rev-parse --verify "$BASE"); fi
           ci/official-samples.sh load "$RUNNER_TEMP/official-samples" "$BASE"

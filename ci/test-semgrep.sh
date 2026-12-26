@@ -117,20 +117,25 @@ cp deploy/images.lock "$tree/deploy"
 fault >"$tree/TEST-old.py"
 save
 base=$(git -C "$tree" rev-parse HEAD)
+# As in a workflow: only the real folder has this name. Here master repaired the old finding after the
+# branch began, so a scan that compares with the newest commit of master would name it.
+master=refs/remotes/origin/master
+rm "$tree/TEST-old.py"
+save
+git -C "$tree" update-ref "$master" HEAD
+git -C "$tree" reset -q --hard "$base"
 
 good
 printf '%s%s: %s only a test server\n' "$(own_fault)" "$(comment)" "$rule" >"$tree/TEST-exception.py"
 printf '#%s: %s only a test server\n%s\n' "$(comment | tr -d ' #' | sed 's/^/ /')" "$rule" "$(own_fault)" >"$tree/TEST-exception-above.py"
 save
-scan "an old finding, good code and exceptions with a reason" 0 pull_request "$base"
+scan "an old finding, good code and exceptions with a reason" 0 pull_request "$master"
 same "no finding is named" no "$(found 'FOUND ')"
 
 plant_all
 printf 'import subprocess\nsubprocess.call(input(), shell=%s)\n' True >"$tree/TEST-standard.py"
 save
-# As in a workflow: the name of a branch that only the real folder has.
-git -C "$tree" update-ref refs/remotes/origin/master "$base"
-scan "new findings" 1 pull_request origin/master
+scan "new findings" 1 pull_request "$master"
 while IFS= read -r place; do
   same "found: $place" yes "$(found "FOUND $place")"
 done <"$work/planted"

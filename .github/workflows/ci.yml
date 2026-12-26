@@ -28,7 +28,7 @@ defaults:
 env:
   EVENT: ${{ github.event_name }}
   # Not the base of the pull request: a changed base starts no workflow (part 11, section 3).
-  BASE: ${{ github.event_name == 'pull_request' && 'origin/master' || github.event.before }}
+  BASE: ${{ github.event_name == 'pull_request' && 'refs/remotes/origin/master' || github.event.before }}
   HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
 
 jobs:
@@ -119,7 +119,7 @@ jobs:
         if: ${{ !cancelled() && (github.event_name == 'pull_request' || github.event_name == 'push') }}
         env:
           AUTHOR: ${{ github.event.pull_request.user.login || github.event.head_commit.author.username }}
-        run: node tools/changelog/changelog.mjs gate --base "$(git rev-parse "$BASE")" --head "$HEAD" --author "$AUTHOR"
+        run: node tools/changelog/changelog.mjs gate --base "$(git rev-parse --verify "$BASE")" --head "$HEAD" --author "$AUTHOR"
 
   # The self-tests of the scripts, with their planted faults. Each one runs when its script or a file that it
   # reads changed (ci/changes.paths), and all of them at night. ci/self-tests.mjs knows if one is lost.

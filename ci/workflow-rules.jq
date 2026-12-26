@@ -41,8 +41,17 @@ def labels:
   | select(([.with? | objects | .["persist-credentials"] | tostring] | first) != "false")
   | "checkout without persist-credentials: false: \(.uses | tojson)" ),
 
-( .. | strings | select(test("base *(\\.|\\[ *'?) *sha"))
-  | "compares with the base of the pull request, use origin/master: \(tojson)" ),
+# GitHub ignores upper and lower case in an expression. ci/base-check.sh may know the name of the base.
+( walk(if type == "object" and .run? == "ci/base-check.sh \"$BASE_NAME\" HEAD \"$HEAD\""
+      and (.env? | type) == "object" and .env.BASE_NAME == "${{ github.event.pull_request.base.ref }}"
+    then del(.env.BASE_NAME) else . end)
+  | .. | strings
+  | select(test("\\bbase\\b['\"\\s]*\\]?\\s*(\\.|\\[)[\\s'\"]*(sha|ref)\\b|\\b(github_)?base_ref\\b"; "i"))
+  | "compares with the base of the pull request, use refs/remotes/origin/master: \(tojson)" ),
+
+# Git takes a tag "origin/master" before the branch.
+( .. | strings | select(test("(?<!refs/remotes/)\\borigin/"; "i"))
+  | "short name of a branch, use refs/remotes/origin/: \(tojson)" ),
 
 ( .. | objects | .run? | strings | split("\n")[] | select(contains("${{"))
   | "expression inside run, use env: \(tojson)" )

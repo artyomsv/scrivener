@@ -33,7 +33,7 @@ jobs:
         id: changes
         env:
           # Not the base of the pull request: a changed base starts no workflow (part 11, section 3).
-          BASE: origin/master
+          BASE: refs/remotes/origin/master
           HEAD: ${{ github.event.pull_request.head.sha }}
         run: |
           work=$(ci/changes.sh pull_request "$BASE" "$HEAD")

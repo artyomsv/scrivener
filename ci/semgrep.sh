@@ -51,7 +51,7 @@ image=$(awk '$1 == "semgrep" { print $3 }' "$folder/../deploy/images.lock")
 
 options=()
 if [[ $gate == yes ]]; then
-  # In the real folder, because the copy has no "origin/master".
+  # In the real folder, because the copy has no "refs/remotes/origin/master".
   if base=$(git -C "$root" rev-parse --verify --quiet --end-of-options "$2^{commit}") &&
     { [[ $1 == push ]] || base=$(git -C "$root" merge-base "$base" HEAD); }; then
     options=(--baseline-commit "$base")

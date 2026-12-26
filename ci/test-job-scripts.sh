@@ -8,6 +8,9 @@ set -euo pipefail
 
 self=$(cd "$(dirname "$0")" && pwd)/$(basename "$0")
 scripts=${SCRIPTS:-$(dirname "$self")}
+# A copy of the scripts for a planted fault also holds this workflow.
+workflow=$(dirname "$self")/../.github/workflows/ci.yml
+[[ -z ${SCRIPTS:-} ]] || workflow=$SCRIPTS/ci.yml
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 cases=0
@@ -187,14 +190,22 @@ test_commits() {
 
 # Pull request B has only documents. Its base is the branch of A, which has a file of the UI.
 test_stacked() {
-  local start lower upper repaired joined tested
+  local start lower upper repaired joined tested base
+  base=$(sed -nE "s/^  BASE: .*&& '([^']+)' .*/\1/p" "$workflow")
   git init -q --object-format=sha256 "$work/stacked"
   pushd "$work/stacked" >/dev/null
   start=$(save docs/a.md)
   git update-ref refs/remotes/origin/master "$start"
   lower=$(save ui/TEST.ts)
   upper=$(save docs/b.md)
-  same "stacked: the files of the lower branch are tested too" "java-fast ui images semgrep" "$(on pull_request origin/master "$upper")"
+  same "stacked: the files of the lower branch are tested too" "java-fast ui images semgrep" "$(on pull_request "$base" "$upper")"
+  # Git takes a tag before a branch of "origin".
+  git tag origin/master "$lower"
+  same "stacked: a tag with the name origin/master hides no file" "java-fast ui images semgrep" "$(on pull_request "$base" "$upper")"
+  git tag -d origin/master >/dev/null
+  same "stacked: ci.yml checks the base right before the filter" \
+    "if: github.event_name == 'pull_request' env: BASE_NAME: \${{ github.event.pull_request.base.ref }} run: ci/base-check.sh \"\$BASE_NAME\" HEAD \"\$HEAD\" - name: Which jobs have work" \
+    "$(awk '/^  changes:$/ { on = 1; next } /^  [^ ]/ { on = 0 } on' "$workflow" | grep -B 3 -A 1 'run: ci/base-check.sh' | sed 's/^ *//' | paste -sd ' ' -)"
   same "stacked: the branch holds its base" "exit 0" "$(based TEST-lower HEAD "$upper")"
 
   git checkout -q --detach "$lower"
@@ -291,7 +302,7 @@ find_fault() { # as for "plant"
   local copy out code=0
   copy=$(mktemp -d "$work/copy.XXXXXX")
   cp "$scripts/changes.sh" "$scripts/changes.paths" "$scripts/gate.sh" "$scripts/gate-needs.sh" \
-    "$scripts/review-list.sh" "$scripts/base-check.sh" "$scripts/planted-faults.sh" "$copy"
+    "$scripts/review-list.sh" "$scripts/base-check.sh" "$scripts/planted-faults.sh" "$workflow" "$copy"
   sed "$3" "$copy/$2" >"$copy/new"
   if cmp -s "$copy/new" "$copy/$2"; then
     echo "the sed command changed nothing in $2"
@@ -321,6 +332,8 @@ if [[ -z ${SCRIPTS:-} ]]; then
   plant "a schedule switches on everything" changes.sh 's/everything "a run by the clock"/fail TEST/'
   plant "a start by hand switches on everything" changes.sh '/^  workflow_dispatch/d'
   plant "stacked: the files of the lower branch are tested too" changes.sh 's/\$base\.\.\.\$head/$head^...$head/'
+  plant "stacked: a tag with the name origin/master hides no file" ci.yml "s/'refs.remotes.origin/'origin/"
+  plant "stacked: ci.yml checks the base right before the filter" ci.yml '/run: ci.base-check.sh/d'
   plant "stacked: the base has a repair that the branch does not have" base-check.sh 's/^    exit 1$/    exit 0/'
   plant "stacked: an older commit of master is fine" base-check.sh 's/^  exit$/  true/'
   plant "review: a run by the clock" review-list.sh 's/$1 == schedule || //'
