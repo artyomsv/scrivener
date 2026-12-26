@@ -25,6 +25,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Stream;
 
 /** Lists the years of a vault and adds one that the user wants (docs/spec/03, section 14). */
 @Singleton
@@ -101,7 +102,7 @@ class Periods {
         // A damaged year can be the wanted one, and nobody can know it (docs/spec/02, rule R4).
         boolean isThere =
                 periods.all(tx, ref).stream()
-                        .flatMap(stored -> openIfWhole(open, stored).stream())
+                        .flatMap(stored -> Stream.of(records.open(open, PERIOD, stored)))
                         .anyMatch(period -> period.year() == wanted.year());
         if (isThere) {
             throw new Refusal(ErrorCode.STATE_CONFLICT);

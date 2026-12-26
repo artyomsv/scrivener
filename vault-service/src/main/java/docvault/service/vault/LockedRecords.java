@@ -60,13 +60,13 @@ public class LockedRecords {
             return Optional.empty();
         }
         // The vault got a new key after this transaction looked at it. Nothing is damaged.
-        if (record.keyEpoch() > vault.epoch()) {
+        if (record.keyEpoch() < 0) {
             throw new Refusal(ErrorCode.VAULT_LOCKED);
         }
         try {
             return Optional.of(open(vault, format, record));
         } catch (Refusal e) {
-            if (e.getCause() instanceof NotOpened) {
+            if (e.getCause() instanceof NotOpened && e.getMessage() != null && vault.epoch() < 0) {
                 return Optional.empty();
             }
             throw e;
