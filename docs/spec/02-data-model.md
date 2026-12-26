@@ -15,7 +15,7 @@ Contents: 1 Rules. 2 Roles. 3 Row-level security. 4 Transactions and the `Sql` h
 | R1 | The readable columns are those of [architecture.md 4.9](../architecture.md). Section 16.1 has the test |
 | R2 | A column that holds user content is `BYTEA` with the prefix `locked_` or `sealed_`. There is no `JSONB` column |
 | R3 | The database never sees a file name, year, type, amount, person, issuer, question, page count or reading state |
-| R4 | Uniqueness of locked facts (for example "one period per year") cannot be a database constraint. The service checks it in the open vault, under one write lock per vault in memory. This is enough for one instance (TD3) |
+| R4 | Uniqueness of locked facts (for example "one period per year") cannot be a database constraint. The service checks it in the open vault, while it holds the row of the vault: the transaction first locks this row (`FOR NO KEY UPDATE`), then reads and opens the records, then writes. A second request waits for the row and then sees the committed records. If the vault got a new key while it waited, the answer is `vault_locked`. This works also with more than one instance. It blocks no reader and no key check of a child row |
 | R5 | All times come from the database clock (`now()`), never from Java |
 | R6 | Each child row names its `vault_id`. The foreign key is `(vault_id, parent_id)`, so a child can never point into another vault. This matters because foreign key checks bypass row-level security |
 | R7 | States are `TEXT` with a named `CHECK`, not a PostgreSQL enum |

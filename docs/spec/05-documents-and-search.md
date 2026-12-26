@@ -697,7 +697,7 @@ Each write to a document, a value set or a duplicate decision changes the facts 
 4. "Counts as checked" is calculated at reading time from the `Operand.valueId` list. It is not stored.
 5. The core calls the pack once per change. A result of a pack is never an input of the same call, so there is no loop.
 
-All writes of one vault that touch documents or values run one after the other (a lock in `OpenVault`). There is one instance, so this is enough. The versions in the database stay as the second wall.
+All writes of one vault that touch documents or values run one after the other: each transaction first locks the row of the vault (part 02, rule R4). The versions in the database stay as the second wall.
 
 ---
 

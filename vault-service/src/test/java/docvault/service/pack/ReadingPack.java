@@ -101,6 +101,9 @@ public final class ReadingPack extends SmallPack {
 
     @Override
     public YearSupport yearSupport(int year) {
+        if (year < RETURN_YEAR) {
+            return YearSupport.NOT_SUPPORTED;
+        }
         return year == RETURN_YEAR ? YearSupport.FULL : YearSupport.ARCHIVE_ONLY;
     }
 

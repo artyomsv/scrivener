@@ -118,8 +118,8 @@ final class IsolationUsers implements AutoCloseable {
 
     /**
      * For a route with the state V. Else B would be refused before anybody looks at an ID, and that
-     * proves nothing. The vault key stays, and only the unlock methods are new. The data keys of
-     * all older records go, so these records do not open any more.
+     * proves nothing. The vault key stays, and only the unlock methods are new. So the records of
+     * before still open, also in a list.
      */
     void openTheVaults() throws IOException, InterruptedException {
         for (Person person : List.of(a, b)) {
