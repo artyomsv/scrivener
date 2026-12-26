@@ -156,8 +156,6 @@ extra ci/local-parts.sh            self-tests-checks
 extra ci/local-parts.list          self-tests-checks
 extra ci/test-local-parts.sh       self-tests-checks
 extra ci/java-services.*           self-tests-checks
-extra ci/repo-settings*            self-tests-checks
-extra ci/test-repo-settings-check.sh  self-tests-checks
 extra ci/format.sh                 self-tests-checks
 extra ci/lint.sh                   self-tests-checks
 extra ci/wrapper-check.sh          self-tests-checks
@@ -170,7 +168,7 @@ extra ci/test-timed.sh             self-tests-checks
 extra ci/code-in-log.*             self-tests-checks
 extra ci/report-guard.sh           self-tests-checks
 extra ci/test-report-guard.sh      self-tests-checks
-# runs. The daily look and the alarm read the real workflows.
+# runs. The daily look, the alarm and the check of the settings read the real workflows.
 extra .github/workflows/           self-tests-runs
 extra ci/full-run-*                self-tests-runs
 extra ci/test-full-run*            self-tests-runs
@@ -182,6 +180,8 @@ extra ci/find-candidate.sh         self-tests-runs self-tests-release
 extra ci/image-names.sh            self-tests-runs self-tests-release
 extra ci/no-image-input            self-tests-runs
 extra ci/test-find-candidate.sh    self-tests-runs
+extra ci/repo-settings*            self-tests-runs
+extra ci/test-repo-settings-check.sh  self-tests-runs
 extra ci/watch.sh                  self-tests-runs
 extra ci/watch-issue.sh            self-tests-runs self-tests-release
 extra ci/test-watch.sh             self-tests-runs

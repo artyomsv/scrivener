@@ -135,9 +135,6 @@ jobs:
       - name: The check of the parts of java-services finds planted faults
         if: ${{ !cancelled() }}
         run: node --test --test-reporter=spec ci/java-services.test.mjs
-      - name: The check of the GitHub settings finds planted faults
-        if: ${{ !cancelled() }}
-        run: ci/test-repo-settings-check.sh
       - name: Format, lint and wrapper check find planted faults
         if: ${{ !cancelled() }}
         run: ci/test-static-scripts.sh
@@ -172,6 +169,9 @@ jobs:
       - name: The check of trusted runs and gates finds planted faults
         if: ${{ !cancelled() }}
         run: ci/test-merge-check.sh
+      - name: The check of the GitHub settings finds planted faults
+        if: ${{ !cancelled() }}
+        run: ci/test-repo-settings-check.sh
       - name: The search for a candidate finds planted faults
         if: ${{ !cancelled() }}
         run: ci/test-find-candidate.sh
