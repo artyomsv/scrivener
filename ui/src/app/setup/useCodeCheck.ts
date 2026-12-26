@@ -49,7 +49,7 @@ export function useCodeCheck({
     },
     onPassed: () => {
       setRunning(false);
-      goTo("NEXT");
+      goTo("KEY_HIDDEN");
     },
     onStopped: (problem) => {
       setRunning(false);

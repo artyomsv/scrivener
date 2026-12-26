@@ -10,7 +10,12 @@ import zlib from "node:zlib";
 import { readTar, readZip } from "../archives.mjs";
 import { linesOf, readSearch, secretNames, settingsOf } from "../check.mjs";
 import { look, textOf } from "../content.mjs";
-import { missingFiles, packageFiles, readImage } from "../image.mjs";
+import {
+  debianFiles,
+  missingFiles,
+  packageFiles,
+  readImage,
+} from "../image.mjs";
 import { isKnown, isNamed, kindOf, readRows } from "../rows.mjs";
 import { save, tar, zip } from "./kit.mjs";
 
@@ -215,6 +220,37 @@ test("a file of a package is known only with its own content", (t) => {
     ]),
   );
   assert.deepEqual(layers[0].map(isOfPackage), [false, true, false]);
+});
+
+test("a file of a Debian package is known only with its own content", (t) => {
+  const md5 = (text) => crypto.createHash("md5").update(text).digest("hex");
+  const sums = `${md5("good")}  lib/a\n${md5("good")}  usr/b\n`;
+  const status = `Package: TEST\nConffiles:\n /etc/c ${md5("good")}\n /etc/d ${md5("good")} obsolete\n`;
+  assert.deepEqual(
+    [...debianFiles("var/lib/dpkg/status", status).keys()],
+    ["etc/c"],
+  );
+  assert.equal(debianFiles("app/TEST.md5sums", sums).size, 0);
+  const { layers, isOfPackage } = readImage(
+    image(t, [
+      tar([
+        { path: "var/lib/dpkg/info/TEST.md5sums", content: sums },
+        { path: "var/lib/dpkg/status", content: status },
+        { path: "usr/lib/a", content: "good" },
+        { path: "usr/b", content: "changed" },
+        { path: "etc/c", content: "good" },
+        { path: "app/c", content: "good" },
+      ]),
+    ]),
+  );
+  assert.deepEqual(layers[0].map(isOfPackage), [
+    false,
+    false,
+    true,
+    false,
+    true,
+    false,
+  ]);
 });
 
 test("planted fault: an image without a layer", (t) => {

@@ -6,8 +6,8 @@
 #   foreign  <image>  <path>           a file of somebody else. "known" can permit a finding in it
 #   known    <rule>   <path>  <reason>
 #
-# The image "*" is each image. A file of an Alpine package needs no row when its content is the one of the
-# package. "!" stands before a file inside of an archive. A "known" row is only for a text that everybody
+# The image "*" is each image. A file of an Alpine or Debian package needs no row when its content is the
+# one of the package. A row only permits that the file is there. Its content is searched like all others. "!" stands before a file inside of an archive. A "known" row is only for a text that everybody
 # can read in the foreign program, and never for our files.
 
 own      *              licenses/LICENSE
@@ -44,9 +44,31 @@ foreign  web            docker-entrypoint.d/*
 foreign  web            docker-entrypoint.sh
 foreign  web            etc/apk/keys/nginx_signing.rsa.pub
 
+# The install of bash adds its line, so the content is not the one of the Alpine package.
+foreign  ops-tools      etc/shells
 own      ops-tools      ops/*
 own      ops-tools      ops/keycloak/refused-passwords.txt
 own      ops-tools      ops/keycloak/start.sh
+
+own      docproc        app/contract/v1/**
+own      docproc        app/docproc/**
+foreign  docproc        etc/.pwd.lock
+foreign  docproc        etc/gshadow
+foreign  docproc        etc/gshadow-
+foreign  docproc        etc/ld.so.cache
+foreign  docproc        etc/locale.gen
+foreign  docproc        etc/shells
+foreign  docproc        etc/ssl/certs/ca-certificates.crt
+foreign  docproc        etc/subgid
+foreign  docproc        etc/subgid-
+foreign  docproc        etc/subuid
+foreign  docproc        etc/subuid-
+foreign  docproc        opt/venv/**
+foreign  docproc        usr/lib/locale/locale-archive
+foreign  docproc        usr/local/**
+foreign  docproc        var/cache/debconf/*
+foreign  docproc        var/cache/ldconfig/aux-cache
+foreign  docproc        var/lib/dpkg/**
 
 own      test-push      TEST-file
 

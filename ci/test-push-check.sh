@@ -8,7 +8,7 @@ cd "$(dirname "$0")/.."
 export BUILDX_NO_DEFAULT_ATTESTATIONS=1
 work=$(mktemp -d)
 clean_up() {
-  docker image rm --force test-push-check:{faults,history,small} >/dev/null 2>&1 || true
+  docker image rm --force test-push-check:{faults,history,shells,small} >/dev/null 2>&1 || true
   rm -rf "$work"
 }
 trap clean_up EXIT
@@ -25,9 +25,9 @@ same() { # title, expected, actual
   fi
 }
 
-check() { # exit code, image. Sets "out"
+check() { # exit code, image, name of the rows. Sets "out"
   local code=0
-  out=$(ci/push-check.sh web "$2" 2>&1) || code=$?
+  out=$(ci/push-check.sh "${3:-web}" "$2" 2>&1) || code=$?
   same "$2 ends with $1" "exit $1" "exit $code"
 }
 
@@ -66,6 +66,12 @@ docker buildx build --quiet --load --network none --tag test-push-check:history 
 FROM web:local
 RUN : $(token history)
 EOF
+# The row of this file permits only that it is there, not each content.
+printf '/bin/sh\n/bin/bash\n%s\n' "$(token shells)" >"$files/shells"
+docker buildx build --quiet --load --network none --tag test-push-check:shells --file - "$files" >/dev/null <<EOF
+FROM scratch
+COPY shells /etc/shells
+EOF
 docker buildx build --quiet --load --network none --tag test-push-check:small --file - "$files" >/dev/null <<EOF
 FROM scratch
 COPY app/start.sh /other/start.txt
@@ -100,6 +106,9 @@ check 1 test-push-check:history
 same "planted fault: a secret in a command of the history" 'RED  web: github-pat in "(history)"' "$(grep '^RED' <<<"$out")"
 same "the log does not show it" 0 "$(grep -cF "$(token history | cut -c 10-30)" <<<"$out")"
 
+check 1 test-push-check:shells ops-tools
+same "planted fault: a secret in a file that a row permits" 'RED  ops-tools: github-pat in "/etc/shells", layer 1' \
+  "$(grep '^RED' <<<"$out")"
 check 1 test-push-check:small
 same "one file at a wrong place" yes "$(grep -qF 'RED  web: not-permitted in "/other/start.txt"' <<<"$out" && echo yes || echo "$out")"
 check 2 test-push-check:not-there

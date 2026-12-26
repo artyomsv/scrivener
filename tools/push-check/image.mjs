@@ -6,6 +6,8 @@ import path from "node:path";
 import { gunzip, isGzip, readTar } from "./archives.mjs";
 
 const APK_LIST = /^(usr\/)?lib\/apk\/db\/installed$/;
+const DEB_SUMS = /^var\/lib\/dpkg\/info\/[^/]+\.md5sums$/;
+const DEB_STATUS = "var/lib/dpkg/status";
 const FILE_TYPES = ["0", "7", "1", "2"];
 // Docker makes them for each container.
 const MADE_BY_DOCKER =
@@ -29,6 +31,20 @@ export function packageFiles(text) {
   return files;
 }
 
+/** The files of the packages of Debian with the hash of their content. It names a package, it proves nothing. */
+export function debianFiles(name, text) {
+  const files = new Map();
+  if (DEB_SUMS.test(name)) {
+    for (const [, hash, file] of text.matchAll(/^([0-9a-f]{32}) {2}(.+)$/gm))
+      files.set(file, hash);
+  } else if (name === DEB_STATUS) {
+    // The settings files of the packages. A third word says that the file is not used now.
+    for (const [, file, hash] of text.matchAll(/^ \/(\S+) ([0-9a-f]{32})$/gm))
+      files.set(file, hash);
+  }
+  return files;
+}
+
 function readLayer(folder, name, wanted) {
   let bytes = fs.readFileSync(path.join(folder, name));
   if (isGzip(bytes)) bytes = gunzip(bytes);
@@ -36,6 +52,20 @@ function readLayer(folder, name, wanted) {
   if (`sha256:${hash("sha256", bytes)}` !== wanted)
     throw new Error("a layer is not the one of the image");
   return readTar(bytes).map((entry) => ({ ...entry, path: clean(entry.path) }));
+}
+
+function listsOf(entries, kind, form, read) {
+  return entries
+    .filter(
+      (entry) =>
+        /(^|\/)lib\/(apk|dpkg)\//.test(entry.path) && entry.bytes.length > 0,
+    )
+    .map((entry) => ({
+      kind,
+      form,
+      files: read(entry.path, entry.bytes.toString("utf8")),
+    }))
+    .filter(({ files }) => files?.size > 0);
 }
 
 /**
@@ -58,15 +88,22 @@ export function readImage(folder) {
   const layers = manifest.Layers.map((name, i) =>
     readLayer(folder, name, wanted[i]),
   );
-  const lists = layers
-    .flat()
-    .filter((entry) => APK_LIST.test(entry.path))
-    .map((entry) => packageFiles(entry.bytes.toString("utf8")));
+  const entries = layers.flat();
+  const lists = [
+    ...listsOf(entries, "sha1", "base64", (name, text) =>
+      APK_LIST.test(name) ? packageFiles(text) : undefined,
+    ),
+    ...listsOf(entries, "md5", "hex", debianFiles),
+  ];
   const isOfPackage = (entry) => {
-    const hashes = lists.map((list) => list.get(entry.path)).filter(Boolean);
-    return (
-      hashes.length > 0 && hashes.includes(hash("sha1", entry.bytes, "base64"))
-    );
+    // Debian lists some files as "lib/..." and stores them as "usr/lib/...".
+    const names = [entry.path, entry.path.replace(/^usr\//, "")];
+    return lists.some(({ kind, form, files }) => {
+      const wanted = names.map((name) => files.get(name)).filter(Boolean);
+      return (
+        wanted.length > 0 && wanted.includes(hash(kind, entry.bytes, form))
+      );
+    });
   };
   return { settings, layers, isOfPackage };
 }

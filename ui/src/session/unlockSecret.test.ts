@@ -21,6 +21,10 @@ it("writes the text of the QR code without a web address", async () => {
   expect(await writeQrText(SECRET, 1)).toBe(
     "DV1:000G40R40M30E209185GR38E1W8124GKPKBN:1",
   );
+  // Nobody knows how many keys were before this one.
+  expect(await writeQrText(SECRET, null)).toBe(
+    "DV1:000G40R40M30E209185GR38E1W8124GKPKBN",
+  );
 });
 
 it.each([0, -1, 0.5, Number.NaN])("refuses the key number %d", async (key) => {

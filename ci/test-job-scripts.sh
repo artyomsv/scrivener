@@ -76,7 +76,8 @@ test_paths() {
   same "the promises and the list of readable fields also test the UI and the database" "java-fast java-services ui" "$(files pull_request docs/architecture.md)"
   same "the decisions about a restore also test the database" "java-fast java-services" "$(files pull_request docs/spec/09-build-deploy-operate.md)"
   same "the texts of the user interface also test the UI" "java-fast ui images" "$(files pull_request docs/spec/08-user-interface.md)"
-  same "the test values of the keys also test the UI" "java-fast java-services ui images semgrep" "$(files pull_request vault-crypto/src/test/vectors/suite-1.json)"
+  same "the test values of the keys also test the UI" "java-fast java-services ui docproc images semgrep" "$(files pull_request vault-crypto/src/test/vectors/suite-1.json)"
+  same "the crypto of Java also tests docproc" "java-fast java-services docproc images semgrep" "$(files pull_request vault-crypto/src/TEST.java)"
   same "the tokens of the brand also test the UI" "java-fast ui" "$(files pull_request design/brand/tokens.css)"
   same "the list of releases gives no work" "" "$(files pull_request releases.json)"
   same "a page of the design is a document" "java-fast" "$(files pull_request design/reference/TEST/a.html)"
@@ -86,7 +87,7 @@ test_paths() {
   same "a Markdown file inside a module is an image input" "java-fast java-services images semgrep" "$(files pull_request agent/TEST.md)"
   same "the build file of a module" "java-fast java-services dependency-files images semgrep" "$(files pull_request vault-service/build.gradle.kts)"
   same "a Java lock file" "java-fast java-services dependency-files images semgrep dependency-scan licence-check" "$(files pull_request agent/gradle.lockfile)"
-  same "the hashes of the Java libraries" "java-fast java-services dependency-files images semgrep dependency-scan licence-check" "$(files pull_request gradle/verification-metadata.xml)"
+  same "the hashes of the Java libraries" "java-fast java-services dependency-files docproc images semgrep dependency-scan licence-check" "$(files pull_request gradle/verification-metadata.xml)"
   same "the lock file of the plugins in the settings" "java-fast java-services dependency-files images semgrep dependency-scan licence-check" "$(files pull_request settings-gradle.lockfile)"
   same "the job contract also tests docproc" "java-fast java-services docproc images semgrep" "$(files pull_request job-contract/TEST.json)"
   same "a sandbox module needs the cluster" "java-fast java-services images cluster semgrep" "$(files pull_request sandbox-k8s/TEST.java)"
@@ -95,7 +96,7 @@ test_paths() {
   same "a lock file adds two scans" "java-fast ui images semgrep dependency-scan licence-check" "$(files pull_request ui/package-lock.json)"
   same "the chart" "java-fast images cluster chart-install semgrep" "$(files pull_request deploy/helm/docvault/values.yaml)"
   same "a schema for the chart starts no cluster" "java-fast images cluster semgrep" "$(files pull_request deploy/helm/schemas/TEST.json)"
-  same "the gateway needs the cluster" "java-fast java-services images cluster semgrep" "$(files pull_request gateway/src/TEST.java)"
+  same "the gateway needs the cluster and tests docproc" "java-fast java-services docproc images cluster semgrep" "$(files pull_request gateway/src/TEST.java)"
   same "the list of foreign images" "java-fast java-services local-init ui images cluster chart-install semgrep scan-tests" "$(files pull_request deploy/images.lock)"
   same "a new tool for the cluster runs its tests again" \
     "java-fast java-services dependency-files ui docproc made-files images cluster chart-install semgrep dependency-scan licence-check private-mode-check scan-tests" \
@@ -227,6 +228,7 @@ most_at_once() { # The most faults that ran at the same time on a machine with 2
     jobs() { :; }
     nproc() { echo 2; }
     same() { :; }
+    # shellcheck disable=SC2329 # fault_later calls it.
     one() {
       echo 1 >>"$work/log"
       sleep 0.5
@@ -279,10 +281,13 @@ if [[ -z ${SCRIPTS:-} ]]; then
   plant "a sandbox module needs the cluster" changes.paths '/^place sandbox-k8s/s/ cluster//'
   plant "the chart" changes.paths '/^extra deploy\/helm\/docvault/d'
   plant "a new tool for the cluster runs its tests again" changes.paths '/^extra ci\/tools.lock/s/ chart-install//'
-  plant "the gateway needs the cluster" changes.paths '/^place gateway/d'
+  plant "the gateway needs the cluster and tests docproc" changes.paths '/^place gateway/d'
   plant "the lock file of the plugins in the settings" changes.paths '/^extra .*settings-gradle.lockfile  dependency-scan/d'
   plant "the list of foreign images" changes.paths '/^extra deploy\/images.lock/d'
   plant "the test values of the keys also test the UI" changes.paths '/^extra vault-crypto/d'
+  plant "the crypto of Java also tests docproc" changes.paths '/^extra vault-crypto\/ /d'
+  plant "the gateway needs the cluster and tests docproc" changes.paths '/^extra gateway/d'
+  plant "the hashes of the Java libraries" changes.paths '/^extra gradle\/  *docproc/d'
   plant "the database roles" changes.paths '/^extra deploy\/postgres/d'
   plant "the realm of Keycloak" changes.paths '/^extra deploy\/keycloak/d'
   plant "the scripts of ops-tools" changes.paths '/^extra deploy\/ops/d'
