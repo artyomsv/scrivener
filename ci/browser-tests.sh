@@ -9,8 +9,8 @@
 # the secret of the client that makes users, and the tests write the secrets of these users into its
 # folder "e2e". Then the output comes at the end, and a line with a secret is replaced.
 #
-# Exit code 2: there is no CA or no browser. 1 also when the output had a secret. All others are from
-# Playwright. Linux only. Needs certutil (package libnss3-tools) and the packages of e2e
+# Exit code 2: there is no CA or no browser. 1 also when the output had a secret or the clean-up failed. All
+# others are from Playwright. Linux only. Needs certutil (package libnss3-tools) and the packages of e2e
 # (ci/npm-projects.sh).
 set -euo pipefail
 
@@ -24,7 +24,38 @@ cd "$(dirname "$0")/.."
 
 browsers=$(ci/browser-folder.sh "${E2E_BROWSER:-chromium-headless-shell}") || exit 2
 home=$(mktemp -d)
-trap 'rm -rf "$home"' EXIT
+
+# Playwright does not wait for its processes when it stops at its time limit, and they still write files.
+# Each process of this run has the home folder of this run in its environment, and no other process has it.
+# The signal is KILL, because a worker of Playwright ignores the others.
+end_left() {
+  local ids end=$((SECONDS + 10)) seen=no
+  while true; do
+    ids=$(grep -lzsxF -- "HOME=$home" /proc/[0-9]*/environ | cut -d / -f 3 || true)
+    [[ -n $ids ]] || break
+    if [[ $SECONDS -ge $end ]]; then
+      echo "browser-tests: these processes of the run do not end: ${ids//$'\n'/ }" >&2
+      return 1
+    fi
+    seen=yes
+    xargs kill -KILL <<<"$ids" 2>/dev/null || true
+    sleep 0.1
+  done
+  [[ $seen == no ]] || echo "browser-tests: ended the processes that this run left" >&2
+}
+
+# A fault here never hides the result of the tests, but it makes a green run red.
+clean_up() {
+  local code=$? red=0
+  end_left || red=1
+  rm -rf "$home" || red=1
+  if [[ $red -eq 1 ]]; then
+    echo "browser-tests: the clean-up failed. The exit code of the tests was $code" >&2
+    if [[ $code -eq 0 ]]; then code=1; fi
+  fi
+  exit "$code"
+}
+trap clean_up EXIT
 # Chromium reads the CAs of a person from the home folder. With an own one, the CA of a test never
 # gets into the browser of the person.
 store=$home/.pki/nssdb
