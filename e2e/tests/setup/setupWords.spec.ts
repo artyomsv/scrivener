@@ -1,3 +1,4 @@
+import path from "node:path";
 import {
   COLUMN_WIDTHS,
   TEXT_SIZES,
@@ -5,6 +6,8 @@ import {
 } from "../../fixtures/columnWords.ts";
 import { expect, test } from "../../fixtures/listeners.ts";
 import { turnOnSetup, VaultPaths } from "./setup.ts";
+
+const PICTURES = path.join(import.meta.dirname, "../../test-results/pictures");
 
 const TITLES = {
   en: "Continue with your set-up",
@@ -36,6 +39,13 @@ for (const language of ["en", "de"] as const) {
           for (const size of TEXT_SIZES) {
             const words = await wordsOutside(title, size);
             if (words.length > 0) found[`${String(width)}, ${size}`] = words;
+            await page.screenshot({
+              path: path.join(
+                PICTURES,
+                `p02-words-${String(width)}-${size.replace("%", "")}-${language}.png`,
+              ),
+              scale: "css",
+            });
           }
         }
         expect(found).toEqual({});
