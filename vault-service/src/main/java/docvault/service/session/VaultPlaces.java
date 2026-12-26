@@ -143,7 +143,8 @@ final class VaultPlaces {
                     // One of the two keys is old. The next request reads the database again.
                     throw new Refusal(ErrorCode.VAULT_LOCKED);
                 }
-                return false;
+                changing.add(vault.id());
+                return true;
             }
             if (open.size() + changing.size() >= most) {
                 throw new Refusal(ErrorCode.VAULT_CAPACITY_REACHED);

@@ -88,7 +88,8 @@ test_wrapper() {
   expect "wrapper: no hash for Gradle" 1 ci/wrapper-check.sh
   finds "has no distributionSha256Sum"
   restore "$properties"
-  sed -i "s/^distributionSha256Sum=.*/distributionSha256Sum=$zeros/" "$tree/$properties"
+  # The server of Gradle sometimes closes the connection, so here the program tries it two times more.
+  sed -i "s/^distributionSha256Sum=.*/distributionSha256Sum=$zeros/;s/^retries=.*/retries=2/" "$tree/$properties"
   expect "wrapper: a changed hash stops Gradle" 1 \
     env GRADLE_USER_HOME="$work/gradle-home" ./gradlew --version
   finds "Verification of Gradle distribution failed"

@@ -1,0 +1,115 @@
+package docvault.service.account;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import docvault.arch.Covers;
+import docvault.service.db.PoolSettings;
+import io.quarkus.test.common.WithTestResource;
+import io.quarkus.test.junit.QuarkusTest;
+import io.vertx.core.json.JsonArray;
+import io.vertx.core.json.JsonObject;
+import java.net.http.HttpResponse;
+import java.time.Instant;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Consumer;
+import org.eclipse.microprofile.config.ConfigProvider;
+import org.junit.jupiter.api.Test;
+
+/**
+ * T-SES-11, the part of the fresh login, with the real Keycloak (docs/spec/01, section 12.2). No
+ * message of an assertion holds a value of a login.
+ */
+@QuarkusTest
+@WithTestResource(TestKeycloak.class)
+@WithTestResource(PoolSettings.class)
+@Covers({"FR-16", "NFR-16"})
+class KeycloakFreshLoginTest {
+
+    private static final String FRESH_LOGIN = "/api/auth/login?prompt=login";
+    private static final String PERSON = "/api/test/login";
+    private static final String ACTION = "/api/test/login/fresh";
+    private static final String NEEDS_LOGIN = "/api/test-needs/login";
+
+    private static final Set<String> SECRETS = ConcurrentHashMap.newKeySet();
+
+    /** TestKeycloak sets it. It changes who answers at the address of Keycloak. */
+    Consumer<String> wayToKeycloak;
+
+    @Test
+    void afterAFreshLoginTheSameCallPasses() throws Exception {
+        KeycloakBrowser browser = logIn("TEST-user-16");
+        JsonArray before = person(browser);
+        waitUntilTheLoginIsOld();
+        assertOld(browser);
+
+        assertFalse(browser.open(FRESH_LOGIN));
+
+        assertTrue(browser.asksFor("password"), "a running login at Keycloak is not enough");
+        assertEquals(401, browser.copy().get(NEEDS_LOGIN).statusCode(), "the old login has ended");
+        assertFalse(browser.send(Map.of("password", config(TestKeycloak.PASSWORD))));
+        assertTrue(browser.send(Map.of("otp", code(1))), "the browser is on the start page");
+        assertEquals(200, browser.get(ACTION).statusCode());
+
+        JsonArray after = person(browser);
+        assertTrue(before.getString(0).equals(after.getString(0)), "it is the same person");
+        assertTrue(before.getString(1).equals(after.getString(1)), "the sid is the same");
+        assertTrue(timeOf(after).isAfter(timeOf(before)), "the time of the login is new");
+    }
+
+    /** Else the person would have no login at all until Keycloak is back. */
+    @Test
+    void withoutKeycloakTheOldLoginStays() throws Exception {
+        KeycloakBrowser browser = logIn("TEST-user-17");
+        waitUntilTheLoginIsOld();
+        // This also renews the token, so the next request needs no Keycloak.
+        assertOld(browser);
+        wayToKeycloak.accept(TestKeycloak.CLOSED);
+        try {
+            assertFalse(browser.open(FRESH_LOGIN));
+            assertEquals("/welcome", browser.place());
+        } finally {
+            wayToKeycloak.accept(TestKeycloak.OPEN);
+        }
+
+        assertEquals(200, browser.get(NEEDS_LOGIN).statusCode());
+    }
+
+    private static KeycloakBrowser logIn(String name) throws Exception {
+        KeycloakBrowser browser = KeycloakBrowser.atTheSecondFactor(name, SECRETS);
+        assertTrue(browser.send(Map.of("otp", code(0))), "both factors open the app");
+        return browser;
+    }
+
+    private static void waitUntilTheLoginIsOld() throws InterruptedException {
+        Thread.sleep(TestKeycloak.FRESH.plusSeconds(1));
+    }
+
+    private static void assertOld(KeycloakBrowser browser) throws Exception {
+        HttpResponse<String> answer = browser.get(ACTION);
+        assertEquals(403, answer.statusCode());
+        assertEquals("fresh_login_required", new JsonObject(answer.body()).getString("code"));
+    }
+
+    /** The "sub", the "sid" and the time of the login. */
+    private static JsonArray person(KeycloakBrowser browser) throws Exception {
+        JsonArray login = new JsonArray(TestBrowser.okay(browser.get(PERSON)));
+        assertEquals(3, login.size(), "there is a login");
+        return login;
+    }
+
+    private static Instant timeOf(JsonArray login) {
+        return login.getInstant(2);
+    }
+
+    private static String code(int later) throws Exception {
+        return OneTimeCode.of(config(TestKeycloak.KEY), later);
+    }
+
+    private static String config(String name) {
+        return ConfigProvider.getConfig().getValue(name, String.class);
+    }
+}

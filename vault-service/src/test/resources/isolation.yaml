@@ -50,6 +50,14 @@ methodChange:
   class: ID
   path: { methodId: "{method}" }
   body: { label: TEST-label }
+sessionEnd:
+  class: ID
+  path: { sessionId: "{session}" }
+sessionKeepOpen:
+  class: SELF
+  body: {}
+sessionList:
+  class: LIST
 # A and B have a vault, so both get vault_exists. VaultCreateTest makes the vaults.
 vaultCreate:
   class: SELF

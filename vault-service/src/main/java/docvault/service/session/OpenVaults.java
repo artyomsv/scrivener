@@ -77,8 +77,7 @@ public class OpenVaults {
      * database again and waits for the end of a key change.
      */
     boolean isOpen(StoredSession session) {
-        return session.epoch() == session.vaultEpoch()
-                && places.isOpen(session.vault(), session.epoch());
+        return session.hasKeyOfItsVault() && places.isOpen(session.vault(), session.epoch());
     }
 
     /**
