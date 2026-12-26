@@ -36,7 +36,7 @@ record LineDifference(
 
     @Override
     public Set<String> parts(YearFacts facts) {
-        return Set.of(first, second);
+        return Fault.is("side_open") ? Set.of() : Set.of(first, second);
     }
 
     @Override
@@ -45,7 +45,7 @@ record LineDifference(
                 complete.entrySet().stream()
                         .filter(side -> !otherLines.containsKey(side.getKey()))
                         .anyMatch(side -> !isAll(entries, side.getValue()));
-        if (otherLines.isEmpty() || isForgotten) {
+        if (otherLines.isEmpty() || (isForgotten && !Fault.is("forgotten"))) {
             return AmountSteps.nothing();
         }
         if (!otherLines.values().stream().allMatch(AmountSteps::isFrancs)) {
@@ -59,15 +59,20 @@ record LineDifference(
             if (amount != null) {
                 Operand operand = TotalSum.rounded(id, amount, steps);
                 BigDecimal francs = operand.money().orElseThrow().amount();
-                rest = id.equals(second) ? rest.subtract(francs) : rest.add(francs);
+                rest =
+                        id.equals(second) && !Fault.is("added")
+                                ? rest.subtract(francs)
+                                : rest.add(francs);
                 operands.add(operand);
             }
         }
         steps.add(step.apply(operands, rest));
         return new Result(
                 steps,
-                rest.signum() < 0 ? Optional.of(belowZero) : Optional.empty(),
-                Optional.of(TotalTexts.COMPARE));
+                rest.signum() < 0 && !Fault.is("below_zero")
+                        ? Optional.of(belowZero)
+                        : Optional.empty(),
+                Fault.is("net_note") ? Optional.empty() : Optional.of(TotalTexts.COMPARE));
     }
 
     private static boolean isAll(List<OwnEntry> entries, String shortId) {

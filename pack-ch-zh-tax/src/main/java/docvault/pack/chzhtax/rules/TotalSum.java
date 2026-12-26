@@ -38,6 +38,9 @@ record TotalSum(String lineId, Optional<String> note) implements Formula {
         FormLine total =
                 form.stream().filter(line -> line.id().equals(lineId)).findFirst().orElseThrow();
         List<String> places = LineInputs.of(Inputs2026.ALL, total.place()).lines();
+        if (Fault.is("sum_parts")) {
+            return Set.of();
+        }
         return form.stream()
                 .filter(line -> places.contains(line.place()))
                 .filter(line -> line.column() == Column.BOTH || line.column() == total.column())
@@ -50,20 +53,24 @@ record TotalSum(String lineId, Optional<String> note) implements Formula {
         if (otherLines.isEmpty()) {
             return AmountSteps.nothing();
         }
-        if (!otherLines.values().stream().allMatch(AmountSteps::isFrancs)) {
+        if (!Fault.is("sum_francs")
+                && !otherLines.values().stream().allMatch(AmountSteps::isFrancs)) {
             return AmountSteps.unclear(AssetTexts.NOT_FRANCS);
         }
         List<Step> steps = new ArrayList<>();
         List<Operand> operands = new ArrayList<>();
         otherLines.forEach((id, amount) -> operands.add(rounded(id, amount, steps)));
         steps.add(AmountSteps.add(operands));
-        return new Result(steps, Optional.empty(), note);
+        return new Result(steps, Optional.empty(), Fault.is("sum_note") ? Optional.empty() : note);
     }
 
     /** An own amount for a line can have Rappen. Then its rounding is a step of the total. */
     static Operand rounded(String lineId, Money amount, List<Step> steps) {
         Operand exact = AmountSteps.reference(lineId, amount);
         Step step = AmountSteps.toFrancs(exact);
+        if (Fault.is("exact")) {
+            return exact;
+        }
         if (amount.amount().stripTrailingZeros().scale() > 0) {
             steps.add(step);
         }
