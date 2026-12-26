@@ -1462,7 +1462,7 @@ Rules for `ObjectPurge`:
 
 - It runs at the start and then daily, only with the worker role and only while the instance has the lock. After a fault it tries again after 1 hour (T).
 - The database says which object goes, and its clock says when. Only the case without a row asks the list of the bucket.
-- A broken write first goes to `DELETE_PENDING` in a transaction of its own. So a write that is still running after L18 is refused in transaction B (12.2), and never complete without its object. A `PutObject` ends after max 30 minutes (part 05, section 4), and that is less than L18. So no object comes after its row is gone.
+- A broken write first goes to `DELETE_PENDING` in a transaction of its own. So a write that is still running after L18 is refused in transaction B (12.2), and never complete without its object. A `PutObject` ends after max 30 minutes (part 05, section 4). The service does not start when L18 is shorter than two times this limit (part 09, section 13, check 18). So a running upload is never that old. The age counts from `created_at`: the database sets it when the write begins.
 - No transaction is open while S3 works. Each row goes alone, directly after its object. After a stop or a fault the row is still there, and the next round does the rest.
 - Two instances can do the same object at the same time. Both deletions in S3 are good, and only one finds the row.
 - One object with a fault does not stop the others. When the fault is one of the whole storage, the work in this bucket ends.

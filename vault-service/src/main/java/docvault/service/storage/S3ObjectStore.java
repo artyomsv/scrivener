@@ -3,7 +3,6 @@ package docvault.service.storage;
 import java.io.IOException;
 import java.io.InputStream;
 import java.security.GeneralSecurityException;
-import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -26,12 +25,6 @@ public final class S3ObjectStore implements ObjectStore, AutoCloseable {
 
     /** The same for each file, so it says nothing about the content. */
     private static final String CONTENT_TYPE = "application/octet-stream";
-
-    /**
-     * For one whole write. The browser sends the bytes at the same time, so a slow line counts too.
-     * It is shorter than L18, so nobody deletes an object that is still written.
-     */
-    private static final Duration WRITE_LIMIT = Duration.ofMinutes(30);
 
     private static final Pattern KEY =
             Pattern.compile(PREFIX + "([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})");
@@ -72,7 +65,7 @@ public final class S3ObjectStore implements ObjectStore, AutoCloseable {
                         .bucket(bucket)
                         .key(key(name))
                         .contentType(CONTENT_TYPE)
-                        .overrideConfiguration(own -> own.apiCallTimeout(WRITE_LIMIT))
+                        .overrideConfiguration(own -> own.apiCallTimeout(LONGEST_WRITE))
                         .build();
         ContentStreamProvider content = once(new KnownLengthStream(locked, length));
         named(() ->
