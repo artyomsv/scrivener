@@ -111,6 +111,17 @@ public final class OpenVault implements KnownUser {
         }
     }
 
+    /** Compares in constant time. */
+    boolean hasKey(KeyBytes other) {
+        requireUse();
+        return vaultKey.isSameAs(other);
+    }
+
+    /** False when somebody overwrites the key at this moment. */
+    boolean tryToStartUse() {
+        return uses.readLock().tryLock();
+    }
+
     /** The key stays until the same thread calls {@link #endUse()}. */
     void startUse() {
         uses.readLock().lock();

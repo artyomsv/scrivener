@@ -33,6 +33,12 @@ public class VaultDao {
              WHERE owner_sub = current_setting('docvault.sub')
             """;
 
+    private static final String PROOF =
+            """
+            SELECT method_list_check, locked_content FROM vault.vault
+             WHERE id = ? AND owner_sub = current_setting('docvault.sub')
+            """;
+
     /** Lets others add rows of this vault, but only one transaction at a time gets past it. */
     private static final String LOCK_MY_ROW = MY_ROW + " FOR NO KEY UPDATE";
 
@@ -67,6 +73,18 @@ public class VaultDao {
     /** The same, and no other transaction locks or changes it before this one ends. */
     public Optional<VaultRow> lockMyRow(Tx tx) {
         return tx.one(LOCK_MY_ROW, Binder.NONE, VaultDao::row);
+    }
+
+    /** What tests the vault key of this vault, as this transaction sees it. */
+    public VaultProof proof(Tx tx, VaultRef vault) {
+        return tx.one(
+                        PROOF,
+                        statement -> statement.setObject(1, vault.id().value()),
+                        row ->
+                                new VaultProof(
+                                        Optional.ofNullable(row.getBytes("method_list_check")),
+                                        Optional.ofNullable(row.getBytes("locked_content"))))
+                .orElseThrow();
     }
 
     /** The state of the same vault. */

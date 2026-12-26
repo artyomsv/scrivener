@@ -230,6 +230,23 @@
         ],
         "type": "object"
       },
+      "NewMethod": {
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/MethodKind"
+          },
+          "label": {
+            "type": "string"
+          },
+          "replaces": {
+            "$ref": "#/components/schemas/UUID"
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "type": "object"
+      },
       "NewVault": {
         "properties": {
           "restart": {
@@ -581,6 +598,89 @@
           "state_conflict",
           "vault_locked"
         ],
+        "x-needs": "S"
+      }
+    },
+    "/api/vault/checks/{checkId}/unlock-key": {
+      "put": {
+        "operationId": "checkUnlockKeySend",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "checkId",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/UUID"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/octet-stream": {
+              "schema": {
+                "format": "binary",
+                "type": "string"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckView"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "x-errors": [
+          "check_expired",
+          "method_list_damaged",
+          "not_found",
+          "state_conflict",
+          "unlock_failed",
+          "vault_capacity_reached",
+          "vault_locked"
+        ],
+        "x-needs": "S"
+      }
+    },
+    "/api/vault/methods": {
+      "post": {
+        "operationId": "methodAdd",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewMethod"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MethodView"
+                }
+              }
+            },
+            "description": "Created"
+          }
+        },
+        "x-errors": [
+          "fresh_check_required",
+          "not_found",
+          "state_conflict",
+          "vault_locked"
+        ],
+        "x-idempotent": true,
         "x-needs": "S"
       }
     }

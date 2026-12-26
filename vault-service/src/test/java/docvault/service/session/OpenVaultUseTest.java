@@ -126,6 +126,22 @@ class OpenVaultUseTest {
         assertWorks(vault);
     }
 
+    /** The unlock compares its key, because somebody can write a false one into the database. */
+    @Test
+    void onlyAnotherKeyOfTheSameEpochIsSeen() {
+        VaultRef vault = memory.open();
+        OpenVault open = memory.objectOf(vault);
+        VaultRef closed = memory.users.load(memory.users.add());
+        try (KeyBytes same = KeyBytes.copyOf(TestMemory.keyArray(open));
+                KeyBytes other = KeyBytes.random()) {
+            assertFalse(memory.vaults.hasOtherKey(vault, same));
+            assertTrue(memory.vaults.hasOtherKey(vault, other));
+            assertFalse(memory.vaults.hasOtherKey(closed, other));
+            VaultRef newer = memory.users.asUser(memory.userOf(vault), TestVaults::raiseEpoch);
+            assertFalse(memory.vaults.hasOtherKey(newer, other));
+        }
+    }
+
     @Test
     void aVaultThatIsNotInMemoryIsLocked() {
         String user = memory.users.add();
