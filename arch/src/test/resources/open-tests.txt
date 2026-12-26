@@ -22,7 +22,6 @@ T-CPY-01
 T-CPY-02
 T-CPY-03
 T-CPY-04
-T-CRY-03
 T-DOC-01
 T-DOC-02
 T-DOC-03
@@ -81,7 +80,6 @@ T-SBX-07
 T-SBX-08
 T-SBX-09
 T-SBX-10
-T-SBX-11
 T-SES-03
 # T-SES-05 is written for a cookie with another login. The part of the logout comes with the end of
 # the sessions (docs/spec/01, section 10.5).

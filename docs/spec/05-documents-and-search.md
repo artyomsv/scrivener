@@ -221,6 +221,11 @@ public interface ObjectStore {
     void deleteAllVersions(ObjectName name);
     List<ObjectName> list(Optional<ObjectName> after, int max);
 }
+
+/** The bucket "control". */
+public interface DeleteList {
+    void add(LocalDate day, UUID name, byte[] entry);
+}
 ```
 
 | Kind of object | Owner record | Count |
@@ -1079,7 +1084,7 @@ Package `deletion`. The SQL is in 02. Order for all targets: **keys, rows, files
 ### 19.2 Steps for a document
 
 1. Check the version and the frozen returns. If a frozen return uses the document and `confirm=frozen` is missing: `used_in_frozen_return`.
-2. One transaction: cancel open jobs of the document; delete its data keys; delete its value sets and the row; if it was the last document, the same for the upload, page sets and split plan; mark all stored objects for deletion; insert a deletion task `RUNNING`; write `DOCUMENT_DELETED`.
+2. One transaction: cancel open jobs of the document; delete its data keys; delete its value sets and the row; if it was the last document, the same for the upload, page sets and split plan; mark all stored objects for deletion; insert a deletion task `RUNNING`, and one more for the upload if it went too; write `DOCUMENT_DELETED`.
 3. Update the index. Pages of a deleted document are removed from the search at once, also when the scan stays. Clear marks in other documents (11.3). Run 12.4 for the year.
 4. `DeletionRun`: delete the S3 objects with all versions. Write vault ID, record ID and time to the delete list. Then `DONE`.
 

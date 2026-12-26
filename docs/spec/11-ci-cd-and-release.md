@@ -131,6 +131,7 @@ For comparison, measured in the model project: a normal pull request 9.9 min (p5
 | `images.yml`, pull request | none. The base images are public | none |
 | `images.yml`, `master` | `packages: write` in the job `build` only; `actions: read` in the job `candidate` | none |
 | `bases.yml` | `packages: write` | none |
+| `first-push.yml`, until E35-06 | `packages: write` in the job `build` only | none |
 | `nightly.yml` | none. From E35-07 `actions: read` in the job `commit`, which finds the candidate; `issues: write` in the job `alarm` only | none |
 | `watch.yml`, `pipeline-numbers.yml` | `issues: write`, `actions: read` | none |
 | `ai-quality.yml` | none | `ai-quality` (09, section 5.2) |
@@ -163,7 +164,7 @@ For each environment the option "Allow administrators to bypass" is off (GitHub 
 
 | Workflow | Trigger | Group (`concurrency`) | Cancel older | Job limit (T) | Budget (T) |
 |---|---|---|---|---|---|
-| `ci.yml` | Pull request, push to `master` | Pull request number; on `master` the commit | Pull request only | 15 min, `local-init` 20 min, `ci gate` 30 min because it waits for `images gate` (section 4.3) and `cluster gate` (4.5) | 10 min; on `master` 9 min |
+| `ci.yml` | Pull request, push to `master` | Pull request number; on `master` the commit | Pull request only | 15 min, `java-services` and `local-init` 20 min, `ci gate` 30 min because it waits for `images gate` (section 4.3) and `cluster gate` (4.5) | 10 min; on `master` 9 min |
 | `security.yml` | Pull request, push to `master`, weekly | same | Pull request only | 10 min | 4 min |
 | `images.yml` | Pull request; push to `master`. Until E35-06 each push starts it, and it ends in seconds without an image input | Pull request number; on `master` one group, until E35-06 the commit | Pull request only | 20 min | Pull request 7:30 min; `master` 10 min |
 | `cluster.yml` | Pull request | Pull request number | yes | 45 min | 1 min without work, else 25 min |
@@ -173,6 +174,7 @@ For each environment the option "Allow administrators to bypass" is off (GitHub 
 | `watch.yml` | Daily | one group | no | 10 min | 2 min |
 | `pipeline-numbers.yml` | Weekly, Monday 06:41 UTC | one group | no | 10 min | 2 min |
 | `official-samples.yml` | Pull request that changes the list or its script, weekly, by hand | Pull request number, else the commit | Pull request only | 15 min | 1 min |
+| `first-push.yml` | By hand, until E35-06 | one group | no | 5 min | 1 min |
 | `ai-quality.yml` | By hand | one group | no | 120 min | - |
 | `release.yml` | Tag `v*`; by hand (always a dry run) | Tags: one group, `queue: max`. Dry runs: an own group | no | 25 min | 3 min plus approval |
 
@@ -193,7 +195,7 @@ A normal pull request starts at most 14 jobs: eight in `ci.yml`, four in `images
 | `ui` | For each npm project that exists (`ui`, `e2e`), `ci/npm-projects.sh`: `npm ci --ignore-scripts`, then the npm scripts `typecheck`, `lint`, `test` and `build`. `e2e` has nothing to build: there `build` loads the configuration and lists the tests of each project, without a browser. Size check. An install script runs only if `ci/npm-install-scripts.allowed` names its package. Then `ci/test-browser-frame.sh` tests the frame of `e2e` with a real browser and the local CA (sections 7.1, 7.2 and 7.7) | `ui/` with the OpenAPI file, `e2e/`, `docs/spec/README.md` (its lists of codes), `docs/architecture.md` and `docs/spec/08-user-interface.md` (the promises), `vault-crypto/src/test/vectors/suite-1.json` (its test values), `design/brand/tokens.css`, `design/reference/index.json`, `deploy/images.lock`, `deploy/local/init.sh`, `ci/`, `.github/actions/`, `ci.yml` |
 | `build-test` | `ci/test-build.sh` runs the build of the outputs in a copy of the commit: a wrong JDK or Node, a changed file and a planted use of a document stop it, and a second run does no work again | The same paths as `images gate` (section 4.3) |
 | `made-files` | `ci/made-files.sh`: `tools/test-files` writes the files of `testdata/made/` again, byte by byte. Red if one is different; the new files are then an artifact. Ruff and the self-test of the script | `testdata/made/`, `tools/test-files/`, `ci/made-files.sh`, `ci/tools.lock`, `ci/changes.sh`, `ci/changes.paths`, `ci/gate.sh`, `.github/actions/`, `ci.yml` |
-| `docproc` | `ci/docproc.sh`: installs `docproc/requirements.txt` with hashes and runs the tests with `unittest`. Ruff, mypy and pytest come with the `docproc` image | `docproc/`, `job-contract/`, `testdata/`, `ci/`, `.github/actions/`, `ci.yml` |
+| `docproc` | `ci/docproc.sh`: installs `docproc/requirements.txt` and `docproc/dev/requirements.txt` with hashes, then Ruff, mypy and pytest. The tests also start Java: the code of `vault-crypto` and `job-contract` (T-CRY-03) and the installed gateway | `docproc/`, `job-contract/`, `vault-crypto/`, `gateway/`, `gradle/`, `build-logic/`, `testdata/`, `ci/`, `.github/actions/`, `ci.yml` |
 | `ci gate` | Result of all jobs above. Until `images gate` is a required check on GitHub, it also waits for `images gate` of the same commit (section 4.3), and in the same way for `cluster gate` (4.5) | always |
 
 The exact list is `ci/changes.paths`. This table and that file change together.
@@ -360,7 +362,7 @@ The job `plan` runs `ci/codeql-plan.sh`: it asks GitHub for the visibility of th
 - One entry per ecosystem, with max 3 open pull requests (T), an own weekday and a waiting time of 7 days. GitHub applies the limit and the waiting time only to new versions, not to repairs of a security fault. So each entry has two groups that take everything, one for each kind, and an ecosystem has one open pull request of each kind.
 - Weekdays: Gradle Monday, GitHub Actions Tuesday, npm Wednesday, pip Thursday, Docker Friday. An entry comes with its first folder. T-ARC-18 checks this list.
 - One thing is left out: `io.quarkus*` from 3.41 on, because Quarkus stays on the long support line (part 09, section 3.2). GitHub applies this also to repairs of a security fault. When a repair exists only in a newer line, no pull request comes; `ci/dependency-scan.sh` finds the fault. T-ARC-18 fails when this entry is missing or wider, or when another ecosystem leaves something out.
-- For Python, Dependabot finds only names that end with `.txt` or `.in` (read in its source, 24.12.2026). So the packages of `docproc` and `tools/test-files` are in `requirements.txt`.
+- For Python, Dependabot finds only names that end with `.txt` or `.in` (read in its source, 24.12.2026). So the packages of `docproc`, `docproc/dev` and `tools/test-files` are in `requirements.txt`.
 - No automatic merge and no workflow with more rights for a bot.
 - A bot pull request skips the changelog **gate**, not the validation. The check reads the author of the pull request, not the person who started the run. After the merge, the run on `master` reads the author of the squash commit, which GitHub takes from the pull request.
 
@@ -392,6 +394,12 @@ A pull request from a fork can read caches of `master` (GitHub rule). So no secr
 - No row can be left out by hand, and there is no list of exceptions.
 - **What a pull request does not see:** an office changed a file, and its row stayed the same. Only the weekly run finds this, up to 7 days later.
 - `watch.yml` opens or updates its issue when the weekly run did not start or is red (section 4.7), up to a day later.
+
+### 4.12 `first-push.yml`
+
+One image with one `TEST-` file and no foreign part, `ghcr.io/artyomsv/docvault/test-push`, shows that the token, the link to this repository and a read without a login work (9.6). A person starts it by hand on `master`. The job `build` pushes only when the owner has set the repository variable `FIRST_PUSH_PERMITTED` to `yes`; `ci/first-push.sh` checks the same again. **The image counts as public at the moment of the push, and nobody can make it private again.** GitHub says that a package takes the visibility of the repository when a workflow makes it with its token ([page](https://docs.github.com/en/packages/managing-github-packages-using-github-actions-workflows/publishing-and-installing-a-package-with-github-actions)). Another page says that a new package is private at first ([page](https://docs.github.com/en/packages/learn-github-packages/configuring-a-packages-access-control-and-visibility)). So the word of the owner is the only gate, and no step counts on a private time. A second start with the digest reads the image without a login. E35-06 deletes this workflow.
+
+This stops a mistake and not an attack: who can push a branch to this repository can also write a workflow with `packages: write` there. A pull request from a fork has only a token to read.
 
 ---
 
@@ -603,7 +611,7 @@ A Playwright trace holds page content, cookies and every typed text, also a vaul
 
 **Tests with a login have no trace and no screenshot**, because these hold each cookie, typed text and the picture for the second factor. `ci/browser-set.sh` runs a red test with a login: its reports hold no secret, and with the trace switched on the guard finds one.
 
-**Tests with a vault code have no trace, no screenshot and no video** for the same reason. A red `expect` of Playwright also stores the text of the page in `error-context.md`, with the text of each field. So the fixture replaces each code in the errors, and it leaves a page that still shows one. The listeners replace a code in a line of the console. `ci/component-page.sh` runs three red tests with a new code: the log and the reports hold no code, and with the trace switched on the guard finds one.
+**Tests with a vault code have no trace, no screenshot and no video** for the same reason. A red `expect` of Playwright also stores the text of the page in `error-context.md`, with the text of each field. So the fixture replaces each code in the errors and their causes, and it leaves a page that still shows one. It knows the codes of its test, so it also hides a piece with 8 characters or more, and a code with a colour, a line break or an HTML sign inside. Playwright puts a colour around the characters that differ, and the log drops it later: without this rule the log showed about 3 of 100 codes. The listeners replace a code in a line of the console. `ci/component-page.sh` runs four red tests with a new code, and one of them plants each of these ways: the log and the reports hold no code (`ci/code-in-log.mjs` names the test, the length and the line of a find, but not the code), and with the trace switched on the guard finds one.
 
 **Log of the job:** when `ci/browser-tests.sh` knows the secrets folder, it shows the output of Playwright only at the end and through `ci/hide-secrets.sh`. Each line with a secret of 6 characters or more is replaced, and the run is red.
 
@@ -743,7 +751,7 @@ The only exceptions are a `none-<slug>.md` file, which a reviewer sees, and Depe
 | Repeatable inputs | Bases by digest, libraries by hash, models by hash, JDK version | Needed for section 9.4 |
 | Package update of the base system | Only in `bases.yml` | Fast builds; equal layers when nothing changed |
 | Compression | gzip. No lazy loading of layers | A sandbox must not start before its image is complete |
-| Labels | Title, full commit ID, licence. **No version** | The version is not known when the commit is built. It comes from `release.json` and the chart |
+| Labels | Title, full commit ID, licence, source. **No version** | The version is not known when the commit is built. It comes from `release.json` and the chart |
 | Provenance and SBOM inside the build | Off. The scan job makes the SBOM | The digest holds no time |
 
 `ci/build.sh` runs the same steps on a developer machine: outputs first, then bake. It stops when the JDK or Node is not the one of `ci/tools.lock`, and a second run without a change compiles nothing.
@@ -760,6 +768,7 @@ The only exceptions are a `none-<slug>.md` file, which a reviewer sees, and Depe
 
 - Built weekly, on a change of their files, and on the same day after a CRITICAL finding with a fixed version. The system stage uses `--pull --no-cache`.
 - New digests arrive as a pull request that changes `deploy/images.lock`. A pull request made with the normal workflow token starts no checks. So `bases.yml` only prints the new digests, and a person runs `ci/bases-pr.sh`, which opens the pull request. An app can do this later (OQ2).
+- `docproc-base` has two layers now, the system and the Python packages. The models and the three independent layers come with E35-14.
 - `docproc-base`: a system update must change less than 150 MB (T), so that a node does not load everything again. PyTorch for CPU only. Size limit of `docproc`: 1.2 GB compressed (T); the real size comes from spike 2.
 - A change of a base and the first use of this change are two pull requests: between them, `master` still builds with the old digest of `deploy/images.lock`.
 - Each base is also a bake target. For a pull request that changes a base, bake builds it in the same job from the foreign image.
@@ -827,7 +836,7 @@ The repository is public, so the images show nothing that the code does not show
 
 1. The workflow token pushes, with `packages: write` only in the job `build` on `master` and in `bases.yml`. There is no machine account and no stored token. Each image has a source label that links it to this repository.
 2. Before each push, `ci/push-check.sh` looks into every image: no secret, no private key, no `.env` file, no test document, no path of a developer machine, and only files that the image rules permit. A finding stops the job.
-3. Everybody can download the images, so the licence of each foreign part in them must permit that: system packages, libraries, fonts, OCR and AI model files (NFR-63). A part without this permission is not in an image. Our own code keeps the label "All rights reserved".
+3. Everybody can download the images, so the licence of each foreign part in them must permit that: system packages, libraries, fonts, OCR and AI model files (NFR-63). A part without this permission is not in an image. Our own code keeps the label "All rights reserved". `ci/image-licences.sh` compares each package of the system in the parts lists with `ci/licences/system`. The answer of a row is `yes`, `source` (we must also give the source code) or `unclear`. The last two are findings, and an image with a finding is not pushed. At a merge they are only a warning.
 4. The push is the last step of `build`. This is no full protection (3.1). The release key is never in a job that runs build tools.
 5. Base images are public too. Pull requests, also from forks, pull them without a login.
 6. Pushed images get the tag `sha-<12 characters>` for people. No script finds an image by a tag, and there is no `latest`.
@@ -1221,7 +1230,7 @@ A warning in two weeks in a row opens or updates one issue, "Pipeline warning". 
 | All tools of section 13 in this repository | CD01 |
 | Limit of jobs at the same time and cache limit for this account. GitHub documents 20 jobs for the Free plan. Measured on 24.12.2026, 15:38 to 17:40 UTC, from the times of 571 jobs of 114 runs: max 19 at the same time ([run](https://github.com/artyomsv/scrivener/actions/runs/51622098730)). Up to 43 jobs waited, and at that moment only 7 ran. So the limit is at least 19, and a job can also wait below it. The cache had 8.4 GB. Open: the exact numbers and the reason for this wait, because other repositories of the account share the limit and were not measured | A week with more runs, section 14 |
 | The weekly report of `pipeline-numbers.yml` on GitHub: the token may read the runs, 300 calls fit into the time limit, and `github-actions[bot]` writes both issues. The self-test uses a small program instead of GitHub | First Monday after the merge, and the first warning in two weeks in a row |
-| The workflow token can create and link each package without a step by hand | CD17 |
+| The workflow token can create and link each package without a step by hand. Two pages of GitHub do not agree if a new package of a workflow is public at once or private at first (section 4.12). We count on public at once | The first push (CD17) |
 | Dependabot updates npm: its run of 24.12.2026 stopped at the time limit of 55 minutes. The last command, `npm install typescript@7.0.2 --force`, wrote nothing more after some seconds. The cause is not known ([run](https://github.com/artyomsv/scrivener/actions/runs/51644916537)) | Next run on a Wednesday |
 | Dependabot offers patches of Quarkus 3.40. That it leaves out 4.0.2 for the BOM and the plugin was seen on 24.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51644914552)) | First patch of 3.40 after this day |
 | The changelog gate skips the run on `master` after the merge of a pull request of Dependabot: GitHub names `dependabot[bot]` as the author of the squash commit. For the pull request itself this was seen on 24.12.2026 ([job](https://github.com/artyomsv/scrivener/actions/runs/51642725101/job/159629112037)) | First merge of a pull request of Dependabot |
