@@ -44,6 +44,19 @@ class DocumentContentTest {
                 new String(PaddingFrame.unwrap(format.write(content)), StandardCharsets.UTF_8));
     }
 
+    /** The reading found nothing, or a person said that there is none (part 05, section 8.3). */
+    @ParameterizedTest
+    @ValueSource(strings = {"UNCLEAR", "CHECKED"})
+    void aPropertyCanHaveNoValue(String state) {
+        String change = "\"value\":1970,\"state\":\"MACHINE\"|\"state\":\"%s\"".formatted(state);
+        String json = changed(DOCUMENT, change);
+
+        Attribute<Integer> year = new DocumentFormat().read(1, frame(json)).year().orElseThrow();
+
+        assertEquals(Optional.empty(), year.value());
+        assertEquals(ValueState.valueOf(state), year.state());
+    }
+
     /** Also the types inside of an attribute are strict, and a place is on its page. */
     @ParameterizedTest
     @ValueSource(
