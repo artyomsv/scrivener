@@ -171,7 +171,11 @@ class VaultContentTest {
         List<String> keys = user.texts(KEYS);
         assertEquals(1, keys.size());
         assertTrue(keys.getFirst().startsWith(version + " "), keys::toString);
-        assertNotEquals(first.split(" ")[1], keys.getFirst().split(" ")[1]);
+        assertNotEquals(lockedPart(first), lockedPart(keys.getFirst()));
+    }
+
+    private static String lockedPart(String versionAndKey) {
+        return versionAndKey.substring(versionAndKey.indexOf(' '));
     }
 
     @Test
