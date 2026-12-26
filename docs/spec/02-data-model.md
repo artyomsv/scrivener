@@ -115,7 +115,7 @@ public class Sql {
         return run(appPool, currentUser.requireSub(), work);
     }
 
-    /** Work without a request: only for an open vault or a deletion task. */
+    /** Work without a request: only for an open vault, an ended session or a deletion task. */
     public <T> T asKnownUser(KnownUser user, Work<T> work) {
         return run(appPool, user.sub(), work);
     }
@@ -167,7 +167,7 @@ public class Sql {
 Rules:
 
 1. The `true` in `set_config` limits the user to this transaction. A pooled connection cannot keep the last user.
-2. `KnownUser` is an interface with one method, `sub()`. Only `OpenVault` and `DeletionTask` implement it. A test in `arch` checks this list.
+2. `KnownUser` is an interface with one method, `sub()`. Only `OpenVault`, `SessionOwner` and `DeletionTask` implement it. `SessionOwner` takes its `sub` from the signed token of a logout or from a session row whose time is over. A test in `arch` checks this list.
 3. Isolation level: `READ COMMITTED`. A place that reads and then writes locks the row (`FOR UPDATE`) or compares the version in the `UPDATE`.
 4. SQL is a constant text block with `?` only. No text is joined into SQL, except fixed column lists of the same class.
 5. Nested calls are refused. A service method that needs several DAO calls opens one `asUser` block and hands the `Tx` to each DAO.
@@ -489,7 +489,7 @@ CREATE TABLE audit.access_log (
   CONSTRAINT access_log_action_ck CHECK (action ~ '^[A-Z][A-Z_]{2,39}$'),
   CONSTRAINT access_log_reason_ck CHECK (reason IS NULL OR (action = 'VAULT_LOCKED' AND reason IN
     ('IDLE', 'TOTAL', 'USER_LOCK', 'USER_LOCK_ALL', 'USER_ENDED_SESSION', 'LOGOUT', 'LOGIN_CHANGED',
-     'METHOD_REMOVED', 'ACCOUNT_CLOSING')))
+     'METHOD_REMOVED', 'ACCOUNT_CLOSING', 'UNLOCK_FAILED')))
 );
 CREATE INDEX access_log_user_ix ON audit.access_log (log_user_id, id DESC);
 CREATE INDEX access_log_at_ix   ON audit.access_log (at);
@@ -1140,7 +1140,7 @@ CREATE POLICY user_add ON audit.access_log FOR INSERT TO docvault_app
 | `vault.ai_month` | all | - | `input_tokens`, `output_tokens`, `cost_micros`, `reserved_micros` | - | Settle the cost |
 | `vault.deletion_task` | all | - | - | yes | Pick the next task, purge |
 | `vault.idempotency_key` | `sub`, `key_hash`, `expires_at` | - | - | yes | `IdempotencyPurge` |
-| `session.vault_session` | all except `locked_vault_key` | - | - | yes | `SessionSweep`, back-channel logout, vault cookie with the login of another user (01, section 10.4) |
+| `session.vault_session` | all except `locked_vault_key` | - | - | yes | `SessionSweep` (only finds the users), back-channel logout, vault cookie with the login of another user (01, section 10.4) |
 | `session.unlock_check` | `id`, `sub`, `state`, `expires_at` | - | - | yes | `SessionSweep` |
 | `ops.runner_state` | all | all | all | yes | Runner heartbeat |
 | `ops.flyway_schema_history` | `installed_rank`, `version`, `success` | - | - | - | Start check 5 (09, section 13) |
@@ -1603,7 +1603,7 @@ The steps of the task here are `NEW`, `ROWS`, `OBJECTS`, `LISTED`. A deletion of
 |---|---|
 | Document | If it is not the last document of its upload, only the document and its value sets go. The file and the page sets stay until the last document is deleted |
 | Upload | All documents of the upload go |
-| Period | All documents whose year is this year, the return and its frozen copies. If a frozen copy exists, or a frozen return of another year uses one of the documents, `confirm=frozen` is needed. Frozen copies of other years stay. A document without a year stays. The transaction first locks the row of the period and then the one of its return (`FOR UPDATE`). So no return, version or frozen copy can come at the same time and leave its data key behind |
+| Period | All documents whose year is this year, the return and its frozen copies. If a frozen copy exists, or a frozen return of another year uses one of the documents, `confirm=frozen` is needed. Frozen copies of other years stay. A document without a year stays. The transaction first locks the row of the period and then the one of its return (`FOR UPDATE`). So no return, version or frozen copy can come at the same time and leave its data key behind. A new return first locks the row of its period too (`FOR KEY SHARE`). So a period that is deleted at this moment is `not_found`, and no fault of the foreign key |
 | Agent run | Its proposals go. Open questions stay, `run_id` becomes `NULL` |
 | Frozen return | Only this copy. The return goes back to `DRAFT` or `READY` |
 | Unlock method | Goes only when a new one replaces it, or when it was never finished. Row deletion and the first step of the key change are one transaction (part 01) |
@@ -1822,7 +1822,7 @@ Each slice is one small pull request. "Needs" names slices of this file, or a pa
 | DM4 | `V3` table `vault`, `may_access`, first policies, `VaultDao`, `VaultRef` | DM3 | Two `TEST-` users: each sees only its vault, also with raw SQL |
 | DM5 | Column list test and policy test | DM4 | A new column without a line in the file makes the test red |
 | DM6 | `V8`: methods, data keys, key change, epoch trigger | DM4 | Epoch test with two connections passes |
-| DM7 | `V9` session tables and `SessionSweep` SQL | DM6 | An ended session gives 0 rows; the sweep deletes it with the worker role |
+| DM7 | `V9` session tables and `SessionSweep` SQL | DM6 | An ended session gives 0 rows; the sweep deletes it as its user, with a line in the access log |
 | DM8 | `V6` access log, `AccessLogDao`, clean-up role; `V7` idempotency keys | DM4 | Log test passes; the same key twice for one `sub` gives one row |
 | DM9 | `V11` stored objects, S3 client, write in three steps | DM6, 01: stream format | A stop between the steps leaves no row in `STORED` without an object |
 | DM10 | Padding frame and `RecordFormat` with one type (`upload`) | DM6 | Padding test passes; the `TEST-` sample `v1.bin` opens |

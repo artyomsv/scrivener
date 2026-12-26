@@ -180,6 +180,8 @@ export const de: Record<string, string> = {
     "Kreisschreiben 11a: Krankheits-, Unfall- und behinderungsbedingte Kosten",
   "ch-zh-tax.src.estv_circular_18a":
     "Kreisschreiben 18a: Beiträge und Leistungen der Säule 3a",
+  "ch-zh-tax.src.estv_circular_30":
+    "Kreisschreiben 30: Ehepaar- und Familienbesteuerung",
   "ch-zh-tax.src.estv_form_11":
     "Wegleitung zum Ausfüllen des Lohnausweises (Formular 11)",
   "ch-zh-tax.src.ch_dbg":
@@ -339,6 +341,7 @@ export const de: Record<string, string> = {
   "ch-zh-tax.line.debts.3200": "Total Privatschulden",
   "ch-zh-tax.line.debts.3201": "Total private Schuldzinsen",
   "ch-zh-tax.line.debts.debt": "Schuld am 31. Dezember",
+  "ch-zh-tax.line.debts.interest": "Schuldzinsen",
   "ch-zh-tax.sec.health":
     "Formular 370 Aufstellung über Krankheits- und Unfallkosten",
   "ch-zh-tax.line.health.300":
@@ -640,7 +643,7 @@ export const de: Record<string, string> = {
   "ch-zh-tax.note.bank_import":
     "Importieren Sie dieses PDF in ZHprivateTax. Tippen Sie nichts ab. Vergleichen Sie nach dem Import diesen Betrag.",
   "ch-zh-tax.note.bank_imported_debt":
-    "Prüfen Sie nach dem Import des eSteuerauszugs, ob die Schuld schon in ZHprivateTax steht. Tippen Sie sie nur ein, wenn sie fehlt.",
+    "Prüfen Sie nach dem Import des eSteuerauszugs, ob die Schuld und ihre Zinsen schon in ZHprivateTax stehen. Tippen Sie nur ein, was fehlt.",
   "ch-zh-tax.note.bank_imported_costs":
     "Prüfen Sie nach dem Import des eSteuerauszugs, ob diese Kosten schon in ZHprivateTax stehen. Tippen Sie sie nur ein, wenn sie fehlen.",
   "ch-zh-tax.note.bank_compare":
@@ -655,6 +658,45 @@ export const de: Record<string, string> = {
     "ZHprivateTax rechnet dieses Total selbst. Vergleichen Sie nur.",
   "ch-zh-tax.note.deductions_above_income":
     "Die Abzüge sind höher als die Einkünfte. Bitte prüfen, was das Formular hier verlangt.",
+  "ch-zh-tax.note.debt_interest_limit":
+    "Die Schuldzinsen sind höher als der Grenzbetrag. Mit Liegenschaften kann er höher sein. Bitte prüfen.",
+  "ch-zh-tax.note.debt_interest_private":
+    "Nur private Schuldzinsen. Kein Abzug hier für Amortisationen, Leasingraten und Baurechtszinsen.",
+  "ch-zh-tax.note.two_earners_unclear":
+    "Das niedrigere Erwerbseinkommen ist nicht klar, und davon hängt der Abzug ab. Möglich sind: Taggelder oder Familienzulagen, ein Einkauf in die Säule 3a, ein Einkauf in die Pensionskasse ohne Person, oder selbständige Arbeit, auch gemeinsam. Bitte prüfen.",
+  "ch-zh-tax.step.debt_interest_limit":
+    "Grenzbetrag: Einkünfte aus Vermögen und der feste Betrag",
+  "ch-zh-tax.step.two_earners_income": "Erwerbseinkommen einer Person",
+  "ch-zh-tax.step.two_earners_costs":
+    "Berufsauslagen und Vorsorge dieser Person",
+  "ch-zh-tax.step.two_earners_rest": "Verbleibendes Erwerbseinkommen",
+  "ch-zh-tax.step.two_earners_lower":
+    "Das niedrigere der beiden, nicht unter 0",
+  "ch-zh-tax.step.two_earners_share":
+    "Anteil, mindestens der kleinste und höchstens der grösste Betrag",
+  "ch-zh-tax.note.health_refund_missing":
+    "Auf einer Rechnung fehlt, was die Krankenkasse zurückbezahlt hat. Den Betrag finden Sie auf der Leistungsabrechnung Ihrer Krankenkasse. Ergänzen Sie ihn bei der Rechnung. Hat sie nichts bezahlt, geben Sie 0 ein.",
+  "ch-zh-tax.note.health_refund_higher":
+    "Die Vergütung ist höher als die Kosten. Bitte beide Beträge prüfen.",
+  "ch-zh-tax.note.health_not_allowed":
+    "Nicht geprüft: Kein Abzug zum Beispiel für Fitness, Wellness, Schönheitsbehandlungen und die meisten Fahrkosten.",
+  "ch-zh-tax.note.health_other_year":
+    "Das Datum eines Papiers liegt nicht im Steuerjahr. Bitte prüfen, ob es hierher gehört.",
+  "ch-zh-tax.note.net_income_missing":
+    "Das Einkommen, von dem diese Zeile abhängt, fehlt noch.",
+  "ch-zh-tax.note.charity_donation":
+    "Nicht geprüft: Die Organisation muss ihren Sitz in der Schweiz haben und wegen öffentlicher oder gemeinnütziger Zwecke steuerbefreit sein.",
+  "ch-zh-tax.step.health_net": "Aufwendungen abzüglich Vergütungen",
+  "ch-zh-tax.step.health_own_share": "Selbstbehalt: Anteil vom Nettoeinkommen",
+  "ch-zh-tax.step.health_deduction":
+    "Auslagen abzüglich Selbstbehalt, nicht unter 0",
+  "ch-zh-tax.step.donation_below_min":
+    "Unter dem Mindestbetrag gibt es keinen Abzug",
+  "ch-zh-tax.step.donation_limit": "Grenzbetrag: Anteil vom Nettoeinkommen",
+  "ch-zh-tax.step.net_income_less":
+    "Nettoeinkommen abzüglich Krankheitskosten und Zuwendungen",
+  "ch-zh-tax.step.taxable_income":
+    "Reineinkommen abzüglich steuerfreier Beträge, nicht unter 0",
   "ch-zh-tax.step.income_less_deductions": "Einkünfte abzüglich Abzüge",
   "ch-zh-tax.step.add_amounts": "Summe",
   "ch-zh-tax.step.round_to_francs": "Auf ganze Franken gerundet",

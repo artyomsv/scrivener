@@ -1,6 +1,6 @@
 package docvault.service.account;
 
-import java.io.ByteArrayOutputStream;
+import docvault.service.log.HeldLog;
 import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
 import java.util.Set;
@@ -16,19 +16,28 @@ final class HeldOutput {
 
     private final PrintStream output = System.out;
     private final PrintStream errors = System.err;
-    private final ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+    private HeldLog log;
 
     void start() {
-        PrintStream held = new PrintStream(bytes, true, StandardCharsets.UTF_8);
+        log = HeldLog.start();
+        PrintStream held = new PrintStream(log, true, StandardCharsets.UTF_8);
         System.setOut(held);
         System.setErr(held);
     }
 
-    /** What was written since the start. From now on, the output is as before. */
+    /**
+     * What was written since the start, with the last line of each request. A test without a
+     * request is red. From now on, the output is as before.
+     */
     String end() {
-        System.setOut(output);
-        System.setErr(errors);
-        return bytes.toString(StandardCharsets.UTF_8);
+        try {
+            log.afterTheRequests();
+            // Also the start of a line that is not at its end.
+            return log.toString(StandardCharsets.UTF_8);
+        } finally {
+            System.setOut(output);
+            System.setErr(errors);
+        }
     }
 
     /** How many secrets and tokens the text holds. */

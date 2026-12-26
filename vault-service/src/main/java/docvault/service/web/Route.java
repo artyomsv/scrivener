@@ -15,10 +15,13 @@ public enum Route {
     PUBLIC_CONFIG("/api/public-config"),
     AI_PROVIDERS("/api/ai/providers"),
     VAULT("/api/vault"),
+    VAULT_LOCK("/api/vault/lock"),
     VAULT_CHECKS("/api/vault/checks"),
     VAULT_METHODS("/api/vault/methods"),
     VAULT_UNLOCK_KEY("/api/vault/checks/{checkId}/unlock-key"),
 
+    PERIOD_FILING("/api/periods/{periodId}/filing"),
+    FILING("/api/filings/{filingId}"),
     INTERNAL_CLAIM("/internal/jobs/claim"),
     INTERNAL_HEARTBEAT("/internal/jobs/{jobId}/attempts/{attempt}/heartbeat"),
     INTERNAL_END("/internal/jobs/{jobId}/attempts/{attempt}/end"),

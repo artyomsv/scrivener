@@ -269,7 +269,8 @@ class Pillar3aTest {
                         PensionFormulas.CIRCULAR_18A,
                         PensionFormulas.BVV_3,
                         FlatJobCosts.FEDERAL_ORDER,
-                        AssetCosts.SOURCE),
+                        AssetCosts.SOURCE,
+                        TwoEarners.CIRCULAR_30),
                 named);
         assertTrue(needed.containsAll(named), "needed: " + needed);
     }

@@ -1,0 +1,72 @@
+"""The process of docproc: its walls, its folders and its start values (part 04, section 20.3)."""
+
+import os
+import resource
+import time
+from collections.abc import Mapping
+from pathlib import Path
+
+from docproc.channel import Channel
+from docproc.contract import Contract
+from docproc.job import Job, TimeOver, Worker
+
+# Only these two come from the runner (part 04, section 15.3).
+URL = "DOCVAULT_GATEWAY_URL"
+CERTIFICATE = "DOCVAULT_GATEWAY_CERT"
+
+# In the image the schemas are beside the package.
+SCHEMAS = Path(__file__).parents[1] / "contract" / "v1"
+
+# 2026-12-01. A clock before this day would also take old virus signatures for new ones.
+_OLDEST_TIME = 1_796_083_200
+
+# The work of SCAN comes with artyomsv/scrivener#376 and artyomsv/scrivener#377, the one of OCR with
+# artyomsv/scrivener#396 to artyomsv/scrivener#400. A type without a worker ends as "internal_error".
+WORKERS: Mapping[str, Worker] = {}
+
+
+def close_outputs() -> None:
+    """Sends all text to nowhere, also that of other programs and of libraries in C."""
+    nowhere = os.open(os.devnull, os.O_RDWR)
+    for number in (0, 1, 2):
+        os.dup2(nowhere, number)
+    os.close(nowhere)
+
+
+def no_core_dump() -> None:
+    """The limit is 1 and not 0: part 04, section 15.2 has the reason."""
+    resource.setrlimit(resource.RLIMIT_CORE, (1, 1))
+
+
+def make_folders(environment: Mapping[str, str]) -> Path:
+    """Gives the folder for the inputs. Nothing of another job may be there."""
+    home, temporary = Path(environment["HOME"]), Path(environment["TMPDIR"])
+    work = home.parent
+    if temporary.parent != work or any(work.iterdir()):
+        raise ValueError("HOME and TMPDIR are not in one empty folder")
+    os.umask(0o077)
+    inputs = work / "in"
+    for folder in (home, temporary, work / "clam", inputs):
+        folder.mkdir()
+    return inputs
+
+
+def check_clock() -> None:
+    if time.time() < _OLDEST_TIME:
+        raise ValueError("The clock of this machine is wrong")
+
+
+def run(
+    environment: Mapping[str, str], schemas: Path = SCHEMAS, workers: Mapping[str, Worker] = WORKERS
+) -> int:
+    """Gives the exit code. 0: a result or a failure code arrived. 1: all else (part 04, 15.1)."""
+    no_core_dump()
+    close_outputs()
+    try:
+        inputs = make_folders(environment)
+        check_clock()
+        channel = Channel(environment[URL], environment[CERTIFICATE])
+        Job(channel, Contract(schemas), inputs, workers).run()
+    except (Exception, TimeOver):  # Nobody can read a text here.
+        return 1
+    return 0

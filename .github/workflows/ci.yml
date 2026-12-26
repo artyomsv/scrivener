@@ -412,12 +412,15 @@ jobs:
     needs: changes
     if: needs.changes.outputs.docproc == 'true'
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: The packages have their hashes and the tests are green
+      # The tests also start the Java side of the crypto and the real gateway.
+      # nosemgrep: yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag an own action of this commit
+      - uses: $/.github/actions/setup-java
+      - name: The packages have their hashes, and Ruff, mypy and the tests are green
         run: ci/docproc.sh
 
   # Part 10, section 3. The packages come from pypi.org, so this is no step of a job that always runs.
@@ -452,7 +455,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # nosemgrep: yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag an own action of this commit
       - uses: $/.github/actions/setup-java
+      # nosemgrep: yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag an own action of this commit
       - uses: $/.github/actions/setup-node
       - name: The build finds planted faults
         run: ci/test-build.sh

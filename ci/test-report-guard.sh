@@ -102,8 +102,19 @@ test_secrets() {
   pack
   check "a vault code with a colour inside" 1 "trace.zip:trace.trace: a vault code or a recovery key"
   fresh
-  put "$report/TEST-case/error-context.md" "TEST 00000000-0000-4000-8000-000000000001"
+  put "$report/TEST-case/error-context.md" "- paragraph: $(tr -d - <<<"000G-40R4-0M30-E209-185G-R38E-1W81-24GK-FVAM")"
+  check "the sheet of a vault code" 1 "error-context.md: a vault code or a recovery key"
+  fresh
+  put "$report/TEST-case/error-context.md" "- paragraph: 000G40R40M30E209185GR38E1W8124GK
+- paragraph: \"Check group: PKBN\""
+  check "the sheet of a recovery key" 1 "error-context.md: a vault code or a recovery key"
+  fresh
+  put "$report/TEST-case/error-context.md" "TEST 00000000-0000-4000-8000-000000000001 TEST"
   check "an ID is no vault code" 0 "0 findings"
+  fresh
+  put "$work/trace/resources/$hash.js" 'const ALL = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";'
+  pack
+  check "the row of all characters is no vault code" 0 "0 findings"
 }
 
 test_addresses() {
@@ -222,6 +233,8 @@ if [[ -z ${GUARD:-} ]]; then
   plant "the digits of a one-time code in a longer number" 's/grep -aqwF/grep -aqF/'
   plant "a vault code inside a trace" 's/^  if has_unlock_code .*//'
   plant "a vault code with a colour inside" 's/^  count=$(sed -E .*/  count=$(cat |/'
+  plant "the sheet of a recovery key" 's/|$sheet"/"/'
+  plant "the row of all characters is no vault code" 's/(?!0123456789[A-Z]*)//'
   plant "an ID is no vault code" 's/){8}/){1}/'
   plant "a foreign address in a query" 's/s\/%3a\/:\/gI; //'
   plant "a foreign address in JSON" "s/; s.*u002f.*/' |/"

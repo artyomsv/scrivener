@@ -98,6 +98,15 @@ record UnlockCall(TestBrowser browser) {
         return send(start(kind), key);
     }
 
+    /** Locks the vault in this browser. */
+    HttpResponse<String> lock() throws IOException, InterruptedException {
+        return browser.send(
+                "POST",
+                "/api/vault/lock",
+                new JsonObject().put("scope", LockScope.THIS.name()).encode(),
+                fromOurPage().toArray(String[]::new));
+    }
+
     static List<String> vaultCookies(HttpResponse<String> answer) {
         return answer.headers().allValues("Set-Cookie").stream()
                 .filter(cookie -> cookie.startsWith("__Host-docvault="))

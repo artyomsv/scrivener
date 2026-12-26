@@ -1530,7 +1530,7 @@ msgstr "Der nächste Schritt ist noch nicht fertig."
 
 #. js-lingui-explicit-id
 msgid "setup.not_ready_text"
-msgstr "Bis dahin können Sie Ihren Tresor nicht benutzen. Beim nächsten Mal beginnt die Einrichtung neu, mit einem neuen Code."
+msgstr "Ihr Tresorcode ist geprüft und bleibt. Bis dahin können Sie Ihren Tresor nicht benutzen."
 
 #. js-lingui-explicit-id
 msgid "setup.step_missing"
@@ -1607,3 +1607,191 @@ msgstr "Ein offener Tresor wird 15 Minuten nach Ihrer letzten Aktion gesperrt."
 #. js-lingui-explicit-id
 msgid "unlock.lost_all"
 msgstr "Ich habe alle meine Schlüssel verloren"
+
+#. js-lingui-explicit-id
+msgid "setup.enter_code"
+msgstr "Geben Sie den gespeicherten Code ein"
+
+#. js-lingui-explicit-id
+msgid "setup.code_hidden"
+msgstr "Der Code ist jetzt verborgen, und das Feld ist leer."
+
+#. js-lingui-explicit-id
+msgid "setup.checking"
+msgstr "Code wird geprüft..."
+
+#. js-lingui-explicit-id
+msgid "setup.new_code"
+msgstr "Neuen Code erstellen"
+
+#. js-lingui-explicit-id
+msgid "setup.test_failed"
+msgstr "Der Code hat den Tresor nicht geöffnet."
+
+#. js-lingui-explicit-id
+msgid "setup.test_failed_help"
+msgstr "Er wird nicht verwendet. Ist es ein älterer Code? Geben Sie den neuesten ein, oder erstellen Sie einen neuen Code."
+
+#. js-lingui-explicit-id
+msgid "setup.why_check"
+msgstr "Warum diese Prüfung?"
+
+#. js-lingui-explicit-id
+msgid "setup.why_proof"
+msgstr "Sie beweist, dass der Code gespeichert ist und Ihren Tresor öffnet. Erst dann gilt der Code."
+
+#. js-lingui-explicit-id
+msgid "setup.why_paste"
+msgstr "Sie können den Code auch einfügen oder eintippen. Gross- und Kleinbuchstaben sind gleich."
+
+#. js-lingui-explicit-id
+msgid "setup.ended"
+msgstr "Ihre Sitzung wurde zur Sicherheit beendet"
+
+#. js-lingui-explicit-id
+msgid "setup.ended_text"
+msgstr "Ihr Code wurde nicht geprüft und öffnet den Tresor deshalb nicht. Beginnen Sie neu: Das löscht den leeren Tresor und macht einen neuen. Kein Dokument geht verloren, denn der Tresor ist leer."
+
+#. js-lingui-explicit-id
+msgid "recovery_key.name"
+msgstr "Wiederherstellungsschlüssel"
+
+#. js-lingui-explicit-id
+msgid "recovery_key.sheet"
+msgstr "{app} Wiederherstellungsschlüssel"
+
+#. js-lingui-explicit-id
+msgid "recovery_key.number"
+msgstr "Schlüssel Nr. {number}, {day}"
+
+#. js-lingui-explicit-id
+msgid "recovery_key.check_group"
+msgstr "Prüfgruppe:"
+
+#. js-lingui-explicit-id
+msgid "recovery_key.qr"
+msgstr "QR-Code des Wiederherstellungsschlüssels"
+
+#. js-lingui-explicit-id
+msgid "recovery_key.show_qr"
+msgstr "QR-Code zeigen"
+
+#. js-lingui-explicit-id
+msgid "recovery_key.keep"
+msgstr "Dieser Schlüssel öffnet Ihren Tresor. Bewahren Sie ihn dort auf, wo Sie Ihren Pass aufbewahren."
+
+#. js-lingui-explicit-id
+msgid "setup.key_for"
+msgstr "Ihr Wiederherstellungsschlüssel öffnet den Tresor, wenn der Code verloren ist"
+
+#. js-lingui-explicit-id
+msgid "setup.key_about"
+msgstr "Sie brauchen ihn, wenn Sie den Tresorcode verlieren. Die App zeigt ihn nur einmal. Seien Sie allein vor dem Bildschirm."
+
+#. js-lingui-explicit-id
+msgid "setup.key_not_made"
+msgstr "Der Schlüssel ist noch nicht gemacht."
+
+#. js-lingui-explicit-id
+msgid "setup.show_key"
+msgstr "Meinen Wiederherstellungsschlüssel anzeigen"
+
+#. js-lingui-explicit-id
+msgid "setup.no_key_made"
+msgstr "Es wurde kein Schlüssel gemacht."
+
+#. js-lingui-explicit-id
+msgid "setup.print_key"
+msgstr "Drucken Sie diesen Schlüssel jetzt"
+
+#. js-lingui-explicit-id
+msgid "setup.key_only_now"
+msgstr "Die App zeigt diesen Schlüssel nur jetzt."
+
+#. js-lingui-explicit-id
+msgid "setup.key_leave"
+msgstr "Wenn Sie diese Seite verlassen oder neu laden, ist der Schlüssel weg."
+
+#. js-lingui-explicit-id
+msgid "setup.have_paper"
+msgstr "Ich habe den Schlüssel auf Papier"
+
+#. js-lingui-explicit-id
+msgid "setup.print"
+msgstr "Drucken"
+
+#. js-lingui-explicit-id
+msgid "setup.paper"
+msgstr "Papier ist besser"
+
+#. js-lingui-explicit-id
+msgid "setup.paper_no_photo"
+msgstr "Machen Sie kein Foto und senden Sie ihn nicht per E-Mail."
+
+#. js-lingui-explicit-id
+msgid "setup.paper_pdf"
+msgstr "Im Druckfenster können Sie auch als PDF speichern. Dann öffnet die Datei Ihren Tresor. Papier ist besser."
+
+#. js-lingui-explicit-id
+msgid "setup.paper_by_hand"
+msgstr "Kein Drucker? Schreiben Sie den Schlüssel von Hand ab. Er hat 36 Zeichen."
+
+#. js-lingui-explicit-id
+msgid "setup.continue"
+msgstr "Richten Sie Ihren Tresor weiter ein"
+
+#. js-lingui-explicit-id
+msgid "setup.code_stays"
+msgstr "Ihr Tresorcode ist geprüft und bleibt."
+
+#. js-lingui-explicit-id
+msgid "setup.code_stays_text"
+msgstr "Geben Sie ihn ein. Dann macht die App einen neuen Wiederherstellungsschlüssel."
+
+#. js-lingui-explicit-id
+msgid "setup.session_ended"
+msgstr "Ihre Sitzung wurde zur Sicherheit beendet."
+
+#. js-lingui-explicit-id
+msgid "setup.session_ended_text"
+msgstr "Geben Sie Ihren neuen Tresorcode ein, um weiterzumachen."
+
+#. js-lingui-explicit-id
+msgid "setup.newest_code"
+msgstr "Ist es ein älterer Code? Geben Sie den neuesten ein."
+
+#. js-lingui-explicit-id
+msgid "setup.code_lost"
+msgstr "Dieser Code ist verloren"
+
+#. js-lingui-explicit-id
+msgid "setup.code_lost_text"
+msgstr "Wenn Sie neu beginnen, löscht das den leeren Tresor und macht einen neuen. Kein Dokument geht verloren, denn der Tresor ist leer."
+
+#. js-lingui-explicit-id
+msgid "setup.why_new_key"
+msgstr "Warum ein neuer Wiederherstellungsschlüssel?"
+
+#. js-lingui-explicit-id
+msgid "setup.why_new_key_text"
+msgstr "Die App zeigt einen Wiederherstellungsschlüssel nie ein zweites Mal. Ein Schlüssel, den Sie nicht geprüft haben, wird verworfen."
+
+#. js-lingui-explicit-id
+msgid "setup.code_lost_old"
+msgstr "Dann nützt der alte Code nichts mehr. Löschen Sie ihn dort, wo Sie ihn gespeichert haben."
+
+#. js-lingui-explicit-id
+msgid "setup.changed"
+msgstr "Der Tresor hat sich geändert."
+
+#. js-lingui-explicit-id
+msgid "setup.changed_text"
+msgstr "Ein anderer Tab hat ihn geändert, oder eine Antwort ging verloren. Diese Seite zeigt jetzt den neuen Stand."
+
+#. js-lingui-explicit-id
+msgid "setup.old_paper"
+msgstr "Ein älteres Papier mit einem Wiederherstellungsschlüssel funktioniert nicht mehr."
+
+#. js-lingui-explicit-id
+msgid "setup.old_paper_text"
+msgstr "Vernichten Sie es."
