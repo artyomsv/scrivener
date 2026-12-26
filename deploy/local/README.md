@@ -128,7 +128,21 @@ deploy/local/create-user.sh TEST-user-1
 
 It shows a random password once. Nobody can show it again, and it is in no file and no log. At the first login, Keycloak shows a picture for an app that makes one-time codes. From then on, each login needs the password and a code.
 
-Open `https://app.localhost:8443` and choose "Log in". After the first login you see "Set up your vault". To log out there, choose "Stop and continue later". At the end of the set-up you see the page "Home" with the text "This page is not ready yet.", and "Vault open" at the lower left. This is right: the vault works, and the other pages come later.
+Open `https://app.localhost:8443` and choose "Log in". After the first login you see "Set up your vault". To log out there, choose "Stop and continue later".
+
+What a person can take for a fault, and what is right:
+
+| You see | It means |
+|---|---|
+| A dark login page with the name "DOCVAULT", in English also after "Deutsch" | This is the login of the app. It has no own look yet (artyomsv/scrivener#1079) |
+| "Mobile Authenticator Setup" | Scan the picture with the app for one-time codes, then type its code below. "Device Name" can stay empty |
+| "The operator has not named the country yet." | Right on your own computer |
+| "Home" with "This page is not ready yet.", and "Vault open" at the lower left | The set-up worked. The other pages come later |
+| Only a picture of a lock, and not "Lock now" | The window is small. The picture is the same button |
+| The unlock page has no field for the recovery key | Type all 36 characters into the field "Vault code" |
+| "Too many tries" | Wait 10 minutes. Until then, the right code does not work either |
+| `409` from `create-user.sh` | The name exists. Take another one, for example `TEST-user-2` |
+| You lost the password | Make another login, for example `TEST-user-2`. It has its own empty vault |
 
 Keycloak has an admin console on `https://id.localhost:8444/admin/`, but no person has an account for it. `create-user.sh` uses the client `docvault-setup` with the secret `secrets/keycloak_admin`. Keycloak reads this secret, the secrets `oidc_*` and the realm only at its first start, when its database is empty. If you delete one of these files, delete the volumes too.
 
