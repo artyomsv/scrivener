@@ -1,6 +1,7 @@
 package docvault.service.period;
 
 import docvault.pack.api.OwnEntry;
+import docvault.service.content.ContentRules;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -10,8 +11,8 @@ import java.util.Optional;
  * and the field IDs mean.
  *
  * @param packVersion the version of the pack that the return was made with
- * @param entries what the user typed in, because no paper says it
- * @param frozenFingerprint the SHA-256 of the guide that was frozen last
+ * @param entries what the user typed in, because no paper says it. No two have the same field ID
+ * @param frozenFingerprint the SHA-256 of the guide that was frozen last, in lower-case hex
  */
 // holds content
 public record FilingContentV1(
@@ -20,7 +21,8 @@ public record FilingContentV1(
     public FilingContentV1 {
         Objects.requireNonNull(packVersion);
         entries = List.copyOf(entries);
-        Objects.requireNonNull(frozenFingerprint);
+        ContentRules.noneTwice(entries.stream().map(OwnEntry::fieldId).toList());
+        frozenFingerprint.ifPresent(ContentRules::sha256);
     }
 
     @Override

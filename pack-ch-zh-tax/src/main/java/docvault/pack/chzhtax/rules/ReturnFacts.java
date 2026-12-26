@@ -38,6 +38,13 @@ final class ReturnFacts {
                 .toList();
     }
 
+    /** Also a paper that does not say whose it is. */
+    List<DocumentFact> papers(Who who, String type) {
+        return papers(type).stream()
+                .filter(document -> household.owns(who, document) != Match.NO)
+                .toList();
+    }
+
     /** Also the values of a paper that does not say whose it is. */
     List<ValueFact> values(Who who, String type, String field) {
         return papers(type).stream()

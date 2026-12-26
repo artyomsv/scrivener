@@ -69,6 +69,11 @@ public class OpenVaults {
         return places.ids();
     }
 
+    /** True when the key of this epoch is in memory. The database says if a session permits it. */
+    boolean isOpen(VaultRef ref) {
+        return places.find(ref.id()).filter(vault -> vault.epoch() == ref.epoch()).isPresent();
+    }
+
     /**
      * True when the key in memory for this epoch is not this one. Then somebody has changed the
      * database. A vault that is not in memory proves nothing, so the answer is false. It never
@@ -91,11 +96,6 @@ public class OpenVaults {
         } finally {
             vault.endUse();
         }
-    }
-
-    /** True when the key of this epoch is in memory. The database says if a session permits it. */
-    boolean isOpen(VaultRef ref) {
-        return places.find(ref.id()).filter(vault -> vault.epoch() == ref.epoch()).isPresent();
     }
 
     /** Background work. Any valid session of the vault permits it. */
