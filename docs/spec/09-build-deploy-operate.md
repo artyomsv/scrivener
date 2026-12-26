@@ -973,11 +973,12 @@ The sandbox needs signatures that are max 7 days old (L40) and has no internet.
    - The download folder of `freshclam` stays between the runs, so only new files are loaded. In the second run of the trial nothing was loaded again ([run](https://github.com/artyomsv/scrivener/actions/runs/51495349840)).
    - The check is `sigtool --info` for each file, with the answer "Verification OK". It refused a changed bit, also with a corrected MD5, and a changed date.
    - The date file `signatures-at` holds the date of `daily.cvd`, not of the youngest file (part 04, section 20.4).
-   - A set is exactly `main.cvd`, `daily.cvd` and `bytecode.cvd`. The job copies no other file. It refuses a link, a missing file, a file from the future, and a file that is older than the one in use.
-   - **Rules of the servers** ([FAQ](https://docs.clamav.net/faq/faq-freshclam.html)): only `freshclam` or `cvdupdate` may ask them, not `curl` or `wget`, and max once an hour. The job asks once a day with one try, and after a fault again after 4 hours (T). It remembers this over a new start. `freshclam` names itself with its own name and version, because the servers refuse unknown programs. It sends nothing about us.
+   - A set is exactly `main.cvd`, `daily.cvd` and `bytecode.cvd`. All three change place together, as one set: the link names a folder and never a file. The job copies no other file. It refuses a link, a missing file, a file from the future, and a file that is older than the one in use.
+   - **Rules of the servers** ([FAQ](https://docs.clamav.net/faq/faq-freshclam.html)): only `freshclam` or `cvdupdate` may ask them, not `curl` or `wget`, and max once an hour. The job asks once a day with one try, and after a fault again after 4 hours (T). It remembers this over a new start. `freshclam` names itself, because the servers refuse unknown programs. With each question it sends its version, the operating system, the type of the processor and a random ID ([source](https://github.com/Cisco-Talos/clamav/blob/clamav-1.4.7/libfreshclam/libfreshclam_internal.c), `create_curl_handle`), and for a file that it has, the date of this file. It makes the ID in its first run and keeps it in `freshclam.dat`. So the servers can see that two questions come from the same installation, and they see its internet address. They get no name, no user and nothing of a document. No setting sends less: for the servers of ClamAV, `freshclam` ignores `HTTPUserAgent`. Do not delete `freshclam.dat` for a new ID: it also remembers how long to wait after too many requests.
    - After the answer 429 (too many requests), `freshclam` ends with 0 and keeps its old files. So the exit code is no proof of new files; the age is.
    - The log has fixed codes only. `WARNING signatures_old` comes from 3 days on, `ERROR signatures_old` from 6 days on, so before the limit of 7 days. At 6 days the health check is red too.
-   - The download folder has the mode 700, so no sandbox can read a file that is not checked yet.
+   - One load has max 30 minutes (T). Then the log says `ERROR load_too_long`, and the old set stays.
+   - The download folder has the mode 700, so no sandbox can read a file that is not checked yet. The lock of the job is also there: a sandbox could hold the lock of each file that it can read, also on a read-only mount.
    - In the local stack, Docker cannot limit `edge` to one address. The fixed address stands in `deploy/signatures/freshclam.conf`.
    - Not built yet: the runner that reads the date and mounts the volume, and the job in the chart.
 2. Each unit A mounts the volume read-only.
@@ -1042,7 +1043,7 @@ Default-deny for incoming and outgoing traffic in every namespace. Then only the
 | `vault-service` | Kubernetes API | API port | Only from the gate step (TokenReview) |
 | `backup` | `postgres`, `s3`, backup place | 5432, S3 port, 443 | |
 | `log-clean`, `access-log-copy` | `postgres`; the copy also `s3` | 5432, S3 port | |
-| `signature-update` | internet without private ranges | 443 | |
+| `signature-update` | internet without private ranges | 443 | What `freshclam` sends: section 14.4 |
 | gateway of unit B | AI provider | 443 | Part 04 |
 | Prometheus | `vault-service`, `sandbox-runner` | 9000 | Only with `metrics.enabled` |
 | each pod in the column "From" inside the cluster | cluster DNS | 53 | `postgres` and `s3` ask nobody, so they have no rule |

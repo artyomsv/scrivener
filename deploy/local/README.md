@@ -189,9 +189,10 @@ docker compose -f deploy/local/compose.yml logs signatures
 
 | Line in the log | Meaning |
 |---|---|
-| `new_set`, `unchanged` | Good. The date is the one of the newest signatures |
+| `new_set` | Good. The date is the one of the newest signatures |
+| `unchanged` | No newer files came. With a date of today or yesterday this is good. With an older date it can also mean "too many requests": only the date shows it |
 | `WARNING signatures_old`, `ERROR signatures_old` | The set is 3 or 6 days old. From 7 days on it is no longer used |
-| `ERROR load_failed` | No connection, or the servers refused. The old set stays. The job tries again after 4 hours |
+| `ERROR load_failed`, `load_too_long` | No connection, more than 30 minutes, or the servers refused. The old set stays. The job tries again after 4 hours |
 | `ERROR file_damaged`, `file_missing`, `date_wrong`, `older_than_before` | The new files are not good. The old set stays |
 
 Do not start the job again and again: the servers block an address that asks too often.

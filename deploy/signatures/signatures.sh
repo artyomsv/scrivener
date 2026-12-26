@@ -7,7 +7,8 @@
 #   signatures.sh check   red when there is no set, or when it is 6 days old or older
 #
 # The volume:
-#   download/     the folder of freshclam. No sandbox can read it. It stays, so nothing is loaded twice
+#   download/     the folder of freshclam. No sandbox can read it. It stays, so nothing is loaded twice.
+#                 The lock is there too: who can open a file can also hold its lock, even on a read-only mount
 #   set.*/        complete sets of three checked files. Two stay: the one in use and the one before
 #   current       link to the set in use. It moves in one step, so a scan never sees half a set
 #   previous      link to the set before
@@ -23,6 +24,7 @@ root=/var/tmp # A new volume gets the mode of this folder in the image: each use
 config=/docvault/signatures/freshclam.conf
 files=(main.cvd daily.cvd bytecode.cvd)
 day=86400
+longest=30m # For one load. freshclam itself ends only a connection that sends nothing
 retry=14400 # After a fault. The servers permit one question in an hour
 warn_days=3
 error_days=6 # From 7 days on (L40) nobody scans with this set
@@ -52,7 +54,8 @@ age() { # Prints the age of the set in use, in whole days
 # The last words of each run, also of a red one
 ending() {
   local days
-  if [[ -n $new ]]; then rm -rf "$new"; fi
+  # A stop directly after the move of the link: then this set is in use.
+  if [[ -n $new && $(basename "$new") != "$(readlink "$root/current")" ]]; then rm -rf "$new"; fi
   if ! days=$(age); then
     say "ERROR no_signatures" >&2
   elif ((days >= error_days)); then
@@ -115,11 +118,12 @@ write_date() {
 once() {
   local code=0 before
   [[ -d $root/download ]] || mkdir -m 700 "$root/download" 2>/dev/null || fail volume_not_writable
-  exec 9>"$root/lock"
+  exec 9>"$root/download/lock"
   flock --nonblock 9 || fail already_running
   trap ending EXIT
   clean
-  freshclam --config-file="$config" --datadir="$root/download" >/dev/null 2>&1 9>&- || code=$?
+  timeout --kill-after=10 "$longest" freshclam --config-file="$config" --datadir="$root/download" >/dev/null 2>&1 9>&- || code=$?
+  [[ $code -ne 124 && $code -ne 137 ]] || fail load_too_long
   # "Too many requests" also gives 0. Then the files are the old ones, and the age tells it.
   [[ $code -eq 0 ]] || fail "load_failed code=$code"
 

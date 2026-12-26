@@ -34,6 +34,7 @@ for word; do
   if [[ $word == --datadir=* ]]; then folder=${word#*=}; fi
 done
 echo CANARY-freshclam | tee /dev/stderr
+if [[ -e /tmp/server-never-ends ]]; then exec /usr/bin/sleep 600; fi
 cp --no-dereference --remove-destination /tmp/mirror/* "$folder/"
 exit "$(cat /tmp/code)"
 TOOL
@@ -53,8 +54,12 @@ if [[ ${!#} == */current ]]; then
   ls "/var/tmp/$(readlink "$2")" >/tmp/new-set
   tail -c +513 /var/tmp/current/daily.cvd >/tmp/old-set 2>/dev/null
 fi
-exec /usr/bin/mv "$@"
+/usr/bin/mv "$@"
+# Stops the job directly after the move of the link
+if [[ ${!#} == */current && -e /tmp/stop-after-move ]]; then kill -TERM "$PPID"; fi
 TOOL
+  # The 30 minutes of the job are one second here. A load without this limit would not end.
+  printf '#!/usr/bin/env bash\nexec /usr/bin/timeout "${@/#30m/1}"\n' >"$tools/timeout"
   # Ends the endless job after its first pause
   printf '#!/usr/bin/env bash\necho "$1" >>/tmp/slept\nexit 1\n' >"$tools/sleep"
   chmod +x "$tools"/*
@@ -80,14 +85,14 @@ made() { echo $((now - $1 * 86400 - 3600)); } # age in days
 text_of() { date -u -d "@$(made "$1")" +%Y-%m-%dT%H:%M:%SZ; }
 
 empty() { # A new volume
-  rm -rf "${root:?}"/* /tmp/asked /tmp/slept /tmp/new-set /tmp/old-set
+  rm -rf "${root:?}"/* /tmp/asked /tmp/slept /tmp/new-set /tmp/old-set /tmp/stop-after-move /tmp/server-never-ends
   echo 0 >/tmp/code
 }
 
 run() { # word for the script. Prints its output and its exit code
   local code=0
   # A faulty "daily" can load again and again without a pause.
-  PATH="$tools:$PATH" timeout --kill-after 5 20 bash "$job" "$1" >/tmp/output 2>&1 || code=$?
+  PATH="$tools:$PATH" /usr/bin/timeout --kill-after 5 20 bash "$job" "$1" >/tmp/output 2>&1 || code=$?
   cat /tmp/output >>/tmp/all-output
   echo "$(cat /tmp/output) exit $code" | xargs
 }
@@ -202,10 +207,38 @@ test_stopped() { # Each run starts well after one that was stopped somewhere
   run once >/dev/null
   same "a run that stopped before the date gets the right date" "$(text_of 0)" "$(cat "$root/signatures-at")"
   : >/tmp/asked
-  exec 8>"$root/lock"
+  exec 8>"$root/download/lock"
   flock 8
   same "two runs never work at the same time" "signatures.sh: ERROR already_running exit 1 0" "$(run once) $(asked)"
   exec 8>&-
+
+  kept
+  : >/tmp/stop-after-move
+  run once >/dev/null
+  same "a stop directly after the move of the link keeps the new set" "TEST-good next 2 set" "$(in_use) $(sets) set"
+  rm /tmp/stop-after-move
+  same "the run after this stop is good" "signatures.sh: unchanged date=$(text_of 0) exit 0 $(text_of 0)" \
+    "$(run once) $(cat "$root/signatures-at")"
+
+  kept
+  : >/tmp/server-never-ends
+  same "a server that never ends is a fault, and the old set stays" \
+    "signatures.sh: ERROR load_too_long exit 1 TEST-good kept 1 set" "$(run once) $(in_use) $(sets) set"
+}
+
+# A sandbox has the volume with read rights. This is enough to hold the lock of a file.
+test_locks_of_a_sandbox() {
+  local file held=() one
+  kept
+  while IFS= read -r file; do
+    exec {one}<"$file"
+    flock --nonblock "$one"
+    held+=("$one")
+  done < <(find "$root" -path "$root/download" -prune -o -type f -perm -o=r -print)
+  same "a sandbox that holds each file it can read does not stop the job" \
+    "signatures.sh: new_set date=$(text_of 0) exit 0, more than 3 files yes" \
+    "$(run once), more than 3 files $([[ ${#held[@]} -gt 3 ]] && echo yes || echo no)"
+  for one in "${held[@]}"; do exec {one}<&-; done
 }
 
 pause() { # Rounded to minutes, because the run itself needs some seconds
@@ -235,6 +268,7 @@ make_tools
 test_good
 test_age
 test_stopped
+test_locks_of_a_sandbox
 test_daily
 test_refused # The last one: it takes a stand-in away
 same "wrong words are refused" "signatures.sh: ERROR usage: signatures.sh daily|once|check exit 1" "$(run TEST)"
