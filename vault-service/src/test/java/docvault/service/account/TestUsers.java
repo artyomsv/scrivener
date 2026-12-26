@@ -101,8 +101,14 @@ public final class TestUsers implements AutoCloseable {
                 });
     }
 
+    /** The statement has a filter, because a test opens the wall of the database. */
     public boolean hasAVault(String sub) {
-        return !texts(sub, "SELECT id::text FROM vault.vault").isEmpty();
+        String mine =
+                """
+                SELECT id::text FROM vault.vault
+                 WHERE owner_sub = current_setting('docvault.sub')
+                """;
+        return !texts(sub, mine).isEmpty();
     }
 
     void changeVault(String sub, int version) {
