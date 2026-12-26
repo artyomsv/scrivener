@@ -9,8 +9,9 @@ import { keyboardFaults } from "./keyboard.ts";
 /** The smallest phone of part 08. A window of 1280 px at 400% zoom has the same width. */
 const SMALLEST = { width: 320, height: 568 };
 
-/** WCAG 1.4.12. */
+/** WCAG 1.4.12. Without "hyphens", because a browser can have no word list for the language. */
 const SPACING = `
+  * { hyphens: manual !important; }
   * { line-height: 1.5 !important; letter-spacing: 0.12em !important; word-spacing: 0.16em !important; }
   p { margin-bottom: 2em !important; }`;
 
@@ -115,6 +116,26 @@ async function spacingFaults(page: Page): Promise<string[]> {
   });
   if (!isWider) throw new Error("The text spacing did not reach the page");
   const faults = await roomFaults(page);
+  // TRIAL
+  for (const hyphens of ["auto", "manual"]) {
+    for (const wrap of ["normal", "break-word"]) {
+      const wide = await page.evaluate(
+        ([one, two]) => {
+          const sheet = new CSSStyleSheet();
+          sheet.replaceSync(
+            `* { hyphens: ${one} !important; overflow-wrap: ${two} !important; }`,
+          );
+          document.adoptedStyleSheets.push(sheet);
+          const { scrollWidth, clientWidth, lang } = document.documentElement;
+          document.adoptedStyleSheets.pop();
+          return `${lang}: ${String(scrollWidth - clientWidth)} px`;
+        },
+        [hyphens, wrap] as const,
+      );
+      console.log(`PROBE wide hyphens=${hyphens} wrap=${wrap} ${wide}`);
+    }
+  }
+  console.log(`PROBE spacing faults ${JSON.stringify(faults)}`);
   await page.evaluate(() => {
     document.adoptedStyleSheets.pop();
   });

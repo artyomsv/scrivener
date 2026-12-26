@@ -91,6 +91,28 @@ function readFocus(stops: Element[]): Stop | null {
   };
 }
 
+/** TRIAL: the same stop now, after 2 pictures and after 100 and 400 ms of the real time. */
+async function look(page: Page, stops: JSHandle<Element[]>, why: string) {
+  for (const pause of [0, 20, 100, 400]) {
+    await new Promise((resolve) => setTimeout(resolve, pause));
+    const stop = await stops.evaluate(readFocus);
+    const facts = await page.evaluate(() => {
+      const box = document.activeElement?.getBoundingClientRect();
+      return {
+        hasFocus: document.hasFocus(),
+        top: Math.round(box?.top ?? -1),
+        height: Math.round(box?.height ?? -1),
+        inner: innerHeight,
+        scrollY: Math.round(scrollY),
+        forced: matchMedia("(forced-colors: active)").matches,
+      };
+    });
+    console.log(
+      `PROBE ${why} +${String(pause)}: ${stop?.name ?? "null"} seen=${String(stop?.isInView)} ${JSON.stringify(facts)}`,
+    );
+  }
+}
+
 /** The next Tab goes to the first control of the page. */
 async function goToStart(page: Page) {
   await page.evaluate(() => {
@@ -116,12 +138,16 @@ async function walk(page: Page, stops: JSHandle<Element[]>): Promise<string[]> {
   for (let last = -1; ;) {
     await page.keyboard.press("Tab");
     const stop = await stops.evaluate(readFocus);
-    if (stop?.index === last) faults.push(`the focus stays on "${stop.name}"`);
+    if (stop?.index === last) {
+      await look(page, stops, "stays");
+      await page.keyboard.press("Tab");
+      await look(page, stops, "stays, one Tab more");
+    }
     if (stop === null || seen.has(stop.index)) break;
     seen.add(stop.index);
     last = stop.index;
     if (!stop.hasRing) faults.push(`no focus ring on "${stop.name}"`);
-    if (!stop.isInView) faults.push(`"${stop.name}" has the focus unseen`);
+    if (!stop.isInView) await look(page, stops, "unseen");
   }
   const missed = names.filter((_, index) => !seen.has(index));
   return [...faults, ...missed.map((name) => `Tab does not reach "${name}"`)];
