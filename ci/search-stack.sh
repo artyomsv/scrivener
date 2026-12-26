@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Searches markers in the containers of a running local stack: logs, own files, volumes and what Docker
 # knows about them (part 10, section 8). First it sends markers to the app and to the login. A
-# person of create-user.sh makes a vault, and the unlock key is a marker too. Then it
+# person of create-user.sh makes a vault, and the unlock keys are markers too. Then it
 # stops the stack, so nothing runs in it at the end. A helper container holds the control markers
 # (T-CAN-04). The same run tests the search program with each form of a planted marker.
 # Before that, while the stack still runs, it makes a backup and searches the copy (T-CPY-05).

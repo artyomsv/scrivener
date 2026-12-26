@@ -104,16 +104,16 @@ class StackSearchTest {
     }
 
     /**
-     * The key of a vault code is in the memory of the process and nowhere else. The person also
-     * locks the vault and logs out.
+     * The two unlock keys are in the memory of the process and nowhere else. The person also locks
+     * the vault and logs out.
      */
     @Test
     void theStackKeepsNoUnlockKeyAndNothingThatAStrangerSends() throws Exception {
         List<Marker> sent = new ArrayList<>(Stranger.sendMarkers());
-        Person.useAVault();
-        sent.add(Person.KEY);
-        assertTheKeyIsNotInTheTemporaryFiles();
-        assertTheKeyIsFoundWhereItIs();
+        List<Marker> keys = Person.useAVault();
+        sent.addAll(keys);
+        assertNoKeyIsInTheTemporaryFiles(keys);
+        assertAKeyIsFoundWhereItIs(keys.getFirst());
         Docker.stop(stack);
         List<String> containers = new ArrayList<>(stack);
         containers.add(control);
@@ -141,14 +141,16 @@ class StackSearchTest {
         assertEquals(Set.of(), report.faults());
     }
 
-    private static void assertTheKeyIsNotInTheTemporaryFiles() throws IOException {
+    private static void assertNoKeyIsInTheTemporaryFiles(List<Marker> keys) throws IOException {
         String service = oneOf("vault-service");
         Marker planted = Marker.fresh("memory");
         Docker.writeToMemory(service, planted);
         List<Place> places = new ArrayList<>(Docker.places(List.of(control)));
         places.add(Docker.memoryOf(service));
+        List<Marker> searched = new ArrayList<>(keys);
+        searched.add(planted);
 
-        Report report = new MarkerSearch(CONTROLS).search(places, List.of(Person.KEY, planted));
+        Report report = new MarkerSearch(CONTROLS).search(places, searched);
 
         assertEquals(
                 new Report(
@@ -162,12 +164,12 @@ class StackSearchTest {
                 report);
     }
 
-    private static void assertTheKeyIsFoundWhereItIs() throws IOException {
+    private static void assertAKeyIsFoundWhereItIs(Marker key) throws IOException {
         Map<Kind, Marker> keys = new EnumMap<>(Kind.class);
-        Docker.KINDS.forEach(kind -> keys.put(kind, Person.KEY));
+        Docker.KINDS.forEach(kind -> keys.put(kind, key));
         String helper = helper(Docker.imageOf(oneOf("postgres")), keys);
 
-        Report report = search(List.of(helper, control), List.of(Person.KEY));
+        Report report = search(List.of(helper, control), List.of(key));
 
         assertEquals(
                 Docker.KINDS, report.hits().stream().map(Hit::kind).collect(Collectors.toSet()));
