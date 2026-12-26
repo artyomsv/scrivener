@@ -9,8 +9,9 @@ import { keyboardFaults } from "./keyboard.ts";
 /** The smallest phone of part 08. A window of 1280 px at 400% zoom has the same width. */
 const SMALLEST = { width: 320, height: 568 };
 
-/** WCAG 1.4.12. */
+/** WCAG 1.4.12. Without "hyphens", because a browser can have no word list for the language. */
 const SPACING = `
+  * { hyphens: manual !important; }
   * { line-height: 1.5 !important; letter-spacing: 0.12em !important; word-spacing: 0.16em !important; }
   p { margin-bottom: 2em !important; }`;
 

@@ -21,6 +21,8 @@
 .head h3 {
   font-size: var(--text-base);
   letter-spacing: 0;
+  /* Not "break-word": the longest word would still set the smallest width of the sheet. */
+  overflow-wrap: anywhere;
 }
 
 .head p,

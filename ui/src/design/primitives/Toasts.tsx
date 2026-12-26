@@ -10,7 +10,7 @@ import {
 } from "react";
 import { useText } from "../../i18n/useText";
 import type { IconName } from "./Icon";
-import { useAnnouncer } from "./LiveRegions";
+import { type ForgetPort, useAnnouncer } from "./LiveRegions";
 import { Toast } from "./Toast";
 import styles from "./Toasts.module.css";
 
@@ -56,13 +56,28 @@ function useFocusBefore(element: { current: HTMLElement | null }) {
 }
 
 /** The place of all toasts. It stands inside LiveRegions, because the polite region reads them. */
-export function Toasts({ children }: { children: ReactNode }): ReactElement {
+export function Toasts({
+  children,
+  onForget,
+}: {
+  children: ReactNode;
+  /** A toast can name a record. This gets the function that takes all toasts away. */
+  onForget?: ForgetPort | undefined;
+}): ReactElement {
   const text = useText();
   const { announce } = useAnnouncer();
   const [toasts, setToasts] = useState<readonly ToastEntry[]>([]);
   const lastId = useRef(0);
   const place = useRef<HTMLElement>(null);
   const focusBefore = useFocusBefore(place);
+
+  useEffect(
+    () =>
+      onForget?.(() => {
+        setToasts([]);
+      }),
+    [onForget],
+  );
 
   const showToast = useCallback<ShowToast>(
     (message, icon = "tick") => {

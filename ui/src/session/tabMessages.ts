@@ -2,31 +2,44 @@
 
 const CHANNEL = "docvault";
 
-/** The other messages come with the lock of all tabs (E11-13). */
-export type TabMessage = "opened";
+const MESSAGES = ["locked", "opened", "logged-out", "preferences"] as const;
 
-export function tellTabs(type: TabMessage): void {
-  const channel = new BroadcastChannel(CHANNEL);
-  channel.postMessage({ type });
-  channel.close();
+export type TabMessage = (typeof MESSAGES)[number];
+
+type Listener = (message: TabMessage) => void;
+
+const listeners = new Set<Listener>();
+
+/** One for the whole page: a second one would get the messages of this tab too. */
+let channel: BroadcastChannel | undefined;
+
+function hear({ data }: MessageEvent<unknown>): void {
+  if (typeof data !== "object" || data === null || !("type" in data)) return;
+  const message = MESSAGES.find((each) => each === data.type);
+  if (message === undefined) return;
+  for (const listener of listeners) listener(message);
 }
 
-function typeOf(data: unknown): unknown {
-  return typeof data === "object" && data !== null && "type" in data
-    ? data.type
-    : undefined;
+function ourChannel(): BroadcastChannel | undefined {
+  // Screen X6 tells the user of such a browser.
+  if (typeof BroadcastChannel === "undefined") return undefined;
+  if (channel === undefined) {
+    channel = new BroadcastChannel(CHANNEL);
+    channel.onmessage = hear;
+  }
+  return channel;
+}
+
+/** Only the other tabs hear it. */
+export function tellTabs(type: TabMessage): void {
+  ourChannel()?.postMessage({ type });
 }
 
 /** Returns the end of the listening. */
-export function onTabMessage(
-  type: TabMessage,
-  listener: () => void,
-): () => void {
-  const channel = new BroadcastChannel(CHANNEL);
-  channel.onmessage = ({ data }: MessageEvent<unknown>) => {
-    if (typeOf(data) === type) listener();
-  };
+export function onTabMessage(listener: Listener): () => void {
+  ourChannel();
+  listeners.add(listener);
   return () => {
-    channel.close();
+    listeners.delete(listener);
   };
 }

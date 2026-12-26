@@ -348,7 +348,8 @@ import os, pathlib, re, sysconfig
 folders = sorted(pathlib.Path(sysconfig.get_path("purelib")).glob("*.dist-info"))
 print(len(folders), "packages")
 for folder in folders:
-    if not any(re.match("(licen[cs]e|copying)", file.name, re.I) for file in folder.rglob("*") if file.is_file()):
+    names = [str(file.relative_to(folder)) for file in folder.rglob("*") if file.is_file()]
+    if not any(re.search("(^|/)(licenses/|(licen[cs]e|copying)[^/]*$)", name, re.I) for name in names):
         print(folder.name.split("-")[0])
 print(*sorted(os.listdir("/licenses/libraries")), sep="\n")'
   local job=$'listening\nPOST /job/v1/key\nPOST /job/v1/result\ninternal_error'
@@ -362,6 +363,9 @@ print(*sorted(os.listdir("/licenses/libraries")), sep="\n")'
     "Python $(sed -nE 's/^python .*cpython-([0-9.]+)%2B.*/\1/p' ci/tools.lock)" "$(in_image docproc python --version)"
   same "docproc: nobody can install a package" "/opt/venv/bin/python: No module named pip" "$(in_image docproc python -m pip)"
   same "docproc: no installer of the base is left" "" "$(in_image docproc python -c "$installer")"
+  # An engine for scripts would be a word in this list.
+  same "docproc: PDFium starts and runs no script" "()" \
+    "$(in_image docproc python -c "import pypdfium2; print(pypdfium2.PDFIUM_INFO.flags)")"
   # Without this locale in the image, the answer has a warning and another name.
   same "docproc: the locale is German" $'de_DE.UTF-8\nUTF-8' "$(in_image docproc python -c 'import locale, os
 print(os.environ["LANG"], locale.setlocale(locale.LC_ALL, "") and locale.nl_langinfo(locale.CODESET), sep="\n")')"
@@ -369,7 +373,7 @@ print(os.environ["LANG"], locale.setlocale(locale.LC_ALL, "") and locale.nl_lang
   same "docproc: no public certificate is in the image" 0 \
     "$(in_image docproc python -c 'import ssl; print(len(ssl.create_default_context().get_ca_certs()))')"
   # The packages without a licence text in their folder. "docproc.Dockerfile" adds the text of each.
-  same "docproc: each package has its licence text" $'9 packages\nbazel_runfiles\nPyPI~bazel-runfiles.txt' \
+  same "docproc: each package has its licence text" $'10 packages\nbazel_runfiles\nPyPI~bazel-runfiles.txt' \
     "$(in_image docproc python -c "$licences")"
 
   job_network=$(docker network create --internal "test-docproc-$$")
@@ -407,6 +411,32 @@ print(os.environ["LANG"], locale.setlocale(locale.LC_ALL, "") and locale.nl_lang
 rights() { # tag of vault-service
   docker run --rm --network none --entrypoint find "vault-service:$1" /app /licenses -exec stat -c '%a %u:%g %n' {} + |
     LC_ALL=C sort -k 3
+}
+
+java_of() { # file with the rows of deploy/images.lock
+  awk '$1 == "temurin-jre" { sub(/-.*/, "", $2); sub(/_/, "+", $2); print $2 }' "$1"
+}
+
+# The scan for known faults takes the version of Java from this row.
+test_java() {
+  local real
+  real=$(in_image vault-service java --version | sed -nE 's/.*Temurin-([0-9.]+\+[0-9]+).*/\1/p' | sort -u)
+  same "vault-service: Java is the one of deploy/images.lock" "$(java_of deploy/images.lock)" "$real"
+  sed -E 's/^temurin-jre [0-9.]+/temurin-jre 25.0.4.1/' deploy/images.lock >"$work/planted.lock"
+  same "planted fault: an old version in the row is read" "25.0.4.1+2" "$(java_of "$work/planted.lock")"
+  [[ $(java_of "$work/planted.lock") != "$real" ]] || fail "a wrong version of Java looks right"
+}
+
+# The private keys below two public roots were stolen in October 2026 (CVE-2026-114820). The database of the
+# scanner cannot say if our Java still trusts them, because Temurin has its own list. So this looks.
+test_public_roots() {
+  local roots bad='CN="?(emSign ECC Root CA - G3|AAA Certificate Services)'
+  same "the search finds both roots when they are there" 2 \
+    "$(grep -cE "$bad" <<<$'CN=emSign ECC Root CA - G3, OU=TEST\nCN=TEST, OU=TEST\nCN=AAA Certificate Services, O=TEST')"
+  roots=$(in_image vault-service keytool -list -v -cacerts -storepass changeit | sed -n 's/^Owner: //p')
+  [[ $(wc -l <<<"$roots") -gt 50 ]] || fail "cannot read the public roots of Java"
+  same "Java does not trust the two roots of the stolen keys" "" \
+    "$(grep -E "$bad" <<<"$roots" || true)"
 }
 
 # COPY --link with an owner as a number works on another base. The closed folder stands for a machine
@@ -503,6 +533,8 @@ test_content
 test_start
 test_ops_tools
 test_docproc
+test_java
+test_public_roots
 test_new_base
 test_no_network
 show_docproc_files

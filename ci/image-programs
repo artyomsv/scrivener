@@ -1,0 +1,8 @@
+# Programs that came into an image of ours without a package. The scanner cannot see them, so
+# ci/image-scan.sh writes them into the parts list (part 09, section 6).
+#
+# The image, the name of the program in the list of Bitnami, and its row in deploy/images.lock. Bitnami
+# keeps the faults of each version (github.com/bitnami/vulndb), and the database of Trivy holds this list.
+# nginx has no row: it is a package of nginx.org, and the scanner knows it.
+docproc        python  python
+vault-service  java    temurin-jre
