@@ -112,7 +112,7 @@ comment() { printf '  # no%s' semgrep; }
 
 mkdir -p "$tree/ci" "$tree/deploy"
 git init -q --object-format=sha256 -b TEST "$tree"
-cp -R ci/semgrep.sh ci/semgrep "$tree/ci"
+cp -R ci/semgrep.sh ci/foreign-images.sh ci/semgrep "$tree/ci"
 cp deploy/images.lock "$tree/deploy"
 fault >"$tree/TEST-old.py"
 save

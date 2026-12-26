@@ -2,6 +2,7 @@ import "../design/base.css";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
+import { clearAtLock } from "../api/openedData";
 import { makeQueryClient } from "../api/queryClient";
 import { connectSession } from "../api/sessionPort";
 import { LiveRegions } from "../design/primitives/LiveRegions";
@@ -10,10 +11,12 @@ import { chooseLanguage } from "../i18n/language";
 import { LanguageProvider } from "../i18n/LanguageProvider";
 import { switchLanguage } from "../i18n/switchLanguage";
 import { openPeriod } from "../session/openPeriod";
+import { AwayGate } from "./AwayGate";
 import { dropBrokenPath, loadAgain, openPath } from "./browserPage";
 import { RootBoundary } from "./errors/boundaries";
 import { ROOT_HANDLERS } from "./errors/supportFacts";
 import { lockNow } from "./lockNow";
+import { listenForLocks } from "./pageLockEvents";
 import { readPreference } from "./preferences";
 import { AppPages, jumpWith, makeRouter } from "./router";
 import { registerStartReactions } from "./startReactions";
@@ -30,6 +33,7 @@ async function start(container: HTMLElement): Promise<void> {
   dropBrokenPath();
   const router = makeRouter();
   registerStartReactions(queryClient, jumpWith(router));
+  listenForLocks(queryClient);
   await switchLanguage(
     chooseLanguage({
       stored: readPreference("lang"),
@@ -39,14 +43,16 @@ async function start(container: HTMLElement): Promise<void> {
   createRoot(container, ROOT_HANDLERS).render(
     <StrictMode>
       <LanguageProvider>
-        <LiveRegions>
-          <Toasts>
-            <RootBoundary onLoadAgain={loadAgain} onLock={lockAndLeave}>
-              <QueryClientProvider client={queryClient}>
-                <AppPages router={router} />
-              </QueryClientProvider>
-            </RootBoundary>
-          </Toasts>
+        <LiveRegions onForget={clearAtLock}>
+          <AwayGate>
+            <Toasts onForget={clearAtLock}>
+              <RootBoundary onLoadAgain={loadAgain} onLock={lockAndLeave}>
+                <QueryClientProvider client={queryClient}>
+                  <AppPages router={router} />
+                </QueryClientProvider>
+              </RootBoundary>
+            </Toasts>
+          </AwayGate>
         </LiveRegions>
       </LanguageProvider>
     </StrictMode>,
