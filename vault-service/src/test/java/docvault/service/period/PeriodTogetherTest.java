@@ -105,20 +105,25 @@ class PeriodTogetherTest {
         assertEquals(1, browser.all().size());
     }
 
-    /** Else the new year would be locked with the old key, and nobody could open it. */
+    /**
+     * The year that is there already has its data key under the new key then, so the open vault of
+     * the request cannot open it. That is a locked vault, and no fault of the storage.
+     */
     @Test
     void aNewKeyOfTheVaultRefusesTheRequestThatWaited() throws Exception {
+        users.asUser(sub, TestPeriods::add);
+
         List<HttpResponse<String>> answers =
                 Together.allWaitFor(
                         users,
                         sub,
-                        tx -> tx.update("UPDATE vault.vault SET epoch = epoch + 1", Binder.NONE),
-                        List.of(() -> browser.create(1970, ReadingPack.ID)));
+                        PeriodTogetherTest::changeTheKey,
+                        List.of(() -> browser.create(1971, ReadingPack.ID)));
 
         assertRefused(423, "vault_locked", answers.getFirst());
         String count = "SELECT count(*)::text FROM vault.period";
         assertEquals(
-                List.of("0"),
+                List.of("1"),
                 users.asUser(sub, tx -> tx.list(count, Binder.NONE, row -> row.getString(1))));
     }
 
@@ -137,6 +142,12 @@ class PeriodTogetherTest {
 
         String first = answer(200, list).getJsonArray("items").getJsonObject(0).getString("id");
         assertEquals(id.toString(), first);
+    }
+
+    /** What another instance does: a new epoch, and then each data key follows. */
+    private static int changeTheKey(Tx tx) {
+        tx.update("UPDATE vault.vault SET epoch = epoch + 1", Binder.NONE);
+        return tx.update("UPDATE vault.data_key SET epoch = epoch + 1", Binder.NONE);
     }
 
     private static boolean holdTheRow(Tx tx) {
