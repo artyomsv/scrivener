@@ -33,8 +33,8 @@ public class StoredObjectDao {
 
     private static final String SET_STORED =
             """
-            UPDATE vault.stored_object SET state = 'STORED', stored_at = now()
-             WHERE vault_id = ? AND id = ? AND state = 'WRITING'
+            UPDATE vault.stored_object SET state = 'STORED', stored_at = now(), delete_after = NULL
+             WHERE vault_id = ? AND id = ? AND state IN ('WRITING', 'DELETE_PENDING')
             """;
 
     private static final String STORED =

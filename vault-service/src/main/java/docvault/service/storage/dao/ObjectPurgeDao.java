@@ -29,7 +29,7 @@ public class ObjectPurgeDao {
     private static final String GIVE_UP_OLD =
             """
             UPDATE vault.stored_object SET state = 'DELETE_PENDING', delete_after = now()
-             WHERE state = 'WRITING' AND created_at < now() - make_interval(secs => ?)
+             WHERE state <> 'DELETE_PENDING' AND created_at < now() - make_interval(secs => ?)
             """;
 
     /** The order of the random IDs has no meaning. It only visits each file once. */
