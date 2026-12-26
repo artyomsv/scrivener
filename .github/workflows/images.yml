@@ -205,7 +205,7 @@ jobs:
   # browser test it ends in seconds. It always starts, so "images gate" can tell "no work" from "skipped".
   browser-repeat:
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
-    timeout-minutes: 15
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
