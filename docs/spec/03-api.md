@@ -531,7 +531,7 @@ Contract: README, section 12. Details:
 - **Order.** The service adds the item after the commit of the change. So a browser that reads the record finds the new data. A transaction that rolls back adds nothing. When the connection breaks during the commit, nobody knows if the change is stored. Then the feed of this user goes away, and the next answer has `reset: true`.
 - **Several changes** of one record since the cursor give one item with the newest version.
 - **`version`** is missing for kinds without a version: `job`, `consent`, `ai_use`, `account`, `unlock_method`, `vault_session`, `key_change`, `frozen_filing`.
-- **`id`** for `ai_use` and `account` is the vault ID; without a vault these kinds are not sent.
+- **`id`** for `ai_use`, `account` and `key_change` is the vault ID; without a vault these kinds are not sent.
 - **When.** `account`: also when the state of the vault changes, because `appState` changes with it. `unlock_method`: also after an unlock, because of `lastUsedAt`. `vault_session`: start and end, not each move of the idle end. `GET /api/vault` shows the unlock methods, so the browser reads it again for `vault`, `unlock_method` and `key_change`.
 - **After an unlock** the browser reads all its data and starts with a new cursor.
 - The answer does not wait for a change (no long poll). It reads only memory and the session row, so it is cheap.

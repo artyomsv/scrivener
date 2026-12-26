@@ -19,6 +19,7 @@ import io.quarkus.test.junit.QuarkusTest;
 import jakarta.inject.Inject;
 import java.net.http.HttpResponse;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
@@ -130,6 +131,23 @@ class VaultChangesTest {
                                 fromOurPage().toArray(String[]::new));
         assertEquals(200, answer.statusCode(), answer::body);
         assertEquals(List.of("unlock_method " + code), phone.nextItems());
+    }
+
+    /** The paper goes away, the code gets the new key, and a new paper comes. */
+    @Test
+    void aKeyChangeIsAChange() throws Exception {
+        ReplaceCall desktop = ReplaceCall.setUp(users);
+        String check = desktop.check(CheckPurpose.REPLACE_RECOVERY_KEY);
+        ChangesCall phone = ChangesCall.startedBy(VaultCall.logIn(desktop.user().sub));
+        String paper = made(desktop.replace(check)).getString("id");
+        String vault = desktop.user().vault().id().value().toString();
+        assertEquals(
+                Set.of(
+                        "unlock_method " + desktop.paper(),
+                        "unlock_method " + desktop.code(),
+                        "unlock_method " + paper,
+                        "key_change " + vault),
+                Set.copyOf(phone.nextItems()));
     }
 
     private static String codeOf(User user) {
