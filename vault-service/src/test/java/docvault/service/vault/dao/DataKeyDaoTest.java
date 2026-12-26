@@ -10,6 +10,7 @@ import docvault.arch.Covers;
 import docvault.crypto.ContentPart;
 import docvault.service.vault.DataKeyName;
 import docvault.service.vault.LockedDataKey;
+import docvault.service.vault.RecordName;
 import docvault.service.web.ErrorCode;
 import docvault.service.web.Refusal;
 import java.util.List;
@@ -63,6 +64,36 @@ class DataKeyDaoTest {
 
         assertTrue(vaults.holds(user, (tx, vault) -> DAO.delete(tx, vault, name)));
         assertFalse(exists(user, name));
+    }
+
+    @Test
+    void allKeysOfARecordGoAndNoOtherOne() {
+        String user = vaults.add();
+        String other = vaults.add();
+        UUID record = UUID.randomUUID();
+        List<DataKeyName> gone =
+                List.of(
+                        new DataKeyName("value_set", record, ContentPart.VALUES, 1),
+                        new DataKeyName("value_set", record, ContentPart.VALUES, 2),
+                        new DataKeyName("value_set", record, ContentPart.CONTENT, 1));
+        DataKeyName otherType = new DataKeyName("document", record, ContentPart.CONTENT, 1);
+        DataKeyName otherRecord = upload();
+        gone.forEach(name -> add(user, name));
+        add(user, otherType);
+        add(user, otherRecord);
+        add(other, gone.getFirst());
+
+        vaults.with(
+                user,
+                (tx, vault) -> {
+                    DAO.deleteAll(tx, vault, List.of(new RecordName("value_set", record)));
+                    return record;
+                });
+
+        gone.forEach(name -> assertFalse(exists(user, name), name::toString));
+        assertTrue(exists(user, otherType));
+        assertTrue(exists(user, otherRecord));
+        assertTrue(exists(other, gone.getFirst()));
     }
 
     /** User B holds the proof of the vault of A, which no code can really do. */

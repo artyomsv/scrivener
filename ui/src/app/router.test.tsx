@@ -45,7 +45,8 @@ function user(appState: string, ...roles: string[]): void {
 beforeEach(() => {
   takeReturnPath([]);
   dropStartReason();
-  answers = {};
+  // P02 asks for its flag.
+  answers = { "/api/public-config": { features: [] } };
   calls = [];
   lines = watchConsole();
   scrollTo.mockReset();
@@ -139,6 +140,19 @@ describe("the guard", () => {
     await open("/privacy");
     await heading("Privacy");
     expect(calls).toEqual([]);
+  });
+
+  // Part 01, section 9, step 1. Else the person would make a vault and then get a fault.
+  it("without WebCrypto, nobody can start the set-up", async () => {
+    vi.stubGlobal("crypto", {});
+    user("NO_VAULT");
+    answers["/api/public-config"] = { features: ["setup-steps"] };
+    await open("/setup");
+    await heading("This browser cannot open your vault.");
+    expect(screen.queryByText("Set up your vault")).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: "I have read this" }),
+    ).toBeNull();
   });
 
   it("a missing role looks like an unknown path", async () => {

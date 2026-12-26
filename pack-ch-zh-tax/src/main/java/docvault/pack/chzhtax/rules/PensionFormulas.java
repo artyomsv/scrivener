@@ -8,6 +8,12 @@ final class PensionFormulas {
 
     static final String LINE = "ch-zh-tax.line.deductions.";
 
+    /** It says what earned income is, and how the 20% and a purchase are counted. */
+    static final String CIRCULAR_18A = "ch-zh-tax.src.estv_circular_18a";
+
+    /** Article 7a has the conditions of a purchase. */
+    static final String BVV_3 = "ch-zh-tax.src.ch_bvv3";
+
     private PensionFormulas() {}
 
     static List<Formula> of(List<RuleConstant> year) {
