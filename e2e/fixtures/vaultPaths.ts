@@ -38,9 +38,9 @@ export interface Fault {
 }
 
 /**
- * GET /api/public-config also names the flags. All its other values stay as the service sends them. A
- * real answer with a fault would be a line in the console of Chromium, so a fault comes as a good answer
- * with the name "TEST-fault", and the browser makes the fault of it.
+ * Turns on the faults of VaultPaths. A real answer with a fault would be a line in the console of
+ * Chromium, so a fault comes as a good answer with the name "TEST-fault", and the browser makes the fault
+ * of it.
  */
 export async function turnOnPages(page: Page): Promise<void> {
   await page.context().addInitScript(() => {
@@ -48,11 +48,6 @@ export async function turnOnPages(page: Page): Promise<void> {
     window.fetch = async (input, init) => {
       const answer = await real(input, init);
       if (typeof input !== "string") return answer;
-      if (input === "/api/public-config") {
-        const config = (await answer.json()) as { features: string[] };
-        const features = ["setup-steps", "unlock-page"];
-        return Response.json({ ...config, features });
-      }
       if (!/^\/api\/vault\/(?:checks|methods)/.test(input)) return answer;
       const body = (await answer.clone().json()) as { "TEST-fault"?: Fault };
       const fault = body["TEST-fault"];

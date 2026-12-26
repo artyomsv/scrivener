@@ -565,6 +565,14 @@ msgid "screen.not_ready_wait"
 msgstr "The app tries again in {seconds, plural, one {<0>#</0> second} other {<0>#</0> seconds}}."
 
 #. js-lingui-explicit-id
+msgid "screen.page_loading"
+msgstr "The page is loading."
+
+#. js-lingui-explicit-id
+msgid "screen.page_loading_long"
+msgstr "This takes longer than normal."
+
+#. js-lingui-explicit-id
 msgid "screen.tries_now"
 msgstr "The app tries again now."
 

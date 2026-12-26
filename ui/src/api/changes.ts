@@ -81,7 +81,7 @@ function isActive(value: unknown): boolean {
 /** Only a page that shows jobs has them in memory, and only there 3 seconds are worth it. */
 function hasActiveJob(client: QueryClient): boolean {
   return client
-    .getQueriesData<unknown>({ queryKey: keys.jobs(), type: "active" })
+    .getQueriesData({ queryKey: keys.jobs(), type: "active" })
     .some(([, data]) => {
       const isList =
         typeof data === "object" && data !== null && "items" in data;

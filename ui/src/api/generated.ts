@@ -488,14 +488,15 @@ export interface components {
             state: components["schemas"]["FilingState"];
         };
         PeriodView: {
+            contentDamaged?: boolean;
             filing?: components["schemas"]["PeriodFiling"];
             id: components["schemas"]["UUID"];
-            packId: string;
-            support: components["schemas"]["YearSupport"];
+            packId?: string;
+            support?: components["schemas"]["YearSupport"];
             /** Format: int32 */
             version: number;
             /** Format: int32 */
-            year: number;
+            year?: number;
         };
         ProviderView: {
             country: string;

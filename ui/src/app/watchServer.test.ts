@@ -85,6 +85,8 @@ beforeEach(() => {
   endPageLock();
   dropLockReason();
   client = makeQueryClient();
+  // No page shows it here, so the cache would drop it after 5 minutes, also without a lock.
+  client.setQueryDefaults(keys.document("TEST"), { gcTime: Infinity });
   idleEnd = 15 * MINUTE;
   totalEnd = 60 * MINUTE;
   isAway = false;

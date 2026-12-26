@@ -57,13 +57,15 @@ export function watchOldData(client: QueryClient): OldData {
     }
   }
 
-  const stop = cache.subscribe(({ type, query }) => {
-    if (type === "removed") later.delete(query);
-    else if (later.has(query) && query.state.fetchStatus === "idle") {
-      later.delete(query);
-      readAgain(query);
-    }
-  });
+  const stop = cache.subscribe(
+    ({ type, query }: { type: string; query: Query }) => {
+      if (type === "removed") later.delete(query);
+      else if (later.has(query) && query.state.fetchStatus === "idle") {
+        later.delete(query);
+        readAgain(query);
+      }
+    },
+  );
   return {
     mark: (items) => {
       markThese(({ queryKey }) =>

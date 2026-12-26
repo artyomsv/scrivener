@@ -13,11 +13,11 @@ import {
   showCode,
   stepHeading,
   TESTED_CODE,
-  turnOnSetup,
 } from "./setup.ts";
 
-// The first tests of the set-up and the unlock in which no answer of the service is a fake. The page
-// makes its real random secrets here, so nobody outside the browser knows a key of this test.
+// The whole way of a new user, from the login to the open vault. No answer of the service is a fake and no
+// setting is changed. The page makes its real random secrets here, so nobody outside the browser knows a
+// key of this test.
 
 const UNLOCK_KEY = /^\/api\/vault\/checks\/[0-9a-f-]{36}\/unlock-key$/;
 const KEY_STEP = "Your recovery key opens the vault if the code is lost";
@@ -110,12 +110,14 @@ test(
   { tag: TAGS },
   async ({ page, makeUser, vaultCode }) => {
     const user = await makeUser("is set up");
-    await signIn(page, user);
-    await turnOnSetup(page);
     const field = page.getByLabel("Vault code", { exact: true });
 
+    await test.step("the login leads a new user to the set-up", async () => {
+      await signIn(page, user);
+      await expect(page).toHaveURL(/\/setup$/);
+    });
+
     await test.step("steps 1 to 3 save and test the code", async () => {
-      await page.goto("/setup");
       await showCode(page);
       await vaultCode.readFrom(newCodeField(page));
       await press(page, "I have saved the code");
@@ -213,7 +215,6 @@ test(
   async ({ page, makeUser, vaultCode }) => {
     const user = await makeUser("is set up");
     await signIn(page, user);
-    await turnOnSetup(page);
     const field = page.getByLabel("Vault code", { exact: true });
     // The page shows them in this order.
     const [savedCode, newCode, oldKey] = [1, 2, 3];

@@ -10,8 +10,10 @@ import docvault.service.vault.dao.VaultRef;
 import jakarta.inject.Singleton;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 /**
  * The table vault.filing (docs/spec/02, sections 5 and 6.13). It moves closed bytes and opens
@@ -42,8 +44,7 @@ public class FilingDao {
 
     private static final String OF_PERIOD = SELECT + " AND f.period_id = ?";
 
-    private static final String ID_OF_PERIOD =
-            "SELECT id FROM vault.filing WHERE vault_id = ? AND period_id = ?";
+    private static final String IDS = "SELECT id, period_id FROM vault.filing WHERE vault_id = ?";
 
     private static final String UPDATE =
             """
@@ -82,15 +83,18 @@ public class FilingDao {
         return find(tx, OF_PERIOD, vault, period.value());
     }
 
-    /** Only its ID, for a list that opens no return. */
-    public Optional<FilingId> idOfPeriod(Tx tx, VaultRef vault, PeriodId period) {
-        return tx.one(
-                ID_OF_PERIOD,
-                statement -> {
-                    statement.setObject(1, vault.id().value());
-                    statement.setObject(2, period.value());
-                },
-                row -> new FilingId(row.getObject("id", UUID.class)));
+    /** The return of each period that has one. This opens nothing. */
+    public Map<PeriodId, FilingId> idsByPeriod(Tx tx, VaultRef vault) {
+        return tx
+                .list(
+                        IDS,
+                        statement -> statement.setObject(1, vault.id().value()),
+                        row ->
+                                Map.entry(
+                                        new PeriodId(row.getObject("period_id", UUID.class)),
+                                        new FilingId(row.getObject("id", UUID.class))))
+                .stream()
+                .collect(Collectors.toUnmodifiableMap(Map.Entry::getKey, Map.Entry::getValue));
     }
 
     /**

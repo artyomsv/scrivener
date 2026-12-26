@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import type { LockScope } from "../../api/generated";
 import { Button } from "../../design/primitives/Button";
 import { formatClock } from "../../i18n/format";
@@ -21,6 +21,25 @@ function isOnline(): boolean {
   return navigator.onLine;
 }
 
+/** The answer of GET /api/me normally ends a doubt before that. */
+const DOUBT_AFTER_MS = 1000;
+
+/** True if it is so for some time. A bar for a short moment is read aloud, and then it is wrong. */
+function useStays(isSo: boolean): boolean {
+  const [hasStayed, setHasStayed] = useState(false);
+  useEffect(() => {
+    if (!isSo) return undefined;
+    const timer = setTimeout(() => {
+      setHasStayed(true);
+    }, DOUBT_AFTER_MS);
+    return () => {
+      clearTimeout(timer);
+      setHasStayed(false);
+    };
+  }, [isSo]);
+  return isSo && hasStayed;
+}
+
 function helpOf(text: TextFunction, { scope, openUntil }: FailedLock): string {
   // The time of this session says nothing about another device.
   if (scope === "ALL") return text("notice.lock_failed_all");
@@ -38,6 +57,8 @@ export function useShellNotices(
   const { call } = useLockedPage();
   const online = useSyncExternalStore(onChange, isOnline);
   const { isLost, lastGood } = useSyncExternalStore(onConnection, connection);
+  // This tab has not called: another one has locked, or the end time is over.
+  const isDoubtful = useStays(call === undefined && doubt === "not_sure");
   const tryAgain = (work: () => void) => (
     <Button size="small" onPress={work}>
       {text("action.try_again")}
@@ -56,8 +77,7 @@ export function useShellNotices(
       }),
     });
   }
-  // This tab has not called: another one has locked, or the end time is over.
-  if (call === undefined && doubt === "not_sure") {
+  if (isDoubtful) {
     notices.push({
       kind: "lock_failed",
       tone: "danger",
