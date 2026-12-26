@@ -23,7 +23,7 @@ title="Full run is red"
 # A stranger can open an issue with the same title, but not as this user.
 author="github-actions[bot]"
 # The areas of nightly.yml. ci/test-full-run-alarm.sh compares them with the job "result".
-known='["browser-full", "stack-full", "image-rescan"]'
+known='["browser-full", "stack-full", "image-rescan", "signatures"]'
 
 fail() {
   echo "full-run-alarm: $1" >&2

@@ -139,7 +139,6 @@ What a person can take for a fault, and what is right:
 | "The operator has not named the country yet." | Right on your own computer |
 | "Home" with "This page is not ready yet.", and "Vault open" at the lower left | The set-up worked. The other pages come later |
 | Only a picture of a lock, and not "Lock now" | The window is small. The picture is the same button |
-| The unlock page has no field for the recovery key | Type all 36 characters into the field "Vault code" |
 | "Too many tries" | Wait 10 minutes. Until then, the right code does not work either |
 | `409` from `create-user.sh` | The name exists. Take another one, for example `TEST-user-2` |
 | You lost the password | Make another login, for example `TEST-user-2`. It has its own empty vault |
@@ -177,6 +176,25 @@ docker compose -f "$REPOSITORY/deploy/local/compose.yml" run --rm log-clean
 ```
 
 It prints how many lines it deleted. The time of 12 months stands in the database, so the job has no setting for it.
+
+## Virus signatures
+
+The job `signatures` loads the virus signatures of ClamAV, about 113 MB. It then asks for new ones once a day. A plain `up` does not start it, because nothing uses the signatures yet:
+
+```bash
+docker compose -f deploy/local/compose.yml --profile sandbox up -d signatures
+docker compose -f deploy/local/compose.yml logs signatures
+```
+
+| Line in the log | Meaning |
+|---|---|
+| `new_set` | Good. The date is the one of the newest signatures |
+| `unchanged` | No newer files came. With a date of today or yesterday this is good. With an older date it can also mean "too many requests": only the date shows it |
+| `WARNING signatures_old`, `ERROR signatures_old` | The set is 3 or 6 days old. From 7 days on it is no longer used |
+| `ERROR load_failed`, `load_too_long` | No connection, more than 30 minutes, or the servers refused. The old set stays. The job tries again after 4 hours |
+| `ERROR file_damaged`, `file_missing`, `date_wrong`, `older_than_before` | The new files are not good. The old set stays |
+
+Do not start the job again and again: the servers block an address that asks too often.
 
 ## Add the CA to the browser
 

@@ -1,20 +1,17 @@
 package docvault.service.deletion;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import docvault.arch.Covers;
 import docvault.service.document.TestUploads.Rows;
 import docvault.service.log.LogLines;
 import docvault.service.storage.ObjectName;
-import docvault.service.storage.ObjectStoreException;
 import docvault.service.storage.S3DeleteList;
 import docvault.service.storage.S3ObjectStore;
 import docvault.service.storage.TestObjectStore;
 import io.vertx.core.json.JsonObject;
 import java.io.ByteArrayInputStream;
 import java.util.List;
-import java.util.Set;
 import org.junit.jupiter.api.Test;
 import software.amazon.awssdk.services.s3.model.ListObjectVersionsResponse;
 
@@ -72,7 +69,33 @@ class DeletionStorageTest {
         }
     }
 
-    /** The first task that cannot end stops the round, so the service is not ready (part 09). */
+    /** The wrong bucket has no version of the file, and this must not count as its deletion. */
+    @Test
+    void theRowStaysWhileTheGuardIsClosed() {
+        try (TestDeletions test = new TestDeletions();
+                TestObjectStore server = TestObjectStore.start();
+                S3ObjectStore wrong = server.openWrong(TestObjectStore.FOR_LISTS);
+                S3ObjectStore store = server.open(TestObjectStore.VAULT);
+                S3DeleteList list = server.openList()) {
+            String user = test.users.add();
+            Rows upload = test.upload(user, 1);
+            store.put(upload.name(), FILE.length, new ByteArrayInputStream(FILE));
+            test.plan(user, DeletionTarget.UPLOAD, upload.upload().value());
+
+            assertEquals("wrong_bucket", faultOfARound(test, wrong, list));
+
+            assertEquals(List.of("ROWS RUNNING"), test.states(user));
+            assertEquals("0 0 0 1 1", test.counts(user));
+            assertEquals(1, server.names(TestObjectStore.VAULT, "o/").size());
+            assertEquals(List.of(), server.names(TestObjectStore.CONTROL, "deleted/"));
+
+            test.run(test.rows, test.files, store, list).round();
+            assertEquals(List.of("LISTED DONE"), test.states(user));
+            assertEquals(List.of(), server.names(TestObjectStore.VAULT, "o/"));
+        }
+    }
+
+    /** Each task gets on as far as it can, so only the entries in the list are missing. */
     @Test
     void allTasksWaitForAMissingListAndThenEnd() {
         try (TestDeletions test = new TestDeletions();
@@ -85,11 +108,8 @@ class DeletionStorageTest {
                 Rows upload = test.upload(user, 1);
                 test.plan(user, DeletionTarget.UPLOAD, upload.upload().value());
             }
-            assertThrows(ObjectStoreException.class, missing::check);
-            list.check();
-
             assertEquals("no_such_bucket", faultOfARound(test, store, missing));
-            assertEquals(Set.of("OBJECTS RUNNING", "NEW PLANNED"), Set.copyOf(test.states(user)));
+            assertEquals(List.of("OBJECTS RUNNING", "OBJECTS RUNNING"), test.states(user));
 
             test.run(test.rows, test.files, store, list).round();
             assertEquals(List.of("LISTED DONE", "LISTED DONE"), test.states(user));

@@ -3,6 +3,7 @@ import { expect } from "../../fixtures/listeners.ts";
 
 export {
   KEY_CALLS,
+  makeFaults,
   turnOnPages as turnOnSetup,
   useTestCode,
   VaultPaths,

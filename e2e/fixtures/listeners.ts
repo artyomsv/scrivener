@@ -7,6 +7,9 @@ import {
 } from "@playwright/test";
 import { target } from "../target.ts";
 import { hideCodes } from "./codeText.ts";
+import { isKnownLine } from "./knownLines.ts";
+import { LoginWay } from "./loginWay.ts";
+import { isInPicture, waitForMessages } from "./picture.ts";
 
 // T-UIX-02: no CSP violation, no console output and no request to another origin, in every test.
 // e2e/self-test holds one page with a planted fault for each listener.
@@ -113,13 +116,33 @@ function listenForConsole(context: BrowserContext, report: Report) {
   });
 }
 
-function listenForRequests(context: BrowserContext, report: Report) {
+/** Not the page of a frame inside the page. */
+function isForWholeTab(request: Request, page: Page): boolean {
+  return request.isNavigationRequest() && request.frame() === page.mainFrame();
+}
+
+function listenForRequests(
+  context: BrowserContext,
+  browser: string,
+  report: Report,
+) {
+  const way = new LoginWay<Page>(LOGIN);
   context.on("request", (request) => {
-    if (isPermitted(request)) return;
     const { origin } = new URL(request.url());
-    report("request", pageOf(request), `${request.resourceType()} ${origin}`);
+    const page = pageOf(request);
+    if (page !== null && isForWholeTab(request, page)) way.starts(page, origin);
+    if (isPermitted(request)) return;
+    if (page !== null && way.isFile(page, origin, browser)) return;
+    report("request", page, `${request.resourceType()} ${origin}`);
+  });
+  context.on("requestfailed", (request) => {
+    const page = pageOf(request);
+    if (page !== null && isForWholeTab(request, page)) way.ends(page);
   });
   context.on("page", (page) => {
+    page.on("framenavigated", (frame) => {
+      if (frame === page.mainFrame()) way.ends(page);
+    });
     page.on("websocket", (socket) => {
       const { origin } = new URL(socket.url().replace(/^ws/, "http"));
       if (origin !== APP) report("request", page, `websocket ${origin}`);
@@ -127,32 +150,24 @@ function listenForRequests(context: BrowserContext, report: Report) {
   });
 }
 
-/** Messages of a page arrive in their order, so after this answer all older ones are here. */
-async function waitForMessages(context: BrowserContext) {
-  await Promise.all(
-    context.pages().map((page) =>
-      // A page that is closed or on its way to another one has no answer.
-      page.evaluate(() => null).catch(() => null),
-    ),
-  );
-}
-
 /** Each browser test uses this "test". The lint refuses the one of Playwright. */
 export const test = base.extend<{ pageListeners: undefined }>({
   pageListeners: [
-    async ({ context }, use) => {
+    async ({ context, browserName }, use) => {
       const findings: string[] = [];
       const report: Report = (kind, page, detail) => {
+        const isPicture = page !== null && isInPicture(page);
+        if (isKnownLine({ kind, detail }, { browserName, isPicture })) return;
         // The detail can hold an address or a text of the page, so a stage does not show it.
         const shown =
           target.userSource === "local" ? hideCodes(detail).slice(0, 300) : "";
         findings.push(`${kind} at ${placeOf(page)} ${JSON.stringify(shown)}`);
       };
       listenForConsole(context, report);
-      listenForRequests(context, report);
+      listenForRequests(context, browserName, report);
       await listenForCsp(context, report);
       await use(undefined);
-      await waitForMessages(context);
+      await Promise.all(context.pages().map(waitForMessages));
       if (findings.length > 0) {
         throw new Error(
           ["The listeners found:", ...findings].join("\n  finding: "),

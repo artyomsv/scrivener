@@ -11,7 +11,17 @@ public record CodeField(Name name, Enum<?> code) implements Field {
         METHOD("method"),
         JOB_TYPE("jobType"),
         JOB_STATE("jobState"),
-        FAILURE_CODE("failureCode");
+        FAILURE_CODE("failureCode"),
+
+        /** The role of a bucket, not its name. */
+        BUCKET("bucket"),
+        MARKER("marker"),
+
+        /** The role in the marker. It is another one when two buckets changed places. */
+        MARKER_BUCKET("markerBucket"),
+
+        /** The kind of a file that was written for another bucket. */
+        OTHER_FILES("otherFiles");
 
         private final String key;
 

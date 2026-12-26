@@ -118,6 +118,7 @@ def test_a_program_that_cannot_hide_its_memory_asks_for_no_packet(
     ("kind", "found", "code"),
     [
         ("leave", [[True, True], [False, False]], "ocr_failed"),
+        ("hold", [[True], [False]], "ocr_failed"),
         ("leave-stay", None, "internal_error"),
     ],
 )
@@ -129,7 +130,10 @@ def test_no_process_of_a_worker_stays(
     found: Any,
     code: str,
 ) -> None:
-    """A process and its child, each in its own session. If one stays, the job ends."""
+    """A process and its child, each in its own session, or one that holds the worker with "ptrace".
+
+    If one stays, the job ends.
+    """
     file = tmp_path_factory.mktemp("TEST-found") / "TEST-found"
     service = Service(packet(file=FILE), {1: locked_file(FILE)})
     with FakeGateway(unit.file, unit.key, service) as gateway:

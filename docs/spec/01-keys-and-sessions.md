@@ -195,7 +195,7 @@ Stream details: the ciphertext parts have 1,048,576 bytes, the last one can be s
 
 Rules for reading:
 
-1. Unknown format version or suite: stop with the internal reason `UNKNOWN_FORMAT`. Never try another one.
+1. Unknown format version or suite: stop with the internal reason `UNKNOWN_FORMAT`. Never try another one. It is no damage: a newer build wrote it. So the API answers `internal_error`, and nothing is shown as damaged or written over. The log gets `record_format_unknown` (09, section 16.1) when the content of a record is opened. A file in S3, and a data key that a key change opens to lock it again, give only `internal_error` and no such line. The unlock step (8.3) keeps its usual answers: the content of the vault or its data key in an unknown format gives `method_list_damaged` and the alarm, because else one changed byte in the database would stop the alarm. A sealed vault key in an unknown format gives `unlock_failed` and no alarm. This is not honest for a right code, and artyomsv/scrivener#1128 changes it.
 2. Too short, wrong tag, wrong check data: all give the same internal reason `NOT_OPENED`. The API answers `internal_error`, except in the unlock step (section 8.4).
 3. A stream is complete only after its last part was checked. A reader that stores or indexes a file waits for this. The HTTP answer of a file is cut without a normal end if a part is wrong, so the browser sees an error and not a short file. Good parts come out before a bad part is found: in the trial 2,031,616 bytes of 3 parts, in both languages.
 4. Padding is inside the encrypted content. Part 02 owns its form.
@@ -352,7 +352,7 @@ The check group finds typing mistakes. It is not sent and not stored by us. It t
 
 The same rules for text that a password app fills in, that is pasted, or that is typed:
 
-1. Change to upper case. Remove spaces, line ends and `-`. Change `O` to `0`, and `I` and `L` to `1`.
+1. Change to upper case. Remove spaces, line ends, `-` and each other dash: some programs make a long one of it at a paste. Change `O` to `0`, and `I` and `L` to `1`.
 2. Refuse any character outside the alphabet (also `U`). Show the number of the wrong group, not its text.
 3. 36 characters: calculate the check group of both kinds. 32 characters: ask for the check group. Each other length: say how many characters are missing or too many. The recovery key has one field for each group: if the last field is not empty and 32 characters are there, a group before it is missing. Then the page says that 4 characters are missing, and does not ask for the check group.
 4. Compare:
@@ -792,7 +792,7 @@ Two rules protect the login. A request with `prompt=login` and `Sec-Fetch-Site: 
 
 Keycloak 26.7 sets a new `auth_time` and keeps the `sid` (T-SES-11). Keycloak keeps `auth_time` in its own session, and not per browser. If somebody has an older copy of the login cookie, a fresh login of the person gives this copy the new `auth_time` too, as soon as its token is renewed. So the time alone is not enough. Quarkus sends a new `nonce` with each login and compares it with the first ID token. Keycloak gives a renewed ID token no `nonce`, so the copy is never fresh (T-SES-11). A login of the person whose token was renewed is not fresh either, and the page asks for one more. In production this is rare, because a token lives as long as a login is fresh (5 minutes). Keycloak 26.7 keeps the `nonce` in a renewed ID token only for the scope `offline_access`. T-ARC-19 permits only the scopes `acr`, `basic`, `profile` and `roles` for `docvault-web`. The mapper "Nonce backwards compatible" changes nothing here: it also finds no `nonce` at a renewal.
 
-A copy of the cookie of **Keycloak itself** is a login at Keycloak. After the person has logged in again, its holder can start a normal login at the app without a password, and gets a first token with a `nonce` and the new `auth_time`. But Keycloak gives `acr` = `0` to a login that its own cookie permits, and `1` only after the password. So this login is not fresh (T-SES-11). The service cannot use `prompt` or `max_age` for this check, because they are in the address that the browser of the holder opens. If the person comes back to the app without a password, that login is not fresh either, and the page asks for one more.
+A copy of the cookie of **Keycloak itself** is a login at Keycloak. After the person has logged in again, its holder can start a normal login at the app without a password, and gets a first token with a `nonce` and the new `auth_time`. But Keycloak gives `acr` = `0` to a login that its own cookie permits, and `1` only after the password. So this login is not fresh (T-SES-11). T-ARC-19 refuses two settings of the realm that would change this meaning of `1`: `acr.loa.map`, and the login with a passkey in place of the password. When the login passkey comes (part 09, section 11.2), this rule must be looked at again. The service cannot use `prompt` or `max_age` for this check, because they are in the address that the browser of the holder opens. If the person comes back to the app without a password, that login is not fresh either, and the page asks for one more.
 
 Known limit: Keycloak calculates `acr` and `auth_time` when it changes the code into tokens, from its session. So the holder of the cookie of Keycloak could get a code just before the person logs in again and use it just after. This comes from the sources of Keycloak and **is not tested**. The holder could then plan an account deletion. The deletion waits 7 days (L07). The person can cancel it, but only if they open the app within these 7 days. The copy never opens a vault, because that needs the vault cookie or an unlock. But a planned deletion also ends all vault sessions, and most paths answer `account_closing` until the person cancels. This is a question for the external review.
 
@@ -860,7 +860,7 @@ UPDATE session.unlock_check
    AND purpose = :purpose AND state = 'PASSED' AND now() < expires_at;
 ```
 
-3. Zero rows changed gives `fresh_check_required`, with no reason. If the action fails, the transaction is rolled back and the check can be used again until its end.
+3. Zero rows changed gives `fresh_check_required`, with no reason. If the action fails, the transaction is rolled back and the check can be used again until its end. The action calls `FreshChecks.use` itself, because only it knows its transaction. If a method with `@FreshCheck` and state V answers with success and did not use a check, the answer becomes `internal_error`. The action is done by then and is **not** undone, because its transaction is over. This only makes each test of an action with a forgotten check red. Two cases it does not find: the same request again with its `Idempotency-Key` (it only reads the record that the first one made, and answers with success), and an action with state S or L, where only some requests need the check. So each action has its own test without a check and with the check of another purpose.
 4. A start of a new check ends the older one of the same login with the same purpose, if it is still `STARTED`. A check of another login goes on: the user can unlock two devices at the same time.
 5. The page asks for the code again for each check. The browser never keeps the code or the unlock key for a later check.
 
@@ -1213,6 +1213,7 @@ New work: everything on the vault code, unlock, vault session, CSRF, fresh check
 | Derivation of 8.5 on the real devices. Chromium, Firefox and WebKit on Linux make the same keys as Java, 23.12.2026 ([record](../spikes/spike-1-vault-code.md)). Open: Safari on a phone | Spike 1 | K12 |
 | Quarkus 3.40: `sid` in the back-channel event | Slice K15 | K15 |
 | Fresh login (12.2): another person logs in on the page of Keycloak that asks for the password again. The rule of 10.4 must then end the vault session | Account deletion, E14-11 | Account deletion |
+| Which settings of a realm change the meaning of the level 1 (12.2): other names for the levels, a passkey, another login service, a policy, a mapper. They come from the sources of Keycloak 26.7.0. T-ARC-19 refuses them in the file, but only the other names were tried with a server | A change of T-ARC-19 | Before one of them is wanted |
 
 Questions for the external review (NFR-08): hybrid or post-quantum KEM; 160 bits as input for `DeriveKeyPair`; the vault key as AES key and HKDF input; false vault key by a database writer (20.1); a code that the holder of the cookie of Keycloak gets just before the person logs in again and uses just after (12.2); signed list of versions; own `DeriveKeyPair` code; an unlock key that is the same at each unlock (8.5).
 

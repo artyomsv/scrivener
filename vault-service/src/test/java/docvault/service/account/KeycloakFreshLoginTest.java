@@ -80,6 +80,22 @@ class KeycloakFreshLoginTest {
         assertTrue(timeOf(after).isAfter(timeOf(before)), "the time of the login is new");
     }
 
+    /** Keycloak counts the password also when the person has no second factor before it. */
+    @Test
+    void theFirstLoginOfAPersonIsFresh() throws Exception {
+        KeycloakBrowser browser =
+                KeycloakBrowser.afterThePassword(TestKeycloak.NEW_PERSON, SECRETS);
+        String key = browser.newKey();
+        String code = OneTimeCode.of(key, 0);
+        SECRETS.add(code);
+
+        assertTrue(
+                browser.send(Map.of("totpSecret", key, "totp", code, "userLabel", "TEST")),
+                "the browser is on the start page");
+
+        assertEquals(200, browser.get(ACTION).statusCode());
+    }
+
     /**
      * The usual case: a token lives as long as a login is fresh. So the same request first renews
      * the token, which writes the login cookie, and then deletes this cookie.
