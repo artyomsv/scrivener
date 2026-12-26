@@ -41,7 +41,12 @@ record ListEntry(ListColumn column, GuideField field) {
         GuideFieldState typed =
                 LineState.of(amount.isPresent() ? Content.RESULT : Content.NO_RESULT, reasons);
         // An entry without an amount has only the note that says why.
-        Optional<String> note = result.doubt().or(() -> amount.flatMap(known -> kind.note(column)));
+        Optional<String> note =
+                result.doubt()
+                        .or(() ->
+                                Fault.is("note_without_amount")
+                                        ? kind.note(column)
+                                        : amount.flatMap(known -> kind.note(column)));
         GuideFieldState state = kind.state(column, typed);
         return new ListEntry(
                 column, field(column.line(), part, values, result.steps(), amount, state, note));

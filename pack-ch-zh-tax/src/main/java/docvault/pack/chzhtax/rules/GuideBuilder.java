@@ -244,7 +244,11 @@ final class GuideBuilder {
         if (papers.open() || unread || !input.answers().stream().allMatch(answers::isAnswered)) {
             reasons.add(Reason.ANSWER_MISSING);
         }
-        if (!others.stream().allMatch(field -> SETTLED.contains(field.state()))) {
+        if (!others.stream()
+                .allMatch(field ->
+                        SETTLED.contains(field.state())
+                                && !(Fault.is("source_not_ready")
+                                        && field.state() == GuideFieldState.IMPORT_IN_FORM))) {
             reasons.add(Reason.LINE_NOT_READY);
         }
     }

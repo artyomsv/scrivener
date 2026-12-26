@@ -59,6 +59,9 @@ final class AssetRules {
                     ListEntries.of(facts).stream()
                             .filter(entry -> entry.column() == column)
                             .toList();
+            if (Fault.is("import_not_counted") && list.stream().anyMatch(ListEntry::isImported)) {
+                return AmountSteps.nothing();
+            }
             if (list.stream().anyMatch(ListEntry::isOpen)) {
                 return AmountSteps.unclear(AssetTexts.LIST_OPEN);
             }
@@ -72,7 +75,7 @@ final class AssetRules {
                             .toList();
             Optional<String> compare =
                     list.stream()
-                            .filter(ListEntry::isImported)
+                            .filter(entry -> !Fault.is("compare_note") && entry.isImported())
                             .map(entry -> BankTexts.COMPARE)
                             .findFirst();
             return operands.isEmpty()

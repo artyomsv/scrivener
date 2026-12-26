@@ -80,7 +80,10 @@ final class StepCheck {
                     : Optional.of(Reason.ANSWER_MISSING);
         }
         GuideField line = lines.get(refId);
-        return line != null && HAS_AMOUNT.contains(line.state())
+        return line != null
+                        && HAS_AMOUNT.contains(line.state())
+                        && !(Fault.is("step_not_ready")
+                                && line.state() == GuideFieldState.IMPORT_IN_FORM)
                 ? Optional.empty()
                 : Optional.of(Reason.LINE_NOT_READY);
     }

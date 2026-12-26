@@ -121,17 +121,22 @@ final class ListEntries {
                         && isMoreThanZero(result)
                         && isOnAnotherPaper(column, part.document());
         Result found =
-                twice
+                twice && !Fault.is("import_hides_twice")
                         ? new Result(result.steps(), Optional.of(GuideNotes.PAPER_TWICE))
                         : withKind(BankPaper.of(part.document()), result);
         List<ValueFact> used =
-                Stream.concat(values.stream(), part.values(BankPaper.FIELD).stream()).toList();
+                Fault.is("kind_not_named")
+                        ? values
+                        : Stream.concat(values.stream(), part.values(BankPaper.FIELD).stream())
+                                .toList();
         return ListEntry.of(column, part, facts, used, found);
     }
 
     /** Without the kind of the statement, the user could type what the import brings too. */
     private static Result withKind(BankPaper kind, Result result) {
-        return kind == BankPaper.UNCLEAR && result.doubt().isEmpty()
+        return kind == BankPaper.UNCLEAR
+                        && !Fault.is("unclear_is_ready")
+                        && result.doubt().isEmpty()
                 ? new Result(result.steps(), Optional.of(BankTexts.UNCLEAR))
                 : result;
     }
