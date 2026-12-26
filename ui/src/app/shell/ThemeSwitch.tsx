@@ -1,12 +1,20 @@
-import { type ReactElement, useState } from "react";
+import { type ReactElement, useEffect, useState } from "react";
 import { SegmentedButtons } from "../../design/primitives/SegmentedButtons";
 import { useText } from "../../i18n/useText";
+import { onTabMessage, tellTabs } from "../../session/tabMessages";
 import { readTheme, switchTheme, type Theme } from "../preferences";
 
 /** For the welcome page. It works without a reload. */
 export function ThemeSwitch(): ReactElement {
   const text = useText();
   const [theme, setTheme] = useState<Theme>(readTheme);
+  useEffect(
+    () =>
+      onTabMessage((message) => {
+        if (message === "preferences") setTheme(readTheme());
+      }),
+    [],
+  );
   return (
     <SegmentedButtons<Theme>
       label={text("field.theme")}
@@ -19,6 +27,7 @@ export function ThemeSwitch(): ReactElement {
       onChange={(next) => {
         switchTheme(next);
         setTheme(next);
+        tellTabs("preferences");
       }}
     />
   );

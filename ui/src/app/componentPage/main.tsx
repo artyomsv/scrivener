@@ -11,6 +11,7 @@ import { openPeriod } from "../../session/openPeriod";
 import { ROOT_HANDLERS } from "../errors/supportFacts";
 import { readPreference } from "../preferences";
 import { ComponentPage } from "./ComponentPage";
+import { lockSample } from "./LockSample";
 import { screenSample } from "./ScreenSamples";
 import { shellSample } from "./ShellSamples";
 
@@ -30,7 +31,8 @@ if (container !== null) {
         <LiveRegions>
           <Toasts>
             {screenSample(window.location.hash) ??
-              shellSample(window.location.hash) ?? <ComponentPage />}
+              shellSample(window.location.hash) ??
+              lockSample(window.location.hash) ?? <ComponentPage />}
           </Toasts>
         </LiveRegions>
       </LanguageProvider>

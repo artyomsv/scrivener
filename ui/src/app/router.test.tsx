@@ -14,6 +14,7 @@ import { connectSession } from "../api/sessionPort";
 import { LiveRegions } from "../design/primitives/LiveRegions";
 import { i18n } from "../i18n/i18n";
 import { LANGUAGES } from "../i18n/language";
+import { endPageLock } from "../session/lockedPage";
 import {
   dropStartReason,
   keepReturnPath,
@@ -24,7 +25,7 @@ import { renderWithText } from "../test/renderWithText";
 import { watchConsole } from "../test/watchConsole";
 import { openPath } from "./browserPage";
 import { RootBoundary } from "./errors/boundaries";
-import type { Flags } from "./flags";
+import { type Flags, UNLOCK_FLAG } from "./flags";
 import { AppPages, jumpWith, makeRoutes } from "./router";
 
 vi.mock("./browserPage", { spy: true });
@@ -34,6 +35,8 @@ const DOCUMENT = `/documents/${ID}`;
 
 /** What GET of each path answers. A missing path is a server without a connection. */
 let answers: Record<string, object>;
+/** The server gets a call of this path and never answers. */
+let silent = "";
 let calls: string[];
 let lines: unknown[][];
 const scrollTo = vi.fn();
@@ -45,8 +48,10 @@ function user(appState: string, ...roles: string[]): void {
 beforeEach(() => {
   takeReturnPath([]);
   dropStartReason();
+  endPageLock();
   // P02 asks for its flag.
   answers = { "/api/public-config": { features: [] } };
+  silent = "";
   calls = [];
   lines = watchConsole();
   scrollTo.mockReset();
@@ -57,6 +62,7 @@ beforeEach(() => {
   connectSession({ openPeriod: () => ({ number: 1, signal }) });
   vi.stubGlobal("fetch", (path: string) => {
     calls.push(path);
+    if (path === silent) return new Promise<Response>(() => undefined);
     const body = answers[path];
     return body === undefined
       ? Promise.reject(new TypeError("TEST"))
@@ -85,6 +91,15 @@ async function open(path: string, flags: Flags = {}) {
 
 function heading(name: string): Promise<HTMLElement> {
   return screen.findByRole("heading", { level: 1, name });
+}
+
+/** The heading of the real page. Without its flag, the page is called "Unlock" and is not ready. */
+const UNLOCK = "Unlock your vault";
+
+async function turnOnUnlockPage(): Promise<void> {
+  answers["/api/public-config"] = { features: [UNLOCK_FLAG], appName: "TEST" };
+  // The first load of its file can take longer than a test waits for a heading.
+  await import("./unlock/unlock");
 }
 
 function appName(): string {
@@ -226,14 +241,76 @@ describe("the shell", () => {
     ).toBeNull();
   });
 
-  it("Lock now says when the service did not lock", async () => {
+  it("Lock now leaves the page, also when the service did not lock", async () => {
     user("OPEN");
-    await open("/documents");
-    await heading("Documents");
+    await turnOnUnlockPage();
+    const router = await open(DOCUMENT);
+    await heading("Document");
     const [button] = screen.getAllByRole("button", { name: "Lock now" });
     if (button !== undefined) fireEvent.click(button);
-    await screen.findByText("Your vault could not be locked.");
-    expect(calls).toContain("/api/vault/lock");
+    // At once, without a wait for the answer.
+    expect(screen.queryByRole("heading", { name: "Document" })).toBeNull();
+    await heading(UNLOCK);
+    expect(router.state.location.pathname).toBe("/unlock");
+    await screen.findByText(
+      "This page is empty, but the server did not answer.",
+    );
+    // The big words come first for a reader, so they must be true too.
+    const banner = within(screen.getByRole("banner"));
+    banner.getByText("Not sure if locked");
+    banner.getByText("Not sure");
+    within(screen.getByRole("main")).getByText("Not sure if locked");
+    expect(document.body.textContent).not.toContain("Vault locked");
+    expect(document.body.textContent).not.toContain("You locked your vault.");
+    // The service still says "OPEN", and no page of the vault comes back.
+    await act(() => router.navigate("/years"));
+    await heading(UNLOCK);
+
+    answers["/api/vault/lock"] = {};
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await waitFor(() => {
+      expect(screen.getByRole("main").textContent).not.toContain(
+        "the server did not answer",
+      );
+    });
+    expect(calls.filter((path) => path === "/api/vault/lock")).toHaveLength(2);
+    await banner.findByText("Vault locked");
+    const main = within(screen.getByRole("main"));
+    main.getByText("Locked");
+    main.getByText("You locked your vault.");
+    expect(document.body.textContent).not.toContain("Not sure");
+  });
+
+  it("Lock now says that it is locking until the service answers", async () => {
+    user("OPEN");
+    await turnOnUnlockPage();
+    await open(DOCUMENT);
+    await heading("Document");
+    // Only the lock call waits. The page still reads its flag.
+    silent = "/api/vault/lock";
+    const [button] = screen.getAllByRole("button", { name: "Lock now" });
+    if (button !== undefined) fireEvent.click(button);
+    await heading(UNLOCK);
+    within(screen.getByRole("banner")).getByText("Locking the vault");
+    const main = within(screen.getByRole("main"));
+    main.getByText("Locking");
+    main.getByText("The server is locking your vault.");
+    expect(document.body.textContent).not.toContain("Vault locked");
+    expect(document.body.textContent).not.toContain("You locked your vault.");
+  });
+
+  it("a lock of all devices that failed names no time", async () => {
+    user("OPEN");
+    await open(DOCUMENT);
+    await heading("Document");
+    fireEvent.click(screen.getByRole("button", { name: "Vault: Open" }));
+    fireEvent.click(
+      await screen.findByRole("menuitem", { name: "Lock everywhere" }),
+    );
+    const dialog = within(await screen.findByRole("dialog"));
+    fireEvent.click(dialog.getByRole("button", { name: "Lock everywhere" }));
+    await screen.findByText("Vaults can stay open, also on other devices.");
+    expect(screen.getByRole("main").textContent).not.toMatch(/until/);
   });
 });
 
@@ -247,6 +324,17 @@ describe("the logout", () => {
     if (link !== undefined) fireEvent.click(link);
     expect(vi.mocked(openPath).mock.calls).toEqual([["/api/auth/logout"]]);
     expect(readStartReason()).toBe("LOGGED_OUT");
+  });
+
+  it("empties the page and forgets the wanted page", async () => {
+    user("OPEN");
+    await open(DOCUMENT);
+    await heading("Document");
+    fireEvent.click(screen.getByRole("button", { name: "Vault: Open" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Log out" }));
+    expect(screen.queryByRole("heading", { name: "Document" })).toBeNull();
+    expect(takeReturnPath([DOCUMENT])).toBeNull();
+    expect(vi.mocked(openPath).mock.calls).toEqual([["/api/auth/logout"]]);
   });
 
   it("another page of the service gives no reason", async () => {
@@ -482,7 +570,9 @@ it.each(LANGUAGES)(
     const router = createMemoryRouter(makeRoutes(), { initialEntries: ["/"] });
     await renderWithText(
       <QueryClientProvider client={makeQueryClient()}>
-        <AppPages router={router} />
+        <LiveRegions>
+          <AppPages router={router} />
+        </LiveRegions>
       </QueryClientProvider>,
       language,
     );

@@ -30,7 +30,7 @@ final class ChecklistEngine {
     /** The numbers of the rules in the specification README, section 16. */
     private static final int ID_OF_THE_PACK = 1;
 
-    private static final int ONLY_KNOWN_IDS = 5;
+    private static final int CHECKED_ANSWER = 5;
 
     private ChecklistEngine() {}
 
@@ -50,7 +50,7 @@ final class ChecklistEngine {
             throw new IllegalArgumentException("these are not the facts of the year before");
         }
         Optional<YearFacts> known = previous.filter(facts -> !facts.documents().isEmpty());
-        List<ChecklistItem> answer = pack.checklist(current, known);
+        List<ChecklistItem> answer = answer(pack, current, known);
         check(pack, current, answer);
         Set<UUID> checked = CheckedPapers.of(pack, current);
         List<ChecklistItem> items =
@@ -59,6 +59,22 @@ final class ChecklistEngine {
                         .sorted(Comparator.comparingInt(ChecklistEngine::group))
                         .toList();
         return new Checklist(known.isPresent(), items, openDuplicates);
+    }
+
+    /** The message of an exception can hold content, so only its class and place are in the log. */
+    private static List<ChecklistItem> answer(
+            Pack pack, YearFacts current, Optional<YearFacts> previous) {
+        try {
+            // Also refuses a list with an empty place.
+            return List.copyOf(pack.checklist(current, previous));
+        } catch (RuntimeException e) {
+            SafeLog.error(LogEvent.PACK_ANSWER_REFUSED, e, field(pack.info().id()));
+            throw new Refusal(ErrorCode.INTERNAL_ERROR);
+        }
+    }
+
+    private static PackField field(String packId) {
+        return new PackField(PackField.Name.PACK_ID, new PackId(packId));
     }
 
     private static void check(Pack pack, YearFacts facts, List<ChecklistItem> answer) {
@@ -76,17 +92,25 @@ final class ChecklistEngine {
             }
             if (!seen.add(item.id())
                     || !documents.containsAll(item.documentIds())
-                    || !item.personId().map(persons::contains).orElse(true)) {
-                throw fault(packId, ONLY_KNOWN_IDS);
+                    || !item.personId().map(persons::contains).orElse(true)
+                    || hidesPapers(item)) {
+                throw fault(packId, CHECKED_ANSWER);
             }
         }
+    }
+
+    /** With the mark of the user, such an item would hide a paper that is there. */
+    private static boolean hidesPapers(ChecklistItem item) {
+        boolean saysNoPaper =
+                item.state() == ItemState.MISSING || item.state() == ItemState.NOT_NEEDED;
+        return saysNoPaper && !item.documentIds().isEmpty();
     }
 
     private static Refusal fault(String packId, int rule) {
         SafeLog.error(
                 LogEvent.PACK_ANSWER_REFUSED,
                 null,
-                new PackField(PackField.Name.PACK_ID, new PackId(packId)),
+                field(packId),
                 new NumberField(NumberField.Name.RULE, rule));
         return new Refusal(ErrorCode.INTERNAL_ERROR);
     }
