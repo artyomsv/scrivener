@@ -146,7 +146,7 @@ class VaultReadTest {
         List<String> answers = new ArrayList<>();
 
         List<JsonObject> lines =
-                LogLines.of(() -> {
+                LogLines.ofRequests(() -> {
                     try {
                         answers.add(postBy(browser, "{}").body());
                         answers.add(postBy(browser, "{\"name\": \"CANARY-body\"}").body());

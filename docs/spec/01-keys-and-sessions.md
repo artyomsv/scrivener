@@ -329,7 +329,7 @@ Both have the same form. The check group is different, so the browser sees which
 | Secret | 20 random bytes (160 bits), made in the browser | same |
 | Text | 32 characters Crockford Base32, highest bits first, 8 groups of 4, joined with `-`. Alphabet `0123456789ABCDEFGHJKMNPQRSTVWXYZ`. Then `-` and the check group: 36 characters without the `-` | same |
 | Check group | 4 characters = first 20 bits of SHA-256(ASCII `docvault vault code check v1` + the 20 bytes) | 4 characters = first 20 bits of SHA-256(ASCII `docvault recovery check v1` + the 20 bytes) |
-| Key number | None | `INT`, 1 for the first recovery key of the vault, then +1. Printed, and stored in the locked label. The number stays when the label changes. A recovery key that has no label yet counts as number 1. A key that was `ENROLLED` and then replaced counts too, because its paper can exist |
+| Key number | None | `INT`, 1 for the first recovery key of the vault, then +1. Printed, and stored in the locked content when the key is made, also without a label. It stays when the label changes. No paper of an `UNTESTED` key exists, so the key that replaces it takes its number. A key that was `ENROLLED` and then replaced counts, because its paper can exist. A recovery key without a stored number, because the vault was closed when it was made or its content is damaged, has number 1 |
 | Date | Not a part of the code. The creation day is readable in the method row | Creation day. Printed. The same day is readable in the method row |
 | QR code | None | `DV1:` + 32 characters + 4 characters of the check group + `:` + key number. No URL |
 | Kept by the user | In a password app, or on paper | On paper |

@@ -1,0 +1,80 @@
+# The foreign parts of our images that come from no lock file: the packages of the system and loose
+# files (part 11, section 9.6, rule 3). Read by ci/image-licences.sh. The libraries of Java, npm and
+# Python are in ci/licences/permitted.
+#
+# Columns, with two or more spaces between them: the package, the licence as the parts list of Trivy
+# names it, the answer, a note. A part that is a loose file has its path as the name and "file:" before.
+#
+#   yes      we may pass it on when the text of the licence and the names of the authors stay with it
+#   source   we may pass it on only when people can also get its source code from us. How we do that is
+#            not decided, so it counts as a finding
+#   unclear  nobody has decided it, also a finding
+#
+# "yes" does not say that the texts are there: the packages of Alpine come without them, and /licenses
+# has only those of the libraries.
+#
+# A changed licence, a new package and a row that no image needs are red.
+
+acl-libs                LGPL-2.1-or-later ; GPL-2.0-or-later        source   -
+age                     BSD-3-Clause                                yes      -
+alpine-baselayout       GPL-2.0-only                                source   -
+alpine-baselayout-data  GPL-2.0-only                                source   -
+alpine-keys             MIT                                         yes      -
+alpine-release          MIT                                         yes      -
+apk-tools               GPL-2.0-only                                source   -
+bash                    GPL-3.0-or-later                            source   -
+brotli-libs             MIT                                         yes      -
+busybox                 GPL-2.0-only                                source   -
+busybox-binsh           GPL-2.0-only                                source   -
+ca-certificates         MPL-2.0 ; MIT                               source   -
+ca-certificates-bundle  MPL-2.0 ; MIT                               source   -
+coreutils               GPL-3.0-or-later                            source   -
+coreutils-env           GPL-3.0-or-later                            source   -
+coreutils-fmt           GPL-3.0-or-later                            source   -
+coreutils-sha512sum     GPL-3.0-or-later                            source   -
+encodings               Public ; Domain                             unclear  Public domain is not a licence in each country. A lawyer reads it
+font-dejavu             Bitstream-Vera                              yes      -
+fontconfig              MIT                                         yes      -
+freetype                FTL ; GPL-2.0-or-later                      yes      FTL or GPL, we take FTL: https://gitlab.alpinelinux.org/alpine/aports/-/blob/3.24-stable/main/freetype/APKBUILD
+gettext-envsubst        GPL-3.0-or-later ; LGPL-2.1-or-later ; MIT  source   -
+libapk                  GPL-2.0-only                                source   -
+libattr                 LGPL-2.1-or-later                           source   -
+libbz2                  bzip-2-1.0.6                                yes      -
+libcrypto3              Apache-2.0                                  yes      -
+libexpat                MIT                                         yes      -
+libffi                  MIT                                         yes      -
+libfontenc              MIT                                         yes      -
+libintl                 LGPL-2.1-or-later                           source   -
+libncursesw             X-11                                        yes      -
+libpng                  Libpng                                      yes      -
+libpq                   PostgreSQL                                  yes      -
+libssl3                 Apache-2.0                                  yes      -
+libtasn1                LGPL-2.1-or-later                           source   -
+lz4-libs                BSD-2-Clause ; GPL-2.0-or-later             source   -
+mkfontscale             MIT                                         yes      -
+musl                    MIT                                         yes      -
+musl-locales            LGPL-3.0-only                               source   -
+musl-locales-lang       MIT                                         yes      -
+musl-utils              MIT ; BSD-2-Clause ; GPL-2.0-or-later       source   -
+ncurses-terminfo-base   X-11                                        yes      -
+nginx                   2-clause ; BSD-3-Clause ; license           yes      The words are "2-clause BSD-like license". Read: https://github.com/nginx/nginx/blob/master/LICENSE
+openssl                 Apache-2.0                                  yes      -
+p11-kit                 BSD-3-Clause                                yes      -
+p11-kit-trust           BSD-3-Clause                                yes      -
+pcre2                   BSD-3-Clause                                yes      -
+postgresql-common       MIT                                         yes      -
+postgresql18-client     PostgreSQL                                  yes      -
+rclone                  MIT                                         yes      -
+readline                GPL-3.0-or-later                            source   -
+scanelf                 GPL-2.0-only                                source   -
+skalibs-libs            ISC                                         yes      -
+ssl_client              GPL-2.0-only                                source   -
+tzdata                  Public-Domain                               unclear  Public domain is not a licence in each country. A lawyer reads it
+utmps-libs              ISC                                         yes      -
+zlib                    Zlib                                        yes      -
+zstd-libs               BSD-3-Clause ; GPL-2.0-or-later             yes      BSD-3-Clause or GPL, we take BSD: https://gitlab.alpinelinux.org/alpine/aports/-/blob/3.24-stable/main/zstd/APKBUILD
+
+file:/opt/java/openjdk  GPL-2.0-with-classpath-exception  source  Eclipse Temurin. The licences of its parts are in its folder legal
+file:/__cacert_entrypoint.sh  Apache-2.0  yes  https://github.com/adoptium/containers/blob/main/LICENSE
+file:/docker-entrypoint.sh  BSD-2-Clause  yes  https://github.com/nginx/docker-nginx/blob/master/LICENSE
+file:/docker-entrypoint.d  BSD-2-Clause  yes  https://github.com/nginx/docker-nginx/blob/master/LICENSE

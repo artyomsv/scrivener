@@ -231,7 +231,9 @@ class MethodLabelTest {
                 new JsonObject().put("kind", PAPER.name()).put("replaces", paper.getString("id"));
         made(postTo(user.browser.browser(), PATH, next.encode(), UUID.randomUUID().toString()));
 
-        assertEquals(1, user.texts(KEYS).size());
+        assertEquals(2, user.texts(KEYS).size());
+        assertEquals(1, methodOf(user, PAPER).getInteger("keyNumber"));
+        assertFalse(methodOf(user, PAPER).containsKey("label"));
         assertEquals("TEST-app", methodOf(user, CODE).getString("label"));
     }
 

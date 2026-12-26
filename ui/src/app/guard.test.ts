@@ -33,6 +33,14 @@ describe.each([...TABLE])("in the state %j", (appState, decisions) => {
   );
 });
 
+it("the set-up does not start again when the vault is ready", () => {
+  const setup = (appState: string) =>
+    decide({ pageId: "P02", needs: "L" }, { appState, roles: [] });
+  expect(setup("NO_VAULT")).toBe("page");
+  expect(setup("SETUP")).toBe("page");
+  expect(setup("LOCKED")).toBe("/unlock");
+});
+
 it("a missing role looks like a page that does not exist", () => {
   const roles = (needs: Needs, ...given: string[]) =>
     decide({ pageId: "P28", needs }, { appState: "OPEN", roles: given });

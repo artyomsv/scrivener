@@ -121,7 +121,7 @@ class VaultSessionStartTest {
     void theDatabaseAndTheLogHoldNoDirectFormOfTheCookie() throws Exception {
         SessionCall browser = login();
         List<HttpResponse<String>> answers = new ArrayList<>();
-        String log = LogLines.of(() -> answers.add(browser.startOrStop())).toString();
+        String log = LogLines.ofRequests(() -> answers.add(browser.startOrStop())).toString();
         HttpResponse<String> answer = SessionCall.started(answers.getFirst());
         String value = SessionCall.valueOf(answer);
         SessionRow row = onlyRow();

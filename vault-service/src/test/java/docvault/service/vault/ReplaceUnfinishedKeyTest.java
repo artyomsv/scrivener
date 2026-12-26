@@ -106,6 +106,26 @@ class ReplaceUnfinishedKeyTest {
                 user.accessLog().stream().skip(2).toList());
     }
 
+    /** Nobody has the paper of the second key, so the third one is also number 2. */
+    @Test
+    void theNumberStaysAlsoWithoutALabel() throws Exception {
+        String second =
+                made(call.replace(call.check(CheckPurpose.REPLACE_RECOVERY_KEY))).getString("id");
+        JsonObject body = new JsonObject().put("kind", "RECOVERY_KEY").put("replaces", second);
+
+        JsonObject third =
+                made(
+                        VaultCall.postTo(
+                                user.browser.browser(),
+                                "/api/vault/methods",
+                                body.encode(),
+                                UUID.randomUUID().toString()));
+
+        assertEquals(2, third.getInteger("keyNumber"));
+        assertFalse(third.containsKey("label"));
+        assertEquals(List.of("2 RELOCK DONE 1 1"), user.texts(CHANGES));
+    }
+
     /** The session of this browser goes on, and the set-up ends with the new paper. */
     @Test
     void theSetUpGoesOnWithTheNewPaper() throws Exception {

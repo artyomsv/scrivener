@@ -28,6 +28,7 @@ final class AssetRules {
                 TotalSum.of("securities.150"),
                 new WithholdingClaim(withholdingRate),
                 new ListSum(ListColumn.DEBT),
+                new ListSum(ListColumn.DEBT_INTEREST),
                 TotalSum.of("income.150"),
                 TotalSum.of("assets.400"),
                 new OwnAmount(LINE + "assets.404", "cash_and_metals"),

@@ -92,7 +92,7 @@ final class TestContents {
                             new Person(id(8), "TEST-B", Role.CHILD, Optional.empty())));
 
     static final UnlockMethodContentV1 UNLOCK_METHOD =
-            new UnlockMethodContentV1("TEST-label", Optional.of(1));
+            new UnlockMethodContentV1(Optional.of("TEST-label"), Optional.of(1));
 
     static final PeriodContentV1 PERIOD =
             new PeriodContentV1(

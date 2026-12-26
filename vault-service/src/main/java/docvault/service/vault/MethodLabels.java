@@ -31,6 +31,9 @@ class MethodLabels {
     private static final UnlockMethodFormat FORMAT = new UnlockMethodFormat();
     private static final String TYPE = FORMAT.recordType();
 
+    /** Also the number of a recovery key that has none in its content. */
+    private static final int FIRST = 1;
+
     private final UnlockMethodDao methods;
     private final DataKeyDao dataKeys;
 
@@ -40,59 +43,79 @@ class MethodLabels {
         this.dataKeys = dataKeys;
     }
 
-    /** A method without a label is not in the map. */
+    /** A method without a content is not in the map. */
     Map<MethodId, UnlockMethodContentV1> all(Tx tx, VaultRef vault, OpenVault open) {
         Map<MethodId, UnlockMethodContentV1> labels = new HashMap<>();
         for (LockedLabel row : methods.labels(tx, vault)) {
-            labels.put(row.method(), read(vault, open, row));
+            labels.put(row.method(), read(vault, open, row).orElseThrow(MethodLabels::damaged));
         }
         return labels;
     }
 
-    /**
-     * Writes the label with a new data key and deletes the old key. The caller holds the row of the
-     * vault, so nobody else does the same now.
-     *
-     * @param all the methods of the vault. This one is among them
-     */
-    UnlockMethodContentV1 save(
-            Tx tx,
-            VaultRef vault,
-            OpenVault open,
-            StoredMethod method,
-            String label,
-            List<StoredMethod> all) {
-        return save(tx, vault, open, method, label, keyNumber(method, all, all(tx, vault, open)));
+    /** The label and the number of one method, whatever the others have. */
+    Optional<UnlockMethodContentV1> one(Tx tx, VaultRef vault, OpenVault open, MethodId id) {
+        return row(tx, vault, id)
+                .map(row -> read(vault, open, row).orElseThrow(MethodLabels::damaged));
     }
 
-    /** The same with a number that the caller has asked for with {@link #nextNumber}. */
-    UnlockMethodContentV1 save(
+    MethodView view(Tx tx, VaultRef vault, OpenVault open, StoredMethod method) {
+        return one(tx, vault, open, method.id())
+                .map(content -> MethodView.of(method, content))
+                .orElseGet(() -> MethodView.of(method));
+    }
+
+    /**
+     * Changes the label and keeps the number. It works also when the old content is damaged,
+     * because nothing else can repair it. The caller holds the row of the vault, so nobody else
+     * does the same now.
+     */
+    UnlockMethodContentV1 change(
+            Tx tx, VaultRef vault, OpenVault open, StoredMethod method, String label) {
+        Optional<Integer> number =
+                method.kind() == MethodKind.RECOVERY_KEY
+                        ? row(tx, vault, method.id())
+                                .flatMap(row -> read(vault, open, row))
+                                .flatMap(UnlockMethodContentV1::keyNumber)
+                                .or(() -> Optional.of(FIRST))
+                        : Optional.empty();
+        return write(tx, vault, open, method.id(), Optional.of(label), number);
+    }
+
+    /**
+     * Writes the content with a new data key and deletes the old key. The caller holds the row of
+     * the vault.
+     */
+    UnlockMethodContentV1 write(
             Tx tx,
             VaultRef vault,
             OpenVault open,
-            StoredMethod method,
-            String label,
+            MethodId id,
+            Optional<String> label,
             Optional<Integer> number) {
         UnlockMethodContentV1 content = new UnlockMethodContentV1(label, number);
         DataKeyName name =
-                new DataKeyName(
-                        TYPE, method.id().value(), ContentPart.CONTENT, next(tx, vault, method));
-        deleteKey(tx, vault, method.id());
+                new DataKeyName(TYPE, id.value(), ContentPart.CONTENT, nextVersion(tx, vault, id));
+        deleteKey(tx, vault, id);
         try (KeyBytes dataKey = KeyBytes.random()) {
             dataKeys.add(tx, vault, name, open.lockDataKey(name, dataKey));
             byte[] locked = SUITE.lock(dataKey, FORMAT.write(content), context(vault, name));
-            methods.saveContent(tx, vault, method.id(), locked);
+            methods.saveContent(tx, vault, id, locked);
         }
         return content;
     }
 
     /** The method has no version of its own, so its data key counts (docs/spec/02, rule K6). */
-    private int next(Tx tx, VaultRef vault, StoredMethod method) {
-        return methods.labels(tx, vault).stream()
-                .filter(row -> row.method().equals(method.id()))
-                .mapToInt(row -> row.key().name().version() + 1)
-                .findFirst()
+    private int nextVersion(Tx tx, VaultRef vault, MethodId id) {
+        return row(tx, vault, id)
+                .flatMap(LockedLabel::key)
+                .map(key -> key.name().version() + 1)
                 .orElse(1);
+    }
+
+    private Optional<LockedLabel> row(Tx tx, VaultRef vault, MethodId id) {
+        return methods.labels(tx, vault).stream()
+                .filter(row -> row.method().equals(id))
+                .findFirst();
     }
 
     /** Also for a method that goes away. */
@@ -101,61 +124,54 @@ class MethodLabels {
     }
 
     /**
-     * 1 for the first recovery key, then one more than the one before (docs/spec/01, section 7.1).
-     * Once it is stored, it stays. A recovery key without a label counts as the first one.
+     * The number of a new recovery key, before the one that it follows is removed (docs/spec/01,
+     * section 7.1). No paper of an UNTESTED key exists, so the next key takes its number. Empty for
+     * a vault code.
+     *
+     * @param all the methods of the vault without the new one
      */
-    private static Optional<Integer> keyNumber(
-            StoredMethod method,
-            List<StoredMethod> all,
-            Map<MethodId, UnlockMethodContentV1> known) {
-        if (method.kind() != MethodKind.RECOVERY_KEY) {
-            return Optional.empty();
-        }
-        Optional<Integer> own = numberOf(method, known);
-        if (own.isPresent()) {
-            return own;
-        }
-        return Optional.of(
-                after(all.stream().filter(one -> !one.id().equals(method.id())).toList(), known));
-    }
-
-    /** For a new method, before the one that it follows is removed. Empty for a vault code. */
     Optional<Integer> nextNumber(
             Tx tx, VaultRef vault, OpenVault open, MethodKind kind, List<StoredMethod> all) {
-        return kind == MethodKind.RECOVERY_KEY
-                ? Optional.of(after(all, all(tx, vault, open)))
-                : Optional.empty();
+        if (kind != MethodKind.RECOVERY_KEY) {
+            return Optional.empty();
+        }
+        int last = 0;
+        for (StoredMethod key : all) {
+            if (key.kind() != MethodKind.RECOVERY_KEY) {
+                continue;
+            }
+            Optional<Integer> number =
+                    one(tx, vault, open, key.id()).flatMap(UnlockMethodContentV1::keyNumber);
+            if (key.state() != MethodState.UNTESTED) {
+                last = Math.max(last, number.orElse(FIRST));
+            } else if (number.isPresent()) {
+                return number;
+            }
+        }
+        return Optional.of(last + 1);
     }
 
-    private static int after(
-            List<StoredMethod> before, Map<MethodId, UnlockMethodContentV1> known) {
-        return 1
-                + before.stream()
-                        .filter(one -> one.kind() == MethodKind.RECOVERY_KEY)
-                        .mapToInt(one -> numberOf(one, known).orElse(1))
-                        .max()
-                        .orElse(0);
-    }
-
-    private static Optional<Integer> numberOf(
-            StoredMethod method, Map<MethodId, UnlockMethodContentV1> known) {
-        return Optional.ofNullable(known.get(method.id()))
-                .flatMap(UnlockMethodContentV1::keyNumber);
-    }
-
-    private static UnlockMethodContentV1 read(VaultRef vault, OpenVault open, LockedLabel row) {
+    /** Empty when the content is damaged or its data key is lost. */
+    private static Optional<UnlockMethodContentV1> read(
+            VaultRef vault, OpenVault open, LockedLabel row) {
+        if (row.key().isEmpty()) {
+            return Optional.empty();
+        }
+        LockedDataKey key = row.key().get();
         byte[] locked = row.lockedContent();
         byte[] opened = new byte[0];
-        try (KeyBytes dataKey = open.openDataKey(row.key())) {
-            opened = SUITE.open(dataKey, locked, context(vault, row.key().name()));
-            return FORMAT.read(locked[0], opened);
+        try (KeyBytes dataKey = open.openDataKey(key)) {
+            opened = SUITE.open(dataKey, locked, context(vault, key.name()));
+            return Optional.of(FORMAT.read(locked[0], opened));
         } catch (NotOpened e) {
-            Refusal refusal = new Refusal(ErrorCode.INTERNAL_ERROR);
-            refusal.initCause(e);
-            throw refusal;
+            return Optional.empty();
         } finally {
             Arrays.fill(opened, (byte) 0);
         }
+    }
+
+    private static Refusal damaged() {
+        return new Refusal(ErrorCode.INTERNAL_ERROR);
     }
 
     private static LockContext.Content context(VaultRef vault, DataKeyName name) {
