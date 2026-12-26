@@ -10,6 +10,7 @@ import docvault.service.web.Refusal;
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 /**
@@ -45,6 +46,26 @@ class MethodLists {
         /** ENROLLED to ACTIVE. The keys stay as they were at the check. */
         OurList activated(MethodId id) {
             return with(id, MethodState.ACTIVE, Optional.empty());
+        }
+
+        List<StoredMethod> methods() {
+            return methods;
+        }
+
+        /** After the removal of all others. */
+        OurList onlyActive() {
+            return new OurList(
+                    vault,
+                    methods.stream().filter(one -> one.state() == MethodState.ACTIVE).toList());
+        }
+
+        /** After a key change. It needs a new sealed key for each method. */
+        OurList sealedAgain(VaultRow next, Map<MethodId, SealedVaultKey> keys) {
+            return new OurList(
+                    next,
+                    methods.stream()
+                            .map(one -> changed(one, one.state(), Optional.of(keys.get(one.id()))))
+                            .toList());
         }
 
         boolean hasActive(MethodKind kind) {

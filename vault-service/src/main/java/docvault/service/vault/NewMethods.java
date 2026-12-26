@@ -5,8 +5,6 @@ import docvault.service.db.Tx;
 import docvault.service.session.OpenVault;
 import docvault.service.session.OpenVaults;
 import docvault.service.session.SessionName;
-import docvault.service.vault.Decision.Permitted;
-import docvault.service.vault.Decision.Refused;
 import docvault.service.vault.dao.UnlockMethodDao;
 import docvault.service.vault.dao.VaultDao;
 import docvault.service.vault.dao.VaultRef;
@@ -16,6 +14,7 @@ import docvault.service.web.Idempotency;
 import docvault.service.web.Refusal;
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -32,6 +31,8 @@ class NewMethods {
     private final OpenVaults openVaults;
     private final BrowserSession browser;
     private final MethodLabels labels;
+    private final NewMethodRows rows;
+    private final MethodsWithNewKey withNewKey;
 
     @Inject
     NewMethods(
@@ -41,7 +42,9 @@ class NewMethods {
             UnlockMethodDao methods,
             OpenVaults openVaults,
             BrowserSession browser,
-            MethodLabels labels) {
+            MethodLabels labels,
+            NewMethodRows rows,
+            MethodsWithNewKey withNewKey) {
         this.sql = sql;
         this.idempotency = idempotency;
         this.vaults = vaults;
@@ -49,43 +52,47 @@ class NewMethods {
         this.openVaults = openVaults;
         this.browser = browser;
         this.labels = labels;
+        this.rows = rows;
+        this.withNewKey = withNewKey;
     }
 
     /** An UNTESTED method. A repeated request gives the method as it is now. */
     MethodView add(NewMethod wanted) {
+        if (sql.asUser(tx -> rows.needNewKey(tx, wanted))) {
+            return withNewKey.add(myVault(), wanted);
+        }
         Optional<SessionName> session = browser.open();
         if (wanted.cleanLabel().isPresent() && session.isEmpty()) {
             throw new Refusal(ErrorCode.VAULT_LOCKED);
         }
-        boolean hasContent =
-                wanted.cleanLabel().isPresent() || wanted.kind() == MethodKind.RECOVERY_KEY;
-        if (hasContent && session.isPresent()) {
+        if (wanted.hasContent() && session.isPresent()) {
             return addWithContent(wanted, session.get());
         }
         return sql.asUser(tx ->
                 idempotency.once(
                         tx,
                         id -> {
-                            requireNoNumber(tx, wanted.kind());
+                            if (wanted.kind() == MethodKind.RECOVERY_KEY) {
+                                takeTheFirstNumber(tx);
+                            }
                             return MethodView.of(add(tx, new MethodId(id), wanted));
                         },
-                        id -> find(tx, new MethodId(id)).map(MethodView::of)));
+                        id -> rows.find(tx, new MethodId(id)).map(MethodView::of)));
     }
 
     /** Only the open vault can lock the label and the number. */
     private MethodView addWithContent(NewMethod wanted, SessionName session) {
-        VaultId vault =
-                sql.asUser(vaults::mine).orElseThrow(() -> new Refusal(ErrorCode.NOT_FOUND)).id();
         return openVaults.withVault(
-                vault,
+                myVault(),
                 session,
                 (tx, ref, open) ->
                         idempotency.once(
                                 tx,
                                 id -> addWithContent(tx, ref, open, new MethodId(id), wanted),
                                 id ->
-                                        find(tx, new MethodId(id))
-                                                .map(method -> view(tx, ref, open, method))));
+                                        rows.find(tx, new MethodId(id))
+                                                .map(method ->
+                                                        labels.view(tx, ref, open, method))));
     }
 
     private MethodView addWithContent(
@@ -101,58 +108,39 @@ class NewMethods {
                 method, labels.write(tx, vault, open, id, wanted.cleanLabel(), number));
     }
 
-    private MethodView view(Tx tx, VaultRef vault, OpenVault open, StoredMethod method) {
-        return labels.one(tx, vault, open, method.id())
-                .map(content -> MethodView.of(method, content))
-                .orElseGet(() -> MethodView.of(method));
-    }
-
-    /** A closed vault cannot hand on the number of a recovery key to the next one. */
-    private void requireNoNumber(Tx tx, MethodKind kind) {
-        boolean hasNumber =
-                kind == MethodKind.RECOVERY_KEY
-                        && vaults.lockMyRow(tx).stream()
-                                .filter(vault -> vault.state() == VaultState.SETUP)
-                                .flatMap(vault -> methods.all(tx, vault.ref()).stream())
-                                .filter(method -> method.kind() == kind)
-                                .anyMatch(method -> method.lockedContent().isPresent());
-        if (hasNumber) {
+    /**
+     * A closed vault cannot store or read a number, and a key without one counts as the first. So
+     * it can make only the first key of the vault, or one in place of such a key.
+     */
+    private void takeTheFirstNumber(Tx tx) {
+        Optional<VaultRow> inSetUp =
+                vaults.lockMyRow(tx).filter(vault -> vault.state() == VaultState.SETUP);
+        if (inSetUp.isEmpty()) {
+            return;
+        }
+        VaultRef vault = inSetUp.get().ref();
+        List<StoredMethod> keys =
+                methods.all(tx, vault).stream()
+                        .filter(method -> method.kind() == MethodKind.RECOVERY_KEY)
+                        .toList();
+        boolean isFirst =
+                keys.isEmpty()
+                        ? vaults.lastKeyNumber(tx, vault) == 0
+                        : keys.stream()
+                                .allMatch(key ->
+                                        key.state() == MethodState.UNTESTED
+                                                && key.lockedContent().isEmpty());
+        if (!isFirst) {
             throw new Refusal(ErrorCode.VAULT_LOCKED);
         }
+        vaults.raiseKeyNumber(tx, vault, MethodLabels.FIRST);
     }
 
     private StoredMethod add(Tx tx, MethodId id, NewMethod wanted) {
-        // Two requests at the same time must not both see the methods of before.
-        VaultRow vault = vaults.lockMyRow(tx).orElseThrow(() -> new Refusal(ErrorCode.NOT_FOUND));
-        if (vault.state() != VaultState.SETUP) {
-            // The check for a replacement does not exist yet, so nobody can have a passed one.
-            throw new Refusal(ErrorCode.FRESH_CHECK_REQUIRED);
-        }
-        Optional<MethodId> unfinished = unfinished(tx, vault, wanted);
-        unfinished.ifPresent(old -> {
-            methods.delete(tx, vault.ref(), old);
-            labels.deleteKey(tx, vault.ref(), old);
-        });
-        methods.add(tx, vault.ref(), id, wanted.kind());
-        return find(tx, id).orElseThrow();
+        return rows.add(tx, id, wanted, rows::removeUntested);
     }
 
-    private Optional<MethodId> unfinished(Tx tx, VaultRow vault, NewMethod wanted) {
-        Decision<Optional<MethodId>> decision =
-                NewMethodRules.unfinished(
-                        wanted.kind(),
-                        Optional.ofNullable(wanted.replaces()).map(MethodId::new),
-                        methods.all(tx, vault.ref()));
-        return switch (decision) {
-            case Permitted<Optional<MethodId>>(Optional<MethodId> old) -> old;
-            case Refused<Optional<MethodId>>(ErrorCode code) -> throw new Refusal(code);
-        };
-    }
-
-    private Optional<StoredMethod> find(Tx tx, MethodId id) {
-        return vaults.mine(tx).stream()
-                .flatMap(vault -> methods.all(tx, vault).stream())
-                .filter(method -> method.id().equals(id))
-                .findFirst();
+    private VaultId myVault() {
+        return sql.asUser(vaults::mine).orElseThrow(() -> new Refusal(ErrorCode.NOT_FOUND)).id();
     }
 }

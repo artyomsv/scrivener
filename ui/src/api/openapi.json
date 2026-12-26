@@ -965,6 +965,16 @@
     "/api/vault/methods": {
       "post": {
         "operationId": "methodAdd",
+        "parameters": [
+          {
+            "description": "A passed check. Needed when an enrolled method goes away",
+            "in": "header",
+            "name": "X-Docvault-Check",
+            "schema": {
+              "$ref": "#/components/schemas/UUID"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -989,6 +999,8 @@
         },
         "x-errors": [
           "fresh_check_required",
+          "key_change_running",
+          "method_list_damaged",
           "not_found",
           "state_conflict",
           "vault_locked"

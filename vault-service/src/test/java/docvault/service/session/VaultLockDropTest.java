@@ -9,6 +9,7 @@ import docvault.arch.Covers;
 import docvault.service.accesslog.AccessLog;
 import docvault.service.accesslog.FullAccessLog;
 import docvault.service.accesslog.WorkingAccessLog;
+import docvault.service.session.dao.SessionKeyDao;
 import docvault.service.session.dao.VaultSessionDao;
 import docvault.service.vault.dao.VaultRef;
 import java.util.List;
@@ -119,7 +120,11 @@ class VaultLockDropTest {
 
     private VaultLock lockOf(VaultRef vault, AccessLog log) {
         return new VaultLock(
-                memory.sqlOf(memory.userOf(vault)), new VaultSessionDao(), memory.vaults, log);
+                memory.sqlOf(memory.userOf(vault)),
+                new VaultSessionDao(),
+                memory.vaults,
+                log,
+                new SessionKeyDao());
     }
 
     private static CompletableFuture<Void> start(Runnable work) {
