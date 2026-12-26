@@ -226,6 +226,11 @@ final class AssetYear {
         }
 
         @Override
+        public List<AttachmentRule> attachments() {
+            return REAL.attachments();
+        }
+
+        @Override
         public OpenRules open() {
             return REAL.open();
         }
