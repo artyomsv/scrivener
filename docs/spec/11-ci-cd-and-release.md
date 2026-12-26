@@ -296,7 +296,7 @@ This is the slowest check: in the model project the cluster tests alone need 19 
 
 It takes the newest candidate, or the commit that a person names, and pulls its digests. The artifact names the full commit; the run belongs to the newest `master`, so its own commit ID says nothing. **If the newest candidate already has a green full run, only `image-rescan` runs.**
 
-**Until E35-07 there is no candidate.** Then it takes the newest commit of `master`, or the typed one. Each area builds the images of this commit itself with `ci/build.sh`, because no image may travel as an artifact (09, section 1, rule 4). All areas run each night, `image-rescan` scans these images, and `images` in `full-run.json` is `null`. So no such run can prove a release (section 10.2).
+**Until E35-07 there is no candidate.** Then it takes the newest commit of `master`, or the typed one. Each area builds the images of this commit itself with `ci/build.sh`, because no image may travel as an artifact (09, section 1, rule 4). All areas run each night, `image-rescan` scans these images, and `images` in `full-run.json` is `null`. From E35-07 it is a list of `name` and `digest`, as in `candidate.json`. So no run with `null` can prove a release (section 10.2).
 
 | Job | Content | From step |
 |---|---|---|
@@ -861,7 +861,7 @@ If a pull request is merged while the release pull request is open, its change i
 
 ### 10.2 Job `check`
 
-It fails with one fixed code per line. It builds nothing.
+`ci/release-check.sh` fails with one fixed code per line. It builds nothing.
 
 1. The tag has the form `v<version>`. Its commit is on `master`, and it is **the commit that added this version to `releases.json`**: its parent does not have it. A later commit also has the right `CHANGELOG.md`, but may hold a change that the changelog does not name.
 2. `check-release <version>` passes for this commit.
@@ -871,6 +871,19 @@ It fails with one fixed code per line. It builds nothing.
 6. The digests exist. The parts lists of the candidate are scanned with today's database and have no blocking finding. Lists and not images, because the images would have to be loaded first (about 1 GB, T). Measured: 5 to 7 s for the database. `ci/test-image-scan.sh` shows for a test image with old parts that its list gives the same findings. CD22 compares both for the real images.
 7. The way back of 11.6 can be calculated and agrees with the entry in `releases.json`.
 8. The version is greater than each published one.
+
+| Code | Check |
+|---|---|
+| `tag_form`, `tag_not_on_master`, `tag_not_release_commit` | 1. It stops there, because no other answer means something then |
+| `changelog_wrong` | 2 |
+| `gate_not_green` | 3. Red, or missing after the wait |
+| Each code of `ci/find-candidate.sh` with exit code 1, and `build_runs` after the wait | 4. Then 5 and 6 are not possible |
+| `full_run_missing`, `full_run_other_digests` | 5. A full run with a skipped area does not count. It looks at the newest 50 green runs (T) |
+| `digest_missing`, `parts_list_missing`, `finding_blocks` | 6. The digests are read without a login |
+| `release_json_refused` | 7. The writer takes the stricter one of the calculated class and the one in `releases.json` |
+| `version_used`, `version_not_greater` | 8. A draft is not published |
+
+The parts lists are the artifact `parts-lists-<image commit>` in the run of the candidate, one file `<image>.cdx.json` per image. The job `scan` of `images.yml` writes it from E35-06.
 
 **Repair in a hurry:** the same way. A normal repair needs about 10 min on the pull request, 10 min to the candidate, 30 to 45 min for the full run (at the same time as the release pull request) and 3 min for the release. **Together about 70 min (T), of which the full run needs most.** There is no shorter way with fewer checks. If this is too slow for a live fault, the way back (11.6) is the faster tool. For a security fault that the older version has too, the deployment closes `web` until the repair is there.
 
@@ -886,9 +899,9 @@ A blocking finding in a system package needs a new base first: `bases.yml`, its 
 
 Files of the release: `release.json`, `release.json.sig`, `docvault-<version>.tgz`, one SBOM per image, `smoke.sh`. **No image file.** The text is the changelog section plus the late fragments, not the automatic list of GitHub.
 
-A run by hand is always a dry run: it does job `check` and shows `release.json`. It cannot reach the key: the job `publish` starts only for the event `push` of a tag, and the environment permits only tags `v*`. The second rule alone is not enough, because a person can also start a run by hand on a tag.
+A run by hand is always a dry run: it does job `check` and shows `release.json`. It makes the release commit of the next version in a copy on its machine, waits for nothing and prints each fault only as a note. A value that does not exist yet is zero. So it works before the first candidate, and it is red only when `release.json` cannot be written. It cannot reach the key: the job `publish` starts only for the event `push` of a tag, and the environment permits only tags `v*`. The second rule alone is not enough, because a person can also start a run by hand on a tag.
 
-T-ARC-28 (new) reads `release.yml` and fails on `gradlew`, `npm`, `docker build` and `buildx`.
+T-ARC-28 reads `release.yml` and `ci/release-check.sh` and fails on `gradlew`, `npm`, `docker build`, `buildx` and `ci/build.sh`.
 
 ---
 
@@ -1217,7 +1230,8 @@ A warning in two weeks in a row opens or updates one issue, "Pipeline warning". 
 | `images gate` needs less than 7:30 minutes in half of the runs (section 4.3). **Not reached:** the middle of the first 10 runs with a full cache was 7:56 on 25.12.2026, and 2 of 10 were below 7:30. These runs still had the repeat in `image-checks`. With its own job, about 7:45 is expected, so also above the aim. Open: 10 runs with the job `browser-repeat` | First 10 pull requests with an image input after the merge |
 | A pull request with only documents ends `images gate` in less than 1 minute | First such pull request after the merge |
 | `ci gate` is red when `images gate` of the same commit is red. The self-test uses a small program instead of GitHub | First red `images gate` |
-| Scan of the parts lists finds the same as the scan of the real images. For a test image it does (`ci/test-image-scan.sh`) | CD22 |
+| Scan of the parts lists finds the same as the scan of the real images. For a test image it does (`ci/test-image-scan.sh`). For our three real images both had no finding on 26.12.2026 ([run](https://github.com/artyomsv/scrivener/actions/runs/51890871909)), so this shows no difference and not much more. Open: a real image with a finding | CD22 |
+| `release.yml` with a real candidate, a real full run with digests, public images and a tag. The dry run works, 26.12.2026 (same run). GitHub accepts `queue: max`; that three tags in a row wait for each other was not seen | First candidate, first release |
 | Signature with a hardware key on the machine of the owner, and that `ci/release-verify.sh` accepts it | CD23 |
 | The step with Firefox and WebKit inside `nightly.yml`. On a push it works (section 7.1) | First full run |
 | One-time code only once, and making a second factor through the admin API of Keycloak | CD24 |

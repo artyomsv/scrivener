@@ -68,7 +68,12 @@ class OwnEntryGuideTest {
                         "deductions.220.federal")) {
             assertEquals(Optional.of(TestYear.AMOUNT), guide.get(id).amount(), id);
             assertEquals(GuideFieldState.READY, guide.get(id).state(), id);
-            assertEquals(Optional.of(GuideNotes.OWN_ENTRY_ONLY), guide.get(id).noteKey(), id);
+            // Line 11.1 takes the amount of form 360, so it has a calculation too.
+            String note =
+                    id.startsWith("deductions")
+                            ? GuideNotes.OWN_ENTRY_USED
+                            : GuideNotes.OWN_ENTRY_ONLY;
+            assertEquals(Optional.of(note), guide.get(id).noteKey(), id);
         }
     }
 

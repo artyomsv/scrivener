@@ -45,6 +45,8 @@ const REAL = [
   "deploy/images/docker-bake.hcl",
   "deploy/images.lock",
   "deploy/local/compose.yml",
+  "deploy/ops/backup.sh",
+  "deploy/ops/backup-keep.sh",
 ];
 const PROGRAM = ["tools/release", "deploy/release"];
 

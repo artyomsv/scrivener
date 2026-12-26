@@ -1535,3 +1535,75 @@ msgstr "Bis dahin können Sie Ihren Tresor nicht benutzen. Beim nächsten Mal be
 #. js-lingui-explicit-id
 msgid "setup.step_missing"
 msgstr "Dieser Schritt kann nicht gezeigt werden."
+
+#. js-lingui-explicit-id
+msgid "unlock.title"
+msgstr "Tresor entsperren"
+
+#. js-lingui-explicit-id
+msgid "unlock.busy"
+msgstr "Tresor wird geöffnet..."
+
+#. js-lingui-explicit-id
+msgid "unlock.locked_idle"
+msgstr "Nach 15 Minuten ohne Aktivität gesperrt."
+
+#. js-lingui-explicit-id
+msgid "unlock.locked_by_user"
+msgstr "Sie haben Ihren Tresor gesperrt."
+
+#. js-lingui-explicit-id
+msgid "unlock.refused"
+msgstr "Dieser Schlüssel öffnet Ihren Tresor nicht."
+
+#. js-lingui-explicit-id
+msgid "unlock.refused_help"
+msgstr "Ist es ein älterer Code? Nehmen Sie den neuesten oder den Wiederherstellungsschlüssel."
+
+#. js-lingui-explicit-id
+msgid "unlock.expired"
+msgstr "Die Zeit war abgelaufen."
+
+#. js-lingui-explicit-id
+msgid "unlock.expired_help"
+msgstr "Geben Sie den Code noch einmal ein."
+
+#. js-lingui-explicit-id
+msgid "unlock.capacity"
+msgstr "Im Moment sind zu viele Tresore offen."
+
+#. js-lingui-explicit-id
+msgid "unlock.capacity_help"
+msgstr "Versuchen Sie es in ein paar Minuten erneut. Ihre Daten sind nicht betroffen."
+
+#. js-lingui-explicit-id
+msgid "unlock.damaged"
+msgstr "Die Liste Ihrer Schlüssel wurde auf falsche Weise geändert."
+
+#. js-lingui-explicit-id
+msgid "unlock.damaged_help"
+msgstr "Ihre Daten wurden nicht geändert. Wenden Sie sich an den Betreiber."
+
+#. js-lingui-explicit-id
+msgid "unlock.no_repair"
+msgstr "Keine Taste repariert das. Der Tresor bleibt geschlossen."
+
+#. js-lingui-explicit-id
+msgid "unlock.too_many"
+msgstr "Zu viele Versuche."
+
+#. js-lingui-explicit-id
+msgid "unlock.too_many_help"
+msgstr "{minutes, plural, one {Warten Sie # Minute.} other {Warten Sie # Minuten.}}"
+
+#. js-lingui-explicit-id
+msgid "unlock.possible_again"
+msgstr "{minutes, plural, one {In # Minute wieder möglich.} other {In # Minuten wieder möglich.}}"
+
+#. js-lingui-explicit-id
+msgid "unlock.idle_time"
+msgstr "Ein offener Tresor wird 15 Minuten nach Ihrer letzten Aktion gesperrt."
+
+#. js-lingui-explicit-id
+msgid "unlock.lost_all"
+msgstr "Ich habe alle meine Schlüssel verloren"

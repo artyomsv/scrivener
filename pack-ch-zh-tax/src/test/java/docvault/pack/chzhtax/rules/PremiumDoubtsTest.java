@@ -259,6 +259,8 @@ class PremiumDoubtsTest {
         PremiumCase young =
                 single().person(person, "CHILD", 2009).paper("health_premiums", person, HEALTH);
         young.assertReady("1", "premiums.601");
+        young.says(ChildUpkeep.ENTRY, person + "=NO")
+                .assertOpen(PremiumTexts.PERSON, "premiums.601");
 
         PremiumCase adult =
                 single().person(person, "CHILD", 2008).paper("health_premiums", person, HEALTH);
