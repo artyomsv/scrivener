@@ -55,6 +55,7 @@ public class VaultResource {
 
     @GET
     @Needs(State.S)
+    @SpecialErrors({ErrorCode.METHOD_LIST_DAMAGED, ErrorCode.VAULT_CAPACITY_REACHED})
     @Operation(operationId = "vaultGet")
     public VaultView read() {
         return vault.read();

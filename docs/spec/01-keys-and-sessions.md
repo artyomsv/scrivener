@@ -590,7 +590,7 @@ UPDATE session.vault_session
 3. Cookie is missing or is not 43 base64url characters: `vault_locked`.
 4. Calculate the lookup ID and read the row of this `sub` and `sid`. It is valid: go on with step 6.
 5. A valid row with this lookup ID has another `sub` or `sid`: delete it, alarm `session_mismatch`, `vault_locked`. No such row: `vault_locked`. An ended row is no alarm, because a new login in the same browser is normal then. It waits for the sweep.
-6. The vault is not in memory: open it again (11.3). Until this is built: `vault_locked`, and the row stays.
+6. The vault is not in memory: open it again (11.3). Then read the row once more, because the session can end while its vault opens.
 7. Vault state is `SETUP`: `vault_setup_incomplete`, but only for the paths of [03](03-api.md), sections 10 to 14. These are all paths with state V that do not start with `/api/vault`. Methods, checks, activity and lock must work during the first run.
 8. If the request has the activity header: move the idle end.
 
@@ -603,7 +603,7 @@ Step 5 in detail. The rules of the rows show `docvault_app` only the rows of its
 | the same `sub`, another `sid` | `docvault_app`, as this user | In the same transaction `VAULT_LOCKED` with `LOGIN_CHANGED` and `SECURITY_ALARM`, both with the `VaultSessionId` |
 | another `sub` | `docvault_worker`, by lookup ID. It has this right already for the sweep and cannot read `locked_vault_key`. No role gets a new right | `SECURITY_ALARM` for the user who sent the cookie, without an ID. The other user gets no line, because nobody writes into the log of somebody else |
 
-The technical log gets only the kind. A vault without another session then leaves the memory at once. `GET /api/me` does none of this: it needs no state V, only reads, and shows `LOCKED`.
+The technical log gets only the kind. A vault without another session then leaves the memory at once. `GET /api/me` does none of this: it needs no state V and only reads. It shows `LOCKED` for a cookie of another login. It shows `OPEN` for a `DORMANT` session with the right epoch, else the page would ask for an unlock after each restart.
 
 ### 10.5 How a session ends
 
@@ -620,6 +620,7 @@ The technical log gets only the kind. A vault without another session then leave
 | Account deletion | All of the user | `ACCOUNT_CLOSING` |
 | New unlock in the same browser | The old row of this cookie | `USER_LOCK`. If the row had ended before and waits for the sweep: `IDLE` or `TOTAL`. If it is of an older login of the same user: `LOGIN_CHANGED` |
 | A fault after the transaction of an unlock | The new row, whose cookie nobody has | `UNLOCK_FAILED` |
+| A `DORMANT` vault fails a test when it opens again (11.3) | This one | `UNLOCK_FAILED` |
 
 An end from the list writes `USER_ENDED_SESSION` also for a session of an older login of the user. This is on purpose: the person chose it, and no other login sent its cookie.
 
@@ -693,7 +694,7 @@ public final class OpenVault {
 }
 ```
 
-An architecture test (T-ARC-39) refuses a field of type `OpenVault` outside the package `session`. The object also refuses a thread that is in no use of it. The last two methods come with the job tables. The events `VaultOpened` and `VaultClosed` tell the job engine and the search (parts 04, 05).
+An architecture test (T-ARC-39) refuses a field of type `OpenVault` outside the package `session`. The object also refuses a thread that is in no use of it. The last two methods come with the job tables. For `withVault` without a session, any valid session of the vault is enough, so it is only for background work and never for a path. A second architecture test (T-ARC-41) permits it only to the classes in its list. The list is empty now. A new name in it needs a security review first. The same rule permits the inner method `inUse`, which asks for no session, only to `KeyExchange`, which asks itself. The events `VaultOpened` and `VaultClosed` tell the job engine and the search (parts 04, 05).
 
 The search index is not in this object, because the package `session` knows no other feature. `docvault.service.search.VaultIndexes` holds one index per open vault, from `VaultOpened` to `VaultClosed` (part 05, section 14.1). It gives an index only for an `OpenVault` and only to a thread that uses it. The data keys that part 05, section 14.4 prepares for the save at the lock are with the index too.
 
@@ -721,13 +722,17 @@ A timer per open vault drops it when its last session ends. It measures the time
 
 ### 11.3 After a restart
 
-The memory is empty, and the rows stay: state `DORMANT`. At the next request with the cookie:
+The memory is empty, and the rows stay: state `DORMANT`. The next request with the cookie opens the vault again. This is a request with state V, or one that looks for an open vault without needing it, for example `GET /api/vault`:
 
 1. Do the checks of 10.4.
-2. Make the session lock key from the cookie and open `locked_vault_key`. If this fails, or the epoch is not the epoch of the vault: delete the row, `vault_locked`.
-3. Do both tests of 6.2.
+2. Lock the row of the vault, so that no change of the methods or of the key runs between the reads. Then make the session lock key from the cookie and open `locked_vault_key`. If the epoch is older than that of the vault: delete the row, `vault_locked`. A key change is a normal reason, so there is no alarm. If the row was read and its key does not open: delete the row, write `SECURITY_ALARM` (kind `session_row_damaged`), `vault_locked`. Then somebody changed the row. The answer names no reason. The row goes with its alarm, so there is one alarm for a row, and not for each request. A session that has ended, or that a lock deletes between two reads, gives no alarm. The vault ID and the epoch in the row must be those of the vault, and the key is bound to the values of the session row. So a changed vault ID or epoch gives the same alarm.
+3. Do both tests of 6.2. If one fails: delete the row, write `SECURITY_ALARM`, and this one answer is `method_list_damaged`. Only the person with the login and the cookie of this session gets it. The deleted row and the alarm are committed before the answer. The next request gets `vault_locked`, and the next unlock runs the same tests and gives `method_list_damaged` again (6.2).
 4. If a key change is not finished: open the old vault key.
-5. Put the vault into `OpenVaults` and load the index. Two requests at the same time do this once.
+5. Put the vault into `OpenVaults` and load the index. Two requests at the same time do this once. Both end times stay as they are in the row.
+
+Known limit of the alarms in steps 2 and 3: if the service stops between the commit and the answer, the log of the service has no line of the alarm. The access log always has it.
+
+Before both tests are passed, the key is used for nothing else. Without a place (L61) the answer is `vault_capacity_reached`, and without the lock of the instance (11.4) it is `service_unavailable`. The session is right in both cases, so its row stays for the next try. Class `DormantSessions` of the package `session` does all this.
 
 After a crash of PostgreSQL the `UNLOGGED` table is empty, and all users unlock again. A clean stop of `vault-service` drops the memory but not the rows.
 
@@ -1105,8 +1110,8 @@ Browser: opened data only in memory. After a lock, the page drops the query cach
 1. **Old rows.** Older complete rows open correctly. The app does not always see it. NFR-08 decides on a signed list of current versions.
 2. **False vault key.** HPKE base mode does not prove who sealed a value. This person can make an own vault key, seal it to the public keys of the methods and write a new check value with it. Then the unlock works, but the old data keys do not open. If the user stores new files now, this person can open them.
    - Sign: existing records and the index do not open. In the MVP, the unlock opens the locked content of the vault row as a test (6.2). If this fails, the vault stays closed.
-   - This does not help if the person also writes new vault content. The user would then see a vault without documents. A full protection needs a secret that only the methods know. This is a question for the external review.
-3. **Denial.** Deleted or broken rows make data unreadable. Backups help.
+   - This does not help if the person also writes new vault content. The user would then see a vault without documents. The state `SETUP` with no content is a second way to the same result, because a vault in `SETUP` is tested only with the check value (6.2). The page then shows the set-up, and the next `TEST_METHOD` writes new content with the false key. A full protection needs a secret that only the methods know. This is a question for the external review.
+3. **Denial.** Deleted or broken rows make data unreadable. Backups help. The state `SETUP` for a vault with the right key opens nothing, but all paths for data refuse it. If the user then starts the set-up again (9.1), its rows are deleted. A stored file stops this.
 
 These limits do not touch the goal of the owner, which is protection against theft (D1, D9).
 
