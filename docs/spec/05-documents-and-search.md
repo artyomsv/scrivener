@@ -332,14 +332,15 @@ How the tests count (`docproc/docproc/text_layer.py`):
 - **No number is guessed.** When a number has two readings, the page gives no text and goes to OCR. The reading says why. This is so in these cases:
   - Two digits of one text have a gap of more than 0.05 of the smaller size between them, and the other gaps of the number are smaller. For two texts any gap from 0.05 to 0.15 is enough.
   - A number ends at its point and more digits come right behind it (`1'234.` and `50`).
-  - Two or more small digits stand higher, lower or on the line right behind a number, up to 1.0 of its size: they can be its cents (`100` and a raised `50`). One raised digit is the sign of a note.
+  - Two or more small digits stand higher, lower or on the line right behind a number, up to 1.0 of its size: they can be its cents (`100` and a raised `50` or `.50`). One raised digit is the sign of a note, but not behind a point (`0.` and a raised `5`).
   - Digits of two sizes touch.
-  - Two digits that stand alone have a gap below 1.5, or three or more stand on one line with any gap. A form can have a box for each digit. A row of columns with one digit each goes to OCR too.
+  - Two digits that stand alone have a gap below 3.0, or three or more stand on one line with any gap. White space of the file between two of them says that they are two numbers. The page number `1 / 3` is no doubt when nothing else is on its line. A form can have a box for each digit. A row of columns with one digit each goes to OCR too.
   - A point, a comma or a sign for thousands stands alone between two numbers.
   - Two numbers stand on each other.
   - 1 to 3 digits and then 3 digits have a gap that is as wide as a letter, and the file has no space there. `1 000.00` and a quantity beside its price look the same then.
   - A number stands a little beside its line and fits to another line too, or it touches a text of another line. Or a large number stands beside two lines of small text.
   - A number is not straight. There are no gaps to measure.
+- **What this reader guarantees, and what not.** It does not join, tear or move a number in the cases above and in all pages that our tests make. It is no proof for each strange page. Known limit: two single digits with a gap of 3.0 or more stay two numbers, also when they are one number in very wide boxes. A new strange shape becomes a ticket. The real protection is the check by the person beside the picture, and the comparison of sums.
 - **What stays in parts.** A minus can stand apart from its number: `- 100.00` and `100.00 -`. So can the begin of a number with a gap behind its sign for thousands: `1' 234.50` stays two words. A program that reads values must look at the word before and behind a number. When it is not sure, it asks the person.
 - Text in another direction than the page passes the same checks, as if the page is turned to it.
 - **Words come from the places of the letters.** White space in the file ends a word. So does a letter that stands more than 0.1 of the size of the text higher or lower, or more than 0.15 of it before the begin of the last letter. So `100` with a raised `2` of a note becomes `100 2` and not `1002`.

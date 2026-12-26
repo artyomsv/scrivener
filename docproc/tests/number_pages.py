@@ -132,7 +132,7 @@ def _cents(pen: _Pen, size: float) -> list[tuple[Row, _Pieces]]:
     pieces = [
         (40, 500, "TEST-a", size),
         (200, 500, number, size),
-        (end, 500 + high, "50", part * size),
+        (end, 500 + high, chance.choice(["50", ".50"]), part * size),
     ]
     return [(Row("TEST-a", [number + ".50"]), pieces)]
 
@@ -140,7 +140,10 @@ def _cents(pen: _Pen, size: float) -> list[tuple[Row, _Pieces]]:
 def _boxes(pen: _Pen, size: float) -> list[tuple[Row, _Pieces]]:
     """Each sign in the middle of its box."""
     chance = pen.chance
-    number, step = chance.choice(["123", "1234.50", "-250.00"]), chance.uniform(0.85, 3) * size
+    number, step = (
+        chance.choice(["12", "-12", "123", "1234.50", "-250.00"]),
+        chance.uniform(0.85, 3) * size,
+    )
     pieces: _Pieces = [(40, 500, "TEST-a", size)]
     for at, sign in enumerate(number):
         pieces.append((200 + at * step - pen.width(sign) * size / 2, 500, sign, size))
@@ -170,6 +173,14 @@ def _layers(pen: _Pen, size: float) -> list[tuple[Row, _Pieces]]:
         (x, 300, "450.00", size),
     ]
     return [(Row("TEST-a", ["TEST"]), pieces)]
+
+
+def heap_page(numbers: int) -> bytes:
+    """Two lines with all their numbers on one place. Each is a text of its own."""
+    lines = (
+        text(300 + at % 7 / 1000, 500 - 12 * (at % 2), str(10 + at % 90)) for at in range(numbers)
+    )
+    return pdf(text(40, 780, LINE, size=8) + b"".join(lines))
 
 
 def wide_page(numbers: int) -> tuple[bytes, list[Row]]:
