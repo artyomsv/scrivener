@@ -238,7 +238,7 @@ class RecordFormatTest {
                         new Page(1970, true, size, size),
                         new VaultContentV1(
                                 Optional.of("CANARY"), Optional.of("CANARY"), List.of(person)),
-                        new UnlockMethodContentV1("CANARY", Optional.of(1970)),
+                        new UnlockMethodContentV1(Optional.of("CANARY"), Optional.of(1970)),
                         mark,
                         new PeriodContentV1(1970, "CANARY", List.of(mark)),
                         filing("1970".repeat(16)),
